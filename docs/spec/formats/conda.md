@@ -849,7 +849,10 @@ Status: **Built** (CONDA-11: the view data, [view.go](../../../internal/formats/
 [package-version-view.html](../../../web/src/app/views/packages/package-version-view.html), the refused key of
 [repository-create.ts](../../../web/src/app/features/repositories/repository-create.ts); web unit `conda-facts.spec.ts`,
 `repository-create.spec.ts`; renders `new-conda-*`, `setup-conda-*`, `package-version-conda*`, `package-conda-versions`,
-`repository-conda-upstream` of [conda.ts](../../../web/e2e/renders/conda.ts) and [screens.ts](../../../web/e2e/renders/screens.ts)).
+`repository-conda-upstream` of [conda.ts](../../../web/e2e/renders/conda.ts) and [screens.ts](../../../web/e2e/renders/screens.ts));
+**Upload package** (2026-12-20, package UI-SMALL, [Q-UI-2450](../api-and-ui.md#q-ui-2450--the-upload-of-an-apk-and-a-conda-package-asks-only-for-the-directories-of-its-path)):
+[conda-upload-dialog.ts](../../../web/src/app/features/repositories/content/conda-upload-dialog.ts), web unit `conda-upload-dialog.spec.ts`,
+render `repository-conda-upload`).
 The files are a table of their own (Q-CONDA-64), the depends and constrains the entries every file shares once and each build's own after
 them (Q-CONDA-66); the unverified
 mark is a badge under the file's name (Q-CONDA-65); the form learns the refused keys from the format catalog
@@ -862,6 +865,10 @@ By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-
   (Q-CONDA-13) as one-click choices, **Authentication** at
   None and **Test connection** beside the URL, its hint under it. Virtual: the key, **Members** and **Deploy target**. Periods, delivery
   rules, the build interval and notes stay in the details. A key that is a subdir is refused under the field with the reason as it is typed (Q-CONDA-18).
+- **Upload package** in the toolbar of a local repository's page, and of a virtual one with a deploy target, for a caller who may deploy
+  there: the `.conda` or `.tar.bz2` and **Subdir**, which offers `noarch` and the common platforms and takes any subdir CEP-26 allows. The
+  file goes through `/files/` to `<subdir>/<file>` and the publish runs every check of R-CONDA-008, its `index.json` held to the subdir; the
+  dialog refuses before sending a subdir or a file name conda does not allow. The answer is the file with **Open version**.
 - **A package's page** lists its versions in conda's order; **a version's page** shows the package in its head (name, version, license,
   summary) with the links of `about.json` (home, documentation, source) and its README (`about.json`'s description), and these blocks:
 
@@ -878,7 +885,7 @@ By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-
 Acceptance criteria:
 
 - Renders `conda-*` (both schemes, 390, 1,024 and 1,440 px): a version with three files of two subdirs, twelve dependencies and a long
-  summary; an unverified remote file; the three creation flows; the connection test's hint.
+  summary; an unverified remote file; the three creation flows; the connection test's hint; **Upload package** as it opens and stored.
 
 ## Scanning, signatures and the Bastion
 

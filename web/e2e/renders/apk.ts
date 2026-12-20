@@ -112,6 +112,17 @@ function apkFile(p: ApkSeed): Buffer {
   return Buffer.concat([member([['.PKGINFO', Buffer.from(lines.join('\n'))]], false), data]);
 }
 
+/**
+ * The package Upload package chooses (formats/alpine.md R-APK-022): the next release of acme-agent for x86_64, which the seed never
+ * uploads; the walk answers the deploy, so the repository stays as it is.
+ */
+export const apkUpload = { name: 'acme-agent', version: '1.4.3-r0', directory: DIR, arch: 'x86_64' } as const;
+
+/** The bytes of the package Upload package chooses. */
+export function apkUploadBytes(): Buffer {
+  return apkFile({ ...PACKAGES[2]!, version: apkUpload.version, days: 0 });
+}
+
 /** Uploads the packages. A package stored already answers 200 for the same bytes, which is kept. */
 export async function seedApk(ctx: APIRequestContext, project: string, token: string): Promise<void> {
   const auth = { Authorization: `Basic ${Buffer.from(`quader:${token}`).toString('base64')}` };

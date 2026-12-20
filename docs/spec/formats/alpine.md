@@ -841,7 +841,10 @@ Built (2026-12-17, package APK-8): `Describe` and `Find` of [view.go](../../../i
 checksums), the key panel's kind `rsa` ([repository-signing-keys.ts](../../../web/src/app/features/repositories/repository-signing-keys.ts),
 Q-UI-2365, Q-API-610), the index panel's directories with their package counts
 ([repository-index-state.ts](../../../web/src/app/features/repositories/repository-index-state.ts), Q-UI-2366, Q-REPO-673), the creation
-form's trust hints (Q-UI-2367), the unsaved connection test's upstream keys (Q-UI-2368), the format's mark (Q-APK-58). Tests: integration
+form's trust hints (Q-UI-2367), the unsaved connection test's upstream keys (Q-UI-2368), the format's mark (Q-APK-58); **Upload package**
+(2026-12-20, package UI-SMALL, [Q-UI-2450](../api-and-ui.md#q-ui-2450--the-upload-of-an-apk-and-a-conda-package-asks-only-for-the-directories-of-its-path)):
+[apk-upload-dialog.ts](../../../web/src/app/features/repositories/content/apk-upload-dialog.ts), web unit `apk-upload-dialog.spec.ts`,
+render `repository-apk-upload`. Tests: integration
 `TestR_APK_013_R_APK_014_R_APK_022_AnUploadDeleteRestoreAndTheVersionPage` (the version page and the search) and
 `TestR_APK_006_R_APK_009_R_APK_011_R_APK_012_TheIndexesFollowTheRowsAndTheKeys` (the package count); the web unit specs of the panels.
 
@@ -852,6 +855,12 @@ By the owner's "simple by default" (R-UI-067):
   **OpenWrt** as one-click choices), **Authentication** at None and **Test connection**, which sends the form's upstream keys; the upstream
   keys come with the preset and stand behind the advanced settings. The virtual's is the key, **Members** and **Deploy target**. Remote and
   virtual say in one sentence which key their clients trust.
+- **Upload package** in the toolbar of a local repository's page, and of a virtual one with a deploy target, for a caller who may deploy
+  there: the `.apk`, **Directory** (what the hosts' line names after the repository's address, `v3.25/main`) and **Architecture**, both
+  holding the directory published last and offering the repository's others and Alpine's architectures. The file goes through `/files/` to
+  `<directory>/<architecture>/<file>` and the publish runs every check of R-APK-013; the dialog refuses before sending a directory or an
+  architecture outside the layout, a file name that is not `<name>-<version>.apk` and the architecture `noarch`, which no host reads. The
+  answer is the package and its directory with **Open version**.
 - **The repository's index** lists the architecture directories with their package counts and the state of their indexes (the platform's
   index state), with **Rebuild all indexes**, on a local repository alone: a virtual one merges at each request, keeps no index of its
   own, and its index state and reindex answer `400`, so its settings have no section **Indexes**
@@ -866,7 +875,7 @@ By the owner's "simple by default" (R-UI-067):
 - **Search** (PKG-APK-005): an origin is a keyword, a word of the description a text (Q-APK-56).
 - Rendered before landing in both schemes, wide and narrow (hard rule 11): the three creation flows, the setup of each client, the
   package's versions, a version with ten dependencies and its details, the keys and the index of a local repository with two architecture
-  directories.
+  directories, **Upload package** as it opens, refused and stored.
 
 ## Scanning, signatures and the Bastion
 

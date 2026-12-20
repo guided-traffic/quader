@@ -22172,10 +22172,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1197 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1198 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1197 questions</summary>
+<summary>Q-UI: 1198 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23374,6 +23374,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2429](spec/api-and-ui.md#q-ui-2429--a-search-cut-by-an-upstream-that-counts-no-hits-says-how-far-it-reaches) | A search cut by an upstream that counts no hits says how far it reaches | Decided by the development agent on 2026-12-20 | (a). | — |
 | [Q-UI-2430](spec/api-and-ui.md#q-ui-2430--the-manual-says-what-works-with-which-format-generated-from-the-formats-code) | The manual says what works with which format, generated from the format's code | Decided by the development agent on 2026-12-20 | (a) One page of the reference, generated with the developer page from the same facts, in the reader's words, a row per format a person can create; a mechanism's page links its section | — |
 | [Q-UI-2432](spec/api-and-ui.md#q-ui-2432--a-deleted-conan-revision-is-named-by-its-time) | A deleted Conan revision is named by its time | Decided by the development agent on 2026-12-20 | (a). | — |
+| [Q-UI-2450](spec/api-and-ui.md#q-ui-2450--the-upload-of-an-apk-and-a-conda-package-asks-only-for-the-directories-of-its-path) | The upload of an apk and a Conda package asks only for the directories of its path | Decided by the development agent on 2026-12-20 | (a). | — |
 | [Q-UI-2460](spec/api-and-ui.md#q-ui-2460--a-failed-downloads-stages-and-a-connection-tests-share-one-display) | A failed download's stages and a connection test's share one display | Decided by the development agent on 2026-12-20 | (a). | [ADR-845](#adr-845--a-failure-of-a-download-says-whose-it-is-keeps-what-its-attempt-saw-and-is-retried-only-where-another-attempt-can-end-otherwise) |
 | [Q-UI-2461](spec/api-and-ui.md#q-ui-2461--the-failures-cell-is-one-sentence-and-the-opened-row-shows-the-stages-the-attempts-and-the-trace) | The failure's cell is one sentence, and the opened row shows the stages, the attempts and the trace | Decided by the development agent on 2026-12-20 | (a). | [ADR-845](#adr-845--a-failure-of-a-download-says-whose-it-is-keeps-what-its-attempt-saw-and-is-retried-only-where-another-attempt-can-end-otherwise) |
 

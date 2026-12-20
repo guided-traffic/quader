@@ -131,5 +131,5 @@ content goes in a background job; the key is free again when it ends.
 ## File operations
 
 **Upload** on the repository's page: see [What works with which format](../reference/formats.md#repositories). Elsewhere the client
-publishes; Terraform ([modules and providers](../formats/terraform.md#install-and-publish)), Alpine and Conda also take a `PUT`. Only an administrator removes items outside the include patterns or in a disabled repository (`DELETE …/items`,
+publishes; Terraform ([modules and providers](../formats/terraform.md#install-and-publish)) also takes a `PUT`. Only an administrator removes items outside the include patterns or in a disabled repository (`DELETE …/items`,
 [Management API](../reference/api.md#items)).

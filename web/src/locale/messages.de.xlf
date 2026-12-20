@@ -40340,6 +40340,249 @@
         <target>Der Upload wurde abgelehnt.</target>
       </segment>
     </unit>
+    <unit id="apk.upload.title">
+      <notes>
+        <note category="location">src/app/features/repositories/content/apk-upload-dialog.ts:61,62</note>
+      </notes>
+      <segment>
+        <source>Upload package</source>
+        <target>Paket hochladen</target>
+      </segment>
+    </unit>
+    <unit id="apk.upload.repository">
+      <notes>
+        <note category="location">src/app/features/repositories/content/apk-upload-dialog.ts:64,65</note>
+      </notes>
+      <segment>
+        <source>Repository</source>
+        <target>Repository</target>
+      </segment>
+    </unit>
+    <unit id="apk.upload.completed">
+      <notes>
+        <note category="location">src/app/features/repositories/content/apk-upload-dialog.ts:70,71</note>
+      </notes>
+      <segment>
+        <source>The package is stored:</source>
+        <target>Das Paket ist gespeichert:</target>
+      </segment>
+    </unit>
+    <unit id="apk.upload.in">
+      <notes>
+        <note category="location">src/app/features/repositories/content/apk-upload-dialog.ts:72</note>
+      </notes>
+      <segment>
+        <source>in</source>
+        <target>in</target>
+      </segment>
+    </unit>
+    <unit id="apk.upload.index">
+      <notes>
+        <note category="location">src/app/features/repositories/content/apk-upload-dialog.ts:74,76</note>
+      </notes>
+      <segment>
+        <source>The directory&apos;s indexes list it within seconds.</source>
+        <target>Die Indizes des Verzeichnisses listen es binnen Sekunden.</target>
+      </segment>
+    </unit>
+    <unit id="apk.upload.choose-other">
+      <notes>
+        <note category="location">src/app/features/repositories/content/apk-upload-dialog.ts:89,91</note>
+      </notes>
+      <segment>
+        <source>Choose another file</source>
+        <target>Andere Datei auswählen</target>
+      </segment>
+    </unit>
+    <unit id="apk.upload.drop">
+      <notes>
+        <note category="location">src/app/features/repositories/content/apk-upload-dialog.ts:92,93</note>
+      </notes>
+      <segment>
+        <source>Drop the .apk here, or</source>
+        <target>.apk hierher ziehen oder</target>
+      </segment>
+    </unit>
+    <unit id="apk.upload.choose">
+      <notes>
+        <note category="location">src/app/features/repositories/content/apk-upload-dialog.ts:93,95</note>
+      </notes>
+      <segment>
+        <source>Choose file</source>
+        <target>Datei auswählen</target>
+      </segment>
+    </unit>
+    <unit id="apk.upload.file-name">
+      <notes>
+        <note category="location">src/app/features/repositories/content/apk-upload-dialog.ts:106,108</note>
+      </notes>
+      <segment>
+        <source>An apk package is named &lt;name&gt;-&lt;version&gt;.apk, as abuild names it.</source>
+        <target>Ein apk-Paket heißt &lt;Name&gt;-&lt;Version&gt;.apk, wie abuild es benennt.</target>
+      </segment>
+    </unit>
+    <unit id="apk.upload.loading">
+      <notes>
+        <note category="location">src/app/features/repositories/content/apk-upload-dialog.ts:109,110</note>
+      </notes>
+      <segment>
+        <source>Loading the repository&apos;s directories.</source>
+        <target>Die Verzeichnisse des Repositorys werden geladen.</target>
+      </segment>
+    </unit>
+    <unit id="apk.upload.directory">
+      <notes>
+        <note category="location">src/app/features/repositories/content/apk-upload-dialog.ts:112,114</note>
+      </notes>
+      <segment>
+        <source>Directory</source>
+        <target>Verzeichnis</target>
+      </segment>
+    </unit>
+    <unit id="apk.upload.directory-shape">
+      <notes>
+        <note category="location">src/app/features/repositories/content/apk-upload-dialog.ts:134,135</note>
+      </notes>
+      <segment>
+        <source>Up to six folders, each of letters, digits and ._+-, a letter or a digit first.</source>
+        <target>Bis zu sechs Ordner aus Buchstaben, Ziffern und ._+-, jeder mit einem Buchstaben oder einer Ziffer vorn.</target>
+      </segment>
+    </unit>
+    <unit id="apk.upload.directory-top">
+      <notes>
+        <note category="location">src/app/features/repositories/content/apk-upload-dialog.ts:137,139</note>
+      </notes>
+      <segment>
+        <source>The package goes into the repository&apos;s top: a host reads it with a line that names no directory.</source>
+        <target>Das Paket kommt in die oberste Ebene des Repositorys: Ein Host liest es mit einer Zeile, die kein Verzeichnis nennt.</target>
+      </segment>
+    </unit>
+    <unit id="apk.upload.directory-hint">
+      <notes>
+        <note category="location">src/app/features/repositories/content/apk-upload-dialog.ts:141,143</note>
+      </notes>
+      <segment>
+        <source>The directory your hosts&apos; line in /etc/apk/repositories names after the repository&apos;s address, such as v3.25/main for Alpine 3.25.</source>
+        <target>Das Verzeichnis, das die Zeile Ihrer Hosts in /etc/apk/repositories nach der Adresse des Repositorys nennt, etwa v3.25/main für Alpine 3.25.</target>
+      </segment>
+    </unit>
+    <unit id="apk.upload.arch">
+      <notes>
+        <note category="location">src/app/features/repositories/content/apk-upload-dialog.ts:148,150</note>
+      </notes>
+      <segment>
+        <source>Architecture</source>
+        <target>Architektur</target>
+      </segment>
+    </unit>
+    <unit id="apk.upload.arch-shape">
+      <notes>
+        <note category="location">src/app/features/repositories/content/apk-upload-dialog.ts:170,172</note>
+      </notes>
+      <segment>
+        <source>An architecture is one name of letters, digits and ._+-, such as x86_64.</source>
+        <target>Eine Architektur ist ein Name aus Buchstaben, Ziffern und ._+-, etwa x86_64.</target>
+      </segment>
+    </unit>
+    <unit id="apk.upload.arch-noarch">
+      <notes>
+        <note category="location">src/app/features/repositories/content/apk-upload-dialog.ts:174,176</note>
+      </notes>
+      <segment>
+        <source>apk reads the directory of the host&apos;s architecture: upload a noarch package into each one, such as x86_64.</source>
+        <target>apk liest das Verzeichnis der Architektur des Hosts: Laden Sie ein noarch-Paket in jedes hoch, etwa x86_64.</target>
+      </segment>
+    </unit>
+    <unit id="apk.upload.arch-hint">
+      <notes>
+        <note category="location">src/app/features/repositories/content/apk-upload-dialog.ts:179,181</note>
+      </notes>
+      <segment>
+        <source>The architecture the package is built for. A noarch package goes into the directory of each architecture that installs it, one upload each.</source>
+        <target>Die Architektur, für die das Paket gebaut ist. Ein noarch-Paket kommt in das Verzeichnis jeder Architektur, die es installiert, mit je einem Upload.</target>
+      </segment>
+    </unit>
+    <unit id="apk.upload.hint">
+      <notes>
+        <note category="location">src/app/features/repositories/content/apk-upload-dialog.ts:191,193</note>
+      </notes>
+      <segment>
+        <source> The .apk that abuild makes, v2 or v3. Quader reads the name, the version and the architecture from the package; a new directory starts with its first package. </source>
+        <target>Das .apk, das abuild erstellt, v2 oder v3. Quader liest den Namen, die Version und die Architektur aus dem Paket; ein neues Verzeichnis beginnt mit seinem ersten Paket.</target>
+      </segment>
+    </unit>
+    <unit id="apk.upload.close">
+      <notes>
+        <note category="location">src/app/features/repositories/content/apk-upload-dialog.ts:203,204</note>
+      </notes>
+      <segment>
+        <source>Close</source>
+        <target>Schließen</target>
+      </segment>
+    </unit>
+    <unit id="apk.upload.open">
+      <notes>
+        <note category="location">src/app/features/repositories/content/apk-upload-dialog.ts:205,207</note>
+      </notes>
+      <segment>
+        <source>Open version</source>
+        <target>Version öffnen</target>
+      </segment>
+    </unit>
+    <unit id="apk.upload.cancel">
+      <notes>
+        <note category="location">src/app/features/repositories/content/apk-upload-dialog.ts:209,211</note>
+      </notes>
+      <segment>
+        <source>Cancel upload</source>
+        <target>Upload abbrechen</target>
+      </segment>
+    </unit>
+    <unit id="apk.upload.cancel-dialog">
+      <notes>
+        <note category="location">src/app/features/repositories/content/apk-upload-dialog.ts:211,214</note>
+      </notes>
+      <segment>
+        <source>Cancel</source>
+        <target>Abbrechen</target>
+      </segment>
+    </unit>
+    <unit id="apk.upload.start">
+      <notes>
+        <note category="location">src/app/features/repositories/content/apk-upload-dialog.ts:221,223</note>
+      </notes>
+      <segment>
+        <source> Upload </source>
+        <target>Hochladen</target>
+      </segment>
+    </unit>
+    <unit id="apk.upload.progress">
+      <notes>
+        <note category="location">src/app/features/repositories/content/apk-upload-dialog.ts:321</note>
+      </notes>
+      <segment>
+        <source>Upload progress</source>
+        <target>Fortschritt des Uploads</target>
+      </segment>
+    </unit>
+    <unit id="apk.upload.announce.completed">
+      <notes>
+        <note category="location">src/app/features/repositories/content/apk-upload-dialog.ts:420</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="package" disp="r.name"/> <ph id="1" equiv="version" disp="r.version"/> is stored.</source>
+        <target><ph id="0" equiv="package" disp="r.name"/> <ph id="1" equiv="version" disp="r.version"/> ist gespeichert.</target>
+      </segment>
+    </unit>
+    <unit id="apk.upload.announce.refused">
+      <notes>
+        <note category="location">src/app/features/repositories/content/apk-upload-dialog.ts:428</note>
+      </notes>
+      <segment>
+        <source>The upload was refused.</source>
+        <target>Der Upload wurde abgelehnt.</target>
+      </segment>
+    </unit>
     <unit id="composer.upload.title">
       <notes>
         <note category="location">src/app/features/repositories/content/composer-upload-dialog.ts:38,40</note>
@@ -40514,6 +40757,195 @@
     <unit id="composer.upload.announce.refused">
       <notes>
         <note category="location">src/app/features/repositories/content/composer-upload-dialog.ts:307</note>
+      </notes>
+      <segment>
+        <source>The upload was refused.</source>
+        <target>Der Upload wurde abgelehnt.</target>
+      </segment>
+    </unit>
+    <unit id="conda.upload.title">
+      <notes>
+        <note category="location">src/app/features/repositories/content/conda-upload-dialog.ts:42,43</note>
+      </notes>
+      <segment>
+        <source>Upload package</source>
+        <target>Paket hochladen</target>
+      </segment>
+    </unit>
+    <unit id="conda.upload.repository">
+      <notes>
+        <note category="location">src/app/features/repositories/content/conda-upload-dialog.ts:45,46</note>
+      </notes>
+      <segment>
+        <source>Repository</source>
+        <target>Repository</target>
+      </segment>
+    </unit>
+    <unit id="conda.upload.completed">
+      <notes>
+        <note category="location">src/app/features/repositories/content/conda-upload-dialog.ts:51,52</note>
+      </notes>
+      <segment>
+        <source>The package is stored:</source>
+        <target>Das Paket ist gespeichert:</target>
+      </segment>
+    </unit>
+    <unit id="conda.upload.in">
+      <notes>
+        <note category="location">src/app/features/repositories/content/conda-upload-dialog.ts:53</note>
+      </notes>
+      <segment>
+        <source>in</source>
+        <target>in</target>
+      </segment>
+    </unit>
+    <unit id="conda.upload.index">
+      <notes>
+        <note category="location">src/app/features/repositories/content/conda-upload-dialog.ts:55,57</note>
+      </notes>
+      <segment>
+        <source>The channel&apos;s index lists it at once.</source>
+        <target>Der Index des Channels listet es sofort.</target>
+      </segment>
+    </unit>
+    <unit id="conda.upload.choose-other">
+      <notes>
+        <note category="location">src/app/features/repositories/content/conda-upload-dialog.ts:70,72</note>
+      </notes>
+      <segment>
+        <source>Choose another file</source>
+        <target>Andere Datei auswählen</target>
+      </segment>
+    </unit>
+    <unit id="conda.upload.drop">
+      <notes>
+        <note category="location">src/app/features/repositories/content/conda-upload-dialog.ts:73,74</note>
+      </notes>
+      <segment>
+        <source>Drop the .conda or .tar.bz2 here, or</source>
+        <target>.conda oder .tar.bz2 hierher ziehen oder</target>
+      </segment>
+    </unit>
+    <unit id="conda.upload.choose">
+      <notes>
+        <note category="location">src/app/features/repositories/content/conda-upload-dialog.ts:74,76</note>
+      </notes>
+      <segment>
+        <source>Choose file</source>
+        <target>Datei auswählen</target>
+      </segment>
+    </unit>
+    <unit id="conda.upload.file-name">
+      <notes>
+        <note category="location">src/app/features/repositories/content/conda-upload-dialog.ts:88,89</note>
+      </notes>
+      <segment>
+        <source> A conda package file is named &lt;name&gt;-&lt;version&gt;-&lt;build&gt;.conda or .tar.bz2, as conda-build and rattler-build name it. </source>
+        <target>Eine conda-Paketdatei heißt &lt;Name&gt;-&lt;Version&gt;-&lt;Build&gt;.conda oder .tar.bz2, wie conda-build und rattler-build sie benennen.</target>
+      </segment>
+    </unit>
+    <unit id="conda.upload.subdir">
+      <notes>
+        <note category="location">src/app/features/repositories/content/conda-upload-dialog.ts:92,94</note>
+      </notes>
+      <segment>
+        <source>Subdir</source>
+        <target>Subdir</target>
+      </segment>
+    </unit>
+    <unit id="conda.upload.subdir-shape">
+      <notes>
+        <note category="location">src/app/features/repositories/content/conda-upload-dialog.ts:115,117</note>
+      </notes>
+      <segment>
+        <source>A subdir is noarch, or a platform and an architecture of lower-case letters and digits joined by a dash, such as linux-64.</source>
+        <target>Ein Subdir ist noarch oder eine Plattform und eine Architektur aus Kleinbuchstaben und Ziffern, durch einen Bindestrich verbunden, etwa linux-64.</target>
+      </segment>
+    </unit>
+    <unit id="conda.upload.subdir-hint">
+      <notes>
+        <note category="location">src/app/features/repositories/content/conda-upload-dialog.ts:120,122</note>
+      </notes>
+      <segment>
+        <source>The platform the package is built for: noarch for one that runs on every platform. conda-build and rattler-build write the file into a folder of that name.</source>
+        <target>Die Plattform, für die das Paket gebaut ist: noarch für eines, das auf jeder Plattform läuft. conda-build und rattler-build schreiben die Datei in einen Ordner dieses Namens.</target>
+      </segment>
+    </unit>
+    <unit id="conda.upload.hint">
+      <notes>
+        <note category="location">src/app/features/repositories/content/conda-upload-dialog.ts:130,132</note>
+      </notes>
+      <segment>
+        <source> Quader reads the package&apos;s info/index.json and checks that it names this subdir; a file is published once and never changes. </source>
+        <target>Quader liest die info/index.json des Pakets und prüft, dass sie dieses Subdir nennt; eine Datei wird einmal veröffentlicht und ändert sich nie.</target>
+      </segment>
+    </unit>
+    <unit id="conda.upload.close">
+      <notes>
+        <note category="location">src/app/features/repositories/content/conda-upload-dialog.ts:141,142</note>
+      </notes>
+      <segment>
+        <source>Close</source>
+        <target>Schließen</target>
+      </segment>
+    </unit>
+    <unit id="conda.upload.open">
+      <notes>
+        <note category="location">src/app/features/repositories/content/conda-upload-dialog.ts:143,146</note>
+      </notes>
+      <segment>
+        <source>Open version</source>
+        <target>Version öffnen</target>
+      </segment>
+    </unit>
+    <unit id="conda.upload.cancel">
+      <notes>
+        <note category="location">src/app/features/repositories/content/conda-upload-dialog.ts:147,149</note>
+      </notes>
+      <segment>
+        <source>Cancel upload</source>
+        <target>Upload abbrechen</target>
+      </segment>
+    </unit>
+    <unit id="conda.upload.cancel-dialog">
+      <notes>
+        <note category="location">src/app/features/repositories/content/conda-upload-dialog.ts:149,152</note>
+      </notes>
+      <segment>
+        <source>Cancel</source>
+        <target>Abbrechen</target>
+      </segment>
+    </unit>
+    <unit id="conda.upload.start">
+      <notes>
+        <note category="location">src/app/features/repositories/content/conda-upload-dialog.ts:159,161</note>
+      </notes>
+      <segment>
+        <source> Upload </source>
+        <target>Hochladen</target>
+      </segment>
+    </unit>
+    <unit id="conda.upload.progress">
+      <notes>
+        <note category="location">src/app/features/repositories/content/conda-upload-dialog.ts:246</note>
+      </notes>
+      <segment>
+        <source>Upload progress</source>
+        <target>Fortschritt des Uploads</target>
+      </segment>
+    </unit>
+    <unit id="conda.upload.announce.completed">
+      <notes>
+        <note category="location">src/app/features/repositories/content/conda-upload-dialog.ts:313</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="package" disp="r.name"/> <ph id="1" equiv="version" disp="r.version"/> is stored.</source>
+        <target><ph id="0" equiv="package" disp="r.name"/> <ph id="1" equiv="version" disp="r.version"/> ist gespeichert.</target>
+      </segment>
+    </unit>
+    <unit id="conda.upload.announce.refused">
+      <notes>
+        <note category="location">src/app/features/repositories/content/conda-upload-dialog.ts:321</note>
       </notes>
       <segment>
         <source>The upload was refused.</source>
@@ -43586,7 +44018,7 @@
     </unit>
     <unit id="repo.content.sentence.remote">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:261</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:267</note>
       </notes>
       <segment>
         <source>A cache of another registry. It lists what clients have fetched through it.</source>
@@ -43595,7 +44027,7 @@
     </unit>
     <unit id="repo.content.sentence.virtual">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:263</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:269</note>
       </notes>
       <segment>
         <source>Combines other repositories behind one address. It lists what they resolve to.</source>
@@ -43604,7 +44036,7 @@
     </unit>
     <unit id="repo.content.sentence.local2">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:265</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:271</note>
       </notes>
       <segment>
         <source>Holds what is published to it.</source>
@@ -43613,7 +44045,7 @@
     </unit>
     <unit id="repo.badge.bound-host.tip">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:344</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:350</note>
       </notes>
       <segment>
         <source>Bound host: clients read this repository at the root of this host, without its project and key in the address.</source>
@@ -43622,7 +44054,7 @@
     </unit>
     <unit id="repo.badge.no-host.tip">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:345</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:351</note>
       </notes>
       <segment>
         <source>Terraform and OpenTofu read a registry only at the root of a host. An operator binds a host to this repository in the installation&apos;s endpoints; publishing works without one.</source>
@@ -43631,7 +44063,7 @@
     </unit>
     <unit id="repo.content.files-address">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:448</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:454</note>
       </notes>
       <segment>
         <source>Address for downloads by path (curl, wget)</source>
@@ -43640,7 +44072,7 @@
     </unit>
     <unit id="repo.content.copy-files-address">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:449</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:455</note>
       </notes>
       <segment>
         <source>Copy address for downloads by path</source>
@@ -43649,7 +44081,7 @@
     </unit>
     <unit id="repo.content.more">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:462</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:468</note>
       </notes>
       <segment>
         <source>More actions</source>
@@ -43658,7 +44090,7 @@
     </unit>
     <unit id="repo.item.invalid-path">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:494</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:500</note>
       </notes>
       <segment>
         <source>The address of this page names no file or folder: its path is not one a repository can hold. Open the repository&apos;s files and choose one.</source>
@@ -43667,7 +44099,7 @@
     </unit>
     <unit id="repo.content.upload-collection">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:583</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:590</note>
       </notes>
       <segment>
         <source>Upload collection</source>
@@ -43676,7 +44108,7 @@
     </unit>
     <unit id="repo.content.upload-chart">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:585</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:592</note>
       </notes>
       <segment>
         <source>Upload chart</source>
@@ -43685,7 +44117,7 @@
     </unit>
     <unit id="repo.content.upload-module">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:587</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:594</note>
       </notes>
       <segment>
         <source>Upload module</source>
@@ -43694,7 +44126,7 @@
     </unit>
     <unit id="repo.content.upload-model-files">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:589</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:596</note>
       </notes>
       <segment>
         <source>Upload files</source>
@@ -43703,7 +44135,7 @@
     </unit>
     <unit id="repo.content.upload-gem">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:591</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:598</note>
       </notes>
       <segment>
         <source>Upload gem</source>
@@ -43712,7 +44144,7 @@
     </unit>
     <unit id="repo.content.upload-package">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:592</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:599</note>
       </notes>
       <segment>
         <source>Upload package</source>
@@ -43721,7 +44153,7 @@
     </unit>
     <unit id="repo.content.gem-push">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:611</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:618</note>
       </notes>
       <segment>
         <source>Push command</source>
@@ -43730,7 +44162,7 @@
     </unit>
     <unit id="repo.content.gem-push-copy">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:612</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:619</note>
       </notes>
       <segment>
         <source>Copy the push command</source>
@@ -43739,7 +44171,7 @@
     </unit>
     <unit id="repo.content.pub-publish-to">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:618</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:625</note>
       </notes>
       <segment>
         <source>Line for pubspec.yaml</source>
@@ -43748,7 +44180,7 @@
     </unit>
     <unit id="repo.content.pub-publish-to-copy">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:619</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:626</note>
       </notes>
       <segment>
         <source>Copy the line for pubspec.yaml</source>
@@ -43757,7 +44189,7 @@
     </unit>
     <unit id="repo.content.cargo-publish">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:620</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:627</note>
       </notes>
       <segment>
         <source>Publish command</source>
@@ -43766,7 +44198,7 @@
     </unit>
     <unit id="repo.content.cargo-publish-copy">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:621</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:628</note>
       </notes>
       <segment>
         <source>Copy the publish command</source>
@@ -43775,7 +44207,7 @@
     </unit>
     <unit id="files.file-actions">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:674</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:685</note>
       </notes>
       <segment>
         <source>More actions for this file</source>
@@ -43784,7 +44216,7 @@
     </unit>
     <unit id="files.copy.pending">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:690</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:701</note>
       </notes>
       <segment>
         <source>The operation goes on in the background.</source>
@@ -43793,7 +44225,7 @@
     </unit>
     <unit id="files.moved">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:692</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:703</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="path" disp="path"/> moved to <ph id="1" equiv="target" disp="to"/>.</source>
@@ -43802,7 +44234,7 @@
     </unit>
     <unit id="files.copied">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:695</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:706</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="path" disp="path"/> copied to <ph id="1" equiv="target" disp="to"/>.</source>
@@ -43811,7 +44243,7 @@
     </unit>
     <unit id="files.delete.progress">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:705</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:716</note>
       </notes>
       <segment>
         <source>Deleting items</source>
@@ -43820,7 +44252,7 @@
     </unit>
     <unit id="files.delete.folder-many-count">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:818</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:829</note>
       </notes>
       <segment>
         <source>The folder holds more than <ph id="0" equiv="limit" disp="TYPE_TO_CONFIRM_ABOVE"/> items.</source>
@@ -43829,7 +44261,7 @@
     </unit>
     <unit id="files.delete.folder-one-count">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:820</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:831</note>
       </notes>
       <segment>
         <source>The folder holds 1 item.</source>
@@ -43838,7 +44270,7 @@
     </unit>
     <unit id="files.delete.folder-count">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:821</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:832</note>
       </notes>
       <segment>
         <source>The folder holds <ph id="0" equiv="count" disp="count"/> items.</source>
@@ -43847,7 +44279,7 @@
     </unit>
     <unit id="files.delete.mirror">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:838</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:849</note>
       </notes>
       <segment>
         <source>This repository mirrors its upstream: the mirror&apos;s next pass fetches again what it covers. To keep it out, narrow what the mirror covers.</source>
@@ -43856,7 +44288,7 @@
     </unit>
     <unit id="files.delete.title">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:843</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:854</note>
       </notes>
       <segment>
         <source>Delete <ph id="0" equiv="path" disp="path"/>?</source>
@@ -43865,7 +44297,7 @@
     </unit>
     <unit id="files.delete.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:845</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:856</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -43874,7 +44306,7 @@
     </unit>
     <unit id="files.delete.mirror-settings">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:848</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:859</note>
       </notes>
       <segment>
         <source>Change what the mirror covers</source>
@@ -43883,8 +44315,8 @@
     </unit>
     <unit id="files.deleted">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:856</note>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:866</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:867</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:877</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="path" disp="path"/> deleted.</source>
@@ -43893,7 +44325,7 @@
     </unit>
     <unit id="files.delete.failed">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:867</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:878</note>
       </notes>
       <segment>
         <source>The deletion failed. Some items may be gone.</source>

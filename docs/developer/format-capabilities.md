@@ -177,13 +177,13 @@ Version line: major and minor for the cleanup conditions over them. Dependency r
 
 | Format | Upload on its page | Upload token | Deploy through `/files/` | Checksum files | Matrix parameters |
 |---|---|---|---|---|---|
-| `apk` | – | yes | yes | – | – |
+| `apk` | yes | yes | yes | – | – |
 | `ansible` | yes | yes | – | – | – |
 | `cargo` | – | – | – | – | – |
 | `clamav` | – | – | – | – | – |
 | `composer` | yes | yes | yes | – | – |
 | `conan` | – | – | – | – | – |
-| `conda` | – | yes | yes | – | – |
+| `conda` | yes | yes | yes | – | – |
 | `pub` | yes | yes | yes | – | – |
 | `deb` | yes | yes | – | – | – |
 | `generic` | yes | – | its own protocol | yes | – |

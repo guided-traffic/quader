@@ -10,12 +10,12 @@ The classes are explained in [Repositories](../use/repositories.md). **Upload** 
 
 | Format | Classes | Upload on the page | Own settings |
 |---|---|---|---|
-| Alpine (apk) | local, remote, virtual | – | yes |
+| Alpine (apk) | local, remote, virtual | yes | yes |
 | Ansible Galaxy | local, remote, virtual | yes | yes |
 | Cargo | local, remote, virtual | – | – |
 | Composer | local, remote, virtual | yes | yes |
 | Conan | local, remote, virtual | – | – |
-| Conda | local, remote, virtual | – | – |
+| Conda | local, remote, virtual | yes | – |
 | Dart and Flutter (pub) | local, remote, virtual | yes | – |
 | Debian (APT) | local, remote, virtual | yes | yes |
 | Generic | local, remote, virtual | yes | yes |

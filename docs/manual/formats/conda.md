@@ -38,7 +38,8 @@ user = "quader:$QUADER_TOKEN"
 EOF
 ```
 
-None of the three clients uploads to a channel; a publish is a `PUT` of the `.conda` or `.tar.bz2` file. conda cannot read a repository of
+None of the three clients uploads to a channel; a publish is a `PUT` of the `.conda` or `.tar.bz2` file. **Upload package** on a local
+repository's page does the same: it asks for the file and its **Subdir** (`noarch`, `linux-64` …: the folder conda-build wrote it into). conda cannot read a repository of
 a project keyed `t`, which it takes for an anaconda.org credential; mamba and pixi can.
 
 ## Create a repository

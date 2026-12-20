@@ -53,6 +53,10 @@ apk add hello=1.0-r0
   `409 apk_package_exists`. The indexes `APKINDEX.tar.gz` and `Packages.adb` are built a moment later.
 - An upload to a virtual repository goes to its **Deployment target**.
 
+**Upload package** on a local repository's page takes the `.apk` without a client. It asks for **Directory**, what your hosts' line names
+after the repository's address (`v3.25/main`), and **Architecture**; both hold the directory you uploaded to last. A `noarch` package goes
+into each architecture's directory, one upload each.
+
 ## Create a repository
 
 **New Alpine (apk) repository** asks the class and the key. A local repository's key is generated with it. A remote offers

@@ -84,6 +84,8 @@ import { provideNuGetFakes } from './fakes-nuget';
 // >>> T17 deb
 import { provideDebFakes } from './fakes-deb';
 import { provideRpmFakes } from './fakes-rpm';
+import { provideApkFakes } from './fakes-apk';
+import { provideCondaFakes } from './fakes-conda';
 import { provideIndexStateFakes } from './fakes-index-state';
 import { provideSigningKeysFakes } from './fakes-signing-keys';
 // <<< T17 deb
@@ -712,6 +714,8 @@ export function provideFakeApis(): Provider[] {
     // >>> RPM-11 rpm
     ...provideRpmFakes(),
     // <<< RPM-11 rpm
+    ...provideApkFakes(),
+    ...provideCondaFakes(),
     // >>> TF-5 terraform
     ...provideTerraformFakes(),
     ...provideOllamaFakes(),

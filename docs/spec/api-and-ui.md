@@ -45745,6 +45745,31 @@ alone (R-CONAN-015). A row said "Recipe revision" twice for two revisions of one
 **Choice:** (a). An operation whose files span several revisions has no `revisedAt` and keeps the plain words. **Applied in the spec:**
 R-UI-014.
 
+### Q-UI-2450 · The upload of an apk and a Conda package asks only for the directories of its path
+
+Status: **Decided by the development agent on 2026-12-20** (package UI-SMALL) — selected from the options below; it stands until the
+owner objects. Built: [apk-upload-dialog.ts](../../web/src/app/features/repositories/content/apk-upload-dialog.ts),
+[conda-upload-dialog.ts](../../web/src/app/features/repositories/content/conda-upload-dialog.ts), [apk-api.ts](../../web/src/app/api/apk-api.ts),
+[conda-api.ts](../../web/src/app/api/conda-api.ts), `UPLOAD_FORMATS` of
+[repository-content.ts](../../web/src/app/features/repositories/content/repository-content.ts). Tests: the web unit specs of both dialogs
+and `repository-content.spec.ts`; renders `repository-apk-upload`, `repository-conda-upload`.
+
+Context: both formats declared `ScreenPublisher` since their first package, but their pages had no **Upload** button. Their deploy through
+`/files/` takes the package at `<directories>/<architecture>/<name>-<version>.apk` ([formats/alpine.md](formats/alpine.md) R-APK-013) and at
+`<subdir>/<name>-<version>-<build>.conda` ([formats/conda.md](formats/conda.md) R-CONDA-008). The file's own name is the rest of the path;
+the browser cannot read a v3 apk package or a `.conda` (zstd) or `.tar.bz2` to learn the architecture or the subdir.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The dialog asks what the path needs beside the file: apk the directory (`v3.25/main`) and the architecture, Conda the subdir; both offered, the directory published last in the fields (chosen)** | One upload, one transfer; the words are the ones the setup and the version page use; the server's refusals stay the checks | Two fields for apk, one for Conda |
+| (b) Send to a guess (`noarch`) and follow the server's answer once | No field for Conda | Every platform package travels twice; the server's refusal names no path today |
+| (c) Read the package in the browser | No question for a v2 apk | No reader of zstd, bzip2 or ADB in the browser; a second reader of the formats |
+
+**Choice:** (a). The dialog says before sending what the server would refuse: a directory or an architecture outside the layout, a file
+name that is not the format's, and for apk the architecture `noarch`, which the server takes but no host reads (apk reads the directory of
+its own architecture). **Applied in the spec:** [formats/alpine.md](formats/alpine.md) R-APK-022, [formats/conda.md](formats/conda.md)
+R-CONDA-022.
+
 ### Q-UI-2460 · A failed download's stages and a connection test's share one display
 
 Status: **Decided by the development agent on 2026-12-20** (plan DL-WHY) — selected from the options below; it stands until the owner

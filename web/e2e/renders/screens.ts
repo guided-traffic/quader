@@ -143,8 +143,8 @@ import { gemFile, rubygemsGem, rubygemsRails, rubygemsRepos, rubygemsTeamGem, ru
 import { composerAbandoned, composerPackage, composerRepos, composerUploadArchive } from './composer';
 import { conanBinaryDetails, conanCachedPackage, conanDeprecated, conanLocalPackage, conanNativeRepos, conanRecipe, conanRepos, conanTrash, conanUnchecked } from './conan';
 import { pubArchive, pubDiscontinued, pubLongName, pubPackage, pubPath, pubRepos, pubUpload } from './pub';
-import { condaPackage, condaRepos, condaUnverified } from './conda';
-import { apkIndex, apkKeys, apkPackage, apkRemoteForm, apkRepos } from './apk';
+import { condaPackage, condaRepos, condaUnverified, condaUpload, condaUploadBytes } from './conda';
+import { apkIndex, apkKeys, apkPackage, apkRemoteForm, apkRepos, apkUpload, apkUploadBytes } from './apk';
 import {
   capacityConnections,
   capacityGuard,
@@ -979,6 +979,88 @@ async function* pubLicense(page: Page): AsyncGenerator<string> {
   await page.locator('main quader-disclosure button', { hasText: 'LICENSE' }).click();
   await expect(page.locator('main quader-kept-text')).toBeVisible();
   yield 'license';
+}
+
+/**
+ * Upload package on a local apk repository (formats/alpine.md R-APK-013, R-APK-022): the page with the act in the toolbar of its packages,
+ * the dialog as it opens with the directory published last in its fields, the next release of acme-agent chosen, the refusal of a
+ * package built for another architecture, and the result (the walk answers the upload token and the deploy, so the seed's repository
+ * stays as it is).
+ */
+async function* apkUploadWalk(page: Page): AsyncGenerator<string> {
+  const act = page.locator('quader-repository-items .files-actions > button');
+  await expect(act).toBeVisible();
+  yield '';
+  await act.click();
+  const dialog = page.locator('quader-apk-upload-dialog');
+  await expect(dialog.locator('#apk-upload-arch')).not.toHaveValue('');
+  yield 'open';
+  const file = `${apkUpload.name}-${apkUpload.version}.apk`;
+  await dialog.locator('#apk-upload-directory').fill(apkUpload.directory);
+  await dialog.locator('#apk-upload-arch').fill(apkUpload.arch);
+  await dialog.locator('input[type=file]').setInputFiles({ name: file, mimeType: 'application/vnd.apk', buffer: apkUploadBytes() });
+  yield 'upload';
+  const tokenEnds = await answerUploadToken(page, `/files/${otherProject}/${apkRepos.local}/`);
+  const deploy = `**/files/${otherProject}/${apkRepos.local}/**`;
+  const path = `${apkUpload.directory}/${apkUpload.arch}/${file}`;
+  const detail = `The package is built for aarch64; it goes into a directory aarch64, not into ${apkUpload.arch}.`;
+  await page.route(deploy, (r) =>
+    r.request().method() === 'PUT'
+      ? problem(r, { type: '/api/v1/problems/apk_arch_mismatch', title: 'Unprocessable Content', status: 422, code: 'apk_arch_mismatch', detail }, {})
+      : r.fallback(),
+  );
+  await dialog.locator('.dialog-actions .btn-confirm').click();
+  await expect(dialog.locator('quader-error-notice')).toBeVisible();
+  yield 'refused';
+  await page.unroute(deploy);
+  await page.route(deploy, (r) =>
+    r.request().method() === 'PUT'
+      ? answer<'Item'>(r, uploadedItem(new URL(`/api/v1/projects/${otherProject}/repositories/${apkRepos.local}/content/${path}`, r.request().url())), {
+          status: 201,
+        })
+      : r.fallback(),
+  );
+  await dialog.locator('.dialog-actions .btn-confirm').click();
+  await expect(dialog.locator('[data-testid="apk-upload-outcome"]')).toBeVisible();
+  yield 'completed';
+  await page.unroute(deploy);
+  await tokenEnds();
+  await page.keyboard.press('Escape');
+}
+
+/**
+ * Upload package on a local Conda repository (formats/conda.md R-CONDA-008, R-CONDA-022): the page with the act in the toolbar of its
+ * packages, the dialog as it opens, a new build of acme-proj chosen with its subdir typed, and the result (the walk answers the upload
+ * token and the deploy, so the seed's repository stays as it is).
+ */
+async function* condaUploadWalk(page: Page): AsyncGenerator<string> {
+  const act = page.locator('quader-repository-items .files-actions > button');
+  await expect(act).toBeVisible();
+  yield '';
+  await act.click();
+  const dialog = page.locator('quader-conda-upload-dialog');
+  await expect(dialog.locator('#conda-upload-subdir')).toBeVisible();
+  yield 'open';
+  const file = `${condaUpload.name}-${condaUpload.version}-${condaUpload.build}.conda`;
+  await dialog.locator('input[type=file]').setInputFiles({ name: file, mimeType: 'application/octet-stream', buffer: condaUploadBytes() });
+  await dialog.locator('#conda-upload-subdir').fill(condaUpload.subdir);
+  yield 'upload';
+  const tokenEnds = await answerUploadToken(page, `/files/${otherProject}/${condaRepos.local}/`);
+  const deploy = `**/files/${otherProject}/${condaRepos.local}/**`;
+  const path = `${condaUpload.subdir}/${file}`;
+  await page.route(deploy, (r) =>
+    r.request().method() === 'PUT'
+      ? answer<'Item'>(r, uploadedItem(new URL(`/api/v1/projects/${otherProject}/repositories/${condaRepos.local}/content/${path}`, r.request().url())), {
+          status: 201,
+        })
+      : r.fallback(),
+  );
+  await dialog.locator('.dialog-actions .btn-confirm').click();
+  await expect(dialog.locator('[data-testid="conda-upload-outcome"]')).toBeVisible();
+  yield 'completed';
+  await page.unroute(deploy);
+  await tokenEnds();
+  await page.keyboard.press('Escape');
 }
 
 /**
@@ -3457,6 +3539,9 @@ const rpmScreens: Screen[] = [
   { id: 'setup-rpm-remote', path: `${rpmBase}/repositories/${rpmRepos.remote}/setup`, kinds: ['power'] },
   { id: 'setup-rpm-virtual', path: `${rpmBase}/repositories/${rpmRepos.virtual}/setup?client=zypper`, kinds: ['power'] },
   { id: 'repository-rpm', path: `${rpmBase}/repositories/${rpmRepos.local}`, kinds: ['plain'] },
+  // Upload package of a local apk and a local Conda repository (formats/alpine.md R-APK-022, formats/conda.md R-CONDA-022).
+  { id: 'repository-apk-upload', path: `/ui/projects/${otherProject}/repositories/${apkRepos.local}`, kinds: ['power'], walk: apkUploadWalk, de: true },
+  { id: 'repository-conda-upload', path: `/ui/projects/${otherProject}/repositories/${condaRepos.local}`, kinds: ['power'], walk: condaUploadWalk, de: true },
   { id: 'repository-rpm-upload', path: `${rpmBase}/repositories/${rpmRepos.local}`, kinds: ['power'], walk: rpmUpload, de: true },
   { id: 'repository-settings-rpm', path: `${rpmBase}/repositories/${rpmRepos.local}/settings`, kinds: ['admin'], walk: allSections, de: true },
   {

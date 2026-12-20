@@ -170,6 +170,17 @@ function condaFile(s: CondaSpec): Buffer {
   );
 }
 
+/**
+ * The file Upload package chooses (formats/conda.md R-CONDA-022): a new build of acme-proj for linux-aarch64, which the seed never
+ * publishes; the walk answers the deploy, so the repository stays as it is.
+ */
+export const condaUpload = { name: 'acme-proj', version: '9.5.1', build: 'h1234567_0', subdir: 'linux-aarch64' } as const;
+
+/** The bytes of the file Upload package chooses. */
+export function condaUploadBytes(): Buffer {
+  return condaFile({ ...SPECS[0]!, ...condaUpload });
+}
+
 /** Publishes the files with curl's PUT to their subdirs; a second run's same bytes answer 200. */
 export async function seedConda(
   ctx: APIRequestContext,

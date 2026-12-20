@@ -738,6 +738,27 @@ describe('Repository content page', () => {
     expect((await pub('remote')).root.querySelector('[data-testid="pub-publish"]')).toBeNull();
   });
 
+  it('R-APK-022 R-CONDA-022 an apk and a Conda repository offer Upload package to who may deploy, local or virtual, and open their dialog', async () => {
+    const repo = (format: 'apk' | 'conda', cls: RepoDoc['class'], deploy = true) =>
+      open({ key: `${format}-${cls}`, project: 'web', class: cls, format }, ({ catalog, session }) => {
+        catalog.formatsResult = [GENERIC_FORMAT, PACKAGE_FORMAT, { ...PACKAGE_FORMAT, name: format, displayName: format }];
+        session.allow = (c) => deploy || c.action !== 'deploy';
+      });
+    const act = (root: HTMLElement) => [...root.querySelectorAll<HTMLButtonElement>('quader-repository-items .files-actions > button')];
+    for (const format of ['apk', 'conda'] as const) {
+      for (const cls of ['local', 'virtual'] as const) {
+        expect(act((await repo(format, cls)).root).map((b) => text(b)), `${format} ${cls}`).toEqual(['upload Upload package']);
+      }
+      const r = await repo(format, 'local');
+      act(r.root)[0]!.click();
+      await settle(r.fixture);
+      expect(text(document.querySelector(`quader-${format}-upload-dialog .target`)!)).toBe(`web/${format}-local`);
+      // A reader and a remote repository have none.
+      expect(act((await repo(format, 'local', false)).root)).toEqual([]);
+      expect(act((await repo(format, 'remote')).root)).toEqual([]);
+    }
+  });
+
   it('R-UI-052 R-UI-144 an empty repository says how it is filled and offers the upload to who may upload; a disabled one offers nothing', async () => {
     const empty = async (disabled: boolean, deploy = true) => {
       const r = await renderScreen(RepositoryContent, {
