@@ -32,23 +32,37 @@ flowchart TD
 | Where | What you do |
 |---|---|
 | The browser | Find packages and files, read their details and vulnerabilities, copy install commands, create tokens. You sign in through your organization's identity provider |
-| Your tools | npm, dotnet, docker, apt, ansible-galaxy or curl install, publish, download and upload through the repository's address, signed in with a token, never your password |
+| Your tools | Your package manager or curl installs, publishes, downloads and uploads through the repository's address, signed in with a token, never your password |
 
 **Set up client** on a repository's page shows the address and the client's configuration for your installation.
 
 ## Formats
 
-| Format | Clients | Page |
-|---|---|---|
-| npm | npm, pnpm, Yarn | [Connecting a package client](../formats/client-setup.md) |
-| NuGet | .NET CLI, NuGet CLI, Visual Studio, PowerShell, Chocolatey | [Connecting a package client](../formats/client-setup.md) |
-| OCI | Docker, Podman, Kubernetes | [Container images](../formats/container-images.md) |
-| Debian | APT | [Debian packages](../formats/apt-packages.md) |
-| Ansible | ansible-galaxy | [Ansible collections and roles](../formats/ansible-collections.md) |
-| Generic | curl, wget, the browser | [Files](../formats/files.md) |
+| Format | Clients |
+|---|---|
+| [npm](../formats/npm.md) | npm, pnpm, Yarn |
+| [NuGet](../formats/nuget.md) | .NET CLI, nuget.exe, Visual Studio, PowerShell, Chocolatey |
+| [Container images (OCI)](../formats/container-images.md) | Docker, Podman, Kubernetes |
+| [Debian](../formats/apt-packages.md) | APT |
+| [Ansible](../formats/ansible-collections.md) | ansible-galaxy |
+| [Terraform](../formats/terraform.md) | Terraform, OpenTofu |
+| [Hugging Face](../formats/hugging-face.md) | hf, datasets, llama.cpp |
+| [Ollama](../formats/ollama.md) | Ollama |
+| [PyPI](../formats/pypi.md) | pip, uv, Poetry, Twine |
+| [Helm](../formats/helm-charts.md) | Helm |
+| [Go](../formats/go-modules.md) | the go command |
+| [Maven](../formats/maven.md) | Maven, Gradle, sbt |
+| [Cargo](../formats/cargo.md) | Cargo |
+| [Composer](../formats/composer.md) | Composer |
+| [Alpine and OpenWrt](../formats/apk-packages.md) | apk |
+| [RPM](../formats/rpm.md) | dnf, yum, zypper |
+| [Conda](../formats/conda.md) | conda, mamba, micromamba, pixi |
+| [RubyGems](../formats/rubygems.md) | Bundler, gem |
+| [Dart and Flutter (pub)](../formats/pub.md) | dart pub, flutter pub |
+| [Generic files](../formats/files.md) | curl, wget, the browser |
 
-Every format but Generic has all three classes; a generic repository is local only. [Known limitations](../operate/limitations.md) lists
-what is not built yet.
+Every format has local, remote and virtual repositories, but pub, which has no virtual ones. [Known limitations](../operate/limitations.md)
+lists what is not built yet.
 
 ## Who sees what
 
