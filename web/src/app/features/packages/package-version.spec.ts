@@ -2317,7 +2317,7 @@ describe("An Ollama tag's page (formats/ollama.md R-OLL-018)", () => {
     const r = await openOllama('multi');
     expect(tabLabels(r)[0]).toBe('Models');
     const rows = [...r.root.querySelectorAll('[data-testid="ollama-children"] tbody tr')];
-    expect(rows.map((tr) => text(tr.querySelector('th span')!))).toEqual(['llamacpp, GGUF', 'mlx, SAFETENSORS']);
+    expect(rows.map((tr) => text(tr.querySelector('th span')!))).toEqual(['llamacpp, GGUF', 'MLX (safetensors)']);
     expect(rows[0]!.querySelector('quader-hash-details button')!.getAttribute('aria-label')).toBe('Checksums of llamacpp, GGUF');
     expect(text(r.root.querySelector('[data-testid="ollama-children"]')!)).not.toMatch(/[0-9a-f]{12}/);
     await expectAccessible(r.root);

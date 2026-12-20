@@ -18484,10 +18484,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CUR
 
-178 questions on [spec/remote-curation.md](spec/remote-curation.md).
+180 questions on [spec/remote-curation.md](spec/remote-curation.md).
 
 <details>
-<summary>Q-CUR: 178 questions</summary>
+<summary>Q-CUR: 180 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18663,6 +18663,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-302](spec/remote-curation.md#q-cur-302--a-url-of-no-preset-names-its-top-as-a-root) | A URL of no preset names its top as a root | Decided by the development agent on 2026-12-19 | (a) RPM: the URL's top, `.`, is the one level named; its read fails with the upstream's `404` where the top holds no `repodata/`, and says so; a root a client reads through the remote is listed then. apk: Alpine's directories | [ADR-760](#adr-760--a-miss-names-the-next-level-whose-index-is-not-read-rpm-and-apk-list-their-levels-and-the-format-contract-rises-to-28) |
 | [Q-CUR-303](spec/remote-curation.md#q-cur-303--a-sync-is-edited-in-the-dialog-that-set-it-up) | A sync is edited in the dialog that set it up | Decided by the owner on 2026-12-20 | (a) The dialog that sets a sync up, filled with its values, with its preview | — |
 | [Q-CUR-304](spec/remote-curation.md#q-cur-304--a-new-download-leaves-pre-releases-out-unless-the-person-takes-them-in) | A new download leaves pre-releases out unless the person takes them in | Decided by the owner on 2026-12-20 | (a) `includePrereleases` is `false` for a request without it, made by the server for the dialog, the API and every other caller alike; the format's view adapter says what a pre-release is; the preview counts what is left out | — |
+| [Q-CUR-305](spec/remote-curation.md#q-cur-305--a-versions-size-is-a-column-and-its-download-a-button-at-the-rows-end) | A version's size is a column, and its download a button at the row's end | Decided by the owner on 2026-12-20 | (a). | — |
+| [Q-CUR-306](spec/remote-curation.md#q-cur-306--a-failed-download-shows-in-its-versions-row-for-a-day) | A failed download shows in its version's row for a day | Decided by the development agent on 2026-12-20 | (a). | — |
 | [Q-CUR-311](spec/remote-curation.md#q-cur-311--an-unspecific-code-is-classified-by-the-exchange-the-attempt-saw-and-a-bound-by-a-mark-it-carries) | An unspecific code is classified by the exchange the attempt saw, and a bound by a mark it carries | Decided by the development agent on 2026-12-20 | (a). | [ADR-845](#adr-845--a-failure-of-a-download-says-whose-it-is-keeps-what-its-attempt-saw-and-is-retried-only-where-another-attempt-can-end-otherwise) |
 | [Q-CUR-312](spec/remote-curation.md#q-cur-312--an-attempt-is-retried-only-where-another-can-end-otherwise) | An attempt is retried only where another can end otherwise | Decided by the development agent on 2026-12-20 | (a). | — |
 | [Q-CUR-313](spec/remote-curation.md#q-cur-313--what-an-attempt-saw-is-kept-in-the-rows-failure-bounded-and-goes-with-the-row) | What an attempt saw is kept in the row's failure, bounded, and goes with the row | Decided by the development agent on 2026-12-20 | (a). | — |
@@ -22128,10 +22130,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1194 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1196 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1194 questions</summary>
+<summary>Q-UI: 1196 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23324,6 +23326,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2421](spec/api-and-ui.md#q-ui-2421--the-mode-is-the-scheme-the-colours-are-the-theme) | The mode is the scheme, the colours are the theme | Decided by the development agent on 2026-12-20 | (a). | — |
 | [Q-UI-2424](spec/api-and-ui.md#q-ui-2424--a-mark-and-its-act-say-the-word-of-the-formats-own-client) | A mark and its act say the word of the format's own client | Decided by the development agent on 2026-12-20 | (a). | — |
 | [Q-UI-2425](spec/api-and-ui.md#q-ui-2425--a-version-of-a-virtual-repository-says-where-it-is-retracted) | A version of a virtual repository says where it is retracted | Decided by the development agent on 2026-12-20 | (a). | — |
+| [Q-UI-2426](spec/api-and-ui.md#q-ui-2426--the-download-into-the-cache-is-a-framed-icon-button-at-the-rows-end) | The download into the cache is a framed icon button at the row's end | Decided by the owner on 2026-12-20 | (a). | — |
+| [Q-UI-2427](spec/api-and-ui.md#q-ui-2427--a-models-formats-are-badges-of-its-tag-what-every-tag-shares-is-said-once) | A model's formats are badges of its tag, what every tag shares is said once | Decided by the development agent on 2026-12-20 | (a). | — |
 | [Q-UI-2429](spec/api-and-ui.md#q-ui-2429--a-search-cut-by-an-upstream-that-counts-no-hits-says-how-far-it-reaches) | A search cut by an upstream that counts no hits says how far it reaches | Decided by the development agent on 2026-12-20 | (a). | — |
 | [Q-UI-2430](spec/api-and-ui.md#q-ui-2430--the-manual-says-what-works-with-which-format-generated-from-the-formats-code) | The manual says what works with which format, generated from the format's code | Decided by the development agent on 2026-12-20 | (a) One page of the reference, generated with the developer page from the same facts, in the reader's words, a row per format a person can create; a mechanism's page links its section | — |
 | [Q-UI-2432](spec/api-and-ui.md#q-ui-2432--a-deleted-conan-revision-is-named-by-its-time) | A deleted Conan revision is named by its time | Decided by the development agent on 2026-12-20 | (a). | — |

@@ -80,7 +80,7 @@ func TestR_OLL_018_AModelsPageReadsItsConfigAndTextLayers(t *testing.T) {
 		t.Errorf("kind = %v", md["kind"])
 	}
 	wantFacts := `[{"key":"parameters","value":"3.2B","plain":true},{"key":"quantization","value":"Q4_K_M","plain":true},` +
-		`{"key":"format","value":"gguf","plain":true},{"key":"architecture","value":"llama","plain":true},` +
+		`{"key":"format","value":"GGUF","plain":true},{"key":"architecture","value":"llama","plain":true},` +
 		`{"key":"capabilities","value":"completion, tools"},{"key":"contextSize","value":"131072"},` +
 		`{"key":"families","value":"llama, clip"},{"key":"requires","value":"0.6.2"}]`
 	if got := asJSON(t, md[memberModelFacts]); got != wantFacts {
@@ -125,7 +125,7 @@ func TestR_OLL_018_ALongTextLayerIsShownInPartAndAListByItsChildren(t *testing.T
 	if len(texts) != 1 || !texts[0].Truncated || len(texts[0].Text) != maxTextBytes || texts[0].Size != maxTextBytes+10 {
 		t.Fatalf("texts = %d entries, want the template cut at %d bytes of %d", len(texts), maxTextBytes, maxTextBytes+10)
 	}
-	if got := asJSON(t, d.Metadata[memberModelFacts]); got != `[{"key":"format","value":"gguf","plain":true}]` {
+	if got := asJSON(t, d.Metadata[memberModelFacts]); got != `[{"key":"format","value":"GGUF","plain":true}]` {
 		t.Errorf("modelFacts = %s, want the one fact the config names", got)
 	}
 

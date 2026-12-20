@@ -82,6 +82,12 @@
          the downloads at the upstream alone, which a hit of a search does not carry. Its keywords are the chips of the facts below
          (quader-upstream-docs, R-CUR-028), as on a stored version's page. -->
     <quader-upstream-popularity [downloads]="p.downloads" [signed]="inRow() ? undefined : p.signed" />
+    @if (modelFacts().shared; as facts) {
+      @if (facts.length > 0) {
+        <!-- What every tag of a model shares, said once (formats/ollama.md Q-OLL-73). -->
+        <p class="secondary" data-testid="upstream-model-facts">{{ facts.join(' · ') }}</p>
+      }
+    }
     <!-- The package's acts at the left and its switch at the right, apart (R-CUR-024, Q-CUR-201): a holder of manage downloads every
          version after a preview and turns the package level (every version that has no setting of its own, future ones included); a
          reader asks for the package (R-CUR-015). Opened in a row, the row's column State shows the badge already: the head says only the
@@ -184,6 +190,7 @@
     </div>
 
     <quader-data-table
+      class="upstream-versions"
       [caption]="p.displayName ?? p.name"
       [group]="commitsApart() && commitsOpen() ? 'upstream-versions' : null"
       [columns]="columns()"
@@ -214,6 +221,7 @@
         (expandedChange)="commitsOpen.set($event)"
       >
         <quader-data-table
+          class="upstream-versions"
           [caption]="commitTagsHeading"
           [group]="commitsOpen() ? 'upstream-versions' : null"
           [columns]="columns()"
@@ -241,15 +249,16 @@
 <!-- One version's row, of the table and of the commit tags under it. -->
 <ng-template #versionRow let-v>
   <tr>
-    <!-- The version with its published time and size under it; the switch, the badge and the rule that decided in the delivery's
-         cell; the cache's state with its one act, and the verdicts under it: the list keeps the form of a table at 1,024 px
-         (Q-CUR-157 as revised by Q-CUR-201). No action cell, no menu. -->
+    <!-- The version with its published time under it, its size in a column of its own; the switch, the badge and the rule that decided
+         in the delivery's cell; the cache's state with the verdicts under it; the download into the cache a button at the row's end
+         (Q-CUR-201 as revised by Q-CUR-305): the list keeps the form of a table at 1,024 px. No menu. -->
     <th scope="row">
       <!-- The version, its flags and the npm tags that name it, wrapping between them (Q-UI-1190, Q-UI-1191). -->
       <span class="version-line">
         @if (v.flags.includes('commit')) {
-          <!-- A tag that is a hash names nothing (R-UI-283, Q-OCI-356): "Commit tag", the hash behind the button after its size. -->
+          <!-- A tag that is a hash names nothing (R-UI-283, Q-OCI-356): "Commit tag", the hash behind the button beside it. -->
           <span class="version">{{ commitTag }}</span>
+          <quader-hash-details [hashes]="commitFacts(v)" [label]="commitTagsLabel()" />
         } @else {
           <span class="version" translate="no">{{ v.version }}</span>
         }
@@ -262,32 +271,32 @@
             <span class="badge">{{ flag(f) }}</span>
           }
         }
+        @for (f of formats(v); track f) {
+          <span class="badge" translate="no">{{ f }}</span>
+        }
         @if (tags().get(v.version); as named) {
           <quader-dist-tags [tags]="named" [package]="name()" />
         }
       </span>
-      <span class="secondary facts-line">
-        @if (v.published; as at) {
-          <quader-time-ago [at]="at" absolute="title" />&ngsp;·&ngsp;
+      @if (v.published || v.refused || v.flags.includes('cloud')) {
+        <span class="secondary facts-line">
+          @if (v.published; as at) {
+            <quader-time-ago [at]="at" absolute="title" />
+          }
+          @if (v.refused) {
+            <!-- A document Quader does not take (formats/ollama.md Q-OLL-72): nothing to download, the reader's reason under Technical details. -->
+            <span class="bad" i18n="@@upstream.version.refused">Quader does not accept this version</span>
+          } @else if (v.flags.includes('cloud')) {
+            <!-- A cloud model has nothing to download, so no size stands for it (formats/ollama.md Q-OLL-66, Q-UI-2387). -->
+            <ng-container i18n="@@upstream.size.cloud">Runs at the provider, nothing to download</ng-container>
+          }
+        </span>
+      }
+      @if (modelFacts().of(v); as facts) {
+        @if (facts.length > 0) {
+          <span class="secondary platforms-line">{{ facts.join(' · ') }}</span>
         }
-        @if (v.refused) {
-          <!-- A document Quader does not take (formats/ollama.md Q-OLL-72): nothing to download, the reader's reason under Technical details. -->
-          <span class="bad" i18n="@@upstream.version.refused">Quader does not accept this version</span>
-        } @else if (v.flags.includes('cloud')) {
-          <!-- A cloud model has nothing to download, so no size stands for it (formats/ollama.md Q-OLL-66, Q-UI-2387). -->
-          <ng-container i18n="@@upstream.size.cloud">Runs at the provider, nothing to download</ng-container>
-        } @else if (v.size !== null && v.size > 0) {
-          {{ size(v.size) }}
-        } @else if (v.unpackedSize !== null && v.unpackedSize > 0) {
-          <!-- npm's registry tells the unpacked size, not the tarball's (R-NPM-049): said as what it is (R-UI-221). -->
-          <ng-container i18n="@@upstream.size.unpacked">{{ size(v.unpackedSize) }} unpacked</ng-container>
-        } @else {
-          <ng-container i18n="@@upstream.size.not-told-line">Size not told</ng-container>
-        }
-        @if (v.flags.includes('commit')) {
-          <quader-hash-details [hashes]="commitFacts(v)" [label]="commitTagsLabel()" />
-        }
-      </span>
+      }
       @if (v.refused) {
         <quader-technical-details [text]="v.refused" />
       }
@@ -295,6 +304,20 @@
         <span class="secondary platforms-line" translate="no">{{ v.platforms.join(', ') }}</span>
       }
     </th>
+    <td class="num size-cell">
+      @if (v.flags.includes('cloud') || v.refused) {
+        <quader-no-value />
+      } @else if (sizeCell(v); as s) {
+        <span [quaderTooltip]="s.tip ?? ''">
+          {{ s.text }}
+          @if (s.under) {
+            <span class="secondary under-size">{{ s.under }}</span>
+          }
+        </span>
+      } @else {
+        <span class="muted" [quaderTooltip]="sizeNotTold"><span aria-hidden="true">–</span><span class="visually-hidden">{{ sizeNotTold }}</span></span>
+      }
+    </td>
     <td class="delivery-cell">
       @let vb = badge(v.delivery, !!v.request);
       <span class="state-line">
@@ -318,8 +341,8 @@
         </span>
       }
     </td>
-    <!-- The cache with its one act on the state's line, and under it the verdicts: a stored version's page, or the vulnerability
-         verdict of one that is not stored. -->
+    <!-- The cache's state, with Discard beside what is stored for examination; under it the verdicts: a stored version's page, why a
+         download failed, or the vulnerability verdict of a version that is not stored. -->
     <td class="cache-cell">
       <span class="state-line">
         @if (v.queued; as q) {
@@ -328,19 +351,24 @@
           <span class="badge"><span class="material-icons" aria-hidden="true">science</span><ng-container i18n="@@upstream.cache.for-examination">Stored for examination</ng-container></span>
         } @else if (v.stored === 'whole') {
           <span class="badge"><span class="material-icons" aria-hidden="true">inventory_2</span><ng-container i18n="@@upstream.cache.stored">Stored</ng-container></span>
+        } @else if (v.failed) {
+          <span class="bad"><span class="material-icons" aria-hidden="true">error</span>{{ queuedText('failed') }}</span>
         } @else {
           <span class="muted" i18n="@@upstream.cache.not-stored">Not stored</span>
         }
-        @if (cacheAct(v); as act) {
-          <button class="btn btn-tertiary on-line" type="button" [disabled]="busyVersion(v)" (click)="runCache(act, v)">
-            {{ cacheActText(act) }}<span class="visually-hidden" translate="no">&ngsp;{{ name() }} {{ versionWords(v) }}</span>
+        @if (cacheAct(v) === 'discard') {
+          <button class="btn btn-tertiary on-line" type="button" [disabled]="busyVersion(v)" (click)="runCache('discard', v)">
+            {{ cacheActText('discard') }}<span class="visually-hidden" translate="no">&ngsp;{{ name() }} {{ versionWords(v) }}</span>
           </button>
         }
       </span>
       @if (v.stored === 'whole') {
         <div class="verdict-line"><a [routerLink]="versionLink(v.version)" i18n="@@upstream.verdicts.open">Open the version</a></div>
+      } @else if (v.failed; as f) {
+        <!-- Why, in the queue's words, leading to the package's downloads, which hold the whole failure (Q-CUR-306). -->
+        <div class="verdict-line"><a class="why" [routerLink]="downloadsLink()" [queryParams]="{ name: name() }">{{ failureClass(f.class) }}</a></div>
       } @else if (verdictOf(v); as verdict) {
-        <div class="verdict-line"><span [class.bad]="blockedVerdict(v)">{{ verdict }}</span></div>
+        <div class="verdict-line"><span [class]="blockedVerdict(v) ? 'bad' : 'secondary'">{{ verdict }}</span></div>
       }
     </td>
     <!-- A stored version's malware scan in one word, its details on demand (R-UI-255); a version not stored has none. -->
@@ -350,6 +378,22 @@
           <quader-malware-mark [malware]="m" kind="version" [image]="actions.format() === 'oci'" />
         } @else {
           <quader-no-value />
+        }
+      </td>
+    }
+    @if (mayDownload()) {
+      <!-- The download into the cache at the row's end (Q-CUR-305), where there is something to download and nothing waits or runs. -->
+      <td class="actions">
+        @if (downloadAct(v); as act) {
+          <button
+            class="btn btn-default btn-icon on-line"
+            type="button"
+            [disabled]="busyVersion(v)"
+            [quaderBusy]="busyVersion(v)"
+            [quaderTooltip]="cacheActText(act)"
+            [attr.aria-label]="cacheActText(act) + ' ' + name() + ' ' + versionWords(v)"
+            (click)="runCache(act, v)"
+          ><span class="material-icons" aria-hidden="true">download</span></button>
         }
       </td>
     }

@@ -30431,6 +30431,16 @@ type UpstreamDownloadWaiting struct {
 	Waiting int64 `json:"waiting"`
 }
 
+// UpstreamFailed A failed download of a version in the words a screen says it with; the whole failure is the row's (R-CUR-011).
+type UpstreamFailed struct {
+	At time.Time `json:"at"`
+
+	// Class The class of a failure (remote-curation.md R-CUR-011, Q-CUR-20).
+	Class RemoteDownloadFailureClass `json:"class"`
+	Code  string                     `json:"code"`
+	Id    openapi_types.UUID         `json:"id"`
+}
+
 // UpstreamGone The upstream of a remote repository no longer offers a version the repository holds (repositories-and-proxy.md R-REPO-079,
 // Q-REPO-620). Quader learns it only from what the remote fetches anyway - a revalidated document that no longer names the version,
 // the upstream's 404 or 410 for the document of the version or its package - and never asks the upstream for it; the mark clears
@@ -31137,6 +31147,10 @@ type UpstreamVersion struct {
 	// Delivery The decision of R-CUR-001 and what made it.
 	Delivery DeliveryDecision `json:"delivery"`
 	Digest   *string          `json:"digest"`
+
+	// Failed The newest download of a version that is not stored, where it failed within the last day and none waits or runs; absent
+	// otherwise (Q-CUR-306).
+	Failed *UpstreamFailed `json:"failed,omitempty"`
 
 	// Flags deprecated, yanked, unlisted, prerelease, vulnerable, cloud (an Ollama model that runs at its provider and has nothing to
 	// download); an image's attachments the upstream holds beside the tag, by the tag named by its digest: signature (cosign's

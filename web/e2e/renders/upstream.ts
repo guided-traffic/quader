@@ -769,8 +769,29 @@ function llamaTags(): Schema<'UpstreamVersion'>[] {
 }
 
 /**
+ * muse-glimmer-1.5's tags (Q-OLL-73, Q-OLL-74, Q-CUR-305, Q-CUR-306): a list with a GGUF and an MLX model, stored or only looked up, the
+ * page's rounded sizes, a tag that says nothing of its format, a download that runs and one that failed, a cloud tag.
+ */
+function museTags(): Schema<'UpstreamVersion'>[] {
+  const [gguf, mlx] = [18_556_700_761, 19_542_400_873];
+  const facts = { contextWindow: '128K', inputs: ['text', 'image'] };
+  const both = { size: gguf + mlx, builds: [{ format: 'gguf', size: gguf }, { format: 'mlx', size: mlx }] };
+  return [
+    ollamaTag('latest', { ...facts, ...both, stored: 'whole', digest: `sha256:${'5b1e0c42'.repeat(8)}` }),
+    ollamaTag('30b', { ...facts, ...both }),
+    ollamaTag('30b-q4_k_m', { ...facts, size: gguf, builds: [{ format: 'gguf', size: gguf }] }),
+    ollamaTag('30b-nvfp4', { ...facts, size: mlx, builds: [{ format: 'mlx', size: mlx }], queued: { id: 'q-1', state: 'running', origin: 'person', attempts: 1, maxAttempts: 5, nextAttemptAt: null } }),
+    ollamaTag('30b-mlx-bf16', { ...facts, sizeApprox: 63_000_000_000, builds: [{ format: 'mlx' }], failed: { id: 'f-1', class: 'upstream_rate_limited', code: 'upstream_rate_limited', at: at(-8) } }),
+    ollamaTag('30b-q8_0', { ...facts, sizeApprox: 32_000_000_000 }),
+    ollamaTag('30b-thinking', { ...facts }),
+    ollamaTag('cloud', { ...facts, flags: ['cloud'] }),
+  ];
+}
+
+/**
  * An Ollama remote of registry.ollama.ai: the lookup of a cloud model, glm-5.4, whose one tag ollama.com lists runs at ollama.com and has
- * nothing to download; then llama3.2, whose tags the page lists, latest with its size and the others without one.
+ * nothing to download; then llama3.2, whose tags the page lists, latest with its size and the others without one; then a model with
+ * GGUF and MLX builds in every state of the list.
  */
 export async function* upstreamOllamaLookupWalk(p: Page): AsyncGenerator<string> {
   await p.unrouteAll({ behavior: 'ignoreErrors' });
@@ -778,10 +799,12 @@ export async function* upstreamOllamaLookupWalk(p: Page): AsyncGenerator<string>
   await p.route(requestsUrl, (r) => answer<'DeliveryRequestPage'>(r, { items: [], nextCursor: null }));
   await p.route(verdictsUrl, (r) => answer<'UpstreamVulnerabilities'>(r, { notCovered: true, versions: [] }));
   await p.route(packageUrl, (r) => {
-    const llama = (new URL(r.request().url()).searchParams.get('name') ?? '').endsWith('llama3.2');
-    const versions = llama ? llamaTags() : [ollamaTag('cloud', { flags: ['cloud'], digest: `sha256:${'8699a086'.repeat(8)}` })];
+    const name = new URL(r.request().url()).searchParams.get('name') ?? '';
+    const llama = name.endsWith('llama3.2');
+    const muse = name.endsWith('muse-glimmer-1.5');
+    const versions = muse ? museTags() : llama ? llamaTags() : [ollamaTag('cloud', { flags: ['cloud'], digest: `sha256:${'8699a086'.repeat(8)}` })];
     return answer<'UpstreamPackage'>(r, {
-      askedVersion: null, partial: false, commitTags: 0, displayName: null, name: llama ? 'library/llama3.2' : 'library/glm-5.4', description: '', tags: {}, delivery: allExceptBlocked, stored: llama ? 'partial' : 'none',
+      askedVersion: null, partial: false, commitTags: 0, displayName: null, name: muse ? 'library/muse-glimmer-1.5' : llama ? 'library/llama3.2' : 'library/glm-5.4', description: '', tags: {}, delivery: allExceptBlocked, stored: llama || muse ? 'partial' : 'none',
       request: null, versions, total: versions.length, nextCursor: null, done: true, note: null,
     });
   });
@@ -791,6 +814,9 @@ export async function* upstreamOllamaLookupWalk(p: Page): AsyncGenerator<string>
   await open(p, '?name=llama3.2');
   await expect(p.locator(`${tab} [data-testid="upstream-lookup"] quader-upstream-package tbody tr`).nth(4)).toBeVisible();
   yield 'many-tags';
+  await open(p, '?name=muse-glimmer-1.5');
+  await expect(p.locator(`${tab} [data-testid="upstream-lookup"] quader-upstream-package tbody tr`).nth(7)).toBeVisible();
+  yield 'formats';
   await leaveRoutes(p);
 }
 

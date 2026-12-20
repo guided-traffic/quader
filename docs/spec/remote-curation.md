@@ -868,7 +868,8 @@ Below `/api/v1/projects/{projectKey}/repositories/{repoKey}` (tag `remote-curati
   `delivery` (`delivered`, `blocked`, `notAllowed`, with `decidedBy` as in `delivery-rules/check`), `stored` (`none`, `partial`, `whole`;
   for OCI the platforms held), `examination` (a version stored that the rules do not deliver, R-CUR-014), the stored version's gate verdicts
   (`malware`, `vulnerabilities`, `signatures`, each as the version views of the package API carry them, R-VULN-020, R-MAL-022, R-SIG-034),
-  `queued` (the queue row of a waiting or running download, R-CUR-011) and `request` (the open request entry of its subject, R-CUR-015).
+  `queued` (the queue row of a waiting or running download, R-CUR-011), `failed` (the newest download of a version not stored that failed
+  within a day, with its class and code, [Q-CUR-306](#q-cur-306--a-failed-download-shows-in-its-versions-row-for-a-day)) and `request` (the open request entry of its subject, R-CUR-015).
   As built, `stored` is `none` or `partial` for a hit and a package and `none` or `whole` for a version, and a stored version's gate
   verdicts are read from the package API's version view, not repeated in the row; `examination` waits for R2b
   ([Q-CUR-61](#q-cur-61--a-rows-stored-state-is-what-the-repository-holds-the-stored-versions-verdicts-stay-the-version-views)).
@@ -1691,13 +1692,15 @@ style guide's; every screen is rendered in both schemes, wide and narrow, with r
     **Load more**; per version **Version** (with its flags and the npm tags that name it as badges, `latest` first, at most three and
     "+N more", each saying what it is in its tooltip,
     [Q-UI-1190](api-and-ui.md#q-ui-1190--an-npm-tag-is-a-badge-on-the-row-of-the-version-it-names-with-a-tooltip-that-says-what-it-is),
-    [Q-UI-1191](api-and-ui.md#q-ui-1191--a-version-shows-three-tags-and-n-more-whose-tooltip-names-the-others); with the published
-    time and the size under it, "Size not told", and an image's platforms), **Delivery** (the switch for those who decide, the badge, the
-    rule that decided under it; a reader's **Request**), **Cache** (**Stored**, **Stored for examination**, **Waiting**, **Running**,
-    **Not stored**, with its one act **Download**, **Download for examination** or **Discard** on the state's line and the verdicts under
-    it), a table from 1,024 px on
+    [Q-UI-1191](api-and-ui.md#q-ui-1191--a-version-shows-three-tags-and-n-more-whose-tooltip-names-the-others); a model's formats,
+    **GGUF** and **MLX**, as badges; the published time and an image's platforms under it), **Size** (exact, "about" where the upstream
+    rounded it, "unpacked" under npm's; a dash whose tooltip says that the upstream does not tell it), **Delivery** (the switch for those
+    who decide, the badge, the rule that decided under it; a reader's **Request**), **Cache** (**Stored**, **Stored for examination** with
+    **Discard**, **Waiting**, **Running**, **Failed** with its cause, **Not stored**, and the verdicts under it), and at the row's end the
+    button of the download into the cache, a table from 1,024 px on
     ([Q-CUR-157](#q-cur-157--a-packages-versions-are-three-columns-the-facts-under-the-version-the-rule-under-the-delivery-the-verdicts-under-the-cache)
-    as revised by [Q-CUR-201](#q-cur-201--a-versions-acts-stand-where-their-state-stands)). In a row of the results the column **State**
+    as revised by [Q-CUR-201](#q-cur-201--a-versions-acts-stand-where-their-state-stands) and
+    [Q-CUR-305](#q-cur-305--a-versions-size-is-a-column-and-its-download-a-button-at-the-rows-end)). In a row of the results the column **State**
     holds the package's switch beside its badge for those who decide.
     The catalogue's states are sentences in a warning line
     ([Q-CUR-155](#q-cur-155--the-catalogues-own-states-are-sentences-of-the-screen-the-upstreams-own-sentences-stand-as-the-upstream-wrote-them)).
@@ -1822,9 +1825,11 @@ style guide's; every screen is rendered in both schemes, wide and narrow, with r
 │ ▾ gitlab-ai-provider    An AI SDK provider for GitLab              1.4.0    [○] Not allowed Stored 1     │
 │     [Download every version…]                                                        [○] Not allowed    │
 │     Filter versions [      ]                                                                            │
-│     1.4.0   2026-11-02  size not told   [●] Allowed       Stored for examination [Discard]              │
-│                                         Rule: this version  no malware · 0 findings                     │
-│     1.3.9   2026-10-20  size not told   [○] Not allowed   Not stored [Download for examination]         │
+│     Version              Size       Delivery           Cache                                            │
+│     1.4.0                178.6 KiB  [●] Allowed        Stored for examination [Discard]                 │
+│       2 Nov 2026         unpacked   Rule: this version Open the version                                 │
+│     1.3.9                –          [○] Not allowed    Not stored                                  [⭳] │
+│       20 Oct 2026                                      No known vulnerability                           │
 │     … Showing 100 of 212   [Load more]                                                                  │
 └─────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -2083,11 +2088,19 @@ the download; a switch on every version; the row's menu dissolved.
 - **Where they stand** ([Q-CUR-201](#q-cur-201--a-versions-acts-stand-where-their-state-stands)): in an opened package's head the
   package's switch at the right, apart from **Download every version…** at the left; in a closed package row of the results the
   package's switch in the column **State**; in a version row the version's switch in the column **Delivery**. A version row has no
-  menu and no action cell, and the head has no **Allow every version**, **Block every version**, **Remove the allow** or **Remove the
+  menu, and the head has no **Allow every version**, **Block every version**, **Remove the allow** or **Remove the
   block**. The line under the package's switch carries the range of versions of the package's allow with **Limit versions…** (R-CUR-026).
-- **The cache's act stands in the cache's cell**, at most one, by the state it changes: **Download** (not stored, delivered; a holder of
-  `manage`, or a reader who may fill the repository), **Download for examination** (not stored, not delivered; `manage`), **Discard**
-  (stored for examination; `manage`). A waiting or running download shows its state and no act; **Open the version** stays the link
+- **A version has at most one act of the cache**, by the state it changes
+  ([Q-CUR-305](#q-cur-305--a-versions-size-is-a-column-and-its-download-a-button-at-the-rows-end)):
+
+  | State | Who | Act | Where |
+  |---|---|---|---|
+  | not stored or failed, delivered | `manage`, or a reader who may fill the repository | **Download into the cache** | icon button at the row's end, the words its tooltip and its name |
+  | not stored or failed, not delivered | `manage` | **Download for examination** | the same button |
+  | stored for examination | `manage` | **Discard** | the word beside the state, in the column **Cache** |
+  | waiting, running, stored, refused by the reader, `cloud` | | none | |
+
+  A waiting or running download shows its state and no act; **Open the version** stays the link
   under a stored version's state. A version the catalogue flags `cloud` (an Ollama model that runs at its provider,
   [formats/ollama.md](formats/ollama.md) Q-OLL-66) has nothing to download and offers neither download: its cache says **Not stored**
   alone ([Q-OLL-68](formats/ollama.md#q-oll-68--a-pull-of-a-cloud-model-through-a-remote-passes-as-any-models)).
@@ -2121,8 +2134,8 @@ Acceptance criteria:
   `resetVersions` removes the package rule and every version rule in one revision and journals the removed allow; a Reader answers
   `403`; `upstream/scanner-trivy` `409`. Area `backup`: `TestR_CUR_006_TheRulesAndTheModeNarrowedAfterARestorePointAreReplayed` replays a
   reset's removed allow.
-- Web unit (`remote-upstream.spec.ts`, about 0.5 s): the switch and its badge per state; the cache's act per state; no menu and no action
-  column; a reader's **Request** in the delivery's cell; the package's switch asks only where `versionRules` counts some; a refused
+- Web unit (`remote-upstream.spec.ts`, about 0.5 s): the switch and its badge per state; the cache's act per state; no menu, the
+  download a button of the last column, named and with its tooltip; the size in its column; why a download failed; a reader's **Request** in the delivery's cell; the package's switch asks only where `versionRules` counts some; a refused
   switch stays as it was.
 
 ### R-CUR-025 · A change of the delivery mode says what follows, and keeps what is delivered on request
@@ -3886,6 +3899,8 @@ person reads per version stay in the row, and the render run holds the form at 1
 The development agent would revisit (c) if a person asks to sort or scan by the published time. **Revised by
 [Q-CUR-201](#q-cur-201--a-versions-acts-stand-where-their-state-stands) (W-28, 2026-11-25):** no action column; the switch stands under
 **Delivery** beside the badge, the cache's one act under **Cache** on its state's line, a reader's **Request** under **Delivery**.
+**Revised by [Q-CUR-305](#q-cur-305--a-versions-size-is-a-column-and-its-download-a-button-at-the-rows-end) (the owner, 2026-12-20):** the
+size is a column of its own, no longer a line under the version.
 
 **Applied in the spec:** R-CUR-018 (the tab Upstream, "As built (R5b)"); Q-CUR-152 (the rule's and the verdicts' columns). Code:
 [upstream-package.ts](../../web/src/app/features/repositories/upstream/upstream-package.ts),
@@ -5727,6 +5742,59 @@ version and which offers no box. **Applied in the spec:** R-CUR-010, R-CUR-027. 
 [range.go](../../internal/remotecuration/queue/range.go), `rangeOrder` in
 [background_download.go](../../internal/formathost/background_download.go).
 
+### Q-CUR-305 · A version's size is a column, and its download a button at the row's end
+
+Status: **Decided by the owner on 2026-12-20** (package OLL-FACTS), his words about the tags of `library/muse-glimmer-1.5`: "'In den Cache
+laden' ist für mich nicht klar genug als Button erkennbar. Außerdem hätte ich es lieber als kleinen Download Button ganz rechts mit dem
+tooltip 'In den Cache laden'." and "Mir fehlt eine Spalte für den ungefähren Speicherplatz der Artefakte. Obwohl, das hast du ja unter den
+Artefaktnamen geschrieben, ich glaube das ist nicht der richtige Ort dafür." Revises
+[Q-CUR-157](#q-cur-157--a-packages-versions-are-three-columns-the-facts-under-the-version-the-rule-under-the-delivery-the-verdicts-under-the-cache)
+and [Q-CUR-201](#q-cur-201--a-versions-acts-stand-where-their-state-stands), for every format. The details below are the development
+agent's.
+
+| What the row knows | The column **Size** |
+|---|---|
+| The exact size | "17.1 GiB" |
+| A size the upstream rounded ([Q-OLL-73](formats/ollama.md#q-oll-73--a-lookup-says-each-tags-size-and-formats-from-the-most-exact-place-it-read)) | "about 18 GiB" |
+| A model tag with a build per format | what one client pulls, "17.1 – 18.2 GiB"; under it what Quader's own download stores, "together 35.3 GiB"; each build in the tooltip |
+| npm's unpacked size | the size, "unpacked" under it |
+| Nothing | a dash; "The upstream does not tell the size." as its tooltip and for a screen reader |
+| A cloud model, a manifest the reader refuses | a dash; the row's sentence stands under the version |
+
+| Where the download stands | For | Against |
+|---|---|---|
+| **(a) An icon button with a frame in a last column without a heading; Discard stays a word beside "Stored for examination" (chosen)** | Seen as a button without hovering, in one place in every row, as the owner asked; a word that removes something is not hidden behind an icon | The two acts of the cache stand in two places |
+| (b) Discard an icon button in the last column too | One place for both | A button that stores and one that removes at the same spot of neighbouring rows |
+
+**Choice:** (a). The column exists for whoever decides, and for a reader who may fill the repository where a version listed is delivered; a row without a
+download leaves it empty. The list stays a table at 1,024 px
+in a row of the results: its cells keep 6 px each side instead of 16, none before the size and the button (measured 2026-12-20, German,
+npm, 673 px of room: 773 needed with 16 px, a reader's list with a range 689 with 8 px; now 648 and 665). Below 1,024 px the rows are cards, the button at the card's end. **Applied in the spec:** R-CUR-018, R-CUR-024;
+[api-and-ui.md](api-and-ui.md) R-UI-163, Q-UI-2426, Q-UI-2427. Code:
+[version-facts.ts](../../web/src/app/features/repositories/upstream/version-facts.ts) (`sizeCell`),
+[upstream-package.html](../../web/src/app/features/repositories/upstream/upstream-package.html), `downloadAct` of
+[upstream-package.ts](../../web/src/app/features/repositories/upstream/upstream-package.ts). Tested by `remote-upstream.spec.ts`.
+
+### Q-CUR-306 · A failed download shows in its version's row for a day
+
+Status: **Decided by the development agent on 2026-12-20** (package OLL-FACTS) — selected from the options below; it stands until the owner
+objects. **Built:** `RemoteDownloadFailed` of
+[remote_downloads.sql](../../internal/meta/postgres/queries/remote_downloads.sql), `Service.Failed` of
+[service.go](../../internal/remotecuration/queue/service.go), `failed` of `UpstreamVersion` in [openapi.yaml](../../api/openapi.yaml).
+
+Context: after a download failed, its row said **Not stored**, as if nobody had tried; why stood on the tab **Downloads** alone.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The newest failed download of the last 24 hours, where the version is not stored and nothing waits or runs (chosen)** | Whoever started it sees it where they started it | A failure older than a day is found on **Downloads** alone |
+| (b) Every failed download the queue keeps | Nothing is missed | A version stored and evicted since reads as failed for as long as its row is kept |
+| (c) **Not stored** as before | Nothing to build | The row hides what the person needs |
+
+**Choice:** (a). The column **Cache** says **Failed** and the failure's class in words, a link to the package's rows on **Downloads**,
+which hold the whole cause; the download button stays and tries again. A reader sees no failure of a download a request started, as on
+**Downloads**. **Applied in the spec:** R-CUR-009, R-CUR-018. Tested by `TestR_CUR_024_AFailedDownloadIsToldForADay` (unit, microseconds),
+a subtest of `TestR_CUR_011_AFailure…` (integration, area `npm`) and `remote-upstream.spec.ts`.
+
 ### Q-CUR-299 · A list the budget stops is answered in part and read on where it stopped
 
 Status: **Decided by the development agent on 2026-12-19** (package OCI-PAGES) — selected from the options below; it stands until the
@@ -5793,7 +5861,9 @@ dazu auf."
 in the column **Delivery** beside its badge; the cache's one act (**Download**, **Download for examination**, **Discard**) in the column
 **Cache** on its state's line; a reader's **Request** under **Delivery**. No action column, no row menu, and the head's **Allow every
 version**, **Block every version**, **Remove the allow** and **Remove the block** go. A closed package row of the results holds the
-package's switch in its column **State**. Supersedes
+package's switch in its column **State**. **Revised by
+[Q-CUR-305](#q-cur-305--a-versions-size-is-a-column-and-its-download-a-button-at-the-rows-end) (the owner, 2026-12-20):** the two downloads
+are an icon button in a last column; **Discard** stays beside its state. Supersedes
 [Q-CUR-152](#q-cur-152--a-versions-acts-are-a-word-for-a-reader-and-a-menu-for-those-who-decide-the-rule-is-a-column-the-verdicts-a-word-or-a-link),
 revises [Q-CUR-157](#q-cur-157--a-packages-versions-are-three-columns-the-facts-under-the-version-the-rule-under-the-delivery-the-verdicts-under-the-cache).
 **Applied in the spec:** R-CUR-018, R-CUR-024; [api-and-ui.md](api-and-ui.md) R-UI-163. Code:

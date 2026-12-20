@@ -50,11 +50,14 @@ The registry lists no model's tags, so on a remote of the library **Look up by n
 page on ollama.com instead: `glm-5.4` or `llama3.2` lists every tag that page shows. Where that page cannot be read, the lookup finds
 the tag `latest`; Hugging Face's GGUF repositories are found by their name the same way, with their default quantisation.
 
-| A tag in the list | What it shows |
+| In a tag's row | What it says |
 |---|---|
-| a tag the repository stores, `latest`, and the tag you typed after a colon or in the filter | its exact size |
-| every other tag | the size the page shows, rounded: "about 18 GiB" |
-| a cloud model, such as `glm-5.4:cloud` | **Cloud model**: it runs at ollama.com, so nothing is downloaded, no size stands for it and the tab offers no **Download** into the cache; its page says where it runs |
+| **Size** | exact, or "about 18 GiB" where only ollama.com's rounded size is known |
+| **GGUF** | the common format, which Ollama runs on every computer |
+| **MLX** | a build for Ollama's MLX runner, made for Apple silicon |
+| both | `ollama pull` takes the one that fits the computer, the size of the first line; a download into the cache stores both, the size after "together" |
+| no badge | Ollama's page does not say the format; it shows once the repository stores the tag |
+| a cloud model, such as `glm-5.4:cloud` | **Cloud model**: it runs at ollama.com, so nothing is downloaded, no size stands for it and the row has no download button; its page says where it runs |
 
 ## A model's page
 

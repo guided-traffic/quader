@@ -57858,6 +57858,22 @@ components:
         nextAttemptAt:
           type: [string, "null"]
           format: date-time
+    UpstreamFailed:
+      type: object
+      additionalProperties: false
+      description: A failed download of a version in the words a screen says it with; the whole failure is the row's (R-CUR-011).
+      required: [id, class, code, at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        class:
+          $ref: "#/components/schemas/RemoteDownloadFailureClass"
+        code:
+          type: string
+        at:
+          type: string
+          format: date-time
     UpstreamHit:
       type: object
       additionalProperties: false
@@ -58084,6 +58100,11 @@ components:
           x-enum-varnames: [UpstreamVersionStoredNone, UpstreamVersionStoredWhole]
         queued:
           $ref: "#/components/schemas/UpstreamQueued"
+        failed:
+          $ref: "#/components/schemas/UpstreamFailed"
+          description: |
+            The newest download of a version that is not stored, where it failed within the last day and none waits or runs; absent
+            otherwise (Q-CUR-306).
         request:
           $ref: "#/components/schemas/UpstreamRequestState"
         inherited:

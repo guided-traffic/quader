@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"maps"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -404,6 +405,36 @@ func TestR_CUR_011_AFailureInItsOwnWordsAndTheRetries(t *testing.T) {
 		got := waitRow(t, r, rep, authRow, "the row failed", func(m map[string]any) bool { return m["state"] == "failed" })
 		if f := got["failure"].(map[string]any); f["class"] != "upstream_auth" || f["status"] != float64(401) || got["attempts"] != float64(1) {
 			t.Errorf("the failure: %v", got)
+		}
+	})
+
+	t.Run("R-CUR-024 the list of the versions says which download failed and with what", func(t *testing.T) {
+		r := r.at(t)
+		if err := r.stub.SetMode(npmstub.Mode{}); err != nil {
+			t.Fatal(err)
+		}
+		a := r.st.Do(rep, http.MethodGet, downloadsPath+"/upstream/package?name="+url.QueryEscape(p.Name), r.tokL, nil)
+		var pkg struct {
+			Versions []struct {
+				Version string
+				Failed  *struct{ ID, Class, Code string }
+			}
+		}
+		if err := json.Unmarshal(a.Body, &pkg); a.Status != http.StatusOK || err != nil {
+			t.Fatalf("the lookup: %d %v %s", a.Status, err, a.Body)
+		}
+		seen := false
+		for _, v := range pkg.Versions {
+			if v.Version != v2 {
+				if v.Failed != nil {
+					t.Errorf("%s: failed %+v, want none", v.Version, v.Failed)
+				}
+				continue
+			}
+			seen = v.Failed != nil && v.Failed.ID == authRow && v.Failed.Class == "upstream_auth" && v.Failed.Code != ""
+		}
+		if !seen {
+			t.Errorf("the lookup does not name the failed row %s: %s", authRow, a.Body)
 		}
 	})
 

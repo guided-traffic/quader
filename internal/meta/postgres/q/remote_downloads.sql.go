@@ -628,6 +628,48 @@ func (q *Queries) RemoteDownloadDueRepositories(ctx context.Context, nowUs int64
 	return items, nil
 }
 
+const remoteDownloadFailed = `-- name: RemoteDownloadFailed :many
+SELECT DISTINCT ON (d.version) (to_jsonb(d.*) #- '{probe,files}')::text AS doc
+  FROM remote_download d
+ WHERE d.repo_id = $1::bigint AND d.state = 'failed' AND d.name = $2::text
+   AND d.version = ANY($3::text[]) AND d.finished_at > to_timestamp($4::bigint / 1000000.0)
+ ORDER BY d.version, d.finished_at DESC
+`
+
+type RemoteDownloadFailedParams struct {
+	RepoID   int64
+	Name     string
+	Versions []string
+	SinceUs  int64
+}
+
+// The newest failed row of each version of a package that finished after since, without the files of its probe: the list of a package's
+// versions says which download failed (remote-curation.md Q-CUR-306).
+func (q *Queries) RemoteDownloadFailed(ctx context.Context, arg RemoteDownloadFailedParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, remoteDownloadFailed,
+		arg.RepoID,
+		arg.Name,
+		arg.Versions,
+		arg.SinceUs,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var doc string
+		if err := rows.Scan(&doc); err != nil {
+			return nil, err
+		}
+		items = append(items, doc)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const remoteDownloadFixedVersions = `-- name: RemoteDownloadFixedVersions :many
 SELECT DISTINCT v.version
   FROM packages p

@@ -11,13 +11,15 @@ On the tab **Upstream** ([Curating a remote repository](../security/remote-curat
 
 | Control | What it stores |
 |---|---|
-| **Download** at a version | That version, charged to your download budget |
-| **Download for examination** | A version the repository does not deliver: stored and scanned, not served. **Discard** removes it |
+| A version's download button at the row's end (**Download into the cache**) | That version, charged to your download budget |
+| The same button of a version not delivered (**Download for examination**) | Stored and scanned, not served; **Discard** removes it |
 | **Download every version…** of a package | The versions of a range: **From version**, **Up to version** (**included** or **below it**), **Include pre-releases**, **At most this many versions** |
 | **Download this sub-section…** of a level | The packages of a Debian architecture, an npm scope of the public registry, or an image or Galaxy namespace |
 | **Read the index** of a Debian suite, component or architecture, an RPM root or an Alpine directory | No package: the level's signed index, so the lookup and the search find its packages. Charged to you, as an `apt update`, `dnf makecache` or `apk update` would be; the tab shows its progress until it is read ([Debian (APT)](../formats/apt-packages.md#search-the-upstream)). The tab lists RPM's roots and Alpine's directories with **not read yet** beside each one Quader has not read |
 | A lookup on a Debian, RPM or Alpine remote | No package: the index of the next suite, root or directory the remote names that Quader has not read, one after the other until one lists the package. A lookup you type reads it at once; one opened from a link offers **Read the package index of …**. Charged to you, as **Read the index** |
-| **Try again** at a read that failed | A read that failed is not started again for an hour, by a lookup or anyone else; **Try again** starts it now. Charged to you |
+| **Try again** at a read that failed | A failed read waits an hour, for a lookup and anyone else; **Try again** starts it now. Charged to you |
+
+**Cache** says **Failed** for a day with its cause, linked to **Downloads**; **Size** says "about" where the upstream rounds.
 
 Both bulk downloads open a preview of versions and bytes, what is stored already and what is not delivered, with bounds you may lower.
 Versions compare in the format's own order; a tag that names no version, such as `latest`, lies outside every range.

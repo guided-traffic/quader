@@ -576,3 +576,28 @@ func TestR_CUR_011_AReadOfTheIndexThatFailedAnswersTheNextStartForAnHour(t *test
 		t.Errorf("a start after the hour: %+v, %v; want a new row", n, err)
 	}
 }
+
+// TestR_CUR_024_AFailedDownloadIsToldForADay: the list of a package's versions hears of the newest failed download of a version for a
+// day, with its class and code, and of no other version's (remote-curation.md Q-CUR-306).
+func TestR_CUR_024_AFailedDownloadIsToldForADay(t *testing.T) {
+	f := newFixture(t, Settings{PerRepository: 4, MaxWaiting: 100, MaxAttempts: 1})
+	ctx := context.Background()
+	var last Row
+	for _, class := range []remotecuration.FailureClass{remotecuration.ClassNetwork, remotecuration.ClassUpstreamAuth} {
+		r, err := f.svc.Add(ctx, nil, NewRow{RepoID: 1, Name: "lodash", Version: "1.0.0", Origin: remotecuration.OriginPerson})
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.finish(r, Result{Failed: true, Failure: &remotecuration.Failure{Class: class, Code: string(class)}})
+		f.now = f.now.Add(time.Hour)
+		last = r
+	}
+	got, err := f.svc.Failed(ctx, "1", "lodash", []string{"1.0.0", "2.0.0"})
+	if err != nil || len(got) != 1 || got["1.0.0"].ID != last.ID || got["1.0.0"].Class != remotecuration.ClassUpstreamAuth || got["1.0.0"].Code == "" {
+		t.Fatalf("after an hour: %+v, %v; want the newest failure", got, err)
+	}
+	f.now = f.now.Add(failedShown)
+	if got, err := f.svc.Failed(ctx, "1", "lodash", []string{"1.0.0"}); err != nil || len(got) != 0 {
+		t.Errorf("after a day: %+v, %v; want none", got, err)
+	}
+}

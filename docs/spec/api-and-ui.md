@@ -10220,8 +10220,9 @@ the practice of most lists is the rule of every list and every table of the app,
 - **A switch and the act of a state stand in the cell of that state** (the owner's working paper W-28 of 2026-11-25,
   [Q-CUR-201](remote-curation.md#q-cur-201--a-versions-acts-stand-where-their-state-stands)): a list whose rows set a state by a switch
   shows the switch in that state's cell beside its badge, and an act that changes what one cell shows stands in that cell as its one
-  word (the cache's **Download**, **Download for examination** or **Discard**; a reader's **Request** under the delivery). Such a row
-  has no action cell and no menu, and no cell holds two words.
+  word (the cache's **Discard**; a reader's **Request** under the delivery). Such a row has no menu, and no cell holds two words. An
+  act most rows offer may stand as one icon button at the row's end, its words the tooltip and the accessible name (the download into a
+  remote's cache, [Q-UI-2426](#q-ui-2426--the-download-into-the-cache-is-a-framed-icon-button-at-the-rows-end)).
 - **Opening the thing is its name**: the name in the first column is the link to the thing's page, and a row whose only action
   would open it has no action cell.
 - **A credential's Revoke is never in a menu** ([Q-UI-641](#q-ui-641--a-credentials-revoke-is-never-in-a-menu-a-token-row-keeps-its-two-words)):
@@ -45123,6 +45124,34 @@ code, API, configuration and UI never mix up with it. Before the first stable re
 | (c) The mode keeps `theme`; the colours are `colorTheme` | No rename | Two members named theme for two things; `data-theme` still means the mode |
 
 **Choice:** (a). The UI keeps **Mode** for the scheme; the Bastion's menu, named Theme before, is **Mode** too.
+
+### Q-UI-2426 · The download into the cache is a framed icon button at the row's end
+
+Status: **Decided by the owner on 2026-12-20** (package OLL-FACTS; his words in
+[Q-CUR-305](remote-curation.md#q-cur-305--a-versions-size-is-a-column-and-its-download-a-button-at-the-rows-end)): a small download
+button at the right end of the row with the tooltip "In den Cache laden". The form is the development agent's.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) `btn btn-default btn-icon on-line` with the icon `download`, `[quaderTooltip]` and an `aria-label` that names the version (chosen)** | Its frame says button without hovering; the controls' own form | A frame per row |
+| (b) The quiet form, `btn-tertiary` | Less ink | An icon without a frame is what the owner did not read as a button |
+
+**Choice:** (a). While its call runs the button shows the spinner (`[quaderBusy]`, R-UI-217). **Applied in the spec:** R-UI-163.
+
+### Q-UI-2427 · A model's formats are badges of its tag, what every tag shares is said once
+
+Status: **Decided by the development agent on 2026-12-20** (package OLL-FACTS) — selected from the options below; it stands until the owner
+objects. **Built:** `formatWords` and `modelFacts` of
+[version-facts.ts](../../web/src/app/features/repositories/upstream/version-facts.ts).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) GGUF and MLX as badges beside the tag; context window and inputs in the package's head where every listed tag agrees, else under the tag (chosen)** | The format decides which computer runs the tag, so it stands in the first line; a fact that is the same 20 times is read once | The head's line goes when one listed tag differs |
+| (b) Columns for format, context and inputs | Scanned down | No room at 1,024 px; empty for every other format |
+| (c) Everything under each tag | One rule | A quiet line of the same words in every row |
+
+**Choice:** (a). **MLX** stands only for safetensors that Ollama's mlx runner runs; other safetensors read **Safetensors**
+([formats/ollama.md](formats/ollama.md) Q-OLL-74). What nothing told is left out. A stored tag's page uses the same words.
 
 ## What this does not cover
 

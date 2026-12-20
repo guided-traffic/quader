@@ -40,6 +40,15 @@ SELECT (to_jsonb(d.*) #- '{probe,files}')::text AS doc
  WHERE d.repo_id = sqlc.arg(repo_id)::bigint AND d.name = sqlc.arg(name)::text AND d.version = ANY(sqlc.arg(versions)::text[])
    AND d.state IN ('waiting', 'running');
 
+-- name: RemoteDownloadFailed :many
+-- The newest failed row of each version of a package that finished after since, without the files of its probe: the list of a package's
+-- versions says which download failed (remote-curation.md Q-CUR-306).
+SELECT DISTINCT ON (d.version) (to_jsonb(d.*) #- '{probe,files}')::text AS doc
+  FROM remote_download d
+ WHERE d.repo_id = sqlc.arg(repo_id)::bigint AND d.state = 'failed' AND d.name = sqlc.arg(name)::text
+   AND d.version = ANY(sqlc.arg(versions)::text[]) AND d.finished_at > to_timestamp(sqlc.arg(since_us)::bigint / 1000000.0)
+ ORDER BY d.version, d.finished_at DESC;
+
 -- name: RemoteDownloadLastFailed :many
 -- The newest failed row of a version that finished after since: a read of an index that failed lately answers a new start of its level
 -- (remote-curation.md Q-CUR-301).

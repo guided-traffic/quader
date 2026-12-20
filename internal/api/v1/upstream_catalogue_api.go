@@ -511,9 +511,12 @@ func (s *Server) packageRow(c catalogueCall, page catalogue.PackagePage) (map[st
 		versions = append(versions, v.Version)
 	}
 	repoID := strconv.FormatInt(c.t.RepoID, 10)
-	queued := map[string]rc.QueuedDownload{}
+	queued, failed := map[string]rc.QueuedDownload{}, map[string]rc.FailedDownload{}
 	if q := s.o.UpstreamCatalogue.Queue; q != nil {
 		if queued, err = q.Active(c.ctx, repoID, name, versions); err != nil {
+			return nil, err
+		}
+		if failed, err = q.Failed(c.ctx, repoID, name, versions); err != nil {
 			return nil, err
 		}
 	}
@@ -553,6 +556,9 @@ func (s *Server) packageRow(c catalogueCall, page catalogue.PackagePage) (map[st
 			"flags": listOf(v.Flags), "platforms": listOf(v.Platforms), "digest": nullString(v.Digest),
 			"delivery": toDeliveryDecision(s.catalogueDecider().Decide(c.ctx, repoID, name, v.Version), mode), "stored": st,
 			"queued": queuedRow(queued, v.Version), "request": requestRow(openOf(open, v.Version)),
+		}
+		if f, ok := failed[v.Version]; ok && st == "none" && row["queued"] == nil && (c.manager || f.Origin != rc.OriginRequest) {
+			row["failed"] = map[string]any{"id": f.ID, "class": f.Class, "code": f.Code, "at": f.At.UTC()}
 		}
 		modelFacts(row, v)
 		if c.manager {

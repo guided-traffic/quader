@@ -141,6 +141,9 @@ side bar (**Tokens**). The description is one sentence, the header's `descriptio
     where it is a row's one action, [Q-UI-642](../spec/api-and-ui.md#q-ui-642--a-copy-button-stays-the-copy-icon-also-where-it-is-a-rows-one-action)),
     or **Set up client** in a list of repositories, an icon button (R-UI-292; never for a system repository of `upstream` while it answers no client:
     `setupCommands` is `null` for it, and a list asks the switch of `upstream/clamav` with `systemRowsClosed`, [Q-UI-896](../spec/api-and-ui.md#q-ui-896--no-screen-offers-a-client-action-for-a-system-repository-one-function-decides-the-link)). The menu may offer it again;
+  - an act most rows of a list offer and whose picture everybody knows may be one framed icon button in a last column without a heading:
+    `btn btn-default btn-icon on-line`, `[quaderTooltip]` with its words, an `aria-label` with the words and the row's name (the download
+    into a remote's cache, [Q-UI-2426](../spec/api-and-ui.md#q-ui-2426--the-download-into-the-cache-is-a-framed-icon-button-at-the-rows-end));
   - opening the thing is its name, the link in the first column; a row whose only action would open it has no action cell;
   - a credential's **Revoke** is never in a menu: a token row keeps **Rotate** and **Revoke** as two words
     ([Q-UI-641](../spec/api-and-ui.md#q-ui-641--a-credentials-revoke-is-never-in-a-menu-a-token-row-keeps-its-two-words)).
@@ -655,7 +658,7 @@ Before a screen is committed:
 - [ ] Seen in the dark and the light scheme, and at a narrow window.
 - [ ] Only shared controls, classes of `_controls.scss` and `--quader-*` tokens; no colour literal.
 - [ ] One `<h1>`, one primary action per view, one way to each job (no button and tab for the same thing).
-- [ ] A row's one action is its quiet word, several are its menu **Actions for &lt;name&gt;**; no menu of one entry. A row that sets a state by a switch has the switch in that state's cell beside its badge and an act of one cell as that cell's one word, and no menu ([Q-CUR-201](../spec/remote-curation.md#q-cur-201--a-versions-acts-stand-where-their-state-stands)).
+- [ ] A row's one action is its quiet word, several are its menu **Actions for &lt;name&gt;**; no menu of one entry. A row that sets a state by a switch has the switch in that state's cell beside its badge and an act of one cell as that cell's one word, or one act as an icon button at the row's end, and no menu ([Q-CUR-201](../spec/remote-curation.md#q-cur-201--a-versions-acts-stand-where-their-state-stands)).
 - [ ] No paragraph explains a setting: its help is behind the info sign; what becomes public, a refusal and a state that needs action
       stay visible, one line each ([R-UI-267](../spec/api-and-ui.md#r-ui-267--help-behind-an-info-sign)).
 - [ ] A control the Helm configuration fixes, or that cannot act for a reason of its own, is offered unavailable with the reason as

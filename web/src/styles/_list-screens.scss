@@ -460,6 +460,19 @@ td.class-cell .material-icons {
   }
 }
 
+// The versions of an upstream's package (remote-curation.md Q-CUR-305) keep 6 px each side, none before the size, whose numbers stand
+// at the column's end, and none before the button at the row's end: with the size in a column of its own, opened in a row of the
+// results, the German list of an npm package needed 773 px of the 673 at 1,024 px with 16 px each side, and a reader's with a range
+// (Outside the range and Request beside it, the download button) 689 with 8 px. Opened in a row of a list that stands as cards, the
+// versions are cards too, without a class of their own.
+.quader-data-table.upstream-versions:not(.stacked, .quader-data-table.stacked *) > .table-frame > .table-scroll > table.data > :is(thead, tbody) > tr > :is(th, td) {
+  padding-inline: calc(var(--quader-space-1) * 1.5);
+
+  &:is(.num, .actions, .end) {
+    padding-inline-start: 0;
+  }
+}
+
 // The room a row gives away where Vulnerabilities and Malware scan stand joined (Q-UI-1708), whose two lines name their subjects: with
 // 12 px each side a German repository's npm list ("1.145 Schwachstellen" beside Versions and Downloads) needed 722 px of the 697 at
 // 1,024 px, a NuGet package's versions with the widest row 706. The joined column keeps 8 px before its text and 4 px after it, so 20

@@ -29868,6 +29868,15 @@ export interface components {
             /** Format: date-time */
             nextAttemptAt: string | null;
         } | null;
+        /** @description A failed download of a version in the words a screen says it with; the whole failure is the row's (R-CUR-011). */
+        UpstreamFailed: {
+            /** Format: uuid */
+            id: string;
+            class: components["schemas"]["RemoteDownloadFailureClass"];
+            code: string;
+            /** Format: date-time */
+            at: string;
+        };
         /**
          * @description A package of a search or a level (R-CUR-009): the upstream's facts as plain text and the repository's state: `delivery` (the
          *     package's decision of the rules), `stored` (`none`, or `partial` when the repository holds a version of it) and `request`.
@@ -30023,6 +30032,11 @@ export interface components {
             /** @enum {string} */
             stored: "none" | "whole";
             queued: components["schemas"]["UpstreamQueued"];
+            /**
+             * @description The newest download of a version that is not stored, where it failed within the last day and none waits or runs; absent
+             *     otherwise (Q-CUR-306).
+             */
+            failed?: components["schemas"]["UpstreamFailed"];
             request: components["schemas"]["UpstreamRequestState"];
             /** @description The decision without the version's own rule, its package level's (R-CUR-024); only to whoever may set rules. */
             inherited?: components["schemas"]["DeliveryDecision"];

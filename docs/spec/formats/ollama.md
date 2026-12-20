@@ -670,7 +670,11 @@ facts of each tag (OLL-FACTS): [facts.go](../../../internal/formats/ollama/facts
   | Context window, inputs (`contextWindow`, `inputs`) | | as the page writes them | none |
 
   Tags of one manifest, by the 12 digits of the digest the page shows, share what is known of it, and so do a list's child and the tag
-  whose manifest it is. A held tag's facts come from the stored manifest and the rows of a list's stored children, without a request. A model whose manifest names no layer has no size, and is flagged
+  whose manifest it is. A held tag's facts come from the stored manifest and the rows of a list's stored children, without a request. The
+  tab Upstream shows them as the column **Size**, the badges **GGUF** and **MLX**, and the context window and inputs once for the model
+  where its tags agree ([remote-curation.md](../remote-curation.md#q-cur-305--a-versions-size-is-a-column-and-its-download-a-button-at-the-rows-end)
+  Q-CUR-305, [api-and-ui.md](../api-and-ui.md#q-ui-2427--a-models-formats-are-badges-of-its-tag-what-every-tag-shares-is-said-once)
+  Q-UI-2427). A model whose manifest names no layer has no size, and is flagged
   `cloud` where its config, read from the registry and checked against its digest, names a `remote_host` (Q-OLL-66); a cloud tag's row
   offers no download into the cache, its Cache column says **Not stored** alone ([remote-curation.md](../remote-curation.md) R-CUR-024,
   Q-OLL-68). Hugging Face's
@@ -743,7 +747,7 @@ R-UI-283).
 
 | Where | What |
 |---|---|
-| The version's head | the tag and the total size, of a cloud model in its place "Cloud model: runs at ollama.com, nothing to download." (Q-UI-2388); the facts line of the platform's block of a model's facts ([api-and-ui.md](../api-and-ui.md) R-UI-287): parameters (`model_type`, written with its word: "8.0B parameters"), quantisation (`file_type`, such as `Q4_K_M`), format (`model_format`, `gguf`), architecture (`model_family`), each where the config names it |
+| The version's head | the tag and the total size, of a cloud model in its place "Cloud model: runs at ollama.com, nothing to download." (Q-UI-2388); the facts line of the platform's block of a model's facts ([api-and-ui.md](../api-and-ui.md) R-UI-287): parameters (`model_type`, written with its word: "8.0B parameters"), quantisation (`file_type`, such as `Q4_K_M`), format (`model_format` in the word a person knows: **GGUF**, **MLX (safetensors)** for Ollama's mlx runner, **Safetensors**), architecture (`model_family`), each where the config names it |
 | Sections | the template, the system prompt, the parameters (`params`, as a table of its JSON members), the licence (each layer's text); a model list's children by runner and format |
 | Commands | `ollama pull <host>/<name>:<tag>` (and `ollama run`), with the bound host the setup names (R-OLL-019) |
 | Details | the model's other facts (the capabilities, such as `completion`, `tools`, `vision`, `thinking`; the context length where the config names one; the families; the minimum Ollama version, `requires`); the manifest's digest, each layer's media type, size and digest |
@@ -1505,7 +1509,7 @@ owner objects. Nothing built: the remote serves the stub as it serves any manife
 **Choice:** (a). Whoever wants no cloud model blocks its tag or name with a delivery rule
 ([remote-curation.md](../remote-curation.md) R-CUR-001). **Applied in the spec:** R-OLL-012.
 
-What passes is a client's pull. The tab Upstream offers no **Download** into the cache for a cloud tag (orchestrator, 2026-12-19, found in
+What passes is a client's pull. The tab Upstream offers no download into the cache for a cloud tag (orchestrator, 2026-12-19, found in
 the render `repository-ollama-upstream-lookup`): beside "Runs at the provider, nothing to download" the act contradicted the row. Built:
 `cacheAct` of [upstream-package.ts](../../../web/src/app/features/repositories/upstream/upstream-package.ts); web unit "R-OLL-016 a cloud
 model offers no download into the cache …" of `remote-upstream.spec.ts`. **Applied in the spec:** R-OLL-016;

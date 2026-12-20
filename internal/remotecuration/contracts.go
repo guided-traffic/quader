@@ -237,15 +237,32 @@ type QueuedDownload struct {
 	NextAttemptAt time.Time
 }
 
-// Queue answers which versions of a package have a row that waits or runs in a repository's queue (R-CUR-011). versions are canonical
-// (R-CUR-006); the answer holds an entry per version that has such a row, keyed by the version ("" for a file of no version). The
-// queue package implements it (R4); until then [NoQueue] answers.
-type Queue interface {
-	Active(ctx context.Context, repoID, name string, versions []string) (map[string]QueuedDownload, error)
+// FailedDownload is what a failed row tells about the version it fetched: the catalogue's state failed of a version (Q-CUR-306). What
+// the upstream wrote is not in it (Q-CUR-268).
+type FailedDownload struct {
+	ID     string
+	Origin Origin
+	Class  FailureClass
+	Code   string
+	At     time.Time
 }
 
-// NoQueue is the stub [Queue]: nothing waits or runs.
+// Queue answers which versions of a package have a row that waits or runs in a repository's queue (R-CUR-011), and which failed lately.
+// versions are canonical (R-CUR-006); an answer holds an entry per version that has such a row, keyed by the version ("" for a file of
+// no version). The queue package implements it (R4); until then [NoQueue] answers.
+type Queue interface {
+	Active(ctx context.Context, repoID, name string, versions []string) (map[string]QueuedDownload, error)
+	// Failed returns the newest failure of each version whose download failed within the last day.
+	Failed(ctx context.Context, repoID, name string, versions []string) (map[string]FailedDownload, error)
+}
+
+// NoQueue is the stub [Queue]: nothing waits, runs or failed.
 type NoQueue struct{}
+
+// Failed answers nothing.
+func (NoQueue) Failed(context.Context, string, string, []string) (map[string]FailedDownload, error) {
+	return map[string]FailedDownload{}, nil
+}
 
 // Active answers nothing.
 func (NoQueue) Active(context.Context, string, string, []string) (map[string]QueuedDownload, error) {

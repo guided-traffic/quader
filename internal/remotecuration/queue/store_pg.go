@@ -445,6 +445,19 @@ func (s *PGStore) StateCounts(ctx context.Context, repoID int64, bulkID, hideOri
 	return c, err
 }
 
+// Failed implements [Reader].
+func (s *PGStore) Failed(ctx context.Context, repoID int64, name string, versions []string, since time.Time) (out []Row, err error) {
+	err = s.read(ctx, func(qs *q.Queries) error {
+		docs, e := qs.RemoteDownloadFailed(ctx, q.RemoteDownloadFailedParams{RepoID: repoID, Name: name, Versions: versions, SinceUs: us(since)})
+		if e != nil {
+			return e
+		}
+		out, e = decodeRows(docs)
+		return e
+	})
+	return out, err
+}
+
 // Active implements [Reader].
 func (s *PGStore) Active(ctx context.Context, repoID int64, name string, versions []string) (out []Row, err error) {
 	err = s.read(ctx, func(qs *q.Queries) error {

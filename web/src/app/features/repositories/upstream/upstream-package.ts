@@ -20,10 +20,12 @@ import { DeprecationMark } from '../../../shared/ui/deprecation-mark';
 import { Switch } from '../../../shared/ui/switch';
 import { TimeAgo } from '../../../shared/ui/time-ago';
 import { DistTags, tagsByVersion } from '../../../views/packages/dist-tags';
-import { formatSize } from '../../packages/format-size';
+import { Busy } from '../../../shared/ui/busy';
+import { Tooltip } from '../../../shared/ui/tooltip';
+import { formatWords, modelFacts, sizeCell } from './version-facts';
 import { formatTime } from '../../../shared/time-format';
 import { versionCommands } from '../../packages/package-links';
-import { downloadStateText, failureSentence } from '../downloads/download-words';
+import { downloadStateText, failureClassText, failureSentence } from '../downloads/download-words';
 import { UpstreamActions } from './upstream-actions';
 import { UpstreamDocs } from './upstream-docs';
 import { LIVE_FAST_MS, LIVE_IDLE_MS, live } from '../../../core/live-refresh';
@@ -113,6 +115,8 @@ export function groupedCount(n: number): string {
     Disclosure,
     HashDetails,
     NgTemplateOutlet,
+    Tooltip,
+    Busy,
   ],
   templateUrl: './upstream-package.html',
   styleUrl: './upstream-package.scss',
@@ -216,7 +220,6 @@ export class UpstreamPackageView {
     }
   }
   protected readonly flag = flagText;
-  protected readonly size = formatSize;
   protected readonly count = groupedCount;
   protected readonly queuedText = downloadStateText;
   protected readonly notCoveredSentence = computed(() => notCoveredText(this.actions.format()));
@@ -391,16 +394,28 @@ export class UpstreamPackageView {
   protected readonly noteText = computed(() => upstreamPackageNoteText(this.pkg()?.note ?? null));
   protected readonly noVersionMatches = $localize`:@@upstream.versions.empty-filtered:No version matches.`;
 
-  // Three columns (Q-CUR-157 as revised by Q-CUR-201): the published time and the size stand under the version, the switch beside the
-  // delivery's badge and the rule that decided under it, the cache's one act on its state's line and the verdicts under it, so that the
-  // list keeps the form of a table at 1,024 px beside the side bar. A format without vulnerability verdicts says so once, above the
-  // list (R-CUR-014); a stored version still leads to its malware and signature verdicts.
+  // The size is a column and the download a button at the row's end (Q-CUR-305); the published time stands under the version, the switch
+  // beside the delivery's badge and the rule that decided under it, the verdicts under the cache's state, so that the list keeps the
+  // form of a table at 1,024 px beside the side bar (Q-CUR-157). A format without vulnerability verdicts says so once, above the list
+  // (R-CUR-014); a stored version still leads to its malware and signature verdicts.
   protected readonly columns = computed<readonly TableColumn[]>(() => [
     { id: 'version', label: this.versionLabel() },
+    { id: 'size', label: $localize`:@@upstream.col.size:Size`, numeric: true },
     { id: 'delivery', label: $localize`:@@upstream.col.delivery:Delivery` },
     { id: 'cache', label: $localize`:@@upstream.col.cache:Cache` },
     ...(this.malware() ? [malwareColumn('version')] : []),
+    ...(this.mayDownload() ? [{ id: 'actions', label: $localize`:@@repo.col.actions:Actions`, hideLabel: true, end: true }] : []),
   ]);
+  /** The column of the download button: for whoever decides, and for a reader who may fill the repository where it delivers a version listed. */
+  protected readonly mayDownload = computed(
+    () => this.actions.known() && (this.actions.manager() || (this.actions.mayFill() && this.versions().some((v) => v.delivery.delivered))),
+  );
+  protected readonly sizeCell = sizeCell;
+  protected readonly sizeNotTold = $localize`:@@upstream.size.not-told:The upstream does not tell the size.`;
+  protected readonly formats = formatWords;
+  protected readonly modelFacts = computed(() => modelFacts(this.versions()));
+  protected readonly failureClass = failureClassText;
+  protected readonly downloadsLink = computed(() => ['/projects', this.project(), 'repositories', this.actions.repository().split('/').at(-1)!, 'downloads']);
   private readonly malwareMarks = inject(MalwareSignaturesStore);
   /** The stored versions carry their malware state (R-MAL-039, Q-API-467): the column **Malware scan** (R-UI-255). */
   protected readonly malware = computed(() => malwareShown(this.malwareMarks, this.versions()));
@@ -601,7 +616,7 @@ export class UpstreamPackageView {
   }
 
   /**
-   * The cache's one act of a version (R-CUR-024, Q-CUR-201), by the state it changes: **Download** where it is not stored and delivered
+   * The cache's one act of a version (R-CUR-024, Q-CUR-305), by the state it changes: the download into the cache where it is not stored and delivered
    * (a holder of `manage`, or a reader who may fill the repository), **Download for examination** where it is not stored and not
    * delivered, **Discard** where it is stored for examination (both `manage`); none while a download waits or runs. The server decides
    * each call again.
@@ -620,10 +635,16 @@ export class UpstreamPackageView {
     return manager && !v.delivery.delivered ? 'discard' : null;
   }
 
+  /** The act of the button at the row's end: a download, of either kind; **Discard** stands in the cache's cell. */
+  protected downloadAct(v: UpstreamVersion): 'download' | 'examine' | null {
+    const act = this.cacheAct(v);
+    return act === 'discard' ? null : act;
+  }
+
   protected cacheActText(act: CacheAct): string {
     switch (act) {
       case 'download':
-        return $localize`:@@upstream.act.download:Download`;
+        return $localize`:@@upstream.act.download:Download into the cache`;
       case 'examine':
         return $localize`:@@upstream.act.examine:Download for examination`;
       case 'discard':

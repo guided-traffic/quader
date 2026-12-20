@@ -146,10 +146,11 @@ export function textHeading(role: string): string {
   return role;
 }
 
-/** A list's model by what it is for: "llamacpp, GGUF"; the runner alone, or the format alone, where the list names one. */
+/** A list's model by what it is for: "llamacpp, GGUF", "MLX (safetensors)"; the runner alone, or the format alone, where the list names one. */
 export function childName(c: OllamaChild): string {
-  const format = ['gguf', 'safetensors'].includes(c.format.toLowerCase()) ? c.format.toUpperCase() : c.format;
-  return [c.runner, format].filter((s) => s !== '').join(', ') || $localize`:@@pkg.ollama.child-unnamed:A model the list names no runner of`;
+  const known: Record<string, string> = { gguf: 'GGUF', safetensors: 'Safetensors' };
+  if (c.runner === 'mlx' && c.format.toLowerCase() === 'safetensors') return 'MLX (safetensors)';
+  return [c.runner, known[c.format.toLowerCase()] ?? c.format].filter((s) => s !== '').join(', ') || $localize`:@@pkg.ollama.child-unnamed:A model the list names no runner of`;
 }
 
 /**

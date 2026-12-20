@@ -319,6 +319,29 @@ func (s *Service) Active(ctx context.Context, repoID, name string, versions []st
 	return out, nil
 }
 
+// failedShown is how long the list of a package's versions says that a download failed (Q-CUR-306): a failed row is kept for longer, and
+// a version stored after it and evicted since would otherwise read as failed.
+const failedShown = 24 * time.Hour
+
+// Failed implements [remotecuration.Queue].
+func (s *Service) Failed(ctx context.Context, repoID, name string, versions []string) (map[string]remotecuration.FailedDownload, error) {
+	id, err := parseRepoID(repoID)
+	if err != nil {
+		return map[string]remotecuration.FailedDownload{}, nil //nolint:nilerr // an id of another form names no repository
+	}
+	rows, err := s.o.Store.Failed(ctx, id, name, versions, s.o.Now().Add(-failedShown))
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]remotecuration.FailedDownload, len(rows))
+	for _, r := range rows {
+		if r.Failure != nil && r.FinishedAt != nil {
+			out[r.Version] = remotecuration.FailedDownload{ID: r.ID, Origin: r.Origin, Class: r.Failure.Class, Code: r.Failure.Code, At: *r.FinishedAt}
+		}
+	}
+	return out, nil
+}
+
 // Retry makes a failed or cancelled row wait again with its attempts reset (R-CUR-012) and starts it when a place is free. A row
 // of origin client becomes a download ahead of its version by the caller, charged with ticket.
 func (s *Service) Retry(ctx context.Context, tx meta.Tx, repoID int64, id, caller string, ticket []byte) (Row, error) {

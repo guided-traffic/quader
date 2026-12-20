@@ -70,6 +70,18 @@ function hitRow(root: HTMLElement, name: string): HTMLTableRowElement {
   return [...root.querySelectorAll<HTMLTableRowElement>('quader-data-table tbody tr:not(.expansion)')].find((tr) => tr.querySelector('.hit-name')?.textContent === name)!;
 }
 
+/** The acts of a version's cache with the cell each stands in, by their accessible names. */
+function cacheActs(root: HTMLElement, version: string): string[] {
+  const row = versionRow(root, version);
+  return (['cache-cell', 'actions'] as const).flatMap((cell) =>
+    [...row.querySelectorAll<HTMLButtonElement>(`td.${cell} button`)].map((b) => `${cell.replace('-cell', '')}: ${b.getAttribute('aria-label') ?? text(b)}`),
+  );
+}
+
+function sizeOf(root: HTMLElement, version: string): HTMLElement {
+  return versionRow(root, version).querySelector<HTMLElement>('td.size-cell')!;
+}
+
 function versionRow(root: HTMLElement, version: string): HTMLTableRowElement {
   return [...root.querySelectorAll<HTMLTableRowElement>('quader-upstream-package tbody tr')].find((tr) => tr.querySelector('th .version')?.textContent === version)!;
 }
@@ -175,31 +187,30 @@ describe('The tab Upstream of a remote repository', () => {
     expect(pkg.querySelector('.package-switch button[role="switch"]')).not.toBeNull();
     for (const gone of ['Allow every version', 'Block every version', 'Remove the allow', 'Remove the block']) expect(text(pkg)).not.toContain(gone);
     expect(text(pkg)).toContain('Showing 4 of 3,893');
-    // Three columns, no menu and no action cell (Q-CUR-201, R-UI-163).
+    // The size a column, the download a button at the row's end (Q-CUR-305), no menu (Q-CUR-201).
     const heads = [...pkg.querySelectorAll('thead th')].map((th) => text(th));
-    expect(heads).toEqual(['Version', 'Delivery', 'Cache']);
-    expect(pkg.querySelector('td.actions')).toBeNull();
+    expect(heads).toEqual(['Version', 'Size', 'Delivery', 'Cache', 'Actions']);
     expect(pkg.querySelector('button[aria-haspopup]')).toBeNull();
-    // Per version: the switch beside its badge, the rule under it; the cache's one act on the state's line.
+    // Per version: the switch beside its badge, the rule under it; a download at the row's end, Discard beside the state it ends.
     const sw = (version: string) => versionRow(root, version).querySelector<HTMLButtonElement>('td.delivery-cell button[role="switch"]')!;
     expect(sw('1.4.0').getAttribute('aria-checked')).toBe('false');
     expect(sw('1.4.0').getAttribute('aria-label')).toBe('Deliver gitlab-ai-provider 1.4.0');
     expect(sw('1.3.8').getAttribute('aria-checked')).toBe('true');
     expect(text(versionRow(root, '1.3.8').querySelector('td.delivery-cell .rule-line')!)).toBe('Rule: this version');
-    const act = (version: string) => [...versionRow(root, version).querySelectorAll<HTMLButtonElement>('td.cache-cell button')].map((x) => text(x));
-    expect(act('1.4.0')).toEqual(['Download for examination gitlab-ai-provider 1.4.0']);
-    expect(act('1.3.9')).toEqual(['Discard gitlab-ai-provider 1.3.9']);
-    expect(act('1.3.8')).toEqual(['Download gitlab-ai-provider 1.3.8']);
+    const act = (version: string) => cacheActs(root, version);
+    expect(act('1.4.0')).toEqual(['actions: Download for examination gitlab-ai-provider 1.4.0']);
+    expect(act('1.3.9')).toEqual(['cache: Discard gitlab-ai-provider 1.3.9']);
+    expect(act('1.3.8')).toEqual(['actions: Download into the cache gitlab-ai-provider 1.3.8']);
     expect(act('1.3.7')).toEqual([]);
     expect(text(versionRow(root, '1.3.7').querySelector('td.cache-cell')!)).toContain('Waiting');
     expect(text(versionRow(root, '1.4.0').querySelector('td.cache-cell .verdict-line')!)).toBe('No known vulnerability');
     expect(versionRow(root, '1.3.9').querySelector('td.cache-cell a')?.getAttribute('href')).toBe('/projects/web/packages/npm/gitlab-ai-provider@1.3.9');
-    expect(text(versionRow(root, '1.3.8').querySelector('th .secondary')!)).toContain('2.3 MiB');
+    expect(text(sizeOf(root, '1.3.8'))).toBe('2.3 MiB');
     // npm's registry tells the unpacked size of a version (R-NPM-049): said as what it is, not as a size not told (R-UI-221).
-    expect(text(versionRow(root, '1.4.0').querySelector('th .secondary')!)).toContain('182.0 KiB unpacked');
-    expect(text(versionRow(root, '1.3.9').querySelector('th .secondary')!)).toContain('Size not told');
+    expect(text(sizeOf(root, '1.4.0'))).toBe('182.0 KiB unpacked');
+    expect(text(sizeOf(root, '1.3.9'))).toContain('The upstream does not tell the size.');
     expect(requests.calls).toEqual([]);
-    versionRow(root, '1.4.0').querySelector<HTMLButtonElement>('td.cache-cell button')!.click();
+    versionRow(root, '1.4.0').querySelector<HTMLButtonElement>('td.actions button')!.click();
     await settle(fixture);
     expect(downloads.calls).toContain('start web/npmjs version gitlab-ai-provider 1.4.0');
     // A version switched on: the server's answer stands in the row at once (R-UI-213).
@@ -442,8 +453,8 @@ describe('The tab Upstream of a remote repository', () => {
     const cloud = versionRow(root, 'cloud');
     expect(text(cloud.querySelector('.version-line .badge')!)).toBe('Cloud model');
     expect(text(cloud.querySelector('th .facts-line')!)).toContain('Runs at the provider, nothing to download');
-    expect(text(cloud.querySelector('th .facts-line')!)).not.toContain('Size not told');
-    expect(text(versionRow(root, 'latest').querySelector('th .facts-line')!)).toContain('1.9 GiB');
+    expect(sizeOf(root, 'cloud').querySelector('quader-no-value')).not.toBeNull();
+    expect(text(sizeOf(root, 'latest'))).toBe('1.9 GiB');
     await expectAccessible(root);
   });
 
@@ -464,7 +475,7 @@ describe('The tab Upstream of a remote repository', () => {
     await settle(fixture);
     const big = versionRow(root, 'big');
     expect(text(big.querySelector('th .facts-line')!)).toContain('Quader does not accept this version');
-    expect([...big.querySelectorAll('td.cache-cell button')]).toEqual([]);
+    expect(cacheActs(root, 'big')).toEqual([]);
     expect(big.querySelector('quader-technical-details')).not.toBeNull();
     expect(versionRow(root, 'latest').querySelector('quader-technical-details')).toBeNull();
     await expectAccessible(root);
@@ -488,13 +499,67 @@ describe('The tab Upstream of a remote repository', () => {
     });
     hitRow(root, 'gitlab-ai-provider').querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
     await settle(fixture);
-    const act = (version: string) => [...versionRow(root, version).querySelectorAll<HTMLButtonElement>('td.cache-cell button')].map((x) => text(x));
+    const act = (version: string) => cacheActs(root, version);
     // "Runs at the provider, nothing to download" beside a Download would contradict itself; a client's pull still fetches the stub.
     expect(act('cloud')).toEqual([]);
     expect(act('next-cloud')).toEqual([]);
     expect(text(versionRow(root, 'cloud').querySelector('td.cache-cell .state-line')!)).toBe('Not stored');
-    expect(act('latest')).toEqual(['Download gitlab-ai-provider latest']);
+    expect(act('latest')).toEqual(['actions: Download into the cache gitlab-ai-provider latest']);
     await expectAccessible(root);
+  });
+
+  it('R-OLL-016 the tags of a model say their formats, what a client pulls, what the cache stores, and the facts all share once', async () => {
+    const GiB = 1024 ** 3;
+    const shared = { contextWindow: '128K', size: null };
+    const { root, fixture } = await open({
+      manage: true,
+      url: '/projects/web/repositories/npmjs/upstream?q=gitlab',
+      fake: (c) => {
+        c.hits = SEARCH_HITS;
+        c.packages['gitlab-ai-provider'] = upstreamPackage({
+          name: 'gitlab-ai-provider',
+          versions: [
+            upstreamVersion({ ...shared, version: 'latest', size: 35.3 * GiB, builds: [{ format: 'gguf', size: 18.2 * GiB }, { format: 'mlx', size: 17.1 * GiB }], inputs: ['text', 'image'] }),
+            upstreamVersion({ ...shared, version: '30b-nvfp4', sizeApprox: 17 * GiB, builds: [{ format: 'mlx' }], inputs: ['text'] }),
+            upstreamVersion({ ...shared, version: '30b-q8_0', inputs: ['text'] }),
+          ],
+        });
+      },
+    });
+    hitRow(root, 'gitlab-ai-provider').querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+    await settle(fixture);
+    const badges = (version: string) => [...versionRow(root, version).querySelectorAll('.version-line .badge')].map((b) => text(b));
+    expect(badges('latest')).toEqual(['GGUF', 'MLX']);
+    expect(badges('30b-nvfp4')).toEqual(['MLX']);
+    // A missing mark is not a format: nothing is claimed.
+    expect(badges('30b-q8_0')).toEqual([]);
+    expect(text(sizeOf(root, 'latest'))).toBe('17.1 – 18.2 GiB together 35.3 GiB');
+    expect(text(sizeOf(root, '30b-nvfp4'))).toBe('about 17 GiB');
+    expect(text(root.querySelector('[data-testid="upstream-model-facts"]')!)).toBe('Context window 128K tokens');
+    expect(text(versionRow(root, 'latest').querySelector('th .platforms-line')!)).toBe('Inputs: text, images');
+    await expectAccessible(root);
+  });
+
+  it('R-CUR-024 a version whose download failed says why, leads to its downloads and offers the download again', async () => {
+    const { root, fixture } = await open({
+      manage: true,
+      url: '/projects/web/repositories/npmjs/upstream?q=gitlab',
+      fake: (c) => {
+        c.hits = SEARCH_HITS;
+        c.packages['gitlab-ai-provider'] = upstreamPackage({
+          name: 'gitlab-ai-provider',
+          versions: [upstreamVersion({ version: '1.4.0', failed: { id: 'f-1', class: 'upstream_error', code: 'upstream_error', at: '2026-12-20T10:00:00Z' } })],
+        });
+      },
+    });
+    hitRow(root, 'gitlab-ai-provider').querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+    await settle(fixture);
+    const cell = versionRow(root, '1.4.0').querySelector('td.cache-cell')!;
+    expect(text(cell.querySelector('.bad')!)).toContain('Failed');
+    const why = cell.querySelector('.verdict-line a')!;
+    expect(text(why)).toBe('Upstream error');
+    expect(why.getAttribute('href')).toBe('/projects/web/repositories/npmjs/downloads?name=gitlab-ai-provider');
+    expect(cacheActs(root, '1.4.0')).toEqual(['actions: Download into the cache gitlab-ai-provider 1.4.0']);
   });
 
   it('R-CUR-018 the package state is said once:opened in a row only the rule the row does not name, looked up by name the badge too', async () => {

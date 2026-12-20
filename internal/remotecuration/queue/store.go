@@ -73,6 +73,8 @@ type Reader interface {
 	StateCounts(ctx context.Context, repoID int64, bulkID, hideOrigin string) (Counts, error)
 	// Active returns the waiting and running rows of the versions of a package.
 	Active(ctx context.Context, repoID int64, name string, versions []string) ([]Row, error)
+	// Failed returns the newest failed row of each version of a package that finished after since.
+	Failed(ctx context.Context, repoID int64, name string, versions []string, since time.Time) ([]Row, error)
 	// GetRow reads one row; repoID 0 reads it in any repository.
 	GetRow(ctx context.Context, id string, repoID int64) (Row, bool, error)
 	// GetBulk reads one bulk with its rows' counts by state.

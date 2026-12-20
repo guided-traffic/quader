@@ -161,10 +161,10 @@
   max-inline-size: 100%;
 }
 
-// The version and the link to a stored version never break (Q-UI-563), nor does an item of a state's line: the facts, the rule and the
-// verdict under them are what wraps.
+// The version and the link to a stored version never break (Q-UI-563), nor does an item of a state's line: the facts, the rule, the
+// verdict and why a download failed are what wraps.
 .version,
-.verdict-line a {
+.verdict-line a:not(.why) {
   white-space: nowrap;
 }
 
@@ -197,7 +197,7 @@
 }
 
 .delivery-cell .state-line > .btn {
-  margin-inline: 0;
+  margin-inline: calc(-1 * var(--quader-space-2));
 }
 
 // A reader's line holds the badge and Request, no switch: where the rows stand as blocks (below 1,024 px) and a long badge (Outside
@@ -207,6 +207,15 @@
   .delivery-cell .state-line:not(:has(quader-switch)) {
     flex-wrap: wrap;
   }
+}
+
+// A size and its unit stay on one line, the quiet line under it (both builds of a model together, npm's "unpacked") on its own.
+.size-cell {
+  white-space: nowrap;
+}
+
+.under-size {
+  display: block;
 }
 
 // A verdict is a status and stays on its line, as the state above it does (R-UI-171).

@@ -259,6 +259,14 @@ func TestR_OLL_016_TheFormatOfAModel(t *testing.T) {
 			t.Errorf("runner %q, format %q, layer %s = %q, want %q", tc.runner, tc.format, tc.media, got, tc.want)
 		}
 	}
+	// The words of a model's page.
+	for _, tc := range []struct{ runner, format, want string }{
+		{"llamacpp", "gguf", "GGUF"}, {"mlx", "safetensors", "MLX (safetensors)"}, {"", "safetensors", "Safetensors"}, {"", "onnx", "onnx"},
+	} {
+		if got := formatWord(tc.runner, tc.format); got != tc.want {
+			t.Errorf("runner %q, format %q reads %q, want %q", tc.runner, tc.format, got, tc.want)
+		}
+	}
 	// What is no text names nothing and refuses nothing.
 	m, err := Parse([]byte(`{"schemaVersion":2,"runner":7,"format":["gguf"],"config":{"mediaType":"a/b","digest":"`+digest(nil)+`","size":0},"layers":[]}`), TypeModel)
 	if err != nil || m.Runner != "" || m.Format != "" {

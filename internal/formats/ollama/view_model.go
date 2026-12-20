@@ -189,7 +189,7 @@ func describeContent(ctx context.Context, st Store, v formats.ViewVersion, m *Ma
 			return err
 		}
 		d.Incomplete = !found
-		if facts := factsOf(body); found && len(facts) > 0 {
+		if facts := factsOf(body, m.Runner); found && len(facts) > 0 {
 			d.Metadata[memberModelFacts] = facts
 			paths = append(paths, path)
 		}
@@ -260,9 +260,23 @@ func roleOf(mediaType string) string {
 	return "other"
 }
 
+// formatWord is a model's format in the word a person knows it by: MLX only for what Ollama's mlx runner runs (Q-OLL-74), any other
+// value as the config writes it.
+func formatWord(runner, format string) string {
+	switch namedFormat(runner, format) {
+	case buildGGUF:
+		return "GGUF"
+	case buildMLX:
+		return "MLX (safetensors)"
+	case buildSafetensors:
+		return "Safetensors"
+	}
+	return format
+}
+
 // factsOf lists the facts of a config in the order of R-OLL-018: parameters, quantization, format and architecture on the plain path,
 // then the capabilities, the context length, the families and the minimum Ollama version. A config that is no JSON object names none.
-func factsOf(body []byte) []viewFact {
+func factsOf(body []byte, runner string) []viewFact {
 	var c modelConfig
 	if len(body) == 0 || json.Unmarshal(body, &c) != nil {
 		return nil
@@ -274,7 +288,7 @@ func factsOf(body []byte) []viewFact {
 	all := []viewFact{
 		{Key: "parameters", Value: c.ModelType, Plain: true},
 		{Key: "quantization", Value: c.FileType, Plain: true},
-		{Key: "format", Value: c.ModelFormat, Plain: true},
+		{Key: "format", Value: formatWord(runner, c.ModelFormat), Plain: true},
 		{Key: "architecture", Value: c.ModelFamily, Plain: true},
 		{Key: "capabilities", Value: strings.Join(c.Capabilities, ", ")},
 		{Key: "contextSize", Value: contextLength},

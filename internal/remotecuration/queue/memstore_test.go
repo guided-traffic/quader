@@ -306,6 +306,18 @@ func (m *memStore) Active(_ context.Context, repoID int64, name string, versions
 	return out, nil
 }
 
+func (m *memStore) Failed(ctx context.Context, repoID int64, name string, versions []string, since time.Time) ([]Row, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []Row
+	for _, v := range versions {
+		if r, ok, _ := (memTx{m}).LastFailed(ctx, repoID, name, v, since); ok {
+			out = append(out, r)
+		}
+	}
+	return out, nil
+}
+
 func (m *memStore) GetRow(_ context.Context, id string, _ int64) (Row, bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

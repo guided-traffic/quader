@@ -61165,20 +61165,11 @@
     </unit>
     <unit id="upstream.size.unpacked">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.html:283,284</note>
+        <note category="location">src/app/features/repositories/upstream/version-facts.ts:32</note>
       </notes>
       <segment>
-        <source><ph id="0" equiv="INTERPOLATION" disp="{{ size(v.unpackedSize) }}"/> unpacked</source>
-        <target><ph id="0" equiv="INTERPOLATION" disp="{{ size(v.unpackedSize) }}"/> entpackt</target>
-      </segment>
-    </unit>
-    <unit id="upstream.size.not-told-line">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.html:285,287</note>
-      </notes>
-      <segment>
-        <source>Size not told</source>
-        <target>Größe nicht genannt</target>
+        <source>unpacked</source>
+        <target>entpackt</target>
       </segment>
     </unit>
     <unit id="upstream.act.request">
@@ -61426,10 +61417,10 @@
     </unit>
     <unit id="upstream.act.download">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:626</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:647</note>
       </notes>
       <segment>
-        <source>Download</source>
+        <source>Download into the cache</source>
         <target>In den Cache laden</target>
       </segment>
     </unit>
@@ -113342,6 +113333,96 @@
       <segment>
         <source>about <ph id="0" equiv="size" disp="size"/></source>
         <target>ca.&#160;<ph id="0" equiv="size" disp="size"/></target>
+      </segment>
+    </unit>
+    <unit id="upstream.col.size">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:403</note>
+      </notes>
+      <segment>
+        <source>Size</source>
+        <target>Größe</target>
+      </segment>
+    </unit>
+    <unit id="upstream.size.not-told">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:414</note>
+      </notes>
+      <segment>
+        <source>The upstream does not tell the size.</source>
+        <target>Der Upstream nennt die Größe nicht.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.size.together">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/version-facts.ts:37</note>
+      </notes>
+      <segment>
+        <source>together <ph id="0" equiv="size" disp="size"/></source>
+        <target>zusammen <ph id="0" equiv="size" disp="size"/></target>
+      </segment>
+    </unit>
+    <unit id="upstream.size.builds-tip">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/version-facts.ts:41</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="builds" disp="each"/>. A client pulls the one that fits its computer; a download into the cache stores all of them.</source>
+        <target><ph id="0" equiv="builds" disp="each"/>. Ein Client lädt das passende für seinen Rechner; im Cache liegen nach dem Laden alle.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.model.context">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/version-facts.ts:88</note>
+      </notes>
+      <segment>
+        <source>Context window <ph id="0" equiv="size" disp="v.contextWindow"/> tokens</source>
+        <target>Kontextfenster: <ph id="0" equiv="size" disp="v.contextWindow"/> Token</target>
+      </segment>
+    </unit>
+    <unit id="upstream.model.inputs">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/version-facts.ts:92</note>
+      </notes>
+      <segment>
+        <source>Inputs: <ph id="0" equiv="inputs" disp="v.inputs.map(inputWord).join(&apos;, &apos;)"/></source>
+        <target>Eingaben: <ph id="0" equiv="inputs" disp="v.inputs.map(inputWord).join(&apos;, &apos;)"/></target>
+      </segment>
+    </unit>
+    <unit id="upstream.model.input.text">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/version-facts.ts:98</note>
+      </notes>
+      <segment>
+        <source>text</source>
+        <target>Text</target>
+      </segment>
+    </unit>
+    <unit id="upstream.model.input.image">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/version-facts.ts:100</note>
+      </notes>
+      <segment>
+        <source>images</source>
+        <target>Bilder</target>
+      </segment>
+    </unit>
+    <unit id="upstream.model.input.audio">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/version-facts.ts:102</note>
+      </notes>
+      <segment>
+        <source>audio</source>
+        <target>Audio</target>
+      </segment>
+    </unit>
+    <unit id="upstream.model.input.video">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/version-facts.ts:104</note>
+      </notes>
+      <segment>
+        <source>video</source>
+        <target>Video</target>
       </segment>
     </unit>
   </file>
