@@ -3233,3 +3233,20 @@ of about 25) [V] unless marked [I].
 No render, no e2e leg and no installation is added; `TestR_BAS_086_KitCheck21AcceptsAFormatWhoseReadsAreNotBuilt` is gone with its exemption.
 With 25 formats the cost stays the format's own. The cost of the search's statement is a measurement, run once and written down in
 [conan.md](conan.md#the-read-path), not a test.
+
+## 82. What the client setup and the screens of pub add (PUB-10, 2026-12-20)
+
+The snippets and the guide, the texts a lookup reads, **Upload package**, a version's page and its acts (formats/pub.md R-PUB-011, R-PUB-017,
+R-PUB-025, R-PUB-026). Measured on the development machine (`darwin/arm64`, beside other sessions' runs at a load average of 20 to 47) [V]
+unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/pub` | `TestR_PUB_025_TheSnippetsOfEveryClassAndAPublicRepository`, `TestR_PUB_025_TheGuideGivesACIJobItsLines`, `TestR_CUR_029_APubLookupReadsACopiedCommandOrPage` | under 10 ms each [V] | strings | the job `unit tests`: nothing measurable [I] |
+| Kit, `TestR_PUB_001_Conformance` | check 8 (setup templates and guide) now runs for pub | 0.18 s [V] | strings | nothing measurable [I] |
+| Web unit | 16 cases: the archive read and sent (`pub-api.spec.ts`), the upload's dialog, the facts, the version's page, the acts' dialogs, the marks, the repository's toolbar, a name's breaks after its underscores | 0.7 s together [V] | archives of a few hundred bytes built in the test | the job `web`: under a second [I] |
+| Render | the repositories, the upload, the setup of the three classes and both clients, the guide, the package and its versions; the form `new-pub-local` in German too | 186 new pictures a language, no finding; pub's screens whole with 96 documentation shots 3.8 minutes a language [V] | six uploads of at most 1.5 KiB in the seed; the upload's walk is answered in the browser | a push that changes pub's own code and the nightly: about 70 s a language; every other push that renders the budget: 90 pictures, about 34 s a language, at 0.378 s a picture [I] |
+| Documentation shot | `setup-pub` in place of `new-pub` | 2 s [V] | one picture in two schemes | none: one shot for another |
+
+No integration case and no e2e leg is added (PUB-11 is the format's): the screens' upload is the deploy by path, which `publocal` covers.
+With 25 formats the cost stays the same: every case is pub's own and runs with pub's screens only.
