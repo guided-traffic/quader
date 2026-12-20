@@ -68,7 +68,15 @@ func TestR_REPO_078_ABurstOfTakeOversIsSentKeyByKeyInSeveralMessages(t *testing.
 			clients.Publish(AreaFlightTakeover, k)
 		}
 		clients.flush(clients.areas[AreaFlightTakeover]) // the window's end
-		waitFor(t, "the burst", time.Second, func() bool { return bus.count() == 4 })
+		// The bus counts a message before it delivers it, so the keys received say when the burst has arrived.
+		waitFor(t, "every key of the burst", time.Second, func() bool {
+			mu.Lock()
+			defer mu.Unlock()
+			return len(got) >= len(keys)
+		})
+		if n := bus.count(); n != 4 {
+			t.Fatalf("the burst left in %d messages, want 4", n)
+		}
 		mu.Lock()
 		defer mu.Unlock()
 		slices.Sort(got)
