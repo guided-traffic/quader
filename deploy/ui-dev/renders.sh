@@ -159,8 +159,9 @@ export UI_RENDERS_BASTION="https://localhost:$UI_BASTION_PORT"
 # A grep chosen by hand (make ui-renders GREP=…) renders the screens it names; the docs shots the change from origin/main reaches
 # (web/scripts/render-selection.mjs) are compared besides, their snapshots alone, a few seconds each (docs-shots.spec.ts with
 # UI_DOCS_SHOTS=check): renders of the changed screens alone left the shots repository-images and setup-oci stale on 2026-12-13, and CI's
-# layout legs found them after the push. UI_RENDERS_SHOTS=0 leaves them out (the lander's gate, whose derived grep holds them already).
-if [ "$#" -eq 2 ] && [ "$1" = --grep ] && [ -z "$shard" ] && [ "$docs_shots" != 1 ] && [ "$locale" = en ] && [ "${UI_RENDERS_SHOTS:-1}" != 0 ]; then
+# layout legs found them after the push. UI_RENDERS_SHOTS=0 leaves them out (the lander's gate, whose derived grep holds them already),
+# and so does a pass in another theme than Warm, the shots' (SHOT_THEME of web/e2e/renders/docs-shots.ts).
+if [ "$#" -eq 2 ] && [ "$1" = --grep ] && [ -z "$shard" ] && [ "$docs_shots" != 1 ] && [ "$locale" = en ] && [ "$theme" = warm ] && [ "${UI_RENDERS_SHOTS:-1}" != 0 ]; then
   selection="$root/.out/ui-renders-selection"
   rm -rf "$selection"
   if node web/scripts/render-selection.mjs --out "$selection" > "$selection.log" 2>&1; then

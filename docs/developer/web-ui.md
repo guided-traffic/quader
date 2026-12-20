@@ -472,7 +472,8 @@ hand for a screen that draws (the severities' trend, a bar), not a job of the pi
 ([Q-UI-1049](../spec/api-and-ui.md#q-ui-1049--the-renders-run-in-firefox-or-webkit-on-demand-into-a-folder-of-their-own)).
 The renders run in Warm, the installation's theme unless set; `UI_RENDERS_THEME=cold` renders the same screens in Cold, a look by hand
 for a change of a colour or a form, not a job of the pipeline (it adds no second to a leg). The seed sets the installation's theme
-(`PUT /api/v1/system/theme`) and resets each user's own; `make docs-shots` refuses Cold. Each such run writes into a folder of its own
+(`PUT /api/v1/system/theme`) and resets each user's own. The docs shots are Warm's: `make docs-shots` refuses Cold, and a Cold run
+compares none (`SHOT_THEME` of [docs-shots.ts](../../web/e2e/renders/docs-shots.ts)). Each such run writes into a folder of its own
 beside `.out/ui-renders` (`-de`, `-firefox`, `-webkit-de`, `-cold`), with its own contact sheet.
 
 | What | Where |

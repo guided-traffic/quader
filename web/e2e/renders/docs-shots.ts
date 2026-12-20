@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Locator, Page, expect } from '@playwright/test';
-import { locale, root } from './paths';
+import { locale, root, theme } from './paths';
 import { settle } from './settle';
 import { Kind } from './seed';
 
@@ -67,6 +67,12 @@ export const SHOT_WIDTH = 1024;
 
 /** The language of every shot: the manual's. The German pass of the renders shows the same screens in German, so it compares none. */
 export const SHOT_LOCALE = 'en';
+
+/**
+ * The theme of every shot: Warm, the factory theme (make docs-shots refuses another). A pass in Cold (UI_RENDERS_THEME=cold) compares
+ * none: the shots of the preferences and the general settings, which name the theme, would all be stale.
+ */
+export const SHOT_THEME = 'warm';
 
 export const docsShots: readonly DocsShot[] = [
   // Curating a remote repository (docs/manual/security/remote-curation.md): an npm remote's tab Upstream with a package opened.
@@ -441,7 +447,7 @@ export async function shotReady(region: Locator, shot: DocsShot): Promise<void> 
  * compared: a German screen's snapshot never matches the English one (the German pass called every shot of a screen marked `de` stale).
  */
 export async function staleDocsShots(page: Page, screen: string, kind: Kind, state: string, width: number, compared: Set<string>): Promise<string[]> {
-  if (width !== SHOT_WIDTH || locale !== SHOT_LOCALE) return [];
+  if (width !== SHOT_WIDTH || locale !== SHOT_LOCALE || theme !== SHOT_THEME) return [];
   compared.add(state);
   const out: string[] = [];
   for (const shot of docsShots.filter((s) => s.screen === screen && s.kind === kind && s.state === state)) {
@@ -457,7 +463,7 @@ export async function staleDocsShots(page: Page, screen: string, kind: Kind, sta
  * admin-upstream began with the state `page`, and the shot lacked Helm's four registries for half a day.
  */
 export function uncomparedDocsShots(screen: string, kind: Kind, compared: ReadonlySet<string>): string[] {
-  if (locale !== SHOT_LOCALE) return [];
+  if (locale !== SHOT_LOCALE || theme !== SHOT_THEME) return [];
   return docsShots
     .filter((s) => s.screen === screen && s.kind === kind && !compared.has(s.state))
     .map((s) => `docs shot ${s.id}: the renders of ${screen} never show the state ${JSON.stringify(s.state)} at ${SHOT_WIDTH} px, so nothing compares it: fix the shot's state or the walk`);
