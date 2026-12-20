@@ -10,15 +10,15 @@ import (
 )
 
 // Store is the format's data port (Q-ARCH-193): the tables conan_revisions and conan_files, implemented by internal/formatdata/conan and
-// bound by the composition root. The commits of an upload write through it in their transactions; the upload's checks and the answers of the
-// reads are made from it.
+// bound by the composition root. The commits of an upload, a removal, a restore and a copy write through it in their transactions; the
+// upload's checks and the answers of the reads are made from it.
 // Where a method takes a transaction, a nil one reads in a transaction of its own.
 type Store interface {
 	// Revision reads the revision of a key; found is false for one the repository never took a file of.
 	Revision(ctx context.Context, tx formats.Tx, k rows.Key) (r rows.Revision, found bool, err error)
 	// TakeRevision locks the row of a revision in tx, writing it as pending when the repository never took a file of it, notes the arrival
-	// of a file and returns the row. A complete revision the repository no longer holds (its files were removed) becomes pending again, so
-	// that the upload that brings it back completes it anew (R-CONAN-013).
+	// of a file and returns the row. A complete revision that is not held stays complete with its time: files that lie in the trash hold
+	// it again at once when they are restored, a remote's once they are fetched again, and an upload completes it anew (Q-CONAN-53).
 	TakeRevision(ctx context.Context, tx formats.Tx, k rows.Key) (rows.Revision, error)
 	// PutFile records an item as the file at path of a revision in tx.
 	PutFile(ctx context.Context, tx formats.Tx, revisionID, itemID int64, path string) error
@@ -26,8 +26,20 @@ type Store interface {
 	Files(ctx context.Context, tx formats.Tx, revisionID int64) ([]rows.File, error)
 	// Complete completes a revision in tx at its time, with the conaninfo.txt of a package revision (nil for a recipe revision).
 	Complete(ctx context.Context, tx formats.Tx, revisionID int64, at time.Time, conaninfo []byte) error
-	// Pending reports whether an item is a file of a revision that is not complete (R-CONAN-014).
+	// Pending reports whether an item is a file of a revision the repository does not hold (R-CONAN-014).
 	Pending(ctx context.Context, itemID int64) (bool, error)
+	// FilesBelow lists the live files of a revision and, of a recipe revision, of every binary below it, by their stored path.
+	FilesBelow(ctx context.Context, tx formats.Tx, k rows.Key) ([]rows.FileBelow, error)
+	// HeldRevisions lists the revisions of a reference the repository holds with their files, the oldest first (R-CONAN-015).
+	HeldRevisions(ctx context.Context, tx formats.Tx, repoID int64, ref rows.Reference) ([]rows.HeldRevision, error)
+	// CompleteCopy completes a revision a copy brought in tx at its time, with the conaninfo.txt of the source's revision.
+	CompleteCopy(ctx context.Context, tx formats.Tx, revisionID, sourceID int64, at time.Time) error
+	// DropEmptied removes in tx the revisions of a reference that keep no file, neither live nor in the trash.
+	DropEmptied(ctx context.Context, tx formats.Tx, repoID int64, ref rows.Reference) error
+	// Adopt links in tx the files a reference has in the trash to its version, which was made anew while they lay there.
+	Adopt(ctx context.Context, tx formats.Tx, repoID int64, ref rows.Reference, versionID int64) error
+	// EmptiedVersions lists the trashed versions of a reference that no item names any more.
+	EmptiedVersions(ctx context.Context, tx formats.Tx, repoID int64, ref rows.Reference) ([]int64, error)
 	// Revisions lists at most limit revisions the repository holds, the newest first and of two with one time the one whose text is later:
 	// the recipe revisions of the key's reference, or with its PackageID the package revisions of that binary of the recipe revision RRev
 	// (R-CONAN-005, R-CONAN-006).
@@ -52,9 +64,6 @@ type remoteStore interface {
 	StoredDocument(ctx context.Context, tx formats.Tx, repoID int64, path string, limit int64) (doc []byte, found bool, err error)
 	// StoredFile reads the live file a repository holds at path, as StoredDocument reads a document.
 	StoredFile(ctx context.Context, tx formats.Tx, repoID int64, path string, limit int64) (data []byte, found bool, err error)
-	// TakeFetched locks the row of a revision a remote fetches a file of, as TakeRevision does, but leaves a complete one complete: a
-	// remote's revision keeps its time whatever its cache loses.
-	TakeFetched(ctx context.Context, tx formats.Tx, k rows.Key) (rows.Revision, error)
 	// VersionFiles reads the files the repository holds of every revision of a version, recipe and package revisions.
 	VersionFiles(ctx context.Context, tx formats.Tx, repoID int64, name, version string) ([]rows.File, error)
 }

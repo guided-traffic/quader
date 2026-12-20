@@ -4,7 +4,8 @@
 // through the dispatcher and the paths that are none (R-CONAN-002), the ping and the login with a personal access token (R-CONAN-007,
 // R-CONAN-008), the challenge (R-CONAN-009), an upload in Conan's order into PostgreSQL's rows and the object store, its completion and its
 // refusals (R-CONAN-010 to R-CONAN-014), the stored paths (R-CONAN-016), and what conan search, conan list, conan install and conan
-// download read of it (R-CONAN-005, R-CONAN-006, R-CONAN-024). The sentence of every refusal, the races of a completion, the bounds of the
+// download read of it (R-CONAN-005, R-CONAN-006, R-CONAN-024), what conan remove takes, the trash can, a copy and a move (R-CONAN-015), and
+// the mark of a signing plugin's file (R-CONAN-029). The sentence of every refusal, the races of a completion, the bounds of the
 // searches and the readers are the unit tests' and the kit's. Recipes and binaries of a few hundred bytes built in the test.
 package conanlocal
 
@@ -31,11 +32,14 @@ const (
 	repo    = "conan-local"
 	public  = "conan-public"
 	reads   = "conan-reads"
+	removed = "conan-removed"
+	release = "conan-release"
 	base    = "/api/conan/" + project + "/" + repo + "/"
 )
 
-// env is one installation with a private and a public local Conan repository and one the test of the reads fills: alice may read, upload,
-// overwrite, delete and manage, carol may only read, dave may read and upload.
+// env is one installation with a private and a public local Conan repository, one the test of the reads fills and two of the removals and the
+// copies: alice may read, upload, overwrite, delete and manage, carol may only read, dave may read and upload, ops administers the
+// installation (the trash can's restore).
 type env struct {
 	t  *testing.T
 	st *testenv.Stack
@@ -44,7 +48,7 @@ type env struct {
 	// base is the path of the repository the helpers speak to.
 	base string
 
-	alice, carol, dave string
+	alice, carol, dave, admin string
 }
 
 func newEnv(t *testing.T) *env {
@@ -53,17 +57,21 @@ func newEnv(t *testing.T) *env {
 		"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off", "QUADER_MALWARE_ENABLED=false",
 	}})
 	e := &env{t: t, st: st, base: base}
-	alice, carol, dave := st.User("alice"), st.User("carol"), st.User("dave")
+	alice, carol, dave, ops := st.User("alice"), st.User("carol"), st.User("dave"), st.User("ops")
+	st.Bind("admin", ops)
 	st.Repository(repo, "local", "conan", "")
 	st.Repository(public, "local", "conan", "")
-	st.Repository(reads, "local", "conan", "")
+	for _, key := range []string{reads, removed, release} {
+		st.Repository(key, "local", "conan", "")
+	}
 	st.Exec("UPDATE project SET visibility = 'public' WHERE key = $1", project)
 	st.Exec("UPDATE repositories SET visibility_artifacts = 'public' WHERE key = $1", public)
-	st.Policy("conan-maintainers", []string{"read", "deploy", "overwrite", "delete", "manage"}, []string{repo, public, reads}, alice)
-	st.Policy("conan-readers", []string{"read"}, []string{repo, reads}, carol)
+	st.Policy("conan-maintainers", []string{"read", "deploy", "overwrite", "delete", "manage"}, []string{repo, public, reads, removed, release}, alice)
+	st.Policy("conan-readers", []string{"read"}, []string{repo, reads, removed, release}, carol)
 	st.Policy("conan-uploaders", []string{"read", "deploy"}, []string{reads}, dave)
 	e.alice, e.carol = st.Token(alice, scope.Scope{Inherit: true}), st.Token(carol, scope.Default())
 	e.dave = st.Token(dave, scope.Scope{Inherit: true})
+	e.admin = st.Token(ops, scope.Scope{Inherit: true, Admin: true})
 	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-1", Role: "all"})
 	return e
 }

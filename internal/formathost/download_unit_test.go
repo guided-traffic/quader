@@ -7,6 +7,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/ansible"
+	"github.com/guided-traffic/quader/internal/formats/conan"
 	"github.com/guided-traffic/quader/internal/formats/deb"
 	"github.com/guided-traffic/quader/internal/formats/generic"
 	"github.com/guided-traffic/quader/internal/formats/npm"
@@ -33,6 +34,7 @@ func TestR_OPS_054_TheUnitOfADownloadIsTheFormats(t *testing.T) {
 		{"an image's tag", oci.New(), "acme/app/_tags/1.4.0", "", items.DownloadUnit{Package: "acme/app", Version: "1.4.0", Key: "acme/app"}},
 		{"a manifest fetched by its tag", oci.New(), "acme/app/_manifests/" + digest, "1.4.0", items.DownloadUnit{Package: "acme/app", Version: "1.4.0", Key: "acme/app"}},
 		{"an npm tarball", npm.New(), "@acme/ui/-/ui-2.4.0.tgz", "", items.DownloadUnit{Package: "@acme/ui", Version: "2.4.0", Key: "@acme/ui@2.4.0"}},
+		{"a file of a format without a remote", conan.New(), "zlib/1.3.1/_/_/" + digest[7:39] + "/export/conanfile.py", "", items.DownloadUnit{Package: "zlib", Version: "1.3.1", Key: "zlib@1.3.1"}},
 		{"a generic file", generic.Format{}, "releases/1.0/app.zip", "", items.DownloadUnit{Files: true}},
 	} {
 		if got := UnitOf(c.f, c.path, c.read); got != c.want {

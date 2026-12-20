@@ -15852,6 +15852,30 @@ would never mark a version its upstream dropped).
 **Spec:** [formats/conan.md](spec/formats/conan.md) R-CONAN-017, R-CONAN-020; [remote-curation.md](spec/remote-curation.md) R-CUR-029;
 [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-079.
 
+### ADR-818 · A format's closure knows the path a copy names and the repository it goes to
+
+**Status:** Decided by the development agent on 2026-12-20 (package CONAN-5), building
+[Q-ARCH-1403](spec/architecture.md#q-arch-1403--a-formats-closure-knows-the-path-a-copy-names-and-the-repository-it-goes-to). An
+addition: `ContractVersion` stays 28.
+
+**Context.** A copy or a move of a path takes the versions below it, each with the closure its format names
+([ADR-480](#adr-480--the-format-contract-gains-the-copy-of-a-version-its-closure-its-rows-in-the-target-or-a-reason)).
+A Conan version holds recipe revisions and each of them binaries. One of them is copied alone, and one the target holds is left out,
+which the format could not decide by the version's name.
+
+**Decision.** `formats.CopyVersion` carries `Path`, the source path the copy names ("" for the version itself), and `Target`, the
+repository it goes to. The plan, the dry run and the second plan of a job hand both. Conan's closure is every revision with a file at or
+below the path, whole, without those the target holds in other bytes.
+
+**Consequences.** A path inside a revision copies the revision, never a part of it. Every other format ignores both fields and copies its
+version whole, as before.
+
+**Alternatives considered.** A whole version always: promoting one revision promotes every other. Dropping in the copier what the target
+holds: the files are linked by then and the report names them copied. A cut by the platform: half a revision or half an image.
+
+**Spec:** [architecture.md](spec/architecture.md) R-ARCH-008, Q-ARCH-1403; [storage.md](spec/storage.md) R-STOR-019;
+[formats/conan.md](spec/formats/conan.md) R-CONAN-015.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -16421,10 +16445,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-389 questions on [spec/architecture.md](spec/architecture.md).
+390 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 389 questions</summary>
+<summary>Q-ARCH: 390 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16817,6 +16841,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1397](spec/architecture.md#q-arch-1397--the-performance-switch-and-the-percentile-are-a-leaf-under-test-that-every-test-reads) | The performance switch and the percentile are a leaf under `test/` that every test reads | Decided by the development agent on 2026-12-20 in building package PERFGATE | (a) A leaf `test/perfgate`, the standard library only, beside `test/cputime` | — |
 | [Q-ARCH-1401](spec/architecture.md#q-arch-1401--a-pass-that-digests-every-entry-holds-the-ratio-over-the-whole-stream) | A pass that digests every entry holds the ratio over the whole stream | Decided by the development agent on 2026-12-20 in building package CONAN-3 | (a) For a pass of `PassBounds`, the inflated bytes so far against the compressed bytes consumed so far | — |
 | [Q-ARCH-1402](spec/architecture.md#q-arch-1402--the-contract-gains-the-guide-conan-and-the-kit-a-format-whose-version-list-is-no-document) | The contract gains the guide `conan`, and the kit a format whose version list is no document | Decided by the development agent on 2026-12-20 in building package CONAN-6 | (a) The guide `conan`; `HeldFixture.Gone`, a document of the dropped version whose `404` must name it through `DeletedVersions` | [ADR-793](#adr-793--the-name-guides-gain-pub), [ADR-814](#adr-814--the-name-guides-gain-conan-and-the-kit-a-format-without-a-version-list) |
+| [Q-ARCH-1403](spec/architecture.md#q-arch-1403--a-formats-closure-knows-the-path-a-copy-names-and-the-repository-it-goes-to) | A format's closure knows the path a copy names and the repository it goes to | Decided by the development agent on 2026-12-20 in building package CONAN-5 | (a) ([ADR-818](#adr-818--a-formats-closure-knows-the-path-a-copy-names-and-the-repository-it-goes-to)). | [ADR-818](#adr-818--a-formats-closure-knows-the-path-a-copy-names-and-the-repository-it-goes-to) |
 
 </details>
 
@@ -18093,10 +18118,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONAN
 
-51 questions on [spec/formats/conan.md](spec/formats/conan.md).
+56 questions on [spec/formats/conan.md](spec/formats/conan.md).
 
 <details>
-<summary>Q-CONAN: 51 questions</summary>
+<summary>Q-CONAN: 56 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18151,6 +18176,11 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONAN-49](spec/formats/conan.md#q-conan-49--a-remotes-archive-past-the-bounds-of-the-check-is-stored-with-a-mark) | A remote's archive past the bounds of the check is stored with a mark | Decided by the development agent on 2026-12-20 in building package CONAN-6 | (b) Past the bounds: stored with `conan.unchecked`; unreadable or different: refused | — |
 | [Q-CONAN-51](spec/formats/conan.md#q-conan-51--of-a-document-its-upstream-deleted-a-remote-answers-what-it-holds) | Of a document its upstream deleted, a remote answers what it holds | Decided by the development agent on 2026-12-20 in building package CONAN-6 | (a) The held revisions, files and binaries; the copy only where the remote holds nothing | — |
 | [Q-CONAN-52](spec/formats/conan.md#q-conan-52--the-probe-of-a-conan-remote-is-a-head-of-conanfilepy) | The probe of a Conan remote is a HEAD of `conanfile.py` | Decided by the development agent on 2026-12-20 in building package CONAN-6 | (a) `HEAD` of a recipe revision's `conanfile.py` | — |
+| [Q-CONAN-53](spec/formats/conan.md#q-conan-53--a-restored-revision-keeps-its-time-an-uploaded-one-takes-a-new-one) | A restored revision keeps its time, an uploaded one takes a new one | Decided by the development agent on 2026-12-20 in building package CONAN-5 | (a) The row stays complete; the repository holds the revision while its manifest is a live item | — |
+| [Q-CONAN-54](spec/formats/conan.md#q-conan-54--a-revision-is-removed-whole-whatever-named-one-of-its-files) | A revision is removed whole, whatever named one of its files | Decided by the development agent on 2026-12-20 in building package CONAN-5 | (a) The removal takes the revision's other files in the same transaction, a recipe revision's binaries too | — |
+| [Q-CONAN-55](spec/formats/conan.md#q-conan-55--a-copy-takes-the-revisions-at-the-path-it-names) | A copy takes the revisions at the path it names | Decided by the development agent on 2026-12-20 in building package CONAN-5 | (a) Every revision with a file at or below the path, the path inside a revision standing for the revision; one the target holds in other bytes left out | — |
+| [Q-CONAN-56](spec/formats/conan.md#q-conan-56--a-copied-revision-takes-the-targets-time-in-the-sources-order) | A copied revision takes the target's time, in the source's order | Decided by the development agent on 2026-12-20 in building package CONAN-5 | (a) The time of the copy, the revisions of one copy a microsecond apart in the source's order | — |
+| [Q-CONAN-57](spec/formats/conan.md#q-conan-57--a-copy-out-of-a-remote-fetches-what-the-revisions-it-holds-lack-or-refuses) | A copy out of a remote fetches what the revisions it holds lack, or refuses | Decided by the development agent on 2026-12-20 in building package CONAN-5 | (a) The revisions the remote holds; a file they lack fetched through the remote first, as for Helm ([Q-STOR-808](spec/storage.md#q-stor-808--a-copy-out-of-a-remote-fetches-what-its-format-names-through-the-remote-as-the-callers-read-before-the-transaction)); a revision that still lacks one refuses the version | — |
 
 </details>
 

@@ -4,7 +4,8 @@
 // test/conanstub (formats/conan.md R-CONAN-017 to R-CONAN-019): an answer fetched once per freshness period and rendered anew, a 404
 // remembered, a file fetched once after its revision's manifest, a file that is not its revision's or not the one its answer states
 // refused and not stored, a file below metadata/ read again after the period, the upstream's 401, a revision the upstream dropped that
-// stays listed and served and its version's mark, the search with its period and its fallback, and the purge of a restore (R-BAK-008).
+// stays listed and served and its version's mark, the search with its period and its fallback, a copy into a local repository, which
+// fetches what the remote lacks (Q-CONAN-57), and the purge of a restore (R-BAK-008).
 // The reading and the rendering of the answers, every mismatch and the archive past the bounds are the unit tests' and the kit's
 // (internal/formats/conan). The stub runs in the test process on TLS as center.conan.localhost; the replica reaches it through
 // app.Options.DialOverride, and the egress rules admit the loopback address it listens on, as an operator would. Recipes of one header
@@ -31,12 +32,14 @@ func TestMain(m *testing.M) { os.Exit(testenv.Main(m)) }
 
 const (
 	project = testenv.DefaultProject
-	// remote is the repository over the stub's registry hub, denied the one over a registry that answers 401.
-	remote = "conan-remote"
-	denied = "conan-denied"
+	// remote is the repository over the stub's registry hub, denied the one over a registry that answers 401, promoted the local one the
+	// copies go to.
+	remote   = "conan-remote"
+	denied   = "conan-denied"
+	promoted = "conan-promoted"
 )
 
-// env is one installation with one replica, the stub and a token that may read both remotes and fill them.
+// env is one installation with one replica, the stub and a token that may read both remotes, fill them and deploy to the local repository.
 type env struct {
 	t     *testing.T
 	st    *testenv.Stack
@@ -74,8 +77,10 @@ func newEnv(t *testing.T) *env {
 	}})
 	e.repo(remote, run.URL("hub"))
 	e.repo(denied, run.URL("denied"))
+	e.st.Repository(promoted, "local", "conan", "")
 	alice := e.st.User("alice")
 	e.st.Policy("conan-remote-readers", []string{"read"}, []string{remote, denied}, alice)
+	e.st.Policy("conan-promoters", []string{"read", "deploy"}, []string{promoted}, alice)
 	e.alice = e.st.Token(alice, scope.Scope{Inherit: true})
 	e.r = e.st.Start(t, testenv.ReplicaOptions{Name: "all-1", Role: "all", DialOverride: run.DialOverride()})
 	return e

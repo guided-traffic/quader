@@ -36205,6 +36205,8 @@ components:
             - cargo_version_exists
             - composer_too_many_versions
             - composer_version_exists
+            - conan_not_cached
+            - conan_recipe_missing
             - deb_distribution_required
             - deb_filename_conflict
             - deb_version_exists

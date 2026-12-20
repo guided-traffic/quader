@@ -3290,3 +3290,20 @@ R-CONAN-017 to R-CONAN-020). Measured on the development machine (`darwin/arm64`
 
 No e2e leg is added. With 25 formats the cost stays the format's own: every case is in the format's package, stub, area or screen. The run of the
 client against ConanCenter is a measurement, run once and written down in [conan.md](conan.md#the-client-against-conancenter), not a test.
+
+## 84. What the removals, the trash can and the copies of a local Conan repository add (CONAN-5, 2026-12-20)
+
+`conan remove`, the restore, copy and move, and the mark of a signing plugin's file (formats/conan.md R-CONAN-013, R-CONAN-015,
+R-CONAN-029). Measured on the development machine (`darwin/arm64`, beside other sessions' runs at a load average of about 28) [V] unless
+marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit and kit, `internal/formats/conan` | `TestR_CONAN_015_*` (nine, one a copy out of a remote), `TestR_CONAN_015_WhatARevisionLacks` of `archive`, `TestR_CONAN_013_AnUploadAfterTheRemoval`, `TestR_CONAN_029_ThePluginsFile`; the kit's cases of signatures and copies now run for Conan | each under 0.01 s, the kit 0.11 s, the package 0.55 s [V] | revisions under 1 KB | the job `unit tests`: nothing measurable [I] |
+| Unit, `formathost` and the signature schemes | `TestR_STOR_019_TheClosureKnowsWhatTheCopyNamesAndItsTarget`, `TestR_CONAN_029_AConanPluginsSignatureIsUnsupportedUnderItsName` | under 0.01 s each [V] | JSON under 1 KB | nothing measurable [I] |
+| Integration, area `conanlocal` | `removed, restored, copied and moved` of `TestR_CONAN_002_To_R_CONAN_016_ARepositoryOfConanRecipes`: two more repositories of the same installation | 2.7 s, of which 1.4 s wait for the signature check in the background; the area's test 10.2 s, its package 11.4 s [V] | six revisions of a few hundred bytes, about 60 requests | the shard holding `conanlocal`: 1 to 2 s [I] |
+| Integration, area `conanremote` | `a copy into a local repository fetches what the remote lacks, and refuses a revision it cannot have whole`: one more local repository of the same installation | 0.5 s; the area's test 3.4 s, its package 4.6 s [V] | two recipes and one binary under 1 KB, about 15 requests | the shard holding `conanremote`: under a second [I] |
+| Web unit | four cases of `trash-model.spec.ts`, `package-links.spec.ts` and `repository-files.spec.ts` | milliseconds [V] | strings | nothing measurable [I] |
+
+No render and no e2e leg is added. With 25 formats the cost stays the format's own. The proof with the real client (Conan 2.35.0: `conan
+remove` of a package revision, a recipe revision and a version, then `conan list` and `conan install`) was run once and is not a test.

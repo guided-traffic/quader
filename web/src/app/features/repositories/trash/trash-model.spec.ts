@@ -1,5 +1,5 @@
 import { restoreResult, trashOperation } from '../../../api/testing/fakes-trash';
-import { causeText, daysLeft, deleteFate, deletionName, keptText, restoreOutcome, trashApplies } from './trash-model';
+import { causeText, conanAlsoDeleted, daysLeft, deleteFate, deletedPart, deletionName, keptText, restoreOutcome, restoreRefusalText, trashApplies } from './trash-model';
 
 // The pure part of the trash screens (api-and-ui.md R-UI-014, Q-UI-2076): a deletion's name, the days it is kept, a restore's outcome and
 // the delete dialog's sentence. Plain functions, milliseconds.
@@ -15,6 +15,34 @@ describe('The trash model', () => {
     expect(deletionName(trashOperation({ package: 'portal/api', version: null, path: `portal/api/_manifests/${DIGEST}` }))).toBe('portal/api');
     expect(deletionName(trashOperation({ path: 'installers/1.4/QuaderSetup.msi' }))).toBe('installers/1.4/QuaderSetup.msi');
     expect(deletionName(trashOperation({ path: `portal/api/_manifests/${DIGEST}` }))).toBe('Manifest of image portal/api');
+  });
+
+  it('R-CONAN-015 R-UI-283 a deletion of a part of a Conan version says which part in words, and its refused restore what to do first', () => {
+    const [recipe, binary] = ['ab'.repeat(16), 'cd'.repeat(20)];
+    const part = (path: string) => deletedPart(trashOperation({ package: 'hello', version: '1.0.0', path }));
+    expect(part('hello/1.0.0')).toBeNull();
+    expect(part(`hello/1.0.0/_/_/${recipe}`)).toBe('Recipe revision');
+    expect(part(`hello/1.0.0/_/_/${recipe}/export`)).toBe('Recipe revision');
+    expect(part(`hello/1.0.0/acme/stable/${recipe}/package`)).toBe('Every binary of a recipe revision');
+    expect(part(`hello/1.0.0/_/_/${recipe}/package/${binary}/${recipe}`)).toBe('Binary');
+    // One file takes its whole revision with it; a file that went alone (of an unfinished upload, below `metadata/`) is named by itself.
+    const file = (path: string, items: number) => deletedPart(trashOperation({ package: 'hello', version: '1.0.0', path, items }));
+    expect(file(`hello/1.0.0/_/_/${recipe}/export/conanfile.py`, 6)).toBe('Recipe revision');
+    expect(file(`hello/1.0.0/_/_/${recipe}/export/conanfile.py`, 1)).toBeNull();
+    expect(file(`hello/1.0.0/_/_/${recipe}/export/metadata/sign`, 2)).toBeNull();
+    expect(deletedPart(trashOperation({ path: `a/b/c/d/${recipe}` }))).toBeNull();
+    expect(restoreRefusalText('conan_recipe_missing')).toBe('The recipe revision of this binary is not in the repository: restore that first.');
+  });
+
+  it('R-CONAN-015 the question before a deletion says what else of a Conan revision goes', () => {
+    const recipe = `hello/1.0.0/_/_/${'ab'.repeat(16)}`;
+    const binary = `${recipe}/package/${'cd'.repeat(20)}/${'ef'.repeat(16)}`;
+    const whole = 'A recipe revision goes whole: its other files and its binaries go with it.';
+    expect([`${recipe}/export`, `${recipe}/export/conanfile.py`].map(conanAlsoDeleted)).toEqual([whole, whole]);
+    expect(conanAlsoDeleted(`${binary}/conaninfo.txt`)).toBe('A binary goes whole: its other files go with it.');
+    for (const path of ['hello/1.0.0', recipe, `${recipe}/package`, binary, `${recipe}/export/metadata/log.txt`, `${binary}/metadata/log.txt`]) {
+      expect(conanAlsoDeleted(path)).toBeNull();
+    }
   });
 
   it('R-UI-014 the time until purge counts whole days, and a passed time waits for the next cleanup', () => {

@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/formats/conan/pkgsign"
 	"github.com/guided-traffic/quader/internal/signatures"
 	"github.com/guided-traffic/quader/internal/signatures/scheme"
 	"github.com/guided-traffic/quader/internal/signatures/scheme/sigstore/sigstoretest"
@@ -126,4 +127,50 @@ func TestR_SIG_013_AnObjectInsideALargerProvenanceIsReadWithinTheBound(t *testin
 			t.Errorf("attestation 0 under a bound of %d bytes: %s (%s)", small, out.Result.State, out.Result.Reason)
 		}
 	})
+}
+
+// TestR_CONAN_029_AConanPluginsSignatureIsUnsupportedUnderItsName: the file of a Conan package signing plugin answers scheme_unknown with
+// the method and the provider of the part that was asked, and how many it names; an unreadable file is malformed, one past the bound is
+// refused unread, and another object of an unknown scheme keeps no name. Under 1 KB.
+func TestR_CONAN_029_AConanPluginsSignatureIsUnsupportedUnderItsName(t *testing.T) {
+	check := func(body, media string, part int) (scheme.Output, signatures.Signer) {
+		t.Helper()
+		d := sha256.Sum256([]byte(body))
+		out, err := Check(t.Context(), scheme.Input{
+			Scheme: signatures.SchemeUnknown, Role: signatures.RolePublisher, MediaType: media, Part: part, ObjectSHA256: d, ItemBlob: d,
+			ObjectSize: int64(len(body)), Subject: [32]byte{1}, Blobs: blobs{d: []byte(body)},
+		}, time.Minute)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var s signatures.Signer
+		if len(out.Result.Signer) > 0 {
+			if err := json.Unmarshal(out.Result.Signer, &s); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return out, s
+	}
+	two := `{"signatures": [{"method": "openssl-dgst", "provider": "acme"}, {"method": "sigstore", "provider": "acme"}]}`
+	for _, c := range []struct {
+		name, body, media string
+		part              int
+		state             signatures.State
+		scheme            string
+		parts             int
+	}{
+		{"the first signature", two, pkgsign.MediaType, 0, signatures.StateUnsupported, "openssl-dgst (acme)", 2},
+		{"the second", two, pkgsign.MediaType, 1, signatures.StateUnsupported, "sigstore (acme)", 2},
+		{"a file that names none", "{}", pkgsign.MediaType, 0, signatures.StateUnsupported, "", 0},
+		{"no JSON", "signed", pkgsign.MediaType, 0, signatures.StateMalformed, "", 0},
+		{"another unknown object", two, "application/json", 0, signatures.StateUnsupported, "", 0},
+	} {
+		out, s := check(c.body, c.media, c.part)
+		if out.Result.State != c.state || s.SchemeName != c.scheme || out.Parts != c.parts || out.Result.Role != signatures.RolePublisher || out.Evidence != nil {
+			t.Errorf("%s: %s %s, %q, %d parts", c.name, out.Result.State, out.Result.Reason, s.SchemeName, out.Parts)
+		}
+	}
+	if out, _ := check(strings.Repeat("x", int(scheme.DefaultLimits().MaxObjectSize)+1), pkgsign.MediaType, 0); out.Result.Reason != signatures.ReasonLimitsExceeded {
+		t.Errorf("a file past the bound: %s %s", out.Result.State, out.Result.Reason)
+	}
 }

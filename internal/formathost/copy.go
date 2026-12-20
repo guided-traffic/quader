@@ -43,6 +43,7 @@ func (h *Hooks) VersionClosure(ctx context.Context, repo items.RepoRef, v items.
 	}
 	got, err := vc.VersionClosure(ctx, h.d.Bindings, refOf(repo), formats.CopyVersion{
 		Package: v.Package, Version: v.Version, TargetPackage: v.TargetPackage, TargetVersion: v.TargetVersion,
+		Path: v.Path, Target: refOf(v.Target),
 	})
 	if err != nil {
 		return nil, true, err
@@ -223,7 +224,7 @@ func (s *FilesSeam) CopyFetches(source repository.Repository, paths []string) []
 	return nil
 }
 
-// CopyFetch implements [files.CopyFetching]: a GET of the path through the format's own route of the remote, as the copy's caller
+// CopyFetch implements [files.CopyFetching]: a GET of the stored path, where the format serves it (formats.DownloadPather), as the copy's caller
 // (Q-STOR-808), so that the route's read decision, the populate decision, the delivery rules, the format's gate and the remote engine
 // with its limits decide it as they decide a client's read; the body goes nowhere. The upstream's 404 is found false; any other failure is
 // the format's refusal (formats.CopyFetcher.CopyFetchFailed). The caller's charge, if any, travels in ctx.
@@ -239,7 +240,14 @@ func (s *FilesSeam) CopyFetch(ctx context.Context, source repository.Repository,
 	case h == nil:
 		return false, errs.E(errs.Internal, errs.CodeInternal, "The format host is not wired on this replica; the copy cannot fetch "+path+".")
 	}
-	escaped := (&url.URL{Path: path}).EscapedPath()
+	at := path
+	if dp := formats.CapabilitiesOf(f).DownloadPather; dp != nil {
+		var ok bool
+		if at, ok = dp.DownloadPath(path); !ok {
+			return false, errs.E(errs.Internal, errs.CodeInternal, "The format "+source.Format+" serves "+path+" at no route.")
+		}
+	}
+	escaped := (&url.URL{Path: at}).EscapedPath()
 	route, params, err := f.Match(http.MethodGet, escaped)
 	if err != nil || route == nil || !route.ServesClass(source.Class) {
 		return false, errs.E(errs.Internal, errs.CodeInternal, "No route of the format "+source.Format+" reads "+path+".")
@@ -254,7 +262,7 @@ func (s *FilesSeam) CopyFetch(ctx context.Context, source repository.Repository,
 	}
 	repo := source
 	rq := &formats.Request{
-		Request: hr, Repo: &repo, Route: route, Params: params, Path: formats.Path{Path: path}, Escaped: escaped,
+		Request: hr, Repo: &repo, Route: route, Params: params, Path: formats.Path{Path: at}, Escaped: escaped,
 		Subject: sub, Index: idx, Host: h, Log: s.d.log(),
 	}
 	defer h.Begin(rq)()

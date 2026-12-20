@@ -11,6 +11,33 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const conanAdoptTrashed = `-- name: ConanAdoptTrashed :exec
+UPDATE items i SET version_id = $1::bigint
+  FROM conan_files f
+  JOIN conan_revisions r ON r.id = f.revision_id
+ WHERE f.item_id = i.id AND i.trashed_at IS NOT NULL AND i.version_id IS DISTINCT FROM $1::bigint
+   AND r.repo_id = $2::bigint AND r.name = $3::text AND r.version = $4::text
+`
+
+type ConanAdoptTrashedParams struct {
+	VersionID int64
+	RepoID    int64
+	Name      string
+	Version   string
+}
+
+// Links the files a reference has in the trash to its version, which was made anew while they lay there, so that a restore brings a
+// revision back beside those uploaded since (R-CONAN-015).
+func (q *Queries) ConanAdoptTrashed(ctx context.Context, arg ConanAdoptTrashedParams) error {
+	_, err := q.db.Exec(ctx, conanAdoptTrashed,
+		arg.VersionID,
+		arg.RepoID,
+		arg.Name,
+		arg.Version,
+	)
+	return err
+}
+
 const conanBinaries = `-- name: ConanBinaries :many
 SELECT b.package_id, b.conaninfo
 FROM (SELECT d.package_id, d.conaninfo,
@@ -70,6 +97,26 @@ func (q *Queries) ConanBinaries(ctx context.Context, arg ConanBinariesParams) ([
 	return items, nil
 }
 
+const conanCompleteCopy = `-- name: ConanCompleteCopy :exec
+UPDATE conan_revisions r
+   SET state = 'complete', revised_at = timestamptz 'epoch' + $1::bigint * interval '1 microsecond',
+       conaninfo = s.conaninfo
+  FROM conan_revisions s
+ WHERE r.id = $2::bigint AND s.id = $3::bigint
+`
+
+type ConanCompleteCopyParams struct {
+	RevisedUs int64
+	ID        int64
+	SourceID  int64
+}
+
+// Completes a revision a copy brought, with the conaninfo.txt of the source's row (R-CONAN-015).
+func (q *Queries) ConanCompleteCopy(ctx context.Context, arg ConanCompleteCopyParams) error {
+	_, err := q.db.Exec(ctx, conanCompleteCopy, arg.RevisedUs, arg.ID, arg.SourceID)
+	return err
+}
+
 const conanCompleteRevision = `-- name: ConanCompleteRevision :exec
 UPDATE conan_revisions
    SET state = 'complete', revised_at = timestamptz 'epoch' + $1::bigint * interval '1 microsecond',
@@ -87,6 +134,59 @@ type ConanCompleteRevisionParams struct {
 func (q *Queries) ConanCompleteRevision(ctx context.Context, arg ConanCompleteRevisionParams) error {
 	_, err := q.db.Exec(ctx, conanCompleteRevision, arg.RevisedUs, arg.Conaninfo, arg.ID)
 	return err
+}
+
+const conanDropEmptied = `-- name: ConanDropEmptied :exec
+DELETE FROM conan_revisions r
+ WHERE r.repo_id = $1::bigint AND r.name = $2::text AND r.version = $3::text
+   AND NOT EXISTS (SELECT 1 FROM conan_files f WHERE f.revision_id = r.id)
+`
+
+type ConanDropEmptiedParams struct {
+	RepoID  int64
+	Name    string
+	Version string
+}
+
+// Removes the revisions of a reference that keep no file, neither live nor in the trash: nothing can bring them back.
+func (q *Queries) ConanDropEmptied(ctx context.Context, arg ConanDropEmptiedParams) error {
+	_, err := q.db.Exec(ctx, conanDropEmptied, arg.RepoID, arg.Name, arg.Version)
+	return err
+}
+
+const conanEmptiedVersions = `-- name: ConanEmptiedVersions :many
+SELECT v.id
+FROM package_versions v
+JOIN packages p ON p.id = v.package_id
+WHERE p.repo_id = $1::bigint AND p.name = $2::text AND v.version = $3::text
+  AND v.trashed_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM items i WHERE i.version_id = v.id)
+`
+
+type ConanEmptiedVersionsParams struct {
+	RepoID  int64
+	Name    string
+	Version string
+}
+
+// The trashed versions of a reference no item names any more.
+func (q *Queries) ConanEmptiedVersions(ctx context.Context, arg ConanEmptiedVersionsParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, conanEmptiedVersions, arg.RepoID, arg.Name, arg.Version)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const conanFiles = `-- name: ConanFiles :many
@@ -132,16 +232,152 @@ func (q *Queries) ConanFiles(ctx context.Context, revisionID int64) ([]ConanFile
 	return items, nil
 }
 
-const conanItemPending = `-- name: ConanItemPending :many
-SELECT (r.state = 'pending')::boolean AS pending
-FROM conan_files f
-JOIN conan_revisions r ON r.id = f.revision_id
-WHERE f.item_id = $1::bigint
+const conanFilesBelow = `-- name: ConanFilesBelow :many
+SELECT i.path AS stored, (r.state = 'complete')::boolean AS complete
+FROM conan_revisions r
+JOIN conan_files f ON f.revision_id = r.id
+JOIN items i ON i.id = f.item_id AND i.trashed_at IS NULL
+WHERE r.repo_id = $1::bigint AND r.name = $2::text AND r.version = $3::text
+  AND r.rrev = $4::text
+  AND ($5::text = '' OR (r.package_id = $5::text AND r.prev = $6::text))
+ORDER BY i.path
 `
 
-// Whether an item is a file of a revision whose manifest is not accepted (R-CONAN-014); no row for an item of no revision.
-func (q *Queries) ConanItemPending(ctx context.Context, itemID int64) ([]bool, error) {
-	rows, err := q.db.Query(ctx, conanItemPending, itemID)
+type ConanFilesBelowParams struct {
+	RepoID    int64
+	Name      string
+	Version   string
+	Rrev      string
+	PackageID string
+	Prev      string
+}
+
+type ConanFilesBelowRow struct {
+	Stored   string
+	Complete bool
+}
+
+// The live files of a revision and, of a recipe revision, of every binary below it, each with whether its own revision is complete.
+func (q *Queries) ConanFilesBelow(ctx context.Context, arg ConanFilesBelowParams) ([]ConanFilesBelowRow, error) {
+	rows, err := q.db.Query(ctx, conanFilesBelow,
+		arg.RepoID,
+		arg.Name,
+		arg.Version,
+		arg.Rrev,
+		arg.PackageID,
+		arg.Prev,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ConanFilesBelowRow{}
+	for rows.Next() {
+		var i ConanFilesBelowRow
+		if err := rows.Scan(&i.Stored, &i.Complete); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const conanHeldFiles = `-- name: ConanHeldFiles :many
+SELECT r.id, r.rrev, r.package_id, r.prev, r.revised_at, f.item_id, f.path, i.path AS stored, i.blob_sha256, i.size::bigint AS size,
+       EXISTS (SELECT 1 FROM item_properties ip WHERE ip.item_id = i.id AND ip.key = $1::text)::boolean AS unchecked
+FROM conan_revisions r
+JOIN conan_files f ON f.revision_id = r.id
+JOIN items i ON i.id = f.item_id AND i.trashed_at IS NULL AND i.kind = 'file'
+WHERE r.repo_id = $2::bigint AND r.name = $3::text AND r.version = $4::text
+  AND r.state = 'complete'
+  AND EXISTS (SELECT 1 FROM conan_files m JOIN items mi ON mi.id = m.item_id AND mi.trashed_at IS NULL
+               WHERE m.revision_id = r.id AND m.path = $5::text)
+ORDER BY r.revised_at, r.id, f.path
+`
+
+type ConanHeldFilesParams struct {
+	Unchecked string
+	RepoID    int64
+	Name      string
+	Version   string
+	Manifest  string
+}
+
+type ConanHeldFilesRow struct {
+	ID         int64
+	Rrev       string
+	PackageID  string
+	Prev       string
+	RevisedAt  pgtype.Timestamptz
+	ItemID     int64
+	Path       string
+	Stored     string
+	BlobSha256 []byte
+	Size       int64
+	Unchecked  bool
+}
+
+// The files of every revision of a reference the repository holds, the oldest revision first and the files of one by their path in it, each
+// with whether a remote stored it with the mark unchecked (Q-CONAN-49).
+func (q *Queries) ConanHeldFiles(ctx context.Context, arg ConanHeldFilesParams) ([]ConanHeldFilesRow, error) {
+	rows, err := q.db.Query(ctx, conanHeldFiles,
+		arg.Unchecked,
+		arg.RepoID,
+		arg.Name,
+		arg.Version,
+		arg.Manifest,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ConanHeldFilesRow{}
+	for rows.Next() {
+		var i ConanHeldFilesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Rrev,
+			&i.PackageID,
+			&i.Prev,
+			&i.RevisedAt,
+			&i.ItemID,
+			&i.Path,
+			&i.Stored,
+			&i.BlobSha256,
+			&i.Size,
+			&i.Unchecked,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const conanItemPending = `-- name: ConanItemPending :many
+SELECT (r.state = 'pending' OR NOT EXISTS (
+          SELECT 1 FROM conan_files m JOIN items i ON i.id = m.item_id AND i.trashed_at IS NULL
+           WHERE m.revision_id = r.id AND m.path = $1::text))::boolean AS pending
+FROM conan_files f
+JOIN conan_revisions r ON r.id = f.revision_id
+WHERE f.item_id = $2::bigint
+`
+
+type ConanItemPendingParams struct {
+	Manifest string
+	ItemID   int64
+}
+
+// Whether an item is a file of a revision the repository does not hold (R-CONAN-014): its manifest was never accepted, or lies in the
+// trash while the revision is uploaded again. No row for an item of no revision.
+func (q *Queries) ConanItemPending(ctx context.Context, arg ConanItemPendingParams) ([]bool, error) {
+	rows, err := q.db.Query(ctx, conanItemPending, arg.Manifest, arg.ItemID)
 	if err != nil {
 		return nil, err
 	}
@@ -158,6 +394,25 @@ func (q *Queries) ConanItemPending(ctx context.Context, itemID int64) ([]bool, e
 		return nil, err
 	}
 	return items, nil
+}
+
+const conanLockRevisions = `-- name: ConanLockRevisions :exec
+SELECT 1 FROM conan_revisions
+ WHERE repo_id = $1::bigint AND name = $2::text AND version = $3::text
+ ORDER BY id
+   FOR UPDATE
+`
+
+type ConanLockRevisionsParams struct {
+	RepoID  int64
+	Name    string
+	Version string
+}
+
+// Locks the revisions of a reference, so that ConanDropEmptied, which reads after it, sees the file of every upload that held one.
+func (q *Queries) ConanLockRevisions(ctx context.Context, arg ConanLockRevisionsParams) error {
+	_, err := q.db.Exec(ctx, conanLockRevisions, arg.RepoID, arg.Name, arg.Version)
+	return err
 }
 
 const conanPackageRevisions = `-- name: ConanPackageRevisions :many
@@ -361,16 +616,6 @@ func (q *Queries) ConanReferences(ctx context.Context, arg ConanReferencesParams
 	return items, nil
 }
 
-const conanReopenRevision = `-- name: ConanReopenRevision :exec
-UPDATE conan_revisions SET state = 'pending', revised_at = NULL, conaninfo = NULL WHERE id = $1::bigint
-`
-
-// Makes a complete revision whose files are gone pending again, for the upload that brings them back (R-CONAN-013).
-func (q *Queries) ConanReopenRevision(ctx context.Context, id int64) error {
-	_, err := q.db.Exec(ctx, conanReopenRevision, id)
-	return err
-}
-
 const conanRevision = `-- name: ConanRevision :many
 
 SELECT r.id, r.state, r.revised_at, r.last_file_at,
@@ -401,10 +646,10 @@ type ConanRevisionRow struct {
 }
 
 // The statements of the Conan data port (internal/formatdata/conan; formats/conan.md R-CONAN-005, R-CONAN-006, R-CONAN-011 to
-// R-CONAN-014): the lookup and the lock of a revision, the files it holds, its completion, the revisions, binaries and references the JSON
-// answers are rendered from, and the stored versions of the screens. A revision is held when it is complete and its manifest's item is
-// live: one whose files went to the trash or were removed may be uploaded again. References, revisions and paths are as the format read
-// them.
+// R-CONAN-015): the lookup and the lock of a revision, the files it holds, its completion, the revisions, binaries and references the JSON
+// answers are rendered from, the stored versions of the screens, and what a removal, a restore and a copy read and write of a version. A
+// revision is held when it is complete and its manifest's item is live: one whose files went to the trash may be uploaded again, and is
+// held again, at its old time, once they are restored. References, revisions and paths are as the format read them.
 // The revision of a key, with whether the repository holds it complete.
 func (q *Queries) ConanRevision(ctx context.Context, arg ConanRevisionParams) ([]ConanRevisionRow, error) {
 	rows, err := q.db.Query(ctx, conanRevision,

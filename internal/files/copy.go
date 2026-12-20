@@ -271,9 +271,13 @@ func (s *Service) copyMode(op *copyOp) error {
 // planCopy cuts the units of the operation.
 func (s *Service) planCopy(ctx context.Context, store CopyStore, op copyOp) (items.CopyPlan, error) {
 	if v := op.req.Version; v != nil {
-		return store.PlanVersion(ctx, items.RepoOf(op.source), *v)
+		named := *v
+		named.Target = items.RepoOf(op.target)
+		return store.PlanVersion(ctx, items.RepoOf(op.source), named)
 	}
-	return store.PlanCopy(ctx, items.PlanSpec{Repo: items.RepoOf(op.source), Path: op.req.SourcePath, TargetPath: op.req.TargetPath, Versions: op.versions})
+	return store.PlanCopy(ctx, items.PlanSpec{
+		Repo: items.RepoOf(op.source), Path: op.req.SourcePath, TargetPath: op.req.TargetPath, Target: items.RepoOf(op.target), Versions: op.versions,
+	})
 }
 
 // runCopy decides every item of the units and runs the allowed ones in one transaction; hold, when set, runs first in it (a job's

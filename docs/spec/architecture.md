@@ -493,7 +493,8 @@ Normative rules:
      search's pattern, versions and ranges after Conan 2.35.0, [formats/conan.md](formats/conan.md) R-CONAN-003, R-CONAN-004).
      The Conan readers of a revision are leaves by list entry: `formats/conan/manifest`, `formats/conan/conaninfo`,
      `formats/conan/archive` and `formats/conan/recipe` (the manifest and its hash, `conaninfo.txt` and the package ID, the archives'
-     members held to the manifest, the recipe's facts read as written, [formats/conan.md](formats/conan.md) R-CONAN-012, R-CONAN-027).
+     members held to the manifest, the recipe's facts read as written, [formats/conan.md](formats/conan.md) R-CONAN-012, R-CONAN-027), and
+     `formats/conan/pkgsign` (what a package signing plugin's file names, R-CONAN-029).
 
   No lower layer imports a higher one. Format packages reach storage only through the host interface
   (R-ARCH-009), so the diagram has no arrow from `formats` to `blob`.
@@ -796,7 +797,7 @@ quader/
 │   │   │   ├── crafted/         # generators of the hostile inputs of check 6 (standard library only)
 │   │   │   └── testformat/      # the kit's own test format and its defects
 │   │   ├── apk/                 # Alpine's and OpenWrt's apk repositories: the routes, the upload by PUT (formats/alpine.md); apkfile/ adb/ apkindex/ version/ apk's file formats and order, rows/ the data port's row types (leaf layer)
-│   │   ├── conan/               # Conan 2 remotes for C and C++: the ping, the login, the upload file by file and the completion of a revision, the searches, the lists and the downloads, the remote's documents, fills and passed-through search (formats/conan.md); refs/ version/ manifest/ conaninfo/ archive/ recipe/ Conan's rules and readers, rows/ the data port's row types (leaf layer), conantest/ recipes and binaries for the tests
+│   │   ├── conan/               # Conan 2 remotes for C and C++: the ping, the login, the upload file by file and the completion of a revision, the searches, the lists and the downloads, the removals, restores and copies, the remote's documents, fills and passed-through search (formats/conan.md); refs/ version/ manifest/ conaninfo/ archive/ recipe/ Conan's rules and readers, rows/ the data port's row types (leaf layer), conantest/ recipes and binaries for the tests
 │   │   ├── conda/               # conda channels: the sharded and the classic index, the upload by PUT (formats/conda.md); condapkg/ version/ repodata/ conda's file formats, order and indexes, rows/ the data port's row types (leaf layer)
 │   │   ├── generic/
 │   │   ├── go/                  # Go modules below the module proxy protocol (formats/go.md); modpath/ version/ gomodfile/ modzip/ x/mod's rules, rows/ the data port's row types (leaf layer)
@@ -2573,11 +2574,15 @@ type CopiedItem struct {
 	Replaced       []byte
 }
 
-// CopyVersion is the version a VersionCopier names the closure of; ClosureItem one item of it with its target path, and the format's
-// refusal of an item the source cannot give (oci_not_cached), which refuses the unit item by item (Q-OCI-336).
+// CopyVersion is the version a VersionCopier names the closure of: Path is the source path the copy names ("" for the version itself) and
+// Target the repository it goes to (the zero value for none), for a format whose version holds parts that stand for themselves
+// (Q-ARCH-1403). ClosureItem is one item of it with its target path, and the format's refusal of an item the source cannot give
+// (oci_not_cached), which refuses the unit item by item (Q-OCI-336).
 type CopyVersion struct {
 	Package, Version             string
 	TargetPackage, TargetVersion string
+	Path                         string
+	Target                       RepoRef
 }
 
 type ClosureItem struct {
@@ -3678,9 +3683,9 @@ tables and the three numbers to `CapabilitiesOf`.
 | `ItemsRestorer` | `ItemsRestorer` | the format's own state of items restored from the trash, in the restoring transaction | R-STOR-022, Q-ARCH-256 |
 | `RemovalLocker` | `RemovalLocker` | the locks the format's writers take first (a package row), taken before a removal deletes item rows | [ADR-168](../decisions.md#adr-168--the-oci-data-port-reads-and-removes-for-the-deletion-the-sweep-and-the-replay) |
 | `ItemsCopier` | `ItemsCopier` | the target's rows of a copied version, written from the source's in the copy's transaction and decided as a publish; without it a format with package names declares `Descriptor.NoCopy` | R-STOR-019, Q-STOR-741, ADR-480 |
-| `VersionCopier` | `VersionCopier` | the closure of a version a copy takes (an OCI tag with its manifests and blobs, a PyPI release with its companions) and each item's target path; a rename only with `Descriptor.CopyRenames` | R-STOR-119, Q-STOR-740, ADR-480, Q-STOR-771 |
+| `VersionCopier` | `VersionCopier` | the closure of a version a copy takes (an OCI tag with its manifests and blobs, a PyPI release with its companions) and each item's target path; a rename only with `Descriptor.CopyRenames`; the path the copy names and its target, for a format that copies parts of a version (Conan's revisions) | R-STOR-119, Q-STOR-740, ADR-480, Q-STOR-771, Q-ARCH-1403 |
 | `MoveKeeper` | `MoveKeeper` | the closure items a move leaves in the source because a version there still names them (OCI's and Ollama's shared layers and manifests) | R-STOR-019, Q-STOR-778, [ADR-506](../decisions.md#adr-506--a-move-leaves-in-the-source-what-a-kept-version-names) |
-| `CopyFetcher` | `CopyFetcher` | the files a copy out of a remote fetches through it before its transaction (Helm's `.prov`), and the refusal of a failed fetch | R-STOR-019, Q-STOR-808, [ADR-628](../decisions.md#adr-628--a-copy-out-of-a-remote-fetches-what-its-format-names-through-the-remote-before-the-transaction) |
+| `CopyFetcher` | `CopyFetcher` | the files a copy out of a remote fetches through it before its transaction (Helm's `.prov`, the archives of a Conan revision), and the refusal of a failed fetch | R-STOR-019, Q-STOR-808, [ADR-628](../decisions.md#adr-628--a-copy-out-of-a-remote-fetches-what-its-format-names-through-the-remote-before-the-transaction) |
 | `VulnerabilityAdapter` | `Vulnerability` | stored versions matched against advisories by name and version; `Entry.Ecosystem` | R-VULN-009, [ADR-150](../decisions.md#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter) |
 | `RepositoryEcosystems` | `RepositoryEcosystems` | several OSV ecosystems, one per repository by its upstream; `Entry.Ecosystems`, `Entry.RepositoryEcosystem` | R-VULN-009, [ADR-714](../decisions.md#adr-714--the-format-contract-gains-several-osv-ecosystems-of-a-format-one-per-repository) |
 | `ImageScanned` | `ImageScanned` | stored content scanned for what it holds instead of matched by name; `Entry.ImageEcosystem` | R-VULN-033, [ADR-190](../decisions.md#adr-190--the-format-contract-gains-the-optional-interface-imagescanned-and-a-port-of-the-host-for-the-block-of-an-image-pull) |
@@ -17806,6 +17811,27 @@ is read. xz and Zstandard decode a block of many entries at once, so most entrie
 
 **Choice:** (a). A reader without `PassBounds`, which holds what it reads, keeps the ratio of an entry. **Applied in the spec:**
 R-ARCH-028; [formats/conan.md](formats/conan.md) R-CONAN-012.
+
+### Q-ARCH-1403 · A format's closure knows the path a copy names and the repository it goes to
+
+Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-5 — selected from the options below; it stands
+until the owner objects. Built: `CopyVersion.Path` and `CopyVersion.Target` of [copy.go](../../internal/formats/copy.go), filled by
+[the plan of a copy](../../internal/items/copy.go); the regenerated [contract.txt](../../internal/formats/testdata/contract.txt). Test:
+`TestR_STOR_019_TheClosureKnowsWhatTheCopyNamesAndItsTarget`.
+
+Context: a copy of a path expands to the versions below it, each with its whole closure (R-STOR-019). A Conan version holds recipe
+revisions and each of them binaries, and R-CONAN-015 copies a revision or a binary alone and leaves out a revision the target holds. The
+format was asked for the closure by the version's name alone.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Two fields more in the question: the path that was named, and the target; `ContractVersion` stays 28 (chosen) | The plan, its dry run and the job's second plan ask one question; a format that ignores both copies as before | Two fields more on the surface |
+| (b) Conan copies a version whole | No change | A team that promotes one revision promotes every other; R-CONAN-015 asks for the parts |
+| (c) The copier drops what the target holds, in the transaction | No target in the question | The files are linked already and the report names them copied |
+| (d) The platform cuts the closure to the items below the path | Every format gets parts | Half a revision, half an image: only the format knows which parts stand for themselves |
+
+**Choice:** (a) ([ADR-818](../decisions.md#adr-818--a-formats-closure-knows-the-path-a-copy-names-and-the-repository-it-goes-to)).
+**Applied in the spec:** R-ARCH-008's contract block; [storage.md](storage.md) R-STOR-019; [formats/conan.md](formats/conan.md) R-CONAN-015.
 
 ### Q-ARCH-1384 · The contract gains the repository's host rule in a probe's answer and the search hint `pubSearch`, as additions
 

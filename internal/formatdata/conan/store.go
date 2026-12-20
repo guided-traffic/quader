@@ -1,4 +1,4 @@
-// Package conan is the data port of the Conan format (Q-ARCH-193, formats/conan.md R-CONAN-005, R-CONAN-011 to R-CONAN-014): the
+// Package conan is the data port of the Conan format (Q-ARCH-193, formats/conan.md R-CONAN-005, R-CONAN-011 to R-CONAN-015): the
 // statements on conan_revisions and conan_files (internal/meta/postgres/queries/conan.sql) behind the Store interface that
 // internal/formats/conan declares, and the event package.published of a completed revision. The format runs no SQL; this package holds it,
 // and the composition root binds one value per replica. The values that cross it are those of internal/formats/conan/rows, a leaf.
@@ -114,17 +114,6 @@ func (s *Store) TakeRevision(ctx context.Context, tx meta.Tx, k rows.Key) (rows.
 	if err != nil {
 		return rows.Revision{}, err
 	}
-	r, err := take(ctx, qs, k)
-	if err == nil && r.Complete && !r.Held {
-		if err := qs.ConanReopenRevision(ctx, r.ID); err != nil {
-			return rows.Revision{}, err
-		}
-		r.Complete, r.RevisedAt = false, time.Time{}
-	}
-	return r, err
-}
-
-func take(ctx context.Context, qs *q.Queries, k rows.Key) (rows.Revision, error) {
 	if err := qs.ConanTakeRevision(ctx, q.ConanTakeRevisionParams{
 		RepoID: k.RepoID, Name: k.Name, Version: k.Version, Rrev: k.RRev, PackageID: k.PackageID, Prev: k.PRev,
 	}); err != nil {
@@ -173,7 +162,7 @@ func (s *Store) Complete(ctx context.Context, tx meta.Tx, revisionID int64, at t
 func (s *Store) Pending(ctx context.Context, itemID int64) (bool, error) {
 	var pending bool
 	err := s.run(ctx, nil, func(qs *q.Queries) error {
-		rs, err := qs.ConanItemPending(ctx, itemID)
+		rs, err := qs.ConanItemPending(ctx, q.ConanItemPendingParams{Manifest: manifest.FileName, ItemID: itemID})
 		pending = len(rs) > 0 && rs[0]
 		return err
 	})
@@ -268,7 +257,7 @@ func (s *Store) RecordPublished(ctx context.Context, tx meta.Tx, in rows.Publish
 		return nil
 	}
 	name := in.Key.Name
-	details := audit.Published{Package: name, Version: in.Key.Version, Format: "conan", Unit: name}
+	details := audit.Published{Package: name, Version: in.Key.Version, Format: "conan", Unit: name, CopiedFrom: in.CopiedFrom}
 	for _, f := range in.Files[:min(len(in.Files), maxPublishedFiles)] {
 		details.Files = append(details.Files, audit.File(f.Stored, f.SHA256, f.Size))
 	}

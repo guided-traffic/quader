@@ -57,7 +57,8 @@ type Signer struct {
 	Publisher json.RawMessage `json:"publisher,omitempty"`
 	// DockerReference is the image reference an older cosign payload names (critical.identity.docker-reference): shown, judged by nothing.
 	DockerReference string `json:"dockerReference,omitempty"`
-	// SchemeName names a scheme Quader does not read where it can tell it (Docker Content Trust, minisign).
+	// SchemeName names a scheme Quader does not read where it can tell it (a Conan package signing
+	// plugin's method and provider).
 	SchemeName string `json:"schemeName,omitempty"`
 	// Detail is a sentence about why a state was reached, in plain words ("timestamp by an authority no trust anchor knows").
 	Detail string `json:"detail,omitempty"`

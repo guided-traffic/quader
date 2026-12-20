@@ -178,12 +178,11 @@ func (u *uploading) commit(ctx context.Context, payload any, mayOverwrite bool) 
 		return err
 	}
 	// The path held this manifest, so no hook ran: another upload of the revision completed it since it was read, or a restore brought the
-	// manifest back beside an unfinished upload of the same revision (H-4384).
+	// revision back (Q-CONAN-53).
 	if r, _, err := u.st.Revision(ctx, nil, u.key()); err != nil || r.Held {
 		return err
 	}
-	return errs.E(errs.Conflict, errs.CodeConflict,
-		"The repository holds the manifest of the revision "+u.l.revision()+" without the revision; delete the version and upload it again.")
+	return errMoved // removed again since
 }
 
 // shadowing is what the shadowing check found of a first version, for the audit event of the completion.
@@ -214,10 +213,4 @@ func (u *uploading) shadowCheck(ctx context.Context, live []formats.VersionRow) 
 		s.shadowed = append(s.shadowed, rows.ShadowPair{Virtual: x.Virtual, Remote: x.Remote})
 	}
 	return s, false, nil
-}
-
-// handleDelete answers the three delete routes until package CONAN-5 builds them (R-CONAN-015).
-func (f *Format) handleDelete(context.Context, *formats.Request, http.ResponseWriter) error {
-	return errs.E(errs.MethodNotAllowed, errs.CodeMethodNotAllowed,
-		"Revisions are not removed through Conan's API here; remove the version on its page.")
 }

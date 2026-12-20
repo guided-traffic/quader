@@ -1,9 +1,10 @@
 # Conan repositories
 
 Status: specified on 2026-12-19 for the third of the formats of the owner's order of that day (Hugging Face datasets, Dart and Flutter's
-pub, Conan). Built so far: the class local, which takes and serves packages, and the class remote, which serves another Conan
-remote's; a client's deletes, the class virtual, the recipe's facts and the format's screens are not. Every requirement names the package of [conan-plan.md](../../projektplan/plans/conan-plan.md) that
-builds it (`CONAN-<n>`); no package changes the platform's contract, and the plan's table says what each shared mechanism already offers.
+pub, Conan). Built so far: the class local, complete with its deletes, the trash can, copy and move, and the class remote, which serves
+another Conan remote's and is copied from; the class virtual, the recipe's facts and the format's screens are not. Every requirement names
+the package of [conan-plan.md](../../projektplan/plans/conan-plan.md) that builds it (`CONAN-<n>`); the plan's table says what each shared
+mechanism already offers, and one package changed the platform's contract (Q-ARCH-1403).
 Facts marked [V] were read in the code at `f5ad9cc8e` (2026-12-19).
 
 This page specifies how Quader serves C and C++ packages to Conan 2: the format `conan` with the classes `local`, `remote` and `virtual`;
@@ -120,7 +121,7 @@ documents of at most 16 MiB and `ChecksumRequireUnsupported`; the class virtual 
   `ScreenPublisher` (Q-CONAN-14); the deprecation read from the recipe (R-CONAN-027); no signature scheme Quader verifies (R-CONAN-029); no
   runtime (Q-CONAN-33); the Bastion's error shape `text` (R-CONAN-010) and the replay header `X-Conan-Server-Capabilities`, without which
   the client refuses the ping a Bastion answers from its copy; a fetch of the version counts with its lead file, `conanfile.py` of its
-  newest recipe revision (Q-CONAN-42).
+  newest recipe revision (Q-CONAN-42); the copy of a version, a revision or a binary (R-CONAN-015).
 - **The package and its versions**: a package is a Conan name; a version is a reference without its revision, `<version>`,
   `<version>@<user>` or `<version>@<user>/<channel>` (R-CONAN-003); a version holds recipe revisions and each recipe revision binaries
   (R-CONAN-005).
@@ -133,9 +134,9 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-CONAN-002
 
 Status: **Partly built** (CONAN-3: every route declared and matched, [routes.go](../../../internal/formats/conan/routes.go),
-[paths.go](../../../internal/formats/conan/paths.go); every route answers in a local repository but the deletes, `405` until CONAN-5; CONAN-4:
-the JSON answers and the downloads; kit and integration `TestR_CONAN_002_To_R_CONAN_016_ARepositoryOfConanRecipes`; CONAN-6: every read
-on a remote, whose uploads the platform refuses; CONAN-8 answers them for the virtual).
+[paths.go](../../../internal/formats/conan/paths.go); CONAN-4: the JSON answers and the downloads; CONAN-5: the deletes, so every route
+answers in a local repository; kit and integration `TestR_CONAN_002_To_R_CONAN_016_ARepositoryOfConanRecipes`; CONAN-6: every read on a
+remote, whose uploads and deletes the platform refuses; CONAN-8 answers them for the virtual).
 
 | Route below `<remote>/` | Method | Kind | Answer |
 |---|---|---|---|
@@ -163,8 +164,8 @@ on a remote, whose uploads the platform refuses; CONAN-8 answers them for the vi
   (Q-CONAN-2).
 - A revision or a package ID of another form than R-CONAN-005's is no route (`404`); an invalid reference is `400` (R-CONAN-003).
 - The raw path `/files/<p>/<r>/…` serves the files of complete revisions; a `PUT` there answers the platform's `409 conflict`, which names
-  the repository's Conan path (Q-CONAN-14). A `DELETE` there removes the file with the permission `delete`, as in every repository
-  (H-4385).
+  the repository's Conan path (Q-CONAN-14). A `DELETE` there needs `delete`, as in every repository, and takes the whole revision of the
+  file (R-CONAN-015).
 - The reindex of R-REPO-016 answers `405` for the format: every answer is rendered from rows (Q-CONAN-17, PKG-CONAN-010's recalculation).
 
 Acceptance criteria:
@@ -494,9 +495,10 @@ Acceptance criteria:
 ### R-CONAN-013 · A revision once; its metadata files may change
 Priority: **P2** · Covers: PKG-CONAN-008
 
-Status: **Partly built** (CONAN-3, whose upload decides it: the same bytes, other bytes, the `metadata/` files, `again` of
+Status: **Built** (CONAN-3, whose upload decides it: the same bytes, other bytes, the `metadata/` files, `again` of
 [upload.go](../../../internal/formats/conan/upload.go), unit `TestR_CONAN_013_ACompleteRevisionNeverChanges`, integration `conanlocal`;
-CONAN-4: the listing in `files`; a deleted revision uploaded again is proven by CONAN-5).
+CONAN-4: the listing in `files`; CONAN-5: a deleted revision uploaded again, unit `TestR_CONAN_013_AnUploadAfterTheRemoval`, integration
+`conanlocal`).
 
 - **A complete revision never changes** (Q-CONAN-13): a `PUT` of one of its files with the same bytes answers `201` and stores nothing; with
   other bytes `400` "The revision <rrev> is complete; new content is a new revision." New content of a reference is a new revision, which
@@ -504,7 +506,8 @@ CONAN-4: the listing in `files`; a deleted revision uploaded again is proven by 
 - **A `metadata/…` file** of a complete revision is added with `deploy` and replaced with `deploy` and `overwrite` (R-AUTHZ-006), without a
   new revision, as Conan uploads it [V-doc, V-run]; the revision's `files` lists it at once; its path is at most 1,024 bytes and holds no
   `..` segment.
-- **A deleted revision** may be uploaded again: its identity is its content (R-CONAN-012), so the same `<rrev>` names the same files.
+- **A deleted revision** may be uploaded again: its identity is its content (R-CONAN-012), so the same `<rrev>` names the same files. It is
+  checked like any upload and takes the time of its new completion (Q-CONAN-53).
 
 Acceptance criteria:
 
@@ -531,22 +534,57 @@ Acceptance criteria:
 ### R-CONAN-015 · Removing, restoring, copying and moving
 Priority: **P2** · Covers: PKG-CONAN-002
 
-Status: **Not built** (package CONAN-5).
+Status: **Built** (CONAN-5: [delete.go](../../../internal/formats/conan/delete.go), [restore.go](../../../internal/formats/conan/restore.go),
+[copy.go](../../../internal/formats/conan/copy.go); kit, unit `TestR_CONAN_015_*`, integration `conanlocal` and, for a copy out of a
+remote, `conanremote`); **Delete** for a revision and
+a binary on the screen is package CONAN-10's.
 
-- **`DELETE …/revisions/<rrev>`** removes a recipe revision with its binaries; **`DELETE …/revisions/<rrev>/packages`** every binary of it;
-  **`DELETE …/packages/<pkgid>/revisions/<prev>`** one package revision, and the binary with its last revision. Permission `delete`; each
-  answers `200` with an empty body; an absent one `404`. The last recipe revision of a version removes the version. What `conan remove`
-  sends is these routes only [V-run].
-- **The trash can** (R-STOR-022, R-STOR-023) keeps what was removed as one entry per revision; a restore brings the revision with its binaries back
-  under its time, unless the same revision was uploaded again meanwhile.
-- **Copy and move** (R-STOR-019) take a version, a recipe revision or a binary with every file below it to a Conan local repository; the
-  target checks nothing again (the revision's identity is its content) but the shadowing check; a revision the target holds is left out.
-- The screen offers **Delete** on a version, a revision and a binary (R-CONAN-026).
+- **The deletes** are what `conan remove` sends, these routes only [V-run]. Permission `delete`; each answers `200` with an empty body, an
+  absent revision `404`:
+
+  | Route | Removes |
+  |---|---|
+  | `DELETE …/revisions/<rrev>` | the recipe revision with its binaries |
+  | `DELETE …/revisions/<rrev>/packages` | every binary of the recipe revision; `200` when it has none |
+  | `DELETE …/packages/<pkgid>/revisions/<prev>` | the package revision, and the binary with its last one |
+
+  The last recipe revision takes the version along. Without the newest recipe revision the next older one is
+  `latest` and gives the version its lead file.
+- **A revision goes whole, whatever named it** (Q-CONAN-54): a file of a complete revision removed by its path, by a cleanup rule or by a
+  move takes the revision's other files, a recipe revision's also its binaries. A `metadata/` file and a file of an unfinished upload go
+  alone.
+- **The trash can** (R-STOR-022, R-STOR-023) holds one entry per request, so `conan remove` of a version leaves one for each of its recipe
+  revisions, and **Delete folder** on the version's folder one for the version. A restore brings a revision back under its old time (Q-CONAN-53), also
+  beside revisions uploaded since. It is refused, and the files stay in the trash can, where it would leave half a revision:
+
+  | Restored | Refused when |
+  |---|---|
+  | a binary | its recipe revision is not in the repository (`conan_recipe_missing`): restore that first |
+  | a revision | the same revision was uploaded again (`exists`; with **Restore and replace** the uploaded one goes to the trash can, with its binaries), or an unfinished upload of it holds another file |
+  | a `metadata/` file, a file of an unfinished upload | its revision is not in the repository, or is complete without the file |
+
+- **Copy and move** (R-STOR-019) into another local Conan repository take the revisions at and below the path that was named (Q-CONAN-55):
+  a version with everything, a recipe revision with its binaries, one binary, one package revision.
+  - The target checks no file again, for the revision's identity is its content. It decides like an upload: the shadowing check, the owner of
+    the name, the claim, and a binary needs its recipe revision there.
+  - A revision the target holds stays as it is; the copied ones take the target's time, in the source's order (Q-CONAN-56).
+  - A move never deletes a file it did not copy: moving a recipe revision without its binaries is refused.
+  - A binary copied where its recipe revision is missing is refused (`409 conan_recipe_missing`).
+  - **Out of a remote** (Q-CONAN-57) the copy takes the revisions and binaries the remote holds. A file of them that no client fetched is
+    fetched through the remote first. Where the upstream has it no longer, the version is refused (`409 conan_not_cached`) and nothing of it
+    is copied; the folder of a revision the remote holds whole is copied alone. An archive past the bounds of the check is refused
+    (`422 copy_not_supported`). Files below `metadata/` stay behind (H-4395).
+- **The screens.** The version's page offers **Copy to…**; its folder under **Files** offers **Copy to…**, **Move to…** and **Delete
+  folder** for the version, a revision and a binary, and the question says what else goes with a file. The trash can names an entry by the
+  version and the part that went, "hello 1.0.0" with "Recipe revision" or "Binary" ([trash-model.ts](../../../web/src/app/features/repositories/trash/trash-model.ts)),
+  never by a hash (R-UI-283). **Delete** on a revision and a binary of the version's page is R-CONAN-026's.
 
 Acceptance criteria:
 
 - Integration (`conanlocal`): the three deletes and their answers; a restore; a copy of a revision with two binaries into another local,
   listed there.
+- Integration (`conanremote`): a copy out of the remote fetches the sources no client fetched; a recipe whose sources the upstream dropped
+  is refused and leaves nothing.
 
 ### R-CONAN-016 · The repository's storage and its quota
 Priority: **P2** · Covers: PKG-CONAN-008, PKG-CONAN-010
@@ -901,14 +939,18 @@ Acceptance criteria:
 ### R-CONAN-029 · Signatures and the Bastion
 Priority: **P2** · Covers: quader-only
 
-Status: **Partly built** (CONAN-3: the Bastion's facts, [bastion.go](../../../internal/formats/conan/bastion.go), and the declaration of no
-signature, [signatures.go](../../../internal/formats/conan/signatures.go); kit; the receipt attestation and the plugin's mark are CONAN-5's).
+Status: **Built** for a local repository (CONAN-3: the Bastion's facts, [bastion.go](../../../internal/formats/conan/bastion.go); CONAN-5: the
+receipt attestation and the plugin's mark, [signatures.go](../../../internal/formats/conan/signatures.go),
+[pkgsign](../../../internal/formats/conan/pkgsign/pkgsign.go), [conanplugin](../../../internal/signatures/scheme/conanplugin/conanplugin.go); kit,
+unit `TestR_CONAN_029_*`, integration `conanlocal`); the mark on a revision's block of the screen is CONAN-10's.
 
 - **Signatures** (R-SIG-022, Q-CONAN-34): the format declares no scheme Quader verifies. The files a package signing plugin writes into a
   revision's `metadata/sign/` are kept and served as metadata files (R-CONAN-013); where `pkgsign-signatures.json` is present the revision
   is shown with **Scheme not supported** and the plugin's `method` and `provider` as R-SIG-002 says of a scheme Quader does not read
-  (H-4349). R-SIG-002's row is made with this page. `Attests` "every file of a revision but its `metadata/` files": Quader's receipt
-  attestation of each (R-SIG-044's row).
+  (H-4349): the kind "package signing plugin" of the role `publisher`, on the revision's `conanmanifest.txt`. The file is the uploader's, so
+  it is read within bounds: 256 KiB, the first 16 signatures, names of at most 64 printable characters; one that is not the plugin's JSON is
+  shown as malformed. The signature gate judges no Conan file (R-SIG-063).
+- **The receipt attestation** (R-SIG-044): every file of a revision but its `metadata/` files, under the package's name and version.
 - **The Bastion** (bastion.md) serves a Conan repository by its rules alone: files below a revision are Downloads, immutable, with
   `Content-Length` and a strong `ETag` of their SHA-256; the JSON answers are documents with their `ETag` and `304`; `metadata/` files are
   documents; `v1/ping` is Computed; the login routes and the recipe search are `Volatile`, passed through; an upload or a delete is refused
@@ -923,9 +965,9 @@ Acceptance criteria:
 ### R-CONAN-030 · Test suites and their cost
 Priority: **P2** · Covers: quader-only
 
-Status: **Partly built** (each package lands its own cases; CONAN-1 to CONAN-4: the leaves, the kit, the renderers and the cases of
-[conanlocal](../../../test/integration/conanlocal/local_test.go) for uploads and reads; CONAN-6: the kit with the class remote and
-[conanremote](../../../test/integration/conanremote/remote_test.go)).
+Status: **Partly built** (each package lands its own cases; CONAN-1 to CONAN-5: the leaves, the kit, the renderers and the cases of
+[conanlocal](../../../test/integration/conanlocal/local_test.go) for uploads, reads, removals, restores and copies; CONAN-6: the kit with
+the class remote and [conanremote](../../../test/integration/conanremote/remote_test.go), a copy out of the remote among its cases).
 
 By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
 
@@ -959,9 +1001,10 @@ Made in this change: the preset's row in R-REPO-062's table and the sentence on 
 ([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's row ([signatures.md](../signatures.md)); Conan in R-VULN-003's
 sentence of ecosystems OSV lacks ([vulnerability-scanning.md](../vulnerability-scanning.md)); the page's rows in
 [spec/README.md](../README.md). Made by CONAN-3: R-ARCH-003's tree, R-API-079's row, R-AUTH-033's row and R-AUTHZ-034's row. Made by
-CONAN-4: R-STOR-071's row. Made by CONAN-6: R-REPO-079's row, R-REPO-065's probe row, R-REPO-066's preset repository, R-OPS-049's row, the
-guide `conan` and the lookup's row of R-CUR-029 ([remote-curation.md](../remote-curation.md)). Made by the packages that build the rest of the format (the plan's checklist): R-MAL-016's row, R-SIG-044's and
-R-SIG-063's rows (CONAN-5); R-VULN-038's list of formats without a runtime and the
+CONAN-4: R-STOR-071's row. Made by CONAN-5: R-MAL-016's row, R-SIG-044's and R-SIG-063's rows, R-STOR-019's list and the copy's path in
+R-ARCH-008's contract. Made by CONAN-6: R-REPO-079's row, R-REPO-065's probe row, R-REPO-066's preset repository, R-OPS-049's row, the
+guide `conan` and the lookup's row of R-CUR-029 ([remote-curation.md](../remote-curation.md)). Made by the packages that build the rest of
+the format (the plan's checklist): R-VULN-038's list of formats without a runtime and the
 formats R-EP-018 names (CONAN-9).
 
 ## Deferred
@@ -1747,6 +1790,94 @@ Context: this page named a `GET` of `conanfile.py` as the probe. A probe is a qu
 
 **Choice:** (a). **Applied in the spec:** R-CONAN-020; [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-065.
 
+### Q-CONAN-53 · A restored revision keeps its time, an uploaded one takes a new one
+
+Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-5 — selected from the options below; it stands until
+the owner objects. Built: `TakeRevision` and `Revision` of [formatdata/conan](../../../internal/formatdata/conan/store.go), `bringBack` of
+[restore.go](../../../internal/formats/conan/restore.go).
+
+Context: a revision's row stays while its files lie in the trash can. The same revision may come back from there or be uploaded again, and
+before this package an upload reopened the row, so a manifest restored beside the unfinished upload left a revision no request could
+complete (the gap this page named H-4384).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The row stays complete; the repository holds the revision while its manifest is a live item (chosen) | A restore needs no check and gives back the old time, so `latest` and a lockfile's time are what they were; an upload is a new completion with its own time | "Complete" and "held" are two words to keep apart |
+| (b) The removal resets the row | One state | The restore reads and checks every archive again, or trusts files without their row |
+| (c) A restore takes a new time | One rule for every arrival | Restoring an old revision makes it `latest` for every client |
+
+**Choice:** (a). A restore beside another file of an unfinished upload is refused and names that file. **Applied in the spec:** R-CONAN-013,
+R-CONAN-015.
+
+### Q-CONAN-54 · A revision is removed whole, whatever named one of its files
+
+Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-5 — selected from the options below; it stands until
+the owner objects. Built: `follow` and `mayMove` of [delete.go](../../../internal/formats/conan/delete.go).
+
+Context: the platform deletes a single file at its path, by a cleanup rule and at the end of a move. A revision without `conanfile.py` or
+its archive was listed, could not be installed, and refused the upload that would have repaired it (the gap this page named H-4385).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The removal takes the revision's other files in the same transaction, a recipe revision's binaries too (chosen) | What is listed is whole; one entry in the trash can brings all of it back; one rule for every way a file goes | Deleting one file deletes more than its name says, as `conanmanifest.txt` alone would for a client |
+| (b) The single file's removal is refused | Nothing unexpected goes | A cleanup rule or a folder's delete that takes a part fails; every caller needs the rule |
+| (c) The revision becomes unfinished | The other files stay | They count in the quota and nothing serves them |
+
+**Choice:** (a). A `metadata/` file belongs to no revision's identity and goes alone, and so does a file of an unfinished upload. A move
+whose removal would reach a file it did not copy is refused. **Applied in the spec:** R-CONAN-002, R-CONAN-015.
+
+### Q-CONAN-55 · A copy takes the revisions at the path it names
+
+Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-5 — selected from the options below; it stands until
+the owner objects. Built: `VersionClosure` of [copy.go](../../../internal/formats/conan/copy.go), with the path and the target of
+[Q-ARCH-1403](../architecture.md#q-arch-1403--a-formats-closure-knows-the-path-a-copy-names-and-the-repository-it-goes-to).
+
+Context: a team promotes one tested revision from its build repository to its release repository. A version holds every revision CI ever
+uploaded (H-4344), and the target may hold some already, at times packed another time into other archive bytes.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Every revision with a file at or below the path, the path inside a revision standing for the revision; one the target holds in other bytes left out (chosen) | One recipe revision with its binaries is one path; nothing half arrives; the target's revision never changes (R-CONAN-013) | A move leaves in the source what the target holds in other bytes |
+| (b) Always the whole version | The simplest | Promoting one revision promotes every other |
+| (c) A revision the target holds in other bytes refuses the copy | Nothing left out unseen | Two builds of one recipe on two machines, whose content is the same, block every promotion of the version |
+
+**Choice:** (a). A revision the target holds with the same bytes counts as unchanged, and a `metadata/` file it lacks is added.
+**Applied in the spec:** R-CONAN-015.
+
+### Q-CONAN-56 · A copied revision takes the target's time, in the source's order
+
+Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-5 — selected from the options below; it stands until
+the owner objects. Built: `OnItemsCopied` of [copy.go](../../../internal/formats/conan/copy.go).
+
+Context: `latest` is the revision with the newest time (R-CONAN-005), and a client without a lockfile installs it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The time of the copy, the revisions of one copy a microsecond apart in the source's order (chosen) | What was promoted last is what clients get, as after an upload; the source's newest stays the newest of one copy | The time says when it arrived, not when it was built |
+| (b) The source's time | The build's time | A promoted older revision never becomes `latest` where a newer one was promoted before; a rollback by promotion has no effect |
+
+**Choice:** (a). Conan finds a revision a lockfile pins by its hash, whatever the time. **Applied in the spec:** R-CONAN-015.
+
+### Q-CONAN-57 · A copy out of a remote fetches what the revisions it holds lack, or refuses
+
+Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-5 — selected from the options below; it stands until
+the owner objects. Built: `CopyFetches`, `CopyFetchFailed` and `whole` of [copy.go](../../../internal/formats/conan/copy.go), `Missing` of
+[archive.go](../../../internal/formats/conan/archive/archive.go), `CopyFetch` of [formathost/copy.go](../../../internal/formathost/copy.go).
+
+Context: a team takes a package of ConanCenter into its own repository, as it does with every other format. A remote stores of a revision
+what clients asked for: an install asks for no `conan_sources.tgz` (H-4392), and only the binaries of its own settings. An upload of a
+revision without a file its manifest names is refused (R-CONAN-012).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The revisions the remote holds; a file they lack fetched through the remote first, as for Helm ([Q-STOR-808](../storage.md#q-stor-808--a-copy-out-of-a-remote-fetches-what-its-format-names-through-the-remote-as-the-callers-read-before-the-transaction)); a revision that still lacks one refuses the version (chosen) | The target holds whole revisions, as after an upload, and outlives the upstream | One revision the upstream dropped half refuses the copy of its version; its other revisions are copied by their folders |
+| (b) A revision that lacks a file is left out | The rest arrives | Nothing tells which revision is missing; a binary without its recipe |
+| (c) Copied as the remote holds it | Always works | A revision in the target that no upload would leave, whose build from source fails |
+| (d) Every binary the upstream lists | The whole version | Binaries nobody asked for: `zlib/1.3.1` has twelve, and one of `boost/1.86.0` is 22 MB |
+
+**Choice:** (a). An archive the remote stored past the bounds of the check (Q-CONAN-49) refuses the copy, as an upload of it is refused.
+**Applied in the spec:** R-CONAN-015, H-4392, H-4395.
+
 ## What this does not cover
 
 ### H-4340 · A recipe revision in scm mode is taken as written
@@ -1806,7 +1937,8 @@ page; the client's own resolution is unaffected.
 ### H-4349 · Quader verifies no Conan signature
 
 Component: signatures (R-CONAN-029, Q-CONAN-34). Subject: revisions signed by a package signing plugin. **Live**: the screen marks the
-scheme as not supported; only the client's plugin checks them.
+scheme as not supported and names the plugin's method and provider as its file says them; only the client's plugin checks them, and a file
+somebody wrote by hand is shown the same.
 
 ### H-4350 · A mirror fetches recipes, not binaries
 
@@ -1847,20 +1979,6 @@ packed from the same tar):
 By these rates (derived, not measured) an xz archive reaches 30 s at about 1.6 GB inflated, so the time is crossed before the 2 GiB for xz
 alone.
 
-### H-4384 · A manifest restored beside an unfinished upload of its revision
-
-Component: the completion (R-CONAN-012). Subject: a revision whose files went to the trash, uploaded again up to its manifest, whose old
-manifest is restored from the trash meanwhile. **Live**, rare: the path holds the same manifest, so the upload stores nothing and cannot
-complete; it answers `409` "The repository holds the manifest of the revision <rrev> without the revision; delete the version and upload it
-again." Package CONAN-5, which builds the restore (R-CONAN-015), settles it.
-
-### H-4385 · A file removed by its path leaves its revision complete without it
-
-Component: the platform's removal of a single file (R-STOR-018, `DELETE /files/…`). Subject: a holder of `delete` who removes
-`conanfile.py` or an archive of a complete revision and leaves its manifest. **Live** until package CONAN-5: the revision still counts as
-complete, its upload skips nothing and answers the missing file with `400 conan_revision_complete`. Removing the version, or the manifest
-too, and uploading again brings it back.
-
 ### H-4386 · A new recipe revision starts a version's download number again
 
 Component: the lead file (R-CONAN-001, Q-CONAN-42). Subject: a version with more than one recipe revision. **Live** there: the screens'
@@ -1880,4 +1998,12 @@ ConanCenter does. No package of ConanCenter is known to be past a bound; its `bo
 Component: the held revisions (R-CONAN-017). Subject: a recipe revision whose `conan_sources.tgz` no client fetched, as only a build from
 source does, or a binary whose recipe's `conan_export.tgz` was not. **Live** once an upstream deletes the revision: its `files` answer names
 what the remote holds, so a build from source through Quader misses the exported sources and fails in the recipe. An install of a binary
-that was installed through Quader before has every file. A repository that must outlive its upstream builds each recipe once through Quader.
+that was installed through Quader before has every file. To outlive the upstream, copy the version into a local
+repository: the copy fetches the missing files while the upstream has them, and is refused where it has them no longer (Q-CONAN-57).
+
+### H-4395 · A copy out of a remote brings no `metadata/` file and looks for archives under their `.tgz` names alone
+
+Component: the copy (R-CONAN-015, Q-CONAN-57). Subject: a version copied out of a remote into a local repository. **Live**: the files below
+`metadata/` of a remote are documents, which a copy does not take, so the files of a package signing plugin stay behind and the client's
+plugin finds the copied revision unsigned. An archive the upstream holds as `.txz` or `.tzst` and no client fetched is not found, and the
+copy is refused (`conan_not_cached`) until one `conan download` through the remote fetched it. ConanCenter has `.tgz` alone.

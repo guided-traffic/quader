@@ -17,7 +17,7 @@ import (
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
-// Integration, area conanremote: one installation, two remotes over the stub, recipes of one header and one binary of one file. The stub's
+// Integration, area conanremote: one installation, two remotes over the stub and a local repository, recipes of one header and one binary of one file. The stub's
 // counts show what the remote asked, the rows what it stored.
 func TestR_CONAN_017_To_R_CONAN_019_ARemoteReadsAConanRepository(t *testing.T) {
 	const (
@@ -115,6 +115,44 @@ func TestR_CONAN_017_To_R_CONAN_019_ARemoteReadsAConanRepository(t *testing.T) {
 			t.Errorf("the search without the upstream: %d %s %v", a.Status, a.Body, a.Header)
 		}
 		e.stub.Fail("hub", 0)
+	})
+
+	t.Run("a copy into a local repository fetches what the remote lacks, and refuses a revision it cannot have whole", func(t *testing.T) {
+		e := e.at(t)
+		whole, part := conantest.Recipe("acme-whole/1.0.0", "one"), conantest.Recipe("acme-part/1.0.0", "one")
+		installed := conantest.Binary(whole, "Linux", "one")
+		for _, r := range []conantest.Revision{whole, installed, part} {
+			e.stub.Add("hub", conanstub.Revision{Revision: r, Time: before})
+		}
+		for _, r := range []conantest.Revision{whole, part} { // without the sources, as an install
+			e.want(remote, r.Path("conanfile.py"), http.StatusOK, string(r.File("conanfile.py").Data))
+		}
+		e.want(remote, installed.Path("conaninfo.txt"), http.StatusOK, string(installed.File("conaninfo.txt").Data))
+		e.stub.Drop("hub", part)
+		copied := func(r conantest.Revision) testenv.Answer {
+			dir := r.Ref.String() + "/_/_"
+			return e.st.Do(e.r, http.MethodPost, "/api/v1/content/copy", e.alice, map[string]any{
+				"source": map[string]string{"repository": project + "/" + remote, "path": dir},
+				"target": map[string]string{"repository": project + "/" + promoted, "path": dir},
+			})
+		}
+		if a := copied(whole); a.Status != http.StatusOK || !strings.Contains(string(a.Body), `"files":6`) {
+			t.Errorf("the copy: %d %s, want the six files of the recipe and its binary", a.Status, a.Body)
+		}
+		for _, r := range []conantest.Revision{whole, installed} {
+			for _, f := range r.Files {
+				e.want(promoted, r.Path(f.Name), http.StatusOK, string(f.Data))
+			}
+		}
+		if n := e.asked(whole.Path("conan_sources.tgz")); n != 1 {
+			t.Errorf("the sources were asked %d times, want once by the copy", n)
+		}
+		// A refused unit is a message of the copy's answer, each of its files with the code.
+		if a := copied(part); a.Status != http.StatusOK || !strings.Contains(string(a.Body), `"files":0,`) ||
+			!strings.Contains(string(a.Body), `"code":"conan_not_cached"`) || !strings.Contains(string(a.Body), "without its conan_sources.tgz") {
+			t.Errorf("the copy of a recipe whose sources the upstream no longer has: %d %s", a.Status, a.Body)
+		}
+		e.refused(promoted, "v2/conans/acme-part/1.0.0/_/_/latest", http.StatusNotFound, "not_found")
 	})
 
 	t.Run("a revision the upstream dropped stays listed and served", func(t *testing.T) {

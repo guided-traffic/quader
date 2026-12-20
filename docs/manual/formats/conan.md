@@ -17,7 +17,7 @@ A package is the recipe's name. Its version is the rest of the reference: `1.3.1
 | `conan install`, also from a lockfile, `conan search`, `conan list`, `conan download` | works |
 | a remote repository of ConanCenter or another Conan 2 remote | works; no search of the upstream in the web interface and no mirror yet |
 | the recipe's page in the web interface, its versions and files | works |
-| `conan remove` | not yet: delete the version on its page |
+| `conan remove`, the trash can, copy and move into another Conan repository | works |
 | a virtual repository | not yet: add the local and the remote one, each as a Conan remote |
 
 ## Configure the client
@@ -94,6 +94,28 @@ conan install --requires="zlib/[>=1.3 <2]" -r center
 | ConanCenter dropped a revision | it stays listed and served, as far as clients had fetched its files |
 | Login, upload | login as above; an upload goes to a local repository |
 
+## Remove, restore, copy and move
+
+`conan remove` needs **delete** on the repository:
+
+```sh
+conan remove "hello/1.0.0" -r quader -c           # the version with every revision and binary
+conan remove "hello/1.0.0#<revision>" -r quader -c    # one recipe revision with its binaries
+conan remove "hello/1.0.0:*" -r quader -c         # every binary of the newest recipe revision
+```
+
+| Act | What happens |
+|---|---|
+| Remove a revision, or one of its files | the whole revision goes to the [trash can](../use/trash-can.md), a recipe revision with its binaries. Only a file below `metadata/` goes alone. The next older revision is the newest again |
+| Restore | the revision is back with its old time. Restore a recipe revision before its binaries |
+| Copy or move | **Copy to…** on the version's page, or **Copy to…** and **Move to…** on the folder of a version, recipe revision or binary among the [raw files](files.md). The newest of what you copied is what clients of the target get next. A revision the target already has stays there as it is |
+| Copy out of a remote | **Copy to…** takes the revisions and binaries the remote holds into a local repository and fetches what is missing of them, such as a recipe's sources. Files below `metadata/` stay behind |
+
+## Package signatures
+
+Conan's package signing plugin works through Quader: its files are kept with the revision and reach every client, whose plugin checks them.
+Quader does not check them. The version's page shows the plugin's method and provider under **Scheme not supported**.
+
 ## Create a repository
 
 **New Conan repository** asks the class and the key; a remote repository also the upstream, with **Test connection**.
@@ -115,4 +137,6 @@ another MD5.`
 | `conan_invalid_reference` | a name, version, user or channel outside Conan's rule: lower-case letters, digits, `_`, `+`, `.` and `-` |
 | `conan_search_too_large` | the pattern matches more than 10,000 references: name more of the recipe. Or a recipe revision has more than 32 MiB of `conaninfo.txt`: ask for one binary by its package ID |
 | `upstream_integrity_mismatch` | the upstream's file is not what its revision says; nothing was stored |
+| `conan_recipe_missing` | a binary is restored or copied where its recipe revision is missing: restore or copy that first |
+| `conan_not_cached` | a copy out of a remote needs a file the remote never fetched and could not fetch now: copy the folder of a revision it holds whole |
 | `shadows_remote_package` | a remote repository serves a recipe of this name |

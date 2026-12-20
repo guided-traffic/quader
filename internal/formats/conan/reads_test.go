@@ -112,7 +112,7 @@ func TestR_CONAN_006_WhatIsNotHeldIs404(t *testing.T) {
 	if res := read(t, h, held.Dir()+"/search"); strings.Contains(res.Body.String(), building.PkgID) {
 		t.Errorf("an unfinished binary is listed: %s", res.Body)
 	}
-	st.revisions[0].row.Held = false // the recipe's files are in the trash
+	st.gone(st.itemAt(1, held.Stored("conanmanifest.txt")), true)
 	for _, p := range []string{binaryOf(binary) + "/latest", binaryOf(binary) + "/revisions", held.Dir() + "/search", held.Dir() + "/files"} {
 		notHeld(t, h, p)
 	}
@@ -133,8 +133,9 @@ func TestR_CONAN_006_TheRecipeSearch(t *testing.T) {
 	h, st := newHost(t, o)
 	add := func(name, version string) {
 		st.revisions = append(st.revisions, &twinRevision{
-			key: rows.Key{RepoID: 1, Name: name, Version: version, RRev: exRRev},
-			row: rows.Revision{ID: int64(len(st.revisions) + 1), Complete: true, Held: true, RevisedAt: time.Now()},
+			key:   rows.Key{RepoID: 1, Name: name, Version: version, RRev: exRRev},
+			row:   rows.Revision{ID: int64(len(st.revisions) + 1), Complete: true, RevisedAt: time.Now()},
+			files: []rows.File{{ItemID: int64(-1 - len(st.revisions)), Path: "conanmanifest.txt"}},
 		})
 	}
 	for _, v := range []string{"1.10.0", "1.9.0", "1.9.0@acme/stable", "1.9.0-rc.1"} {

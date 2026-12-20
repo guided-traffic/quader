@@ -27,9 +27,13 @@ func (h *Host) downloadUnit(rq *formats.Request, path string) items.DownloadUnit
 // in, read where the path names no version (the version the request was allowed to read: an image's tag on a remote, whose fetch is
 // counted on the manifest's digest), and the unit's key by f's declaration (formats.Descriptor.DownloadUnit, R-OPS-053): an image's
 // name, a version's "<name>@<version>", none for a format whose unit is a file or for an item of no package. Files says that f's unit
-// is a file: a change of such a file names its folder (R-OPS-056).
+// is a file: a change of such a file names its folder (R-OPS-056). A format without the class remote declares no unit
+// (formats.Register); its files are its versions', as the trash can restores them (storage.md R-STOR-023).
 func UnitOf(f formats.Format, path, read string) items.DownloadUnit {
 	unit := f.Descriptor().DownloadUnit
+	if unit == formats.DownloadUnitUndeclared {
+		unit = formats.DownloadUnitVersion
+	}
 	files := unit != formats.DownloadUnitImage && unit != formats.DownloadUnitVersion
 	info := f.Classify(formats.Path{Path: path})
 	u := items.DownloadUnit{Package: info.Package, Version: info.Version}
@@ -39,7 +43,7 @@ func UnitOf(f formats.Format, path, read string) items.DownloadUnit {
 	if u.Version == "" {
 		u.Version = read
 	}
-	switch f.Descriptor().DownloadUnit {
+	switch unit {
 	case formats.DownloadUnitImage:
 		u.Key = u.Package
 	case formats.DownloadUnitVersion:

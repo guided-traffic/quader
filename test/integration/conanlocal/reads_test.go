@@ -152,10 +152,9 @@ func (e *env) reads() {
 
 	e.t.Run("a revision in the trash", func(t *testing.T) {
 		e := e.at(t)
-		for _, f := range two.Files {
-			if a := e.send(http.MethodDelete, "/files/"+project+"/"+reads+"/"+two.Stored(f.Name), e.alice, nil); a.Status/100 != 2 {
-				t.Fatalf("%s: %d %s", f.Name, a.Status, a.Body)
-			}
+		// One file of the revision by its path takes the revision (Q-CONAN-54).
+		if a := e.send(http.MethodDelete, "/files/"+project+"/"+reads+"/"+two.Stored("conanfile.py"), e.alice, nil); a.Status/100 != 2 {
+			t.Fatalf("%d %s", a.Status, a.Body)
 		}
 		var latest dated
 		if e.json(ref+"/latest", &latest); latest.Revision != one.RRev {

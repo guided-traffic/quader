@@ -25,6 +25,7 @@ import {
   RestoreOutcome,
   causeText,
   daysLeft,
+  deletedPart,
   deletionName,
   entryName,
   keptText,
@@ -110,8 +111,8 @@ interface RowFiles {
               </button>
               <span class="name-text">
                 <span class="name" translate="no">{{ name(op) }}</span>
-                @if (op.items !== 1) {
-                  &ngsp;<span class="secondary">{{ filesText(op.items) }}</span>
+                @if (contentText(op); as content) {
+                  &ngsp;<span class="secondary" data-testid="trash-content">{{ content }}</span>
                 }
               </span>
             </div>
@@ -583,6 +584,11 @@ export class TrashList {
 
   protected kept(op: TrashOperation): string {
     return keptText(daysLeft(op.expiresAt, this.now() ?? Date.now()));
+  }
+
+  /** What the row's name does not say: the part of the version a deletion took, and how many files it has where that is not one. */
+  protected contentText(op: TrashOperation): string {
+    return [deletedPart(op), op.items === 1 ? null : this.filesText(op.items)].filter((t) => t !== null).join(', ');
   }
 
   protected filesText(n: number): string {

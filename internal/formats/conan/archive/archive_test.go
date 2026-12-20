@@ -428,3 +428,40 @@ func TestR_CONAN_012_AnArchiveIsNamedAsConanNamesIt(t *testing.T) {
 		t.Error(f.Key("src/a.c"))
 	}
 }
+
+// TestR_CONAN_015_WhatARevisionLacks: the file a manifest names members of and the names do not have, in any of the three compressions; a
+// recipe without exports needs none. Microseconds.
+func TestR_CONAN_015_WhatARevisionLacks(t *testing.T) {
+	parse := func(paths ...string) *manifest.Manifest {
+		var b strings.Builder
+		b.WriteString("1765540800")
+		for _, p := range paths {
+			b.WriteString("\n" + p + ": " + md5hex([]byte(p)))
+		}
+		m, err := manifest.Parse([]byte(b.String()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+	plain, full := parse("conanfile.py"), parse("conandata.yml", "conanfile.py", "export_source/a.c")
+	for _, c := range []struct {
+		m      *manifest.Manifest
+		recipe bool
+		names  string
+		want   string
+	}{
+		{plain, true, "conanfile.py", ""},
+		{plain, true, "conanmanifest.txt", "conanfile.py"},
+		{full, true, "conanfile.py", "conan_export.tgz"},
+		{full, true, "conanfile.py conan_export.txz", "conan_sources.tgz"},
+		{full, true, "conanfile.py conan_export.tgz conan_sources.tzst", ""},
+		{parse("conaninfo.txt"), false, "conaninfo.txt", "conan_package.tgz"},
+		{parse("conaninfo.txt", "lib/a"), false, "conan_package.tgz", "conaninfo.txt"},
+		{parse("conaninfo.txt", "lib/a"), false, "conaninfo.txt conan_package.tgz", ""},
+	} {
+		if got := Missing(c.m, c.recipe, strings.Fields(c.names)); got != c.want {
+			t.Errorf("%v with %s lacks %q, want %q", c.m.Paths(), c.names, got, c.want)
+		}
+	}
+}

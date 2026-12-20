@@ -3,6 +3,7 @@ package conan
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -10,14 +11,14 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/conan/conantest"
+	"github.com/guided-traffic/quader/internal/formats/conan/pkgsign"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/formattest/crafted"
 )
 
 // conformance is the fixture of the kit over the classes local and remote (R-CONAN-001, R-CONAN-002; the remote's in
-// remote_conformance_test.go): recipes and binaries go through the upload into
-// the in-memory twin of the data port and are read back. The removals answer 405 until package CONAN-5, and the checks of the
-// virtual class are skipped until its package joins.
+// remote_conformance_test.go): recipes and binaries go through the upload into the in-memory twin of the data port, are read back, removed,
+// restored and copied. The checks of the virtual class are skipped until its package joins.
 func conformance() formattest.Fixture {
 	recipe := conantest.Recipe("acme-core/1.0.0", "one")
 	newer := conantest.Recipe("acme-core/1.0.0", "two")
@@ -37,14 +38,23 @@ func conformance() formattest.Fixture {
 		}
 	}
 	metadata := func(h *formattest.Host) error {
-		return uploaded(conantest.Revision{Ref: recipe.Ref, RRev: recipe.RRev, Files: []conantest.File{{Name: "metadata/build.log", Data: []byte("ok\n")}}})(h)
+		return uploaded(recipe.Just("metadata/build.log", []byte("ok\n")))(h)
 	}
 	ref := "v2/conans/acme-core/1.0.0/_/_"
 	versions := []string{"1.2", "1.2.3-rc.1", "1.2.3", "1.2.3@acme", "1.2.3@acme/stable", "1.2.10", "1.10"}
 	noContent := map[string]string{}
 	login := "the kit's caller is anonymous and sends no credentials: TestR_CONAN_008_Login serves the route"
 	noContent[routeAuthenticate], noContent[routeCheckLogin] = login, login
-	noRemoval := "the removals through the client come with package CONAN-5 (formats/conan.md R-CONAN-015): until then the route answers 405"
+	signed := seed(held, func(h *formattest.Host) error { return uploaded(recipe.Just(pkgsign.File, pluginSignatures))(h) })
+	deleted := func(p string) func(context.Context, *formattest.Host) error {
+		return func(_ context.Context, h *formattest.Host) error {
+			res, err := send(h, http.MethodDelete, p, nil)
+			if err == nil && res.Code != http.StatusOK {
+				err = fmt.Errorf("DELETE %s: %d %s", p, res.Code, res.Body.String())
+			}
+			return err
+		}
+	}
 	fx := formattest.Fixture{
 		Host: hostOptions,
 		Rejects: []string{
@@ -104,13 +114,38 @@ func conformance() formattest.Fixture {
 				Do: do(uploaded(only(binary, "conanmanifest.txt"))),
 			},
 			{Name: "a metadata file (OnCommit)", Package: "acme-core", Seed: held, Do: do(metadata)},
+			{Name: "conan remove of a version's last recipe revision", Package: "acme-core", Seed: signed, Do: deleted(recipe.Dir())},
+			{Name: "conan remove of the newest of two recipe revisions", Package: "acme-core", Seed: seed(held, uploaded(newer)), Do: deleted(newer.Dir())},
+			{Name: "conan remove of every binary", Package: "acme-core", Seed: held, Do: deleted(recipe.Dir() + "/packages")},
+			{Name: "conan remove of a package revision", Package: "acme-core", Seed: held, Do: deleted(binary.Dir())},
+			{
+				Name: "a file of a recipe revision removed by its path (OnItemsRemoved)", Package: "acme-core", Seed: held,
+				Do: func(ctx context.Context, h *formattest.Host) error {
+					return h.Remove(ctx, nil, "trash", recipe.Stored("conanfile.py"))
+				},
+			},
+			{
+				Name: "a restore from the trash (OnItemsRestored)", Package: "acme-core",
+				Seed: seed(held, func(h *formattest.Host) error {
+					return h.Remove(context.Background(), nil, "trash", recipe.Stored("conanmanifest.txt"))
+				}),
+				Do: func(ctx context.Context, h *formattest.Host) error {
+					return h.Restore(ctx, nil, recipe.Stored("conanmanifest.txt"))
+				},
+			},
 		},
 		NoContent: noContent,
 		// What a client asks of a name is the recipe search with q=<name>/*, whose path names no package (R-CONAN-019).
 		Protocol: func(string) string { return pathSearch },
-		NoRevision: map[string]string{
-			routeRecipeDelete: noRemoval, routeBinariesDelete: noRemoval, routePackageDelete: noRemoval,
-			"OnItemsRemoved": "the removal of a revision's rows and the next lead file are R-CONAN-015's (package CONAN-5); the base hook changes nothing",
+		Copy:     &formattest.CopyFixture{Package: "acme-core", Version: "1.0.0", Seed: seed(signed, uploaded(newer))},
+		Signatures: []formattest.SignatureCase{
+			{Kind: "package signing plugin", Path: recipe.Stored(pkgsign.File), Commit: signed, Want: pluginCandidate(recipe)},
+			{Kind: "package signing plugin", Path: recipe.Stored("conanmanifest.txt"), Commit: signed, Want: pluginCandidate(recipe)},
+		},
+		GateCases: []formattest.GateCase{
+			{Name: "a recipe's file", Seed: signed, Path: recipe.Stored("conanfile.py"), Attested: true},
+			{Name: "a binary's archive", Seed: signed, Path: binary.Stored("conan_package.tgz"), Attested: true},
+			{Name: "the signing plugin's file", Seed: signed, Path: recipe.Stored(pkgsign.File)},
 		},
 		View: &formattest.ViewFixture{
 			Versions: versions, Package: "acme-core", Prereleases: []string{"1.2.3-rc.1"},
@@ -133,6 +168,18 @@ func conformance() formattest.Fixture {
 	}
 	remoteConformance(&fx)
 	return fx
+}
+
+// pluginSignatures is the file a package signing plugin writes into a revision (R-CONAN-029).
+var pluginSignatures = []byte(`{"signatures": [{"method": "openssl-dgst", "provider": "acme", "sign_artifacts": {"signature": "pkgsign-manifest.json.sig"}}]}`)
+
+// pluginCandidate is what the commit of either file of the pair names.
+func pluginCandidate(r conantest.Revision) []formats.SignatureCandidate {
+	return []formats.SignatureCandidate{{
+		Object: formats.SignatureLocator{Path: r.Stored(pkgsign.File)}, SubjectPath: r.Stored("conanmanifest.txt"),
+		Role: formats.SignatureRolePublisher, SchemeHint: formats.SignatureSchemeUnknown, Source: formats.SignatureSourceSibling,
+		Location: r.Stored(pkgsign.File),
+	}}
 }
 
 // only is a revision's identity with one of its files.

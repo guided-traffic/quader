@@ -1,0 +1,393 @@
+package conan
+
+import (
+	"cmp"
+	"context"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/conan/archive"
+	"github.com/guided-traffic/quader/internal/formats/conan/manifest"
+	"github.com/guided-traffic/quader/internal/formats/conan/rows"
+)
+
+// The copy and the move into another local Conan repository (R-CONAN-015, storage.md R-STOR-019). The unit is a version, and of it the
+// revisions at the path that was named:
+//
+//	<ref> or the version itself         every recipe revision with its binaries
+//	<ref>/<rrev>                        the recipe revision with its binaries
+//	<ref>/<rrev>/export                 the recipe revision alone
+//	<ref>/<rrev>/package[/<pkgid>]      every binary, every revision of one
+//	<ref>/<rrev>/package/<pkgid>/<prev> one package revision
+//
+// A path inside a revision names the revision, which is never taken in part.
+//
+// A remote holds of a revision what clients asked for, often a recipe without its sources (H-4392). A copy out of one takes the revisions
+// the remote holds and has the missing files fetched first (Q-CONAN-57):
+//
+//	VersionClosure ─▶ CopyFetches: the archives the revision has no file of ─▶ the remote's own fetch and check (fill.go; 404: none)
+//	               ─▶ OnItemsCopied: the manifest names a member no file holds ─▶ 409 conan_not_cached, nothing of the version is copied
+
+var (
+	_ formats.VersionCopier = (*Format)(nil)
+	_ formats.CopyFetcher   = (*Format)(nil)
+	_ formats.ItemsCopier   = (*Format)(nil)
+)
+
+// VersionClosure implements formats.VersionCopier: the files of the named revisions the source holds, at their own paths, without a
+// revision the target holds in other bytes (Q-CONAN-55).
+func (f *Format) VersionClosure(ctx context.Context, ports formats.DataPorts, repo formats.RepoRef, v formats.CopyVersion) ([]formats.ClosureItem, error) {
+	st, err := hostPort(ports)
+	if err != nil {
+		return nil, err
+	}
+	ref := rows.Reference{Name: v.Package, Version: v.Version}
+	held, err := st.HeldRevisions(ctx, nil, repo.ID, ref)
+	if err != nil {
+		return nil, err
+	}
+	if len(held) == 0 {
+		return nil, notFound("version " + v.Version + " of " + v.Package)
+	}
+	there := map[rows.Key]rows.HeldRevision{}
+	if v.Target.ID != 0 {
+		target, err := st.HeldRevisions(ctx, nil, v.Target.ID, ref)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range target {
+			there[r.Key] = r
+		}
+	}
+	var out []formats.ClosureItem
+	for _, r := range held {
+		k := r.Key
+		k.RepoID = v.Target.ID
+		if !named(r, v.Path) || differs(r, there[k]) {
+			continue
+		}
+		for _, x := range r.Files {
+			out = append(out, formats.ClosureItem{Source: x.Stored, Target: x.Stored})
+		}
+	}
+	return out, nil
+}
+
+// CopyFetches implements formats.CopyFetcher: of each revision the file that identifies it and its archives, where no file of that kind is
+// among the paths. An archive is asked for by the name Conan gives it by default; that the upstream has none is the 404 of a recipe without
+// exports, and OnItemsCopied holds the revision to its manifest.
+func (*Format) CopyFetches(paths []string) []string {
+	type has struct {
+		named bool
+		kinds map[archive.Kind]bool
+	}
+	revisions := map[location]*has{}
+	var order []location
+	for _, p := range paths {
+		l, ok := parseStored(p)
+		if !ok {
+			continue
+		}
+		file := l.file
+		l.file = ""
+		r := revisions[l]
+		if r == nil {
+			r = &has{kinds: map[archive.Kind]bool{}}
+			revisions[l], order = r, append(order, l)
+		}
+		r.named = r.named || file == l.named()
+		if a, ok := archive.ParseName(file); ok {
+			r.kinds[a.Kind] = true
+		}
+	}
+	var out []string
+	for _, l := range order {
+		r, kinds := revisions[l], []archive.Kind{archive.Export, archive.Sources}
+		if !l.isRecipe() {
+			kinds = []archive.Kind{archive.Package}
+		}
+		if !r.named {
+			out = append(out, l.stored(l.named()))
+		}
+		for _, k := range kinds {
+			if !r.kinds[k] {
+				out = append(out, l.stored(k.Default()))
+			}
+		}
+	}
+	return out
+}
+
+// CopyFetchFailed implements formats.CopyFetcher: a file the upstream could not be asked for, or gave in other bytes than the revision's,
+// refuses the version.
+func (*Format) CopyFetchFailed(path string, cause error) error {
+	why := "it failed"
+	if e, ok := errs.As(cause); ok && e.Detail != "" {
+		why = e.Detail
+	}
+	return errs.E(errs.Conflict, errs.CodeConanNotCached,
+		"The remote does not hold "+path+", and fetching it failed ("+strings.TrimSuffix(why, ".")+"). Copy it again once the upstream answers.")
+}
+
+// whole holds a revision copied out of a remote to what an upload of it must bring: every file its manifest names members of, and no
+// archive the check gave up on.
+func (c *change) whole(source formats.RepoRef, r copied) error {
+	if source.Class != formats.Remote {
+		return nil
+	}
+	name := "the revision " + r.l.revision() + " of " + r.l.ref.String()
+	if r.source.Unchecked != "" {
+		return errs.E(errs.Unprocessable, errs.CodeCopyNotSupported,
+			"An upload of "+name+" would be refused: "+r.source.Unchecked+" is past the bounds of the archive check.")
+	}
+	data, found, err := c.st.StoredFile(c.ctx, c.tx, source.ID, r.l.stored(manifest.FileName), manifest.MaxBytes)
+	if err != nil {
+		return err
+	}
+	missing := manifest.FileName
+	if found {
+		m, err := manifest.Parse(data)
+		if err != nil {
+			return err
+		}
+		names := make([]string, len(r.files))
+		for i, f := range r.files {
+			names[i] = f.path
+		}
+		missing = archive.Missing(m, r.l.isRecipe(), names)
+	}
+	if missing == "" {
+		return nil
+	}
+	return errs.E(errs.Conflict, errs.CodeConanNotCached,
+		"The remote holds "+name+" without its "+missing+", which the upstream did not give; copy the folder of a revision it holds whole.")
+}
+
+// named reports whether a copy of path takes the revision: a file of it lies at or below the path, or the path inside the revision.
+func named(r rows.HeldRevision, path string) bool {
+	if path == "" {
+		return true
+	}
+	if l, ok := parseStored(path); ok {
+		l.file = ""
+		return slices.ContainsFunc(r.Files, func(f rows.File) bool { return strings.HasPrefix(f.Stored, l.dir()) })
+	}
+	return slices.ContainsFunc(r.Files, func(f rows.File) bool { return strings.HasPrefix(f.Stored, path+"/") }) || insideOf(r, path)
+}
+
+// insideOf reports a folder inside the revision, below its metadata/.
+func insideOf(r rows.HeldRevision, path string) bool {
+	for _, f := range r.Files {
+		if f.Path == manifest.FileName {
+			return strings.HasPrefix(path+"/", strings.TrimSuffix(f.Stored, manifest.FileName))
+		}
+	}
+	return false
+}
+
+// differs reports a revision the target holds whose files are not the source's bytes: the same content packed another time. The target
+// keeps its own.
+func differs(r, target rows.HeldRevision) bool {
+	if target.ID == 0 {
+		return false
+	}
+	sums := make(map[string][32]byte, len(target.Files))
+	for _, f := range target.Files {
+		sums[f.Path] = f.SHA256
+	}
+	return slices.ContainsFunc(r.Files, func(f rows.File) bool {
+		return !isMetadata(f.Path) && sums[f.Path] != f.SHA256
+	})
+}
+
+// copied is a revision of a copy's unit: the linked files of the target and the source's row.
+type copied struct {
+	changedRevision
+	items  []formats.CopiedItem // of files, in the same order
+	source rows.HeldRevision
+	// fresh says that the target did not hold the revision.
+	fresh bool
+}
+
+// stored are the revision's files in the target.
+func (r copied) stored() []rows.File {
+	out := make([]rows.File, len(r.items))
+	for i, it := range r.items {
+		out[i] = rows.File{ItemID: it.Target.ID, Path: r.files[i].path, Stored: it.Target.Path, SHA256: [32]byte(it.SHA256), Size: it.Size}
+	}
+	return out
+}
+
+// OnItemsCopied implements formats.ItemsCopier: each revision of the unit is stored as the upload of its files stores it, in the copy's
+// transaction. The files are the source's and were checked there, so nothing is read again. The target decides as it decides an upload: the
+// package's ownership, the claim of a first version, the recipe revision a binary needs, and that a revision it holds never changes. The
+// revisions take the target's time, in the source's order, so that "latest" is what arrived last (Q-CONAN-56).
+func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.CopyEvent) error {
+	if e.Version == "" {
+		return nil
+	}
+	st, err := portOf(e.Data)
+	if err != nil {
+		return err
+	}
+	c := &change{
+		ctx: ctx, tx: tx, st: st, repo: e.Target, packages: e.Packages, ref: rows.Reference{Name: e.TargetPackage, Version: e.TargetVersion},
+	}
+	if err := c.lock(); err != nil {
+		return err
+	}
+	revisions, err := c.copiedRevisions(e)
+	if err != nil {
+		return err
+	}
+	live, err := c.packages.Versions(ctx, c.pkg)
+	if err != nil {
+		return err
+	}
+	_, at, err := c.packages.BumpRevision(ctx, c.pkg)
+	if err != nil {
+		return err
+	}
+	for i := range revisions {
+		if err := c.whole(e.Source, revisions[i]); err != nil {
+			return err
+		}
+		if err := c.take(&revisions[i], at.Add(-time.Duration(len(revisions)-1-i)*time.Microsecond)); err != nil {
+			return err
+		}
+	}
+	if err := c.publish(e, live, revisions); err != nil {
+		return err
+	}
+	return c.settle(true)
+}
+
+// copiedRevisions sorts a unit's files by revision, the recipe revisions first and each kind in the order of the source's times, and holds
+// each revision to the source's row.
+func (c *change) copiedRevisions(e formats.CopyEvent) ([]copied, error) {
+	held, err := c.st.HeldRevisions(c.ctx, c.tx, e.Source.ID, rows.Reference{Name: e.Package, Version: e.Version})
+	if err != nil {
+		return nil, err
+	}
+	source := make(map[rows.Key]rows.HeldRevision, len(held))
+	for _, r := range held {
+		source[r.Key] = r
+	}
+	byPath := make(map[string]formats.CopiedItem, len(e.Items))
+	targets := make([]formats.ItemRef, len(e.Items))
+	for i, it := range e.Items {
+		byPath[it.Target.Path], targets[i] = it, it.Target
+	}
+	var out []copied
+	for _, g := range changesIn(targets) {
+		for _, r := range g.revisions {
+			src, ok := source[r.l.key(e.Source.ID)]
+			if !ok || g.ref != c.ref || slices.ContainsFunc(src.Files, func(f rows.File) bool { return !isMetadata(f.Path) && !r.holds(f.Path) }) {
+				return nil, errs.E(errs.Conflict, errs.CodeConflict,
+					"The source no longer holds the revision "+r.l.revision()+" of "+r.l.ref.String()+" as the copy planned it; copy it again.")
+			}
+			x := copied{changedRevision: r, source: src}
+			for _, f := range r.files {
+				x.items = append(x.items, byPath[f.item.Path])
+			}
+			out = append(out, x)
+		}
+	}
+	slices.SortStableFunc(out, func(a, b copied) int {
+		if a.l.isRecipe() != b.l.isRecipe() {
+			if a.l.isRecipe() {
+				return -1
+			}
+			return 1
+		}
+		return cmp.Or(a.source.RevisedAt.Compare(b.source.RevisedAt), cmp.Compare(a.source.ID, b.source.ID))
+	})
+	return out, nil
+}
+
+// take records the files of a copied revision in the target and completes one the target did not hold at its time.
+func (c *change) take(r *copied, at time.Time) error {
+	k := r.l.key(c.repo.ID)
+	row, err := c.st.TakeRevision(c.ctx, c.tx, k)
+	if err != nil {
+		return err
+	}
+	name := "the revision " + r.l.revision() + " of " + r.l.ref.String()
+	for i, f := range r.files {
+		if row.Held && !isMetadata(f.path) && !r.items[i].Unchanged {
+			return errs.E(errs.Conflict, errs.CodeConflict, "The target holds "+name+" with another "+f.path+"; a revision never changes.")
+		}
+		if err := c.st.PutFile(c.ctx, c.tx, row.ID, f.item.ID, f.path); err != nil {
+			return err
+		}
+	}
+	if row.Held {
+		return nil
+	}
+	r.fresh = true
+	if err := c.alone(row, r.changedRevision, name); err != nil {
+		return err
+	}
+	if !r.l.isRecipe() {
+		recipe, found, err := c.st.Revision(c.ctx, c.tx, k.Recipe())
+		if err != nil {
+			return err
+		}
+		if !found || !recipe.Held {
+			return errs.E(errs.Conflict, errs.CodeConanRecipeMissing,
+				"The target does not hold the recipe revision "+r.l.rrev+" of this binary; copy the folder of the recipe revision with its binaries.")
+		}
+	}
+	return c.st.CompleteCopy(c.ctx, c.tx, row.ID, r.source.ID, at)
+}
+
+// publish decides the ownership of the revisions the target did not hold, links what arrived to the version and records each.
+func (c *change) publish(e formats.CopyEvent, live []formats.VersionRow, revisions []copied) error {
+	var pub rows.Published
+	if i := slices.IndexFunc(revisions, func(r copied) bool { return r.fresh }); i >= 0 {
+		target := formats.Target{
+			Package: c.ref.Name, Version: c.ref.Version, Path: revisions[i].items[0].Target.Path, Actions: []formats.Action{formats.ActionDeploy},
+		}
+		if err := c.packages.Claim(c.ctx, target, formats.OwnershipWrite{Publish: true, FirstVersion: len(live) == 0}); err != nil {
+			return err
+		}
+		if len(live) == 0 {
+			res, err := c.packages.AutoClaim(c.ctx, c.ref.Name)
+			if err != nil {
+				return err
+			}
+			pub.Claim = res.String()
+		}
+	}
+	lead, err := c.newestRecipe()
+	if err != nil {
+		return err
+	}
+	v, err := c.version(live, lead, e.Actor)
+	if err != nil {
+		return err
+	}
+	for _, r := range revisions {
+		for _, it := range r.items {
+			if it.Unchanged && !r.fresh {
+				continue
+			}
+			if err := c.packages.LinkItem(c.ctx, it.Target, v, false); err != nil {
+				return err
+			}
+		}
+		if !r.fresh {
+			continue
+		}
+		pub.RepoKey, pub.Key, pub.Files = c.repo.Name.String(), r.l.key(c.repo.ID), r.stored()
+		pub.Actor, pub.CopiedFrom = e.Actor, e.Source.Name.String()
+		if err := c.st.RecordPublished(c.ctx, c.tx, pub); err != nil {
+			return err
+		}
+		pub.Claim = "" // the claim is the first version's
+	}
+	return nil
+}

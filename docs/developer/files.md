@@ -254,7 +254,7 @@ flowchart TD
   (`not_a_package`, Q-STOR-751).
 - Out of a remote `fetchUnits` asks `CopyFetching.CopyFetches` (the host's `FilesSeam`, the source format's `formats.CopyFetcher`) which
   files a version unit lacks, decides the caller's `read` on them, and fetches each through `CopyFetch`: a GET of the format's own route
-  of the remote with the caller's subject and index, its body discarded; a fetch that brought a file has the unit planned again by
+  of the remote (at `DownloadPather`'s path, where the format has one) with the caller's subject and index, its body discarded; a fetch that brought a file has the unit planned again by
   `PlanVersion` (Q-STOR-808). `Caller.Upstream` carries the caller's charge of the download limits into the fetches (`copyUpstream` of
   [api/v1/copy_api.go](../../internal/api/v1/copy_api.go)); a job has none.
 - Into a format with claims `shadowUnits` runs R-REPO-048's check once per target package name through `CopyShadowing.CopyShadowCheck`

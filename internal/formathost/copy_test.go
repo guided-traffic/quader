@@ -72,6 +72,7 @@ type closureFormat struct {
 	namedFormat
 	renames bool
 	asked   int
+	last    formats.CopyVersion
 }
 
 func (c *closureFormat) Descriptor() formats.Descriptor {
@@ -81,7 +82,7 @@ func (c *closureFormat) Descriptor() formats.Descriptor {
 }
 
 func (c *closureFormat) VersionClosure(_ context.Context, _ formats.DataPorts, _ formats.RepoRef, v formats.CopyVersion) ([]formats.ClosureItem, error) {
-	c.asked++
+	c.asked, c.last = c.asked+1, v
 	return []formats.ClosureItem{{Source: v.Package + "/" + v.Version, Target: v.TargetPackage + "/" + v.TargetVersion}}, nil
 }
 
@@ -106,5 +107,21 @@ func TestR_STOR_119_ARenameReachesOnlyTheClosureOfAFormatThatStatesIt(t *testing
 		if _, _, err := h.VersionClosure(t.Context(), repo, same); err != nil {
 			t.Errorf("renames %v, its own name: %v", renames, err)
 		}
+	}
+}
+
+// TestR_STOR_019_TheClosureKnowsWhatTheCopyNamesAndItsTarget: the path a person named and the target repository reach the format's
+// closure, which decides by them what of a version goes (Q-ARCH-1403). No data.
+func TestR_STOR_019_TheClosureKnowsWhatTheCopyNamesAndItsTarget(t *testing.T) {
+	f := &closureFormat{}
+	h := NewHooks(Deps{Formats: func(string) (formats.Format, bool) { return f, true }})
+	target := items.RepoRef{ID: 2, Name: qr("target-local"), Class: "local", Format: "named"}
+	if _, _, err := h.VersionClosure(t.Context(), items.RepoRef{ID: 1, Class: "local", Format: "named"}, items.CopyVersionKey{
+		Package: "lib", Version: "1.0", TargetPackage: "lib", TargetVersion: "1.0", Path: "lib/1.0/a", Target: target,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if f.last.Path != "lib/1.0/a" || f.last.Target != refOf(target) {
+		t.Errorf("the format was asked for %+v", f.last)
 	}
 }

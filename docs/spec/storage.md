@@ -2682,7 +2682,7 @@ runs them in one transaction, each in a savepoint, rolled back whole for `dryRun
   reason `move`, without an `artifact.deleted` event, and its storage hooks' cascades follow that reason (Q-STOR-744, ADR-481).
 - A copy from generic or another format into a format's repository answers `422 not_a_package`; no raw deploy is run
   ([Q-STOR-751](#q-stor-751--a-copy-into-a-formats-repository-takes-only-that-formats-items)).
-- npm, OCI, NuGet, Maven, PyPI, Helm, Go, Debian, Ansible, Terraform, Ollama, Cargo, Composer, RubyGems, pub and the contract's test
+- npm, OCI, NuGet, Maven, PyPI, Helm, Go, Debian, Ansible, Terraform, Ollama, Cargo, Composer, RubyGems, pub, Conan and the contract's test
   format have `OnItemsCopied`; every other format with package names declares `NoCopy` and answers `422 copy_not_supported`.
 
 Built (package M8-2): the shadowing check, in `shadowUnits` of [files/copy.go](../../internal/files/copy.go) through
@@ -2728,6 +2728,12 @@ deletion (Q-DEB-159).
 Built (package M8-10): Ansible's copier, a version stored as its publish stores it from the source's rows, its posted signatures and its
 generated documentation, or the target's reindex where the source has none generated ([formats/ansible.md](formats/ansible.md) R-ANS-012,
 Q-ANS-156, Q-ANS-157).
+
+Built (package CONAN-5): Conan's closure and copier ([formats/conan.md](formats/conan.md) R-CONAN-015); the closure question carries the
+path the copy names and the target ([Q-ARCH-1403](architecture.md#q-arch-1403--a-formats-closure-knows-the-path-a-copy-names-and-the-repository-it-goes-to)),
+so a path inside a Conan version copies the revisions at and below it; every other format's version goes whole.
+Out of a Conan remote the copy has the archives a held revision lacks fetched, the way of LO-111 below, by the path the format serves a
+stored file at (Q-CONAN-57).
 
 Built (package LO-111): a copy out of a remote fetches what the source's format names as missing (Helm's `.prov`) through the remote before
 the units are decided, `fetchUnits` of [files/copy.go](../../internal/files/copy.go) through `FilesSeam.CopyFetch` of
@@ -3206,7 +3212,8 @@ flowchart LR
   path, that entry is skipped with a message unless `overwrite` is true (the occupant then goes to the trash can). When the version was
   re-published meanwhile, or the format's restore hook refuses it with a code, the version's entries are skipped with that code. A
   version is restored whole or skipped whole. What a request names is widened to units, the files of one deletion that belong to one
-  package or one file of no package, and a unit is restored or skipped whole; within a unit only a version published again stays behind
+  package or one file of no package (a format of the class local alone declares no unit of a download, and its files are its versions'), and a
+  unit is restored or skipped whole; within a unit only a version published again stays behind
   ([Q-STOR-767](#q-stor-767--a-restore-and-a-permanent-removal-take-whole-units-of-one-deletion)). A restore is admitted as an upload of
   its files is: the repository's include and exclude patterns and its quota, `not_admitted` and `quota_exceeded` per unit
   ([Q-STOR-769](#q-stor-769--a-restore-is-admitted-as-an-upload-and-evaluated-again)).

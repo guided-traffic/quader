@@ -78,7 +78,7 @@ import { PubUploadData, PubUploadDialog } from './pub-upload-dialog';
 import { RubygemsUploadData, RubygemsUploadDialog } from './rubygems-upload-dialog';
 import { CopyDialog, CopyDialogData, CopyDialogResult } from './copy-dialog';
 import { TrashApi, TrashSettings } from '../../../api/trash-api';
-import { deleteFate, trashApplies } from '../trash/trash-model';
+import { conanAlsoDeleted, deleteFate, trashApplies } from '../trash/trash-model';
 import { OllamaRemoteKeyBlock } from '../ollama-remote-key';
 import { TerraformSigningKeys } from '../terraform-signing-keys';
 import { withoutPackageNames } from '../upstream-model';
@@ -829,6 +829,8 @@ export class RepositoryContent {
     } else {
       lines.push(deleteFate('file', trash));
     }
+    const also = this.repository()?.format === 'conan' && this.repository()?.class === 'local' ? conanAlsoDeleted(path) : null;
+    if (also) lines.push(also);
     // A mirror's next pass fetches again what its settings cover (R-REPO-050): the question says so, and where to keep it out.
     const mirrored = this.mirrored();
     if (mirrored) {

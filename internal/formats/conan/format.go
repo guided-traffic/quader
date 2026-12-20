@@ -1,6 +1,6 @@
 // Package conan is the format of Conan 2 recipe and binary repositories (formats/conan.md R-CONAN-001 to R-CONAN-030): a repository is a
-// Conan remote that speaks the server API v2 with revisions. This package holds the class local with its uploads and its reads, and the
-// class remote; a local's removals are package CONAN-5's, the class virtual CONAN-8's.
+// Conan remote that speaks the server API v2 with revisions. This package holds the class local, its uploads, reads, removals and copies,
+// and the class remote; the class virtual is package CONAN-8's.
 //
 //	conan remote login ─▶ GET  <repo>v1/ping                            ─▶ X-Conan-Server-Capabilities: revisions (R-CONAN-007)
 //	                      GET  <repo>v2/users/authenticate              ─▶ the token it was sent as a password (R-CONAN-008)
@@ -91,8 +91,6 @@ func (f *Format) Descriptor() formats.Descriptor {
 		// conanfile.py of the newest recipe revision, which every install of the version reads first (Q-CONAN-42).
 		VersionFetch: formats.FetchLeadFile,
 		DataPort:     reflect.TypeFor[Store](),
-		NoCopy: "a copy of a Conan version takes every revision with its rows into the target, which comes with package CONAN-5 " +
-			"(formats/conan.md R-CONAN-015)",
 	}
 	remoteFacts(&d)
 	return d

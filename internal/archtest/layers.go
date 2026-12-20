@@ -342,6 +342,9 @@ func layerTable() []layerRule {
 		{"internal/formats/conan/conaninfo", layerLeaf},
 		{"internal/formats/conan/archive", layerLeaf},
 		{"internal/formats/conan/recipe", layerLeaf},
+		// What a package signing plugin's file names (internal/formats/untrusted, the standard library): the format detects the file and
+		// internal/signatures/scheme/conanplugin reads it (formats/conan.md R-CONAN-029).
+		{"internal/formats/conan/pkgsign", layerLeaf},
 		// The values that cross the Conan data port; the format (edge) and internal/formatdata/conan (domain) import it and neither
 		// imports the other.
 		{"internal/formats/conan/rows", layerLeaf},

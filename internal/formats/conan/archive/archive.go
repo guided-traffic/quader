@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"io"
 	"path"
+	"slices"
 	"sort"
 	"strings"
 
@@ -113,7 +114,7 @@ func ParseName(name string) (File, bool) {
 // Key is the manifest's path of a member of the archive: its own path, under export_source/ for the exported sources.
 func (f File) Key(member string) string {
 	if f.Kind == Sources {
-		return "export_source/" + member
+		return sourcesDir + member
 	}
 	return member
 }
@@ -354,6 +355,44 @@ func (r *Revision) what() string {
 	}
 	return "recipe revision"
 }
+
+// sourcesDir is where a manifest lists the members of conan_sources.
+const sourcesDir = "export_source/"
+
+// Missing names a file that a revision with these file names lacks by its manifest, "" for a whole one: the named file, the conan_package of
+// a package revision, the conan_export and the conan_sources a recipe's manifest lists members of. An archive is named as Conan names it by
+// default, with .tgz. A remote stores each file of a revision when a client asks for it, so one it holds may lack any of them.
+func Missing(m *manifest.Manifest, recipe bool, names []string) string {
+	rev, needs := NewPackage(m), map[Kind]bool{Package: true}
+	if recipe {
+		rev, needs = NewRecipe(m), map[Kind]bool{}
+		for _, p := range m.Paths() {
+			switch {
+			case strings.HasPrefix(p, sourcesDir):
+				needs[Sources] = true
+			case p != rev.named:
+				needs[Export] = true
+			}
+		}
+	}
+	for _, name := range names {
+		if f, ok := ParseName(name); ok {
+			delete(needs, f.Kind)
+		}
+	}
+	if !slices.Contains(names, rev.named) {
+		return rev.named
+	}
+	for _, k := range [...]Kind{Export, Sources, Package} {
+		if needs[k] {
+			return k.Default()
+		}
+	}
+	return ""
+}
+
+// Default is the name Conan gives the archive unless the client is configured for another compression.
+func (k Kind) Default() string { return k.base() + ".tgz" }
 
 // refusal turns a bound or a structure the tar reader refuses into 400 conan_invalid_archive; the format's own refusals, the end of the
 // context and a failure of the source pass through.

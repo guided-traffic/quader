@@ -279,7 +279,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>137 codes</summary>
+<summary>139 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -311,6 +311,8 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `cleanup_run_active` | **Cleanup run active.** A run of this cleanup rule is queued or running; the answer names it. Wait for it to end, or stop it. |
 | `composer_too_many_versions` | **Too many Composer versions.** The package holds 20,000 versions, the most its metadata document lists. Delete versions it no longer needs, or upload under a new package name. Nothing was stored. |
 | `composer_version_exists` | **Composer version exists.** The package holds this version with an archive of other bytes; 1.2.0 and v1.2.0 are one version. A stored version is never replaced, since every composer.lock that installs it pins its shasum: upload a new version. |
+| `conan_not_cached` | **Conan revision not cached.** The remote repository the revision is copied from lacks a file its manifest names, and fetching it failed or the upstream no longer has it. The detail names the revision and the file. Read it through the remote first (conan download \<reference\> -r \<remote\>), or copy the folder of another recipe revision alone. |
+| `conan_recipe_missing` | **Conan recipe revision missing.** A binary is of use only with its recipe revision, which the repository does not hold: restore the recipe revision from the trash can first, or copy the folder of the recipe revision with its binaries. The binary stays where it was. |
 | `conda_file_exists` | **Conda file exists.** The channel holds this file with other bytes, or has it in the trash. A published file never changes, since a lock file pins its sha256: publish the change with a new build number, or delete or restore the stored file. |
 | `conflict` | **Conflict.** The request conflicts with the current state of the resource. |
 | `connect_required` | **Connect the account.** This sign-in holds no access to the account at the provider, or the provider no longer accepts it: connect the account again (startUrl), or paste a token where the connection has no app. |

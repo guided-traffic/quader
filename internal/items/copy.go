@@ -47,11 +47,15 @@ type CopyFile struct {
 	Generated bool
 }
 
-// CopyVersion names the version a unit is: the source's normalized package and version, and the ones it takes in the target.
+// CopyVersion names the version a unit is: the source's normalized package and version, and the ones it takes in the target. Path is the
+// source path the copy names, "" for a copy of the version itself, and Target the repository it goes to: what the closure question of a
+// format whose version holds parts reads (formats.CopyVersion, Q-ARCH-1403).
 type CopyVersion struct {
 	ID                           int64
 	Package, Version             string
 	TargetPackage, TargetVersion string
+	Path                         string  `json:"-"`
+	Target                       RepoRef `json:"-"`
 }
 
 // CopyUnit is what a copy takes whole or not at all (Q-STOR-742): a version with its closure, or one file (or explicit folder) of a
@@ -102,10 +106,11 @@ type CopyPlan struct {
 // PlanSpec is the path of a copy whose units [Store.PlanCopy] cuts.
 type PlanSpec struct {
 	Repo RepoRef
-	// Path is the source path, not the root; TargetPath where its subtree lands.
+	// Path is the source path, not the root; TargetPath where its subtree lands in Target.
 	Path, TargetPath string
+	Target           RepoRef
 	// Versions cuts the units by version (a target of the source's format with package names): each version with a file under the
-	// path goes whole, with its closure, at its own paths; an item of no version is skipped with not_in_a_version. Without it every
+	// path goes with its closure, at its own paths; an item of no version is skipped with not_in_a_version. Without it every
 	// file and explicit folder is a unit of its own, at TargetPath plus its path below Path.
 	Versions bool
 }
@@ -114,6 +119,8 @@ type PlanSpec struct {
 type CopyVersionKey struct {
 	Package, Version             string
 	TargetPackage, TargetVersion string
+	Path                         string
+	Target                       RepoRef
 }
 
 // ClosurePath is one item of a version's closure: the source path and its target path. A source path may stand more than once with
@@ -292,7 +299,7 @@ func (s *Store) planVersions(ctx context.Context, spec PlanSpec, rows []q.ListCo
 		seen[r.VersionID] = true
 		u, refused, err := s.versionUnit(ctx, spec.Repo, CopyVersion{
 			ID: r.VersionID, Package: r.Package, Version: r.Version,
-			TargetPackage: r.Package, TargetVersion: r.Version,
+			TargetPackage: r.Package, TargetVersion: r.Version, Path: spec.Path, Target: spec.Target,
 		})
 		if err != nil {
 			return CopyPlan{}, err
@@ -366,7 +373,9 @@ func (s *Store) versionUnit(ctx context.Context, repo RepoRef, v CopyVersion) (C
 	named := false
 	if h, ok := s.hooks.(CopyHooks); ok {
 		var err error
-		closure, named, err = h.VersionClosure(ctx, repo, CopyVersionKey{Package: v.Package, Version: v.Version, TargetPackage: v.TargetPackage, TargetVersion: v.TargetVersion})
+		closure, named, err = h.VersionClosure(ctx, repo, CopyVersionKey{
+			Package: v.Package, Version: v.Version, TargetPackage: v.TargetPackage, TargetVersion: v.TargetVersion, Path: v.Path, Target: v.Target,
+		})
 		if err != nil {
 			return CopyUnit{}, nil, err
 		}

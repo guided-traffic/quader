@@ -1,8 +1,7 @@
 // Package rows holds the values that cross the data port of the Conan format (Q-ARCH-193, formats/conan.md R-CONAN-005, R-CONAN-006,
-// R-CONAN-011 to R-CONAN-014): a revision by its key, the files it holds, the revisions, binaries and references an answer lists, and the
-// published event of a completed revision. The format
-// (internal/formats/conan) declares the port and internal/formatdata/conan implements it; both import this leaf, so that neither imports
-// the other.
+// R-CONAN-011 to R-CONAN-015): a revision by its key, the files it holds, the revisions, binaries and references an answer lists, what a
+// removal and a copy read of a version, and the published event of a completed revision. The format (internal/formats/conan) declares the
+// port and internal/formatdata/conan implements it; both import this leaf, so that neither imports the other.
 //
 //	conan_revisions  (repo, name, version, rrev, '', '')          a recipe revision: pending or complete, its time
 //	                 (repo, name, version, rrev, pkgid, prev)     a package revision of the binary pkgid, its conaninfo.txt
@@ -35,8 +34,8 @@ func (k Key) IsRecipe() bool { return k.PackageID == "" }
 // Revision is a revision's row.
 type Revision struct {
 	ID int64
-	// Complete says that its manifest was accepted, Held that the repository holds it as well: a complete revision whose files were
-	// removed or lie in the trash is not held and may be uploaded again (R-CONAN-013).
+	// Complete says that its manifest was accepted once, Held that the repository holds it as well: a complete revision whose files lie in
+	// the trash is not held and may be uploaded again (R-CONAN-013). Every answer asks for Held.
 	Complete, Held bool
 	// RevisedAt is the revision's time, zero while it is pending; LastFileAt when its last file arrived.
 	RevisedAt, LastFileAt time.Time
@@ -49,6 +48,27 @@ type File struct {
 	Path, Stored string
 	SHA256       [32]byte
 	Size         int64
+}
+
+// PropUnchecked marks an archive a remote stored past the bounds of the archive check, so that its members were never held to the manifest
+// (Q-CONAN-49).
+const PropUnchecked = "conan.unchecked"
+
+// HeldRevision is a revision the repository holds with its files, as a copy reads a version (R-CONAN-015).
+type HeldRevision struct {
+	ID        int64
+	Key       Key
+	RevisedAt time.Time
+	Files     []File
+	// Unchecked is the stored path of an archive marked with [PropUnchecked], "" for none.
+	Unchecked string
+}
+
+// FileBelow is a stored file of a revision or of a binary below it; Complete says that its own revision is complete, so that the file is
+// no pending one of an upload.
+type FileBelow struct {
+	Stored   string
+	Complete bool
 }
 
 // Dated is a revision of a recipe or of a binary with its time, as the answers latest and revisions give it (R-CONAN-006).
@@ -79,6 +99,8 @@ type Published struct {
 	Key     Key
 	Files   []File
 	Actor   string
+	// CopiedFrom is the repository a copy or a move brought the revision from, "" for an upload.
+	CopiedFrom string
 	// Claim is the auto claim's outcome of a first version, "" otherwise; ShadowUndetermined and Shadowed what its shadowing check found.
 	Claim              string
 	ShadowUndetermined bool

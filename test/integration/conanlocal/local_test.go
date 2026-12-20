@@ -15,8 +15,8 @@ import (
 
 // TestR_CONAN_002_To_R_CONAN_016_ARepositoryOfConanRecipes: the ping and the login; a recipe and a binary uploaded in Conan's order, a
 // second revision of each, the rows, the version and its lead file; each refusal that rests on the stack and an upload repeated after one;
-// the challenge; the paths that are no route, the raw write and the reindex; then the reads (reads_test.go). One installation, about 180
-// requests with files of a few hundred bytes.
+// the challenge; the paths that are no route, the raw write and the reindex; then the reads (reads_test.go) and the removals, the restore
+// and the copies (delete_test.go). One installation, about 240 requests with files of a few hundred bytes.
 func TestR_CONAN_002_To_R_CONAN_016_ARepositoryOfConanRecipes(t *testing.T) {
 	e := newEnv(t)
 	one, two := conantest.Recipe("acme-core/1.0.0", "one"), conantest.Recipe("acme-core/1.0.0", "two")
@@ -167,7 +167,6 @@ func TestR_CONAN_002_To_R_CONAN_016_ARepositoryOfConanRecipes(t *testing.T) {
 		e := e.at(t)
 		refused(t, e.get(e.alice, "v1/conans/acme-core/1.0.0/_/_"), http.StatusNotFound, "not_found", "")
 		refused(t, e.get(e.alice, "v2/conans/Acme/1.0.0/_/_/latest"), http.StatusBadRequest, "conan_invalid_reference", "")
-		refused(t, e.send(http.MethodDelete, base+one.Dir(), e.alice, nil), http.StatusMethodNotAllowed, "method_not_allowed", "")
 		// The raw path serves what is stored and takes no upload (Q-CONAN-14).
 		raw := "/files/" + project + "/" + repo + "/" + one.Stored("conanfile.py")
 		if a := e.send(http.MethodPut, raw, e.alice, []byte("x")); a.Status != http.StatusConflict || !strings.Contains(string(a.Body), base) {
@@ -181,6 +180,11 @@ func TestR_CONAN_002_To_R_CONAN_016_ARepositoryOfConanRecipes(t *testing.T) {
 	t.Run("the reads", func(t *testing.T) {
 		e := e.at(t)
 		e.reads()
+	})
+
+	t.Run("removed, restored, copied and moved", func(t *testing.T) {
+		e := e.at(t)
+		e.removals()
 	})
 }
 

@@ -286,6 +286,8 @@ export function copyRefusals(): Record<CopyCode, string> {
     cargo_version_exists: $localize`:@@copy.refusal.cargo-version-exists:The target holds this crate version with another file, or held it.`,
     composer_too_many_versions: $localize`:@@copy.refusal.composer-too-many-versions:The target's package holds the most versions its metadata can list.`,
     composer_version_exists: $localize`:@@copy.refusal.composer-version-exists:The target holds this package version with another archive, or held it.`,
+    conan_not_cached: $localize`:@@copy.refusal.conan-not-cached:The remote lacks a file of a revision and could not fetch it; copy the folder of a revision it holds whole.`,
+    conan_recipe_missing: $localize`:@@copy.refusal.conan-recipe-missing:The target does not hold this binary's recipe revision; copy the folder of the recipe revision with its binaries.`,
     deb_distribution_required: $localize`:@@copy.refusal.deb-distribution:The target needs a distribution to put the package in.`,
     deb_filename_conflict: $localize`:@@copy.refusal.deb-filename:The target holds another version of the package under the same file name.`,
     deb_version_exists: $localize`:@@copy.refusal.deb-version-exists:The target holds this package version with other content.`,

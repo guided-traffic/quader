@@ -36825,9 +36825,25 @@
         <source>The target holds this package version with another archive, or held it.</source>
       </segment>
     </unit>
-    <unit id="copy.refusal.deb-distribution">
+    <unit id="copy.refusal.conan-not-cached">
       <notes>
         <note category="location">src/app/features/repositories/content/copy-model.ts:289</note>
+      </notes>
+      <segment>
+        <source>The remote lacks a file of a revision and could not fetch it; copy the folder of a revision it holds whole.</source>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.conan-recipe-missing">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:290</note>
+      </notes>
+      <segment>
+        <source>The target does not hold this binary&apos;s recipe revision; copy the folder of the recipe revision with its binaries.</source>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.deb-distribution">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:291</note>
       </notes>
       <segment>
         <source>The target needs a distribution to put the package in.</source>
@@ -36835,7 +36851,7 @@
     </unit>
     <unit id="copy.refusal.deb-filename">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:290</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:292</note>
       </notes>
       <segment>
         <source>The target holds another version of the package under the same file name.</source>
@@ -36843,7 +36859,7 @@
     </unit>
     <unit id="copy.refusal.deb-version-exists">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:291</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:293</note>
       </notes>
       <segment>
         <source>The target holds this package version with other content.</source>
@@ -36851,7 +36867,7 @@
     </unit>
     <unit id="copy.refusal.deb-withheld">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:292</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:294</note>
       </notes>
       <segment>
         <source>The target withholds these bytes since their deletion; an administrator reinstates them first.</source>
@@ -36859,7 +36875,7 @@
     </unit>
     <unit id="copy.refusal.go-not-cached">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:293</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:295</note>
       </notes>
       <segment>
         <source>The source&apos;s cache holds only part of this module version; download it through the remote first.</source>
@@ -36867,7 +36883,7 @@
     </unit>
     <unit id="copy.refusal.go-path-confused">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:294</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:296</note>
       </notes>
       <segment>
         <source>The target holds a module whose path differs from this one only by case.</source>
@@ -36875,7 +36891,7 @@
     </unit>
     <unit id="copy.refusal.go-version-exists">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:295</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:297</note>
       </notes>
       <segment>
         <source>The target holds this module version with other files, or held it.</source>
@@ -36883,7 +36899,7 @@
     </unit>
     <unit id="copy.refusal.helm-name-confused">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:296</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:298</note>
       </notes>
       <segment>
         <source>The target holds a chart whose name differs from this one only by case.</source>
@@ -36891,7 +36907,7 @@
     </unit>
     <unit id="copy.refusal.helm-provenance">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:297</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:299</note>
       </notes>
       <segment>
         <source>The target holds a provenance file for this chart version already.</source>
@@ -36899,7 +36915,7 @@
     </unit>
     <unit id="copy.refusal.helm-provenance-unavailable">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:298</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:300</note>
       </notes>
       <segment>
         <source>The upstream could not be asked for this chart&apos;s provenance file; copy it again once it answers.</source>
@@ -36907,7 +36923,7 @@
     </unit>
     <unit id="copy.refusal.helm-version-exists">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:299</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:301</note>
       </notes>
       <segment>
         <source>The target holds this chart version, or held it with other content.</source>
@@ -36915,7 +36931,7 @@
     </unit>
     <unit id="copy.refusal.maven-file-exists">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:300</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:302</note>
       </notes>
       <segment>
         <source>The target holds this file with other content, or held it.</source>
@@ -36923,7 +36939,7 @@
     </unit>
     <unit id="copy.refusal.npm-invalid-name">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:301</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:303</note>
       </notes>
       <segment>
         <source>The target takes no new package of this name.</source>
@@ -36931,7 +36947,7 @@
     </unit>
     <unit id="copy.refusal.npm-version-exists">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:302</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:304</note>
       </notes>
       <segment>
         <source>The target holds this version with another tarball.</source>
@@ -36939,7 +36955,7 @@
     </unit>
     <unit id="copy.refusal.npm-version-unpublished">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:303</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:305</note>
       </notes>
       <segment>
         <source>This version was unpublished in the target; its number is never taken again.</source>
@@ -36947,7 +36963,7 @@
     </unit>
     <unit id="copy.refusal.nuget-symbols">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:304</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:306</note>
       </notes>
       <segment>
         <source>The target holds other symbols for this version.</source>
@@ -36955,7 +36971,7 @@
     </unit>
     <unit id="copy.refusal.nuget-version-deleted">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:305</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:307</note>
       </notes>
       <segment>
         <source>This version was deleted in the target; its number is never taken again.</source>
@@ -36963,7 +36979,7 @@
     </unit>
     <unit id="copy.refusal.nuget-version-exists">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:306</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:308</note>
       </notes>
       <segment>
         <source>The target holds this version already.</source>
@@ -36971,7 +36987,7 @@
     </unit>
     <unit id="copy.refusal.nuget-version-reserved">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:307</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:309</note>
       </notes>
       <segment>
         <source>The target keeps this version&apos;s number for the package a backup restored.</source>
@@ -36979,7 +36995,7 @@
     </unit>
     <unit id="copy.refusal.oci-manifest-unknown">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:308</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:310</note>
       </notes>
       <segment>
         <source>A manifest the image needs is missing in the source.</source>
@@ -36987,7 +37003,7 @@
     </unit>
     <unit id="copy.refusal.oci-name-invalid">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:309</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:311</note>
       </notes>
       <segment>
         <source>The image name is not valid in the target.</source>
@@ -36995,7 +37011,7 @@
     </unit>
     <unit id="copy.refusal.not-cached">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:310</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:312</note>
       </notes>
       <segment>
         <source>The source&apos;s cache does not hold every part of the image.</source>
@@ -37003,7 +37019,7 @@
     </unit>
     <unit id="copy.refusal.oci-referenced">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:311</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:313</note>
       </notes>
       <segment>
         <source>Another image in the source still uses it, so the move cannot take it out of the source.</source>
@@ -37011,7 +37027,7 @@
     </unit>
     <unit id="copy.refusal.oci-tag-invalid">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:312</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:314</note>
       </notes>
       <segment>
         <source>The tag is not valid in the target.</source>
@@ -37019,7 +37035,7 @@
     </unit>
     <unit id="copy.refusal.oci-unsupported">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:313</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:315</note>
       </notes>
       <segment>
         <source>The target does not take this kind of image content.</source>
@@ -37027,7 +37043,7 @@
     </unit>
     <unit id="copy.refusal.ollama-manifest-unknown">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:314</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:316</note>
       </notes>
       <segment>
         <source>A manifest the model needs is missing in the source.</source>
@@ -37035,7 +37051,7 @@
     </unit>
     <unit id="copy.refusal.ollama-not-cached">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:315</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:317</note>
       </notes>
       <segment>
         <source>The source&apos;s cache does not hold every part of the model; pull it through the remote first.</source>
@@ -37043,7 +37059,7 @@
     </unit>
     <unit id="copy.refusal.ollama-referenced">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:316</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:318</note>
       </notes>
       <segment>
         <source>Another model in the source still uses it, so the move cannot take it out of the source.</source>
@@ -37051,7 +37067,7 @@
     </unit>
     <unit id="copy.refusal.pub-name-taken">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:317</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:319</note>
       </notes>
       <segment>
         <source>The target holds this package, or held it, under another spelling of its name.</source>
@@ -37059,7 +37075,7 @@
     </unit>
     <unit id="copy.refusal.pub-version-exists">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:318</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:320</note>
       </notes>
       <segment>
         <source>The target holds this package version with other content, or held it.</source>
@@ -37067,7 +37083,7 @@
     </unit>
     <unit id="copy.refusal.pypi-file-exists">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:319</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:321</note>
       </notes>
       <segment>
         <source>The target holds a file of this name with other content, or held it.</source>
@@ -37075,7 +37091,7 @@
     </unit>
     <unit id="copy.refusal.pypi-page-stale">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:320</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:322</note>
       </notes>
       <segment>
         <source>The upstream did not answer, so whether it yanked this release since is not known; copy it again once it answers.</source>
@@ -37083,7 +37099,7 @@
     </unit>
     <unit id="copy.refusal.rubygems-name-taken">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:321</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:323</note>
       </notes>
       <segment>
         <source>The target holds this gem, or held it, under another spelling of its name.</source>
@@ -37091,7 +37107,7 @@
     </unit>
     <unit id="copy.refusal.rubygems-version-exists">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:322</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:324</note>
       </notes>
       <segment>
         <source>The target holds this gem version&apos;s file with other content, or held it.</source>
@@ -37099,7 +37115,7 @@
     </unit>
     <unit id="copy.refusal.terraform-version-deleted">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:323</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:325</note>
       </notes>
       <segment>
         <source>This module or provider version was deleted in the target; its number is never taken again.</source>
@@ -37107,7 +37123,7 @@
     </unit>
     <unit id="copy.refusal.terraform-version-exists">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:324</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:326</note>
       </notes>
       <segment>
         <source>The target holds this version with other files.</source>
@@ -37115,7 +37131,7 @@
     </unit>
     <unit id="copy.refusal.other">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:331</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:333</note>
       </notes>
       <segment>
         <source>The target refused it.</source>
@@ -39043,7 +39059,7 @@
     </unit>
     <unit id="files.delete.mirror">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:836</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:838</note>
       </notes>
       <segment>
         <source>This repository mirrors its upstream: the mirror&apos;s next pass fetches again what it covers. To keep it out, narrow what the mirror covers.</source>
@@ -39051,7 +39067,7 @@
     </unit>
     <unit id="files.delete.title">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:841</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:843</note>
       </notes>
       <segment>
         <source>Delete <ph id="0" equiv="path" disp="path"/>?</source>
@@ -39059,7 +39075,7 @@
     </unit>
     <unit id="files.delete.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:843</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:845</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -39067,7 +39083,7 @@
     </unit>
     <unit id="files.delete.mirror-settings">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:846</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:848</note>
       </notes>
       <segment>
         <source>Change what the mirror covers</source>
@@ -39075,8 +39091,8 @@
     </unit>
     <unit id="files.deleted">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:854</note>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:864</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:856</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:866</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="path" disp="path"/> deleted.</source>
@@ -39084,7 +39100,7 @@
     </unit>
     <unit id="files.delete.failed">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:865</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:867</note>
       </notes>
       <segment>
         <source>The deletion failed. Some items may be gone.</source>
@@ -50312,7 +50328,7 @@
     <unit id="trash.details.loading">
       <notes>
         <note category="location">src/app/features/repositories/trash/trash-deletion.ts:48,49</note>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:280,281</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:281,282</note>
       </notes>
       <segment>
         <source>Loading the files.</source>
@@ -50337,7 +50353,7 @@
     <unit id="trash.col.size">
       <notes>
         <note category="location">src/app/features/repositories/trash/trash-deletion.ts:102</note>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:424</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:425</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -50354,7 +50370,7 @@
     <unit id="trash.details.files">
       <notes>
         <note category="location">src/app/features/repositories/trash/trash-deletion.ts:108</note>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:618</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:624</note>
       </notes>
       <segment>
         <source>Files of <ph id="0" equiv="name" disp="deletionName(op)"/></source>
@@ -50379,7 +50395,7 @@
     <unit id="trash.details.checksums">
       <notes>
         <note category="location">src/app/features/repositories/trash/trash-deletion.ts:140</note>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:622</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:628</note>
       </notes>
       <segment>
         <source>Checksums of <ph id="0" equiv="name" disp="fileWords(path)"/></source>
@@ -50388,7 +50404,7 @@
     <unit id="trash.details.copy-sha256">
       <notes>
         <note category="location">src/app/features/repositories/trash/trash-deletion.ts:148</note>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:630</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:636</note>
       </notes>
       <segment>
         <source>Copy SHA-256</source>
@@ -50396,7 +50412,7 @@
     </unit>
     <unit id="trash.loading">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:84,85</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:85,86</note>
       </notes>
       <segment>
         <source>Loading the trash can.</source>
@@ -50404,7 +50420,7 @@
     </unit>
     <unit id="trash.restore">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:142,143</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:143,144</note>
       </notes>
       <segment>
         <source>Restore</source>
@@ -50412,7 +50428,7 @@
     </unit>
     <unit id="trash.remove">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:170,171</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:171,172</note>
       </notes>
       <segment>
         <source> Delete permanently </source>
@@ -50420,7 +50436,7 @@
     </unit>
     <unit id="trash.replace">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:223,224</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:224,225</note>
       </notes>
       <segment>
         <source> Restore and replace </source>
@@ -50428,7 +50444,7 @@
     </unit>
     <unit id="trash.replace.hint">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:226,228</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:227,229</note>
       </notes>
       <segment>
         <source>The files at those paths now go to the trash can in their place.</source>
@@ -50436,7 +50452,7 @@
     </unit>
     <unit id="trash.details.path">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:246,247</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:247,248</note>
       </notes>
       <segment>
         <source>Deleted path</source>
@@ -50444,7 +50460,7 @@
     </unit>
     <unit id="trash.details.until">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:251,252</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:252,253</note>
       </notes>
       <segment>
         <source>Kept until</source>
@@ -50452,7 +50468,7 @@
     </unit>
     <unit id="trash.restore.job">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:399</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:400</note>
       </notes>
       <segment>
         <source>Restore</source>
@@ -50460,7 +50476,7 @@
     </unit>
     <unit id="trash.caption.all">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:410</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:411</note>
       </notes>
       <segment>
         <source>Deletions of every repository</source>
@@ -50468,7 +50484,7 @@
     </unit>
     <unit id="trash.caption.repository">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:411</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:412</note>
       </notes>
       <segment>
         <source>Deletions of this repository</source>
@@ -50476,7 +50492,7 @@
     </unit>
     <unit id="trash.empty.path">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:415</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:416</note>
       </notes>
       <segment>
         <source>Nothing deleted at this path is in the trash can.</source>
@@ -50484,7 +50500,7 @@
     </unit>
     <unit id="trash.empty">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:416</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:417</note>
       </notes>
       <segment>
         <source>The trash can is empty.</source>
@@ -50492,7 +50508,7 @@
     </unit>
     <unit id="trash.col.name">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:419</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:420</note>
       </notes>
       <segment>
         <source>Deleted item</source>
@@ -50500,7 +50516,7 @@
     </unit>
     <unit id="trash.col.repository">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:421</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:422</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -50508,7 +50524,7 @@
     </unit>
     <unit id="trash.col.deleted">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:423</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:424</note>
       </notes>
       <segment>
         <source>Deleted</source>
@@ -50516,7 +50532,7 @@
     </unit>
     <unit id="trash.col.kept">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:425</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:426</note>
       </notes>
       <segment>
         <source>Kept for</source>
@@ -50524,7 +50540,7 @@
     </unit>
     <unit id="trash.col.actions">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:426</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:427</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -50532,8 +50548,8 @@
     </unit>
     <unit id="trash.restored">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:512</note>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:528</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:513</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:529</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="deletionName(op)"/> is restored.</source>
@@ -50541,7 +50557,7 @@
     </unit>
     <unit id="trash.restore.failed">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:532</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:533</note>
       </notes>
       <segment>
         <source>The restore of <ph id="0" equiv="name" disp="deletionName(op)"/> did not finish. What it restored stays restored.</source>
@@ -50549,7 +50565,7 @@
     </unit>
     <unit id="trash.remove.title">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:544</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:545</note>
       </notes>
       <segment>
         <source>Delete <ph id="0" equiv="name" disp="name"/> permanently?</source>
@@ -50557,7 +50573,7 @@
     </unit>
     <unit id="trash.remove.line-one">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:547</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:548</note>
       </notes>
       <segment>
         <source>Its file is removed for good and cannot be restored.</source>
@@ -50565,7 +50581,7 @@
     </unit>
     <unit id="trash.remove.line">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:548</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:549</note>
       </notes>
       <segment>
         <source>Its <ph id="0" equiv="count" disp="op.items"/> files are removed for good and cannot be restored.</source>
@@ -50573,7 +50589,7 @@
     </unit>
     <unit id="trash.remove.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:550</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:551</note>
       </notes>
       <segment>
         <source>Delete permanently</source>
@@ -50581,7 +50597,7 @@
     </unit>
     <unit id="trash.removed">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:557</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:558</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="name"/> is deleted permanently.</source>
@@ -50589,7 +50605,7 @@
     </unit>
     <unit id="trash.files-one">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:590</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:596</note>
       </notes>
       <segment>
         <source>1 file</source>
@@ -50597,7 +50613,7 @@
     </unit>
     <unit id="trash.files">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:591</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:597</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> files</source>
@@ -50605,7 +50621,7 @@
     </unit>
     <unit id="trash.more-one">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:596</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:602</note>
       </notes>
       <segment>
         <source>and 1 more file</source>
@@ -50613,7 +50629,7 @@
     </unit>
     <unit id="trash.more">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:597</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:603</note>
       </notes>
       <segment>
         <source>and <ph id="0" equiv="count" disp="n"/> more files</source>
@@ -50621,7 +50637,7 @@
     </unit>
     <unit id="trash.outcome.none-one">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:603</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:609</note>
       </notes>
       <segment>
         <source>Not restored: its file stays in the trash can.</source>
@@ -50629,7 +50645,7 @@
     </unit>
     <unit id="trash.outcome.none">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:604</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:610</note>
       </notes>
       <segment>
         <source>Not restored: its <ph id="0" equiv="count" disp="o.skipped"/> files stay in the trash can.</source>
@@ -50637,7 +50653,7 @@
     </unit>
     <unit id="trash.outcome.part">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:606</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:612</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="restored" disp="o.restored"/> restored, <ph id="1" equiv="skipped" disp="o.skipped"/> left in the trash can.</source>
@@ -50645,7 +50661,7 @@
     </unit>
     <unit id="trash.acts">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:610</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:616</note>
       </notes>
       <segment>
         <source>More actions for <ph id="0" equiv="name" disp="this.name(op)"/></source>
@@ -50653,7 +50669,7 @@
     </unit>
     <unit id="trash.details.label">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:614</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:620</note>
       </notes>
       <segment>
         <source>Details of <ph id="0" equiv="name" disp="deletionName(op)"/></source>
@@ -50667,9 +50683,49 @@
         <source>Tag <ph id="0" equiv="tag" disp="tag[2]"/> of image <ph id="1" equiv="image" disp="tag[1]"/></source>
       </segment>
     </unit>
+    <unit id="trash.part.conan-recipe">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:65</note>
+      </notes>
+      <segment>
+        <source>Recipe revision</source>
+      </segment>
+    </unit>
+    <unit id="trash.part.conan-binaries">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:67</note>
+      </notes>
+      <segment>
+        <source>Every binary of a recipe revision</source>
+      </segment>
+    </unit>
+    <unit id="trash.part.conan-binary">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:69</note>
+      </notes>
+      <segment>
+        <source>Binary</source>
+      </segment>
+    </unit>
+    <unit id="files.delete.conan-recipe">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:80</note>
+      </notes>
+      <segment>
+        <source>A recipe revision goes whole: its other files and its binaries go with it.</source>
+      </segment>
+    </unit>
+    <unit id="files.delete.conan-binary">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:83</note>
+      </notes>
+      <segment>
+        <source>A binary goes whole: its other files go with it.</source>
+      </segment>
+    </unit>
     <unit id="trash.kept.next-run">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:55</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:108</note>
       </notes>
       <segment>
         <source>Until the next cleanup</source>
@@ -50677,7 +50733,7 @@
     </unit>
     <unit id="trash.kept.one">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:57</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:110</note>
       </notes>
       <segment>
         <source>1 more day</source>
@@ -50685,7 +50741,7 @@
     </unit>
     <unit id="trash.kept.days">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:58</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:111</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="days" disp="days"/> more days</source>
@@ -50693,7 +50749,7 @@
     </unit>
     <unit id="trash.cause.overwrite">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:68</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:121</note>
       </notes>
       <segment>
         <source>Replaced by <ph id="0" equiv="person" disp="person(op.trashedBy)"/></source>
@@ -50701,7 +50757,7 @@
     </unit>
     <unit id="trash.cause.cleanup">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:70</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:123</note>
       </notes>
       <segment>
         <source>Removed by a cleanup rule</source>
@@ -50709,7 +50765,7 @@
     </unit>
     <unit id="trash.cause.delete">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:72</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:125</note>
       </notes>
       <segment>
         <source>Deleted by <ph id="0" equiv="person" disp="person(op.trashedBy)"/></source>
@@ -50717,7 +50773,7 @@
     </unit>
     <unit id="trash.refusal.exists">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:118</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:171</note>
       </notes>
       <segment>
         <source>Another file is at this path now.</source>
@@ -50725,7 +50781,7 @@
     </unit>
     <unit id="trash.refusal.type-conflict">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:120</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:173</note>
       </notes>
       <segment>
         <source>A folder is at this path now.</source>
@@ -50733,7 +50789,7 @@
     </unit>
     <unit id="trash.refusal.republished">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:122</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:175</note>
       </notes>
       <segment>
         <source>This version was published again after it was deleted.</source>
@@ -50741,7 +50797,7 @@
     </unit>
     <unit id="trash.refusal.gone">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:124</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:177</note>
       </notes>
       <segment>
         <source>It left the trash can meanwhile.</source>
@@ -50749,7 +50805,7 @@
     </unit>
     <unit id="trash.refusal.not-admitted">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:126</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:179</note>
       </notes>
       <segment>
         <source>The repository&apos;s include and exclude patterns no longer admit this path.</source>
@@ -50757,7 +50813,7 @@
     </unit>
     <unit id="trash.refusal.quota">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:128</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:181</note>
       </notes>
       <segment>
         <source>The repository&apos;s storage quota would be exceeded.</source>
@@ -50765,7 +50821,7 @@
     </unit>
     <unit id="trash.refusal.shadows">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:130</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:183</note>
       </notes>
       <segment>
         <source>A remote repository beside it serves this package name now.</source>
@@ -50773,15 +50829,23 @@
     </unit>
     <unit id="trash.refusal.shadow-check">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:132</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:185</note>
       </notes>
       <segment>
         <source>Whether a remote repository serves this package name could not be checked; try again later.</source>
       </segment>
     </unit>
+    <unit id="trash.refusal.conan-recipe">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:187</note>
+      </notes>
+      <segment>
+        <source>The recipe revision of this binary is not in the repository: restore that first.</source>
+      </segment>
+    </unit>
     <unit id="trash.refusal.other">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:134</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:189</note>
       </notes>
       <segment>
         <source>The repository refused it.</source>
@@ -50789,7 +50853,7 @@
     </unit>
     <unit id="files.delete.fate.file-gone">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:157</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:212</note>
       </notes>
       <segment>
         <source>The file is deleted for good.</source>
@@ -50797,7 +50861,7 @@
     </unit>
     <unit id="files.delete.fate.item-gone">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:159</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:214</note>
       </notes>
       <segment>
         <source>It is deleted for good.</source>
@@ -50805,7 +50869,7 @@
     </unit>
     <unit id="files.delete.fate.items-gone">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:161</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:216</note>
       </notes>
       <segment>
         <source>They are deleted for good.</source>
@@ -50813,7 +50877,7 @@
     </unit>
     <unit id="files.delete.fate.file-next-run">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:167</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:222</note>
       </notes>
       <segment>
         <source>The file goes to the trash can until the next cleanup.</source>
@@ -50821,7 +50885,7 @@
     </unit>
     <unit id="files.delete.fate.file-one">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:169</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:224</note>
       </notes>
       <segment>
         <source>The file goes to the trash can and can be restored for 1 day.</source>
@@ -50829,7 +50893,7 @@
     </unit>
     <unit id="files.delete.fate.file-days">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:170</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:225</note>
       </notes>
       <segment>
         <source>The file goes to the trash can and can be restored for <ph id="0" equiv="days" disp="days"/> days.</source>
@@ -50837,7 +50901,7 @@
     </unit>
     <unit id="files.delete.fate.item-next-run">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:172</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:227</note>
       </notes>
       <segment>
         <source>It goes to the trash can until the next cleanup.</source>
@@ -50845,7 +50909,7 @@
     </unit>
     <unit id="files.delete.fate.item-one">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:174</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:229</note>
       </notes>
       <segment>
         <source>It goes to the trash can and can be restored for 1 day.</source>
@@ -50853,7 +50917,7 @@
     </unit>
     <unit id="files.delete.fate.item-days">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:175</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:230</note>
       </notes>
       <segment>
         <source>It goes to the trash can and can be restored for <ph id="0" equiv="days" disp="days"/> days.</source>
@@ -50861,7 +50925,7 @@
     </unit>
     <unit id="files.delete.fate.items-next-run">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:177</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:232</note>
       </notes>
       <segment>
         <source>They go to the trash can until the next cleanup.</source>
@@ -50869,7 +50933,7 @@
     </unit>
     <unit id="files.delete.fate.items-one">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:179</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:234</note>
       </notes>
       <segment>
         <source>They go to the trash can and can be restored for 1 day.</source>
@@ -50877,7 +50941,7 @@
     </unit>
     <unit id="files.delete.fate.items-days">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:180</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:235</note>
       </notes>
       <segment>
         <source>They go to the trash can and can be restored for <ph id="0" equiv="days" disp="days"/> days.</source>
@@ -99359,9 +99423,17 @@
         <source>package signature</source>
       </segment>
     </unit>
-    <unit id="sig.kind-name.provenance-attestation">
+    <unit id="sig.kind-name.package-signing-plugin">
       <notes>
         <note category="location">src/app/views/signatures/signature-words.ts:151</note>
+      </notes>
+      <segment>
+        <source>package signing plugin</source>
+      </segment>
+    </unit>
+    <unit id="sig.kind-name.provenance-attestation">
+      <notes>
+        <note category="location">src/app/views/signatures/signature-words.ts:152</note>
       </notes>
       <segment>
         <source>provenance attestation</source>
@@ -99369,7 +99441,7 @@
     </unit>
     <unit id="sig.kind-name.provenance-file">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:152</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:153</note>
       </notes>
       <segment>
         <source>provenance file</source>
@@ -99377,7 +99449,7 @@
     </unit>
     <unit id="sig.kind-name.publish-attestation">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:153</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:154</note>
       </notes>
       <segment>
         <source>publish attestation</source>
@@ -99385,7 +99457,7 @@
     </unit>
     <unit id="sig.kind-name.publisher-sha256sums-signature">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:154</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:155</note>
       </notes>
       <segment>
         <source>publisher SHA256SUMS signature</source>
@@ -99393,7 +99465,7 @@
     </unit>
     <unit id="sig.kind-name.signature-file">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:155</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:156</note>
       </notes>
       <segment>
         <source>signature file</source>
@@ -99401,7 +99473,7 @@
     </unit>
     <unit id="sig.kind-name.sigstore-bundle">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:156</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:157</note>
       </notes>
       <segment>
         <source>Sigstore bundle</source>
@@ -99409,7 +99481,7 @@
     </unit>
     <unit id="sig.kind-name.uploaded-signature">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:157</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:158</note>
       </notes>
       <segment>
         <source>uploaded signature</source>
@@ -99417,7 +99489,7 @@
     </unit>
     <unit id="sig.deb.index">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:168</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:169</note>
       </notes>
       <segment>
         <source>apt checks the signature of this repository&apos;s index, not of the package.</source>
@@ -99425,7 +99497,7 @@
     </unit>
     <unit id="sig.apk.index">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:173</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:174</note>
       </notes>
       <segment>
         <source>apk checks the signature of this repository&apos;s index, which holds each package&apos;s checksum.</source>
@@ -99433,7 +99505,7 @@
     </unit>
     <unit id="sig.scheme.sigstore-keyless">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:180</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:181</note>
       </notes>
       <segment>
         <source>Sigstore, keyless</source>
@@ -99441,7 +99513,7 @@
     </unit>
     <unit id="sig.scheme.sigstore-key">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:180</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:181</note>
       </notes>
       <segment>
         <source>Sigstore, with a key</source>
@@ -99449,7 +99521,7 @@
     </unit>
     <unit id="sig.scheme.cosign">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:182</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:183</note>
       </notes>
       <segment>
         <source>cosign, older layout</source>
@@ -99457,7 +99529,7 @@
     </unit>
     <unit id="sig.scheme.nuget">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:187</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:188</note>
       </notes>
       <segment>
         <source>NuGet package signature</source>
@@ -99465,7 +99537,7 @@
     </unit>
     <unit id="sig.scheme.npm">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:191</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:192</note>
       </notes>
       <segment>
         <source>npm registry signature</source>
@@ -99473,7 +99545,7 @@
     </unit>
     <unit id="sig.scheme.public-key">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:193</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:194</note>
       </notes>
       <segment>
         <source>a public key</source>
@@ -99481,7 +99553,7 @@
     </unit>
     <unit id="sig.scheme.apk">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:197</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:198</note>
       </notes>
       <segment>
         <source>apk package signature</source>
@@ -99489,7 +99561,7 @@
     </unit>
     <unit id="sig.scheme.gem">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:199</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:200</note>
       </notes>
       <segment>
         <source>gem signature</source>
@@ -99497,7 +99569,7 @@
     </unit>
     <unit id="sig.scheme.unknown">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:201</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:202</note>
       </notes>
       <segment>
         <source>an unknown scheme</source>
@@ -99505,7 +99577,7 @@
     </unit>
     <unit id="sig.kind.author">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:216</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:217</note>
       </notes>
       <segment>
         <source>Author signature · <ph id="0" equiv="scheme" disp="scheme"/></source>
@@ -99513,7 +99585,7 @@
     </unit>
     <unit id="sig.kind.publish-attestation">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:219</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:220</note>
       </notes>
       <segment>
         <source>Publish attestation · <ph id="0" equiv="scheme" disp="scheme"/></source>
@@ -99521,7 +99593,7 @@
     </unit>
     <unit id="sig.kind.publisher">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:220</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:221</note>
       </notes>
       <segment>
         <source>Publisher signature · <ph id="0" equiv="scheme" disp="scheme"/></source>
@@ -99529,7 +99601,7 @@
     </unit>
     <unit id="sig.kind.provenance-slsa">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:225</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:226</note>
       </notes>
       <segment>
         <source>Provenance attestation · SLSA</source>
@@ -99537,7 +99609,7 @@
     </unit>
     <unit id="sig.kind.provenance">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:226</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:227</note>
       </notes>
       <segment>
         <source>Provenance attestation</source>
@@ -99545,7 +99617,7 @@
     </unit>
     <unit id="sig.kind.registry-own">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:230</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:231</note>
       </notes>
       <segment>
         <source>Origin confirmed by registry · this installation</source>
@@ -99553,7 +99625,7 @@
     </unit>
     <unit id="sig.kind.registry">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:231</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:232</note>
       </notes>
       <segment>
         <source>Origin confirmed by registry</source>
@@ -99561,7 +99633,7 @@
     </unit>
     <unit id="sig.kind.receipt">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:233</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:234</note>
       </notes>
       <segment>
         <source>Receipt attestation by this installation</source>
@@ -99569,7 +99641,7 @@
     </unit>
     <unit id="sig.issued.receipt-retired">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:259</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:260</note>
       </notes>
       <segment>
         <source>Made with a signing identity an administrator retired, so it is no longer served. Quader makes it again with the current identity.</source>
@@ -99577,7 +99649,7 @@
     </unit>
     <unit id="sig.issued.receipt">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:260</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:261</note>
       </notes>
       <segment>
         <source>This installation&apos;s signed record of when it received the artifact, from where, and what its checks said then. It is not a signature of the publisher.</source>
@@ -99585,7 +99657,7 @@
     </unit>
     <unit id="sig.issued.registry-retired">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:263</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:264</note>
       </notes>
       <segment>
         <source>Signed with a signing identity an administrator retired, so npm no longer gets it. Quader signs the version again with the current identity.</source>
@@ -99593,7 +99665,7 @@
     </unit>
     <unit id="sig.issued.registry">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:264</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:265</note>
       </notes>
       <segment>
         <source>This installation signed the version with its signing identity, and npm audit signatures checks it against this repository&apos;s keys. It confirms where the version was published, not who built it.</source>
@@ -99601,7 +99673,7 @@
     </unit>
     <unit id="sig.receipt.malware-off">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:271</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:272</note>
       </notes>
       <segment>
         <source>Not scanned: the malware scan is off</source>
@@ -99609,7 +99681,7 @@
     </unit>
     <unit id="sig.receipt.malware-pending">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:273</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:274</note>
       </notes>
       <segment>
         <source>No verdict yet when it was issued</source>
@@ -99617,7 +99689,7 @@
     </unit>
     <unit id="sig.receipt.vuln-none">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:287</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:288</note>
       </notes>
       <segment>
         <source>Grade <ph id="0" equiv="grade" disp="grade"/>, no open finding</source>
@@ -99625,7 +99697,7 @@
     </unit>
     <unit id="sig.receipt.vuln-open-one">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:289</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:290</note>
       </notes>
       <segment>
         <source>Grade <ph id="0" equiv="grade" disp="grade"/>, 1 open finding</source>
@@ -99633,7 +99705,7 @@
     </unit>
     <unit id="sig.receipt.vuln-open">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:290</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:291</note>
       </notes>
       <segment>
         <source>Grade <ph id="0" equiv="grade" disp="grade"/>, <ph id="1" equiv="count" disp="open"/> open findings</source>
@@ -99641,7 +99713,7 @@
     </unit>
     <unit id="sig.receipt.vuln-pending">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:294</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:295</note>
       </notes>
       <segment>
         <source>Not evaluated yet when it was issued</source>
@@ -99649,7 +99721,7 @@
     </unit>
     <unit id="sig.receipt.vuln-internal">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:296</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:297</note>
       </notes>
       <segment>
         <source>An internal package: public advisories do not apply</source>
@@ -99657,7 +99729,7 @@
     </unit>
     <unit id="sig.receipt.vuln-failed">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:298</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:299</note>
       </notes>
       <segment>
         <source>The image&apos;s scan had failed</source>
@@ -99665,7 +99737,7 @@
     </unit>
     <unit id="sig.receipt.vuln-not-covered">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:300</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:301</note>
       </notes>
       <segment>
         <source>Not covered by the vulnerability scanning</source>
@@ -99673,7 +99745,7 @@
     </unit>
     <unit id="sig.receipt.served-referrer">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:307</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:308</note>
       </notes>
       <segment>
         <source>As a referrer of the image</source>
@@ -99681,7 +99753,7 @@
     </unit>
     <unit id="sig.receipt.served-api">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:308</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:309</note>
       </notes>
       <segment>
         <source>Through the API</source>
@@ -99689,7 +99761,7 @@
     </unit>
     <unit id="sig.receipt.reason-referrer">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:313</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:314</note>
       </notes>
       <segment>
         <source>cosign and a cluster&apos;s policy engine find it beside the image.</source>
@@ -99697,7 +99769,7 @@
     </unit>
     <unit id="sig.receipt.reason-hides">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:316</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:317</note>
       </notes>
       <segment>
         <source>The image carries an older cosign signature, which cosign stops reading once a referrer stands beside it.</source>
@@ -99705,7 +99777,7 @@
     </unit>
     <unit id="sig.receipt.reason-remote">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:318</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:319</note>
       </notes>
       <segment>
         <source>A remote or virtual repository holds the image, and Quader adds no referrer of its own there.</source>
@@ -99713,7 +99785,7 @@
     </unit>
     <unit id="sig.receipt.integrity-valid">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:328</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:329</note>
       </notes>
       <segment>
         <source>matched the content</source>
@@ -99721,7 +99793,7 @@
     </unit>
     <unit id="sig.receipt.integrity-invalid">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:330</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:331</note>
       </notes>
       <segment>
         <source>did not match the content</source>
@@ -99729,7 +99801,7 @@
     </unit>
     <unit id="sig.receipt.integrity-no-key">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:332</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:333</note>
       </notes>
       <segment>
         <source>no key known</source>
@@ -99737,7 +99809,7 @@
     </unit>
     <unit id="sig.receipt.integrity-pending">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:334</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:335</note>
       </notes>
       <segment>
         <source>not checked yet</source>
@@ -99745,7 +99817,7 @@
     </unit>
     <unit id="sig.receipt.integrity-unsupported">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:336</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:337</note>
       </notes>
       <segment>
         <source>scheme not supported</source>
@@ -99753,7 +99825,7 @@
     </unit>
     <unit id="sig.receipt.integrity-malformed">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:338</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:339</note>
       </notes>
       <segment>
         <source>could not be read</source>
@@ -99761,7 +99833,7 @@
     </unit>
     <unit id="sig.reason.digest">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:350</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:351</note>
       </notes>
       <segment>
         <source>the content&apos;s digest differs from the signed one</source>
@@ -99769,7 +99841,7 @@
     </unit>
     <unit id="sig.reason.subject">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:352</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:353</note>
       </notes>
       <segment>
         <source>the signature names other content</source>
@@ -99777,7 +99849,7 @@
     </unit>
     <unit id="sig.reason.signature">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:354</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:355</note>
       </notes>
       <segment>
         <source>the signature value does not verify</source>
@@ -99785,7 +99857,7 @@
     </unit>
     <unit id="sig.reason.chain">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:356</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:357</note>
       </notes>
       <segment>
         <source>the certificate chain does not sign it</source>
@@ -99793,7 +99865,7 @@
     </unit>
     <unit id="sig.reason.log">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:358</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:359</note>
       </notes>
       <segment>
         <source>its transparency-log entry does not verify</source>
@@ -99801,7 +99873,7 @@
     </unit>
     <unit id="sig.reason.timestamp">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:360</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:361</note>
       </notes>
       <segment>
         <source>its timestamp does not verify</source>
@@ -99809,7 +99881,7 @@
     </unit>
     <unit id="sig.reason.attribute">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:362</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:363</note>
       </notes>
       <segment>
         <source>a signed attribute the scheme requires is missing</source>
@@ -99817,7 +99889,7 @@
     </unit>
     <unit id="sig.reason.weak">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:364</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:365</note>
       </notes>
       <segment>
         <source>a weak algorithm (SHA-1, or RSA below 2048 bits)</source>
@@ -99825,7 +99897,7 @@
     </unit>
     <unit id="sig.reason.scheme">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:366</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:367</note>
       </notes>
       <segment>
         <source>a scheme Quader does not read</source>
@@ -99833,7 +99905,7 @@
     </unit>
     <unit id="sig.reason.version">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:368</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:369</note>
       </notes>
       <segment>
         <source>a version of the scheme Quader does not read</source>
@@ -99841,7 +99913,7 @@
     </unit>
     <unit id="sig.reason.limits">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:370</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:371</note>
       </notes>
       <segment>
         <source>larger than the bounds Quader reads</source>
@@ -99849,7 +99921,7 @@
     </unit>
     <unit id="sig.reason.subject-missing">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:372</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:373</note>
       </notes>
       <segment>
         <source>the signed content is not stored yet</source>
@@ -99857,7 +99929,7 @@
     </unit>
     <unit id="sig.reason.content">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:374</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:375</note>
       </notes>
       <segment>
         <source>the signed content could not be read</source>
@@ -99865,7 +99937,7 @@
     </unit>
     <unit id="sig.reason.publisher-mismatch">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:376</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:377</note>
       </notes>
       <segment>
         <source>not signed by the publisher the package names</source>
@@ -99873,7 +99945,7 @@
     </unit>
     <unit id="sig.reason.publisher-unknown">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:378</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:379</note>
       </notes>
       <segment>
         <source>a publisher Quader does not compare</source>
@@ -99881,7 +99953,7 @@
     </unit>
     <unit id="sig.entry.trusted">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:395</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:396</note>
       </notes>
       <segment>
         <source>The signature matches the content. A trust anchor knows the signer.</source>
@@ -99889,7 +99961,7 @@
     </unit>
     <unit id="sig.entry.untrusted">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:397</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:398</note>
       </notes>
       <segment>
         <source>The signature matches the content. No trust anchor knows this signer.</source>
@@ -99897,7 +99969,7 @@
     </unit>
     <unit id="sig.entry.no-key">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:399</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:400</note>
       </notes>
       <segment>
         <source>No key of this signer is known, so the signature cannot be matched with the content yet.</source>
@@ -99905,7 +99977,7 @@
     </unit>
     <unit id="sig.entry.invalid-why">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:403</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:404</note>
       </notes>
       <segment>
         <source>The signature does not match the content: <ph id="0" equiv="reason" disp="why"/>.</source>
@@ -99913,7 +99985,7 @@
     </unit>
     <unit id="sig.entry.invalid">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:404</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:405</note>
       </notes>
       <segment>
         <source>The signature does not match the content.</source>
@@ -99921,7 +99993,7 @@
     </unit>
     <unit id="sig.entry.unsupported">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:407</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:408</note>
       </notes>
       <segment>
         <source>Scheme not supported.</source>
@@ -99929,7 +100001,7 @@
     </unit>
     <unit id="sig.entry.malformed">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:409</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:410</note>
       </notes>
       <segment>
         <source>The signature could not be read.</source>
@@ -99937,7 +100009,7 @@
     </unit>
     <unit id="sig.entry.pending">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:411</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:412</note>
       </notes>
       <segment>
         <source>Not checked yet.</source>
@@ -99945,7 +100017,7 @@
     </unit>
     <unit id="sig.cert.short-log-one">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:449</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:450</note>
       </notes>
       <segment>
         <source>valid for 1 minute at signing; covered by the log entry</source>
@@ -99953,7 +100025,7 @@
     </unit>
     <unit id="sig.cert.short-timestamp-one">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:450</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:451</note>
       </notes>
       <segment>
         <source>valid for 1 minute at signing; covered by the timestamp</source>
@@ -99961,7 +100033,7 @@
     </unit>
     <unit id="sig.cert.short-one">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:451</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:452</note>
       </notes>
       <segment>
         <source>valid for 1 minute at signing</source>
@@ -99969,7 +100041,7 @@
     </unit>
     <unit id="sig.cert.short-log">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:454</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:455</note>
       </notes>
       <segment>
         <source>valid for <ph id="0" equiv="minutes" disp="minutes"/> minutes at signing; covered by the log entry</source>
@@ -99977,7 +100049,7 @@
     </unit>
     <unit id="sig.cert.short-timestamp">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:455</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:456</note>
       </notes>
       <segment>
         <source>valid for <ph id="0" equiv="minutes" disp="minutes"/> minutes at signing; covered by the timestamp</source>
@@ -99985,7 +100057,7 @@
     </unit>
     <unit id="sig.cert.short">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:456</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:457</note>
       </notes>
       <segment>
         <source>valid for <ph id="0" equiv="minutes" disp="minutes"/> minutes at signing</source>
@@ -99993,7 +100065,7 @@
     </unit>
     <unit id="sig.cert.expired">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:460</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:461</note>
       </notes>
       <segment>
         <source>expired on <ph id="0" equiv="date" disp="when"/></source>
@@ -100001,7 +100073,7 @@
     </unit>
     <unit id="sig.cert.valid-until">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:460</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:461</note>
       </notes>
       <segment>
         <source>valid until <ph id="0" equiv="date" disp="when"/></source>
@@ -100009,7 +100081,7 @@
     </unit>
     <unit id="sig.time.issued">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:465</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:466</note>
       </notes>
       <segment>
         <source>by this installation&apos;s signing identity</source>
@@ -100017,7 +100089,7 @@
     </unit>
     <unit id="sig.time.log">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:468</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:469</note>
       </notes>
       <segment>
         <source>proven by the transparency log</source>
@@ -100025,7 +100097,7 @@
     </unit>
     <unit id="sig.time.timestamp">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:470</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:471</note>
       </notes>
       <segment>
         <source>proven by a timestamp</source>
@@ -100033,7 +100105,7 @@
     </unit>
     <unit id="sig.time.received">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:472</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:473</note>
       </notes>
       <segment>
         <source>received by Quader</source>
@@ -100041,7 +100113,7 @@
     </unit>
     <unit id="sig.scope.shipped">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:485</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:486</note>
       </notes>
       <segment>
         <source>Shipped with Quader</source>
@@ -100049,7 +100121,7 @@
     </unit>
     <unit id="sig.scope.configuration">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:487</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:488</note>
       </notes>
       <segment>
         <source>From the Helm configuration</source>
@@ -100057,7 +100129,7 @@
     </unit>
     <unit id="sig.scope.installation">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:489</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:490</note>
       </notes>
       <segment>
         <source>Added by an administrator</source>
@@ -100065,7 +100137,7 @@
     </unit>
     <unit id="sig.scope.project">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:491</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:492</note>
       </notes>
       <segment>
         <source>Added by the project&apos;s Owner</source>
@@ -100073,7 +100145,7 @@
     </unit>
     <unit id="sig.anchor-kind.ca">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:499</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:500</note>
       </notes>
       <segment>
         <source>CA certificate</source>
@@ -100081,7 +100153,7 @@
     </unit>
     <unit id="sig.anchor-kind.openpgp">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:501</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:502</note>
       </notes>
       <segment>
         <source>OpenPGP key</source>
@@ -100089,7 +100161,7 @@
     </unit>
     <unit id="sig.anchor-kind.public-key">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:503</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:504</note>
       </notes>
       <segment>
         <source>Public key</source>
@@ -100097,7 +100169,7 @@
     </unit>
     <unit id="sig.anchor-kind.sigstore">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:505</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:506</note>
       </notes>
       <segment>
         <source>Sigstore identity</source>
@@ -100105,7 +100177,7 @@
     </unit>
     <unit id="sig.block-kind.fingerprint">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:513</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:514</note>
       </notes>
       <segment>
         <source>Fingerprint</source>
@@ -100113,7 +100185,7 @@
     </unit>
     <unit id="sig.block-kind.serial">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:515</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:516</note>
       </notes>
       <segment>
         <source>Issuer and serial</source>
@@ -100121,7 +100193,7 @@
     </unit>
     <unit id="sig.block-kind.keyid">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:517</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:518</note>
       </notes>
       <segment>
         <source>Key ID</source>
@@ -100129,7 +100201,7 @@
     </unit>
     <unit id="sig.block-kind.identity">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:519</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:520</note>
       </notes>
       <segment>
         <source>Sigstore identity</source>
@@ -100137,7 +100209,7 @@
     </unit>
     <unit id="sig.origin.fetched">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:530</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:531</note>
       </notes>
       <segment>
         <source>Fetched from <ph id="0" equiv="upstream" disp="from"/></source>
@@ -100145,7 +100217,7 @@
     </unit>
     <unit id="sig.origin.fetched-remote">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:530</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:531</note>
       </notes>
       <segment>
         <source>Fetched from the remote&apos;s upstream</source>
@@ -100153,7 +100225,7 @@
     </unit>
     <unit id="sig.origin.uploaded">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:533</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:534</note>
       </notes>
       <segment>
         <source>Uploaded</source>
@@ -100161,7 +100233,7 @@
     </unit>
     <unit id="sig.origin.run">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:535</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:536</note>
       </notes>
       <segment>
         <source>run <ph id="0" equiv="id" disp="o.ci.runId"/></source>
@@ -100169,7 +100241,7 @@
     </unit>
     <unit id="sig.origin.ci">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:538</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:539</note>
       </notes>
       <segment>
         <source>Uploaded by CI job <ph id="0" equiv="job" disp="parts"/></source>
@@ -100177,7 +100249,7 @@
     </unit>
     <unit id="sig.origin.service-account">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:542</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:543</note>
       </notes>
       <segment>
         <source>Uploaded by the service account <ph id="0" equiv="name" disp="name"/></source>
@@ -100185,7 +100257,7 @@
     </unit>
     <unit id="sig.origin.anonymous">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:544</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:545</note>
       </notes>
       <segment>
         <source>Uploaded without signing in</source>
@@ -100193,7 +100265,7 @@
     </unit>
     <unit id="sig.origin.user">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:546</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:547</note>
       </notes>
       <segment>
         <source>Uploaded by <ph id="0" equiv="name" disp="name"/></source>

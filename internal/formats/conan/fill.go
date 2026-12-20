@@ -25,10 +25,6 @@ import (
 //	                      ─▶ InspectFill: the manifest ↔ the revision; conanfile.py, conaninfo.txt, the archive's members ↔ the manifest
 //	                      ─▶ OnCommit: the file's row; with the manifest and the named file the revision is complete, at the upstream's time
 
-// propUnchecked marks an archive a remote stored past the bounds of the archive check, so that its members were never held to the manifest
-// (Q-CONAN-49).
-const propUnchecked = "conan.unchecked"
-
 var (
 	_ formats.FillInspector     = remoteAdapter{}
 	_ formats.FillStreamer      = remoteAdapter{}
@@ -173,7 +169,7 @@ func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext
 		}
 		return out, nil
 	case l.kind() == fileArchive && pastBounds(ctx, err):
-		out.Properties = map[string]string{propUnchecked: "true"}
+		out.Properties = map[string]string{rows.PropUnchecked: "true"}
 		return out, nil
 	case refused && e.Kind == errs.Invalid:
 		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamIntegrityMismatch, "The upstream's file does not match its revision.",
@@ -273,7 +269,7 @@ func commitFill(ctx context.Context, tx formats.Tx, st Store, c formats.CommitEv
 		return err
 	}
 	key := l.key(c.Repo.ID)
-	r, err := st.TakeFetched(ctx, tx, key)
+	r, err := st.TakeRevision(ctx, tx, key)
 	if err != nil {
 		return err
 	}

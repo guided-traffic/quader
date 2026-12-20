@@ -174,6 +174,8 @@ formats.CopyEvent: field Version string
 formats.CopyFetcher: method CopyFetchFailed(string, error) error
 formats.CopyFetcher: method CopyFetches([]string) []string
 formats.CopyVersion: field Package string
+formats.CopyVersion: field Path string
+formats.CopyVersion: field Target RepoRef
 formats.CopyVersion: field TargetPackage string
 formats.CopyVersion: field TargetVersion string
 formats.CopyVersion: field Version string

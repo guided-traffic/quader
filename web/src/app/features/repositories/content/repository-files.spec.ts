@@ -270,6 +270,17 @@ describe('The files of a repository', () => {
     expect(router.navigate).toHaveBeenCalledWith(['/projects', 'web', 'repositories', 'generic-local', 'files', 'releases', '1.0']);
   });
 
+  it('R-UI-011 R-CONAN-015 deleting a file of a Conan recipe revision says that the whole revision goes with it', async () => {
+    const path = `hello/1.0.0/_/_/${'ab'.repeat(16)}/export/conanfile.py`;
+    const { root, fixture } = await open('cpp', path, (f, catalog) => {
+      catalog.repositories.push({ key: 'cpp', project: 'web', class: 'local', format: 'conan' } as never);
+      f.tree.set('web/cpp', [{ path, kind: 'file', size: 64 }]);
+    });
+    button(root, /^\s*delete\s*Delete\s*$/).click();
+    await settle(fixture);
+    expect(text(root.ownerDocument.body)).toContain('A recipe revision goes whole: its other files and its binaries go with it.');
+  });
+
   it('R-UI-011 R-REPO-050 deleting an image of a mirror says the next pass fetches it again and links to the mirror\'s settings; a pull-through remote\'s question does not', async () => {
     const remote = (key: string, mode: 'mirror' | 'pullThrough') =>
       ({ key, project: 'web', class: 'remote', format: 'oci', remote: { mode, url: 'https://registry-1.docker.io' } }) as never;

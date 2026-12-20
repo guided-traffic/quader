@@ -31,6 +31,59 @@ export function entryName(op: Pick<TrashOperation, 'path'>, path: string): strin
   return path.startsWith(`${op.path}/`) ? path.slice(op.path.length + 1) : path;
 }
 
+/**
+ * A path at or below one recipe revision of a Conan repository: `<name>/<version>/<user>/<channel>/<rrev>`, then `/export[/<file>]` or
+ * `/package[/<pkgid>[/<prev>[/<file>]]]`. A path below a revision's `metadata/` does not match: it belongs to no part that goes whole.
+ */
+const CONAN_PART =
+  /^(?:[^/]+\/){4}[0-9a-f]{32}(?:[0-9a-f]{8})?(?:(\/export)(?:\/(?!metadata(?:\/|$))(.+))?|\/package(?:(\/[0-9a-f]{40})(?:\/[0-9a-f]{32}(?:\/(?!metadata(?:\/|$))(.+))?)?)?)?$/;
+
+interface ConanPart {
+  readonly kind: 'recipe' | 'binaries' | 'binary';
+  /** Whether the path names a file or a folder in the revision, not the revision. */
+  readonly within: boolean;
+}
+
+function conanPart(path: string): ConanPart | null {
+  const part = CONAN_PART.exec(path);
+  if (!part) return null;
+  const [, exported, recipeFile, binary, binaryFile] = part;
+  if (binary) return { kind: 'binary', within: binaryFile !== undefined };
+  return { kind: exported || !path.endsWith('/package') ? 'recipe' : 'binaries', within: recipeFile !== undefined };
+}
+
+/**
+ * Which part of a version a deletion took, where a version goes in parts: a Conan recipe revision with its binaries, or binaries alone
+ * (formats/conan.md R-CONAN-015), which share the version's name and differ by hashes only (R-UI-283). One file that took more with it
+ * took its whole revision. Null for every other deletion.
+ */
+export function deletedPart(op: Pick<TrashOperation, 'package' | 'version' | 'path' | 'items'>): string | null {
+  const part = op.package && op.version ? conanPart(op.path) : null;
+  if (!part || (part.within && op.items === 1)) return null;
+  switch (part.kind) {
+    case 'recipe':
+      return $localize`:@@trash.part.conan-recipe:Recipe revision`;
+    case 'binaries':
+      return $localize`:@@trash.part.conan-binaries:Every binary of a recipe revision`;
+    default:
+      return $localize`:@@trash.part.conan-binary:Binary`;
+  }
+}
+
+/**
+ * What a deletion in a local Conan repository takes beyond the file or folder it names, for the question before it: a complete revision
+ * goes whole (formats/conan.md Q-CONAN-54). Null where nothing more goes.
+ */
+export function conanAlsoDeleted(path: string): string | null {
+  const part = conanPart(path);
+  if (part?.kind === 'recipe' && (part.within || path.endsWith('/export'))) {
+    return $localize`:@@files.delete.conan-recipe:A recipe revision goes whole: its other files and its binaries go with it.`;
+  }
+  return part?.kind === 'binary' && part.within
+    ? $localize`:@@files.delete.conan-binary:A binary goes whole: its other files go with it.`
+    : null;
+}
+
 /** Whether the row's name is the path itself: then the details need not repeat it. */
 export function namedByPath(op: Pick<TrashOperation, 'package' | 'version' | 'path'>): boolean {
   return deletionName(op) === op.path;
@@ -130,6 +183,8 @@ export function restoreRefusalText(code: string): string {
       return $localize`:@@trash.refusal.shadows:A remote repository beside it serves this package name now.`;
     case 'shadow_check_unavailable':
       return $localize`:@@trash.refusal.shadow-check:Whether a remote repository serves this package name could not be checked; try again later.`;
+    case 'conan_recipe_missing':
+      return $localize`:@@trash.refusal.conan-recipe:The recipe revision of this binary is not in the repository: restore that first.`;
     default:
       return $localize`:@@trash.refusal.other:The repository refused it.`;
   }

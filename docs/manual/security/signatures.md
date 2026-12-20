@@ -2,8 +2,8 @@
 
 Read who signed an artifact and whether a trust anchor knows the signer, serve only verified artifacts, and set Quader's own signing identity.
 
-A signature says who signed an artifact, not that it is safe: a trusted signer can sign malicious content; the
-[malware scan](malware-scanning.md) and [vulnerability findings](vulnerabilities.md) check that.
+A signature says who signed an artifact, not that it is safe: the [malware scan](malware-scanning.md) and
+[vulnerability findings](vulnerabilities.md) check that.
 
 ## The badge
 
@@ -14,15 +14,15 @@ A signed version carries a badge beside its number and in its page's head; a sig
 | Badge | Means |
 |---|---|
 | **Verified · public** | The signature matches, and an anchor shipped with Quader knows the signer: public Sigstore, npm, nuget.org, Debian, Ubuntu, Alpine, Rocky Linux, AlmaLinux, CentOS Stream, openSUSE, SUSE |
-| **Verified · internal** | The signature matches, and an anchor of your installation or project knows the signer |
+| **Verified · internal** | The signature matches, and your installation's or project's anchor knows the signer |
 | **Signed** | No anchor knows the signer or its key yet, or an administrator blocked it (**Signed · signer not trusted**) |
 | **Invalid signature** | The only signatures do not match the content or the named publisher |
 
 Without a badge the details say **Not checked yet** (seconds), **Scheme not supported** or **No signature**. A registry's own signature
 (npm's, nuget.org's countersignature) reads "Origin confirmed by registry" and never carries the badge.
 
-The tab **Signatures** names where the artifact came from, then each signature with signer, time, certificate, anchor and, for an
-attestation, its CI job (**Published from**). Repositories stand apart, a virtual one with each member you may read.
+The tab **Signatures** names where the artifact came from, then each signature with signer, time, certificate, anchor and an
+attestation's CI job (**Published from**). Repositories stand apart, a virtual one with each member you may read.
 
 | Format | What is checked |
 |---|---|
@@ -38,7 +38,8 @@ attestation, its CI job (**Published from**). Repositories stand apart, a virtua
 | Terraform | A provider's `SHA256SUMS` signature, the publisher's and the registry's |
 | Alpine, RPM | The package's own signature |
 | Generic | A file beside the file (`.asc`, `.sig`, `.sigstore.json`, `.jws.sig`, `.cose.sig`); the signed file carries the badge |
-| Cargo, Composer, Conan, Conda, Go, Hugging Face, Ollama, pub | None |
+| Conan | Nothing: its signing plugin checks on the client (**Scheme not supported**) |
+| Cargo, Composer, Conda, Go, Hugging Face, Ollama, pub | None |
 
 ## Repositories that serve only verified artifacts
 
@@ -47,7 +48,7 @@ attestation, its CI job (**Published from**). Repositories stand apart, a virtua
 
 **Settings › Signatures** of a repository holds **Only artifacts with a verified signature can be downloaded from this repository** and the
 **Accepted trust anchors**: any anchor of the repository, the public Sigstore included, or the ones you tick. Before a change refuses anything,
-Quader asks, with the numbers per reason and examples. **Set up client** then names the accepted
+Quader asks, with numbers per reason and examples. **Set up client** then names the accepted
 anchors.
 
 A refused download gets `signature_not_verified`; the version's page shows a banner with the reason, its tab **Files** says **Refused here**.

@@ -223,7 +223,9 @@ export interface DocPages {
     | 'configure-the-client'
     | 'create-a-repository'
     | 'install'
+    | 'package-signatures'
     | 'refusals'
+    | 'remove-restore-copy-and-move'
     | 'upload-a-recipe-and-its-binaries'
     | 'use-conancenter-through-quader'
     | 'what-works-today';

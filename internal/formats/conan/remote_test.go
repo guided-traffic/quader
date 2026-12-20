@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/conan/conantest"
+	"github.com/guided-traffic/quader/internal/formats/conan/rows"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/formattest/crafted"
 )
@@ -26,10 +27,7 @@ func remoteHost(t *testing.T, up *formattest.MemRemote, steps ...func(h *formatt
 	up.NegativeMisses = true
 	o := hostOptions()
 	o.Class, o.RemoteURL, o.Remote = formats.Remote, kitUpstream, up
-	return newHost(t, o, append([]func(h *formattest.Host) error{func(h *formattest.Host) error {
-		h.FormatData(ID).(*twin).live = func(p string) bool { return len(h.LiveItems(p)) > 0 }
-		return nil
-	}}, steps...)...)
+	return newHost(t, o, steps...)
 }
 
 // documentAt is the document of a path the client asks for.
@@ -267,11 +265,11 @@ func TestR_CONAN_018_AnArchivePastTheBoundsIsMarked(t *testing.T) {
 	h, st := remoteHost(t, up, storedUpstream(up), fetched(recipe, "conanmanifest.txt", "conanfile.py"))
 	p, bomb := recipe.Stored("conan_sources.tgz"), crafted.GzipZeros(512<<20)
 	ins, err := inspect(h, st, p, bomb)
-	if err != nil || ins.Properties[propUnchecked] != "true" {
+	if err != nil || ins.Properties[rows.PropUnchecked] != "true" {
 		t.Fatalf("%+v %v", ins, err)
 	}
 	res, err := h.Fill(t.Context(), formats.Path{Path: p}, mediaArchive, bomb, ins)
-	if err != nil || h.ItemProperties(res.Item.ID)[propUnchecked] != "true" {
+	if err != nil || h.ItemProperties(res.Item.ID)[rows.PropUnchecked] != "true" {
 		t.Errorf("the stored archive has no mark: %v", err)
 	}
 }

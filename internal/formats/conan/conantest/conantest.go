@@ -94,6 +94,12 @@ func (r Revision) Without(name string) Revision {
 	return r
 }
 
+// Just is the revision with one file alone: what a client sends to a complete one.
+func (r Revision) Just(name string, data []byte) Revision {
+	r.Files = []File{{Name: name, Data: data}}
+	return r
+}
+
 // Ref parses a reference as Conan writes it; an invalid one is the test's own mistake.
 func Ref(s string) refs.Ref {
 	r, err := refs.Parse(s)

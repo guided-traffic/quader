@@ -3,7 +3,6 @@ package conan
 import (
 	"context"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -130,7 +129,8 @@ func commitRevision(ctx context.Context, tx formats.Tx, st Store, c formats.Comm
 		ItemID: c.Item.ID, Path: manifest.FileName, Stored: c.Path.Path, SHA256: [32]byte(c.Digests.SHA256), Size: c.Size,
 	})
 	pub := rows.Published{RepoKey: p.repoKey, Key: key, Files: files, Actor: c.Actor}
-	if err := joinVersion(ctx, c, p, pkg, live, &pub); err != nil {
+	ch := &change{ctx: ctx, tx: tx, st: st, repo: c.Repo, packages: c.Packages, ref: p.l.reference(), pkg: pkg}
+	if err := joinVersion(ch, c, p, live, &pub); err != nil {
 		return err
 	}
 	_, at, err := c.Packages.BumpRevision(ctx, pkg)
@@ -167,7 +167,7 @@ func versionOf(live []formats.VersionRow, l location) (formats.VersionID, bool) 
 func sameFiles(files []rows.File, checked map[string][32]byte) bool {
 	n := 0
 	for _, f := range files {
-		if strings.HasPrefix(f.Path, metadataDir) {
+		if isMetadata(f.Path) {
 			continue
 		}
 		if sum, ok := checked[f.Path]; !ok || sum != f.SHA256 {
@@ -180,8 +180,8 @@ func sameFiles(files []rows.File, checked map[string][32]byte) bool {
 
 // joinVersion links the files of a completed revision to the version of its reference, which the first recipe revision creates, and notes
 // in pub what guarded a package's first version.
-func joinVersion(ctx context.Context, c formats.CommitEvent, p *completion, pkg formats.PackageRef, live []formats.VersionRow, pub *rows.Published) error {
-	first := len(live) == 0
+func joinVersion(ch *change, c formats.CommitEvent, p *completion, live []formats.VersionRow, pub *rows.Published) error {
+	ctx, first := ch.ctx, len(live) == 0
 	if first && p.shadowSkipped {
 		// The last version went away between the shadowing check and this commit: R-REPO-048 has not been asked. The client retries.
 		return errs.E(errs.Unavailable, errs.CodeShadowCheckUnavailable,
@@ -200,29 +200,30 @@ func joinVersion(ctx context.Context, c formats.CommitEvent, p *completion, pkg 
 		}
 		pub.Claim, pub.ShadowUndetermined, pub.Shadowed = res.String(), p.shadowing.undetermined, p.shadowing.shadowed
 	}
-	item := func(f rows.File) formats.ItemRef { return formats.ItemRef{ID: f.ItemID, Repo: c.Repo, Path: f.Stored} }
+	return ch.link(p.l, pub.Files, live, c.Actor)
+}
+
+// link links the files of a completed revision to the version of its reference, conanfile.py of a recipe revision as its lead.
+func (c *change) link(l location, files []rows.File, live []formats.VersionRow, actor string) error {
+	item := func(f rows.File) formats.ItemRef { return formats.ItemRef{ID: f.ItemID, Repo: c.repo, Path: f.Stored} }
 	lead := -1
-	if p.l.isRecipe() {
-		lead = slices.IndexFunc(pub.Files, func(f rows.File) bool { return f.Path == p.l.named() })
+	if l.isRecipe() {
+		lead = slices.IndexFunc(files, func(f rows.File) bool { return f.Path == l.named() })
 	}
-	v, found := versionOf(live, p.l)
-	if !found {
-		if lead < 0 {
-			// A recipe revision the repository holds has its version; without it the binary has nothing to join.
-			return noRecipe()
-		}
-		ref, text := item(pub.Files[lead]), p.l.ref.VersionText()
-		var err error
-		v, err = c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{Version: text, DisplayVersion: text, LeadItem: &ref, CreatedBy: c.Actor})
-		if err != nil {
-			return err
-		}
+	if _, found := versionOf(live, l); !found && lead < 0 {
+		// A recipe revision the repository holds has its version; without it the binary has nothing to join.
+		return noRecipe()
 	}
-	for i, f := range pub.Files {
-		if i == lead && !found {
-			continue
-		}
-		if err := c.Packages.LinkItem(ctx, item(f), v, i == lead); err != nil {
+	first := formats.ItemRef{}
+	if lead >= 0 {
+		first = item(files[lead])
+	}
+	v, err := c.version(live, first, actor)
+	if err != nil {
+		return err
+	}
+	for i, f := range files {
+		if err := c.packages.LinkItem(c.ctx, item(f), v, i == lead); err != nil {
 			return err
 		}
 	}

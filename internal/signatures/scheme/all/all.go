@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/signatures"
 	"github.com/guided-traffic/quader/internal/signatures/scheme"
 	"github.com/guided-traffic/quader/internal/signatures/scheme/apkrsa"
+	"github.com/guided-traffic/quader/internal/signatures/scheme/conanplugin"
 	"github.com/guided-traffic/quader/internal/signatures/scheme/gemx509"
 	"github.com/guided-traffic/quader/internal/signatures/scheme/notation"
 	"github.com/guided-traffic/quader/internal/signatures/scheme/nugetcms"
@@ -47,7 +48,7 @@ func verifierOf(name string) (verifier, bool) {
 }
 
 // Check reads and checks one signature within timeout (signatures.check_timeout; 0 none). A scheme Quader does not read, and a role of
-// attestation without a signature (scheme unknown), is unsupported (scheme_unknown); an object above the bound is malformed
+// attestation without a signature (scheme unknown), is unsupported (scheme_unknown), a Conan signing plugin's under its name; an object above the bound is malformed
 // (limits_exceeded) without a read; a panic of a verifier is malformed (content_unreadable). An error is a check that could not run
 // ([scheme.ErrTransient]); a check past its time is one too.
 func Check(ctx context.Context, in scheme.Input, timeout time.Duration) (out scheme.Output, err error) {
@@ -55,6 +56,9 @@ func Check(ctx context.Context, in scheme.Input, timeout time.Duration) (out sch
 		in.Limits = scheme.DefaultLimits()
 	}
 	verify, ok := verifierOf(in.Scheme)
+	if !ok && conanplugin.Reads(in) {
+		verify, ok = conanplugin.Check, true
+	}
 	if !ok {
 		return final(in, signatures.StateUnsupported, signatures.ReasonSchemeUnknown), nil
 	}

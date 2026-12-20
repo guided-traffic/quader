@@ -2,6 +2,7 @@ package conan
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"net/http"
 	"net/url"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/conan/conantest"
+	"github.com/guided-traffic/quader/internal/formats/conan/manifest"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 )
 
@@ -89,13 +91,17 @@ func storedUpstream(m *formattest.MemRemote) func(h *formattest.Host) error {
 func holdRefused(h *formattest.Host) error {
 	ctx := context.Background()
 	r := kitRecipe(kitRefused)
-	st, err := hostPort(h)
+	st := h.FormatData(ID).(*twin)
+	key := location{ref: r.Ref, rrev: r.RRev}.key(h.Ref().ID)
+	row, err := st.TakeRevision(ctx, nil, key)
 	if err != nil {
 		return err
 	}
-	key := location{ref: r.Ref, rrev: r.RRev}.key(h.Ref().ID)
-	row, err := st.TakeFetched(ctx, nil, key)
-	if err != nil {
+	const item = 1 << 40 // of no other file of the host
+	f := r.File(manifest.FileName)
+	sum := sha256.Sum256(f.Data)
+	st.note(item, r.Stored(f.Name), sum[:], int64(len(f.Data)))
+	if err := st.PutFile(ctx, nil, row.ID, item, f.Name); err != nil {
 		return err
 	}
 	at, _ := parseTime(kitTime)

@@ -53,6 +53,19 @@ func (l location) dir() string {
 	return d + segPackage + "/" + l.pkgid + "/" + l.prev + "/"
 }
 
+// folder is the stored folder the revision is removed by: of a recipe revision the one that holds its binaries too.
+func (l location) folder() string {
+	if l.isRecipe() {
+		return l.ref.Path() + "/" + l.rrev
+	}
+	return strings.TrimSuffix(l.dir(), "/")
+}
+
+// reference is the version the revision belongs to.
+func (l location) reference() rows.Reference {
+	return rows.Reference{Name: l.ref.Name, Version: l.ref.VersionText()}
+}
+
 // stored is the path a file of the revision is stored at.
 func (l location) stored(file string) string { return l.dir() + file }
 
@@ -106,7 +119,7 @@ func (l location) kind() fileKind {
 		return fileManifest
 	case l.file == l.named():
 		return fileNamed
-	case strings.HasPrefix(l.file, metadataDir) && len(l.file) <= maxMetadataPath && manifest.ValidPath(l.file):
+	case isMetadata(l.file) && len(l.file) <= maxMetadataPath && manifest.ValidPath(l.file):
 		return fileMetadata
 	}
 	if a, ok := archive.ParseName(l.file); ok && (a.Kind == archive.Package) != l.isRecipe() {
@@ -114,6 +127,9 @@ func (l location) kind() fileKind {
 	}
 	return fileUnknown
 }
+
+// isMetadata reports whether a file of a revision, by its path in it, lies below metadata/.
+func isMetadata(path string) bool { return strings.HasPrefix(path, metadataDir) }
 
 // hexText reports n digits of lower-case hexadecimal.
 func hexText(s string, n int) bool {

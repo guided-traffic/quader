@@ -70,15 +70,6 @@ func (s *Store) stored(ctx context.Context, tx meta.Tx, limit int64, find func(q
 	return data, int64(len(data)) <= limit, nil
 }
 
-// TakeFetched implements the port.
-func (s *Store) TakeFetched(ctx context.Context, tx meta.Tx, k rows.Key) (rows.Revision, error) {
-	qs, err := txQueries(tx)
-	if err != nil {
-		return rows.Revision{}, err
-	}
-	return take(ctx, qs, k)
-}
-
 // VersionFiles implements the port.
 func (s *Store) VersionFiles(ctx context.Context, tx meta.Tx, repoID int64, name, version string) ([]rows.File, error) {
 	var out []rows.File

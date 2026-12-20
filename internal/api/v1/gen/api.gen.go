@@ -2347,6 +2347,8 @@ const (
 	CopyCodeCargoVersionExists        CopyCode = "cargo_version_exists"
 	CopyCodeComposerTooManyVersions   CopyCode = "composer_too_many_versions"
 	CopyCodeComposerVersionExists     CopyCode = "composer_version_exists"
+	CopyCodeConanNotCached            CopyCode = "conan_not_cached"
+	CopyCodeConanRecipeMissing        CopyCode = "conan_recipe_missing"
 	CopyCodeConflict                  CopyCode = "conflict"
 	CopyCodeCopyNotSupported          CopyCode = "copy_not_supported"
 	CopyCodeDebDistributionRequired   CopyCode = "deb_distribution_required"
@@ -2421,6 +2423,10 @@ func (e CopyCode) Valid() bool {
 	case CopyCodeComposerTooManyVersions:
 		return true
 	case CopyCodeComposerVersionExists:
+		return true
+	case CopyCodeConanNotCached:
+		return true
+	case CopyCodeConanRecipeMissing:
 		return true
 	case CopyCodeConflict:
 		return true

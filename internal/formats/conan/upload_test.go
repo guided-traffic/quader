@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
@@ -46,11 +47,13 @@ func answer(t *testing.T, h *formattest.Host, r conantest.Revision, f conantest.
 	return res.Code, res.Body.String()
 }
 
+func keyOf(repoID int64, r conantest.Revision) rows.Key {
+	return rows.Key{RepoID: repoID, Name: r.Ref.Name, Version: r.Ref.VersionText(), RRev: r.RRev, PackageID: r.PkgID, PRev: r.PRev}
+}
+
 func row(t *testing.T, st *twin, r conantest.Revision) rows.Revision {
 	t.Helper()
-	out, _, err := st.Revision(t.Context(), nil, rows.Key{
-		RepoID: 1, Name: r.Ref.Name, Version: r.Ref.VersionText(), RRev: r.RRev, PackageID: r.PkgID, PRev: r.PRev,
-	})
+	out, _, err := st.Revision(t.Context(), nil, keyOf(1, r))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -475,7 +478,7 @@ func TestR_CONAN_010_ErrorsAreOneLineOfText(t *testing.T) {
 	}{
 		{http.MethodGet, "v2/conans/acme-core/1.0.0/_/_/latest", 404, "not_found: "},
 		{http.MethodGet, "v2/conans/acme-core/1.0.0/_/stable/latest", 400, "conan_invalid_reference: "},
-		{http.MethodDelete, "v2/conans/acme-core/1.0.0/_/_/revisions/" + exRRev, 405, "method_not_allowed: Revisions are not removed through Conan's API here; "},
+		{http.MethodDelete, "v2/conans/acme-core/1.0.0/_/_/revisions/" + exRRev, 404, "not_found: "},
 	} {
 		res, err := send(h, c.method, c.path, nil)
 		if err != nil {
@@ -484,6 +487,12 @@ func TestR_CONAN_010_ErrorsAreOneLineOfText(t *testing.T) {
 		if body := res.Body.String(); res.Code != c.code || !strings.HasPrefix(body, c.want) || strings.ContainsAny(body, "\r\n") {
 			t.Errorf("%s %s: %d %q", c.method, c.path, res.Code, body)
 		}
+	}
+	_, _, err := New().Match(http.MethodDelete, "v2/conans/acme-core/1.0.0/_/_/latest")
+	rec := httptest.NewRecorder()
+	New().WriteError(rec, httptest.NewRequest(http.MethodDelete, "/", http.NoBody), err)
+	if rec.Code != http.StatusMethodNotAllowed || rec.Header().Get("Allow") != "GET, HEAD" || !strings.HasPrefix(rec.Body.String(), "method_not_allowed: ") {
+		t.Errorf("a method the path does not take: %d %v %s", rec.Code, rec.Header(), rec.Body)
 	}
 	if err := ioError(context.Canceled); err == nil || strings.Contains(err.Error(), "internal") {
 		t.Errorf("a request that ended: %v", err)

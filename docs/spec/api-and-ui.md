@@ -5679,7 +5679,8 @@ flowchart LR
   description says what the trash does there: kept for N days, until the next cleanup (`retentionDays` 0), or switched off.
 - Table (R-UI-215: the list grows the page; R-UI-217: its load shows the spinner): one row per deletion, named by what was deleted (the
   version, "lib 4.3", or for an image its tag, "app latest", [Q-API-540](#q-api-540--an-images-deletion-is-named-by-its-tag); else the
-  path the person named; a digest path only in words, "Manifest of image app"), then who deleted, replaced or which cleanup rule removed
+  path the person named; a digest path only in words, "Manifest of image app"; below the name of a Conan version which part went,
+  "Recipe revision" or "Binary", [R-CONAN-015](formats/conan.md#r-conan-015--removing-restoring-copying-and-moving)), then who deleted, replaced or which cleanup rule removed
   it, when, the size and the files' count, and the days it is still kept. **Folder or path** filters by the path's prefix (`?path=`).
   The admin page adds the column **Repository**.
 - A row's details (the chevron): the path the deletion named where the name is a version's, the time it is kept until, and its first
