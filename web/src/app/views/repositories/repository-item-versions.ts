@@ -21,6 +21,7 @@ import { checkWaits } from '../../shared/vulnerability/grade-words';
 import { ClientCommandMenu } from '../packages/client-command-menu';
 import { VersionSize } from '../packages/version-size';
 import { versionCommands, versionsCommands } from '../../features/packages/package-links';
+import { clientsOf } from '../../features/setup/clients';
 import { ImageTags } from '../packages/image-tags';
 import { CleanupBadge } from '../packages/cleanup-badge';
 import { arrivalColumn, arrivalWord, ContentShape } from './content-shape';
@@ -151,8 +152,8 @@ export const OPENED_OTHER_TAGS = 4;
             </td>
           }
           <!-- A system repository and a disabled one answer every client's request 404: their versions have no command, and no row
-               offers the button (Q-UI-898, Q-UI-965). -->
-          @if (!closed()) {
+               offers the button (Q-UI-898, Q-UI-965); nor does a format without a client's command (R-UI-269). -->
+          @if (commanded()) {
             <td class="actions">
               <quader-client-command-menu
                 [format]="pkg().format"
@@ -294,7 +295,7 @@ export class RepositoryItemVersions {
     // The grade and the malware scan apart where they fit and in one column where they do not (Q-UI-1708); a table with only one of
     // them keeps its own.
     columns.push(...securityColumns('version', this.scanned(), this.malwareCells(), 'vulnerabilities', false));
-    if (!this.closed()) columns.push({ id: 'actions', label: $localize`:@@repo.col.actions:Actions`, hideLabel: true });
+    if (this.commanded()) columns.push({ id: 'actions', label: $localize`:@@repo.col.actions:Actions`, hideLabel: true });
     return columns;
   });
   /** A system repository of the project `upstream` (R-UI-193): no command for any of its versions (Q-UI-898). */
@@ -303,6 +304,8 @@ export class RepositoryItemVersions {
   readonly disabled = input(false);
   /** No client reaches the versions: a system repository that answers no client, or a disabled one. */
   protected readonly closed = computed(() => this.system() || this.disabled());
+  /** The rows have a command: a client reaches the versions, and the format's clients have their commands here (R-UI-269). */
+  protected readonly commanded = computed(() => !this.closed() && clientsOf(this.pkg().format).length > 0);
 
   constructor() {
     // A read beside the page's own that failed reads again by itself (R-UI-216).

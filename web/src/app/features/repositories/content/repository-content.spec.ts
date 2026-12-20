@@ -814,6 +814,27 @@ describe('Repository content page', () => {
     expect([...clamav.root.querySelectorAll('a, button')].some((b) => text(b) === 'Set up client')).toBe(false);
   });
 
+  it('R-UI-269 a format without a client command has no button and no column Actions, in the list and in an opened row', async () => {
+    @Component({
+      imports: [RepositoryItems],
+      template: `<quader-repository-items repository="web/conan-local" format="conan" [shape]="shape" />`,
+    })
+    class Host {
+      readonly shape = contentShapeOf('conan');
+    }
+    const r = await renderScreen(Host, {
+      setup: (get) => {
+        const packages = get(PackagesApi) as FakePackagesApi;
+        packages.packages = packages.packages.slice(0, 1).map((p) => ({ ...p, format: 'conan', name: 'zlib', key: undefined, repositories: ['web/conan-local'] }));
+      },
+    });
+    r.root.querySelector<HTMLButtonElement>('.name-cell button[aria-expanded]')!.click();
+    await settle(r.fixture);
+    expect(r.root.querySelectorAll('quader-repository-item-versions tbody tr').length).toBeGreaterThan(0);
+    expect(r.root.querySelector('quader-client-command-menu')).toBeNull();
+    expect([...r.root.querySelectorAll('thead th')].map((th) => text(th))).not.toContain('Actions');
+  });
+
   it('R-UI-193 the images of a system repository have no pull command and no button Pull, and no address for downloads by path', async () => {
     const trivy = 'https://quader.example.net/v2/upstream/scanner-trivy/';
     const files = 'https://quader.example.net/files/upstream/scanner-trivy/';

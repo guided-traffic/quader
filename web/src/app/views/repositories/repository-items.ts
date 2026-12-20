@@ -22,6 +22,7 @@ import { ClientCommandMenu } from '../packages/client-command-menu';
 import { LatestCell, latestColumn } from '../packages/package-list-cells';
 import { latestName } from '../packages/commit-name';
 import { packageCommands } from '../../features/packages/package-links';
+import { clientsOf } from '../../features/setup/clients';
 import { ContentShape, emptyContentText } from './content-shape';
 import { RepositoryItemVersions } from './repository-item-versions';
 
@@ -147,8 +148,8 @@ export type ItemSort = PackageSort;
             <td class="num">{{ p.downloadCount | number }}</td>
           }
           <!-- The commands of the item's latest version, the version of the column Latest, without opening the row (Q-UI-1066); none
-               where no client is answered (Q-UI-898, Q-UI-965). -->
-          @if (!closed()) {
+               where no client is answered (Q-UI-898, Q-UI-965) and for a format without a client's command (R-UI-269). -->
+          @if (commanded()) {
             <td class="actions">
               <quader-client-command-menu
                 [format]="p.format"
@@ -216,6 +217,8 @@ export class RepositoryItems {
   /** No client reaches the items: a system repository that answers no client (Q-UI-898), or a disabled one. */
   private readonly system = systemClosed(() => this.repository());
   protected readonly closed = computed(() => this.system() || this.disabled());
+  /** The rows have a command: a client reaches the items, and the format's clients have their commands here (R-UI-269). */
+  protected readonly commanded = computed(() => !this.closed() && clientsOf(this.format()).length > 0);
   readonly filterChange = output<string>();
   readonly sortParamChange = output<ItemSort>();
 
@@ -253,7 +256,7 @@ export class RepositoryItems {
     ];
     columns.push(...packageSecurityColumns(this.graded(), this.malware(), true));
     if (this.downloads()) columns.push({ id: 'downloads', label: $localize`:@@repo.content.col.downloads:Downloads`, numeric: true });
-    if (!this.closed()) columns.push({ id: 'actions', label: $localize`:@@repo.col.actions:Actions`, hideLabel: true });
+    if (this.commanded()) columns.push({ id: 'actions', label: $localize`:@@repo.col.actions:Actions`, hideLabel: true });
     return columns;
   });
 
