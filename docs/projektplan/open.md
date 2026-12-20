@@ -6,7 +6,35 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 1 · Next, in this order
 
-**Resume here.** The session that started on 2026-12-17 at 23:20 ("mach bitte bei docs/projektplan/open.md weiter, unter „Resume
+**Resume here.** The session that started on 2026-12-17 at 23:20 ended on 2026-12-20 at about 17:30, on the owner's word ("Wir
+wollen diese Session jetzt gleich schließen"), with chain 54 landed (the themes Cold and Warm; %s). In this order:
+
+1. **Check chain 54** if this line does not say it was checked: its run's jobs (a red job is ours, also after the release), the
+   owner's installation on the new version (namespace `quader`), quader-docs on it with Warm as its theme.
+2. **RENDER-RACE** (branch `render-race`, worktree `.claude/worktrees/render-race`): %s
+3. **Chain 55**, the branches built on 2026-12-20 night (below, "Built, on pushed branches"): ADV-SEARCH-2, PERFGATE, PUB-FOLD,
+   CONAN-1 and CONAN-2, VULN-Q. Their migrations 00320 and 00321 become 00321 and 00322 at landing (00320 is THEME-1's, on main);
+   check that a pub remote's defaults no longer answer 422 with PUB-7's preset and that no remote without a preset does; reconcile
+   the render id `new-pub-remote` (PUB-7) with `new-pub-local` (chain 51's mend).
+4. Then at low priority PUB-9, PUB-10, PUB-11, CONAN-3; the follow-ups ANALYSER-VER (record `grype+syft` as the analyser's
+   version), DOCS-GEN (the per-format tables generated from `formats.CapabilitiesOf`), `HELP_TOPICS` for every format, a developer
+   page for Hugging Face, and the other "Left:" lines of the notes below; SW-14 (pin the `apps/quader` digests in the owner's Flux
+   repository; delta is back since 2026-12-20).
+5. Item 9, the open `H-…` gaps, is next week and starts on the owner's word.
+
+Rules the owner set in this session (also in rules.md and builder-brief.md where they bind builders): every feature or fix updates
+`docs/` and `docs/manual` in the same change, cross-cutting format lists included, in short sentences; the lander is the manager —
+building and auditing go to builders, briefed, landed and reported; a decision about colours or looks goes to him as a private page of
+real renders of each option, never as values in a message; a `docs:` chain releases nothing (only `fix` and `feat` do), so a
+docs-only change reaches quader-docs with the next release. Asked of him and not yet answered: Renovate's group for Syft and Grype
+outside the Monday window (as the runtime base image has); deleting the remote branches whose work is on main (`docs-dev`,
+`docs-manual`, `syft-up`, `theme-1`, `theme-contrast`, `theme-fu`, `theme-sev`, `landing-chain54`, and `theme-warm`, the
+experiment THEME-1 replaced) and the 32 unused render uploads on the forms' comparison page; the points under "Open with the owner's
+word" below. The workstation: after a restart the integration stack needs `make integration-up` in the main checkout; another
+project's Playwright can remove 1.64.1's browsers (`cd web && npx playwright install chromium firefox webkit`); a landing worktree
+needs `make terraform` once for the `tfprovider` integration step.
+
+**Its first part.** The session that started on 2026-12-17 at 23:20 ("mach bitte bei docs/projektplan/open.md weiter, unter „Resume
 here“") ended on 2026-12-18 at about 15:50 with item 8 built whole: the RPM, apk, conda and Cargo plans and the features and fixes
 their packages left, chains 6 to 18, v0.338.0 to v0.347.1, which the owner's installation runs. The next topic is item 9, the open
 gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
