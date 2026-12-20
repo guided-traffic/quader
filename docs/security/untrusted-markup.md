@@ -10,7 +10,7 @@ or HTML text that Quader renders for a reader can make the reader's browser and 
 
 | Text | Writer | Surface |
 |---|---|---|
-| A package's README (npm, NuGet, an Ansible collection or role) | the publisher, or the author at a public registry through a remote | the README operation of the package screens; the Bastion's pages |
+| A package's README of every format whose view has one (`HasReadme`: npm, NuGet, Ansible Galaxy's collections and roles, Cargo, Composer, Conda, Go, Helm, Hugging Face's model cards, OCI, PyPI, Terraform) | the publisher, or the author at a public registry through a remote | the README operation of the package screens; the Bastion's pages |
 | An upstream's README of an npm or NuGet package | the author at the public registry | the upstream README operation |
 | A Chocolatey package's description, stored or upstream ([Q-NUGET-254](../spec/formats/nuget.md#q-nuget-254--a-chocolatey-packages-description-is-markdown-and-shows-as-its-readme)) | the package's maintainer, or its author at Chocolatey's community repository through a remote | the README operations as the package's README where it embeds none; its line (summary or first paragraph) is text |
 | A collection's README, `docs/` files, changelog, role READMEs | the publisher, or the author at the public Galaxy | the documentation operations and `docs-blob/` ([ansible-documentation.md](ansible-documentation.md)) |

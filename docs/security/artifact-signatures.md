@@ -494,9 +494,10 @@ runtime would have run that image was not tried; the repair does not depend on i
 
 ### H-1197 · A file read as a signature passes the gate as an attachment
 
-Component: `GateSignatureFile` (R-SIG-063). Subject: gated generic, npm and PyPI repositories. Live where a gate is on. A file named like a
-signature of the file beside it (`.asc`, `.sig`, `.sigstore.json`, `.jws.sig`, `.cose.sig`), npm's provenance bundle and a PyPI file's
-`.provenance` (one attestation of it read is enough) pass once the verifier read them as a signature of a file the repository holds: `valid`, or `no_key` (read whole, its key not known here), so that a client
+Component: `GateSignatureFile` (R-SIG-063), set by the `Gate` of generic, npm, PyPI, Maven, Helm, Terraform and RubyGems. Subject:
+gated repositories of those formats. Live where a gate is on. A file named like a signature of the file beside it (generic's `.asc`,
+`.sig`, `.sigstore.json`, `.jws.sig`, `.cose.sig`; Maven's `.asc`; Helm's `.prov`; a Terraform provider's `_SHA256SUMS.sig`), npm's
+provenance bundle, a PyPI file's `.provenance` and a gem's `.attestations.json` (one attestation of it read is enough) pass once the verifier read them as a signature of a file the repository holds: `valid`, or `no_key` (read whole, its key not known here), so that a client
 verifies with a key Quader does not hold. Neither the name nor the first bytes decide; until 2026-11-30 the detector's guess did, and any file
 of up to 256 KiB named `.cose.sig` passed (the security read before the beta). What remains is what a well-formed signature carries that its
 writer chooses without a key: an OpenPGP packet's notations, a bundle's fields, the 64 to 1,024 bytes of a raw `.sig` no known key verifies.

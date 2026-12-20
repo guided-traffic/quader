@@ -1,7 +1,7 @@
 # Hugging Face: uploads into local and virtual repositories, the Xet token and the upload grants
 
-Status: specified, built in part: [R-HF-020 to R-HF-039](../spec/formats/huggingface.md#r-hf-020--the-class-local-models-commits-branches-and-tags)
-(packages FC-11 to FC-20 of the formats completion plan). Built: the codecs of Xet's objects
+Status: built, [R-HF-020 to R-HF-039](../spec/formats/huggingface.md#r-hf-020--the-class-local-models-commits-branches-and-tags)
+(packages FC-11 to FC-20 of the formats completion plan): the codecs of Xet's objects
 ([R-HF-032](../spec/formats/huggingface.md#r-hf-032--the-codecs-of-xets-objects)), the class local's read path (FC-11), its upload API
 (FC-12): `create_repo`, `delete_repo`, preupload, the commit with its regular files and with LFS files the model stores, branches and tags;
 the LFS batch, its transfers into upload sessions under the upload grant and the commit of an uploaded LFS file (FC-13); the Xet

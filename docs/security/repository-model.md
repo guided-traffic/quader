@@ -172,8 +172,8 @@ The routing above is the same for everybody; the engine ([virtual.md](../develop
   `rev_seq` of the local members on every hit and lives in the replica's memory only.
 - **A caller who may not fill a mirror is offered only what it can download.** The engine marks the part `Restricted`, and the format's merge
   lists of it only what the member has cached. Check 5 of the conformance kit holds every format with a virtual adapter to it
-  ([Q-EP-97](../spec/endpoints.md#q-ep-97--the-conformance-kit-holds-every-formats-merge-to-restricted)): npm, NuGet
-  and Ansible by their merges, OCI by the tags whose manifest the member stored ([oci-virtual.md](oci-virtual.md)), Debian, whose index is
+  ([Q-EP-97](../spec/endpoints.md#q-ep-97--the-conformance-kit-holds-every-formats-merge-to-restricted)): a format whose virtual
+  class merges its members' documents by its merge (the case is derived from every case of its `Merge` fixture), OCI by the tags whose manifest the member stored ([oci-virtual.md](oci-virtual.md)), Debian, whose index is
   one signed document for every caller, by a cached-only index the build writes where such a caller can exist ([deb-virtual.md](deb-virtual.md)).
   RPM, whose merged metadata are one signed document for every caller, serves such a caller a cut of them, signed at the request, that
   lists a remote member's package only where the member caches it
