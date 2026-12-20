@@ -238,23 +238,18 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
 - **Four builders again, and the open features get finished** (the owner, 2026-12-20 at about 17:00: "Außerdem sind nun wieder alle 4
   Builder freigegeben und es sollen die offenen Features fertig gebaut werden."): the pause of that morning is over. The open features are
   pub (PUB-9 to PUB-11) and Conan (CONAN-3 to CONAN-11), with the follow-ups of step 4 above between them.
-- **In work (builders), 2026-12-20, 23:10:** chain 57 (`9788cc25b`, pushed 22:48: PUB-11, CONAN-5, CONAN-6, DOCS-GEN, the upload
-  fix, the Renovate group of Syft and Grype on any day, the manual's name-pattern table split for 390 px) in CI. Builders: UI-SMALL
-  (`ui-small`: part A the **Upload** button for apk and Conda; part B renders only of the project switcher with and without its
-  visibility icon, nothing committed of it; part C the owner's "Es fehlt Platz zwischen 'Externer Benutzer' und 'Mit dem
-  Identitätsanbieter verknüpfen'. Bitte nochmal überprüfen": the gap after a checkbox in every form, fixed where the rhythm is defined;
-  Q-UI-2450–2454, H-4470–4474, Q-ARCH-1425, ADR-840, 841); README-1 (`readme`, started at once on the owner's word as a fifth builder:
-  a short feature list that links the catalogue and the manual, the formats in work and planned next marked, a banner for the Bastion
-  section on renders); CONAN-9 (`conan-9`, view data, dependencies, exposure); OLL-FACTS (`oll-facts`). Built, waiting for chain 58:
-  CONAN-7 (`c966adab0`), CONAN-8 (`e755ae4ff` on `dae75f6a8`: virtual Conan repositories, Q-CONAN-67, 68; Conan 2.35.0 run through a
-  virtual over a local and a remote; left: a deploy-only user's first upload of a name a remote member serves needs CONAN-7's
-  `ShadowProber`, one subtest after both land; the files tab names files by hash paths, R-UI-283, for CONAN-10; test-cost §89 collides
-  with CONAN-7's). CONAN-8's slot is not refilled: README-1 ran as the fifth. Planners: CRAN, editor extensions and Hex landed in the plan
-  (below); the editor extensions planner adds local and virtual (VSX-11 onwards). Research done: nuget.org has been under the combined Marketplace and NuGet.org terms since January 2025, not since
-  December 2026; the December change binds nothing Quader does; one sentence of §3 (Microsoft's own Offerings only in Microsoft's products)
-  is open, H-4475 in [nuget.md](../spec/formats/nuget.md#h-4475--nugetorgs-terms-name-microsofts-own-offerings-for-microsofts-products-only);
-  whether to ask support@nuget.org is the owner's call, asked after the open questions of editor extensions.
-  Next in the queue: CONAN-10, CONAN-11, SW-14.
+- **In work, 2026-12-20, 23:55:** chain 57 (`9788cc25b`, v0.374.0) in CI's legs. README-1 landed (`ff50493763`: ten short feature
+  lines that link the manual and the catalogue, the formats in work and planned next marked, the Bastion's banner with "BY QUADER" under
+  its name, the owner's choice on the renders). Chain 58 in the lander's gate (`landing-chain58` in worktree `landing58b`): CONAN-7 and
+  CONAN-8 without OLL-FACTS, so CONAN-11 can start on main; the two builders' render repositories both named `conanRepos`, CONAN-7's now
+  `conanCenterRepos`. Left by CONAN-8 for after this chain: one subtest of a deploy-only user's first upload of a name a remote member
+  serves (`403 shadows_remote_package`), the files tab's hash paths (R-UI-283, CONAN-10). Builders: UI-SMALL (`ui-small`: part A the
+  **Upload** button for apk and Conda; part B renders only of the project switcher with and without its visibility icon, nothing committed
+  of it; part C the owner's "Es fehlt Platz zwischen 'Externer Benutzer' und 'Mit dem Identitätsanbieter verknüpfen'. Bitte nochmal
+  überprüfen": the gap after a checkbox in every form; Q-UI-2450–2454, H-4470–4474, Q-ARCH-1425, ADR-840, 841); CONAN-9 (`conan-9`);
+  OLL-FACTS (`oll-facts`, its page to the owner before it lands, then chain 59). Planner: editor extensions adds local and virtual
+  (VSX-11 onwards) and the owner's "Option A" for Q-VSX-19. Next in the queue: CONAN-11 once chain 58 is on main, CONAN-10 after CONAN-9,
+  SW-14.
 - **Editor extensions planned** ([vsx-plan.md](plans/vsx-plan.md), [vsx.md](../spec/formats/vsx.md); R-VSX-001–026, Q-VSX-1–24,
   H-4430–4445; VSX-1 to VSX-10, 25 builder-days, longest chain about 15 days): a remote of Open VSX only; an unmodified VS Code cannot be
   pointed at Quader by its user (its CLI ignores the gallery setting, run; its desktop app takes another gallery only for a signed-in
