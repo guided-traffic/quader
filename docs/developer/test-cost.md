@@ -3307,3 +3307,21 @@ marked [I].
 
 No render and no e2e leg is added. With 25 formats the cost stays the format's own. The proof with the real client (Conan 2.35.0: `conan
 remove` of a package revision, a recipe revision and a version, then `conan list` and `conan install`) was run once and is not a test.
+
+## 83. What the generated pages of the formats and the kit's placeholder duty add (DOCS-GEN, 2026-12-20)
+
+What each format can do as two generated pages, every guide's documentation link, and the sentence of a member that is not in use as a
+duty of the kit (architecture.md Q-ARCH-1405, api-and-ui.md Q-UI-2430, repositories-and-proxy.md R-REPO-072). Measured on the development
+machine (`darwin/arm64`, beside other sessions' runs and a render pass) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Generator, `go run ./internal/tools/refdocs` | now also links the registered formats and writes `format-capabilities.md` and `reference/formats.md` | 0.65 s warm [V] | the formats' declarations | the job `generate`: the package `formats/all`, which the generators of the Bastion's formats and the settings' texts in the same job compile anyway: under a second [I] |
+| Unit, `internal/tools/refdocs` | `TestR_ARCH_008_EveryCapabilityIsShownOrLeftOutByName`, `TestR_UI_050_TheFormatsPages` | 0.13 s and 0.21 s [V] | the registered formats; the manual's sources in memory | the job `unit tests`: nothing measurable [I] |
+| Unit, `internal/formats/all` | `TestR_UI_050_EveryFormatsGuideOpensItsPage` | under 10 ms [V] | one source file | nothing measurable [I] |
+| Kit, check 7 | the placeholder's 404 of every format with the class virtual (20 formats); the defect `HidesPlaceholder` | one `WriteError` per format, microseconds [I]; the defect's case 0.15 s [V] | one error | nothing measurable [I] |
+| Removed | the six formats' own tests of the sentence (npm, NuGet, OCI's engine case, Debian, Ansible Galaxy, generic) | milliseconds each [I] | — | — |
+| Web unit | the conda sentence in `grade-words.spec.ts` | one assertion [V] | a string | nothing measurable [I] |
+
+No integration case, no e2e leg and no render screen is added. With 25 formats the cost stays the same: a format is a row of the pages, a
+line of `HELP_TOPICS` and one `WriteError` in its own kit test.

@@ -256,8 +256,8 @@ export class PackageDetailView {
     () => new Map<string, VulnerabilityGrade>((valueOf(this.report)?.versions ?? []).map((v) => [v.version, v.grade])),
   );
   /**
-   * The column Vulnerabilities is there unless every version is of a format that is not scanned (Debian, Ansible Galaxy, generic files,
-   * Q-UI-377), which the page says once. A version that is not checked for any other cause says why in its cell (R-VULN-039, Q-UI-1121):
+   * The column Vulnerabilities is there unless every version is of a format that is not scanned (an Ansible collection, a generic file:
+   * the formats without the vulnerability adapter, Q-UI-377), which the page says once. A version that is not checked for any other cause says why in its cell (R-VULN-039, Q-UI-1121):
    * an image that waits for its scan, a repository whose scanning is off, an internal name.
    */
   private readonly malwareMarks = inject(MalwareSignaturesStore);

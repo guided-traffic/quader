@@ -66,7 +66,8 @@ export interface ContentShape {
  * collection has no public advisory source that lists it by version (Q-ANS-15, H-841); a file has no package identity an advisory could
  * name; a Terraform module has no advisory source that names it (formats/terraform.md Q-TF-17); nor has a Hugging Face model
  * (formats/huggingface.md, no vulnerability matching in L1), nor an Ollama model, which never goes to the image scanner (formats/ollama.md
- * R-OLL-017); nor a Helm chart, whose vulnerabilities are its images' (formats/helm.md R-HELM-022). A Debian package is matched against
+ * R-OLL-017); nor a Helm chart, whose vulnerabilities are its images' (formats/helm.md R-HELM-022); nor a conda package, which OSV has no ecosystem of
+ * (formats/conda.md Q-CONDA-19), nor a Conan package (Q-CONAN-32). A Debian package is matched against
  * Debian's advisories by its source package and release (Q-DEB-26, Q-DEB-149). An RPM package is matched only in a remote of Rocky Linux
  * or AlmaLinux (formats/rpm.md R-RPM-027, H-4003); an apk package everywhere but in a remote of OpenWrt (formats/alpine.md R-APK-023).
  */
@@ -92,20 +93,20 @@ export function notScannedText(format: string | null | undefined): string {
     case 'clamav':
     case 'pypi':
     case 'go':
-      // A Go module is matched against OSV's ecosystem Go once the format declares it (formats/go.md R-GO-020): until then the sentence below.
+      // A Go module is matched against OSV's ecosystem Go (formats/go.md R-GO-020): the sentence below stands only where the installation
+      // does not import it.
       break;
     case 'maven':
-      // A Maven version is matched against OSV's ecosystem Maven once the format declares it (formats/maven.md R-MVN-023): until then
-      // the sentence below.
+      // A Maven version is matched against OSV's ecosystem Maven (formats/maven.md R-MVN-023): the sentence below stands only where the
+      // installation does not import it.
       break;
     case 'apk':
       // An apk version is matched against Alpine's advisories (formats/alpine.md R-APK-023); a remote of OpenWrt is not, and says why
       // (H-4022).
       return $localize`:@@repo.content.no-scanning.apk:Remotes of OpenWrt are not checked for vulnerabilities: no public advisory source lists OpenWrt's packages.`;
     case 'conda':
-      // A Conda version is matched against advisories once the format declares it (formats/conda.md R-CONDA-023): until then the
-      // sentence below.
-      break;
+      // OSV has no ecosystem of conda, and a conda build of a Python distribution is not its PyPI release (formats/conda.md Q-CONDA-19).
+      return $localize`:@@repo.content.no-scanning.conda:Conda packages are not checked for vulnerabilities: no public advisory source lists them, and a PyPI advisory does not describe a conda build.`;
     case 'rpm':
       // An RPM version is matched in a remote of Rocky Linux or AlmaLinux (formats/rpm.md R-RPM-027); every other repository of the
       // format is not, and says why.
@@ -115,8 +116,8 @@ export function notScannedText(format: string | null | undefined): string {
       // installation does not import it.
       break;
     case 'composer':
-      // A Composer version is matched against OSV's Packagist once the format declares it (formats/composer.md R-COMPOSER-026, package
-      // COMPOSER-6): until then the sentence below.
+      // A Composer version is matched against OSV's Packagist (formats/composer.md R-COMPOSER-026): the sentence below stands only where
+      // the installation does not import it.
       break;
     case 'pub':
       // A pub version is matched against OSV's Pub (formats/pub.md R-PUB-021): the sentence below stands only where the installation does
