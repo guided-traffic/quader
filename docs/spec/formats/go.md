@@ -375,8 +375,9 @@ check 31, integration `TestR_GO_009_ACopiedVersionKeepsItsHashesAndTheTargetRela
   too, and its delete takes both; `…/lib/@v/` is the one module's.
 - **Go's own marks** (Q-GO-21): a module author retracts versions with `retract` in a later version's `go.mod` and deprecates a module
   with a `// Deprecated:` comment; the go command reads both from the newest version's `.mod`. Quader serves them as stored and shows them:
-  a retracted version carries the mark and the rationale, a deprecated module the banner with the comment, both read from the newest
-  version the repository holds (H-3389). Quader has no deprecation or yank of its own for Go: a client would never see it.
+  a retracted version carries the mark **Retracted** and the rationale
+  ([Q-UI-2455](../api-and-ui.md#q-ui-2455--a-go-modules-retracted-version-is-retracted)), a deprecated module the banner with the comment,
+  both read from the newest version the repository holds (H-3389). Quader has no deprecation or yank of its own for Go: a client would never see it.
 - **How they reach the API** (Q-GO-29). The newest version is chosen as `@latest` is (Q-GO-6: the highest release, else the highest
   pre-release, else the highest pseudo-version) among the versions the caller may read. Its `Deprecated:` text is the deprecation of the
   whole module (`deprecation` with `scope: package` and the text as `message`, at most 1,024 characters, R-API-085) on every version; a

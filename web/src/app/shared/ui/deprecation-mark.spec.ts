@@ -1,5 +1,8 @@
+import german from '../../../locale/messages.de.xlf' with { loader: 'text' };
+import { clearTranslations, loadTranslations } from '@angular/localize';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { onTestFinished } from 'vitest';
 import { DeprecationLike, DeprecationMark, UpstreamGoneLike, YankLike, deprecatedWord, yankedWord } from './deprecation-mark';
 
 @Component({
@@ -61,7 +64,17 @@ describe('The mark of a deprecated or unlisted version (R-API-085)', () => {
     const retracted = root.querySelector('[data-testid="yanked-mark"]')!;
     expect(retracted.textContent).toContain('Retracted');
     expect(retracted.getAttribute('title')).toContain('lock file');
-    expect(['pypi', 'cargo', 'go', 'pub', '', null].map(yankedWord)).toEqual(['Yanked', 'Yanked', 'Yanked', 'Retracted', 'Yanked', 'Yanked']);
+    expect(['pypi', 'cargo', 'go', 'pub', '', null].map(yankedWord)).toEqual(['Yanked', 'Yanked', 'Retracted', 'Retracted', 'Yanked', 'Yanked']);
+  });
+
+  it("R-GO-009 a Go module's retracted version is Retracted, the go command's word, in German Zurückgezogen", () => {
+    const go = render(null, false, { reason: 'Published by mistake.' }, null, 'go').querySelector('[data-testid="yanked-mark"]')!;
+    expect(go.textContent).toContain('Retracted');
+    expect(go.textContent).not.toContain('Yanked');
+    expect(go.getAttribute('title')).toBe('Published by mistake.');
+    loadTranslations({ 'mark.retracted': /<unit id="mark\.retracted">[\s\S]*?<target>([^<]*)<\/target>/.exec(german)![1]! });
+    onTestFinished(() => clearTranslations());
+    expect(yankedWord('go')).toBe('Zurückgezogen');
   });
 
   it('R-API-085 a list that knows only that there is one marks it without a title; nothing for none', () => {

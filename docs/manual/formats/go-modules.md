@@ -47,7 +47,7 @@ reads the module and the version from the zip's folder and runs every check of a
 | **Files** | the zip and its `go.mod` |
 
 A module's page names its other major versions the project holds (`…/v2`, `…/v3`). A version a later `go.mod` retracts carries
-**Yanked** and the rationale, with a link to the version that retracts it; a module whose newest `go.mod` deprecates it carries
+**Retracted** and the rationale, with a link to the version that retracts it; a module whose newest `go.mod` deprecates it carries
 **Deprecated** and the comment. Both come from the module's own `go.mod`: Quader has no retraction or deprecation of its own for Go.
 
 | Checksum database | Means |

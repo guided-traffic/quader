@@ -440,11 +440,11 @@
       <p class="banner-warning" role="note" data-testid="yank-banner">
         <span class="material-icons inline warn" aria-hidden="true">remove_circle_outline</span>
         <span class="deprecation-text"
-          >@if (pub()) {
-            <!-- pub's word for a yank (formats/pub.md R-PUB-012, Q-UI-2424). -->
+          >@if (pub() || format() === 'go') {
+            <!-- pub's and Go's word for a yank (Q-UI-2424, Q-UI-2455); a Go retraction's sentence below starts with it. -->
             @if (yankedUpstream()) {
               <strong i18n="@@pkg.retracted-upstream">Retracted upstream.</strong>&ngsp;
-            } @else {
+            } @else if (!goModule()?.retractedBy) {
               <strong i18n="@@pkg.retracted">Retracted.</strong>&ngsp;
             }
           } @else if (yankedUpstream()) {

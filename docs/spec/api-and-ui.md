@@ -2980,7 +2980,8 @@ because a retraction lives in `go.mod` alone ([formats/go.md](formats/go.md) Q-G
   ([Q-UI-2148](#q-ui-2148--a-remotes-yank-is-said-to-be-its-upstreams-by-the-arrival-of-the-version)); for a format with `yanks` and a reader who may deploy, the
   menu of the version's head offers **Yank version** with a small dialog for the reason, and on a yanked version **Change reason** and
   **Undo yank** (without a dialog), below the deprecation's acts. pub's word is **Retracted** in the mark, the banner, the menu and the
-  dialog ([Q-UI-2424](#q-ui-2424--a-mark-and-its-act-say-the-word-of-the-formats-own-client)). On a pub version that a virtual repository
+  dialog ([Q-UI-2424](#q-ui-2424--a-mark-and-its-act-say-the-word-of-the-formats-own-client)), and Go's in the mark and the banner
+  ([Q-UI-2455](#q-ui-2455--a-go-modules-retracted-version-is-retracted)). On a pub version that a virtual repository
   shows and the reader may not retract, one sentence names the repository it is changed in
   ([Q-UI-2425](#q-ui-2425--a-version-of-a-virtual-repository-says-where-it-is-retracted)).
 
@@ -45665,7 +45666,7 @@ named the state on their own.
 | (b) Yanked and Deprecated everywhere | Two words for all formats | A Dart developer looks for "retract" and finds nothing |
 | (c) "Withdrawn" for every yank | One neutral word | The word of no client |
 
-**Choice:** (a). A Go module's retraction stays **Yanked** ([Q-UI-2016](#q-ui-2016--a-yanked-version-is-a-state-of-its-own-marked-yanked-with-its-reason-and-set-in-the-versions-menu)), which this decision does not change.
+**Choice:** (a). A Go module's retraction stays **Yanked** ([Q-UI-2016](#q-ui-2016--a-yanked-version-is-a-state-of-its-own-marked-yanked-with-its-reason-and-set-in-the-versions-menu)), which this decision does not change; [Q-UI-2455](#q-ui-2455--a-go-modules-retracted-version-is-retracted) changed it.
 
 ### Q-UI-2425 · A version of a virtual repository says where it is retracted
 
@@ -45791,6 +45792,24 @@ margin of their own; the others had none to miss.
 the earlier one's last pixel; two check boxes of one group are left out. In `make ui-states` it found New user and no other dialog.
 **Applied in the spec:** none; the developer pages [ui-style-guide.md](../developer/ui-style-guide.md#forms) and
 [web-ui.md](../developer/web-ui.md).
+
+### Q-UI-2455 · A Go module's retracted version is Retracted
+
+Status: **Decided by the development agent on 2026-12-20** (package FOLLOW-1) — selected from the options below; it stands until the
+owner objects. Built: `yankedWord` of [deprecation-mark.ts](../../web/src/app/shared/ui/deprecation-mark.ts), the yank's banner of
+[package-version-view.html](../../web/src/app/views/packages/package-version-view.html). Tests: the `R-GO-009` cases of
+`deprecation-mark.spec.ts` and `go-retraction.spec.ts` (web unit, about 0.3 s).
+
+Context: Q-UI-2424 gave pub the word of its client and left a Go module's retraction **Yanked**. The go command, `go.mod`'s `retract`
+directive and pkg.go.dev say "retracted", never "yanked"; the page said "Yanked. Retracted in the go.mod of v1.4.0".
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Go's word is Retracted in every mark and the banner; a banner that names the retracting version leads with "Retracted in the go.mod of …" alone (chosen)** | The word the go command prints, once on the page | A second format with its own word for a yank |
+| (b) **Yanked** as before | No change | Two words for one state on one banner |
+
+**Choice:** (a). Go has no yank of its own in Quader, so no act and no dialog carries the word. **Applied in the spec:** R-API-085;
+[formats/go.md](formats/go.md) R-GO-009.
 
 ### Q-UI-2460 · A failed download's stages and a connection test's share one display
 

@@ -91,7 +91,7 @@ repository, the reason and its tab **Upstream**.
 
 A deprecated version still installs; every list marks it **Deprecated** (Composer: **Abandoned**, pub: **Discontinued**), its tooltip the publisher's
 message. A NuGet version can also be **Unlisted**: hidden from search, installed when asked for exactly. A version of a format that
-yanks is **Yanked** (pub: **Retracted**): still found and downloaded, installed only when asked for exactly; the mark and the version's banner show the reason.
+yanks is **Yanked** (pub and Go: **Retracted**): still found and downloaded, installed only when asked for exactly; the mark and the version's banner show the reason.
 
 **Who:** the deploy permission on the package, and its ownership where it has owners
 
