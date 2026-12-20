@@ -16,9 +16,9 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/formattest/crafted"
 )
 
-// conformance is the fixture of the kit over the classes local and remote (R-CONAN-001, R-CONAN-002; the remote's in
-// remote_conformance_test.go): recipes and binaries go through the upload into the in-memory twin of the data port, are read back, removed,
-// restored and copied. The checks of the virtual class are skipped until its package joins.
+// conformance is the fixture of the kit over the classes local, remote and virtual (R-CONAN-001, R-CONAN-002; the remote's in
+// remote_conformance_test.go, the virtual's merges in virtual_test.go): recipes and binaries go through the upload into the in-memory twin
+// of the data port, are read back, removed, restored and copied.
 func conformance() formattest.Fixture {
 	recipe := conantest.Recipe("acme-core/1.0.0", "one")
 	newer := conantest.Recipe("acme-core/1.0.0", "two")
@@ -161,12 +161,12 @@ func conformance() formattest.Fixture {
 			},
 		},
 		Skip: map[formattest.Check]string{
-			formattest.CheckMerge: "no virtual class: it joins with R-CONAN-022 (package CONAN-8)",
 			formattest.CheckWiki:  "no wiki content: a recipe holds no README (formats/conan.md R-CONAN-001)",
 			formattest.CheckSetup: "no clients yet: the setup snippets and the guide of Conan are R-CONAN-027's (package CONAN-10)",
 		},
 	}
 	remoteConformance(&fx)
+	fx.Merge = mergeFixture()
 	return fx
 }
 

@@ -1,6 +1,6 @@
 // Package conan is the format of Conan 2 recipe and binary repositories (formats/conan.md R-CONAN-001 to R-CONAN-030): a repository is a
 // Conan remote that speaks the server API v2 with revisions. This package holds the class local, its uploads, reads, removals and copies,
-// and the class remote; the class virtual is package CONAN-8's.
+// the class remote and the class virtual.
 //
 //	conan remote login ─▶ GET  <repo>v1/ping                            ─▶ X-Conan-Server-Capabilities: revisions (R-CONAN-007)
 //	                      GET  <repo>v2/users/authenticate              ─▶ the token it was sent as a password (R-CONAN-008)
@@ -17,7 +17,8 @@
 // (upload.go), the completion of a revision (complete.go), the commit hook (hooks.go), the JSON answers (answers.go), the recipe search
 // (search.go), what a caller may read of them (filter.go), the downloads (download.go) and the data port (store.go) that
 // internal/formatdata/conan implements. The class remote is remote.go's, with its documents (documents.go), its checked files (fill.go),
-// its search (query.go), the lookup of its upstream (catalogue.go) and what its cache loses (remove.go).
+// its search (query.go), the lookup of its upstream (catalogue.go) and what its cache loses (remove.go). The class virtual is virtual.go's,
+// the merge of its members' answers, with its reads (virtual_read.go).
 package conan
 
 import (
@@ -65,9 +66,8 @@ func New() *Format {
 	return f
 }
 
-// Descriptor returns the catalog entry of R-CONAN-001 for the classes local and remote (remoteFacts). The class virtual joins with its
-// adapter (package CONAN-8): until then no virtual repository of the format can be created. The read routes name no class, so they serve
-// every class the descriptor lists.
+// Descriptor returns the catalog entry of R-CONAN-001 for the classes local, remote (remoteFacts) and virtual (virtualFacts). The read
+// routes name no class, so they serve every class the descriptor lists.
 func (f *Format) Descriptor() formats.Descriptor {
 	d := formats.Descriptor{
 		Facts: catalog.Facts{
@@ -93,6 +93,7 @@ func (f *Format) Descriptor() formats.Descriptor {
 		DataPort:     reflect.TypeFor[Store](),
 	}
 	remoteFacts(&d)
+	virtualFacts(&d)
 	return d
 }
 

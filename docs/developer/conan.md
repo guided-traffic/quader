@@ -1,8 +1,9 @@
 # The Conan format
 
-Status: the classes `local` and `remote` are built (packages CONAN-1 to CONAN-7 of [conan-plan.md](../projektplan/plans/conan-plan.md)):
-the uploads, the reads, the deletes with the trash can, copy and move; another Conan remote's answers and files, the copy out of it, its
-connection test, its catalogue and its mirror. The virtual, the view data, the screens and the e2e set come with CONAN-8 to CONAN-11. The requirements are in [spec/formats/conan.md](../spec/formats/conan.md).
+Status: the classes `local`, `remote` and `virtual` are built (packages CONAN-1 to CONAN-8 of
+[conan-plan.md](../projektplan/plans/conan-plan.md)): the uploads, the reads, the deletes with the trash can, copy and move; another Conan
+remote's answers and files, the copy out of it, its connection test, its catalogue and its mirror; the merge of both behind one URL. The
+view data, the screens and the e2e set come with CONAN-9 to CONAN-11. The requirements are in [spec/formats/conan.md](../spec/formats/conan.md).
 
 Three facts to have in your head first:
 
@@ -124,6 +125,43 @@ integration tier's):
 | `MirrorPlan` of `zlib` with one version kept, then its files | 3, then 4 | `zlib/1.4`: manifest, `conan_export.tgz`, `conan_sources.tgz`, `conanfile.py`, 4,856 bytes |
 | a name ConanCenter lacks, `q=<name>/*` | 1 | `200` with `{"results":[]}`: the shadowing check reads the body (Q-CONAN-62) |
 
+## The virtual path
+
+```mermaid
+flowchart TB
+  j["latest, revisions, files, binary search<br/>of a reference"] --> mv["virtual_read.go mergedAnswer"] --> md["the engine's Metadata, Merge<br/>one part per member, cached by rev_seq"]
+  md --> lp["virtual.go LocalDocument<br/>heldAnswer of a local member"]
+  md --> rp["remotePart<br/>the upstream's answer joined with what is held;<br/>a restricted caller: what is held alone"]
+  lp --> mg["Merge<br/>union per ID by rank, or the first part"]
+  rp --> mg --> rn["answers.go render…"]
+  f["GET …/files/&lt;file&gt;"] --> vf["virtualFile<br/>the engine's Artifact: local item,<br/>remote's stored file, a fetch"]
+  q["v2/conans/search?q="] --> vs["virtualSearch<br/>each member as a member request,<br/>KeepsAway per name"]
+  w["PUT, DELETE"] --> wt["writeTarget<br/>the deploy target, else 405"] --> up["upload.go, delete.go<br/>as on the local"]
+```
+
+| Question | Answer |
+|---|---|
+| Why is `latest` merged, not `FirstMatch`? | A remote member's part is the upstream's answer, which the merge joins with the revisions the remote holds and cuts to them for a caller who may not fill it; `FirstMatch` would pass the upstream's bytes (Q-CONAN-67). The first part answers |
+| Which answers are a union? | A recipe's `revisions` and the binary search of a recipe revision; each entry from the member that ranks first: local, a remote's held revision, a remote's listed one. Every other answer is the first part's |
+| What does the merge's cache key on? | The local members' `rev_seq` (`RevSeqs`): an upload to a local member drops the virtual's merged answers of the name |
+| A file below `metadata/`? | `FirstMatch`: the first member that has the file (Q-CONAN-68) |
+| A remote member whose upstream deleted the reference? | `goneUpstream` reads the member's `EntryState`: what it holds alone, its stored answer only where it holds nothing, as `handleDocument` answers on the remote (Q-CONAN-51) |
+| A remote member's search? | Asked as the member's own request (`searchUpstream`), not asked for one name a claim keeps away; one that cannot be asked leaves the answer partial |
+
+### The client through a virtual repository
+
+Run once on 2026-12-20 with Conan 2.35.0 on a developer machine against a virtual over a local repository (the deploy target) and a remote
+whose upstream was a public local repository of the same installation, the remote ConanCenter removed; `tiny/1.0.0` uploaded to the
+upstream, `acme-hello/1.0.0` through the virtual, both made by `conan new header_lib`:
+
+| Step | Result |
+|---|---|
+| `conan upload "acme-hello/1.0.0" -r quader -c` | the recipe and its binary in the local member; the shadowing check let the administrator's token through |
+| the client cache emptied, `conan install --requires=tiny/1.0.0 --requires=acme-hello/1.0.0 -r quader` | both recipes and binaries downloaded, `tiny` through the remote member |
+| `conan list "*"`, `conan search "*"`, `conan list "<ref>#*:*"` | both references; each revision with its time and its binary |
+| `conan remove "acme-hello/1.0.0" -r quader -c` | removed from the local member; `conan list` names `tiny` alone |
+| `conan remove "tiny/1.0.0" -r quader -c` | `Recipe not found`: the deploy target does not hold it, and the remote member and its upstream still list it |
+
 ## Removing, restoring, copying
 
 ```mermaid
@@ -173,6 +211,8 @@ flowchart TB
 | [catalogue.go](../../internal/formats/conan/catalogue.go), [catalogue_read.go](../../internal/formats/conan/catalogue_read.go), [presets.go](../../internal/formats/conan/presets.go) | The search, the lookup by exact name and the probe of a version; the lookup's reading of a copied text (Q-CONAN-59, Q-CONAN-60); the preset ConanCenter (R-CONAN-020) |
 | [probe_hint.go](../../internal/formats/conan/probe_hint.go) | The connection test's hint and fact from the ping's header (Q-CONAN-24) |
 | [mirror.go](../../internal/formats/conan/mirror.go), [shadow.go](../../internal/formats/conan/shadow.go) | The mirror's names and plan, the recipe files of a revision (Q-CONAN-61); the shadowing check's reading of the search (Q-CONAN-62) |
+| [virtual.go](../../internal/formats/conan/virtual.go) | The virtual adapter: `virtualFacts`, a member's part (`LocalDocument`, `remotePart`), the merge, `writeTarget` (R-CONAN-021, R-CONAN-022) |
+| [virtual_read.go](../../internal/formats/conan/virtual_read.go) | The reads of a virtual: the merged answers, a file through the engine's walk, the recipe search over the members |
 | [remove.go](../../internal/formats/conan/remove.go) | `onRemoteRemoved`, what `OnItemsRemoved` does for a remote: the file goes alone, the version with its last one; a later request fetches it again |
 | [errors.go](../../internal/formats/conan/errors.go) | Every refusal as one line `<code>: <sentence>`; the format's own with `400`, the one status whose body Conan prints without a second request (R-CONAN-010) |
 | [view.go](../../internal/formats/conan/view.go) | The order of versions and the stored versions; the facts are CONAN-9's |
@@ -217,6 +257,8 @@ The migration [00323_conan.sql](../../internal/meta/postgres/migrations/00323_co
 | Unit, the remote | [remote_test.go](../../internal/formats/conan/remote_test.go): ConanCenter's shapes rendered anew, what is refused and what is held, the checks of a file, the search; [probe_test.go](../../internal/formats/conan/probe_test.go) | `conantest` |
 | Unit, the catalogue | [probe_hint_test.go](../../internal/formats/conan/probe_hint_test.go), [catalogue_test.go](../../internal/formats/conan/catalogue_test.go), [catalogue_read_test.go](../../internal/formats/conan/catalogue_read_test.go): the hint, the search's names, the shadowing probe, the lookup's texts | ConanCenter's ping header and answers of a few hundred bytes |
 | Integration | [test/integration/conanlocal](../../test/integration/conanlocal/local_test.go): the requests as `conan` sends them against the stack, the uploads, in [reads_test.go](../../test/integration/conanlocal/reads_test.go) the reads, in [delete_test.go](../../test/integration/conanlocal/delete_test.go) the removals, the trash can and the copies | recipes and binaries under 1 KB |
+| Unit, the virtual | [virtual_test.go](../../internal/formats/conan/virtual_test.go): each merge over fakes, a member left out, a restricted member, a held revision, the answers, the probe's routes, a write without a deploy target; the kit's check of the merge over `mergeFixture` | `conantest` |
 | Integration | [test/integration/conanremote](../../test/integration/conanremote/remote_test.go): a remote over the counting stub [test/conanstub](../../test/conanstub/stub.go): what is asked once, refused, held, copied and purged; in [catalogue_test.go](../../test/integration/conanremote/catalogue_test.go) a mirror pass and the shadowing check | recipes of one file, two binaries |
+| Integration | [test/integration/conanvirtual](../../test/integration/conanvirtual/virtual_test.go): a virtual over a local and a remote of the stub: the merge, a claimed name never asked, the search, an upload and a delete at the deploy target, a virtual without one | recipes of one file, one binary |
 
-Run the areas with `make integration-run ARGS="./test/integration/conanlocal/ ./test/integration/conanremote/"`. The format has no e2e leg yet (R-CONAN-030, CONAN-11).
+Run the areas with `make integration-run ARGS="./test/integration/conanlocal/ ./test/integration/conanremote/ ./test/integration/conanvirtual/"`. The format has no e2e leg yet (R-CONAN-030, CONAN-11).

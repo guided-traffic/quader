@@ -3342,3 +3342,20 @@ development machine (`darwin/arm64`, beside other sessions' runs) [V] unless mar
 
 No e2e leg is added. The run against ConanCenter (the ping, the search, a lookup, a mirror plan of `zlib`'s newest version: 11 requests,
 16 KB) is a measurement written down in formats/conan.md's decisions, not a test.
+
+## 89. What the virtual Conan repository adds (CONAN-8, 2026-12-20)
+
+The class `virtual`: the merged answers, the search over the members, the writes at the deploy target (formats/conan.md R-CONAN-021,
+R-CONAN-022, R-CONAN-024). Measured on the development machine (`darwin/arm64`, beside other sessions' runs and a render pass) [V] unless
+marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit and kit, `internal/formats/conan` | `TestR_CONAN_021_TheMergesOfAVirtualRepository`, `TestR_CONAN_021_TheAnswersOfAVirtualRepository`, `TestR_CONAN_022_AWriteWithoutADeployTargetIs405`, `TestR_REPO_065_WhatAProbeOfConanIsThroughAVirtualRepository`; the kit's check 5 (merge) now runs for Conan | each under 0.01 s, the kit 0.28 s, the package 0.63 s [V] | parts and answers below a kilobyte | the job `unit tests`: nothing measurable [I] |
+| Unit, `test/conanstub` | its search reads the pattern as the format does, so `q=*` matches every reference | 0.2 s, as before [V] | one recipe under 1 KB | nothing [I] |
+| Integration, area `conanvirtual` | `TestR_CONAN_021_To_R_CONAN_024_AVirtualRepositoryServesConan`, seven subtests over one stack, one replica, a local member, a remote member and the counting stub | the test 4.9 s, its package 6.2 s [V] | four recipes and one binary of the stub, three uploaded, each under 1 KB, about 40 requests | the shard holding `conanvirtual`: about 6 s [I] |
+| Render | `new-conan-virtual`, `repository-conan-virtual`, `package-version-conan-local`, `package-version-conan-cached`, `setup-conan-virtual`, in English and German, in Conan's budget; the seed's four Conan repositories and two recipes (`web/e2e/renders/conan.ts`) | 5 screens, 84 pictures a language (6 to 24 each), no finding [V] | two recipes and two binaries under 1 KB | a push that changes Conan's own code and the nightly: about 32 s a language at 0.378 s a picture [I] |
+
+No e2e leg is added. With 25 formats the cost stays the format's own: every case is in the format's package, area or screen. The run of
+Conan 2.35.0 through a virtual repository is a measurement, written down in [conan.md](conan.md#the-client-through-a-virtual-repository),
+not a test.

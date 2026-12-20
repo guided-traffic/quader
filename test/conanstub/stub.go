@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/formats/conan/conantest"
+	conanrefs "github.com/guided-traffic/quader/internal/formats/conan/refs"
 	"github.com/guided-traffic/quader/test/stubkit"
 )
 
@@ -167,16 +168,18 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// search answers the references whose name/version matches the pattern, each once.
+// search answers the references whose name/version matches the pattern, each once, read as Quader reads the client's pattern
+// (refs.CompilePattern): its * also spans the slash, so the q=* of `conan search "*"` matches every reference.
 func (g *registry) search(w http.ResponseWriter, pattern string) {
-	var refs []string
+	match := conanrefs.CompilePattern(pattern, false)
+	var found []string
 	for _, r := range g.revisions {
 		ref := r.Ref.String()
-		if ok, err := path.Match(pattern, ref); err == nil && ok && !slices.Contains(refs, ref) {
-			refs = append(refs, ref)
+		if match.Match(r.Ref) && !slices.Contains(found, ref) {
+			found = append(found, ref)
 		}
 	}
-	writeJSON(w, "private", conantest.ResultsJSON(refs...))
+	writeJSON(w, "private", conantest.ResultsJSON(found...))
 }
 
 // file answers a file of a revision with the SHA-256 the registry states of it.

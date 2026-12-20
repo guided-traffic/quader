@@ -17,7 +17,7 @@ const fileCacheControl = "private, max-age=31536000, immutable"
 // handleFile is GET and HEAD of a file of a recipe revision or of a package revision (R-CONAN-002): the stored item with its ETag, Range
 // and the conditional answers of every download. ServeCheck refuses a pending file (R-CONAN-014). A file below metadata/ may be replaced
 // (R-CONAN-013), so it keeps the header of a file that is asked for again. A remote fetches a file it does not hold once (fill.go); its
-// metadata/ files are documents (documents.go).
+// metadata/ files are documents (documents.go). A virtual serves the file of the member that holds it (virtual_read.go).
 func (f *Format) handleFile(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	l, err := locate(rq.Params)
 	if err != nil {
@@ -32,8 +32,11 @@ func (f *Format) handleFile(ctx context.Context, rq *formats.Request, w http.Res
 	if l.kind() == fileUnknown {
 		return notFound("file " + short(l.file) + " of a revision")
 	}
-	if rq.RepoRef().Class == formats.Remote {
+	switch rq.RepoRef().Class {
+	case formats.Remote:
 		return remoteFile(ctx, rq, w, l)
+	case formats.Virtual:
+		return virtualFile(ctx, rq, w, l)
 	}
 	it, found, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), formats.Path{Path: stored})
 	if err != nil {

@@ -3,7 +3,6 @@ package conan
 import (
 	"context"
 	"errors"
-	"net/http"
 	"net/url"
 	"time"
 
@@ -21,43 +20,40 @@ const cacheStatusPartial = "quader; detail=partial"
 
 // searchUpstream is the recipe search of a remote (R-CONAN-019): the upstream's answer to the client's pattern, what the pattern matches and
 // the caller may read of it, with the references the remote holds and the upstream names no more. An upstream that cannot answer leaves the
-// held references, marked partial; its failure is the answer where the remote holds none.
-func searchUpstream(w http.ResponseWriter) func(context.Context, *formats.Request, Store, refs.Pattern, bool) ([]refs.Ref, error) {
-	return func(ctx context.Context, rq *formats.Request, st Store, p refs.Pattern, all bool) ([]refs.Ref, error) {
-		if from, to := p.Names(); from == to {
-			return nil, nil // the pattern matches no reference
-		}
-		held, err := searchRows(ctx, rq, st, p, all)
-		if err != nil {
-			return nil, err
-		}
-		up, err := askUpstream(ctx, rq, p)
-		if err != nil {
-			if len(held) == 0 && !errors.Is(err, formats.ErrOffline) {
-				return nil, err
-			}
-			w.Header().Set("Cache-Status", cacheStatusPartial)
-			return held, nil
-		}
-		ok, err := readable(ctx, rq, up, all)
-		if err != nil {
-			return nil, err
-		}
-		out, seen := held, make(map[refs.Ref]bool, len(held)+len(up))
-		for _, r := range held {
-			seen[r] = true
-		}
-		for i, r := range up {
-			if ok[i] && !seen[r] {
-				seen[r] = true
-				out = append(out, r)
-			}
-		}
-		if len(out) > maxReferences {
-			return nil, searchTooLarge()
-		}
-		return out, nil
+// held references, partial; its failure is the answer where the remote holds none.
+func searchUpstream(ctx context.Context, rq *formats.Request, st Store, p refs.Pattern, all bool) (out []refs.Ref, partial bool, err error) {
+	if from, to := p.Names(); from == to {
+		return nil, false, nil // the pattern matches no reference
 	}
+	held, err := searchRows(ctx, rq, st, p, all)
+	if err != nil {
+		return nil, false, err
+	}
+	up, err := askUpstream(ctx, rq, p)
+	if err != nil {
+		if len(held) == 0 && !errors.Is(err, formats.ErrOffline) {
+			return nil, false, err
+		}
+		return held, true, nil
+	}
+	ok, err := readable(ctx, rq, up, all)
+	if err != nil {
+		return nil, false, err
+	}
+	out, seen := held, make(map[refs.Ref]bool, len(held)+len(up))
+	for _, r := range held {
+		seen[r] = true
+	}
+	for i, r := range up {
+		if ok[i] && !seen[r] {
+			seen[r] = true
+			out = append(out, r)
+		}
+	}
+	if len(out) > maxReferences {
+		return nil, false, searchTooLarge()
+	}
+	return out, false, nil
 }
 
 // askUpstream passes the client's pattern to the upstream and reads the references it answers; one that is no reference of Conan 2 or that

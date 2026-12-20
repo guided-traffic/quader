@@ -11071,6 +11071,7 @@ const (
 	VirtualFormatNameApk         VirtualFormatName = "apk"
 	VirtualFormatNameCargo       VirtualFormatName = "cargo"
 	VirtualFormatNameComposer    VirtualFormatName = "composer"
+	VirtualFormatNameConan       VirtualFormatName = "conan"
 	VirtualFormatNameConda       VirtualFormatName = "conda"
 	VirtualFormatNameDeb         VirtualFormatName = "deb"
 	VirtualFormatNameGeneric     VirtualFormatName = "generic"
@@ -11099,6 +11100,8 @@ func (e VirtualFormatName) Valid() bool {
 	case VirtualFormatNameCargo:
 		return true
 	case VirtualFormatNameComposer:
+		return true
+	case VirtualFormatNameConan:
 		return true
 	case VirtualFormatNameConda:
 		return true

@@ -18175,10 +18175,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONAN
 
-60 questions on [spec/formats/conan.md](spec/formats/conan.md).
+62 questions on [spec/formats/conan.md](spec/formats/conan.md).
 
 <details>
-<summary>Q-CONAN: 60 questions</summary>
+<summary>Q-CONAN: 62 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18242,6 +18242,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONAN-60](spec/formats/conan.md#q-conan-60--the-lookup-reads-a-reference-the-clients-commands-and-a-recipes-page) | The lookup reads a reference, the client's commands and a recipe's page | Decided by the development agent on 2026-12-20 in building package CONAN-7 | (a) The name before `/`, in lower case; the version after it with `@user/channel`, without `#revision` and `:package_id`; a range or a pattern no version; `--requires` and `--tool-requires` of any command, the first argument of `download`, `list`, `search`, `inspect`; the page's name and its `version` | — |
 | [Q-CONAN-61](spec/formats/conan.md#q-conan-61--a-mirror-and-a-download-ahead-take-every-recipe-file-of-the-newest-revision) | A mirror and a download ahead take every recipe file of the newest revision | Decided by the development agent on 2026-12-20 in building package CONAN-7 | (a) Both read the revision's `files` answer and take every recipe file in it, the manifest first | — |
 | [Q-CONAN-62](spec/formats/conan.md#q-conan-62--the-shadowing-check-reads-the-search-of-the-name) | The shadowing check reads the search of the name | Decided by the development agent on 2026-12-20 in building package CONAN-7 | (a) The document asked as `q=<name>/*` and read by the format: served for a reference of the name, not served for none, `404` or `410` | [ADR-731](#adr-731--the-format-contract-gains-the-shadowing-probe-a-format-reads) |
+| [Q-CONAN-67](spec/formats/conan.md#q-conan-67--every-json-answer-of-a-virtual-is-the-engines-merge-latest-too) | Every JSON answer of a virtual is the engine's merge, `latest` too | Decided by the development agent on 2026-12-20 in building package CONAN-8 | (a) Every JSON answer merged; `latest`, `files` and a binary's documents taken from the first part that has one | — |
+| [Q-CONAN-68](spec/formats/conan.md#q-conan-68--a-file-below-metadata-through-a-virtual-is-the-first-members-that-has-one) | A file below `metadata/` through a virtual is the first member's that has one | Decided by the development agent on 2026-12-20 in building package CONAN-8 | (a) `FirstMatch` over the members | — |
 
 </details>
 

@@ -223,6 +223,7 @@ export interface DocPages {
     | 'configure-the-client'
     | 'create-a-repository'
     | 'install'
+    | 'one-url-for-everything-a-virtual-repository'
     | 'package-signatures'
     | 'refusals'
     | 'remove-restore-copy-and-move'

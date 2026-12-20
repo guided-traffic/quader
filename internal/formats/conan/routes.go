@@ -219,8 +219,8 @@ func (f *Format) buildRoutes() []formats.Route {
 	rev := func(suffix string) []string {
 		return []string{exPlain + "/revisions/" + exRRev + suffix, exChannel + "/revisions/" + exCommit + suffix}
 	}
-	// The writes are a local repository's; the virtual class adds itself with its deploy target (R-CONAN-022).
-	writable := []formats.Class{formats.Local}
+	// The writes are a local repository's, and a virtual repository's through its deploy target (R-CONAN-022).
+	writable := []formats.Class{formats.Local, formats.Virtual}
 	return []formats.Route{
 		{
 			Name: routePing, Method: http.MethodGet, Template: "/" + pathPing, Action: read, Kind: formats.Computed,

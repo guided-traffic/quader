@@ -1226,8 +1226,10 @@ func (unsupportedRemote) EnsureCurrent(context.Context, *formats.Request, format
 	return nil, 0, notSupported()
 }
 
+// EntryState answers that the kit's host stores nothing: the documents a merge case hands as a remote member's carry no state of their
+// own, so a virtual's merge that asks whether the upstream deleted one (Conan's, R-REPO-079) reads that it did not.
 func (unsupportedRemote) EntryState(context.Context, *formats.Request, formats.Path) (formats.EntryState, error) {
-	return formats.EntryState{}, notSupported()
+	return formats.EntryState{}, nil
 }
 
 func (unsupportedRemote) Exchange(context.Context, *formats.Request, formats.Exchange) (*http.Response, error) {

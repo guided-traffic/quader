@@ -64,7 +64,7 @@ works with which format: [the manual's table](docs/manual/reference/formats.md).
 | PHP Composer | `composer` | ✅ local · remote · virtual |
 | RubyGems | `gem`, Bundler | ✅ local · remote · virtual |
 | Dart and Flutter (pub) | `dart pub`, `flutter pub` | ✅ local · remote · virtual |
-| Conan | `conan` | 🚧 local · remote; virtual next |
+| Conan | `conan` | 🚧 local · remote · virtual |
 | CRAN | R | ⏭️ next |
 | VS Code compatible extension galleries | VSCodium, code-server, Kiro, Theia, Devin Desktop (formerly Windsurf), `ovsx` | ⏭️ next: remote, then local and virtual |
 | Hex | `mix` | ⏭️ next |

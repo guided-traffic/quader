@@ -14,7 +14,7 @@ The classes are explained in [Repositories](../use/repositories.md). **Upload** 
 | Ansible Galaxy | local, remote, virtual | yes | yes |
 | Cargo | local, remote, virtual | – | – |
 | Composer | local, remote, virtual | yes | yes |
-| Conan | local, remote | – | – |
+| Conan | local, remote, virtual | – | – |
 | Conda | local, remote, virtual | – | – |
 | Dart and Flutter (pub) | local, remote, virtual | yes | – |
 | Debian (APT) | local, remote, virtual | yes | yes |

@@ -42,8 +42,13 @@ func (u *uploading) key() rows.Key         { return u.l.key(u.repo().ID) }
 
 // handleUpload is PUT of a file of a recipe revision or of a package revision (R-CONAN-011 to R-CONAN-013): 201 with an empty body. A file
 // before the manifest is stored as a pending file of its revision; the manifest completes the revision (complete.go); a file of a complete
-// revision is the same bytes again, or one below metadata/. Every refusal of the format is a 400 whose sentence the client prints.
+// revision is the same bytes again, or one below metadata/. Every refusal of the format is a 400 whose sentence the client prints. Through a
+// virtual repository the upload goes to its deploy target (R-CONAN-022).
 func (f *Format) handleUpload(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	rq, err := writeTarget(ctx, rq)
+	if err != nil {
+		return err
+	}
 	u, err := f.newUpload(ctx, rq)
 	if err != nil {
 		return err

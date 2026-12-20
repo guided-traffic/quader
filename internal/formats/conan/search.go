@@ -24,26 +24,36 @@ const (
 )
 
 // handleSearch is GET v2/conans/search?q=<pattern>[&ignorecase=False] (R-CONAN-006): the references that match the pattern (R-CONAN-003)
-// and that the caller may read, a remote's its upstream's (query.go). A range of a recipe's requires is resolved by the client from q=<name>/*, so the answer is whole or a
-// refusal, never a part.
+// and that the caller may read, a remote's its upstream's (query.go), a virtual's every member's (virtual_read.go). A range of a recipe's
+// requires is resolved by the client from q=<name>/*, so the answer is whole or a refusal; one made without an upstream is marked partial.
 func (f *Format) handleSearch(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-	all, err := readAccess(ctx, rq)
-	if err != nil {
-		return err
-	}
 	st, err := hostPort(rq.Host)
 	if err != nil {
 		return err
 	}
 	q := rq.URL.Query()
 	p := refs.CompilePattern(q.Get(queryPattern), refs.IgnoreCase(q.Get(queryIgnoreCase), q.Has(queryIgnoreCase)))
-	search := searchRows
-	if rq.RepoRef().Class == formats.Remote {
-		search = searchUpstream(w)
+	var found []refs.Ref
+	partial := false
+	switch rq.RepoRef().Class {
+	case formats.Virtual:
+		found, partial, err = virtualSearch(ctx, rq, st, p)
+	case formats.Remote:
+		var all bool
+		if all, err = readAccess(ctx, rq); err == nil {
+			found, partial, err = searchUpstream(ctx, rq, st, p, all)
+		}
+	default:
+		var all bool
+		if all, err = readAccess(ctx, rq); err == nil {
+			found, err = searchRows(ctx, rq, st, p, all)
+		}
 	}
-	found, err := search(ctx, rq, st, p, all)
 	if err != nil {
 		return err
+	}
+	if partial {
+		w.Header().Set("Cache-Status", cacheStatusPartial)
 	}
 	body, err := renderReferences(found)
 	if err != nil {

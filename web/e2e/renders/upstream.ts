@@ -1535,7 +1535,7 @@ export async function* upstreamPubWalk(p: Page): AsyncGenerator<string> {
 // ---- Conan: ConanCenter's recipe search and what conan.io offers to copy (formats/conan.md R-CONAN-020) ----
 
 /** The repository of the seed: a remote of ConanCenter, which fetches nothing in the profile. */
-export const conanRepos = { remote: 'conancenter' } as const;
+export const conanCenterRepos = { remote: 'conancenter' } as const;
 
 /** A Conan remote of ConanCenter: its recipe search on its own host, the names of the first 100, no levels, no sizes (Q-CONAN-59). */
 const conanCaps: Schema<'UpstreamCatalogue'> = {
@@ -1599,7 +1599,7 @@ export async function* upstreamConanWalk(p: Page): AsyncGenerator<string> {
         delivery: allExceptBlocked, stored: 'partial', request: null, versions, total: versions.length, nextCursor: null, done: true,
       });
     }
-    return refuse(r, 404, 'catalogue_not_found', `The upstream of platform/${conanRepos.remote} does not have a package named ${name}.`);
+    return refuse(r, 404, 'catalogue_not_found', `The upstream of platform/${conanCenterRepos.remote} does not have a package named ${name}.`);
   });
   await p.reload();
   await expect(p.locator(`${tab} form.search`)).toBeVisible();

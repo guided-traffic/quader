@@ -6,6 +6,7 @@ Keep the C and C++ recipes and binaries you build with Conan 2, fetch those of C
 |---|---|---|
 | Local | the recipes and binaries you upload | `conan remote add` with the repository's URL |
 | Remote | another Conan remote's, such as ConanCenter's; what a client fetched stays | the same |
+| Virtual | local and remote repositories behind one URL; an upload goes to its deploy target | the same |
 
 A package is the recipe's name. Its version is the rest of the reference: `1.3.1`, or `1.3.1@acme/stable` with a user and a channel.
 
@@ -18,7 +19,7 @@ A package is the recipe's name. Its version is the rest of the reference: `1.3.1
 | a remote repository of ConanCenter or another Conan 2 remote, its search on the tab **Upstream** and the mode **Mirror** | works |
 | the recipe's page in the web interface, its versions and files | works |
 | `conan remove`, the trash can, copy and move into another Conan repository | works |
-| a virtual repository | not yet: add the local and the remote one, each as a Conan remote |
+| a virtual repository over local and remote ones, uploads and removals through it | works |
 
 ## Configure the client
 
@@ -93,6 +94,30 @@ conan install --requires="zlib/[>=1.3 <2]" -r center
 | ConanCenter cannot be reached | a search finds the stored recipes, and what was installed through Quader before installs again |
 | ConanCenter dropped a revision | it stays listed and served, as far as Quader had fetched its files |
 | Login, upload | login as above; an upload goes to a local repository |
+
+## One URL for everything: a virtual repository
+
+Create a repository of the class **Virtual**, add the local and the remote ones as members and pick the local one as **Deploy target**.
+Clients then need one remote:
+
+```sh
+conan remote add quader https://quader.example.com/api/conan/platform/cpp-all
+conan remote disable conancenter
+conan install --requires="zlib/[>=1.3 <2]" -r quader
+conan upload "hello/1.0.0" -r quader -c          # lands in the deploy target
+```
+
+| What | How the virtual repository answers |
+|---|---|
+| The latest revision of a recipe | the first member's that holds the recipe, in the members' order |
+| A list of revisions or of binaries | every member's, each revision or binary once: a lockfile's revision is found in any member |
+| A file | from the member that holds its revision |
+| A search | every member's recipes, each once |
+| A recipe your local repository holds | from the local one alone; no remote is asked for it |
+| `conan upload`, `conan remove` | go to the deploy target and nowhere else; without a deploy target they are refused with `no_deploy_target` |
+
+Conan asks whether a revision exists before it uploads it. A revision a remote member already lists is skipped as "already in server":
+to copy one into your local repository, use **Copy to…** or upload to the local repository's own URL.
 
 ## Remove, restore, copy and move
 

@@ -1,10 +1,10 @@
 # Conan repositories
 
 Status: specified on 2026-12-19 for the third of the formats of the owner's order of that day (Hugging Face datasets, Dart and Flutter's
-pub, Conan). Built so far: the class local, complete with its deletes, the trash can, copy and move, and the class remote, which serves
-another Conan remote's and is copied from; the class virtual, the recipe's facts and the format's screens are not. Every requirement names
-the package of [conan-plan.md](../../projektplan/plans/conan-plan.md) that builds it (`CONAN-<n>`); the plan's table says what each shared
-mechanism already offers, and one package changed the platform's contract (Q-ARCH-1403).
+pub, Conan). Built so far: the class local, complete with its deletes, the trash can, copy and move, the class remote, which serves
+another Conan remote's and is copied from, and the class virtual, which merges them; the recipe's facts and the format's screens are not.
+Every requirement names the package of [conan-plan.md](../../projektplan/plans/conan-plan.md) that builds it (`CONAN-<n>`); the plan's table
+says what each shared mechanism already offers, and one package changed the platform's contract (Q-ARCH-1403).
 Facts marked [V] were read in the code at `f5ad9cc8e` (2026-12-19).
 
 This page specifies how Quader serves C and C++ packages to Conan 2: the format `conan` with the classes `local`, `remote` and `virtual`;
@@ -112,7 +112,8 @@ Priority: **P2** · Covers: PKG-CONAN-001
 Status: **Partly built** (CONAN-3: the format with the class local, [format.go](../../../internal/formats/conan/format.go), [bastion.go](../../../internal/formats/conan/bastion.go),
 [signatures.go](../../../internal/formats/conan/signatures.go), [view.go](../../../internal/formats/conan/view.go), kit `TestR_CONAN_001_Conformance`; CONAN-6: the
 class remote, `remoteFacts` of [remote.go](../../../internal/formats/conan/remote.go), with the preset, the probe path, the periods of 300 s,
-documents of at most 16 MiB and `ChecksumRequireUnsupported`; the class virtual is CONAN-8's, and no repository of it can be created before).
+documents of at most 16 MiB and `ChecksumRequireUnsupported`; CONAN-8: the class virtual, `virtualFacts` of
+[virtual.go](../../../internal/formats/conan/virtual.go)).
 
 - **The format** `conan` (Q-CONAN-1): repositories of the classes `local`, `remote` and `virtual`, served at `/api/conan/<p>/<r>/`, for
   Conan 2 (Q-CONAN-2). Every class is a Conan remote a client may add (Q-CONAN-3).
@@ -136,7 +137,8 @@ Priority: **P2** · Covers: PKG-CONAN-002
 Status: **Partly built** (CONAN-3: every route declared and matched, [routes.go](../../../internal/formats/conan/routes.go),
 [paths.go](../../../internal/formats/conan/paths.go); CONAN-4: the JSON answers and the downloads; CONAN-5: the deletes, so every route
 answers in a local repository; kit and integration `TestR_CONAN_002_To_R_CONAN_016_ARepositoryOfConanRecipes`; CONAN-6: every read on a
-remote, whose uploads and deletes the platform refuses; CONAN-8 answers them for the virtual).
+remote, whose uploads and deletes the platform refuses; CONAN-8: every route on a virtual, a write at its deploy target; integration
+`conanvirtual`).
 
 | Route below `<remote>/` | Method | Kind | Answer |
 |---|---|---|---|
@@ -290,7 +292,7 @@ Priority: **P2** · Covers: PKG-CONAN-002, PKG-CONAN-007
 Status: **Built** for the class local (CONAN-4: [answers.go](../../../internal/formats/conan/answers.go),
 [search.go](../../../internal/formats/conan/search.go), the filter of what a caller may read and an endpoint exposes
 [filter.go](../../../internal/formats/conan/filter.go); unit `TestR_CONAN_006_*`, integration `conanlocal`) and the class remote (CONAN-6:
-R-CONAN-017, R-CONAN-019); the virtual is CONAN-8's.
+R-CONAN-017, R-CONAN-019) and the class virtual (CONAN-8: R-CONAN-021).
 
 Every JSON answer carries `Content-Type: application/json` exactly [V-doc] and is rendered from rows (R-ARCH-012) in a local, from the
 stored upstream answer in a remote (R-CONAN-017), merged in a virtual (R-CONAN-021):
@@ -324,7 +326,7 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-CONAN-002
 
 Status: **Built** for the class local (CONAN-3: `handlePing` of [login.go](../../../internal/formats/conan/login.go); kit, integration
-`conanlocal`) and the class remote (CONAN-6: Quader answers it, the upstream is not asked); the virtual answers it with CONAN-8.
+`conanlocal`) and the classes remote and virtual (CONAN-6, CONAN-8: Quader answers it, no member and no upstream is asked).
 
 - `GET <remote>/v1/ping` answers `200` with an empty body and `X-Conan-Server-Capabilities: revisions`, in every class (Q-CONAN-4).
   `checksum_deploy`, `complex_search` and `matrix_params` are not announced. Its `ETag` is the capabilities', so a Bastion revalidates its
@@ -362,8 +364,8 @@ Acceptance criteria:
 ### R-CONAN-009 · Anonymous callers and the challenge
 Priority: **P2** · Covers: PKG-CONAN-005
 
-Status: **Built** for the classes local and remote (CONAN-3: `WriteError` of [errors.go](../../../internal/formats/conan/errors.go);
-integration `conanlocal`).
+Status: **Built** for every class (CONAN-3: `WriteError` of [errors.go](../../../internal/formats/conan/errors.go); integration
+`conanlocal`, `conanremote`, `conanvirtual`).
 
 - **Visibility decides** (Q-CONAN-6): a public repository answers reads to an anonymous caller; anything an anonymous caller may not read
   answers `401` with `WWW-Authenticate: Basic realm="quader"` (R-AUTH-002), never `404`, so the client logs in. There is no setting
@@ -401,7 +403,7 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-CONAN-006
 
 Status: **Built** (CONAN-3: [upload.go](../../../internal/formats/conan/upload.go), [hooks.go](../../../internal/formats/conan/hooks.go); unit
-`TestR_CONAN_011_*`, integration `conanlocal`); through a virtual with CONAN-8.
+`TestR_CONAN_011_*`, integration `conanlocal`); through a virtual (CONAN-8: R-CONAN-022, integration `conanvirtual`).
 
 `conan upload "<pattern>" -r <name> -c` sends each file of a revision with `PUT` [V-run]:
 
@@ -743,7 +745,22 @@ Acceptance criteria:
 ### R-CONAN-021 · Virtual: `latest` from the first member, revisions merged, files from the member that holds them
 Priority: **P2** · Covers: PKG-CONAN-012
 
-Status: **Not built** (package CONAN-8).
+Status: **Built** (CONAN-8: [virtual.go](../../../internal/formats/conan/virtual.go),
+[virtual_read.go](../../../internal/formats/conan/virtual_read.go); unit `TestR_CONAN_021_TheMergesOfAVirtualRepository`,
+`TestR_CONAN_021_TheAnswersOfAVirtualRepository`, the kit's merge, integration
+`TestR_CONAN_021_To_R_CONAN_024_AVirtualRepositoryServesConan`; Conan 2.35.0 installed, listed, searched and removed through a virtual
+over a local and a remote on 2026-12-20 [V-run]). Every JSON answer is the engine's merge, `latest` too (Q-CONAN-67); a file below
+`metadata/` is the first member's that has one (Q-CONAN-68).
+
+```mermaid
+flowchart LR
+  c["conan install, list, search"] --> v["virtual"]
+  v -- "claims first" --> l["local member<br/>held revisions"]
+  v --> r["remote member<br/>upstream's answer + held"]
+  l --> m["merge<br/>union per revision and binary,<br/>else the first member's"]
+  r --> m
+  u["conan upload, remove"] --> v2["virtual"] --> t["deploy target<br/>else 405"]
+```
 
 After claims (R-REPO-023), in the members' resolution order (tier, position, R-REPO-019), per reference (Q-CONAN-26, Q-CONAN-27):
 
@@ -761,7 +778,8 @@ After claims (R-REPO-023), in the members' resolution order (tier, position, R-R
   adds no revision and no binary (dependency confusion). The binaries a remote holds for a revision a claimed local also holds are not
   served (H-4341).
 - A member that cannot answer is left out and the merge goes on, marked partial (R-REPO-020); a caller who may not fill a remote member
-  sees its stored revisions only (R-AUTHZ-008); a name the caller may not read in a member is left out (R-AUTHZ-009).
+  sees its stored revisions only (R-AUTHZ-008); a name the caller may not read in a member is left out (R-AUTHZ-009). A remote member
+  whose upstream deleted the reference gives what it holds, its stored answer only where it holds nothing (R-REPO-079, Q-CONAN-51).
 - The virtual's metadata cache (R-REPO-020) keeps a merged answer for its period; a local member's upload drops the name's merged answers.
 
 Acceptance criteria:
@@ -774,7 +792,9 @@ Acceptance criteria:
 ### R-CONAN-022 · Virtual: uploads go to the deploy target
 Priority: **P2** · Covers: PKG-CONAN-012
 
-Status: **Not built** (package CONAN-8).
+Status: **Built** (CONAN-8: `writeTarget` of [virtual.go](../../../internal/formats/conan/virtual.go), the route's classes in
+[routes.go](../../../internal/formats/conan/routes.go); unit `TestR_CONAN_022_AWriteWithoutADeployTargetIs405`, integration
+`TestR_CONAN_021_To_R_CONAN_024_AVirtualRepositoryServesConan`; `conan upload` and `conan remove` through a virtual on 2026-12-20 [V-run]).
 
 - A `PUT` below `<virtual>/v2/conans/…` goes to the virtual's deploy target as an upload to that local repository, with its checks and the
   shadowing check (R-REPO-048); a `DELETE` likewise; without a target both answer `405` (R-REPO-021).
@@ -811,7 +831,8 @@ Priority: **P2** · Covers: PKG-CONAN-007, PKG-CONAN-008
 Status: **Built** for the class local (CONAN-4: the pinned revision is in `revisions` with its time and its files are served; unit
 `TestR_CONAN_006_TheJSONAnswers`, integration `conanlocal`) and the class remote (CONAN-6: unit
 `TestR_CONAN_017_AHeldRevisionStaysListed`, integration `conanremote`); Conan 2.35.0 installed from a lockfile through both on 2026-12-20
-[V-run]; the virtual is CONAN-8's, the e2e case CONAN-11's.
+[V-run]; and the class virtual (CONAN-8: the union of R-CONAN-021, unit `TestR_CONAN_021_TheAnswersOfAVirtualRepository`, integration
+`conanvirtual`); the e2e case is CONAN-11's.
 
 - **A lockfile made through Quader** pins `<rrev>%<time>` with the time of R-CONAN-005; the time of a revision never changes, in no class
   (Q-CONAN-19), so a lockfile made today reads the same pin tomorrow.
@@ -982,7 +1003,8 @@ Priority: **P2** · Covers: quader-only
 Status: **Partly built** (each package lands its own cases; CONAN-1 to CONAN-5: the leaves, the kit, the renderers and the cases of
 [conanlocal](../../../test/integration/conanlocal/local_test.go) for uploads, reads, removals, restores and copies; CONAN-6: the kit with
 the class remote and [conanremote](../../../test/integration/conanremote/remote_test.go), a copy out of the remote among its cases; CONAN-7: the catalogue's units and the cases of
-R-CONAN-020 in [conanremote](../../../test/integration/conanremote/catalogue_test.go)).
+R-CONAN-020 in [conanremote](../../../test/integration/conanremote/catalogue_test.go); CONAN-8: the kit's merge and
+[conanvirtual](../../../test/integration/conanvirtual/virtual_test.go)).
 
 By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
 
@@ -991,7 +1013,7 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 | Unit and kit | references, versions and ranges (Conan's tables), the manifest and its hash, `conaninfo.txt`, the archive check, the recipe reader, the renderers, the search's pattern rule, the merges, the hint, the snippets, the range; the kit's checks | strings, manifests and tars of a few hundred bytes built in the test; ConanCenter's `zlib` recipe and manifest (4,349 bytes), a revision Conan 2.35.0 wrote in three compressions (4,228 bytes) and a recipe of every form the reader reads (2,204 bytes) as fixtures | about 5 |
 | Integration `conanlocal` | R-CONAN-002 to R-CONAN-016, R-CONAN-028, R-CONAN-029 | recipes of one header and binaries of one file, under 1 KB each, built in the test | about 6 |
 | Integration `conanremote` | R-CONAN-017 to R-CONAN-020 | the counting stub `test/conanstub` with two recipes of one file and one binary each | about 4 |
-| Integration `conanvirtual` | R-CONAN-021, R-CONAN-022, R-CONAN-024 | the same | about 4 |
+| Integration `conanvirtual` | R-CONAN-021, R-CONAN-022, R-CONAN-024 | the same, a local member and three uploads | 4.9 [V] |
 | e2e `e2e (conan)` | two cases, one per thing the client does differently (R-CONAN-023) | the client image (Python and Conan 2.35.0); two header-only recipes; the stub as upstream | the step about 60 s; the leg about 8 runner-minutes |
 
 - **The e2e cases** (Q-CONAN-37), in the client pod with `CONAN_HOME` in the test's directory, the stack's CA as the client's
@@ -1969,6 +1991,39 @@ Context: the document that stands for a Conan package is its recipe search, `v2/
 | (c) No check for Conan | — | A local's name shadows a public recipe in a virtual (dependency confusion) |
 
 **Choice:** (a). A remote whose search answers `404` is read as not serving the name (H-4400). **Applied in the spec:** R-CONAN-020.
+
+### Q-CONAN-67 · Every JSON answer of a virtual is the engine's merge, `latest` too
+
+Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-8 — selected from the options below; it stands until
+the owner objects. Built: `Strategy`, `Merge` and `remotePart` of [virtual.go](../../../internal/formats/conan/virtual.go).
+
+Context: R-CONAN-021 named `FirstMatch` for `latest`, a revision's `files` and a binary's documents. The engine's `FirstMatch` hands the
+first member's document as it is stored; a remote member's is the upstream's answer, without the revisions the remote holds and the upstream
+dropped, and uncut for a caller who may not fill the remote (R-AUTHZ-008).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Every JSON answer merged; `latest`, `files` and a binary's documents taken from the first part that has one (chosen) | One path for every answer: a remote member's part is read, joined with what it holds and cut for a restricted caller, as on the remote itself; the merge is cached and dropped by a local member's upload | Each such answer asks every member, where `FirstMatch` stops at the first |
+| (b) `FirstMatch` for those answers | Fewer member reads | The upstream's bytes reach the client unread; a restricted caller is offered a revision the remote cannot serve to them |
+
+**Choice:** (a). The client sees what R-CONAN-021's table says: the first member that holds the reference answers. **Applied in the spec:**
+R-CONAN-021.
+
+### Q-CONAN-68 · A file below `metadata/` through a virtual is the first member's that has one
+
+Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-8 — selected from the options below; it stands until
+the owner objects. Built: `virtualFile` of [virtual_read.go](../../../internal/formats/conan/virtual_read.go).
+
+Context: a file below `metadata/` (a build log, a signing plugin's signature) is a document of its revision, not an item: it may change
+with `overwrite` (R-CONAN-013), and the engine serves documents by `FirstMatch` or `Merge`, not by the tiers of an artifact.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `FirstMatch` over the members (chosen) | The engine's own strategy; a revision is the hash of its manifest, so two members' revisions of one ID have the same files | A member that holds the revision without the file lets a later member's file answer |
+| (b) Only from the member whose `revisions` hold the revision | The file and its revision from one member | A second read of the revisions per file, and a remote member that lists the revision but stored no file answers `404` |
+
+**Choice:** (a). A name a local member holds is claimed, so no remote member answers a file of it (R-REPO-023). **Applied in the spec:**
+R-CONAN-021.
 
 ## What this does not cover
 

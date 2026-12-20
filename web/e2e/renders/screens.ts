@@ -142,6 +142,7 @@ import { cargoCrate, cargoRepos } from './cargo';
 import { gemFile, rubygemsGem, rubygemsRails, rubygemsRepos, rubygemsTeamGem, rubygemsUpload } from './rubygems';
 import { composerAbandoned, composerPackage, composerRepos, composerUploadArchive } from './composer';
 import { pubArchive, pubDiscontinued, pubLongName, pubPackage, pubPath, pubRepos, pubUpload } from './pub';
+import { conanCachedPackage, conanLocalPackage, conanRepos } from './conan';
 import { condaPackage, condaRepos, condaUnverified } from './conda';
 import { apkIndex, apkKeys, apkPackage, apkRemoteForm, apkRepos } from './apk';
 import {
@@ -287,7 +288,7 @@ import {
 import {
   answerComposer,
   answerConan,
-  conanRepos,
+  conanCenterRepos,
   upstreamComposerWalk,
   upstreamConanWalk,
   upstreamRubyGemsWalk,
@@ -3403,6 +3404,9 @@ const terraformCreate: Screen[] = [
   { id: 'new-conan-local', path: `/ui/projects/${mainProject}/repositories/new/conan`, kinds: ['power'], walk: createForm('Local') },
   // A new Conan remote (formats/conan.md R-CONAN-017): ConanCenter, the one preset, in the field, and its connection test.
   { id: 'new-conan-remote', path: `/ui/projects/${mainProject}/repositories/new/conan`, kinds: ['power'], walk: conanRemoteForm, de: true },
+  // A Conan virtual (formats/conan.md R-CONAN-021, R-CONAN-022): its members and its deploy target, in the project of the seeded Conan
+  // repositories (conan.ts).
+  { id: 'new-conan-virtual', path: `/ui/projects/${otherProject}/repositories/new/conan`, kinds: ['admin'], walk: createForm('Virtual'), de: true },
   // A new pub remote (formats/pub.md R-PUB-017): pub.dev in the field, its connection test, and a server whose archives lie on a host the
   // repository may not reach.
   { id: 'new-pub-remote', path: `/ui/projects/${mainProject}/repositories/new/pub`, kinds: ['power'], walk: pubRemoteForm, de: true },
@@ -5948,7 +5952,7 @@ export const screens: readonly Screen[] = [
   { id: 'repository-maven-upstream-guide', path: `${O}/repositories/${mavenRepos.central}/upstream`, kinds: ['power'], walk: upstreamMavenGuideWalk, expected: upstreamExpected, de: true },
   // A Conan remote of ConanCenter (formats/conan.md R-CONAN-020, Q-CONAN-59, Q-CONAN-60): the recipe search and its names, a recipe's page
   // on conan.io pasted and found with its versions, and a name ConanCenter does not have.
-  { id: 'repository-conan-upstream', path: `${O}/repositories/${conanRepos.remote}/upstream`, kinds: ['power'], walk: upstreamConanWalk, answers: answerConan, expected: upstreamGuideExpected, de: true, tables: upstreamVersions },
+  { id: 'repository-conan-upstream', path: `${O}/repositories/${conanCenterRepos.remote}/upstream`, kinds: ['power'], walk: upstreamConanWalk, answers: answerConan, expected: upstreamGuideExpected, de: true, tables: upstreamVersions },
   { id: 'repository-oci-upstream-unknown-level', path: `${O}/repositories/docker-hub-remote/upstream`, kinds: ['power'], walk: upstreamUnknownLevelWalk, de: true },
   { id: 'repository-deb-upstream', path: `${O}/repositories/debian/upstream`, kinds: ['power'], walk: upstreamDebWalk, tables: upstreamVersions, de: true },
   { id: 'repository-deb-upstream-not-indexed', path: `${O}/repositories/debian/upstream`, kinds: ['power'], walk: upstreamNotIndexedWalk, expected: upstreamGuideExpected, de: true },
@@ -6144,6 +6148,8 @@ export const screens: readonly Screen[] = [
   { id: 'repository-composer-upload', path: `${O}/repositories/${composerRepos.local}`, kinds: ['power'], walk: composerUpload, de: true },
   // A Composer virtual's packages (formats/composer.md R-COMPOSER-019): those of its local member, whose uploads it takes.
   { id: 'repository-composer-virtual', path: `${O}/repositories/${composerRepos.virtual}`, kinds: ['power'], de: true },
+  // A Conan virtual's packages (formats/conan.md R-CONAN-021): the local member's and the one the remote member holds.
+  { id: 'repository-conan-virtual', path: `${O}/repositories/${conanRepos.virtual}`, kinds: ['power'], de: true },
   // Debian's Upload package (R-DEB-006, Q-DEB-152): a version the seed holds there already, the upload answered by the walk.
   { id: 'repository-deb-upload', path: `${O}/repositories/${longDebKey}`, kinds: ['power'], walk: debUpload, de: true },
   // A project's list of packages is a table from 1,024 px beside the side bar, in German too (the other project's, and this one's
@@ -6454,6 +6460,10 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-pub-discontinued', path: ver(O, pubDiscontinued, pubDiscontinued.version), kinds: ['plain'], walk: asOpened, de: true },
   { id: 'package-version-pub-long', path: ver(O, pubLongName, pubLongName.version), kinds: ['plain'], walk: asOpened, de: true },
   { id: 'package-pub-versions', path: table(O, pubPackage), kinds: ['plain'], de: true, tables: versionList },
+  // A Conan version of each member of the virtual (formats/conan.md R-CONAN-021, conan.ts): the local member's, and the one the remote
+  // member fetched through the virtual. The version page's own facts are package CONAN-10's.
+  { id: 'package-version-conan-local', path: ver(O, conanLocalPackage, conanLocalPackage.version), kinds: ['power'], de: true },
+  { id: 'package-version-conan-cached', path: ver(O, conanCachedPackage, conanCachedPackage.version), kinds: ['power'], de: true },
   // A gem's version (formats/rubygems.md R-GEMS-024, R-GEMS-025, rubygems.ts): nokogiri of three platforms, its details with its runtime
   // dependencies, one only the pure gem declares and one held here and linked, the Ruby and the RubyGems it requires, its platforms and its
   // links; rails with thirteen dependencies; the team's gem with its development dependencies; the yanked version with its banner.
@@ -7134,6 +7144,8 @@ export const screens: readonly Screen[] = [
   { id: 'setup-pub-remote', path: `${O}/repositories/${pubRepos.remote}/setup`, kinds: ['power'], de: true },
   { id: 'setup-pub-virtual', path: `${O}/repositories/${pubRepos.virtual}/setup`, kinds: ['power'], walk: explained, de: true },
   { id: 'setup-pub-flutter', path: `${O}/repositories/${pubRepos.virtual}/setup?client=flutter`, kinds: ['power'], de: true },
+  // A Conan virtual's setup (formats/conan.md R-CONAN-025): the snippets are package CONAN-10's.
+  { id: 'setup-conan-virtual', path: `${O}/repositories/${conanRepos.virtual}/setup`, kinds: ['power'], de: true },
   // Conda (formats/conda.md R-CONDA-021): the public local repository as conda's one channel without a token, the install and, for one who
   // may publish, curl's upload; the public remote of conda-forge; the internal virtual's ~/.netrc, its publish to the deploy target, and
   // its guide; pixi's manifest and mirror of the same virtual.

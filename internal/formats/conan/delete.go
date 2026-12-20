@@ -22,10 +22,13 @@ import (
 // Then the version follows its newest recipe revision: its lead file is that revision's conanfile.py, and without one the version goes.
 
 // handleDelete is DELETE of a recipe revision with its binaries, of every binary of one, or of a package revision: 200 with an empty body,
-// 404 for a revision the repository does not hold.
+// 404 for a revision the repository does not hold. Through a virtual repository it removes from the deploy target alone (R-CONAN-022).
 func (f *Format) handleDelete(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	l, err := locate(rq.Params)
 	if err != nil {
+		return err
+	}
+	if rq, err = writeTarget(ctx, rq); err != nil {
 		return err
 	}
 	folder := l.folder()

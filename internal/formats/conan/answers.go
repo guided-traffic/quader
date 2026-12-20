@@ -154,6 +154,9 @@ func (r *reading) key() rows.Key { return r.l.key(r.rq.RepoRef().ID) }
 // remote reports that the repository answers from its upstream's documents (documents.go).
 func (r *reading) remote() bool { return r.rq.RepoRef().Class == formats.Remote }
 
+// virtual reports that the repository answers the merge of its members (virtual_read.go).
+func (r *reading) virtual() bool { return r.rq.RepoRef().Class == formats.Virtual }
+
 // revisions are the revisions of the reference, or of the binary the path names, at most limit, the newest first; 404 where the repository
 // holds none. A binary has none without its recipe revision.
 func (r *reading) revisions(ctx context.Context, limit int) ([]rows.Dated, error) {
@@ -196,7 +199,10 @@ func (f *Format) handleLatest(ctx context.Context, rq *formats.Request, w http.R
 	if err != nil {
 		return err
 	}
-	if r.remote() {
+	switch {
+	case r.virtual():
+		return r.handleVirtual(ctx, w, segLatest)
+	case r.remote():
 		return r.handleDocument(ctx, w, segLatest)
 	}
 	ds, err := r.revisions(ctx, 1)
@@ -217,7 +223,10 @@ func (f *Format) handleRevisions(ctx context.Context, rq *formats.Request, w htt
 	if err != nil {
 		return err
 	}
-	if r.remote() {
+	switch {
+	case r.virtual():
+		return r.handleVirtual(ctx, w, segRevisions)
+	case r.remote():
 		return r.handleDocument(ctx, w, segRevisions)
 	}
 	ds, err := r.revisions(ctx, math.MaxInt32)
@@ -237,7 +246,10 @@ func (f *Format) handleFiles(ctx context.Context, rq *formats.Request, w http.Re
 	if err != nil {
 		return err
 	}
-	if r.remote() {
+	switch {
+	case r.virtual():
+		return r.handleVirtual(ctx, w, segFiles)
+	case r.remote():
 		return r.handleDocument(ctx, w, segFiles)
 	}
 	row, _, err := r.st.Revision(ctx, nil, r.key())
@@ -269,7 +281,10 @@ func (f *Format) handleBinaries(ctx context.Context, rq *formats.Request, w http
 	if err != nil {
 		return err
 	}
-	if r.remote() {
+	switch {
+	case r.virtual():
+		return r.handleVirtualBinaries(ctx, w)
+	case r.remote():
 		return r.handleDocument(ctx, w, segSearch)
 	}
 	if r.l.rrev == "" {
@@ -286,8 +301,7 @@ func (f *Format) handleBinaries(ctx context.Context, rq *formats.Request, w http
 		return err
 	}
 	if size(bs) > maxBinaryBytes {
-		return errs.E(errs.Invalid, errs.CodeConanSearchTooLarge,
-			"The binaries of the recipe revision "+r.l.rrev+" have more than 32 MiB of conaninfo.txt; ask for one binary by its package ID.")
+		return binariesTooLarge(r.l.rrev)
 	}
 	body, err := renderBinaries(bs)
 	if err != nil {
@@ -302,4 +316,10 @@ func size(bs []rows.Binary) int64 {
 		n += int64(len(b.Conaninfo))
 	}
 	return n
+}
+
+// binariesTooLarge is the refusal of a binary search whose answer would pass its bound (Q-CONAN-46).
+func binariesTooLarge(rrev string) error {
+	return errs.E(errs.Invalid, errs.CodeConanSearchTooLarge,
+		"The binaries of the recipe revision "+rrev+" have more than 32 MiB of conaninfo.txt; ask for one binary by its package ID.")
 }
