@@ -236,7 +236,8 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
 - **Paused on 2026-12-20 at about 03:30** (the owner: "Lass die Agent die aktuellen Aufgaben noch fertig entwickeln und dann lass
   uns erstmal eine Pause machen"): no package starts until he writes. On resuming: chain 55 (below), then the next packages. The owner lifted the pause for the
   themes on 2026-12-20 at about 12:45 ("Bitte integriere jetzt das warm-theme in unser Produkt"): chain 54.
-- **In work (builders):** RENDER-RACE (worktree `render-race`): the renders' walks change what another screen renders while it
+- **In work (builders):** none; RENDER-RACE stopped at the session's end with its work on branch `render-race` (Resume here, step 2):
+  the renders' walks change what another screen renders while it
   runs (the assistant fill's issuer `live-fill-gitlab` in the CI issuers docs shot, gate 62), and two Critical findings tie in the
   list's order so the `.aria` of the docs shots `security-dashboard` and `vulnerabilities-report` flips between seeds.
   **Built, on pushed branches, to land as chain 55:** ADV-SEARCH-2 (branch `landing-chain51`, 3 commits: migration 00320's index (renumbered 00321 at landing: 00320 is THEME-1's) for
