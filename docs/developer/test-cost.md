@@ -3423,13 +3423,15 @@ formats the cost stays CRAN's own.
 
 ## 90. What the linear readers of a long field add (DEB-QUAD, 2026-12-21)
 
-Debian's control reader and its long description appended each line to the value and copied it once per line. Each bound case below runs
-in milliseconds at the linear form and for seconds at the quadratic one, so it catches the regression without a time assertion. Measured
-on the development machine (`darwin/arm64`, load average about 20 from other sessions) [V] unless marked [I].
+Three readers appended each line or string to the value and copied it once per line: Debian's control reader, its long description and
+the Conan recipe's strings side by side. Each bound case below runs in milliseconds at the linear form and for seconds at the quadratic
+one, so it catches the regression without a time assertion. Measured on the development machine (`darwin/arm64`, load average about 20
+from other sessions) [V] unless marked [I].
 
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
 | Unit, `internal/formats/deb/control` | `TestR_DEB_034_AFieldOfTheMostContinuationLinesIsReadInLinearTime`, `TestR_DEB_034_TheLongDescriptionOfAFieldAtTheBoundIsReadInLinearTime` | 0.06 s and 0.03 s; with race and coverage 1.4 s and 0.2 s [V] (quadratic: 22 s per parse and 30 s, from the benchmark [V]) | a field of 1 MiB in 524,287 lines, built in the test | the job `unit tests`: about 1.6 s [I] |
+| Unit, `internal/formats/conan/recipe` | `TestR_CONAN_027_StringsSideBySideAtTheBoundAreJoinedInLinearTime` | 0.01 s; with race and coverage 0.4 s [V] (quadratic: 2.3 s [V]) | a recipe of 0.98 MB, 65,000 strings, built in the test | about 0.4 s [I] |
 
 The benchmarks behind the numbers ran once and are not kept as tests. No integration case, no e2e leg. With 25 formats the cost stays the
-same: the cases are in the readers' own package.
+same: the cases are in the readers' own packages.

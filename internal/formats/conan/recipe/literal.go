@@ -246,13 +246,17 @@ func (p *parser) strings() (value, bool) {
 	if first.bytes {
 		v.kind = vBytes
 	}
+	// The strings are gathered and joined once: appending each to the value would copy it once per string, quadratic in a statement of
+	// up to maxLineTokens strings.
+	var joined []byte
 	for p.i < len(p.toks) && p.toks[p.i].kind == tString {
 		s := p.toks[p.i].str
 		if s.computed || s.bytes != first.bytes {
 			return value{}, false
 		}
-		v.s += s.value
+		joined = append(joined, s.value...)
 		p.i++
 	}
+	v.s = string(joined)
 	return v, true
 }

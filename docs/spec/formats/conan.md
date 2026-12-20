@@ -963,7 +963,8 @@ Status: **Built** (CONAN-2: the recipe reader, [recipe.go](../../../internal/for
 Acceptance criteria:
 
 - Unit (`conan/recipe`): ConanCenter's `zlib` `conanfile.py` (4,160 bytes, MIT) gives its facts; a computed attribute left out; a
-  `self.requires` with a variable left out; triple-quoted, raw and f-strings; the bounds. Unit (`conan`): the kit's ranges and lines,
+  `self.requires` with a variable left out; triple-quoted, raw and f-strings; the bounds, with 65,000 strings side by side joined in
+  linear time (13 ms, 2.3 s before). Unit (`conan`): the kit's ranges and lines,
   `DependencyRanges` over `[>=1.2 <2]`, `[~1.2]`, `[^1.2 || >=3]`; the view data of a recipe with two binaries; the newest revision; a
   remote's fill; the configuration's name. Unit (`formatdata/conan`): the rows of the dependencies.
 - Integration (`conanlocal`): the version's facts, the search by description, topic and deprecation, the dependents of a required
