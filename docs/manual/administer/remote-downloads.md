@@ -11,19 +11,19 @@ On the tab **Upstream** ([Curating a remote repository](../security/remote-curat
 
 | Control | What it stores |
 |---|---|
-| A version's download button at the row's end (**Download into the cache**) | That version, charged to your download budget |
-| The same button of a version not delivered (**Download for examination**) | Stored and scanned, not served; **Discard** removes it |
+| **Download into the cache**, the button at a version's row end | That version, charged to your download budget |
+| **Download for examination**, the same for a version not delivered | Stored and scanned, not served; **Discard** removes it |
 | **Download every version…** of a package | The versions of a range: **From version**, **Up to version** (**included** or **below it**), **Include pre-releases**, **At most this many versions** |
 | **Download this sub-section…** of a level | The packages of a Debian architecture, an npm scope of the public registry, or an image or Galaxy namespace |
-| **Read the index** of a Debian suite, component or architecture, an RPM root or an Alpine directory | No package: the level's signed index, so the lookup and the search find its packages. Charged to you, as an `apt update`, `dnf makecache` or `apk update` would be; the tab shows its progress until it is read ([Debian (APT)](../formats/apt-packages.md#search-the-upstream)). The tab lists RPM's roots and Alpine's directories with **not read yet** beside each one Quader has not read |
-| A lookup on a Debian, RPM or Alpine remote | No package: the index of the next suite, root or directory the remote names that Quader has not read, one after the other until one lists the package. A lookup you type reads it at once; one opened from a link offers **Read the package index of …**. Charged to you, as **Read the index** |
+| **Read the index** of a Debian suite, component or architecture, an RPM root or an Alpine directory | No package: the level's signed index, so the lookup and the search find its packages. Charged to you, as an `apt update`, `dnf makecache` or `apk update`; the tab shows its progress ([Debian (APT)](../formats/apt-packages.md#search-the-upstream)) and marks an RPM root or Alpine directory Quader has not read **not read yet** |
+| A lookup on a Debian, RPM or Alpine remote | No package: the unread indexes the remote names, one after the other until one lists the package; at once for a lookup you type, after **Read the package index of …** for one opened from a link. Charged to you |
 | **Try again** at a read that failed | A failed read waits an hour, for a lookup and anyone else; **Try again** starts it now. Charged to you |
 
-**Cache** says **Failed** for a day with its cause, linked to **Downloads**; **Size** says "about" where the upstream rounds.
+**Cache** shows a failed download for a day, linked to **Downloads**; **Size** says "about" for a rounded size.
 
-Both bulk downloads preview the versions and bytes, what is stored and what is not delivered, under bounds you may lower. A
+Both bulk downloads preview versions and bytes, what is stored and what is not delivered, under bounds you may lower. A
 range follows the format's version order; a tag such as `latest` lies outside it.
-Pre-releases, marked **Pre-release** on the tab by the format's rule (Maven `6.0.0-M1`,
+Pre-releases, marked **Pre-release** by the format's rule (Maven `6.0.0-M1`,
 PyPI `2.0rc1`), are left out unless you tick **Include pre-releases**; the preview counts them.
 
 Every download is a row of the repository's queue. One you start of a delivered version is charged to you; the rest is system work.
@@ -50,7 +50,7 @@ A repository keeps at most 100 syncs ([`proxy.downloads`](../reference/configura
 
 ## Downloads a client only asked about
 
-A client that asks about exactly one version without downloading it is likely to pull it next, so the remote downloads that version in
+A client that asks about exactly one version without downloading it is likely to pull it next, so the remote downloads it in
 the background:
 
 | Format | The request | What is downloaded |
@@ -67,11 +67,11 @@ the background:
 | Every other format | A `HEAD` of a package file (`.deb`, `.rpm`, `.apk`, chart, `.crate`, archive, `.gem`, conda file, provider zip, generic file) | That file |
 
 A request for a whole package or an index (`npm install`, `dotnet restore`, `apt-get update`) starts nothing. The download starts only while the client
-that asked is within its download limits and runs in the queue with the origin **Probe**. Quader bears it: it is not charged to the
+that asked is within its download limits, in the queue with the origin **Probe**. Quader bears it: it is not charged to the
 client, also not for the platforms of an image the client did not pull. It counts in the remote's ceiling of the client's kind, anonymous
 or signed in, so a ceiling set to an upstream's allowance holds the downloads ahead too. Untick **Start the download when a version is asked for** for an upstream that
 counts every request: Docker Hub counts each manifest download as a pull. Through a virtual repository, the remote member that serves the
-version downloads it, under its own settings.
+version downloads it under its own settings.
 
 ## The tab Downloads
 

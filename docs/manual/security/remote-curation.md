@@ -74,7 +74,7 @@ Back to **Everything except what is blocked**, the allow rules stay.
 | **Look up by exact name** | Opens one package by its name, a pasted install command or its page: the only way on ghcr.io and GitLab and for a package a search withholds |
 | Levels | A Debian remote's suites and components; type an npm scope or a Docker Hub namespace to open it |
 | A package's row | Newest version, state (**Delivered**, **Allowed**, **Blocked**, **Not allowed**, **Requested**) and **Stored** |
-| An opened package | Its versions, newest first, 100 at a time: published, size, state, deciding rule, cache state, verdicts, a download button |
+| An opened package | Its versions, newest first, 100 a page: published, size, state, deciding rule, cache state, verdicts, download button |
 | What the registry tells | For npm, NuGet, Ansible Galaxy and Hugging Face before a version is stored: deprecation, licence, links, **README** (a model's card) and **Dependencies**, read live and not kept; NuGet and Galaxy switch to an older version's README with the button beside its heading |
 
 When the registry cannot be asked, the tab says why and until when.
