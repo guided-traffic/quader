@@ -16352,10 +16352,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-384 questions on [spec/architecture.md](spec/architecture.md).
+385 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 384 questions</summary>
+<summary>Q-ARCH: 385 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16743,6 +16743,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1394](spec/architecture.md#q-arch-1394--a-tail-or-a-median-of-an-integration-test-is-enforced-with-the-switch-and-a-push-checks-the-mechanism) | A tail or a median of an integration test is enforced with the switch, and a push checks the mechanism | Decided by the development agent on 2026-12-19 in building package CI-TAIL | (a) Per change what a stall cannot explain, the tail with the switch, and the test named in `make test-performance` | — |
 | [Q-ARCH-1395](spec/architecture.md#q-arch-1395--the-zeros-after-a-tars-end-are-held-to-the-ratio-of-an-entry-and-compared-a-chunk-at-a-time) | The zeros after a tar's end are held to the ratio of an entry and compared a chunk at a time | Decided by the development agent on 2026-12-19 in building package PUB-4-FIX | (a) The zeros compared with a block of zeros 32 KiB at a time, and held to the ratio of an entry with its 128 KiB of read-ahead allowance; past it `413` | — |
 | [Q-ARCH-1396](spec/architecture.md#q-arch-1396--every-formats-kit-test-runs-in-make-test-kit-bounds-and-an-architecture-test-holds-the-names-to-its-pattern) | Every format's kit test runs in `make test-kit-bounds`, and an architecture test holds the names to its pattern | Decided by the development agent on 2026-12-20 in building package KIT-BOUNDS | (b) The pattern `TestR_ARCH_010\|_Conformance$`, which selects both names in use | — |
+| [Q-ARCH-1397](spec/architecture.md#q-arch-1397--the-performance-switch-and-the-percentile-are-a-leaf-under-test-that-every-test-reads) | The performance switch and the percentile are a leaf under `test/` that every test reads | Decided by the development agent on 2026-12-20 in building package PERFGATE | (a) A leaf `test/perfgate`, the standard library only, beside `test/cputime` | — |
 
 </details>
 

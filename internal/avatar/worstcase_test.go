@@ -8,11 +8,11 @@ import (
 	"image"
 	"image/jpeg"
 	"math/bits"
-	"os"
-	"slices"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/guided-traffic/quader/test/perfgate"
 )
 
 // The inputs of this file are the slowest images the checks of Process accept that the authors could build, in code and
@@ -488,7 +488,7 @@ func TestR_API_055_TheSlowestAcceptedImagesDecodeInsideTheDeadline(t *testing.T)
 	if raceDetector {
 		t.Skip("the race detector slows the decoders beyond the production bound and the inputs take minutes to build; judged without it")
 	}
-	gate := os.Getenv("QUADER_PERF_GATE") == "1"
+	gate := perfgate.On()
 	samples := 1
 	if gate {
 		samples = gateSamples
@@ -507,8 +507,7 @@ func TestR_API_055_TheSlowestAcceptedImagesDecodeInsideTheDeadline(t *testing.T)
 				wall = append(wall, time.Since(start))
 				leastCPU = min(leastCPU, cpuTime()-cpu)
 			}
-			slices.Sort(wall)
-			t.Logf("%d decodes: median wall %s, least CPU %s", samples, wall[len(wall)/2], leastCPU)
+			t.Logf("%d decodes: median wall %s, least CPU %s", samples, perfgate.Percentile(wall, 0.5), leastCPU)
 			if gate && leastCPU > cpuBudget {
 				t.Errorf("least CPU time %s of %d decodes is above %s", leastCPU, samples, cpuBudget)
 			}

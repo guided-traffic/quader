@@ -15,6 +15,8 @@ import (
 	"math"
 	"sort"
 	"time"
+
+	"github.com/guided-traffic/quader/test/perfgate"
 )
 
 // All is the replica of a row that counts every replica.
@@ -115,7 +117,7 @@ func P99(samples []Sample, from, to time.Time) (time.Duration, int) {
 			d = append(d, s.Took)
 		}
 	}
-	return percentile(d, 0.99), len(d)
+	return perfgate.Percentile(d, 0.99), len(d)
 }
 
 // WriteCSV writes the rows with a header: the second as Unix seconds and its UTC time, the replica, then each view's count, p50,
@@ -140,20 +142,5 @@ func stats(d []time.Duration) Stats {
 	if len(d) == 0 {
 		return Stats{}
 	}
-	sort.Slice(d, func(i, j int) bool { return d[i] < d[j] })
-	return Stats{N: len(d), P50: at(d, 0.5), P99: at(d, 0.99), Max: d[len(d)-1]}
-}
-
-// percentile is the e2e suite's: the sample at index (n-1)·p of the sorted samples, 0 for none. It sorts d.
-func percentile(d []time.Duration, p float64) time.Duration {
-	if len(d) == 0 {
-		return 0
-	}
-	sort.Slice(d, func(i, j int) bool { return d[i] < d[j] })
-	return at(d, p)
-}
-
-// at is the sample at index (n-1)·p of sorted samples.
-func at(sorted []time.Duration, p float64) time.Duration {
-	return sorted[int(float64(len(sorted)-1)*p)]
+	return Stats{N: len(d), P50: perfgate.Percentile(d, 0.5), P99: perfgate.Percentile(d, 0.99), Max: perfgate.Percentile(d, 1)}
 }

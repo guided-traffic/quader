@@ -77,15 +77,15 @@ func TestR_HA_059_TheTableOfADrainHoldsEachSecondOfEachReplicaInBothViews(t *tes
 		k6, pod Stats
 	}{
 		// 03:42:08: the replica's first two requests started 9 and 2 ms before 03:42:09; k6 has none
-		{cell{-1, xh}, Stats{}, Stats{N: 2, P50: 3972 * us, P99: 3972 * us, Max: 10027 * us}},
-		{cell{-1, All}, Stats{}, Stats{N: 2, P50: 3972 * us, P99: 3972 * us, Max: 10027 * us}},
+		{cell{-1, xh}, Stats{}, Stats{N: 2, P50: 3972 * us, P99: 10027 * us, Max: 10027 * us}},
+		{cell{-1, All}, Stats{}, Stats{N: 2, P50: 3972 * us, P99: 10027 * us, Max: 10027 * us}},
 		// 03:42:09: k6's two requests to xh4nc (40 ms and 4.5 s), the replica's three of that second
-		{cell{0, xh}, Stats{N: 2, P50: 40 * ms, P99: 40 * ms, Max: 4500 * ms}, Stats{N: 3, P50: 142 * us, P99: 142 * us, Max: 4177 * us}},
+		{cell{0, xh}, Stats{N: 2, P50: 40 * ms, P99: 4500 * ms, Max: 4500 * ms}, Stats{N: 3, P50: 142 * us, P99: 4177 * us, Max: 4177 * us}},
 		{cell{0, gx}, Stats{N: 1, P50: 30 * ms, P99: 30 * ms, Max: 30 * ms}, Stats{}},
-		{cell{0, All}, Stats{N: 3, P50: 40 * ms, P99: 40 * ms, Max: 4500 * ms}, Stats{N: 3, P50: 142 * us, P99: 142 * us, Max: 4177 * us}},
+		{cell{0, All}, Stats{N: 3, P50: 40 * ms, P99: 4500 * ms, Max: 4500 * ms}, Stats{N: 3, P50: 142 * us, P99: 4177 * us, Max: 4177 * us}},
 		// 03:42:10: the four requests the edge still sent after the flip
-		{cell{1, xh}, Stats{}, Stats{N: 4, P50: 14883 * us, P99: 16943 * us, Max: 18109 * us}},
-		{cell{1, All}, Stats{}, Stats{N: 4, P50: 14883 * us, P99: 16943 * us, Max: 18109 * us}},
+		{cell{1, xh}, Stats{}, Stats{N: 4, P50: 14883 * us, P99: 18109 * us, Max: 18109 * us}},
+		{cell{1, All}, Stats{}, Stats{N: 4, P50: 14883 * us, P99: 18109 * us, Max: 18109 * us}},
 	} {
 		r, ok := got[c.cell]
 		if !ok {

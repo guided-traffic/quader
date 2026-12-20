@@ -3,8 +3,6 @@ package claims_test
 import (
 	"encoding/json"
 	"errors"
-	"os"
-	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -12,6 +10,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/ci/reason"
+	"github.com/guided-traffic/quader/test/perfgate"
 )
 
 // tokenClaims is the example job of R-CI-006 in GitLab's spelling: IDs and booleans as strings.
@@ -244,8 +243,7 @@ func TestR_CI_010_ARegexDoesNotBacktrack(t *testing.T) {
 		n.Evaluate(c)
 		took = append(took, time.Since(start))
 	}
-	slices.Sort(took)
-	p50, p99 := took[runs/2], took[runs*99/100]
+	p50, p99 := perfgate.Percentile(took, 0.5), perfgate.Percentile(took, 0.99)
 	t.Logf("(a+)+$ against 10,000 characters: p50 %s, p99 %s", p50, p99)
 	if raceDetector {
 		return
@@ -255,7 +253,7 @@ func TestR_CI_010_ARegexDoesNotBacktrack(t *testing.T) {
 	}
 	switch {
 	case p99 <= time.Millisecond:
-	case os.Getenv("QUADER_PERF_GATE") == "1":
+	case perfgate.On():
 		t.Errorf("R-CI-010: p99 %s is above 1 ms", p99)
 	default:
 		t.Logf("p99 %s is above 1 ms; enforced with QUADER_PERF_GATE=1 (Q-ARCH-250)", p99)

@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"sort"
 	"sync"
 	"time"
 
@@ -16,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/test/perfgate"
 )
 
 // stats summarises durations in milliseconds.
@@ -30,11 +30,7 @@ func summarise(d []time.Duration) stats {
 	if len(d) == 0 {
 		return stats{}
 	}
-	sort.Slice(d, func(i, j int) bool { return d[i] < d[j] })
-	at := func(p float64) float64 {
-		i := min(len(d)-1, int(float64(len(d))*p+0.5)-1)
-		return float64(d[max(i, 0)].Microseconds()) / 1000
-	}
+	at := func(p float64) float64 { return float64(perfgate.Percentile(d, p).Microseconds()) / 1000 }
 	return stats{N: len(d), P50: at(0.5), P99: at(0.99), Max: at(1)}
 }
 

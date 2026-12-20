@@ -17894,11 +17894,9 @@ R-NPM-010 to the nightly run; every other integration test that bounds a tail (a
 **Choice:** (a). Samples taken in parallel share a stall, so a one-in-ten rule does not fit them; their per-change bound keeps a margin
 instead (`TestIdempotentCreate`, `TestR_HA_057_SlowValkeyBoundsEachRequest`). `Percentile` is the nearest rank, so P-13's p99 of 200
 samples is the third largest; the helper before returned the maximum, against its comment. `deblocal` and `perf/vuln` use it and the
-switch instead of copies of their own since 2026-12-20, and every integration test reads the switch through `PerfGate`. Six unit tests
-and two end-to-end tests read the variable themselves: the harness depends on `internal/cluster/kv`, `internal/avatar` and
-`internal/authz`, so their tests cannot import it, and it would link the main installation's packages into the tests of the Bastion's
-`internal/bastion/engine`, the integration harness into the unit test of `internal/ci/claims`, and both into the end-to-end tests, which
-import no package of `internal/`. **Applied in the spec:**
+switch instead of copies of their own since 2026-12-20, and every integration test reads the switch through `PerfGate`; both call the
+leaf of [Q-ARCH-1397](#q-arch-1397--the-performance-switch-and-the-percentile-are-a-leaf-under-test-that-every-test-reads), which
+the unit and end-to-end tests read too. **Applied in the spec:**
 [operations-and-observability.md](operations-and-observability.md) R-OPS-021 (the mechanism). Code: `CheckWoken`, `CheckPolled`,
 `CheckTail`, `PerfGate` and `Percentile` of [testenv/latency.go](../../test/integration/testenv/latency.go); `RequestTransactions.Ran`
 keeps a statement's arguments, and `Stack.RowsRead` and `Stack.SubPlanLoops` take them. Tests: the table's, and
@@ -17952,6 +17950,34 @@ padding), went past the kit's bound of 25 s in the lander's gate. Its time, meas
 | (d) Stop at the end and read nothing after it, as Go's and GNU tar's readers do | No cost at all | An entry after the zeros is not refused, and a reader that skips zeros sees it |
 
 **Choice:** (a). **Applied in the spec:** R-ARCH-028.
+
+### Q-ARCH-1397 · The performance switch and the percentile are a leaf under `test/` that every test reads
+
+Status: **Decided by the development agent** on 2026-12-20 in building package PERFGATE — selected from the options below; it stands
+until the owner objects. Built: `Env`, `On` and `Percentile` of [test/perfgate](../../test/perfgate/perfgate.go); `PerfGate` and
+`Percentile` of [testenv/latency.go](../../test/integration/testenv/latency.go) call them. Tests: `TestR_ARCH_027_APercentileIsTheNearestRank`
+and `TestR_ARCH_027_TheSwitchIsOnOnlyAtOne` (unit, `test/perfgate`).
+
+Context: after [Q-ARCH-1394](#q-arch-1394--a-tail-or-a-median-of-an-integration-test-is-enforced-with-the-switch-and-a-push-checks-the-mechanism)
+six unit tests and two end-to-end tests read `QUADER_PERF_GATE` themselves, because the integration harness depends on
+`internal/cluster/kv`, `internal/avatar` and `internal/authz` and would link the main installation into the Bastion's tests and the
+end-to-end tests. Beside the harness's nearest rank, three other percentiles were in use:
+
+| Before | Where | Against the nearest rank, sizes 1 to 10,000 | At the sizes of the tests |
+|---|---|---|---|
+| index ⌊(n−1)·q⌋ | the end-to-end suite's `percentile`, `drainp99`, `drainlatency` | never lower; one rank higher at 98 % of the sizes for a p99 and 90 % for a p95; the median and the maximum the same | a drain window holds at least 1,000 requests: at most one rank of them; a second of `drainlatency`'s table, a few requests: the maximum, where it was the second largest |
+| index ⌊n·q⌋ | `internal/ci/claims` (200 runs), `internal/authz` (2,000), `valkey` (breaker), the k6 warm-up of `npm_load_test.go`, the quota measurement | one rank lower where n·q is whole, the same otherwise | 200 and 2,000: the p99 is the 198th of 200 and the 1,980th of 2,000, one rank below before; the median the lower one |
+| index round(n·q) − 1 | the driver of `e06` and `e13` (`test/e2e/cmd/driver`) | never lower; one rank higher at 49 % of the sizes for a p99; the median and the maximum the same | at `e06`'s least 15 samples the same |
+
+| Option | For | Against |
+|---|---|---|
+| (a) A leaf `test/perfgate`, the standard library only, beside `test/cputime` (chosen) | Every test imports it without a cycle and links nothing of the product; one switch and one rank everywhere; `test/` is outside the layer table, as `test/cputime` | A unit test of `internal/` imports a package under `test/`, as it does `test/cputime` |
+| (b) A leaf `internal/perfgate` in the layer table | Inside the checked tree | A package no binary links in the production tree, a test aid where dev aids do not belong |
+| (c) Keep the copies | No change | Four definitions of a p99, one rank apart, and the variable spelled in eight places |
+
+**Choice:** (a). A p99 of the end-to-end tests is now one rank stricter at most sizes and the unit tests' one rank looser at theirs:
+one rule, the strictest reading below 100 samples, outweighs a rank that no bound was set against. **Applied in the spec:** none; the
+developer pages [build-and-test.md](../developer/build-and-test.md) and [coordination.md](../developer/coordination.md).
 
 ## What this does not cover
 

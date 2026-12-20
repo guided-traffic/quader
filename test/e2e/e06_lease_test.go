@@ -4,13 +4,14 @@ package e2e
 
 import (
 	"bufio"
-	"os"
 	"os/exec"
 	"strconv"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/guided-traffic/quader/test/perfgate"
 )
 
 // schedulerHolders asks PostgreSQL, the authority of the lease: the session advisory lock
@@ -319,7 +320,7 @@ func checkTail(t *testing.T, what string, d stat, p50Bound, p99Bound float64) {
 	}
 	switch {
 	case d.P99 <= p99Bound:
-	case os.Getenv("QUADER_PERF_GATE") != "1":
+	case !perfgate.On():
 		t.Logf("%s: p99=%.1f ms above %.0f ms; enforced with QUADER_PERF_GATE=1 (Q-ARCH-220)", what, d.P99, p99Bound)
 	default:
 		t.Errorf("%s: p99=%.1f ms, want <= %.0f ms", what, d.P99, p99Bound)

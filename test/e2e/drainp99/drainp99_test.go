@@ -113,7 +113,7 @@ func TestR_HA_059_TheWindowsOfTheDrainComparison(t *testing.T) {
 	if v.Warm.N != 1 || v.Warm.P99 != 10*ms || v.Drain.N != 1 || v.Drain.P99 != 30*ms || v.Post.N != 1 || v.Post.P99 != 50*ms {
 		t.Errorf("windows %+v", v)
 	}
-	if all := Of(s, "", t0.Add(2*time.Minute), t0.Add(3*time.Minute)); all.N != 2 || all.P99 != 50*ms {
+	if all := Of(s, "", t0.Add(2*time.Minute), t0.Add(3*time.Minute)); all.N != 2 || all.P99 != 70*ms { // of two, the p99 is the larger
 		t.Errorf("every kind after the drain: %+v", all)
 	}
 	if none := Of(s, "document", t0.Add(time.Hour), t0.Add(2*time.Hour)); none.N != 0 || none.P99 != 0 {

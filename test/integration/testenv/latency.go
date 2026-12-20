@@ -1,33 +1,20 @@
 package testenv
 
 import (
-	"math"
-	"os"
-	"slices"
 	"testing"
 	"time"
+
+	"github.com/guided-traffic/quader/test/perfgate"
 )
 
-// PerfGateEnv is the switch of the bounds of the reference environment: a tail (a p99, a maximum) or a tight median is enforced
-// only where it is set, by `make test-performance`, which the workflow "HA and Performance (nightly)" runs. The integration
-// tier on a push shares its runner with other jobs, whose CPU throttling stalls a whole process for 100 ms and more at a time
-// (Q-ARCH-220), so a test checks per change what such a stall cannot explain and logs the tail (Q-ARCH-1298).
-const PerfGateEnv = "QUADER_PERF_GATE"
+// PerfGateEnv is the performance switch of perfgate.Env: a tail or a tight median is enforced only where it is set.
+const PerfGateEnv = perfgate.Env
 
-// PerfGate reports whether the switch is on.
-func PerfGate() bool { return os.Getenv(PerfGateEnv) == "1" }
+// PerfGate reports whether the switch is on (perfgate.On).
+func PerfGate() bool { return perfgate.On() }
 
-// Percentile returns the nearest-rank q-quantile (0 < q ≤ 1) of the samples: the smallest sample that at least q of them do not
-// exceed. With fewer than 100 samples the p99 is the maximum, the strictest reading; with 100 it is the second largest.
-func Percentile(d []time.Duration, q float64) time.Duration {
-	if len(d) == 0 {
-		return 0
-	}
-	s := slices.Clone(d)
-	slices.Sort(s)
-	i := int(math.Ceil(q*float64(len(s))-1e-9)) - 1
-	return s[min(max(i, 0), len(s)-1)]
-}
+// Percentile is the nearest-rank q-quantile of the samples (perfgate.Percentile).
+func Percentile(d []time.Duration, q float64) time.Duration { return perfgate.Percentile(d, q) }
 
 // Report logs the number of samples, their p50, p99 and maximum, and returns the p50 and the p99.
 func Report(tb testing.TB, what string, d []time.Duration) (p50, p99 time.Duration) {

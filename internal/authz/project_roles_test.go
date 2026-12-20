@@ -3,7 +3,6 @@ package authz
 import (
 	"context"
 	"fmt"
-	"os"
 	"slices"
 	"testing"
 	"time"
@@ -14,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/test/cputime"
+	"github.com/guided-traffic/quader/test/perfgate"
 )
 
 // The roles of project members in the decision path (R-AUTHZ-015, R-AUTHZ-026, Q-AUTHZ-207, Q-AUTHZ-208,
@@ -353,13 +353,12 @@ func TestR_AUTHZ_015_ARoleDecisionDoesNotGrowWithTheProjects(t *testing.T) {
 			onCPU = append(onCPU, cpu()-c0)
 		}
 		release()
-		slices.Sort(onCPU)
-		p50, p99 := onCPU[n/2], onCPU[n*99/100]
+		p50, p99 := perfgate.Percentile(onCPU, 0.5), perfgate.Percentile(onCPU, 0.99)
 		t.Logf("one Decide through a role, %d projects, 200 groups, %s: p50 %s, p99 %s", projects, cputime.Clock, p50, p99)
 		if p50 > time.Millisecond {
 			t.Errorf("median %s is above the 1 ms target of R-AUTHZ-015", p50)
 		}
-		if p99 > time.Millisecond && os.Getenv("QUADER_PERF_GATE") == "1" {
+		if p99 > time.Millisecond && perfgate.On() {
 			t.Errorf("p99 %s (%s) is above the 1 ms target of R-AUTHZ-015", p99, cputime.Clock)
 		}
 	}

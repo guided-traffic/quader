@@ -429,10 +429,10 @@ which CI showed as p99 100 to 122 ms with p50 1.5 ms. Without the switch the tes
 make integration-up test-performance integration-down
 ```
 
-All of them log p50, p99 and the maximum. The checks, the switch and the percentile are in
-[testenv/latency.go](../../test/integration/testenv/latency.go): `CheckPolled`, `CheckWoken`, `CheckTail`, `PerfGate`, and
-`Percentile`, the nearest rank, so that with fewer than 100 samples the p99 is the maximum and of the propagation test's 200 the
-third largest.
+All of them log p50, p99 and the maximum. The checks are in [testenv/latency.go](../../test/integration/testenv/latency.go)
+(`CheckPolled`, `CheckWoken`, `CheckTail`); the switch and the percentile are those of [test/perfgate](../../test/perfgate/perfgate.go),
+which `testenv.PerfGate` and `testenv.Percentile` call: the nearest rank, so that with fewer than 100 samples the p99 is the maximum and
+of the propagation test's 200 the third largest.
 
 P-13 runs from the return of the writer's `COMMIT` ([Q-ARCH-220](../spec/architecture.md#q-arch-220--p-13-starts-its-clock-at-the-commit-and-its-p99-is-enforced-in-the-nightly-performance-run)): the test registers an After hook before `Notify`, which stamps the commit and runs before the change is queued for publication. The writer's own statements and `COMMIT` are PostgreSQL latency (p99 up to 120 ms on a loaded host) and are not part of the bound. After the commit the path has no window or timer: `Changes` queues the message, one goroutine publishes it, and the subscriber's reader hands it to the cache. To find a delay, stamp the commit, the queue exit, the end of `PUBLISH` and the arrival at the subscriber; at present the `PUBLISH` round trip is the whole tail, and it follows the host's CPU scheduling.
 

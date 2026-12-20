@@ -3,7 +3,6 @@ package authz
 import (
 	"context"
 	"fmt"
-	"os"
 	"slices"
 	"sort"
 	"strconv"
@@ -17,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/test/cputime"
+	"github.com/guided-traffic/quader/test/perfgate"
 )
 
 // ruleDef describes one exposure rule of a fixture.
@@ -569,11 +569,9 @@ func TestR_EP_013_CeilingPerformance(t *testing.T) {
 					t.Fatalf("%+v", d)
 				}
 			}
-			slices.Sort(onCPU)
-			slices.Sort(wall)
-			p50, p99 := onCPU[n/2], onCPU[n*99/100]
-			t.Logf("one Decide with %d rules, %s: p50 %s, p99 %s; wall clock: p50 %s, p99 %s, max %s",
-				MaxExposureRules, cputime.Clock, p50, p99, wall[n/2], wall[n*99/100], wall[n-1])
+			p50, p99 := perfgate.Percentile(onCPU, 0.5), perfgate.Percentile(onCPU, 0.99)
+			t.Logf("one Decide with %d rules, %s: p50 %s, p99 %s; wall clock: p50 %s, p99 %s, max %s", MaxExposureRules, cputime.Clock,
+				p50, p99, perfgate.Percentile(wall, 0.5), perfgate.Percentile(wall, 0.99), perfgate.Percentile(wall, 1))
 			if raceDetector {
 				return
 			}
@@ -582,7 +580,7 @@ func TestR_EP_013_CeilingPerformance(t *testing.T) {
 			}
 			switch {
 			case p99 <= time.Millisecond:
-			case os.Getenv("QUADER_PERF_GATE") == "1":
+			case perfgate.On():
 				t.Errorf("p99 %s (%s) is above the 1 ms target of R-AUTHZ-015", p99, cputime.Clock)
 			default:
 				t.Logf("p99 %s is above 1 ms; enforced with QUADER_PERF_GATE=1 (Q-ARCH-250)", p99)

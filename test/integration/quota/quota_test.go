@@ -24,6 +24,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/test/integration/testenv"
+	"github.com/guided-traffic/quader/test/perfgate"
 )
 
 func TestMain(m *testing.M) { os.Exit(testenv.Main(m)) }
@@ -249,16 +250,7 @@ func TestMeasureTheProjectSum(t *testing.T) {
 			}
 			times = append(times, plan[0].ExecutionTime)
 		}
-		sortFloats(times)
-		t.Logf("%d repositories: median %.3f ms, p95 %.3f ms over %d executions", n, times[len(times)/2], times[len(times)*95/100], reps)
-	}
-}
-
-func sortFloats(f []float64) {
-	for i := 1; i < len(f); i++ {
-		for j := i; j > 0 && f[j] < f[j-1]; j-- {
-			f[j], f[j-1] = f[j-1], f[j]
-		}
+		t.Logf("%d repositories: median %.3f ms, p95 %.3f ms over %d executions", n, perfgate.Percentile(times, 0.5), perfgate.Percentile(times, 0.95), reps)
 	}
 }
 

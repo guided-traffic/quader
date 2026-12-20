@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"os"
 	"regexp"
 	"strings"
 	"sync"
@@ -13,6 +12,8 @@ import (
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
+
+	"github.com/guided-traffic/quader/test/perfgate"
 )
 
 const (
@@ -645,7 +646,7 @@ func TestFlightLockWait(t *testing.T) {
 	t.Run("R-ARCH-033 a killed holder frees the flight within the TTL plus the poll interval of the wall clock", func(t *testing.T) {
 		// The case above holds the bound per change in the lock's own time. In wall time the takeover is a tail latency
 		// that a CPU-throttled runner stretches (Q-ARCH-220): make test-performance measures it with real timers.
-		if os.Getenv("QUADER_PERF_GATE") != "1" {
+		if !perfgate.On() {
 			t.Skip("the wall-clock takeover is enforced with QUADER_PERF_GATE=1 (make test-performance, Q-ARCH-220)")
 		}
 		fx := newWallFlightFixture(t, fixtureTTL, fixturePoll)

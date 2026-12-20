@@ -9,6 +9,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/bastion/answers"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
+	"github.com/guided-traffic/quader/test/perfgate"
 )
 
 // TestR_BAS_026_AFeedPageOfAThousandEntriesIsAppliedAgainstTwoHundredThousandAnswersWithinTheBound: the link
@@ -23,10 +24,10 @@ import (
 func TestR_BAS_026_AFeedPageOfAThousandEntriesIsAppliedAgainstTwoHundredThousandAnswersWithinTheBound(t *testing.T) {
 	// The configuration of a bastion refuses a QUADER_ variable that is no setting of it (R-BAS-002), so the gate is
 	// read first and the variable is out of the environment while the harness loads its configuration.
-	gated := os.Getenv("QUADER_PERF_GATE") == "1"
-	if v, ok := os.LookupEnv("QUADER_PERF_GATE"); ok {
-		os.Unsetenv("QUADER_PERF_GATE")
-		t.Cleanup(func() { os.Setenv("QUADER_PERF_GATE", v) })
+	gated := perfgate.On()
+	if v, ok := os.LookupEnv(perfgate.Env); ok {
+		os.Unsetenv(perfgate.Env)
+		t.Cleanup(func() { os.Setenv(perfgate.Env, v) })
 	}
 	s := newSiteHarness(t, options{})
 	const answersHeld, tokens, revoked = 200000, 2000, 1000

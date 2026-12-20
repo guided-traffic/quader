@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/token"
+	"github.com/guided-traffic/quader/test/perfgate"
 )
 
 // The defaults this test relies on (internal/config, docs/spec): api.rate_limits read 50/s burst 200 and write
@@ -154,7 +155,7 @@ func TestE1_08RateLimits(t *testing.T) {
 
 	t.Run("R-ARCH-034 R-API-016 E1.8 with Valkey stopped the same bound holds, every replica falls back to its share and adds no delay", func(t *testing.T) {
 		baseline := sequential(t, 120)
-		p95Up := percentile(append([]time.Duration(nil), baseline...), 0.95)
+		p95Up := perfgate.Percentile(baseline, 0.95)
 		withValkeyStopped(t, func() {
 			// The breaker opens after 5 failed calls per replica; send until every replica reports the fallback.
 			probe := newToken(t, adm, "e2e-rl")
@@ -186,7 +187,7 @@ func TestE1_08RateLimits(t *testing.T) {
 			}
 
 			down := sequential(t, 120)
-			p95Down, maxDown := percentile(append([]time.Duration(nil), down...), 0.95), percentile(down, 1)
+			p95Down, maxDown := perfgate.Percentile(down, 0.95), perfgate.Percentile(down, 1)
 			t.Logf("sequential reads: p95 %s with Valkey up, p95 %s and max %s with the circuit open", p95Up.Round(time.Millisecond), p95Down.Round(time.Millisecond), maxDown.Round(time.Millisecond))
 			if p95Down > p95Up+100*time.Millisecond {
 				t.Errorf("p95 %s with the circuit open against %s with Valkey up: the limiter adds a delay", p95Down, p95Up)

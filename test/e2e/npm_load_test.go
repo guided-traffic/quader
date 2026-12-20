@@ -35,6 +35,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/test/npmstub/corpus"
+	"github.com/guided-traffic/quader/test/perfgate"
 )
 
 const (
@@ -818,8 +819,7 @@ func (l *npmLoad) warmUpFailures() error {
 	if len(bad) == 0 {
 		return nil
 	}
-	sort.Ints(durs)
-	p99 := time.Duration(durs[min(len(durs)-1, len(durs)*99/100)]) * time.Millisecond
+	p99 := time.Duration(perfgate.Percentile(durs, 0.99)) * time.Millisecond
 	first := bad
 	if len(first) > 4 {
 		first = first[:4]
@@ -887,7 +887,7 @@ func (r npmK6Result) p99Of(kind string, from, to time.Time) (time.Duration, int)
 	if len(d) == 0 {
 		return 0, 0
 	}
-	return percentile(d, 0.99), len(d)
+	return perfgate.Percentile(d, 0.99), len(d)
 }
 
 // documentsServed counts, per replica, the distinct documents it answered with 200 to requests started at or after from:

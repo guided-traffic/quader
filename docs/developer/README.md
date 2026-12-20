@@ -298,6 +298,7 @@ quader/
 │   ├── ollamaclient/         # Ollama's request sequences as its server sends them (the signed token request, the GGUF download in parts, the push), for the Ollama integration areas
 │   ├── stubkit/              # what the counting stubs share: the throttle of R-REPO-059 and the counter of open requests (Q-ARCH-1098)
 │   ├── cputime/              # the CPU time of the test's thread, for the unit tests that hold work to a time or a growth (Q-ARCH-702)
+│   ├── perfgate/             # the performance switch QUADER_PERF_GATE and the nearest-rank percentile of every test (Q-ARCH-1397)
 │   └── e2e/                  # build tag `e2e`: M0 scenarios (e03 to e16, e99), the M1 access-core scenarios (e1_01 login,
 │                             # e1_08 rate limits, e1_11 scatter, e1_13 transfer, e1_14 exposure), m1_env_test.go; k6 load script
 │                             # clients/: the npm client matrix image (R-NPM-045), npm_clients_test.go

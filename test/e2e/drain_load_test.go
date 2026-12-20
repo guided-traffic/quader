@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/test/e2e/drainp99"
+	"github.com/guided-traffic/quader/test/perfgate"
 )
 
 // drainExtra is a part of the drain test beside the load and the probe jobs.
@@ -273,5 +274,5 @@ func judgeSwitchoverWindow(t *testing.T, lines []npmK6Line, from, to, exFrom, ex
 	if len(outside) == 0 {
 		return 0
 	}
-	return percentile(outside, 0.99)
+	return perfgate.Percentile(outside, 0.99)
 }

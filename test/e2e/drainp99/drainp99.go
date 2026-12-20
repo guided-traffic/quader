@@ -6,8 +6,9 @@
 package drainp99
 
 import (
-	"sort"
 	"time"
+
+	"github.com/guided-traffic/quader/test/perfgate"
 )
 
 // Sample is one request of k6: when it started, its kind (document or tarball) and how long it took.
@@ -32,7 +33,7 @@ func Of(samples []Sample, kind string, from, to time.Time) Window {
 			d = append(d, s.Took)
 		}
 	}
-	return Window{From: from, To: to, P99: percentile(d, 0.99), N: len(d)}
+	return Window{From: from, To: to, P99: perfgate.Percentile(d, 0.99), N: len(d)}
 }
 
 // DocumentFloor is the least bound of the documents' p99 (Q-HA-542): the replacements of the packages replicas render every
@@ -71,12 +72,3 @@ func (v Verdict) Within() bool { return v.Drain.P99 <= v.Bound() }
 
 // Enough reports whether each of the three windows holds at least n requests, so that its p99 says something.
 func (v Verdict) Enough(n int) bool { return v.Warm.N >= n && v.Drain.N >= n && v.Post.N >= n }
-
-// percentile is the e2e suite's: the sample at index (n-1)·p of the sorted samples, 0 for none.
-func percentile(d []time.Duration, p float64) time.Duration {
-	if len(d) == 0 {
-		return 0
-	}
-	sort.Slice(d, func(i, j int) bool { return d[i] < d[j] })
-	return d[int(float64(len(d)-1)*p)]
-}

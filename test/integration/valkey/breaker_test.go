@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"sort"
 	"sync"
 	"testing"
 	"time"
@@ -136,10 +135,9 @@ func TestR_HA_057_SlowValkeyBoundsEachRequest(t *testing.T) {
 	if metric(t, c.Reg, "quader_valkey_errors_total", "timeout") == 0 {
 		t.Fatal("no command ran into a pause: the test held nothing")
 	}
-	sort.Slice(requests, func(i, j int) bool { return requests[i] < requests[j] })
-	p99 := requests[len(requests)*99/100]
+	p99 := testenv.Percentile(requests, 0.99)
 	t.Logf("%d requests of three commands: p50 %s, p99 %s, max %s; longest command %s (command_timeout %s)",
-		len(requests), requests[len(requests)/2], p99, requests[len(requests)-1], longest, cfg.CommandTimeout)
+		len(requests), testenv.Percentile(requests, 0.5), p99, testenv.Percentile(requests, 1), longest, cfg.CommandTimeout)
 	if longest > cfg.CommandTimeout+slack {
 		t.Errorf("a command waited %s, past command_timeout %s", longest, cfg.CommandTimeout)
 	}

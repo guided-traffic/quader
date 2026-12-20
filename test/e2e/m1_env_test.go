@@ -1699,16 +1699,6 @@ func sortedKeys[V any](m map[string]V) []string {
 	return out
 }
 
-// percentile of durations (the slice is sorted in place).
-func percentile(d []time.Duration, p float64) time.Duration {
-	if len(d) == 0 {
-		return 0
-	}
-	sort.Slice(d, func(i, j int) bool { return d[i] < d[j] })
-	i := int(float64(len(d)-1) * p)
-	return d[i]
-}
-
 // burstUntilRefused sends requests with workers goroutines until one is answered 429, at most n of them and for at most within,
 // and returns the replies in completion order and the elapsed time. A fixed count measured the runner: 400 reads that a starved
 // runner spread over 7.5 s let a class of 50 a second and a burst of 200 refill as fast as they came, and none was refused. This

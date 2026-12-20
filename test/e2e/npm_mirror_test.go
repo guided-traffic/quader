@@ -10,15 +10,14 @@ package e2e
 import (
 	"fmt"
 	"net/http"
-	"os"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/guided-traffic/quader/test/npmstub"
+	"github.com/guided-traffic/quader/test/perfgate"
 )
 
 // installBudget is the factor of R-REPO-055: the install through a remote that a pass fills takes at most this much of its time
@@ -124,7 +123,7 @@ func (e *mirrorEnv) clientsFirstNPM(t *testing.T) {
 			rd.event(i, "no-pass-running", nil)
 		}
 	}
-	bestBase, medLoad := slices.Min(bases), median(loads)
+	bestBase, medLoad := slices.Min(bases), perfgate.Percentile(loads, 0.5)
 	ratio := float64(medLoad) / float64(bestBase)
 	t.Logf("npm ci without a pass: %v, with a pass: %v; best without %s, median with %s: %.0f %% (budget %.0f %%)", bases, loads, bestBase.Round(time.Millisecond), medLoad.Round(time.Millisecond), ratio*100, installBudget*100)
 	rd.event(-1, "ratio", map[string]any{"best_baseline_ms": bestBase.Milliseconds(), "median_loaded_ms": medLoad.Milliseconds(), "ratio": ratio, "budget": installBudget})
@@ -139,7 +138,7 @@ func (e *mirrorEnv) clientsFirstNPM(t *testing.T) {
 	// requests and the pre-emptions, which clients first is about, are enforced in every run.
 	switch {
 	case ratio <= installBudget:
-	case os.Getenv("QUADER_PERF_GATE") != "1":
+	case !perfgate.On():
 		t.Logf("R-REPO-055: npm ci with the pass took %s at the median of %d installs, %.0f %% of the best install without it (%s), above %.0f %%; enforced with QUADER_PERF_GATE=1 (Q-REPO-197)", medLoad, clientsFirstPairs, ratio*100, bestBase, installBudget*100)
 	default:
 		t.Errorf("R-REPO-055: npm ci with the pass took %s at the median of %d installs, %.0f %% of the best install without it (%s), want at most %.0f %%", medLoad, clientsFirstPairs, ratio*100, bestBase, installBudget*100)
@@ -168,13 +167,6 @@ func (e *mirrorEnv) clientsFirstNPM(t *testing.T) {
 	e.mu.Lock()
 	e.npmMirror = key
 	e.mu.Unlock()
-}
-
-// median of a list of durations.
-func median(d []time.Duration) time.Duration {
-	c := append([]time.Duration(nil), d...)
-	sort.Slice(c, func(i, j int) bool { return c[i] < c[j] })
-	return c[len(c)/2]
 }
 
 // clientsFirstPreemption is the pre-emption half of the e2e criterion of R-REPO-055, with the contention forced (Q-REPO-253): a pass runs

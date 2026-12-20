@@ -26,35 +26,6 @@ func ms(d ...int) []time.Duration {
 	return out
 }
 
-func TestR_ARCH_027_APercentileIsTheNearestRank(t *testing.T) {
-	series := func(n int) []time.Duration {
-		out := make([]time.Duration, n)
-		for i := range out {
-			out[i] = time.Duration(n-i) * time.Millisecond // descending: the order of the samples does not matter
-		}
-		return out
-	}
-	for _, c := range []struct {
-		n    int
-		q    float64
-		want time.Duration
-	}{
-		{12, 0.99, 12 * time.Millisecond},  // fewer than 100: the maximum
-		{100, 0.99, 99 * time.Millisecond}, // the second largest
-		{200, 0.99, 198 * time.Millisecond},
-		{5, 0.5, 3 * time.Millisecond}, // the median of five
-		{12, 0.5, 6 * time.Millisecond},
-		{40, 1, 40 * time.Millisecond},
-	} {
-		if got := Percentile(series(c.n), c.q); got != c.want {
-			t.Errorf("Percentile of %d samples at %v = %s, want %s", c.n, c.q, got, c.want)
-		}
-	}
-	if Percentile(nil, 0.99) != 0 {
-		t.Error("the percentile of no samples is not 0")
-	}
-}
-
 // R-ARCH-027 (P-13, Q-ARCH-1298): the checks of a push tell a stalled runner from a broken mechanism, which the tail alone does not.
 // Run 50533314769 measured R-CI-019 without Valkey as 12 trials whose slowest took 1.50288786 s against cluster.epoch_poll_interval
 // (500 ms) plus 1 s.
