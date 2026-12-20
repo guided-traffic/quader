@@ -14,11 +14,11 @@ area: they are under **Your work**, for administrators too.
 
 | Part | What it says |
 |---|---|
-| Instance bar | The worst state first, in the words of [System status](../operate/monitor.md#system-status) (**No ready replica of the role …**, **Degraded**, **All roles ready**), storage connections unreachable or detached, **Replicas are being replaced** during an update; then the version, the **Base URL** and the ready replicas |
+| Instance bar | The worst state first, in the words of [System status](../operate/monitor.md#system-status) (**No ready replica of the role …**, **Degraded**, **All roles ready**), storage connections unreachable or detached, **Deletions paused** (a link to **Settings › Storage**), **Replicas are being replaced** during an update; then the version, the **Base URL** and the ready replicas |
 | **Components** | A card per role a replica runs (`api`, `packages`, `worker`; `all` on a development installation) with the figures below |
 | **Dependencies** | PostgreSQL, Valkey and **Storage**, each with its readiness check over the live replicas; **Storage** with the six tiles of [Storage](../operate/storage.md#the-summary) |
 | **Content and access** | **Artifacts** first: how many, their **Size (gross)** and what the store keeps of them, **Stored (deduplicated)**; then repositories by class, packages and versions, endpoints, Bastions, projects, users, groups, service accounts and active tokens; **View repositories**, **View projects**, **View users** and **View tokens** lead on |
-| Operations, under Content and access | **Jobs running**, **Jobs queued**, **Jobs failed in 24 hours**; **Last backup** (**Overdue** past 1.5 times the expected interval); the active key of the stored secrets |
+| Operations, under Content and access | **Jobs running**, **Jobs queued**, **Jobs failed in 24 hours**; **Last backup** (**Overdue** past 1.5 times the expected interval; the newest verification's findings, **Not verified** or **Target behind**); the active key of the stored secrets |
 
 | Figure of a role | What it is |
 |---|---|
@@ -37,7 +37,7 @@ area: they are under **Your work**, for administrators too.
 - **Size (gross)** counts every file of every repository in full; the projects' and the repositories' **Size** add up to it.
   **Stored (deduplicated)**, and **Stored** on the **Storage** card, count each distinct content once, however many repositories hold
   it; neither is what the object store bills.
-- An artifact is what a client asks for: a version (an image's tag with all its layers, an npm or NuGet version, a Debian package's
-  version, an Ansible collection's version), and a file of a generic repository.
+- An artifact is what a client asks for: a version of a package (an image's tag with all its layers, an npm version, a Debian package's
+  version), and a file of a generic repository.
 - Counts are reused for 30 seconds; the line under the cards says when they were taken.
 - The figures are the current state. For trends and alerts use the metrics ([Monitor](../operate/monitor.md#metrics)).

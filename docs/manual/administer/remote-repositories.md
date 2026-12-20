@@ -66,22 +66,31 @@ decided; a failed stage names its reason, **Technical details** the upstream's a
 | DNS, TCP, TLS | the name, the port or the certificate fails |
 | HTTP | a `5xx`, or a redirect Quader refuses |
 | Credential | the credential refused or needed; a registry's token service on a host not listed (offers **Allow**) |
-| Format | nothing at the address (a generic remote offers **Try a file**), or a wrong root: |
+| Format | nothing at the address (a generic remote offers **Try a file**), or a wrong root, often a website |
 
-| Format | Common mistake | Address to enter |
-|---|---|---|
-| Ansible | `https://galaxy.ansible.com/` (the site) | `https://galaxy.ansible.com/api/` |
-| NuGet | `https://www.nuget.org/`, a v2 feed | the service index, such as `https://api.nuget.org/v3/index.json` |
-| npm | `https://www.npmjs.com/` (the site) | `https://registry.npmjs.org/` |
-| Container images | `https://docker.io/`, `https://hub.docker.com/` | `https://registry-1.docker.io/` |
-| Composer | `https://packagist.org/` (the site) | `https://repo.packagist.org/` |
-| RubyGems | `https://rubygems.org/gems/rails` | `https://rubygems.org/` |
+The reason then names the root the format expects, such as:
 
-Allow a token service's host only when it is the registry's own.
+| Format | Address to enter |
+|---|---|
+| Ansible | `https://galaxy.ansible.com/api/` |
+| Cargo | `https://index.crates.io/` |
+| Composer | `https://repo.packagist.org/` |
+| Conda | `https://conda.anaconda.org/conda-forge/` |
+| Container images | `https://registry-1.docker.io/` |
+| Go | `https://proxy.golang.org/` |
+| Helm | `https://charts.jetstack.io/` |
+| Maven | `https://repo.maven.apache.org/maven2/` |
+| npm | `https://registry.npmjs.org/` |
+| NuGet | `https://api.nuget.org/v3/index.json` |
+| PyPI | `https://pypi.org/simple/` |
+| RPM | `https://dl.rockylinux.org/pub/rocky/` |
+| RubyGems | `https://rubygems.org/` |
+
+Allow a token service's host only if it is the registry's.
 
 ## Mirror
 
-A remote has the closed section **Mirror** unless its format cannot mirror (generic, Terraform, Hugging Face, Ollama).
+A remote has the closed section **Mirror** unless its format cannot mirror (generic, Terraform, Hugging Face, Ollama, Conda, RPM, pub).
 **Pull-through**, the default, stores what clients ask for; **Mirror** also stores, in background passes, every package the delivery
 rules and these bounds admit:
 
@@ -133,5 +142,5 @@ The closed section **Delivery** holds the mode and the examination; the rules, r
 | **Fetch for examination when someone asks** | on; generic: off | A request downloads at once, charged to the asker, and is scanned before anyone decides |
 | **Remove what was examined and not allowed after this many days** | 30 | 1 to 365 |
 
-A rule binds administrators too. A refused client gets `403 not_allowed_in_repository` with a link to the tab; a virtual repository goes
+A refused client gets `403 not_allowed_in_repository` with a link to the tab; a virtual repository goes
 on to its next member.

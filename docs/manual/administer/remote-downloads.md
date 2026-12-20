@@ -51,12 +51,16 @@ the background:
 |---|---|---|
 | OCI | A tag's manifest (`docker manifest inspect`, `crane digest`), a `HEAD` of a manifest by digest | The image, with the platforms of **Platforms** |
 | OCI | A `HEAD` of a blob | The blob |
+| Ollama | A tag's manifest | The model's config and layers |
 | npm | The document of one version, a `HEAD` of a tarball | The tarball |
 | NuGet | A version's registration leaf or `.nuspec`, a `HEAD` of the `.nupkg` | The `.nupkg` |
 | Ansible Galaxy | A collection's version document, a `HEAD` of a collection's or a role's archive | The archive |
-| Debian | A `HEAD` of a package file | The package file |
+| Hugging Face | A model's info of a branch or revision, a `HEAD` of one file | The commit's files that **Files to download ahead** names; the one file |
+| PyPI | A `HEAD` of a wheel or sdist | Every file of that version |
+| Go, Maven | A `HEAD` of a module zip or a version's file | The version's `.mod` and zip; its POM, main file and `.module` |
+| Every other format | A `HEAD` of a package file (`.deb`, `.rpm`, `.apk`, chart, `.crate`, archive, `.gem`, conda file, provider zip, generic file) | That file |
 
-A request for a whole package (`npm install`, `dotnet restore`, `apt-get`) starts nothing. The download starts only while the client
+A request for a whole package or an index (`npm install`, `dotnet restore`, `apt-get update`) starts nothing. The download starts only while the client
 that asked is within its download limits and runs in the queue with the origin **Probe**. Quader bears it: it is not charged to the
 client, also not for the platforms of an image the client did not pull. It counts in the remote's ceiling of the client's kind, anonymous
 or signed in, so a ceiling set to an upstream's allowance holds the downloads ahead too. Untick **Start the download when a version is asked for** for an upstream that

@@ -4,7 +4,7 @@ Create a repository in its project, set what every repository shares, order a vi
 
 ## Where repositories are
 
-**Your work › Repositories** lists the repositories of every project you can see, filtered by project, format, class or
+**Your work › Repositories** lists the repositories of every project you see, filtered by project, format, class or
 **Disabled only**; the admin area has none of its own. A project's **Repositories** shows its own and offers **New repository**.
 The badge **System** marks the two repositories Quader keeps for its scanners ([Upstream registries](upstream-registries.md#where-the-system-repositories-show)).
 
@@ -19,7 +19,7 @@ Classes, keys and addresses: [Repositories](../use/repositories.md). A remote's 
 2. Choose the **Class**: **Local**, **Remote** or **Virtual**. A class the format lacks is unavailable, with its reason.
 3. Keep or change the suggested **Key**, part of every address. Key, class and format never change.
 4. A remote repository adds its **Upstream**, a virtual one its **Members** and **Deployment target**.
-5. Select **Create repository**, or **Show as API request** for it as JSON and curl.
+5. Select **Create repository**, or **Show as API request** for JSON and curl.
 
 **Repository set**, the first choice, adds a remote and a virtual repository over the local one (`<format>-local`, `-remote`,
 `-virtual`).
@@ -53,9 +53,10 @@ Where the format has a README or documentation, **Wiki visibility** gives it a l
 
 ### Format settings
 
-Each format's settings: [npm](../formats/npm.md#settings), [NuGet](../formats/nuget.md#settings),
-[OCI](../formats/container-images.md#settings), [Debian](../formats/apt-packages.md#settings),
-[Ansible](../formats/ansible-collections.md#settings), [Generic](../formats/files.md#settings).
+Formats with settings of their own, under **Advanced settings**: [npm](../formats/npm.md#settings), [NuGet](../formats/nuget.md#settings), [OCI](../formats/container-images.md#settings),
+[Debian](../formats/apt-packages.md#settings), [Ansible](../formats/ansible-collections.md#settings),
+[Alpine](../formats/apk-packages.md#the-repositorys-settings), [Generic](../formats/files.md#settings), [Go](../formats/go-modules.md),
+[Maven](../formats/maven.md), [RPM](../formats/rpm.md), [Composer](../formats/composer.md), [Hugging Face](../formats/hugging-face.md).
 
 ## Members of a virtual repository
 
@@ -73,7 +74,7 @@ One switched off later stays in the list as a placeholder and is skipped:
 | **Not switched on**, **Switched off** | Ask an administrator; the virtual repository needs no change |
 | **No longer offered** | Remove the member |
 
-A client asking for a name only the placeholder would serve gets `404` with that reason. Who reads through the member is the registry's
+A name only the placeholder would serve gets `404` with that reason. Who reads through the member is the registry's
 own level ([Upstream registries](upstream-registries.md#who-reads-a-registry)).
 
 ## Protection against dependency confusion
@@ -86,8 +87,8 @@ In a virtual repository with a local and a remote member, a public package could
 | Shadowing check | A first publish of a name a remote member serves needs a claim or `manage` (`403 shadows_remote_package`). A change, switch-on, claim removal or delete that shadows lists the names first, audited |
 | Pin rule of a virtual repository | Package names come only from the listed members |
 
-A virtual repository with local and remote members, no pin rule, no claim and the first-publish claim switched off carries the
-warning `dependency_confusion_unprotected`.
+A virtual repository with local and remote members, no pin rule, no claim and the first-publish claim off warns
+`dependency_confusion_unprotected`.
 
 Client audits through the claimant, or a virtual repository holding it, omit the name's public advisories.
 
@@ -129,7 +130,7 @@ content goes in a background job; the key is free again when it ends.
 
 ## File operations
 
-The repository's page uploads generic files ([Generic files](../formats/files.md)) and the packages of npm, NuGet, Debian,
-Ansible, PyPI, Helm, Go, Maven and Hugging Face. OCI and Ollama clients push; Terraform's modules and providers are uploaded by
-`PUT` ([Terraform](../formats/terraform.md#install-and-publish)). Only an administrator removes items outside the
-include patterns or in a disabled repository (`DELETE …/items`, [Management API](../reference/api.md#items)).
+**Upload** on the repository's page takes every format but OCI, Ollama, Cargo and pub, whose client pushes or publishes, and
+Terraform ([modules and providers](../formats/terraform.md#install-and-publish)), Alpine and Conda, which take an upload by
+`PUT`. Only an administrator removes items outside the include patterns or in a disabled repository (`DELETE …/items`,
+[Management API](../reference/api.md#items)).

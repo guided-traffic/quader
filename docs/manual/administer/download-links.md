@@ -14,7 +14,7 @@ A download goes by link only when all of these hold:
 
 | Condition | Why |
 |---|---|
-| The format's every client checks every byte against a digest it knew before: OCI blobs, Ansible Galaxy archives, Terraform provider zips, Cargo crates and the archives of a local Composer repository | npm, NuGet, Debian, RubyGems and generic files, Terraform modules and a provider's `SHA256SUMS` always stream; **Details** lists what the running version reaches |
+| The format's every client checks every byte against a digest it knew before: OCI blobs, Ansible Galaxy archives, Terraform provider zips, Cargo crates, pub archives and the archives of a local Composer repository | Every other file always streams, a Terraform module and a provider's `SHA256SUMS` included; **Details** lists what the running version reaches |
 | The file is at least the **Minimum size** | Small files gain nothing |
 | A `GET` of the whole file: no `HEAD`, no range, nothing under `/files/` | A conditional request Quader can answer itself (`304`, `412`) gets no link |
 | Neither the addressed repository nor the member holding the file opted out | [Below](#a-repositorys-opt-out) |
@@ -78,5 +78,5 @@ direct reads are switched on:
 
 The project's Owner, or a holder of `repositories:write-config`, unticks **Downloads of this repository may go by signed links of the
 object store** in the repository's section **Download links** and selects **Save changes**; it is recorded as `repository.narrowed`.
-It can be set while the switch is off. It is disabled on npm, NuGet, Debian and generic repositories. Through the API:
+It can be set while the switch is off. It is disabled where the format's downloads always stream. Through the API:
 [`/api/v1/download-links/…`](../reference/api.md#download-links) and the repository's `storage.downloadLinks`.

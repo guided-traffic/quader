@@ -6,12 +6,12 @@ Decide who reads, publishes and administers: project roles and permission polici
 
 ## The model
 
-- **Deny by default.** A fresh installation has no project and no policy, and everything is **Private**: only an administrator reads.
+- **Deny by default.** A fresh installation has no project or policy; everything is **Private**, read only by an administrator.
 - **Allow only.** Roles, policies and visibility levels only add rights. Only an exclude pattern of the same policy, a token's scope
   and an endpoint's exposure rules narrow them.
 - **No action implies another.** `deploy` does not include `read`.
 - **Content and administration are apart.** Roles and policies decide repository actions; system roles and a project's Owner decide
-  administration; the `admin` role also passes every repository action.
+  administration.
 
 ## How a request is decided
 
@@ -32,8 +32,7 @@ flowchart TD
 ```
 
 A virtual repository needs `read` on itself; its members decide content and its deployment target a write, so patterns go
-on the members' policies. An
-owned package name is changed only by its owners and `manage` holders ([Repositories](repositories.md)).
+on the members' policies. Only owners and `manage` holders change an owned package name ([Repositories](repositories.md)).
 
 | Refused | Answer |
 |---|---|
@@ -56,7 +55,7 @@ Replicas apply a change within about a second; one stale past `authz.cache.max_s
 | Service account | `sa:partner`, `sa:web/partner` | The account and its tokens; the second belongs to project `web` |
 | CI mapping | `ci:gitlab-main/release`, `ci:gitlab-main/web/release` | The CI tokens the mapping contributed to ([CI pipelines](../use/ci-pipelines.md)) |
 
-Group memberships count per request, without a new token. A policy cannot name `anonymous` or `authenticated`; a renamed
+Group memberships count per request; no new token. A policy cannot name `anonymous` or `authenticated`; a renamed
 user keeps its rights.
 
 ## Resources
@@ -67,7 +66,7 @@ A **global policy** names repositories with their project; a **project policy** 
 |---|---|---|---|
 | Key | `web/npm-internal` | `npm-internal` | That repository |
 | Pattern | `web/npm-team-*`, `*/npm-*` | `npm-team-*` | Matching repositories, also later ones |
-| Class | `@any-local`, `@any-remote`, `@any-virtual`, `@any` | the same | Every repository of the class, in every project or in the project |
+| Class | `@any-local`, `@any-remote`, `@any-virtual`, `@any` | the same | Every repository of the class (all projects, or the project) |
 | Format | `web/npm-*:npm`, `@any-local:npm` | `npm-*:npm` | A pattern or class of one format |
 
 `*` and `?` never cross the `/`. **Package names** and **Paths** each take **Include** and **Exclude** patterns; an empty include
@@ -76,20 +75,23 @@ version or file: `hidden/-/hidden-2.0.0.tgz` is refused.
 
 | Format | Narrow it by |
 |---|---|
-| npm, NuGet | Package names (`@web/*`, `acme.core*`): a path pattern admits a file but not the package's metadata, and the editor warns |
-| OCI | Image names (`team/*`, or `team/**` with nested names), which cover every tag and layer |
-| Debian, RPM, Alpine, ClamAV | Package names, for files only: APT, `dnf`, `apk` get no signed index, so need `read` without patterns; policies, token scopes and CI mappings warn. Paths: only `**` |
+| Generic files | Paths (`releases/**`) |
+| OCI | Image names (`team/*`, `team/**` for nested names), each with every tag and layer |
+| Debian, RPM, Alpine | Package names, files only: APT, `dnf`, `apk` need the whole signed index, so `read` without patterns (policies, token scopes, CI mappings warn). Paths: only `**` |
+| Helm, Conda | Package names; the index leaves out names the reader may not read. Paths: only `**` |
+| ClamAV definitions | Nothing: paths only `**` |
+| Every other format | Package names (`@web/*`, `acme.core*`); the editor warns that a path pattern admits files, not metadata |
 
 ## Actions
 
 | Action | Allows |
 |---|---|
 | `read` | Download, list, read metadata; fill a remote's cache where its cache-fill action is `read`; use a virtual repository |
-| `annotate` | Reserved: no operation requires it |
+| `annotate` | Set and remove [properties](../use/properties.md) of files and versions, also on upload |
 | `deploy` | Publish new files and versions, change npm dist-tags |
 | `overwrite` | With `deploy`, replace a file with other bytes or move an OCI tag; npm versions and Debian files never |
 | `delete` | Delete files, versions and packages; evict a remote's cache |
-| `manage` | Package owners, namespace claims, a first version shadowing a remote member, cache invalidation, Debian and Terraform signing keys |
+| `manage` | Package owners, namespace claims, a first version shadowing a remote member, cache invalidation, signing keys (Debian, RPM, Alpine, Terraform) |
 
 The **Preset** expands on save: **read**, **write** (`read`, `annotate`, `deploy`), **maintain** (adds `overwrite`, `delete`),
 **full** (adds `manage`). Repository configuration needs `repositories:write-config`, never an action.
@@ -129,7 +131,7 @@ Fixed roles, bound to users, groups and service accounts of no project on **Admi
 | Role | Holds |
 |---|---|
 | `admin` | Every capability, also `content:bypass` (every repository action) and `projects:write` |
-| `security-admin` | Changes identities, policies, CI issuers and mappings, endpoints and security settings; reads and revokes tokens; reads roles, configuration, projects, settings, audit log, download limits and usage; triage |
+| `security-admin` | Changes identities, policies, CI issuers and mappings, endpoints, security settings; reads and revokes tokens; reads roles, configuration, projects, settings, audit log, download limits, usage; triage |
 | `auditor` | Reads everything not secret, also every repository's metadata (`content:metadata-read`), the audit log, limits and usage; triage; downloads and changes nothing |
 | `repository-admin` | Every repository's configuration of every project, also move; projects and endpoints: read |
 | `webhook-admin` | Reserved |
@@ -144,7 +146,7 @@ Fixed roles, bound to users, groups and service accounts of no project on **Admi
 
 1. **New policy** in a project's **Permission policies** writes a project policy; in **Admin area › Access › Permission policies** a
    global one.
-2. **General**: a **Name** (fixed) and a **Description**.
+2. **General**: **Name** (fixed) and **Description**.
 3. **Principals and actions**: **Add principal**, type part of a name, choose the match, tick actions or a **Preset**.
 4. **Repositories and patterns**: the **Repository selectors**; **Limit to package names or paths** with its **Pattern tester**.
 5. Check the **Preview**, then **Create policy**; a change ends with **Review and save**.
@@ -156,14 +158,14 @@ Fixed roles, bound to users, groups and service accounts of no project on **Admi
 **Who:** holders of `policies:read`
 
 Open **Admin area › Access › Explain access**, or **Explain access** on a principal, a token, the policy editor, a file, a refused
-page or the [claim tester](../use/ci-pipelines.md#test-a-mapping-with-the-dry-run). Asked about a repository alone,
-it lists who has access.
+page or the [claim tester](../use/ci-pipelines.md#test-a-mapping-with-the-dry-run). Asked about a repository alone, it lists who
+has access.
 
 ![The checks of an answer in order, the one that decided marked](../shots/explain-access.light.png)
 
 For yourself: **Why?** under a package's **Owners**, **Check access** at a token.
 
-A file's **Details** list who holds what on it (**Effective permissions**), for holders of `policies:read` or `manage` on it.
+A file's **Details** show its **Effective permissions** to holders of `policies:read` or `manage` on it.
 
 ## Typical setups
 
@@ -175,5 +177,5 @@ publish in all of `web` without a policy.
 ### A CI service account of a project
 
 For CI jobs, prefer [CI pipelines](../use/ci-pipelines.md). Otherwise an Owner of `web` creates `sa:web/ci` and a project policy
-giving it `read` and `deploy` on `npm-internal`, package include `@web/*`; a token scoped to the same reads no **Internal**
-repository elsewhere when it leaks.
+giving it `read` and `deploy` on `npm-internal`, package include `@web/*`; a leaked token scoped the same reads no **Internal**
+repository elsewhere.
