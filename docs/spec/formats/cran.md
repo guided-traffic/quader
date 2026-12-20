@@ -2,7 +2,7 @@
 
 Status: specified on 2026-12-20 by the owner's order of that day ("CRAN, Editor-Erweiterungen und Hex so einplanen"), to be built after
 Conan and after the open security gaps of the following week. Built: the leaves of R's DCF, names, versions and dependencies (CRAN-1, in
-part R-CRAN-003 to R-CRAN-005); nothing a client reaches yet. Every requirement names the package of
+part R-CRAN-003 to R-CRAN-005) and of R's serialization (CRAN-2, in part R-CRAN-005, R-CRAN-009 and R-CRAN-018); nothing a client reaches yet. Every requirement names the package of
 [cran-plan.md](../../projektplan/plans/cran-plan.md) that builds it (`CRAN-<n>`); no package changes the platform's contract, and the
 plan's table says what each shared mechanism already offers. Facts marked [V] were read in the code at `d489f5349` (2026-12-20).
 
@@ -58,8 +58,8 @@ SHA-256 `c297040f6392b1dac6e5c0eb398422cfdaedf540ae2205edb9ad0d10cb10ee00`: `src
 `src/modules/internet/libcurl.c`, `doc/NEWS.Rd`) and of the packages renv 1.3.1, remotes 2.5.0, pak 0.11.2, pkgcache 2.2.5 and
 pkgdepends 0.9.1, each the tarball CRAN serves; [V-live] one request to the upstream or page named, on 2026-12-20; [V-run] R 4.6.2 in the
 official image `r-base:4.6.2` (`linux/arm64`, libcurl 8.24.0) with renv 1.3.1, remotes 2.5.0 and pak 0.11.2, run on 2026-12-20 against a
-stand-in that logged every request and served repositories `tools::write_PACKAGES` had written; [I] inferred, proven by the test the
-requirement names.
+stand-in that logged every request and served repositories `tools::write_PACKAGES` had written; [M] measured on 2026-12-21 by running
+Quader's code over the bytes named (CRAN's `Meta/archive.rds`, fetched once); [I] inferred, proven by the test the requirement names.
 
 ## Client behaviour this page relies on
 
@@ -222,8 +222,10 @@ Acceptance criteria:
 ### R-CRAN-005 · The index in three forms
 Priority: **P2** · Covers: PKG-CRAN-007, PKG-CRAN-016
 
-Status: **Built in part** (2026-12-21, package CRAN-1): the leaf's renderer, [render.go](../../../internal/formats/cran/dcf/render.go),
-whose bytes R 4.6.2 read back field for field. Not built: the RDS writer (CRAN-2), the three forms of an index (CRAN-5).
+Status: **Built in part** (2026-12-21, packages CRAN-1 and CRAN-2): the leaf's renderer, [render.go](../../../internal/formats/cran/dcf/render.go),
+whose bytes R 4.6.2 read back field for field; the writer of the `.rds` form, `Matrix` and `Write` of
+[write.go](../../../internal/formats/cran/rds/write.go), unit `TestR_CRAN_005_MatrixRDS`. Not built: the three forms per directory with
+their headers (CRAN-5).
 
 Each contrib directory's index is rendered from one parsed form into three files that never disagree (Q-CRAN-6):
 
@@ -247,6 +249,8 @@ Acceptance criteria:
 - Unit (`cran`, `TestR_CRAN_005_ThreeForms`): one entry list rendered three times, the plain form equal to the inflated `.gz`; the
   `.rds` equal byte for byte, before compression, to the fixture R 4.6.2's `saveRDS(…, version = 3, compress = FALSE)` wrote for the
   same matrix (the fixture made once by `testdata/make.R` with the pinned image, not in CI); a field with a line break; `NA`.
+- Unit (`cran/rds`, `TestR_CRAN_005_MatrixRDS`): the writer's matrix equal byte for byte, before compression, to the `PACKAGES.rds`
+  R 4.6.2's `tools::write_PACKAGES` wrote for two packages (a line break, `NA`, a UTF-8 `Title`) and to its matrix of no rows.
 - e2e (`cran`): R reads Quader's `PACKAGES.rds` (R-CRAN-028's case 1).
 
 ### R-CRAN-006 · Credentials and anonymous callers
@@ -319,7 +323,9 @@ Acceptance criteria:
 ### R-CRAN-009 · Archived versions: `Archive/` and `Meta/archive.rds`
 Priority: **P2** · Covers: PKG-CRAN-009
 
-Status: **Not built** (packages CRAN-2 and CRAN-5).
+Status: **Built in part** (CRAN-2: the writer of `Meta/archive.rds`, `Archive` and `Write` of
+[write.go](../../../internal/formats/cran/rds/write.go), unit `TestR_CRAN_009_ArchiveRDS`). Not built: `Archive/` and the file rendered
+from rows (CRAN-5).
 
 - **The standard location, always** (Q-CRAN-8): a source version that is not the newest of its name is served at
   `src/contrib/Archive/<pkg>/<pkg>_<ver>.tar.gz` as CRAN lays it out, and stays at `src/contrib/<pkg>_<ver>.tar.gz` as well, so that a
@@ -336,8 +342,8 @@ Status: **Not built** (packages CRAN-2 and CRAN-5).
 
 Acceptance criteria:
 
-- Unit (`cran/rds`, `TestR_CRAN_009_ArchiveRDS`): the list equal before compression to the fixture R 4.6.2 wrote from `file.info` of two
-  files (`testdata/make.R`).
+- Unit (`cran/rds`, `TestR_CRAN_009_ArchiveRDS`): the list equal before compression to the fixture R 4.6.2 wrote from `file.info` of three
+  files of two packages (`testdata/make.R`), and the empty list to R's empty named list.
 - Integration (`cranlocal`): three versions of a name: the newest in the index, two in `archive.rds` oldest first, each at both paths; a
   delete of the newest brings the second back into the index.
 - e2e (`cran`): remotes 2.5.0 installs an archived version through Quader's `archive.rds` (R-CRAN-028's case 2).
@@ -515,14 +521,19 @@ Acceptance criteria:
 ### R-CRAN-018 · Remote: archived versions
 Priority: **P2** · Covers: PKG-CRAN-009, PKG-CRAN-012
 
-Status: **Not built** (packages CRAN-2 and CRAN-7).
+Status: **Built in part** (CRAN-2: the strict reader and the archive taken from its value, `Read` and `DecodeArchive` of
+[read.go](../../../internal/formats/cran/rds/read.go), unit `TestR_CRAN_018_StrictReader`, fuzz `FuzzR_CRAN_018_StrictReader`). Not built:
+the remote's document with its periods and absences, and the join with the stored versions (CRAN-7).
 
 - `src/contrib/Archive/<pkg>/<file>` is fetched as a file (R-CRAN-015).
 - **`Meta/archive.rds`** is a document of the remote with the index's periods, read by the strict reader of the leaf `cran/rds`
   (Q-CRAN-21): an RDS stream of version 2 or 3, gzip, bzip2, xz or none, holding only `NULL`, lists, character, logical, integer and
   double vectors, attribute pair lists, symbols and their references; any other type (a closure, an environment, a promise, byte code,
-  an external pointer, an ALTREP class other than the compact sequences and wrapped vectors) refuses the document. Bounds: 256 MiB
-  inflated, 2,000,000 nodes, a depth of 16 (CRAN's file is 38 MB inflated [V-live], H-4425). What the served file carries is rendered
+  an external pointer, an ALTREP class other than the compact sequences and wrapped vectors) refuses the document, as do a stream
+  that is not XDR, bytes after the value and text not valid in its encoding (Q-CRAN-44). Bounds: 256 MiB inflated (an expanded compact
+  sequence counted in), 3,000,000 nodes, each object the reader builds (Q-CRAN-42), a depth of 16, each checked against the count a
+  vector declares before it is allocated (CRAN's file is 38 MB inflated [V-live] and holds about 1.9 million nodes at a depth of 4
+  [M], H-4425, H-4500). What the served file carries is rendered
   anew by R-CRAN-009's writer: the upstream's row names and times, joined with the remote's stored source versions that are not the
   newest of their name.
 - An upstream without the file (Bioconductor and R-universe [V-live]) serves the stored versions alone, an empty list where there are
@@ -530,8 +541,9 @@ Status: **Not built** (packages CRAN-2 and CRAN-7).
 
 Acceptance criteria:
 
-- Unit (`cran/rds`, `TestR_CRAN_018_StrictReader`): the fixture of R-CRAN-009 read back; a closure, an environment and a promise
-  refused (fixtures written by R 4.6.2); the bounds by declared counts.
+- Unit (`cran/rds`, `TestR_CRAN_018_StrictReader`): the fixture of R-CRAN-009 read back, in versions 2 and 3, gzip, bzip2, xz and none;
+  compact sequences and a wrapper expanded; a closure, an environment and a promise refused (fixtures written by R 4.6.2; the promise is
+  the element of R's dots of a call, cut out of R's stream); the bounds by declared counts, with no allocation for them.
 - Integration (`cranremote`): the stub's `archive.rds` served with a stored version joined; an upstream `404` served as an empty list.
 
 ### R-CRAN-019 · Remote: the presets, the connection test, the probe, the catalogue, the shadowing check, the mirror
@@ -1190,7 +1202,7 @@ R-universe have none [V-live]. A stream may describe closures, environments and 
 | (b) The upstream's file passed through | Cheap | Foreign RDS bytes reach every client's `readRDS` |
 | (c) The stored versions alone | No reader | `install_version` of a version the remote never stored fails |
 
-**Choice:** (a). **Applied in the spec:** R-CRAN-018.
+**Choice:** (a). **Applied in the spec:** R-CRAN-018. The node bound and what counts as a node: Q-CRAN-42.
 
 ### Q-CRAN-22 · An index is fresh for 600 s; an absence is kept 600 s
 
@@ -1467,6 +1479,59 @@ operator; whatever follows `)` is dropped. R's `R_version` filter removes all wh
 
 **Choice:** (a). **Applied in the spec:** R-CRAN-003.
 
+### Q-CRAN-42 · The strict reader counts every object it builds and allows 3,000,000
+
+Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-2 — selected from the options below; it stands until
+the owner objects. Built: `Limits` and `DefaultLimits` of [read.go](../../../internal/formats/cran/rds/read.go).
+
+Context: R-CRAN-018 named 2,000,000 nodes. CRAN's `Meta/archive.rds` of 2026-12-21 (5,886,088 bytes, 28,857 packages, 185,560 files)
+makes 519,446 vectors, 1,191,552 strings and 202,008 attributes; counted as every object built it holds between 1,910,000 and 1,920,000
+nodes, 4 % under that bound, and counted as every item of the stream (references and the NULL that ends an attribute list included) it is
+past it [M]. It grows by three strings per archived version and some 45 objects per new package [I]. The bound guards memory: the
+reader holds a vector in about 150 bytes and a string in 24 bytes and its text, while the byte bound alone lets tiny items multiply memory.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Every object the reader builds counts (a vector, a list, a NULL, each element of a character vector or a list, each attribute, each symbol; a reference to a symbol read before builds nothing), 3,000,000 (chosen) | CRAN's file fits with 57 % to spare; one read stays under about 700 MB at the bounds [I] | Half as much memory again at the bounds as 2,000,000 |
+| (b) The same count, 2,000,000 | Less memory at the bounds | CRAN's file is refused once it grows by 4 %, and every CRAN remote loses its archived versions |
+| (c) Vectors, lists and attributes only, 2,000,000; strings bounded by bytes | CRAN's file at about 721,000 | 256 MiB of empty strings is 33 million strings, about 800 MB, outside the count |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-018.
+
+### Q-CRAN-43 · The writer writes the bytes of R 4.6.2 in a UTF-8 locale
+
+Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-2 — selected from the options below; it stands until
+the owner objects. Built: `Encode` of [write.go](../../../internal/formats/cran/rds/write.go).
+
+Context: a stream's header names the writer's R version, the oldest R that reads it and the native encoding, and each string carries a
+mark of its encoding. R 4.6.2's `saveRDS` in a UTF-8 locale writes 4.6.2, 3.5.0 and `UTF-8`, marks an ASCII string ASCII and leaves any
+other string unmarked; `tools::write_PACKAGES` writes `PACKAGES.rds` so [V-run, the fixture `packages.rds`]. R reads an unmarked string in
+the encoding the header names [V-doc] `serialize.c` `ReadChar`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) R 4.6.2's bytes: the header 4.6.2, 3.5.0, `UTF-8`; ASCII marked, other text unmarked; gzip at the default level (chosen) | Equal byte for byte to R's fixtures, so the tests compare bytes; every R since 3.5 reads it as its own | The header names an R that did not write it |
+| (b) Every non-ASCII string marked UTF-8 | Independent of the header's encoding | One flag apart from R's bytes, so no byte comparison; gains nothing, as R before 3.5 reads no version 3 |
+| (c) Version 2 | R before 3.5 reads it | No encoding in the header; not what R's tools write |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-005, R-CRAN-009.
+
+### Q-CRAN-44 · The strict reader refuses what R reads and Quader does not need
+
+Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-2 — selected from the options below; it stands until
+the owner objects. Built: `Read` of [read.go](../../../internal/formats/cran/rds/read.go).
+
+Context: R's `unserialize` also reads ASCII and native binary streams, ignores bytes after the value, takes a string marked as bytes or
+invalid in its encoding and an attribute named twice [V-doc] `serialize.c`. CRAN's file, R's fixtures and Quader's own streams are XDR,
+end at their value and hold ASCII or UTF-8 text [M].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Refused: a format other than XDR, bytes after the value, a string marked as bytes or not valid in its encoding (latin1 is converted), an attribute named twice, an object marked S4 (chosen) | One reading per stream; no text whose encoding the writer would have to guess | A stream R reads is refused when it holds one of these |
+| (b) Read as R reads | Every stream R reads | Text of unknown encoding and doubled attributes reach the writer, which has to choose for them |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-018.
+
 ## What this does not cover
 
 ### H-4410 · An older R does not see a package whose newest version needs a newer R
@@ -1556,7 +1621,14 @@ Component: the remote's archive (R-CRAN-018). Subject: an upstream without `Meta
 ### H-4425 · Re-rendering CRAN's `archive.rds` costs CPU on a cache miss
 
 Component: the remote's archive (R-CRAN-018, Q-CRAN-21). Subject: a remote of CRAN. **Live**: a miss reads 38 MB inflated [V-live] with
-the strict reader and writes it anew; the cost is measured once by CRAN-7 and written down [I].
+the strict reader and writes it anew; the cost is measured once by CRAN-7 and written down [I]. The leaf alone, on the file of 2026-12-21
+(5,886,088 bytes): the reader 0.3 to 0.6 s with 166 MB allocated, the writer 0.24 s for 5,189,577 bytes of gzip [M].
+
+### H-4500 · A read of an upstream's `archive.rds` holds the whole value in memory
+
+Component: the strict reader (R-CRAN-018, Q-CRAN-42). Subject: a remote's read of `Meta/archive.rds`. **Live** for every CRAN remote: the
+reader builds the whole value before the archive is taken from it, 166 MB allocated for CRAN's file [M]; an upstream that fills the
+bounds makes one read hold some 700 MB [I]. A reader that keeps only the row names and times while it reads would need a fraction.
 
 ### H-4426 · A mirror fetches source packages only
 

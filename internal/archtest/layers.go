@@ -348,8 +348,8 @@ func layerTable() []layerRule {
 		// The values that cross the Conan data port; the format (edge) and internal/formatdata/conan (domain) import it and neither
 		// imports the other.
 		{"internal/formats/conan/rows", layerLeaf},
-		// The CRAN rule libraries import only errs, internal/formats/versionkey (version, for the sort key), the standard library and each
-		// other: R's DCF, the reader of a DESCRIPTION and an index and the renderer that writes only what it reads back (dcf), names,
+		// The CRAN rule libraries import only errs, internal/formats/versionkey (version, for the sort key),
+		// internal/formats/untrusted (the bounded xz reader), the standard library and each other: R's DCF, the reader of a DESCRIPTION and an index and the renderer that writes only what it reads back (dcf), names,
 		// versions and dependencies after R 4.6.2's package_version (version), and R's serialization of PACKAGES.rds and archive.rds
 		// (rds). Leaves so that the format (edge), its data port and its exposure read a DESCRIPTION, a version and an RDS stream one way
 		// (formats/cran.md R-CRAN-003, R-CRAN-004, R-CRAN-005, R-CRAN-018).
