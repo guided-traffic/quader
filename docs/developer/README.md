@@ -1,20 +1,14 @@
 # Developer documentation
 
-Status: phases 1 to 6 are built: the foundation (M0), the access core (M1), the npm registry (M2), the NuGet registry (M3), projects, the GitLab CI OIDC federation,
-the Bastion by Quader and the vulnerability scanning (M4b). The repository holds the Go binary,
-its configuration, the database and cache layers, the S3 blob layer on one to eight object-store connections with their encryption
+Status: phases 1 to 6 and the backup lane of phase 7 ([backup.md](backup.md)) are built. The repository holds the Go binary, its
+configuration, the database and cache layers, the S3 blob layer on one to eight object-store connections with their encryption
 ([blob-store.md](blob-store.md), [stored-content-encryption.md](stored-content-encryption.md)) and the delivery by signed links
-([download-links.md](download-links.md)), the system and management APIs, the ops
-endpoints, the OIDC login and the local administrator, the tokens, the permission policies and the grant index,
-the endpoints and exposure rules, the generic repository format with raw transfer under `/files/`, the npm and NuGet formats with their local, remote (pull-through proxy) and virtual repositories, the OCI (Docker) registry below `/v2/` with its token service, upload sessions, local, remote, mirror and virtual classes ([oci.md](oci.md)),
-the Debian (APT) format ([deb.md](deb.md)), the Ansible Galaxy format ([ansible.md](ansible.md)), the ClamAV definitions format ([clamav.md](clamav.md)), the Terraform format ([terraform.md](terraform.md)), the formats since (PyPI, Helm, Go, Maven, Hugging Face, Ollama, RPM, apk, Conda, Cargo, Composer, RubyGems: each page below says which classes are built), the audit
-trail, the Angular admin UI with the package screens, client setup and the in-app manual, the Helm chart, the local development profile on kind, the integration, end-to-end
-and chart tests, and the CI workflows. The vulnerability scanning (the advisory mirror, the findings and their triage, the download block, the client audits, the report, the
-scanning of container images) is built with its end-to-end sets ([vulnerabilities.md](vulnerabilities.md)); so are the malware scanning ([malware.md](malware.md)), the
-signatures on artifacts ([signatures.md](signatures.md)) and the download limits with the usage overview ([usage-and-limits.md](usage-and-limits.md)).
-The backup lane is built (phase 7, [backup.md](backup.md)): its contracts and the operations `create`, `list`, `verify`,
-`delete`, `prune`, `restore` and `admin post-restore`. What is not built stands in the status line of each page of
-[docs/spec/](../spec/README.md) and at the head of the page here that describes it.
+([download-links.md](download-links.md)), the system, management and ops APIs, the OIDC login and the local administrator, tokens,
+permission policies and the grant index, endpoints and exposure rules, raw transfer under `/files/`, every format registered in
+[all.go](../../internal/formats/all/all.go) (each format's page below says which classes are built), the Bastion, the vulnerability
+and malware scanning, signatures on artifacts, download limits and usage, the audit trail, the Angular UI with the in-app manual and the
+assistant, the Helm chart, the local profile on kind, the test tiers and the CI workflows. What is not built stands in the status line
+of each page of [docs/spec/](../spec/README.md) and at the head of the page here that describes it.
 
 ## What to have in your head first
 
@@ -96,6 +90,7 @@ The backup lane is built (phase 7, [backup.md](backup.md)): its contracts and th
 | [search.md](search.md) | The searches of names: the ladder of `textfold.Match` and pg_trgm, the file search (`GET /api/v1/search/items`, its statements, its read rule and cursor), the package searches on trigrams, and the measurement at 1,000,000 files (R-API-028, R-API-062, R-API-064) |
 | [npm.md](npm.md) | The npm format: the route table, classification, error shape, publish, the data port and the leaf libraries `name`, `semver`, `manifest`, `tarball`, `publish` (R-NPM-001 to R-NPM-008, R-NPM-041, R-NPM-043, R-NPM-044, R-ARCH-028); the package documents with their validators and rendition cache, tarballs and the serve-time check, dist-tags, unpublish and the removal hooks, whoami and ping (R-NPM-009 to R-NPM-017, R-NPM-019, R-NPM-047); the remote and virtual classes are in its sections; `npm deprecate` (R-NPM-018) |
 | [ansible.md](ansible.md) | The Ansible Galaxy format of F0 (R-ANS-001 to R-ANS-032, ADR-191): the routes, the files, the leaf packages, the schema, the scheme `Token` of the authentication stage, the data port, and what is built and what is not |
+| [ansible-remote.md](ansible-remote.md) | The remote class of the Ansible Galaxy format (R-ANS-016 to R-ANS-021): roles, the mirror, the hub exchange, the counting stub every test of the format uses as its upstream |
 | [ansible-virtual.md](ansible-virtual.md) | The virtual class of the Ansible Galaxy format (R-ANS-022 to R-ANS-024): the merge leaf, the adapter, the documents of a member, publish through the deploy target, role ids by member, the conflict counter |
 | [clamav.md](clamav.md) | The format of ClamAV's definitions (R-CLAMAV-001 to R-CLAMAV-009, ADR-225): system only, the layout and its metadata, the endpoint a stock freshclam asks, the answers without 403 and 429, the data port and the interface of the database task, the switch of the clients |
 | [terraform.md](terraform.md) | The Terraform format (formats/terraform.md), local, remote and virtual classes: the publish of an archive and of a provider release, the signing key, discovery on a bound host, the module and provider registry protocols with the download grant, the tombstones, the data port, the key rotation with the job `terraform-resign` and the job `terraform-reindex`; a remote's providers and modules, the virtual repository, a module's README and views |
@@ -262,9 +257,11 @@ quader/
 │   ├── repository/           # repository model: service, snapshot reader, validation, patterns, deletion job
 │   ├── files/                # the generic layer: decides on the request's index, resolves, admits; over items/
 │   ├── items/                # the item store: spool, the one commit, stat, open, listing, subtree delete, statistics; no authz
-│   ├── formats/              # format contract and registry; catalog/ (the facts of every format, a leaf), untrusted/ (limits of
-│   │                         # untrusted content), generic/ (raw files), npm/, nuget/, oci/, deb/, ansible/, clamav/, terraform/, huggingface/, ollama/, pypi/, helm/, go/, apk/, conda/, rpm/, cargo/, composer/, rubygems/, pub/, all/ registers every format
-│   ├── formatdata/           # the data ports of the formats (npm/, nuget/, oci/, deb/, ansible/, clamav/, terraform/, huggingface/, ollama/, pypi/, helm/, go/, apk/, conda/, rpm/, cargo/, composer/, rubygems/, pub/): sqlc-backed side tables, jobs such as oci-sweep
+│   ├── formats/              # format contract and registry; one directory per format (<id>/, generic/ the raw files); all/ registers
+│   │                         # every format; shared leaves catalog/ (the facts of every format), untrusted/ (limits of untrusted
+│   │                         # content), versionkey/, indexbuild/, formattest/ (the kit)
+│   ├── formatdata/           # the data port of each format with side tables (<id>/, no generic/), sqlc-backed tables and the
+│   │                         # format's jobs such as oci-sweep; indexjob/ the shared frame of index builds
 │   ├── uploads/              # the upload-session service of multi-request blob uploads (R-STOR-011): sessions, parts, tails, finalize
 │   ├── secrets/              # key ring and sealed-column registry
 │   ├── agent/                # the assistant's server half (agent.md): the setting, the turn's loop on openai-go, the limits, the docs client; tools/ the registry (a leaf)

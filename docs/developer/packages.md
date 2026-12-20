@@ -168,14 +168,15 @@ R-API-086, Q-API-455 to Q-API-459, Q-API-490, Q-UI-1709, ADR-333. The rows are k
 |---|---|
 | [internal/formats/dependencies.go](../../internal/formats/dependencies.go) | `DependencyRanges`, the optional interface by which a format declares that its versions name dependencies and reads a range as its client does (`RangeHolds`: `RangeHolds`, `RangeOutside`, `RangeUnknown`); the implementations are `dependencies.go` of [npm](../../internal/formats/npm/dependencies.go), [nuget](../../internal/formats/nuget/dependencies.go), [deb](../../internal/formats/deb/dependencies.go) and [ansible](../../internal/formats/ansible/dependencies.go) (over `version.RequirementHolds`) |
 | [internal/packages/dependents/](../../internal/packages/dependents) | `Dependency`, `Put` (marks a version read by the extractor's version `Reader`, 2 since a Debian `Provides` keeps its version alone, then replaces its rows), `PutFrom` (the same, reading a `Source` after the mark), `VersionOfItem`, and `Fill`, the entry of the task `describe` over each format's `Source` |
-| `Dependencies` and `DependencySource` of [npm](../../internal/formatdata/npm/dependencies.go), [nuget](../../internal/formatdata/nuget/dependencies.go), [deb](../../internal/formatdata/deb/dependencies.go), [ansible](../../internal/formatdata/ansible/dependencies.go) | Each format's extractor over its own stored row, with the format's name rule, and the read of its rows for the task |
+| `Dependencies` and `DependencySource` in `internal/formatdata/<format>/`: `dependencies.go` of [npm](../../internal/formatdata/npm/dependencies.go), [nuget](../../internal/formatdata/nuget/dependencies.go), [deb](../../internal/formatdata/deb/dependencies.go), [ansible](../../internal/formatdata/ansible/dependencies.go); `facts.go` of Cargo, Composer, Conda, Go, Helm, Maven, PyPI and RubyGems; the map `dependencySources` of [wire_remote_describe.go](../../internal/app/wire_remote_describe.go) names them all | Each format's extractor over its own stored row, with the format's name rule, and the read of its rows for the task |
 | [internal/packages/view/dependents.go](../../internal/packages/view/dependents.go) | `Service.Dependents` (the version on the page by `oneVersionHeld`, the repositories of the format the scope reads, the names the package provides, `PackageViewDependents` for the page of 50 and `total`, `PackageViewProvidedBy` and `PackageViewDependentRanges` for the marks; `marker.pick` chooses the newest version one of whose relations holds the version, each distinct relation read once through the adapter's `RangeReader`) and the filter `dependsOn` of `List` (`PackageViewDependentVersions`) |
 | [internal/api/v1/dependents_api.go](../../internal/api/v1/dependents_api.go) | `GET /api/v1/packages/{packageId}/versions/{version}/dependents`, and the reading of `dependsOn` for the list; both ask `formats.CapabilitiesFor(id).DependencyRanges` |
 | [web/src/app/views/packages/used-by.ts](../../web/src/app/views/packages/used-by.ts) | The section **Used by** of a version's page |
 
 **Where the rows are written.** In the transaction that writes the format's own row: npm's `Store.Publish` and `DescribeCached`, NuGet's
 `Store.InsertVersion` (a push and a fill), Debian's `RecordUpload` and `DescribeCached` (from the control paragraphs of every file of the
-version, by the item's version), Ansible Galaxy's `PutVersion`, `PutCachedVersion` and the reindex's `rebuildOne`. A new writer of one of
+version, by the item's version), Ansible Galaxy's `PutVersion`, `PutCachedVersion` and the reindex's `rebuildOne`; every later format
+in the write of its `facts.go`. A new writer of one of
 those rows calls the format's `Dependencies` and `dependents.Put` beside it; a format that gains dependencies implements
 `formats.DependencyRanges` with its kit cases and adds an extractor, a `Source` in `dependencySources` and a unit case (the checklist of
 [formats.md](formats.md#how-to-add-a-format)).
@@ -204,8 +205,10 @@ the format decides what that holds.
 
 **The runtimes a version declares** follow the same path ([vulnerabilities.md](vulnerabilities.md#the-end-of-life-of-a-runtime-r-vuln-038-r-vuln-056),
 R-VULN-038): [internal/packages/runtimes](../../internal/packages/runtimes) keeps `package_runtimes` (migration 00209) with `Put`, `Reader`
-and `Fill`; each writer above calls the format's `Runtimes` and `runtimes.Put` beside `dependents.Put` (npm `engines.node`, NuGet's target
-frameworks, Ansible's `requires_ansible`, PyPI's `Requires-Python`).
+and `Fill`; each writer above calls the format's `Runtimes` and `runtimes.Put` beside `dependents.Put`: npm `engines.node`, NuGet's target
+frameworks, Ansible's `requires_ansible`, PyPI's `Requires-Python`, Conda's `python`, Maven's Java, Helm's `kubeVersion`, Terraform's
+`required_version`, RubyGems' `required_ruby_version`, Composer's `require.php` (the `RuntimeSource`s of `runtimeSources` in
+[wire_remote_describe.go](../../internal/app/wire_remote_describe.go)).
 
 **Privacy and time.** The read takes the repositories of the format the scope reads, whole or row by row, and walks
 `package_dependencies_by_name (repo_id, name)` for those alone; the list's visibility (`whole`, `rows`, `withheld`) applies to each row

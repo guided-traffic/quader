@@ -6,7 +6,7 @@ metadata and an upload's checked PEP 740 attestations (`<file>.provenance`) besi
 API. A remote reads an upstream index's project pages (JSON first, PEP 691), serves them rewritten to its own addresses, and stores the
 files the pages name, from wherever the page says they live; in mode mirror it lists the upstream's projects and stores their files
 ahead (R-PYPI-016). A virtual repository merges its members' pages by file name and takes an upload into its deploy target. The
-clients' setup and the screens come later. Three leaves read a name, a version and a file name one way for the format, its data port
+clients are pip with Twine, uv and Poetry ([setup.go](../../internal/formats/pypi/setup.go)). Three leaves read a name, a version and a file name one way for the format, its data port
 and the grading of
 `Requires-Python` (R-ARCH-003).
 
