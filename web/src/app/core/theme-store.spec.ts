@@ -2,7 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { ApiError } from '../api/problem';
 import { SystemApi } from '../api/system-api';
 import { FakeSystemApi, provideFakeApis } from '../api/testing/fakes';
-import { FACTORY_THEME, ThemeStore } from './theme-store';
+import { FACTORY_THEME } from '../shared/theme';
+import { ThemeStore } from './theme-store';
 
 function setup(painted: string | null) {
   const root = document.documentElement;

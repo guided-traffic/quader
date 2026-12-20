@@ -23706,13 +23706,18 @@ export interface components {
                 hideRepositories: boolean;
             };
             limits: components["schemas"]["BastionConfigurationLimits"];
-            /** @description How the Bastion's web interface writes what the installation's settings decide (R-BAS-128). */
+            /** @description How the Bastion's web interface writes and shows what the installation's settings decide (R-BAS-128). */
             display: {
                 /**
                  * @description The installation's default form of a time (R-UI-251), which the web interface writes every time in.
                  * @enum {string}
                  */
                 timeFormat: "dmy-weekday" | "dmy" | "iso" | "dmy-slash" | "mdy" | "locale";
+                /**
+                 * @description The installation's theme (R-UI-294), which every page of the web interface shows.
+                 * @enum {string}
+                 */
+                theme: "cold" | "warm";
             };
         };
         /** @description A Bastion's limits (R-BAS-093 to R-BAS-097). */

@@ -697,7 +697,8 @@ The Bastion interface has a version of its own, separate from the release number
   2026-12-15 by LO-51); 30, the catalogue's document of the formats with their clients (R-BAS-103, R-BAS-129,
   [Q-BAS-590](#q-bas-590--the-main-installation-publishes-its-formats-in-the-catalogue-and-the-bastions-table-goes), built on 2026-12-19
   by BASTION-CATALOGUE); 31, the format table's sixth error shape `pub` (R-BAS-095, [formats/pub.md](formats/pub.md) R-PUB-023,
-  [ADR-792](../decisions.md#adr-792--the-bastion-gains-a-sixth-error-shape-pub), built on 2026-12-19 by PUB-1). The version is
+  [ADR-792](../decisions.md#adr-792--the-bastion-gains-a-sixth-error-shape-pub), built on 2026-12-19 by PUB-1); 32, the configuration's
+  `display.theme`, the installation's theme (R-BAS-128, [api-and-ui.md](api-and-ui.md) R-UI-294, built on 2026-12-20 by THEME-FU). The version is
   `iface.InterfaceVersion`; the comment beside it names the same list.
 
 Acceptance criteria:
@@ -5768,8 +5769,9 @@ of the main installation decides; the chart keeps what the installation of the p
   A change writes the transactional audit event `bastion.configuration.changed` (`details`: the registration, the parts changed, before
   and after), which the feed maps to a `settings` entry (R-BAS-015), so every replica handshakes again within one poll and one round trip
   (about 3 s with the defaults); without the feed the next regular handshake (`bastion.main.handshake_interval`) brings it. *Since the
-  interface version 10 (R-BAS-128):* the member also carries `display`, the installation's default form of a time, which is no member of
-  the registration and changes without its revision; its change (`system.time_format_changed`) is a `settings` entry too, and a replica
+  interface version 10 (R-BAS-128):* the member also carries `display`, the installation's default form of a time (and since version 32 its
+  theme), which is no member of the registration and changes without its revision; its change (`system.time_format_changed`,
+  `system.theme_changed`) is a `settings` entry too, and a replica
   applies a configuration that differs in any member.
 - **Applying.** A replica swaps the whole configuration at once, never a part of it: the guard's figures, the slots, the throughput, the
   ceiling, the switches and the place's table change together. A configuration the Bastion's rules refuse fails the handshake, as a format
@@ -7716,7 +7718,7 @@ to (R-BAS-107), in the main installation's JSON shapes, so that the shared views
 
 | Address | Answers |
 |---|---|
-| `state` | `{confirmedAt, staleAfterSeconds, stale, docs, hideRepositories, timeFormat}`: the time of the state served, `bastion.gui.stale_after`, whether the state is older, the switches `docs` (W-35's B.2b) and `hideRepositories` (R-BAS-131), and the installation's default form of a time of the configuration the replica applies (R-BAS-128) |
+| `state` | `{confirmedAt, staleAfterSeconds, stale, docs, hideRepositories, timeFormat, theme}`: the time of the state served, `bastion.gui.stale_after`, whether the state is older, the switches `docs` (W-35's B.2b) and `hideRepositories` (R-BAS-131), and the installation's default form of a time and its theme of the configuration the replica applies (R-BAS-128) |
 | `legal?locale=en\|de` | the Bastion's own imprint and privacy notice (R-BAS-100) in the shape of `GET /api/v1/legal` (R-UI-225); also while the replica is not ready |
 | `projects` | `{items}`: the projects the catalogue shows (the reader's `PublicSet`) that hold a package it lists or a repository with files, each `{key, displayName, description}` (R-BAS-128), for the start page that leads a visitor into a project ([Q-BAS-399](#q-bas-399--the-start-page-offers-a-project-only-while-it-shows-a-package), [Q-BAS-400](#q-bas-400--the-repositories-with-files-are-an-address-of-their-own-and-they-count-for-the-start)) |
 | `repositories` | `{items}`: the public set's repositories, each `{name, format, class, description}`, for a project's repositories and the page Set up client of a repository (R-BAS-129, R-BAS-132, [Q-BAS-404](#q-bas-404--the-public-repositories-with-their-format-are-an-address-of-their-own-for-the-page-set-up-client)); `404` while the repositories are hidden (R-BAS-131) |
@@ -7967,7 +7969,8 @@ unavailable` with the same wait.
   the block list's), "The page tries again by itself.", and the footer's legal links. In the address's language; an address without one
   (`/`, `/ui`, an address the handler redirects) in the visitor's (`Accept-Language`), English otherwise.
 - The page loads nothing: its styles are in the document under its own nonce, it runs no script, and it loads itself again after the wait
-  (`<meta http-equiv="refresh">`). Both colour schemes follow the system's. It is `noindex` and `no-store`, and `HEAD` carries no body.
+  (`<meta http-equiv="refresh">`). Both colour schemes follow the system's; its colours are the installation's theme (R-BAS-128). It is
+  `noindex` and `no-store`, and `HEAD` carries no body.
 - A page's address is `/`, `/ui`, an address the bundle's handler redirects to a locale, and an address below a locale that it answers with
   the application's `index.html`. The data, the bundle's files, `robots.txt` and the sitemap keep the problem details of R-BAS-117.
 - It names no party (R-BAS-120).
@@ -8222,6 +8225,12 @@ The priority is the one of R-BAS-116 to R-BAS-126, whose pages these complete.
   configuration that differs in any member (`settings.Holder.Apply`). A change (`system.time_format_changed`) is an entry of the feed of the
   kind `settings`, so every Bastion handshakes again within the feed's seconds. The data path's `state` answers it (R-BAS-118), and the
   application writes every time in it (api-and-ui.md R-UI-250).
+- **The installation's theme** (interface version 32). `display` also has `theme`, the installation's theme (api-and-ui.md R-UI-294), one
+  of `iface.Themes()` (`cold`, `warm`; the main installation's `config.Themes()`, the same test holds them equal), `warm` in a replica's
+  built-in configuration. It is set, delivered and changed as the form of a time is; its change is `system.theme_changed`. Every page
+  shows it from its first paint: the application's `index.html` carries it in the root element's `data-theme`, and the page of a refusal
+  (R-BAS-123, R-BAS-133) is drawn in its colours. The `state` answers it too, so an open page takes a change in place at its next read
+  (api-and-ui.md R-UI-213). A theme the replica does not know is Warm.
 - **What a main installation and a Bastion of different versions do** (R-BAS-009's rule): they do not talk; the handshake answers
   `400 bastion_interface_mismatch` with `"interfaceVersion": 10`.
 - **Nothing of the main installation** (R-BAS-120): the new document is the builder's, through the strip and the link rewrite; a
@@ -8235,28 +8244,36 @@ The priority is the one of R-BAS-116 to R-BAS-126, whose pages these complete.
 names in [seo.go](../../internal/bastion/gui/seo.go), the record's form in [state.go](../../internal/bastion/catalogue/state.go), and the
 application's reads ([reads.ts](../../web/src/bastion/data/reads.ts), [state.ts](../../web/src/bastion/data/state.ts),
 [projects.ts](../../web/src/bastion/data/projects.ts)).
+*The theme built on 2026-12-20 (THEME-FU):* `display.theme` in [configuration.go](../../internal/bastion/iface/configuration.go),
+interface version 32, `bastionDisplay`, the feed's mapping of `system.theme_changed`, `Options.Theme` of
+[gui.go](../../internal/bastion/gui/gui.go) (the first paint through `webui.Options.Theme`, the state), the two palettes of
+[refusal.go](../../internal/bastion/gui/page/refusal.go), and the theme the application applies ([state.ts](../../web/src/bastion/data/state.ts)).
 
 Acceptance criteria:
 
 - Unit (`internal/bastion/iface`, milliseconds): `TestR_BAS_009_TheInterfaceChangesOnlyWithItsVersion` with the surface at version 10;
   `TestR_BAS_103_TheCataloguePathGrammarRoundTrips` with `packages/<id>/vulnerabilities`; `TestR_BAS_093_TheConfigurationTravelsWholeAndItsRulesHold`
-  (the display written and read back, no form and an unknown form refused).
+  (the display written and read back; no form, an unknown form, no theme and a mode for a theme refused).
 - Unit ([builder_test.go](../../internal/bastionmain/catalogue/builder_test.go), a fake management API, milliseconds, bytes):
   `TestR_BAS_128_TheCatalogueNamesItsProjectsAndAPackagesGradePerVersion` (the project's names with its description's link on the Bastion,
   no owner; the package's grades and counts without `checkedAt`), and the package's document among the documents of
   `TestR_BAS_104_TheBuilderRendersEveryDocumentOnTheBastionsBase`, scanned by `TestR_BAS_106_…` and `TestR_BAS_103_…`.
-- Unit (`internal/bastionmain`, milliseconds): `TestR_BAS_128_TheConfigurationNamesTheFormsOfTheMainInstallation` (the two lists equal, the
-  factory form in a registration's configuration); the feed's case `R-BAS-128 the installation's form of a time changed …` of
-  `TestR_BAS_015_TheMappingTableOfTheFeed`.
+- Unit (`internal/bastionmain`, milliseconds): `TestR_BAS_128_TheConfigurationNamesTheFormsOfTheMainInstallation` (the lists of forms and
+  of themes equal, the factory form and theme in a registration's configuration); the feed's cases `R-BAS-128 the installation's form of a
+  time changed …` and `R-BAS-128 the installation's theme changed …` of `TestR_BAS_015_TheMappingTableOfTheFeed`.
+- Unit (`internal/bastion/gui`, microseconds): `TestR_BAS_128_EveryPageShowsTheInstallationsTheme` (the page's root element, the state and
+  the page of a refusal in each theme; none and an unknown one Warm); `TestR_BAS_128_TheRefusalPageTakesTheInstallationsThemeAsTheShellDrawsIt`
+  ([refusal_test.go](../../internal/bastion/gui/page/refusal_test.go), reads the two stylesheets: each palette's colours are the shell's
+  tokens of its theme).
 - Unit ([gui_test.go](../../internal/bastion/gui/gui_test.go), microseconds): `TestR_BAS_128_TheDataNameTheProjectsGradeTheVersionsAndWriteTheInstallationsTime`
   (the state's form, the factory form without one, the repositories, the package's document, off); the projects' names in
   `TestR_BAS_118_…` and the names in the head and text of `TestR_BAS_121_…` ([seo_test.go](../../internal/bastion/gui/seo_test.go)).
 - Integration (area `bastion`, inside `TestR_BAS_104_TheCatalogueFollowsPublishesLevelsAndTheSwitch`, no world of its own):
   `namesGradesAndTheFormOfATime` (each of the three packages has its document of findings per version without `checkedAt`; the public set
-  names the project; the handshake's form is the factory one, and the one an administrator sets after `PUT /api/v1/system/time-format`,
-  with the registration's revision unchanged).
+  names the project; the handshake's form and theme are the factory ones, and the ones an administrator sets after
+  `PUT /api/v1/system/time-format` and `PUT /api/v1/system/theme`, with the registration's revision unchanged).
 - Vitest ([visitor.spec.ts](../../web/src/bastion/visitor.spec.ts), under a second): the package's grade per version read from its
-  document; the state's form applied and an unknown one ignored; the start and a project's packages by their names.
+  document; the state's form and theme applied and an unknown one ignored; the start and a project's packages by their names.
 
 ### R-BAS-129 · The page Set up client at the Bastion
 Priority: **P1** · Covers: quader-only
@@ -19932,14 +19949,3 @@ overdue or lost one within the rule's days. What is left, per case:
 - **Other readers of the last download.** A sweep that removes content by `last_download_at` on its own (outside the cleanup rules) takes
   the stamp, but holds back for an overdue registration only where it asks `BastionServedUnknown` as the rules do.
 - A volume backend without a persistent volume loses the spooled reports with the pod, as the spooled events (H-391).
-
-
-### H-4381 · A Bastion's pages are Warm whatever the installation's theme
-
-Stage: [api-and-ui.md](api-and-ui.md) R-UI-293, R-UI-294; the configuration's `display` (R-BAS-128). Subject: the colours of a Bastion's
-web interface, which a visitor reads without a session. The main installation's pages take the installation's
-theme; a Bastion's application is Warm, the factory theme, in its `index.html`, because `display` carries the form of a time and no theme,
-and a theme in it changes the interface's version. Its refusal page keeps Cold's colours in its own few rules
-([refusal.go](../../internal/bastion/gui/page/refusal.go)). Live wherever an administrator chose Cold: the Bastion still shows Warm.
-Colours alone; nothing of access or content. What would close it: the member `theme` in `display`, set from the system state as the
-form of a time is, and the refusal page's rules in both themes.

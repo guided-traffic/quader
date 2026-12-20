@@ -1,4 +1,4 @@
-interface version 31
+interface version 32
 const APIPrefix = "/api/"
 const APIv1Prefix = "/api/v1/"
 const BearerScheme = "Bearer"
@@ -68,6 +68,7 @@ const ErrorShapeNPM ErrorShape = "npm"
 const ErrorShapeProblem ErrorShape = "problem"
 const ErrorShapePub ErrorShape = "pub"
 const ErrorShapeText ErrorShape = "text"
+const FactoryTheme = "warm"
 const FactoryTimeFormat = "dmy-weekday"
 const FeedCatalogue FeedKind = "catalogue"
 const FeedContent FeedKind = "content"
@@ -253,6 +254,7 @@ func SharingStates() []Sharing
 func SignedTokenRequestWellFormed(v string) bool
 func SourceAskFrom(h http.Header) (SourceAsk, bool)
 func StripMarking(h http.Header)
+func Themes() []string
 func TimeFormats() []string
 func ValidPackage(name string) bool
 func ValidRuleID(s string) bool
@@ -389,6 +391,7 @@ type Cursor: field At time.Time
 type Cursor: field ID string
 type DisableMode string
 type Display struct
+type Display: field Theme string `json:"theme"`
 type Display: field TimeFormat string `json:"timeFormat"`
 type DownloadEvent struct
 type DownloadEvent: field At time.Time `json:"at"`

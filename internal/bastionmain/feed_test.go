@@ -151,6 +151,9 @@ func TestR_BAS_015_TheMappingTableOfTheFeed(t *testing.T) {
 		{"R-BAS-128 the installation's form of a time changed: every Bastion handshakes again for its display and drops nothing", FeedEvent{
 			Action: audit.EventTimeFormatChanged, Details: []byte(`{"from":"dmy-weekday","to":"iso"}`),
 		}, []rawEntry{{kind: iface.FeedSettings}}},
+		{"R-BAS-128 the installation's theme changed: every Bastion handshakes again for its display and drops nothing", FeedEvent{
+			Action: audit.EventThemeChanged, Details: []byte(`{"from":"warm","to":"cold"}`),
+		}, []rawEntry{{kind: iface.FeedSettings}}},
 		{"R-BAS-057 the default endpoint's host_roots changed: every Bastion handshakes again for the binding and drops nothing", FeedEvent{
 			Action: audit.EventEndpointHostRootsChanged, Details: []byte(`{"endpoint":"default","before":{"mirror.example.com":"web/docker-hub"},"after":{"mirror.example.com":"web/docker-local"}}`),
 		}, []rawEntry{{kind: iface.FeedSettings}}},

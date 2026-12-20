@@ -43,7 +43,7 @@ const TAG = { prerelease: false, publishedAt: '2026-11-26T08:00:00Z', sizeBytes:
 
 /** The state of a Bastion, with the switch Hide repositories as given. */
 function state(hidden: boolean): object {
-  return { confirmedAt: '2026-11-26T09:00:00Z', staleAfterSeconds: 3600, stale: false, docs: true, hideRepositories: hidden, timeFormat: 'dmy-weekday' };
+  return { confirmedAt: '2026-11-26T09:00:00Z', staleAfterSeconds: 3600, stale: false, docs: true, hideRepositories: hidden, timeFormat: 'dmy-weekday', theme: 'warm' };
 }
 
 /** The data path as a Bastion answers it: every read the pages make, by its path below the data root; anything else fails the test. */

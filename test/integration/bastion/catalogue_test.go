@@ -185,8 +185,8 @@ func (w *world) documentationFollowsTheWikiAndTheSwitch(docs *atomic.Bool) {
 
 // namesGradesAndTheFormOfATime (R-BAS-128): every package of the catalogue has its open findings per version as a document of its
 // own, read from the anonymous answer of the main installation; the public set names the project with its display name; and the
-// handshake's configuration carries the installation's default form of a time, the factory form first and the one an administrator
-// sets after it, without a change of the registration's revision. No world of its own; one handshake and one setting.
+// handshake's configuration carries the installation's default form of a time and its theme, the factory ones first and the ones an
+// administrator sets after them, without a change of the registration's revision. No world of its own; a few handshakes and two settings.
 func (w *world) namesGradesAndTheFormOfATime(docs map[string][]byte) {
 	w.t.Helper()
 	packages, graded := 0, 0
@@ -217,28 +217,39 @@ func (w *world) namesGradesAndTheFormOfATime(docs map[string][]byte) {
 		w.t.Fatalf("the public set: %d %s", a.Status, a.Body)
 	}
 
-	display := func() (string, int64) {
+	display := func() (iface.Display, int64) {
 		a := w.api("GET", iface.PathHandshake, w.bst, nil, iface.HeaderInterface, strconv.Itoa(iface.InterfaceVersion),
 			"X-Forwarded-Proto", "https", "X-Forwarded-Host", baseHost)
 		var h iface.Handshake
 		if a.Status != http.StatusOK || iface.DecodeStrict(bytes.NewReader(a.Body), &h) != nil {
 			w.t.Fatalf("handshake: %d %s", a.Status, a.Body)
 		}
-		return h.Configuration.Display.TimeFormat, h.Configuration.Revision
+		return h.Configuration.Display, h.Configuration.Revision
 	}
-	form, revision := display()
-	if form != iface.FactoryTimeFormat {
-		w.t.Fatalf("the handshake's form of a time is %q, want the factory form", form)
+	d, revision := display()
+	if d.TimeFormat != iface.FactoryTimeFormat || d.Theme != iface.FactoryTheme {
+		w.t.Fatalf("the handshake's display is %+v, want the factory form and theme", d)
 	}
-	w.mustAPI("PUT", "/api/v1/system/time-format", 200, map[string]any{"timeFormat": "iso"})
-	testenv.WaitFor(w.t, "the installation's form of a time in the handshake", 10*time.Second, func() bool {
-		f, r := display()
-		if r != revision {
-			w.t.Fatalf("the registration's revision moved from %d to %d with the installation's form of a time", revision, r)
-		}
-		return f == "iso"
-	})
+	// The installation's form of a time, then its theme (api-and-ui.md R-UI-294): each reaches the handshake without the revision.
+	for _, c := range []struct {
+		path string
+		body map[string]any
+		set  func(iface.Display) bool
+	}{
+		{"/api/v1/system/time-format", map[string]any{"timeFormat": "iso"}, func(d iface.Display) bool { return d.TimeFormat == "iso" }},
+		{"/api/v1/system/theme", map[string]any{"theme": "cold"}, func(d iface.Display) bool { return d.Theme == "cold" }},
+	} {
+		w.mustAPI("PUT", c.path, 200, c.body)
+		testenv.WaitFor(w.t, "the installation's "+c.path+" in the handshake", 10*time.Second, func() bool {
+			d, r := display()
+			if r != revision {
+				w.t.Fatalf("the registration's revision moved from %d to %d with %s", revision, r, c.path)
+			}
+			return c.set(d)
+		})
+	}
 	w.mustAPI("PUT", "/api/v1/system/time-format", 200, map[string]any{"timeFormat": iface.FactoryTimeFormat})
+	w.mustAPI("PUT", "/api/v1/system/theme", 200, map[string]any{"theme": iface.FactoryTheme})
 }
 
 // projectView (R-BAS-130, R-BAS-131): the catalogue holds the project's index and the index of the world's npm repository, each read

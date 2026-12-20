@@ -211,6 +211,7 @@ func (s *Server) newGUI() (*gui.Handler, error) {
 		Catalogue: s.catalogue, Legal: s.legal, BaseURL: s.cfg.Server.BaseURL, Guard: s.deps.Guard, Quiet: engine.MarkQuiet,
 		Flood:      func(ctx context.Context) settings.Flood { return s.configuration.For(ctx).Flood },
 		TimeFormat: func() string { return s.configuration.Current().Configuration.Display.TimeFormat },
+		Theme:      func() string { return s.configuration.Current().Configuration.Display.Theme },
 		Disabled:   func() bool { return s.configuration.Current().Disabled != "" },
 		Log:        s.log.With("component", "gui"),
 	})

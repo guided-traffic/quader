@@ -87,7 +87,7 @@ func Builtin() iface.Configuration {
 			},
 		},
 		// The factory form of a time until the main installation names its own (R-BAS-128).
-		Display: iface.Display{TimeFormat: iface.FactoryTimeFormat},
+		Display: iface.Display{TimeFormat: iface.FactoryTimeFormat, Theme: iface.FactoryTheme},
 		// One deployment until the main installation counts them (R-BAS-138).
 		Deployments: 1,
 	}

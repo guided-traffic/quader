@@ -49,7 +49,7 @@ func configuration() iface.Configuration {
 			Throughput:       iface.Throughput{AnonymousShare: 0.25, BytesPerHour: iface.ThroughputHours{Catalogue: figure(1 << 30)}},
 			AnonymousCeiling: iface.Ceiling{RequestsPerSecond: figure(100), Burst: figure(1000), RequestsPerHour: figure(100000)},
 		},
-		Display:     iface.Display{TimeFormat: "iso"},
+		Display:     iface.Display{TimeFormat: "iso", Theme: "cold"},
 		Deployments: 2,
 	}
 }
@@ -69,7 +69,7 @@ func TestR_BAS_093_TheConfigurationTravelsWholeAndItsRulesHold(t *testing.T) {
 	for _, want := range []string{
 		`"switches":{"handover":true,"gui":true,"docs":false,"hideRepositories":true}`, `"requestsPerHour":null`, `"bytesPerSecond":null`,
 		`"addressRules":[{"prefix":"198.51.100.0/24","rule":"0193a0c6-signed"}]`, `"queueTimeoutMillis":2000`,
-		`"display":{"timeFormat":"iso"}`,
+		`"display":{"timeFormat":"iso","theme":"cold"}`,
 	} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("the handshake %s lacks %s", b, want)
@@ -113,6 +113,8 @@ func TestR_BAS_093_TheConfigurationTravelsWholeAndItsRulesHold(t *testing.T) {
 		"a negative wait":                      func(c *iface.Configuration) { c.Limits.Slots.QueueTimeoutMillis = -1 },
 		"no form of a time":                    func(c *iface.Configuration) { c.Display.TimeFormat = "" },
 		"an unknown form of a time":            func(c *iface.Configuration) { c.Display.TimeFormat = "yyyy" },
+		"no theme":                             func(c *iface.Configuration) { c.Display.Theme = "" },
+		"a mode for a theme":                   func(c *iface.Configuration) { c.Display.Theme = "dark" },
 	} {
 		bad := configuration()
 		edit(&bad)

@@ -120,4 +120,7 @@ package iface
 //
 // Version 31 (R-BAS-095, formats/pub.md R-PUB-023, Q-PUB-11): the format table's sixth error shape [ErrorShapePub], a pub repository's
 // JSON error with the challenge Bearer realm="pub" that carries the detail on a 401 and a 403.
-const InterfaceVersion = 31
+//
+// Version 32 (R-BAS-128, api-and-ui.md R-UI-294): the configuration's [Display] carries the installation's theme, which the Bastion's
+// pages show.
+const InterfaceVersion = 32

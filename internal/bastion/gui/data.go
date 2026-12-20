@@ -299,7 +299,7 @@ func (h *Handler) readerError(w http.ResponseWriter, r *http.Request, err error)
 
 // stateBody is the answer of /ui/data/v1/state (W-35's B.2b): the time of the state served, the age after which the pages say it
 // is old, whether it is, the switches docs and hideRepositories (R-BAS-131), and the installation's default form of a time the
-// application writes every time in (R-BAS-128).
+// application writes every time in and its theme the application shows (R-BAS-128).
 type stateBody struct {
 	ConfirmedAt       time.Time `json:"confirmedAt"`
 	StaleAfterSeconds int64     `json:"staleAfterSeconds"`
@@ -307,6 +307,7 @@ type stateBody struct {
 	Docs              bool      `json:"docs"`
 	HideRepositories  bool      `json:"hideRepositories"`
 	TimeFormat        string    `json:"timeFormat"`
+	Theme             string    `json:"theme"`
 }
 
 func (h *Handler) state(w http.ResponseWriter, r *http.Request) {
@@ -319,7 +320,7 @@ func (h *Handler) state(w http.ResponseWriter, r *http.Request) {
 	}
 	h.json(w, r, stateBody{
 		ConfirmedAt: st.ConfirmedAt.UTC(), StaleAfterSeconds: int64(st.StaleAfter / time.Second), Stale: st.Stale, Docs: st.Docs,
-		HideRepositories: st.HideRepositories, TimeFormat: format,
+		HideRepositories: st.HideRepositories, TimeFormat: format, Theme: h.theme(),
 	})
 }
 

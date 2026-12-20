@@ -5,7 +5,8 @@ import { LoadedPreferences, PreferencesApi, PreferencesPatch } from '../../api/p
 import { ApiError } from '../../api/problem';
 import { Notifier } from '../../core/notifier';
 import { PreferencesStore } from '../../core/preferences-store';
-import { THEMES, ThemeStore, UiTheme } from '../../core/theme-store';
+import { ThemeStore } from '../../core/theme-store';
+import { THEMES, UiTheme } from '../../shared/theme';
 import { TimeFormatStore } from '../../core/time-format-store';
 import { SelectField, SelectOption } from '../../shared/access/fields';
 import { ConflictFields, ConflictResolver } from '../../shared/conflict-dialog';

@@ -90,6 +90,26 @@ describe("What a Bastion's visitor reads (R-BAS-128, R-BAS-129)", () => {
     expect(timeFormat()).toBe('iso');
   });
 
+  it("R-BAS-128 the installation's theme from the state is the page's theme, in place; one this build does not know keeps it", async () => {
+    const root = document.documentElement;
+    root.setAttribute('data-theme', 'QUADER_THEME');
+    const http = setup();
+    const store = TestBed.inject(BastionStateStore);
+    expect(root.getAttribute('data-theme')).toBe('warm');
+    const state = { confirmedAt: '2026-11-26T09:00:00Z', staleAfterSeconds: 3600, stale: false, docs: true, timeFormat: 'dmy-weekday' };
+    let read = store.refresh();
+    http.expectOne((r) => r.url === '/ui/data/v1/legal').flush({ imprint: null, privacy: null });
+    http.expectOne('/ui/data/v1/state').flush({ ...state, theme: 'cold' });
+    await read;
+    expect(root.getAttribute('data-theme')).toBe('cold');
+    read = store.refresh();
+    http.expectOne((r) => r.url === '/ui/data/v1/legal').flush({ imprint: null, privacy: null });
+    http.expectOne('/ui/data/v1/state').flush({ ...state, theme: 'dark' });
+    await read;
+    expect(root.getAttribute('data-theme')).toBe('cold');
+    root.removeAttribute('data-theme');
+  });
+
   it('R-BAS-128 the start names every project by its display name with its description, its address by its key', async () => {
     const http = setup();
     const fixture = TestBed.createComponent(StartPage);

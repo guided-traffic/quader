@@ -17,6 +17,8 @@ export interface BastionState {
   readonly hideRepositories?: boolean;
   /** The installation's default form of a time (bastion.md R-BAS-128), which every time of the application is written in. */
   readonly timeFormat: string;
+  /** The installation's theme (bastion.md R-BAS-128, api-and-ui.md R-UI-294), `cold` or `warm`, which the application shows. */
+  readonly theme: string;
 }
 
 /** A project as `/ui/data/v1/projects` names it (bastion.md R-BAS-128): its key, display name and description ("" for none). */

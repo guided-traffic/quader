@@ -574,7 +574,7 @@ func TestR_BAS_118_TheDataAreTheMainInstallationsShapesFromTheCatalogue(t *testi
 	}
 
 	rec := get("/ui/data/v1/state")
-	if rec.Code != 200 || rec.Body.String() != `{"confirmedAt":"2026-11-26T09:30:00Z","staleAfterSeconds":3600,"stale":false,"docs":true,"hideRepositories":false,"timeFormat":"dmy-weekday"}` ||
+	if rec.Code != 200 || rec.Body.String() != `{"confirmedAt":"2026-11-26T09:30:00Z","staleAfterSeconds":3600,"stale":false,"docs":true,"hideRepositories":false,"timeFormat":"dmy-weekday","theme":"warm"}` ||
 		rec.Header().Get("Cache-Control") != "no-cache" || rec.Header().Get("ETag") == "" {
 		t.Errorf("state = %d %v %s", rec.Code, rec.Header(), rec.Body.String())
 	}
@@ -819,6 +819,40 @@ func TestR_BAS_128_TheDataNameTheProjectsGradeTheVersionsAndWriteTheInstallation
 	r.state = catalogue.State{Enabled: false, Decided: true}
 	if rec := do(h, http.MethodGet, "/ui/data/v1/repositories"); rec.Code != 404 {
 		t.Errorf("repositories while off = %d", rec.Code)
+	}
+}
+
+// TestR_BAS_128_EveryPageShowsTheInstallationsTheme (api-and-ui.md R-UI-294): the application's index.html carries the theme of the
+// configuration the replica applies in its root element from the first paint, the state names it for a page that is open while it
+// changes, and the page of a refusal is drawn in it; without a theme, and with one this build does not know, each is the factory theme,
+// Warm. Microseconds.
+func TestR_BAS_128_EveryPageShowsTheInstallationsTheme(t *testing.T) {
+	r := newReader()
+	theme, disabled := "cold", false
+	bundle := bundleFS()
+	bundle["en/index.html"] = &fstest.MapFile{Data: []byte(`<html lang="en" data-theme="QUADER_THEME"><quader-bastion-root ngCspNonce="QUADER_CSP_NONCE"></quader-bastion-root></html>`)}
+	h := newGUI(t, r, func(o *Options) {
+		o.Theme = func() string { return theme }
+		o.Disabled = func() bool { return disabled }
+		o.Assets = bundle
+	})
+	for _, c := range []struct{ theme, want string }{{"cold", "cold"}, {"warm", "warm"}, {"", "warm"}, {"dark", "warm"}} {
+		theme, disabled = c.theme, false
+		if rec := do(h, http.MethodGet, "/ui/en/"); rec.Code != 200 || !strings.Contains(rec.Body.String(), `data-theme="`+c.want+`"`) {
+			t.Errorf("%q: the page = %d %s", c.theme, rec.Code, rec.Body.String())
+		}
+		if rec := do(h, http.MethodGet, "/ui/data/v1/state"); !strings.Contains(rec.Body.String(), `"theme":"`+c.want+`"`) {
+			t.Errorf("%q: the state = %s", c.theme, rec.Body.String())
+		}
+		disabled = true
+		if rec := do(h, http.MethodGet, "/ui/en/"); rec.Code != http.StatusServiceUnavailable ||
+			!strings.Contains(rec.Body.String(), `<html lang="en" data-theme="`+c.want+`">`) {
+			t.Errorf("%q: the refusal = %d %s", c.theme, rec.Code, rec.Body.String())
+		}
+	}
+	h = newGUI(t, r, nil)
+	if rec := do(h, http.MethodGet, "/ui/data/v1/state"); !strings.Contains(rec.Body.String(), `"theme":"warm"`) {
+		t.Errorf("without a theme: the state = %s", rec.Body.String())
 	}
 }
 

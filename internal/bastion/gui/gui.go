@@ -33,6 +33,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -40,6 +41,7 @@ import (
 	"github.com/guided-traffic/quader/internal/bastion/catalogue"
 	"github.com/guided-traffic/quader/internal/bastion/guard"
 	pg "github.com/guided-traffic/quader/internal/bastion/gui/page"
+	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/bastion/legal"
 	"github.com/guided-traffic/quader/internal/bastion/settings"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -117,6 +119,10 @@ type Options struct {
 	// TimeFormat is the installation's default form of a time of the configuration the replica applies (R-BAS-128), which the state
 	// answers for the application's times; nil answers the factory form.
 	TimeFormat func() string
+	// Theme is the installation's theme of the configuration the replica applies (R-BAS-128, api-and-ui.md R-UI-294): every page, the
+	// application's index.html and the page of a refusal, shows it from its first paint, and the state answers it for a page that is
+	// open while it changes; nil answers the factory theme.
+	Theme func() string
 	// Assets replaces the embedded application ([Bundle]); tests set it.
 	Assets fs.FS
 	// Log receives what fails inside; nil discards.
@@ -156,6 +162,7 @@ func New(o Options) (*Handler, error) {
 	ui, err := webui.New(webui.Options{
 		Locales: locales(), DefaultLocale: defaultLocale, Assets: o.Assets, CSP: CSP, ReferrerPolicy: "no-referrer",
 		Page:    h.fill,
+		Theme:   func(*http.Request) string { return h.theme() },
 		Problem: func(w http.ResponseWriter, r *http.Request, status int) { h.problem(w, r, statusError(status)) },
 	})
 	if err != nil {
@@ -163,6 +170,16 @@ func New(o Options) (*Handler, error) {
 	}
 	h.ui = ui
 	return h, nil
+}
+
+// theme is the installation's theme of the configuration the replica applies, the factory theme without one.
+func (h *Handler) theme() string {
+	if h.o.Theme != nil {
+		if t := h.o.Theme(); slices.Contains(iface.Themes(), t) {
+			return t
+		}
+	}
+	return iface.FactoryTheme
 }
 
 // Owns reports whether the web interface serves a path of the client listener: `/`, `/ui` and everything below `/ui/`, and at the

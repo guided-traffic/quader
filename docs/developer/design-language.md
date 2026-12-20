@@ -103,7 +103,9 @@ A theme is colours alone; the forms are the same in both
 the palette above, in [_tokens.scss](../../web/src/styles/_tokens.scss). Warm sets its colours over Cold's in
 [_theme-warm.scss](../../web/src/styles/_theme-warm.scss) while the root element carries `data-theme="warm"`. Warm is the installation's
 theme unless an administrator sets another
-([R-UI-294](../spec/api-and-ui.md#r-ui-294--the-installations-theme-warm-unless-set)).
+([R-UI-294](../spec/api-and-ui.md#r-ui-294--the-installations-theme-warm-unless-set)). Every Bastion shows the installation's theme, its
+refusal page too, whose few rules hold both palettes ([refusal.go](../../internal/bastion/gui/page/refusal.go)); the public documentation
+site belongs to no installation and is Warm.
 
 ```mermaid
 flowchart LR
@@ -644,9 +646,10 @@ on it today.
 - The dialogs, tabs, checkboxes, menus and tooltips are Quader's own since Q-UI-126 was finished; their measures follow the
   reference's modal and tab strip as far as the development agent measured them, and no screen of the owner has confirmed
   their look yet (the walkthrough does).
-- Warm keeps Cold's severity scale: its high mark (`--quader-sev-high-mark`, `#9c1e18` and `#f6815b`) is 3 to 6 apart from Warm's accent
-  (CIEDE2000), so on a page of findings a high mark and the accent look alike. A Bastion's pages and the static documentation site are
-  Warm whatever the installation's theme ([bastion.md](../spec/bastion.md) H-4381); the Bastion's refusal page keeps Cold's colours in its
-  own few rules. The render checks see Warm on every push; Cold only in a run by hand (`UI_RENDERS_THEME=cold`).
+- Warm keeps Cold's severity scale. Its steps stay apart (neighbouring marks 11.4 or more, CIEDE2000) and every mark keeps 3:1 on Warm's
+  page, card, table head and hovered row. Against Warm's accent it is close: High's mark is 3.0 from the accent in the dark scheme
+  (`#f6815b`, `#f0875a`) and 6.4 from a link in the light one (`#9c1e18`, `#9a3412`); High's fill is 9.1 from the accent. On a page of
+  findings a High mark and an accent-coloured link or tab look alike; the word beside every mark tells them apart (WCAG 1.4.1). The
+  render checks see Warm on every push; Cold only in a run by hand (`UI_RENDERS_THEME=cold`).
 - A component's own fill that is not among the computed pairs is checked by axe only on the journey screens that show it
   ([Contrast of the text tones](#contrast-of-the-text-tones-on-the-surfaces-they-sit-on)).

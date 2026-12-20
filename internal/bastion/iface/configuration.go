@@ -51,11 +51,22 @@ const (
 func (m DisableMode) Valid() bool { return m == DisableSoft || m == DisableHard }
 
 // Display is how the Bastion's web interface writes what the main installation's screens write by the installation's settings
-// (R-BAS-128): the installation's default form of a time (api-and-ui.md R-UI-251), so that a time reads the same at both.
+// (R-BAS-128): the installation's default form of a time (api-and-ui.md R-UI-251), so that a time reads the same at both, and the
+// installation's theme (api-and-ui.md R-UI-294), so that both show the same colours.
 type Display struct {
 	// TimeFormat is one of [TimeFormats].
 	TimeFormat string `json:"timeFormat"`
+	// Theme is one of [Themes].
+	Theme string `json:"theme"`
 }
+
+// FactoryTheme is the installation's theme while neither its configuration nor an administrator set one (api-and-ui.md R-UI-294):
+// the theme of a replica's built-in configuration.
+const FactoryTheme = "warm"
+
+// Themes are the themes of the web interface (api-and-ui.md R-UI-293). The main installation's list (config.Themes) is the same; a
+// test of the main installation's configuration holds them equal.
+func Themes() []string { return []string{"cold", FactoryTheme} }
 
 // FactoryTimeFormat is the form of a time while an administrator set none (api-and-ui.md R-UI-251): the form of a replica's
 // built-in configuration.
@@ -270,8 +281,8 @@ func refuse(format string, a ...any) error {
 	return fmt.Errorf("%w: "+format, append([]any{errConfiguration}, a...)...)
 }
 
-// Validate checks a configuration as a Bastion applies it (R-BAS-093): a revision not below 0; a known form of a time; a disable
-// that is null, soft or hard (R-BAS-133); deployments from 1 to [MaxDeployments] (R-BAS-138); a known mode and preset;
+// Validate checks a configuration as a Bastion applies it (R-BAS-093): a revision not below 0; a known form of a time and a known
+// theme; a disable that is null, soft or hard (R-BAS-133); deployments from 1 to [MaxDeployments] (R-BAS-138); a known mode and preset;
 // rules with valid IDs and figures that are positive or null; address rules and exempt networks as canonical prefixes, no
 // prefix twice, each address rule and kind rule naming a rule of the table; flood figures that are positive with a block's
 // duration not above its longest; slots of at least one with a share in 0 to 1 and a wait not below 0; a throughput and a
@@ -283,6 +294,9 @@ func (c Configuration) Validate() error {
 	}
 	if !slices.Contains(TimeFormats(), c.Display.TimeFormat) {
 		return refuse("display.timeFormat %q", c.Display.TimeFormat)
+	}
+	if !slices.Contains(Themes(), c.Display.Theme) {
+		return refuse("display.theme %q", c.Display.Theme)
 	}
 	if c.Disabled != nil && !c.Disabled.Valid() {
 		return refuse("disabled %q", *c.Disabled)

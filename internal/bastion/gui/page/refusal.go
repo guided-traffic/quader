@@ -20,6 +20,8 @@ type Refusal struct {
 	Unavailable bool
 	// Legal are the footer's links: the imprint and the privacy notice that have a text.
 	Legal []Link
+	// Theme is the installation's theme (api-and-ui.md R-UI-294), "cold" or "warm"; any other value is the factory theme, Warm.
+	Theme string
 }
 
 // The stones of the Bastion's mark, the tower, on its 64 grid (Q-UI-1617): the plain ones and the coloured merlon, as
@@ -30,14 +32,57 @@ func markStones() [][4]int {
 
 func markColored() [4]int { return [4]int{24, 4, 16, 16} }
 
-// refusalCSS is the shell's look in a few rules (web/src/styles/_tokens.scss and _shell.scss): the bar's and the surface's colours in
-// both schemes, the system's font, the lockup's "Bastion" in the bar's Bold with "by Quader" beneath it small, spaced, in capitals and
-// in the bar's muted tone (--quader-nav-fg-muted), the heading of the not-ready page, the muted footer. The mark's two colours are the generator's (the same unit test holds them equal).
-const refusalCSS = `:root{color-scheme:light dark;--bg:#fff;--fg:#3a383f;--nav:#ececef;--navfg:#3a383f;--navmuted:#626168;--muted:#626168;` +
-	`--heading:#18171d;--stone:#28272d;--accent:#b4690e}` +
-	`@media (prefers-color-scheme:dark){:root{--bg:#18171d;--fg:#ececef;--nav:#28272d;--navfg:#ececef;--navmuted:#bfbfc3;--muted:#bfbfc3;` +
-	`--heading:#fff;--stone:#ececef;--accent:#e9a13b}}` +
-	`html,body{block-size:100%}` +
+// refusalPalette is one theme's colours of the page, each the token of the shell it stands for (api-and-ui.md R-UI-293): the surface
+// (--quader-surface), its text (--quader-on-surface), the bar (--quader-nav-bg, --quader-nav-fg, --quader-nav-fg-muted), the muted text
+// (--quader-text-muted) and the heading (--quader-heading), each as its light and its dark value. A unit test holds them equal to
+// _tokens.scss (Cold) and _theme-warm.scss (Warm).
+type refusalPalette struct {
+	bg, fg, nav, navfg, navmuted, muted, heading [2]string
+}
+
+// refusalPalettes are the two themes' colours; a theme this build does not know takes the factory theme's, Warm's.
+func refusalPalettes() map[string]refusalPalette {
+	return map[string]refusalPalette{
+		"cold": {
+			bg: [2]string{"#ffffff", "#18171d"}, fg: [2]string{"#3a383f", "#ececef"}, nav: [2]string{"#ececef", "#28272d"},
+			navfg: [2]string{"#3a383f", "#ececef"}, navmuted: [2]string{"#626168", "#bfbfc3"}, muted: [2]string{"#626168", "#bfbfc3"},
+			heading: [2]string{"#18171d", "#ffffff"},
+		},
+		"warm": {
+			bg: [2]string{"#ffffff", "#1b1917"}, fg: [2]string{"#4a4a4a", "#ece7e3"}, nav: [2]string{"#f5f1f0", "#23201e"},
+			navfg: [2]string{"#4a4a4a", "#ece7e3"}, navmuted: [2]string{"#616161", "#c4bcb6"}, muted: [2]string{"#6a6a6a", "#c4bcb6"},
+			heading: [2]string{"#161616", "#fbf8f6"},
+		},
+	}
+}
+
+// refusalFactoryTheme is the theme of a page whose theme this build does not know (api-and-ui.md R-UI-294).
+const refusalFactoryTheme = "warm"
+
+// The mark's two colours in each scheme, the same in every theme: the generator's (the same unit test holds them equal).
+var (
+	markStone  = [2]string{"#28272d", "#ececef"}
+	markAccent = [2]string{"#b4690e", "#e9a13b"}
+)
+
+// refusalCSS is the shell's look in a few rules (web/src/styles/_tokens.scss and _shell.scss) in the colours of the theme: the bar's
+// and the surface's colours in both schemes, the system's font, the lockup's "Bastion" in the bar's Bold with "by Quader" beneath it
+// small, spaced, in capitals and in the bar's muted tone (--quader-nav-fg-muted), the heading of the not-ready page, the muted footer.
+func refusalCSS(theme string) string {
+	p, ok := refusalPalettes()[theme]
+	if !ok {
+		p = refusalPalettes()[refusalFactoryTheme]
+	}
+	vars := func(i int) string {
+		return "--bg:" + p.bg[i] + ";--fg:" + p.fg[i] + ";--nav:" + p.nav[i] + ";--navfg:" + p.navfg[i] + ";--navmuted:" + p.navmuted[i] +
+			";--muted:" + p.muted[i] + ";--heading:" + p.heading[i] + ";--stone:" + markStone[i] + ";--accent:" + markAccent[i]
+	}
+	return `:root{color-scheme:light dark;` + vars(0) + `}` +
+		`@media (prefers-color-scheme:dark){:root{` + vars(1) + `}}` + refusalRules
+}
+
+// refusalRules are the page's rules, the same in every theme.
+const refusalRules = `html,body{block-size:100%}` +
 	`body{margin:0;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);` +
 	`font:400 .875rem/1.5 system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',Ubuntu,sans-serif}` +
 	`header{flex:none;display:flex;align-items:center;block-size:3rem;padding-inline:12px 8px;background:var(--nav);color:var(--navfg)}` +
@@ -54,7 +99,7 @@ const refusalCSS = `:root{color-scheme:light dark;--bg:#fff;--fg:#3a383f;--nav:#
 	`@media (max-width:37.49rem){main{padding:16px}}`
 
 const refusalTemplate = `<!doctype html>` +
-	`<html lang="{{.Locale}}"><head><meta charset="utf-8">` +
+	`<html lang="{{.Locale}}" data-theme="{{.Theme}}"><head><meta charset="utf-8">` +
 	`<meta name="viewport" content="width=device-width, initial-scale=1">` +
 	`<meta name="robots" content="noindex">` +
 	`<meta http-equiv="refresh" content="{{.Seconds}}">` +
@@ -69,6 +114,14 @@ const refusalTemplate = `<!doctype html>` +
 	`{{if .Legal}}<footer><ul>{{range .Legal}}<li><a href="{{.Href}}">{{.Text}}</a></li>{{end}}</ul></footer>{{end}}` +
 	`</main></body></html>`
 
+// themeOf is the theme the page shows: t where this build knows it, else the factory theme.
+func themeOf(t string) string {
+	if _, ok := refusalPalettes()[t]; ok {
+		return t
+	}
+	return refusalFactoryTheme
+}
+
 // RefusalPage writes the page of a refusal with the nonce of its policy.
 func (rd *Renderer) RefusalPage(r Refusal, nonce string) []byte {
 	t := TextsOf(r.Locale)
@@ -82,14 +135,14 @@ func (rd *Renderer) RefusalPage(r Refusal, nonce string) []byte {
 	}
 	var b bytes.Buffer
 	err := rd.refusal.Execute(&b, struct {
-		Locale, Seconds, Title, Nonce, Heading, Text, Again string
-		CSS                                                 template.CSS
-		Stones                                              [][4]int
-		Colored                                             [4]int
-		Legal                                               []Link
+		Locale, Theme, Seconds, Title, Nonce, Heading, Text, Again string
+		CSS                                                        template.CSS
+		Stones                                                     [][4]int
+		Colored                                                    [4]int
+		Legal                                                      []Link
 	}{
-		r.Locale, strconv.FormatInt(secs, 10), FullTitle(heading), nonce, heading, text, t.Again,
-		template.CSS(refusalCSS), markStones(), markColored(), r.Legal, //nolint:gosec // the package's own constant rules
+		r.Locale, themeOf(r.Theme), strconv.FormatInt(secs, 10), FullTitle(heading), nonce, heading, text, t.Again,
+		template.CSS(refusalCSS(r.Theme)), markStones(), markColored(), r.Legal, //nolint:gosec // the package's own constant rules
 	})
 	if err != nil {
 		panic(err) // the template and its data are this package's own

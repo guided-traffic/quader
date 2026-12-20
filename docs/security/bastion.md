@@ -618,7 +618,7 @@ Interface version 10 (built on 2026-11-27 by W35-P9e; [spec/bastion.md](../spec/
 |---|---|---|
 | A package's open findings per version are a document | The anonymous answer of the main installation, open findings only (no dismissed or resolved one, W-35's B.4b), through the strip: what an anonymous visitor of the main installation reads of the package's grades, nothing more; the time of a check is taken out and kept nowhere | R-BAS-128, Q-BAS-403 |
 | The public set names a project | The key, the display name and the description an anonymous caller of the main installation reads, their links rewritten to the Bastion's (R-BAS-107); no owner, no member count, no size | R-BAS-128, Q-BAS-423 |
-| The configuration carries the installation's form of a time | A word of six values the Bastion's rules accept or refuse (a configuration with another fails the handshake); it says nothing of the installation but how it writes a date, which its public pages show anyway; its change is a `settings` entry of the feed, which names no registration ([H-2306](#h-2306--every-bastion-learns-when-some-catalogue-or-some-configuration-changed)) | R-BAS-093, R-BAS-128, Q-BAS-402 |
+| The configuration carries the installation's form of a time and its theme | A word of six values and one of two (`cold`, `warm`) the Bastion's rules accept or refuse (a configuration with another fails the handshake); they say nothing of the installation but how it writes a date and which colours it shows, which its public pages show anyway; the theme reaches the page's root element only as one of the two words; its change is a `settings` entry of the feed, which names no registration ([H-2306](#h-2306--every-bastion-learns-when-some-catalogue-or-some-configuration-changed)) | R-BAS-093, R-BAS-128, Q-BAS-402 |
 
 ## The builder of the public catalogue
 
@@ -1234,7 +1234,7 @@ off; revoking the token ends it.
 
 Stage: the feed entries of the kinds `catalogue` and `settings` (R-BAS-015, R-BAS-093, R-BAS-101; Q-BAS-349). Subject: the times at which
 the main installation published into a public repository or changed a Bastion's configuration. Live for `settings` since phase 5b (since
-W-35's P9e also for a change of the installation's default form of a time, `system.time_format_changed`, and since LO-84 for a rollout
+W-35's P9e also for a change of the installation's default form of a time, `system.time_format_changed`, since THEME-FU also for a change of its theme, `system.theme_changed`, and since LO-84 for a rollout
 that changed the default endpoint's `host_roots`, `endpoint.host_roots.changed`); dormant for `catalogue`, since
 the main installation writes no entry of that kind (Q-BAS-378). An entry names no registration, so a Bastion reads the times of changes that concern other
 registrations, and from the catalogue entries the times of publishes into public repositories of any registration's catalogue. What makes it

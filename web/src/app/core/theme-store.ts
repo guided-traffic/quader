@@ -1,17 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { SystemApi } from '../api/system-api';
-
-/** The themes (R-UI-293), in the order the screens offer them. A theme is the colours; every form is the same in both. */
-export const THEMES = ['cold', 'warm'] as const;
-export type UiTheme = (typeof THEMES)[number];
-/** The installation's theme while neither the configuration nor an administrator set one (R-UI-294). */
-export const FACTORY_THEME: UiTheme = 'warm';
-
-/** The API types a theme as a string; only the known values are taken. */
-export function asTheme(value: string | null | undefined): UiTheme | null {
-  return value === 'cold' || value === 'warm' ? value : null;
-}
+import { FACTORY_THEME, UiTheme, asTheme } from '../shared/theme';
 
 /**
  * Which theme the main application shows (R-UI-293, R-UI-294): the reader's own choice (the preferences' `theme`, which

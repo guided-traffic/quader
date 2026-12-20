@@ -15923,8 +15923,9 @@ aber nur die Farben beinhalten." ([Q-UI-2420](#q-ui-2420--two-themes-cold-and-wa
 - **Before the first paint.** The server writes the theme into the root element of every document it serves: the application's
   `index.html` and every page of the manual and the API reference. A signed-in reader gets their own choice, else the installation's
   theme; a page without a signed-in reader (the sign-in page, an error page, a public page) gets the installation's. `ThemeStore` keeps
-  that theme until it knows the reader's choice, so no page flashes the other theme. The static documentation site and a Bastion's
-  pages are Warm ([bastion.md](bastion.md) H-4381).
+  that theme until it knows the reader's choice, so no page flashes the other theme. A Bastion's pages, its page of a refusal included,
+  show the installation's theme the same way ([bastion.md](bastion.md) R-BAS-128). The public documentation site belongs to no
+  installation and is Warm, the factory theme (R-UI-294).
 
 Built (2026-12-20, package THEME-1): the shared forms of [_tokens.scss](../../web/src/styles/_tokens.scss), Warm's colours in
 [_theme-warm.scss](../../web/src/styles/_theme-warm.scss), the pill of [_controls.scss](../../web/src/styles/_controls.scss) and its uses;
@@ -15966,7 +15967,8 @@ by the rule of every setting (R-API-037, [terraform-provider.md](terraform-provi
 | Admin area | **Settings › General**, the section **Theme**: **Default theme** (Cold, Warm), **Save changes** | Stores it, unless the values declare one |
 | Terraform | the resource `quader_default_theme` (`theme`) | Writes through the same `PUT`; locks nothing, so the screen can change it and the next apply sets it again |
 
-Unset everywhere, it is `warm`. A reader's own choice (R-UI-293) wins over all three.
+Unset everywhere, it is `warm`. A reader's own choice (R-UI-293) wins over all three. Every Bastion of the installation shows it
+(`display.theme` of its configuration, [bastion.md](bastion.md) R-BAS-128).
 
 - **API.** `GET /api/v1/system/theme` (public: the sign-in page follows it) answers `{"theme": "warm", "declared": false}`; `declared`
   is `true` when the values set it. `PUT` with `{"theme": "cold"}` (`settings:write`) stores it, writes `system.theme_changed` (`from`,

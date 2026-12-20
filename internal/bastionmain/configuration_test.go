@@ -213,16 +213,20 @@ func TestR_LIM_045_ABatchsUsageGoesToTheBuffer(t *testing.T) {
 	}
 }
 
-// TestR_BAS_128_TheConfigurationNamesTheFormsOfTheMainInstallation: the forms of a time the interface admits are the main
-// installation's, in its order, the factory default first, and a registration's configuration carries the factory form until the
-// composition root sets the installation's.
+// TestR_BAS_128_TheConfigurationNamesTheFormsOfTheMainInstallation: the forms of a time and the themes the interface admits are the
+// main installation's, in its order, with its factory default, and a registration's configuration carries the factory form and theme
+// until the composition root sets the installation's.
 func TestR_BAS_128_TheConfigurationNamesTheFormsOfTheMainInstallation(t *testing.T) {
 	if !slices.Equal(iface.TimeFormats(), sysstate.TimeFormats()) || iface.FactoryTimeFormat != sysstate.FactoryTimeFormat {
 		t.Fatalf("the interface's forms %v (%s) are not the main installation's %v (%s)", iface.TimeFormats(), iface.FactoryTimeFormat,
 			sysstate.TimeFormats(), sysstate.FactoryTimeFormat)
 	}
+	if !slices.Equal(iface.Themes(), sysstate.Themes()) || iface.FactoryTheme != sysstate.FactoryTheme {
+		t.Fatalf("the interface's themes %v (%s) are not the main installation's %v (%s)", iface.Themes(), iface.FactoryTheme,
+			sysstate.Themes(), sysstate.FactoryTheme)
+	}
 	c, err := Configuration(1, iface.Switches{}, DefaultLimits(), presetRules(iface.PresetInternet))
-	if err != nil || c.Display.TimeFormat != iface.FactoryTimeFormat {
+	if err != nil || c.Display.TimeFormat != iface.FactoryTimeFormat || c.Display.Theme != iface.FactoryTheme {
 		t.Fatalf("the configuration's display: %+v %v", c.Display, err)
 	}
 }

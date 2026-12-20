@@ -54,7 +54,9 @@ func (h *Handler) unavailable(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	nonce := rand.Text()
-	body := h.pages.RefusalPage(pg.Refusal{Locale: locale, Seconds: secs, Unavailable: true, Legal: h.legalLinks(locale)}, nonce)
+	body := h.pages.RefusalPage(pg.Refusal{
+		Locale: locale, Seconds: secs, Unavailable: true, Legal: h.legalLinks(locale), Theme: h.theme(),
+	}, nonce)
 	hd := w.Header()
 	hd.Set("Retry-After", strconv.FormatInt(secs, 10))
 	hd.Set("Content-Type", "text/html; charset=utf-8")
@@ -75,7 +77,7 @@ const disabledRetry = 300 * time.Second
 func (h *Handler) refusalPage(w http.ResponseWriter, r *http.Request, locale string, wait time.Duration, blocked bool, fields [][2]string) {
 	nonce := rand.Text()
 	body := h.pages.RefusalPage(pg.Refusal{
-		Locale: locale, Seconds: int64(wait / time.Second), Blocked: blocked, Legal: h.legalLinks(locale),
+		Locale: locale, Seconds: int64(wait / time.Second), Blocked: blocked, Legal: h.legalLinks(locale), Theme: h.theme(),
 	}, nonce)
 	hd := w.Header()
 	for _, f := range fields {

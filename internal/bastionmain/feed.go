@@ -66,7 +66,7 @@ func feedActions() []string {
 		audit.EventSignatureReleaseWithdrawn, audit.EventSignatureAnchorRemoved, audit.EventSignatureAnchorUpdated,
 		audit.EventSignatureSettingsChanged, audit.EventSignatureSignerBlocked,
 		audit.EventBastionConfigurationChanged, audit.EventBastionDisabled, audit.EventBastionEnabled, audit.EventTimeFormatChanged,
-		audit.EventBastionDeploymentsChanged,
+		audit.EventThemeChanged, audit.EventBastionDeploymentsChanged,
 		// What a Bastion may distribute (R-BAS-134, Q-BAS-521).
 		audit.EventBastionProjectAllowed, audit.EventBastionProjectRemoved, audit.EventRepositoryBastionAdded, audit.EventRepositoryBastionRemoved,
 	}
@@ -239,6 +239,9 @@ var mappers = sync.OnceValue(func() map[string]mapper {
 		// The installation's default form of a time changed (R-UI-251): it is the configuration's display, so every Bastion handshakes
 		// again and its web interface writes the new form (R-BAS-128, Q-BAS-402).
 		audit.EventTimeFormatChanged: mapSettings,
+		// The installation's theme changed (R-UI-294): it is the configuration's display too, so every Bastion handshakes again and its
+		// pages show the new theme (R-BAS-128).
+		audit.EventThemeChanged: mapSettings,
 		// The default endpoint's host_roots changed (R-BAS-057, Q-BAS-579): every Bastion handshakes again and learns the binding of its
 		// host; what it kept for a moved host's old repository serves only after a conditional request (Q-BAS-580).
 		audit.EventEndpointHostRootsChanged: mapSettings,

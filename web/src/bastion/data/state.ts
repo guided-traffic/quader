@@ -1,6 +1,8 @@
+import { DOCUMENT } from '@angular/common';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { ApiError } from '../../app/api/problem';
 import { LegalStore } from '../../app/core/legal-store';
+import { FACTORY_THEME, asTheme } from '../../app/shared/theme';
 import { isTimeFormat, timeFormat } from '../../app/shared/time-format';
 import { BastionState } from './answers';
 import { BastionData } from './http';
@@ -11,12 +13,15 @@ import { BastionData } from './http';
  * shell reads it at once and then at the idle cadence of a live view (R-UI-213); the legal pages are read with it, as the main
  * installation reads them with its banner. Its form of a time is the installation's default (R-UI-250, bastion.md R-BAS-128): the
  * application writes every time in it, as the main installation does for a reader who chose none, and a change reaches an open page at
- * the next read; a form this build does not know keeps the one in force.
+ * the next read; a form this build does not know keeps the one in force. Its theme is the installation's (api-and-ui.md R-UI-294): the
+ * server writes it into the page before the first paint, and a change reaches an open page at the next read, in place (R-UI-213); a
+ * theme this build does not know keeps the one in force, and a page without the server's (the dev server's) starts in the factory theme.
  */
 @Injectable({ providedIn: 'root' })
 export class BastionStateStore {
   private readonly data = inject(BastionData);
   private readonly legal = inject(LegalStore);
+  private readonly root = inject(DOCUMENT).documentElement;
 
   private readonly _state = signal<BastionState | null>(null);
   private readonly _failure = signal<ApiError | null>(null);
@@ -41,6 +46,10 @@ export class BastionStateStore {
    */
   readonly repositoriesShown = computed(() => !(this._state()?.hideRepositories ?? false));
 
+  constructor() {
+    if (!asTheme(this.root.getAttribute('data-theme'))) this.root.setAttribute('data-theme', FACTORY_THEME);
+  }
+
   /** Resolves once the first read has answered or failed: what a route asks before it decides by the switch. */
   async ready(): Promise<void> {
     if (!this.settled()) await this.refresh();
@@ -61,6 +70,8 @@ export class BastionStateStore {
       this._state.set(state);
       this._failure.set(null);
       if (isTimeFormat(state.timeFormat)) timeFormat.set(state.timeFormat);
+      const theme = asTheme(state.theme);
+      if (theme) this.root.setAttribute('data-theme', theme);
     } catch (e) {
       this._failure.set(e instanceof ApiError ? e : new ApiError(0, null, null, null));
       if (this.notReady()) this._state.set(null);

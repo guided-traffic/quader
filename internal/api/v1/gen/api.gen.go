@@ -451,6 +451,24 @@ func (e BastionConfigurationDisabled) Valid() bool {
 	}
 }
 
+// Defines values for BastionConfigurationDisplayTheme.
+const (
+	BastionConfigurationDisplayThemeCold BastionConfigurationDisplayTheme = "cold"
+	BastionConfigurationDisplayThemeWarm BastionConfigurationDisplayTheme = "warm"
+)
+
+// Valid indicates whether the value is a known member of the BastionConfigurationDisplayTheme enum.
+func (e BastionConfigurationDisplayTheme) Valid() bool {
+	switch e {
+	case BastionConfigurationDisplayThemeCold:
+		return true
+	case BastionConfigurationDisplayThemeWarm:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BastionConfigurationDisplayTimeFormat.
 const (
 	BastionConfigurationDisplayTimeFormatDmy        BastionConfigurationDisplayTimeFormat = "dmy"
@@ -9645,16 +9663,16 @@ func (e TerraformSigningKeyState) Valid() bool {
 
 // Defines values for Theme.
 const (
-	Cold Theme = "cold"
-	Warm Theme = "warm"
+	ThemeCold Theme = "cold"
+	ThemeWarm Theme = "warm"
 )
 
 // Valid indicates whether the value is a known member of the Theme enum.
 func (e Theme) Valid() bool {
 	switch e {
-	case Cold:
+	case ThemeCold:
 		return true
-	case Warm:
+	case ThemeWarm:
 		return true
 	default:
 		return false
@@ -15337,8 +15355,11 @@ type BastionConfiguration struct {
 	// flight finish, `hard` also cuts every request in flight.
 	Disabled *BastionConfigurationDisabled `json:"disabled"`
 
-	// Display How the Bastion's web interface writes what the installation's settings decide (R-BAS-128).
+	// Display How the Bastion's web interface writes and shows what the installation's settings decide (R-BAS-128).
 	Display struct {
+		// Theme The installation's theme (R-UI-294), which every page of the web interface shows.
+		Theme BastionConfigurationDisplayTheme `json:"theme"`
+
 		// TimeFormat The installation's default form of a time (R-UI-251), which the web interface writes every time in.
 		TimeFormat BastionConfigurationDisplayTimeFormat `json:"timeFormat"`
 	} `json:"display"`
@@ -15368,6 +15389,9 @@ type BastionConfiguration struct {
 // BastionConfigurationDisabled The registration's disable (R-BAS-133): null while the Bastion works; `soft` admits no new request and lets every request in
 // flight finish, `hard` also cuts every request in flight.
 type BastionConfigurationDisabled string
+
+// BastionConfigurationDisplayTheme The installation's theme (R-UI-294), which every page of the web interface shows.
+type BastionConfigurationDisplayTheme string
 
 // BastionConfigurationDisplayTimeFormat The installation's default form of a time (R-UI-251), which the web interface writes every time in.
 type BastionConfigurationDisplayTimeFormat string

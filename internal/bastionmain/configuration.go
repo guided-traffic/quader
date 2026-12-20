@@ -184,7 +184,7 @@ func Configuration(revision int64, sw iface.Switches, l Limits, rules []PlaceRul
 			Mode: l.Mode, Preset: EffectivePreset(l, rules), Place: place, Flood: flood, Slots: l.Slots, Throughput: l.Throughput,
 			AnonymousCeiling: l.AnonymousCeiling,
 		},
-		Display: iface.Display{TimeFormat: iface.FactoryTimeFormat},
+		Display: iface.Display{TimeFormat: iface.FactoryTimeFormat, Theme: iface.FactoryTheme},
 		// The handshake replaces it with the count of the registration's live deployments (R-BAS-138, Contacts.Deployments).
 		Deployments: 1,
 	}
@@ -244,7 +244,7 @@ func ValidateLimits(l Limits) error {
 		Place: iface.PlaceTable{Rules: map[string]iface.Figures{"probe": {}}, KindRules: iface.KindRules{
 			Anonymous: "probe", User: "probe", TechnicalToken: "probe", CI: "probe", Administrator: "probe",
 		}},
-	}, Display: iface.Display{TimeFormat: iface.FactoryTimeFormat}, Deployments: 1}
+	}, Display: iface.Display{TimeFormat: iface.FactoryTimeFormat, Theme: iface.FactoryTheme}, Deployments: 1}
 	return probe.Validate()
 }
 
