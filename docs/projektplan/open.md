@@ -238,14 +238,17 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   aktuellen Registries beziehen. Der große Rundumschlag über alle offenen H-Tickets ist aber nicht Teil dieser Session"): the features
   and fixes of the RPM, apk, conda and Cargo packages land; the open `H-…` gaps, those of these formats included, are item 9's
   effort ([decisions.md](decisions.md#2026-12-17--two-gaps-of-the-cargo-remote-now-every-other-gap-later-as-one-effort-after-the-new-registries)).
-- **Paused on 2026-12-20 at about 03:30** (the owner: "Lass die Agent die aktuellen Aufgaben noch fertig entwickeln und dann lass
-  uns erstmal eine Pause machen"): no package starts until he writes. On resuming: chain 55 (below), then the next packages. The owner lifted the pause for the
-  themes on 2026-12-20 at about 12:45 ("Bitte integriere jetzt das warm-theme in unser Produkt"): chain 54.
-- **In work (builders):** none; RENDER-RACE stopped at the session's end with its work on branch `render-race` (Resume here, step 2):
-  the renders' walks change what another screen renders while it
-  runs (the assistant fill's issuer `live-fill-gitlab` in the CI issuers docs shot, gate 62), and two Critical findings tie in the
-  list's order so the `.aria` of the docs shots `security-dashboard` and `vulnerabilities-report` flips between seeds.
-  **Built, on pushed branches, to land as chain 55:** ADV-SEARCH-2 (branch `landing-chain51`, 3 commits: migration 00320's index (renumbered 00321 at landing: 00320 is THEME-1's) for
+- **Four builders again, and the open features get finished** (the owner, 2026-12-20 at about 18:00: "Außerdem sind nun wieder alle 4
+  Builder freigegeben und es sollen die offenen Features fertig gebaut werden."): the pause of that morning is over. The open features are
+  pub (PUB-9 to PUB-11) and Conan (CONAN-3 to CONAN-11), with the follow-ups of step 4 above between them.
+- **In work (builders), since 2026-12-20, 18:15:** RENDER-RACE (branch `render-race`, its own chain before chain 55); on the stacked chain 55
+  (branch `landing-chain55`, `913e3c25d`): PUB-9 (`pub-9`, the class virtual; reserved Q-PUB-51 to Q-PUB-54, H-4382, H-4383, ADR-812,
+  Q-ARCH-1400), CONAN-3 (`conan-3`, the class local's write path; reserved Q-CONAN-42 to Q-CONAN-45, H-4384 to H-4386, ADR-813,
+  Q-ARCH-1401, migration 00323) and DOCS-55 (`docs-55`, the cross-format pages against what PUB-7 and PUB-8 built, the stale docs shots,
+  the creation defaults of every remote; lands with chain 55). RENDER-RACE holds Q-ARCH-1398 and Q-UI-2422 in reserve. Next in the queue: PUB-10,
+  ANALYSER-VER (Q-VULN-396), CONAN-4, DOCS-GEN, PUB-11, SW-14.
+  **Stacked as chain 55 on `landing-chain55`** (16 commits, migrations renumbered to 00321 and 00322; build, unit tests of the touched
+  packages and `generate-check` green on it, the lander's gate not run yet), from: ADV-SEARCH-2 (branch `landing-chain51`, 3 commits: migration 00320's index (renumbered 00321 at landing: 00320 is THEME-1's) for
   the advisory lookup by identifier, Q-VULN-394, H-4378); PERFGATE (`perfgate`, `41d9429e2` on it: `test/perfgate`, one switch and one
   nearest-rank percentile for every test, Q-ARCH-1397); PUB-FOLD (`pub-fold`, `bff2f6749`: PUB-7 and PUB-8 folded, ADR-811; its base
   lacks main's `754f6d378`, pick by subject); CONAN-1 and CONAN-2 (`conan-2`, `650014ea9`, `08e07f46b`); VULN-Q (`vuln-q`, `4933251d7` and `b46546ec5` on ADV-SEARCH-2:
