@@ -447,6 +447,22 @@
       "automerge": false
     },
     {
+      "description": "The client of the Conan e2e set (E2E_CONANCLIENTS_CONAN_VERSION in tools/versions.env, R-CONAN-030) moves to Conan's newest release, read as a PEP 440 version, in a pull request that waits for review: every package of the image, Conan included, is pinned with its hashes in test/e2e/conanclients/constraints.txt, which the image build installs with --require-hashes, so the pull request fails the leg e2e-conan until the constraints are resolved again (the file's header gives the command)",
+      "matchFileNames": [
+        "tools/versions.env"
+      ],
+      "matchDatasources": [
+        "pypi"
+      ],
+      "matchDepNames": [
+        "conan"
+      ],
+      "versioning": "pep440",
+      "groupName": "Conan client",
+      "groupSlug": "conan-client",
+      "automerge": false
+    },
+    {
       "description": "Maven and the two Maven plugins of the Maven e2e set's client image (MAVEN_VERSION, E2E_MAVENCLIENTS_DEPLOY_PLUGIN_VERSION and _DEPENDENCY_PLUGIN_VERSION in tools/versions.env, R-MVN-026), read in Maven's version order, move with Gradle and sbt (the rules below) in one pull request that waits for review: the post-upgrade task hack/pins/fill-checksums.mjs writes the publisher's checksum of a new Maven, Gradle or sbt (MAVEN_SHA512, GRADLE_SHA256, E2E_MAVENCLIENTS_SBT_SHA256) into the same pull request, which the image build checks the archive against (the command is allowed by RENOVATE_ALLOWED_COMMANDS of .github/workflows/renovate.yml)",
       "matchFileNames": [
         "tools/versions.env"

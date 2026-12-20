@@ -18315,10 +18315,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONAN
 
-66 questions on [spec/formats/conan.md](spec/formats/conan.md).
+67 questions on [spec/formats/conan.md](spec/formats/conan.md).
 
 <details>
-<summary>Q-CONAN: 66 questions</summary>
+<summary>Q-CONAN: 67 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18388,6 +18388,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONAN-66](spec/formats/conan.md#q-conan-66--the-versions-page-marks-an-archive-stored-unchecked) | The version's page marks an archive stored unchecked | Decided by the development agent on 2026-12-20 in building package CONAN-9 | (a) A note under the version's head with the mark **Not checked**, and the mark on the binary it belongs to | — |
 | [Q-CONAN-67](spec/formats/conan.md#q-conan-67--every-json-answer-of-a-virtual-is-the-engines-merge-latest-too) | Every JSON answer of a virtual is the engine's merge, `latest` too | Decided by the development agent on 2026-12-20 in building package CONAN-8 | (a) Every JSON answer merged; `latest`, `files` and a binary's documents taken from the first part that has one | — |
 | [Q-CONAN-68](spec/formats/conan.md#q-conan-68--a-file-below-metadata-through-a-virtual-is-the-first-members-that-has-one) | A file below `metadata/` through a virtual is the first member's that has one | Decided by the development agent on 2026-12-20 in building package CONAN-8 | (a) `FirstMatch` over the members | — |
+| [Q-CONAN-75](spec/formats/conan.md#q-conan-75--the-e2e-case-of-a-revoked-token-proves-both-ways-conan-logs-in-again) | The e2e case of a revoked token proves both ways Conan logs in again | Decided by the development agent on 2026-12-21 in building package CONAN-11 | (a) One install with the token kept in `.conan.db` and none in the environment, one with the revoked token in the environment | — |
 
 </details>
 

@@ -19,7 +19,7 @@
 #   e2e-legs.sh --screens
 #       reads paths on standard input and prints "<path><TAB><formats whose screens it renders whole, or none>" for each
 #
-# The legs decided here: npm, nuget, oci, deb, ansible, terraform, huggingface, ollama, pypi, helm, go, maven, rpm, apk, conda, cargo, composer, rubygems and pub (each format's own leg), bastion and vuln. The legs push,
+# The legs decided here: npm, nuget, oci, deb, ansible, terraform, huggingface, ollama, pypi, helm, go, maven, rpm, apk, conda, cargo, composer, rubygems, pub and conan (each format's own leg), bastion and vuln. The legs push,
 # access-long and ci run on every change and are not decided here.
 #
 # 1. A dispatch runs every leg. A push without a commit to compare with (the first push of a branch, or a BEFORE that is not in
@@ -43,8 +43,8 @@
 # 3. The same paths decide which formats' screens the UI layout checks render whole (Q-ARCH-1096; every other format's screens
 #    render as far as its budget names them, web/e2e/renders/selection.ts, and whole in the nightly): a path that starts a format's
 #    leg renders that format's screens, shared code npm's; under web/ (but a unit test and the browser journeys) a file whose name
-#    names a format renders that format's, any other npm's; the packages of the formats without a leg (generic, clamav, and conan
-#    until its leg, formats/conan.md R-CONAN-030) render theirs. A dispatch renders
+#    names a format renders that format's, any other npm's; the packages of the formats without a leg (generic and clamav) render
+#    theirs. A dispatch renders
 #    every screen; an undecided change renders what shared code renders.
 #
 # Tested by internal/tools/ciworkflows/e2elegs_test.go, against a git repository of its own and without the network. It runs on
@@ -53,7 +53,7 @@
 set -Eeuo pipefail
 shopt -s inherit_errexit 2>/dev/null || true
 
-FORMATS="npm nuget oci deb ansible terraform huggingface ollama pypi helm go maven rpm apk conda cargo composer rubygems pub"
+FORMATS="npm nuget oci deb ansible terraform huggingface ollama pypi helm go maven rpm apk conda cargo composer rubygems pub conan"
 NON_FORMAT_LEGS="bastion vuln"
 LEGS="$FORMATS $NON_FORMAT_LEGS"
 REFERENCE=npm
@@ -95,7 +95,9 @@ list() {
 # migrations) and no file of another format; rubygems' word takes RubyGems' own files of the shared packages (its wiring, settings,
 # backup fix-up, queries and migrations) and no file of another format (Q-GEMS-1); pub's word begins after a directory or an underscore
 # and never after a dot, as the public keys of apk and OpenPGP end in .pub, and takes pub's own files of the shared packages (its wiring,
-# backup fix-up, queries and migration). A format's browser
+# backup fix-up, queries and migration); conan's word takes Conan's own files of the shared packages (its wiring, backup fix-up, queries
+# and migration) and no file of another format (Q-CONAN-1), and the scheme of Conan's signing plugin (internal/signatures/scheme/conanplugin,
+# no separator after the word) stays shared code, as the set signs nothing. A format's browser
 # journeys (web/e2e/formats/<format>, Q-ARCH-1095) are its leg's own tests, as its e2e tests are; the harness they run on and the
 # screens they open are under web/ and start no format leg (web_no_format_leg).
 format_paths() {
@@ -319,6 +321,17 @@ EOF
 ^test/e2e/pubclients/
 EOF
       ;;
+    conan)
+      list <<'EOF'
+^internal/formats/conan/
+^internal/formatdata/conan/
+^(internal|cmd)/(.*[/_.])?conan([/_.]|$)
+^test/conanstub/
+^deploy/dev/(conanstub|conan-clients)\.yaml$
+^test/e2e/conan_
+^test/e2e/conanclients/
+EOF
+      ;;
   esac
 }
 
@@ -468,6 +481,7 @@ workflow_job_owner() {
     e2e-composer) echo composer ;;
     e2e-rubygems) echo rubygems ;;
     e2e-pub) echo pub ;;
+    e2e-conan) echo conan ;;
     e2e-bastion) echo bastion ;;
     e2e-vuln) echo vuln ;;
     header|image|e2e-scope) echo shared ;;
@@ -481,7 +495,8 @@ workflow_job_owner() {
 # which only the Maven client image reads; ClamAV's image is the leg vuln's, whose set loads it into kind and runs the malware
 # scanning with it (deploy/dev/values-vuln.yaml), and no other leg's. Trivy's image stays the leg vuln's although that set scans with
 # Grype since R-VULN-057 (Trivy's real test is make test-analysers of the container scan): as a shared pin it would start the
-# reference leg instead. Every other pin is shared.
+# reference leg instead. The PyPI set's Python image is also the base of the Conan client image (test/e2e/conanclients), so a move of it
+# starts both legs. Every other pin is shared.
 pin_owner() {
   case $1 in
     TRIVY_IMAGE|CLAMAV_IMAGE) echo vuln ;;
@@ -493,6 +508,7 @@ pin_owner() {
     E2E_TERRAFORMCLIENTS_*|TERRAFORM_*|TOFU_*) echo terraform ;;
     E2E_HUGGINGFACECLIENTS_*) echo huggingface ;;
     E2E_OLLAMACLIENTS_*) echo ollama ;;
+    E2E_PYPICLIENTS_IMAGE) echo pypi conan ;;
     E2E_PYPICLIENTS_*) echo pypi ;;
     HELM_PUSH_*) echo helm ;;
     E2E_MAVENCLIENTS_*|MAVEN_VERSION|MAVEN_SHA512|GRADLE_VERSION|GRADLE_SHA256) echo maven ;;
@@ -503,6 +519,7 @@ pin_owner() {
     E2E_COMPOSERCLIENTS_*) echo composer ;;
     E2E_RUBYGEMSCLIENTS_*) echo rubygems ;;
     E2E_PUBCLIENTS_*) echo pub ;;
+    E2E_CONANCLIENTS_*) echo conan ;;
     *) echo shared ;;
   esac
 }
@@ -527,6 +544,7 @@ format_paths cargo; L_cargo=$LIST
 format_paths composer; L_composer=$LIST
 format_paths rubygems; L_rubygems=$LIST
 format_paths pub; L_pub=$LIST
+format_paths conan; L_conan=$LIST
 shared_inside_format; L_shared_inside=$LIST
 no_format_leg; L_none=$LIST
 no_format_leg_except; L_none_except=$LIST
@@ -565,6 +583,7 @@ format_list() {
     composer) LIST=$L_composer ;;
     rubygems) LIST=$L_rubygems ;;
     pub) LIST=$L_pub ;;
+    conan) LIST=$L_conan ;;
   esac
 }
 
@@ -673,8 +692,6 @@ screen_format_paths() {
 ^internal/formats/generic/
 ^internal/formats/clamav/
 ^internal/formatdata/clamav/
-^internal/formats/conan/
-^internal/formatdata/conan/
 EOF
 }
 screen_format_paths; L_screen_only=$LIST
@@ -698,7 +715,7 @@ screens_of() {
       ;;
   esac
   if matches "$L_screen_only" "$p"; then
-    for f in generic clamav conan; do
+    for f in generic clamav; do
       if [[ $p =~ /$f/ ]]; then
         SCREENS_OF=$f
         return 0

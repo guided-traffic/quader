@@ -213,6 +213,14 @@
 #   e2e.sh pub-clients  the smoke test of the pub client pod (Dart is the release the pin names, the CA is trusted, the edge answers);
 #                       builds the image and starts the pod, which stays up
 #   e2e.sh pub-clients-down  removes the pub client pod and its namespace
+#   e2e.sh conan        the Conan acceptance tests (every TestR_CONAN_023_...): the counting Conan remote test upstream and one client pod
+#                       (conan of the PyPI set's Python image in the namespace quader-e2e-conan); the default profile; a virtual repository
+#                       over a local one and a remote of the stub: conan create of a header-only recipe that requires the stub's through a
+#                       range, conan upload through the virtual, a lockfile, the install from it with an empty cache, a second revision
+#                       that --update takes and the lockfile does not, and conan's stop on Quader's 401 for a revoked token; CI: job e2e-conan
+#   e2e.sh conan-clients  the smoke test of the Conan client pod (Conan is the release the pin names, the CA is trusted, the edge answers);
+#                       builds the image and starts the pod, which stays up
+#   e2e.sh conan-clients-down  removes the Conan client pod and its namespace
 #   e2e.sh backup    the backup and restore suite (R-BAK-029, E5.11, E5.12): a backup during a publishing, deleting and collecting load restored into
 #                       the namespace quader-restore, the drain and kill -9 of a backup and of a restore, the journal across a restore with E5.12's CI
 #                       bullets (the issuer double, QUADER_E2E_OIDCSTUB=1) (nightly, dispatch, locally)
@@ -237,10 +245,10 @@
 # QUADER_E2E_CLIENTS_IMAGE_BUILD=0: the clients images the set loads are in the local Docker already (the pipeline's legs, a rerun);
 # without it the set builds them. QUADER_E2E_REUSE_CLIENTS=1 keeps client pods that already run in the right number (a test under
 # development). The client pods of a format: QUADER_E2E_<KIND>_CLIENTS_TARGET (host:port the forwarder in each pod relays to, default the
-# in-cluster HAProxy Ingress HTTPS port) for KIND NPM, NUGET, OCI, APT, ANSIBLE, TERRAFORM, HUGGINGFACE, PYPI, MAVEN, RPM, APK, CONDA, CARGO, COMPOSER, RUBYGEMS and PUB, and for OLLAMA the CONNECT
+# in-cluster HAProxy Ingress HTTPS port) for KIND NPM, NUGET, OCI, APT, ANSIBLE, TERRAFORM, HUGGINGFACE, PYPI, MAVEN, RPM, APK, CONDA, CARGO, COMPOSER, RUBYGEMS, PUB and CONAN, and for OLLAMA the CONNECT
 # proxy its server's HTTPS_PROXY names (default the Ollama test upstream's); QUADER_E2E_<KIND>_CLIENTS_PODS (how many)
 # for NPM, NUGET and OCI (default the set's, 1 without one). The counting test upstream of a format: QUADER_E2E_<NAME>STUB=1 for NPM, NUGET, OCI,
-# DEB, ANSIBLE, TERRAFORM, HF, OLLAMA, PYPI, HELM, GO, MAVEN, RPM, APK, CONDA, CARGO, COMPOSER, RUBYGEMS and PUB.
+# DEB, ANSIBLE, TERRAFORM, HF, OLLAMA, PYPI, HELM, GO, MAVEN, RPM, APK, CONDA, CARGO, COMPOSER, RUBYGEMS, PUB and CONAN.
 set -euo pipefail
 # shellcheck source=deploy/dev/lib.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
@@ -493,6 +501,14 @@ case "$set_name" in
   pub-clients-down) PUB_CLIENTS=down ;;
   pub) run='^TestR_PUB_024_'; PUB_CLIENTS=1; export QUADER_E2E_PUBSTUB=1 ;;
   # <<< PUB-11 pub
+  # >>> CONAN-11 conan
+  # The Conan acceptance tests (formats/conan.md R-CONAN-023, R-CONAN-030, docs/developer/e2e.md#the-conan-tests): the counting Conan remote
+  # test upstream, one client pod (conan of the PyPI set's Python image in the namespace quader-e2e-conan), the default profile. CI runs
+  # `conan` as the job e2e-conan.
+  conan-clients) run='^TestR_CONAN_023_ConanClients$'; CONAN_CLIENTS=1 ;;
+  conan-clients-down) CONAN_CLIENTS=down ;;
+  conan) run='^TestR_CONAN_023_'; CONAN_CLIENTS=1; export QUADER_E2E_CONANSTUB=1 ;;
+  # <<< CONAN-11 conan
   # >>> M6a upgrade
   # The upgrade tests (R-HA-020, docs/developer/e2e.md#the-upgrade-tests): the release is removed, the database, Valkey and the
   # installation's object-store locations are emptied, a release is installed, upgraded to the chart of the working tree and the image under test under npm ci, npm publish
@@ -1082,7 +1098,7 @@ fi
 
 # ── the client pods of a format with one image per release ──────────────────
 # named_clients_up <client> <title> <name...> starts one client pod per name for the set of a format whose clients are one image per release
-# (deb's apt, ansible's, terraform's, huggingface's, ollama's, pypi's, apk's, conda's, cargo's, composer's, rubygems', pub's): the namespace quader-e2e-<client> of deploy/dev/<client>-clients.yaml (it creates the namespace with the first pod, which
+# (deb's apt, ansible's, terraform's, huggingface's, ollama's, pypi's, apk's, conda's, cargo's, composer's, rubygems', pub's, conan's): the namespace quader-e2e-<client> of deploy/dev/<client>-clients.yaml (it creates the namespace with the first pod, which
 # waits for the ConfigMap quader-e2e-<client>-ca of the dev CA), the pods quader-e2e-<client>-<name> of the images quader-e2e-<client>clients-<name>
 # built by test/e2e/<client>clients/build.sh, forwarding to QUADER_E2E_<CLIENT>_CLIENTS_TARGET; QUADER_E2E_REUSE_CLIENTS=1 keeps pods that run.
 # The tests read QUADER_E2E_<CLIENT>_CLIENTS_POD_PREFIX and QUADER_E2E_<CLIENT>_CLIENTS_NAMESPACE. named_clients_down <client> deletes the namespace.
@@ -1520,6 +1536,29 @@ if [ "${PUB_CLIENTS:-}" = 1 ]; then
   export QUADER_E2E_PUB_CLIENTS_POD_PREFIX="quader-e2e-pub-" QUADER_E2E_PUB_CLIENTS_NAMESPACE="quader-e2e-pub"
 fi
 # <<< PUB-11 pub
+
+# >>> CONAN-11 conan
+# ── the counting Conan remote test upstream ──────────────────────────────────
+# QUADER_E2E_CONANSTUB=1 builds the image of test/conanstub (make conan-stub-image), loads it into kind and (re)starts the stub of
+# deploy/dev/conanstub.yaml: the Service conanstub.<ns>.svc on 443, TLS from the dev CA. The tests read QUADER_E2E_CONANSTUB_HOST (the
+# upstream URL of a remote repository is https://$QUADER_E2E_CONANSTUB_HOST/center/). Nothing here runs without the switch.
+if [ "${QUADER_E2E_CONANSTUB:-0}" = "1" ]; then
+  stub_up conanstub "Conan remote test upstream"
+  export QUADER_E2E_CONANSTUB_HOST="conanstub.$NS.svc"
+fi
+
+# ── the Conan client pod ─────────────────────────────────────────────────────
+# The client pod of the Conan acceptance tests (formats/conan.md R-CONAN-023, docs/developer/e2e.md#the-conan-tests): conan of its pin on
+# the PyPI set's Python image with the forwarder, in the namespace quader-e2e-conan (Pod Security level restricted,
+# deploy/dev/conan-clients.yaml). Its forwarder listens on 127.0.0.1:<edge port> and relays to the in-cluster edge, so
+# `https://localhost:<edge port>/api/conan/...` is the remote's URL and the certificate is verified for `localhost`; the dev CA is mounted
+# from a ConfigMap, never baked into the image. The tests run conan through `kubectl -n quader-e2e-conan exec <pod> -- ...`.
+if [ "${CONAN_CLIENTS:-}" = down ]; then named_clients_down conan; log "Conan client pod removed"; exit 0; fi
+if [ "${CONAN_CLIENTS:-}" = 1 ]; then
+  named_clients_up conan Conan conan
+  export QUADER_E2E_CONAN_CLIENTS_POD_PREFIX="quader-e2e-conan-" QUADER_E2E_CONAN_CLIENTS_NAMESPACE="quader-e2e-conan"
+fi
+# <<< CONAN-11 conan
 
 REPORT_REL="${QUADER_E2E_REPORT:-.out/test-e2e.json}"
 log "go test -tags e2e -run '$run' (report: $REPORT_REL, artifacts: $OUT)"

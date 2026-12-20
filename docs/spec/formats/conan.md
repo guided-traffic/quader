@@ -813,11 +813,12 @@ Acceptance criteria:
 ### R-CONAN-023 · The `conan` client
 Priority: **P2** · Covers: PKG-CONAN-007
 
-Status: **Not built** (package CONAN-11 proves each difference on the kind cluster).
+Status: **Built** (CONAN-11: each difference proven on the kind cluster by the e2e set `conan`,
+[conan_test.go](../../../test/e2e/conan_test.go) `TestR_CONAN_023_ConanClients` and `TestR_CONAN_023_ConanCases`, with Conan 2.35.0).
 
 | Client | Reads | Writes | Its own difference |
 |---|---|---|---|
-| `conan` 2.x (tested: 2.35.0, the pin of the client image) | the ping, the login routes, the recipe search, every JSON answer and file of a reference it resolves | uploads and removes | the login that trades the token for itself and keeps it in `.conan.db`; `401` makes it log in from the environment or a prompt, or stop non-interactively; `--update`; lockfiles that read `revisions`; files uploaded in name order with the manifest last |
+| `conan` 2.x (tested: 2.35.0, the pin of the client image) | the ping, the login routes, the recipe search, every JSON answer and file of a reference it resolves | uploads and removes | the login that trades the token for itself and keeps it in `.conan.db`; `401` makes it log in from the environment, where a refused token ends it, or from a prompt, or stop non-interactively; `--update`; lockfiles that read `revisions`; files uploaded in name order with the manifest last |
 | `curl` | files | — | Basic or Bearer by hand |
 
 - Conan 2.0 and later read every route this page serves [I: the routes and the capability `revisions` are those of 2.0's server API v2];
@@ -834,7 +835,7 @@ Status: **Built** for the class local (CONAN-4: the pinned revision is in `revis
 `TestR_CONAN_006_TheJSONAnswers`, integration `conanlocal`) and the class remote (CONAN-6: unit
 `TestR_CONAN_017_AHeldRevisionStaysListed`, integration `conanremote`); Conan 2.35.0 installed from a lockfile through both on 2026-12-20
 [V-run]; and the class virtual (CONAN-8: the union of R-CONAN-021, unit `TestR_CONAN_021_TheAnswersOfAVirtualRepository`, integration
-`conanvirtual`); the e2e case is CONAN-11's.
+`conanvirtual`); and the e2e case (CONAN-11: R-CONAN-030's case 1, `TestR_CONAN_023_ConanCases`).
 
 - **A lockfile made through Quader** pins `<rrev>%<time>` with the time of R-CONAN-005; the time of a revision never changes, in no class
   (Q-CONAN-19), so a lockfile made today reads the same pin tomorrow.
@@ -1030,7 +1031,9 @@ Status: **Partly built** (each package lands its own cases; CONAN-1 to CONAN-5: 
 [conanlocal](../../../test/integration/conanlocal/local_test.go) for uploads, reads, removals, restores and copies; CONAN-6: the kit with
 the class remote and [conanremote](../../../test/integration/conanremote/remote_test.go), a copy out of the remote among its cases; CONAN-7: the catalogue's units and the cases of
 R-CONAN-020 in [conanremote](../../../test/integration/conanremote/catalogue_test.go); CONAN-8: the kit's merge and
-[conanvirtual](../../../test/integration/conanvirtual/virtual_test.go)).
+[conanvirtual](../../../test/integration/conanvirtual/virtual_test.go); CONAN-11: the e2e set `conan`,
+[conan_test.go](../../../test/e2e/conan_test.go), its client image `test/e2e/conanclients` and the stub in the cluster
+`deploy/dev/conanstub.yaml`).
 
 By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
 
@@ -1040,7 +1043,7 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 | Integration `conanlocal` | R-CONAN-002 to R-CONAN-016, R-CONAN-027 (the facts, the search, the dependents, the downloads), R-CONAN-028, R-CONAN-029 | recipes of one header and binaries of one file, under 1 KB each, built in the test | about 7 |
 | Integration `conanremote` | R-CONAN-017 to R-CONAN-020 | the counting stub `test/conanstub` with two recipes of one file and one binary each | about 4 |
 | Integration `conanvirtual` | R-CONAN-021, R-CONAN-022, R-CONAN-024 | the same, a local member and three uploads | 4.9 [V] |
-| e2e `e2e (conan)` | two cases, one per thing the client does differently (R-CONAN-023) | the client image (Python and Conan 2.35.0); two header-only recipes; the stub as upstream | the step about 60 s; the leg about 8 runner-minutes |
+| e2e `e2e (conan)` | two cases, one per thing the client does differently (R-CONAN-023) | the client image (Python and Conan 2.35.0); two header-only recipes; the stub as upstream | the step 79 s on a developer machine under a load of 13 to 27, its tests 17 s [V-run 2026-12-21]; the leg about 8 runner-minutes [I] |
 
 - **The e2e cases** (Q-CONAN-37), in the client pod with `CONAN_HOME` in the test's directory, the stack's CA as the client's
   `core.net.http:cacert_path`, a profile written by the test (no compiler: the recipes are header-only), and one remote `quader` over the
@@ -1048,8 +1051,10 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
   `CONAN_LOGIN_USERNAME_QUADER` and `CONAN_PASSWORD_QUADER`; `conan create` of `acme-hello/1.0.0`, whose `requires` names the stub's
   `tiny/[>=1.0 <2]`; `conan upload` through the virtual; `conan lock create`; the cache removed; `conan install --lockfile` brings both
   recipes and binaries; a second revision of `acme-hello` uploaded; `conan install --update` takes it while the lockfile's install keeps
-  the first; (2) the same install with a revoked token and `core:non_interactive=True` stops on Quader's `401` with "Conan interactive
-  mode disabled".
+  the first; (2) the same install with a revoked token stops on Quader's `401`: from the token kept in `.conan.db` with "Conan
+  interactive mode disabled" (`core:non_interactive=True`), from the environment with `Wrong password for user "e2e-conan"` and
+  "Authentication error in remote 'quader'" [V-run 2026-12-21] (Q-CONAN-75). The stub runs in the cluster (`conanstub`) and serves
+  `tiny/1.0.0` as `conan create` writes it, its revisions those of Conan 2.35.0 [V-run]; no request leaves the cluster.
 - The set is `conan`; it runs on a push only when Conan's own files change (the word rule of `.github/scripts/e2e-legs.sh`, which matches
   no tracked file below `internal/` and `cmd/` today [V]), and in the nightly as `format-conan`. Its client image is built from the
   official Python image the PyPI set pins (`E2E_PYPICLIENTS_IMAGE` of [versions.env](../../../tools/versions.env) [V]) with Conan of the pin
@@ -2123,6 +2128,22 @@ page; a person who decides whether to use the version looks at the version's pag
 | (c) Refuse such an archive | Nothing unchecked is served | The large packages of ConanCenter would not install (Q-CONAN-49) |
 
 **Choice:** (a). **Applied in the spec:** R-CONAN-018, R-CONAN-026, H-4391.
+
+### Q-CONAN-75 · The e2e case of a revoked token proves both ways Conan logs in again
+
+Status: **Decided by the development agent** on 2026-12-21 in building package CONAN-11 — selected from the options below; it stands until
+the owner objects. Built: case 2 of `TestR_CONAN_023_ConanCases` in [conan_test.go](../../../test/e2e/conan_test.go).
+
+Context: R-CONAN-030's case (2) expected "Conan interactive mode disabled" from an install with a revoked token. Conan 2.35.0 prints it only
+when it logs in again without credentials in the environment; with the revoked token in `CONAN_PASSWORD_QUADER` it logs in with it, is
+refused, and stops with `Wrong password for user "e2e-conan"` and "Authentication error in remote 'quader'" [V-run 2026-12-21]. Both exit 1.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One install with the token kept in `.conan.db` and none in the environment, one with the revoked token in the environment (chosen) | Both ways a CI and a developer meet a revoked token; one more `conan install` of a cached reference, under a second | Two outputs to keep in step with Conan |
+| (b) Only the install without the environment | The case as R-CONAN-030 first worded it | The way a CI logs in, from its environment, stays unproven |
+
+**Choice:** (a). **Applied in the spec:** R-CONAN-023, R-CONAN-030.
 
 ## What this does not cover
 

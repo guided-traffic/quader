@@ -698,6 +698,7 @@ versions-check: ## One version per tool (E0.2): go, Node, sqlc, oapi-codegen, th
 	node test/e2e/huggingfaceclients/check-pins.mjs || fail=1; \
 	node test/e2e/ollamaclients/check-pins.mjs || fail=1; \
 	node test/e2e/pypiclients/check-pins.mjs || fail=1; \
+	node test/e2e/conanclients/check-pins.mjs || fail=1; \
 	node test/e2e/mavenclients/check-pins.mjs || fail=1; \
 	node test/e2e/rpmclients/check-pins.mjs || fail=1; \
 	if [ $$fail -ne 0 ]; then exit 1; fi; \
@@ -1071,7 +1072,7 @@ nightly-load-guard: ## Before a dispatch that measures: exit 1 while load legs o
 	tools/nightly-load-guard.sh
 
 .PHONY: e2e
-e2e: ## End-to-end tests on the dev cluster (deploy/dev/e2e.sh); SET=push|failover|access-long|access|full|drain|drain-roles|npm|npm-closing|npm-ha|npm-ha-crash|npm-ha-soak|npm-ha-closing|ha-suite|ha-faults|ha-pooler|nuget-clients|nuget|nuget-closing|nuget-ha|drain-load|drain-load-b|drain-load-c|drain-load-e|drain-load-pooler|cold-crash|oci-clients|oci|oci-closing|oci-long|apt-clients|deb|deb-closing|ansible-clients|ansible|ansible-closing|terraform-clients|terraform|huggingface-clients|huggingface|ollama-clients|ollama|pypi-clients|pypi|helm|go|maven-clients|maven|rpm-clients|rpm|apk-clients|apk|conda-clients|conda|cargo-clients|cargo|composer-clients|composer|rubygems-clients|rubygems|pub-clients|pub|ci|ci-ha|bastion|bastion-long|vuln|vuln-long|vuln-pooler|upgrade|backup|backup-pitr|<go test -run regexp>, default: all but the profile switch
+e2e: ## End-to-end tests on the dev cluster (deploy/dev/e2e.sh); SET=push|failover|access-long|access|full|drain|drain-roles|npm|npm-closing|npm-ha|npm-ha-crash|npm-ha-soak|npm-ha-closing|ha-suite|ha-faults|ha-pooler|nuget-clients|nuget|nuget-closing|nuget-ha|drain-load|drain-load-b|drain-load-c|drain-load-e|drain-load-pooler|cold-crash|oci-clients|oci|oci-closing|oci-long|apt-clients|deb|deb-closing|ansible-clients|ansible|ansible-closing|terraform-clients|terraform|huggingface-clients|huggingface|ollama-clients|ollama|pypi-clients|pypi|helm|go|maven-clients|maven|rpm-clients|rpm|apk-clients|apk|conda-clients|conda|cargo-clients|cargo|composer-clients|composer|rubygems-clients|rubygems|pub-clients|pub|conan-clients|conan|ci|ci-ha|bastion|bastion-long|vuln|vuln-long|vuln-pooler|upgrade|backup|backup-pitr|<go test -run regexp>, default: all but the profile switch
 	deploy/dev/e2e.sh '$(SET)'
 
 # >>> M2 npm-clients
@@ -1475,6 +1476,19 @@ pub-stub-image: ## Build the counting pub repository test upstream image (PUB_ST
 	-docker image prune --force --filter dangling=true --filter label=$(E2E_IMAGE_BUILD_LABEL) >/dev/null
 # <<< PUB-11 pub-stub
 
+# >>> CONAN-11 conan-stub
+# The counting Conan remote test upstream (test/conanstub, formats/conan.md R-CONAN-030): one header-only recipe with its one binary, the
+# answers of Conan's server API v2 as ConanCenter gives them. Edit only between the markers.
+CONAN_STUB_IMAGE ?= quader-e2e-conanstub:$(DEV_TAG)
+.PHONY: conan-stub-image
+conan-stub-image: ## Build the counting Conan remote test upstream image (CONAN_STUB_IMAGE, IMAGE_ARCH) on the release base image
+	@mkdir -p .out/conanstub
+	CGO_ENABLED=0 GOOS=linux GOARCH=$(IMAGE_ARCH) go build -trimpath -ldflags '-s -w' -o .out/conanstub/conanstub-linux-$(IMAGE_ARCH) ./test/conanstub/cmd/conanstub
+	$(FETCH) "the build of $(CONAN_STUB_IMAGE) on $(RUNTIME_BASE_IMAGE)" 120 3 docker buildx build --load --platform linux/$(IMAGE_ARCH) --build-arg RUNTIME_BASE_IMAGE=$(RUNTIME_BASE_IMAGE) --label $(E2E_IMAGE_BUILD_LABEL) \
+	  -f test/conanstub/Containerfile -t $(CONAN_STUB_IMAGE) .out/conanstub
+	-docker image prune --force --filter dangling=true --filter label=$(E2E_IMAGE_BUILD_LABEL) >/dev/null
+# <<< CONAN-11 conan-stub
+
 # >>> T16 oci-conformance
 # The OCI distribution conformance suite (R-OCI-035, docs/developer/oci.md): the module at the pinned tag is downloaded into
 # .out/oci-conformance/mod, its test package is compiled with the repository's Go toolchain (GOTOOLCHAIN=local, so no second Go is
@@ -1631,6 +1645,15 @@ rubygems-clients-image: ## Build the RubyGems client image (gem and bundle of th
 pub-clients-image: ## Build the pub client image (dart pub of the pinned Dart image, with the forwarder) into the local Docker; PUB_CLIENTS_IMAGE_PREFIX, default quader-e2e-pubclients-
 	test/e2e/pubclients/build.sh $(or $(PUB_CLIENTS_IMAGE_PREFIX),quader-e2e-pubclients-)
 # <<< PUB-11 pub-clients-image
+
+# >>> CONAN-11 conan-clients-image
+# The client image of the e2e set `conan` (formats/conan.md R-CONAN-023, R-CONAN-030: Conan of its pin on the PyPI set's Python image, every
+# download checked against test/e2e/conanclients/constraints.txt, with the forwarder; docs/developer/e2e.md#the-conan-tests). Edit only
+# between the markers.
+.PHONY: conan-clients-image
+conan-clients-image: ## Build the Conan client image (conan of its pin on the PyPI set's Python image, with the forwarder) into the local Docker; CONAN_CLIENTS_IMAGE_PREFIX, default quader-e2e-conanclients-
+	test/e2e/conanclients/build.sh $(or $(CONAN_CLIENTS_IMAGE_PREFIX),quader-e2e-conanclients-)
+# <<< CONAN-11 conan-clients-image
 
 # >>> fuzz-stored-format
 # The fuzz targets of the readers of the stored format of an encrypted connection (storage.md R-STOR-079, R-STOR-091,

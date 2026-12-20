@@ -1,0 +1,10 @@
+# The image of the counting Conan remote test upstream (test/conanstub/cmd/conanstub): a static binary on the release image's base, with the
+# recipe of the e2e set made in memory at start (conanstub.NewE2E). It is not the release image and is never pushed; `make conan-stub-image`
+# builds it. It serves TLS only: a certificate (or -self-signed) must be given at start.
+ARG RUNTIME_BASE_IMAGE
+FROM ${RUNTIME_BASE_IMAGE}
+ARG TARGETARCH
+COPY conanstub-linux-${TARGETARCH} /conanstub
+USER 65532:65532
+EXPOSE 8443
+ENTRYPOINT ["/conanstub"]

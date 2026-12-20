@@ -3435,3 +3435,26 @@ from other sessions) [V] unless marked [I].
 
 The benchmarks behind the numbers ran once and are not kept as tests. No integration case, no e2e leg. With 25 formats the cost stays the
 same: the cases are in the readers' own packages.
+
+## 91. What the Conan format's e2e leg adds (CONAN-11, 2026-12-21)
+
+The format's leg with one client image (Conan 2.35.0 in the PyPI set's Python image), the Conan test upstream in the cluster and the
+nightly's `format-conan` (formats/conan.md R-CONAN-023, R-CONAN-024, R-CONAN-030; Q-CONAN-75). Measured on the development machine (the
+cluster `linux/arm64` in kind, the unit tests `darwin/arm64`, beside other sessions' runs at a load average of 13 to 27) [V] unless marked
+[I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `test/conanstub` | `TestTheE2EStubServesTheRevisionsConanWrites`: the stub's recipe and binary have the revisions and package ID `conan create` gave them, `latest` and the search name them, and the binary's empty `conaninfo.txt` is served | the package 0.21 s [V] | one header of 14 bytes and a recipe of a few hundred | none measurable |
+| Unit, `internal/tools/ciworkflows` | the format in `e2eFormats` and out of the formats without a leg; push cases (Conan's stub, e2e test, client and manifests, its files of the shared packages start `conan`; a file of `conanplugin` starts npm's leg alone), pin cases (Conan's pin starts `conan`, the Python pin `pypi` and `conan`) and one screens case; its job and its minutes in the lanes | the package 30.2 s [V], the cases under a second of it [I] | none | the job `unit tests`: under a second [I] |
+| Integration, unchanged | the areas `conanlocal`, `conanremote`, `conanvirtual` | as sections 83, 86, 87 and 89 | as there | nothing: no case is added |
+| e2e, set `conan` | `TestR_CONAN_023_ConanClients` (the pin's release, the edge, the `401`), `TestR_CONAN_023_ConanCases` (create, upload through the virtual, lock, install from the lockfile, a second revision with `--update`; a revoked token from `.conan.db` and from the environment) | go test 17.2 s (2.5 and 14.3 s; case 1 8.6 s, case 2 4.5 s); the step 79 s with the client image built from the build cache and loaded, and the stub's image built [V] | two recipes of one header, a few hundred bytes, two revisions of one; the stub's one | no other leg: `e2e (conan)` starts only on a change of the format's own files or of the Python pin (`e2e-legs.sh`) |
+| e2e, the leg as a whole | `make dev-up`, the step, `make dev-down` | `make dev-up` 3 min 19 s on a new cluster [V]; in CI about 8 runner minutes [I: `format-composer`'s, a client image of about the same size] | the client image of 204 MB unpacked | a push that changes the format or the Python pin: about 8 runner minutes [I] |
+| Client image | `quader-e2e-conanclients-conan`: the PyPI set's Python image, Conan and its 13 dependencies installed with their hashes, the forwarder and the entrypoint | built and loaded by `make e2e SET=conan` within its step [V]; in CI only when the key of the set `conan` changes [I] | 203,577,469 bytes on `linux/arm64` [V]; about 167 MB for `linux/amd64`, built once [V] | the job `clients images`, row `conan`: a lookup of about a minute on a hit [I], only on a run whose leg runs |
+| Test upstream image | `quader-e2e-conanstub`: the stub as its own process | about 5 s to build [V], built by `e2e.sh` in the leg | 9,516,274 bytes | `e2e (conan)` only |
+| Nightly, `format-conan` | the same leg in lane 2 after `format-rubygems`: lane 2 ended at 208 minutes, lane 3 at 215, lane 1 at 260 (Q-ARCH-545) | 8 min [I] in `nightlyMinutes` | as above | lane 2: 208 to 216 minutes, still below lane 1's 260 |
+
+No render and no web unit is added: the screens' format list (`FORMATS` of `web/e2e/renders/selection.ts`) named Conan before. With 25
+formats the cost stays a constant of the format's own: one leg started by its own files and its pins alone, one image that no other leg
+loads, and one job in the nightly's lane that ended first. Every case runs in a `CONAN_HOME` of its own, so no case reads another's cache.
+Not measured: the leg on an amd64 runner and its minutes in CI; they come with its first runs.

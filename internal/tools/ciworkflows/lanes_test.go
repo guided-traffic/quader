@@ -17,8 +17,8 @@ import (
 // per official image, a set of a minute or two), format-apk's 10 are format-pypi's 9 and a minute for its three client images,
 // format-conda's 10 are format-pypi's 9 and a minute for loading its one client image of 669 MB, format-cargo's 9 are format-pypi's, a
 // set of one client image of about the same size, format-composer's 8 are format-cargo's with a client image a quarter of its size,
-// format-rubygems' 8 are format-composer's and format-pub's 9 are format-cargo's, each a client image of about the same size, until a
-// nightly writes their own. format-maven's 15
+// format-rubygems' 8 and format-conan's 8 are format-composer's and format-pub's 9 are format-cargo's, each a client image of about the
+// same size, until a nightly writes their own. format-maven's 15
 // are the 14 measured and a minute for sbt's case (SBT-5, docs/developer/test-cost.md section 58) until a nightly writes its own.
 var nightlyMinutes = map[string]int{
 	"docs-search-index": 12,
@@ -27,7 +27,7 @@ var nightlyMinutes = map[string]int{
 	"e2e-vuln": 34, "e2e-backup": 28, "e2e-oci": 19, "format-oci": 20, "format-deb": 11, "format-ansible": 15, "format-npm": 24,
 	"format-terraform": 10, "format-huggingface": 8, "format-ollama": 8, "format-pypi": 9,
 	"format-helm": 9, "format-go": 6, "format-maven": 15, "format-rpm": 11, "format-apk": 10,
-	"format-conda": 10, "format-rubygems": 8,
+	"format-conda": 10, "format-rubygems": 8, "format-conan": 8,
 	"format-cargo": 9, "format-composer": 8, "format-pub": 9,
 }
 

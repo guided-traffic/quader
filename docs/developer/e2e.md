@@ -5795,6 +5795,61 @@ make e2e SET=pub                # the stub, the pod and every TestR_PUB_024_...
 CI runs `pub` as the job `e2e (pub)` of Test and Release on every change of pub's own files, and as `format-pub` in lane 3 of the nightly; it
 does not hold Semantic Release back.
 
+## The Conan tests
+
+The Conan format ([R-CONAN-023](../spec/formats/conan.md#r-conan-023--the-conan-client),
+[R-CONAN-030](../spec/formats/conan.md#r-conan-030--test-suites-and-their-cost)) has a set of its own, `conan`, with one client pod:
+Conan of the pin's release in the PyPI set's Python image. One installation holds `conan-local`, `conan-remote` (a remote of the Conan
+test upstream [test/conanstub](../../test/conanstub) in the cluster) and `conan-all`, a virtual one over both whose deploy target is the
+local one; a service account reads and deploys on `conan-*`. Each case has its `CONAN_HOME` below `/tmp/quader-conan/` in the pod with the
+dev CA as `core.net.http:cacert_path`, `core:non_interactive=True`, a profile without a compiler (the recipes are header-only) and one
+remote `quader`, `conancenter` disabled. The token goes in `CONAN_PASSWORD_QUADER` from standard input; every output the test keeps has
+`<token>` in its place.
+
+```mermaid
+flowchart LR
+  C["conan 2.35.0<br/>CONAN_HOME per case"] -- "https://localhost:&lt;edge port&gt;<br/>forwarder" --> E["edge"]
+  E --> V["conan-all (virtual)"]
+  V -- "member, deploy target" --> L["conan-local<br/>acme-hello/1.0.0, two revisions"]
+  V -- "member" --> R["conan-remote"]
+  R -- "search, revisions, files" --> S["conanstub<br/>tiny/1.0.0"]
+```
+
+| Part | What it is |
+|---|---|
+| pins | `E2E_PYPICLIENTS_IMAGE` (the base, the PyPI set's Python by digest) and `E2E_CONANCLIENTS_CONAN_VERSION`. Renovate moves Conan's pin in a pull request that waits for review; a move of the Python pin starts the legs `pypi` and `conan` |
+| image | `make conan-clients-image` runs [build.sh](../../test/e2e/conanclients/build.sh): pip installs Conan with `--require-hashes` from [constraints.txt](../../test/e2e/conanclients/constraints.txt), which pins every package with its SHA-256; the build fails on a package installed but not pinned and on a `conan --version` other than the pin. `quader-e2e-conanclients-conan:<tag>`, 204 MB on `linux/arm64`, a test image, never pushed. [check-pins.mjs](../../test/e2e/conanclients/check-pins.mjs) of `make versions-check` keeps pin, constraints and build in step |
+| reach and trust | the pod mounts the ConfigMap `quader-e2e-conan-ca` at `/etc/quader-ca`; the [entrypoint](../../test/e2e/conanclients/entrypoint.sh) refuses to start without it and starts the forwarder on `127.0.0.1:<edge port>` |
+| pod | [deploy/dev/conan-clients.yaml](../../deploy/dev/conan-clients.yaml), rendered by `e2e.sh` (`named_clients_up conan`): `quader-e2e-conan-conan` in the namespace `quader-e2e-conan` under Pod Security `restricted`, user 1000, no capability, `HOME=/tmp` |
+| stub | [deploy/dev/conanstub.yaml](../../deploy/dev/conanstub.yaml), marker `CONAN-11 conan` of `e2e.sh`, switch `QUADER_E2E_CONANSTUB=1`: one pod behind the Service `conanstub` on 443; `NewE2E` of [e2e.go](../../test/conanstub/e2e.go) serves `tiny/1.0.0` under `/center/` as `conan create` writes it, its revisions those of Conan 2.35.0. No control API |
+| tests | [conan_test.go](../../test/e2e/conan_test.go): `conanTry` and `conanMust` (a script through `kubectl exec`), `conanCase` (a case's `CONAN_HOME`, configuration and remote), `newConanEnv` (the account, the three repositories), `conanEverywhere` (a grant or a revocation seen by every `packages` replica), `conanLocked` (the pins of a lockfile) |
+
+| Test | What it proves |
+|---|---|
+| `TestR_CONAN_023_ConanClients` | Conan is the release the pin names; `conan search` reaches the edge with the certificate verified and stops on Quader's `401` ("Remote 'quader' needs authentication", "Conan interactive mode disabled") |
+| `TestR_CONAN_023_ConanCases`, case 1 | `conan create` of `acme-hello/1.0.0`, which requires the stub's `tiny/[>=1.0 <2]`, and `conan upload` through `conan-all` into the local one; `conan lock create` pins both recipe revisions with Quader's times; with an empty cache `conan install --lockfile` downloads both recipes and binaries through Quader; a second revision uploaded, the lockfile's install keeps the first and `--update` takes the second |
+| case 2 | a revoked token: from the token kept in `.conan.db` Conan stops with "Conan interactive mode disabled", from the environment with `Wrong password for user "e2e-conan"` and "Authentication error in remote 'quader'"; both exit 1 ([Q-CONAN-75](../spec/formats/conan.md#q-conan-75--the-e2e-case-of-a-revoked-token-proves-both-ways-conan-logs-in-again)) |
+
+Measured locally on `linux/arm64` on 2026-12-21 (`make e2e SET=conan` on the worktree's own cluster, at a load average of 13 to 27) [V]:
+the go test of the set 17.2 s: `TestR_CONAN_023_ConanClients` 2.5 s, `TestR_CONAN_023_ConanCases` 14.3 s (case 1 8.6 s, case 2 4.5 s, the
+rest the installation). The whole step 79 s, with the client image built from the build cache and loaded into the cluster and the stub's
+image built. Data: two recipes of one header each, a few hundred bytes, two revisions of one, and the stub's one.
+
+No case for signed links: Conan compares no downloaded file with a digest ([storage.md](../spec/storage.md) R-STOR-071). What the classes,
+the merge, the completion check and every refusal do is tested once, in process, at the integration tier
+([test/integration/conanlocal](../../test/integration/conanlocal), [conanremote](../../test/integration/conanremote),
+[conanvirtual](../../test/integration/conanvirtual)); the set shows only what `conan` does with Quader's answers.
+
+```shell
+make image-e2e && make dev-up
+make e2e SET=conan-clients        # build the client image, start the pod, run TestR_CONAN_023_ConanClients (the pod stays up)
+make e2e SET=conan-clients-down   # remove the pod and its namespace
+make e2e SET=conan                # the stub, the pod and every TestR_CONAN_023_...
+```
+
+CI runs `conan` as the job `e2e (conan)` of Test and Release on every change of Conan's own files, and as `format-conan` in lane 2 of the
+nightly; it does not hold Semantic Release back.
+
 ## The signed links' cases
 
 One case in the leg of each format whose route declares that its clients check a digest ([storage.md](../spec/storage.md) R-STOR-071,

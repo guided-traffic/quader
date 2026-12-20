@@ -186,7 +186,8 @@ func (g *registry) search(w http.ResponseWriter, pattern string) {
 func (g *registry) file(w http.ResponseWriter, p string) {
 	for _, r := range g.revisions {
 		name, ok := strings.CutPrefix(p, r.Dir()+"/files/")
-		if !ok || len(r.File(name).Data) == 0 {
+		// A file the revision holds, an empty one too (a header-only library's conaninfo.txt).
+		if !ok || !slices.ContainsFunc(r.Files, func(f conantest.File) bool { return f.Name == name }) {
 			continue
 		}
 		data := r.File(name).Data

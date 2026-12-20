@@ -54,7 +54,7 @@
 # Q-ARCH-431: the kind legs on the large class run in three lanes, so at most three large legs of this run are active at once
 # (one per worker node of the class: three nodes of 16 CPUs, a kind leg about 12 cores). Lane 1: e2e-npm (npm-ha, then ha-suite, ha-faults and ha-pooler; Q-HA-250),
 # then e2e-nuget (nuget-ha, drain-load-b, -c, -e, cold-crash). Lane 2: e2e (drain-roles, then failover), then npm-ha-soak, then e2e-edge, then e2e-drain-pooler,
-# then the formats' sets format-terraform, format-huggingface, format-ollama, format-helm, format-maven, format-apk, format-conda and format-rubygems. Lane 3: e2e-vuln (its large leg vuln-pooler, the
+# then the formats' sets format-terraform, format-huggingface, format-ollama, format-helm, format-maven, format-apk, format-conda, format-rubygems and format-conan. Lane 3: e2e-vuln (its large leg vuln-pooler, the
 # GitHub-hosted legs are not in the lanes), then e2e-backup, e2e-oci, then the formats' sets format-oci, format-deb, format-ansible,
 # format-npm, format-pypi and format-go, then docs-search-index (the release's index build on amd64, Q-AGENT-26), then format-rpm, format-cargo, format-composer and format-pub (Q-ARCH-545: a format's set is appended to the lane that ends first and makes no lane longer than lane 1; the minutes of
 # every lane job are in nightlyMinutes of internal/tools/ciworkflows/lanes_test.go; format-nuget is GitHub-hosted and outside the
@@ -235,6 +235,7 @@ jobs:
           - {images: composer, runner: self-hosted}
           - {images: rubygems, runner: self-hosted}
           - {images: pub, runner: self-hosted}
+          - {images: conan, runner: self-hosted}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -673,7 +674,7 @@ jobs:
   # needs the last job of each lane, which needs the rest of its lane (Q-ARCH-545); the GitHub-hosted legs share no node with it.
   latency:
     name: Latency
-    needs: [e2e-nuget, format-rubygems, format-pub]
+    needs: [e2e-nuget, format-conan, format-pub]
     if: ${{ !cancelled() && (!inputs.sets || contains(inputs.sets, ' ') || contains(format(',{0},', inputs.sets), ',latency,')) }}
     runs-on: large
     timeout-minutes: 45
@@ -2410,6 +2411,33 @@ jobs:
     secrets:
       DOCKERHUB_READ_TOKEN: ${{ secrets.DOCKERHUB_READ_TOKEN }}
   # <<< PUB-11 format-pub
+
+  # >>> CONAN-11 format-conan
+  # The Conan set of Test and Release in the nightly (above). Lane 2 (Q-ARCH-431; Q-ARCH-545), the lane that ended first when the set came
+  # (208 minutes with format-rubygems, against 215 of lane 3 with format-pub and 260 of lane 1): after format-rubygems, whatever its result.
+  # Its 8 minutes in nightlyMinutes are an estimate, format-composer's with a client image of about the same size, until a nightly writes
+  # its own.
+  format-conan:
+    name: e2e (${{ matrix.set }})
+    needs: [image, client-images, format-rubygems]
+    if: ${{ !cancelled() && (!inputs.sets || contains(inputs.sets, ' ') || contains(format(',{0},', inputs.sets), ',format-conan,') || contains(format(',{0},', inputs.sets), ',conan,')) }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - set: conan
+            port: "8135"
+    uses: ./.github/workflows/e2e-leg.yml
+    with:
+      set: ${{ matrix.set }}
+      port: ${{ matrix.port }}
+      format: conan
+      clients: conan
+      nightly-job: format-conan
+      sets: ${{ inputs.sets }}
+    secrets:
+      DOCKERHUB_READ_TOKEN: ${{ secrets.DOCKERHUB_READ_TOKEN }}
+  # <<< CONAN-11 format-conan
 
   # The NuGet set of Test and Release in the nightly (above), on a GitHub-hosted runner outside the lanes.
   format-nuget:

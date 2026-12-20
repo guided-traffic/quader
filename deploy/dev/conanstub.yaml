@@ -1,0 +1,109 @@
+# The counting test upstream of the Conan e2e set (test/conanstub, formats/conan.md R-CONAN-030): a Conan remote behind one Service on port
+# 443, HTTPS only, with a certificate of the dev CA (pki.yaml). It answers Conan's server API v2 as ConanCenter does, so a remote repository
+# under test names https://conanstub.${NS}.svc/center/ as its upstream.
+#
+# It is applied by a wiring step of the e2e harness (deploy/dev/e2e.sh, QUADER_E2E_CONANSTUB=1, set conan), never by up.sh. The image is
+# built by `make conan-stub-image` and must be loaded into kind (tag quader-e2e-conanstub:<DEV_TAG>, deploy/dev/dev-tag.sh), so the pull
+# policy is IfNotPresent. Its one recipe and binary are made in code (conanstub.NewE2E) and never move; it has no control API.
+#
+# quader trusts the dev CA for upstreams through proxy.outbound.tls.ca_files (values-dev.yaml). The client reaches the stub only through a
+# remote repository: nothing in the set names ConanCenter, and nothing reaches it.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: quader-conanstub-tls
+spec:
+  secretName: quader-conanstub-tls
+  commonName: conanstub
+  duration: 2160h           # 90 days
+  renewBefore: 720h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  usages: [digital signature, key encipherment, server auth]
+  dnsNames:
+    - conanstub
+    - conanstub.${NS}
+    - conanstub.${NS}.svc
+    - conanstub.${NS}.svc.cluster.local
+  issuerRef:
+    name: quader-dev-ca
+    kind: Issuer
+    group: cert-manager.io
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: conanstub
+  labels:
+    app.kubernetes.io/name: quader-conanstub
+    app.kubernetes.io/part-of: quader-dev
+spec:
+  selector:
+    app.kubernetes.io/name: quader-conanstub
+  ports:
+    - name: https
+      port: 443
+      targetPort: https
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: quader-conanstub
+  labels:
+    app.kubernetes.io/name: quader-conanstub
+    app.kubernetes.io/part-of: quader-dev
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: quader-conanstub
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: quader-conanstub
+        app.kubernetes.io/part-of: quader-dev
+    spec:
+      automountServiceAccountToken: false
+      # The stub runs on the control-plane node, as the other stubs and the client pods do.
+      nodeSelector: { node-role.kubernetes.io/control-plane: "" }
+      tolerations: [{ key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }]
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: conanstub
+          image: quader-e2e-conanstub:${DEV_TAG}
+          imagePullPolicy: IfNotPresent
+          args:
+            - -listen=:8443
+            - -tls-cert=/tls/tls.crt
+            - -tls-key=/tls/tls.key
+          ports:
+            - {name: https, containerPort: 8443}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          # A TCP probe: an HTTP probe would be counted as a request to the upstream.
+          readinessProbe:
+            tcpSocket: {port: https}
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket: {port: https}
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            requests: {cpu: 50m, memory: 32Mi}
+            limits: {memory: 128Mi}
+          volumeMounts:
+            - {name: tls, mountPath: /tls, readOnly: true}
+      volumes:
+        - name: tls
+          secret: {secretName: quader-conanstub-tls}

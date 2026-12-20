@@ -1,0 +1,74 @@
+# The client pod of the Conan e2e set (formats/conan.md R-CONAN-023, R-CONAN-030, docs/developer/e2e.md#the-conan-tests): one Pod of the
+# PyPI set's Python image with `conan`, and a forwarder that carries 127.0.0.1:<edge port> of the pod to the in-cluster edge, so that
+# `https://localhost:<edge port>/api/conan/...`, the remote's URL, works unchanged and the edge's certificate is verified for `localhost`.
+#
+# Conan verifies a remote against the file its configuration core.net.http:cacert_path names; each case writes it into its own CONAN_HOME
+# and names the dev CA mounted here, the one CA it trusts.
+#
+# `conan` needs no root: each case keeps its CONAN_HOME (its cache, its remotes, the token Conan stores in .conan.db) and its recipes below
+# /tmp. So the pod runs as a user without privileges under the Pod Security level `restricted`, in a namespace of its own beside the other
+# formats' client namespaces. Nothing else runs there, no ServiceAccount token is mounted, and the pod carries no credential: the tests hand
+# each script the token it needs on its standard input.
+#
+# deploy/dev/e2e.sh (marker CONAN-11 conan) applies this file after replacing the variables below with sed; render() does not know them.
+# Nothing applies it but the e2e sets that use the client.
+#
+#   ${POD}         pod name: quader-e2e-conan-conan
+#   ${IMAGE}       the image built by test/e2e/conanclients/build.sh (quader-e2e-conanclients-conan:<DEV_TAG>)
+#   ${EDGE_PORT}   the port of the edge (QUADER_DEV_HTTP_PORT), the forwarder's listener and the port of the remote's URL
+#   ${TARGET}      host:port the forwarder relays to (the in-cluster HAProxy Ingress)
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: quader-e2e-conan
+  labels:
+    app.kubernetes.io/part-of: quader-dev
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ${POD}
+  namespace: quader-e2e-conan
+  labels:
+    app.kubernetes.io/name: quader-e2e
+    app.kubernetes.io/component: e2e-conan-client
+    app.kubernetes.io/part-of: quader-dev
+spec:
+  terminationGracePeriodSeconds: 5
+  # The client runs on the control-plane node like the other client pods: a drain of a worker node never evicts it, and one copy of the
+  # image is loaded into the cluster.
+  nodeSelector: { node-role.kubernetes.io/control-plane: "" }
+  tolerations: [{ key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }]
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: client
+      image: ${IMAGE}
+      imagePullPolicy: IfNotPresent
+      args: ["-listen", "127.0.0.1:${EDGE_PORT}", "-to", "${TARGET}", "-target-file", "/tmp/target"]
+      env:
+        - { name: HOME, value: /tmp }
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities: { drop: [ALL] }
+      # the entrypoint has checked the CA file (the last file it writes before it starts the forwarder)
+      readinessProbe:
+        exec: { command: ["test", "-e", "/tmp/ready"] }
+        periodSeconds: 2
+        failureThreshold: 60
+      resources:
+        requests: { cpu: 100m, memory: 256Mi }
+      volumeMounts:
+        # the dev CA, which each case names as Conan's core.net.http:cacert_path
+        - { name: ca, mountPath: /etc/quader-ca, readOnly: true }
+  volumes:
+    - { name: ca, configMap: { name: quader-e2e-conan-ca } }

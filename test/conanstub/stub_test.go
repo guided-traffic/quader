@@ -55,3 +55,36 @@ func TestTheStubAnswersAsConanCenter(t *testing.T) {
 		t.Errorf("the counts %+v", c.Entries)
 	}
 }
+
+// TestTheE2EStubServesTheRevisionsConanWrites: the recipe of the e2e set and its binary have the revisions and the package ID Conan 2.35.0
+// gave the same recipe and header in `conan create` on 2026-12-20 (a header-only library, the empty conaninfo.txt), and the stub serves
+// them as the newest of their lists. In process, files below a kilobyte, milliseconds.
+func TestTheE2EStubServesTheRevisionsConanWrites(t *testing.T) {
+	recipe, binary := E2ERevisions()
+	const rrev, pkgID, prev = "ef43bf9a76d7c1301a9bf33ae56618ef", "da39a3ee5e6b4b0d3255bfef95601890afd80709", "0aec9b9cd2b9218bdb6caad655bcca6d"
+	if recipe.RRev != rrev || binary.RRev != rrev || binary.PkgID != pkgID || binary.PRev != prev {
+		t.Fatalf("the e2e revisions are %s:%s#%s, want Conan's %s:%s#%s", recipe.RRev, binary.PkgID, binary.PRev, rrev, pkgID, prev)
+	}
+	s := NewE2E()
+	get := func(p string) string {
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "https://conanstub.ns.svc/"+E2ERegistry+"/"+p, nil))
+		if w.Code != http.StatusOK {
+			t.Fatalf("%s: %d %s", p, w.Code, w.Body)
+		}
+		return w.Body.String()
+	}
+	dated := func(r string) string { return `{"revision":"` + r + `","time":"` + E2ETime + `"}` }
+	if got := get("v2/conans/tiny/1.0.0/_/_/latest"); got != dated(rrev) {
+		t.Errorf("latest of %s: %s", E2ERecipe, got)
+	}
+	if got := get(recipe.Dir() + "/packages/" + pkgID + "/latest"); got != dated(prev) {
+		t.Errorf("latest of the binary: %s", got)
+	}
+	if got := get("v2/conans/search?q=tiny/*"); got != `{"results":["tiny/1.0.0@_/_"]}` {
+		t.Errorf("the search: %s", got)
+	}
+	if got := get(binary.Path("conaninfo.txt")); got != "" {
+		t.Errorf("the binary's conaninfo.txt reads %q, want the empty file", got)
+	}
+}

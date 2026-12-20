@@ -4,7 +4,7 @@ Status: the classes `local`, `remote` and `virtual` are built (packages CONAN-1 
 [conan-plan.md](../projektplan/plans/conan-plan.md)): the uploads, the reads, the deletes with the trash can, copy and move; another Conan
 remote's answers and files, the copy out of it, its connection test, its catalogue and its mirror; the merge of both behind one URL; what a
 version's page knows (the recipe's facts, the binaries by configuration, the dependencies, the deprecation), the cleanup's version lines and
-the exposure on an endpoint. The other screens and the e2e set come with CONAN-10 and CONAN-11. The requirements are in [spec/formats/conan.md](../spec/formats/conan.md).
+the exposure on an endpoint. The e2e set `conan` is built (CONAN-11); the other screens come with CONAN-10. The requirements are in [spec/formats/conan.md](../spec/formats/conan.md).
 
 Three facts to have in your head first:
 
@@ -288,4 +288,7 @@ The migrations [00323_conan.sql](../../internal/meta/postgres/migrations/00323_c
 | Integration | [test/integration/conanremote](../../test/integration/conanremote/remote_test.go): a remote over the counting stub [test/conanstub](../../test/conanstub/stub.go): what is asked once, refused, held, copied and purged; in [catalogue_test.go](../../test/integration/conanremote/catalogue_test.go) a mirror pass and the shadowing check | recipes of one file, two binaries |
 | Integration | [test/integration/conanvirtual](../../test/integration/conanvirtual/virtual_test.go): a virtual over a local and a remote of the stub: the merge, a claimed name never asked, the search, an upload and a delete at the deploy target, a virtual without one | recipes of one file, one binary |
 
-Run the areas with `make integration-run ARGS="./test/integration/conanlocal/ ./test/integration/conanremote/ ./test/integration/conanvirtual/"`. The format has no e2e leg yet (R-CONAN-030, CONAN-11).
+| e2e | [test/e2e/conan_test.go](../../test/e2e/conan_test.go): Conan 2.35.0 in its pod against a virtual over a local and a remote of the stub in the cluster ([e2e.md](e2e.md#the-conan-tests)) | two header-only recipes of a few hundred bytes |
+
+Run the areas with `make integration-run ARGS="./test/integration/conanlocal/ ./test/integration/conanremote/ ./test/integration/conanvirtual/"`,
+the e2e set with `make e2e SET=conan` on a cluster of `make dev-up`.
