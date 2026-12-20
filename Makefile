@@ -149,13 +149,15 @@ build: ## Build the static binaries bin/quader and bin/quader-bastion (CGO_ENABL
 web-ci: ## npm ci in web/ (Node from web/.nvmrc; fails when package.json and the lockfile disagree)
 	cd web && npm ci
 
-# The README's banner (docs/images/banner-{light,dark}.{svg,png}): web/scripts/readme-banner.mjs draws it from the mark of
-# web/public/brand and outlines of Inter, renders the PNGs in Playwright's Chromium, then oxipng recompresses them losslessly
-# (never --alpha, its one lossy option). After web-ci and `npx playwright install chromium`.
+# The README's banners (docs/images/banner-{light,dark}.{svg,png} at the top, banner-bastion-* at the Bastion's section):
+# web/scripts/readme-banner.mjs draws them from the marks of web/public/brand and outlines of Inter, renders the PNGs in
+# Playwright's Chromium, then oxipng recompresses them losslessly (never --alpha, its one lossy option). After web-ci and
+# `npx playwright install chromium`.
 .PHONY: readme-banner
-readme-banner: $(OXIPNG_BIN) ## Draw the README's banner into docs/images and optimise its PNGs losslessly
+readme-banner: $(OXIPNG_BIN) ## Draw the README's banners into docs/images and optimise their PNGs losslessly
 	cd web && node scripts/readme-banner.mjs
-	$(OXIPNG_BIN) -q -o max --zopfli --strip safe -- docs/images/banner-light.png docs/images/banner-dark.png
+	$(OXIPNG_BIN) -q -o max --zopfli --strip safe -- docs/images/banner-light.png docs/images/banner-dark.png \
+	  docs/images/banner-bastion-light.png docs/images/banner-bastion-dark.png
 
 # The release archive of oxipng at its pin, verified against the SHA-256 of the platform in tools/versions.env.
 $(OXIPNG_BIN):
@@ -408,7 +410,8 @@ image-marked: ## Build IMAGE_MARKED: make image-e2e with the second UI bundle (U
 # them and the translation files out and say so, so a Go-only checkout needs no npm ci: the CI job generate has no Node.js, and
 # the job web, which has, runs web-generate-check and web-i18n-check.
 WEB_GENERATED := web/src/app/api/generated web/public/brand web/public/favicon.svg web/public/favicon.ico web/src/bastion/public \
-	web/src/app/shared/brand/mark-geometry.ts internal/statusbadge/drawing.json docs/images/banner-light.svg docs/images/banner-dark.svg
+	web/src/app/shared/brand/mark-geometry.ts internal/statusbadge/drawing.json docs/images/banner-light.svg docs/images/banner-dark.svg \
+	docs/images/banner-bastion-light.svg docs/images/banner-bastion-dark.svg
 
 # The go:generate directives that write Go source other directives compile: sqlc (internal/meta/postgres/q), the copy of the API
 # description internal/api/v1 embeds, and oapi-codegen (internal/api/v1/gen, internal/tfprovider/gen). They run first and read
@@ -424,7 +427,7 @@ generate: ## Run every go:generate directive (sqlc and oapi-codegen first, then 
 	  else echo "generate: web/node_modules is not installed, so the web's generated files are not written: run make web-ci, then make generate"; fi
 
 .PHONY: web-generate
-web-generate: ## The web workspace's generators: the API's TypeScript types, the brand files, the status badges' outlines, the README banner's SVGs (after web-ci; web/scripts/generate.mjs)
+web-generate: ## The web workspace's generators: the API's TypeScript types, the brand files, the status badges' outlines, the README banners' SVGs (after web-ci; web/scripts/generate.mjs)
 	cd web && node scripts/generate.mjs
 
 .PHONY: web-generate-check

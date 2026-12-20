@@ -320,7 +320,7 @@ quader/
 │                             # pins/: fill-checksums.mjs, Renovate's post-upgrade task for a moved client pin's checksum
 │                             # w99-movedecl/: moves Go declarations between packages and rewrites every use (bastion.md)
 ├── test/coverage/            # report.sh: merges the unit and integration profiles into the badge
-└── docs/                     # README.md, decisions.md, developer/, spec/, security/, coverage/, features/, manual/, images/ (the README's banner, make readme-banner)
+└── docs/                     # README.md, decisions.md, developer/, spec/, security/, coverage/, features/, manual/, images/ (the README's banners, make readme-banner)
 ```
 
 M1 ([m1-contracts.md](m1-contracts.md)): the shared types and interfaces of `internal/audit/` (event registry, recorder),

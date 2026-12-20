@@ -13,37 +13,31 @@
 **One repository for the packages, images and files of every team: your own, and the public ones you depend on, served from your
 own Kubernetes cluster.**
 
-Quader hosts what you publish, caches the public registries on demand and puts both behind one address per format. People sign in
-through your OpenID Connect provider, GitLab CI jobs need no stored secret, and every download passes the vulnerability, malware and
-signature checks you choose. The plain path stays simple; the details are there when you need them. Quader is pre-alpha: built,
-tested, and not yet stable.
+Simple by default, every detail when you need it. Pre-alpha: built and tested, not yet stable.
 
 ## ✨ Features
 
-- 📦 **Twenty-one formats:** npm, NuGet, PyPI, Maven and Gradle, Go modules, container images and Helm charts (OCI), Helm chart repositories, Debian packages (APT), RPM packages, Alpine and OpenWrt packages (apk), Conda packages, Rust crates (Cargo), PHP packages (Composer), Ruby gems (RubyGems), Dart and Flutter packages (pub), Ansible Galaxy, Terraform and OpenTofu modules and providers, Hugging Face models and datasets, Ollama models, generic files, ClamAV signatures.
-- 🔁 **Local, remote and virtual repositories:** publish your own, cache a public registry on demand, merge both behind one address.
-- 🪞 **Mirrors:** a remote can keep what its upstream offers, so builds go on when the upstream is gone.
-- 🗂️ **Projects with members and roles:** Reader, Developer, Maintainer, Owner; every project private, internal or public.
-- 🔐 **Your sign-in, your tokens:** OpenID Connect login, users and groups provisioned by SCIM from Entra ID or Okta, personal and service-account tokens, permission policies down to package names.
-- 🪪 **GitLab CI without secrets:** a job trades its ID token for a Quader token that lives for minutes.
-- 🛡️ **Vulnerability scanning:** Quader's own copy of the advisory data, findings with triage, blocked downloads, container images analysed, a runtime's end of life (.NET, Java, Kubernetes) named on every version that needs it.
-- 🦠 **Malware scanning:** ClamAV checks every stored artifact; an infected file is refused.
-- ✍️ **Signatures:** verified against your trust anchors and served the way each client expects; Quader can sign what it receives.
-- 🚦 **Download limits:** per user, group, token, CI project or address, with an overview of who downloads what.
-- 🌐 **Endpoints with exposure rules:** a further listener with its own hosts and credentials that serves only the packages, versions and paths its rules expose.
-- 🧹 **Cleanup rules and storage quotas:** old versions deleted by rule, once or on a schedule; what a project or repository stores bounded.
-- 🏗️ **Configuration as code:** every release publishes a Terraform provider, applied by a provisioning pipeline with its CI token instead of a person's.
-- 🧾 **Audit log:** who did what, filtered and exported, kept as long as you choose.
-- 🧳 **Import:** copy the packages of the npm registry, NuGet feed or Galaxy server you leave.
-- 🏰 **Bastion:** a read-only, internet-facing cache that serves your packages to partners and the public.
-- ⚙️ **Built for high availability:** API, package and worker roles scale apart; any replica answers any request; TLS on every connection.
-- 🪣 **Several object stores:** every blob copied to one to eight S3-compatible buckets, optionally encrypted by Quader itself.
-- 💾 **Backup and restore:** consistent backups into a bucket of their own; a restore replays the removals of access made after the backup.
-- 📖 **Documentation inside:** every installation serves the manual of its version; a public documentation site is one chart away.
+- 🔁 **One address per format:** your own packages and the public ones, merged.
+- 📦 **Twenty-one formats:** from npm and container images to Hugging Face models, [listed below](#-registries).
+- 🪞 **Upstream gone, builds go on:** a remote serves its cache, a mirror fetches ahead.
+- 🪪 **CI without secrets:** a job trades its ID token for a Quader token that lives minutes.
+- 🛡️ **Every artifact checked:** vulnerabilities, malware and signatures; you decide what is blocked.
+- 🏰 **[Bastion](#-bastion):** your packages on the internet, your installation behind it.
+- 🏗️ **Configuration as code:** a Terraform provider for projects, repositories, members and policies.
+- ⚙️ **Highly available:** any replica answers any request, every role scales on its own.
+- 🔐 **Your identity provider:** OpenID Connect sign-in, SCIM provisioning, projects with roles.
+- 💾 **Backup and restore:** the database and every blob, consistent, into a bucket.
+
+**All features in detail:** the [manual](docs/manual/README.md), [what works with which format](docs/manual/reference/formats.md),
+and the [feature catalogue](docs/features/README.md) with
+[what is built of it](https://github.com/guided-traffic/quader/blob/coverage/docs/coverage/checklist.md).
 
 ## 🧩 Registries
 
-Every registry Quader serves today and every one planned. Every format is also served through a [Bastion](#-bastion).
+Every registry Quader serves today and every one planned. Every format is also served through a [Bastion](#-bastion); what
+works with which format: [the manual's table](docs/manual/reference/formats.md).
+
+✅ built · 🚧 being built · ⏭️ planned next, built in this order · 🗓️ later
 
 | Registry | Clients | Status |
 |---|---|---|
@@ -70,20 +64,20 @@ Every registry Quader serves today and every one planned. Every format is also s
 | PHP Composer | `composer` | ✅ local · remote · virtual |
 | RubyGems | `gem`, Bundler | ✅ local · remote · virtual |
 | Dart and Flutter (pub) | `dart pub`, `flutter pub` | ✅ local · remote · virtual |
-| Conan | `conan` | 🚧 local · remote |
+| Conan | `conan` | 🚧 local · remote; virtual next |
+| CRAN | R | ⏭️ next |
+| VS Code compatible extension galleries | VS Code, Cursor, Kiro, Windsurf | ⏭️ next: remote |
+| Hex | `mix` | ⏭️ next |
 | Ivy layouts | Gradle (`ivy { }`), Ivy | 🗓️ later |
 | Eclipse P2 | Eclipse | 🗓️ later |
 | Model-serving containers (NVIDIA NIM) | – | 🗓️ later |
-| Hex | `mix` | 🗓️ later |
 | Swift packages | `swift package` | 🗓️ later |
-| CRAN | R | 🗓️ later |
 | LuaRocks | `luarocks` | 🗓️ later |
 | Puppet | `puppet module` | 🗓️ later |
 | Chef | – | 🗓️ later |
 | CocoaPods | `pod` | 🗓️ later |
 | Bower | `bower` | 🗓️ later |
 | Opkg | `opkg` | 🗓️ later |
-| VS Code compatible extension galleries | VS Code, Cursor, Kiro, Windsurf | 🗓️ later |
 | JetBrains IDE plugins | JetBrains IDEs | 🗓️ later |
 | AI agent plugins | Claude Code, Cursor, Codex, VS Code | 🗓️ later |
 | AI agent packages (APM) | – | 🗓️ later |
@@ -176,6 +170,12 @@ administrator role, then sign in through your provider. Private CAs, client addr
 detail: [Install](docs/manual/operate/installation.md).
 
 ## 🏰 Bastion
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/banner-bastion-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/banner-bastion-light.png">
+  <img src="docs/images/banner-bastion-light.png" alt="Bastion by Quader: your packages online, your installation behind it.">
+</picture>
 
 Bastion by Quader is a second, small deployment with an image of its own, `guidedtraffic/quader-bastion`, that serves your packages on
 the internet, to partners, customers and anonymous visitors, while your main installation stays inside your network.

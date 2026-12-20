@@ -3,7 +3,7 @@
 //   npm run generate:api                  src/app/api/generated/schema.d.ts from ../api/openapi.yaml (openapi-typescript)
 //   scripts/brand-logo.mjs                public/brand, the two favicons, src/app/shared/brand/mark-geometry.ts
 //   scripts/status-badge-drawing.mjs      ../internal/statusbadge/drawing.json (reads mark-geometry.ts)
-//   scripts/readme-banner.mjs --svg-only  ../docs/images/banner-{light,dark}.svg (reads public/brand/quader-mark.svg)
+//   scripts/readme-banner.mjs --svg-only  ../docs/images/banner-{light,dark}.svg, banner-bastion-{light,dark}.svg (reads the marks of public/brand)
 // First it checks that node_modules holds the packages these generators load at the versions of package-lock.json, so a stale
 // install (a lock file pulled after `npm ci`) fails with the command to run instead of writing another version's output.
 import { spawnSync } from 'node:child_process';
