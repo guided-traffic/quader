@@ -26,6 +26,11 @@ dokumentiert werden, damit es in einer seperaten Session weiter bearbeitet weren
 "SIG-WORDS mit einplanen" (a file with only a registry's signature never reads "no signature" above it). And of the security review's
 report on the branch `security-review`: it moves to main unedited and is worked in a run of its own later; the branch is deleted.
 
+Once the plan stood (89 packages, one question): "Punkt 9: Jede der 89 Lücken muss mit mir leider einzeln besprochen werden. Aber
+nicht jetzt. Bitte dokumentiere alles und fahre mit deinen anderen Aufgaben fort." Every package of
+[gaps-plan.md](plans/gaps-plan.md) is put to him on its own, when he asks for it, and is built only on his word on it
+([step 4](plans/gaps-plan.md#continue-in-a-separate-session)).
+
 ## 2026-12-20 · The next formats: CRAN, editor extensions, Hex; and four small items
 
 Asked which registries to plan next, the development agent recommended CRAN first (R packages, an index in the Debian control format

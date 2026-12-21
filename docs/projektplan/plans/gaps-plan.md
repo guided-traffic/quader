@@ -1,6 +1,7 @@
 # Item 9 · The open H gaps, planned as one effort
 
-**State: planned on 2026-12-21; no package built yet.** The 1,410 open `H-…` headings of `05ce724f4` are triaged and
+**State: planned on 2026-12-21; no package built yet; every package waits for its own discussion with the owner** (the owner,
+2026-12-21: "Punkt 9: Jede der 89 Lücken muss mit mir leider einzeln besprochen werden. Aber nicht jetzt.", [step 4](#continue-in-a-separate-session)). The 1,410 open `H-…` headings of `05ce724f4` are triaged and
 consolidated: 1,045 ACCEPT, 215 CLOSE, 90 DORMANT, 36 DUP, 10 STALE, 9 OWNER, 5 PLANNED. 89 packages of 173.5 builder-days [I] (80 code packages of 163.5 days,
 9 documentation packages of 10 days), **one question for the owner** (the parked items, [question 1](#questions-for-the-owner)). Once every
 package has landed about 935 headings remain [I]: the 829 accepted limits that stay, the 90 dormant gaps, the 9 parked
@@ -16,8 +17,8 @@ seperaten Datei dokumentiert werden, damit es in einer seperaten Session weiter 
 
 1. Read [CLAUDE.md](../../../CLAUDE.md), [rules.md](../rules.md) and this file whole. The triage files are read per package, not
    whole: a package's brief takes its section below and the triage rows of its gaps (their evidence carries the `file:line`).
-2. The state line above says where the work stands. While it says **planned**, the packages are built in the order of the
-   [overview](#packages), at most four builders at a time, by the rules of [rules.md](../rules.md) (briefs, landing, gate). A
+2. The state line above says where the work stands. A package is built only after the owner has discussed it and said so (step 4);
+   then in the order of the [overview](#packages), at most four builders at a time, by the rules of [rules.md](../rules.md) (briefs, landing, gate). A
    package may start once the packages it depends on have landed, and never beside a package of its "Not at once with" column (they
    change the same files). A package's **First step**, where it has one, settles a point the triage left open before its change is
    written; if the point turns out otherwise, the builder reports it and the package is re-cut here first.
@@ -25,9 +26,14 @@ seperaten Datei dokumentiert werden, damit es in einer seperaten Session weiter 
    to them (`grep -rn 'H-<n>' docs/`), and their rows in the triage files, in the same change. A narrowed heading is rewritten to
    its rest, keeps its number, and keeps its row with a note. What a package changes in behaviour updates `docs/` and
    `docs/manual/` in the same change.
-4. The owner's question is put to him as written below, with its options and the recommendation, when he writes (not in an
-   unattended turn). His answer is written here and in [decisions.md](../decisions.md) before anything of it is built. No package
-   waits for it: until he answers, every parked item stays parked.
+4. **Every package is discussed with the owner on its own before it is built** (the owner, 2026-12-21: "Punkt 9: Jede der 89
+   Lücken muss mit mir leider einzeln besprochen werden. Aber nicht jetzt. Bitte dokumentiere alles und fahre mit deinen anderen
+   Aufgaben fort."). Not now, not in an unattended turn: when he asks for it. Then one package per presentation, in the order of the
+   [overview](#packages): what its gaps mean for whom (who meets it, what happens, live or dormant), the change, the cost in
+   builder-days and test time, the options where there are any, and a recommendation with its reason. The [question on the parked
+   items](#questions-for-the-owner) is the first of these discussions. His word on a package is written in its section here and in
+   [decisions.md](../decisions.md) before anything of it is built; a package he declines has its gaps kept as accepted limits or
+   parked, as he says. Nothing of this plan is built before his word on it.
 5. Before the first package, and again before the documentation packages, the [count](#count) is taken again on `main`. A heading
    added since `05ce724f4` is triaged with the columns of [gaps-triage/README.md](gaps-triage/README.md) into its group's file and
    planned here; a heading that went has its row deleted.
@@ -157,7 +163,7 @@ its own set. All times are estimates [I] until the package has run them.
 | [GAP-32](#gap-32--provider-drift) | PROVIDER-DRIFT | H-3021, H-3022, H-3018, H-3031, H-4380 | 2.5 | — | GAP-4 |
 | [GAP-33](#gap-33--access-small) | ACCESS-SMALL | H-2731, H-416, H-3800, H-3040 | 2 | — | GAP-39, GAP-50 |
 | [GAP-34](#gap-34--link-audit) | LINK-AUDIT | H-2878, H-3614 | 1 | — | GAP-7, GAP-8 |
-| [GAP-35](#gap-35--vsx-remote-trust) | VSX-REMOTE-TRUST | H-4511, H-4520, H-4540, H-4439 | 3 | VSX-6 and VSX-7 landed (they own `signatures.go`, `filter.go` and the release age) | GAP-62, GAP-63 |
+| [GAP-35](#gap-35--vsx-remote-trust) | VSX-REMOTE-TRUST | H-4511, H-4520, H-4439 | 3 | VSX-6 and VSX-7 landed (they own `signatures.go`, `filter.go` and the release age) | GAP-62, GAP-63 |
 | [GAP-36](#gap-36--cran-signatures) | CRAN-SIGNATURES | H-4506, H-4560 | 1 | CRAN-8 and CRAN-9 landed (`served.go` and the virtual's equal rule) | — |
 | [GAP-37](#gap-37--small-bounds) | SMALL-BOUNDS | H-2465, H-592, H-641, H-2472 | 2 | — | — |
 | [GAP-38](#gap-38--dev-store-identities) | DEV-STORE-IDENTITIES | H-566, H-768 | 1 | — | — |
@@ -647,7 +653,7 @@ Who obtains a file through a link is recorded, and a Bastion drops a link whose 
 
 An Open VSX remote trusts only the keys and hosts it was told to.
 
-- **Closes:** [H-4511](../../spec/formats/vsx.md#h-4511--open-vsxs-key-comes-from-the-upstream-it-vouches-for), [H-4520](../../spec/formats/vsx.md#h-4520--a-remote-follows-a-redirect-to-any-host), [H-4540](../../spec/formats/vsx.md#h-4540--a-versions-documents-and-web-resources-are-not-admitted-as-downloads), [H-4439](../../spec/formats/vsx.md#h-4439--the-release-age-holds-no-exception-per-extension).
+- **Closes:** [H-4511](../../spec/formats/vsx.md#h-4511--open-vsxs-key-comes-from-the-upstream-it-vouches-for), [H-4520](../../spec/formats/vsx.md#h-4520--a-remote-follows-a-redirect-to-any-host), [H-4439](../../spec/formats/vsx.md#h-4439--the-release-age-holds-no-exception-per-extension).
 - **Change:** `vsx.upstreamKeys` pins the keys that may sign (the preset carries open-vsx.org's), and a removed key joins GAP-1's journaled key part. Redirects go only to the upstream's host and its `extraHosts`. A version's documents and web resources are admitted and paced by the download limits as its `.vsix` is (the malware gate already decides them, `internal/formats/vsx/assets.go:200-210`; H-4540's text narrows to the limits). An advanced-settings list of extension IDs that the release age skips (H-4439).
 - **Files:** `internal/formats/vsx/` (`settings`, `presets`, `signatures`, `remote`, `routes`, `assets`, `releaseage`), `settings.schema.json`; spec `formats/vsx.md`.
 - **Tests:** unit: a key outside the list, a redirect to a foreign host, the skip list (0.4 s); integration `vsxremote`: one case with the stub's second key, about 1 s, one tiny `.vsix`.
@@ -1660,6 +1666,16 @@ deleted; CRAN-8 added
 [H-4571](../../spec/formats/cran.md#h-4571--the-connection-test-fetches-one-package-file) (the connection test fetches one package
 file, up to 64 MiB, into the upstream's traffic), triaged ACCEPT that stays: the test proves the file path once, and every file the
 remote fetches is held to its sum at its first install (R-CRAN-017). The count stays 1,410.
+
+Chain 66 (VSX-7, VSX-6, DL-WHY-8, SWITCH-1, SIG-WORDS), brought to `main` with the owner's word that every package is discussed
+with him, changes nine headings [V]. Removed, their rows deleted: H-4480 (DL-WHY-8, the PLANNED row), H-4518 (VSX-7) and H-4519
+(VSX-6), both PLANNED, and H-4540 (VSX-7 split the asset route: a version's documents and web resources are metadata, the `.vsix`
+alone a download), which [GAP-35](#gap-35--vsx-remote-trust) no longer closes; its days are estimated again when it is discussed.
+Added, triaged here into [G6.md](gaps-triage/G6.md) and [G2.md](gaps-triage/G2.md): H-4577 ACCEPT (a publisher blocked but for one
+extension is not in the control manifest, which makes an editor remove all it names), H-4578 ACCEPT until VSX-9 or VSX-10 measures
+VS Code for the Web (a web resource's first read fills the `.vsix` under the metadata limits), H-4579 ACCEPT (the release age counts
+from the upstream's own timestamp), H-4580 PLANNED by VSX-8 (re-check a stored `no_key` signature when its key arrives), H-4583
+PLANNED by DL-WHY-9 (the tab **Upstream** names an internal upstream's host to every reader). The count is 1,411.
 
 Headings otherwise added, removed or retitled: none [V]. The first package's builder takes the count again
 ([step 5](#continue-in-a-separate-session)).

@@ -51,8 +51,11 @@ question of the night (item 5) and started item 9's planning (item 6).
    kann."): six read-only triagers decided all 1,410 open headings at `05ce724f4`, one file per group
    ([plans/gaps-triage/](plans/gaps-triage/README.md)); a consolidating planner checked 57 rows in the code and wrote
    [plans/gaps-plan.md](plans/gaps-plan.md): 89 packages GAP-1 to GAP-89, about 173.5 builder-days [I], data and security first;
-   one question for the owner (whether item 9 pulls any parked item). A separate session continues from that file alone. No GAP
-   package is built before the owner says so.
+   one question for the owner (whether item 9 pulls any parked item). A separate session continues from that file alone. The owner,
+   the same day: "Punkt 9: Jede der 89 Lücken muss mit mir leider einzeln besprochen werden. Aber nicht jetzt. Bitte dokumentiere
+   alles und fahre mit deinen anderen Aufgaben fort.": every package is discussed with him on its own, when he asks for it, the
+   parked items' question first; nothing of item 9 is built before his word on that package
+   ([gaps-plan.md, step 4](plans/gaps-plan.md#continue-in-a-separate-session)).
 7. **Follow-ups found tonight:** `UPLOAD_FORMATS` hand-kept in `repository-content.ts` (a refdocs unit test that every ScreenPublisher
    format is in it); the render check `field-apart` passes 8 px where the rhythm is 12 px; the New user dialog's body scrolls inside
    the dialog at 1440 and its request ID wraps one letter; the switcher's project mark is accent-filled in some renders and dark in
