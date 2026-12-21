@@ -1,7 +1,9 @@
 # VS Code extension repositories
 
 Status: specified on 2026-12-20 for the second of the formats of the owner's order of that day (CRAN, editor extensions, Hex); the rule
-leaves of VSX-1 are built (R-VSX-003, R-VSX-007, R-VSX-009 in part), nothing else. Every requirement names the package of [vsx-plan.md](../../projektplan/plans/vsx-plan.md) that builds it (`VSX-<n>`); no
+leaves of VSX-1 (R-VSX-003, R-VSX-007, R-VSX-009 in part), the readers of VSX-2 and the class remote of VSX-3 are built (R-VSX-001,
+R-VSX-002, R-VSX-006, R-VSX-011 to R-VSX-016 in part); the gallery, the read API's documents and the rules answer `404` until VSX-4,
+VSX-5 and VSX-7. Every requirement names the package of [vsx-plan.md](../../projektplan/plans/vsx-plan.md) that builds it (`VSX-<n>`); no
 package changes the platform's contract, and the plan's table says what each shared mechanism already offers. Facts marked [V] were read
 in the code at `37bcc113f` (2026-12-20), those of the local and the virtual class (R-VSX-027 to R-VSX-034) at `ec7ff7d1b` the same day.
 
@@ -101,7 +103,10 @@ container against a stand-in gallery that logged every request: code-server 4.15
 ### R-VSX-001 · The format and its descriptor
 Priority: **P2** · Covers: PKG-AI-018
 
-Status: **Not built** (package VSX-3; the classes local and virtual VSX-11 and VSX-12).
+Status: **Built in part** (VSX-3: the format `vsx` with the class remote and every fact of its descriptor, `remoteFacts` and `Descriptor`
+of [format.go](../../../internal/formats/vsx/format.go) and [remote.go](../../../internal/formats/vsx/remote.go), kit
+`TestR_VSX_001_Conformance`). Not built: the classes local and virtual (VSX-11, VSX-12); the OSV ecosystem is declared and matched with
+VSX-6.
 
 - **The format** `vsx` (Q-VSX-1), named **VS Code extensions** where a person reads it: repositories of the classes `remote`, `local` and
   `virtual` (the owner, 2026-12-20, Q-VSX-2; local and virtual built after the remote), served at `/api/vsx/<p>/<r>/`. The repository URL is
@@ -123,8 +128,10 @@ Acceptance criteria:
 ### R-VSX-002 · The repository URL and the routes below it
 Priority: **P2** · Covers: PKG-AI-018
 
-Status: **Not built** (package VSX-3 declares every route of the remote; VSX-4, VSX-5 and VSX-7 answer them; VSX-11 declares and answers
-the last four of the table).
+Status: **Built in part** (VSX-3: every route of the remote declared in [routes.go](../../../internal/formats/vsx/routes.go); the
+`.vsix`, its `.sha256`, its `.sigzip` and a key answered; every other route `404` "This repository does not answer this request yet." until
+VSX-4, VSX-5 and VSX-7 answer it (Q-VSX-46); the four routes of the class local `405` with `Allow`; integration `vsxremote`
+(`routes_test.go`). Not built: the answers of VSX-4, VSX-5 and VSX-7; VSX-11 declares and answers the last four of the table).
 
 The routes are Open VSX's own paths below the repository URL (Q-VSX-3), so every tool that takes an Open VSX URL takes `<repo>` as it is:
 
@@ -161,8 +168,10 @@ Priority: **P2** · Covers: PKG-AI-018
 
 Status: **Built in part** (VSX-1: the leaves [names](../../../internal/formats/vsx/names/names.go),
 [version](../../../internal/formats/vsx/version/version.go) and [platform](../../../internal/formats/vsx/platform/platform.go) with
-`400 vsx_invalid_name`, `vsx_invalid_version` and `vsx_invalid_platform`, unit `TestR_VSX_003_*`). Not built: the row key, the refusal on
-every route, the pre-release flag kept and the exposure's dimensions (package VSX-3).
+`400 vsx_invalid_name`, `vsx_invalid_version` and `vsx_invalid_platform`, unit `TestR_VSX_003_*`; VSX-3: the refusal on every route before
+any upstream request, `refusal` of [routes.go](../../../internal/formats/vsx/routes.go) (Q-VSX-47), the row key of the folded ID and the
+pre-release flag kept in the rows, [00328_vsx.sql](../../../internal/meta/postgres/migrations/00328_vsx.sql)). Not built: the exposure's
+dimensions over the rendered answers (VSX-4, VSX-5).
 
 - **The extension ID** is `<ns>.<ext>`; both parts are matched without regard to case, as Open VSX and the editors match them, and kept in
   the spelling of the upstream's document. Quader's name rule (R-REPO-005) folds to lower case: the patterns of the delivery rules, the
@@ -229,7 +238,8 @@ Acceptance criteria:
 ### R-VSX-006 · Authentication: a Bearer token, or the public level
 Priority: **P2** · Covers: PKG-AI-018, PKG-AI-019
 
-Status: **Not built** (package VSX-3; R-AUTH-033's rows).
+Status: **Built** (VSX-3: the dispatcher's credential and the anonymous subject, the challenge of
+[errors.go](../../../internal/formats/vsx/errors.go), R-AUTH-033's rows; integration `vsxremote` (`auth_test.go`)).
 
 - **code-server** sends `Authorization: Bearer <token>` on every request; a read token (R-AUTH-022) reads what its principal may read. The
   setup puts the token in the environment of the code-server process, never in a file it writes (R-VSX-024).
@@ -374,7 +384,10 @@ Acceptance criteria:
 ### R-VSX-011 · Error answers
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package VSX-3).
+Status: **Built in part** (VSX-3: the body `{"error", "code"}` of `WriteError` in [errors.go](../../../internal/formats/vsx/errors.go),
+the Bastion's facts of [bastion.go](../../../internal/formats/vsx/bastion.go) with `ReadWithBody`; unit
+`TestR_VSX_011_ErrorsAreOpenVSXsResultJSON`, integration `vsxremote`. Not built: R-MAL-016's answers at the `.vsix` and at a web
+resource, VSX-6).
 
 - Every refusal is `{"error": "<text>"}` of `application/json`, the member Open VSX's `ResultJson` writes and ovsx prints [V-doc], with
   `code` beside it where the platform names one (`{"error": <text>, "code": "malware_found"}`); the Bastion's shape is `npm`
@@ -393,7 +406,9 @@ Acceptance criteria:
 ### R-VSX-012 · The remote reads an Open VSX registry
 Priority: **P2** · Covers: PKG-AI-018
 
-Status: **Not built** (package VSX-3).
+Status: **Built in part** (VSX-3: the documents, the pages of versions and the files with their periods, the redirect, `429` and held
+versions, [remote.go](../../../internal/formats/vsx/remote.go) and [documents.go](../../../internal/formats/vsx/documents.go);
+integration `vsxremote` (`remote_test.go`). Not built: the search passed through, VSX-4 and VSX-5).
 
 - **The upstream's protocol is Open VSX's REST API** (Q-VSX-7), at the remote's URL (`https://open-vsx.org/` for the preset): the
   extension's document `api/{ns}/{ext}` and its versions `api/v2/-/query?namespaceName=<ns>&extensionName=<ext>&includeAllVersions=true`
@@ -401,8 +416,9 @@ Status: **Not built** (package VSX-3).
   search `api/-/search` passed through (UpstreamQuery); the files `api/{ns}/{ext}/[{tp}/]{v}/file/{name}` as content.
 - The upstream's gallery adapter (`vscode/gallery`) is never read, so no upstream that speaks only the gallery API can be a remote's
   upstream (R-VSX-016).
-- **Redirects**: open-vsx.org answers a file with `302` to its content host `openvsx.eclipsecontent.org` [V-live]; the remote follows a
-  redirect to one of the repository's extra hosts only (the preset's, R-VSX-016), without the credential.
+- **Redirects**: open-vsx.org answers a file with `302` to its content host `openvsx.eclipsecontent.org` [V-live]; the remote follows the
+  redirect as every remote does (R-REPO-039) and sends the credential only to the upstream's own host and to an extra host marked to
+  receive it; the preset's extra host is not (R-VSX-016, Q-VSX-48, H-4520).
 - **The upstream's limits**: open-vsx.org answers an anonymous caller with `x-ratelimit-limit: 10800` [V-live] and with a `429` problem
   document beyond it [V-doc]; a `429` opens the circuit for its `Retry-After` and stored answers are served stale (R-REPO-029); Quader keeps no counter of
   its own of the upstream's limit (H-4441).
@@ -413,12 +429,16 @@ Status: **Not built** (package VSX-3).
 Acceptance criteria:
 
 - Integration `vsxremote` (`remote_test.go`) against the counting stub `test/vsxstub`: one upstream request per period, an absence
-  remembered, the redirect to an extra host followed and one to another host refused, a `429` with `Retry-After`, a removed version held.
+  remembered, the redirect to an extra host followed without the credential, a `429` with `Retry-After`, a removed version held.
 
 ### R-VSX-013 · Rows and rendering
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package VSX-3).
+Status: **Built in part** (VSX-3: the rows `vsx_extensions`, `vsx_versions` and `vsx_files` of
+[00328_vsx.sql](../../../internal/meta/postgres/migrations/00328_vsx.sql), written by `OnFill` and `OnCommit`
+([hooks.go](../../../internal/formats/vsx/hooks.go)) through [formatdata/vsx](../../../internal/formatdata/vsx/store.go); unit
+`TestR_VSX_013_*` against the in-memory twin, integration `vsxremote` against PostgreSQL. Not built: the foreign UUIDs (VSX-4, H-4521)
+and every rendered answer (VSX-4, VSX-5)).
 
 - The remote writes rows from the upstream's documents (R-ARCH-012): per extension its ID, display name, namespace, the upstream's facts
   of R-VSX-025; per version and target platform its timestamp (the upstream's `timestamp`, never Quader's clock), the pre-release flag, the
@@ -439,8 +459,10 @@ Priority: **P2** · Covers: PKG-AI-018
 
 Status: **Partly built** (VSX-2: the reads of the two members within the untrusted readers' bounds, both members as written, their
 disagreements reported and each fact compared with the identity asked for, `Read`, `Info.Disagreements` and `Info.Against` of
-[vsix.go](../../../internal/formats/vsx/vsix/vsix.go) and [compare.go](../../../internal/formats/vsx/vsix/compare.go); not built: the fill
-that calls them, the digest, the refusal `502` `upstream_mismatch` and its event, VSX-3).
+[vsix.go](../../../internal/formats/vsx/vsix/vsix.go) and [compare.go](../../../internal/formats/vsx/vsix/compare.go); VSX-3: the fill that
+calls them, `InspectFill` of [fill.go](../../../internal/formats/vsx/fill.go), the digest held to the `.sha256` by the engine, the refusals
+`502` `upstream_package_mismatch` and `upstream_integrity_mismatch` with the engine's event (Q-VSX-44); integration `vsxremote`
+(`fill_test.go`)).
 
 At a remote's fill of a `.vsix`, before the item is stored (`PrepareFill`, `OnFill`):
 
@@ -449,12 +471,13 @@ At a remote's fill of a `.vsix`, before the item is stored (`PrepareFill`, `OnFi
   (at most 1 MiB, its XML reader) read with `ReadEntry`'s bound, under the reader's `Entries`, `Ratio` and `Deadline` of R-ARCH-028 [V];
   nothing is extracted. The bytes stream to storage while their SHA-256 is taken.
 - **The identity**: `publisher`, `name` and `version` of `package.json` and `Identity` (`Publisher`, `Id`, `Version`, `TargetPlatform`) of
-  `extension.vsixmanifest` equal the requested extension, version and platform; another answer is `502` `upstream_mismatch` and nothing is
-  stored.
+  `extension.vsixmanifest` equal the requested extension, version and platform; another answer is `502` `upstream_package_mismatch` and
+  nothing is stored.
 - **Both members as written**: each fact is kept as each member states it (the engine, the dependencies, the pack and the web flag
   besides the identity), and a fact they state differently is reported with both values, never resolved; the caller decides which member
   it takes a fact from (Open VSX takes the engine from `package.json` and the rest from the manifest [V-doc]).
-- **The digest**: the SHA-256 of the bytes equals the upstream's `.sha256` file of the version when the document lists one.
+- **The digest**: the SHA-256 of the bytes equals the upstream's `.sha256` file of the version when the document lists one; another is
+  `502` `upstream_integrity_mismatch`, the engine's code of a digest that does not hold (Q-VSX-44).
 - **The size**: open-vsx.org takes a `.vsix` of up to 256 MiB (`maxExtensionSize` of `api/version`, its ceiling 1 GiB) [V-live]; the
   remote stores what the storage's bounds take and reads no more than the two members of it into memory.
 - **The signature**: R-VSX-015.
@@ -469,16 +492,18 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-AI-018
 
 Status: **Partly built** (VSX-2: the `.sigzip`'s reader and the streaming Ed25519 check against a PEM key, `Read`, `ParseKey`,
-`Verifier`, `Invalid` and `KeyUnavailable` of [sigzip.go](../../../internal/formats/vsx/sigzip/sigzip.go); not built: the fetch of the
-`.sigzip` and the key at the fill with **Not signed** and **Key unavailable**, VSX-3; the scheme `openvsx-ed25519` in the store and on the
-version page, VSX-6).
+`Verifier`, `Invalid` and `KeyUnavailable` of [sigzip.go](../../../internal/formats/vsx/sigzip/sigzip.go); VSX-3: the fetch of the
+`.sigzip` and the key before the fill, the check over the spooled bytes and the result **Verified**, **Not signed** or **Key unavailable**
+in the version's row, `checkSignature` of [fill.go](../../../internal/formats/vsx/fill.go) (Q-VSX-43), the scheme `openvsx-ed25519`
+admitted by the store (Q-VSX-45); integration `vsxremote` (`fill_test.go`). Not built: the signature object's verdict and the version
+page, VSX-6, H-4519).
 
 - **What Open VSX signs** [V-doc]: the whole `.vsix` with Ed25519 (RFC 8032, not the pre-hashed variant); the signature is the 64 bytes of
   the member `.signature.sig` of the version's `.sigzip`, beside `.signature.manifest` and an empty `.signature.p7s`; the key is a PEM
   `SubjectPublicKeyInfo` at `api/-/public-key/<uuid>` [V-live], named by the version's `files.publicKey`.
 - **At the fill** the remote fetches the `.sigzip` (zip reader, members at most 64 KiB) and the key (a document of the metadata period) and
-  checks the signature over the bytes before the item is stored, as they stream to storage (Q-VSX-39); a signature that does not verify
-  refuses the fill (`502` `upstream_signature_invalid`), and so does a `.sigzip` that does not read, lacks `.signature.sig` or holds a
+  checks the signature over the bytes before the item is stored, in constant memory (Q-VSX-39, Q-VSX-43); a signature that does not
+  verify refuses the fill (`502` `vsx_upstream_signature_invalid`, Q-VSX-44), and so does a `.sigzip` that does not read, lacks `.signature.sig` or holds a
   signature of another length than 64 bytes (Q-VSX-40). A version whose document lists no signature is stored and shown **Not signed**; a
   key that is no Ed25519 key, or that cannot be read or fetched, stores the version as **Key unavailable** and retries the check with the
   next fill of a document (Q-VSX-14).
@@ -498,7 +523,8 @@ Acceptance criteria:
 ### R-VSX-016 · The upstream preset and the Visual Studio Marketplace
 Priority: **P2** · Covers: PKG-AI-018
 
-Status: **Not built** (package VSX-3 registers the preset; VSX-8 the hint).
+Status: **Built in part** (VSX-3: the preset `open-vsx` with its extra host, [presets.go](../../../internal/formats/vsx/presets.go); unit
+`checkPresets`, kit. Not built: the hint of a Marketplace host, VSX-8).
 
 - **One preset** (R-REPO-062, Q-VSX-8): `open-vsx`, **Open VSX**, `https://open-vsx.org/`, the default, with the extra host
   `openvsx.eclipsecontent.org` that receives no credential [V-live]; no terms mark (Q-VSX-8).
@@ -840,7 +866,8 @@ Acceptance criteria:
 ### R-VSX-022 · A minimum release age
 Priority: **P2** · Covers: PKG-AI-021
 
-Status: **Not built** (package VSX-7; the owner's decision of 2026-12-20, Q-VSX-19).
+Status: **Not built** (package VSX-7; the owner's decision of 2026-12-20, Q-VSX-19). VSX-3 declares the setting with its default and
+keeps it; nothing applies it yet (Q-VSX-49, H-4518).
 
 - The format setting `minimumReleaseAge` of a remote, in days, **7** in the field when a repository is created (Q-VSX-19), 0 to 365, in the
   details of the repository, not in its creation flow: a version whose upstream `timestamp` is younger is not listed, not filled and
@@ -982,11 +1009,12 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 Made in this change: the preset's row in R-REPO-062's table ([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's row
 ([signatures.md](../signatures.md)); `VSCode` in R-VULN-003's list of ecosystems ([vulnerability-scanning.md](../vulnerability-scanning.md));
 the page's rows in [spec/README.md](../README.md); with the local class, R-SIG-044's row of the receipt attestation
-([signatures.md](../signatures.md)). Made by the packages that build the format (the plan's checklist): R-ARCH-003's tree,
-R-ARCH-005's route row, R-API-079's row, R-AUTH-033's rows for code-server and the editors without a credential, and R-STOR-071's row (no
-editor checks a digest of a `.vsix` it downloads [I]) (VSX-3); R-MAL-016's row,
-R-SIG-003's scheme `openvsx-ed25519` (VSX-6); R-REPO-065's probe row, R-REPO-066's preset repository, R-CUR-023's row and R-OPS-049's row
-(VSX-8); R-VULN-038's list of formats without a runtime (VSX-6); R-AUTH-033's row for `ovsx publish` (VSX-11).
+([signatures.md](../signatures.md)). Made by VSX-3: R-ARCH-003's tree, R-ARCH-005's route row, R-API-079's row, R-AUTH-033's rows for
+code-server and the editors without a credential, R-STOR-071's row (no editor checks a digest of a `.vsix` it downloads [I]), and, ahead
+of the plan, the scheme `openvsx-ed25519` in R-SIG-001's list (Q-VSX-45), R-REPO-065's probe row, R-REPO-066's preset repository,
+R-REPO-079's row, R-OPS-049's row, the guide `vsx` of R-CUR-029 (Q-ARCH-1443). Made by the packages that follow (the plan's checklist):
+R-MAL-016's row and R-SIG-003's check of the scheme (VSX-6); R-CUR-023's row (VSX-8); R-VULN-038's list of formats without a runtime
+(VSX-6); R-AUTH-033's row for `ovsx publish` (VSX-11).
 
 ## Deferred
 
@@ -1621,6 +1649,133 @@ not a string as none [V-doc].
 
 **Choice:** (a). **Applied in the spec:** R-VSX-014. Built: `readPackage` of [vsix.go](../../../internal/formats/vsx/vsix/vsix.go).
 
+### Q-VSX-43 · The signature is checked over the spooled `.vsix`, in the fill's hook
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-3 — selected from the options below; it stands until
+the owner objects.
+
+Context: Q-VSX-39 chose a `Verifier` written beside the storage, so the bytes are read once. The format contract hands a format no writer
+in a fill's stream: `InspectFill` gets the spooled artifact, whose `Open` reads the spool again and never the object store
+([hooks.go](../../../internal/formats/hooks.go)), and `StreamsFill` lets the bytes reach the client while they arrive, with the hook run
+before the last of them go out ([remote.go](../../../internal/formats/remote.go)). The plan changes no contract (the plan's first
+paragraph).
+
+| Option | For | Against |
+|---|---|---|
+| (a) `InspectFill` streams the spool through `sigzip.Verify`, which feeds Q-VSX-39's `Verifier` (chosen) | Constant memory; no contract change; the check sees the bytes the item will hold, after the engine held them to the `.sha256` | The spool is read a second time, from local disk |
+| (b) A contract hook that tees a fill's bytes into a format's writer | One read | A change of the platform's contract for one format, which the plan rules out |
+| (c) The `.vsix` read into memory in the hook | The standard library | Up to 256 MiB per fill (Q-VSX-39 (b)) |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-015. Built: `checkSignature` of [fill.go](../../../internal/formats/vsx/fill.go); unit
+`TestR_VSX_015_TheSignatureOfAFetchedVsixIsCheckedBeforeItIsStored`, integration `vsxremote` (`fill_test.go`).
+
+### Q-VSX-44 · A refused fill answers the platform's codes, and one of the format's own for the signature
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-3 — selected from the options below; it stands until
+the owner objects.
+
+Context: R-VSX-014 and R-VSX-015 named the codes `upstream_mismatch` and `upstream_signature_invalid`, which no code of
+[codes.go](../../../internal/errs/codes.go) carries. The platform has `upstream_package_mismatch` for an artifact that names another
+package (NuGet, pub, RubyGems, Conda, Debian), `upstream_integrity_mismatch` for bytes that do not match the digests a format announced
+(the engine's, [artifact.go](../../../internal/proxy/artifact.go)), and a code per format for an upstream's signature that does not verify
+(`apk_`, `rpm_`, `deb_upstream_signature_invalid`).
+
+| Option | For | Against |
+|---|---|---|
+| (a) `upstream_package_mismatch` for the identity, the engine's `upstream_integrity_mismatch` for the `.sha256`, `vsx_upstream_signature_invalid` for the signature, classed with the integrity failures (chosen) | One code per meaning across the formats; the download screen's words and the failure's class come with them | The spec's two names change |
+| (b) New platform codes `upstream_mismatch` and `upstream_signature_invalid` | The spec's names | Two codes beside existing ones that mean the same; a signature code without the format's prefix that three formats do not use |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-014, R-VSX-015. Built: `upstreamMismatch` and `signatureInvalid` of
+[errors.go](../../../internal/formats/vsx/errors.go), `CodeVSXUpstreamSignatureInvalid` of [codes.go](../../../internal/errs/codes.go) and
+its row of [failure.go](../../../internal/proxy/failure.go).
+
+### Q-VSX-45 · The store admits the scheme `openvsx-ed25519` with the remote; its check comes with VSX-6
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-3 — selected from the options below; it stands until
+the owner objects.
+
+Context: the plan put the scheme in the store with VSX-6. `Register` and kit check 18 ask every format for its declaration and its
+`Detect` (R-SIG-002), and the store writes a detected candidate's scheme into `signature_objects`, whose `CHECK` refuses a scheme it does
+not list. Without the scheme, the first fill of a signed `.vsix` fails in the store.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `Detect` names the `.sigzip` with the scheme `openvsx-ed25519`; the format's migration admits it; the store's verdict stays **Scheme not supported** until VSX-6 checks it (chosen) | The store keeps the signature from the first fill; VSX-6 adds the check and nothing else | The store shows a verdict for a signature the fill already checked (H-4519) |
+| (b) `Detect` finds nothing until VSX-6 | No scheme before its check | The declaration names a signature that nothing detects; kit check 18 wants a candidate |
+| (c) The scheme `unknown` until VSX-6 | No migration of the list | A wrong row VSX-6 has to rewrite |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-015; [signatures.md](../signatures.md) R-SIG-001's list of schemes. Built: `Detect` of
+[signatures.go](../../../internal/formats/vsx/signatures.go), the `CHECK` of
+[00328_vsx.sql](../../../internal/meta/postgres/migrations/00328_vsx.sql).
+
+### Q-VSX-46 · The routes a remote answers before VSX-4 and VSX-5
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-3 — selected from the options below; it stands until
+the owner objects.
+
+Context: VSX-3 declares every route and answers them `404` until VSX-4, VSX-5 and VSX-7 (the plan). A route has one kind, and R-VSX-002's
+file route is "Download or Metadata". A remote's fill needs the `.sha256`, the `.sigzip` and the key stored before it, and `ovsx verify`
+reads them below the repository.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The file route split into the `.vsix` (Download) and its other files (Metadata); the `.vsix`, the `.sha256`, the `.sigzip` and the key answered as stored; every other route `404` "This repository does not answer this request yet." (chosen) | What the fill stores is served at once; the delivery rules, quotas and exposure see a download as one | Part of R-VSX-010 lands before VSX-5 |
+| (b) Every route `404` until its package | The plan's cut | A remote stores files it cannot serve; the integration area could not show a fill |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-002. Built: the routes of [routes.go](../../../internal/formats/vsx/routes.go),
+`handleFile`, `handleFileDocument` and `handlePublicKey` of [restapi.go](../../../internal/formats/vsx/restapi.go), `notServedYet` of
+[errors.go](../../../internal/formats/vsx/errors.go).
+
+### Q-VSX-47 · A path with a part Open VSX refuses routes and answers `400`
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-3 — selected from the options below; it stands until
+the owner objects.
+
+Context: R-VSX-003 refuses a name, a version or a platform outside Open VSX's rules `400` "before any upstream request". A route's match
+decides whether the path is the format's at all; a path that matches no route is `404` (R-VSX-002). Open VSX's paths below `api/-/` are
+its own (search, query, key, publish) and never an extension's.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The match takes a refused part and marks it; every handler refuses the marked path `400 vsx_invalid_name`, `vsx_invalid_version` or `vsx_invalid_platform` before it reads; a segment of `api/-/` is never a namespace (chosen) | The client reads which part is wrong; nothing reaches the upstream | The match parses each part twice |
+| (b) A refused part matches no route | One parse | `404` for a typo in a version, against R-VSX-003 |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-003. Built: `refusing` and `refusal` of [routes.go](../../../internal/formats/vsx/routes.go);
+unit `TestR_VSX_002_EveryPathOfTheTableIsOneRoute`, integration `vsxremote` (`routes_test.go`).
+
+### Q-VSX-48 · The redirect to the content host follows the platform's rule for every remote
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-3 — selected from the options below; it stands until
+the owner objects.
+
+Context: R-VSX-012 said a remote follows a redirect to an extra host only. The engine follows a redirect to any host for every format
+(R-REPO-039) and sends the credential only to the upstream's host and to the extra hosts that are marked to receive it; no format limits
+the hosts a redirect may name.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The platform's rule: any host, the credential only where R-REPO-039 sends it (chosen) | One rule for every remote; the content host gets no credential; a private Open VSX behind another CDN works without a setting | A taken-over upstream can send the remote to any host (H-4520); the `.sha256` and the signature still hold the bytes |
+| (b) A format hook that refuses a redirect to a host that is not an extra host | What R-VSX-012 said | A change of the platform's contract for one format, which the plan rules out; an upstream that moves its content host breaks every remote |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-012. Built: no code of the format; integration `vsxremote` (`remote_test.go`): the redirect
+followed without the credential.
+
+### Q-VSX-49 · The minimum release age is a field before it applies
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-3 — selected from the options below; it stands until
+the owner objects.
+
+Context: the plan puts the setting `minimumReleaseAge` in VSX-3's schema and its effect in VSX-7. A remote created between the two keeps
+the value 7 and serves every version.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The field with its default, in the details; its description says it is kept and not applied yet (chosen) | A remote created now holds the owner's value when VSX-7 lands; the screen says what it does today | A field without an effect for a while (H-4518) |
+| (b) No field before VSX-7 | No field without an effect | A remote created before VSX-7 has no value, and the default would have to be written into it later |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-022. Built: [settings.schema.json](../../../internal/formats/vsx/settings.schema.json);
+unit `TestR_VSX_022_TheMinimumReleaseAgeIsAValueInTheField`.
+
 ## What this does not cover
 
 ### H-4430 · VS Code itself is not served
@@ -1735,3 +1890,26 @@ Component: signatures (R-VSX-015). Subject: the key of `api/-/public-key/<id>`, 
 `.sigzip`. **Dormant** until VSX-3 checks a fill, then **live** for every remote: the check proves that the `.vsix` is the one the
 upstream's API host signed, though another host serves it; an upstream whose API host is taken over signs and serves what it likes, and
 no key is pinned in the repository's settings.
+
+### H-4518 · The minimum release age is kept, not applied
+
+Component: R-VSX-022 (Q-VSX-49). Subject: every remote until package VSX-7. **Live**: the field shows 7 days, and a version published an
+hour ago is listed, fetched and served.
+
+### H-4519 · The store shows no verdict for a signature the fill checked
+
+Component: the store's check of the scheme `openvsx-ed25519` (R-VSX-015, Q-VSX-45). Subject: every `.sigzip` a remote stores until
+package VSX-6. **Live**: the fill refuses a `.vsix` its signature does not verify and records **Verified** in the version's row, while
+the signature object's verdict is **Scheme not supported**; the version page shows the signature with VSX-6.
+
+### H-4520 · A remote follows a redirect to any host
+
+Component: the remote's reads (R-VSX-012, Q-VSX-48, R-REPO-039). Subject: an upstream that answers `302` to a host that is not its own
+and not an extra host. **Live** for every remote: the remote fetches from that host without the credential; where the version lists a `.sha256` and a
+signature, the bytes are held to what the upstream's API host served, so a host that serves other bytes is refused; an upstream that
+serves both is H-4511.
+
+### H-4521 · The foreign UUIDs are not stored
+
+Component: R-VSX-013, R-VSX-009. Subject: the gallery UUIDs of an extension that an editor installed from another gallery. **Dormant**
+until package VSX-4 answers the gallery, which resolves them and adds their table.

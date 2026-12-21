@@ -264,6 +264,7 @@ const (
 	SignatureSchemePEP740         = "pep740"
 	SignatureSchemeAPKRSA         = "apk-rsa"
 	SignatureSchemeGemX509        = "gem-x509"
+	SignatureSchemeOpenVSXEd25519 = "openvsx-ed25519"
 	SignatureSchemeUnknown        = "unknown"
 )
 
@@ -325,7 +326,7 @@ func SignatureSchemeValid(scheme string) bool {
 	switch scheme {
 	case SignatureSchemeSigstoreBundle, SignatureSchemeCosignLegacy, SignatureSchemeNotationJWS, SignatureSchemeNotationCOSE,
 		SignatureSchemeNuGetCMS, SignatureSchemeOpenPGP, SignatureSchemeNPMRegistry, SignatureSchemePublicKey, SignatureSchemePEP740,
-		SignatureSchemeAPKRSA, SignatureSchemeGemX509, SignatureSchemeUnknown:
+		SignatureSchemeAPKRSA, SignatureSchemeGemX509, SignatureSchemeOpenVSXEd25519, SignatureSchemeUnknown:
 		return true
 	}
 	return false

@@ -87,6 +87,9 @@ const CAPS: Readonly<Record<FormatName, ConditionCaps>> = {
   // R has no pre-release (formats/cran.md R-CRAN-003); the release line comes with the format's version lines (formats/cran.md R-CRAN-025,
   // package CRAN-10).
   cran: { versioned: true, lines: false, prereleases: false },
+  // A version with a SemVer pre-release part is a pre-release; Open VSX's pre-release flag is another fact (formats/vsx.md R-VSX-003).
+  // The format reads no release line.
+  vsx: { versioned: true, lines: false, prereleases: true },
 };
 
 export function capsOf(format: string): ConditionCaps {

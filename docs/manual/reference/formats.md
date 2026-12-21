@@ -32,6 +32,7 @@ The classes are explained in [Repositories](../use/repositories.md). **Upload** 
 | RPM (YUM/DNF) | local, remote, virtual | yes | yes |
 | RubyGems | local, remote, virtual | yes | – |
 | Terraform | local, remote, virtual | – | – |
+| VS Code extensions | remote | – | yes |
 
 ## Remote repositories
 
@@ -60,6 +61,7 @@ What a remote repository can do with its upstream: offer packages it has not sto
 | RPM (YUM/DNF) | Rocky Linux, AlmaLinux, CentOS Stream, Fedora, EPEL, openSUSE | yes | yes | – | yes |
 | RubyGems | rubygems.org | yes | yes | yes | – |
 | Terraform | Terraform Registry, OpenTofu Registry | yes | – | – | yes |
+| VS Code extensions | Open VSX | yes | – | – | – |
 
 ## Packages and versions
 
@@ -89,6 +91,7 @@ The actions of a package's page ([Packages](../use/packages.md)), and whether a 
 | RPM (YUM/DNF) | – | – | – | – | yes |
 | RubyGems | yes | – | yes | yes | yes |
 | Terraform | yes | – | – | – | yes |
+| VS Code extensions | – | – | – | – | – |
 
 ## Security and access
 
@@ -118,5 +121,6 @@ The actions of a package's page ([Packages](../use/packages.md)), and whether a 
 | RPM (YUM/DNF) | by name and version, in repositories of some upstreams | yes | yes | yes | – |
 | RubyGems | by name and version | yes | – | yes | – |
 | Terraform | – | yes | – | – | yes |
+| VS Code extensions | – | yes | – | – | – |
 
 This page is generated from the code of the formats by `go generate ./internal/manual`; change the source, not the page.

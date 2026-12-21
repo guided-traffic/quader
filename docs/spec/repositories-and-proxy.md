@@ -2148,12 +2148,12 @@ Priority: **MVP** · Covers: quader-only
   repositories the product declares (`wellknown.Declared`, package `internal/wellknown`), and every one of them:
   - one **preset repository** per upstream preset of every registered format (R-REPO-062): the preset's `id` is its key, the preset's
     format its format, the class `remote`, the preset's `url` and `extraHosts`, and the format settings the preset carries
-    (Q-REPO-379); today forty-five: `docker-hub`, `quay`, `ghcr`, `gitlab` (OCI), `npmjs` (npm), `nuget-org`, `powershell-gallery`, `chocolatey` (NuGet), `debian`,
+    (Q-REPO-379); today forty-six: `docker-hub`, `quay`, `ghcr`, `gitlab` (OCI), `npmjs` (npm), `nuget-org`, `powershell-gallery`, `chocolatey` (NuGet), `debian`,
     `debian-security`, `ubuntu`, `ubuntu-security`, `ubuntu-ports` (Debian), `github` (generic), `galaxy` (Ansible Galaxy), `terraform-registry`,
     `opentofu-registry` (Terraform), `huggingface` (Hugging Face), `ollama`, `huggingface-gguf` (Ollama), `pypi` (PyPI),
     `prometheus-community` (Helm), `golang` (Go), `maven-central`, `google`, `gradle-plugins` (Maven),
     `alpine`, `openwrt` (apk), `crates-io` (Cargo), `packagist`, `drupal` (Composer), `conda-forge`, `bioconda`, `anaconda-main`, `anaconda-r`, `anaconda-msys2` (Conda), `rocky`,
-    `almalinux`, `centos-stream`, `fedora`, `epel`, `opensuse` (RPM), `rubygems` (RubyGems), `pub-dev` (pub), `conancenter` (Conan). A new format's presets appear with the release that brings the format (R-REPO-067);
+    `almalinux`, `centos-stream`, `fedora`, `epel`, `opensuse` (RPM), `rubygems` (RubyGems), `pub-dev` (pub), `conancenter` (Conan), `open-vsx` (VS Code extensions). A new format's presets appear with the release that brings the format (R-REPO-067);
   - the **system repositories** the product declares for its own work, today three: `scanner-trivy` (R-REPO-070), a remote of the
     format `oci`, `scanner-grype` (R-REPO-070), a local repository of the format `generic`, and `clamav` (R-REPO-075), a local repository of the format `clamav`, which an administrator may also offer to the
     company's ClamAV installations. A system repository's class is the
@@ -5348,6 +5348,7 @@ Information gelangt."
 | RubyGems | a gem's info file, every version it lists (a line Quader cannot read lists none) | a gem's info file: the gem ([formats/rubygems.md](formats/rubygems.md) R-GEMS-016) |
 | pub | a package's listing, every version it names (an object Quader cannot read names none) | the listing: the package ([formats/pub.md](formats/pub.md) R-PUB-015) |
 | Conan | a reference's `latest` and `revisions` name its version; the recipe search, which lists versions, is a query and no stored document | a reference's `latest` or `revisions`: that version ([formats/conan.md](formats/conan.md) R-CONAN-017) |
+| VS Code extensions | a page of an extension's versions, the versions it names (a page speaks only for what it names) | an extension's document: the extension ([formats/vsx.md](formats/vsx.md) R-VSX-012) |
 
 A 404 or 410 of a document the cache held, which the upstream answered for before, is asked of the format's `StoredDeletion` where it
 has one ([Q-REPO-661](#q-repo-661--a-stored-documents-404-is-asked-of-the-format-apart)): Cargo's names a crate in every spelling there,
@@ -5479,6 +5480,7 @@ the same. Every format with the classes remote and virtual answers its probes th
 | RPM | `HEAD` of a package file | the package file ([formats/rpm.md](formats/rpm.md) R-RPM-015) | dnf, yum and zypper read the metadata of whole roots and fetch the files themselves; a `HEAD` of `repomd.xml` is none |
 | pub | `HEAD` of an archive | the archive ([formats/pub.md](formats/pub.md) R-PUB-017) | `dart pub get` reads a package's listing, which names every version, and fetches the archive itself: a listing is no probe |
 | Conan | `HEAD` of a recipe revision's `conanfile.py` | every recipe file the revision's `files` answer names, the manifest first and `conan_sources.tgz` among them ([formats/conan.md](formats/conan.md) R-CONAN-020, Q-CONAN-52, Q-CONAN-61) | `conan install` reads `latest` of every reference of its graph and fetches the files itself: a JSON answer is no probe |
+| VS Code extensions | `HEAD` of a `.vsix` | that platform's `.vsix` ([formats/vsx.md](formats/vsx.md) R-VSX-012) | the editors read the gallery's query, which names every version, and fetch the `.vsix` themselves: a document and a page of versions are no probe |
 | RubyGems | `HEAD` of a `.gem` (*file*) | the `.gem` ([formats/rubygems.md](formats/rubygems.md) R-GEMS-018) | `gem` and Bundler read `info/<name>`, which names every version, and fetch the `.gem` themselves: a document and a `.rz` are no probe |
 
 **The decision**, taken on the probe's request when it was answered, in this order; the first that refuses starts nothing and the

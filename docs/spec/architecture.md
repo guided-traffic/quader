@@ -824,7 +824,8 @@ quader/
 │   │   ├── pypi/                # the Python package index: upload, files, core metadata (formats/pypi.md); names/ pep440/ dist/ the packaging standards' rules, rows/ the data port's row types (leaf layer)
 │   │   ├── rpm/                 # RPM (YUM/DNF) repositories: the routes, the upload by PUT, the key files (formats/rpm.md); rpmfile/ rpmver/ repodata/ rpmtest/ rpm's file format, order and metadata, rows/ the data port's row types (leaf layer)
 │   │   ├── rubygems/            # RubyGems gem sources: the compact and the classic index rendered from rows, push, yank, deploy by path (formats/rubygems.md); names/ gemver/ gemfile/ marshal/ index/ RubyGems' rules, the .gem, the Marshal writer and the index lines, rows/ the data port's row types (leaf layer), gemtest/ gems for the tests
-│   │   └── terraform/           # the Terraform module and provider registry (formats/terraform.md); version/ the version grammar and order, moduledoc/ the README at a module's root (leaf layer)
+│   │   ├── terraform/           # the Terraform module and provider registry (formats/terraform.md); version/ the version grammar and order, moduledoc/ the README at a module's root (leaf layer)
+│   │   └── vsx/                 # VS Code extensions for the editors that read an Open VSX registry: a remote's documents, pages of versions and fills with the identity and the signature checked, every route declared (formats/vsx.md); names/ version/ platform/ query/ vsix/ sigzip/ Open VSX's rules and readers, rows/ the data port's row types (leaf layer), vsxtest/ extensions, keys and an upstream for the tests
 │   ├── proxy/                   # remote fetch engine
 │   │   ├── upstream/            # per-remote HTTP clients, credentials, hop policy
 │   │   └── invalidation/        # invalidation set, fold task
@@ -866,7 +867,8 @@ quader/
 │   │   ├── pub/                 # pub_packages, a row per package name with its spelling and discontinuation, and pub_versions, a row per version with its pubspec, SHA-256, README, CHANGELOG and license, retraction and tombstone (formats/pub.md R-PUB-007, R-PUB-010)
 │   │   ├── pypi/                # pypi_files, a row per distribution file and the tombstone of a deleted name (formats/pypi.md R-PYPI-010)
 │   │   ├── rubygems/            # rubygems_gems, a row per gem name with its spelling and info MD5, and rubygems_files, a row per .gem with its info line, kept specification, yank and tombstone (formats/rubygems.md R-GEMS-005, R-GEMS-010)
-│   │   └── terraform/           # tf_versions, tf_module_views, tf_files, tf_tombstones, tf_signing_keys and the job terraform-reindex (formats/terraform.md R-TF-008, R-TF-011)
+│   │   ├── terraform/           # tf_versions, tf_module_views, tf_files, tf_tombstones, tf_signing_keys and the job terraform-reindex (formats/terraform.md R-TF-008, R-TF-011)
+│   │   └── vsx/                 # vsx_extensions, a row per extension, vsx_versions, a row per version and target platform with its signature's check, and vsx_files, a row per stored file (formats/vsx.md R-VSX-013)
 │   ├── blob/                    # BlobStore interface, spool, digests
 │   │   ├── object/              # the object-store port (Store, its values and error kinds)
 │   │   ├── s3/                  # the S3 client; s3target/ the backup target and the restore's blob sink over it
@@ -3461,6 +3463,7 @@ const (
 	SignatureSchemePEP740         = "pep740"
 	SignatureSchemeAPKRSA         = "apk-rsa"
 	SignatureSchemeGemX509        = "gem-x509"
+	SignatureSchemeOpenVSXEd25519 = "openvsx-ed25519"
 	SignatureSchemeUnknown        = "unknown"
 )
 
@@ -17822,6 +17825,26 @@ search, a query the proxy keeps a minute, and the one stored sign that a version
 
 **Choice:** (a). **Applied in the spec:** [remote-curation.md](remote-curation.md) R-CUR-029;
 [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-079; [ADR-814](../decisions.md#adr-814--the-name-guides-gain-conan-and-the-kit-a-format-without-a-version-list).
+
+### Q-ARCH-1443 · The contract gains the guide `vsx`
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-3 — selected from the options below; it stands until
+the owner objects. Built: `NameGuideVSX` of [catalogue.go](../../internal/mirror/discover/catalogue.go), the regenerated
+[contract.txt](../../internal/formats/testdata/contract.txt); kit `TestR_VSX_001_Conformance` (check 22).
+
+Context: a remote whose catalogue answers no search names a guide of the closed list `discover.NameGuides` (R-CUR-029, kit check 22), as
+for Conan ([Q-ARCH-1402](#q-arch-1402--the-contract-gains-the-guide-conan-and-the-kit-a-format-whose-version-list-is-no-document)). A VSX
+remote searches nothing before package VSX-8 ([formats/vsx.md](formats/vsx.md) R-VSX-018); an extension's ID stands at the end of its
+page's address on open-vsx.org, `extension/<namespace>/<name>`, with a slash where the ID has a dot.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The guide `vsx`: the ID's two parts from the page's address, joined with a dot (chosen) | The reader is sent to the site that shows the ID, with the one step that differs from the address | One more code in the closed list and the API's enum |
+| (b) Another format's guide (`npm`) | No new code | It sends the reader to the wrong site and names no dot |
+| (c) No guide until VSX-8 | No code | Kit check 22 refuses a catalogue without a search that names no guide |
+
+**Choice:** (a). **Applied in the spec:** [remote-curation.md](remote-curation.md) R-CUR-029;
+[ADR-858](../decisions.md#adr-858--the-name-guides-gain-vsx).
 
 ### Q-ARCH-1401 · A pass that digests every entry holds the ratio over the whole stream
 

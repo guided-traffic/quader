@@ -1,8 +1,9 @@
 # The VS Code extension format
 
-Status: the rule leaves are built (package VSX-1 of [vsx-plan.md](../projektplan/plans/vsx-plan.md)): extension IDs, versions, target
-platforms, the gallery query's parser and the gallery's identifiers. The format itself, its classes and its screens come with VSX-3 and
-later. The requirements are in [spec/formats/vsx.md](../spec/formats/vsx.md).
+Status: the rule leaves (package VSX-1 of [vsx-plan.md](../projektplan/plans/vsx-plan.md)), the readers of a `.vsix` and its signature
+(VSX-2) and the format with the class remote (VSX-3) are built: every route declared, a remote's documents, pages of versions and fills
+with their checks. The gallery (VSX-4), Open VSX's documents (VSX-5), the rules (VSX-7), the screens and the setup (VSX-9) and the classes
+local and virtual (VSX-11, VSX-12) come later. The requirements are in [spec/formats/vsx.md](../spec/formats/vsx.md).
 
 Three facts to have in your head first:
 
@@ -11,6 +12,8 @@ Three facts to have in your head first:
 - **Every comparison uses the folded ID** (Q-VSX-21); the ID keeps the spelling it came with.
 - **The gallery's identifiers are derived, never stored** (Q-VSX-11, Q-VSX-35): one ID has one UUID in every repository of every
   installation.
+- **A remote stores Open VSX's paths with the ID folded** and asks the upstream at the address its page named: one extension is one set of
+  paths whatever spelling a client asks with, and the upstream sees the spelling it wrote.
 
 ## The leaves
 
@@ -38,6 +41,45 @@ Which member a fact comes from is the caller's choice: Open VSX takes the engine
 flag, dependencies and pack from the manifest. The fixtures are real `vsce package` output (vsce 4.1.1) and one real open-vsx.org `.sigzip`
 with its key; their versions, URLs and hashes are in each package's `testdata/README.md`.
 
+## The class remote
+
+```mermaid
+flowchart LR
+  c["GET …/api/redhat/vscode-yaml/1.18.0/file/….vsix"] --> m["match + refusal<br/>400 vsx_invalid_*"]
+  m --> p["prepareVSIX: the version listed?<br/>.sha256, .sigzip, key stored"]
+  p --> e["engine: one fetch,<br/>302 to the content host followed"]
+  e --> d["held to the .sha256<br/>502 upstream_integrity_mismatch"]
+  d --> i["InspectFill: identity<br/>502 upstream_package_mismatch"]
+  i --> s["signature over the spool<br/>502 vsx_upstream_signature_invalid"]
+  s --> o["OnCommit: rows,<br/>Verified · Not signed · Key unavailable"]
+```
+
+| File | Responsibility |
+|---|---|
+| [format.go](../../internal/formats/vsx/format.go) | `New`, the descriptor's facts, the stored and download paths |
+| [remote.go](../../internal/formats/vsx/remote.go) | `remoteFacts` (preset, probe path, periods, the `.sha256` always held, probes, catalogue, download unit); the adapter: the upstream's request per stored path, the bounds and types of the answers, `PrepareFill`, `OnFill`, `ListedVersions`, `DeletedVersions`, `DropDocumentRows` (R-VSX-012) |
+| [documents.go](../../internal/formats/vsx/documents.go) | The upstream's extension document and pages of versions as read: members typed, the files' addresses for the URL map (R-VSX-012) |
+| [paths.go](../../internal/formats/vsx/paths.go) | The stored layout: Open VSX's paths with the ID folded, a page as `api/v2/-/query/<ns>/<ext>/<offset>`, a key below `api/-/public-key/` |
+| [routes.go](../../internal/formats/vsx/routes.go) | Every route of R-VSX-002 with its kind and examples; the match through the format's own parser; `refusing` answers a refused name, version or platform `400` before the handler (Q-VSX-47) |
+| [restapi.go](../../internal/formats/vsx/restapi.go) | The `.vsix` (`handleFile`, a `HEAD` a probe), its `.sha256` and `.sigzip` (`handleFileDocument`) and a key, as stored (Q-VSX-46); the documents, search and queries `404` until VSX-5 |
+| [gallery.go](../../internal/formats/vsx/gallery.go), [assets.go](../../internal/formats/vsx/assets.go), [control.go](../../internal/formats/vsx/control.go) | The handlers of VSX-4 and VSX-7, `404` "This repository does not answer this request yet." until then |
+| [fill.go](../../internal/formats/vsx/fill.go) | `prepareVSIX` (the version listed, its `.sha256` as the digest the engine holds the bytes to, the `.sigzip` and the key stored first); `InspectFill`: `vsix.Read` and `Against`, then `checkSignature` over the spool (Q-VSX-43); `Inspect` of a stored `.vsix` |
+| [hooks.go](../../internal/formats/vsx/hooks.go) | `OnCommit`: the version's row per platform with the file and its signature's result (R-VSX-013) |
+| [signatures.go](../../internal/formats/vsx/signatures.go) | The declaration (`openvsx-ed25519`, role `registry`, `Attests` every `.vsix`), `Detect` of the `.sigzip` beside its `.vsix`, `AttestationSubjects` (Q-VSX-45) |
+| [catalogue.go](../../internal/formats/vsx/catalogue.go) | The lookup by exact ID over the pages, the guide `vsx` (Q-ARCH-1443); no search before VSX-8 |
+| [errors.go](../../internal/formats/vsx/errors.go) | `WriteError`: `{"error", "code"}` as Open VSX's `ResultJson`; the challenge; the refusals of a fill (Q-VSX-44) |
+| [filter.go](../../internal/formats/vsx/filter.go) | `delivered`: the one filter every offered version passes, a pass-through until VSX-7 |
+| [settings.go](../../internal/formats/vsx/settings.go), [settings.schema.json](../../internal/formats/vsx/settings.schema.json) | `minimumReleaseAge`, 7 days, kept and not applied (Q-VSX-49) |
+| [bastion.go](../../internal/formats/vsx/bastion.go), [presets.go](../../internal/formats/vsx/presets.go) | The Bastion's facts (`npm`'s error shape, the query a read with a body); the preset `open-vsx` with its content host |
+| [store.go](../../internal/formats/vsx/store.go), [rows/rows.go](../../internal/formats/vsx/rows/rows.go) | The data port and its row types (leaf layer) |
+| [formatdata/vsx/store.go](../../internal/formatdata/vsx/store.go) | The statements of [queries/vsx.sql](../../internal/meta/postgres/queries/vsx.sql) over the tables of [00328_vsx.sql](../../internal/meta/postgres/migrations/00328_vsx.sql) ([database.md](database.md#the-vs-code-extension-tables-00328)) |
+| [wire_vsx_remote.go](../../internal/app/wire_vsx_remote.go), [fixup/vsx.go](../../internal/backup/fixup/vsx.go) | The blob reader the data port reads a stored `.sigzip` and key with; the purge of a remote's cache after a restore |
+| [vsxtest/vsxtest.go](../../internal/formats/vsx/vsxtest/vsxtest.go), [test/vsxstub](../../test/vsxstub/stub.go) | A `.vsix` of a few hundred bytes with its `.sha256`, `.sigzip` and key; the counting upstream on `test/stubkit` that answers as open-vsx.org, its files behind a `302` to a content host |
+
+A version the upstream drops stays served from what is stored: a page names only the versions it lists (`Partial`), and the 404 of the
+extension's document names the extension as gone. The release age, the delivery rules' effect on the rendered answers and the foreign
+UUIDs are VSX-7's and VSX-4's.
+
 ## The gallery query's bounds
 
 ```mermaid
@@ -60,4 +102,7 @@ taken whole (Q-VSX-36). Each refusal's detail names the bound or the member.
 | Unit | `TestR_VSX_009_*` in `names`: RFC 9562's example of version 5, the namespace's derivation, the UUIDs of two spellings | vectors computed with Python's `uuid.uuid5` |
 | Unit | `TestR_VSX_007_*` in `query`: the bodies code-server 4.151.0 and VSCodium 1.143.17232 sent for an install and a pinned install, a search and an update check as VS Code's source builds them, each refusal, each bound at its value and one past it | [testdata](../../internal/formats/vsx/query/testdata) of 235 bytes each; bounds of declared counts |
 
-The format has no integration area and no e2e leg yet (R-VSX-026, VSX-3 and VSX-10).
+| Unit and kit | `TestR_VSX_001_Conformance` (the kit's checks for the class remote), `TestR_VSX_002_*`, `TestR_VSX_011_*`, `TestR_VSX_012_*`, `TestR_VSX_013_*`, `TestR_VSX_014_*`, `TestR_VSX_015_*`, `TestR_VSX_022_*`, `TestR_REPO_065_WhatAProbeOfVSXIs` in `internal/formats/vsx`, against the in-memory twin of the data port | `.vsix` files of a few hundred bytes and keys from `vsxtest`; one real extension document and page of open-vsx.org in [testdata](../../internal/formats/vsx/testdata) |
+| Integration | `test/integration/vsxremote`: the routes and refusals, Bearer and anonymous reads, a fetch through the redirect with the upstream's counts, the side files, absence, a dropped version, `429`, each refused fill | the counting stub `test/vsxstub`, no request to open-vsx.org |
+
+The format has no e2e leg yet (R-VSX-026, VSX-10).

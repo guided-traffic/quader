@@ -57,6 +57,7 @@ sections:
       - { id: pub, kind: format }
       - { id: conan, kind: format }
       - { id: cran, kind: format }
+      - { id: vsx, kind: format }
       - { id: files, kind: format }
       - { id: files-remote-and-virtual, kind: task }
 

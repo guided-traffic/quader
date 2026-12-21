@@ -17,7 +17,7 @@ Every remote repository has a delivery mode, set in the section **Delivery** of 
 | **Everything except what is blocked** (default) | every package and version of the upstream that no rule blocks |
 | **Only what is allowed** | only what a rule allows; readers ask for the rest on the tab **Upstream** |
 
-A rule allows or blocks a name pattern, a package with every version (future ones included), or one exact version. The narrowest
+A rule allows or blocks a name pattern, a package with every version, or one exact version. The narrowest
 rule decides; at equal width a block wins:
 
 ```mermaid
@@ -38,7 +38,7 @@ flowchart TD
 | npm | `@acme/*`, a scope |
 | NuGet | `Contoso.*`, an ID prefix |
 | OCI, Ollama | `library/*`, a namespace |
-| Ansible Galaxy | `community.*`, a namespace |
+| Ansible Galaxy, VS Code extensions | `community.*`, a namespace |
 | Terraform | `registry.terraform.io/hashicorp/*`, a namespace |
 | Hugging Face | `Qwen/*`, an organisation |
 | Go | `golang.org/x/*`, a module path |
@@ -48,7 +48,7 @@ flowchart TD
 | PyPI, Helm, Cargo, RubyGems, pub | `django-*`, `serde_*`, a name prefix |
 | Generic | `nightly/**`, a folder |
 
-The rules apply before a fetch from the upstream, when a stored file is served, and in the version lists, so a range resolves to the
+The rules apply before a fetch, when a stored file is served, and in the version lists, so a range resolves to the
 newest delivered version. A rule binds administrators too. Through a virtual repository a
 refused package counts as not found in that member.
 
@@ -84,7 +84,7 @@ Where only allowed packages are delivered, other readers see those and a count; 
 
 ### When the registry has no search
 
-Terraform, Go, Maven, PyPI, Ollama, ghcr.io and GitLab answer no search, so the field is **Look up**:
+Terraform, Go, Maven, PyPI, Ollama, VS Code extensions, ghcr.io and GitLab answer no search, so the field is **Look up**:
 
 ![A Terraform remote's tab Upstream: the links to the registry's searches and the guide under the field, open](../shots/remote-upstream-name-guide.light.png)
 

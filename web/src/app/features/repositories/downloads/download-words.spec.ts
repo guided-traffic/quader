@@ -77,6 +77,8 @@ describe('The sentence of a download failure', () => {
     expect(says({ class: 'integrity', code: 'apk_identity_mismatch' })).toContain("the upstream's signed index lists");
     // An RPM repomd.xml no upstream key verifies is the whole root's metadata, not one file (R-RPM-017).
     expect(says({ class: 'integrity', code: 'rpm_upstream_signature_invalid' })).toContain("verifies the upstream's repomd.xml");
+    // A .vsix its listed Open VSX signature does not verify is no digest the upstream announced (R-VSX-015).
+    expect(says({ class: 'integrity', code: 'vsx_upstream_signature_invalid' })).toContain("registry's key");
     for (const c of DOWNLOAD_FAILURE_CLASSES) {
       const s = says({ class: c, code: 'a_code_of_tomorrow' });
       expect(s.length, c).toBeGreaterThan(20);
@@ -101,7 +103,7 @@ describe('The sentence of a download failure', () => {
     const unit = /<unit id="(downloads\.why\.[^"]+)">[\s\S]*?<target>([\s\S]*?)<\/target>/g;
     const ph = (s: string): string => s.replace(/<ph id="\d+" equiv="([^"]+)"[^>]*\/>/g, '{$$$1}');
     const translations = Object.fromEntries([...german.matchAll(unit)].map((m) => [m[1]!, xml(ph(m[2]!))]));
-    expect(Object.keys(translations)).toHaveLength(61);
+    expect(Object.keys(translations)).toHaveLength(62);
     loadTranslations(translations);
     try {
       expect(

@@ -60,6 +60,8 @@ const CLIENTS: Readonly<Record<FormatName, string | null>> = {
   conan: 'Conan',
   // R's version conditions decide a package's dependents (formats/cran.md R-CRAN-003).
   cran: 'R',
+  // An extension's dependencies and pack name IDs without a range (formats/vsx.md R-VSX-003): no range is left unread.
+  vsx: null,
 };
 
 /**

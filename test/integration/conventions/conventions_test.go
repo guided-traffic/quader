@@ -87,6 +87,9 @@ var (
 		"conan_revisions",
 		// The tags an Ollama remote's lookups listed of each model (formats/ollama.md Q-OLL-76, migration 00326).
 		"ollama_listed_tags",
+		// The extensions a VS Code extension remote stored, their versions cascading from them, and the check of each stored file
+		// (formats/vsx.md R-VSX-013, migration 00328).
+		"vsx_extensions", "vsx_files",
 	}
 	kept = []string{
 		// The architecture directories of a local or virtual apk repository, which no remote has (formats/alpine.md R-APK-009).

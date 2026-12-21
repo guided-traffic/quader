@@ -31,6 +31,7 @@ The source of a column is the format's `Descriptor`, its `Facts`, the optional i
 | `rpm` | RPM (YUM/DNF) | local, remote, virtual | `/api/rpm/{project}/{key}/` | `rpm.` | DNF (dnf, yum) 4.7, 4.14, 4.20, 5.4; zypper 1.14 | yes | `enforce` | – | – |
 | `rubygems` | RubyGems | local, remote, virtual | `/api/rubygems/{project}/{key}/` | `gem.` | Bundler; RubyGems (gem) | – | `enforce` | – | – |
 | `terraform` | Terraform | local, remote, virtual | `/api/terraform/{project}/{key}/` | `terraform.` | Terraform; OpenTofu | – | `enforce` | namespace | – |
+| `vsx` | VS Code extensions | remote | `/api/vsx/{project}/{key}/` | `vsx.` | – | yes | – | – | – |
 
 Settings: `SettingsSchema`, the member of the repository document named after the format.
 
@@ -61,6 +62,7 @@ Settings: `SettingsSchema`, the member of the repository document named after th
 | `rpm` | Rocky Linux, AlmaLinux, CentOS Stream, Fedora, EPEL, openSUSE | `repodata/repomd.xml` | – | yes | yes | yes | yes | root | – |
 | `rubygems` | rubygems.org | `versions` | – | yes | – | yes | yes | – | – |
 | `terraform` | Terraform Registry, OpenTofu Registry | `.well-known/terraform.json` | – | – | – | yes | – | – | – |
+| `vsx` | Open VSX | `api/version` | – | – | – | yes | – | – | – |
 
 Probe: what the connection test asks below the upstream's address; a dash asks the address itself, and a preset may name another. Hint: `formats.ProbeHinter` reads the answer. Stage Signature: `formats.ProbeVerifier` judges it.
 
@@ -74,6 +76,7 @@ Probe: what the connection test asks below the upstream's address; a dash asks t
 | `ollama` | registry.ollama.ai and Hugging Face's Ollama view answer no search; enter a model's name, such as library/llama3.2 |
 | `pypi` | pypi.org offers no search API; its XML-RPC search is disabled |
 | `terraform` | The registry protocols have no search; enter an address, such as registry.terraform.io/hashicorp/null. |
+| `vsx` | the search through Open VSX's api/-/search comes with the catalogue of package VSX-8 (formats/vsx.md R-VSX-018) |
 
 </details>
 
@@ -104,6 +107,7 @@ Probe: what the connection test asks below the upstream's address; a dash asks t
 | `rpm` | – | – | – | yes | – | by policy | – |
 | `rubygems` | yes | yes | – | – | – | always verified | read before it is stored; streams to the first client |
 | `terraform` | – | yes | yes | yes | yes | always verified | read before it is stored; held back until then |
+| `vsx` | – | yes | – | – | – | always verified | read before it is stored; streams to the first client |
 
 Names for a mirror: `discover.Lister`; which of the methods feed, listing and names an upstream has is decided per upstream ([mirror.md](mirror.md)). Versions: `formats.VersionLister` (removed upstream). Renewed: `formats.ViewRefresher`. Pass-through: `cache.storeArtifacts: false`. A large staged fill: `formats.StagedFillInspector`.
 
@@ -134,6 +138,7 @@ Names for a mirror: `discover.Lister`; which of the methods feed, listing and na
 | `rpm` | the rows of the remote's indexes |
 | `rubygems` | the status of the package document |
 | `terraform` | the status of the package document |
+| `vsx` | the status of the package document |
 
 ## Packages and versions
 
@@ -162,6 +167,7 @@ Names for a mirror: `discover.Lister`; which of the methods feed, listing and na
 | `rpm` | – | – | – | – | yes | – | – | – |
 | `rubygems` | yes | – | – | yes | yes | – | yes | – |
 | `terraform` | yes | – | – | – | yes | – | – | – |
+| `vsx` | – | – | – | – | – | – | – | – |
 
 Version line: major and minor for the cleanup conditions over them. Dependency ranges: **Used by** and the dependents. Deletion journaled: `RemovalJournal`, what a restore replays.
 
@@ -205,6 +211,7 @@ Version line: major and minor for the cleanup conditions over them. Dependency r
 | `rpm` | yes | yes | – | – | – |
 | `rubygems` | yes | yes | yes | – | – |
 | `terraform` | – | – | – | – | – |
+| `vsx` | – | – | – | – | – |
 
 Upload on its page: the set `UPLOAD_FORMATS` of the UI, and the generic format's folders. Upload token: `formats.ScreenPublisher`, the operation `createUploadToken`.
 
@@ -235,6 +242,7 @@ Upload on its page: the set `UPLOAD_FORMATS` of the UI, and the generic format's
 | `rpm` | packages, versions, documents cut to the view | remote | – | – | yes | – | – | yes | yes | – |
 | `rubygems` | packages, versions, documents cut to the view | – | – | yes | – | – | – | yes | yes | – |
 | `terraform` | – | – | yes | yes | – | – | – | yes | yes | shasum of the download answer and the zip's line of SHA256SUMS, whose signature the clients verify with the answer's key |
+| `vsx` | – | – | – | yes | – | – | – | – | – | – |
 
 Exposure rules: a dash refuses a rule on the format, and an endpoint with `exposure: rules` shows none of it. Wiki content: the README or the documentation has a visibility level of its own. Path patterns: a dash takes only `**` in a grant, a token scope or a rule.
 
@@ -290,6 +298,7 @@ Exposure rules: a dash refuses a rule on the format, and an endpoint with `expos
 | `rpm` | package signature (publisher) | every package (.rpm); never a root's metadata, a key file or another file beside the packages | openpgp, announce | – |
 | `rubygems` | gem signature (publisher), provenance attestation (provenance) | every .gem; never an index document, a specification's .rz or the attestations kept beside a .gem | – | – |
 | `terraform` | publisher SHA256SUMS signature (publisher), registry SHA256SUMS signature (registry) | every module archive and every provider zip | – | – |
+| `vsx` | Open VSX registry signature (registry) | every .vsix | – | – |
 
 <details>
 <summary>Why a format has no signature</summary>
@@ -334,6 +343,7 @@ Exposure rules: a dash refuses a rule on the format, and an endpoint with `expos
 | `rpm` | Rocky Linux, AlmaLinux, by the repository's upstream |
 | `rubygems` | RubyGems |
 | `terraform` | – |
+| `vsx` | – |
 
 ## Upstream presets
 
@@ -384,5 +394,6 @@ Exposure rules: a dash refuses a rule on the format, and an endpoint with `expos
 | `rubygems` | `rubygems` | rubygems.org | `https://rubygems.org/` | `index.rubygems.org` | yes | – |
 | `terraform` | `terraform-registry` | Terraform Registry | `https://registry.terraform.io/` | `releases.hashicorp.com`, `github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com`, `codeload.github.com` | yes | – |
 | `terraform` | `opentofu-registry` | OpenTofu Registry | `https://registry.opentofu.org/` | `api.opentofu.org`, `github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com`, `codeload.github.com` | – | – |
+| `vsx` | `open-vsx` | Open VSX | `https://open-vsx.org/` | `openvsx.eclipsecontent.org` | yes | – |
 
 This page is generated from the registered formats (`internal/formats/all`) by `go generate ./internal/manual`; change the source, not the page.

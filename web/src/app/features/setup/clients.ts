@@ -132,6 +132,8 @@ export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]
   conan: [{ id: 'conan', label: 'Conan', tab: 'Conan' }],
   // R, renv and pak come with their snippets (formats/cran.md R-CRAN-023, package CRAN-11).
   cran: [],
+  // vsx comes with its snippets per editor (formats/vsx.md R-VSX-024, package VSX-9).
+  vsx: [],
 };
 
 export function clientsOf(format: string): readonly ClientChoice[] {

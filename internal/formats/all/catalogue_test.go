@@ -64,6 +64,9 @@ func TestR_CUR_007_EveryRemoteFormatDeclaresItsCatalogue(t *testing.T) {
 		// levels (formats/conan.md R-CONAN-020).
 		"conan": {search: "search", built: true},
 		"cran":  nil, // no class remote yet (formats/cran.md R-CRAN-019, package CRAN-7)
+		// A lookup by exact ID over the extension's pages of versions; the search through api/-/search is VSX-8's, and an ID has no levels
+		// (formats/vsx.md R-VSX-018).
+		"vsx": {built: true},
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -145,6 +148,7 @@ func TestR_CUR_006_EveryRemoteFormatHasItsVersionCanon(t *testing.T) {
 		},
 		"conan": {"1.3.1": "1.3.1", " 1.0.0@acme/stable ": "1.0.0@acme/stable", "2024.01": "2024.01", "1.0@": "1.0", "[>=1.0]": "", "A/b": "", "": ""},
 		"pub":   {"1.2.0": "1.2.0", " 2.0.0-dev.1 ": "2.0.0-dev.1", "1.0.0+1": "1.0.0+1", "v1.0.0": "", "1.0": "", "^1.0.0": "", "any": "", "": ""},
+		"vsx":   {"1.15.0": "1.15.0", " 2.0.0-beta.1 ": "2.0.0-beta.1", "1.0.0+build.7": "1.0.0+build.7", "latest": "", "pre-release": "", "1.0": "", "^1.0.0": "", "": ""},
 	}
 	for _, f := range formats.List() {
 		if d := f.Descriptor(); d.VersionCanon != nil && table[d.ID] == nil {

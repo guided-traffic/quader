@@ -3878,6 +3878,7 @@ const (
 	FormatNameRpm         FormatName = "rpm"
 	FormatNameRubygems    FormatName = "rubygems"
 	FormatNameTerraform   FormatName = "terraform"
+	FormatNameVsx         FormatName = "vsx"
 )
 
 // Valid indicates whether the value is a known member of the FormatName enum.
@@ -3928,6 +3929,8 @@ func (e FormatName) Valid() bool {
 	case FormatNameRubygems:
 		return true
 	case FormatNameTerraform:
+		return true
+	case FormatNameVsx:
 		return true
 	default:
 		return false
@@ -7161,6 +7164,7 @@ const (
 	RemoteFormatNameRpm         RemoteFormatName = "rpm"
 	RemoteFormatNameRubygems    RemoteFormatName = "rubygems"
 	RemoteFormatNameTerraform   RemoteFormatName = "terraform"
+	RemoteFormatNameVsx         RemoteFormatName = "vsx"
 )
 
 // Valid indicates whether the value is a known member of the RemoteFormatName enum.
@@ -7207,6 +7211,8 @@ func (e RemoteFormatName) Valid() bool {
 	case RemoteFormatNameRubygems:
 		return true
 	case RemoteFormatNameTerraform:
+		return true
+	case RemoteFormatNameVsx:
 		return true
 	default:
 		return false
@@ -8765,6 +8771,7 @@ const (
 	SignatureSchemeNpmRegistry    SignatureScheme = "npm-registry"
 	SignatureSchemeNugetCms       SignatureScheme = "nuget-cms"
 	SignatureSchemeOpenpgp        SignatureScheme = "openpgp"
+	SignatureSchemeOpenvsxEd25519 SignatureScheme = "openvsx-ed25519"
 	SignatureSchemePep740         SignatureScheme = "pep740"
 	SignatureSchemePublicKey      SignatureScheme = "public-key"
 	SignatureSchemeSigstoreBundle SignatureScheme = "sigstore-bundle"
@@ -8789,6 +8796,8 @@ func (e SignatureScheme) Valid() bool {
 	case SignatureSchemeNugetCms:
 		return true
 	case SignatureSchemeOpenpgp:
+		return true
+	case SignatureSchemeOpenvsxEd25519:
 		return true
 	case SignatureSchemePep740:
 		return true
@@ -10153,6 +10162,7 @@ const (
 	UpstreamCatalogueGuidePypi         UpstreamCatalogueGuide = "pypi"
 	UpstreamCatalogueGuideRubygems     UpstreamCatalogueGuide = "rubygems"
 	UpstreamCatalogueGuideTerraform    UpstreamCatalogueGuide = "terraform"
+	UpstreamCatalogueGuideVsx          UpstreamCatalogueGuide = "vsx"
 )
 
 // Valid indicates whether the value is a known member of the UpstreamCatalogueGuide enum.
@@ -10195,6 +10205,8 @@ func (e UpstreamCatalogueGuide) Valid() bool {
 	case UpstreamCatalogueGuideRubygems:
 		return true
 	case UpstreamCatalogueGuideTerraform:
+		return true
+	case UpstreamCatalogueGuideVsx:
 		return true
 	default:
 		return false
@@ -26295,6 +26307,11 @@ type Repository struct {
 	// the repository has stays, and an absent part of a create takes the highest level it may choose (R-AUTHZ-037).
 	Visibility *RepositoryVisibility `json:"visibility,omitempty"`
 
+	// Vsx The settings of the VS Code extension format, the `vsx` member of a repository document (R-REPO-004, formats/vsx.md
+	// R-VSX-022). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
+	// `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two.
+	Vsx *VsxSettings `json:"vsx,omitempty"`
+
 	// Vulnerabilities The `vulnerabilities` member of a repository document (R-VULN-002): local and remote repositories of a format with the
 	// vulnerability adapter (npm, NuGet). Virtual repositories and other formats answer `422 not_applicable` at
 	// `/vulnerabilities`. A member that sets some fields takes the defaults of the others. A change of `enabled` or
@@ -32138,6 +32155,16 @@ type VisibilitySettingsPatch struct {
 	// RestrictedLevels The whole set of restricted levels; it replaces the stored set. A level named twice counts once. A set that holds the
 	// default level answers `422 validation_failed` with `default_level_restricted` (Q-AUTHZ-284).
 	RestrictedLevels *[]VisibilityLevel `json:"restrictedLevels,omitempty"`
+}
+
+// VsxSettings The settings of the VS Code extension format, the `vsx` member of a repository document (R-REPO-004, formats/vsx.md
+// R-VSX-022). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
+// `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two.
+type VsxSettings struct {
+	// MinimumReleaseAge The class remote (R-VSX-022, Q-VSX-19): a version the upstream published fewer days ago than this is not offered to the
+	// editors and not downloaded; a version already stored stays served. 0 offers every version at once. The filter that holds a
+	// version back by it comes with the delivery of the answers (package VSX-7); until then the value is stored and not applied.
+	MinimumReleaseAge *int `json:"minimumReleaseAge,omitempty"`
 }
 
 // VulnerabilityAdvisory One advisory (R-VULN-020). `details` is Markdown from an untrusted source and has to be rendered through the sanitizer (R-UI-008).

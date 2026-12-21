@@ -3533,6 +3533,9 @@ const terraformCreate: Screen[] = [
   { id: 'new-conan-local', path: `/ui/projects/${mainProject}/repositories/new/conan`, kinds: ['power'], walk: createForm('Local') },
   // A new Conan remote (formats/conan.md R-CONAN-017): ConanCenter, the one preset, in the field, and its connection test.
   { id: 'new-conan-remote', path: `/ui/projects/${mainProject}/repositories/new/conan`, kinds: ['power'], walk: conanRemoteForm, de: true },
+  // A new VS Code extension remote (formats/vsx.md R-VSX-016): Open VSX, the one preset, in the field, the local and the virtual class not
+  // offered yet, and the minimum release age in the advanced settings (R-VSX-022).
+  { id: 'new-vsx-remote', path: `/ui/projects/${mainProject}/repositories/new/vsx`, kinds: ['power'], walk: vsxRemoteForm, de: true },
   // A Conan virtual (formats/conan.md R-CONAN-021, R-CONAN-022): its members and its deploy target, in the project of the seeded Conan
   // repositories (conan.ts).
   { id: 'new-conan-virtual', path: `/ui/projects/${otherProject}/repositories/new/conan`, kinds: ['admin'], walk: createForm('Virtual'), de: true },
@@ -3947,6 +3950,22 @@ async function* conanRemoteForm(page: Page): AsyncGenerator<string> {
   await hintShown(upstream);
   yield 'test-hint';
   await page.unroute('**/upstream-tests');
+}
+
+/**
+ * A new VS Code extension remote (formats/vsx.md R-VSX-016, R-VSX-022): the remote class, Open VSX in the field, then the advanced settings
+ * with the minimum release age. Nothing is tested and nothing is created.
+ */
+async function* vsxRemoteForm(page: Page): AsyncGenerator<string> {
+  await expect(page.locator('main h1')).toBeVisible();
+  await chooseProject(page);
+  const remote = page.locator('main input[name="class"][value="remote"]');
+  if (!(await remote.isChecked())) await remote.check();
+  await expect(page.locator('#f-remote-url')).toHaveValue('https://open-vsx.org/');
+  yield 'presets';
+  await page.getByRole('button', { name: ui('repo.create.advanced', locale) }).click();
+  await expect(page.locator('.advanced-settings .collapse-region.open')).toHaveCount(1);
+  yield 'advanced';
 }
 
 /** A passed test of pub.dev as the server answers it: the listing of meta read as far as the probe's 64 KiB reach, so no count. */

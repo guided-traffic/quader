@@ -1013,6 +1013,21 @@ of R-CUR-027 ([Q-CUR-303](../spec/remote-curation.md#q-cur-303--a-sync-is-edited
 `remote_download_syncs.revision`, the ETag a person's edit names. `RemoteDownloadSyncUpdate` and a `RemoteDownloadSyncSetPaused` that
 changes the state raise it; a run (`RemoteDownloadSyncRan`) does not.
 
+## The VS Code extension tables (00328)
+
+[00328_vsx](../../internal/meta/postgres/migrations/00328_vsx.sql) is an expand step of R-VSX-013 to R-VSX-015
+([vsx.md](vsx.md)), registered in [store.go](../../internal/formatdata/vsx/store.go) as export class `data`; the statements are
+[vsx.sql](../../internal/meta/postgres/queries/vsx.sql). No table holds a blob; the items do.
+
+| Table | What it holds |
+|---|---|
+| `vsx_extensions` | An extension a repository knows, by its ID folded (`namespace.name` in lower case), with the spelling, the display name and the facts of the upstream's document as written (`jsonb`, at most 256 KiB) |
+| `vsx_versions` | A version and target platform of an extension with what the upstream's page listed (pre-release, engine, dependencies, pack, whether a `.sigzip` and a `.sha256` were listed, the key) and the page it came from; `page = ''` is a version a fill holds after its page no longer lists it (R-VSX-013). Cascades from `vsx_extensions` |
+| `vsx_files` | The check of each stored `.vsix`: its item, version and platform, and `signature` (`verified`, `not_signed`, `key_unavailable`) with the key's ID. Cascades from `items` and `repositories` |
+
+The step adds `openvsx-ed25519` to `signature_objects`' scheme `CHECK` (R-SIG-006) and redefines `upstream_repository_purge` as 00323's
+with the deletes of `vsx_files` and `vsx_extensions` (R-REPO-067); the area `conventions` checks both lists.
+
 ## The upstream CVEs of an advisory (00309)
 
 [00309_vulnerability_upstream](../../internal/meta/postgres/migrations/00309_vulnerability_upstream.sql) is an expand step of R-VULN-006

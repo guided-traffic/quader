@@ -3517,6 +3517,43 @@ type VisibilitySetting struct {
 	RestrictedLevels []string
 }
 
+type VsxExtension struct {
+	RepoID      int64
+	Folded      string
+	Namespace   string
+	Name        string
+	DisplayName string
+	Facts       json.RawMessage
+}
+
+type VsxFile struct {
+	ItemID    int64
+	RepoID    int64
+	Folded    string
+	Version   string
+	Platform  string
+	Signature string
+	KeyID     string
+}
+
+type VsxVersion struct {
+	RepoID          int64
+	Folded          string
+	Version         string
+	Platform        string
+	SortKey         []byte
+	PublishedAt     pgtype.Timestamptz
+	PreRelease      bool
+	Engine          string
+	Dependencies    []string
+	Pack            []string
+	Web             bool
+	SignatureListed bool
+	Sha256Listed    bool
+	KeyID           string
+	Page            string
+}
+
 type VulnAdvisory struct {
 	Ecosystem         string
 	ID                string

@@ -48,6 +48,7 @@ func TestR_REPO_066_TheProductDeclaresOneRepositoryPerPresetAndTheSystemReposito
 		"pypi:pypi",
 		"rpm:rocky", "rpm:almalinux", "rpm:centos-stream", "rpm:fedora", "rpm:epel", "rpm:opensuse", "rubygems:rubygems",
 		"terraform:terraform-registry", "terraform:opentofu-registry",
+		"vsx:open-vsx",
 		"oci:scanner-trivy",
 		"generic:scanner-grype",
 		"clamav:clamav",

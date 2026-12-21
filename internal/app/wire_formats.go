@@ -41,6 +41,7 @@ import (
 	rpmdata "github.com/guided-traffic/quader/internal/formatdata/rpm"
 	rubygemsdata "github.com/guided-traffic/quader/internal/formatdata/rubygems"
 	terraformdata "github.com/guided-traffic/quader/internal/formatdata/terraform"
+	vsxdata "github.com/guided-traffic/quader/internal/formatdata/vsx"
 	"github.com/guided-traffic/quader/internal/formathost"
 	"github.com/guided-traffic/quader/internal/formats"
 	ansibleformat "github.com/guided-traffic/quader/internal/formats/ansible"
@@ -66,6 +67,7 @@ import (
 	rpmformat "github.com/guided-traffic/quader/internal/formats/rpm"
 	rubygemsformat "github.com/guided-traffic/quader/internal/formats/rubygems"
 	terraformformat "github.com/guided-traffic/quader/internal/formats/terraform"
+	vsxformat "github.com/guided-traffic/quader/internal/formats/vsx"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/items"
@@ -360,6 +362,9 @@ var _ conanformat.Store = (*conandata.Store)(nil)
 // The same for the CRAN data port.
 var _ cranformat.Store = (*crandata.Store)(nil)
 
+// The same for the VS Code extension data port.
+var _ vsxformat.Store = (*vsxdata.Store)(nil)
+
 // The same for the RPM data port, the keys the key files serve and the generations an endpoint with exposure rules filters.
 var (
 	_ rpmformat.Store        = (*rpmdata.Store)(nil)
@@ -638,9 +643,14 @@ func recordedPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store) (map[f
 	if err != nil {
 		return nil, fmt.Errorf("formats: cran data port: %w", err)
 	}
+	// A remote's fill of a .vsix reads the .sigzip and the key it stored (formats/vsx.md R-VSX-015).
+	vsx, err := vsxdata.New(vsxdata.Options{DB: db, Blobs: vsxBlobs(blobs)})
+	if err != nil {
+		return nil, fmt.Errorf("formats: vsx data port: %w", err)
+	}
 	return map[formats.ID]any{
 		mavenformat.ID: maven, cargoformat.ID: cargo, composerformat.ID: composer, rubygemsformat.ID: rubygems, pubformat.ID: pub,
-		conanformat.ID: conan, cranformat.ID: cran,
+		conanformat.ID: conan, cranformat.ID: cran, vsxformat.ID: vsx,
 	}, nil
 }
 

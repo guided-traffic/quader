@@ -248,5 +248,9 @@ export function settingTexts(): Readonly<Record<string, SettingTexts>> {
       title: $localize`:@@format-setting.rpm.upstreamKeys.title:Upstream keys`,
       description: $localize`:@@format-setting.rpm.upstreamKeys.description:The OpenPGP keys that sign the upstream's package indexes and packages, pasted as one armored block. With them Quader stores only indexes one of them verifies and checks the packages' signatures; only a trust anchor makes a signer trusted.`,
     },
+    '/vsx/minimumReleaseAge': {
+      title: $localize`:@@format-setting.vsx.minimumReleaseAge.title:Minimum release age in days`,
+      description: $localize`:@@format-setting.vsx.minimumReleaseAge.description:A version the upstream published fewer days ago than this will not be offered or downloaded, while a version already stored stays served; 0\u00a0offers every version at once. Kept, not applied yet: today every version is offered and downloaded.`,
+    },
   };
 }

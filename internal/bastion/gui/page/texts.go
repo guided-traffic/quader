@@ -118,6 +118,7 @@ func properNames() map[string]string {
 		"rubygems":    "rubygems.org",
 		"pub-dev":     "pub.dev",
 		"conancenter": "ConanCenter",
+		"open-vsx":    "Open VSX",
 	}
 }
 

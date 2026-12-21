@@ -19778,7 +19778,7 @@ export interface components {
          *     fails on any difference.
          * @enum {string}
          */
-        FormatName: "ansible" | "apk" | "cargo" | "clamav" | "composer" | "conan" | "conda" | "cran" | "deb" | "generic" | "go" | "helm" | "huggingface" | "maven" | "npm" | "nuget" | "oci" | "ollama" | "pub" | "pypi" | "rpm" | "rubygems" | "terraform";
+        FormatName: "ansible" | "apk" | "cargo" | "clamav" | "composer" | "conan" | "conda" | "cran" | "deb" | "generic" | "go" | "helm" | "huggingface" | "maven" | "npm" | "nuget" | "oci" | "ollama" | "pub" | "pypi" | "rpm" | "rubygems" | "terraform" | "vsx";
         /**
          * @description The formats whose classes contain `local`, without a system-only format (`systemOnly`, R-CLAMAV-001), of which no repository
          *     is created. The create form offers these for a local repository.
@@ -19789,7 +19789,7 @@ export interface components {
          * @description The formats whose classes contain `remote`. The create form offers these for a remote repository.
          * @enum {string}
          */
-        RemoteFormatName: "ansible" | "apk" | "cargo" | "composer" | "conan" | "conda" | "deb" | "generic" | "go" | "helm" | "huggingface" | "maven" | "npm" | "nuget" | "oci" | "ollama" | "pub" | "pypi" | "rpm" | "rubygems" | "terraform";
+        RemoteFormatName: "ansible" | "apk" | "cargo" | "composer" | "conan" | "conda" | "deb" | "generic" | "go" | "helm" | "huggingface" | "maven" | "npm" | "nuget" | "oci" | "ollama" | "pub" | "pypi" | "rpm" | "rubygems" | "terraform" | "vsx";
         /**
          * @description The formats whose classes contain `virtual`. The create form offers these for a virtual repository.
          * @enum {string}
@@ -19990,6 +19990,7 @@ export interface components {
             rpm?: components["schemas"]["RpmSettings"];
             apk?: components["schemas"]["ApkSettings"];
             composer?: components["schemas"]["ComposerSettings"];
+            vsx?: components["schemas"]["VsxSettings"];
             vulnerabilities?: components["schemas"]["VulnerabilitySettings"];
             malware?: components["schemas"]["RepositoryMalwareSettings"];
             signatures?: components["schemas"]["RepositorySignatureSettings"];
@@ -25121,7 +25122,7 @@ export interface components {
          */
         SignatureRole: "publisher" | "provenance" | "registry" | "attestation";
         /** @enum {string} */
-        SignatureScheme: "sigstore-bundle" | "cosign-legacy" | "notation-jws" | "notation-cose" | "nuget-cms" | "openpgp" | "npm-registry" | "public-key" | "pep740" | "apk-rsa" | "gem-x509" | "unknown";
+        SignatureScheme: "sigstore-bundle" | "cosign-legacy" | "notation-jws" | "notation-cose" | "nuget-cms" | "openpgp" | "npm-registry" | "public-key" | "pep740" | "apk-rsa" | "gem-x509" | "openvsx-ed25519" | "unknown";
         /**
          * @description The trust of a valid signature in the reader's scope (R-SIG-008); `blocked` reads **Signed · signer not trusted** with the block's date and reason (Q-SIG-24).
          * @enum {string}
@@ -27839,6 +27840,20 @@ export interface components {
              */
             securityAdvisories?: "local" | "off";
         };
+        /**
+         * @description The settings of the VS Code extension format, the `vsx` member of a repository document (R-REPO-004, formats/vsx.md
+         *     R-VSX-022). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
+         *     `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two.
+         */
+        VsxSettings: {
+            /**
+             * @description The class remote (R-VSX-022, Q-VSX-19): a version the upstream published fewer days ago than this is not offered to the
+             *     editors and not downloaded; a version already stored stays served. 0 offers every version at once. The filter that holds a
+             *     version back by it comes with the delivery of the answers (package VSX-7); until then the value is stored and not applied.
+             * @default 7
+             */
+            minimumReleaseAge: number;
+        };
         /** @description The import task of a publish (R-ANS-009), final when it is created. */
         AnsibleImportTask: {
             /** Format: uuid */
@@ -29932,7 +29947,7 @@ export interface components {
              *     repository whose upstream answers no search names one; null where the format names none.
              * @enum {string|null}
              */
-            guide: "terraform" | "goModule" | "maven" | "gradlePlugin" | "pypi" | "ollama" | "dockerHub" | "ghcr" | "gitlab" | "ociImage" | "npm" | "nuget" | "galaxy" | "cargo" | "composer" | "rubygems" | "pub" | "conan" | null;
+            guide: "terraform" | "goModule" | "maven" | "gradlePlugin" | "pypi" | "ollama" | "dockerHub" | "ghcr" | "gitlab" | "ociImage" | "npm" | "nuget" | "galaxy" | "cargo" | "composer" | "rubygems" | "pub" | "conan" | "vsx" | null;
             /**
              * @description The searches of the provider's own site, offered where the upstream answers no search (R-CUR-029, Q-CUR-273); empty for an
              *     upstream with a search and for one without a known site (a registry without a preset, a private index).

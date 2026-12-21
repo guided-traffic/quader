@@ -629,6 +629,8 @@ const CASE_FOLDED: Readonly<Record<FormatName, boolean>> = {
   conan: false,
   // An R package's name is the identity as written; a repository holds one spelling per name ignoring case (formats/cran.md R-CRAN-003).
   cran: false,
+  // An extension's ID is the same in any case: Open VSX compares IDs folded, and the server folds them (formats/vsx.md R-VSX-003).
+  vsx: true,
 };
 
 /**

@@ -66,6 +66,7 @@ func blockRows() map[string]string {
 			"architectures": ["arm64"], "translations": ["de"], "sources": true}}`,
 		"apk":         `{"upstreamKeys": "-----BEGIN PUBLIC KEY-----", "mirror": {"directories": ["v3.25/main/x86_64"]}}`,
 		"composer":    `{"securityAdvisories": "off"}`,
+		"vsx":         `{"minimumReleaseAge": 3}`,
 		"ansible":     `{"authUrl": "https://sso.example.com/token", "clientId": "hub", "fetchDocumentation": false}`,
 		"huggingface": `{"downloadFiles": ["*.json", "onnx/**"]}`,
 		"maven":       `{"versionPolicy": "releases", "snapshotBuildSweep": true, "snapshotBuildRetentionDays": 7}`,

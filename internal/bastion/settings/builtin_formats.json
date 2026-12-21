@@ -307,5 +307,21 @@
     "errorShape": "problem",
     "readWithBody": [],
     "matrixParameters": false
+  },
+  {
+    "id": "vsx",
+    "registryRoot": false,
+    "replayHeaders": [],
+    "rateLimitedStatus": 429,
+    "retryAfterMaxSeconds": 0,
+    "boundPrefixes": [],
+    "errorShape": "npm",
+    "readWithBody": [
+      {
+        "method": "POST",
+        "path": "/api/vsx/{project}/{repo}/vscode/gallery/extensionquery"
+      }
+    ],
+    "matrixParameters": false
   }
 ]

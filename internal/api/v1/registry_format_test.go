@@ -181,11 +181,12 @@ func TestR_UI_052_TheFormatListSaysWhichFormatsAreScanned(t *testing.T) {
 	// package by its name in lower case (formats/composer.md R-COMPOSER-026); a gem is matched by its name as written
 	// (formats/rubygems.md R-GEMS-025); a pub package by its name as written (formats/pub.md R-PUB-021); OSV holds
 	// no data of Conan (formats/conan.md Q-CONAN-32); a CRAN package is matched by its name as written with package CRAN-10
-	// (formats/cran.md R-CRAN-025), and not before.
+	// (formats/cran.md R-CRAN-025), and not before; OSV's VSCode ecosystem is matched with package VSX-6 (formats/vsx.md
+	// R-VSX-019).
 	want := map[string]bool{
 		"npm": true, "nuget": true, "oci": true, "deb": true, "generic": false, "ansible": false, "clamav": false, "terraform": false,
 		"huggingface": false, "ollama": false, "pypi": true, "helm": false, "go": true, "maven": true, "apk": true, "conda": false, "rpm": true,
-		"cargo": true, "composer": true, "rubygems": true, "pub": true, "conan": false, "cran": false,
+		"cargo": true, "composer": true, "rubygems": true, "pub": true, "conan": false, "cran": false, "vsx": false,
 	}
 	seen := 0
 	for _, f := range body.Formats {

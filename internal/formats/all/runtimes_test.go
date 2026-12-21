@@ -54,6 +54,8 @@ func TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed(t *testing.T) {
 		"conan": nil,
 		// Depends names R, of which no end-of-life source has data (formats/cran.md R-CRAN-025, Q-CRAN-32)
 		"cran": nil,
+		// engines.vscode names the editor a version runs in, not a runtime with an end of life (formats/vsx.md R-VSX-019)
+		"vsx": nil,
 	}
 	declared := func(id formats.ID) []string {
 		return append(slices.Clone(runtimes.ProductsOf(string(id))), runtimes.FactProductsOf(string(id))...)

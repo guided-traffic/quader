@@ -114670,5 +114670,68 @@
         <target>Hier wird noch nichts gezeigt.</target>
       </segment>
     </unit>
+    <unit id="downloads.why.vsx-signature">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:286</note>
+      </notes>
+      <segment>
+        <source>The upstream lists a signature of the extension that does not verify it with the registry&apos;s key, so it was not stored.</source>
+        <target>Der Upstream nennt eine Signatur der Erweiterung, die sich mit dem Schlüssel der Registry nicht prüfen lässt; die Datei wurde nicht gespeichert.</target>
+      </segment>
+    </unit>
+    <unit id="format-setting.vsx.minimumReleaseAge.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:252</note>
+      </notes>
+      <segment>
+        <source>Minimum release age in days</source>
+        <target>Mindestalter einer Version in Tagen</target>
+      </segment>
+    </unit>
+    <unit id="format-setting.vsx.minimumReleaseAge.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:253</note>
+      </notes>
+      <segment>
+        <source>A version the upstream published fewer days ago than this will not be offered or downloaded, while a version already stored stays served; 0 offers every version at once. Kept, not applied yet: today every version is offered and downloaded.</source>
+        <target>Eine Version, die der Upstream vor weniger Tagen veröffentlicht hat, wird nicht angeboten und nicht heruntergeladen, eine bereits gespeicherte Version wird weiter ausgeliefert; 0 bietet jede Version sofort an. Gespeichert, aber noch nicht angewendet: Heute wird jede Version angeboten und heruntergeladen.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.guide.vsx.open">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/name-guide.ts:284</note>
+      </notes>
+      <segment>
+        <source>Open the extension on open-vsx.org.</source>
+        <target>Öffnen Sie die Erweiterung auf open-vsx.org.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.guide.vsx.copy">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/name-guide.ts:285</note>
+      </notes>
+      <segment>
+        <source>Take the namespace and the name from the end of the page&apos;s address and join them with a dot.</source>
+        <target>Nehmen Sie den Namespace und den Namen vom Ende der Adresse der Seite und verbinden Sie sie mit einem Punkt.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.guide.vsx.extension">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/name-guide.ts:287</note>
+      </notes>
+      <segment>
+        <source>An extension</source>
+        <target>Eine Erweiterung</target>
+      </segment>
+    </unit>
+    <unit id="sig.scheme.openvsx">
+      <notes>
+        <note category="location">src/app/views/signatures/signature-words.ts:202</note>
+      </notes>
+      <segment>
+        <source>Open VSX registry signature</source>
+        <target>Registry-Signatur von Open VSX</target>
+      </segment>
+    </unit>
   </file>
 </xliff>

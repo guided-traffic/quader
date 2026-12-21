@@ -43,6 +43,8 @@ func TestR_API_053_EveryFormatNamesItsClients(t *testing.T) {
 		"conan": {"conan"},
 		// R, renv, remotes and pak come with their snippets (formats/cran.md R-CRAN-023, package CRAN-11)
 		"cran": nil,
+		// the editors come with their snippets (formats/vsx.md R-VSX-004, package VSX-9)
+		"vsx": nil,
 	}
 	seen := map[formats.ID]bool{}
 	for _, d := range formats.Descriptors() {

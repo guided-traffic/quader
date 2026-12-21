@@ -491,3 +491,17 @@ func (q *Queries) BackupRubyGemsDeleteRemoteGems(ctx context.Context, repoID int
 	}
 	return result.RowsAffected(), nil
 }
+
+const backupVsxDeleteRemoteExtensions = `-- name: BackupVsxDeleteRemoteExtensions :execrows
+DELETE FROM vsx_extensions WHERE repo_id = $1::bigint
+`
+
+// The extensions of one VS Code extension remote repository (formats/vsx.md R-VSX-013): their versions go with them, and the next read of
+// an extension mirrors the upstream's documents again. The rows of the stored .vsix files went with the items.
+func (q *Queries) BackupVsxDeleteRemoteExtensions(ctx context.Context, repoID int64) (int64, error) {
+	result, err := q.db.Exec(ctx, backupVsxDeleteRemoteExtensions, repoID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}

@@ -16143,6 +16143,25 @@ same memory and a second read.
 
 **Spec:** [formats/vsx.md](spec/formats/vsx.md) R-VSX-014, R-VSX-015, Q-VSX-39.
 
+### ADR-858 · The name guides gain `vsx`
+
+**Status:** Decided by the development agent on 2026-12-21, building package VSX-3
+([Q-ARCH-1443](spec/architecture.md#q-arch-1443--the-contract-gains-the-guide-vsx)); it stands until the owner objects. An addition:
+`ContractVersion` stays where it stands.
+
+**Context.** A remote whose catalogue answers no search names a guide of the closed list `discover.NameGuides` (R-CUR-029, kit check 22);
+a VSX remote searches nothing before package VSX-8.
+
+**Decision.** `discover.NameGuideVSX` (`vsx`) joins the list and the API's enum of `guide`, worded in English and German: the
+namespace and the name from the end of an open-vsx.org page's address, joined with a dot.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the constant. No other format changes.
+
+**Alternatives considered.** Another registry's guide (it sends the reader to the wrong site); no guide until VSX-8 (kit check 22 refuses
+a catalogue without a search that names none).
+
+**Spec:** [formats/vsx.md](spec/formats/vsx.md) R-VSX-018; [remote-curation.md](spec/remote-curation.md) R-CUR-029.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -16712,10 +16731,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-397 questions on [spec/architecture.md](spec/architecture.md).
+398 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 397 questions</summary>
+<summary>Q-ARCH: 398 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17113,6 +17132,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1406](spec/architecture.md#q-arch-1406--the-contract-gains-the-header-of-a-probes-answer-and-the-search-hint-conansearch-as-additions) | The contract gains the header of a probe's answer and the search hint `conanSearch`, as additions | Decided by the development agent on 2026-12-20 in building package CONAN-7 | (a) `ProbeAnswer.Header http.Header`, the answer's header as it came, and one list value; `ContractVersion` stays where it stands | [ADR-820](#adr-820--the-format-contract-gains-the-header-of-a-probes-answer-and-conans-search-hint) |
 | [Q-ARCH-1407](spec/architecture.md#q-arch-1407--the-contract-gains-the-fetch-rule-fetchleadname-every-file-under-the-lead-files-name) | The contract gains the fetch rule `FetchLeadName`: every file under the lead file's name | Decided by the development agent on 2026-12-20 in building package CONAN-9 | (a) ([ADR-821](#adr-821--the-contract-gains-the-fetch-rule-fetchleadname)). | [ADR-821](#adr-821--the-contract-gains-the-fetch-rule-fetchleadname) |
 | [Q-ARCH-1426](spec/architecture.md#q-arch-1426--the-catalogues-engine-flags-a-pre-release-by-the-formats-view-adapter) | The catalogue's engine flags a pre-release by the format's view adapter | Decided by the development agent on 2026-12-20 in building package FOLLOW-1 | (a) The engine adds the flag to every version of a lookup's answer by the view adapter's `Prerelease`, where the catalogue did not | — |
+| [Q-ARCH-1443](spec/architecture.md#q-arch-1443--the-contract-gains-the-guide-vsx) | The contract gains the guide `vsx` | Decided by the development agent on 2026-12-21 in building package VSX-3 | (a) The guide `vsx`: the ID's two parts from the page's address, joined with a dot | [ADR-858](#adr-858--the-name-guides-gain-vsx) |
 | [Q-ARCH-1445](spec/architecture.md#q-arch-1445--trimslash-is-one-of-the-setup-functions-a-guides-as-a-snippets) | `trimslash` is one of the setup functions, a guide's as a snippet's | Decided by the development agent on 2026-12-21 in building package CONAN-10 | (a) `SetupFuncs` holds `trimslash`, the API and the kit take it from there | — |
 | [Q-ARCH-1450](spec/architecture.md#q-arch-1450--kit-check-28-holds-a-refusal-of-other-bytes-to-the-class-integrity) | Kit check 28 holds a refusal of other bytes to the class integrity | Decided by the development agent on 2026-12-21 in building package DL-WHY-4 | (a). | — |
 | [Q-ARCH-1453](spec/architecture.md#q-arch-1453--the-contract-gains-the-signature-content-r-sha256-an-r-packages-sha256-file) | The contract gains the signature content `r-sha256`, an R package's `SHA256` file | Decided by the development agent on 2026-12-21 in building package CRAN-6 | (a) A locator `r-sha256` beside the others; the OpenPGP scheme reads it | [ADR-868](#adr-868--the-contract-gains-the-signature-content-r-sha256) |
@@ -23503,10 +23523,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VSX
 
-41 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
+48 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
 
 <details>
-<summary>Q-VSX: 41 questions</summary>
+<summary>Q-VSX: 48 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23551,6 +23571,13 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VSX-39](spec/formats/vsx.md#q-vsx-39--the-signature-is-checked-while-the-vsix-streams-on-filippoioedwards25519) | The signature is checked while the `.vsix` streams, on filippo.io/edwards25519 | Decided by the development agent on 2026-12-21 | (a) A `Verifier` that is written beside the storage and hashes as the bytes pass, then checks `[k](-A) + [S]B = R` as `crypto/ed25519` does, on `filippo.io/edwards25519` | [ADR-856](#adr-856--open-vsxs-ed25519-signature-is-checked-while-the-vsix-streams) |
 | [Q-VSX-40](spec/formats/vsx.md#q-vsx-40--a-sigzip-that-does-not-read-refuses-the-fill-a-key-that-does-not-read-leaves-the-key-unavailable) | A `.sigzip` that does not read refuses the fill; a key that does not read leaves the key unavailable | Decided by the development agent on 2026-12-21 | (a) Each `.sigzip` that does not yield a 64-byte signature counts as a signature that does not verify and refuses the fill; a key that does not read counts as one of another type, **Key unavailable** | — |
 | [Q-VSX-41](spec/formats/vsx.md#q-vsx-41--an-optional-fact-of-packagejson-of-another-type-reads-as-none) | An optional fact of `package.json` of another type reads as none | Decided by the development agent on 2026-12-21 | (a) `engines.vscode`, `extensionDependencies`, `extensionPack` and `browser` of another type read as none; the identity's members must be strings | — |
+| [Q-VSX-43](spec/formats/vsx.md#q-vsx-43--the-signature-is-checked-over-the-spooled-vsix-in-the-fills-hook) | The signature is checked over the spooled `.vsix`, in the fill's hook | Decided by the development agent on 2026-12-21 in building package VSX-3 | (a) `InspectFill` streams the spool through `sigzip.Verify`, which feeds Q-VSX-39's `Verifier` | — |
+| [Q-VSX-44](spec/formats/vsx.md#q-vsx-44--a-refused-fill-answers-the-platforms-codes-and-one-of-the-formats-own-for-the-signature) | A refused fill answers the platform's codes, and one of the format's own for the signature | Decided by the development agent on 2026-12-21 in building package VSX-3 | (a) `upstream_package_mismatch` for the identity, the engine's `upstream_integrity_mismatch` for the `.sha256`, `vsx_upstream_signature_invalid` for the signature, classed with the integrity failures | — |
+| [Q-VSX-45](spec/formats/vsx.md#q-vsx-45--the-store-admits-the-scheme-openvsx-ed25519-with-the-remote-its-check-comes-with-vsx-6) | The store admits the scheme `openvsx-ed25519` with the remote; its check comes with VSX-6 | Decided by the development agent on 2026-12-21 in building package VSX-3 | (a) `Detect` names the `.sigzip` with the scheme `openvsx-ed25519`; the format's migration admits it; the store's verdict stays **Scheme not supported** until VSX-6 checks it | — |
+| [Q-VSX-46](spec/formats/vsx.md#q-vsx-46--the-routes-a-remote-answers-before-vsx-4-and-vsx-5) | The routes a remote answers before VSX-4 and VSX-5 | Decided by the development agent on 2026-12-21 in building package VSX-3 | (a) The file route split into the `.vsix` (Download) and its other files (Metadata); the `.vsix`, the `.sha256`, the `.sigzip` and the key answered as stored; every other route `404` "This repository does not answer this request yet." | — |
+| [Q-VSX-47](spec/formats/vsx.md#q-vsx-47--a-path-with-a-part-open-vsx-refuses-routes-and-answers-400) | A path with a part Open VSX refuses routes and answers `400` | Decided by the development agent on 2026-12-21 in building package VSX-3 | (a) The match takes a refused part and marks it; every handler refuses the marked path `400 vsx_invalid_name`, `vsx_invalid_version` or `vsx_invalid_platform` before it reads; a segment of `api/-/` is never a namespace | — |
+| [Q-VSX-48](spec/formats/vsx.md#q-vsx-48--the-redirect-to-the-content-host-follows-the-platforms-rule-for-every-remote) | The redirect to the content host follows the platform's rule for every remote | Decided by the development agent on 2026-12-21 in building package VSX-3 | (a) The platform's rule: any host, the credential only where R-REPO-039 sends it | — |
+| [Q-VSX-49](spec/formats/vsx.md#q-vsx-49--the-minimum-release-age-is-a-field-before-it-applies) | The minimum release age is a field before it applies | Decided by the development agent on 2026-12-21 in building package VSX-3 | (a) The field with its default, in the details; its description says it is kept and not applied yet | — |
 
 </details>
 

@@ -43013,7 +43013,7 @@ components:
         A package format of this build (R-ARCH-010): the names of `GET /api/v1/formats`. The four enums of
         this block are written by hand and held against the format registry: `TestR_ARCH_010_PerClassFormatEnums`
         fails on any difference.
-      enum: [ansible, apk, cargo, clamav, composer, conan, conda, cran, deb, generic, go, helm, huggingface, maven, npm, nuget, oci, ollama, pub, pypi, rpm, rubygems, terraform]
+      enum: [ansible, apk, cargo, clamav, composer, conan, conda, cran, deb, generic, go, helm, huggingface, maven, npm, nuget, oci, ollama, pub, pypi, rpm, rubygems, terraform, vsx]
     LocalFormatName:
       type: string
       description: |
@@ -43023,7 +43023,7 @@ components:
     RemoteFormatName:
       type: string
       description: The formats whose classes contain `remote`. The create form offers these for a remote repository.
-      enum: [ansible, apk, cargo, composer, conan, conda, deb, generic, go, helm, huggingface, maven, npm, nuget, oci, ollama, pub, pypi, rpm, rubygems, terraform]
+      enum: [ansible, apk, cargo, composer, conan, conda, deb, generic, go, helm, huggingface, maven, npm, nuget, oci, ollama, pub, pypi, rpm, rubygems, terraform, vsx]
 
     VirtualFormatName:
       type: string
@@ -43343,6 +43343,8 @@ components:
           $ref: "#/components/schemas/ApkSettings"
         composer:
           $ref: "#/components/schemas/ComposerSettings"
+        vsx:
+          $ref: "#/components/schemas/VsxSettings"
         vulnerabilities:
           $ref: "#/components/schemas/VulnerabilitySettings"
         malware:
@@ -50980,7 +50982,7 @@ components:
       description: The role of a signature (R-SIG-001); only `publisher` and `provenance` count for the badge (R-SIG-009).
     SignatureScheme:
       type: string
-      enum: [sigstore-bundle, cosign-legacy, notation-jws, notation-cose, nuget-cms, openpgp, npm-registry, public-key, pep740, apk-rsa, gem-x509, unknown]
+      enum: [sigstore-bundle, cosign-legacy, notation-jws, notation-cose, nuget-cms, openpgp, npm-registry, public-key, pep740, apk-rsa, gem-x509, openvsx-ed25519, unknown]
     SignatureTrustState:
       type: string
       enum: [public, internal, untrusted, blocked]
@@ -54937,6 +54939,23 @@ components:
             (answers like `off` while `vulnerabilities.enabled` is false); `off` names none, and the `api-url` answers `404`. Left out,
             the mode is `local` while `vulnerabilities.enabled` is true and the OSV source is not off, else `off`. No package name is
             sent out in either mode.
+    VsxSettings:
+      type: object
+      additionalProperties: false
+      description: |
+        The settings of the VS Code extension format, the `vsx` member of a repository document (R-REPO-004, formats/vsx.md
+        R-VSX-022). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
+        `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two.
+      properties:
+        minimumReleaseAge:
+          type: integer
+          minimum: 0
+          maximum: 365
+          default: 7
+          description: |
+            The class remote (R-VSX-022, Q-VSX-19): a version the upstream published fewer days ago than this is not offered to the
+            editors and not downloaded; a version already stored stays served. 0 offers every version at once. The filter that holds a
+            version back by it comes with the delivery of the answers (package VSX-7); until then the value is stored and not applied.
     AnsibleImportTask:
       type: object
       required: [id, state, namespace, name, version, createdAt, finishedAt, error, messages]
@@ -57971,7 +57990,7 @@ components:
 
         guide:
           type: [string, "null"]
-          enum: [terraform, goModule, maven, gradlePlugin, pypi, ollama, dockerHub, ghcr, gitlab, ociImage, npm, nuget, galaxy, cargo, composer, rubygems, pub, conan, null]
+          enum: [terraform, goModule, maven, gradlePlugin, pypi, ollama, dockerHub, ghcr, gitlab, ociImage, npm, nuget, galaxy, cargo, composer, rubygems, pub, conan, vsx, null]
           description: |
             The code of the guide "How to find a package's name" the screen shows under the lookup, in its own language (R-CUR-029,
             Q-CUR-274): where the provider's site shows a package's name, the shapes the lookup takes and an example of each. Every

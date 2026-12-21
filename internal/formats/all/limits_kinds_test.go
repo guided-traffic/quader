@@ -373,6 +373,29 @@ func TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T
 			"cran.path.get":     formats.Download,
 			"cran.file.put":     formats.Upload,
 		},
+		// A .vsix never changes under its path, as Open VSX takes a version once (R-VSX-012); the gallery's query is a read with a body
+		// and a document; the item and the version answer for the request, the search for its query (formats/vsx.md R-VSX-002).
+		"vsx": {
+			"vsx.gallery.query":              formats.Metadata,
+			"vsx.gallery.latest":             formats.Metadata,
+			"vsx.gallery.item":               formats.Computed,
+			"vsx.gallery.asset":              formats.Download,
+			"vsx.gallery.unpkg":              formats.Download,
+			"vsx.control.get":                formats.Computed,
+			"vsx.extension.get":              formats.Metadata,
+			"vsx.extension.version":          formats.Metadata,
+			"vsx.extension.platform":         formats.Metadata,
+			"vsx.extension.platform.version": formats.Metadata,
+			"vsx.file.get":                   formats.Download,
+			"vsx.file.platform.get":          formats.Download,
+			"vsx.file.document":              formats.Metadata,
+			"vsx.file.platform.document":     formats.Metadata,
+			"vsx.search.get":                 formats.Volatile,
+			"vsx.query.get":                  formats.Metadata,
+			"vsx.query.v2":                   formats.Metadata,
+			"vsx.publickey.get":              formats.Metadata,
+			"vsx.version.get":                formats.Computed,
+		},
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

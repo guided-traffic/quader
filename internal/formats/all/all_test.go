@@ -138,6 +138,9 @@ func TestR_REPO_065_EveryFormatDeclaresItsProbes(t *testing.T) {
 		"conan": {"HEAD conan.recipe.file"},
 		// No class remote yet (formats/cran.md R-CRAN-019, package CRAN-7).
 		"cran": nil,
+		// A HEAD of a remote's .vsix names that file of its version and platform; a document is no probe (formats/vsx.md R-VSX-012).
+		// The gallery's probes come with its answers (R-VSX-017, package VSX-8).
+		"vsx": {"HEAD vsx.file.get file", "HEAD vsx.file.platform.get file"},
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -244,6 +247,8 @@ func TestR_OPS_053_EveryRemoteFormatDeclaresWhatOneDownloadIs(t *testing.T) {
 		"conan": formats.DownloadUnitVersion,
 		// No class remote yet: the row of R-OPS-049 comes with the remote (formats/cran.md R-CRAN-019, package CRAN-8).
 		"cran": formats.DownloadUnitUndeclared,
+		// A version is one .vsix of each target platform it is built for (formats/vsx.md R-VSX-001).
+		"vsx": formats.DownloadUnitVersion,
 	}
 	for _, f := range formats.List() {
 		d := f.Descriptor()
@@ -313,6 +318,9 @@ func TestR_STOR_071_EveryFormatDeclaresWhetherItsClientsCheck(t *testing.T) {
 		// R checks a downloaded file against the index's MD5sum, but the index is not served yet; R-STOR-071's row comes with package
 		// CRAN-6 (formats/cran.md R-CRAN-005).
 		"cran": nil,
+		// No editor compares a .vsix with a digest; VSCodium and code-server switch VS Code's own signature check off (formats/vsx.md
+		// R-VSX-015).
+		"vsx": nil,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

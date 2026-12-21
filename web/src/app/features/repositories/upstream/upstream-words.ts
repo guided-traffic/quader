@@ -369,6 +369,8 @@ export function notCoveredText(format: string): string {
       return notScannedText(f);
     case 'oci':
       return $localize`:@@upstream.verdict.not-covered.oci:An image is analysed for vulnerabilities once its platforms are stored.`;
+    // OSV's VSCode ecosystem comes with package VSX-6 (formats/vsx.md R-VSX-019).
+    case 'vsx':
     case 'deb':
     case 'apk':
     case 'generic':
@@ -416,6 +418,7 @@ const SECTION_EXAMPLES: Readonly<Record<RemoteFormatName, string>> = {
   rubygems: 'rails*',
   pub: 'flutter_*',
   conan: 'boost*',
+  vsx: 'redhat.*',
 };
 
 export function sectionExample(format: string): string {
@@ -455,6 +458,7 @@ const TOKEN_ONLY: Readonly<Record<RemoteFormatName, boolean>> = {
   rubygems: false,
   pub: false,
   conan: false,
+  vsx: false,
 };
 
 /** The token field of a format that takes a token alone; null for every other format. */

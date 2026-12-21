@@ -30,6 +30,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/rpm"
 	"github.com/guided-traffic/quader/internal/formats/rubygems"
 	"github.com/guided-traffic/quader/internal/formats/terraform"
+	"github.com/guided-traffic/quader/internal/formats/vsx"
 )
 
 func init() {
@@ -56,4 +57,5 @@ func init() {
 	formats.Register(pub.New())
 	formats.Register(conan.New())
 	formats.Register(cran.New())
+	formats.Register(vsx.New())
 }

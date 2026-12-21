@@ -170,6 +170,7 @@ const PROPER_NAMES: Readonly<Record<string, string>> = {
   rubygems: 'rubygems.org',
   'pub-dev': 'pub.dev',
   conancenter: 'ConanCenter',
+  'open-vsx': 'Open VSX',
 };
 
 /**

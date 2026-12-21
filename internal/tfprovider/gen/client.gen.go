@@ -3251,6 +3251,11 @@ type Repository struct {
 	// the repository has stays, and an absent part of a create takes the highest level it may choose (R-AUTHZ-037).
 	Visibility *RepositoryVisibility `json:"visibility,omitempty"`
 
+	// Vsx The settings of the VS Code extension format, the `vsx` member of a repository document (R-REPO-004, formats/vsx.md
+	// R-VSX-022). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
+	// `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two.
+	Vsx *VsxSettings `json:"vsx,omitempty"`
+
 	// Vulnerabilities The `vulnerabilities` member of a repository document (R-VULN-002): local and remote repositories of a format with the
 	// vulnerability adapter (npm, NuGet). Virtual repositories and other formats answer `422 not_applicable` at
 	// `/vulnerabilities`. A member that sets some fields takes the defaults of the others. A change of `enabled` or
@@ -3699,6 +3704,16 @@ type VirtualSettings struct {
 // principals a grant names; `internal` besides for every internal subject (R-AUTHZ-030); `public` besides for every
 // request, also one without a credential.
 type VisibilityLevel string
+
+// VsxSettings The settings of the VS Code extension format, the `vsx` member of a repository document (R-REPO-004, formats/vsx.md
+// R-VSX-022). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
+// `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two.
+type VsxSettings struct {
+	// MinimumReleaseAge The class remote (R-VSX-022, Q-VSX-19): a version the upstream published fewer days ago than this is not offered to the
+	// editors and not downloaded; a version already stored stays served. 0 offers every version at once. The filter that holds a
+	// version back by it comes with the delivery of the answers (package VSX-7); until then the value is stored and not applied.
+	MinimumReleaseAge *int `json:"minimumReleaseAge,omitempty"`
+}
 
 // VulnerabilitySettings The `vulnerabilities` member of a repository document (R-VULN-002): local and remote repositories of a format with the
 // vulnerability adapter (npm, NuGet). Virtual repositories and other formats answer `422 not_applicable` at

@@ -80,6 +80,7 @@ export const HELP_TOPICS: readonly (readonly [route: string, page: DocPage])[] =
   ['/guides/rpm', 'formats/rpm'],
   ['/guides/rubygems', 'formats/rubygems'],
   ['/guides/terraform', 'formats/terraform'],
+  ['/guides/vsx', 'formats/vsx'],
   ['/user-settings/tokens', 'use/access-tokens'],
   ['/user-settings/connected-accounts', 'administer/ci-provider-connections'],
   // >>> W-26 limits

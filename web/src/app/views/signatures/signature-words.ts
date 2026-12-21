@@ -198,6 +198,8 @@ export function schemeWords(e: Pick<SignatureEntry, 'scheme' | 'identity' | 'oid
       return $localize`:@@sig.scheme.apk:apk package signature`;
     case 'gem-x509':
       return $localize`:@@sig.scheme.gem:gem signature`;
+    case 'openvsx-ed25519':
+      return $localize`:@@sig.scheme.openvsx:Open VSX registry signature`;
     default:
       return e.schemeName ?? $localize`:@@sig.scheme.unknown:an unknown scheme`;
   }

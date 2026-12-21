@@ -278,6 +278,14 @@ export function nameGuideText(guide: NameGuide): NameGuideText {
         ],
         shapes: [{ shape: $localize`:@@upstream.guide.conan.package:A package`, example: 'zlib' }],
       };
+    case 'vsx':
+      return {
+        steps: [
+          $localize`:@@upstream.guide.vsx.open:Open the extension on open-vsx.org.`,
+          $localize`:@@upstream.guide.vsx.copy:Take the namespace and the name from the end of the page's address and join them with a dot.`,
+        ],
+        shapes: [{ shape: $localize`:@@upstream.guide.vsx.extension:An extension`, example: 'redhat.vscode-yaml' }],
+      };
   }
 }
 

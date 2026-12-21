@@ -134,6 +134,9 @@ export function notScannedText(format: string | null | undefined): string {
       // A gem version is matched against OSV's RubyGems (formats/rubygems.md R-GEMS-025): the sentence below stands only where the
       // installation does not import it.
       break;
+    case 'vsx':
+      // OSV's VSCode ecosystem comes with package VSX-6 (formats/vsx.md R-VSX-019): until then the sentence below stands.
+      break;
     default:
       unnamedFormat(f);
   }

@@ -88,6 +88,11 @@ DELETE FROM pub_packages WHERE repo_id = sqlc.arg(repo_id)::bigint;
 -- upstream again. The rows of their files went with the items.
 DELETE FROM conan_revisions WHERE repo_id = sqlc.arg(repo_id)::bigint;
 
+-- name: BackupVsxDeleteRemoteExtensions :execrows
+-- The extensions of one VS Code extension remote repository (formats/vsx.md R-VSX-013): their versions go with them, and the next read of
+-- an extension mirrors the upstream's documents again. The rows of the stored .vsix files went with the items.
+DELETE FROM vsx_extensions WHERE repo_id = sqlc.arg(repo_id)::bigint;
+
 -- name: BackupComposerDeleteRemoteVersions :execrows
 -- The version rows of one Composer remote repository's cached archives, the tombstones its erase left among them (formats/composer.md
 -- R-COMPOSER-014): a remote keeps no tombstone, so a version the upstream still lists is fetched again.

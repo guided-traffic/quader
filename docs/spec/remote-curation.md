@@ -2558,7 +2558,7 @@ flowchart LR
 
 - **The guide** ([Q-CUR-274](#q-cur-274--the-guide-is-a-code-the-screen-writes-in-its-language)): `discover.CatalogueCaps.Guide`, a code
   of `discover.NameGuides()` (`terraform`, `goModule`, `maven`, `gradlePlugin`, `pypi`, `ollama`, `dockerHub`, `ghcr`, `gitlab`,
-  `ociImage`, `npm`, `nuget`, `galaxy`, `cargo`, `composer`, `pub`, `conan`), named per upstream by every format with package names; the screen writes the steps (where the
+  `ociImage`, `npm`, `nuget`, `galaxy`, `cargo`, `composer`, `pub`, `conan`, `vsx`), named per upstream by every format with package names; the screen writes the steps (where the
   site shows the name) and the shapes the lookup takes, each with an example, in its own language, as for `searchHint` (Q-CUR-166). The
   engine clears a code it does not know.
 - **The names the lookup takes** ([Q-CUR-275](#q-cur-275--terraform-takes-the-names-its-registrys-pages-show-a-module-included),
@@ -2579,6 +2579,7 @@ flowchart LR
   | Composer | a package's name `monolog/monolog` in any case, looked up in lower case, the only spelling Composer asks; `name:constraint` ([formats/composer.md](formats/composer.md) R-COMPOSER-003, R-COMPOSER-018, Q-COMPOSER-38) | a name the package grammar refuses (`monolog`, `kit core`, `ext-json`) |
   | pub | a package's name `http` as written, the spelling the upstream's listing is asked by ([formats/pub.md](formats/pub.md) R-PUB-003, Q-PUB-42) | a name the name rule refuses (`kit core`, `9lives`, `class`) |
   | Conan | a recipe's name `zlib` in any case, looked up in lower case; a reference `zlib/1.3.1` ([formats/conan.md](formats/conan.md) R-CONAN-003, R-CONAN-020, Q-CONAN-60) | a name R-CONAN-003 refuses (`Kit Core`, `z`) |
+  | VS Code extensions | an extension's ID `redhat.vscode-yaml` in any case, looked up folded ([formats/vsx.md](formats/vsx.md) R-VSX-003, [Q-ARCH-1443](architecture.md#q-arch-1443--the-contract-gains-the-guide-vsx)) | an ID R-VSX-003 refuses (`redhat`, `kit core`) |
 
 - **What a person copies** ([Q-CUR-286](#q-cur-286--a-lookup-reads-what-a-person-copies-as-the-name-it-holds)) is read as the name
   it holds, by the format's `discover.LookupReader` before the guard and before any request: an install command of the format's

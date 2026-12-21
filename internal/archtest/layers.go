@@ -390,6 +390,9 @@ func layerTable() []layerRule {
 		// remote's fill and a local's publish read and check a .vsix one way (formats/vsx.md R-VSX-014, R-VSX-015, Q-VSX-39).
 		{"internal/formats/vsx/vsix", layerLeaf},
 		{"internal/formats/vsx/sigzip", layerLeaf},
+		// The values that cross the VS Code extension data port; the format (edge) and internal/formatdata/vsx (domain) import it and
+		// neither imports the other.
+		{"internal/formats/vsx/rows", layerLeaf},
 		{"internal/auth/scope", layerLeaf},
 		// The CI federation's pure parts (R-CI-004, R-CI-010 to R-CI-014): reason names, the claim engine
 		// and the subject-token validation import only the standard library and each other, so that the

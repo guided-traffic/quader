@@ -3568,3 +3568,20 @@ marked [I].
 
 No client runs in a test: vsce packaged the fixtures once, and the check of a real open-vsx.org signature ran once (the packages'
 `testdata/README.md`). No integration case, no e2e leg and no render. With 25 formats the cost stays the format's own.
+
+## 104. What the class remote of VS Code extensions adds (VSX-3, 2026-12-21)
+
+The format `vsx` with the class remote: every route, a remote's documents and fills with the identity, the `.sha256` and the signature
+checked, Bearer and anonymous reads (formats/vsx.md R-VSX-001, R-VSX-002, R-VSX-006, R-VSX-011 to R-VSX-016). Measured on the development
+machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit and kit, `internal/formats/vsx` | `TestR_VSX_001_Conformance` (the kit for the class remote), fifteen `TestR_VSX_*` and `TestR_REPO_065_WhatAProbeOfVSXIs` against the in-memory twin, the seeds of `FuzzR_ARCH_028_Match` | the kit 0.23 s, each other test under 0.01 s; the package 0.6 s, with race and coverage 6.6 s [V] | `.vsix` files of a few hundred bytes and keys built by `vsxtest`; open-vsx.org's extension document and a page of versions, 7,088 bytes | the job `unit tests`: about 6 s [I] |
+| Unit, `test/vsxstub` | `TestTheStubAnswersAsOpenVSX` | under 0.01 s [V] | two versions of the stub | under 1 s [I] |
+| Integration, `test/integration/vsxremote` | `TestR_VSX_002_And_R_VSX_011_*`, `TestR_VSX_006_*`, `TestR_VSX_012_To_R_VSX_016_*` (six cases), `TestR_VSX_014_And_R_VSX_015_*` (four cases) | the package 6.7 s, of which 2.2 s start the stack in process [V] | the counting stub: eight extensions, one of two versions and a target platform, one unsigned, four made to fail a check; `.vsix` files of a few hundred bytes; no request to open-vsx.org | the job `integration`: about 7 s [I] |
+| Integration, `test/integration/conventions` | the purge's list gains `vsx_extensions` and `vsx_files` | unchanged, 3.6 s [V] | none | 0 |
+| Renders | the screen `new-vsx-remote` in the format's budget of [selection.ts](../../web/e2e/renders/selection.ts) | 12 pictures a locale [V]; seconds not measured | the creation form, no data | a render run that selects the format: about 10 s [I] |
+
+No e2e leg and no client image: the editors' gallery is VSX-4's, and the e2e set is VSX-10's. `.github/scripts/e2e-legs.sh` lists `vsx` as
+a format without a leg, so a change below `internal/formats/vsx/` starts no format's leg. With 25 formats the cost stays the format's own.

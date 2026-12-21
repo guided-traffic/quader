@@ -254,6 +254,8 @@ const LINKED_DEPENDENCIES: Readonly<Record<FormatName, boolean>> = {
   conan: true,
   // Until a package's dependencies are read (formats/cran.md R-CRAN-025, package CRAN-10), **Used by** would say that nothing uses it.
   cran: false,
+  // An extension's dependencies and pack name extensions, which come with the extension's page (formats/vsx.md R-VSX-025, package VSX-9).
+  vsx: false,
 };
 /** The formats whose versions may be Helm charts, which show the same chart blocks (Q-UI-2030). */
 const CHART_FORMATS: ReadonlySet<string> = new Set(['oci', 'helm']);
@@ -789,6 +791,9 @@ export class PackageVersionView {
       case 'cran':
         // A package's dependencies come with the format's view data (formats/cran.md R-CRAN-025, package CRAN-10).
         return [];
+      case 'vsx':
+        // An extension's dependencies and pack come with the extension's page (formats/vsx.md R-VSX-025, package VSX-9).
+        return [];
       case 'apk':
         return apkDependencies(m);
       case 'go':
@@ -848,8 +853,10 @@ export class PackageVersionView {
         return pypiFacts(d.metadata);
       case 'conan':
         return conanFacts(d.metadata);
-      // A DESCRIPTION's facts come with CRAN's view data (formats/cran.md R-CRAN-025, package CRAN-10).
+      // A DESCRIPTION's facts come with CRAN's view data (formats/cran.md R-CRAN-025, package CRAN-10), an extension's with the
+      // extension's page (formats/vsx.md R-VSX-025, package VSX-9).
       case 'cran':
+      case 'vsx':
       case 'generic':
       case 'clamav':
       case 'huggingface':

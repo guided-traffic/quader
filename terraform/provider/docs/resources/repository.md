@@ -139,6 +139,7 @@ resource "quader_repository" "npm_partner_headers" {
 - `unlisted` (Boolean) A repository of a format whose clients read no listing (`unlistable` of `GET /api/v1/formats`, the generic format) lists nothing to whoever reads it only by its level `internal` or `public`: such a reader fetches a file by its exact path, and every listing, item description, statistic and search answers the `404` of a missing path (R-GENERIC-018). Members and holders of a grant see everything. The path is the secret: a guessable path is found, and a file is withdrawn only by deleting or moving it. On a `private` repository it changes nothing until the level opens. Absent is `false`; `true` on another format answers `422 not_applicable`.
 - `virtual` (Attributes) The `virtual` section of a virtual repository (R-REPO-017). The members, the deploy target and the pin rules are stored as rows, so that a repository which is a member or a target cannot be deleted (`409 repository_referenced`, or `detach=true`); the document is rendered from them. (see [below for nested schema](#nestedatt--virtual))
 - `visibility` (Attributes) The levels of a repository's two parts (R-AUTHZ-033, R-AUTHZ-034): `artifacts`, what package clients resolve, install and download, and `wiki`, the documentation of its packages that Quader serves or shows apart from the files. The artifacts level is at most the project's level and the wiki level at most the artifacts level (`422 validation_failed` with `visibility_above_project` or `visibility_wiki_above_artifacts`). A merge patch may name one part. A caller without `security-settings:write` cannot choose a level the installation restricts (`403 visibility_level_restricted`); a level the repository has stays, and an absent part of a create takes the highest level it may choose (R-AUTHZ-037). (see [below for nested schema](#nestedatt--visibility))
+- `vsx` (Attributes) The settings of the VS Code extension format, the `vsx` member of a repository document (R-REPO-004, formats/vsx.md R-VSX-022). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. (see [below for nested schema](#nestedatt--vsx))
 - `vulnerabilities` (Attributes) The `vulnerabilities` member of a repository document (R-VULN-002): local and remote repositories of a format with the vulnerability adapter (npm, NuGet). Virtual repositories and other formats answer `422 not_applicable` at `/vulnerabilities`. A member that sets some fields takes the defaults of the others. A change of `enabled` or `matchPublicAdvisories` enqueues a `vuln-rescan` of the repository in the same transaction; `blockMalicious` and `onMissingData` act without a job. (see [below for nested schema](#nestedatt--vulnerabilities))
 
 ### Read-Only
@@ -581,6 +582,14 @@ Optional:
 
 - `artifacts` (String) A visibility level (R-AUTHZ-033), from the most restrictive: `private` reads for the members of the project and the principals a grant names; `internal` besides for every internal subject (R-AUTHZ-030); `public` besides for every request, also one without a credential.
 - `wiki` (String) A visibility level (R-AUTHZ-033), from the most restrictive: `private` reads for the members of the project and the principals a grant names; `internal` besides for every internal subject (R-AUTHZ-030); `public` besides for every request, also one without a credential.
+
+
+<a id="nestedatt--vsx"></a>
+### Nested Schema for `vsx`
+
+Optional:
+
+- `minimum_release_age` (Number) The class remote (R-VSX-022, Q-VSX-19): a version the upstream published fewer days ago than this is not offered to the editors and not downloaded; a version already stored stays served. 0 offers every version at once. The filter that holds a version back by it comes with the delivery of the answers (package VSX-7); until then the value is stored and not applied.
 
 
 <a id="nestedatt--vulnerabilities"></a>

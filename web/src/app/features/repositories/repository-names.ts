@@ -48,6 +48,7 @@ const EXAMPLES: Readonly<Record<FormatName, string | null>> = {
   conan: 'acme-*',
   // An R name takes letters, digits and dots (formats/cran.md R-CRAN-003).
   cran: 'acme*',
+  vsx: 'acme.*',
 };
 
 /** The sentence of a refused owner or reservation, in the screen's language (R-UI-214); else the field's message. */

@@ -1988,6 +1988,7 @@ What each format declares (the clients' behaviour read on 2026-11-22 in their so
 | RubyGems | `rubygems.gem.get` | does not check | | Bundler compares a `.gem` with the SHA-256 of its info line; `gem install` compares nothing ([formats/rubygems.md](formats/rubygems.md) Q-GEMS-20, Q-GEMS-40) | |
 | Conan | `conan.recipe.file`, `conan.package.file` | does not check | | Conan 2.35.0 compares no downloaded file with a digest: it looks only that the manifest, and for a binary `conaninfo.txt` and the archive, are among the files (`conan/internal/rest/remote_manager.py`); `conan cache check-integrity` compares the cache with the manifest when a user runs it | |
 | CRAN (R) | `cran.file.get`, `cran.archived.get`, `cran.path.get` | does not check | | R never checks an index's `MD5sum` at a download (`packages.R`, `packages2.R` of R 4.6.2); R 4.6 holds an installed package's files to its own `SHA256`, which covers the files inside, not the file served ([formats/cran.md](formats/cran.md) R-CRAN-027) | |
+| VS Code extensions | `vsx.file.get`, `vsx.file.platform.get`, `vsx.gallery.asset`, `vsx.gallery.unpkg` | does not check | | no editor of R-VSX-004 compares a downloaded `.vsix` with a digest: VS Code's own signature check wants Microsoft's chain, and VSCodium and code-server switch it off; `ovsx get` was not read for one ([formats/vsx.md](formats/vsx.md) R-VSX-015) | |
 | ClamAV definitions | `clamav.container.get`, `clamav.signature.get` | cannot declare: the routes are `Metadata` | | `freshclam` was not researched | |
 
 Acceptance criteria:

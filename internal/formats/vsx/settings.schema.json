@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/guided-traffic/quader/internal/formats/vsx/settings.schema.json",
+  "title": "VS Code extension repository settings",
+  "description": "The vsx member of a repository document. A member lists the classes it applies to in x-quader-classes; a member of another class is refused as not applicable.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "minimumReleaseAge": {
+      "title": "Minimum release age in days",
+      "description": "A version the upstream published fewer days ago than this will not be offered or downloaded, while a version already stored stays served; 0 offers every version at once. Kept, not applied yet: today every version is offered and downloaded.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 365,
+      "default": 7,
+      "x-quader-classes": ["remote"]
+    }
+  }
+}

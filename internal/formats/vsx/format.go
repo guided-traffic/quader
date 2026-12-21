@@ -1,0 +1,115 @@
+// Package vsx is the format of VS Code extension registries (formats/vsx.md R-VSX-001 to R-VSX-034): a repository is an Open VSX
+// registry that VSCodium, code-server, Theia and the other editors of R-VSX-004 install extensions from, through the gallery API VS Code
+// speaks and through Open VSX's REST API. This package holds the class remote; the classes local and virtual come with VSX-11 and VSX-12.
+//
+//	editor ─▶ POST <repo>vscode/gallery/extensionquery          ─▶ the gallery's answer, rendered from rows (VSX-4)
+//	       ─▶ GET  <repo>vscode/asset/<ns>/<ext>/<v>/<type>      ─▶ a file of the version (VSX-4)
+//	ovsx   ─▶ GET  <repo>api/<ns>/<ext>[/<tp>]/<v>/file/<name>   ─▶ the .vsix, fetched and checked once (remote.go, fill.go)
+//	       ─▶ GET  <repo>api/<ns>/<ext>, api/v2/-/query, …       ─▶ Open VSX's documents, rendered from rows (VSX-5)
+//
+// The leaves names, version, platform, query, vsix and sigzip hold Open VSX's rules and readers; rows holds the values that cross the data
+// port. This package holds the routes (routes.go) and the stored layout (paths.go), the errors (errors.go) and the Bastion's facts
+// (bastion.go), the class remote (remote.go) with its documents (documents.go), its checked files (fill.go), the commit of a stored .vsix
+// (hooks.go) and its catalogue (catalogue.go), what a caller is shown (filter.go), the handlers (gallery.go, assets.go, restapi.go,
+// control.go), the signatures (signatures.go), the settings (settings.go) and the data port (store.go) that internal/formatdata/vsx
+// implements.
+package vsx
+
+import (
+	"reflect"
+	"strings"
+
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/formats/vsx/names"
+)
+
+// ID is the format name (Q-VSX-1).
+const ID formats.ID = "vsx"
+
+// Layout is the name of the format's one layout (R-VSX-012).
+const Layout = "vsx"
+
+// The media types of the stored files and the answers.
+const (
+	mediaJSON = "application/json"
+	mediaVSIX = "application/octet-stream"
+	mediaZip  = "application/zip"
+	mediaPEM  = "application/x-pem-file"
+)
+
+// Format implements formats.Format for VS Code extension repositories.
+type Format struct {
+	formats.Base
+	routes []formats.Route
+}
+
+var (
+	_ formats.Format         = (*Format)(nil)
+	_ formats.StoredPather   = (*Format)(nil)
+	_ formats.DownloadPather = (*Format)(nil)
+)
+
+// New creates the format.
+func New() *Format {
+	f := &Format{}
+	f.routes = f.buildRoutes()
+	return f
+}
+
+// Descriptor returns the catalog entry of R-VSX-001 for the class remote (remoteFacts). The routes name no class, so they serve every
+// class the descriptor lists.
+func (f *Format) Descriptor() formats.Descriptor {
+	d := formats.Descriptor{
+		Facts: catalog.Facts{
+			Bastion:          bastionFacts(),
+			ID:               ID,
+			DisplayName:      "VS Code extensions",
+			Layout:           Layout,
+			ProtocolBasePath: "/api/vsx/{project}/{key}/",
+			// Patterns, claims and rules act on the extension's ID, <namespace>.<name>, folded (R-VSX-003).
+			PatternSubject: formats.SubjectName,
+			PackageNames:   true,
+			SettingsSchema: settingsSchema,
+		},
+		ContractVersion: formats.ContractVersion,
+		Names:           vsxNames{},
+		PropertyPrefix:  "vsx.",
+		FileProperties:  []string{propPlatform},
+		DataPort:        reflect.TypeFor[Store](),
+	}
+	remoteFacts(&d)
+	return d
+}
+
+// propPlatform is the property of a stored .vsix that names its target platform.
+const propPlatform = "vsx.targetPlatform"
+
+// Routes returns the endpoint map of R-VSX-002.
+func (f *Format) Routes() []formats.Route { return f.routes }
+
+// Match resolves a method and the escaped repository-relative path to one route (R-VSX-002): a path outside the table is 404, a method a
+// path does not take 405 with Allow.
+func (f *Format) Match(method, escapedPath string) (*formats.Route, formats.Params, error) {
+	return formats.MatchRoutes(f.routes, method, escapedPath)
+}
+
+// limits are the bounds of an untrusted input of the format (R-ARCH-028).
+func (f *Format) limits() untrusted.Limits {
+	return untrusted.DefaultLimits().Tighten(f.Descriptor().Limits)
+}
+
+// vsxNames is the format's name rule (R-VSX-003): an extension ID folded, as Open VSX compares IDs without case; a string that is no ID
+// is refused unless it holds a pattern character, which passes through folded.
+type vsxNames struct{}
+
+func (vsxNames) Normalize(name string) (string, bool) {
+	if id, err := names.ParseID(name); err == nil {
+		return id.Fold(), true
+	}
+	if strings.ContainsAny(name, `*?[]{},!\`) {
+		return names.Fold(name), true
+	}
+	return "", false
+}

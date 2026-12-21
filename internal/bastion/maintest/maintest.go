@@ -317,7 +317,7 @@ func Configuration(handover bool) iface.Configuration {
 // notice and NuGet with its warning as a replay header (R-BAS-099 row 5); Terraform with its discovery document as a bound prefix;
 // Hugging Face with the six headers its client reads of an answer (formats/huggingface.md R-HF-010, R-HF-033); Ollama with the manifest's
 // digest as a replay header (formats/ollama.md R-OLL-003) and the bound prefix /v2/ its BoundRegistry derives (R-EP-022); Maven with
-// matrix parameters (formats/maven.md Q-MVN-51); Debian, apk and Conda with the defaults; RPM with the defaults and its text errors (formats/rpm.md R-RPM-014); Cargo with the defaults and its galaxy errors (formats/cargo.md R-CARGO-008); RubyGems with the defaults and its text errors (formats/rubygems.md R-GEMS-007); pub with the defaults and its own errors (formats/pub.md R-PUB-005); Conan with the capabilities of its ping as a replay header and its text errors (formats/conan.md R-CONAN-007, R-CONAN-010); CRAN with the defaults and its text errors (formats/cran.md R-CRAN-007). The error shapes and the read routes that take a body are the formats' declarations (R-BAS-095): npm's npm
+// matrix parameters (formats/maven.md Q-MVN-51); Debian, apk and Conda with the defaults; RPM with the defaults and its text errors (formats/rpm.md R-RPM-014); Cargo with the defaults and its galaxy errors (formats/cargo.md R-CARGO-008); RubyGems with the defaults and its text errors (formats/rubygems.md R-GEMS-007); pub with the defaults and its own errors (formats/pub.md R-PUB-005); Conan with the capabilities of its ping as a replay header and its text errors (formats/conan.md R-CONAN-007, R-CONAN-010); CRAN with the defaults and its text errors (formats/cran.md R-CRAN-007); VS Code extensions with npm's errors and the gallery's query as a read with a body (formats/vsx.md R-VSX-011). The error shapes and the read routes that take a body are the formats' declarations (R-BAS-095): npm's npm
 // with its three audit routes, Hugging Face's npm with the paths-info routes of a model and of a dataset, NuGet's text, OCI's and Ollama's distribution,
 // OCI's with the token service's POST, Ansible Galaxy's and Cargo's galaxy, problem for the rest. Generic, which /files/ serves, has no entry.
 func Formats() iface.HandshakeFormats {
@@ -379,7 +379,10 @@ func Formats() iface.HandshakeFormats {
 	conan.ReplayHeaders, conan.ErrorShape = []string{"X-Conan-Server-Capabilities"}, iface.ErrorShapeText
 	cran := plain("cran")
 	cran.ErrorShape = iface.ErrorShapeText
-	return iface.HandshakeFormats{ansible, plain("apk"), cargo, clamav, composer, conan, plain("conda"), cran, plain("deb"), gomod, helm, hf, maven, npm, nuget, oci, ollama, pub, pypi, rpm, rubygems, terraform}
+	vsx := plain("vsx")
+	vsx.ErrorShape = iface.ErrorShapeNPM
+	vsx.ReadWithBody = []iface.BodyRoute{{Method: http.MethodPost, Path: "/api/vsx/{project}/{repo}/vscode/gallery/extensionquery"}}
+	return iface.HandshakeFormats{ansible, plain("apk"), cargo, clamav, composer, conan, plain("conda"), cran, plain("deb"), gomod, helm, hf, maven, npm, nuget, oci, ollama, pub, pypi, rpm, rubygems, terraform, vsx}
 }
 
 // SetDelay makes every request wait before it is answered.

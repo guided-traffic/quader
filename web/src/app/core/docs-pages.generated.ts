@@ -241,6 +241,12 @@ export interface DocPages {
     | 'signatures'
     | 'upload-a-package'
     | 'what-works-today';
+  'formats/vsx':
+    | 'create-a-repository'
+    | 'fetch-a-file'
+    | 'refusals'
+    | 'what-a-remote-checks'
+    | 'what-works-today';
   'formats/files':
     | 'browse'
     | 'copy-and-move'

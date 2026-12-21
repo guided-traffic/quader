@@ -32,6 +32,7 @@ in it, and it has no members, policies or service accounts.
 | RubyGems | `rubygems` |
 | pub | `pub-dev` |
 | Conan | `conancenter` |
+| VS Code extensions | `open-vsx` |
 | Generic | `github` (GitHub releases) |
 
 Each is addressed like any repository: `docker pull quader.example.com/upstream/docker-hub/library/nginx:1.27`. A release adds a new
@@ -148,7 +149,7 @@ and nothing offers them where you pick a repository to work with.
 ## Registries of this installation
 
 Your organization's own registries go into **Registries of this installation**. The
-form of a new remote repository offers each as a button in every project, after the well-known ones.
+form of a new remote repository offers each as a button in every project.
 
 - **Add registry** takes the format, the button's name, the upstream URL and the further hosts. Tick **Receives the credential** for the
   registry's token service.

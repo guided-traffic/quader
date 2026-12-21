@@ -13,7 +13,7 @@ import type { Screen } from './screens';
  */
 
 /** The formats the render set knows, by their IDs: every format internal/formats/all registers (a workflow test holds the list). */
-export const FORMATS = ['ansible', 'apk', 'cargo', 'clamav', 'composer', 'conan', 'conda', 'cran', 'deb', 'generic', 'go', 'helm', 'huggingface', 'maven', 'npm', 'nuget', 'oci', 'ollama', 'pub', 'pypi', 'rpm', 'rubygems', 'terraform'] as const;
+export const FORMATS = ['ansible', 'apk', 'cargo', 'clamav', 'composer', 'conan', 'conda', 'cran', 'deb', 'generic', 'go', 'helm', 'huggingface', 'maven', 'npm', 'nuget', 'oci', 'ollama', 'pub', 'pypi', 'rpm', 'rubygems', 'terraform', 'vsx'] as const;
 export type Format = (typeof FORMATS)[number];
 
 /** The most pairs of screen and kind of user a format's budget may name: its push cost is this constant, whatever its screens are. */
@@ -67,6 +67,8 @@ export const BUDGET: Readonly<Record<Format, readonly string[]>> = {
     'package-version-conan-details',
     'trash-conan',
   ],
+  // The remote's form with its preset; the other screens come with the format's screens (formats/vsx.md R-VSX-025, package VSX-9).
+  vsx: ['new-vsx-remote'],
   conda: [
     'new-conda-local',
     'new-conda-remote',

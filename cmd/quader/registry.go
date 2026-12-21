@@ -28,6 +28,7 @@ import (
 	_ "github.com/guided-traffic/quader/internal/formatdata/pypi"
 	_ "github.com/guided-traffic/quader/internal/formatdata/rpm"
 	_ "github.com/guided-traffic/quader/internal/formatdata/rubygems"
+	_ "github.com/guided-traffic/quader/internal/formatdata/vsx"
 	_ "github.com/guided-traffic/quader/internal/jobs"
 	_ "github.com/guided-traffic/quader/internal/repokeys"
 )

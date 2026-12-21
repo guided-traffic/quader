@@ -61,9 +61,10 @@ flowchart TD
 | [Dart and Flutter (pub)](../formats/pub.md) | dart pub, flutter pub |
 | [Conan](../formats/conan.md) | Conan 2 |
 | [CRAN](../formats/cran.md) | R, renv, pak, remotes |
+| [VS Code extensions](../formats/vsx.md) | a `.vsix` by its path for now; the editors later |
 | [Generic files](../formats/files.md) | curl, wget, the browser |
 
-Every format has local, remote and virtual repositories, but CRAN, which has local ones alone so far. [Known limitations](../operate/limitations.md) lists what is not built yet.
+Every format has local, remote and virtual repositories, but CRAN, which has local ones alone so far, and VS Code extensions, which have remote ones only. [Known limitations](../operate/limitations.md) lists what is not built yet.
 
 ## Who sees what
 

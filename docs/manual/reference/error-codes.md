@@ -639,7 +639,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 502 Bad Gateway
 
 <details>
-<summary>43 codes</summary>
+<summary>44 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -680,12 +680,13 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `upstream_integrity_mismatch` | **Upstream integrity mismatch.** The fetched artifact does not match the digest the upstream announced. Nothing is stored; a security event is written. |
 | `upstream_item_too_large` | **Upstream item too large.** The upstream item is larger than the effective maxArtifactBytes or maxMetadataBytes, or than the whole spool of the replica that fetches it (storage.spool.max\_bytes; the message names the chart value to raise). Nothing is stored and nothing is negatively cached, so raising the limit takes effect at once. |
 | `upstream_loop` | **Upstream loop.** The request came back to a remote repository of the installation that sent it: the url of a remote repository leads back to a remote of this installation, directly or through other installations, or the request passed more than 8 installations. Nothing is fetched; the repository's administrator corrects the url. A remote whose url is a local repository of the same installation is served. |
-| `upstream_package_mismatch` | **Upstream served another package.** The upstream answered a package request with a package file or a package's metadata that declares another package or version: a NuGet .nupkg whose ID or version is not the one asked for (or whose archive Quader's reader refuses, so that they cannot be checked), a Debian package file whose control data names another package or version than the signed index that lists it, or a Conda shard that lists a record of another package than the name its shard index gives it. Nothing is stored. |
+| `upstream_package_mismatch` | **Upstream served another package.** The upstream answered a package request with a package file or a package's metadata that declares another package or version: a NuGet .nupkg whose ID or version is not the one asked for (or whose archive Quader's reader refuses, so that they cannot be checked), a Debian package file whose control data names another package or version than the signed index that lists it, a Conda shard that lists a record of another package than the name its shard index gives it, or a VS Code extension's .vsix whose package.json or extension.vsixmanifest names another extension, version or target platform (or that Quader's reader refuses). Nothing is stored. |
 | `upstream_secret_unavailable` | **Upstream secret unavailable.** A secret of the remote repository's upstream configuration cannot be unsealed or resolved on this replica, for example a reference to a file that is missing or a sealed value that was copied from another row. Other repositories are unaffected; the repository's administrator re-enters the secret or fixes the reference. A file that cannot be used is also found after start without a request: the repository's settings name the replica, and quader\_remote\_secret\_unresolved{repo} is 1. |
 | `upstream_ssh_host_key_refused` | **SSH host key refused.** An SSH host the remote repository fetches from showed a host key that is none of the keys the repository pins for that host in its known hosts. Nothing was sent. The repository's administrator checks the host's key and pins the right one. |
 | `upstream_tls_failed` | **Upstream TLS handshake failed.** The upstream ended the TLS handshake with an alert, for example because it requires a client certificate the repository does not present or does not accept the one it presents. |
 | `upstream_unexpected_status` | **Unexpected upstream status.** The upstream answered with a status Quader does not act on (another 4xx, or a 3xx without a followable target). Nothing is cached and the circuit is not counted. |
 | `upstream_unreachable` | **Upstream unreachable.** The connection to the upstream failed (connection, DNS or TLS handshake failure). A stored copy, if any, is served instead of this error. |
+| `vsx_upstream_signature_invalid` | **Upstream signature invalid.** The upstream lists a signature of the extension's .vsix that does not verify it, or a .sigzip that holds no signature of 64 bytes. Nothing was stored; the version is not served until the upstream serves a .vsix its signature verifies. |
 
 </details>
 
