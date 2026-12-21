@@ -20,8 +20,6 @@ type VirtualStore interface {
 	EnsureSuites(ctx context.Context, repoID int64, suites []string) error
 	// VirtualsOfMember lists the virtual Debian repositories that list a repository as a member (the trigger of R-DEB-026).
 	VirtualsOfMember(ctx context.Context, memberID int64) ([]int64, error)
-	// LastBuild is the time of the last build or check of a virtual repository; the zero time when it has none.
-	LastBuild(ctx context.Context, repoID int64) (time.Time, error)
 	// ClaimsFingerprint is a digest of the claim revisions of the Debian repositories: part of the inputs a virtual build compares.
 	ClaimsFingerprint(ctx context.Context) (string, error)
 	// Repositories reads the key, class and upstream of repositories by id.

@@ -382,7 +382,12 @@ func (x *Indexer) publishBuilt(ctx context.Context, pub items.Publisher, repo In
 		}
 	}
 	outcome, err := indexjob.Publish(ctx, pub, repo.Ref, files, remove, func(ctx context.Context, tx meta.Tx) (bool, error) {
-		return x.Store.RecordGeneration(ctx, tx, rec)
+		published, err := x.Store.RecordGeneration(ctx, tx, rec)
+		if err != nil || !published || repo.Ref.Class != classLocal {
+			return published, err
+		}
+		// The virtual repositories that list a local member build in the transaction that commits its generation (Q-DEB-174).
+		return true, x.Store.EnqueueMemberVirtuals(ctx, tx, repo.Ref.ID, x.VirtualInterval)
 	})
 	if err != nil || outcome == indexbuild.OutcomeUnchanged {
 		if outcome == indexbuild.OutcomeUnchanged {
@@ -394,9 +399,6 @@ func (x *Indexer) publishBuilt(ctx context.Context, pub items.Publisher, repo In
 		if dbNow, nerr := x.databaseNow(ctx); nerr == nil {
 			x.Observe.Delay(repo.Ref.Class, dbNow.Sub(*dirty).Seconds())
 		}
-	}
-	if repo.Ref.Class == classLocal {
-		x.triggerVirtuals(ctx, repo)
 	}
 	return indexbuild.OutcomePublished, nil
 }

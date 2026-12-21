@@ -187,20 +187,6 @@ func (s virtualStore) VirtualsOfMember(ctx context.Context, memberID int64) ([]i
 	return out, err
 }
 
-// LastBuild is the time of the last build or check of a virtual repository.
-func (s virtualStore) LastBuild(ctx context.Context, repoID int64) (time.Time, error) {
-	var us int64
-	err := s.read(ctx, nil, func(qs *q.Queries) error {
-		var err error
-		us, err = qs.DebVirtualLastBuild(ctx, repoID)
-		return err
-	})
-	if err != nil || us == 0 {
-		return time.Time{}, err
-	}
-	return time.UnixMicro(us).UTC(), nil
-}
-
 // Repositories reads the key, class and upstream of repositories by id.
 func (s virtualStore) Repositories(ctx context.Context, ids []int64) ([]rows.RepositoryMeta, error) {
 	var out []rows.RepositoryMeta

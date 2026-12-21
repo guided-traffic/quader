@@ -712,28 +712,6 @@ func fingerprintOf(vr VirtualRepo, suite string, members map[string]memberRecord
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-// triggerVirtuals enqueues the build of every virtual Debian repository that lists the local repository, after its publication, with the
-// delay that keeps deb.virtual_index_interval since the virtual repository's last build (R-DEB-026). A failure is logged: the task
-// deb-index-refresh enqueues what a lost trigger missed.
-func (x *Indexer) triggerVirtuals(ctx context.Context, repo IndexRepo) {
-	virtuals, err := x.Store.VirtualsOfMember(ctx, repo.Ref.ID)
-	if err != nil || len(virtuals) == 0 {
-		if err != nil {
-			x.log().Warn("the virtual repositories of a member could not be read", "repository", repo.Project+"/"+repo.Key, "error", err)
-		}
-		return
-	}
-	for _, id := range virtuals {
-		var delay time.Duration
-		if last, err := x.Store.LastBuild(ctx, id); err == nil && !last.IsZero() && x.VirtualInterval > 0 {
-			delay = max(0, x.VirtualInterval-time.Since(last))
-		}
-		if err := x.Store.virtualStore.o.DB.InTx(ctx, func(tx meta.Tx) error { return x.Store.EnqueueBuild(ctx, tx, id, delay) }); err != nil {
-			x.log().Warn("the build of a virtual repository could not be enqueued", "virtual", id, "error", err)
-		}
-	}
-}
-
 // releaseText reads the release the engine holds for the directory: the InRelease, else the Release.
 func (j *RemoteJobs) releaseText(ctx context.Context, up discover.Upstream, dir string, now time.Time) (*release.Release, error) {
 	doc, found, err := up.Document(ctx, join(dir, rows.DocInRelease), "")

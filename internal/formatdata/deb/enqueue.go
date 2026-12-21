@@ -52,6 +52,40 @@ func (s *Store) EnqueueVirtualBuilds(ctx context.Context, tx meta.Tx, memberID i
 	return nil
 }
 
+// EnqueueMemberVirtuals enqueues, in the transaction that commits a local repository's new generation, the build of every virtual
+// Debian repository that lists it, with the delay that keeps interval (deb.virtual_index_interval) since the virtual repository's last
+// build or check (R-DEB-026, Q-DEB-68, Q-DEB-174). The trigger commits with the generation or not at all: no replica that stops after the
+// commit loses it, and a failure to enqueue fails the publication, which the build's job retries.
+func (s *Store) EnqueueMemberVirtuals(ctx context.Context, tx meta.Tx, memberID int64, interval time.Duration) error {
+	if s.o.Jobs == nil {
+		return nil
+	}
+	qs, err := txQueries(tx)
+	if err != nil {
+		return err
+	}
+	ids, err := qs.DebVirtualsOfMember(ctx, memberID)
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		var delay time.Duration
+		if interval > 0 {
+			us, err := qs.DebVirtualLastBuild(ctx, id)
+			if err != nil {
+				return err
+			}
+			if us > 0 {
+				delay = max(0, interval-time.Since(time.UnixMicro(us)))
+			}
+		}
+		if err := s.EnqueueBuild(ctx, tx, id, delay); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // ReindexKind is the kind of the job of every build of a Debian repository's index, the automatic ones and the reindex (R-REPO-016, Q-NUGET-183). It implements api/v1.Reindexer.
 func (s *Store) ReindexKind() string { return IndexJobKind }
 
