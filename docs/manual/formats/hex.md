@@ -15,15 +15,11 @@ such as `1.2.0` or `1.0.0-rc.1`.
 
 | Act | State |
 |---|---|
-| `mix hex.publish` of a package, a deploy of a tarball by its path | works |
-| the registry Mix and rebar3 read (`names`, `versions`, `packages/<name>`), signed with the repository's own key | works |
+| publish, deploy by path, the signed registry, `mix hex.retire`, `mix hex.info`, revert, delete, restore, copy, move | works |
 | `mix deps.get` with Hex 2.8.0, `rebar3 compile` with rebar3 3.28.1 | set up as documented; not tested against Quader yet |
 | a reader who may read some packages only: the others are not in the registry | works |
 | `mix hex.publish docs` and `mix hex.docs fetch` | works; Quader does not show the pages |
-| `mix hex.retire`, `mix hex.info` | works |
-| `mix hex.publish --revert`, delete, restore, copy and move | works |
-| a remote of hex.pm or of another Hex repository: packages, tarballs, documentation tarballs | works |
-| the remote's **Test connection**, its search on the tab **Upstream**, its mirror | works |
+| a remote of hex.pm or another Hex repository, its **Test connection**, search and mirror | works |
 | a virtual repository over local and remote ones, publishes through it | works |
 | advisories, dependencies, cleanup rules by release line, customer endpoints | works |
 | **Set up client**, the package's and the release's pages | not yet |
@@ -34,8 +30,8 @@ such as `1.2.0` or `1.0.0-rc.1`.
 
 ![New Hex repository with the classes Local, Remote and Virtual, and the key](../shots/new-hex.light.webp)
 
-The key stands in the repository's settings with its fingerprint. A client trusts this key and no other: a new key means every client
-is set up again.
+The key's fingerprint stands in the repository's settings. Clients trust this key alone: a new key means setting every client up
+again.
 
 ## Point Mix at the repository
 
@@ -85,28 +81,26 @@ URL and the remote's own `public_key`.
 
 A `mix.lock` written against a replaced file no longer matches; `mix deps.update <name>` takes the new one.
 
-Quader stores nothing it could not check. A failed check answers `502` with the reason, such as a proxy that removed hex.pm's
-`x-hex-freshness` header. Mix shows the status only; the reason stands in the answer.
+Quader stores nothing it could not check. A failed check answers `502`; the reason, which Mix does not print, stands in the answer.
 
-Another Hex repository, also another Quader's, is entered by its URL. Paste its public key, the file it serves at `public_key`, into
-**Upstream public key** under **Advanced settings**. The repositories of a hex.pm organization are not offered.
+Another Hex repository is entered by its URL, its public key (the file at `public_key`) in **Upstream public key** under
+**Advanced settings**. The repositories of a hex.pm organization are not offered.
 
 ### Test the connection
 
-**Test connection** checks the upstream with the keys in the form, before you create the repository. After the stages of every remote
-come two of Hex:
+**Test connection** checks the upstream with the keys in the form. After the stages of every remote come two of Hex:
 
 | Stage | Shows | Fails when |
 |---|---|---|
-| **Keys** | the key that verified the lists of the upstream's keys, and until when they are valid | the form has no key, the upstream has no such lists, a list expired, or your root keys do not verify it |
-| **Package list** | the number of packages, the repository the list names, the key, until when it is current | another key signed the list, it is out of date, or it is another repository's |
+| **Keys** | the key that verified the upstream's key lists, valid until when | no key in the form, no such lists, a list expired or not verified by your root keys |
+| **Package list** | the packages, the repository named, the key, current until when | another key signed it, it is out of date or another repository's |
 
 The stage **Format** says when the address is a website, such as `https://hex.pm/`, or no Hex repository.
 
 ### Search and mirror
 
-The tab **Upstream** searches the upstream's signed list of packages: a part of a name, the exact name first. What you type is not sent
-to the upstream. A new package is found after five minutes, the default.
+The tab **Upstream** searches the upstream's signed package list, the exact name first; nothing you type is sent upstream. A new package
+is found after five minutes, the default.
 
 A [mirror](../administer/remote-repositories.md#mirror) stores the tarballs of every release of the packages it is told to:
 
@@ -115,7 +109,7 @@ A [mirror](../administer/remote-repositories.md#mirror) stores the tarballs of e
 | `phoenix`, `phoenix_*` | that package and those whose name begins so |
 | empty | every package of the upstream; for hex.pm only with a storage limit: about 24,000 packages with 190,000 releases (December 2026) |
 
-Documentation is not mirrored; it is fetched when somebody asks for it.
+Documentation is not mirrored, only fetched on request.
 
 ## One address for everything
 
@@ -124,17 +118,15 @@ and, for publishes, a local one as **Deployment target**. Set clients up with th
 
 | What | How a virtual answers |
 |---|---|
-| a package several members have | every version of all of them; a version two members have comes from the local one |
-| a name your local repository [claims](../administer/repositories.md#protection-against-dependency-confusion) | from that repository alone, never from hex.pm |
+| a package several members have | all their versions; one two members have comes from the local one |
+| a name your local repository [claims](../administer/repositories.md#protection-against-dependency-confusion) | from that repository alone |
 | a tarball, documentation | from the member its version comes from |
-| a member a token may not read | left out |
+| a member the token may not read, a version its rules block | left out; another member may serve the version |
 | a remote whose upstream is down | what it stores is still listed |
-| a version a member's rules block | from another member that has it, or not at all |
 | `names`, `versions`, `mix hex.info` | what the members store |
-| publish, documentation, retire, revert | on the deployment target; without one `405`, which names the setting |
+| publish, documentation, retire, revert | on the deployment target; without one `405` |
 
-The first publish of a name a remote member serves needs **manage** on the
-deployment target.
+The first publish of a name a remote member serves needs **manage** on the deployment target.
 
 ## Publish a package
 
@@ -161,8 +153,7 @@ curl --fail-with-body -H "Authorization: Bearer $HEX_REPOS_KEY" -T acme_billing-
 | `403` | the token lacks **deploy** |
 | `413` | the tarball is larger than 16 MiB |
 
-- The same tarball again changes nothing. A version in the trash counts as published until it is deleted for good.
-- Mix shows a refusal under "Validation error(s)" with Quader's sentence.
+The same tarball again changes nothing.
 
 ## Documentation
 
@@ -176,7 +167,7 @@ mix hex.docs fetch acme_billing 1.2.0   # unpacks it on your machine
 mix hex.publish docs --revert 1.2.0     # deletes it, the release stays
 ```
 
-- Publishing documentation again replaces it. The release itself never changes.
+- Publishing documentation again replaces it, never the release.
 - `413`: larger than 16 MiB, 128 MiB unpacked or 10,000 files. `404`: the release is not in the repository.
 - Whoever may read a package may read its documentation.
 
@@ -192,8 +183,8 @@ mix hex.retire acme_billing 1.2.0 --unretire
 
 The reason is `other`, `invalid`, `security`, `deprecated` or `renamed`, the message 3 to 140 characters.
 
-On the version's page the same act is **Retire version** in the menu, and the version carries **Retired**. Start the reason there with
-`security: ` or another of the words to give Hex's reason; any other text counts as `other`. Mix gets its first 140 characters.
+On the version's page it is **Retire version** in the menu. A reason there that starts with `security: ` or another of the words gives
+Hex's reason, any other counts as `other`.
 
 ## Look at a package
 
@@ -203,9 +194,9 @@ with its requirements. Both show what your token may read.
 ## Advisories
 
 Quader checks every stored release against the advisories of the Erlang Ecosystem Foundation and GitHub from osv.dev
-([Vulnerabilities](../security/vulnerabilities.md)). `mix deps.get` prints a package's advisories from Quader's data, and `mix hex.audit`
-fails on them. A package published to a local repository counts as internal and gets none, unless the repository's settings match
-**Every package**. Without Quader's advisory data for Hex, Mix prints none; the report says why.
+([Vulnerabilities](../security/vulnerabilities.md)). `mix deps.get` prints them, `mix hex.audit` fails on them. A package published to a
+local repository counts as internal and gets none, unless the repository's settings match **Every package**. Without Quader's Hex
+advisory data Mix prints none.
 
 ## Dependencies and cleanup
 
@@ -215,14 +206,14 @@ the version's three numbers; `2.0.0-rc.1` counts as `2.0.0`.
 ## On a customer endpoint
 
 An [exposure rule](../operate/endpoints.md#exposure-rules) narrows by names, versions and a range as `mix.exs` writes it: `~> 1.2` or
-`>= 1.0.0 and < 2.0.0`. The registry, tarballs, documentation and `mix hex.info` show only what the rules expose. If a package has only
+`>= 1.0.0 and < 2.0.0`. Everything Mix reads shows only what the rules expose. If a package has only
 pre-releases in the range, Mix takes one: let the rule expose pre-releases, or `mix deps.get` fails.
 
 ## Delete, restore, copy and move
 
 | Act | What Mix sees next |
 |---|---|
-| `mix hex.publish --revert 1.2.0`, or delete the version | the release leaves the registry; it is in the trash with its documentation, at any time after its publish |
+| `mix hex.publish --revert 1.2.0`, or delete the version | the release leaves the registry for the trash, with its documentation |
 | restore from the trash | the release and its documentation are back |
 | delete for good | the version may be published again, with any bytes |
 | copy or move a version into another Hex repository | the release there, with its documentation and retirement, signed with that repository's key |
