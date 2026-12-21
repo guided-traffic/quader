@@ -129,13 +129,16 @@ func TestR_VSX_012_ADocumentOfAnotherKindIsRefusedAndNotStored(t *testing.T) {
 	if _, err := prepare(t, e.page(0), vsxtest.Page(0, 0)); err != nil {
 		t.Errorf("an empty page: %v", err)
 	}
+	// The bound is marked with the size seen, so that a download names the refusal as Quader's (remote-curation.md R-CUR-034).
 	big := bytes.Repeat([]byte(" "), maxAnswerBytes+1)
-	if _, err := prepare(t, e.page(0), big); codeOf(err) != errs.CodeUpstreamItemTooLarge {
-		t.Errorf("a page past its bound: %v", err)
+	_, err := prepare(t, e.page(0), big)
+	if b, ok := errs.BoundOf(err); codeOf(err) != errs.CodeUpstreamItemTooLarge || !ok || b.Limit != maxAnswerBytes || b.Value != maxAnswerBytes+1 {
+		t.Errorf("a page past its bound: %v (bound %+v, %v)", err, b, ok)
 	}
 	resp := &http.Response{StatusCode: http.StatusOK, ContentLength: maxFileDocBytes + 1}
-	if err := New().Remote().AcceptResponse(formats.Path{Path: kitKey.Path()}, resp); codeOf(err) != errs.CodeUpstreamItemTooLarge {
-		t.Errorf("a key that announces more than its bound: %v", err)
+	err = New().Remote().AcceptResponse(formats.Path{Path: kitKey.Path()}, resp)
+	if b, ok := errs.BoundOf(err); codeOf(err) != errs.CodeUpstreamItemTooLarge || !ok || b.Limit != maxFileDocBytes || b.Value != maxFileDocBytes+1 {
+		t.Errorf("a key that announces more than its bound: %v (bound %+v, %v)", err, b, ok)
 	}
 }
 

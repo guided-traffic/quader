@@ -385,6 +385,20 @@ func TestR_VSX_014_BoundsOfTheUntrustedReader(t *testing.T) {
 	}
 }
 
+// R-VSX-014, R-CUR-034: a member declared above 1 MiB is refused with the bound marked, what was counted, the bound and the member's
+// declared size, so that a remote's download names the refusal as Quader's. Unit, an archive of under a kilobyte.
+func TestR_VSX_014_AMemberAboveItsBoundCarriesTheBound(t *testing.T) {
+	data := pack(t, []entry{
+		{name: ManifestMember, body: hello().manifest()},
+		{name: PackageMember, body: strings.Repeat("\x00", 64), raw: true, declaredSize: MaxMember + 1},
+	})
+	_, err := readBytes(data, untrusted.DefaultLimits())
+	b, ok := errs.BoundOf(err)
+	if !untrusted.IsTooLarge(err) || !ok || b.Limit != MaxMember || b.Value != MaxMember+1 || !strings.Contains(b.Name, PackageMember) {
+		t.Fatalf("%v (bound %+v, %v), want too large with the bound of %s", err, b, ok, PackageMember)
+	}
+}
+
 // R-VSX-014: the end of the context passes through.
 func TestR_VSX_014_TheEndOfTheContextPassesThrough(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())

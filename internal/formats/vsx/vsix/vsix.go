@@ -11,6 +11,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"slices"
 	"strings"
@@ -105,10 +106,15 @@ func Read(ctx context.Context, ra io.ReaderAt, size int64, l untrusted.Limits) (
 	return info, nil
 }
 
-// member reads the entry of that exact name, within MaxMember.
+// member reads the entry of that exact name, within MaxMember. A member declared above MaxMember is refused with the bound marked: the
+// bound is Quader's, which a remote's download names as Quader's and does not retry (remote-curation.md R-CUR-034).
 func member(z *untrusted.ZipReader, name string) ([]byte, error) {
 	for _, e := range z.Entries() {
 		if e.Name == name && !e.Dir {
+			if e.Size > MaxMember {
+				return nil, errs.E(errs.TooLarge, errs.CodeTooLarge, fmt.Sprintf("entry %q is larger than %d bytes", name, MaxMember),
+					errs.WithBound("bytes of "+name+" in a .vsix", MaxMember, e.Size))
+			}
 			return z.ReadEntry(e, MaxMember)
 		}
 	}

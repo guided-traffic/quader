@@ -18,6 +18,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
@@ -316,6 +317,17 @@ func TestR_VSX_015_TheSigzipIsBounded(t *testing.T) {
 		case !Invalid(err):
 			t.Errorf("%s: %v does not refuse the fill", c.name, err)
 		}
+	}
+}
+
+// R-VSX-015, R-CUR-034: a member of the .sigzip declared above 64 KiB is refused with the bound marked, so that a remote's download
+// names the refusal as Quader's. Unit, an archive of about a kilobyte.
+func TestR_VSX_015_AMemberAboveItsBoundCarriesTheBound(t *testing.T) {
+	_, err := readSig(t, sigzipOf(t, member{name: SignatureMember, body: make([]byte, 64)},
+		member{name: ManifestMember, body: make([]byte, 1024), declared: MaxMember + 1}))
+	b, ok := errs.BoundOf(err)
+	if !untrusted.IsTooLarge(err) || !Invalid(err) || !ok || b.Limit != MaxMember || b.Value != MaxMember+1 {
+		t.Fatalf("%v (bound %+v, %v), want too large with the bound of a member", err, b, ok)
 	}
 }
 

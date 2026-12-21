@@ -57,7 +57,7 @@ flowchart LR
 | File | Responsibility |
 |---|---|
 | [format.go](../../internal/formats/vsx/format.go) | `New`, the descriptor's facts, the stored and download paths |
-| [remote.go](../../internal/formats/vsx/remote.go) | `remoteFacts` (preset, probe path, periods, the `.sha256` always held, probes, catalogue, download unit); the adapter: the upstream's request per stored path, the bounds and types of the answers, `PrepareFill`, `OnFill`, `ListedVersions`, `DeletedVersions`, `DropDocumentRows` (R-VSX-012) |
+| [remote.go](../../internal/formats/vsx/remote.go) | `remoteFacts` (preset, probe path, periods, the `.sha256` always held, probes, catalogue, download unit); the adapter: the upstream's request per stored path, the bounds and types of the answers (each bound marked with `errs.WithBound`, as are the members of a `.vsix` and a `.sigzip`, R-CUR-034), `PrepareFill`, `OnFill`, `ListedVersions`, `DeletedVersions`, `DropDocumentRows` (R-VSX-012) |
 | [documents.go](../../internal/formats/vsx/documents.go) | The upstream's extension document and pages of versions as read: members typed, the files' addresses for the URL map (R-VSX-012) |
 | [paths.go](../../internal/formats/vsx/paths.go) | The stored layout: Open VSX's paths with the ID folded, a page as `api/v2/-/query/<ns>/<ext>/<offset>`, a key below `api/-/public-key/` |
 | [routes.go](../../internal/formats/vsx/routes.go) | Every route of R-VSX-002 with its kind and examples; the match through the format's own parser; `refusing` answers a refused name, version or platform `400` before the handler (Q-VSX-47) |

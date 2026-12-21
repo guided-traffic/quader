@@ -1,6 +1,7 @@
 package vsx
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
 	"crypto/sha256"
@@ -12,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/vsx/rows"
+	"github.com/guided-traffic/quader/internal/formats/vsx/vsix"
 	"github.com/guided-traffic/quader/internal/formats/vsx/vsxtest"
 )
 
@@ -120,9 +122,14 @@ func TestR_VSX_014_AVsixThatIsNotTheOneAskedForIsNotStored(t *testing.T) {
 			t.Errorf("%s: %v, want 502 upstream_package_mismatch", c.name, err)
 		}
 	}
+	// A member above its bound is the upstream's .vsix refused by Quader's bound: the wrapper keeps the leaf's mark (R-CUR-034).
+	_, err := inspect(t, rc, asked, spool(vsixWithLargePackage(t)))
+	if b, ok := errs.BoundOf(err); codeOf(err) != errs.CodeUpstreamPackageMismatch || !ok || b.Limit != vsix.MaxMember {
+		t.Errorf("a package.json above 1 MiB: %v (bound %+v, %v), want 502 upstream_package_mismatch with the bound", err, b, ok)
+	}
 	_, empty := fillHost(t, nil)
 	empty.Data = newTwin()
-	_, err := inspect(t, empty, asked, spool(vsxtest.VSIX(asked)))
+	_, err = inspect(t, empty, asked, spool(vsxtest.VSIX(asked)))
 	if e, ok := errs.As(err); !ok || e.Kind != errs.Unavailable || e.RetryAfter == 0 {
 		t.Errorf("a version no longer listed: %v, want 503 with Retry-After", err)
 	}
@@ -225,4 +232,22 @@ func TestR_VSX_014_InspectHoldsAVsixToItsPath(t *testing.T) {
 			t.Errorf("%s: %v, want 422 content_refused", c.name, err)
 		}
 	}
+}
+
+// vsixWithLargePackage is a .vsix whose package.json declares one byte more than its bound: 64 bytes stand for it, never inflated.
+func vsixWithLargePackage(t *testing.T) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	w := zip.NewWriter(&buf)
+	f, err := w.CreateRaw(&zip.FileHeader{Name: vsix.PackageMember, Method: zip.Deflate, CompressedSize64: 64, UncompressedSize64: vsix.MaxMember + 1})
+	if err == nil {
+		_, err = f.Write(make([]byte, 64))
+	}
+	if err == nil {
+		err = w.Close()
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
 }

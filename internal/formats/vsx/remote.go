@@ -144,11 +144,17 @@ func notUpstreamPath() error {
 		"The upstream of a VS Code extension remote is asked for extensions' documents, their versions' files and keys only.")
 }
 
-// documentTooLarge is the 502 of an upstream document above its bound: nothing is stored, the stored copy stays.
-func documentTooLarge(limit int64) error {
+// documentTooLarge is the 502 of an upstream document of n bytes above its bound: nothing is stored, the stored copy stays. n is its
+// Content-Length or the size fetched. The bound is Quader's, which a download names as Quader's and does not retry (remote-curation.md
+// R-CUR-034).
+func documentTooLarge(limit, n int64) error {
+	what := "bytes of a JSON document of the upstream"
+	if limit == maxFileDocBytes {
+		what = "bytes of a .sha256 or a key of the upstream"
+	}
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
 		"The upstream's document is larger than "+strconv.FormatInt(limit>>10, 10)+" KiB, the most a VS Code extension remote reads; the "+
-			"copy it stored before, if any, is served.")
+			"copy it stored before, if any, is served.", errs.WithBound(what, limit, n))
 }
 
 // AcceptResponse refuses a document that announces more than its bound before a byte is read.
@@ -158,9 +164,9 @@ func (remoteAdapter) AcceptResponse(p formats.Path, resp *http.Response) error {
 	}
 	switch {
 	case isJSON(p) && resp.ContentLength > maxAnswerBytes:
-		return documentTooLarge(maxAnswerBytes)
+		return documentTooLarge(maxAnswerBytes, resp.ContentLength)
 	case isSmall(p) && resp.ContentLength > maxFileDocBytes:
-		return documentTooLarge(maxFileDocBytes)
+		return documentTooLarge(maxFileDocBytes, resp.ContentLength)
 	}
 	return nil
 }
@@ -216,9 +222,9 @@ type pageFill struct {
 func (remoteAdapter) PrepareFill(ctx context.Context, _ formats.RemoteContext, p formats.Path, _ string, body io.ReaderAt, size int64) (formats.Prepared, error) {
 	switch {
 	case isJSON(p) && size > maxAnswerBytes:
-		return formats.Prepared{}, documentTooLarge(maxAnswerBytes)
+		return formats.Prepared{}, documentTooLarge(maxAnswerBytes, size)
 	case isSmall(p) && size > maxFileDocBytes:
-		return formats.Prepared{}, documentTooLarge(maxFileDocBytes)
+		return formats.Prepared{}, documentTooLarge(maxFileDocBytes, size)
 	case !isJSON(p) && !isSmall(p):
 		return formats.Prepared{}, nil
 	}
