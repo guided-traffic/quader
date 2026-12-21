@@ -31,7 +31,7 @@ func (d *answeringDescriber) Describe(ctx context.Context, err error) remotecura
 	if ee, ok := errs.As(err); ok && ee.Code == errs.CodeUpstreamItemTooLarge {
 		return remotecuration.Failure{
 			Class: remotecuration.ClassBound, Side: remotecuration.SideQuader, Step: remotecuration.StepBody,
-			Code: ee.Code, Bound: &remotecuration.FailureBound{Name: "size", Limit: 100, Value: 200}, Detail: "Quader does not take it.",
+			Code: ee.Code, Bound: &remotecuration.FailureBound{Key: "upstream_document_bytes", Limit: 100, Value: 200}, Detail: "Quader does not take it.",
 		}
 	}
 	return remotecuration.Failure{

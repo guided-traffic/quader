@@ -122,9 +122,9 @@ func indexRefused(dir string, err error) error {
 // indexTooLarge is the 502 of an index past one of its bounds; count is the count past it, exact where known, else where the reader
 // stopped. The bound is the format's own, marked so that a download names it as Quader's refusal and does not retry it
 // (remote-curation.md R-CUR-034).
-func indexTooLarge(dir, what string, limit, count int64) error {
+func indexTooLarge(dir, what string, key errs.BoundKey, limit, count int64) error {
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The upstream's index of "+dir+" holds more than "+
-		strconv.FormatInt(limit, 10)+" "+what+", the most a CRAN remote reads.", errs.WithBound(what+" of an index", limit, count))
+		strconv.FormatInt(limit, 10)+" "+what+", the most a CRAN remote reads.", errs.WithBound(key, limit, count))
 }
 
 // readIndexCost is the work memory of reading an index of size bytes as stored: what it inflates to at CRAN's 1:4 and the parsed
@@ -162,23 +162,23 @@ func readIndexWithin(ctx context.Context, body io.Reader, gz bool, dir contribDi
 		}
 		if err != nil {
 			if e, ok := errs.As(err); ok && e.Kind == errs.TooLarge {
-				return nil, indexTooLarge(dir.String(), "bytes inflated", b.bytes, b.bytes+1)
+				return nil, indexTooLarge(dir.String(), "bytes inflated", errs.BoundCRANIndexInflatedBytes, b.bytes, b.bytes+1)
 			}
 			return nil, indexRefused(dir.String(), err)
 		}
 		if int64(n) >= b.entries {
-			return nil, indexTooLarge(dir.String(), "entries", b.entries, int64(n)+1)
+			return nil, indexTooLarge(dir.String(), "entries", errs.BoundCRANIndexEntries, b.entries, int64(n)+1)
 		}
 		for _, fd := range rec.Fields {
 			columns[fd.Name] = true
 		}
 		if int64(len(columns)) > b.fields {
-			return nil, indexTooLarge(dir.String(), "distinct field names", b.fields, int64(len(columns)))
+			return nil, indexTooLarge(dir.String(), "distinct field names", errs.BoundCRANIndexFieldNames, b.fields, int64(len(columns)))
 		}
 		x.take(rec)
 	}
 	if cells := int64(len(x.entries)) * int64(len(columns)+len(entryFields(dir.binary()))); cells > b.cells {
-		return nil, indexTooLarge(dir.String(), "cells of entries times fields", b.cells, cells)
+		return nil, indexTooLarge(dir.String(), "cells of entries times fields", errs.BoundCRANIndexCells, b.cells, cells)
 	}
 	return x, nil
 }

@@ -1,6 +1,7 @@
 import {
   RemoteDownload,
   RemoteDownloadBound,
+  RemoteDownloadBoundKey,
   RemoteDownloadExchange,
   RemoteDownloadFailure,
   RemoteDownloadFailureSide,
@@ -282,17 +283,68 @@ function namedInWords(t: ValueText, name: string): ValueText {
 }
 
 /**
- * Quader's own bound refused what the upstream sent (R-CUR-034): never the upstream's failure. The bound's name is the server's few
- * English words ("layers of a model's manifest"), shown as a value: "Quader refused what the upstream sent: 10,001 layers of a model's
- * manifest, more than Quader's limit of 10,000."
+ * What each bound of Quader's own counts, in the screen's language, after a count: "12,000 layers of a model's manifest" (R-CUR-034,
+ * Q-CUR-330). The record is typed over the API's closed list of keys, so a key without words fails the build; it is made when it is
+ * read, so the words are those of the language loaded then.
+ */
+const boundWordsTable = (): Readonly<Record<RemoteDownloadBoundKey, string>> => ({
+  model_layers: $localize`:@@downloads.bound.model-layers:layers of a model's manifest`,
+  model_list_children: $localize`:@@downloads.bound.model-list-children:children of a model list's manifest`,
+  model_manifest_bytes: $localize`:@@downloads.bound.model-manifest-bytes:bytes of a model's manifest`,
+  image_manifest_bytes: $localize`:@@downloads.bound.image-manifest-bytes:bytes of an image manifest`,
+  image_manifest_descriptors: $localize`:@@downloads.bound.image-manifest-descriptors:descriptors of an image manifest`,
+  upstream_document_bytes: $localize`:@@downloads.bound.upstream-document-bytes:bytes of a document of the upstream`,
+  tag_list_entries: $localize`:@@downloads.bound.tag-list-entries:entries of a tags list`,
+  token_bytes: $localize`:@@downloads.bound.token-bytes:bytes of a token of the upstream's token service`,
+  mirror_index_manifests: $localize`:@@downloads.bound.mirror-index-manifests:manifests of an index a mirror takes`,
+  release_document_bytes: $localize`:@@downloads.bound.release-document-bytes:bytes of a release document`,
+  gomod_bytes: $localize`:@@downloads.bound.gomod-bytes:bytes of a module's go.mod`,
+  module_zip_bytes: $localize`:@@downloads.bound.module-zip-bytes:bytes of a module zip`,
+  provenance_bytes: $localize`:@@downloads.bound.provenance-bytes:bytes of a file's provenance`,
+  path_name_bytes: $localize`:@@downloads.bound.path-name-bytes:bytes of the upstream's name of a path`,
+  path_redirects: $localize`:@@downloads.bound.path-redirects:paths of the upstream one path is redirected through`,
+  role_document_bytes: $localize`:@@downloads.bound.role-document-bytes:bytes of a role document held for the rewrite`,
+  sha256sums_lines: $localize`:@@downloads.bound.sha256sums-lines:lines of a SHA256SUMS`,
+  sha256sums_signature_bytes: $localize`:@@downloads.bound.sha256sums-signature-bytes:bytes of a signature over SHA256SUMS`,
+  helm_index_bytes: $localize`:@@downloads.bound.helm-index-bytes:bytes of an index.yaml`,
+  helm_index_versions: $localize`:@@downloads.bound.helm-index-versions:versions of an index.yaml`,
+  json_document_bytes: $localize`:@@downloads.bound.json-document-bytes:bytes of a JSON document of the upstream`,
+  checksum_or_key_bytes: $localize`:@@downloads.bound.checksum-or-key-bytes:bytes of a .sha256 or a key of the upstream`,
+  vsix_member_bytes: $localize`:@@downloads.bound.vsix-member-bytes:bytes of a member of a .vsix`,
+  sigzip_member_bytes: $localize`:@@downloads.bound.sigzip-member-bytes:bytes of a member of a .sigzip`,
+  cran_document_bytes: $localize`:@@downloads.bound.cran-document-bytes:bytes of an index or archive.rds of the upstream`,
+  cran_index_inflated_bytes: $localize`:@@downloads.bound.cran-index-inflated-bytes:inflated bytes of an index`,
+  cran_index_entries: $localize`:@@downloads.bound.cran-index-entries:entries of an index`,
+  cran_index_field_names: $localize`:@@downloads.bound.cran-index-field-names:distinct field names of an index`,
+  cran_index_cells: $localize`:@@downloads.bound.cran-index-cells:cells of entries times fields of an index`,
+  rds_inflated_bytes: $localize`:@@downloads.bound.rds-inflated-bytes:bytes of an inflated RDS stream`,
+  rds_items: $localize`:@@downloads.bound.rds-items:items of an RDS stream`,
+  rds_levels: $localize`:@@downloads.bound.rds-levels:levels of an RDS stream`,
+  tested_file_bytes: $localize`:@@downloads.bound.tested-file-bytes:bytes of the tested file`,
+});
+
+/** The words of a bound's key; null for a key the screen does not know (a bound added after it was built). */
+export function boundWords(key: string): string | null {
+  const words = boundWordsTable();
+  return Object.hasOwn(words, key) ? words[key as RemoteDownloadBoundKey] : null;
+}
+
+/** Every key the screen has words for, in the API's order. */
+export const BOUND_KEYS = Object.keys(boundWordsTable()) as readonly RemoteDownloadBoundKey[];
+
+/**
+ * Quader's own bound refused what the upstream sent (R-CUR-034): never the upstream's failure. "Quader refused what the upstream sent:
+ * 10,001 layers of a model's manifest, more than Quader's limit of 10,000." A key the screen has no words for says the numbers without
+ * the bound's name.
  */
 export function boundSentence(b: RemoteDownloadBound): ValueText {
   const value = formatCount(b.value);
   const limit = formatCount(b.limit);
-  // The bound's name is words of the server ("layers of a model's manifest"), read as a phrase of the sentence, not as a value.
-  const name = b.name;
+  const name = boundWords(b.key);
   return plain(
-    $localize`:@@downloads.why.bound:Quader refused what the upstream sent: ${value}:value: ${name}:name:, more than Quader's limit of ${limit}:limit:.`,
+    name === null
+      ? $localize`:@@downloads.why.bound-unnamed:Quader refused what the upstream sent: ${value}:value:, more than Quader's limit of ${limit}:limit:.`
+      : $localize`:@@downloads.why.bound:Quader refused what the upstream sent: ${value}:value: ${name}:name:, more than Quader's limit of ${limit}:limit:.`,
   );
 }
 
@@ -858,7 +910,7 @@ function failedFactsOf(
   if (f.expected) out.push({ name: 'expected', value: String(f.expected) });
   if (f.bound) {
     out.push(
-      { name: 'bound', value: f.bound.name },
+      { name: 'bound', value: f.bound.key },
       { name: 'limit', value: String(f.bound.limit) },
       { name: 'value', value: String(f.bound.value) },
     );
@@ -938,7 +990,8 @@ function stageFacts(
   if (received !== null) out.push({ label: w.received, text: received, kind: 'word' });
   else if (n('expected') !== null)
     out.push({ label: w.expected, text: formatSize(n('expected')!), kind: 'word' });
-  if (by.has('bound')) out.push({ label: w.bound, text: by.get('bound')!, kind: 'word' });
+  const bound = by.get('bound');
+  if (bound !== undefined) out.push({ label: w.bound, text: boundWords(bound) ?? bound, kind: 'word' });
   count(w.limit, 'limit');
   count(w.value, 'value');
   return out;

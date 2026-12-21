@@ -203,7 +203,7 @@ func (b *boundedBody) Close() error { return b.rc.Close() }
 // (remote-curation.md R-CUR-034).
 func releaseTooLong(n int64) error {
 	return errs.E(errs.UpstreamFailed, errs.CodeDebReleaseInvalid, "The upstream's release document is longer than 16 MiB.",
-		errs.WithBound("bytes of a release document", release.MaxBytes, n))
+		errs.WithBound(errs.BoundReleaseDocumentBytes, release.MaxBytes, n))
 }
 
 // ExpectsType declares that the files of an archive are not web pages: whatever type an upstream gives them (text/plain for a Release,

@@ -103,7 +103,7 @@ func TestR_CUR_034_AModelAboveTheLayerBoundIsQuadersBound(t *testing.T) {
 		t.Fatalf("the fill answers %v, want the client's MANIFEST_INVALID naming the bound", err)
 	}
 	f := proxy.Describe(proxy.WithAttemptLog(t.Context()), err)
-	want := remotecuration.FailureBound{Name: "layers of a model's manifest", Limit: MaxDescriptors, Value: MaxDescriptors + 1}
+	want := remotecuration.FailureBound{Key: "model_layers", Limit: MaxDescriptors, Value: MaxDescriptors + 1}
 	if f.Class != remotecuration.ClassBound || f.Side != remotecuration.SideQuader || f.Bound == nil || *f.Bound != want {
 		t.Errorf("the failure is class %s, side %s, bound %+v; want bound, quader, %+v", f.Class, f.Side, f.Bound, want)
 	}
@@ -123,8 +123,8 @@ func TestR_CUR_034_AModelAboveTheLayerBoundIsQuadersBound(t *testing.T) {
 		doc  []byte
 		want errs.Bound
 	}{
-		{"a model list", listOf(children...), errs.Bound{Name: "children of a model list's manifest", Limit: MaxDescriptors, Value: MaxDescriptors + 1}},
-		{"a manifest of 4 MiB and a byte", bytes.Repeat([]byte(" "), MaxManifestBytes+1), errs.Bound{Name: "bytes of a model's manifest", Limit: MaxManifestBytes, Value: MaxManifestBytes + 1}},
+		{"a model list", listOf(children...), errs.Bound{Key: errs.BoundModelListChildren, Limit: MaxDescriptors, Value: MaxDescriptors + 1}},
+		{"a manifest of 4 MiB and a byte", bytes.Repeat([]byte(" "), MaxManifestBytes+1), errs.Bound{Key: errs.BoundModelManifestBytes, Limit: MaxManifestBytes, Value: MaxManifestBytes + 1}},
 	} {
 		_, err := readFetched(name, c.doc, "")
 		if b, ok := errs.BoundOf(err); !ok || b != c.want {

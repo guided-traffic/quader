@@ -240,7 +240,7 @@ func describe(ctx context.Context, err error) remotecuration.Failure {
 	case bounded:
 		// Quader's own bound refused what the upstream sent, whatever code a format's wrapper gave it (R-CUR-034): the wrapper's words
 		// are the client's and are not repeated.
-		f.Class, f.Step, f.Bound = remotecuration.ClassBound, remotecuration.StepBody, &remotecuration.FailureBound{Name: b.Name, Limit: b.Limit, Value: b.Value}
+		f.Class, f.Step, f.Bound = remotecuration.ClassBound, remotecuration.StepBody, &remotecuration.FailureBound{Key: b.Key.String(), Limit: b.Limit, Value: b.Value}
 		if seen && last.Success() {
 			f.Step = remotecuration.StepParse // counted in a document the format read
 			answerFacts(&f, last)

@@ -148,13 +148,13 @@ func notUpstreamPath() error {
 // Content-Length or the size fetched. The bound is Quader's, which a download names as Quader's and does not retry (remote-curation.md
 // R-CUR-034).
 func documentTooLarge(limit, n int64) error {
-	what := "bytes of a JSON document of the upstream"
+	key := errs.BoundJSONDocumentBytes
 	if limit == maxFileDocBytes {
-		what = "bytes of a .sha256 or a key of the upstream"
+		key = errs.BoundChecksumOrKeyBytes
 	}
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
 		"The upstream's document is larger than "+strconv.FormatInt(limit>>10, 10)+" KiB, the most a VS Code extension remote reads; the "+
-			"copy it stored before, if any, is served.", errs.WithBound(what, limit, n))
+			"copy it stored before, if any, is served.", errs.WithBound(key, limit, n))
 }
 
 // AcceptResponse refuses a document that announces more than its bound before a byte is read.

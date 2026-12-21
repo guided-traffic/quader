@@ -60,7 +60,7 @@ describe("A mirror's failed packages", () => {
   it('R-REPO-086 R-UI-299 each package says why in a sentence and what the pass does with it, the latest first as the API pages them', async () => {
     const { r, fake } = await render([
       failed('left-pad'),
-      failed('is-odd', { permanent: true, attempts: 1 }, { class: 'bound', step: 'parse', side: 'quader', code: 'payload_too_large', status: 200, retry: { decision: 'none', reason: 'repeats', at: null }, bound: { name: 'bytes of a package document', limit: 10_485_760, value: 31_457_280 } }),
+      failed('is-odd', { permanent: true, attempts: 1 }, { class: 'bound', step: 'parse', side: 'quader', code: 'payload_too_large', status: 200, retry: { decision: 'none', reason: 'repeats', at: null }, bound: { key: 'json_document_bytes', limit: 10_485_760, value: 31_457_280 } }),
       failed('react', { attempts: 0 }),
     ]);
     expect(fake.mirrorFailureCalls).toEqual([{ key: REF, cursor: null, limit: MIRROR_FAILURES_PAGE }]);
@@ -71,7 +71,7 @@ describe("A mirror's failed packages", () => {
     expect(text(pad!.querySelector('[data-testid="mirror-failure-follow"]')!)).toBe(
       'Not retried in this pass: its attempts are spent. The next pass tries it again',
     );
-    expect(text(odd!.querySelector('.why')!)).toContain("Quader refused what the upstream sent: 31,457,280 bytes of a package document, more than Quader's limit of 10,485,760.");
+    expect(text(odd!.querySelector('.why')!)).toContain("Quader refused what the upstream sent: 31,457,280 bytes of a JSON document of the upstream, more than Quader's limit of 10,485,760.");
     expect(text(odd!.querySelector('[data-testid="mirror-failure-follow"]')!)).toBe(
       'Not retried in this pass: every attempt would end the same. The next pass tries it again',
     );

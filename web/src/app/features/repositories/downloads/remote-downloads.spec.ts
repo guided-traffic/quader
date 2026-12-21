@@ -180,7 +180,7 @@ function boundFailure(): RemoteDownloadFailure {
     side: 'quader',
     step: 'parse',
     code: 'ollama_manifest_invalid',
-    bound: { name: "layers of a model's manifest", limit: 10_000, value: 10_001 },
+    bound: { key: 'model_layers', limit: 10_000, value: 10_001 },
     retry: { decision: 'none', reason: 'repeats', at: null },
     file: null,
     address: 'https://registry.ollama.ai/v2/library/muse-glimmer-1.5/manifests/30b-mlx-bf16',

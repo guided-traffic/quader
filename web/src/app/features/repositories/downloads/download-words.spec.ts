@@ -4,7 +4,9 @@ import { downloadFailure } from '../../../api/testing/fakes-remote-downloads';
 import { RemoteDownloadFailure } from '../../../api/remote-downloads-api';
 import { DOWNLOAD_FAILURE_CLASSES } from '../../../api/remote-downloads-api';
 import {
+  BOUND_KEYS,
   attemptLines,
+  boundWords,
   classCodeSentence,
   downloadReport,
   downloadStageRows,
@@ -258,12 +260,16 @@ describe('The sentence of a download failure', () => {
     expect(says({ class: 'upstream_error', code: 'upstream_error' })).toBe(
       'The upstream answered with an error of its own. A later attempt may succeed.',
     );
-    const bound = { name: "layers of a model's manifest", limit: 10_000, value: 12_000 };
+    const bound = { key: 'model_layers' as const, limit: 10_000, value: 12_000 };
     for (const c of ['bound', 'upstream_invalid', 'upstream_error'] as const) {
       expect(says({ class: c, code: 'upstream_failed', status: 200, address: blob, bound })).toBe(
         "Quader refused what the upstream sent: 12,000 layers of a model's manifest, more than Quader's limit of 10,000.",
       );
     }
+    // Q-CUR-330: the server sends a key of a closed list; a key this build does not know reads without a name, never as the key.
+    expect(says({ class: 'bound', code: 'upstream_failed', bound: { key: 'a_bound_of_tomorrow' as never, limit: 10, value: 12 } })).toBe(
+      "Quader refused what the upstream sent: 12, more than Quader's limit of 10.",
+    );
     for (const c of DOWNLOAD_FAILURE_CLASSES) {
       for (const code of ['upstream_error', 'a_code_of_tomorrow', 'upstream_integrity_mismatch']) {
         expect(
@@ -613,7 +619,7 @@ describe('The sentence of a download failure', () => {
         side: 'quader',
         status: 200,
         received: 316_007,
-        bound: { name: "layers of a model's manifest", limit: 10_000, value: 10_001 },
+        bound: { key: 'model_layers', limit: 10_000, value: 10_001 },
       }),
       'en-US',
     );
@@ -718,6 +724,16 @@ describe('The sentence of a download failure', () => {
     expect(mirrorFollow({ attempts: 1, permanent: false, failure: { retry: null } })).toBeNull();
   });
 
+  it('R-CUR-034 every bound key of the API has words of its own, and a key the screen does not know has none', () => {
+    // The record is typed over the API's enum, so a key without words fails the build; here, that the words say something each.
+    expect(BOUND_KEYS.length).toBeGreaterThanOrEqual(30);
+    const words = BOUND_KEYS.map((k) => boundWords(k));
+    for (const [i, w] of words.entries()) expect(w, BOUND_KEYS[i]).toMatch(/^[a-z.]/);
+    expect(new Set(words).size).toBe(BOUND_KEYS.length);
+    expect(boundWords('a_bound_of_tomorrow')).toBeNull();
+    expect(boundWords('toString')).toBeNull();
+  });
+
   it('R-CUR-018 the German build says the sentence in German, with the host in its place', () => {
     const xml = (s: string): string =>
       s
@@ -726,12 +742,13 @@ describe('The sentence of a download failure', () => {
         .replace(/&quot;/g, '"')
         .replace(/&apos;/g, "'")
         .replace(/&amp;/g, '&');
-    const unit = /<unit id="(downloads\.why\.[^"]+)">[\s\S]*?<target>([\s\S]*?)<\/target>/g;
+    const unit = /<unit id="(downloads\.(?:why|bound)\.[^"]+)">[\s\S]*?<target>([\s\S]*?)<\/target>/g;
     const ph = (s: string): string => s.replace(/<ph id="\d+" equiv="([^"]+)"[^>]*\/>/g, '{$$$1}');
     const translations = Object.fromEntries(
       [...german.matchAll(unit)].map((m) => [m[1]!, xml(ph(m[2]!))]),
     );
-    expect(Object.keys(translations)).toHaveLength(73);
+    expect(Object.keys(translations)).toHaveLength(74 + BOUND_KEYS.length);
+    const english = BOUND_KEYS.map((k) => boundWords(k));
     loadTranslations(translations);
     try {
       expect(
@@ -751,16 +768,27 @@ describe('The sentence of a download failure', () => {
       expect(says({ class: 'bound', code: 'bulk_max_versions' })).toBe(
         'Der Sammeldownload hat so viele Versionen eingereiht, wie seine Grenze erlaubt, und reiht keine weiteren ein.',
       );
-      // R-UI-299: the bound's name is the server's English words, a value in the German sentence.
+      // Q-CUR-330: the bound's key is worded in the screen's language; an unknown key reads without a name.
       expect(
         says({
           class: 'bound',
           code: 'upstream_failed',
-          bound: { name: "layers of a model's manifest", limit: 10_000, value: 12_000 },
+          bound: { key: 'model_layers', limit: 10_000, value: 12_000 },
         }),
       ).toBe(
-        "Quader hat abgelehnt, was der Upstream gesendet hat: 12,000 layers of a model's manifest, mehr als Quaders Grenze von 10,000.",
+        'Quader hat abgelehnt, was der Upstream gesendet hat: 12,000 Layer im Manifest eines Modells, mehr als Quaders Grenze von 10,000.',
       );
+      expect(
+        says({
+          class: 'bound',
+          code: 'upstream_failed',
+          bound: { key: 'a_bound_of_tomorrow' as never, limit: 10_000, value: 12_000 },
+        }),
+      ).toBe('Quader hat abgelehnt, was der Upstream gesendet hat: 12,000, mehr als Quaders Grenze von 10,000.');
+      // Every key has German words of its own, none the English ones and no two the same.
+      const words = BOUND_KEYS.map((k) => boundWords(k));
+      words.forEach((w, i) => expect(w, BOUND_KEYS[i]).not.toBe(english[i]));
+      expect(new Set(words).size).toBe(BOUND_KEYS.length);
       expect(
         says({
           class: 'upstream_error',

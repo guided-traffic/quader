@@ -185,6 +185,11 @@ host and the bound, so their sentence matches the tab **Downloads**; (b) a bulk'
 English name today (it touches the `errs.WithBound` sites); (d) the tab **Upstream** names the host of an upstream that is no preset to
 every reader (H-4583): withheld by the rule of Q-CUR-325.
 
+**DL-WHY-9** (in work, 2026-12-21): every place a failed download is shown says the tab's sentence from the same facts (the version
+row and the top bar's list answer the failure in the list's form, Q-CUR-331); a bound is named by a key of a closed list and worded in
+the reader's language (Q-CUR-330); a bulk's failure shows its request's stages (Q-UI-2505); the tab Upstream withholds an internal
+upstream's host as a failure does (Q-CUR-332, closes H-4583); the preview's `504` is declared (Q-CUR-334).
+
 DL-WHY: 16.5 builder-days [I]. At most two builders, and no two at once in the same file:
 
 | Builder | Packages, in days from chain 59's landing |

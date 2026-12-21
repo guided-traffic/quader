@@ -394,7 +394,7 @@ func TestR_VSX_014_AMemberAboveItsBoundCarriesTheBound(t *testing.T) {
 	})
 	_, err := readBytes(data, untrusted.DefaultLimits())
 	b, ok := errs.BoundOf(err)
-	if !untrusted.IsTooLarge(err) || !ok || b.Limit != MaxMember || b.Value != MaxMember+1 || !strings.Contains(b.Name, PackageMember) {
+	if !untrusted.IsTooLarge(err) || !ok || b.Limit != MaxMember || b.Value != MaxMember+1 || b.Key != errs.BoundVsixMemberBytes {
 		t.Fatalf("%v (bound %+v, %v), want too large with the bound of %s", err, b, ok, PackageMember)
 	}
 }

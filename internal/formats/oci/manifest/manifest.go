@@ -379,7 +379,7 @@ func Parse(data []byte, contentType string, lim untrusted.Limits) (*Manifest, er
 func parseTree(data []byte, contentType string, lim untrusted.Limits) (*Manifest, node, error) {
 	if int64(len(data)) > lim.Bound() {
 		return nil, node{}, tooLarge(fmt.Sprintf("the manifest is larger than %d bytes", lim.Bound()),
-			errs.WithBound("bytes of an image manifest", lim.Bound(), int64(len(data))))
+			errs.WithBound(errs.BoundImageManifestBytes, lim.Bound(), int64(len(data))))
 	}
 	if err := untrusted.CheckJSON(data, lim); err != nil {
 		if untrusted.IsTooLarge(err) {
@@ -452,7 +452,7 @@ type parser struct{ descriptors int }
 func (p *parser) room(n int) error {
 	if total := p.descriptors + n; total > MaxDescriptors {
 		return tooLarge(fmt.Sprintf("the manifest names more than %d descriptors", MaxDescriptors),
-			errs.WithBound("descriptors of an image manifest", MaxDescriptors, int64(total)))
+			errs.WithBound(errs.BoundImageManifestDescriptors, MaxDescriptors, int64(total)))
 	}
 	return nil
 }

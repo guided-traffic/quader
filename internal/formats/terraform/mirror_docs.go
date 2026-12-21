@@ -184,7 +184,7 @@ func parseSums(data []byte) (map[string][]byte, error) {
 	if len(lines) > maxSumsLines {
 		// Quader's bound, not a sum that fails: a download names it as Quader's and does not retry it (remote-curation.md R-CUR-034).
 		return nil, verifyRefused(fmt.Sprintf("the upstream's SHA256SUMS has more than %d lines", maxSumsLines),
-			errs.WithBound("lines of a SHA256SUMS", maxSumsLines, int64(len(lines))))
+			errs.WithBound(errs.BoundSumsLines, maxSumsLines, int64(len(lines))))
 	}
 	for i, line := range lines {
 		sum, file, err := sumsLine(strings.TrimSuffix(line, "\r"))

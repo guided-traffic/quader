@@ -189,7 +189,7 @@ function stagesOf(r: Row): Stage[] {
     ...(f.received ? [{ name: 'received', value: String(f.received) }] : []),
     ...(f.expected ? [{ name: 'expected', value: String(f.expected) }] : []),
     ...(f.bound
-      ? [{ name: 'bound', value: f.bound.name }, { name: 'limit', value: String(f.bound.limit) }, { name: 'value', value: String(f.bound.value) }]
+      ? [{ name: 'bound', value: f.bound.key }, { name: 'limit', value: String(f.bound.limit) }, { name: 'value', value: String(f.bound.value) }]
       : []),
   ];
   const role = failed === 'plan' ? 'plan' : 'file';

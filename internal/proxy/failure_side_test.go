@@ -71,7 +71,7 @@ func TestR_CUR_034_AFailureSaysWhoseItIs(t *testing.T) {
 			t.Fatal(err)
 		}
 		reader := errs.E(errs.Invalid, errs.CodeOllamaManifestInvalid, "a model names more than 10000 layers",
-			errs.WithBound("layers of a model's manifest", 10000, 12000))
+			errs.WithBound(errs.BoundModelLayers, 10000, 12000))
 		wrapped := errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed,
 			"The upstream served a manifest the registry does not accept (MANIFEST_INVALID): a model names more than 10000 layers.",
 			errs.WithCause(fmt.Errorf("ollama: the upstream's manifest is refused: %w", reader)))
@@ -79,7 +79,7 @@ func TestR_CUR_034_AFailureSaysWhoseItIs(t *testing.T) {
 		if got.Class != remotecuration.ClassBound || got.Side != remotecuration.SideQuader || got.Step != remotecuration.StepParse {
 			t.Fatalf("class %s side %s step %s, want bound, quader, parse", got.Class, got.Side, got.Step)
 		}
-		if b := got.Bound; b == nil || b.Name != "layers of a model's manifest" || b.Limit != 10000 || b.Value != 12000 {
+		if b := got.Bound; b == nil || b.Key != "model_layers" || b.Limit != 10000 || b.Value != 12000 {
 			t.Errorf("bound %+v", got.Bound)
 		}
 		if got.Recourse(false) != remotecuration.RetryRepeats {

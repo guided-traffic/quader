@@ -230,19 +230,19 @@ func WithCookies(c ...*http.Cookie) Option {
 	return func(e *Error) { e.Cookies = append(e.Cookies, c...) }
 }
 
-// Bound is a bound Quader sets and an upstream's answer crossed (remote-curation.md R-CUR-034, Q-CUR-311): what is counted, in a
-// few English words a sentence can name ("layers of a model's manifest", "bytes of a release file"), the most Quader takes and what
-// the answer had. A failure that carries one is Quader's refusal, not the upstream's, and another attempt ends the same.
+// Bound is a bound Quader sets and an upstream's answer crossed (remote-curation.md R-CUR-034, Q-CUR-311): the key of what is counted
+// ([BoundKey]), the most Quader takes and what the answer had. A failure that carries one is Quader's refusal, not the upstream's, and
+// another attempt ends the same.
 type Bound struct {
-	Name  string
+	Key   BoundKey
 	Limit int64
 	Value int64
 }
 
 // WithBound marks the error as the refusal of a bound of Quader's own (see [Bound]): the download queue classifies it bound wherever
 // the error is wrapped, as long as the wrapper keeps it as the cause. What a client of the format reads is unchanged.
-func WithBound(name string, limit, value int64) Option {
-	return func(e *Error) { e.Bound = &Bound{Name: name, Limit: limit, Value: value} }
+func WithBound(key BoundKey, limit, value int64) Option {
+	return func(e *Error) { e.Bound = &Bound{Key: key, Limit: limit, Value: value} }
 }
 
 // BoundOf finds the first bound mark in the cause chain of err (every *Error and every wrapper, a joined error's branches included);

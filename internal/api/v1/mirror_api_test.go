@@ -718,7 +718,7 @@ func TestR_REPO_086_TheMirrorsFailuresGoToItsReaders(t *testing.T) {
 			{Name: "lodash", Attempts: 1, At: at2, Failure: remotecuration.Failure{
 				Class: remotecuration.ClassBound, Side: remotecuration.SideQuader, Step: remotecuration.StepBody, Code: "upstream_item_too_large",
 				Retry: &remotecuration.Retry{Decision: remotecuration.RetryNone, Reason: remotecuration.RetryRepeats},
-				Bound: &remotecuration.FailureBound{Name: "size", Limit: 100, Value: 200}, Detail: "Quader does not take it.", Attempt: 1, At: at2,
+				Bound: &remotecuration.FailureBound{Key: "upstream_document_bytes", Limit: 100, Value: 200}, Detail: "Quader does not take it.", Attempt: 1, At: at2,
 			}},
 			{Name: "chalk", Attempts: 1, At: at2, Failure: remotecuration.Failure{
 				Class: remotecuration.ClassNetwork, Side: remotecuration.SideConnection, Step: remotecuration.StepConnect, Code: "upstream_unreachable",

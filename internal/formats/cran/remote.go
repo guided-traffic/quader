@@ -174,7 +174,7 @@ func (remoteAdapter) AcceptResponse(p formats.Path, resp *http.Response) error {
 	if l, ok := parsePath(p.Path); ok && (l.kind == kindIndex || l.kind == kindArchiveIndex) {
 		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The upstream's "+l.path()+" is larger than 64 MiB, the most "+
 			"a CRAN remote reads; the copy it stored before, if any, is served.",
-			errs.WithBound("bytes of an index or archive.rds of the upstream", MaxDocumentBytes, resp.ContentLength))
+			errs.WithBound(errs.BoundCRANDocumentBytes, MaxDocumentBytes, resp.ContentLength))
 	}
 	return nil
 }

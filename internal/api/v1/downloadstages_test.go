@@ -42,7 +42,7 @@ func TestR_CUR_035_TheStagesOfAFailedDownload(t *testing.T) {
 			"a manifest above Quader's bound",
 			queue.Row{State: remotecuration.StateFailed, Failure: &remotecuration.Failure{
 				Class: remotecuration.ClassBound, Step: remotecuration.StepParse, Code: "ollama_manifest_invalid",
-				Bound: &remotecuration.FailureBound{Name: "layers", Limit: 10000, Value: 12000},
+				Bound: &remotecuration.FailureBound{Key: "model_layers", Limit: 10000, Value: 12000},
 			}},
 			[5]string{stageFailed, stageNotReached, stageNotReached, stageNotReached, stageNotReached},
 			0, "ollama_manifest_invalid",
@@ -183,13 +183,13 @@ func TestR_CUR_035_TheStagesOfAFailedDownload(t *testing.T) {
 	t.Run("R-CUR-035 a failed plan carries the plan's exchange, a bound its facts", func(t *testing.T) {
 		row := queue.Row{State: remotecuration.StateFailed, Failure: &remotecuration.Failure{
 			Class: remotecuration.ClassBound, Step: remotecuration.StepParse, Code: "ollama_manifest_invalid", Received: 316007,
-			Bound: &remotecuration.FailureBound{Name: "layers", Limit: 10000, Value: 12000}, Exchanges: exchanges[:1],
+			Bound: &remotecuration.FailureBound{Key: "model_layers", Limit: 10000, Value: 12000}, Exchanges: exchanges[:1],
 		}}
 		got := downloadStages(row, failureReader{})[0]
 		if got.Exchange == nil || got.Exchange["role"] != remotecuration.ExchangePlan {
 			t.Errorf("the plan's exchange %v", got.Exchange)
 		}
-		want := []stageFact{{"files", "0"}, {"received", "316007"}, {"bound", "layers"}, {"limit", "10000"}, {"value", "12000"}}
+		want := []stageFact{{"files", "0"}, {"received", "316007"}, {"bound", "model_layers"}, {"limit", "10000"}, {"value", "12000"}}
 		if !slices.Equal(got.Facts, want) {
 			t.Errorf("facts %v, want %v", got.Facts, want)
 		}

@@ -10,6 +10,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/helm/chart"
 	"github.com/guided-traffic/quader/internal/formats/helm/version"
 )
@@ -71,7 +72,7 @@ func refused(format string, args ...any) error {
 // the first version past it where the walk stops there. A remote's fill marks its refusal with it, so a download names the bound as
 // Quader's and does not retry it.
 type BoundError struct {
-	Name         string
+	Key          errs.BoundKey
 	Limit, Value int64
 	text         string
 }
@@ -84,7 +85,7 @@ func (e *BoundError) Error() string { return e.text }
 func Read(doc []byte, base *url.URL) (*Upstream, error) {
 	if len(doc) > MaxUpstreamBytes {
 		over := &BoundError{
-			Name: "bytes of an index.yaml", Limit: MaxUpstreamBytes, Value: int64(len(doc)),
+			Key: errs.BoundHelmIndexBytes, Limit: MaxUpstreamBytes, Value: int64(len(doc)),
 			text: fmt.Sprintf("it is larger than %d MiB", MaxUpstreamBytes>>20),
 		}
 		return nil, fmt.Errorf("%w: %w", ErrUpstream, over)
@@ -143,7 +144,7 @@ func (u *upstreamRead) chart(name string, list *yaml.Node) error {
 		u.versions++
 		if u.versions > MaxUpstreamVersions {
 			return &BoundError{
-				Name: "versions of an index.yaml", Limit: MaxUpstreamVersions, Value: int64(u.versions),
+				Key: errs.BoundHelmIndexVersions, Limit: MaxUpstreamVersions, Value: int64(u.versions),
 				text: fmt.Sprintf("it holds more than %d versions", MaxUpstreamVersions),
 			}
 		}

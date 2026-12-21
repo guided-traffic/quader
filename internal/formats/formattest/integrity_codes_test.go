@@ -26,7 +26,7 @@ func TestR_CUR_034_TheKitsIntegrityCodesAreTheQueues(t *testing.T) {
 	if !slices.Equal(queue, kit) {
 		t.Errorf("the queue classifies integrity %v, the kit %v", queue, kit)
 	}
-	if integrity(errs.E(errs.UpstreamFailed, errs.CodeUpstreamIntegrityMismatch, "", errs.WithBound("bytes of a file", 1, 2))) {
+	if integrity(errs.E(errs.UpstreamFailed, errs.CodeUpstreamIntegrityMismatch, "", errs.WithBound(errs.BoundUpstreamDocumentBytes, 1, 2))) {
 		t.Error("a refusal that carries a bound of Quader's is integrity to the kit; the queue classifies it bound")
 	}
 }

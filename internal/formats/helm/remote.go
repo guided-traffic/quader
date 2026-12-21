@@ -128,7 +128,7 @@ func (remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteConte
 func indexTooLarge(size int64) error {
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
 		"The upstream's index is larger than "+strconv.Itoa(MaxDocumentBytes>>20)+" MiB, the most a Helm remote reads; the index it stored "+
-			"before, if any, is served.", errs.WithBound("bytes of an index.yaml", MaxDocumentBytes, size))
+			"before, if any, is served.", errs.WithBound(errs.BoundHelmIndexBytes, MaxDocumentBytes, size))
 }
 
 // AcceptResponse refuses an index that announces more than MaxDocumentBytes before a byte is read (Q-HELM-14); one of unknown length is
@@ -227,7 +227,7 @@ func indexRefusal(err error) []errs.Option {
 	opts := []errs.Option{errs.WithCause(err)}
 	var b *index.BoundError
 	if errors.As(err, &b) {
-		opts = append(opts, errs.WithBound(b.Name, b.Limit, b.Value))
+		opts = append(opts, errs.WithBound(b.Key, b.Limit, b.Value))
 	}
 	return opts
 }

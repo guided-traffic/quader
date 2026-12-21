@@ -356,7 +356,7 @@ func parseTaglist(doc []byte) (storedTaglist, error) {
 	}
 	if len(out.Tags) > MaxTaglistEntries {
 		return out, errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "The upstream's tags list has more than 100,000 entries.",
-			errs.WithBound("entries of a tags list", MaxTaglistEntries, int64(len(out.Tags))))
+			errs.WithBound(errs.BoundTagListEntries, MaxTaglistEntries, int64(len(out.Tags))))
 	}
 	out.Tags = slices.DeleteFunc(out.Tags, func(t string) bool { return !ValidTag(t) })
 	sort.Strings(out.Tags)

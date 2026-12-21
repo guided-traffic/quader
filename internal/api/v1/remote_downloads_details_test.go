@@ -26,7 +26,7 @@ func detailedFailure() *remotecuration.Failure {
 	f := &remotecuration.Failure{
 		Class: remotecuration.ClassUpstreamError, Side: remotecuration.SideUpstream, Step: remotecuration.StepStatus, Code: "upstream_error",
 		Retry:    &remotecuration.Retry{Decision: remotecuration.RetryAgain, Reason: remotecuration.RetryMayPass, At: &next},
-		Bound:    &remotecuration.FailureBound{Name: "layers", Limit: 10000, Value: 9000},
+		Bound:    &remotecuration.FailureBound{Key: "model_layers", Limit: 10000, Value: 9000},
 		Received: 120, Expected: 300, File: "library/muse/blobs/sha256-0f1e", Address: "https://registry.internal.example/v2/library/muse/blobs/sha256-0f1e",
 		Target: "https://mirror.internal.example/blob", Status: 503, Excerpt: strings.Repeat("x", 512), RetryAfter: 30,
 		Headers: map[string]string{"RateLimit-Remaining": "0"}, Detail: "registry.internal.example answered 503 Service Unavailable; a later attempt may succeed.",

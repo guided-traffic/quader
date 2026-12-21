@@ -6703,6 +6703,117 @@ func (e RemoteDownloadState) Valid() bool {
 	}
 }
 
+// Defines values for RemoteDownloadBoundKey.
+const (
+	ChecksumOrKeyBytes       RemoteDownloadBoundKey = "checksum_or_key_bytes"
+	CranDocumentBytes        RemoteDownloadBoundKey = "cran_document_bytes"
+	CranIndexCells           RemoteDownloadBoundKey = "cran_index_cells"
+	CranIndexEntries         RemoteDownloadBoundKey = "cran_index_entries"
+	CranIndexFieldNames      RemoteDownloadBoundKey = "cran_index_field_names"
+	CranIndexInflatedBytes   RemoteDownloadBoundKey = "cran_index_inflated_bytes"
+	GomodBytes               RemoteDownloadBoundKey = "gomod_bytes"
+	HelmIndexBytes           RemoteDownloadBoundKey = "helm_index_bytes"
+	HelmIndexVersions        RemoteDownloadBoundKey = "helm_index_versions"
+	ImageManifestBytes       RemoteDownloadBoundKey = "image_manifest_bytes"
+	ImageManifestDescriptors RemoteDownloadBoundKey = "image_manifest_descriptors"
+	JsonDocumentBytes        RemoteDownloadBoundKey = "json_document_bytes"
+	MirrorIndexManifests     RemoteDownloadBoundKey = "mirror_index_manifests"
+	ModelLayers              RemoteDownloadBoundKey = "model_layers"
+	ModelListChildren        RemoteDownloadBoundKey = "model_list_children"
+	ModelManifestBytes       RemoteDownloadBoundKey = "model_manifest_bytes"
+	ModuleZipBytes           RemoteDownloadBoundKey = "module_zip_bytes"
+	PathNameBytes            RemoteDownloadBoundKey = "path_name_bytes"
+	PathRedirects            RemoteDownloadBoundKey = "path_redirects"
+	ProvenanceBytes          RemoteDownloadBoundKey = "provenance_bytes"
+	RdsInflatedBytes         RemoteDownloadBoundKey = "rds_inflated_bytes"
+	RdsItems                 RemoteDownloadBoundKey = "rds_items"
+	RdsLevels                RemoteDownloadBoundKey = "rds_levels"
+	ReleaseDocumentBytes     RemoteDownloadBoundKey = "release_document_bytes"
+	RoleDocumentBytes        RemoteDownloadBoundKey = "role_document_bytes"
+	Sha256sumsLines          RemoteDownloadBoundKey = "sha256sums_lines"
+	Sha256sumsSignatureBytes RemoteDownloadBoundKey = "sha256sums_signature_bytes"
+	SigzipMemberBytes        RemoteDownloadBoundKey = "sigzip_member_bytes"
+	TagListEntries           RemoteDownloadBoundKey = "tag_list_entries"
+	TestedFileBytes          RemoteDownloadBoundKey = "tested_file_bytes"
+	TokenBytes               RemoteDownloadBoundKey = "token_bytes"
+	UpstreamDocumentBytes    RemoteDownloadBoundKey = "upstream_document_bytes"
+	VsixMemberBytes          RemoteDownloadBoundKey = "vsix_member_bytes"
+)
+
+// Valid indicates whether the value is a known member of the RemoteDownloadBoundKey enum.
+func (e RemoteDownloadBoundKey) Valid() bool {
+	switch e {
+	case ChecksumOrKeyBytes:
+		return true
+	case CranDocumentBytes:
+		return true
+	case CranIndexCells:
+		return true
+	case CranIndexEntries:
+		return true
+	case CranIndexFieldNames:
+		return true
+	case CranIndexInflatedBytes:
+		return true
+	case GomodBytes:
+		return true
+	case HelmIndexBytes:
+		return true
+	case HelmIndexVersions:
+		return true
+	case ImageManifestBytes:
+		return true
+	case ImageManifestDescriptors:
+		return true
+	case JsonDocumentBytes:
+		return true
+	case MirrorIndexManifests:
+		return true
+	case ModelLayers:
+		return true
+	case ModelListChildren:
+		return true
+	case ModelManifestBytes:
+		return true
+	case ModuleZipBytes:
+		return true
+	case PathNameBytes:
+		return true
+	case PathRedirects:
+		return true
+	case ProvenanceBytes:
+		return true
+	case RdsInflatedBytes:
+		return true
+	case RdsItems:
+		return true
+	case RdsLevels:
+		return true
+	case ReleaseDocumentBytes:
+		return true
+	case RoleDocumentBytes:
+		return true
+	case Sha256sumsLines:
+		return true
+	case Sha256sumsSignatureBytes:
+		return true
+	case SigzipMemberBytes:
+		return true
+	case TagListEntries:
+		return true
+	case TestedFileBytes:
+		return true
+	case TokenBytes:
+		return true
+	case UpstreamDocumentBytes:
+		return true
+	case VsixMemberBytes:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RemoteDownloadBulkLevel.
 const (
 	BulkLevelPackage RemoteDownloadBulkLevel = "package"
@@ -25289,13 +25400,21 @@ type RemoteDownloadAttempt struct {
 	Step RemoteDownloadFailureStep `json:"step"`
 }
 
-// RemoteDownloadBound The bound of Quader's own that refused what the upstream sent (R-CUR-034): what is counted, the most Quader takes, what the
-// answer had.
+// RemoteDownloadBound The bound of Quader's own that refused what the upstream sent (R-CUR-034): the key of what is counted, the most Quader takes,
+// what the answer had.
 type RemoteDownloadBound struct {
-	Limit int64  `json:"limit"`
-	Name  string `json:"name"`
-	Value int64  `json:"value"`
+	// Key What a bound of Quader's own counts, one key per bound in the code (R-CUR-034, Q-CUR-330): the screen words it in its reader's
+	// language; the server's English sentence (`detail`) names it in words. A screen without words for a key says the bound without
+	// its name.
+	Key   RemoteDownloadBoundKey `json:"key"`
+	Limit int64                  `json:"limit"`
+	Value int64                  `json:"value"`
 }
+
+// RemoteDownloadBoundKey What a bound of Quader's own counts, one key per bound in the code (R-CUR-034, Q-CUR-330): the screen words it in its reader's
+// language; the server's English sentence (`detail`) names it in words. A screen without words for a key says the bound without
+// its name.
+type RemoteDownloadBoundKey string
 
 // RemoteDownloadBounds defines model for RemoteDownloadBounds.
 type RemoteDownloadBounds struct {

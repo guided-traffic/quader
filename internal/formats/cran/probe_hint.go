@@ -103,9 +103,6 @@ func (remoteAdapter) ProbeStageBytes() int64 { return MaxDocumentBytes }
 // holds every file to it (R-CRAN-017). A Bioconductor experiment package may be gigabytes.
 const probeFileBytes = 64 << 20
 
-// probeFileBound names the bound of probeFileBytes in its refusal's mark.
-const probeFileBound = "bytes of the tested file"
-
 // errProbeFileBound is the stage file's end of a read past probeFileBytes.
 var errProbeFileBound = errors.New("the file is larger than the test reads")
 
@@ -235,7 +232,7 @@ func (c *countingHash) Write(b []byte) (int, error) {
 	c.n += int64(len(b))
 	if c.max > 0 && c.n > c.max {
 		return 0, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The file is larger than "+strconv.FormatInt(c.max, 10)+
-			" bytes, the most the connection test reads.", errs.WithBound(probeFileBound, c.max, c.n), errs.WithCause(errProbeFileBound))
+			" bytes, the most the connection test reads.", errs.WithBound(errs.BoundTestedFileBytes, c.max, c.n), errs.WithCause(errProbeFileBound))
 	}
 	if c.h != nil {
 		return c.h.Write(b)

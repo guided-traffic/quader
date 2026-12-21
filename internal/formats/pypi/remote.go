@@ -249,7 +249,7 @@ func prepareProvenance(path string, body io.ReaderAt, size int64) error {
 	file := pathBase(strings.TrimSuffix(path, suffixProvenance))
 	if size > maxProvenanceBytes {
 		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's provenance of "+file+" is larger than 256 KiB.",
-			errs.WithBound("bytes of a file's provenance", maxProvenanceBytes, size))
+			errs.WithBound(errs.BoundProvenanceBytes, maxProvenanceBytes, size))
 	}
 	doc := make([]byte, size)
 	if _, err := body.ReadAt(doc, 0); err != nil && err != io.EOF {

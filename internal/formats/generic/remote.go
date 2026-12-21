@@ -75,7 +75,7 @@ func (remoteAdapter) PrepareFill(_ context.Context, _ formats.RemoteContext, _ f
 	}
 	if size > maxNameBytes {
 		return formats.Prepared{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The name of the path is longer than a path of the repository.",
-			errs.WithBound("bytes of the upstream's name of a path", maxNameBytes, size))
+			errs.WithBound(errs.BoundPathNameBytes, maxNameBytes, size))
 	}
 	doc := make([]byte, size)
 	if _, err := body.ReadAt(doc, 0); err != nil && err != io.EOF {

@@ -347,7 +347,7 @@ func (remoteAdapter) PrepareFill(_ context.Context, _ formats.RemoteContext, p f
 	}
 	if size > MaxManifestBytes {
 		return formats.Prepared{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The upstream manifest is larger than the limit of 4 MiB.",
-			errs.WithBound("bytes of a model's manifest", MaxManifestBytes, size))
+			errs.WithBound(errs.BoundModelManifestBytes, MaxManifestBytes, size))
 	}
 	data, err := io.ReadAll(io.NewSectionReader(body, 0, size))
 	if err != nil {

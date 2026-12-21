@@ -67,7 +67,7 @@ function failedRows(): Row[] {
         step: 'parse',
         code: 'upstream_failed',
         retry: { decision: 'none', reason: 'repeats', at: null },
-        bound: { name: "layers of a model's manifest", limit: 10_000, value: 10_001 },
+        bound: { key: 'model_layers', limit: 10_000, value: 10_001 },
         received: 316_007,
         address: `${registry}/library/muse-glimmer-1.5/manifests/30b-mlx-bf16`,
         status: 200,

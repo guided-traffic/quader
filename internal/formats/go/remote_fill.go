@@ -98,7 +98,7 @@ func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext
 func inspectMod(ctx context.Context, rc formats.RemoteContext, c coord, sp formats.Spooled) (*formats.Inspection, error) {
 	if sp.Size() > gomodfile.MaxBytes {
 		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's .mod of "+c.module+" "+c.version+" is larger than 16 MiB.",
-			errs.WithBound("bytes of a module's go.mod", gomodfile.MaxBytes, sp.Size()))
+			errs.WithBound(errs.BoundGoModBytes, gomodfile.MaxBytes, sp.Size()))
 	}
 	r, err := sp.Open()
 	if err != nil {

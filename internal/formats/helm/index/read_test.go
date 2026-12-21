@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/guided-traffic/quader/internal/errs"
 )
 
 // upstreamFixture is an upstream's index of two charts: what Quader serves of it, and six versions it leaves out.
@@ -92,10 +94,10 @@ func TestR_HELM_013_AnIndexOutsideTheBoundsIsRefusedWhole(t *testing.T) {
 		// R-CUR-034: the two bounds are Quader's, which a remote's fill marks; the other refusals are the upstream's document.
 		var b *BoundError
 		want := map[string]BoundError{
-			"100,001 entries": {Name: "versions of an index.yaml", Limit: MaxUpstreamVersions, Value: MaxUpstreamVersions + 1},
-			"32 MiB + 1":      {Name: "bytes of an index.yaml", Limit: MaxUpstreamBytes, Value: MaxUpstreamBytes + 1},
+			"100,001 entries": {Key: errs.BoundHelmIndexVersions, Limit: MaxUpstreamVersions, Value: MaxUpstreamVersions + 1},
+			"32 MiB + 1":      {Key: errs.BoundHelmIndexBytes, Limit: MaxUpstreamBytes, Value: MaxUpstreamBytes + 1},
 		}[name]
-		if bounded := errors.As(err, &b); bounded != (want.Name != "") || bounded && (b.Name != want.Name || b.Limit != want.Limit || b.Value != want.Value) {
+		if bounded := errors.As(err, &b); bounded != (want.Key != errs.BoundKey{}) || bounded && (b.Key != want.Key || b.Limit != want.Limit || b.Value != want.Value) {
 			t.Errorf("%s: the bound %+v (%t), want %+v", name, b, bounded, want)
 		}
 	}

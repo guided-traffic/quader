@@ -171,7 +171,7 @@ func failedFacts(f *remotecuration.Failure) []stageFact {
 		out = append(out, stageFact{"expected", strconv.FormatInt(f.Expected, 10)})
 	}
 	if b := f.Bound; b != nil {
-		out = append(out, stageFact{"bound", b.Name}, stageFact{"limit", strconv.FormatInt(b.Limit, 10)},
+		out = append(out, stageFact{"bound", b.Key}, stageFact{"limit", strconv.FormatInt(b.Limit, 10)},
 			stageFact{"value", strconv.FormatInt(b.Value, 10)})
 	}
 	return out

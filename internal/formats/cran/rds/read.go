@@ -134,7 +134,7 @@ func (d *decoder) wrap(err error) error {
 		if _, marked := errs.BoundOf(err); e.Kind == errs.TooLarge && !marked && errors.Unwrap(e) == nil {
 			// The inflated stream's reader stopped one byte past Limits.Bytes: the same bound as a declared count past it. A
 			// decompressor's window past its bound (untrusted.ErrWindow, its cause) is no count of the stream and stays as it is.
-			return tooLarge(e.Detail, ErrBytes, errs.WithBound(boundBytes, d.lim.Bytes, d.lim.Bytes+1))
+			return tooLarge(e.Detail, ErrBytes, errs.WithBound(errs.BoundRDSInflatedBytes, d.lim.Bytes, d.lim.Bytes+1))
 		}
 		return err
 	}
@@ -227,7 +227,7 @@ func (d *decoder) charge(n, size int64) error {
 			want = d.used + n*size
 		}
 		return tooLarge(fmt.Sprintf("an RDS vector of %d elements is past the bound of %d bytes", n, d.lim.Bytes), ErrBytes,
-			errs.WithBound(boundBytes, d.lim.Bytes, want))
+			errs.WithBound(errs.BoundRDSInflatedBytes, d.lim.Bytes, want))
 	}
 	return nil
 }
@@ -252,7 +252,7 @@ func (d *decoder) node(n int64) error {
 			want = int64(d.nodes) + n
 		}
 		return tooLarge(fmt.Sprintf("the RDS stream holds more than %d items", d.lim.Nodes), ErrNodes,
-			errs.WithBound("items of an RDS stream", int64(d.lim.Nodes), want))
+			errs.WithBound(errs.BoundRDSItems, int64(d.lim.Nodes), want))
 	}
 	d.nodes += int(n)
 	return nil
@@ -270,7 +270,7 @@ func (d *decoder) item(depth int, counted bool) (*Value, error) {
 func (d *decoder) itemFlags(flags int32, depth int, counted bool) (*Value, error) {
 	if depth > d.lim.Depth {
 		return nil, tooLarge(fmt.Sprintf("the RDS stream nests deeper than %d", d.lim.Depth), ErrDepth,
-			errs.WithBound("levels of an RDS stream", int64(d.lim.Depth), int64(depth)))
+			errs.WithBound(errs.BoundRDSLevels, int64(d.lim.Depth), int64(depth)))
 	}
 	t := int(flags & 0xff)
 	if t == sxpRef { // a reference is the symbol read before: nothing new is built
@@ -713,9 +713,6 @@ func (d *decoder) altrepInfo(depth int) (class, pkg string, typ int32, err error
 func tooLarge(detail string, cause error, bound errs.Option) error {
 	return errs.E(errs.TooLarge, errs.CodeTooLarge, detail, errs.WithCause(cause), bound)
 }
-
-// boundBytes names the byte bound of the inflated stream (Limits.Bytes) in its mark.
-const boundBytes = "bytes of an inflated RDS stream"
 
 // DecodeArchive gives the archive a value read from an upstream's Meta/archive.rds holds (R-CRAN-018): a list named by package
 // whose elements are data frames with the files' paths as row names and at least the column mtime. The columns size, mode,

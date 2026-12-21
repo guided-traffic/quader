@@ -29561,16 +29561,23 @@ export interface components {
             at: string | null;
         };
         /**
-         * @description The bound of Quader's own that refused what the upstream sent (R-CUR-034): what is counted, the most Quader takes, what the
-         *     answer had.
+         * @description The bound of Quader's own that refused what the upstream sent (R-CUR-034): the key of what is counted, the most Quader takes,
+         *     what the answer had.
          */
         RemoteDownloadBound: {
-            name: string;
+            key: components["schemas"]["RemoteDownloadBoundKey"];
             /** Format: int64 */
             limit: number;
             /** Format: int64 */
             value: number;
         };
+        /**
+         * @description What a bound of Quader's own counts, one key per bound in the code (R-CUR-034, Q-CUR-330): the screen words it in its reader's
+         *     language; the server's English sentence (`detail`) names it in words. A screen without words for a key says the bound without
+         *     its name.
+         * @enum {string}
+         */
+        RemoteDownloadBoundKey: "model_layers" | "model_list_children" | "model_manifest_bytes" | "image_manifest_bytes" | "image_manifest_descriptors" | "upstream_document_bytes" | "tag_list_entries" | "token_bytes" | "mirror_index_manifests" | "release_document_bytes" | "gomod_bytes" | "module_zip_bytes" | "provenance_bytes" | "path_name_bytes" | "path_redirects" | "role_document_bytes" | "sha256sums_lines" | "sha256sums_signature_bytes" | "helm_index_bytes" | "helm_index_versions" | "json_document_bytes" | "checksum_or_key_bytes" | "vsix_member_bytes" | "sigzip_member_bytes" | "cran_document_bytes" | "cran_index_inflated_bytes" | "cran_index_entries" | "cran_index_field_names" | "cran_index_cells" | "rds_inflated_bytes" | "rds_items" | "rds_levels" | "tested_file_bytes";
         /**
          * @description What an attempt measured of one answer of the upstream (R-CUR-035): never a header, a cookie, a token or a body. `address` has no
          *     query and is null to a reader the failure's `addressWithheld` names (Q-CUR-325); `answeredHost` is the host a redirect ended at,

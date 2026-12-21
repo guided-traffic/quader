@@ -113,7 +113,7 @@ func member(z *untrusted.ZipReader, name string) ([]byte, error) {
 		if e.Name == name && !e.Dir {
 			if e.Size > MaxMember {
 				return nil, errs.E(errs.TooLarge, errs.CodeTooLarge, fmt.Sprintf("entry %q is larger than %d bytes", name, MaxMember),
-					errs.WithBound("bytes of "+name+" in a .vsix", MaxMember, e.Size))
+					errs.WithBound(errs.BoundVsixMemberBytes, MaxMember, e.Size))
 			}
 			return z.ReadEntry(e, MaxMember)
 		}

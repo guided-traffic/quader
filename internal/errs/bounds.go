@@ -1,0 +1,94 @@
+package errs
+
+// BoundKey names one bound of Quader's own that an upstream's answer can cross (remote-curation.md R-CUR-034, Q-CUR-330): a key from a
+// closed list, which the API answers as `bound.key` and a screen words in its reader's language. A key is made in this file only (its
+// members are unexported), so every [WithBound] names one of [BoundKeys]; a new bound of a format adds its key here, to the enum
+// `RemoteDownloadBoundKey` of api/openapi.yaml and to the screen's words (docs/developer/formats.md).
+type BoundKey struct {
+	key, words string
+}
+
+// String is the key as the API answers it: "model_layers".
+func (k BoundKey) String() string { return k.key }
+
+// Words is what the bound counts, in a few English words a sentence can name after a number ("layers of a model's manifest"): the
+// server's sentence of a failure, for a script and an administrator. A screen words the key itself.
+func (k BoundKey) Words() string { return k.words }
+
+// The bounds of Quader's own, one key per distinct bound in the code. The English words follow a count: "12,000 layers of a model's
+// manifest".
+var (
+	// Ollama (R-OLL-004).
+	BoundModelLayers        = BoundKey{"model_layers", "layers of a model's manifest"}
+	BoundModelListChildren  = BoundKey{"model_list_children", "children of a model list's manifest"}
+	BoundModelManifestBytes = BoundKey{"model_manifest_bytes", "bytes of a model's manifest"}
+	// OCI.
+	BoundImageManifestBytes       = BoundKey{"image_manifest_bytes", "bytes of an image manifest"}
+	BoundImageManifestDescriptors = BoundKey{"image_manifest_descriptors", "descriptors of an image manifest"}
+	BoundUpstreamDocumentBytes    = BoundKey{"upstream_document_bytes", "bytes of a document of the upstream"}
+	BoundTagListEntries           = BoundKey{"tag_list_entries", "entries of a tags list"}
+	BoundTokenBytes               = BoundKey{"token_bytes", "bytes of a token of the upstream's token service"}
+	BoundMirrorIndexManifests     = BoundKey{"mirror_index_manifests", "manifests of an index a mirror takes"}
+	// Debian.
+	BoundReleaseDocumentBytes = BoundKey{"release_document_bytes", "bytes of a release document"}
+	// Go.
+	BoundGoModBytes     = BoundKey{"gomod_bytes", "bytes of a module's go.mod"}
+	BoundModuleZipBytes = BoundKey{"module_zip_bytes", "bytes of a module zip"}
+	// PyPI.
+	BoundProvenanceBytes = BoundKey{"provenance_bytes", "bytes of a file's provenance"}
+	// Generic.
+	BoundPathNameBytes = BoundKey{"path_name_bytes", "bytes of the upstream's name of a path"}
+	BoundPathRedirects = BoundKey{"path_redirects", "paths of the upstream one path is redirected through"}
+	// Ansible.
+	BoundRoleDocumentBytes = BoundKey{"role_document_bytes", "bytes of a role document held for the rewrite"}
+	// Terraform.
+	BoundSumsLines          = BoundKey{"sha256sums_lines", "lines of a SHA256SUMS"}
+	BoundSumsSignatureBytes = BoundKey{"sha256sums_signature_bytes", "bytes of a signature over SHA256SUMS"}
+	// Helm.
+	BoundHelmIndexBytes    = BoundKey{"helm_index_bytes", "bytes of an index.yaml"}
+	BoundHelmIndexVersions = BoundKey{"helm_index_versions", "versions of an index.yaml"}
+	// VS Code extensions.
+	BoundJSONDocumentBytes  = BoundKey{"json_document_bytes", "bytes of a JSON document of the upstream"}
+	BoundChecksumOrKeyBytes = BoundKey{"checksum_or_key_bytes", "bytes of a .sha256 or a key of the upstream"}
+	BoundVsixMemberBytes    = BoundKey{"vsix_member_bytes", "bytes of a member of a .vsix"}
+	BoundSigzipMemberBytes  = BoundKey{"sigzip_member_bytes", "bytes of a member of a .sigzip"}
+	// CRAN.
+	BoundCRANDocumentBytes      = BoundKey{"cran_document_bytes", "bytes of an index or archive.rds of the upstream"}
+	BoundCRANIndexInflatedBytes = BoundKey{"cran_index_inflated_bytes", "inflated bytes of an index"}
+	BoundCRANIndexEntries       = BoundKey{"cran_index_entries", "entries of an index"}
+	BoundCRANIndexFieldNames    = BoundKey{"cran_index_field_names", "distinct field names of an index"}
+	BoundCRANIndexCells         = BoundKey{"cran_index_cells", "cells of entries times fields of an index"}
+	BoundRDSInflatedBytes       = BoundKey{"rds_inflated_bytes", "bytes of an inflated RDS stream"}
+	BoundRDSItems               = BoundKey{"rds_items", "items of an RDS stream"}
+	BoundRDSLevels              = BoundKey{"rds_levels", "levels of an RDS stream"}
+	BoundTestedFileBytes        = BoundKey{"tested_file_bytes", "bytes of the tested file"}
+)
+
+// BoundKeys lists every key, in the order of the enum `RemoteDownloadBoundKey` of api/openapi.yaml.
+func BoundKeys() []BoundKey {
+	return []BoundKey{
+		BoundModelLayers, BoundModelListChildren, BoundModelManifestBytes,
+		BoundImageManifestBytes, BoundImageManifestDescriptors, BoundUpstreamDocumentBytes, BoundTagListEntries, BoundTokenBytes,
+		BoundMirrorIndexManifests,
+		BoundReleaseDocumentBytes,
+		BoundGoModBytes, BoundModuleZipBytes,
+		BoundProvenanceBytes,
+		BoundPathNameBytes, BoundPathRedirects,
+		BoundRoleDocumentBytes,
+		BoundSumsLines, BoundSumsSignatureBytes,
+		BoundHelmIndexBytes, BoundHelmIndexVersions,
+		BoundJSONDocumentBytes, BoundChecksumOrKeyBytes, BoundVsixMemberBytes, BoundSigzipMemberBytes,
+		BoundCRANDocumentBytes, BoundCRANIndexInflatedBytes, BoundCRANIndexEntries, BoundCRANIndexFieldNames, BoundCRANIndexCells,
+		BoundRDSInflatedBytes, BoundRDSItems, BoundRDSLevels, BoundTestedFileBytes,
+	}
+}
+
+// BoundKeyOf is the key the API names key; ok is false for a key not in the list (one a failure kept before it was removed).
+func BoundKeyOf(key string) (BoundKey, bool) {
+	for _, k := range BoundKeys() {
+		if k.key == key {
+			return k, true
+		}
+	}
+	return BoundKey{}, false
+}

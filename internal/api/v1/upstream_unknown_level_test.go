@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	_ "github.com/guided-traffic/quader/internal/formats/all" // the formats' presets
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 )
@@ -103,5 +104,28 @@ func TestR_CUR_009_ARemoteWithoutPackageNamesHasNoCatalogue(t *testing.T) {
 	}
 	if caps.Search != discover.SearchNone || len(caps.Levels) != 0 || caps.LevelsReason == "" || caps.Sizes != "unknown" || len(caps.Hosts) != 0 {
 		t.Fatalf("R-CUR-009 the capabilities of a generic remote = %+v", caps)
+	}
+}
+
+// TestR_CUR_034_TheBoundKeysOfTheAPIAreTheCodes: the API's enum of a bound's key lists every key the code may name (errs.BoundKeys, which
+// the census of internal/errs holds to every errs.WithBound) in its order and no other, so that the screen, whose words are typed over
+// the enum, has words for each (Q-CUR-330). Microseconds on the shared parse.
+func TestR_CUR_034_TheBoundKeysOfTheAPIAreTheCodes(t *testing.T) {
+	s := specDocument(t).Components.Schemas["RemoteDownloadBoundKey"]
+	if s == nil {
+		t.Fatal("R-CUR-034 api/openapi.yaml has no RemoteDownloadBoundKey")
+	}
+	var got []string
+	for _, v := range s.Value.Enum {
+		if k, ok := v.(string); ok {
+			got = append(got, k)
+		}
+	}
+	var want []string
+	for _, k := range errs.BoundKeys() {
+		want = append(want, k.String())
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("R-CUR-034 the API's bound keys are %v, the code's are %v", got, want)
 	}
 }

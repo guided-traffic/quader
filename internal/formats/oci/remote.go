@@ -226,7 +226,7 @@ func (remoteAdapter) AcceptResponse(p formats.Path, resp *http.Response) error {
 		// A manifest is read within 4 MiB before it is spooled, not after (R-OCI-020).
 		if resp.ContentLength > MaxDocumentBytes {
 			return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The upstream manifest is larger than the limit of documents held in memory.",
-				errs.WithBound("bytes of an image manifest", MaxDocumentBytes, resp.ContentLength))
+				errs.WithBound(errs.BoundImageManifestBytes, MaxDocumentBytes, resp.ContentLength))
 		}
 		want, err := manifest.MediaTypeOf(resp.Header.Get("Content-Type"))
 		if err != nil {
@@ -546,7 +546,7 @@ func (f *Format) readFetched(name string, data []byte) (*fillManifest, error) {
 func readAll(body io.ReaderAt, size int64) ([]byte, error) {
 	if size > MaxDocumentBytes {
 		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The upstream document is larger than the limit of documents held in memory.",
-			errs.WithBound("bytes of a document of the upstream", MaxDocumentBytes, size))
+			errs.WithBound(errs.BoundUpstreamDocumentBytes, MaxDocumentBytes, size))
 	}
 	doc, err := io.ReadAll(io.NewSectionReader(body, 0, size))
 	if err != nil {

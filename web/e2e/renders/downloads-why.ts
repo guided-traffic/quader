@@ -199,10 +199,10 @@ export function mirrorFailureItems(): Schema<'MirrorFailure'>[] {
       at: at(-11),
       failure: of(failure({
         class: 'bound', side: 'quader', step: 'parse', code: 'upstream_failed', address: `${registry}/@types%2fnode`, status: 200, received: 71_303_168,
-        bound: { name: 'bytes of a package document', limit: 67_108_864, value: 71_303_168 },
+        bound: { key: 'json_document_bytes', limit: 67_108_864, value: 71_303_168 },
         retry: { decision: 'none', reason: 'repeats', at: null }, trace: '0af7651916cd43dd8448eb211c80319c', at: at(-11),
         exchanges: [exchange({ role: 'plan', address: `${registry}/@types%2fnode`, contentType: 'application/json', received: 71_303_168, ms: 6_208 })],
-        detail: 'Quader refused what the upstream sent: 71303168 bytes of a package document, more than the 67108864 Quader takes. Another attempt ends the same.',
+        detail: 'Quader refused what the upstream sent: 71303168 bytes of a JSON document of the upstream, more than the 67108864 Quader takes. Another attempt ends the same.',
       })),
     },
     {

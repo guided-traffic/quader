@@ -82,7 +82,7 @@ func (c *capture) Write(b []byte) (int, error) {
 	c.WriteHeader(http.StatusOK)
 	if c.buf.Len()+len(b) > maxRoleAnswer {
 		return 0, errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "A role document is larger than the limit of documents held in memory.",
-			errs.WithBound("bytes of a role document held for the rewrite", maxRoleAnswer, int64(c.buf.Len()+len(b))))
+			errs.WithBound(errs.BoundRoleDocumentBytes, maxRoleAnswer, int64(c.buf.Len()+len(b))))
 	}
 	return c.buf.Write(b)
 }

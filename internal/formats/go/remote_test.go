@@ -125,8 +125,8 @@ func TestR_GO_010_AFillIsStoredAsTheUpstreamSentItOrNotAtAll(t *testing.T) {
 	base, _ := url.Parse(kitUpstream)
 	rc := formats.RemoteContext{Repo: h.Repo(), Upstream: base, Data: h.FormatData(ID)}
 	for p, want := range map[string]errs.Bound{
-		mod: {Name: "bytes of a module's go.mod", Limit: gomodfile.MaxBytes, Value: gomodfile.MaxBytes + 1},
-		zip: {Name: "bytes of a module zip", Limit: modzip.MaxZipBytes, Value: modzip.MaxZipBytes + 1},
+		mod: {Key: errs.BoundGoModBytes, Limit: gomodfile.MaxBytes, Value: gomodfile.MaxBytes + 1},
+		zip: {Key: errs.BoundModuleZipBytes, Limit: modzip.MaxZipBytes, Value: modzip.MaxZipBytes + 1},
 	} {
 		_, err := caps.Fill.InspectFill(context.Background(), rc, formats.Path{Path: p}, sizedSpool{formattest.Spool(nil), want.Value})
 		if b, ok := errs.BoundOf(err); errs.KindOf(err) != errs.UpstreamFailed || !ok || b != want {

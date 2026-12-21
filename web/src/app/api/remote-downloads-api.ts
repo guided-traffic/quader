@@ -19,6 +19,8 @@ export type RemoteDownloadFailureStep = RemoteDownloadFailure['step'];
 export type RemoteDownloadFailureSide = Schema<'RemoteDownloadFailureSide'>;
 /** Quader's bound that refused what the upstream sent: its name, its limit, what the answer had (R-CUR-034). */
 export type RemoteDownloadBound = Schema<'RemoteDownloadBound'>;
+/** What a bound of Quader's own counts, a key of the closed list the screen words in its language (R-CUR-034, Q-CUR-330). */
+export type RemoteDownloadBoundKey = Schema<'RemoteDownloadBoundKey'>;
 /** One of a failed run's five stages, composed by `GET downloads/{id}` (R-CUR-035, Q-CUR-316). */
 export type RemoteDownloadStage = Schema<'RemoteDownloadStage'>;
 /** What an attempt measured of one answer of the upstream (R-CUR-035). */

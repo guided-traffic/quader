@@ -173,7 +173,7 @@ func TestR_CRAN_019_TheFileStageHoldsTheFileToItsSum(t *testing.T) {
 		t.Errorf("a file past the stage's bound: %+v, want a pass with its sum not checked", v)
 	}
 	// The read past the bound is Quader's refusal, marked with the bound, the count and its name (R-CUR-034).
-	if b, ok := errs.BoundOf(refused); !ok || b.Name != probeFileBound || b.Limit != probeFileBytes || b.Value != probeFileBytes+1<<20 {
+	if b, ok := errs.BoundOf(refused); !ok || b.Key != errs.BoundTestedFileBytes || b.Limit != probeFileBytes || b.Value != probeFileBytes+1<<20 {
 		t.Errorf("the read past the stage's bound ended with %v (bound %+v, %v), want the mark of %d bytes at %d", refused, b, ok,
 			probeFileBytes, probeFileBytes+1<<20)
 	}

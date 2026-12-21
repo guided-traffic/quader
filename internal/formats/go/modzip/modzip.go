@@ -171,7 +171,7 @@ func Read(ctx context.Context, ra io.ReaderAt, size int64, modPath, v string, l 
 	if size > MaxZipBytes {
 		rule := fmt.Sprintf("the zip is larger than %d bytes", MaxZipBytes)
 		// The bound is Quader's as much as the go command's: a remote's download names it so (remote-curation.md R-CUR-034).
-		return nil, &Error{Rule: rule, err: errs.E(errs.TooLarge, errs.CodeTooLarge, rule, errs.WithBound("bytes of a module zip", MaxZipBytes, size))}
+		return nil, &Error{Rule: rule, err: errs.E(errs.TooLarge, errs.CodeTooLarge, rule, errs.WithBound(errs.BoundModuleZipBytes, MaxZipBytes, size))}
 	}
 	z, err := untrusted.NewZipDeclared(ctx, ra, size, Limits(l))
 	if err != nil {

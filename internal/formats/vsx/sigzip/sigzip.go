@@ -93,7 +93,7 @@ func Read(ctx context.Context, ra io.ReaderAt, size int64, l untrusted.Limits) (
 		if e.Size > MaxMember {
 			// The bound is Quader's, which a remote's download names as Quader's and does not retry (remote-curation.md R-CUR-034).
 			return nil, errs.E(errs.TooLarge, errs.CodeTooLarge, fmt.Sprintf("a member of the .sigzip is larger than %d bytes", MaxMember),
-				errs.WithBound("bytes of a member of a .sigzip", MaxMember, e.Size))
+				errs.WithBound(errs.BoundSigzipMemberBytes, MaxMember, e.Size))
 		}
 		if err := z.CheckEntry(e, MaxMember); err != nil {
 			return nil, err

@@ -944,7 +944,7 @@ func boundView(b *remotecuration.FailureBound) any {
 	if b == nil {
 		return nil
 	}
-	return map[string]any{"name": b.Name, "limit": b.Limit, "value": b.Value}
+	return map[string]any{"key": b.Key, "limit": b.Limit, "value": b.Value}
 }
 
 // rowFailure is a row's failure as GET downloads/{id} answers it (R-CUR-036): whole, with the stages composed from the row (R-CUR-035).
