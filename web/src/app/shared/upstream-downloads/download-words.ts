@@ -1,5 +1,6 @@
 import { UpstreamDownload, UpstreamDownloadFinished, UpstreamDownloadOutcome } from '../../api/upstream-downloads-api';
-import { failureClassText, queueOriginText } from '../../features/repositories/downloads/download-words';
+import { classCodeSentence, queueOriginText } from '../../features/repositories/downloads/download-words';
+import { ValueText } from '../value-list';
 import { formatSize } from '../../features/packages/format-size';
 import { elapsedText } from '../duration-text';
 import { fileWords } from '../blob-name';
@@ -7,8 +8,8 @@ import { fileWords } from '../blob-name';
 /*
  * The words of the downloads panel of the top bar (api-and-ui.md R-UI-210 to R-UI-212). A row is one download: the unit a person asked
  * for, an image with every file that belongs to it, a version's package, a queue row's run (operations-and-observability.md R-OPS-049);
- * its files are never listed. The queue's origins and failure classes are the queue's own words (R-CUR-018), so a row reads the same
- * here and on a repository's tab Downloads.
+ * its files are never listed. The queue's origins and a failure's sentence are the queue's own words (R-CUR-018, R-UI-299), so a row
+ * reads the same here and on a repository's tab Downloads.
  */
 
 /** A digest with its algorithm (`sha256:<hex>`): an image asked for by its digest, a file named by its digest. */
@@ -109,20 +110,19 @@ function failureTitle(code: string, path: string | null | undefined): string {
   return $localize`:@@upstream-downloads.failed-file:${code}:code: at the file ${path}:path:`;
 }
 
+/** The badge of a finished download: a failed one says "Failed", and its sentence stands under it (`failureSentenceOf`). */
 export function outcomeBadge(d: Pick<UpstreamDownloadFinished, 'outcome' | 'failure'>): OutcomeBadge | null {
   const outcome: UpstreamDownloadOutcome = d.outcome;
   switch (outcome) {
     case 'completed':
       return null;
-    case 'failed': {
-      const failed = $localize`:@@upstream-downloads.outcome.failed:Failed`;
+    case 'failed':
       return {
         tone: 'bad',
         icon: 'error',
-        text: d.failure ? `${failed}: ${failureClassText(d.failure.class)}` : failed,
+        text: $localize`:@@upstream-downloads.outcome.failed:Failed`,
         title: d.failure ? failureTitle(d.failure.code, d.failure.path) : null,
       };
-    }
     case 'cancelled':
       return { tone: 'neutral', icon: null, text: $localize`:@@upstream-downloads.outcome.cancelled:Cancelled`, title: null };
     case 'interrupted':
@@ -133,4 +133,13 @@ export function outcomeBadge(d: Pick<UpstreamDownloadFinished, 'outcome' | 'fail
         title: $localize`:@@upstream-downloads.outcome.interrupted-title:A replica stopped while this download ran.`,
       };
   }
+}
+
+/**
+ * Why a finished download failed, in one sentence of the queue's words (R-UI-299): from the failure's class and code, which is all the
+ * list answers of it (R-CUR-036); its details stand on the repository's tab Downloads, where **Show in queue** opens its row. Null for
+ * a download that did not fail or whose failure the list does not name.
+ */
+export function failureSentenceOf(d: Pick<UpstreamDownloadFinished, 'outcome' | 'failure'>): ValueText | null {
+  return d.outcome === 'failed' && d.failure ? classCodeSentence(d.failure) : null;
 }

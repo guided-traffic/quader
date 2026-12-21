@@ -17,7 +17,8 @@ import { FormatIconView } from '../format-icon';
 import { valueOf, readAgainWhileFailed } from '../paged-resource';
 import { QuaderDrawer } from '../ui/drawer';
 import { TimeAgo } from '../ui/time-ago';
-import { finishedFigures, originText, outcomeBadge, runningFigures, subjectOf, subjectTitle } from './download-words';
+import { failureSentenceOf, finishedFigures, originText, outcomeBadge, runningFigures, subjectOf, subjectTitle } from './download-words';
+import { ValueTextView } from '../value-list';
 import { limitQueueText } from './limit-words';
 import { Loading } from '../ui/loading';
 import { docHref } from '../../core/help-topics';
@@ -36,11 +37,12 @@ const DEFAULT_POLL_SECONDS = 2;
  * Q-UI-1101), the running downloads with their progress, speed and time, the last 100 finished with their duration and average,
  * **Hide all** for this device, and a link to the manual. While it is open and the window
  * is seen it reads the whole list every `pollSeconds`; closing it stops the refresh. It announces nothing (the button's name carries
- * the count). A row has no actions: a queued one links its repository's tab Downloads.
+ * the count). A row has no actions: a queued one links its repository's tab Downloads. A failed one says why in one sentence of the
+ * queue's words (R-UI-299), and its link opens its row there.
  */
 @Component({
   selector: 'quader-upstream-downloads-panel',
-  imports: [Loading, NgTemplateOutlet, QuaderDrawer, RouterLink, FormatIconView, TimeAgo, VersionText, HashDetails],
+  imports: [Loading, NgTemplateOutlet, QuaderDrawer, RouterLink, FormatIconView, TimeAgo, VersionText, HashDetails, ValueTextView],
   templateUrl: './upstream-downloads-panel.html',
   styleUrl: './upstream-downloads-panel.scss',
 })
@@ -205,6 +207,7 @@ export class UpstreamDownloadsPanel {
   protected readonly runningFigures = runningFigures;
   protected readonly finishedFigures = finishedFigures;
   protected readonly outcomeBadge = outcomeBadge;
+  protected readonly failureSentence = failureSentenceOf;
 
   protected progressLabel(d: UpstreamDownloadRunning): string {
     const s = subjectOf(d);
@@ -226,6 +229,12 @@ export class UpstreamDownloadsPanel {
 
   protected queueLink(d: UpstreamDownload): readonly string[] {
     return [...this.repositoryLink(d), 'downloads'];
+  }
+
+  /** The tab Downloads filtered to the package; a failed run's row opens there with its details (`?row=`, R-UI-299). */
+  protected queueParams(d: UpstreamDownload): Record<string, string | null> {
+    const failed = this.isFinished(d) && d.outcome === 'failed';
+    return { name: d.name, row: failed ? (d.queueRow ?? null) : null };
   }
 
   /** A held queue in one sentence: how many wait, who limits, and until when (Q-UI-1101). */

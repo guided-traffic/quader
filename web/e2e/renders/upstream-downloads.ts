@@ -476,3 +476,101 @@ export async function* downloadsPanelWalk(page: Page): AsyncGenerator<string> {
 export const downloadsExpected = [
   { match: /^GET \/api\/v1\/system\/upstream-downloads answered 503$/, why: 'the walk fails a refresh of the open panel to render its error line' },
 ];
+
+/**
+ * The last finished downloads, each failure of another kind as the panel's row carries it (its class, its code and the file): the
+ * owner's model above Quader's layer bound, a 503 of npm's registry, a certificate the installation does not trust, a file whose digest
+ * did not match, a connection reset and a tag the upstream does not have; one download that completed beside them. The rows of the queue
+ * lead to their row on the tab Downloads (`?row=`).
+ */
+function failedFinished(): Finished[] {
+  const failed = (n: number, over: Partial<Finished>): Finished =>
+    finished({ id: `0193d1b0-0000-7000-8000-0000000000f${n}`, outcome: 'failed', durationSeconds: 1.2, finishedAt: ago(30 + n * 40), ...over });
+  return [
+    failed(1, {
+      repository: { project: 'platform', key: 'ollama-library', format: 'ollama' },
+      name: 'library/muse-glimmer-1.5',
+      version: '30b-mlx-bf16',
+      path: 'library/muse-glimmer-1.5/manifests/30b-mlx-bf16',
+      bytes: 316_007,
+      origin: 'queue',
+      queueOrigin: 'person',
+      queueRow: '0193a1b2-0000-7000-8000-000000000f01',
+      by: { id: '0193a1b2-0000-7000-8000-0000000000aa', name: 'Priya Raman' },
+      failure: { class: 'bound', code: 'upstream_failed', path: 'library/muse-glimmer-1.5/manifests/30b-mlx-bf16' },
+    }),
+    failed(2, {
+      name: 'left-pad',
+      version: '1.3.0',
+      path: 'left-pad/-/left-pad-1.3.0.tgz',
+      failure: { class: 'upstream_error', code: 'upstream_error', path: 'left-pad/-/left-pad-1.3.0.tgz' },
+    }),
+    failed(3, {
+      repository: { project: 'platform', key: 'maven-central', format: 'maven' },
+      name: 'org.apache.commons:commons-lang3',
+      version: '3.18.0',
+      path: 'org/apache/commons/commons-lang3/3.18.0/commons-lang3-3.18.0.jar',
+      failure: { class: 'tls', code: 'tls_untrusted', path: 'org/apache/commons/commons-lang3/3.18.0/commons-lang3-3.18.0.jar' },
+    }),
+    failed(4, {
+      repository: { project: 'dotnet', key: 'nuget-org', format: 'nuget' },
+      name: 'Microsoft.Extensions.DependencyInjection',
+      version: '10.0.0',
+      path: 'v3-flatcontainer/microsoft.extensions.dependencyinjection/10.0.0/microsoft.extensions.dependencyinjection.10.0.0.nupkg',
+      bytes: 104_857,
+      total: 104_857,
+      origin: 'queue',
+      queueOrigin: 'bulk',
+      queueRow: '0193d19f-0000-7000-8000-0000000000f4',
+      failure: { class: 'integrity', code: 'upstream_integrity_mismatch', path: 'v3-flatcontainer/microsoft.extensions.dependencyinjection/10.0.0/microsoft.extensions.dependencyinjection.10.0.0.nupkg' },
+    }),
+    failed(5, {
+      repository: { project: 'upstream', key: 'docker-hub', format: 'oci' },
+      name: OWNERS_IMAGE,
+      version: '1.20.13',
+      path: `${OWNERS_IMAGE}/_blobs/${DIGEST.replace('7a1b', '4a5b')}`,
+      parts: 23,
+      bytes: 9_437_184,
+      total: 31_457_280,
+      durationSeconds: 18.2,
+      failure: { class: 'network', code: 'upstream_unreachable', path: `${OWNERS_IMAGE}/_blobs/${DIGEST.replace('7a1b', '4a5b')}` },
+    }),
+    failed(6, {
+      repository: { project: 'upstream', key: 'docker-hub', format: 'oci' },
+      name: 'library/postgres',
+      version: '19-alpine',
+      path: 'library/postgres/_manifests/19-alpine',
+      origin: 'client',
+      failure: { class: 'upstream_not_found', code: 'not_found', path: 'library/postgres/_manifests/19-alpine' },
+    }),
+    finished({
+      id: '0193d1b0-0000-7000-8000-0000000000f7',
+      name: 'lodash',
+      version: '4.17.21',
+      path: 'lodash/-/lodash-4.17.21.tgz',
+      bytes: 1_412_415,
+      total: 1_412_415,
+      durationSeconds: 0.6,
+      bytesPerSecond: 2_354_025,
+      finishedAt: ago(320),
+    }),
+  ];
+}
+
+/** The panel with nothing running and the last finished downloads, six of them failed, each saying why in a sentence (R-UI-299). */
+export async function* downloadsPanelFailedWalk(page: Page): AsyncGenerator<string> {
+  await expect(button(page)).toBeVisible();
+  await page.evaluate((key) => localStorage.removeItem(key), HIDDEN_KEY);
+  await answer(page, { running: [], runningCount: 0, finished: failedFinished(), listStatus: 200 });
+  await reload(page);
+  await openPanel(page);
+  await expect(drawer(page).locator('[data-testid="upstream-downloads-why"]')).toHaveCount(6);
+  yield '';
+  const first = page.viewportSize();
+  await wholeDrawer(page);
+  yield 'whole';
+  if (first) await page.setViewportSize(first);
+  await closePanel(page);
+  await page.unroute(listUrl);
+  await page.unroute(summaryUrl);
+}

@@ -6,9 +6,9 @@ Point a remote repository at its upstream, test the connection, tune its cache, 
 
 A remote repository serves its cache and fetches the rest from its upstream when a client first asks; background work prefills it.
 
-**What the upstream deletes stays served.** What the upstream removes is still served and listed from the cache, so
-builds that pinned it keep working; what was never cached answers `404`. A Debian remote lists it only through a virtual
-repository over the remote ([who signs, what is listed](../formats/apt-packages.md#remote-or-virtual-who-signs-what-is-listed)). Malicious content is stopped by the malware scan, the
+**What the upstream deletes stays served** and listed from the cache, so builds that pinned it keep working; what was never cached
+answers `404`. A Debian remote lists it only through a virtual repository over the remote ([who signs, what is
+listed](../formats/apt-packages.md#remote-or-virtual-who-signs-what-is-listed)). Malicious content is stopped by the malware scan, the
 vulnerability block and the delivery rules. An npm remote can turn this off with **Serve removed versions**.
 
 ```mermaid
@@ -39,10 +39,10 @@ The group **Upstream** of the creation form, and the open section of the setting
 | **Upstream details** | **Further hosts**, each with **Receives the credential**; **Metadata cache period in seconds**, **Negative cache period in seconds** and **Largest file in bytes**; **Start the download when a version is asked for** ([Downloads into a remote's cache](remote-downloads.md#downloads-a-client-only-asked-about)); **Outbound proxy** ([Outbound proxies](outbound-proxies.md)); on the settings page **Offline** |
 | **Offline** | The upstream is not contacted; stored content is served, anything else answers `404 not_cached_offline` |
 
-A pressed registry brings its further hosts (Docker Hub `auth.docker.io`, GitLab `gitlab.com`, both receiving the credential). The cache
-periods start at the format's values. A registry whose provider attaches terms shows a red **!**: pointed at, it says the terms; clicked,
-it opens them. Saving such an address (or one on `repo.anaconda.com`) asks you to confirm them, and the audit log records
-it. Packagist asks for a contact: add the custom header `User-Agent` *(example: `acme-build ops@acme.example`)*.
+A pressed registry brings its further hosts (Docker Hub `auth.docker.io`, GitLab `gitlab.com`, both receiving the credential). The
+cache periods start at the format's values. A registry whose provider attaches terms shows a red **!** that names and links them.
+Saving such an address (or one on `repo.anaconda.com`) asks you to confirm them, and the audit log records it. Packagist asks for a
+contact: add the custom header `User-Agent` *(example: `acme-build ops@acme.example`)*.
 
 **The password is write-only.** It is sealed when saved and never shown again: leave the field empty to keep it, type one to replace
 it, or tick **Remove the stored password**. A new URL or receiving host needs it typed again; for a new URL the field's hint says so.
@@ -126,12 +126,14 @@ A mirror of a well-known registry's address needs a bound: patterns that each st
 | **Bound reached** | The storage limit, a quota or the store's capacity stops additions |
 | **Failing** | Three or more passes in a row failed |
 
-Under it stand the pass in progress, the last complete pass, the next pass, the last error with its code, the rate-limit waits and the
-bound. With `repositories:write-config` or as the project's Owner, **Pause**, **Resume** and **Run a pass now** act at once; its
-arrow offers **Run a full pass**. A holder of manage, such as a Maintainer, gets **Run a pass now** without **Pause**, and without
-the right to read the configuration finds the status under the repository's facts on its settings page. Anyone without
-`repositories:write-config` may ask 10 minutes after the last pass ended (`mirror_pass_too_soon`). The pass is a job of kind
-`mirror-pass` ([Monitor](../operate/monitor.md#jobs)).
+Under it: the pass in progress, the last complete and next pass, the last error, rate-limit waits and the bound. With
+`repositories:write-config` or as the project's Owner, **Pause**, **Resume** and **Run a pass now** act at once; its arrow offers **Run
+a full pass**. A Maintainer gets **Run a pass now** without **Pause**; without the right to read the configuration, the status stands
+under the repository's facts. Anyone without `repositories:write-config` may ask 10 minutes after the last pass ended
+(`mirror_pass_too_soon`). The pass is a job of kind `mirror-pass` ([Monitor](../operate/monitor.md#jobs)).
+
+**Show them** beside **Packages failed** lists each package, newest first: why in one sentence, whether a pass tries again, and,
+opened, the stages and facts of [a row of Downloads](remote-downloads.md#the-tab-downloads).
 
 ## Delivery of a remote repository
 

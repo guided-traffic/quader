@@ -16066,12 +16066,16 @@ in Browser zu erfahren."
 - **Simple by default**: a row is closed; its cell holds the sentence and nothing technical. The details are one click away for every
   reader, and what the upstream wrote only for whom R-CUR-036 answers it.
 - **The other places** a failed download from a remote is shown:
-  - the tab **Upstream**'s version row of a download that waits or failed: the same sentence, and **Details** opens the row on the tab
-    **Downloads** (`?name=`, R-UI-211);
+  - the tab **Upstream**'s version row of a download that failed: the sentence of its class and code, and **Details** opens the row on
+    the tab **Downloads** (`?name=&row=`, R-UI-211);
   - the top bar's downloads panel (R-UI-210): the sentence from the failure's class and code; **Show in queue** opens the row;
-  - the dialogs of a download's and a sync's preview: the error notice (R-UI-216) shows the problem's `failure` (R-CUR-036) as its stages,
-    beside its request ID;
-  - a mirror's failed packages (R-REPO-086): each with the sentence and the same details.
+  - the dialogs of a download's and a sync's preview: the error notice (R-UI-216) with its request ID, and under it the problem's
+    `failure` (R-CUR-036) as its stages;
+  - a mirror's failed packages (R-REPO-086): each with the sentence, what the pass does with it, and the same details.
+
+  Where the API answers a failure without stages (a preview's, a mirror package's), the screen draws three from its step, side and last
+  exchange: the connection to the upstream, the request and answer, what the upstream sent
+  ([Q-UI-2490](#q-ui-2490--a-failure-the-api-answers-without-stages-is-shown-in-three-stages-of-its-request)).
 
   A failed download writes no audit event and sends no notification ([remote-curation.md](remote-curation.md) Q-CUR-315).
 - **One stage display** for both: `<quader-stages>` is taken out of `<quader-connection-test>`, which keeps its own words and its run, and
@@ -16079,7 +16083,7 @@ in Browser zu erfahren."
 - **One scrollbar** (R-UI-215): the stages, the attempts and the upstream's answer wrap in the row; nothing in it scrolls by itself.
 - **No reload** (R-UI-213): an opened row reads its details again while it is seen, as the tab reads its rows.
 
-Status: **Partly built**: the tab **Downloads** is built (package DL-WHY-5); the other places are not built yet (package DL-WHY-6).
+Status: **Built** (packages DL-WHY-5 and DL-WHY-6).
 
 Built (package DL-WHY-5): `<quader-stages>` in [stages.ts](../../web/src/app/shared/ui/stages.ts), taken out of
 [connection-test.ts](../../web/src/app/shared/ui/connection-test.ts); the sentence, the stages' and the attempts' words and **Copy
@@ -16093,15 +16097,34 @@ gives no file's place among the files. A bound's name is the server's English wo
 Renders: `remote-downloads-failed` (an Ollama remote, as an administrator, who reads what a Maintainer reads, and as a Reader) and
 `repository-npm-remote-downloads`.
 
+Built (package DL-WHY-6): the tab **Upstream**'s cache cell of a failed version
+([upstream-package.html](../../web/src/app/features/repositories/upstream/upstream-package.html)) and the panel's finished row
+([upstream-downloads-panel.html](../../web/src/app/shared/upstream-downloads/upstream-downloads-panel.html)) say the sentence of the class
+and the code (`classCodeSentence`): their answers carry nothing more, so no host, status or bound stands in it. **Details** and **Show in
+queue** add `row=`, which [remote-downloads.ts](../../web/src/app/features/repositories/downloads/remote-downloads.ts) opens once it is
+listed. The preview dialog's notice ([download-preview-dialog.ts](../../web/src/app/features/repositories/upstream/download-preview-dialog.ts))
+shows the sentence, and under it the stages of `requestStageRows` in the dialog's colours, not the notice's red;
+[error-notice.ts](../../web/src/app/shared/error-notice.ts) takes `told`, the problem's members the screen shows itself, and `report`,
+the text **Copy report** adds. `<quader-stages>` stacks a term above its value below 36 rem of its own width, so the dialog's stages stack
+too. A mirror's list is
+[mirror-failures.ts](../../web/src/app/features/repositories/mirror-failures.ts) (R-REPO-086).
+Renders: `upstream-version-failed`, `download-preview-failed`, `upstream-downloads-panel-failed`, `mirror-failures`,
+`failure-repository-mirror`.
+
 Acceptance criteria:
 
 - Vitest ([download-words.spec.ts](../../web/src/app/features/repositories/downloads/download-words.spec.ts), milliseconds): each class,
   side and retry decision gives its sentence; no sentence names a digest; an unknown code reads the class's sentence.
 - Vitest (`remote-downloads.spec.ts`, `stages.spec.ts`, milliseconds): a row opens to its stages, attempts and facts; the withheld line;
   the trace ID's copy; **Copy report**'s text; the connection test's own spec passes unchanged on `<quader-stages>`.
+- Vitest (`remote-upstream.spec.ts`, `upstream-downloads-panel.spec.ts`, `error-notice.spec.ts`, `mirror-failures.spec.ts`,
+  milliseconds): the version row's sentence and **Details** with `row=`; the panel's sentence and **Show in queue** with `row=`; the
+  preview's notice with the three stages and without the raw `failure`; a mirror's packages with their sentence, what follows and the
+  opened details, **Load more**, and the list hidden at `403`.
 - Renders (about 9.7 s each): `remote-downloads-failed`, an Ollama remote with a model above the layer bound opened, a `503` row that waits
   for attempt 3, a TLS failure, a client's failed fetch and a bulk whose versions could not be read, as a Maintainer and as a Reader (the
-  withheld line); `upstream-downloads-panel-failed`; `mirror-failures`; each light and dark, at 1,440 and 390 px.
+  withheld line); `upstream-version-failed`, its **Details** followed; `download-preview-failed`; `upstream-downloads-panel-failed`;
+  `mirror-failures`, in the settings and in the consumer view; each light and dark, at 1,440 and 390 px.
 
 ## Decisions
 
@@ -45892,3 +45915,24 @@ sentence, the server's detail folded, and a list of facts.
 
 **Choice:** (a). The filter **Failure** keeps the classes, so a reader still finds every row of one class. **Applied in the spec:** R-UI-299,
 [remote-curation.md](remote-curation.md) R-CUR-018. Built (package DL-WHY-5) for a row and a bulk's line of the tab **Downloads**.
+
+### Q-UI-2490 · A failure the API answers without stages is shown in three stages of its request
+
+Status: **Decided by the development agent on 2026-12-21** (package DL-WHY-6) — selected from the options below; it stands until the
+owner objects.
+
+Context: R-UI-299 shows a failure as stages. A row's failure has them (R-CUR-035); a preview's problem and a mirror's package carry the
+failure without stages ([remote-curation.md](remote-curation.md) R-CUR-036,
+[repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-699): a preview is one request, a pass counts no files of a package.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The screen draws three stages from the failure's step, side and last exchange: the connection, the request and answer, what the upstream sent (chosen)** | The same display as a row's, from what the answer has; no counter is made up | The stages are coarser than a row's |
+| (b) The server writes stages for a preview and a mirror package | One source of stages | A pass has no plan per package to count; the API grows for a picture |
+| (c) No stages: the sentence and the facts | Nothing composed | Two looks for one failure, against R-UI-299 |
+
+**Choice:** (a). `requestStageRows` of [download-words.ts](../../web/src/app/features/repositories/downloads/download-words.ts): the
+steps `resolve`, `connect`, `tls` and Quader's `request` fail the connection; the upstream's `request`, `status` and `body` the answer;
+`parse` and `verify` the content; `plan`, `gate` and `store` the content when an answer came, otherwise no stages. The stages before the
+failed one passed, with the host or the status they learned; the failed one has the sentence, the received, expected and bound facts and
+its exchange folded; the ones after it were not reached. **Applied in the spec:** R-UI-299, R-REPO-086. Built (package DL-WHY-6).

@@ -147,7 +147,7 @@ describe('Mirror status panel', () => {
         Kind: 'Full',
         Discovery: 'Change feed',
         Packages: '1,200',
-        'Packages failed': '3',
+        'Packages failed': '3 Show them',
         'Items stored': '5,021',
         'Bytes stored': '8.5 GiB',
       });

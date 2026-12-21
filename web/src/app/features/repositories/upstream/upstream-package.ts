@@ -25,7 +25,7 @@ import { Tooltip } from '../../../shared/ui/tooltip';
 import { formatWords, modelFacts, sizeCell } from './version-facts';
 import { formatTime } from '../../../shared/time-format';
 import { versionCommands } from '../../packages/package-links';
-import { downloadStateText, failureClassText, failureSentence } from '../downloads/download-words';
+import { classCodeSentence, downloadStateText, failureSentence } from '../downloads/download-words';
 import { UpstreamActions } from './upstream-actions';
 import { UpstreamDocs } from './upstream-docs';
 import { LIVE_FAST_MS, LIVE_IDLE_MS, live } from '../../../core/live-refresh';
@@ -414,7 +414,8 @@ export class UpstreamPackageView {
   protected readonly sizeNotTold = $localize`:@@upstream.size.not-told:The upstream does not tell the size.`;
   protected readonly formats = formatWords;
   protected readonly modelFacts = computed(() => modelFacts(this.versions()));
-  protected readonly failureClass = failureClassText;
+  /** Why a version's last download failed, from its class and code, which is what the version answers of it (R-UI-299). */
+  protected readonly whySentence = classCodeSentence;
   protected readonly downloadsLink = computed(() => ['/projects', this.project(), 'repositories', this.actions.repository().split('/').at(-1)!, 'downloads']);
   private readonly malwareMarks = inject(MalwareSignaturesStore);
   /** The stored versions carry their malware state (R-MAL-039, Q-API-467): the column **Malware scan** (R-UI-255). */

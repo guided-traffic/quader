@@ -124,8 +124,10 @@ export class RemoteDownloads {
   readonly countsChange = output<RemoteDownloadCounts>();
 
   private readonly query = toSignal(
-    this.route.queryParamMap.pipe(map((q) => ({ state: q.get('state'), failure: q.get('failure'), bulk: q.get('bulk'), name: q.get('name') }))),
-    { initialValue: { state: null, failure: null, bulk: null, name: null } },
+    this.route.queryParamMap.pipe(
+      map((q) => ({ state: q.get('state'), failure: q.get('failure'), bulk: q.get('bulk'), name: q.get('name'), row: q.get('row') })),
+    ),
+    { initialValue: { state: null, failure: null, bulk: null, name: null, row: null } },
   );
 
   /** The state the list shows; none shows every row. */
@@ -196,6 +198,8 @@ export class RemoteDownloads {
   private generation = 0;
 
   protected readonly opened = signal<ReadonlySet<string>>(new Set());
+  /** The rows `?row=` opened once (R-UI-299): a row the person closed stays closed while the list reads itself again. */
+  private readonly linkedOpen = new Set<string>();
   /** The opened failed rows read whole (`GET downloads/{id}`): the stages and the earlier attempts the list leaves out (R-CUR-036). */
   private readonly details = signal<ReadonlyMap<string, RemoteDownload>>(new Map());
   /** The opened rows whose whole read failed, with the failure the notice shows in the stages' place. */
@@ -329,6 +333,17 @@ export class RemoteDownloads {
       untracked(() => {
         this.opened.set(new Set());
         void this.load(repository, filters, true);
+      });
+    });
+    // The row a link names (`?row=`, the tab Upstream's Details and the top bar's Show in queue, R-UI-299) opens once it is listed.
+    effect(() => {
+      const id = this.query().row;
+      const listed = this.rows().find((r) => r.id === id);
+      if (!id || !listed) return;
+      untracked(() => {
+        if (this.linkedOpen.has(id)) return;
+        this.linkedOpen.add(id);
+        if (!this.isOpen(listed)) this.toggle(listed);
       });
     });
     effect(() => {

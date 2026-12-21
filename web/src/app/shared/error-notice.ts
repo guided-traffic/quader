@@ -315,6 +315,13 @@ export class ErrorNotice implements OnInit {
    */
   readonly text = input<string | null>(null);
   /**
+   * The members of the problem the screen shows in its own form beside the notice (a preview's `failure` as its stages, R-UI-299):
+   * they are not repeated as raw members under **Technical details** nor in the report, which gets `report` in their place.
+   */
+  readonly told = input<readonly string[]>([]);
+  /** The text of what the screen shows beside the notice, for **Copy report**, after the facts; null for none. */
+  readonly report = input<string | null>(null);
+  /**
    * Reads the notice's view again: by the person's **Retry**, and by itself after a failed read that may pass. A decorated output
    * of an `EventEmitter`, whose `observed` tells whether the screen bound it: without a binding there is nothing to read again, and
    * no **Retry** is offered.
@@ -368,9 +375,9 @@ export class ErrorNotice implements OnInit {
     const s = this.error().retryAfterSeconds;
     return s === null ? null : secondsText(s);
   });
-  protected readonly details = computed(() => hasTechnicalDetails(this.error()));
+  protected readonly details = computed(() => hasTechnicalDetails(this.error(), this.told()));
   protected readonly fields = computed(() => this.error().problem?.errors ?? []);
-  protected readonly members = computed(() => otherMembers(this.error()));
+  protected readonly members = computed(() => otherMembers(this.error(), this.told()));
   protected readonly headerText = computed(() => this.error().answer.headers.map(([n, v]) => `${n}: ${v}`).join('\n'));
   protected readonly cut = computed(() => {
     const a = this.error().answer;
@@ -439,7 +446,9 @@ export class ErrorNotice implements OnInit {
   }
 
   protected async copyReport(): Promise<void> {
-    const report = failureReport(this.errors(), this.locale, this.retryNote(), this.text());
+    const facts = failureReport(this.errors(), this.locale, this.retryNote(), this.text(), this.told());
+    const told = this.report();
+    const report = told ? `${facts}\n\n${told}` : facts;
     try {
       await navigator.clipboard.writeText(report);
       this.notifier.status($localize`:@@copy.done:Copied to the clipboard.`);

@@ -21,6 +21,10 @@ export type MirrorStatus = Schema<'MirrorStatus'>;
 /** What a remote stored of its upstream's signatures that no key checks (api-and-ui.md Q-UI-2379). */
 export type UpstreamSignatures = Schema<'UpstreamSignatures'>;
 export type MirrorState = MirrorStatus['state'];
+/** A package of a mirror's pass that keeps a failure, with its attempts and whether the pass retries it (R-REPO-086). */
+export type MirrorFailure = Schema<'MirrorFailure'>;
+/** One page of a mirror's failed packages, the latest first. */
+export type MirrorFailurePage = Schema<'MirrorFailurePage'>;
 export type RepositoryResolution = Schema<'RepositoryResolution'>;
 /** The body of a cache invalidation: an absent path is the whole repository, an absent scope `metadata` (R-API-024). */
 export type CacheInvalidation = Partial<Schema<'CacheInvalidateRequest'>>;
@@ -175,6 +179,8 @@ export abstract class RepositoriesApi {
   abstract move(ref: string, targetProject: string, idempotencyKey: string): Promise<Versioned<Repository>>;
   /** `GET …/repositories/{key}/mirror`: the status of a remote repository's mirror (R-REPO-056). */
   abstract mirrorStatus(ref: string): Promise<MirrorStatus>;
+  /** `GET …/repositories/{key}/mirror/failures`: the mirror's failed packages, the latest first, one page (R-REPO-086). */
+  abstract mirrorFailures(ref: string, cursor: string | null, limit: number): Promise<MirrorFailurePage>;
   /**
    * `GET …/repositories/{key}/upstream-signatures`: the roots of a remote whose stored upstream signature a key could check while it holds
    * none, and the keys' setting (Q-UI-2379); only for a format whose descriptor says `upstreamSignatures`.
@@ -300,6 +306,12 @@ export class HttpRepositoriesApi extends RepositoriesApi {
 
   async mirrorStatus(ref: string): Promise<MirrorStatus> {
     return (await this.client.getJson<MirrorStatus>(`${repositoryUrl(ref)}/mirror`)).body;
+  }
+
+  async mirrorFailures(ref: string, cursor: string | null, limit: number): Promise<MirrorFailurePage> {
+    const params: Record<string, string | number> = { limit };
+    if (cursor) params['cursor'] = cursor;
+    return (await this.client.getJson<MirrorFailurePage>(`${repositoryUrl(ref)}/mirror/failures`, { params })).body;
   }
 
   async upstreamSignatures(ref: string): Promise<UpstreamSignatures> {

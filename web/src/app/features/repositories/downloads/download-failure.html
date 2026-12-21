@@ -9,6 +9,9 @@
   } @else if (stages().length > 0) {
     <quader-stages data-testid="download-stages" [stages]="stages()" testid="download-stages" />
   }
+} @else if (composed()) {
+  <!-- The one request of a failure the API answers without stages (a mirror's package), composed from its step (Q-UI-2490). -->
+  <quader-stages data-testid="download-stages" [stages]="stages()" testid="download-stages" />
 }
 
 <h4 class="part-title">{{ words.attempts }}</h4>
@@ -81,13 +84,17 @@
   }
 </dl>
 
-@if (!staged()) {
+@if (!staged() && !composed()) {
   <!-- Without stages (a bulk's failure), the upstream's answer and the server's sentence stand under the facts. -->
   @if (f.excerpt) {
     <p class="excerpt-label">{{ words.answer }}</p>
     <pre class="code-block excerpt" translate="no">{{ f.excerpt }}</pre>
   } @else if (f.upstreamWithheld) {
     <p class="upstream-withheld muted">{{ words.withheld }}</p>
+  }
+  @if (request()) {
+    <!-- A failure of no stage of a request (Quader's own plan, gate or storage): the server's sentence, folded (R-UI-214). -->
+    <quader-technical-details [text]="f.detail" />
   }
 }
 

@@ -22377,10 +22377,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1201 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1202 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1201 questions</summary>
+<summary>Q-UI: 1202 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23585,6 +23585,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2456](spec/api-and-ui.md#q-ui-2456--a-name-in-a-pages-heading-breaks-after-its-marks-before-it-breaks-inside-a-word) | A name in a page's heading breaks after its marks before it breaks inside a word | Decided by the development agent on 2026-12-20 | (a). | — |
 | [Q-UI-2460](spec/api-and-ui.md#q-ui-2460--a-failed-downloads-stages-and-a-connection-tests-share-one-display) | A failed download's stages and a connection test's share one display | Decided by the development agent on 2026-12-20 | (a). | [ADR-845](#adr-845--a-failure-of-a-download-says-whose-it-is-keeps-what-its-attempt-saw-and-is-retried-only-where-another-attempt-can-end-otherwise) |
 | [Q-UI-2461](spec/api-and-ui.md#q-ui-2461--the-failures-cell-is-one-sentence-and-the-opened-row-shows-the-stages-the-attempts-and-the-trace) | The failure's cell is one sentence, and the opened row shows the stages, the attempts and the trace | Decided by the development agent on 2026-12-20 | (a). | [ADR-845](#adr-845--a-failure-of-a-download-says-whose-it-is-keeps-what-its-attempt-saw-and-is-retried-only-where-another-attempt-can-end-otherwise) |
+| [Q-UI-2490](spec/api-and-ui.md#q-ui-2490--a-failure-the-api-answers-without-stages-is-shown-in-three-stages-of-its-request) | A failure the API answers without stages is shown in three stages of its request | Decided by the development agent on 2026-12-21 | (a). | — |
 
 </details>
 

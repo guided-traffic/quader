@@ -185,6 +185,7 @@ import { auditRows } from './audit-rows';
 import { auditSearch, auditSearchChips } from './audit-search';
 import { debDownloadsWalk, downloadsWalk, genericDownloadsWalk, syncEditWalk } from './downloads';
 import { downloadsFailedWalk } from './downloads-failed';
+import { downloadPreviewFailedExpected, downloadPreviewFailedWalk, mirrorFailureItems, upstreamVersionFailedWalk } from './downloads-why';
 import { cachedDeb, cachedNpm, goneNpm } from './cached';
 import { debMemberDates } from './deb-member-dates';
 import { documentationRefused, explainPath } from './explain-path';
@@ -243,7 +244,7 @@ import {
   valkeyDegraded,
   valkeyModes,
 } from './server-texts';
-import { downloadsButtonWalk, downloadsExpected, downloadsPanelWalk } from './upstream-downloads';
+import { downloadsButtonWalk, downloadsExpected, downloadsPanelFailedWalk, downloadsPanelWalk } from './upstream-downloads';
 import { failureExpected, failureNotices, failureStates } from './failures';
 import { loginLoadsWalk } from './login-loads';
 import { authSettingsKeysWalk, authSettingsLockedWalk, loginKeyWalk, registerKeyWalk } from './security-keys';
@@ -2423,6 +2424,57 @@ async function* mirrorUnbounded(page: Page): AsyncGenerator<string> {
   await expect(section.locator('quader-mirror-status .split .btn-confirm').first()).toBeDisabled();
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   yield 'unbounded';
+}
+
+/**
+ * A mirror's failed packages (R-REPO-086, R-UI-299): the section Mirror of the remote `npmjs` stored as a bounded mirror whose last
+ * complete pass left four packages failed, **Show them** beside the count and the list under the facts, each package with its sentence
+ * and what the pass does with it; then the first package opened to the stages of its request, the failed stage's exchange unfolded. The
+ * administrator reads it in the settings, the plain user with manage (a Maintainer who reads no configuration) in the consumer view's
+ * panel. The status and the failures are answered in the browser as the server answers them to a reader who manages the repository;
+ * nothing is saved.
+ */
+async function* mirrorFailures(page: Page): AsyncGenerator<string> {
+  const repo = `**/api/v1/projects/${mainProject}/repositories/npmjs`;
+  const last = scheduledStatus.lastCompletePass;
+  const status: Schema<'MirrorStatus'> = { ...scheduledStatus, lastCompletePass: last && { ...last, outcome: 'partial', packagesFailed: 4 } };
+  await page.route(`${repo}/mirror`, (route) => (route.request().method() === 'GET' ? answer<'MirrorStatus'>(route, status) : route.fallback()));
+  await page.route(`${repo}/mirror/failures*`, (route) => answer<'MirrorFailurePage'>(route, { items: mirrorFailureItems(), nextCursor: null }));
+  // The consumer view's note or the settings' Mirror section, whichever the reader gets, decides the way in.
+  const note = page.locator('main .settings > .banner-warning[role="note"]');
+  await expect(note.or(page.locator('main quader-mirror-settings')).first()).toBeAttached();
+  const consumer = (await note.count()) > 0;
+  let section = page.locator('main quader-disclosure').filter({ has: page.locator('quader-mirror-settings') });
+  if (consumer) {
+    await page.route('**/api/v1/authz/check', (route) => {
+      const asked = (route.request().postDataJSON() as Schema<'PermissionCheckRequest'>).checks;
+      return amend<'PermissionCheckResponse'>(route, (body) => ({
+        ...body,
+        results: body.results.map((r, i) => (asked[i]?.repository === `${mainProject}/npmjs` && asked[i]?.action === 'manage' ? { allowed: true } : r)),
+      }));
+    });
+    // The newest reindex of the npm repository, which the panels read for a holder of manage: none.
+    await page.route(`${repo}/reindex`, (route) => (route.request().method() === 'GET' ? answer<'RepositoryReindex'>(route, { job: null }) : route.fallback()));
+    await page.reload();
+    section = page.locator('main .consumer-panels quader-disclosure').first();
+  } else {
+    await answerWith<'Repository'>(page, repo, (body) => mirrored(body, { maxBytes: 10_737_418_240 }));
+  }
+  await section.locator('.toggle').first().click();
+  const list = section.locator('[data-testid="mirror-failures"] > li');
+  await expect(list).toHaveCount(4);
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+  yield '';
+  // The first package opened: its request's stages, the failed one's exchange unfolded.
+  await list.first().locator('button[aria-expanded]').first().click();
+  const stages = list.first().locator('[data-testid="download-stages"]');
+  await expect(stages).toBeVisible();
+  await stages.locator('quader-technical-details button').first().click();
+  await expect(stages.locator('quader-technical-details .collapse-region.open')).toBeVisible();
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+  await list.first().scrollIntoViewIfNeeded();
+  yield 'details';
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
 }
 
 /** A mirror status of a bounded mirror between two passes, after a complete one, as the server answers it. */
@@ -6075,6 +6127,17 @@ export const screens: readonly Screen[] = [
   // The tab Downloads of an Ollama remote with failed downloads, each saying why (R-UI-299, downloads-failed.ts): as an administrator,
   // who reads what the upstream wrote as a Maintainer does, and as a Reader, who reads the withheld line (R-CUR-036).
   { id: 'remote-downloads-failed', path: `${O}/repositories/${ollamaRepos.remote}/downloads`, kinds: ['admin', 'plain'], walk: downloadsFailedWalk, de: true },
+  // A failed download says why beyond the tab Downloads (R-UI-299): the tab Upstream's version row with Details, followed to its row;
+  // the preview whose versions the upstream did not answer, its failure as stages.
+  { id: 'upstream-version-failed', path: `${O}/repositories/${ollamaRepos.remote}/upstream`, kinds: ['power'], walk: upstreamVersionFailedWalk, expected: upstreamExpected, de: true },
+  {
+    id: 'download-preview-failed',
+    path: `${P}/repositories/npmjs/upstream`,
+    kinds: ['power'],
+    walk: downloadPreviewFailedWalk,
+    expected: [...upstreamExpected, ...downloadPreviewFailedExpected],
+    de: true,
+  },
   // The edit of a download kept in sync (Q-CUR-303), as who manages the repository sees it: overlays, and the saved row under its notice.
   {
     id: 'repository-npm-remote-sync-edit',
@@ -7464,6 +7527,8 @@ export const screens: readonly Screen[] = [
   },
   // A mirror's pass stopped by the project's storage quota and by the capacity guard (R-REPO-052, storage.md R-STOR-029).
   { id: 'repository-settings-npm-mirror-storage-bound', path: `${P}/repositories/npmjs/settings`, kinds: ['admin'], walk: mirrorStorageBound, de: true },
+  // A mirror's failed packages, each saying why (R-REPO-086, R-UI-299): in the settings and in the consumer view of a holder of manage.
+  { id: 'mirror-failures', path: `${P}/repositories/npmjs/settings`, kinds: ['admin', 'plain'], walk: mirrorFailures, de: true },
   // The section Delivery opened by the tab Upstream's Change (R-CUR-018): the mode, the examination's switch and its days; the
   // remote guidedtraffic delivers only what is allowed.
   { id: 'repository-settings-npm-delivery', path: `${P}/repositories/npmjs/settings#delivery`, kinds: owners },
@@ -7664,6 +7729,8 @@ export const screens: readonly Screen[] = [
   { id: 'topbar-downloads', path: '/ui/projects', kinds: auditors, walk: downloadsButtonWalk },
   { id: 'topbar-downloads-admin-area', path: '/ui/admin/dashboard', kinds: admins, walk: downloadsButtonWalk },
   { id: 'topbar-downloads-panel', path: '/ui/projects', kinds: auditors, walk: downloadsPanelWalk, expected: downloadsExpected, de: true },
+  // The panel's failed downloads, each saying why in a sentence (R-UI-299).
+  { id: 'upstream-downloads-panel-failed', path: '/ui/projects', kinds: ['admin'], walk: downloadsPanelFailedWalk, de: true },
   { id: 'topbar-downloads-none', path: '/ui/projects', kinds: ['plain', 'power'] },
   // The admin area's side bar without Projects and Repositories (Q-UI-1040), in the drawer at 390 px.
   { id: 'sidebar-admin', path: '/ui/admin/dashboard', kinds: admins, de: true, walk: adminSidebarShown },

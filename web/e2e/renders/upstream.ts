@@ -34,8 +34,8 @@ export const capsUrl = apiOf('upstream');
 export const searchUrl = apiOf('upstream/search');
 export const levelsUrl = apiOf('upstream/levels');
 export const packageUrl = apiOf('upstream/package');
-const verdictsUrl = apiOf('upstream/vulnerabilities');
-const requestsUrl = apiOf('delivery-requests');
+export const verdictsUrl = apiOf('upstream/vulnerabilities');
+export const requestsUrl = apiOf('delivery-requests');
 const rulesUrl = apiOf('delivery-rules');
 export const previewUrl = apiOf('downloads/preview');
 
@@ -742,7 +742,7 @@ export async function* upstreamLookupWalk(p: Page): AsyncGenerator<string> {
 
 // ---- Ollama: the tags ollama.com lists of a model (formats/ollama.md R-OLL-016, Q-OLL-65, Q-OLL-66) ----
 
-const ollamaCaps: Schema<'UpstreamCatalogue'> = {
+export const ollamaCaps: Schema<'UpstreamCatalogue'> = {
   ...ghcrCaps,
   searchHint: 'noSearch',
   guide: 'ollama',

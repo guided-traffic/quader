@@ -149,6 +149,12 @@
   }
 }
 
+// Why a download failed, one sentence in the text's colour under the name: what the row is for when it failed (R-UI-299).
+.dl-why {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 // The figures and the place: muted and small, the parts separated by dots; a part wraps as a whole.
 .dl-facts {
   display: flex;

@@ -3,7 +3,21 @@ import { clearTranslations, loadTranslations } from '@angular/localize';
 import { downloadFailure } from '../../../api/testing/fakes-remote-downloads';
 import { RemoteDownloadFailure } from '../../../api/remote-downloads-api';
 import { DOWNLOAD_FAILURE_CLASSES } from '../../../api/remote-downloads-api';
-import { attemptLines, downloadStageRows, failureSentence, followText, notRetriedText, syncIntervalSentence, versionRangeText } from './download-words';
+import {
+  attemptLines,
+  classCodeSentence,
+  downloadStageRows,
+  failedRequestStage,
+  failureSentence,
+  followText,
+  mirrorFollow,
+  notRetriedText,
+  problemFailure,
+  requestStageRows,
+  stageReportLines,
+  syncIntervalSentence,
+  versionRangeText,
+} from './download-words';
 import { plainText } from '../../../shared/value-list';
 
 // The sentence of a failure is the screen's, written from its code and its members, never the server's detail (R-CUR-011, R-CUR-018).
@@ -179,6 +193,69 @@ describe('The sentence of a download failure', () => {
       [5, 'Integrity check failed'],
       [1, 'Network'],
     ]);
+  });
+
+  it("R-UI-299 a failure the API answers without stages shows its request's stages, composed from its step: none is told it does not show", () => {
+    const exchange = { role: 'plan' as const, method: 'GET', address: 'https://ollama.com/library/gpt-oss/tags', status: 502, contentType: 'text/html', received: 113, expected: null, ms: 1_204, answeredHost: null };
+    const f = downloadFailure({ step: 'status', side: 'upstream', status: 502, address: exchange.address, exchanges: [exchange], excerpt: '<h1>502 Bad Gateway</h1>' });
+    const rows = requestStageRows(f, 'en-US');
+    expect(rows.map((r) => [r.title, r.state])).toEqual([
+      ['Connection to the upstream', 'passed'],
+      ['Request and answer', 'failed'],
+      ['What the upstream sent', 'not_reached'],
+    ]);
+    expect(rows[0]!.facts).toEqual([{ label: 'Host', text: 'ollama.com', kind: 'code' }]);
+    expect(plainText(rows[1]!.reason!)).toBe(plainText(failureSentence(f)));
+    expect(rows[1]!.detail).toBe(f.detail);
+    expect(rows[1]!.exchange!.map((x) => x.label)).toEqual(['Request', 'Status', 'Content type', 'Received', 'Time', "The start of the upstream's answer"]);
+    expect(rows[2]!.reason).toBeNull();
+    // A document Quader refused on its bound: the answer passed with its status, the content failed with the bound's facts.
+    const bound = requestStageRows(downloadFailure({ class: 'bound', step: 'parse', side: 'quader', status: 200, received: 316_007, bound: { name: "layers of a model's manifest", limit: 10_000, value: 10_001 } }), 'en-US');
+    expect(bound.map((r) => r.state)).toEqual(['passed', 'passed', 'failed']);
+    expect(bound[1]!.facts).toEqual([{ label: 'Status', text: '200 OK', kind: 'word' }]);
+    expect(bound[2]!.facts.map((x) => x.label)).toEqual(['Received', "Quader's bound", 'The most Quader takes', 'What the upstream sent']);
+    // A request Quader did not send (the remote's own settings) is the connection's; a TLS failure too; a failure of no request is none.
+    expect(failedRequestStage({ step: 'request', side: 'quader', status: null, exchanges: [] })).toBe('connection');
+    expect(failedRequestStage({ step: 'tls', side: 'connection', status: null, exchanges: [] })).toBe('connection');
+    expect(failedRequestStage({ step: 'request', side: 'connection', status: null, exchanges: [] })).toBe('answer');
+    expect(failedRequestStage({ step: 'body', side: 'connection', status: 200, exchanges: [] })).toBe('answer');
+    expect(failedRequestStage({ step: 'plan', side: 'quader', status: null, exchanges: [] })).toBeNull();
+    expect(failedRequestStage({ step: 'store', side: 'quader', status: 200, exchanges: [] })).toBe('content');
+    expect(requestStageRows(downloadFailure({ class: 'internal', step: 'plan', side: 'quader', status: null, address: null }), 'en-US')).toEqual([]);
+    expect(requestStageRows(downloadFailure({ class: 'network', step: 'connect', side: 'connection', status: null }), 'en-US').map((r) => r.state)).toEqual([
+      'failed',
+      'not_reached',
+      'not_reached',
+    ]);
+    // Copy report writes the composed stages as it writes a row's.
+    expect(stageReportLines(rows).slice(0, 3)).toEqual(['Stages', '1. Connection to the upstream: Passed', '   Host: ollama.com']);
+  });
+
+  it('R-UI-299 R-CUR-036 a problem carries a failure in the queue\'s form, which a screen reads; anything else is none', () => {
+    const f = downloadFailure();
+    expect(problemFailure({ code: 'upstream_error', failure: f })).toBe(f);
+    expect(problemFailure({ code: 'upstream_error' })).toBeNull();
+    expect(problemFailure({ failure: 'text' })).toBeNull();
+    expect(problemFailure({ failure: { class: 'network' } })).toBeNull();
+    expect(problemFailure(null)).toBeNull();
+    expect(plainText(classCodeSentence({ class: 'tls', code: 'tls_untrusted' }))).toContain('does not trust');
+  });
+
+  it("R-REPO-086 R-REPO-053 what a mirror's pass does with a failed package, in the pass's words", () => {
+    const at = '2026-12-21T09:20:00Z';
+    const retry = (decision: 'retry' | 'none' | 'held', reason: 'may_pass' | 'repeats' | 'attempts_spent' | 'limit_holds') => ({ decision, reason, at: decision === 'none' ? null : at });
+    expect(mirrorFollow({ attempts: 0, permanent: false, failure: { retry: retry('none', 'attempts_spent') } })?.text).toBe(
+      'Failed in an earlier pass; the pass in progress tries it again',
+    );
+    expect(mirrorFollow({ attempts: 1, permanent: true, failure: { retry: retry('none', 'repeats') } })).toEqual({
+      text: 'Not retried in this pass: every attempt would end the same. The next pass tries it again',
+      at: null,
+    });
+    expect(mirrorFollow({ attempts: 3, permanent: false, failure: { retry: retry('none', 'attempts_spent') } })?.text).toBe(
+      'Not retried in this pass: its attempts are spent. The next pass tries it again',
+    );
+    expect(mirrorFollow({ attempts: 1, permanent: false, failure: { retry: retry('retry', 'may_pass') } })).toEqual({ text: 'This pass tries it again', at });
+    expect(mirrorFollow({ attempts: 1, permanent: false, failure: { retry: null } })).toBeNull();
   });
 
   it('R-CUR-018 the German build says the sentence in German, with the host in its place', () => {

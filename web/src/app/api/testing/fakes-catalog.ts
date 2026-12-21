@@ -21,6 +21,8 @@ import {
   CacheInvalidation,
   DeleteOutcome,
   FormatDescriptor,
+  MirrorFailure,
+  MirrorFailurePage,
   MirrorStatus,
   UpstreamSignatures,
   Repository,
@@ -1138,6 +1140,20 @@ export class FakeRepositoriesApi extends RepositoriesApi {
     if (!this.repositories.some((r) => refOf(r) === key)) throw notFound();
     const index = Math.min(this.mirrorStatusCalls - 1, this.mirrorStatuses.length - 1);
     return structuredClone(this.mirrorStatuses[index]!);
+  }
+
+  /** The failed packages `GET …/mirror/failures` pages through, the latest first; `mirrorFailuresError` fails the next read. */
+  mirrorFailureItems: MirrorFailure[] = [];
+  mirrorFailuresError: ApiError | null = null;
+  mirrorFailureCalls: { key: string; cursor: string | null; limit: number }[] = [];
+
+  override async mirrorFailures(key: string, cursor: string | null, limit: number): Promise<MirrorFailurePage> {
+    this.mirrorFailureCalls.push({ key, cursor, limit });
+    if (this.mirrorFailuresError) throw this.mirrorFailuresError;
+    const from = cursor === null ? 0 : Number(cursor);
+    const items = this.mirrorFailureItems.slice(from, from + limit);
+    const next = from + limit < this.mirrorFailureItems.length ? String(from + limit) : null;
+    return structuredClone({ items, nextCursor: next });
   }
 
   override async runMirror(key: string, full: boolean, idempotencyKey: string): Promise<JobReference> {

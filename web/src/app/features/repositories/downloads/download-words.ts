@@ -567,6 +567,7 @@ export const DOWNLOAD_DETAIL_WORDS = {
   contentType: $localize`:@@downloads.exchange.content-type:Content type`,
   time: $localize`:@@downloads.exchange.time:Time`,
   answeredBy: $localize`:@@downloads.exchange.answered-by:Answered by`,
+  host: $localize`:@@downloads.fact.host:Host`,
   answer: $localize`:@@downloads.exchange.answer:The start of the upstream's answer`,
   queryRemoved: $localize`:@@downloads.exchange.query-removed:Shown without its query, which can carry a credential.`,
   withheld: $localize`:@@downloads.failure.upstream-withheld:The upstream's answer is shown to the repository's Maintainers and Owners.`,
@@ -619,6 +620,125 @@ export function downloadStageRows(f: RemoteDownloadFailure, locale: string): rea
       exchange: failed ? exchangeFacts(s.exchange ?? null, f, locale) : null,
     };
   });
+}
+
+/** The stages of one request to the upstream, as `requestStageRows` composes them (Q-UI-2490). */
+export type RequestStage = 'connection' | 'answer' | 'content';
+
+const REQUEST_STAGE_TITLES: Readonly<Record<RequestStage, string>> = {
+  connection: $localize`:@@downloads.request-stage.connection:Connection to the upstream`,
+  answer: $localize`:@@downloads.request-stage.answer:Request and answer`,
+  content: $localize`:@@downloads.request-stage.content:What the upstream sent`,
+};
+
+/**
+ * The stage of one request a failure broke (Q-UI-2490), from its step and whose it is: the name, the connection and TLS are the
+ * connection's, and so is a request Quader did not send (a remote's own settings, the circuit); a request without an answer, a status and
+ * a body cut short are the answer's; a document the format cannot read or a file that does not verify is the content's. A failure of
+ * no request (Quader's plan, its gate, its storage) is the content's only where an answer came; null otherwise: no stage is told that
+ * the failure does not show.
+ */
+export function failedRequestStage(f: Pick<RemoteDownloadFailure, 'step' | 'side' | 'status' | 'exchanges'>): RequestStage | null {
+  switch (f.step) {
+    case 'resolve':
+    case 'connect':
+    case 'tls':
+      return 'connection';
+    case 'request':
+      return f.side === 'quader' ? 'connection' : 'answer';
+    case 'status':
+    case 'body':
+      return 'answer';
+    case 'parse':
+    case 'verify':
+      return 'content';
+    default: {
+      const answered = !!f.status || (f.exchanges ?? []).some((x) => x.status !== null && x.status > 0);
+      return answered ? 'content' : null;
+    }
+  }
+}
+
+/**
+ * The stages of a failure that the API answers without them (a download's preview, a mirror's package; R-CUR-036, Q-REPO-699), in the
+ * tab's words for `<quader-stages>` (R-UI-299, Q-UI-2490): the one request the failure is of, as connection, request and answer, and what
+ * the upstream sent. Those before the failed one passed (the connection with its host, the answer with its status), the failed one says
+ * the failure's sentence, its facts (the bytes, Quader's bound) and folds the attempt's last exchange; those after it were not reached.
+ * Nothing is counted that the failure does not hold: no files, no bytes stored. Empty where the failure names no stage of a request.
+ */
+export function requestStageRows(f: RemoteDownloadFailure, locale: string): readonly StageRow[] {
+  const failed = failedRequestStage(f);
+  if (failed === null) return [];
+  const w = DOWNLOAD_DETAIL_WORDS;
+  const order: readonly RequestStage[] = ['connection', 'answer', 'content'];
+  const at = order.indexOf(failed);
+  const exchanges = f.exchanges ?? [];
+  const host = failureHost(f.address ?? exchanges.at(-1)?.address ?? null);
+  return order.map((name, i) => {
+    const state = i < at ? 'passed' : i === at ? 'failed' : 'not_reached';
+    const facts: StageFact[] = [];
+    if (state === 'passed' && name === 'connection' && host) facts.push({ label: w.host, text: host, kind: 'code' });
+    if (state === 'passed' && name === 'answer' && f.status) facts.push({ label: FAILURE_WORDS.status, text: exchangeStatus(f.status), kind: 'word' });
+    if (state === 'failed') facts.push(...stageFacts(failedFactsOf(f)));
+    return {
+      name,
+      title: REQUEST_STAGE_TITLES[name],
+      state,
+      stateText: stateText(state),
+      time: null,
+      reason: state === 'failed' ? failureSentence(f) : null,
+      facts,
+      detail: state === 'failed' ? f.detail : null,
+      exchange: state === 'failed' ? exchangeFacts(exchanges.at(-1) ?? null, f, locale) : null,
+    };
+  });
+}
+
+/** What a failure itself measured, in the names a stage's facts have: the bytes received of those announced, and the bound. */
+function failedFactsOf(f: RemoteDownloadFailure): { readonly name: string; readonly value: string }[] {
+  const out: { name: string; value: string }[] = [];
+  if (f.received) out.push({ name: 'received', value: String(f.received) });
+  if (f.expected) out.push({ name: 'expected', value: String(f.expected) });
+  if (f.bound) {
+    out.push({ name: 'bound', value: f.bound.name }, { name: 'limit', value: String(f.bound.limit) }, { name: 'value', value: String(f.bound.value) });
+  }
+  return out;
+}
+
+/**
+ * The sentence of a failure of which a screen has only the class and the code (the top bar's downloads, a version's last download on the
+ * tab Upstream; R-UI-299): the code's own sentence, else the class's.
+ */
+export function classCodeSentence(f: Pick<RemoteDownloadFailure, 'class' | 'code'>): ValueText {
+  return failureSentence({ class: f.class, code: f.code });
+}
+
+/** What follows a failure in its place's words: the line under the attempts, with the time where one is said. */
+export interface FollowLine {
+  readonly text: string;
+  readonly at: string | null;
+}
+
+/**
+ * What a mirror's pass does with a failed package (R-REPO-053, R-REPO-086, Q-REPO-697): a package of an earlier pass that the pass in
+ * progress takes again, the attempt this pass still makes, or not retried in this pass and why; the next pass tries it again. Null where
+ * the failure says nothing of it.
+ */
+export function mirrorFollow(m: { readonly attempts: number; readonly permanent: boolean; readonly failure: Pick<RemoteDownloadFailure, 'retry'> }): FollowLine | null {
+  const r = m.failure.retry;
+  if (m.attempts === 0) {
+    return { text: $localize`:@@mirror.failures.earlier-pass:Failed in an earlier pass; the pass in progress tries it again`, at: null };
+  }
+  if (m.permanent || (r?.decision === 'none' && r.reason === 'repeats')) {
+    return { text: $localize`:@@mirror.failures.repeats:Not retried in this pass: every attempt would end the same. The next pass tries it again`, at: null };
+  }
+  if (r?.decision === 'none') {
+    return { text: $localize`:@@mirror.failures.spent:Not retried in this pass: its attempts are spent. The next pass tries it again`, at: null };
+  }
+  if (r?.decision === 'retry' || r?.decision === 'held') {
+    return { text: $localize`:@@mirror.failures.retry:This pass tries it again`, at: r.at ?? null };
+  }
+  return null;
 }
 
 /** What a stage learned, in words: the counts as counts, the bytes as a size, the bound's name as data. */
@@ -711,17 +831,7 @@ export function downloadReport(r: DownloadReportOf, at: Date, locale: string): s
   const time = (t: string): string => `${timeText(new Date(t), locale)} (${new Date(t).toISOString()})`;
   const lines = [r.subject, [r.origin, r.state].filter((x) => !!x).join(' · '), plainText(failureSentence(f))];
   lines.push(`${FAILURE_WORDS.time}: ${timeText(at, locale)} (${at.toISOString()})`);
-  if (r.stages.length > 0) {
-    lines.push('', w.stages);
-    r.stages.forEach((s, i) => {
-      lines.push(`${i + 1}. ${s.title}: ${s.stateText}`);
-      if (s.reason) lines.push(`   ${CONNECTION_TEST_WORDS.reason}: ${plainText(s.reason)}`);
-      for (const x of [...s.facts, ...(s.exchange ?? [])]) {
-        if (x.kind === 'raw') lines.push(`   ${x.label}:`, ...x.text.split('\n').map((l) => `     ${l}`));
-        else lines.push(`   ${x.label}: ${x.text}`);
-      }
-    });
-  }
+  if (r.stages.length > 0) lines.push('', ...stageReportLines(r.stages));
   lines.push('', w.attempts);
   for (const a of attemptLines(f, r.client)) {
     const head = a.attempt === null ? time(a.at) : `${w.attempt(a.attempt)}, ${time(a.at)}`;
@@ -737,6 +847,33 @@ export function downloadReport(r: DownloadReportOf, at: Date, locale: string): s
   }
   lines.push(`${FAILURE_WORDS.serverMessage}: ${f.detail}`);
   return lines.join('\n');
+}
+
+/** The stages as **Copy report** writes them: each with its state, its reason, its facts and its folded exchange. */
+export function stageReportLines(stages: readonly StageRow[]): string[] {
+  const lines = [DOWNLOAD_DETAIL_WORDS.stages];
+  stages.forEach((s, i) => {
+    lines.push(`${i + 1}. ${s.title}: ${s.stateText}`);
+    if (s.reason) lines.push(`   ${CONNECTION_TEST_WORDS.reason}: ${plainText(s.reason)}`);
+    for (const x of [...s.facts, ...(s.exchange ?? [])]) {
+      if (x.kind === 'raw') lines.push(`   ${x.label}:`, ...x.text.split('\n').map((l) => `     ${l}`));
+      else lines.push(`   ${x.label}: ${x.text}`);
+    }
+  });
+  return lines;
+}
+
+/**
+ * The failure a problem carries as its extension `failure` (a download's or a sync's preview whose upstream could not be read,
+ * R-CUR-036), in the queue's form; null for a problem without one.
+ */
+export function problemFailure(problem: Readonly<Record<string, unknown>> | null | undefined): RemoteDownloadFailure | null {
+  const f = problem?.['failure'];
+  if (typeof f !== 'object' || f === null) return null;
+  const o = f as Record<string, unknown>;
+  return typeof o['class'] === 'string' && typeof o['code'] === 'string' && typeof o['step'] === 'string' && typeof o['side'] === 'string'
+    ? (f as RemoteDownloadFailure)
+    : null;
 }
 
 /** The failure's facts as label and value, in the order the tab lists them: what a script filters on, the file, the IDs. */

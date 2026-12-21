@@ -1,4 +1,4 @@
-import { Component, computed, inject, resource, signal, WritableSignal } from '@angular/core';
+import { Component, LOCALE_ID, computed, inject, resource, signal, WritableSignal } from '@angular/core';
 import { newIdempotencyKey } from '../../../api/client';
 import { ApiError } from '../../../api/problem';
 import {
@@ -19,7 +19,9 @@ import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle } from '../../../share
 import { ErrorNotice } from '../../../shared/error-notice';
 import { asApiError, failureOf, valueOf } from '../../../shared/paged-resource';
 import { formatApproxSize, formatSize } from '../../packages/format-size';
-import { syncIntervalSentence, syncRunning } from '../downloads/download-words';
+import { problemFailure, requestStageRows, stageReportLines, syncIntervalSentence, syncRunning, failureSentence } from '../downloads/download-words';
+import { Stages } from '../../../shared/ui/stages';
+import { plainText } from '../../../shared/value-list';
 import { Loading } from '../../../shared/ui/loading';
 
 /** The code of what a preview's counts leave open (R-CUR-010). */
@@ -115,7 +117,7 @@ function count(n: number): string {
  */
 @Component({
   selector: 'quader-download-preview-dialog',
-  imports: [AgentMark, Busy, Loading, Checkbox, DialogClose, DialogTitle, ErrorNotice],
+  imports: [AgentMark, Busy, Loading, Checkbox, DialogClose, DialogTitle, ErrorNotice, Stages],
   template: `
     <h2 quaderDialogTitle data-agent-form="startRemoteDownload createRemoteDownloadSync updateRemoteDownloadSync">{{ data.title }}</h2>
     <form data-agent-form="startRemoteDownload createRemoteDownloadSync updateRemoteDownloadSync" (submit)="submit($event)" novalidate>
@@ -163,7 +165,16 @@ function count(n: number): string {
         @if (overtaken(); as why) {
           <p class="banner-warning sync-block" role="alert" data-testid="sync-edit-overtaken">{{ why }}</p>
         } @else if (failure(); as f) {
-          <quader-error-notice [error]="f" (retry)="failure.retry()" />
+          @if (upstreamFailure(); as why) {
+            <!-- The upstream's versions could not be read: the notice says why in the queue's words, and under it the request's stages,
+                 the failed one with its exchange folded (R-UI-299, R-CUR-036, Q-UI-2490). -->
+            <quader-error-notice [error]="f" [text]="why.sentence" [told]="told" [report]="why.report" (retry)="failure.retry()" />
+            @if (why.stages.length > 0) {
+              <quader-stages class="preview-stages" data-testid="preview-stages" [stages]="why.stages" testid="preview-stages" />
+            }
+          } @else {
+            <quader-error-notice [error]="f" (retry)="failure.retry()" />
+          }
         } @else {
           <!-- The counts of other bounds than the fields hold are not shown, they only keep the place: nothing moves while the changed
                bounds are previewed (R-UI-217, Q-UI-1234). -->
@@ -401,6 +412,10 @@ function count(n: number): string {
     </form>
   `,
   styles: `
+    /* The request's stages under the notice that says why the preview failed (R-UI-299). */
+    .preview-stages {
+      margin-block-start: var(--quader-space-3);
+    }
     /* The two ways as the delivery mode's choices (repository-delivery.ts): a choice and its sentence. */
     .modes {
       display: flex;
@@ -611,6 +626,19 @@ export class DownloadPreviewDialog {
   protected readonly boundRefused = computed(() => this.versionsRefused() || this.bytesRefused());
   /** The preview's failure, kept while it reads again (R-UI-216). */
   protected readonly failure = failureOf(this.read);
+  private readonly locale = inject(LOCALE_ID);
+  /** The member of the problem the notice shows as stages, not as a raw member. */
+  protected readonly told = ['failure'] as const;
+  /**
+   * The upstream's failure a refused preview carries (R-CUR-036): its sentence, the stages of its request and their text for Copy
+   * report; null for a refusal of another kind.
+   */
+  protected readonly upstreamFailure = computed(() => {
+    const f = problemFailure(this.failure()?.problem);
+    if (f === null) return null;
+    const stages = requestStageRows(f, this.locale);
+    return { sentence: plainText(failureSentence(f)), stages, report: stages.length > 0 ? stageReportLines(stages).join('\n') : null };
+  });
   /** The sync was changed or removed by somebody else since the dialog opened (R-API-012): said, and nothing is saved. */
   protected readonly overtaken = computed(() => {
     if (!this.edit) return null;

@@ -1,5 +1,6 @@
 import { Locator, Page, expect } from '@playwright/test';
 import { Schema, Schemas, amend, answer, read } from './answer';
+import { mirrorFailureItems } from './downloads-why';
 import { ciIssuer, mainProject } from './seed';
 import { TestResult, exchange, failedTest, passedTest, testStream } from './upstream-test';
 
@@ -416,6 +417,8 @@ export async function* mirrorFailure(page: Page): AsyncGenerator<string> {
     bound: { reached: null, at: null, maxBytes: null, usedBytes: 9_126_805_504 },
   };
   await page.route(`${repo}/mirror`, (route) => answer<'MirrorStatus'>(route, status));
+  // The pass's failed packages, the latest first, a page of 126 (R-REPO-086).
+  await page.route(`${repo}/mirror/failures*`, (route) => answer<'MirrorFailurePage'>(route, { items: mirrorFailureItems(), nextCursor: 'bW9yZQ' }));
   await changeAnswer<'Repository'>(page, repo, (body) => ({ ...body, remote: body.remote && { ...body.remote, mode: 'mirror' } }));
   await page.reload();
   await page.waitForLoadState('networkidle');
@@ -424,8 +427,10 @@ export async function* mirrorFailure(page: Page): AsyncGenerator<string> {
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await expect(section.locator('[data-testid="mirror-error"]')).toBeVisible();
+  await expect(section.locator('[data-testid="mirror-failures"] > li')).toHaveCount(4);
   await openDetails(page, section.locator('quader-mirror-status'));
   yield 'failed';
+  await page.unroute(`${repo}/mirror/failures*`);
   await page.unroute(`${repo}/mirror`);
   await page.unroute(repo);
 }

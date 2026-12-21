@@ -365,8 +365,13 @@
       @if (v.stored === 'whole') {
         <div class="verdict-line"><a [routerLink]="versionLink(v.version)" i18n="@@upstream.verdicts.open">Open the version</a></div>
       } @else if (v.failed; as f) {
-        <!-- Why, in the queue's words, leading to the package's downloads, which hold the whole failure (Q-CUR-306). -->
-        <div class="verdict-line"><a class="why" [routerLink]="downloadsLink()" [queryParams]="{ name: name() }">{{ failureClass(f.class) }}</a></div>
+        <!-- Why, in one sentence of the queue's words (R-UI-299); Details opens the download's row on the tab Downloads, which holds the
+             whole failure: its stages, attempts and trace ID (Q-CUR-306). -->
+        <div class="verdict-line why-line" data-testid="upstream-version-why">
+          <quader-value-text [text]="whySentence(f)" />&ngsp;<a class="why" [routerLink]="downloadsLink()" [queryParams]="{ name: name(), row: f.id }"
+            ><ng-container i18n="@@upstream.failed.details">Details</ng-container><span class="visually-hidden" translate="no">&ngsp;{{ name() }} {{ versionWords(v) }}</span></a
+          >
+        </div>
       } @else if (verdictOf(v); as verdict) {
         <div class="verdict-line"><span [class]="blockedVerdict(v) ? 'bad' : 'secondary'">{{ verdict }}</span></div>
       }

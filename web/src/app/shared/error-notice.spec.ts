@@ -16,6 +16,20 @@ function gateway(path = '/api/v1/projects/platform/repositories/npm-local', extr
   return new ApiError(502, null, null, null, { ...read(path), at: AT, ...extra });
 }
 
+/** A screen that shows a member of the problem in its own form beside the notice (a preview's failure as stages, R-UI-299). */
+@Component({
+  imports: [ErrorNotice],
+  template: `<quader-error-notice [error]="error()" [text]="'The upstream answered 502.'" [told]="['failure']" [report]="'Stages\n1. Request and answer: Failed'" />`,
+})
+class TellingHost {
+  readonly error = signal(
+    new ApiError(502, { code: 'upstream_error', detail: 'The upstream answered 502.', failure: { class: 'upstream_error' }, upstream: 'ollama.com' }, 'req-7', null, {
+      ...read('/api/v1/projects/ai/repositories/ollama/downloads/preview'),
+      at: AT,
+    }),
+  );
+}
+
 @Component({
   imports: [ErrorNotice],
   template: `
@@ -174,6 +188,27 @@ describe('the error notice (R-UI-216)', () => {
     expect(report).toContain('(2026-11-25T10:42:07.000Z)');
     expect(report).toContain('Response headers:\n  server: edge');
     expect(report).toContain('Body of the answer:\nupstream connect error');
+  });
+
+  it('R-UI-299 a member the screen tells in its own form is not repeated raw, and its text ends the report', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ imports: [TellingHost], providers: [{ provide: PageVisibility, useValue: { visible: seen.asReadonly() } }] });
+    const fixture = TestBed.createComponent(TellingHost);
+    document.body.append(fixture.nativeElement as HTMLElement);
+    await settle(fixture);
+    const notice = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('[data-testid="error-notice"]')!;
+    expect(notice.querySelector('.text')!.textContent).toBe('The upstream answered 502.');
+    // The other members stay technical details; the told one is neither there nor in the report.
+    expect(notice.textContent).toContain('upstream');
+    expect(notice.textContent).not.toContain('"class"');
+    [...notice.querySelectorAll('button')].find((b) => b.textContent!.includes('Copy report'))!.click();
+    await settle(fixture);
+    const report = writeText.mock.calls[0]![0] as string;
+    expect(report).not.toContain('failure');
+    expect(report).toContain('Other members · upstream');
+    expect(report.endsWith('\n\nStages\n1. Request and answer: Failed')).toBe(true);
   });
 
   it('R-UI-216 a failed read reads its view again by itself after 3 s, 6 s … while the window is seen; a write never', async () => {

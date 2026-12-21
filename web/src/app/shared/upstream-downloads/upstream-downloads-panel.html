@@ -144,6 +144,10 @@
                     }
                   </span>
                 </div>
+                @if (failureSentence(d); as why) {
+                  <!-- Why it failed, in the queue's words (R-UI-299); the details are the row's on the tab Downloads. -->
+                  <p class="dl-why" data-testid="upstream-downloads-why"><quader-value-text [text]="why" /></p>
+                }
                 <p class="dl-facts dot-separated">
                   @for (f of finishedFigures(d); track $index) {
                     <span>{{ f }}</span>
@@ -182,7 +186,7 @@
     }
     @if (d.origin === 'queue') {
       <span
-        ><a [routerLink]="queueLink(d)" [queryParams]="{ name: d.name }" (click)="close()" i18n="@@upstream-downloads.show-in-queue"
+        ><a [routerLink]="queueLink(d)" [queryParams]="queueParams(d)" (click)="close()" i18n="@@upstream-downloads.show-in-queue"
           >Show in queue</a
         ></span
       >

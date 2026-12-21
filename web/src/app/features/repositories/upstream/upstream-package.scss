@@ -218,6 +218,11 @@
   display: block;
 }
 
+// Why a download failed is a sentence: it wraps in the cell, its link Details stays whole at its end.
+.why-line .why {
+  white-space: nowrap;
+}
+
 // A verdict is a status and stays on its line, as the state above it does (R-UI-171).
 .verdict-line > span {
   white-space: nowrap;

@@ -137,8 +137,10 @@ const ICONS: Readonly<Record<StageState, string>> = {
     </ol>
   `,
   styles: `
+    /* The stages' own width decides the stacked form, so a dialog's narrow list stacks too (R-UI-173). */
     :host {
       display: block;
+      container: stages / inline-size;
     }
     /* The icon stands on the middle of the title's first line (R-UI-175). */
     .stage .icon {
@@ -147,7 +149,7 @@ const ICONS: Readonly<Record<StageState, string>> = {
     /*
      * The stages' facts share one term column, as wide as the widest term of all of them (the rule of .fact-groups for stacked lists
      * of facts, the render check facts-lines): the list is one grid of the icon, the term and the value, each stage and its body a
-     * subgrid of it, each stage's facts a subgrid of the body. Below 36 rem of content the term stands above its value.
+     * subgrid of it, each stage's facts a subgrid of the body. Below 36 rem of the list's width the term stands above its value.
      */
     .stages {
       display: grid;
@@ -180,9 +182,17 @@ const ICONS: Readonly<Record<StageState, string>> = {
     .body > dl.facts {
       grid-template-columns: subgrid;
     }
-    @container content (max-width: 36rem) {
+    @container stages (max-width: 36rem) {
       .stages {
         grid-template-columns: auto minmax(0, 1fr);
+      }
+      /* The folded exchange as the global facts stack (facts-stacked of _catalog-screens.scss): the upstream's answer gets the line. */
+      dl.exchange {
+        grid-template-columns: minmax(0, 1fr);
+        row-gap: 0;
+      }
+      dl.exchange dd + dt {
+        margin-block-start: var(--quader-space-2);
       }
     }
     .state-passed .icon {

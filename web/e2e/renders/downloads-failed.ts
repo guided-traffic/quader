@@ -31,6 +31,8 @@ type Bulk = Schema<'RemoteDownloadBulk'>;
 type Exchange = Schema<'RemoteDownloadExchange'>;
 
 const id = (n: number): string => `0193a1b2-0000-7000-8000-000000000f${String(n).padStart(2, '0')}`;
+/** The id of the walk's row `n`: the tab Upstream's **Details** of a failed version names it. */
+export const failedRowId = id;
 const BULK_UNREAD = '0193a1b2-0000-7000-8000-0000000000f0';
 const registry = 'https://registry.ollama.ai/v2';
 const priya = { id: '0193a1b2-0000-7000-8000-0000000000aa', name: 'Priya Raman' };
@@ -292,19 +294,18 @@ const opener = (r: string) => `main quader-remote-downloads button[aria-controls
 const opened = 'main quader-remote-downloads .collapse-region.open';
 
 /**
- * The walk: the queue with each failure's sentence and what follows it; the model above the bound opened; the 503 opened with its
- * failed stage's exchange; the digest mismatch and the timeout opened together; the client's fetch; the bulk whose versions could
- * not be read, its failure opened. A reader who neither manages the repository nor started a row reads the withheld line in place of
- * what the upstream wrote.
+ * Answers the tab's reads in the browser with the walk's rows, its bulks and each row whole, as the API answers them to the session's
+ * reader (R-CUR-036); a list asked for one package's `name` holds that package's rows. The tab Upstream's **Details** of a failed
+ * version leads here (R-UI-299), so its walk answers the same rows. Returns the rows.
  */
-export async function* downloadsFailedWalk(p: Page): AsyncGenerator<string> {
-  await expect(p.locator('main quader-remote-downloads [data-testid="download-rows"]')).toBeVisible();
+export async function answerFailedRows(p: Page): Promise<Row[]> {
   const { me, manager } = await whoReads(p);
   const rows = failedRows();
   const read = (r: Row): Row => readBy(r, manager, me.id);
   await p.route(listUrl, (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
-    const items = rows.map(listed).map(read);
+    const name = new URL(route.request().url()).searchParams.get('name');
+    const items = rows.filter((r) => name === null || r.name === name).map(listed).map(read);
     const count = (s: Row['state']): number => items.filter((r) => r.state === s).length;
     return answer<'RemoteDownloadPage'>(route, {
       items,
@@ -325,6 +326,18 @@ export async function* downloadsFailedWalk(p: Page): AsyncGenerator<string> {
     const b = new URL(route.request().url()).pathname.split('/').at(-1) === BULK_UNREAD ? unreadBulk : bulkOfRows;
     return answer<'RemoteDownloadBulk'>(route, readBy(b, manager, me.id));
   });
+  return rows;
+}
+
+/**
+ * The walk: the queue with each failure's sentence and what follows it; the model above the bound opened; the 503 opened with its
+ * failed stage's exchange; the digest mismatch and the timeout opened together; the client's fetch; the bulk whose versions could
+ * not be read, its failure opened. A reader who neither manages the repository nor started a row reads the withheld line in place of
+ * what the upstream wrote.
+ */
+export async function* downloadsFailedWalk(p: Page): AsyncGenerator<string> {
+  await expect(p.locator('main quader-remote-downloads [data-testid="download-rows"]')).toBeVisible();
+  const rows = await answerFailedRows(p);
   await p.reload();
   await expect(p.locator(rowsOfTab)).toHaveCount(rows.length);
   yield 'queue';

@@ -6144,10 +6144,11 @@ text in `mirror_pending.last_error` that no API answered.
   the excerpt, the headers, the target and the answered host only to a holder of `manage` or `repositories:write-config` and the system
   role `admin`, `upstreamWithheld` to the others. The status's `pass.packagesFailed` and `lastCompletePass.packagesFailed` stay; the
   status's `errors.lastMessage` stays the pass's.
-- The remote's **Mirror** section shows "3 packages failed" with a link to the list, each package with the sentence and the details of
-  R-UI-299.
+- The remote's **Mirror** section shows the count of failed packages with **Show them**, which leads to the list under the status; each
+  package has the sentence, what the pass does with it (tries it again, its attempts spent, every attempt would end the same) and the
+  details of R-UI-299.
 
-Status: built by DL-WHY-7 on 2026-12-21, but the screen (DL-WHY-6): `failPackage` of [fill.go](../../internal/mirror/fill.go) describes
+Status: **Built** (DL-WHY-7 and DL-WHY-6, 2026-12-21). The server, by DL-WHY-7: `failPackage` of [fill.go](../../internal/mirror/fill.go) describes
 a failure when it happens, inside the package's record of exchanges (`mirror.Describer`, bound to `proxy.Attempts`), with the attempt,
 the time, the job, the file and the retry decision; a failure every attempt repeats is not retried in the pass
 ([Q-REPO-697](#q-repo-697--a-mirrors-package-whose-failure-every-attempt-repeats-is-not-retried-in-the-pass)). `mirror_pending.failure`
@@ -6156,6 +6157,11 @@ and `failed_at` (migration 00329, the order of the list,
 `ListRepositoryMirrorFailures` of [mirror_api.go](../../internal/api/v1/mirror_api.go) answers each failure through the queue's
 `failureView`, without `earlier` and without stages
 ([Q-REPO-699](#q-repo-699--a-mirrors-failure-is-answered-without-stages)).
+The screen, by DL-WHY-6: [mirror-failures.ts](../../web/src/app/features/repositories/mirror-failures.ts) in
+[mirror-status.ts](../../web/src/app/features/repositories/mirror-status.ts), shown while the pass or the last complete pass counts a
+failed package, read again while it is seen (R-UI-213), 20 a page with **Load more**, hidden where the API answers `403`. What follows a
+package is `mirrorFollow` of [download-words.ts](../../web/src/app/features/repositories/downloads/download-words.ts); its details are
+`<quader-download-failure>` with the stages a screen draws from the failure ([api-and-ui.md](api-and-ui.md) Q-UI-2490).
 
 Acceptance criteria:
 
@@ -6163,6 +6169,8 @@ Acceptance criteria:
   `503` keeps its class, address and status; a success of it removes the failure.
 - Unit (`internal/api/v1`, `TestR_REPO_086_TheMirrorsFailuresGoToItsReaders`, microseconds): a reader of the configuration gets the
   failures with `upstreamWithheld`, a holder of `manage` the excerpt, a reader without the configuration `403`.
+- Vitest (`mirror-failures.spec.ts`, `download-words.spec.ts`, milliseconds): each package's sentence and what follows, the opened
+  details, **Load more**'s cursor, the list hidden at `403`; renders `mirror-failures` and `failure-repository-mirror`.
 - Integration (area `mirrorapi`, `TestR_REPO_086_TheMirrorsFailedPackagesAreListed`, about 2 s with the replica's start, its steps about
   50 ms, two pending rows written through the store, no pass): the list, its paging and the migration's column; a package filled leaves
   the list.

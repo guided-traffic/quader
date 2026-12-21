@@ -10,6 +10,7 @@ import {
   output,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { LIVE_SLOW_MS, live } from '../../core/live-refresh';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
@@ -25,6 +26,7 @@ import { asApiError } from '../../shared/paged-resource';
 import { formatSize } from '../packages/format-size';
 import { Loading } from '../../shared/ui/loading';
 import { Busy } from '../../shared/ui/busy';
+import { MirrorFailures } from './mirror-failures';
 
 /** The status is read again this often while a pass is in progress (R-UI-021, Q-UI-119). */
 export const MIRROR_POLL_INTERVAL_MS = 5_000;
@@ -196,13 +198,14 @@ export function mirrorErrorText(code: MirrorErrorCode): string {
  * The status of a remote repository's mirror (R-UI-021, R-REPO-056, Q-UI-104, Q-UI-105): the state in
  * words, the pass in progress, the last complete pass, the next pass, the last error, the rate-limit
  * waits and the bound, read from `GET /api/v1/repositories/{key}/mirror`. While a pass is in progress
- * the status is read again every few seconds; the polling ends when the panel is left. **Pause** and
+ * the status is read again every few seconds; the polling ends when the panel is left. Where a pass left packages failed, their list
+ * stands under the status, each saying why (`<quader-mirror-failures>`, R-REPO-086), and the count links to it. **Pause** and
  * **Resume** are the parent's patch of the document (`setPaused`); **Run a pass now** and, from its
  * menu, **Run a full pass** post `…/mirror/run` here.
  */
 @Component({
   selector: 'quader-mirror-status',
-  imports: [Busy, Loading, TimePipe, DecimalPipe, NgTemplateOutlet, CdkMenu, CdkMenuItem, CdkMenuTrigger, RouterLink, ErrorNotice, TechnicalDetails],
+  imports: [Busy, Loading, TimePipe, DecimalPipe, NgTemplateOutlet, CdkMenu, CdkMenuItem, CdkMenuTrigger, RouterLink, ErrorNotice, TechnicalDetails, MirrorFailures],
   template: `
     <section class="status" aria-labelledby="mirror-status-heading">
       <h2 id="mirror-status-heading" i18n="@@mirror.status.heading">Mirror status</h2>
@@ -342,7 +345,7 @@ export function mirrorErrorText(code: MirrorErrorCode): string {
             <dt i18n="@@mirror.pass.pending">Packages pending</dt>
             <dd>{{ p.packagesPending | number }}</dd>
             <dt i18n="@@mirror.pass.failed">Packages failed</dt>
-            <dd>{{ p.packagesFailed | number }}</dd>
+            <dd>{{ p.packagesFailed | number }}<ng-container *ngTemplateOutlet="showFailed; context: { n: p.packagesFailed }" /></dd>
             <dt i18n="@@mirror.pass.items">Items stored</dt>
             <dd>{{ p.itemsStored | number }}</dd>
             <dt i18n="@@mirror.pass.bytes">Bytes stored</dt>
@@ -382,7 +385,7 @@ export function mirrorErrorText(code: MirrorErrorCode): string {
             <dt i18n="@@mirror.last.packages">Packages</dt>
             <dd>{{ l.packages | number }}</dd>
             <dt i18n="@@mirror.pass.failed">Packages failed</dt>
-            <dd>{{ l.packagesFailed | number }}</dd>
+            <dd>{{ l.packagesFailed | number }}<ng-container *ngTemplateOutlet="showFailed; context: { n: l.packagesFailed }" /></dd>
             <dt i18n="@@mirror.pass.items">Items stored</dt>
             <dd>{{ l.itemsStored | number }}</dd>
             <dt i18n="@@mirror.pass.bytes">Bytes stored</dt>
@@ -506,10 +509,24 @@ export function mirrorErrorText(code: MirrorErrorCode): string {
           </dd>
         </dl>
         </div>
+
+        @if (failedShown()) {
+          <!-- The packages the passes left failed, each saying why, with its details on demand (R-REPO-086, R-UI-299). -->
+          <quader-mirror-failures #failures [key]="key()" [active]="active()" />
+        }
       } @else {
         <quader-loading i18n="@@mirror.status.loading">Loading the status.</quader-loading>
       }
     </section>
+
+    <!-- The count of failed packages links to their list below the status (R-REPO-086). -->
+    <ng-template #showFailed let-n="n">
+      @if (n > 0) {
+        &ngsp;<button type="button" class="btn btn-tertiary on-line" data-testid="mirror-failures-show" (click)="showFailures()">
+          <ng-container i18n="@@mirror.failures.show">Show them</ng-container>
+        </button>
+      }
+    </ng-template>
 
     <ng-template #jobLink let-job="job">
       <a routerLink="/admin/system/jobs" [queryParams]="{ kind: 'mirror-pass' }">
@@ -615,6 +632,16 @@ export class MirrorStatusPanel {
     const s = this.status();
     return s ? stateInfo(s, this.canSetBound()) : null;
   });
+  /** The passes left packages failed, this one or the last complete one: their list stands under the status (R-REPO-086). */
+  protected readonly failedShown = computed(() => {
+    const s = this.status();
+    return !!s && ((s.pass?.packagesFailed ?? 0) > 0 || (s.lastCompletePass?.packagesFailed ?? 0) > 0);
+  });
+  protected readonly active = computed(() => {
+    const s = this.status();
+    return !!s && mirrorActive(s.state);
+  });
+  private readonly failures = viewChild<MirrorFailures>('failures');
 
   private generation = 0;
 
@@ -641,6 +668,10 @@ export class MirrorStatusPanel {
         return s && mirrorActive(s.state) ? this.intervalMs() : LIVE_SLOW_MS;
       },
     });
+  }
+
+  protected showFailures(): void {
+    this.failures()?.show();
   }
 
   protected kind = kindText;

@@ -618,6 +618,21 @@ describe('The tab Downloads of a remote repository', () => {
     expect(root.querySelector('[data-testid="download-name-filter"]')).toBeNull();
   });
 
+  it('R-UI-299 a link that names a row (?row=, the tab Upstream\'s Details, the top bar\'s Show in queue) opens it once, and it stays closed when closed', async () => {
+    const { root, fixture, fake } = await open({ url: '/projects/web/repositories/npmjs/downloads?name=left-pad&row=r-fail' });
+    const opener = rowOf(root, 'left-pad').querySelector<HTMLButtonElement>('button[aria-expanded]')!;
+    expect(opener.getAttribute('aria-expanded')).toBe('true');
+    expect(fake.calls).toContain('row web/npmjs r-fail');
+    expect(root.querySelector('#dl-r-fail.collapse-region.open quader-download-failure')).not.toBeNull();
+    opener.click();
+    await settle(fixture);
+    // A read again of the list does not open it again.
+    fake.rows = [...fake.rows];
+    await TestBed.inject(Router).navigateByUrl('/projects/web/repositories/npmjs/downloads?name=left-pad&row=r-fail&state=failed');
+    await settle(fixture);
+    expect(rowOf(root, 'left-pad').querySelector('button[aria-expanded]')!.getAttribute('aria-expanded')).toBe('false');
+  });
+
   it('R-CUR-018 the empty queue says so, and a filter that matches nothing says that nothing matches', async () => {
     const { root, fixture } = await open({ rows: (f) => (f.rows = []) });
     expect(text(root)).toContain('There is no download yet.');

@@ -12,7 +12,7 @@ import { DeliveryRulesApi } from '../../../api/delivery-rules-api';
 import { UpstreamCatalogueApi } from '../../../api/upstream-catalogue-api';
 import { FakeRepositoriesApi, PACKAGE_FORMAT } from '../../../api/testing/fakes-catalog';
 import { FakeSessionApi } from '../../../api/testing/fakes';
-import { FakeRemoteDownloadsApi, downloadRow } from '../../../api/testing/fakes-remote-downloads';
+import { FakeRemoteDownloadsApi, downloadFailure, downloadRow } from '../../../api/testing/fakes-remote-downloads';
 import {
   DELIVERED,
   NOT_ALLOWED,
@@ -540,7 +540,7 @@ describe('The tab Upstream of a remote repository', () => {
     await expectAccessible(root);
   });
 
-  it('R-CUR-024 a version whose download failed says why, leads to its downloads and offers the download again', async () => {
+  it('R-CUR-024 R-UI-299 a version whose download failed says why in a sentence, Details opens its row and the download is offered again', async () => {
     const { root, fixture } = await open({
       manage: true,
       url: '/projects/web/repositories/npmjs/upstream?q=gitlab',
@@ -556,9 +556,11 @@ describe('The tab Upstream of a remote repository', () => {
     await settle(fixture);
     const cell = versionRow(root, '1.4.0').querySelector('td.cache-cell')!;
     expect(text(cell.querySelector('.bad')!)).toContain('Failed');
-    const why = cell.querySelector('.verdict-line a')!;
-    expect(text(why)).toBe('Upstream error');
-    expect(why.getAttribute('href')).toBe('/projects/web/repositories/npmjs/downloads?name=gitlab-ai-provider');
+    const line = cell.querySelector('[data-testid="upstream-version-why"]')!;
+    expect(text(line.querySelector('quader-value-text')!)).toBe('The upstream answered with an error of its own. A later attempt may succeed.');
+    const details = line.querySelector('a.why')!;
+    expect(text(details)).toBe('Details gitlab-ai-provider 1.4.0');
+    expect(details.getAttribute('href')).toBe('/projects/web/repositories/npmjs/downloads?name=gitlab-ai-provider&row=f-1');
     expect(cacheActs(root, '1.4.0')).toEqual(['actions: Download into the cache gitlab-ai-provider 1.4.0']);
   });
 
@@ -622,6 +624,37 @@ describe('The tab Upstream of a remote repository', () => {
     action!.run();
     await settle(fixture);
     expect(TestBed.inject(Router).url).toBe(`/projects/web/repositories/npmjs/downloads?bulk=${downloads.bulks.at(-1)!.id}`);
+  });
+
+  it("R-UI-299 R-CUR-036 a preview whose upstream could not be read says why in the queue's words and shows the request's stages beside its request ID", async () => {
+    const { root, fixture, downloads } = await open({ manage: true, url: '/projects/web/repositories/npmjs/upstream?name=lodash' });
+    const failure = downloadFailure({
+      class: 'upstream_error',
+      step: 'status',
+      code: 'upstream_error',
+      file: null,
+      address: 'https://registry.npmjs.org/lodash',
+      status: 502,
+      excerpt: '<html><body><h1>502 Bad Gateway</h1></body></html>',
+      exchanges: [{ role: 'plan', method: 'GET', address: 'https://registry.npmjs.org/lodash', status: 502, contentType: 'text/html', received: 52, expected: null, ms: 1204, answeredHost: null }],
+      attempt: 0,
+    });
+    downloads.previewError = () =>
+      new ApiError(502, { code: 'upstream_error', detail: 'The upstream registry.npmjs.org answered with an error (status 502).', failure }, 'rid-502');
+    button(root.querySelector('quader-upstream-package')!, 'Download every version').click();
+    await settle(fixture);
+    const notice = dialog().querySelector<HTMLElement>('[data-testid="error-notice"]')!;
+    expect(text(notice.querySelector('.text')!)).toBe('registry.npmjs.org answered 502 Bad Gateway, an error of its own. A later attempt may succeed.');
+    // The request's stages stand under the notice, in the dialog's text colour.
+    const stages = [...dialog().querySelectorAll('[data-testid="preview-stages"] li.stage')];
+    expect(notice.querySelector('[data-testid="preview-stages"]')).toBeNull();
+    expect(stages.map((s) => s.getAttribute('data-stage'))).toEqual(['connection', 'answer', 'content']);
+    expect(stages[1]!.className).toContain('state-failed');
+    expect(text(notice)).toContain('rid-502');
+    // The failure is shown as stages, not again as a raw member under Technical details.
+    expect(notice.textContent).not.toContain('"exchanges"');
+    expect(button(dialog(), 'Start download').disabled).toBe(true);
+    await expectAccessible(dialog());
   });
 
   it('R-CUR-010 a rounded size of the upstream makes the whole size of the preview "about"', async () => {

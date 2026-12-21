@@ -70,11 +70,11 @@ export function serverMessage(error: ApiError): string | null {
   return error.problem?.detail ?? error.problem?.title ?? null;
 }
 
-/** The members of a problem document that the facts or the field problems do not show, as `name: JSON`. */
-export function otherMembers(error: ApiError): readonly (readonly [string, string])[] {
+/** The members of a problem document that the facts, the field problems or the screen's own form (`told`) do not show, as `name: JSON`. */
+export function otherMembers(error: ApiError, told: readonly string[] = []): readonly (readonly [string, string])[] {
   const p = error.problem;
   if (!p) return [];
-  const shown = new Set(['type', 'title', 'status', 'detail', 'instance', 'code', 'requestId', 'errors']);
+  const shown = new Set(['type', 'title', 'status', 'detail', 'instance', 'code', 'requestId', 'errors', ...told]);
   const out: (readonly [string, string])[] = [];
   for (const [name, value] of Object.entries(p)) {
     if (shown.has(name) || value === undefined) continue;
@@ -118,7 +118,7 @@ export function failureSentence(error: ApiError): string {
 }
 
 /** Whether the folded part of the notice has anything to show. */
-export function hasTechnicalDetails(error: ApiError): boolean {
+export function hasTechnicalDetails(error: ApiError, told: readonly string[] = []): boolean {
   const a = error.answer;
   return (
     a.contentType !== null ||
@@ -128,7 +128,7 @@ export function hasTechnicalDetails(error: ApiError): boolean {
     (error.problem?.errors?.length ?? 0) > 0 ||
     !!error.problem?.type ||
     !!error.problem?.instance ||
-    otherMembers(error).length > 0
+    otherMembers(error, told).length > 0
   );
 }
 
@@ -137,7 +137,13 @@ export function hasTechnicalDetails(error: ApiError): boolean {
  * and the folded part. The time stands in the reader's form and in UTC, which a log is searched by. Nothing in it carries a
  * credential: the call's credential parameters and the credential headers were left out when the error was made (Q-UI-1186).
  */
-export function failureReport(errors: readonly ApiError[], locale: string, retryNote: string | null = null, sentence: string | null = null): string {
+export function failureReport(
+  errors: readonly ApiError[],
+  locale: string,
+  retryNote: string | null = null,
+  sentence: string | null = null,
+  told: readonly string[] = [],
+): string {
   const first = errors[0];
   if (!first) return '';
   const w = FAILURE_WORDS;
@@ -169,7 +175,7 @@ export function failureReport(errors: readonly ApiError[], locale: string, retry
   if (a.contentType) fact(w.contentType, a.contentType);
   if (first.problem?.type) fact(w.type, first.problem.type);
   if (first.problem?.instance) fact(w.instance, first.problem.instance);
-  for (const [name, value] of otherMembers(first)) fact(`${w.members} · ${name}`, value);
+  for (const [name, value] of otherMembers(first, told)) fact(`${w.members} · ${name}`, value);
   const fields = first.problem?.errors ?? [];
   if (fields.length > 0) {
     lines.push(`${w.fields}:`);

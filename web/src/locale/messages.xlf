@@ -20638,9 +20638,9 @@
         <note category="location">src/app/features/endpoints/endpoint-detail.ts:140</note>
         <note category="location">src/app/features/login/key-failure.ts:160</note>
         <note category="location">src/app/features/permissions/explanation.ts:365</note>
-        <note category="location">src/app/features/repositories/downloads/download-failure.ts:86</note>
+        <note category="location">src/app/features/repositories/downloads/download-failure.ts:107</note>
         <note category="location">src/app/shared/copy-button.ts:36</note>
-        <note category="location">src/app/shared/error-notice.ts:445</note>
+        <note category="location">src/app/shared/error-notice.ts:454</note>
         <note category="location">src/app/shared/ui/connection-test.ts:139</note>
       </notes>
       <segment>
@@ -20652,9 +20652,9 @@
         <note category="location">src/app/features/endpoints/endpoint-detail.ts:142</note>
         <note category="location">src/app/features/login/key-failure.ts:162</note>
         <note category="location">src/app/features/permissions/explanation.ts:367</note>
-        <note category="location">src/app/features/repositories/downloads/download-failure.ts:88</note>
+        <note category="location">src/app/features/repositories/downloads/download-failure.ts:109</note>
         <note category="location">src/app/shared/copy-button.ts:39</note>
-        <note category="location">src/app/shared/error-notice.ts:447</note>
+        <note category="location">src/app/shared/error-notice.ts:456</note>
         <note category="location">src/app/shared/ui/connection-test.ts:142</note>
       </notes>
       <segment>
@@ -27169,7 +27169,7 @@
     <unit id="error.copy-report">
       <notes>
         <note category="location">src/app/features/login/key-failure.ts:86,87</note>
-        <note category="location">src/app/features/repositories/downloads/download-failure.html:97,99</note>
+        <note category="location">src/app/features/repositories/downloads/download-failure.html:104,106</note>
         <note category="location">src/app/shared/error-notice.ts:229,230</note>
         <note category="location">src/app/shared/ui/connection-test-words.ts:225</note>
       </notes>
@@ -40724,7 +40724,7 @@
     <unit id="upstream.dialog.cancel">
       <notes>
         <note category="location">src/app/features/repositories/delivery-mode-dialog.ts:86,87</note>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:388,389</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:399,400</note>
         <note category="location">src/app/features/repositories/upstream/request-dialogs.ts:47,48</note>
         <note category="location">src/app/features/repositories/upstream/request-dialogs.ts:123,124</note>
         <note category="location">src/app/features/repositories/upstream/request-dialogs.ts:223,224</note>
@@ -40824,7 +40824,7 @@
     </unit>
     <unit id="downloads.failure.retry-after">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-failure.html:60,61</note>
+        <note category="location">src/app/features/repositories/downloads/download-failure.html:63,64</note>
       </notes>
       <segment>
         <source>Retry-After</source>
@@ -40832,7 +40832,7 @@
     </unit>
     <unit id="downloads.failure.seconds">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-failure.html:61,63</note>
+        <note category="location">src/app/features/repositories/downloads/download-failure.html:64,66</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ f.retryAfter }}"/> s</source>
@@ -40840,7 +40840,7 @@
     </unit>
     <unit id="downloads.failure.headers">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-failure.html:64,66</note>
+        <note category="location">src/app/features/repositories/downloads/download-failure.html:67,69</note>
         <note category="location">src/app/features/repositories/downloads/download-limit-notice.html:40,41</note>
       </notes>
       <segment>
@@ -40906,7 +40906,7 @@
     <unit id="downloads.failure.address">
       <notes>
         <note category="location">src/app/features/repositories/downloads/download-limit-notice.html:36,37</note>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:580</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:581</note>
       </notes>
       <segment>
         <source>Address</source>
@@ -40931,7 +40931,7 @@
     <unit id="downloads.failure.upstream-withheld">
       <notes>
         <note category="location">src/app/features/repositories/downloads/download-limit-notice.html:53,57</note>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:572</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:573</note>
       </notes>
       <segment>
         <source>The upstream&apos;s answer is shown to the repository&apos;s Maintainers and Owners.</source>
@@ -41204,8 +41204,8 @@
     <unit id="downloads.col.actions">
       <notes>
         <note category="location">src/app/features/repositories/downloads/download-syncs.ts:146</note>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:312</note>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:322</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:316</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:326</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -42531,9 +42531,17 @@
         <source>Answered by</source>
       </segment>
     </unit>
-    <unit id="downloads.exchange.answer">
+    <unit id="downloads.fact.host">
       <notes>
         <note category="location">src/app/features/repositories/downloads/download-words.ts:570</note>
+      </notes>
+      <segment>
+        <source>Host</source>
+      </segment>
+    </unit>
+    <unit id="downloads.exchange.answer">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:571</note>
       </notes>
       <segment>
         <source>The start of the upstream&apos;s answer</source>
@@ -42541,7 +42549,7 @@
     </unit>
     <unit id="downloads.exchange.query-removed">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:571</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:572</note>
       </notes>
       <segment>
         <source>Shown without its query, which can carry a credential.</source>
@@ -42549,7 +42557,7 @@
     </unit>
     <unit id="downloads.attempts.title">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:573</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:574</note>
       </notes>
       <segment>
         <source>Attempts</source>
@@ -42557,7 +42565,7 @@
     </unit>
     <unit id="downloads.attempts.attempt">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:574</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:575</note>
       </notes>
       <segment>
         <source>Attempt <ph id="0" equiv="attempt" disp="formatCount(n)"/></source>
@@ -42565,7 +42573,7 @@
     </unit>
     <unit id="downloads.failure.code">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:575</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:576</note>
       </notes>
       <segment>
         <source>Code</source>
@@ -42573,7 +42581,7 @@
     </unit>
     <unit id="downloads.failure.class">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:576</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:577</note>
       </notes>
       <segment>
         <source>Class</source>
@@ -42581,7 +42589,7 @@
     </unit>
     <unit id="downloads.failure.step">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:577</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:578</note>
       </notes>
       <segment>
         <source>Step</source>
@@ -42589,7 +42597,7 @@
     </unit>
     <unit id="downloads.failure.side">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:578</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:579</note>
       </notes>
       <segment>
         <source>Whose failure</source>
@@ -42597,7 +42605,7 @@
     </unit>
     <unit id="downloads.failure.file">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:579</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:580</note>
       </notes>
       <segment>
         <source>File</source>
@@ -42605,7 +42613,7 @@
     </unit>
     <unit id="downloads.failure.status">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:581</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:582</note>
       </notes>
       <segment>
         <source>Upstream status</source>
@@ -42613,7 +42621,7 @@
     </unit>
     <unit id="downloads.failure.job">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:582</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:583</note>
       </notes>
       <segment>
         <source>Job</source>
@@ -42621,7 +42629,7 @@
     </unit>
     <unit id="downloads.failure.trace">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:583</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:584</note>
       </notes>
       <segment>
         <source>Trace ID</source>
@@ -42629,7 +42637,7 @@
     </unit>
     <unit id="downloads.failure.copy-trace">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:584</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:585</note>
       </notes>
       <segment>
         <source>Copy trace ID</source>
@@ -42637,7 +42645,7 @@
     </unit>
     <unit id="downloads.failure.trace-note">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:585</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:586</note>
       </notes>
       <segment>
         <source>An administrator finds every log line of this attempt by this ID.</source>
@@ -42645,7 +42653,7 @@
     </unit>
     <unit id="downloads.failure.copy-file">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:586</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:587</note>
       </notes>
       <segment>
         <source>Copy the file&apos;s path</source>
@@ -42653,7 +42661,7 @@
     </unit>
     <unit id="downloads.report.stages">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:587</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:588</note>
       </notes>
       <segment>
         <source>Stages</source>
@@ -42661,7 +42669,7 @@
     </unit>
     <unit id="downloads.report.facts">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:588</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:589</note>
       </notes>
       <segment>
         <source>Facts</source>
@@ -42669,15 +42677,71 @@
     </unit>
     <unit id="downloads.fact.received-of">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:594</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:595</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="received" disp="formatSize(received)"/> of <ph id="1" equiv="expected" disp="formatSize(expected)"/></source>
       </segment>
     </unit>
+    <unit id="downloads.request-stage.connection">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:629</note>
+      </notes>
+      <segment>
+        <source>Connection to the upstream</source>
+      </segment>
+    </unit>
+    <unit id="downloads.request-stage.answer">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:630</note>
+      </notes>
+      <segment>
+        <source>Request and answer</source>
+      </segment>
+    </unit>
+    <unit id="downloads.request-stage.content">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:631</note>
+      </notes>
+      <segment>
+        <source>What the upstream sent</source>
+      </segment>
+    </unit>
+    <unit id="mirror.failures.earlier-pass">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:730</note>
+      </notes>
+      <segment>
+        <source>Failed in an earlier pass; the pass in progress tries it again</source>
+      </segment>
+    </unit>
+    <unit id="mirror.failures.repeats">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:733</note>
+      </notes>
+      <segment>
+        <source>Not retried in this pass: every attempt would end the same. The next pass tries it again</source>
+      </segment>
+    </unit>
+    <unit id="mirror.failures.spent">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:736</note>
+      </notes>
+      <segment>
+        <source>Not retried in this pass: its attempts are spent. The next pass tries it again</source>
+      </segment>
+    </unit>
+    <unit id="mirror.failures.retry">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:739</note>
+      </notes>
+      <segment>
+        <source>This pass tries it again</source>
+      </segment>
+    </unit>
     <unit id="sync.interval.day">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:769</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:906</note>
       </notes>
       <segment>
         <source>Quader downloads what is new every day, the interval of this repository.</source>
@@ -42685,7 +42749,7 @@
     </unit>
     <unit id="sync.interval.days">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:770</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:907</note>
       </notes>
       <segment>
         <source>Quader downloads what is new every <ph id="0" equiv="count" disp="days"/> days, the interval of this repository.</source>
@@ -42693,7 +42757,7 @@
     </unit>
     <unit id="sync.interval.hour">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:774</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:911</note>
       </notes>
       <segment>
         <source>Quader downloads what is new every hour, the interval of this repository.</source>
@@ -42701,7 +42765,7 @@
     </unit>
     <unit id="sync.interval.hours">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:775</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:912</note>
       </notes>
       <segment>
         <source>Quader downloads what is new every <ph id="0" equiv="count" disp="hours"/> hours, the interval of this repository.</source>
@@ -42709,7 +42773,7 @@
     </unit>
     <unit id="sync.interval.minutes">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:777</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:914</note>
       </notes>
       <segment>
         <source>Quader downloads what is new every <ph id="0" equiv="count" disp="minutes"/> minutes, the interval of this repository.</source>
@@ -42857,7 +42921,7 @@
     <unit id="downloads.bulk.start-again">
       <notes>
         <note category="location">src/app/features/repositories/downloads/remote-downloads.html:176,178</note>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:712</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:727</note>
       </notes>
       <segment>
         <source>Start again</source>
@@ -42994,7 +43058,7 @@
     </unit>
     <unit id="downloads.bulks.caption">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:228</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:232</note>
       </notes>
       <segment>
         <source>Bulk downloads of this repository, newest first</source>
@@ -43002,7 +43066,7 @@
     </unit>
     <unit id="downloads.caption">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:290</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:294</note>
       </notes>
       <segment>
         <source>Downloads of this repository, running and waiting first</source>
@@ -43010,7 +43074,7 @@
     </unit>
     <unit id="downloads.empty">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:291</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:295</note>
       </notes>
       <segment>
         <source>There is no download yet.</source>
@@ -43018,7 +43082,7 @@
     </unit>
     <unit id="downloads.empty-filtered">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:292</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:296</note>
       </notes>
       <segment>
         <source>No download matches.</source>
@@ -43026,7 +43090,7 @@
     </unit>
     <unit id="downloads.filter.state">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:293</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:297</note>
       </notes>
       <segment>
         <source>State</source>
@@ -43034,7 +43098,7 @@
     </unit>
     <unit id="downloads.col.file">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:304</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:308</note>
       </notes>
       <segment>
         <source>File</source>
@@ -43042,7 +43106,7 @@
     </unit>
     <unit id="downloads.col.subject">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:304</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:308</note>
       </notes>
       <segment>
         <source>Package</source>
@@ -43050,7 +43114,7 @@
     </unit>
     <unit id="downloads.col.origin">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:307</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:311</note>
       </notes>
       <segment>
         <source>Origin</source>
@@ -43058,8 +43122,8 @@
     </unit>
     <unit id="downloads.col.state">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:308</note>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:319</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:312</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:323</note>
       </notes>
       <segment>
         <source>State</source>
@@ -43067,7 +43131,7 @@
     </unit>
     <unit id="downloads.col.progress">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:310</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:314</note>
       </notes>
       <segment>
         <source>Progress</source>
@@ -43075,8 +43139,8 @@
     </unit>
     <unit id="downloads.col.failure">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:311</note>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:321</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:315</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:325</note>
       </notes>
       <segment>
         <source>Failure</source>
@@ -43084,7 +43148,7 @@
     </unit>
     <unit id="downloads.bulks.col.bulk">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:318</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:322</note>
       </notes>
       <segment>
         <source>Bulk download</source>
@@ -43092,7 +43156,7 @@
     </unit>
     <unit id="downloads.bulks.col.versions">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:320</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:324</note>
       </notes>
       <segment>
         <source>Versions</source>
@@ -43100,7 +43164,7 @@
     </unit>
     <unit id="downloads.row.open">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:556</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:571</note>
       </notes>
       <segment>
         <source>Details of <ph id="0" equiv="subject" disp="downloadSubject(r)"/></source>
@@ -43108,7 +43172,7 @@
     </unit>
     <unit id="downloads.origin.you">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:563</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:578</note>
       </notes>
       <segment>
         <source>You</source>
@@ -43116,7 +43180,7 @@
     </unit>
     <unit id="downloads.attempt">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:604</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:619</note>
       </notes>
       <segment>
         <source>Attempt <ph id="0" equiv="attempt" disp="formatCount(r.attempts)"/> of <ph id="1" equiv="max" disp="formatCount(r.maxAttempts)"/></source>
@@ -43124,7 +43188,7 @@
     </unit>
     <unit id="downloads.progress.files">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:611</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:626</note>
       </notes>
       <segment>
         <source>Files: <ph id="0" equiv="done" disp="done"/> of <ph id="1" equiv="files" disp="formatCount(r.files)"/></source>
@@ -43132,7 +43196,7 @@
     </unit>
     <unit id="downloads.retried">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:644</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:659</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="subject" disp="downloadSubject(r)"/> waits for its download again.</source>
@@ -43140,7 +43204,7 @@
     </unit>
     <unit id="downloads.cancelled">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:645</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:660</note>
       </notes>
       <segment>
         <source>The download of <ph id="0" equiv="subject" disp="downloadSubject(r)"/> is cancelled.</source>
@@ -43148,7 +43212,7 @@
     </unit>
     <unit id="downloads.retry">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:660</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:675</note>
       </notes>
       <segment>
         <source>Retry</source>
@@ -43156,8 +43220,8 @@
     </unit>
     <unit id="downloads.cancel">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:660</note>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:713</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:675</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:728</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -43165,7 +43229,7 @@
     </unit>
     <unit id="downloads.retried-all">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:678</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:693</note>
       </notes>
       <segment>
         <source>Failed downloads that wait again: <ph id="0" equiv="count" disp="formatCount(n)"/>.</source>
@@ -43173,7 +43237,7 @@
     </unit>
     <unit id="downloads.bulk.cancelled">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:727</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:742</note>
       </notes>
       <segment>
         <source>The bulk download of <ph id="0" equiv="subject" disp="b.subject"/> is cancelled.</source>
@@ -43181,7 +43245,7 @@
     </unit>
     <unit id="downloads.bulk.started-again">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:731</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:746</note>
       </notes>
       <segment>
         <source>The bulk download of <ph id="0" equiv="subject" disp="b.subject"/> starts again: Quader reads its versions from the upstream.</source>
@@ -43189,7 +43253,7 @@
     </unit>
     <unit id="downloads.bulk.failed-versions-of">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:764</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:779</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="upstream" disp="name"/>&apos;s version list could not be read</source>
@@ -43197,7 +43261,7 @@
     </unit>
     <unit id="downloads.bulk.failed-versions">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:765</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:780</note>
       </notes>
       <segment>
         <source>The upstream&apos;s version list could not be read</source>
@@ -43205,7 +43269,7 @@
     </unit>
     <unit id="downloads.bulk.failed-section-of">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:768</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:783</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="upstream" disp="name"/>&apos;s list of the sub-section could not be read</source>
@@ -43213,7 +43277,7 @@
     </unit>
     <unit id="downloads.bulk.failed-section">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:769</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:784</note>
       </notes>
       <segment>
         <source>The upstream&apos;s list of the sub-section could not be read</source>
@@ -43221,7 +43285,7 @@
     </unit>
     <unit id="downloads.bulk.open">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:780</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:795</note>
       </notes>
       <segment>
         <source>The downloads of the bulk: <ph id="0" equiv="title" disp="this.bulkTitle(b)"/></source>
@@ -43229,7 +43293,7 @@
     </unit>
     <unit id="downloads.bulk.package">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:786</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:801</note>
       </notes>
       <segment>
         <source>Every version of <ph id="0" equiv="subject" disp="b.subject"/></source>
@@ -43237,7 +43301,7 @@
     </unit>
     <unit id="downloads.bulk.section">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:787</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:802</note>
       </notes>
       <segment>
         <source>The sub-section <ph id="0" equiv="subject" disp="b.subject"/></source>
@@ -43245,7 +43309,7 @@
     </unit>
     <unit id="downloads.bulk.state.expanding">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:811</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:826</note>
       </notes>
       <segment>
         <source>Finding versions</source>
@@ -43253,7 +43317,7 @@
     </unit>
     <unit id="downloads.bulk.state.queued">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:813</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:828</note>
       </notes>
       <segment>
         <source>Queued</source>
@@ -43261,7 +43325,7 @@
     </unit>
     <unit id="downloads.bulk.state.done">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:815</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:830</note>
       </notes>
       <segment>
         <source>Done</source>
@@ -43269,7 +43333,7 @@
     </unit>
     <unit id="downloads.bulk.state.bounded">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:817</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:832</note>
       </notes>
       <segment>
         <source>Stopped at a bound</source>
@@ -43277,7 +43341,7 @@
     </unit>
     <unit id="downloads.bulk.state.cancelled">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:819</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:834</note>
       </notes>
       <segment>
         <source>Cancelled</source>
@@ -43285,7 +43349,7 @@
     </unit>
     <unit id="downloads.bulk.state.failed">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:821</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:836</note>
       </notes>
       <segment>
         <source>Failed</source>
@@ -43293,7 +43357,7 @@
     </unit>
     <unit id="downloads.bulks.versions">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:827</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:842</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="queued" disp="formatCount(b.versionsQueued)"/> of <ph id="1" equiv="found" disp="formatCount(b.versionsFound)"/> queued</source>
@@ -43301,7 +43365,7 @@
     </unit>
     <unit id="downloads.bulk.found-one">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:834</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:849</note>
       </notes>
       <segment>
         <source>of 1 version found</source>
@@ -43309,7 +43373,7 @@
     </unit>
     <unit id="downloads.bulk.found">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:835</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:850</note>
       </notes>
       <segment>
         <source>of <ph id="0" equiv="found" disp="formatCount(b.versionsFound)"/> versions found</source>
@@ -43317,7 +43381,7 @@
     </unit>
     <unit id="downloads.bulk.counts-one">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:837</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:852</note>
       </notes>
       <segment>
         <source>1 <ph id="0" equiv="found" disp="found"/> is queued</source>
@@ -43325,7 +43389,7 @@
     </unit>
     <unit id="downloads.bulk.counts">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:838</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:853</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="queued" disp="formatCount(b.versionsQueued)"/> <ph id="1" equiv="found" disp="found"/> are queued</source>
@@ -43333,7 +43397,7 @@
     </unit>
     <unit id="downloads.bulk.bounds-one">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:850</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:865</note>
       </notes>
       <segment>
         <source>At most 1 version and <ph id="0" equiv="bytes" disp="bytes"/>, pre-releases included</source>
@@ -43341,7 +43405,7 @@
     </unit>
     <unit id="downloads.bulk.bounds-no-pre-one">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:851</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:866</note>
       </notes>
       <segment>
         <source>At most 1 version and <ph id="0" equiv="bytes" disp="bytes"/>, without pre-releases</source>
@@ -43349,7 +43413,7 @@
     </unit>
     <unit id="downloads.bulk.bounds">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:854</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:869</note>
       </notes>
       <segment>
         <source>At most <ph id="0" equiv="versions" disp="formatCount(b.bounds.maxVersions)"/> versions and <ph id="1" equiv="bytes" disp="bytes"/>, pre-releases included</source>
@@ -43357,7 +43421,7 @@
     </unit>
     <unit id="downloads.bulk.bounds-no-pre">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:855</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:870</note>
       </notes>
       <segment>
         <source>At most <ph id="0" equiv="versions" disp="formatCount(b.bounds.maxVersions)"/> versions and <ph id="1" equiv="bytes" disp="bytes"/>, without pre-releases</source>
@@ -43643,6 +43707,55 @@
         <source>Virtual</source>
       </segment>
     </unit>
+    <unit id="mirror.failures.heading">
+      <notes>
+        <note category="location">src/app/features/repositories/mirror-failures.ts:33,35</note>
+      </notes>
+      <segment>
+        <source>Failed packages</source>
+      </segment>
+    </unit>
+    <unit id="mirror.failures.none">
+      <notes>
+        <note category="location">src/app/features/repositories/mirror-failures.ts:38,40</note>
+      </notes>
+      <segment>
+        <source>No package keeps a failure now.</source>
+      </segment>
+    </unit>
+    <unit id="mirror.failures.more">
+      <notes>
+        <note category="location">src/app/features/repositories/mirror-failures.ts:84,85</note>
+      </notes>
+      <segment>
+        <source>Load more</source>
+      </segment>
+    </unit>
+    <unit id="mirror.failures.loading">
+      <notes>
+        <note category="location">src/app/features/repositories/mirror-failures.ts:89,93</note>
+      </notes>
+      <segment>
+        <source>Loading the failed packages.</source>
+      </segment>
+    </unit>
+    <unit id="upstream-downloads.origin.mirror">
+      <notes>
+        <note category="location">src/app/features/repositories/mirror-failures.ts:181</note>
+        <note category="location">src/app/shared/upstream-downloads/download-words.ts:93</note>
+      </notes>
+      <segment>
+        <source>Mirror pass</source>
+      </segment>
+    </unit>
+    <unit id="mirror.failures.open">
+      <notes>
+        <note category="location">src/app/features/repositories/mirror-failures.ts:279</note>
+      </notes>
+      <segment>
+        <source>Details of <ph id="0" equiv="name" disp="m.name"/></source>
+      </segment>
+    </unit>
     <unit id="mirror.heading">
       <notes>
         <note category="location">src/app/features/repositories/mirror-settings.ts:46</note>
@@ -43658,7 +43771,7 @@
     <unit id="mirror.discovery.feed">
       <notes>
         <note category="location">src/app/features/repositories/mirror-settings.ts:53</note>
-        <note category="location">src/app/features/repositories/mirror-status.ts:149</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:151</note>
       </notes>
       <segment>
         <source>Change feed</source>
@@ -43667,7 +43780,7 @@
     <unit id="mirror.discovery.listing">
       <notes>
         <note category="location">src/app/features/repositories/mirror-settings.ts:55</note>
-        <note category="location">src/app/features/repositories/mirror-status.ts:151</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:153</note>
       </notes>
       <segment>
         <source>Listing</source>
@@ -43676,7 +43789,7 @@
     <unit id="mirror.discovery.names">
       <notes>
         <note category="location">src/app/features/repositories/mirror-settings.ts:57</note>
-        <note category="location">src/app/features/repositories/mirror-status.ts:153</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:155</note>
       </notes>
       <segment>
         <source>Names list</source>
@@ -43937,7 +44050,7 @@
     </unit>
     <unit id="mirror.state.off">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:56</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:58</note>
       </notes>
       <segment>
         <source>Off</source>
@@ -43945,7 +44058,7 @@
     </unit>
     <unit id="mirror.state.off.text">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:59</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:61</note>
       </notes>
       <segment>
         <source>The repository is in pull-through mode: no pass runs.</source>
@@ -43953,7 +44066,7 @@
     </unit>
     <unit id="mirror.state.paused">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:63</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:65</note>
       </notes>
       <segment>
         <source>Paused</source>
@@ -43961,7 +44074,7 @@
     </unit>
     <unit id="mirror.state.paused.text">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:66</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:68</note>
       </notes>
       <segment>
         <source>No pass starts. Resume the mirror to continue.</source>
@@ -43969,7 +44082,7 @@
     </unit>
     <unit id="mirror.state.unbounded">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:70</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:72</note>
       </notes>
       <segment>
         <source>No bound</source>
@@ -43977,7 +44090,7 @@
     </unit>
     <unit id="mirror.state.unbounded.text">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:74</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:76</note>
       </notes>
       <segment>
         <source>No pass starts: a mirror of a well-known registry needs packages to mirror whose patterns each start with a literal part, or a storage limit. Set one in the mirror settings and save.</source>
@@ -43985,7 +44098,7 @@
     </unit>
     <unit id="mirror.state.unbounded.text-restricted">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:75</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:77</note>
       </notes>
       <segment>
         <source>No pass starts: a mirror of a well-known registry needs packages to mirror whose patterns each start with a literal part, or a storage limit. Only an administrator of the installation can set one.</source>
@@ -43993,7 +44106,7 @@
     </unit>
     <unit id="mirror.state.running">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:79</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:81</note>
       </notes>
       <segment>
         <source>Running</source>
@@ -44001,7 +44114,7 @@
     </unit>
     <unit id="mirror.state.running.text">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:82</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:84</note>
       </notes>
       <segment>
         <source>A pass is in progress.</source>
@@ -44009,7 +44122,7 @@
     </unit>
     <unit id="mirror.state.waiting">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:86</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:88</note>
       </notes>
       <segment>
         <source>Waiting</source>
@@ -44017,7 +44130,7 @@
     </unit>
     <unit id="mirror.state.waiting.text">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:89</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:91</note>
       </notes>
       <segment>
         <source>A pass is in progress and waits for its next run, after a long rate-limit wait, a failure or a release.</source>
@@ -44025,7 +44138,7 @@
     </unit>
     <unit id="mirror.state.bound">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:93</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:95</note>
       </notes>
       <segment>
         <source>Bound reached</source>
@@ -44033,7 +44146,7 @@
     </unit>
     <unit id="mirror.state.bound.text">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:96</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:98</note>
       </notes>
       <segment>
         <source>A storage bound stops the additions of the mirror. Raise the bound or make room.</source>
@@ -44041,7 +44154,7 @@
     </unit>
     <unit id="mirror.state.failing">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:100</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:102</note>
       </notes>
       <segment>
         <source>Failing</source>
@@ -44049,7 +44162,7 @@
     </unit>
     <unit id="mirror.state.failing.text-one">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:105</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:107</note>
       </notes>
       <segment>
         <source>The last pass failed.</source>
@@ -44057,7 +44170,7 @@
     </unit>
     <unit id="mirror.state.failing.text">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:106</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:108</note>
       </notes>
       <segment>
         <source>The last passes failed <ph id="0" equiv="count" disp="status.errors.consecutiveFailures"/> times in a row.</source>
@@ -44065,7 +44178,7 @@
     </unit>
     <unit id="mirror.state.scheduled">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:110</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:112</note>
       </notes>
       <segment>
         <source>Scheduled</source>
@@ -44073,7 +44186,7 @@
     </unit>
     <unit id="mirror.state.scheduled.text">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:113</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:115</note>
       </notes>
       <segment>
         <source>No pass is in progress; the next one starts when it is due.</source>
@@ -44081,7 +44194,7 @@
     </unit>
     <unit id="mirror.outcome.complete">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:126</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:128</note>
       </notes>
       <segment>
         <source>Complete</source>
@@ -44089,7 +44202,7 @@
     </unit>
     <unit id="mirror.outcome.partial">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:128</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:130</note>
       </notes>
       <segment>
         <source>Partial: some packages failed</source>
@@ -44097,7 +44210,7 @@
     </unit>
     <unit id="mirror.outcome.bound">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:130</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:132</note>
       </notes>
       <segment>
         <source>Stopped at a storage bound</source>
@@ -44105,7 +44218,7 @@
     </unit>
     <unit id="mirror.outcome.offline">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:132</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:134</note>
       </notes>
       <segment>
         <source>Not run: the repository is offline</source>
@@ -44113,7 +44226,7 @@
     </unit>
     <unit id="mirror.outcome.stopped">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:134</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:136</note>
       </notes>
       <segment>
         <source>Stopped before the end</source>
@@ -44121,7 +44234,7 @@
     </unit>
     <unit id="mirror.kind.full">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:142</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:144</note>
       </notes>
       <segment>
         <source>Full</source>
@@ -44129,7 +44242,7 @@
     </unit>
     <unit id="mirror.kind.incremental">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:143</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:145</note>
       </notes>
       <segment>
         <source>Incremental</source>
@@ -44137,7 +44250,7 @@
     </unit>
     <unit id="mirror.bound.bytes">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:162</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:164</note>
       </notes>
       <segment>
         <source>the storage limit of the mirror</source>
@@ -44145,7 +44258,7 @@
     </unit>
     <unit id="mirror.bound.quota">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:164</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:166</note>
       </notes>
       <segment>
         <source>the storage quota of the project</source>
@@ -44153,7 +44266,7 @@
     </unit>
     <unit id="mirror.bound.capacity">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:166</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:168</note>
       </notes>
       <segment>
         <source>the warning level of the installation&apos;s storage</source>
@@ -44161,7 +44274,7 @@
     </unit>
     <unit id="mirror.error.discovery-unavailable">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:177</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:179</note>
       </notes>
       <segment>
         <source>The upstream does not offer the way of listing its packages that the mirror is set to use.</source>
@@ -44169,7 +44282,7 @@
     </unit>
     <unit id="mirror.error.discovery-failed">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:179</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:181</note>
       </notes>
       <segment>
         <source>Listing the upstream&apos;s packages failed.</source>
@@ -44177,7 +44290,7 @@
     </unit>
     <unit id="mirror.error.discovery-stalled">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:181</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:183</note>
       </notes>
       <segment>
         <source>Listing the upstream&apos;s packages stopped making progress.</source>
@@ -44185,7 +44298,7 @@
     </unit>
     <unit id="mirror.error.cursor">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:183</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:185</note>
       </notes>
       <segment>
         <source>The upstream&apos;s listing cannot be followed: its position is too large to keep.</source>
@@ -44193,7 +44306,7 @@
     </unit>
     <unit id="mirror.error.not-applicable">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:185</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:187</note>
       </notes>
       <segment>
         <source>This format has no way of listing an upstream&apos;s packages.</source>
@@ -44201,7 +44314,7 @@
     </unit>
     <unit id="mirror.error.upstream">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:187</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:189</note>
       </notes>
       <segment>
         <source>The upstream could not be reached.</source>
@@ -44209,7 +44322,7 @@
     </unit>
     <unit id="mirror.error.internal">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:189</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:191</note>
       </notes>
       <segment>
         <source>An error of the installation itself stopped the pass.</source>
@@ -44217,7 +44330,7 @@
     </unit>
     <unit id="mirror.error.other">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:191</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:193</note>
       </notes>
       <segment>
         <source>The pass failed.</source>
@@ -44225,7 +44338,7 @@
     </unit>
     <unit id="mirror.status.heading">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:208,210</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:211,213</note>
       </notes>
       <segment>
         <source>Mirror status</source>
@@ -44233,7 +44346,7 @@
     </unit>
     <unit id="mirror.resume">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:229,230</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:232,233</note>
       </notes>
       <segment>
         <source>Resume</source>
@@ -44241,7 +44354,7 @@
     </unit>
     <unit id="mirror.pause">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:233,234</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:236,237</note>
       </notes>
       <segment>
         <source>Pause</source>
@@ -44249,7 +44362,7 @@
     </unit>
     <unit id="mirror.run">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:245,246</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:248,249</note>
       </notes>
       <segment>
         <source>Run a pass now</source>
@@ -44257,7 +44370,7 @@
     </unit>
     <unit id="mirror.run.more">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:253,254</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:256,257</note>
       </notes>
       <segment>
         <source>More ways to run a pass</source>
@@ -44265,7 +44378,7 @@
     </unit>
     <unit id="mirror.run.full">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:261,262</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:264,265</note>
       </notes>
       <segment>
         <source>Run a full pass</source>
@@ -44273,7 +44386,7 @@
     </unit>
     <unit id="mirror.run.why-unbounded">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:267,270</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:270,273</note>
       </notes>
       <segment>
         <source>No pass runs until the mirror has a bound.</source>
@@ -44281,7 +44394,7 @@
     </unit>
     <unit id="mirror.run.started-full">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:279,280</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:282,283</note>
       </notes>
       <segment>
         <source>A full pass is queued.</source>
@@ -44289,7 +44402,7 @@
     </unit>
     <unit id="mirror.run.started">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:281,282</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:284,285</note>
       </notes>
       <segment>
         <source>A pass is queued.</source>
@@ -44297,7 +44410,7 @@
     </unit>
     <unit id="mirror.run.running">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:289,290</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:292,293</note>
       </notes>
       <segment>
         <source>A pass is already queued or running.</source>
@@ -44305,7 +44418,7 @@
     </unit>
     <unit id="mirror.run.off">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:298,299</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:301,302</note>
       </notes>
       <segment>
         <source>The repository is in pull-through mode; there is no mirror to run. Choose mode mirror and save first.</source>
@@ -44313,7 +44426,7 @@
     </unit>
     <unit id="mirror.run.paused">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:304,305</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:307,308</note>
       </notes>
       <segment>
         <source>The mirror is paused. Resume it to run a pass.</source>
@@ -44321,7 +44434,7 @@
     </unit>
     <unit id="mirror.run.unbounded">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:310,311</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:313,314</note>
       </notes>
       <segment>
         <source>The mirror has no bound, so no pass runs. Set the packages to mirror or a storage limit and save first.</source>
@@ -44329,7 +44442,7 @@
     </unit>
     <unit id="mirror.run.not-applicable">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:316,318</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:319,321</note>
       </notes>
       <segment>
         <source>Only a remote repository has a mirror.</source>
@@ -44337,7 +44450,7 @@
     </unit>
     <unit id="mirror.pass.heading">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:330,331</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:333,334</note>
       </notes>
       <segment>
         <source>Pass in progress</source>
@@ -44345,8 +44458,8 @@
     </unit>
     <unit id="mirror.pass.kind">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:332,333</note>
-        <note category="location">src/app/features/repositories/mirror-status.ts:374,375</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:335,336</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:377,378</note>
       </notes>
       <segment>
         <source>Kind</source>
@@ -44354,8 +44467,8 @@
     </unit>
     <unit id="mirror.pass.method">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:334,335</note>
-        <note category="location">src/app/features/repositories/mirror-status.ts:376,377</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:337,338</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:379,380</note>
       </notes>
       <segment>
         <source>Discovery</source>
@@ -44363,7 +44476,7 @@
     </unit>
     <unit id="mirror.pass.started">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:336,337</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:339,340</note>
       </notes>
       <segment>
         <source>Started</source>
@@ -44371,7 +44484,7 @@
     </unit>
     <unit id="mirror.pass.names">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:338,339</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:341,342</note>
       </notes>
       <segment>
         <source>Names discovered</source>
@@ -44379,7 +44492,7 @@
     </unit>
     <unit id="mirror.pass.done">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:340,341</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:343,344</note>
       </notes>
       <segment>
         <source>Packages done</source>
@@ -44387,7 +44500,7 @@
     </unit>
     <unit id="mirror.pass.pending">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:342,343</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:345,346</note>
       </notes>
       <segment>
         <source>Packages pending</source>
@@ -44395,8 +44508,8 @@
     </unit>
     <unit id="mirror.pass.failed">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:344,345</note>
-        <note category="location">src/app/features/repositories/mirror-status.ts:384,385</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:347,348</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:387,388</note>
       </notes>
       <segment>
         <source>Packages failed</source>
@@ -44404,8 +44517,8 @@
     </unit>
     <unit id="mirror.pass.items">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:346,347</note>
-        <note category="location">src/app/features/repositories/mirror-status.ts:386,387</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:349,350</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:389,390</note>
       </notes>
       <segment>
         <source>Items stored</source>
@@ -44413,8 +44526,8 @@
     </unit>
     <unit id="mirror.pass.bytes">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:348,349</note>
-        <note category="location">src/app/features/repositories/mirror-status.ts:388,389</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:351,352</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:391,392</note>
       </notes>
       <segment>
         <source>Bytes stored</source>
@@ -44422,7 +44535,7 @@
     </unit>
     <unit id="mirror.pass.discovery-done">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:350,352</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:353,355</note>
       </notes>
       <segment>
         <source>Discovery</source>
@@ -44430,7 +44543,7 @@
     </unit>
     <unit id="mirror.pass.discovery-finished">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:353,355</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:356,358</note>
       </notes>
       <segment>
         <source>finished</source>
@@ -44438,7 +44551,7 @@
     </unit>
     <unit id="mirror.pass.discovery-running">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:355,357</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:358,360</note>
       </notes>
       <segment>
         <source>still running</source>
@@ -44446,7 +44559,7 @@
     </unit>
     <unit id="mirror.pass.job">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:359,360</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:362,363</note>
       </notes>
       <segment>
         <source>Job</source>
@@ -44454,7 +44567,7 @@
     </unit>
     <unit id="mirror.pass.no-job">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:363,365</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:366,368</note>
       </notes>
       <segment>
         <source>The job has been removed.</source>
@@ -44462,7 +44575,7 @@
     </unit>
     <unit id="mirror.last.heading">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:369,370</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:372,373</note>
       </notes>
       <segment>
         <source>Last complete pass</source>
@@ -44470,7 +44583,7 @@
     </unit>
     <unit id="mirror.last.outcome">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:372,373</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:375,376</note>
       </notes>
       <segment>
         <source>Outcome</source>
@@ -44478,7 +44591,7 @@
     </unit>
     <unit id="mirror.last.started">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:378,379</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:381,382</note>
       </notes>
       <segment>
         <source>Started</source>
@@ -44486,7 +44599,7 @@
     </unit>
     <unit id="mirror.last.finished">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:380,381</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:383,384</note>
       </notes>
       <segment>
         <source>Finished</source>
@@ -44494,7 +44607,7 @@
     </unit>
     <unit id="mirror.last.packages">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:382,383</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:385,386</note>
       </notes>
       <segment>
         <source>Packages</source>
@@ -44502,7 +44615,7 @@
     </unit>
     <unit id="mirror.last.discovery">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:390,392</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:393,395</note>
       </notes>
       <segment>
         <source>Discovery saw everything</source>
@@ -44510,7 +44623,7 @@
     </unit>
     <unit id="mirror.last.yes">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:393,394</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:396,397</note>
       </notes>
       <segment>
         <source>Yes</source>
@@ -44518,7 +44631,7 @@
     </unit>
     <unit id="mirror.last.no">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:397,398</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:400,401</note>
       </notes>
       <segment>
         <source>No</source>
@@ -44526,7 +44639,7 @@
     </unit>
     <unit id="mirror.last.none">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:407,410</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:410,413</note>
       </notes>
       <segment>
         <source>No pass has completed yet.</source>
@@ -44534,7 +44647,7 @@
     </unit>
     <unit id="mirror.next.heading">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:410,411</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:413,414</note>
       </notes>
       <segment>
         <source>Next pass</source>
@@ -44542,7 +44655,7 @@
     </unit>
     <unit id="mirror.next.at">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:413,414</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:416,417</note>
       </notes>
       <segment>
         <source>Due</source>
@@ -44550,7 +44663,7 @@
     </unit>
     <unit id="mirror.next.none">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:415,416</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:418,419</note>
       </notes>
       <segment>
         <source>No pass is planned.</source>
@@ -44558,7 +44671,7 @@
     </unit>
     <unit id="mirror.next.dispatch">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:419,421</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:422,424</note>
       </notes>
       <segment>
         <source>At the next dispatch, within a minute.</source>
@@ -44566,7 +44679,7 @@
     </unit>
     <unit id="mirror.next.full">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:422,424</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:425,427</note>
       </notes>
       <segment>
         <source>Last full pass</source>
@@ -44574,7 +44687,7 @@
     </unit>
     <unit id="mirror.error.heading">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:432,433</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:435,436</note>
       </notes>
       <segment>
         <source>Last error</source>
@@ -44582,7 +44695,7 @@
     </unit>
     <unit id="mirror.error.reason">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:436,438</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:439,441</note>
       </notes>
       <segment>
         <source>Reason</source>
@@ -44590,7 +44703,7 @@
     </unit>
     <unit id="mirror.error.at">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:441,443</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:444,446</note>
       </notes>
       <segment>
         <source>Time</source>
@@ -44598,7 +44711,7 @@
     </unit>
     <unit id="mirror.error.failures">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:449,450</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:452,453</note>
       </notes>
       <segment>
         <source>Failures in a row</source>
@@ -44606,7 +44719,7 @@
     </unit>
     <unit id="mirror.error.none">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:453,456</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:456,459</note>
       </notes>
       <segment>
         <source>No error.</source>
@@ -44614,7 +44727,7 @@
     </unit>
     <unit id="mirror.rate.heading">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:456,457</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:459,460</note>
       </notes>
       <segment>
         <source>Rate-limit waits</source>
@@ -44622,7 +44735,7 @@
     </unit>
     <unit id="mirror.rate.waits">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:458,459</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:461,462</note>
       </notes>
       <segment>
         <source>Waits</source>
@@ -44630,7 +44743,7 @@
     </unit>
     <unit id="mirror.rate.seconds">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:460,461</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:463,464</note>
       </notes>
       <segment>
         <source>Seconds waited</source>
@@ -44638,7 +44751,7 @@
     </unit>
     <unit id="mirror.rate.last">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:462,464</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:465,467</note>
       </notes>
       <segment>
         <source>Last answer</source>
@@ -44646,8 +44759,8 @@
     </unit>
     <unit id="mirror.rate.at">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:467</note>
-        <note category="location">src/app/features/repositories/mirror-status.ts:501</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:470</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:504</note>
       </notes>
       <segment>
         <source>at</source>
@@ -44655,7 +44768,7 @@
     </unit>
     <unit id="mirror.rate.until">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:474,475</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:477,478</note>
       </notes>
       <segment>
         <source>Waiting until</source>
@@ -44663,7 +44776,7 @@
     </unit>
     <unit id="mirror.bound.heading">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:479,480</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:482,483</note>
       </notes>
       <segment>
         <source>Bound</source>
@@ -44671,7 +44784,7 @@
     </unit>
     <unit id="mirror.bound.max">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:481,483</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:484,486</note>
       </notes>
       <segment>
         <source>Storage limit</source>
@@ -44679,7 +44792,7 @@
     </unit>
     <unit id="mirror.bound.unlimited">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:486,488</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:489,491</note>
       </notes>
       <segment>
         <source>No limit of its own</source>
@@ -44687,7 +44800,7 @@
     </unit>
     <unit id="mirror.bound.used">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:489,490</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:492,493</note>
       </notes>
       <segment>
         <source>Stored</source>
@@ -44695,7 +44808,7 @@
     </unit>
     <unit id="mirror.bound.reached">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:491,493</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:494,496</note>
       </notes>
       <segment>
         <source>Reached</source>
@@ -44703,7 +44816,7 @@
     </unit>
     <unit id="mirror.bound.reached-yes">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:496,498</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:499,501</note>
       </notes>
       <segment>
         <source>Yes</source>
@@ -44711,7 +44824,7 @@
     </unit>
     <unit id="mirror.bound.reached-by">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:499,500</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:502,503</note>
       </notes>
       <segment>
         <source>by <ph id="0" equiv="INTERPOLATION" disp="{{ boundKind(kind) }}"/></source>
@@ -44719,7 +44832,7 @@
     </unit>
     <unit id="mirror.bound.no">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:504,506</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:507,509</note>
       </notes>
       <segment>
         <source>No</source>
@@ -44727,15 +44840,23 @@
     </unit>
     <unit id="mirror.status.loading">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:510,512</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:518,520</note>
       </notes>
       <segment>
         <source>Loading the status.</source>
       </segment>
     </unit>
+    <unit id="mirror.failures.show">
+      <notes>
+        <note category="location">src/app/features/repositories/mirror-status.ts:526,528</note>
+      </notes>
+      <segment>
+        <source>Show them</source>
+      </segment>
+    </unit>
     <unit id="mirror.job.link">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:516,518</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:533,535</note>
       </notes>
       <segment>
         <source>Open the mirror jobs</source>
@@ -44743,7 +44864,7 @@
     </unit>
     <unit id="mirror.job.is">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:518</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:535</note>
       </notes>
       <segment>
         <source>job</source>
@@ -53270,7 +53391,7 @@
     </unit>
     <unit id="upstream.preview.note.section">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:32</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:34</note>
       </notes>
       <segment>
         <source>The upstream does not tell how many versions a sub-section holds or how large they are; the bounds stop the download while it runs.</source>
@@ -53278,7 +53399,7 @@
     </unit>
     <unit id="upstream.preview.note.sizes">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:34</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:36</note>
       </notes>
       <segment>
         <source>The upstream announces no sizes. A size counts once its file is stored, and the bounds stop the download while it runs.</source>
@@ -53286,7 +53407,7 @@
     </unit>
     <unit id="upstream.preview.note.more">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:36</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:38</note>
       </notes>
       <segment>
         <source>The upstream lists more versions than one answer holds; the rest are counted while the download runs.</source>
@@ -53294,7 +53415,7 @@
     </unit>
     <unit id="upstream.preview.note.size-once-stored">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:38</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:40</note>
       </notes>
       <segment>
         <source>The size of the version is known once it is stored.</source>
@@ -53302,7 +53423,7 @@
     </unit>
     <unit id="upstream.preview.note.on-expand">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:40</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:42</note>
       </notes>
       <segment>
         <source>The versions are counted when the download starts; the bounds stop it while it runs.</source>
@@ -53310,7 +53431,7 @@
     </unit>
     <unit id="upstream.preview.range.not-a-version">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:57</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:59</note>
       </notes>
       <segment>
         <source>This is no version of the format. Type a version as the format&apos;s clients name it; a tag such as latest has no place in the order of versions.</source>
@@ -53318,7 +53439,7 @@
     </unit>
     <unit id="upstream.preview.range.empty">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:60</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:62</note>
       </notes>
       <segment>
         <source>No version lies between the two versions. Type an upper version above the lower one.</source>
@@ -53326,7 +53447,7 @@
     </unit>
     <unit id="upstream.preview.range.too-long">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:61</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:63</note>
       </notes>
       <segment>
         <source>A version has at most 256 characters.</source>
@@ -53334,7 +53455,7 @@
     </unit>
     <unit id="upstream.preview.edit-paused">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:126,128</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:128,130</note>
       </notes>
       <segment>
         <source>This sync is paused. The new bounds apply once it is resumed.</source>
@@ -53342,7 +53463,7 @@
     </unit>
     <unit id="upstream.preview.edit-running">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:128,131</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:130,133</note>
       </notes>
       <segment>
         <source>A run is in progress and ends with the bounds it started with. The next one starts after it, with the new bounds.</source>
@@ -53350,7 +53471,7 @@
     </unit>
     <unit id="upstream.preview.mode">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:132,133</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:134,135</note>
       </notes>
       <segment>
         <source>How often</source>
@@ -53358,7 +53479,7 @@
     </unit>
     <unit id="upstream.preview.mode.once">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:135,136</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:137,138</note>
       </notes>
       <segment>
         <source>Once</source>
@@ -53366,7 +53487,7 @@
     </unit>
     <unit id="upstream.preview.mode.once-hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:136,138</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:138,140</note>
       </notes>
       <segment>
         <source>Downloads what the bounds take now.</source>
@@ -53374,7 +53495,7 @@
     </unit>
     <unit id="upstream.preview.mode.sync">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:140,141</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:142,143</note>
       </notes>
       <segment>
         <source>Keep in sync</source>
@@ -53382,7 +53503,7 @@
     </unit>
     <unit id="upstream.preview.mode.sync-hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:141,143</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:143,145</note>
       </notes>
       <segment>
         <source>Downloads it now and again at every interval: what is new and delivered here.</source>
@@ -53390,7 +53511,7 @@
     </unit>
     <unit id="upstream.preview.edit-undelivered">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:148,150</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:150,152</note>
       </notes>
       <segment>
         <source>This repository does not deliver it, so the sync stores nothing until a rule allows it.</source>
@@ -53398,7 +53519,7 @@
     </unit>
     <unit id="upstream.preview.sync-existing">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:150,152</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:152,154</note>
       </notes>
       <segment>
         <source>This is kept in sync already. The tab Downloads lists it, where it can be changed, run, paused or removed.</source>
@@ -53406,7 +53527,7 @@
     </unit>
     <unit id="upstream.preview.sync-undelivered">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:152,154</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:154,156</note>
       </notes>
       <segment>
         <source>This repository does not deliver it, so a sync would store nothing. Allow it first, or download it once for examination.</source>
@@ -53414,7 +53535,7 @@
     </unit>
     <unit id="upstream.preview.sync-rules">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:155,156</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:157,158</note>
       </notes>
       <segment>
         <source>A sync stores only what the rules deliver and removes nothing.</source>
@@ -53422,7 +53543,7 @@
     </unit>
     <unit id="upstream.preview.sync-lookup">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:156,158</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:158,160</note>
       </notes>
       <segment>
         <source>New tags are found when someone looks the model up.</source>
@@ -53430,7 +53551,7 @@
     </unit>
     <unit id="upstream.preview.sync-paused">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:159,163</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:161,165</note>
       </notes>
       <segment>
         <source>The syncs of this repository are paused in its settings: this one runs now and then waits until they are resumed.</source>
@@ -53438,7 +53559,7 @@
     </unit>
     <unit id="upstream.preview.next-run">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:177,179</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:188,190</note>
       </notes>
       <segment>
         <source>Next run</source>
@@ -53446,7 +53567,7 @@
     </unit>
     <unit id="upstream.preview.first-run">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:179,181</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:190,192</note>
       </notes>
       <segment>
         <source>First run</source>
@@ -53454,7 +53575,7 @@
     </unit>
     <unit id="upstream.preview.first-run-hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:184,186</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:195,197</note>
       </notes>
       <segment>
         <source>New versions delivered here; each later run downloads what is new since.</source>
@@ -53462,7 +53583,7 @@
     </unit>
     <unit id="upstream.preview.first-run-unknown">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:186,188</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:197,199</note>
       </notes>
       <segment>
         <source>Counted when it runs</source>
@@ -53470,7 +53591,7 @@
     </unit>
     <unit id="upstream.preview.versions">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:190,192</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:201,203</note>
       </notes>
       <segment>
         <source>Versions</source>
@@ -53478,7 +53599,7 @@
     </unit>
     <unit id="upstream.preview.only-prereleases">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:196,198</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:207,209</note>
       </notes>
       <segment>
         <source>Only pre-releases lie within these bounds. Tick Include pre-releases to download them.</source>
@@ -53486,7 +53607,7 @@
     </unit>
     <unit id="upstream.preview.versions-unknown">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:199,201</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:210,212</note>
       </notes>
       <segment>
         <source>Not told by the upstream</source>
@@ -53494,7 +53615,7 @@
     </unit>
     <unit id="upstream.preview.packages">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:203,205</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:214,216</note>
       </notes>
       <segment>
         <source>Packages</source>
@@ -53502,7 +53623,7 @@
     </unit>
     <unit id="upstream.preview.packages-unknown">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:208,210</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:219,221</note>
       </notes>
       <segment>
         <source>Not told by the upstream</source>
@@ -53510,7 +53631,7 @@
     </unit>
     <unit id="upstream.preview.size">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:212,214</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:223,225</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -53518,7 +53639,7 @@
     </unit>
     <unit id="upstream.preview.size-unknown">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:220,222</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:231,233</note>
       </notes>
       <segment>
         <source>Not told by the upstream</source>
@@ -53526,7 +53647,7 @@
     </unit>
     <unit id="upstream.preview.size-unknown-of">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:223</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:234</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {Size of 1 version not told by the upstream; the bound of <ph id="0" equiv="INTERPOLATION"/> stops the download when it is reached.} other {Size of <ph id="1" equiv="INTERPOLATION_1"/> versions not told by the upstream; the bound of <ph id="2" equiv="INTERPOLATION"/> stops the download when it is reached.}}</source>
@@ -53534,7 +53655,7 @@
     </unit>
     <unit id="upstream.preview.stored">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:226,227</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:237,238</note>
       </notes>
       <segment>
         <source>Stored already</source>
@@ -53542,7 +53663,7 @@
     </unit>
     <unit id="upstream.preview.not-delivered">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:228,230</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:239,241</note>
       </notes>
       <segment>
         <source>Not delivered here</source>
@@ -53550,7 +53671,7 @@
     </unit>
     <unit id="upstream.preview.not-delivered-sync-hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:232,233</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:243,244</note>
       </notes>
       <segment>
         <source>Left out: a sync stores only what the rules deliver.</source>
@@ -53558,7 +53679,7 @@
     </unit>
     <unit id="upstream.preview.not-delivered-hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:234,236</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:245,247</note>
       </notes>
       <segment>
         <source>Fetched for examination: stored and scanned, not delivered until a rule allows them.</source>
@@ -53566,7 +53687,7 @@
     </unit>
     <unit id="upstream.preview.not-versions">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:238,240</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:249,251</note>
       </notes>
       <segment>
         <source>Left out, no version</source>
@@ -53574,7 +53695,7 @@
     </unit>
     <unit id="upstream.preview.not-versions-hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:241,243</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:252,254</note>
       </notes>
       <segment>
         <source>Tags such as latest name no version and lie outside every range of versions.</source>
@@ -53582,7 +53703,7 @@
     </unit>
     <unit id="upstream.preview.loading">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:251,253</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:262,264</note>
       </notes>
       <segment>
         <source>Reading what the download would fetch.</source>
@@ -53590,7 +53711,7 @@
     </unit>
     <unit id="upstream.preview.bounds">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:257,258</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:268,269</note>
       </notes>
       <segment>
         <source>Bounds</source>
@@ -53598,7 +53719,7 @@
     </unit>
     <unit id="upstream.preview.from-version">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:260,262</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:271,273</note>
         <note category="location">src/app/features/repositories/upstream/version-range-dialog.ts:53,55</note>
       </notes>
       <segment>
@@ -53607,7 +53728,7 @@
     </unit>
     <unit id="upstream.preview.from-version.empty">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:268,269</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:279,280</note>
         <note category="location">src/app/features/repositories/upstream/version-range-dialog.ts:61,62</note>
       </notes>
       <segment>
@@ -53616,7 +53737,7 @@
     </unit>
     <unit id="upstream.preview.to-version">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:281,282</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:292,293</note>
         <note category="location">src/app/features/repositories/upstream/version-range-dialog.ts:75,77</note>
       </notes>
       <segment>
@@ -53625,7 +53746,7 @@
     </unit>
     <unit id="upstream.preview.to-version.empty">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:290,291</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:301,302</note>
         <note category="location">src/app/features/repositories/upstream/version-range-dialog.ts:84,85</note>
       </notes>
       <segment>
@@ -53634,7 +53755,7 @@
     </unit>
     <unit id="upstream.preview.to-inclusive.label">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:299,300</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:310,311</note>
       </notes>
       <segment>
         <source>Whether the version itself is downloaded</source>
@@ -53642,7 +53763,7 @@
     </unit>
     <unit id="upstream.preview.to-inclusive.included">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:303,304</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:314,315</note>
         <note category="location">src/app/features/repositories/upstream/version-range-dialog.ts:99,100</note>
       </notes>
       <segment>
@@ -53651,7 +53772,7 @@
     </unit>
     <unit id="upstream.preview.to-inclusive.below">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:304,306</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:315,317</note>
         <note category="location">src/app/features/repositories/upstream/version-range-dialog.ts:100,103</note>
       </notes>
       <segment>
@@ -53660,7 +53781,7 @@
     </unit>
     <unit id="upstream.preview.max-versions-sync">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:321,323</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:332,334</note>
       </notes>
       <segment>
         <source>Keep this many of the newest versions</source>
@@ -53668,7 +53789,7 @@
     </unit>
     <unit id="upstream.preview.max-versions">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:323,325</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:334,336</note>
       </notes>
       <segment>
         <source>At most this many versions</source>
@@ -53676,7 +53797,7 @@
     </unit>
     <unit id="upstream.preview.max-versions.refused">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:339,340</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:350,351</note>
       </notes>
       <segment>
         <source>Type a whole number from 1 to <ph id="0" equiv="INTERPOLATION" disp="{{ number(top.maxVersions) }}"/>.</source>
@@ -53684,7 +53805,7 @@
     </unit>
     <unit id="upstream.preview.max-bytes">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:344,346</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:355,357</note>
       </notes>
       <segment>
         <source>At most this many GiB</source>
@@ -53692,7 +53813,7 @@
     </unit>
     <unit id="upstream.preview.max-bytes.refused">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:358,359</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:369,370</note>
       </notes>
       <segment>
         <source>Type a size of more than 0 and at most <ph id="0" equiv="INTERPOLATION" disp="{{ gib(top.maxBytes) }}"/> GiB.</source>
@@ -53700,7 +53821,7 @@
     </unit>
     <unit id="upstream.preview.prereleases">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:369,370</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:380,381</note>
       </notes>
       <segment>
         <source>Include pre-releases</source>
@@ -53708,7 +53829,7 @@
     </unit>
     <unit id="upstream.preview.prereleases-left-out">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:372,374</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:383,385</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {Leaves out 1 pre-release.} other {Leaves out <ph id="0" equiv="INTERPOLATION"/> pre-releases.}}</source>
@@ -53716,7 +53837,7 @@
     </unit>
     <unit id="upstream.preview.edit-narrower">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:377,380</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:388,391</note>
       </notes>
       <segment>
         <source>Narrower bounds remove nothing: what is stored stays.</source>
@@ -53724,7 +53845,7 @@
     </unit>
     <unit id="upstream.preview.save-run">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:391,392</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:402,403</note>
       </notes>
       <segment>
         <source>Save and run</source>
@@ -53732,7 +53853,7 @@
     </unit>
     <unit id="upstream.preview.save">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:393,394</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:404,405</note>
       </notes>
       <segment>
         <source>Save changes</source>
@@ -53740,7 +53861,7 @@
     </unit>
     <unit id="upstream.preview.start-sync">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:395,397</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:406,408</note>
       </notes>
       <segment>
         <source>Keep in sync</source>
@@ -53748,7 +53869,7 @@
     </unit>
     <unit id="upstream.preview.start">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:397,399</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:408,410</note>
       </notes>
       <segment>
         <source>Start download</source>
@@ -53756,7 +53877,7 @@
     </unit>
     <unit id="upstream.preview.edit-stale">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:619</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:647</note>
       </notes>
       <segment>
         <source>Somebody else changed this sync meanwhile. Close the dialog and open it again to see its bounds.</source>
@@ -53764,7 +53885,7 @@
     </unit>
     <unit id="upstream.preview.edit-gone">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:621</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:649</note>
       </notes>
       <segment>
         <source>This sync was removed meanwhile. Close the dialog; there is nothing left to change.</source>
@@ -55817,6 +55938,14 @@
         <source>Open the version</source>
       </segment>
     </unit>
+    <unit id="upstream.failed.details">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.html:372</note>
+      </notes>
+      <segment>
+        <source>Details</source>
+      </segment>
+    </unit>
     <unit id="upstream.versions.commit-tags">
       <notes>
         <note category="location">src/app/features/repositories/upstream/upstream-package.ts:177</note>
@@ -56011,7 +56140,7 @@
     </unit>
     <unit id="upstream.versions.showing">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:594</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:595</note>
       </notes>
       <segment>
         <source>Showing <ph id="0" equiv="shown" disp="groupedCount(n)"/> of <ph id="1" equiv="total" disp="groupedCount(p.total)"/></source>
@@ -56019,7 +56148,7 @@
     </unit>
     <unit id="upstream.versions.reading-on">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:603</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:604</note>
       </notes>
       <segment>
         <source>Showing <ph id="0" equiv="shown" disp="shown"/> of <ph id="1" equiv="read" disp="read"/> read so far; the upstream lists more versions, which are read on.</source>
@@ -56027,7 +56156,7 @@
     </unit>
     <unit id="upstream.act.download">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:648</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:649</note>
       </notes>
       <segment>
         <source>Download into the cache</source>
@@ -56035,7 +56164,7 @@
     </unit>
     <unit id="upstream.act.examine">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:650</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:651</note>
       </notes>
       <segment>
         <source>Download for examination</source>
@@ -56043,7 +56172,7 @@
     </unit>
     <unit id="upstream.act.discard">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:652</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:653</note>
       </notes>
       <segment>
         <source>Discard</source>
@@ -56051,7 +56180,7 @@
     </unit>
     <unit id="upstream.rule.this-package">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:707</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:708</note>
       </notes>
       <segment>
         <source>Rule: this package</source>
@@ -56059,7 +56188,7 @@
     </unit>
     <unit id="upstream.preview.title-package">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:719</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:720</note>
       </notes>
       <segment>
         <source>Every version of <ph id="0" equiv="name" disp="name"/></source>
@@ -56067,7 +56196,7 @@
     </unit>
     <unit id="upstream.lookup.first-read.done-many">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:795</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:796</note>
       </notes>
       <segment>
         <source>Quader has read the package indexes of <ph id="0" equiv="levels" disp="names"/> for this lookup.</source>
@@ -56075,7 +56204,7 @@
     </unit>
     <unit id="upstream.lookup.first-read.done-top">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:799</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:800</note>
       </notes>
       <segment>
         <source>Quader has read the upstream&apos;s package index for this lookup.</source>
@@ -56083,7 +56212,7 @@
     </unit>
     <unit id="upstream.lookup.first-read.done">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:800</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:801</note>
       </notes>
       <segment>
         <source>Quader has read the package index of <ph id="0" equiv="level" disp="name"/> for this lookup.</source>
@@ -56091,7 +56220,7 @@
     </unit>
     <unit id="upstream.lookup.first-read.held">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:806</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:807</note>
       </notes>
       <segment>
         <source>A lookup starts this read again after <ph id="0" equiv="time" disp="at"/>; Try again starts it now.</source>
@@ -56099,7 +56228,7 @@
     </unit>
     <unit id="upstream.package.note.guarded">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:817</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:818</note>
       </notes>
       <segment>
         <source>This name was not looked up at the upstream, because this repository keeps it away from its upstream. The versions are those the repository holds.</source>
@@ -56107,7 +56236,7 @@
     </unit>
     <unit id="upstream.package.note.not-allowed">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:819</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:820</note>
       </notes>
       <segment>
         <source>This package is not allowed in this repository. Its versions at the upstream are shown to those who decide what it delivers; you can request it.</source>
@@ -56115,7 +56244,7 @@
     </unit>
     <unit id="upstream.lookup.not-indexed.how-deb">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:829</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:830</note>
       </notes>
       <segment>
         <source>An index is read when a client installs through this repository, or with Read the index beside a suite once this package is closed.</source>
@@ -56123,7 +56252,7 @@
     </unit>
     <unit id="upstream.lookup.not-indexed.how-rpm">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:831</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:832</note>
       </notes>
       <segment>
         <source>An index is read when a client installs through this repository, or with Read the index beside a root once this package is closed.</source>
@@ -56131,7 +56260,7 @@
     </unit>
     <unit id="upstream.lookup.not-indexed.how-apk">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:833</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:834</note>
       </notes>
       <segment>
         <source>An index is read when a client installs through this repository, or with Read the index beside a directory once this package is closed.</source>
@@ -56139,7 +56268,7 @@
     </unit>
     <unit id="upstream.lookup.not-indexed.how">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:835</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:836</note>
       </notes>
       <segment>
         <source>An index is read when a client installs through this repository.</source>
@@ -84462,7 +84591,7 @@
     </unit>
     <unit id="error.copy-request-id">
       <notes>
-        <note category="location">src/app/shared/error-notice.ts:334</note>
+        <note category="location">src/app/shared/error-notice.ts:341</note>
         <note category="location">src/app/shared/no-access.ts:157</note>
       </notes>
       <segment>
@@ -84471,7 +84600,7 @@
     </unit>
     <unit id="error.trying">
       <notes>
-        <note category="location">src/app/shared/error-notice.ts:390</note>
+        <note category="location">src/app/shared/error-notice.ts:397</note>
       </notes>
       <segment>
         <source>Trying again.</source>
@@ -84479,7 +84608,7 @@
     </unit>
     <unit id="error.tries-again">
       <notes>
-        <note category="location">src/app/shared/error-notice.ts:392</note>
+        <note category="location">src/app/shared/error-notice.ts:399</note>
       </notes>
       <segment>
         <source>This page tries again by itself in <ph id="0" equiv="wait" disp="secondsText(Math.round(retryWaitMs(this.error()) / 1000))"/>.</source>
@@ -89797,7 +89926,7 @@
     </unit>
     <unit id="upstream-downloads.by-digest">
       <notes>
-        <note category="location">src/app/shared/upstream-downloads/download-words.ts:46</note>
+        <note category="location">src/app/shared/upstream-downloads/download-words.ts:47</note>
       </notes>
       <segment>
         <source>by digest</source>
@@ -89805,23 +89934,15 @@
     </unit>
     <unit id="upstream-downloads.of">
       <notes>
-        <note category="location">src/app/shared/upstream-downloads/download-words.ts:67</note>
+        <note category="location">src/app/shared/upstream-downloads/download-words.ts:68</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="bytes" disp="formatSize(d.bytes)"/> of <ph id="1" equiv="total" disp="formatSize(d.total)"/></source>
       </segment>
     </unit>
-    <unit id="upstream-downloads.origin.mirror">
-      <notes>
-        <note category="location">src/app/shared/upstream-downloads/download-words.ts:92</note>
-      </notes>
-      <segment>
-        <source>Mirror pass</source>
-      </segment>
-    </unit>
     <unit id="upstream-downloads.origin.scanner-database">
       <notes>
-        <note category="location">src/app/shared/upstream-downloads/download-words.ts:94</note>
+        <note category="location">src/app/shared/upstream-downloads/download-words.ts:95</note>
       </notes>
       <segment>
         <source>Vulnerability database</source>
@@ -89829,7 +89950,7 @@
     </unit>
     <unit id="upstream-downloads.failed-file">
       <notes>
-        <note category="location">src/app/shared/upstream-downloads/download-words.ts:109</note>
+        <note category="location">src/app/shared/upstream-downloads/download-words.ts:110</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="code" disp="code"/> at the file <ph id="1" equiv="path" disp="path"/></source>
@@ -89837,7 +89958,7 @@
     </unit>
     <unit id="upstream-downloads.outcome.failed">
       <notes>
-        <note category="location">src/app/shared/upstream-downloads/download-words.ts:118</note>
+        <note category="location">src/app/shared/upstream-downloads/download-words.ts:123</note>
       </notes>
       <segment>
         <source>Failed</source>
@@ -90014,7 +90135,7 @@
     <unit id="upstream-downloads.show-in-queue">
       <notes>
         <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.html:49,51</note>
-        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.html:186,191</note>
+        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.html:190,195</note>
       </notes>
       <segment>
         <source>Show in queue</source>
@@ -90023,7 +90144,7 @@
     <unit id="upstream-downloads.no-match">
       <notes>
         <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.html:95,97</note>
-        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.html:157,158</note>
+        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.html:161,162</note>
       </notes>
       <segment>
         <source>No download matches the filter.</source>
@@ -90055,7 +90176,7 @@
     </unit>
     <unit id="upstream-downloads.finished-empty">
       <notes>
-        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.html:159,164</note>
+        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.html:163,168</note>
       </notes>
       <segment>
         <source>No download has finished yet.</source>
@@ -90063,7 +90184,7 @@
     </unit>
     <unit id="upstream-downloads.about">
       <notes>
-        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.html:166,170</note>
+        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.html:170,174</note>
       </notes>
       <segment>
         <source>About this list</source>
@@ -90071,7 +90192,7 @@
     </unit>
     <unit id="upstream-downloads.title">
       <notes>
-        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.ts:63</note>
+        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.ts:65</note>
       </notes>
       <segment>
         <source>Downloads</source>
@@ -90079,7 +90200,7 @@
     </unit>
     <unit id="upstream-downloads.close">
       <notes>
-        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.ts:64</note>
+        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.ts:66</note>
       </notes>
       <segment>
         <source>Close downloads</source>
@@ -90087,7 +90208,7 @@
     </unit>
     <unit id="upstream-downloads.waiting">
       <notes>
-        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.ts:86</note>
+        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.ts:88</note>
       </notes>
       <segment>
         <source>Waiting for an upstream</source>
@@ -90095,7 +90216,7 @@
     </unit>
     <unit id="upstream-downloads.running">
       <notes>
-        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.ts:109</note>
+        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.ts:111</note>
       </notes>
       <segment>
         <source>Running</source>
@@ -90103,7 +90224,7 @@
     </unit>
     <unit id="upstream-downloads.finished">
       <notes>
-        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.ts:112</note>
+        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.ts:114</note>
       </notes>
       <segment>
         <source>Finished</source>
@@ -90111,7 +90232,7 @@
     </unit>
     <unit id="upstream-downloads.section-filtered">
       <notes>
-        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.ts:159</note>
+        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.ts:161</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="section" disp="word"/> (<ph id="1" equiv="shown" disp="shown"/> of <ph id="2" equiv="total" disp="total"/>)</source>
@@ -90119,7 +90240,7 @@
     </unit>
     <unit id="upstream-downloads.progress">
       <notes>
-        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.ts:212</note>
+        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.ts:215</note>
       </notes>
       <segment>
         <source>Progress of <ph id="0" equiv="subject" disp="subject"/></source>
@@ -90127,7 +90248,7 @@
     </unit>
     <unit id="upstream-downloads.more">
       <notes>
-        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.ts:216</note>
+        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.ts:219</note>
       </notes>
       <segment>
         <source>and <ph id="0" equiv="count" disp="n"/> more running</source>
@@ -90135,7 +90256,7 @@
     </unit>
     <unit id="upstream-downloads.hidden">
       <notes>
-        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.ts:220</note>
+        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.ts:223</note>
       </notes>
       <segment>
         <source>Hidden on this device: <ph id="0" equiv="count" disp="n"/>.</source>

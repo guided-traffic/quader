@@ -19,12 +19,13 @@ On the tab **Upstream** ([Curating a remote repository](../security/remote-curat
 | A lookup on a Debian, RPM or Alpine remote | No package: the unread indexes the remote names, one after the other until one lists the package; at once for a lookup you type, after **Read the package index of …** for one opened from a link. Charged to you |
 | **Try again** at a read that failed | A failed read waits an hour, for a lookup and anyone else; **Try again** starts it now. Charged to you |
 
-**Cache** shows a failed download for a day, linked to **Downloads**; **Size** says "about" for a rounded size.
+**Cache** says for a day why a download failed; **Details** opens its row on **Downloads**, as **Show in queue** does in the top
+bar's **Downloads**. **Size** says "about" for a rounded size.
 
-Both bulk downloads preview versions, bytes, what is stored and what is not delivered, under bounds you may lower. A
-range follows the format's version order; a tag such as `latest` lies outside it.
-Pre-releases, marked **Pre-release** by the format's rule (Maven `6.0.0-M1`,
-PyPI `2.0rc1`), are left out unless you tick **Include pre-releases**; the preview counts them.
+Both bulk downloads preview versions, bytes, what is stored and what is not delivered, under bounds you may lower. A range follows the
+format's version order; a tag such as `latest` lies outside it. Pre-releases, marked **Pre-release** by the format's rule (Maven
+`6.0.0-M1`, PyPI `2.0rc1`), are left out unless you tick **Include pre-releases**; the preview counts them. A failed preview shows its
+request's stages.
 
 Every download is a row of the repository's queue. One you start of a delivered version is charged to you; the rest is system work.
 What the rules do not deliver is kept for examination and removed after the repository's days (30 unless changed), or at once on a
@@ -65,12 +66,12 @@ A client that asks about one version without downloading it likely pulls it next
 | Go, Maven | A `HEAD` of a module zip or a version's file | The version's `.mod` and zip; its POM, main file and `.module` |
 | Every other format | A `HEAD` of a package file (`.deb`, `.rpm`, `.apk`, chart, `.crate`, archive, `.gem`, conda file, provider zip, generic file) | That file |
 
-A request for a whole package or an index (`npm install`, `dotnet restore`, `apt-get update`) starts nothing. The download starts only while the client
-that asked is within its download limits, in the queue with the origin **Probe**. Quader bears it, not the
-client, also for the platforms of an image the client did not pull. It counts in the remote's ceiling of the client's kind, anonymous
-or signed in, so a ceiling set to an upstream's allowance holds the downloads ahead too. Untick **Start the download when a version is asked for** for an upstream that
-counts every request: Docker Hub counts each manifest download as a pull. Through a virtual repository, the remote member that serves the
-version downloads it under its own settings.
+A request for a whole package or an index (`npm install`, `apt-get update`) starts nothing. The download starts only while the client
+that asked is within its download limits, in the queue with the origin **Probe**. Quader bears it, not the client. It counts in the
+remote's ceiling of the client's kind, anonymous or signed in, so a ceiling set to an upstream's allowance holds the downloads ahead
+too. Untick **Start the download when a version is asked for** for an upstream that counts every request: Docker Hub counts each
+manifest download as a pull. Through a virtual repository, the remote member that serves the version downloads it under its own
+settings.
 
 ## The tab Downloads
 
@@ -85,7 +86,7 @@ version downloads it under its own settings.
 | **Bulk downloads** | Each bulk with its state (**Finding versions**, **Queued**, **Done**, **Stopped at a bound**, **Cancelled**, **Failed**); **Start again**, **Cancel** |
 
 Quader retries only where that can help, not at its own bound or a wrong digest. **Copy report**
-copies it all as text; the trace ID finds the attempt in the log. The upstream's own words (its answer, headers, a redirect's
+copies it as text; the trace ID finds the attempt in the log. The upstream's own words (its answer, headers, a redirect's
 host) go to Maintainers, Owners and the row's starter; others read a line saying so.
 
 **Retry** and **Cancel** act on your own rows, on the rows of probes and clients for a version you could fetch, and on every row for
@@ -94,7 +95,6 @@ Maintainers, Owners and administrators, who also get **Retry all failed**.
 **Edit…** changes a sync's bounds, with the preview. **Save and run** applies them at once; a run in progress ends first, a paused
 sync waits. What is stored stays.
 
-When an upstream limits requests, a line above the list says who limits and when the downloads go on. Nothing starts before;
-waiting counts as no failed attempt. Where the registry allows more with an account, the line says who can add one. The tab updates
-itself. Done and cancelled rows leave after seven days, failed ones after 30
-([`proxy.downloads`](../reference/configuration.md#proxy)).
+When an upstream limits requests, a line above the list says who limits and when the downloads go on; waiting counts as no failed
+attempt. Where the registry allows more with an account, the line says who can add one. Done and cancelled rows leave after seven days,
+failed ones after 30 ([`proxy.downloads`](../reference/configuration.md#proxy)).

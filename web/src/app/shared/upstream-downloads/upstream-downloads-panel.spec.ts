@@ -216,22 +216,37 @@ describe('The Downloads panel: what finished, and Hide all', () => {
         outcome: 'failed',
         failure: { class: 'network', code: 'connection_reset', path: `library/ubuntu/_blobs/${DIGEST}` },
       }),
-      finishedDownload({ id: 'f-int', finishedAt: '2026-11-24T08:38:03Z', outcome: 'failed', failure: { class: 'integrity', code: 'digest_mismatch', path: null } }),
+      finishedDownload({
+        id: 'f-int',
+        finishedAt: '2026-11-24T08:38:03Z',
+        outcome: 'failed',
+        origin: 'queue',
+        queueOrigin: 'person',
+        queueRow: '0193a1b2-0000-7000-8000-000000000f03',
+        failure: { class: 'integrity', code: 'digest_mismatch', path: null },
+      }),
       finishedDownload({ id: 'f-can', finishedAt: '2026-11-24T08:38:02Z', outcome: 'cancelled' }),
       finishedDownload({ id: 'f-irr', finishedAt: '2026-11-24T08:38:01Z', outcome: 'interrupted', durationSeconds: 0.4, bytesPerSecond: 7_864_320 }),
     ];
   };
 
-  it('R-UI-212 each outcome has its badge and words, and a duration below one second reads "< 1 s" without an average', async () => {
+  it('R-UI-212 R-UI-299 each outcome has its badge and words, a failure its sentence, and a duration below one second reads "< 1 s" without an average', async () => {
     await open({ setup: finished });
     expect(heading('finished')).toBe('Finished (5)');
     const [ok, net, int, can, irr] = five('finished');
     expect(ok.querySelector('.badge')).toBeNull();
     expect(figures(ok)).toEqual(['286.1 MiB', '1 min 12 s', '4.0 MiB/s']);
-    expect(text(net.querySelector('.badge.bad')!)).toBe('errorFailed: Network');
+    expect(text(net.querySelector('.badge.bad')!)).toBe('errorFailed');
+    expect(text(net.querySelector('[data-testid="upstream-downloads-why"]')!)).toBe(
+      "Quader could not reach the upstream. Check the upstream's address in the repository's settings; an administrator checks the network and the proxy.",
+    );
+    expect(ok.querySelector('[data-testid="upstream-downloads-why"]')).toBeNull();
     expect(net.querySelector('.badge')!.getAttribute('title')).toBe(`connection_reset at the file library/ubuntu/_blobs/${DIGEST}`);
     expect(int.querySelector('.badge')!.getAttribute('title')).toBe('digest_mismatch');
-    expect(text(int.querySelector('.badge.bad')!)).toContain('Failed: Integrity check failed');
+    expect(text(int.querySelector('[data-testid="upstream-downloads-why"]')!)).toContain('integrity check');
+    // Show in queue opens the failed run's row on the tab Downloads (R-UI-299).
+    const queue = [...int.querySelectorAll('a')].find((a) => text(a) === 'Show in queue')!;
+    expect(queue.getAttribute('href')).toContain('&row=0193a1b2-0000-7000-8000-000000000f03');
     expect(text(can.querySelector('.badge')!)).toBe('Cancelled');
     const interrupted = irr.querySelector('.badge.warn')!;
     expect(text(interrupted)).toContain('Interrupted');
