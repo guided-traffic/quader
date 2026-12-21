@@ -3839,3 +3839,20 @@ machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
 
 No e2e leg, no client image. The new integration case runs in the npm area alone: what every format does with a damaged copy is the
 blob store's and the kit's check 17. With 25 formats the cost stays the same.
+
+## 121. What the connection test, the catalogue and the mirror of VS Code extensions add (VSX-8, 2026-12-21)
+
+The connection test's two stages and four hints, the catalogue's search and lookup, the mirror by IDs and patterns, and the re-check
+of a signature that read No key once its key is stored (formats/vsx.md R-VSX-015, R-VSX-017, R-VSX-018).
+Measured on the development machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/vsx` | four `TestR_VSX_017_*` (the stages, the hints, the facts), three `TestR_VSX_018_*` (the search's exact ID and sizes, the mirror's names, the plan), `TestR_VSX_015_AKeyTheRemoteStoresRequeuesItsSignatures`; the kit's catalogue check now answers a search | each under 0.01 s; the kit's `Conformance` 0.64 s; the package 1.0 s (1.4 s in §112, a run beside other sessions) [V] | canned JSON documents of under 1 KB; no `.vsix` | the job `unit tests`: well under 1 s [I] |
+| Unit, `internal/signatures/store` | `TestR_VSX_015_AKeyStoredLaterWakesTheCheckOfItsSignatures` | under 0.01 s, the package 0.6 s [V] | none | none measurable |
+| Integration, `test/integration/vsxremote` | three cases of `TestR_VSX_012_To_R_VSX_016_*` (the connection test, a search with paging and a lookup, a mirror pass of a literal ID and a pattern), a case of `TestR_VSX_014_And_R_VSX_015_*` (a key served later, the signature checked again) | 0.01 s, 0.08 s, 0.59 s and 0.26 s; the test 2.2 s and the package 16.8 s with their stacks (16.9 s in §112) [V] | two stub registries in the seed, five extensions, three `.vsix` of about 1.3 KB stored by the pass; no request to open-vsx.org | the job `integration`: about 1 s [I] |
+
+The mirror pass is the only case that stores files: three, the newest version of each platform of two extensions. The render
+`new-vsx-remote` gains two pictures, the test passed and failed at the stage registry, answered by the route: the screen 7.2 s in English
+and 7.7 s in German in one pass each [V], its time before not measured. No e2e leg, no client image. With 25 formats the cost stays the
+format's own.

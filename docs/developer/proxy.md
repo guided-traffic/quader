@@ -202,7 +202,8 @@ A format's own stages follow (`formats.ProbeStager`, Q-ARCH-1462): each gets the
 stage before carried, and `Fetch`, a GET below the upstream through the test's client whose `request` and `status` become the stage's
 facts and whose answer its exchange; `Fetch` streams the body to the format's writer, keeps its first 64 KiB and ends at 1 GiB
 (`maxStageFetchBytes`). `Facts.ProbeFallbackPath` is asked when the probe path answers `404` or `410`; the fact `probePath` names the
-document that answered. CRAN's `index` and `file` are the stages built ([probe_hint.go](../../internal/formats/cran/probe_hint.go)).
+document that answered. CRAN's `index` and `file` and VS Code extensions' `registry` and `extension` are the stages built
+([cran/probe_hint.go](../../internal/formats/cran/probe_hint.go), [vsx/probe_hint.go](../../internal/formats/vsx/probe_hint.go)).
 
 The messages are built from the code and the host, never from the error text of the request, which repeats the URL; addresses pass
 `addressOf` (scheme, host, port and path: a query or user information never leaves the process). A stage's exchange holds the first KiB of

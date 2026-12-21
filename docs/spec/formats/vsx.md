@@ -2,8 +2,8 @@
 
 Status: specified on 2026-12-20 for the second of the formats of the owner's order of that day (CRAN, editor extensions, Hex); the rule
 leaves of VSX-1 (R-VSX-003, R-VSX-007, R-VSX-009 in part), the readers of VSX-2, the class remote of VSX-3, the gallery of VSX-4,
-Open VSX's read API of VSX-5 and the curation of VSX-7 are built (R-VSX-001, R-VSX-002, R-VSX-006 to R-VSX-016 in part, R-VSX-021 to
-R-VSX-023 in part). Every requirement names the package of [vsx-plan.md](../../projektplan/plans/vsx-plan.md) that builds it (`VSX-<n>`); no
+Open VSX's read API of VSX-5, the curation of VSX-7 and the connection test, the catalogue and the mirror of VSX-8 are built (R-VSX-001,
+R-VSX-002, R-VSX-006 to R-VSX-018 in part, R-VSX-021 to R-VSX-023 in part). Every requirement names the package of [vsx-plan.md](../../projektplan/plans/vsx-plan.md) that builds it (`VSX-<n>`); no
 package changes the platform's contract, and the plan's table says what each shared mechanism already offers. Facts marked [V] were read
 in the code at `37bcc113f` (2026-12-20), those of the local and the virtual class (R-VSX-027 to R-VSX-034) at `ec7ff7d1b` the same day.
 
@@ -582,7 +582,8 @@ integration `signatures` and `vsxremote` (`remote_test.go`)).
   store's check reads it with the key the remote stored for the version, an upstream's key: **Valid**, no trust anchor knowing it
   (Q-VSX-66). The section **Signatures** of the stored `.vsix`'s page shows it as **Origin confirmed by registry**, **Signed**, "signer
   not trusted", with the sentence of its verdict, and the key's ID and fingerprint in the technical details (R-UI-283); a version whose
-  key the remote never stored says that no key of the signer is known (H-4580). The version page's tab **Signatures** shows the same
+  key the remote has not stored says that no key of the signer is known, until the remote stores the key, which has the signature checked
+again (Q-VSX-70). The version page's tab **Signatures** shows the same
   report once the extension has its page (VSX-9). R-SIG-002's row.
 - **What the editors get**: the REST answers carry `signature` and `publicKey` as stored; the gallery's answers list neither (Q-VSX-13),
   so no editor asks the user to install a `.vsix` its own check refuses [V-doc].
@@ -596,8 +597,8 @@ Acceptance criteria:
 ### R-VSX-016 · The upstream preset and the Visual Studio Marketplace
 Priority: **P2** · Covers: PKG-AI-018
 
-Status: **Built in part** (VSX-3: the preset `open-vsx` with its extra host, [presets.go](../../../internal/formats/vsx/presets.go); unit
-`checkPresets`, kit. Not built: the hint of a Marketplace host, VSX-8).
+Status: **Built** (VSX-3: the preset `open-vsx` with its extra host, [presets.go](../../../internal/formats/vsx/presets.go); unit
+`checkPresets`, kit. 2026-12-21, package VSX-8: the hint of a Marketplace host, R-VSX-017).
 
 - **One preset** (R-REPO-062, Q-VSX-8): `open-vsx`, **Open VSX**, `https://open-vsx.org/`, the default, with the extra host
   `openvsx.eclipsecontent.org` that receives no credential [V-live]; no terms mark (Q-VSX-8).
@@ -624,10 +625,14 @@ Acceptance criteria:
 ### R-VSX-017 · The connection test
 Priority: **P2** · Covers: PKG-AI-018
 
-Status: **Not built** (package VSX-8).
+Status: **Built** (2026-12-21, package VSX-8): the hints and the stages, [probe_hint.go](../../../internal/formats/vsx/probe_hint.go)
+(`ProbeHinter`, `ProbeStager`); unit `TestR_VSX_017_…` of [probe_hint_test.go](../../../internal/formats/vsx/probe_hint_test.go), the
+probe of R-REPO-065 in the kit, integration `vsxremote` ([catalogue_test.go](../../../test/integration/vsxremote/catalogue_test.go)).
 
-The stages of R-UI-288, then two of the format: **Registry**, `GET api/version` (a JSON with `version`), and **Extension API**,
-`GET api/redhat/vscode-yaml` with `x-ratelimit-remaining` read (Q-VSX-23). The format's hints:
+The stages of R-UI-288, then two of the format: **Registry**, `GET api/version` (a JSON with `version`, the fact `registryVersion`), and
+**Extension API**, `GET api/redhat/vscode-yaml` (Q-VSX-23): the document read as a remote reads it, the facts `held` and `latest`, and
+`x-ratelimit-limit` and `x-ratelimit-remaining` where the registry sends them. A registry that answers its JSON `404` for the extension
+passes with `held: no` (Q-VSX-67); a `429` fails with the hint below, another answer with `vsx_extension_unreadable`. The format's hints:
 
 | Seen | Hint |
 |---|---|
@@ -638,18 +643,31 @@ The stages of R-UI-288, then two of the format: **Registry**, `GET api/version` 
 
 Acceptance criteria:
 
-- Unit (`vsx`, `hint_test.go`): each hint; kit: the probe; integration `vsxremote`: the test against the stub.
+- Unit (`vsx`, `probe_hint_test.go`): each hint and each stage's verdict; kit: the probe; integration `vsxremote`: the test against the stub.
 
 ### R-VSX-018 · The upstream catalogue and the mirror
 Priority: **P2** · Covers: PKG-AI-018
 
-Status: **Not built** (package VSX-8).
+Status: **Built** (2026-12-21, package VSX-8): [catalogue.go](../../../internal/formats/vsx/catalogue.go) (the search hint `vsxSearch`,
+Q-ARCH-1465) and [mirror.go](../../../internal/formats/vsx/mirror.go); unit `TestR_VSX_018_…` of
+[catalogue_test.go](../../../internal/formats/vsx/catalogue_test.go), kit check 22, integration `vsxremote`
+([catalogue_test.go](../../../test/integration/vsxremote/catalogue_test.go)).
 
-- **The catalogue** (R-CUR-007): `Search` is the upstream's `api/-/search` (its first page of 50 hits, an ID the text names exactly first);
-  `Lookup` and the versions are the extension's documents (R-VSX-012); sizes `perVersion` from `downloadSizes` where the upstream lists them.
-- **The mirror** (R-REPO-052) takes extension IDs and patterns of R-REPO-005 and fetches each extension's newest delivered version of every
-  platform the remote's setting names (default `universal` and the platforms its versions list); a pattern is expanded by the upstream's
-  search, at most 1,000 extensions a pass.
+- **The catalogue** (R-CUR-007): `Search` is the upstream's `api/-/search` (its first page of 50 hits, an ID the text names exactly first,
+  from its document where the page does not name it); `Lookup` and the versions are the extension's documents (R-VSX-012); sizes
+  `perVersion`, the sum of the platforms' `downloadSizes` where the upstream lists them. A registry without `api/-/search` offers no search
+  for the cache period (R-CUR-008).
+- **The mirror** (R-REPO-052) takes extension IDs and patterns of R-REPO-005 and fetches each extension's newest version that the delivery
+  rules, `includePrereleases` and the release age let through, the n newest with `maxVersionsPerPackage` n, with the `.vsix` of every
+  platform the version lists (Q-VSX-68). A pattern with a wildcard is expanded by the upstream's search of its literal prefix, at most
+  1,000 hits a pass (Q-VSX-69).
+
+```mermaid
+flowchart LR
+  I["include: acme.one, acme.tw*"] --> N["names: acme.one, then<br/>api/-/search?query=acme.tw"]
+  N --> P["plan: api/acme/two and its pages"]
+  P --> K["the newest kept version:<br/>its .vsix of every platform"]
+```
 
 Acceptance criteria:
 
@@ -1111,7 +1129,8 @@ of the plan, the scheme `openvsx-ed25519` in R-SIG-001's list (Q-VSX-45), R-REPO
 R-REPO-079's row, R-OPS-049's row, the guide `vsx` of R-CUR-029 (Q-ARCH-1443). Made by VSX-7: R-STOR-071's row without
 `vsx.gallery.unpkg` (Q-VSX-64), the rule set's listing in R-ARCH-008's text (Q-ARCH-1464). Made by VSX-6: R-MAL-016's row, R-SIG-003's
 list and R-SIG-006's row of the scheme, R-VULN-003's list of ecosystems imported and R-VULN-038's list of formats without a runtime. Made
-by the packages that follow (the plan's checklist): R-CUR-023's row (VSX-8); R-AUTH-033's row for `ovsx publish` (VSX-11).
+by VSX-8: R-CUR-023's row, Q-CUR-166's hint `vsxSearch`, R-REPO-065's probe and stage rows, R-REPO-066's count, R-OPS-049's mirror
+cell. Made by the packages that follow (the plan's checklist): R-AUTH-033's row for `ovsx publish` (VSX-11).
 
 ## Deferred
 
@@ -2190,6 +2209,80 @@ needed. **Applied in the spec:** R-VSX-015; [signatures.md](../signatures.md) R-
 [checks.go](../../../internal/signatures/store/checks.go); unit `TestR_SIG_006_OpenVSXSignatureIsCheckedOverTheWholeVsix`, integration
 `signatures` (`upstream_keys_test.go`) and `vsxremote` (`remote_test.go`).
 
+### Q-VSX-67 · The connection test's extension stage passes on the registry's own 404
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-8 — selected from the options below; it stands until
+the owner objects.
+
+Context: the stage **Extension API** asks `api/redhat/vscode-yaml` (Q-VSX-23). A registry of an organization's own extensions, or another
+Quader, answers Open VSX's API and holds no such extension.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A JSON `404` or `410` passes with the fact `held: no`; a `429` fails with the hint; any other answer fails (chosen) | The stage proves the API answers; a private registry passes | The stage reads no version of such a registry |
+| (b) Every answer but a `200` fails | One rule | A working private registry fails its test |
+| (c) Ask the first hit of a search instead | Reads a document of any registry | Two requests, and a registry without a search fails |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-017. Built: `probeDocument` of
+[probe_hint.go](../../../internal/formats/vsx/probe_hint.go); unit `TestR_VSX_017_TheExtensionStageReadsOneDocument`.
+
+### Q-VSX-68 · The mirror stores the newest kept version of each extension, of every platform
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-8 — selected from the options below; it stands until
+the owner objects.
+
+Context: R-VSX-018 names the newest delivered version and "the platforms the remote's setting names"; a remote has no such setting. An
+extension on open-vsx.org may list hundreds of versions, each for up to ten platforms, and `maxVersionsPerPackage` defaults to `0`, all.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The newest version that the delivery rules, `includePrereleases` and the release age let through, the n newest with `maxVersionsPerPackage` n; every platform it lists (chosen) | What the editors install; the release age and the rules spare their requests; no setting to add | `0` means one version here, not all |
+| (b) Every version, as `0` says for other formats | One meaning of `0` | Hundreds of `.vsix` per extension against Open VSX's rate limit |
+| (c) A platform setting of the remote | A team on one platform stores less | A setting a plain user never needs (CLAUDE.md, "simple by default") |
+
+**Choice:** (a). A version without a `timestamp` is left to the fill's own check of the release age (R-VSX-022). **Applied in the spec:**
+R-VSX-018. Built: `MirrorPlan` of [mirror.go](../../../internal/formats/vsx/mirror.go); unit
+`TestR_VSX_018_ThePlanIsTheNewestDeliveredVersionOfEveryPlatform`.
+
+### Q-VSX-69 · A pattern is expanded by the upstream's search of its literal prefix
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-8 — selected from the options below; it stands until
+the owner objects.
+
+Context: Open VSX lists no extension IDs but by its search (`api/-/search`, at most 100 hits a page [V-doc]); a mirror's include may hold
+`redhat.*`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The literal IDs first; then per pattern the search's pages of its literal prefix, at most 1,000 hits a pass, every ID checked with the scope; past the bound the pass ends truncated with a note (chosen) | Patterns work; the bound keeps one pass from reading the whole registry | The search matches words, so a prefix may find IDs the pattern refuses (left out by the scope) |
+| (b) Literal IDs only, as Conan's mirror | No search | `redhat.*` mirrors nothing |
+| (c) No bound | Every match | `*` reads the whole registry each pass |
+
+**Choice:** (a). A registry without the search ends the patterns with a note; the extensions the repository holds are added by the engine
+as for every format. **Applied in the spec:** R-VSX-018. Built: `MirrorNames` of [mirror.go](../../../internal/formats/vsx/mirror.go);
+unit `TestR_VSX_018_TheMirrorNamesLiteralIDsThenThePatternsSearch`.
+
+### Q-VSX-70 · A key the remote stores has its No key signatures checked again
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-8 — selected from the options below; it stands until
+the owner objects.
+
+Context: a `.vsix` stored while its key could not be read reads **No key** in the store (Q-VSX-66); pure Ed25519 keeps no digest for the
+trust step, so only a check with the content decides it again (H-4580).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The fill of a key document whose bytes are new makes that remote's `no_key` signatures of `openvsx-ed25519` whose `.vsix` names the key due, in the fill's transaction, and wakes `signature-verify` (chosen) | Exact: only the signatures that waited for this key; no new job | A key that arrives through another remote does not help this one, as the key is that remote's (Q-VSX-66) |
+| (b) Re-check every `no_key` signature of the scheme on a schedule | Catches anchors too | Reads every such `.vsix` again each time |
+| (c) Keep a digest for a later check | The trust step could decide it | Pure Ed25519 has none (R-SIG-012) |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-015, H-4580. Built: the query `SignatureRecheckVSXKey` of
+[signature_trust.sql](../../../internal/meta/postgres/queries/signature_trust.sql), `RecheckVSXKey` of
+[checks.go](../../../internal/signatures/store/checks.go), `KeyStored` of the port
+([store.go](../../../internal/formatdata/vsx/store.go)) called by `OnFill` of [remote.go](../../../internal/formats/vsx/remote.go); unit
+`TestR_VSX_015_AKeyStoredLaterWakesTheCheckOfItsSignatures`, `TestR_VSX_015_AKeyTheRemoteStoresRequeuesItsSignatures`, integration
+`vsxremote` (`fill_test.go`).
+
 ## What this does not cover
 
 ### H-4430 · VS Code itself is not served
@@ -2370,9 +2463,8 @@ that is taken over, or a registry that writes an old `timestamp` for a new versi
 from `seen_at` only where no `timestamp` is written. A `timestamp` in the future holds the version back until it is past and then the
 setting's days.
 
-### H-4580 · A signature whose key arrives after its check stays No key
+### H-4580 · A signature whose key is added as an anchor later stays No key
 
-Component: the store's check of `openvsx-ed25519` (R-VSX-015, Q-VSX-66). Subject: a `.vsix` a remote stored while its key was
-**Key unavailable**. **Live** for every remote: the job `signature-verify` checks the signature once, with the keys there then, and
-reads **No key**; a key the remote stores with a later fill, or an anchor added later, does not decide it again, since pure Ed25519 keeps
-no digest for the trust step to check against (R-SIG-012).
+Component: the store's check of `openvsx-ed25519` (R-VSX-015, Q-VSX-66, Q-VSX-70). Subject: a `.vsix` whose signature read **No key**.
+**Live** for every remote: a key the remote stores later has the signature checked again (Q-VSX-70), but an Ed25519 anchor added later does
+not decide it again, since pure Ed25519 keeps no digest for the trust step to check against (R-SIG-012).

@@ -8,8 +8,8 @@ A remote repository serves its cache and fetches the rest from its upstream when
 
 **What the upstream deletes stays served** and listed from the cache, so builds that pinned it keep working; what was never cached
 answers `404`. A Debian remote lists it only through a virtual repository over the remote ([who signs, what is
-listed](../formats/apt-packages.md#remote-or-virtual-who-signs-what-is-listed)). Malicious content is stopped by the malware scan, the
-vulnerability block and the delivery rules. An npm remote can turn this off with **Serve removed versions**.
+listed](../formats/apt-packages.md#remote-or-virtual-who-signs-what-is-listed)). The malware scan, the vulnerability block and
+the delivery rules stop malicious content. An npm remote can turn this off with **Serve removed versions**.
 
 ```mermaid
 flowchart TD
@@ -39,9 +39,9 @@ The group **Upstream** of the creation form, and the open section of the setting
 | **Upstream details** | **Further hosts**, each with **Receives the credential**; **Metadata cache period in seconds**, **Negative cache period in seconds** and **Largest file in bytes**; **Start the download when a version is asked for** ([Downloads into a remote's cache](remote-downloads.md#downloads-a-client-only-asked-about)); **Outbound proxy** ([Outbound proxies](outbound-proxies.md)); on the settings page **Offline** |
 | **Offline** | The upstream is not contacted; stored content is served, anything else answers `404 not_cached_offline` |
 
-A pressed registry brings its further hosts (Docker Hub `auth.docker.io`, GitLab `gitlab.com`, both receiving the credential). The
-cache periods start at the format's values. A registry whose provider attaches terms shows a red **!** that names and links them.
-Saving such an address (or one on `repo.anaconda.com`) asks you to confirm them, and the audit log records it. Packagist asks for a
+A pressed registry brings its further hosts (Docker Hub `auth.docker.io`, GitLab `gitlab.com`, both receiving the credential). Cache
+periods start at the format's values. A registry whose provider attaches terms shows a red **!** that names and links them.
+Saving such an address (or one on `repo.anaconda.com`) asks you to confirm them; the audit log records it. Packagist asks for a
 contact: add the custom header `User-Agent` *(example: `acme-build ops@acme.example`)*.
 
 **The password is write-only.** It is sealed when saved and never shown again: leave the field empty to keep it, type one to replace
@@ -88,6 +88,7 @@ The reason names the root the format expects:
 | PyPI | `https://pypi.org/simple/` |
 | RPM | `https://dl.rockylinux.org/pub/rocky/` |
 | RubyGems | `https://rubygems.org/` |
+| VS Code extensions | `https://open-vsx.org/` |
 
 Allow a token service's host only if it is the registry's.
 
@@ -111,7 +112,7 @@ rules and these bounds admit:
 
 A mirror of a well-known registry's address needs a bound: patterns that each start with a literal part (`@types/*`, not `*` or
 `@*/*`), or a storage limit. The server refuses it otherwise; any other upstream saves with a warning. An Owner without
-`repositories:write-config` may pause a mirror or turn it back to pull-through, nothing more.
+`repositories:write-config` may only pause a mirror or turn it back to pull-through.
 
 ### The status of a mirror
 

@@ -62,7 +62,7 @@ What a remote repository can do with its upstream: offer packages it has not sto
 | RPM (YUM/DNF) | Rocky Linux, AlmaLinux, CentOS Stream, Fedora, EPEL, openSUSE | yes | yes | – | yes |
 | RubyGems | rubygems.org | yes | yes | yes | – |
 | Terraform | Terraform Registry, OpenTofu Registry | yes | – | – | yes |
-| VS Code extensions | Open VSX | yes | – | – | – |
+| VS Code extensions | Open VSX | yes | yes | yes | – |
 
 ## Packages and versions
 

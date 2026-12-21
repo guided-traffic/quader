@@ -14,7 +14,9 @@ per target platform (`universal`, `linux-x64`, `darwin-arm64`, …).
 
 | Act | State |
 |---|---|
-| a remote repository of Open VSX; **Test connection** reaches its `api/version` | works |
+| a remote repository of Open VSX; **Test connection** reads its version and one extension | works |
+| the tab **Upstream**: search Open VSX, look an extension up by its ID | works |
+| mirror mode: extension IDs and patterns, the newest version of every platform | works |
 | a version's `.vsix`, `.sha256` and `.sigzip` at Open VSX's file paths, and the registry's public key | works |
 | the editors' gallery: install, a pinned version, updates, search, an extension's details and icon | works; tried with code-server 4.151.0 |
 | Open VSX's documents, queries and search below `api/` (`ovsx get`, Theia, another Quader's remote) | works; tried with ovsx 1.5.0 |
@@ -31,6 +33,31 @@ per target platform (`universal`, `linux-x64`, `darwin-arm64`, …).
 ![New VS Code extensions repository with the class Remote; Local and Virtual are not offered yet](../shots/new-vsx.light.png)
 
 The details hold **Minimum release age** under **Advanced settings** ([below](#minimum-release-age)).
+
+**Test connection** shows the address, DNS, TCP, TLS, HTTP, credential and format stages, then two of its own:
+
+| Stage | Asks | Shows | Fails when |
+|---|---|---|---|
+| **Registry** | `api/version` | the registry's version | the answer names no version |
+| **Extension API** | `api/redhat/vscode-yaml` | whether the registry holds it, its newest version, the request limit and what is left | `429`, or an answer that is no Open VSX document; a registry without the extension passes |
+
+The stage **Format** names a mistyped address: the Visual Studio Marketplace (its terms allow its extensions in Microsoft's products
+only), an editor's gallery address ending in `/vscode/gallery`, or a page that is no Open VSX registry.
+
+## Search and mirror
+
+The tab **Upstream** searches Open VSX's `api/-/search`: a word of an extension's ID, name or description, the exact ID first. A lookup
+by ID lists the versions with their sizes.
+
+In mode **Mirror** a pass fetches, per extension:
+
+| Setting | What the pass does |
+|---|---|
+| **Mirror only these packages** `redhat.vscode-yaml` | that extension |
+| **Mirror only these packages** `redhat.*` | the extensions Open VSX's search finds for `redhat`, at most 1,000 a pass |
+| empty | the extensions the repository holds already |
+| **Versions per package** 0 | the newest version the rules and the release age let through, its `.vsix` of every platform |
+| **Versions per package** n | the n newest such versions |
 
 ## Fetch a file
 
@@ -132,7 +159,7 @@ The first request for a `.vsix` fetches it from Open VSX. Before it is stored:
 | Where Open VSX lists a signature, its `.sigzip` verifies the file by the registry's key | `vsx_upstream_signature_invalid` |
 
 A refused file is not stored and is asked for again on the next request. A file without a listed signature is stored as not signed; one
-whose key Open VSX does not serve, as **Key unavailable**.
+whose key Open VSX does not serve, as **Key unavailable**; its signature is checked again once the remote stores the key.
 
 ## Signature, advisories and malware
 
@@ -146,7 +173,7 @@ whose key Open VSX does not serve, as **Key unavailable**.
 | What | How a remote answers |
 |---|---|
 | A `.vsix`, `.sha256`, `.sigzip`, an extension's README, changelog, license and icon | fetched once, then served from Quader |
-| A search of the extensions view | asked of Open VSX each time, never kept |
+| A search of the extensions view or of the tab **Upstream** | asked of Open VSX each time, never kept |
 | Open VSX drops a version | a fetched `.vsix` stays served |
 | Open VSX cannot be reached | what was fetched before is served |
 

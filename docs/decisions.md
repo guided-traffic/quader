@@ -16378,6 +16378,30 @@ its own for the shown sentence (every switch over the kinds learns it).
 [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-025, Q-REPO-701; [architecture.md](spec/architecture.md) R-ARCH-023,
 Q-ARCH-1475.
 
+### ADR-879 · The contract gains the search hint `vsxSearch`
+
+**Status:** Decided by the development agent on 2026-12-21 (package VSX-8), building
+[Q-ARCH-1465](spec/architecture.md#q-arch-1465--the-contract-gains-the-search-hint-vsxsearch); it stands until the owner objects. An
+addition: `ContractVersion` stays 29.
+
+**Context.** A VS Code extension remote searches the upstream's `api/-/search`, which matches words of an extension's ID, display name
+and description and answers an exact ID first. A catalogue's hint is one of the closed list `discover.SearchHints`, which the screen
+writes in the reader's language.
+
+**Decision.**
+
+- The search hint `vsxSearch` appended to `discover.SearchHints`, before `noSearch`; the API's enum and the screen's words in English and
+  German.
+- `internal/formats/testdata/contract.txt` records the value.
+
+**Consequences.** The search field of a VS Code extension remote names what it finds. A format added later with a search of its own adds
+its code the same way.
+
+**Alternatives considered.** `pubSearch` (its sentence speaks of packages and pub's example). No hint (kit check 22 refuses it).
+
+**Spec:** [architecture.md](spec/architecture.md) Q-ARCH-1465; [remote-curation.md](spec/remote-curation.md) Q-CUR-166, R-CUR-023;
+[formats/vsx.md](spec/formats/vsx.md) R-VSX-018.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -16947,10 +16971,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-403 questions on [spec/architecture.md](spec/architecture.md).
+404 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 403 questions</summary>
+<summary>Q-ARCH: 404 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17355,6 +17379,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1458](spec/architecture.md#q-arch-1458--a-remotes-file-is-held-to-an-announced-md5-and-the-search-hint-cranindex-is-added) | A remote's file is held to an announced MD5, and the search hint `cranIndex` is added | Decided by the development agent on 2026-12-21 in building package CRAN-7 | (a) The engine compares an announced MD5 as every other digest, and it never counts as SHA-256 or stronger for `require`; the hint `cranIndex` appended | [ADR-873](#adr-873--the-engine-compares-an-announced-md5-and-the-contract-gains-crans-search-hint) |
 | [Q-ARCH-1462](spec/architecture.md#q-arch-1462--a-format-adds-stages-of-its-own-to-the-upstream-test-and-a-second-probe-path) | A format adds stages of its own to the upstream test, and a second probe path | Decided by the development agent on 2026-12-21 in building package CRAN-8 | (a) An optional interface `ProbeStager`: named stages after Signature, each handed the answer up to its own bound, the carry of the stage before and a `Fetch` through the test's client; `Facts.ProbeFallbackPath` asked on a 404 or 410 of the probe path | [ADR-876](#adr-876--the-format-contract-gains-the-formats-own-stages-of-the-upstream-test) |
 | [Q-ARCH-1464](spec/architecture.md#q-arch-1464--a-rule-set-lists-the-rules-that-block-a-name-whole) | A rule set lists the rules that block a name whole | Decided by the development agent on 2026-12-21 in building package VSX-7 | (a) A method of the compiled set that lists its `package` blocks and its `section` blocks' patterns | — |
+| [Q-ARCH-1465](spec/architecture.md#q-arch-1465--the-contract-gains-the-search-hint-vsxsearch) | The contract gains the search hint `vsxSearch` | Decided by the development agent on 2026-12-21 in building package VSX-8 | (a) The hint `vsxSearch` appended before `noSearch`: its sentence names a word of the ID, name or description and the exact ID first | [ADR-879](#adr-879--the-contract-gains-the-search-hint-vsxsearch) |
 | [Q-ARCH-1470](spec/architecture.md#q-arch-1470--a-name-servers-question-says-whether-the-remote-is-offline) | A name server's question says whether the remote is offline | Decided by the development agent on 2026-12-21 in building package CRAN-FIX | (a) `NameQuery.Offline`, set by the engine as the remote engine decides offline; the format answers what it knows | [ADR-881](#adr-881--a-name-servers-question-says-whether-the-remote-is-offline) |
 | [Q-ARCH-1475](spec/architecture.md#q-arch-1475--an-internal-error-may-show-a-sentence-its-caller-wrote-for-the-client) | An internal error may show a sentence its caller wrote for the client | Decided by the development agent on 2026-12-21 | (a) An option on the error, `WithShownDetail()`, set by the one caller that wrote the sentence for the client; a Bastion's forward keeps the generic sentence | [ADR-885](#adr-885--a-file-whose-every-stored-copy-is-damaged-says-why-and-a-remote-fetches-it-again) |
 
@@ -18969,7 +18994,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-163](spec/remote-curation.md#q-cur-163--the-background-engine-of-the-role-api-shares-the-caches-of-its-read-only-view) | The background engine of the role api shares the caches of its read-only view | Decided by the development agent on 2026-11-24 | (a) The engine takes the view (`proxy.Options.View`) and reads the state and the negative L1 through the view's two caches | — |
 | [Q-CUR-164](spec/remote-curation.md#q-cur-164--the-catalogue-keeps-a-page-that-found-nothing-only-when-it-asked-the-upstream) | The catalogue keeps a page that found nothing only when it asked the upstream | Decided by the development agent on 2026-11-24 | (a) A page that found nothing is kept only when a request of the call reached the network; the engine sees it in the budget's `Spend`, which the lent upstream calls before every request | — |
 | [Q-CUR-165](spec/remote-curation.md#q-cur-165--a-level-the-upstream-does-not-have-says-so-with-the-formats-naming-rule-and-one-suggestion-built-from-it) | A level the upstream does not have says so, with the format's naming rule and one suggestion built from it | Decided by the development agent on 2026-11-24 | 1 (a), 2 as stated, 3 (a), 4 (a). | [ADR-277](#adr-277--a-remote-repository-can-be-curated-delivery-rules-in-two-modes-an-upstream-catalogue-downloads-ahead-and-their-queue-requests-with-examination) |
-| [Q-CUR-166](spec/remote-curation.md#q-cur-166--the-hint-under-the-upstream-search-is-a-code-the-screen-says-in-its-language) | The hint under the upstream search is a code the screen says in its language | Decided by the development agent on 2026-11-24 | (a) A code: `discover.CatalogueCaps.SearchHint` from a closed list in the leaf (`discover.SearchHints`), one per upstream whose hint differs; `UnavailableError.Hint` for a search the engine turns off; the API's `searchHint` enum replaces `searchNote` and `searchReason`; the screen writes the sentence per code with `$localize` | [ADR-277](#adr-277--a-remote-repository-can-be-curated-delivery-rules-in-two-modes-an-upstream-catalogue-downloads-ahead-and-their-queue-requests-with-examination), [ADR-360](#adr-360--the-upstream-search-of-a-hugging-face-remote-has-a-hint-of-its-own), [ADR-453](#adr-453--the-upstream-search-of-a-helm-remote-has-a-hint-of-its-own), [ADR-475](#adr-475--a-lookup-refuses-a-name-of-no-shape-and-the-catalogue-names-a-guide-and-the-sites-search), [ADR-694](#adr-694--the-upstream-search-of-a-conda-remote-has-a-hint-of-its-own), [ADR-697](#adr-697--the-upstream-search-of-an-apk-remote-has-a-hint-of-its-own), [ADR-701](#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint), [ADR-756](#adr-756--nugets-catalogue-reads-a-lookups-copied-text-and-a-v2-upstreams-feed-and-search), [ADR-761](#adr-761--the-format-contract-gains-the-facts-of-a-probes-answer-and-composers-search-hint), [ADR-811](#adr-811--the-format-contract-gains-the-repositorys-host-rule-in-a-probes-answer-and-pubs-search-hint), [ADR-820](#adr-820--the-format-contract-gains-the-header-of-a-probes-answer-and-conans-search-hint), [ADR-873](#adr-873--the-engine-compares-an-announced-md5-and-the-contract-gains-crans-search-hint) |
+| [Q-CUR-166](spec/remote-curation.md#q-cur-166--the-hint-under-the-upstream-search-is-a-code-the-screen-says-in-its-language) | The hint under the upstream search is a code the screen says in its language | Decided by the development agent on 2026-11-24 | (a) A code: `discover.CatalogueCaps.SearchHint` from a closed list in the leaf (`discover.SearchHints`), one per upstream whose hint differs; `UnavailableError.Hint` for a search the engine turns off; the API's `searchHint` enum replaces `searchNote` and `searchReason`; the screen writes the sentence per code with `$localize` | [ADR-277](#adr-277--a-remote-repository-can-be-curated-delivery-rules-in-two-modes-an-upstream-catalogue-downloads-ahead-and-their-queue-requests-with-examination), [ADR-360](#adr-360--the-upstream-search-of-a-hugging-face-remote-has-a-hint-of-its-own), [ADR-453](#adr-453--the-upstream-search-of-a-helm-remote-has-a-hint-of-its-own), [ADR-475](#adr-475--a-lookup-refuses-a-name-of-no-shape-and-the-catalogue-names-a-guide-and-the-sites-search), [ADR-694](#adr-694--the-upstream-search-of-a-conda-remote-has-a-hint-of-its-own), [ADR-697](#adr-697--the-upstream-search-of-an-apk-remote-has-a-hint-of-its-own), [ADR-701](#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint), [ADR-756](#adr-756--nugets-catalogue-reads-a-lookups-copied-text-and-a-v2-upstreams-feed-and-search), [ADR-761](#adr-761--the-format-contract-gains-the-facts-of-a-probes-answer-and-composers-search-hint), [ADR-811](#adr-811--the-format-contract-gains-the-repositorys-host-rule-in-a-probes-answer-and-pubs-search-hint), [ADR-820](#adr-820--the-format-contract-gains-the-header-of-a-probes-answer-and-conans-search-hint), [ADR-873](#adr-873--the-engine-compares-an-announced-md5-and-the-contract-gains-crans-search-hint), [ADR-879](#adr-879--the-contract-gains-the-search-hint-vsxsearch) |
 | [Q-CUR-167](spec/remote-curation.md#q-cur-167--a-bulks-expansion-reaches-the-hosts-the-catalogue-reaches-a-rows-fetch-reaches-no-more) | A bulk's expansion reaches the hosts the catalogue reaches; a row's fetch reaches no more | Decided by the development agent on 2026-11-24 | (a) The expansion's upstream reaches the hosts of `catalogueHosts` (the mirror's hosts and the preset's catalogue hosts), as hosts without a credential; a row's run keeps the mirror's hosts | — |
 | [Q-CUR-168](spec/remote-curation.md#q-cur-168--the-tab-downloads-lists-the-repositorys-bulks-over-its-rows-a-failed-one-says-what-failed-and-starts-again) | The tab Downloads lists the repository's bulks over its rows; a failed one says what failed and starts again | Decided by the development agent on 2026-11-24 | (a) `GET download-bulks` lists a repository's bulks newest first; the tab shows them in a table over its rows (five and **Load more**), with the state, the counters, the failure in words and one action; the notice of a start says that the bulk reads the versions first and leads to the bulk | — |
 | [Q-CUR-169](spec/remote-curation.md#q-cur-169--a-download-failure-is-said-in-the-screens-language-from-its-code-the-servers-english-sentence-folds-under-it) | A download failure is said in the screen's language from its code; the server's English sentence folds under it | Decided by the development agent on 2026-11-24 | (a) The screen writes the sentence from `code` and the members with `$localize`; a code it does not know reads as its class's sentence; the failure gains `target` (the address the upstream named and Quader refused, without its query); a bulk's bounds get a code each and a bulk without a planner `catalogue_unavailable`; `detail` stays the API's English sentence and folds under **Technical details** | — |
@@ -23789,10 +23814,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VSX
 
-65 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
+69 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
 
 <details>
-<summary>Q-VSX: 65 questions</summary>
+<summary>Q-VSX: 69 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23861,6 +23886,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VSX-64](spec/formats/vsx.md#q-vsx-64--the-vsix-is-the-gallerys-one-download-its-documents-and-members-are-metadata) | The `.vsix` is the gallery's one download; its documents and members are metadata | Decided by the development agent on 2026-12-21 in building package VSX-7 | (a) `vsx.gallery.asset` (Download) for `Microsoft.VisualStudio.Services.VSIXPackage` alone; `vsx.gallery.asset.document` and `vsx.gallery.unpkg` (Metadata) for the rest | — |
 | [Q-VSX-65](spec/formats/vsx.md#q-vsx-65--every-repository-matches-osvs-records-in-both-spellings) | Every repository matches OSV's records in both spellings | Decided by the development agent on 2026-12-21 in building package VSX-6 | (a) Both spellings for every repository, the name folded | — |
 | [Q-VSX-66](spec/formats/vsx.md#q-vsx-66--the-store-checks-the-signature-with-the-key-the-remote-stored-as-an-upstreams-key) | The store checks the signature with the key the remote stored, as an upstream's key | Decided by the development agent on 2026-12-21 in building package VSX-6 | (a) The key the remote stored for the version is an upstream's key: **Valid**, untrusted; the anchors' Ed25519 keys are tried too; no key that verifies is **No key** | — |
+| [Q-VSX-67](spec/formats/vsx.md#q-vsx-67--the-connection-tests-extension-stage-passes-on-the-registrys-own-404) | The connection test's extension stage passes on the registry's own 404 | Decided by the development agent on 2026-12-21 in building package VSX-8 | (a) A JSON `404` or `410` passes with the fact `held: no`; a `429` fails with the hint; any other answer fails | — |
+| [Q-VSX-68](spec/formats/vsx.md#q-vsx-68--the-mirror-stores-the-newest-kept-version-of-each-extension-of-every-platform) | The mirror stores the newest kept version of each extension, of every platform | Decided by the development agent on 2026-12-21 in building package VSX-8 | (a) The newest version that the delivery rules, `includePrereleases` and the release age let through, the n newest with `maxVersionsPerPackage` n; every platform it lists | — |
+| [Q-VSX-69](spec/formats/vsx.md#q-vsx-69--a-pattern-is-expanded-by-the-upstreams-search-of-its-literal-prefix) | A pattern is expanded by the upstream's search of its literal prefix | Decided by the development agent on 2026-12-21 in building package VSX-8 | (a) The literal IDs first; then per pattern the search's pages of its literal prefix, at most 1,000 hits a pass, every ID checked with the scope; past the bound the pass ends truncated with a note | — |
+| [Q-VSX-70](spec/formats/vsx.md#q-vsx-70--a-key-the-remote-stores-has-its-no-key-signatures-checked-again) | A key the remote stores has its No key signatures checked again | Decided by the development agent on 2026-12-21 in building package VSX-8 | (a) The fill of a key document whose bytes are new makes that remote's `no_key` signatures of `openvsx-ed25519` whose `.vsix` names the key due, in the fill's transaction, and wakes `signature-verify` | — |
 
 </details>
 

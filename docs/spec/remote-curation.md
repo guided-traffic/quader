@@ -2072,7 +2072,8 @@ Priority: **P1** · Covers: quader-only
 A format that brings a remote class declares its catalogue (R-CUR-007) and its version canon (R-CUR-006) in the same change; nothing else
 of this page changes for it. The protocol research of 2026-11-23 forecast four formats; each is built, and its row is what its
 `CatalogueCaps` declares (`catalogue.go` of [pypi](../../internal/formats/pypi/catalogue.go), [maven](../../internal/formats/maven/catalogue.go),
-[helm](../../internal/formats/helm/catalogue.go) and [rubygems](../../internal/formats/rubygems/catalogue.go)):
+[helm](../../internal/formats/helm/catalogue.go) and [rubygems](../../internal/formats/rubygems/catalogue.go)); VS Code extensions' row is
+[vsx](../../internal/formats/vsx/catalogue.go)'s:
 
 | Format | Search | Levels | Lookup and versions | Sizes | What a person sees |
 |---|---|---|---|---|---|
@@ -2080,6 +2081,7 @@ of this page changes for it. The protocol research of 2026-11-23 forecast four f
 | Maven | `none`: the Maven 2 layout offers no search | none: the layout lists no folders | `<group>/<artifact>/maven-metadata.xml`, newest first | `unknown` | an artifact found by its `groupId:artifactId`, with its versions |
 | Helm (classic) | `index`: the names, descriptions and keywords of the remote's stored index, or of the upstream's index kept parsed ([Q-CUR-296](#q-cur-296--a-helm-remote-that-stores-no-index-reads-the-upstreams-index-once-and-keeps-it-parsed)) | none | the index's entries | `unknown` | search over chart names, descriptions and keywords |
 | RubyGems | `upstream`: `api/v1/search.json`, its first page of 30 hits, a gem the text names exactly first ([Q-GEMS-50](formats/rubygems.md#q-gems-50--the-search-is-the-sources-search-api-a-gems-name-first)) | none: a gem's name has no levels | `info/<gem>`, newest first, each version with its platforms | `unknown` | search within the first 30 hits; a gem's versions and platforms |
+| VS Code extensions | `upstream`: `api/-/search`, its first page of 50 hits, an extension the text names exactly first ([formats/vsx.md](formats/vsx.md) R-VSX-018) | none: an extension ID has no levels | `api/<ns>/<ext>` and its pages of versions, newest first by SemVer's precedence | `perVersion`: the sum of the platforms' `downloadSizes` | an extension found by a word of its ID, name or description, with its versions |
 
 ### R-CUR-024 · A package's and a version's switch
 Priority: **P1** · Covers: SEC-007
@@ -4225,6 +4227,7 @@ word in the name, its Provides or its short description; a suite whose indexes a
 | `pubSearch` | pub, an upstream's `api/search` ([formats/pub.md](formats/pub.md) Q-PUB-23, [Q-ARCH-1384](architecture.md#q-arch-1384--the-contract-gains-the-repositorys-host-rule-in-a-probes-answer-and-the-search-hint-pubsearch-as-additions)) | Search for a package's name or a word of its description, for example http; a package's exact name is found first. | Suchen Sie nach dem Namen eines Pakets oder einem Wort aus seiner Beschreibung, z. B. http; der genaue Name eines Pakets wird zuerst gefunden. |
 | `conanSearch` | Conan, a remote's recipe search ([formats/conan.md](formats/conan.md) Q-CONAN-59, [Q-ARCH-1406](architecture.md#q-arch-1406--the-contract-gains-the-header-of-a-probes-answer-and-the-search-hint-conansearch-as-additions)) | Search for a part of a package's name, for example zlib; a package's exact name is found first. | Suchen Sie nach einem Teil des Namens eines Pakets, z. B. zlib; der genaue Name eines Pakets wird zuerst gefunden. |
 | `cranIndex` | CRAN, a remote's source index ([formats/cran.md](formats/cran.md) Q-CRAN-67, [Q-ARCH-1458](architecture.md#q-arch-1458--a-remotes-file-is-held-to-an-announced-md5-and-the-search-hint-cranindex-is-added)) | Search for a part of a package's name, for example ggplot; a package's exact name is found first. | Suchen Sie nach einem Teil des Namens eines Pakets, z. B. ggplot; der genaue Name eines Pakets wird zuerst gefunden. |
+| `vsxSearch` | VS Code extensions, an Open VSX registry's `api/-/search` ([formats/vsx.md](formats/vsx.md) R-VSX-018, [Q-ARCH-1465](architecture.md#q-arch-1465--the-contract-gains-the-search-hint-vsxsearch)) | Search for a word of an extension's ID, name or description, for example yaml; an extension's exact ID, such as redhat.vscode-yaml, is found first. | Suchen Sie nach einem Wort aus der ID, dem Namen oder der Beschreibung einer Erweiterung, z. B. yaml; die genaue ID einer Erweiterung, etwa redhat.vscode-yaml, wird zuerst gefunden. |
 | `noSearch` | an upstream without a search and without a hint of its own (the engine's fallback for a search turned off without one) | This upstream offers no search; enter a package's exact name, or paste its install command or the address of its page. | Dieser Upstream bietet keine Suche; geben Sie den genauen Namen eines Pakets ein oder fügen Sie seinen Installationsbefehl oder die Adresse seiner Seite ein. |
 
 The upstream's own name (Docker Hub, ghcr.io, GitLab) is not translated. `searchHint` is null where a format names none or one the API

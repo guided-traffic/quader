@@ -18426,6 +18426,25 @@ client. A file whose every stored copy is damaged is Quader's fault, `500`, and 
 **Choice:** (a). A Bastion's forward reads the generic sentence and marks it neutral: the sentence is about the installation that
 answered, not about the one the client asked. **Applied in the spec:** R-ARCH-023.
 
+### Q-ARCH-1465 · The contract gains the search hint `vsxSearch`
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-8 — selected from the options below; it stands until
+the owner objects. Built: `SearchHintVSXSearch` of [catalogue.go](../../internal/mirror/discover/catalogue.go), the regenerated
+[contract.txt](../../internal/formats/testdata/contract.txt)
+([ADR-879](../decisions.md#adr-879--the-contract-gains-the-search-hint-vsxsearch)); kit `TestR_VSX_001_Conformance` (check 22).
+
+Context: a VS Code extension remote searches the upstream's `api/-/search` ([formats/vsx.md](formats/vsx.md) R-VSX-018), which matches
+words of an extension's ID, display name and description, and answers an exact ID first. A catalogue's hint is one of the closed list
+`discover.SearchHints` (kit check 22), which the screen writes in the reader's language (Q-CUR-166).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The hint `vsxSearch` appended before `noSearch`: its sentence names a word of the ID, name or description and the exact ID first (chosen) | The sentence says what the search finds; one code per search of its own, as `pubSearch` and `conanSearch` | One more code in the closed list and the API's enum |
+| (b) `pubSearch`, whose sentence names a package's name or description | No new code | It speaks of packages and of pub's example, not of an extension's ID |
+| (c) No hint | No code | Kit check 22 refuses a search without a hint of the list |
+
+**Choice:** (a). **Applied in the spec:** [remote-curation.md](remote-curation.md) Q-CUR-166's table, R-CUR-023.
+
 ## What this does not cover
 
 ### H-1 · Format code runs in-process without isolation

@@ -395,8 +395,8 @@ The integrity check runs in the worker with libraries in process (R-SIG-014), on
   scheme the read computes the digest the signature commits to (for OpenPGP the hash of the content and the packet's trailer, for npm the
   hash of the message, for `apk-rsa` the hash of the control member) and stores it in `signed_digest`; an anchor added later checks the signature against it without reading the
   content again. A `no_key` signature becomes `valid` or `invalid` by the trust job (R-SIG-012). `openvsx-ed25519` keeps none: pure
-  Ed25519 hashes the whole `.vsix` with the key, so its `no_key` stays until the signature is checked again ([formats/vsx.md](formats/vsx.md)
-  H-4580).
+  Ed25519 hashes the whole `.vsix` with the key, so its `no_key` stays until the signature is checked again, which a key the remote
+  stores later starts ([formats/vsx.md](formats/vsx.md) Q-VSX-70, H-4580).
 - **Closed reasons:** `digest_mismatch`, `subject_mismatch` (a payload, a target descriptor or an attestation's subject names other
   content), `signature_mismatch`, `chain_broken`, `log_entry_invalid`, `timestamp_invalid`, `attribute_missing`, `weak_algorithm`,
   `scheme_unknown`, `version_unsupported`, `limits_exceeded`, `subject_missing`, `content_unreadable`, `publisher_mismatch` (the

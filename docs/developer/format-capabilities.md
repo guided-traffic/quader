@@ -62,7 +62,7 @@ Settings: `SettingsSchema`, the member of the repository document named after th
 | `rpm` | Rocky Linux, AlmaLinux, CentOS Stream, Fedora, EPEL, openSUSE | `repodata/repomd.xml` | – | yes | yes | – | yes | yes | root | – |
 | `rubygems` | rubygems.org | `versions` | – | yes | – | – | yes | yes | – | – |
 | `terraform` | Terraform Registry, OpenTofu Registry | `.well-known/terraform.json` | – | – | – | – | yes | – | – | – |
-| `vsx` | Open VSX | `api/version` | – | – | – | – | yes | – | – | – |
+| `vsx` | Open VSX | `api/version` | – | yes | – | registry, extension | yes | yes | – | – |
 
 Probe: what the connection test asks below the upstream's address; a dash asks the address itself, and a preset may name another. Hint: `formats.ProbeHinter` reads the answer. Stage Signature: `formats.ProbeVerifier` judges it. Own stages: `formats.ProbeStager`'s stages after it.
 
@@ -76,7 +76,6 @@ Probe: what the connection test asks below the upstream's address; a dash asks t
 | `ollama` | registry.ollama.ai and Hugging Face's Ollama view answer no search; enter a model's name, such as library/llama3.2 |
 | `pypi` | pypi.org offers no search API; its XML-RPC search is disabled |
 | `terraform` | The registry protocols have no search; enter an address, such as registry.terraform.io/hashicorp/null. |
-| `vsx` | the search through Open VSX's api/-/search comes with the catalogue of package VSX-8 (formats/vsx.md R-VSX-018) |
 
 </details>
 
@@ -107,7 +106,7 @@ Probe: what the connection test asks below the upstream's address; a dash asks t
 | `rpm` | – | – | – | yes | – | by policy | – |
 | `rubygems` | yes | yes | – | – | – | always verified | read before it is stored; streams to the first client |
 | `terraform` | – | yes | yes | yes | yes | always verified | read before it is stored; held back until then |
-| `vsx` | – | yes | – | – | – | always verified | read before it is stored; streams to the first client |
+| `vsx` | yes | yes | – | – | – | always verified | read before it is stored; streams to the first client |
 
 Names for a mirror: `discover.Lister`; which of the methods feed, listing and names an upstream has is decided per upstream ([mirror.md](mirror.md)). Versions: `formats.VersionLister` (removed upstream). Renewed: `formats.ViewRefresher`. Pass-through: `cache.storeArtifacts: false`. A large staged fill: `formats.StagedFillInspector`.
 

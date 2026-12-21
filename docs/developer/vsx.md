@@ -1,10 +1,11 @@
 # The VS Code extension format
 
 Status: the rule leaves (package VSX-1 of [vsx-plan.md](../projektplan/plans/vsx-plan.md)), the readers of a `.vsix` and its signature
-(VSX-2), the format with the class remote (VSX-3), the gallery (VSX-4), Open VSX's read API (VSX-5), the signatures and advisories (VSX-6)
-and the curation (VSX-7) are built: every route declared, a remote's documents, pages of versions and fills with their checks, the query,
+(VSX-2), the format with the class remote (VSX-3), the gallery (VSX-4), Open VSX's read API (VSX-5), the signatures and advisories (VSX-6),
+the curation (VSX-7) and the connection test, the catalogue and the mirror (VSX-8) are built: every route declared, a remote's documents, pages of versions and fills with their checks, the query,
 `latest`, `item`, the assets and `unpkg`, the extension's documents, the REST queries and search, a version's files, the store's check of
-Open VSX's signature, OSV's `VSCode` records, the malware gate's answers, the minimum release age and the control manifest. The screens and
+Open VSX's signature, OSV's `VSCode` records, the malware gate's answers, the minimum release age, the control manifest, the connection
+test's stages, the upstream search and the mirror. The screens and
 the setup (VSX-9) and the classes local and virtual (VSX-11, VSX-12) come later. The requirements are in [spec/formats/vsx.md](../spec/formats/vsx.md).
 
 Three facts to have in your head first:
@@ -75,7 +76,9 @@ flowchart LR
 | [fill.go](../../internal/formats/vsx/fill.go) | `prepareVSIX` (the version listed, its `.sha256` as the digest the engine holds the bytes to, the `.sigzip` and the key stored first); `InspectFill`: `vsix.Read` and `Against`, then `checkSignature` over the spool (Q-VSX-43); `Inspect` of a stored `.vsix` |
 | [hooks.go](../../internal/formats/vsx/hooks.go) | `OnCommit`: the version's row per platform with the file and its signature's result (R-VSX-013) |
 | [signatures.go](../../internal/formats/vsx/signatures.go) | The declaration (`openvsx-ed25519`, role `registry`, `Attests` every `.vsix`), `Detect` of the `.sigzip` beside its `.vsix`, `AttestationSubjects` (Q-VSX-45) |
-| [catalogue.go](../../internal/formats/vsx/catalogue.go) | The lookup by exact ID over the pages, the guide `vsx` (Q-ARCH-1443); no search before VSX-8 |
+| [catalogue.go](../../internal/formats/vsx/catalogue.go) | `Search` through the upstream's `api/-/search` (first page of 50, an exact ID pinned first, hint `vsxSearch`, Q-ARCH-1465); the lookup by exact ID over the pages with each version's summed `downloadSizes`; the guide `vsx` (Q-ARCH-1443) |
+| [mirror.go](../../internal/formats/vsx/mirror.go) | `discover.Lister`: `MirrorNames` (the literal IDs, then each wildcard pattern's literal prefix through `api/-/search`, at most 1,000 hits a pass, Q-VSX-69); `MirrorPlan` (the newest kept version of every platform, Q-VSX-68) |
+| [probe_hint.go](../../internal/formats/vsx/probe_hint.go) | The connection test: `ProbeHint` (Marketplace host, gallery address, no registry, `429`) and the own stages `registry` and `extension` (`ProbeStager`, Q-VSX-67) |
 | [errors.go](../../internal/formats/vsx/errors.go) | `WriteError`: `{"error", "code"}` as Open VSX's `ResultJson`; the challenge; the refusals of a fill (Q-VSX-44) |
 | [filter.go](../../internal/formats/vsx/filter.go) | `versionFilter`: the release age every listed version passes beside `DocumentView` (the delivery rules and the endpoint's exposure) |
 | [releaseage.go](../../internal/formats/vsx/releaseage.go) | `releaseAge` of the remote's setting; `heldBack` at a clock, from the upstream's `timestamp`, else the row's `seen_at` (Q-VSX-61); `objectHeldBack` before a fill of a `.vsix` or a version's document |
@@ -112,12 +115,13 @@ flowchart LR
   k["remote_cache_entries<br/>api/-/public-key/&lt;id&gt;"] --> v
   a["anchors' Ed25519 keys"] --> v
   v --> r["valid untrusted · no_key"]
+  k2["fill of a new key: OnFill → KeyStored"] --> rq["RecheckVSXKey: that remote's no_key<br/>of the key due, wake signature-verify"] --> v
 ```
 
 | File | Responsibility |
 |---|---|
 | [scheme/openvsx/openvsx.go](../../internal/signatures/scheme/openvsx/openvsx.go) | `Check`: the `.sigzip` read with `sigzip.Read`, one `sigzip.Verifier` per known Ed25519 key, the `.vsix` streamed once; `valid` with the key's SHA-256 and Open VSX's ID, else `no_key`; no `signed_digest` (Q-VSX-66) |
-| [store/checks.go](../../internal/signatures/store/checks.go), [signature_trust.sql](../../internal/meta/postgres/queries/signature_trust.sql) | `UpstreamKeys`: a vsx remote's key is the stored document at `api/-/public-key/<id>` of the `.vsix`'s `vsx_files.key_id`, read by `vsxKey`; only for the signatures that remote attaches |
+| [store/checks.go](../../internal/signatures/store/checks.go), [signature_trust.sql](../../internal/meta/postgres/queries/signature_trust.sql) | `UpstreamKeys`: a vsx remote's key is the stored document at `api/-/public-key/<id>` of the `.vsix`'s `vsx_files.key_id`, read by `vsxKey`; only for the signatures that remote attaches. `RecheckVSXKey` (`SignatureRecheckVSXKey`): a key the remote stores later makes that remote's `no_key` signatures of the key due (Q-VSX-70), called through the data port's `KeyStored`, wired in `recordedPorts` of [wire_formats.go](../../internal/app/wire_formats.go) |
 | [sigzip/sigzip.go](../../internal/formats/vsx/sigzip/sigzip.go) | `KeyOf`: an anchor's parsed Ed25519 key as a `Key` the `Verifier` takes |
 | [vulnerability.go](../../internal/formats/vsx/vulnerability.go) | The adapter of OSV's `VSCode`: the plain ecosystem and `VSCode:https://open-vsx.org`, the ID folded by `names.ParseID`, versions by SemVer's precedence (R-VSX-019, Q-VSX-65) |
 
@@ -200,5 +204,7 @@ taken whole (Q-VSX-36). Each refusal's detail names the bound or the member.
 | Unit | `TestR_VSX_019_*` in `internal/formats/vsx` ([vulnerability_test.go](../../internal/formats/vsx/vulnerability_test.go)): both spellings, the fold, a record's versions and every version; `TestR_SIG_006_OpenVSXSignatureIsCheckedOverTheWholeVsix` in `internal/signatures/scheme/openvsx` | four records of OSV's `VSCode` in [testdata/osv](../../internal/formats/vsx/testdata/osv), 0.8 to 2.2 KB; `vsxtest` keys |
 | Integration | `test/integration/vsxremote` (`advisory_test.go`, `malware_test.go`, `remote_test.go`): a version a seeded record names refused before the upstream is asked, at the file and the gallery's asset; malware in one deflated member refused at the file, the asset and a web resource once scanned; a fill's signature read valid by the stored key | `test/osvstub`'s names, two rows each; the fake `clamd` with the malware scanner in process; one `.vsix` of about a kilobyte |
 | Integration | `test/integration/signatures` (`upstream_keys_test.go`): a remote's stored key checks its own `.vsix` and no other remote's | two `.vsix` of under a kilobyte |
+| Unit | `TestR_VSX_017_*` ([probe_hint_test.go](../../internal/formats/vsx/probe_hint_test.go)): each hint, each stage's verdict, the document's bound; `TestR_VSX_018_*` ([catalogue_test.go](../../internal/formats/vsx/catalogue_test.go)): the search's pinning, the sizes, the mirror's names and plan; `TestR_VSX_015_AKeyTheRemoteStoresRequeuesItsSignatures`; `TestR_VSX_015_AKeyStoredLaterWakesTheCheckOfItsSignatures` in `internal/signatures/store` | a fake upstream, answers of a few hundred bytes |
+| Integration | `test/integration/vsxremote` (`catalogue_test.go`, `fill_test.go`): the connection test's stages against the stub, a search and a lookup through the management API, a mirror pass of two extensions; a `no_key` signature checked again once the key is stored | six versions of a few hundred bytes |
 
 The format has no e2e leg yet (R-VSX-026, VSX-10).
