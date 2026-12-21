@@ -9,8 +9,8 @@
     - text: Local Holds content that is deployed to Quader.
     - radio "Remote Caches content from an upstream registry." [checked]
     - text: Remote Caches content from an upstream registry.
-    - radio "Virtual Presents several repositories under one address. The format VS Code extensions does not implement the class Virtual." [disabled]
-    - text: Virtual Presents several repositories under one address. The format VS Code extensions does not implement the class Virtual.
+    - radio "Virtual Presents several repositories under one address."
+    - text: Virtual Presents several repositories under one address.
   - text: Key
   - textbox "Key": vsx-remote
   - paragraph: Part of the repository's address. It cannot be changed later.
