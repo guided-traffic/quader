@@ -3396,7 +3396,7 @@ the development machine (`darwin/arm64`, beside other sessions' runs) [V] unless
 
 No e2e leg is added. With 25 formats the cost stays the format's own: every case is in the format's package, area or screen.
 
-## 89. What the leaves of R's rules add (CRAN-1, 2026-12-21)
+## 92. What the leaves of R's rules add (CRAN-1, 2026-12-21)
 
 R's DCF and R's names, versions and dependencies, held to R 4.6.2's answers (formats/cran.md R-CRAN-003 to R-CRAN-005). Measured on the
 development machine (`darwin/arm64`, at a load average of about 25 from other sessions) [V] unless marked [I].
@@ -3409,7 +3409,7 @@ development machine (`darwin/arm64`, at a load average of about 25 from other se
 No R runs in a test: `testdata/make.R` wrote each table once in the pinned image. No integration case, no e2e leg and no render. With 25
 formats the cost stays CRAN's own.
 
-## 92. What the reader of an R package file adds (CRAN-3, 2026-12-21)
+## 93. What the reader of an R package file adds (CRAN-3, 2026-12-21)
 
 A source, Windows, macOS and R 4.6 package file read in a stream with its sums held (formats/cran.md R-CRAN-004). Measured on the
 development machine (`darwin/arm64`, at a load average of about 35 from other sessions) [V] unless marked [I].
@@ -3421,7 +3421,7 @@ development machine (`darwin/arm64`, at a load average of about 35 from other se
 No R runs in a test: `testdata/make.sh` built the files once in the pinned image. No integration case, no e2e leg and no render. With 25
 formats the cost stays CRAN's own.
 
-## 90. What the linear readers of a long field add (DEB-QUAD, 2026-12-21)
+## 94. What the linear readers of a long field add (DEB-QUAD, 2026-12-21)
 
 Three readers appended each line or string to the value and copied it once per line: Debian's control reader, its long description and
 the Conan recipe's strings side by side. Each bound case below runs in milliseconds at the linear form and for seconds at the quadratic
@@ -3436,7 +3436,7 @@ from other sessions) [V] unless marked [I].
 The benchmarks behind the numbers ran once and are not kept as tests. No integration case, no e2e leg. With 25 formats the cost stays the
 same: the cases are in the readers' own packages.
 
-## 91. What the Conan format's e2e leg adds (CONAN-11, 2026-12-21)
+## 95. What the Conan format's e2e leg adds (CONAN-11, 2026-12-21)
 
 The format's leg with one client image (Conan 2.35.0 in the PyPI set's Python image), the Conan test upstream in the cluster and the
 nightly's `format-conan` (formats/conan.md R-CONAN-023, R-CONAN-024, R-CONAN-030; Q-CONAN-75). Measured on the development machine (the
