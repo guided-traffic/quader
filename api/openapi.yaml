@@ -31126,8 +31126,15 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "502":
           description: |
-            The upstream could not be read (`upstream_error`, `catalogue_answer_too_large`, …; `504` for `upstream_timeout`): the problem
-            carries the extension `failure` (R-CUR-036).
+            The upstream could not be read (`upstream_error`, `catalogue_answer_too_large`, …): the problem carries the extension `failure`
+            (R-CUR-036).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/RemoteDownloadPreviewProblem"
+        "504":
+          description: |
+            The upstream did not answer in time (`upstream_timeout`): the problem carries the extension `failure` (R-CUR-036, Q-CUR-334).
           content:
             application/problem+json:
               schema:

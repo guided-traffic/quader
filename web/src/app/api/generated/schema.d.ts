@@ -56021,8 +56021,8 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             /**
-             * @description The upstream could not be read (`upstream_error`, `catalogue_answer_too_large`, …; `504` for `upstream_timeout`): the problem
-             *     carries the extension `failure` (R-CUR-036).
+             * @description The upstream could not be read (`upstream_error`, `catalogue_answer_too_large`, …): the problem carries the extension `failure`
+             *     (R-CUR-036).
              */
             502: {
                 headers: {
@@ -56033,6 +56033,15 @@ export interface operations {
                 };
             };
             503: components["responses"]["Unavailable"];
+            /** @description The upstream did not answer in time (`upstream_timeout`): the problem carries the extension `failure` (R-CUR-036, Q-CUR-334). */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["RemoteDownloadPreviewProblem"];
+                };
+            };
         };
     };
     listRemoteDownloads: {

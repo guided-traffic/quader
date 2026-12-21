@@ -323,6 +323,26 @@ func TestR_CUR_036_APreviewThatCouldNotReadTheVersionsSaysWhy(t *testing.T) {
 		})
 	}
 
+	// A timeout answers 504 with the failure, and the document declares that answer as it declares the 502 (Q-CUR-334).
+	t.Run("R-CUR-036 a timeout is a 504 the document declares", func(t *testing.T) {
+		acc, err := edge.Begin(ctx, rowRights{manage: true}, authz.Subject{Name: "mia"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		late := errs.E(errs.UpstreamTimeout, errs.CodeUpstreamTimeout, "The upstream did not answer in time.")
+		if ee, ok := errs.As(s.previewFailure(ctx, acc, target, late)); !ok || ee.Status() != 504 || ee.Extensions["failure"] == nil {
+			t.Fatalf("the timeout's problem %v", ee)
+		}
+		op := specDocument(t).Paths.Find("/api/v1/projects/{projectKey}/repositories/{repoKey}/downloads/preview").Post
+		for _, code := range []int{502, 504} {
+			r := op.Responses.Status(code)
+			if r == nil || r.Value.Content.Get("application/problem+json") == nil ||
+				r.Value.Content.Get("application/problem+json").Schema.Ref != "#/components/schemas/RemoteDownloadPreviewProblem" {
+				t.Errorf("previewRemoteDownload declares no %d with the failure", code)
+			}
+		}
+	})
+
 	t.Run("R-CUR-036 a refusal that is not the upstream's has no failure", func(t *testing.T) {
 		acc, err := edge.Begin(ctx, rowRights{manage: true}, authz.Subject{Name: "mia"})
 		if err != nil {
