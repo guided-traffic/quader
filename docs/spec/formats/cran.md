@@ -2,7 +2,8 @@
 
 Status: specified on 2026-12-20 by the owner's order of that day ("CRAN, Editor-Erweiterungen und Hex so einplanen"), to be built after
 Conan and after the open security gaps of the following week. Built: the leaves of R's DCF, names, versions and dependencies (CRAN-1, in
-part R-CRAN-003 to R-CRAN-005) and of R's serialization (CRAN-2, in part R-CRAN-005, R-CRAN-009 and R-CRAN-018); nothing a client reaches yet. Every requirement names the package of
+part R-CRAN-003 to R-CRAN-005), of R's serialization (CRAN-2, in part R-CRAN-005, R-CRAN-009 and R-CRAN-018) and the reader of a package
+file (CRAN-3, R-CRAN-004); nothing a client reaches yet. Every requirement names the package of
 [cran-plan.md](../../projektplan/plans/cran-plan.md) that builds it (`CRAN-<n>`); no package changes the platform's contract, and the
 plan's table says what each shared mechanism already offers. Facts marked [V] were read in the code at `d489f5349` (2026-12-20).
 
@@ -83,6 +84,7 @@ Quader's code over the bytes named (CRAN's `Meta/archive.rds`, fetched once); [I
 | pak adds a repository `CRAN` of its own default host whenever `options(repos)` names none, adds Bioconductor's repositories unless `pkg.use_bioconductor` is `FALSE`, asks `<pkg.cran_metadata_url>src/contrib/METADATA2.gz` for the repository named `CRAN` (another host by default; a `404` is passed over), and updates its system-requirements database from a Git repository unless `pkg.sysreqs_db_update` is `FALSE` | [V-doc] pkgcache `metadata-cache.R`, `platform.R`, pkgdepends `sysreqs2.R`, `zzz-pkgdepends-config.R`; [V-run] with the metadata URL pointed at the stand-in | Q-CRAN-35, H-4419 |
 | pak tried `src/contrib/Archive/<pkg>/<pkg>_<ver>.tar.gz` before `src/contrib/<pkg>_<ver>.tar.gz` for a current version and passed over the `404`; for `<pkg>@<ver>` it fetched the archived file, and its solver then refused with "dependency conflict" against the stand-in, cause not found | [V-run] | R-CRAN-009, R-CRAN-028 |
 | R 4.6 packages may carry `SHA256` (lines `<sha256> <size> <path>` for every file but itself, `SHA256.sig` and `MD5`) and `SHA256.sig`, a detached OpenPGP signature of `SHA256` made by `gpg`; R checks the sums at install and the signature against `R_HOME/etc/keyrings/*.gpg` and `~/.R/keyrings/*.gpg`; `_R_INSTALL_REQUIRE_SIGNED_` asks for one; `R CMD build` and `R CMD INSTALL --build` sign on request | [V-doc] `sign.R`, `sha256.R`, `install.R`, `build.R`, `NEWS.Rd` | R-CRAN-027, Q-CRAN-34 |
+| `R CMD INSTALL --build` writes `SHA256` by default and names the binary `<pkg>_<ver>_R_<R_PLATFORM>.tar.gz` on Linux, `<pkg>_<ver>.tgz` on macOS and, on Windows, `<pkg>_<ver>.zip` with `MD5`; `R CMD build --md5 --sha256` adds both to a source package; R installs a package whose sums fail and only leaves out its line "sums checked" | [V-doc] `install.R`, `build.R`; [V-run] `pkgfile/testdata/make.sh` | R-CRAN-004, Q-CRAN-46 |
 | CRAN's `src/contrib`: `PACKAGES` 7,625,452 bytes, `PACKAGES.gz` 2,013,384, `PACKAGES.rds` 1,471,896, 26,159 entries, each with `MD5sum` and `Published`, 15 recommended packages a second time with `Path: 4.7.0/Recommended`; `Cache-Control: max-age=1800` with `ETag` and `Last-Modified`; `Meta/archive.rds` 5,885,881 bytes of gzip (38,150,453 inflated), a named list of 28,856 data frames of `file.info` columns whose row names are `<pkg>/<pkg>_<ver>.tar.gz`; archived files at `Archive/<pkg>/` | [V-live] `https://cloud.r-project.org/` | R-CRAN-015, R-CRAN-018 |
 | CRAN's binary trees for R 4.6: `bin/windows/contrib/4.6` (`PACKAGES.gz` 1,404,903 bytes), `bin/macosx/sonoma-arm64/contrib/4.6` (3,303,883) and `bin/macosx/big-sur-x86_64/contrib/4.6` (3,085,899); `bin/macosx/big-sur-arm64/contrib/4.6` answers `404`; `bin/linux/` holds the distributions' builds of R itself, no package binaries | [V-live] | R-CRAN-002, Q-CRAN-30 |
 | Bioconductor's `config.yaml`: release 3.24 for R 4.6, devel 3.25 for R 4.7; each version has the repositories `bioc`, `data/annotation`, `data/experiment`, `workflows` and `books`, with `src/contrib` and the Windows and macOS trees for its R; `packages/release/…` is an alias of the release; indexes `Cache-Control: public, max-age=30`, files `max-age=31536000, immutable`; no `Meta/archive.rds`; `3.24/bioc`'s `PACKAGES.gz` 249,123 bytes, 2,488 entries; R 4.6.2's own `repositories` file names `bioc`, `data/annotation` and `data/experiment` at the version for its R | [V-live]; [V-run] `R_HOME/etc/repositories` | Q-CRAN-23 |
@@ -181,43 +183,64 @@ Acceptance criteria:
 ### R-CRAN-004 · A package file and its DESCRIPTION
 Priority: **P2** · Covers: PKG-CRAN-004, PKG-CRAN-005, PKG-CRAN-011
 
-Status: **Built in part** (2026-12-21, package CRAN-1): the DESCRIPTION's DCF, [dcf.go](../../../internal/formats/cran/dcf/dcf.go) (R's
+Status: **Built** (2026-12-21, packages CRAN-1 and CRAN-3): the DESCRIPTION's DCF, [dcf.go](../../../internal/formats/cran/dcf/dcf.go) (R's
 rules of `dcf.c`, the bounds and the refusals of Q-CRAN-3 and Q-CRAN-38), held to R 4.6.2's `read.dcf` over the cases of
-[testdata/make.R](../../../internal/formats/cran/dcf/testdata/make.R). Not built: the package file, its encodings, `Built` and `SHA256`
-(CRAN-3).
+[testdata/make.R](../../../internal/formats/cran/dcf/testdata/make.R); the package file, [pkgfile/](../../../internal/formats/cran/pkgfile/)
+(the archive, the encodings, `Built`, `SHA256` and `MD5`; Q-CRAN-46, Q-CRAN-47), held to the files R 4.6.2's own tools made
+([testdata/make.sh](../../../internal/formats/cran/pkgfile/testdata/make.sh)). The match of `Package`, `Version` and `Built` with the file's
+name and path is R-CRAN-010's and R-CRAN-011's (CRAN-4).
 
-A package file is read through the untrusted readers within R-ARCH-028's bounds, never extracted (Q-CRAN-5):
+A package file is read in a stream through the untrusted readers (R-ARCH-028), never extracted (Q-CRAN-5): a tar is read as it arrives, a
+zip from its spool. Every member is digested as it passes and kept nowhere; only the DESCRIPTION, `SHA256`, `SHA256.sig` and `MD5` are
+held, each within its bound. The pass has bounds of its own: 100,000 members and 2 GiB inflated (Q-CRAN-46).
 
 | Kind | Archive | Read |
 |---|---|---|
-| Source | `.tar.gz` | `<pkg>/DESCRIPTION`; `<pkg>/SHA256` and `<pkg>/SHA256.sig` where present |
+| Source | `.tar.gz` | `<pkg>/DESCRIPTION`; `<pkg>/SHA256`, `<pkg>/SHA256.sig` and `<pkg>/MD5` where present |
 | Windows binary | `.zip` | the same, below `<pkg>/` |
 | macOS binary | `.tgz` | the same |
 | R 4.6 binary | `.tar.gz`, `.tar.xz`, `.tar.bz2`, `.tar.zst`, `.tar.zstd` | the same |
 
-- **The top directory** is the package's name, the one directory every member lies below; another member at the top, a link that
-  leaves the archive, or two `DESCRIPTION`s refuse the file.
+- **The top directory** is the package's name, the one directory every member lies below; another member at the top, a name that is not a
+  clean relative path or holds a backslash, a link, or a name used twice refuse the file, naming the member.
 - **The DESCRIPTION** is read by R's DCF rules (Q-CRAN-3) within the bounds Debian's paragraphs have ([debian.md](debian.md)
   R-DEB-034: at most 512 fields, 1 MiB a field), and 1 MiB in all; a field repeated, a name outside printable ASCII or with white space
   or `:`, a line neither a field nor a continuation, a field that ends with " .", a control character refuse it with the field's name and
   line (Q-CRAN-38, H-4490). R's comments, CR line ends and folding are read as R reads them; `Description`, `Authors@R`, `Author`,
   `Built` and `Packaged` keep their white space, as `tools:::.read_description` keeps it.
-  `Encoding:` `UTF-8`, `latin1` and `latin2` are read and kept as UTF-8, any other refuses the file (Q-CRAN-17).
-- **What must hold**: `Package` is a name and `Version` a version of R-CRAN-003, both matching the file's name and path (R-CRAN-010);
-  a binary carries `Built` of R's form (Q-CRAN-14); a source package carries none.
+- **The encoding** (Q-CRAN-17, Q-CRAN-47): every value is kept as UTF-8. `UTF-8` and no `Encoding` are read as UTF-8, `latin1` as
+  Windows-1252, `latin2` as ISO-8859-2 (the names compared without regard to case, `utf8`, `ISO-8859-1` and `ISO-8859-2` alike); bytes that
+  are no character of the encoding, a C1 control character and any other encoding refuse the file, naming the field.
+- **What must hold**: `Package` is a name and `Version` a version of R-CRAN-003, `Package` the top directory; a `.zip`, `.tgz`, `.tar.xz`,
+  `.tar.bz2` or `.tar.zst` is a binary and carries `Built` of R's form (Q-CRAN-14): `R <x.y[.z]>; <platform>; <date>; <OS type>`, the
+  platform empty or a triplet, the OS type `unix` or `windows`; a date R would not read is kept as text, as R passes it over.
 - **What is kept** (Q-CRAN-5): every field as written, for the index (R-CRAN-005) and the screens (R-CRAN-024): `Title`,
   `Description`, `Author`, `Maintainer`, `License`, `URL`, `BugReports`, `Depends`, `Imports`, `LinkingTo`, `Suggests`, `Enhances`,
   `SystemRequirements`, `NeedsCompilation`, `Packaged`, `Built`, `Date/Publication`, `Repository`. `Authors@R` is R code and is kept as
   text, never evaluated: a built package's `Author` and `Maintainer` are what `R CMD build` derived from it [V-run]; a
-  package file made by hand with `Authors@R` alone shows no authors (H-4421).
-- **`SHA256`** where present: every line's sum and size are checked against the member it names; a member missing, another size or
-  another sum refuses the file as damaged (R-CRAN-027).
+  package file made by hand with `Authors@R` alone shows no authors (H-4421). `SHA256` and `SHA256.sig` are kept as read for the
+  signature check (R-CRAN-027).
+- **The sums** where present (Q-CRAN-46): every line of `SHA256` (`<sha256> <size> <path>`) and of `MD5` (`<md5> *<path>`) is checked
+  against the member it names; a member missing, another size or another sum, a file `SHA256` does not name, and a `SHA256.sig` without
+  `SHA256` refuse the file as damaged. A hidden file is outside both, as R's `dir()` lists none (H-4506).
+
+```mermaid
+flowchart LR
+  f["package file<br/>.tar.gz .tgz .zip .tar.xz …"] --> u["untrusted reader<br/>100,000 members, 2 GiB"]
+  u -->|"every member"| d["SHA-256, MD5, size"]
+  u -->|"DESCRIPTION, SHA256,<br/>SHA256.sig, MD5"| k["held in memory"]
+  k --> p["dcf.Parse → UTF-8<br/>Package, Version, Built"]
+  d & k --> s["SHA256 and MD5<br/>held to the members"]
+  p & s --> r["pkgfile.Package<br/>or *pkgfile.Error: rule, member"]
+```
 
 Acceptance criteria:
 
-- Unit (`cran/pkgfile`, `TestR_CRAN_004_EachKind`): a source package, a Windows zip, a macOS tgz and an R 4.6 `.tar.xz` built in the
-  test, each under 2 KB; the DESCRIPTION of `tinydep` of the run with `Authors@R` and `Config/testthat/edition`; a latin1 `Title`; each
-  refusal; a `SHA256` with one wrong sum. Unit (`cran/dcf`): R's rules of the table above, the bounds.
+- Unit (`cran/pkgfile`, `TestR_CRAN_004_EachKind`): a source package, a Windows zip, a macOS tgz and R 4.6 binaries as `.tar.xz` and
+  `.tar.zst` built in the test, each under 2 KB. `TestR_CRAN_004_FilesOfRsOwnTools`: `tinydep` as R 4.6.2's `R CMD build --md5 --sha256`
+  and `R CMD INSTALL --build` made it, with `Authors@R` and `Config/testthat/edition`. `TestR_CRAN_004_Encodings`: a latin1 `Title`, latin2,
+  UTF-8, each refusal. `TestR_CRAN_004_Refusals`: each refusal with its rule and member, a wrong sum. Unit (`cran/dcf`): R's rules of the
+  table above, the bounds.
 
 ### R-CRAN-005 · The index in three forms
 Priority: **P2** · Covers: PKG-CRAN-007, PKG-CRAN-016
@@ -786,7 +809,9 @@ Acceptance criteria:
 ### R-CRAN-027 · Signatures and the Bastion
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (packages CRAN-3, CRAN-4 and CRAN-6).
+Status: **Built in part** (2026-12-21, package CRAN-3): the `SHA256` sums held to the archive and `SHA256.sig` kept as read,
+[pkgfile/sha256.go](../../../internal/formats/cran/pkgfile/sha256.go). Not built: the scheme, its verification and the Bastion (CRAN-4,
+CRAN-6).
 
 - **Signatures** (R-SIG-022, Q-CRAN-34): the format declares the scheme `r-sha256`, R 4.6's package signature: `SHA256.sig`, a detached
   OpenPGP signature of the package's `SHA256` file, whose sums R-CRAN-004 checks against the archive. Quader verifies it with the
@@ -1532,6 +1557,45 @@ end at their value and hold ASCII or UTF-8 text [M].
 
 **Choice:** (a). **Applied in the spec:** R-CRAN-018.
 
+### Q-CRAN-46 · A package file's sums are held to its members as R checks them, and a failure refuses the file
+
+Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-3 — selected from the options below; it stands until
+the owner objects. Built: [pkgfile.go](../../../internal/formats/cran/pkgfile/pkgfile.go), [sha256.go](../../../internal/formats/cran/pkgfile/sha256.go).
+
+Context: R 4.6.2 writes `SHA256` (`<sha256> <size> <path>`) over every file `dir(recursive = TRUE)` lists but `SHA256`, `SHA256.sig` and
+`MD5`, and `MD5` (`<md5> *<path>`) over every file but itself; `checkSHA256sums` fails on a file missing, another size or sum and a file
+the list does not name, `checkMD5sums` on a file missing or another sum; `dir()` lists no hidden file. R installs a package whose sums
+fail and leaves out only its line "sums checked" [V-doc `tools/R/sha256.R`, `md5.R`, `install.R`]. `R CMD INSTALL --build` writes
+`SHA256` by default, `R CMD build --md5 --sha256` both [V-run, `pkgfile/testdata/make.sh`]; Windows binaries carry `MD5` [V-doc
+`install.R`], CRAN's sources `MD5` [V-live]. The members are digested as they stream; R's header libraries hold more files than R-ARCH-028's
+default of 10,000 entries [I].
+
+| Option | For | Against |
+|---|---|---|
+| (a) `SHA256` and `MD5` held as R's checks hold them, wherever present; any failure, and a `SHA256.sig` without `SHA256`, refuse the file as damaged; the pass bound by 100,000 members and 2 GiB inflated, the held members by their own bounds (1 MiB, 16 MiB, 64 KiB) (chosen) | What R's own check calls damaged is never stored; the signature of R-CRAN-027 covers every file R sums; `MD5`-only files (Windows, CRAN's sources) are checked too | A package R installs although its sums fail is refused (H-4505) |
+| (b) `SHA256` alone, as the spec first said | One file to read | A Windows zip and CRAN's sources carry `MD5` alone, and their damage passes |
+| (c) R's behaviour: sums read, failures passed over | Takes what R installs | A damaged or altered file is stored and served; a signature over a list that does not hold is shown |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-004, R-CRAN-027.
+
+### Q-CRAN-47 · A DESCRIPTION without `Encoding` is UTF-8, and `latin1` is read as Windows-1252
+
+Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-3 — selected from the options below; it stands until
+the owner objects. Built: [encoding.go](../../../internal/formats/cran/pkgfile/encoding.go).
+
+Context: `tools:::.read_description` marks `UTF-8` and `latin1` and converts any other name with `iconv`, which also takes `utf8`,
+`ISO-8859-1` and `ISO-8859-2`; R CMD check calls a DESCRIPTION without `Encoding` and with non-ASCII values "Unknown encoding" and names
+other than `latin1`, `latin2` and `UTF-8` non-portable [V-doc `tools/R/utils.R`, `QC.R`]. R on Windows reads `latin1` as Windows-1252, on
+Linux as ISO-8859-1, whose 0x80 to 0x9F are C1 control characters the renderer refuses (`dcf.Record.Check`, Q-CRAN-38) [I].
+
+| Option | For | Against |
+|---|---|---|
+| (a) No `Encoding`: UTF-8; `latin1`: Windows-1252; `latin2`: ISO-8859-2; the names compared without regard to case, with `utf8`, `ISO-8859-1` and `ISO-8859-2`; refused, naming the field: bytes that are no character of the encoding, a C1 control character (chosen) | Every value is readable text in a screen; latin1 text with typographic quotes (0x92) reads as written on Windows; a hand-made DESCRIPTION in UTF-8 without the field passes | A latin1 value shows 0x80 to 0x9F as Windows-1252's characters where R on Linux shows control characters (H-4507) |
+| (b) R CMD check's rule: non-ASCII without `Encoding` refused; `latin1` as ISO-8859-1 | R's check exactly | A typographic quote in latin1 refuses the file; a UTF-8 DESCRIPTION R installs is refused |
+| (c) The bytes kept, decoded at display | Nothing refused | Every reader of the facts decodes again; an index renders from fields that may not be text |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-004.
+
 ## What this does not cover
 
 ### H-4410 · An older R does not see a package whose newest version needs a newer R
@@ -1652,3 +1716,23 @@ until such a file is uploaded or a remote's index holds such an entry: R reads i
 
 Component: the dependencies (R-CRAN-003, Q-CRAN-39). Subject: `Depends: R (>= r56550)`, which Writing R Extensions allows for R-devel
 and R-patched. **Dormant** until such a package arrives: the leaf refuses the field with the entry (`TestR_CRAN_003_DependencyRefusals`).
+
+### H-4505 · A package R installs although its sums fail is refused
+
+Component: the package file (R-CRAN-004, Q-CRAN-46). Subject: a package file whose `SHA256` or `MD5` names a file that is missing, of
+another size or with another sum, or whose `SHA256` leaves out a file. **Dormant** until such a file is uploaded or fetched: R installs it
+and only leaves out its line "sums checked" [V-doc `install.R`]; Quader refuses it as damaged with the member's name. R's own tools write
+sums that hold [V-run].
+
+### H-4506 · A hidden file of a package is outside its sums and its signature
+
+Component: the sums and the signature (R-CRAN-004, R-CRAN-027, Q-CRAN-46). Subject: a package file with a member whose path has a name
+that starts with `.`. **Dormant** until R-CRAN-027's signature check is built (CRAN-6): R's `dir()` lists no hidden file, so `SHA256`
+names none and a signature verified over `SHA256` says nothing of it, in R as in Quader; a hidden file added to a signed package leaves
+the signature valid.
+
+### H-4507 · A latin1 DESCRIPTION's bytes 0x80 to 0x9F read as Windows-1252
+
+Component: the encodings (R-CRAN-004, Q-CRAN-47). Subject: a DESCRIPTION with `Encoding: latin1` and a byte from 0x80 to 0x9F. **Live**
+for such files: the screens show Windows-1252's character (0x92 as `’`) where R on Linux reads a control character; the five bytes
+Windows-1252 leaves undefined refuse the file.

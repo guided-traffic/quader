@@ -3408,3 +3408,15 @@ development machine (`darwin/arm64`, at a load average of about 25 from other se
 
 No R runs in a test: `testdata/make.R` wrote each table once in the pinned image. No integration case, no e2e leg and no render. With 25
 formats the cost stays CRAN's own.
+
+## 92. What the reader of an R package file adds (CRAN-3, 2026-12-21)
+
+A source, Windows, macOS and R 4.6 package file read in a stream with its sums held (formats/cran.md R-CRAN-004). Measured on the
+development machine (`darwin/arm64`, at a load average of about 35 from other sessions) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/cran/pkgfile` | `TestR_CRAN_004_*` (eight), the seeds of `FuzzR_CRAN_004_ReadTar` and `FuzzR_CRAN_004_ReadZip` | the tests 0.05 s, `TestR_CRAN_004_Refusals` the most (0.03 s); the package with race and coverage 1.8 s [V] | archives under 2 KB each built in the test; the three files R's tools made, 13,375 bytes, and their sources, about 1 KB | the job `unit tests`: about 1 s [I] |
+
+No R runs in a test: `testdata/make.sh` built the files once in the pinned image. No integration case, no e2e leg and no render. With 25
+formats the cost stays CRAN's own.

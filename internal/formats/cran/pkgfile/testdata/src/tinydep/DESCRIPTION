@@ -1,0 +1,10 @@
+Package: tinydep
+Version: 1.0.0
+Title: A Tiny Package for Testing
+Description: Says hello. It exists to test a repository
+    with a description of two lines.
+Authors@R: person("Ada", "Example", email = "ada@example.com", role = c("aut", "cre"))
+License: MIT + file LICENSE
+Encoding: UTF-8
+Config/testthat/edition: 3
+Imports: tinyhello (>= 1.0.0)

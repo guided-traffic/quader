@@ -497,7 +497,8 @@ Normative rules:
      `formats/conan/pkgsign` (what a package signing plugin's file names, R-CONAN-029).
      The CRAN rule libraries `formats/cran/dcf`, `formats/cran/version` and `formats/cran/rds` are leaves by list entry (R's DCF read as
      R 4.6.2 reads it and written only as it reads back, names, versions and dependencies after `package_version`, and R's serialization,
-     [formats/cran.md](formats/cran.md) R-CRAN-003 to R-CRAN-005, R-CRAN-018).
+     [formats/cran.md](formats/cran.md) R-CRAN-003 to R-CRAN-005, R-CRAN-018), and `formats/cran/pkgfile` (a package file read in a
+     stream, its DESCRIPTION, `Built` and sums held to its members, R-CRAN-004).
 
   No lower layer imports a higher one. Format packages reach storage only through the host interface
   (R-ARCH-009), so the diagram has no arrow from `formats` to `blob`.
@@ -7473,7 +7474,8 @@ Priority: **MVP** · Covers: quader-only
   page ([formats/npm.md](formats/npm.md) R-NPM-007, [formats/nuget.md](formats/nuget.md)
   R-NUGET-005), and runs within the same deadline. A pass that digests each entry as it streams sets them on the tar reader with
   `PassBounds` (its entries and inflated bytes; its ratio holds over the whole stream so far, since xz and Zstandard decode ahead of the
-  entry that is read, Q-ARCH-1401; what it reads into memory stays bounded as above, [formats/conan.md](formats/conan.md) Q-CONAN-39).
+  entry that is read, Q-ARCH-1401; what it reads into memory stays bounded as above, [formats/conan.md](formats/conan.md) Q-CONAN-39), and
+  on a zip with `NewZipDeclared` ([formats/cran.md](formats/cran.md) Q-CRAN-46).
 - Archive entries that two readers could resolve differently (duplicate names, link entries in
   place of a manifest, ZIP central-directory and local-header names that disagree) are rejected by
   the format's `Inspect`; the format pages define the rule per archive type.

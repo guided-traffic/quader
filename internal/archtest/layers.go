@@ -356,6 +356,11 @@ func layerTable() []layerRule {
 		{"internal/formats/cran/dcf", layerLeaf},
 		{"internal/formats/cran/version", layerLeaf},
 		{"internal/formats/cran/rds", layerLeaf},
+		// The reader of an R package file imports only errs, internal/formats/untrusted, the CRAN rule libraries above,
+		// golang.org/x/text's charmap (for a DESCRIPTION's latin1 and latin2) and the standard library: the archive in a stream, its one top
+		// directory, the DESCRIPTION, Built and the sums files held to the members. A leaf so that the upload, the remote's stored file and
+		// the screens read a package file one way (formats/cran.md R-CRAN-004).
+		{"internal/formats/cran/pkgfile", layerLeaf},
 		{"internal/auth/scope", layerLeaf},
 		// The CI federation's pure parts (R-CI-004, R-CI-010 to R-CI-014): reason names, the claim engine
 		// and the subject-token validation import only the standard library and each other, so that the
