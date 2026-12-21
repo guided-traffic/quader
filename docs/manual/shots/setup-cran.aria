@@ -1,0 +1,77 @@
+- heading "Set up client" [level=1]
+- img "Internal": shield
+- link "platform/cran-all":
+  - /url: /ui/projects/platform/repositories/cran-all
+- text: CRAN Virtual
+- textbox "Client address": https://localhost:<port>/api/cran/platform/cran-all/
+- button "Copy client address"
+- text: Client
+- combobox "Client":
+  - option "R" [selected]
+  - option "renv"
+  - option "pak"
+- paragraph:
+  - strong: Token
+  - text: The snippets read it from
+  - code: QUADER_TOKEN
+  - text: .
+- button "Create a token"
+- checkbox "It may also publish"
+- text: It may also publish
+- button "More options"
+- region "Configure":
+  - heading "Configure" [level=2]
+  - paragraph:
+    - text: R 4.6, renv and pak read this host's token from
+    - code: ~/.netrc
+    - text: ", a file only you can read."
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: "$ touch ~/.netrc && chmod 600 ~/.netrc $ printf 'machine %s login quader password %s\\n' localhost \"${QUADER_TOKEN}\" >>~/.netrc"
+  - paragraph:
+    - text: Add to
+    - code: ~/.Rprofile
+    - text: ": R reads every package from this repository, named CRAN."
+  - figure "File ~/.Rprofile":
+    - text: ~/.Rprofile
+    - button "Download ~/.Rprofile": Download
+    - button "Copy snippet"
+    - text: options(repos = c(CRAN = "https://localhost:<port>/api/cran/platform/cran-all/"), netrc = path.expand("~/.netrc"))
+- region "Install":
+  - heading "Install" [level=2]
+  - paragraph: remotes installs the newest version, or the version given as its second argument.
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: $ Rscript -e 'remotes::install_version("acmehello")'
+- region "Publish":
+  - heading "Publish" [level=2]
+  - paragraph:
+    - text: Uploads the source package
+    - code: R CMD build
+    - text: wrote to
+    - code: src/contrib/
+    - text: ", with the token from"
+    - code: ~/.netrc
+    - text: .
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: $ curl --fail-with-body --netrc -T acmehello_1.0.0.tar.gz https://localhost:<port>/api/cran/platform/cran-all/src/contrib/
+- region "Guide":
+  - heading "Guide" [level=2]
+  - heading "What a virtual repository is" [level=3]:
+    - button "What a virtual repository is"
+  - heading "Name the repository CRAN" [level=3]:
+    - button "Name the repository CRAN"
+  - heading "The token in ~/.netrc, and in CI" [level=3]:
+    - button "The token in ~/.netrc, and in CI"
+  - heading "Install packages" [level=3]:
+    - button "Install packages"
+  - heading "Upload source and binary packages" [level=3]:
+    - button "Upload source and binary packages"
+  - heading "renv's lockfile" [level=3]:
+    - button "renv's lockfile"
+  - heading "Troubleshooting" [level=3]:
+    - button "Troubleshooting"

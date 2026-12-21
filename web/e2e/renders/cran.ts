@@ -1,19 +1,33 @@
 import { APIRequestContext } from '@playwright/test';
+import { zipArchive } from './advisories';
 import { expectStatus, patient, tarEntry, tarGz } from './seed';
 
 /*
- * The R packages of the renders (formats/cran.md R-CRAN-013). The seed uploads two source packages with one PUT each to src/contrib, as
- * the manual's curl -T does; the walk of Upload R package chooses a source package, a macOS binary and an R 4.6 binary of Linux, read in the
- * browser. Each file is a gzip of a few hundred bytes, the same on every run; a file stored already answers 200 to the same bytes.
+ * The R packages of the renders (formats/cran.md R-CRAN-013, R-CRAN-024, R-CRAN-025). The seed uploads each file with one PUT to its
+ * directory, as the manual's curl -T does; the walk of Upload R package chooses a source package, a macOS binary and an R 4.6 binary of
+ * Linux, read in the browser. Each file is an archive of a few hundred bytes, the same on every run; a file stored already answers 200 to
+ * the same bytes.
  *
- *   acmegeo 2.3.0    a source package of the platform team, an older version
- *   acmegeo 2.4.1    the same, the newest
+ *   acmegeo 2.1.0, 2.2.0, 2.3.0   source packages of the platform team, archived: the package page's three Archived
+ *   acmegeo 2.4.1                 the same, Current
+ *   acmestats 1.2.0               a long Description, twelve dependencies of four kinds (acmegeo held here and linked, three of R's base
+ *                                 packages), SystemRequirements; its source package and three binaries: Windows, macOS arm64, Linux
+ *   readxl 1.0.0, 1.4.3           vendored public versions; 1.0.0 is affected by two advisories of OSV's CRAN archive (RSEC-2023-0, -1)
  */
 
-/** The local repository, in the other project, at Public. */
+/** The local repositories and the virtual over the local one and the CRAN cloud mirror, in the other project. */
 export const cranRepos = {
   local: 'cran-local',
+  vendor: 'cran-vendor',
+  virtual: 'cran-all',
 } as const;
+
+/** The package of four versions (R-CRAN-024): the package page's Current and Archived. */
+export const cranVersionsPackage = { format: 'cran', name: 'acmegeo', version: '2.4.1' } as const;
+/** The version of a long Description, twelve dependencies and three binaries (R-CRAN-024). */
+export const cranStatsPackage = { format: 'cran', name: 'acmestats', version: '1.2.0' } as const;
+/** A vendored version with advisories of OSV's CRAN archive (R-CRAN-025). */
+export const cranAdvisoryPackage = { format: 'cran', name: 'readxl', version: '1.0.0' } as const;
 
 /** The package the walk uploads, a version the seed does not hold. */
 export const cranUpload = { name: 'acmegeo', version: '2.5.0' } as const;
@@ -63,16 +77,97 @@ export function cranLinuxBytes(): Buffer {
   return Buffer.concat([tarEntry(`${cranUpload.name}/`, Buffer.alloc(0)), Buffer.alloc(1024)]);
 }
 
-/** Uploads the two source packages with curl's PUT to src/contrib; a second run's same bytes answer 200. */
+/** The DESCRIPTION of acmestats: every field the version's page shows, as R CMD build writes them; Built makes it a binary's. */
+function statsDescription(built?: string): Buffer {
+  const fields = [
+    'Package: acmestats',
+    'Type: Package',
+    'Title: Spatial Statistics for the Platform Team',
+    `Version: ${cranStatsPackage.version}`,
+    'Author: Platform Team [aut, cre], Analytics Guild [ctb]',
+    'Maintainer: Platform Team <platform@example-company.com>',
+    'Description: Estimates spatial models on the grids the platform team keeps: kriging with the',
+    '    variograms of the national surveys, point processes on networks and the regression of areal',
+    '    counts, each fitted in C++ through Rcpp and RcppArmadillo.',
+    '    .',
+    '    The package reads the surveys through acmegeo, writes its results as JSON for the dashboards and',
+    '    keeps every fitted model with the version of the grid it was fitted on, so that a report names',
+    '    the data it rests on.',
+    'License: MIT + file LICENSE',
+    'URL: https://git.example-company.com/platform/acmestats, https://docs.example-company.com/acmestats',
+    'BugReports: https://git.example-company.com/platform/acmestats/issues',
+    'Depends: R (>= 4.1.0), methods, stats',
+    'Imports: acmegeo (>= 2.3.0), data.table (>= 1.14.0), jsonlite, Rcpp (>= 1.0.10), sf (>= 1.0), utils',
+    'LinkingTo: Rcpp, RcppArmadillo',
+    'Suggests: testthat (>= 3.0.0), knitr',
+    'SystemRequirements: GDAL (>= 3.4), PROJ (>= 8.0), GEOS (>= 3.10)',
+    'Encoding: UTF-8',
+    'NeedsCompilation: yes',
+    ...(built ? [`Built: ${built}`] : []),
+  ];
+  return Buffer.from(fields.join('\n') + '\n');
+}
+
+/** The members of an acmestats file below a directory of its name. */
+function statsMembers(built?: string): [string, Buffer][] {
+  return [
+    ['acmestats/DESCRIPTION', statsDescription(built)],
+    ['acmestats/NAMESPACE', Buffer.from('useDynLib(acmestats)\nexport(krige)\n')],
+    ['acmestats/R/krige.R', Buffer.from('krige <- function(grid, model) .Call("krige", grid, model)\n')],
+  ];
+}
+
+/** The files of acmestats: its source package and three binaries of R 4.6, each at the directory R reads it from. */
+function statsFiles(): [string, Buffer][] {
+  const v = cranStatsPackage.version;
+  const tgz = (built?: string): Buffer => tarGz([['acmestats/', Buffer.alloc(0)], ...statsMembers(built)]);
+  return [
+    [`src/contrib/acmestats_${v}.tar.gz`, tgz()],
+    [
+      `bin/windows/contrib/4.6/acmestats_${v}.zip`,
+      zipArchive(statsMembers('R 4.6.2; x86_64-w64-mingw32; 2026-12-18 10:02:44 UTC; windows').map(([name, data]) => ({ name, data }))),
+    ],
+    [`bin/macosx/sonoma-arm64/contrib/4.6/acmestats_${v}.tgz`, tgz('R 4.6.2; aarch64-apple-darwin23.6.0; 2026-12-18 10:05:12 UTC; unix')],
+    [`bin/linux/noble-x86_64/contrib/4.6/acmestats_${v}_R_x86_64-pc-linux-gnu.tar.gz`, tgz('R 4.6.2; x86_64-pc-linux-gnu; 2026-12-18 10:07:31 UTC; unix')],
+  ];
+}
+
+/** A vendored public package: the DESCRIPTION of readxl's own fields, enough for the screens. */
+function vendored(version: string): Buffer {
+  const d = [
+    'Package: readxl',
+    'Title: Read Excel Files',
+    `Version: ${version}`,
+    'Description: Import Excel files into R.',
+    'License: MIT + file LICENSE',
+    'Imports: cellranger, tibble (>= 1.3.1), utils',
+    'NeedsCompilation: yes',
+  ].join('\n');
+  return tarGz([
+    ['readxl/', Buffer.alloc(0)],
+    ['readxl/DESCRIPTION', Buffer.from(d + '\n')],
+    ['readxl/NAMESPACE', Buffer.from('export(read_excel)\n')],
+  ]);
+}
+
+/** Uploads one file with curl's PUT to its path; a second run's same bytes answer 200. */
+async function put(ctx: APIRequestContext, project: string, repo: string, path: string, data: Buffer, token: string): Promise<void> {
+  const res = await patient(() =>
+    ctx.put(`/api/cran/${project}/${repo}/${path}`, {
+      data,
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/octet-stream' },
+    }),
+  );
+  await expectStatus(res, [200, 201], `publish ${repo}/${path}`);
+}
+
+/** Uploads the platform team's packages and the vendored ones, each file once. */
 export async function seedCran(ctx: APIRequestContext, project: string, token: string): Promise<void> {
-  for (const version of ['2.3.0', '2.4.1']) {
-    const file = `acmegeo_${version}.tar.gz`;
-    const res = await patient(() =>
-      ctx.put(`/api/cran/${project}/${cranRepos.local}/src/contrib/${file}`, {
-        data: packageFile('acmegeo', version),
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/octet-stream' },
-      }),
-    );
-    await expectStatus(res, [200, 201], `publish ${file}`);
+  for (const version of ['2.1.0', '2.2.0', '2.3.0', cranVersionsPackage.version]) {
+    await put(ctx, project, cranRepos.local, `src/contrib/acmegeo_${version}.tar.gz`, packageFile('acmegeo', version), token);
+  }
+  for (const [path, data] of statsFiles()) await put(ctx, project, cranRepos.local, path, data, token);
+  for (const version of [cranAdvisoryPackage.version, '1.4.3']) {
+    await put(ctx, project, cranRepos.vendor, `src/contrib/readxl_${version}.tar.gz`, vendored(version), token);
   }
 }

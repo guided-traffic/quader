@@ -82,9 +82,20 @@ export const BUDGET: Readonly<Record<Format, readonly string[]>> = {
     'package-version-conda',
     'package-version-conda-details',
   ],
-  // The forms of a local, a remote with its connection test and a virtual; the other screens come with them (formats/cran.md R-CRAN-024,
-  // package CRAN-11).
-  cran: ['new-cran-local', 'new-cran-remote', 'new-cran-virtual'],
+  // The forms of a local, a remote with its connection test and a virtual, the setup of a public local and of the virtual, the upload,
+  // a package's versions, a version's files and details, and the cleanup rule's release lines (formats/cran.md R-CRAN-023, R-CRAN-024).
+  cran: [
+    'new-cran-local',
+    'new-cran-remote',
+    'new-cran-virtual',
+    'setup-cran-local',
+    'setup-cran-virtual',
+    'repository-cran-upload',
+    'package-cran-versions',
+    'package-version-cran',
+    'package-version-cran-details',
+    'cleanup-editor-cran',
+  ],
   rpm: ['new-rpm-local', 'new-rpm-virtual', 'setup-rpm', 'repository-settings-rpm', 'repository-settings-rpm-keys', 'repository-rpm-upload', 'package-rpm', 'package-version-rpm-details'],
   cargo: [
     'new-cargo-local',

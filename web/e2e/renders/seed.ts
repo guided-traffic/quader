@@ -28,7 +28,7 @@ import { cargoRepos, seedCargo } from './cargo';
 import { apkRepos, seedApk } from './apk';
 import { composerRepos, seedComposer } from './composer';
 import { condaRepos, seedConda } from './conda';
-import { cranRepos, seedCran } from './cran';
+import { cranAdvisoryPackage, cranRepos, seedCran } from './cran';
 import { rubygemsRepos, seedRubygems } from './rubygems';
 import { pubRepos, seedPub } from './pub';
 import { seedVsx, vsxRepos, vsxStubUrl } from './vsx';
@@ -353,8 +353,21 @@ export const repositories: readonly RepoSeed[] = [
   { project: otherProject, key: condaRepos.local, format: 'conda', class: 'local', description: 'Conda packages of the platform team.', visibility: { artifacts: 'public', wiki: 'public' } },
   { project: otherProject, key: condaRepos.remote, format: 'conda', class: 'remote', description: 'conda-forge, cached.', downloadOnProbe: false, visibility: { artifacts: 'public', wiki: 'public' } },
   { project: otherProject, key: condaRepos.virtual, format: 'conda', class: 'virtual', members: [condaRepos.local, condaRepos.remote], description: 'Conda packages of the platform team and conda-forge in one place.', visibility: { artifacts: 'internal', wiki: 'internal' } },
-  // The R packages of the platform team (formats/cran.md R-CRAN-013, cran.ts), at Public: the page of Upload R package.
+  // The R packages of the platform team (formats/cran.md R-CRAN-013, R-CRAN-024, cran.ts), at Public: the page of Upload R package, a
+  // package of four versions and one with three binaries; its setup without a login but for the upload. Public R packages the analytics
+  // team vendors, checked against public advisories: readxl's from OSV's CRAN archive. The one repository named CRAN of the team's packages
+  // and the vendored ones, the first its deploy target (R-CRAN-021), at Internal: its setup with the token in ~/.netrc. Not over the offline
+  // remote of CRAN's cloud mirror: a remote that stores no source index refuses the seed's uploads into a local beside it (H-4591).
   { project: otherProject, key: cranRepos.local, format: 'cran', class: 'local', description: 'R packages of the platform team.', visibility: { artifacts: 'public', wiki: 'public' } },
+  {
+    project: otherProject,
+    key: cranRepos.vendor,
+    format: 'cran',
+    class: 'local',
+    description: 'Public R packages the analytics team vendors, checked against public advisories.',
+    visibility: { artifacts: 'public', wiki: 'public' },
+    vulnerabilities: { matchPublicAdvisories: 'always' },
+  },
   // A remote of Packagist (formats/composer.md R-COMPOSER-018): it fetches nothing in the profile; its tab Upstream is answered in the browser.
   // The PHP packages of the platform team (formats/composer.md R-COMPOSER-025, composer.ts), uploaded by its pipelines, and the virtual
   // over them and Packagist, the local one its deploy target (R-COMPOSER-019, R-COMPOSER-020).
@@ -376,6 +389,15 @@ export const repositories: readonly RepoSeed[] = [
   { project: otherProject, key: conanCenterRepos.remote, format: 'conan', class: 'remote', description: 'ConanCenter, cached.', downloadOnProbe: false },
   // A remote of the CRAN cloud mirror (formats/cran.md R-CRAN-015): it fetches nothing in the profile; its tab Upstream is answered in the browser.
   { project: otherProject, key: cranCloudRepos.remote, format: 'cran', class: 'remote', description: 'The CRAN cloud mirror, cached.', downloadOnProbe: false },
+  {
+    project: otherProject,
+    key: cranRepos.virtual,
+    format: 'cran',
+    class: 'virtual',
+    members: [cranRepos.local, cranRepos.vendor],
+    description: 'R packages of the platform team and the vendored ones in one place.',
+    visibility: { artifacts: 'internal', wiki: 'internal' },
+  },
   // The Dart and Flutter packages of the platform team (formats/pub.md R-PUB-025, R-PUB-026, pub.ts), at Public: its setup without a token
   // but for a publish; its cleanup rule editor offers the release lines. An empty one. A remote of pub.dev (R-PUB-017), which fetches nothing
   // in the profile: its tab Upstream is answered in the browser. The virtual over the first and the remote, the local one its deploy target
@@ -1125,11 +1147,17 @@ export async function syncAdvisories(admin: Api): Promise<void> {
   const archive = `/api/v1/projects/${advisoryMirror.project}/repositories/${advisoryMirror.key}/content/osv/npm/all.zip`;
   const upload = await admin.put(archive, advisoryArchive(), { 'Content-Type': 'application/zip' });
   await expectStatus(upload, [200, 201], `upload the advisory archive to ${advisoryMirror.project}/${advisoryMirror.key}`);
+  // OSV's CRAN archive the CRAN format's tests read (formats/cran.md R-CRAN-025, 11,944 bytes): readxl 1.0.0 of the vendored R packages
+  // gets its advisories (cran.ts).
+  const cranArchive = `/api/v1/projects/${advisoryMirror.project}/repositories/${advisoryMirror.key}/content/osv/CRAN/all.zip`;
+  const cranBytes = readFileSync(join(root, 'internal', 'formats', 'cran', 'testdata', 'osv', 'all.zip'));
+  await expectStatus(await admin.put(cranArchive, cranBytes, { 'Content-Type': 'application/zip' }), [200, 201], 'upload the CRAN advisory archive');
   const run = await admin.post('/api/v1/system/tasks/vuln-sync-osv/run', {});
   await expectStatus(run, [202, 409], 'run the advisory sync');
   const graded = (await idOf(admin, gradedPackage.name)) as string;
   const many = await idOf(admin, manyVersionsPackage.name);
   const open = await idOf(admin, publicGradedPackage.name, `${otherProject}/npm-open-source`);
+  const readxl = await idOf(admin, cranAdvisoryPackage.name, `${otherProject}/${cranRepos.vendor}`, cranAdvisoryPackage.format);
   const want = manyVersionPackages.find((v) => v.grade === 'E' && (v.fixable ?? 0) > 0)!;
   const isGraded = async (id: string, version: string, grade: string, fixable: number | null): Promise<boolean> => {
     const res = await admin.get(`/api/v1/packages/${id}/versions/${version}/vulnerabilities`);
@@ -1141,7 +1169,9 @@ export async function syncAdvisories(admin: Api): Promise<void> {
     if (
       (await isGraded(graded, gradedPackage.version, 'E', 112)) &&
       (await isGraded(many, want.version, 'E', want.fixable ?? 0)) &&
-      (await isGraded(open, publicGradedPackage.version, 'C', null))
+      (await isGraded(open, publicGradedPackage.version, 'C', null)) &&
+      // RSEC-2023-0 and RSEC-2023-1 name no severity: two Unknown findings grade A.
+      (await isGraded(readxl, cranAdvisoryPackage.version, 'A', null))
     ) {
       spreadDetections();
       publicDismissed();
@@ -1151,7 +1181,7 @@ export async function syncAdvisories(admin: Api): Promise<void> {
     await new Promise((r) => setTimeout(r, 1000));
   }
   throw new Error(
-    `the advisory archive was not imported and evaluated within three minutes: ${gradedPackage.name} is not E with 112 fixable, or ${manyVersionsPackage.name}@${want.version} not E`,
+    `the advisory archives were not imported and evaluated within three minutes: ${gradedPackage.name} is not E with 112 fixable, ${manyVersionsPackage.name}@${want.version} not E, or ${cranAdvisoryPackage.name}@${cranAdvisoryPackage.version} not graded`,
   );
 }
 
@@ -1228,8 +1258,8 @@ function publicDismissed(): void {
          WHERE r.id = f.repo_id AND r.key = 'npm-open-source' AND f.package_name = '${publicGradedPackage.name}' AND f.status = 'dismissed';`);
 }
 
-async function idOf(admin: Api, name: string, repository = `${mainProject}/npm-vendor`): Promise<string> {
-  const list = await admin.get(`/api/v1/packages?repository=${repository}&format=npm&q=${name}`);
+async function idOf(admin: Api, name: string, repository = `${mainProject}/npm-vendor`, format = 'npm'): Promise<string> {
+  const list = await admin.get(`/api/v1/packages?repository=${repository}&format=${format}&q=${name}`);
   await expectStatus(list, [200], `find ${name}`);
   const item = ((await list.json()) as { items: { id: string; name: string }[] }).items.find((p) => p.name === name);
   if (!item) throw new Error(`${name} was not published`);

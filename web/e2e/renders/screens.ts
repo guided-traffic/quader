@@ -145,7 +145,7 @@ import { conanCachedPackage, conanChannel, conanDeprecated, conanLocalPackage, c
 import { pubArchive, pubDiscontinued, pubLongName, pubPackage, pubPath, pubRepos, pubUpload } from './pub';
 import { vsxExtension, vsxFile, vsxRepos } from './vsx';
 import { condaPackage, condaRepos, condaUnverified, condaUpload, condaUploadBytes } from './conda';
-import { cranLinuxBytes, cranMacBytes, cranRepos, cranSourceBytes, cranUpload } from './cran';
+import { cranAdvisoryPackage, cranLinuxBytes, cranMacBytes, cranRepos, cranSourceBytes, cranStatsPackage, cranUpload, cranVersionsPackage } from './cran';
 import { apkIndex, apkKeys, apkPackage, apkRemoteForm, apkRepos, apkUpload, apkUploadBytes } from './apk';
 import {
   capacityConnections,
@@ -6689,6 +6689,8 @@ export const screens: readonly Screen[] = [
   { id: 'cleanup-editor-remote', path: `${cleanupTab(mainProject, 'npmjs')}/new`, kinds: ['power'] },
   // A new rule of a pub repository (formats/pub.md R-PUB-021): beside the common conditions both release lines and Pre-releases only.
   { id: 'cleanup-editor-pub', path: `${cleanupTab(otherProject, pubRepos.local)}/new`, kinds: admins, de: true },
+  // A new rule of a CRAN repository (formats/cran.md R-CRAN-025): the release lines, the first three numbers of a version; no pre-release.
+  { id: 'cleanup-editor-cran', path: `${cleanupTab(otherProject, cranRepos.local)}/new`, kinds: admins, de: true },
   // A new rule on a remote in mode mirror (R-UI-282, R-REPO-050): the note says the mirror's next pass fetches a removed version again.
   { id: 'cleanup-editor-mirror', path: `${cleanupTab(mainProject, 'npmjs')}/new`, kinds: ['power'], walk: cleanupMirror, de: true },
   { id: 'cleanup-editor-edit', path: `${cleanupTab(mainProject, npmRule.repository)}/${npmRule.key}/edit`, kinds: ['power'] },
@@ -6858,6 +6860,14 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-conda-details', path: `${ver(O, condaPackage, condaPackage.version)}?tab=details`, kinds: ['plain'], de: true },
   { id: 'package-version-conda-unverified', path: `${ver(O, condaPackage, condaPackage.version)}?tab=files`, kinds: ['plain'], walk: condaUnverified, de: true },
   { id: 'package-conda-versions', path: pkg(O, condaPackage), kinds: ['plain'], de: true, tables: versionList },
+  // An R package (formats/cran.md R-CRAN-024, R-CRAN-025, cran.ts): a package of four versions, the newest Current and three Archived; a
+  // version's source package and three binaries, each named by its platform and R version with its MD5, SHA-256 and SHA-1 behind the
+  // checksums button; its details with the long Description, Requires, the links and twelve dependencies of four kinds, acmegeo held here
+  // and linked and three of R's base packages marked; a vendored version with two advisories of OSV's CRAN archive.
+  { id: 'package-cran-versions', path: pkg(O, cranVersionsPackage), kinds: ['plain'], de: true, tables: versionList },
+  { id: 'package-version-cran', path: `${ver(O, cranStatsPackage, cranStatsPackage.version)}?tab=files`, kinds: ['plain'], walk: checksumsOpened, de: true },
+  { id: 'package-version-cran-details', path: `${ver(O, cranStatsPackage, cranStatsPackage.version)}?tab=details`, kinds: ['plain'], de: true },
+  { id: 'package-version-cran-advisories', path: ver(O, cranAdvisoryPackage, cranAdvisoryPackage.version), kinds: ['plain'], de: true },
   // An apk package (formats/alpine.md R-APK-022, apk.ts): a version in two architecture directories, the first file's index checksum and
   // data hash behind its checksums button; its details with the facts and ten dependencies, shared objects and commands unlinked and a
   // conflict marked; its signatures, none in the seed's packages, and that apk checks the local repository's signed index (R-APK-024); the
@@ -7523,6 +7533,12 @@ export const screens: readonly Screen[] = [
   { id: 'setup-conda-remote', path: `${O}/repositories/${condaRepos.remote}/setup`, kinds: ['power'], de: true },
   { id: 'setup-conda-virtual', path: `${O}/repositories/${condaRepos.virtual}/setup`, kinds: ['power'], walk: explained, de: true },
   { id: 'setup-conda-pixi', path: `${O}/repositories/${condaRepos.virtual}/setup?client=pixi`, kinds: ['power'], de: true },
+  // CRAN (formats/cran.md R-CRAN-023): the public local repository named CRAN without a token, remotes' install and, for one who may
+  // upload, curl's upload with the netrc line first; the internal virtual's ~/.netrc, ~/.Rprofile and its upload to the deploy target, and
+  // its guide; pak's address with the user and its three options.
+  { id: 'setup-cran-local', path: `${O}/repositories/${cranRepos.local}/setup`, kinds: ['plain'], de: true },
+  { id: 'setup-cran-virtual', path: `${O}/repositories/${cranRepos.virtual}/setup`, kinds: ['power'], walk: explained, de: true },
+  { id: 'setup-cran-pak', path: `${O}/repositories/${cranRepos.virtual}/setup?client=pak`, kinds: ['power'], de: true },
   // The setup of apk (formats/alpine.md R-APK-021): Alpine's key and repository line for a local one, the rewrite of Alpine's mirror for
   // a remote and a virtual one, and OpenWrt's list file for the virtual one.
   { id: 'setup-apk-local', path: `${O}/repositories/${apkRepos.local}/setup`, kinds: ['plain', 'power'], walk: explained, de: true },

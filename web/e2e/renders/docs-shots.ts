@@ -160,6 +160,8 @@ export const docsShots: readonly DocsShot[] = [
   { id: 'setup-conan', screen: 'setup-conan-virtual', kind: 'power', state: '', region: 'main quader-client-setup', height: 660 },
   // A CRAN local's creation form (docs/manual/formats/cran.md): the class and the key.
   { id: 'new-cran', screen: 'new-cran-local', kind: 'power', state: 'opened', region: 'main', height: 640 },
+  // A CRAN virtual's client setup (docs/manual/formats/cran.md): the token in ~/.netrc, the repository named CRAN in ~/.Rprofile.
+  { id: 'setup-cran', screen: 'setup-cran-virtual', kind: 'power', state: '', region: 'main quader-client-setup', height: 660 },
   // A VS Code extension remote's creation form (docs/manual/formats/vsx.md): the class Remote, Local and Virtual not offered yet.
   { id: 'new-vsx', screen: 'new-vsx-remote', kind: 'power', state: 'presets', region: 'main', height: 640 },
   { id: 'setup-pub', screen: 'setup-pub-virtual', kind: 'power', state: '', region: 'main quader-client-setup', height: 660 },

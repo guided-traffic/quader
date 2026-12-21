@@ -182,11 +182,12 @@ vulnerabilities:
   sources:
     # The advisory sources default to the public archives; a UI session does not download them. The npm advisories come from
     # the archive the render seed uploads into the mirror repository platform/advisory-mirror (web/e2e/renders/advisories.ts,
-    # R-VULN-005), so that the screens show every grade of R-VULN-038; until it exists, a sync run fails and says so.
+    # R-VULN-005), so that the screens show every grade of R-VULN-038, and the R packages' from OSV's CRAN archive the CRAN format's tests
+    # read (internal/formats/cran/testdata/osv/all.zip, formats/cran.md R-CRAN-025); until they exist, a sync run fails and says so.
     osv:
       mode: repository
       repository: platform/advisory-mirror
-      ecosystems: [npm]
+      ecosystems: [npm, CRAN]
     kev:
       mode: "off"
     # The runtimes' end of life (R-VULN-056) from the cut of endoflife.date's document the seed uploads into the same mirror

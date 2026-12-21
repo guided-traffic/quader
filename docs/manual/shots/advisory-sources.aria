@@ -75,6 +75,20 @@
       - cell "Records <count>"
       - cell "Rejected 0"
       - cell "Unevaluable 0"
+    - row "OSV CRAN Mode Mirror repository State Current Last sync <time> Failures 0 Records <count> Rejected 0 Unevaluable 0 Next run <time>":
+      - rowheader "OSV CRAN"
+      - cell "Mode Mirror repository"
+      - cell "State Current"
+      - cell "Last sync <time>":
+        - text: Last sync
+        - time: <time>
+      - cell "Failures 0"
+      - cell "Records <count>"
+      - cell "Rejected 0"
+      - cell "Unevaluable 0"
+      - cell "Next run <time>":
+        - text: Next run
+        - time: <time>
     - row "OSV npm Mode Mirror repository State Current Last sync <time> Failures 0 Records <count> Rejected 0 Unevaluable 0 Next run <time>":
       - rowheader "OSV npm"
       - cell "Mode Mirror repository"
@@ -124,6 +138,9 @@
   - button "Copy the commands"
   - heading "EPSS by FIRST" [level=3]
   - text: "curl -fsSLO https://epss.empiricalsecurity.com/epss_scores-current.csv.gz printf 'header = \"Authorization: Bearer %s\"\\n' \"${QUADER_TOKEN}\" | curl -fsS --config - -T epss_scores-current.csv.gz https://localhost:<port>/files/platform/advisory-mirror/epss/epss_scores-current.csv.gz"
+  - button "Copy the commands"
+  - heading "OSV CRAN" [level=3]
+  - text: "curl -fsSLO https://osv-vulnerabilities.storage.googleapis.com/CRAN/all.zip printf 'header = \"Authorization: Bearer %s\"\\n' \"${QUADER_TOKEN}\" | curl -fsS --config - -T all.zip https://localhost:<port>/files/platform/advisory-mirror/osv/CRAN/all.zip"
   - button "Copy the commands"
   - heading "OSV npm" [level=3]
   - text: "curl -fsSLO https://osv-vulnerabilities.storage.googleapis.com/npm/all.zip printf 'header = \"Authorization: Bearer %s\"\\n' \"${QUADER_TOKEN}\" | curl -fsS --config - -T all.zip https://localhost:<port>/files/platform/advisory-mirror/osv/npm/all.zip"
