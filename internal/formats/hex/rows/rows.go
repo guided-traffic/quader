@@ -34,6 +34,8 @@ type Held struct {
 	Trashed bool
 	// Retired is the release's retirement, nil for none (R-HEX-014).
 	Retired *Retirement
+	// DocsItem is the item of its documentation, 0 for none (R-HEX-013).
+	DocsItem int64
 }
 
 // Live says that the repository serves the release's tarball: it holds it and it is not in the trash.

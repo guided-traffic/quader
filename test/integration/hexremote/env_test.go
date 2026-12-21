@@ -10,7 +10,6 @@
 package hexremote
 
 import (
-	"crypto/rsa"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -111,29 +110,29 @@ func (e *env) get(key, p string) testenv.Answer {
 	return e.do(http.MethodGet, key, p)
 }
 
-// pkg reads packages/<name> of a remote, verifies it with the remote's public_key and returns it.
-func (e *env) pkg(key, name string) *registry.Package {
+// payload reads a registry file of a remote and verifies it with the remote's public_key.
+func (e *env) payload(key, file string) []byte {
 	e.t.Helper()
 	k := e.get(key, "public_key")
 	pub, err := registry.ParseRSAPublicKey(k.Body)
 	if err != nil {
 		e.t.Fatalf("public_key of %s: %d, %v", key, k.Status, err)
 	}
-	a := e.get(key, "packages/"+name)
+	a := e.get(key, file)
 	if a.Status != http.StatusOK {
-		e.t.Fatalf("packages/%s of %s: %d %.400s", name, key, a.Status, a.Body)
+		e.t.Fatalf("%s of %s: %d %.400s", file, key, a.Status, a.Body)
 	}
-	return e.opened(a.Body, pub)
+	b, err := registry.OpenRSA(a.Body, pub, registry.DefaultLimits())
+	if err != nil {
+		e.t.Fatalf("%s does not verify: %v", file, err)
+	}
+	return b
 }
 
-// opened is a Package file verified with a key.
-func (e *env) opened(file []byte, pub *rsa.PublicKey) *registry.Package {
+// pkg reads packages/<name> of a remote.
+func (e *env) pkg(key, name string) *registry.Package {
 	e.t.Helper()
-	payload, err := registry.OpenRSA(file, pub, registry.DefaultLimits())
-	if err != nil {
-		e.t.Fatalf("the package does not verify: %v", err)
-	}
-	p, err := registry.DecodePackage(payload, registry.DefaultLimits())
+	p, err := registry.DecodePackage(e.payload(key, "packages/"+name), registry.DefaultLimits())
 	if err != nil {
 		e.t.Fatal(err)
 	}

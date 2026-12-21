@@ -170,7 +170,7 @@ func describe(r rows.ViewVersion, want formats.ViewFields) formats.ViewData {
 	d.ContentKey = "sha256 " + outer
 	deps := make([]rows.Requirement, len(r.Requirements))
 	for i, q := range r.Requirements {
-		q.App = appOf(q)
+		q.App, q.Unknown = appOf(q), nil
 		deps[i] = q
 	}
 	d.Metadata = map[string]any{

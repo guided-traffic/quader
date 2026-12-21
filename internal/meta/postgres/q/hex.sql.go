@@ -41,7 +41,8 @@ const hexCopyRelease = `-- name: HexCopyRelease :execrows
 INSERT INTO hex_releases (repo_id, name, version, precedence, item_id, inner_checksum, outer_checksum, requirements, meta, readme_name,
                           readme, readme_cut, retired_reason, retired_msg)
 SELECT $1::bigint, s.name, s.version, s.precedence, $2::bigint, s.inner_checksum, s.outer_checksum,
-       s.requirements, s.meta, s.readme_name, s.readme, s.readme_cut, s.retired_reason, s.retired_msg
+       (SELECT COALESCE(jsonb_agg(e.v - 'unknown' ORDER BY e.n), '[]') FROM jsonb_array_elements(s.requirements) WITH ORDINALITY AS e (v, n)),
+       s.meta, s.readme_name, s.readme, s.readme_cut, s.retired_reason, s.retired_msg
 FROM hex_releases s
 WHERE s.repo_id = $3::bigint AND s.name = $4::text AND s.version = $5::text
 ON CONFLICT (repo_id, name, version) DO UPDATE
@@ -61,8 +62,9 @@ type HexCopyReleaseParams struct {
 }
 
 // Records a release a copy stored in the target repository (R-HEX-014): the source's row with its checksums, requirements, metadata,
-// README and retirement, under the target and the copied tarball, published now. A row of the version without a held tarball is
-// replaced, as a publish replaces it; the copier has admitted the release under the package's row lock.
+// README and retirement, under the target and the copied tarball, published now. The fields of an upstream's file Quader does not know
+// stay with the remote (Q-HEX-44). A row of the version without a held tarball is replaced, as a publish replaces it; the copier has
+// admitted the release under the package's row lock.
 func (q *Queries) HexCopyRelease(ctx context.Context, arg HexCopyReleaseParams) (int64, error) {
 	result, err := q.db.Exec(ctx, hexCopyRelease,
 		arg.ToRepoID,
@@ -314,8 +316,8 @@ func (q *Queries) HexPutRelease(ctx context.Context, arg HexPutReleaseParams) er
 
 const hexRelease = `-- name: HexRelease :many
 
-SELECT r.name, r.version, r.item_id, r.inner_checksum, r.outer_checksum, r.retired_reason, r.retired_msg,
-       (i.id IS NOT NULL)::boolean AS held, COALESCE(i.trashed_at IS NOT NULL, false)::boolean AS trashed
+SELECT r.name, r.version, r.item_id, COALESCE(r.docs_item_id, 0)::bigint AS docs_item_id, r.inner_checksum, r.outer_checksum,
+       r.retired_reason, r.retired_msg, (i.id IS NOT NULL)::boolean AS held, COALESCE(i.trashed_at IS NOT NULL, false)::boolean AS trashed
 FROM hex_releases r
 LEFT JOIN items i ON i.id = r.item_id AND i.repo_id = r.repo_id
 WHERE r.repo_id = $1::bigint AND r.name = $2::text AND r.version = $3::text
@@ -331,6 +333,7 @@ type HexReleaseRow struct {
 	Name          string
 	Version       string
 	ItemID        pgtype.Int8
+	DocsItemID    int64
 	InnerChecksum []byte
 	OuterChecksum []byte
 	RetiredReason pgtype.Int2
@@ -359,6 +362,7 @@ func (q *Queries) HexRelease(ctx context.Context, arg HexReleaseParams) ([]HexRe
 			&i.Name,
 			&i.Version,
 			&i.ItemID,
+			&i.DocsItemID,
 			&i.InnerChecksum,
 			&i.OuterChecksum,
 			&i.RetiredReason,
@@ -388,7 +392,7 @@ type HexSetDocsParams struct {
 	Version    string
 }
 
-// Names the documentation of a release (R-HEX-013): the item a publish, a copy or a restore stored. No release, no row.
+// Names the documentation of a release (R-HEX-013): the item a publish, a copy, a restore or a remote's fill stored. No release, no row.
 func (q *Queries) HexSetDocs(ctx context.Context, arg HexSetDocsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, hexSetDocs,
 		arg.DocsItemID,

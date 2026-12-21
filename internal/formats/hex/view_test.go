@@ -10,12 +10,12 @@ import (
 )
 
 // TestR_HEX_024_AVersionsFactsAreItsRow: a list reads the description, the licenses and the retirement alone; a version's page the
-// package's facts, its requirements in their order with an optional one marked, whether its documentation is stored and both checksums.
+// package's facts, its requirements in their order with an optional one marked and no field of an upstream's file Quader does not know, whether its documentation is stored and both checksums.
 // Rows only, microseconds.
 func TestR_HEX_024_AVersionsFactsAreItsRow(t *testing.T) {
 	r := rows.ViewVersion{ID: 7, Name: "acme_tiny", Detail: rows.Detail{
 		Version: "1.1.0", HasDocs: true, Retired: &rows.Retirement{Reason: 2, Message: "use 1.1.1"},
-		Requirements: []rows.Requirement{{Name: "plug", Requirement: "~> 1.15", App: "plug"}, {Name: "jason", Requirement: ">= 1.0.0", Optional: true, App: "json"}},
+		Requirements: []rows.Requirement{{Name: "plug", Requirement: "~> 1.15", App: "plug", Unknown: []byte{0x78, 0x01}}, {Name: "jason", Requirement: ">= 1.0.0", Optional: true, App: "json"}},
 		Meta: rows.Meta{
 			App: "acme", Description: "A tiny package.", Licenses: []string{"MIT"}, BuildTools: []string{"mix"}, Elixir: "~> 1.18",
 			Links: []rows.Link{{Name: "Source", URL: "https://git.acme.example/tiny"}},

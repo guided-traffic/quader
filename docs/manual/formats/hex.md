@@ -74,6 +74,8 @@ URL and the remote's own `public_key`.
 |---|---|
 | `packages/<name>` | read from the upstream, checked, signed with the remote's key; asked again after ten minutes |
 | a tarball | fetched once, held to the checksum in the upstream's signed package |
+| documentation | fetched once; delete it to fetch it again |
+| a retired release | as the upstream retired it; Quader retires no release of a remote |
 | `names`, `versions` | what the remote stores, not all of hex.pm |
 | the upstream is down, or dropped a release | what Quader stored is still listed and installed |
 

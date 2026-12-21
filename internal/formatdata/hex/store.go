@@ -116,7 +116,7 @@ func (s *Store) Release(ctx context.Context, tx meta.Tx, repoID int64, name, ver
 		r := rs[0]
 		out = rows.Held{
 			Version: r.Version, InnerChecksum: sum32(r.InnerChecksum), OuterChecksum: sum32(r.OuterChecksum), Stored: r.Held,
-			Trashed: r.Trashed, Retired: retirement(r.RetiredReason.Valid, r.RetiredReason.Int16, r.RetiredMsg),
+			Trashed: r.Trashed, Retired: retirement(r.RetiredReason.Valid, r.RetiredReason.Int16, r.RetiredMsg), DocsItem: r.DocsItemID,
 		}
 		found = true
 		return nil

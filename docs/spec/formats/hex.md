@@ -127,10 +127,9 @@ Acceptance criteria:
 ### R-HEX-002 · The repository URL, the client's repository name and the routes
 Priority: **P2** · Covers: PKG-HEX-002
 
-Status: **Built in part** (2026-12-21, packages HEX-6 and HEX-7): every route declared, [routes.go](../../../internal/formats/hex/routes.go), and answered by the
-class local; integration `TestR_HEX_006_To_R_HEX_012_ALocalRepository` ([repository_test.go](../../../test/integration/hexlocal/repository_test.go)). The remote
-comes with HEX-8, the virtual with HEX-10. Package HEX-8:
-the reads on a remote, [remote_serve.go](../../../internal/formats/hex/remote_serve.go). The API's reads are `Volatile`, not `Computed` (Q-HEX-58).
+Status: **Built in part** (2026-12-21, packages HEX-6 to HEX-8): every route declared, [routes.go](../../../internal/formats/hex/routes.go), and answered by the
+class local; integration `TestR_HEX_006_To_R_HEX_012_ALocalRepository` ([repository_test.go](../../../test/integration/hexlocal/repository_test.go)); the reads on a
+remote, [remote_serve.go](../../../internal/formats/hex/remote_serve.go), whose writes answer `405`. The virtual comes with HEX-10. The API's reads are `Volatile`, not `Computed` (Q-HEX-58).
 
 | Method and path below `<repo>/` | Kind | Classes | Answer |
 |---|---|---|---|
@@ -436,8 +435,8 @@ Priority: **P2** · Covers: quader-only
 
 Status: **Built** (2026-12-21, package HEX-7) for the class local: [docs.go](../../../internal/formats/hex/docs.go), the reader
 [tarball/docs.go](../../../internal/formats/hex/tarball/docs.go); unit `TestR_HEX_013_*`, kit, integration
-`TestR_HEX_013_ADocumentationIsPublishedServedReplacedAndDeleted` ([docs_test.go](../../../test/integration/hexlocal/docs_test.go)). The page's download comes with HEX-12, a remote's documentation with
-HEX-8.
+`TestR_HEX_013_ADocumentationIsPublishedServedReplacedAndDeleted` ([docs_test.go](../../../test/integration/hexlocal/docs_test.go)); a remote's documentation
+is R-HEX-017's (HEX-8). The page's download comes with HEX-12.
 
 - **`POST <api>/packages/<name>/releases/<version>/docs`** (Q-HEX-17) by a holder of `deploy` on the release: a gzipped tar, stored at
   `docs/<name>-<version>.tar.gz` as an item of the release's version. `201` with `{"url"}`, the tarball's address, and in `Location` the
@@ -461,7 +460,8 @@ HEX-8.
 - **`GET <repo>/docs/<name>-<version>.tar.gz`** serves it for `mix hex.docs fetch`: `application/gzip`, its SHA-256 as the strong `ETag`,
   `Cache-Control: private, no-cache`, since a publish replaces it. Whoever reads the package reads it (Q-HEX-66). Quader does not render
   documentation (H-4458).
-- **It follows its release** into the trash, back out of it, out of the repository and into a copy (R-HEX-014, Q-HEX-67).
+- **It follows its release** into the trash, back out of it, out of the repository and into a copy (R-HEX-014, Q-HEX-67). A remote's belongs
+  to its release's version too, whichever of the two files a client asked first.
 
 Acceptance criteria:
 
@@ -472,8 +472,8 @@ Priority: **P2** · Covers: quader-only
 
 Status: **Built** (2026-12-21, package HEX-7) for the class local: [revert.go](../../../internal/formats/hex/revert.go), [retire.go](../../../internal/formats/hex/retire.go),
 [copy.go](../../../internal/formats/hex/copy.go), migration `00339_hex_retirement_message.sql`; unit `TestR_HEX_014_*`, kit, integration
-`TestR_HEX_014_R_HEX_015_RetirementRevertInformationAndCopy` ([retire_test.go](../../../test/integration/hexlocal/retire_test.go)). A remote's retirement comes with HEX-8, a virtual's
-operations with HEX-10.
+`TestR_HEX_014_R_HEX_015_RetirementRevertInformationAndCopy` ([retire_test.go](../../../test/integration/hexlocal/retire_test.go)); a remote's retirement (HEX-8), integration `hexremote`. A virtual's operations come with
+HEX-10.
 
 - **Revert** (Q-HEX-18): `DELETE <api>/packages/<name>/releases/<version>` by a holder of `delete` moves the release and its
   documentation to the trash (R-STOR-022), as the screen's delete does; `204`, `404` for a release the repository does not serve. A
@@ -496,10 +496,10 @@ operations with HEX-10.
   and what Mix does.
 - **What clients see**: a retired release is written with `retired` in the next `Package`; Mix warns of it and `mix hex.audit` fails on
   it [V-doc]. Its tarball stays served.
-- **A remote's retirement is its upstream's** (R-HEX-016); the operations answer `409 not_applicable` on a remote; a virtual's go to its
-  deploy target (R-HEX-020).
+- **A remote's retirement is its upstream's** (R-HEX-016); on a remote the platform's yank answers `409 not_applicable` and Mix's routes
+  `405`; a virtual's go to its deploy target (R-HEX-020).
 - **Copy and move** between Hex repositories take the whole version: the tarball, the documentation and the release row with its
-  retirement; the target renders and signs it with its own key. A version the target holds with other bytes, or in its trash, is refused
+  retirement; the target renders and signs it with its own key. Fields of an upstream's file Quader does not know stay with the remote. A version the target holds with other bytes, or in its trash, is refused
   as R-HEX-010 says; the same tarball again changes nothing, and its documentation joins the held release. The first release of a name in
   the target is claimed as a publish claims it.
 
@@ -598,8 +598,9 @@ kit, integration `hexremote`.
   remote announces its outer checksum before the fetch (`ChecksumAlwaysVerified`, R-REPO-041): a tarball whose SHA-256 differs is `502`
   and not stored (Q-HEX-23). The tarball is then read within R-HEX-005's bounds, as the client reads it and not by the rules of a publish
   (Q-HEX-73), and its inner checksum held to the release's; one that does not hold is `502` `upstream_package_mismatch`, not stored.
-- `docs/<name>-<version>.tar.gz` of a remote is fetched from the upstream the same way, without a checksum to hold it to, and stored as a
-  document of the release.
+- `docs/<name>-<version>.tar.gz` of a remote is fetched from the upstream the same way, without a checksum to hold it to, and stored as the
+  documentation of the release (R-HEX-013). It is not asked for again (H-4644).
+- The release's dependencies are written with its tarball (R-API-086), so what a remote holds counts among a package's dependents.
 - **The probe** (R-REPO-065) is a `HEAD` of a tarball, as Cargo's, pub's and RubyGems' are [V]: it downloads that tarball. Mix and
   rebar3 read `packages/<name>`, which names every release, and fetch the tarball themselves [V-run]; `packages/<name>` is no probe.
 
@@ -753,12 +754,12 @@ Acceptance criteria:
 ### R-HEX-024 · Advisories, dependencies, cleanup, quotas, malware; no runtime
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (2026-12-21, package HEX-11) for the class local: [advisories.go](../../../internal/formats/hex/advisories.go),
+Status: **Built** (2026-12-21, package HEX-11) for the classes local and remote: [advisories.go](../../../internal/formats/hex/advisories.go),
 [dependencies.go](../../../internal/formats/hex/dependencies.go), [cleanup.go](../../../internal/formats/hex/cleanup.go),
 [view.go](../../../internal/formats/hex/view.go), [facts.go](../../../internal/formatdata/hex/facts.go) and the source `EEF-` of
 [source.go](../../../internal/vuln/advisory/source.go); unit `TestR_HEX_024_*`, kit, integration
-`TestR_HEX_024_R_HEX_025_AdvisoriesFactsDependentsAndAnEndpoint` ([scan_test.go](../../../test/integration/hexlocal/scan_test.go)). The remote
-answers through the same functions with HEX-8, the virtual with HEX-10; the blocks of the release's page are HEX-12's.
+`TestR_HEX_024_R_HEX_025_AdvisoriesFactsDependentsAndAnEndpoint` ([scan_test.go](../../../test/integration/hexlocal/scan_test.go)) and, over a remote,
+`hexremote` ([remote_test.go](../../../test/integration/hexremote/remote_test.go)). The virtual comes with HEX-10; the blocks of the release's page are HEX-12's.
 
 ```mermaid
 flowchart LR
@@ -806,14 +807,14 @@ Acceptance criteria:
   entry without a package skipped; the rendering of `advisories`, `advisory_indexes` and `with_advisories`; none while the data is off or not
   complete and none for an internal name; `RangeHolds` over `~> 1.4`, `>= 1.0.0 and < 2.0.0 or ~> 3.0`.
 - Integration (`hexlocal`, the scanning's test source with `Hex` records): `advisories` of an affected release in a local with
-  `matchPublicAdvisories: always`, the finding of the same version, the packages that depend on it, the search. The remote's case is
-  `hexremote`'s, with HEX-8.
+  `matchPublicAdvisories: always`, the finding of the same version, the packages that depend on it, the search.
+- Integration (`hexremote`): `advisories` and `with_advisories` of a release the remote holds, without a setting; the packages that depend on it.
 
 ### R-HEX-025 · Endpoint exposure and permissions by package
 Priority: **P2** · Covers: PKG-HEX-018
 
-Status: **Built** (2026-12-21, package HEX-11) for the class local: [exposure.go](../../../internal/formats/hex/exposure.go),
-[auth.go](../../../internal/formats/hex/auth.go); kit, integration `TestR_HEX_024_R_HEX_025_AdvisoriesFactsDependentsAndAnEndpoint` (the endpoint)
+Status: **Built** (2026-12-21, package HEX-11) for the classes local and remote: [exposure.go](../../../internal/formats/hex/exposure.go),
+[auth.go](../../../internal/formats/hex/auth.go); unit `TestR_HEX_025_ARemoteServesWhatTheRuleAndThePermissionAdmit`, kit, integration `TestR_HEX_024_R_HEX_025_AdvisoriesFactsDependentsAndAnEndpoint` (the endpoint)
 and `TestR_HEX_006_To_R_HEX_012_ALocalRepository` (the permission).
 
 - **Exposure** (R-EP-018, Q-HEX-37): `packages` globs over the name; `versions` globs over the version and `range`, a requirement of
@@ -2146,7 +2147,8 @@ README on the release's page.
 
 Component: R-HEX-016 (Q-HEX-74). Subject: a remote that held the release before it was replaced. **Live, rare**: hex.pm lets a publisher
 replace a release for an hour [V-doc]. The remote goes on serving the first tarball under its checksum, and a `mix.lock` written against
-hex.pm later names another. Deleting the release from the remote takes the new one at the next request.
+hex.pm later names another. Deleting the release from the remote takes the new one at the next request. Documentation, which a publisher
+may replace at any time (Q-HEX-61), is stored once too: a remote serves the first copy until it is deleted.
 
 ### H-4645 · A revoked key takes effect at the next read, and a copy served stale is not checked again
 

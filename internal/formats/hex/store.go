@@ -51,8 +51,6 @@ type Store interface {
 	// HoldRelease records in tx the tarball a remote stored of a listed release; held is false when the remote lists no release of the
 	// version with the tarball's outer checksum.
 	HoldRelease(ctx context.Context, tx formats.Tx, r rows.Release) (held bool, err error)
-	// HoldDocs records in tx the documentation a remote stored of a listed release; held is false when it lists none.
-	HoldDocs(ctx context.Context, tx formats.Tx, repoID int64, name, version string, itemID int64) (held bool, err error)
 	// DropUpstream drops in tx what the upstream's Packages of the names wrote; the releases whose tarballs the remote holds stay.
 	DropUpstream(ctx context.Context, tx formats.Tx, repoID int64, names []string) error
 	// KeyLists reads the upstream's key lists a remote keeps; PutKeyList keeps in tx one that passed its checks (rows.ListIntermediate,

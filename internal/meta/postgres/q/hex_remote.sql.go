@@ -64,32 +64,6 @@ func (q *Queries) HexDropUpstreamPackages(ctx context.Context, arg HexDropUpstre
 	return err
 }
 
-const hexHoldDocs = `-- name: HexHoldDocs :execrows
-UPDATE hex_releases SET docs_item_id = $1::bigint
- WHERE repo_id = $2::bigint AND name = $3::text AND version = $4::text
-`
-
-type HexHoldDocsParams struct {
-	ItemID  int64
-	RepoID  int64
-	Name    string
-	Version string
-}
-
-// Records the documentation a remote stored of a listed release (R-HEX-017).
-func (q *Queries) HexHoldDocs(ctx context.Context, arg HexHoldDocsParams) (int64, error) {
-	result, err := q.db.Exec(ctx, hexHoldDocs,
-		arg.ItemID,
-		arg.RepoID,
-		arg.Name,
-		arg.Version,
-	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const hexHoldRelease = `-- name: HexHoldRelease :execrows
 UPDATE hex_releases
    SET item_id = $1::bigint, meta = $2::jsonb, readme_name = $3::text,

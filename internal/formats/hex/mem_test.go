@@ -68,6 +68,8 @@ type twin struct {
 	retired   []rows.RetireChange
 	packages  map[packageKey]rows.UpstreamPackage
 	lists     map[int64]rows.KeyLists
+	// written is the release PutRelease or HoldRelease wrote last, whose version PutDependencies is told of next.
+	written int
 }
 
 var _ Store = (*twin)(nil)
@@ -92,6 +94,7 @@ func (t *twin) Release(_ context.Context, _ formats.Tx, repoID int64, name, vers
 	r := t.releases[i]
 	return rows.Held{
 		Version: r.Version, InnerChecksum: r.InnerChecksum, OuterChecksum: r.OuterChecksum, Stored: r.ItemID != 0, Retired: r.retired,
+		DocsItem: r.docs,
 	}, true, nil
 }
 
@@ -102,6 +105,7 @@ func (t *twin) PutRelease(_ context.Context, _ formats.Tx, r rows.Release) error
 		return fmt.Errorf("twin: %s %s is held", r.Name, r.Version)
 	}
 	t.releases = append(t.releases, twinRow{Release: r, at: time.Now().UTC().Truncate(time.Microsecond)})
+	t.written = len(t.releases) - 1
 	return nil
 }
 
@@ -210,18 +214,9 @@ func (t *twin) HoldRelease(_ context.Context, _ formats.Tx, r rows.Release) (boo
 	if i < 0 || t.releases[i].OuterChecksum != r.OuterChecksum {
 		return false, nil
 	}
+	t.written = i
 	t.releases[i].ItemID, t.releases[i].Meta, t.releases[i].Readme = r.ItemID, r.Meta, r.Readme
 	return true, nil
-}
-
-func (t *twin) HoldDocs(_ context.Context, _ formats.Tx, repoID int64, name, version string, itemID int64) (bool, error) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	i := t.find(repoID, name, version)
-	if i >= 0 {
-		t.releases[i].docs = itemID
-	}
-	return i >= 0, nil
 }
 
 func (t *twin) DropUpstream(_ context.Context, _ formats.Tx, repoID int64, names []string) error {
@@ -258,7 +253,7 @@ func (t *twin) PackageDetails(_ context.Context, repoID int64, name string) ([]r
 	defer t.mu.Unlock()
 	var out []rows.Detail
 	for _, r := range t.sorted(repoID) {
-		if r.Name == name {
+		if r.Name == name && r.ItemID != 0 {
 			out = append(out, r.detail())
 		}
 	}
@@ -313,7 +308,7 @@ func (t *twin) ViewFind(_ context.Context, _ []string, text string, limit int) (
 func (t *twin) PutDependencies(_ context.Context, _ formats.Tx, versionID int64) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	t.releases[len(t.releases)-1].versionID = versionID
+	t.releases[t.written].versionID = versionID
 	return nil
 }
 

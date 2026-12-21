@@ -207,7 +207,7 @@ flowchart LR
 | [remote.go](../../internal/formats/hex/remote.go) | The descriptor's facts of a remote and the adapter: the upstream's paths, the freshness line, `PrepareFill`, `OnFill`, the checksum announced before a tarball's fetch, the versions listed, the rows the cache's cleanup drops |
 | [verify.go](../../internal/formats/hex/verify.go) | Each check with its sentence, the bounds marked, the verified package as rows (R-HEX-016) |
 | [remote_serve.go](../../internal/formats/hex/remote_serve.go) | `packages/<name>`, tarballs and documentation of a remote; the probe of a `HEAD` |
-| [fill.go](../../internal/formats/hex/fill.go) | A fetched tarball read and held to its release, the version and the row written with it (R-HEX-017) |
+| [fill.go](../../internal/formats/hex/fill.go) | A fetched tarball read and held to its release; the version, the row and the dependencies written with it; a documentation joined to the same version, whichever comes first (R-HEX-017) |
 | [settings.go](../../internal/formats/hex/settings.go), [presets.go](../../internal/formats/hex/presets.go) | The member `hex`, its keys parsed; the preset hex.pm with its root keys |
 | [catalogue.go](../../internal/formats/hex/catalogue.go) | The lookup of a package by its exact name; no search until HEX-9 |
 | [validate_hex.go](../../internal/repository/validate_hex.go) | A save refuses a remote without a key and a key that does not read |

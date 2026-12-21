@@ -18,11 +18,14 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/hex/registry"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/test/hexstub"
 	"github.com/guided-traffic/quader/test/integration/testenv"
+	"github.com/guided-traffic/quader/test/osvstub"
 )
 
-// Integration, area hexremote: one installation, three remotes over the stub, five packages of one or two releases of about 5 KB.
+// Integration, area hexremote: one installation, three remotes over the stub, seven packages of one or two releases of about 5 KB; a second
+// replica for the case that answers from Quader's advisory data.
 func TestR_HEX_016_And_R_HEX_017_ARemoteReadsAHexRepository(t *testing.T) {
 	e := newEnv(t)
 	tiny1, tiny2 := release("acme_tiny", "0.1.0"), release("acme_tiny", "0.2.0")
@@ -174,6 +177,48 @@ func TestR_HEX_016_And_R_HEX_017_ARemoteReadsAHexRepository(t *testing.T) {
 		}
 	})
 
+	t.Run("a held release has its advisories, its dependents and its documentation, and only its upstream retires it", func(t *testing.T) {
+		e := e.at(t)
+		vuln, app := release(osvstub.HexVuln, "1.0.0"), release("acme_app", "1.0.0")
+		vuln.Docs, vuln.Retired = []byte("the documentation's archive"), &registry.RetirementStatus{Reason: registry.RetiredSecurity, Message: "take 1.0.1"}
+		app.Requirements = []string{osvstub.HexVuln + " ~> 1.0"}
+		e.stub.Add("main", vuln, release(osvstub.HexVuln, "1.0.1"), app)
+		e.advised()
+		for _, f := range []string{"docs/" + osvstub.HexVuln + "-1.0.0.tar.gz", tarball(osvstub.HexVuln, "1.0.0"), tarball("acme_app", "1.0.0")} {
+			if a := e.get(remote, f); a.Status != http.StatusOK {
+				t.Fatalf("%s: %d %.300s", f, a.Status, a.Body)
+			}
+		}
+		p := e.pkg(remote, osvstub.HexVuln)
+		if len(p.Advisories) != 1 || p.Advisories[0].ID != osvstub.IDHex || !slices.Equal(p.Releases[0].AdvisoryIndexes, []uint32{0}) || p.Releases[1].AdvisoryIndexes != nil {
+			t.Errorf("the package's advisories %+v of %+v, want one of 1.0.0", p.Advisories, p.Releases)
+		}
+		vs, err := registry.DecodeVersions(e.payload(remote, "versions"), registry.DefaultLimits())
+		i := slices.IndexFunc(vs.Packages, func(p registry.VersionsPackage) bool { return p.Name == osvstub.HexVuln })
+		if err != nil || i < 0 || !slices.Equal(vs.Packages[i].WithAdvisories, []int32{0}) || !slices.Equal(vs.Packages[i].Retired, []int32{0}) {
+			t.Errorf("versions: %+v, %v; want 1.0.0 retired with an advisory", vs, err)
+		}
+		if n := e.st.Number(`SELECT count(DISTINCT i.version_id) FROM items i JOIN hex_releases h ON i.id IN (h.item_id, h.docs_item_id)
+			WHERE h.repo_id = $1 AND h.name = $2 AND i.version_id IS NOT NULL HAVING count(*) = 2`, e.repoID(remote), osvstub.HexVuln); n != 1 {
+			t.Errorf("the tarball and the documentation belong to %d versions, want one", n)
+		}
+		page := "/api/v1/packages/" + view.ID("hex", osvstub.HexVuln) + "/versions/1.0.0"
+		if a := e.st.Do(e.r, http.MethodGet, page+"/dependents", e.alice, nil); a.Status != http.StatusOK || !strings.Contains(string(a.Body), `"name":"acme_app"`) {
+			t.Errorf("the dependents: %d %.500s, want acme_app", a.Status, a.Body)
+		}
+		if a := e.st.Do(e.r, http.MethodGet, page, e.alice, nil); a.Status != http.StatusOK || !strings.Contains(string(a.Body), "security: take 1.0.1") {
+			t.Errorf("the release's page: %d %.500s, want the upstream's retirement", a.Status, a.Body)
+		}
+		yank := map[string]any{"version": "1.0.0", "reason": "ours"}
+		if a := e.st.Do(e.r, http.MethodPut, repos+"/"+remote+"/packages/"+osvstub.HexVuln+"/yank", e.admin, yank); a.Status != http.StatusConflict || !strings.Contains(string(a.Body), "not_applicable") {
+			t.Errorf("the retirement of a remote's release: %d %.300s, want 409 not_applicable", a.Status, a.Body)
+		}
+		native := "/api/hex/" + project + "/" + remote + "/api/packages/" + osvstub.HexVuln + "/releases/1.0.0/retire"
+		if a := e.st.Do(e.r, http.MethodDelete, native, e.admin, nil); a.Status != http.StatusMethodNotAllowed {
+			t.Errorf("mix hex.retire --unretire on a remote: %d %.300s, want 405", a.Status, a.Body)
+		}
+	})
+
 	t.Run("the purge of a restore leaves the key lists alone and the remote reads anew", func(t *testing.T) {
 		e := e.at(t)
 		e.purge()
@@ -186,6 +231,23 @@ func TestR_HEX_016_And_R_HEX_017_ARemoteReadsAHexRepository(t *testing.T) {
 		if a := e.get(remote, tarball("acme_tiny", "0.1.0")); a.Status != http.StatusOK {
 			t.Errorf("the tarball asked first after the purge: %d %.300s", a.Status, a.Body)
 		}
+	})
+}
+
+// advised seeds one record of the ecosystem Hex, for osvstub.HexVuln before 1.0.1, with the ecosystem complete, and has the requests after
+// it answered by a replica that answers from Quader's data: it starts after the seed, so that it reads the data's state fresh.
+func (e *env) advised() {
+	e.t.Helper()
+	e.st.Exec(`INSERT INTO vuln_advisory (ecosystem, id, canonical_id, modified, published, withdrawn, kind, aliases, summary, severity,
+			severity_source, cvss_version, cvss_vector, cvss_score, record_sha256)
+		VALUES ('Hex', $1, $1, now(), now(), NULL, 'vulnerability', '{}', 'before 1.0.1', 'high', 'cvss', '3.1',
+		        'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H', 7.5, '\x00')`, osvstub.IDHex)
+	e.st.Exec(`INSERT INTO vuln_affected (ecosystem, advisory_id, ord, name, ranges, versions, every_version)
+		VALUES ('Hex', $1, 0, $2, '[{"type":"SEMVER","events":[{"introduced":"0"},{"fixed":"1.0.1"}]}]'::jsonb, '{}', false)`, osvstub.IDHex, osvstub.HexVuln)
+	e.st.Exec(`INSERT INTO vuln_source_state (source, ecosystem, state, data_epoch, synced_at) VALUES ('osv', 'Hex', 'complete', 1, now())
+		ON CONFLICT (source, ecosystem) DO UPDATE SET state = 'complete', data_epoch = 1, synced_at = now()`)
+	e.r = e.st.Start(e.t, testenv.ReplicaOptions{
+		Name: "web-2", Role: "all", DialOverride: e.run.DialOverride(), Env: []string{"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=online"},
 	})
 }
 

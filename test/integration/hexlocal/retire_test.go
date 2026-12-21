@@ -161,6 +161,9 @@ func TestR_HEX_014_R_HEX_015_RetirementRevertInformationAndCopy(t *testing.T) {
 			t.Fatalf("the retirement: %d", a.Status)
 		}
 		copyTo := map[string]any{"target": project + "/" + other}
+		// A requirement as a remote's row holds it, with a field of the upstream's file Quader does not know, which no copy takes along.
+		e.st.Exec(`UPDATE hex_releases SET requirements = '[{"name":"acme_core","requirement":"~> 1.0","unknown":"+gECaGk="}]'
+			WHERE name = 'acme_life' AND version = '0.1.0'`)
 		for i := range 2 {
 			if a := e.st.Do(e.r, http.MethodPost, page+"/versions/0.1.0/copy", e.alice, copyTo); a.Status != http.StatusOK ||
 				bytes.Contains(a.Body, []byte(`"outcome":"refused"`)) {
@@ -170,6 +173,9 @@ func TestR_HEX_014_R_HEX_015_RetirementRevertInformationAndCopy(t *testing.T) {
 		r := e.release(other, "acme_life", "0.1.0")
 		if r == nil || r.Retired == nil || r.Retired.Reason != registry.RetiredRenamed || !bytes.Equal(r.OuterChecksum, e.release(repo, "acme_life", "0.1.0").OuterChecksum) {
 			t.Fatalf("the target's release %+v", r)
+		}
+		if len(r.Dependencies) != 1 || r.Dependencies[0].Package != "acme_core" || len(r.Dependencies[0].Unknown) != 0 {
+			t.Fatalf("the target's dependencies %+v", r.Dependencies)
 		}
 		if a := e.get(other, e.alice, "tarballs/acme_life-0.1.0.tar"); !bytes.Equal(a.Body, tb) {
 			t.Fatalf("the target's tarball: %d", a.Status)

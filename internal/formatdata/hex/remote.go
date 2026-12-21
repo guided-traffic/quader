@@ -124,17 +124,6 @@ func (s *Store) HoldRelease(ctx context.Context, tx meta.Tx, r rows.Release) (bo
 	return n > 0, err
 }
 
-// HoldDocs implements the port.
-func (s *Store) HoldDocs(ctx context.Context, tx meta.Tx, repoID int64, name, version string, itemID int64) (bool, error) {
-	var n int64
-	err := s.run(ctx, tx, func(qs *q.Queries) error {
-		var err error
-		n, err = qs.HexHoldDocs(ctx, q.HexHoldDocsParams{RepoID: repoID, Name: name, Version: version, ItemID: itemID})
-		return err
-	})
-	return n > 0, err
-}
-
 // DropUpstream implements the port.
 func (s *Store) DropUpstream(ctx context.Context, tx meta.Tx, repoID int64, names []string) error {
 	return s.run(ctx, tx, func(qs *q.Queries) error {

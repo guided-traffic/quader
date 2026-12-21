@@ -66,11 +66,6 @@ UPDATE hex_releases
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND version = sqlc.arg(version)::text
    AND outer_checksum = sqlc.arg(outer_checksum)::bytea;
 
--- name: HexHoldDocs :execrows
--- Records the documentation a remote stored of a listed release (R-HEX-017).
-UPDATE hex_releases SET docs_item_id = sqlc.arg(item_id)::bigint
- WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND version = sqlc.arg(version)::text;
-
 -- name: HexDropUpstreamPackages :exec
 -- Drops what the cache cleanup's documents wrote (storage.md R-STOR-045): the packages' rows.
 DELETE FROM hex_packages WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = ANY(sqlc.arg(names)::text[]);

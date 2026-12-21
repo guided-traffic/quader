@@ -7,8 +7,8 @@
 -- name: HexRelease :many
 -- The row of a release and the state of its tarball: held is false for a row without a live or trashed tarball of the repository (a
 -- remote's release it does not hold, a local's whose tarball was removed for good), trashed true for a tarball in the trash.
-SELECT r.name, r.version, r.item_id, r.inner_checksum, r.outer_checksum, r.retired_reason, r.retired_msg,
-       (i.id IS NOT NULL)::boolean AS held, COALESCE(i.trashed_at IS NOT NULL, false)::boolean AS trashed
+SELECT r.name, r.version, r.item_id, COALESCE(r.docs_item_id, 0)::bigint AS docs_item_id, r.inner_checksum, r.outer_checksum,
+       r.retired_reason, r.retired_msg, (i.id IS NOT NULL)::boolean AS held, COALESCE(i.trashed_at IS NOT NULL, false)::boolean AS trashed
 FROM hex_releases r
 LEFT JOIN items i ON i.id = r.item_id AND i.repo_id = r.repo_id
 WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.name = sqlc.arg(name)::text AND r.version = sqlc.arg(version)::text;
@@ -68,7 +68,7 @@ WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.name = sqlc.arg(name)::text
 ORDER BY r.precedence;
 
 -- name: HexSetDocs :execrows
--- Names the documentation of a release (R-HEX-013): the item a publish, a copy or a restore stored. No release, no row.
+-- Names the documentation of a release (R-HEX-013): the item a publish, a copy, a restore or a remote's fill stored. No release, no row.
 UPDATE hex_releases SET docs_item_id = sqlc.arg(docs_item_id)::bigint
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND version = sqlc.arg(version)::text;
 
@@ -79,12 +79,14 @@ UPDATE hex_releases SET retired_reason = sqlc.narg(retired_reason)::smallint, re
 
 -- name: HexCopyRelease :execrows
 -- Records a release a copy stored in the target repository (R-HEX-014): the source's row with its checksums, requirements, metadata,
--- README and retirement, under the target and the copied tarball, published now. A row of the version without a held tarball is
--- replaced, as a publish replaces it; the copier has admitted the release under the package's row lock.
+-- README and retirement, under the target and the copied tarball, published now. The fields of an upstream's file Quader does not know
+-- stay with the remote (Q-HEX-44). A row of the version without a held tarball is replaced, as a publish replaces it; the copier has
+-- admitted the release under the package's row lock.
 INSERT INTO hex_releases (repo_id, name, version, precedence, item_id, inner_checksum, outer_checksum, requirements, meta, readme_name,
                           readme, readme_cut, retired_reason, retired_msg)
 SELECT sqlc.arg(to_repo_id)::bigint, s.name, s.version, s.precedence, sqlc.arg(item_id)::bigint, s.inner_checksum, s.outer_checksum,
-       s.requirements, s.meta, s.readme_name, s.readme, s.readme_cut, s.retired_reason, s.retired_msg
+       (SELECT COALESCE(jsonb_agg(e.v - 'unknown' ORDER BY e.n), '[]') FROM jsonb_array_elements(s.requirements) WITH ORDINALITY AS e (v, n)),
+       s.meta, s.readme_name, s.readme, s.readme_cut, s.retired_reason, s.retired_msg
 FROM hex_releases s
 WHERE s.repo_id = sqlc.arg(from_repo_id)::bigint AND s.name = sqlc.arg(name)::text AND s.version = sqlc.arg(version)::text
 ON CONFLICT (repo_id, name, version) DO UPDATE

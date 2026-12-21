@@ -110,7 +110,7 @@ func relisted(name, version string) error {
 }
 
 // commitFill records a file a remote stored, in the transaction that stores it: a tarball becomes its release's version with the row's
-// item, metadata and README; a documentation is noted at its release.
+// item, metadata and README, its dependencies and the documentation stored before it; a documentation joins its release.
 func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
 	st, err := portOf(c.Data)
 	if err != nil {
@@ -118,11 +118,7 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	}
 	l := parsePath(c.Path.Path)
 	if l.kind == kindDocs {
-		held, err := st.HoldDocs(ctx, tx, c.Repo.ID, l.name, l.version, c.Item.ID)
-		if err == nil && !held {
-			return relisted(l.name, l.version)
-		}
-		return err
+		return commitFilledDocs(ctx, tx, st, c, l)
 	}
 	if c.Inspection == nil {
 		return errs.E(errs.Internal, errs.CodeInternal, "hex: a tarball was stored uninspected")
@@ -149,7 +145,14 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	if err != nil {
 		return err
 	}
-	if err := joinFilled(ctx, c, pkg, live, r.Version); err != nil {
+	ver, err := joinFilled(ctx, c, pkg, live, r.Version)
+	if err != nil {
+		return err
+	}
+	if err := st.PutDependencies(ctx, tx, int64(ver)); err != nil {
+		return err
+	}
+	if err := joinHeldDocs(ctx, tx, st, c, r.Name, r.Version, ver); err != nil {
 		return err
 	}
 	_, _, err = c.Packages.BumpRevision(ctx, pkg)
@@ -157,12 +160,47 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 }
 
 // joinFilled links the tarball to the live version of its string, or creates the version with the tarball as its lead.
-func joinFilled(ctx context.Context, c formats.CommitEvent, pkg formats.PackageRef, live []formats.VersionRow, version string) error {
+func joinFilled(ctx context.Context, c formats.CommitEvent, pkg formats.PackageRef, live []formats.VersionRow, version string) (formats.VersionID, error) {
 	for _, v := range live {
 		if v.Version == version {
-			return c.Packages.LinkItem(ctx, c.Item, v.ID, v.LeadItem == 0)
+			return v.ID, c.Packages.LinkItem(ctx, c.Item, v.ID, v.LeadItem == 0)
 		}
 	}
-	_, err := c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{Version: version, DisplayVersion: version, LeadItem: &c.Item, CreatedBy: c.Actor})
-	return err
+	return c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{Version: version, DisplayVersion: version, LeadItem: &c.Item, CreatedBy: c.Actor})
+}
+
+// joinHeldDocs links the documentation the remote stored before the tarball to the tarball's version (R-HEX-013): a client may fetch the
+// one without the other.
+func joinHeldDocs(ctx context.Context, tx formats.Tx, st Store, c formats.CommitEvent, name, version string, ver formats.VersionID) error {
+	r, found, err := st.Release(ctx, tx, c.Repo.ID, name, version)
+	if err != nil || !found || r.DocsItem == 0 {
+		return err
+	}
+	return c.Packages.LinkItem(ctx, formats.ItemRef{ID: r.DocsItem, Repo: c.Repo, Path: DocsPath(name, version)}, ver, false)
+}
+
+// commitFilledDocs records the documentation a remote stored (R-HEX-013, R-HEX-017): under the package's lock, which every writer of the
+// package takes first, the release's row names it, and it joins the release's version when the remote holds the tarball.
+func commitFilledDocs(ctx context.Context, tx formats.Tx, st Store, c formats.CommitEvent, l location) error {
+	pkg, _, err := c.Packages.EnsureLocked(ctx, c.Repo, l.name, l.name)
+	if err != nil {
+		return err
+	}
+	listed, err := st.SetDocs(ctx, tx, c.Repo.ID, l.name, l.version, c.Item.ID)
+	switch {
+	case err != nil:
+		return err
+	case !listed:
+		return relisted(l.name, l.version)
+	}
+	live, err := c.Packages.Versions(ctx, pkg)
+	if err != nil {
+		return err
+	}
+	for _, v := range live {
+		if v.Version == l.version {
+			return c.Packages.LinkItem(ctx, c.Item, v.ID, false)
+		}
+	}
+	return nil
 }
