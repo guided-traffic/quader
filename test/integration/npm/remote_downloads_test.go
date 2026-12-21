@@ -491,7 +491,10 @@ func TestR_CUR_011_AFailureInItsOwnWordsAndTheRetries(t *testing.T) {
 		var pkg struct {
 			Versions []struct {
 				Version string
-				Failed  *struct{ ID, Class, Code string }
+				Failed  *struct {
+					ID      string
+					Failure struct{ Class, Code string }
+				}
 			}
 		}
 		if err := json.Unmarshal(a.Body, &pkg); a.Status != http.StatusOK || err != nil {
@@ -505,7 +508,7 @@ func TestR_CUR_011_AFailureInItsOwnWordsAndTheRetries(t *testing.T) {
 				}
 				continue
 			}
-			seen = v.Failed != nil && v.Failed.ID == authRow && v.Failed.Class == "upstream_auth" && v.Failed.Code != ""
+			seen = v.Failed != nil && v.Failed.ID == authRow && v.Failed.Failure.Class == "upstream_auth" && v.Failed.Failure.Code != ""
 		}
 		if !seen {
 			t.Errorf("the lookup does not name the failed row %s: %s", authRow, a.Body)
