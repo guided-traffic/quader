@@ -80,6 +80,10 @@ type RemoteStore interface {
 	RemoteSearch(ctx context.Context, repoID int64, roots, words []string, after string, limit int) ([]string, error)
 	// RemoteRootsParsed says of the roots named, of every root when none is named, whether each has a snapshot with parsed rows.
 	RemoteRootsParsed(ctx context.Context, repoID int64, roots []string) ([]rows.RootParsed, error)
+	// RemoteStoresAny reports whether the remote stores a file at one of the paths, whichever way it was fetched (Q-RPM-200).
+	RemoteStoresAny(ctx context.Context, repoID int64, paths []string) (bool, error)
+	// RemoteHoldsName reports whether the remote holds a live package file of the name below one of the roots (Q-RPM-201).
+	RemoteHoldsName(ctx context.Context, repoID int64, name string, roots []string) (bool, error)
 	// EnqueueRemoteParse enqueues the job rpm-remote-parse of the repository in tx: it fetches the snapshots of the roots named that have
 	// none, then parses every root whose rows are not of its snapshot.
 	EnqueueRemoteParse(ctx context.Context, tx formats.Tx, repoID int64, fetch []string) error

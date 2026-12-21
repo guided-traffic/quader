@@ -253,6 +253,33 @@ func TestR_RPM_019_R_RPM_020_R_RPM_021_R_RPM_022_AVirtualMergesItsMembersUnderIt
 			t.Errorf("the generation of %s is %d after the reindex, %d before", missing, after, before)
 		}
 	})
+
+	// The remote member is offline and never read a root of rpm.paths: the root is built without it, alice's first publish of a name is
+	// admitted, and nothing records that the upstream lacks the root, which was not asked (Q-RPM-200, Q-RPM-202). About 1 s, one package.
+	t.Run("R-RPM-018 an offline remote member that stores nothing of a root does not hold a first publish", func(t *testing.T) {
+		e := e.at(t)
+		const unread = "10/Unread/x86_64/os"
+		patch := func(repo string, doc map[string]any) {
+			t.Helper()
+			a := e.st.Do(e.r, http.MethodPatch, "/api/v1/projects/"+project+"/repositories/"+repo, e.admin, doc,
+				"Content-Type", "application/merge-patch+json", "If-Match", "*")
+			status(t, a, http.StatusOK, "")
+		}
+		patch(rRemote, map[string]any{"remote": map[string]any{"availability": map[string]any{"mode": "offline"}}})
+		patch(rVirtual, map[string]any{"rpm": map[string]any{"paths": []string{shared, unread}}})
+		p, path := hello("hello-offline")
+		status(t, e.do(http.MethodPut, rLocal, path, e.alice, pkg(p, "offline")), http.StatusCreated, "")
+		testenv.WaitFor(t, "the root to be built without the offline member", 20*time.Second, func() bool {
+			return e.st.Number(`SELECT count(*) FROM rpm_roots t JOIN repositories r ON r.id = t.repo_id
+				WHERE r.key = $1 AND t.root = $2 AND t.generation > 0`, rVirtual, unread) == 1
+		})
+		if n := e.st.Number(`SELECT count(*) FROM rpm_remote_absent_roots WHERE root = $1`, unread); n != 0 {
+			t.Errorf("%d records say the upstream lacks %s, which was not asked", n, unread)
+		}
+		if n := e.stubGets(unread + "/repodata/repomd.xml"); n != 0 {
+			t.Errorf("the offline remote asked the stub for the root %d times", n)
+		}
+	})
 }
 
 // generation is the published generation of a root of the virtual repository, as its index state reads it (R-API-090).

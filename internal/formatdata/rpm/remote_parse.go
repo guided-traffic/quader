@@ -105,8 +105,9 @@ func (p *RemoteParse) Run(ctx context.Context, run *jobs.Run) error {
 		err := p.Fetch(ctx, up, args.RepoID, root)
 		switch {
 		case err == nil:
-		case errs.KindOf(err) == errs.NotFound:
-			// The upstream does not serve the root: recorded, so that the lookup does not ask for it again at once (Q-RPM-70).
+		case errs.IsUpstreamNotFound(err):
+			// The upstream does not serve the root: recorded, so that the lookup does not ask for it again at once (Q-RPM-70). An offline
+			// remote's miss is no such answer: recorded, it would outlive the offline mode and hide what the upstream lists (Q-RPM-202).
 			if err := p.Store.MarkRemoteRootAbsent(ctx, args.RepoID, root); err != nil {
 				return err
 			}

@@ -764,7 +764,8 @@ Priority: **P2** · Covers: quader-only
 
 Built (2026-12-17, package RPM-6): the shadowing lookup, `ServesName` of
 [remote_catalogue.go](../../../internal/formats/rpm/remote_catalogue.go) (Q-RPM-58); unit
-`TestR_RPM_018_TheShadowingLookupReadsTheVirtualsRoots`. Built (2026-12-17, package RPM-7): the presets of
+`TestR_RPM_018_TheShadowingLookupReadsTheVirtualsRoots`. Built (2026-12-21, package OFFLINE-NAMES): the lookup of an offline remote
+(Q-RPM-200, Q-RPM-201, Q-RPM-202). Built (2026-12-17, package RPM-7): the presets of
 [presets.go](../../../internal/formats/rpm/presets.go), the hint and the stage Signature of
 [probe_hint.go](../../../internal/formats/rpm/probe_hint.go) and [remote_probe.go](../../../internal/formats/rpm/remote_probe.go) (Q-RPM-63,
 [architecture.md](../architecture.md) Q-ARCH-1339); unit
@@ -835,13 +836,28 @@ flowchart LR
   virtual's `rpm.paths` names (Q-RPM-58); with no paths the remote serves no name, and a root not parsed yet answers "not known" and
   makes the parse job fetch it. A root the upstream lacks is recorded and counts as serving nothing until the remote's period of a
   missing file has passed (Q-RPM-70).
+- **Shadowing beside an offline remote** (R-REPO-048 step 3). It serves what it stores and asks no upstream: `rpm.paths` says which roots
+  are asked, the stored files say what is known of them
+  ([Q-RPM-200](#q-rpm-200--an-offline-remotes-root-is-settled-by-the-index-it-stores),
+  [Q-RPM-201](#q-rpm-201--an-offline-remote-serves-the-names-of-the-package-files-it-holds)):
+
+  | Below the roots of `rpm.paths` the remote stores | Answer |
+  |---|---|
+  | a parsed row, or a package file, of the name | served |
+  | a root's `repomd.xml` and its `primary`, not parsed yet | "not known" until the parse, which needs no upstream |
+  | neither, in every root | not served; nothing is fetched |
 
 Acceptance criteria:
 
 - Unit (`formats/rpm`): the presets register, `rocky` the default, each with its probe path and its keys (`TestR_RPM_018_ThePresets`);
   the stage Signature and the hint (`TestR_RPM_018_TheConnectionTestsStages`); without keys, the key file asked and its key offered or
   not (`TestR_RPM_018_ASigningUpstreamWithoutKeysIsNamedAndItsKeyOffered`); the keys pinned by fingerprint
-  (`TestR_RPM_017_TheKeysOfThePresets`).
+  (`TestR_RPM_017_TheKeysOfThePresets`); an offline remote answers from what it stores, and a parse that ends between two reads is found
+  by its rows (`TestR_RPM_018_AnOfflineRemoteServesOnlyWhatItStores`); an offline remote's miss serves the stored snapshot
+  (`TestR_RPM_016_AnOfflineRemotesMissIsNoAnswerOfItsUpstream`).
+- Integration `rpmremote` (about 0.6 s): an offline remote that stored nothing does not serve the name, a stored index not parsed yet keeps
+  the answer "not known" until its parse, a held package serves its name, and no root is recorded as absent. Integration `rpmvirtual`
+  (about 0.8 s): a member without **manage** publishes the first version of a name beside an offline remote that stores nothing.
 - Integration `rpmremote`: the connection test against the stub shows the format's stage with the signature verified, another key
   refused with the signature's request, and no keys failed with the stub's key offered.
 
@@ -2955,6 +2971,56 @@ so the reindex answered `400 not_applicable` as for a repository that merges at 
 | (c) Keep `400` and hide the button | Nothing to build | A failed root (`member_invalid`) waits for a member's next change, with no way to ask again |
 
 **Choice:** (a). **Applied in the spec:** R-RPM-012, R-RPM-021; [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-016.
+
+### Q-RPM-200 · An offline remote's root is settled by the index it stores
+
+Status: **Decided by the development agent** on 2026-12-21 (package OFFLINE-NAMES) — selected from the options below; it stands until the
+owner objects. **Built:** `ServesName` of [remote_catalogue.go](../../../internal/formats/rpm/remote_catalogue.go).
+
+Context: a root without a snapshot or without rows is "not known" (Q-RPM-58). An offline remote cannot fetch either
+([Q-ARCH-1470](../architecture.md#q-arch-1470--a-name-servers-question-says-whether-the-remote-is-offline)).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A root is not served when its snapshot is missing or none of the `primary` files the snapshot names is stored; a stored one waits for its parse (chosen) | The stored bytes are all an offline remote can serve; a stored index is never passed over | Two reads per unparsed root, only for an offline remote |
+| (b) A root without a snapshot is not served, one with a snapshot waits | One read | A snapshot whose `primary` was never fetched stays "not known" for ever |
+| (c) Every unparsed root of an offline remote is not served | No read | A stored `primary` not parsed yet may list the name, and the check would let it be shadowed |
+
+**Choice:** (a). `primary_zck` and `primary_db` count as a `primary`, and a snapshot Quader cannot read counts as one that waits.
+**Applied in the spec:** R-RPM-018. What stays "not known":
+[H-4665](../../security/repository-model.md#h-4665--an-offline-debian-or-rpm-remote-whose-stored-index-only-the-upstream-would-make-readable-refuses-a-first-upload-beside-it).
+
+### Q-RPM-201 · An offline remote serves the names of the package files it holds
+
+Status: **Decided by the development agent** on 2026-12-21 (package OFFLINE-NAMES) — selected from the options below; it stands until the
+owner objects. **Built:** the query `RpmRemoteHoldsName`.
+
+Context: a client may have fetched a package whose root's `primary` the remote never stored; the offline remote still serves that file.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A live package file of the name below a root of `rpm.paths` serves the name (chosen) | The check answers what the remote's clients can still fetch | One more read, only for an offline remote with an unparsed root |
+| (b) The rows alone decide | One source | A name the remote serves could be shadowed |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-018.
+
+### Q-RPM-202 · An offline remote's miss is no answer of its upstream
+
+Status: **Decided by the development agent** on 2026-12-21 (package OFFLINE-NAMES) — selected from the options below; it stands until the
+owner objects. **Built:** `IsUpstreamNotFound` of [errs.go](../../../internal/errs/errs.go), read by the parse job, the virtual's build and
+the fetch of a snapshot.
+
+Context: a file an offline remote does not store is `404 not_cached_offline`, of the same kind as the upstream's `404`. The parse job and
+the virtual's build therefore recorded such a root as one the upstream lacks (Q-RPM-70). The record outlived the offline mode by the
+remote's period of a missing file, at least 60 s, and for that time the check let a name of the upstream be shadowed.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Only an upstream's own `404` or `410` records a root as absent; an offline miss records nothing (chosen) | The record says what it means; the first lookup after the remote is online again asks the upstream | None found |
+| (b) Keep the record and drop it when the remote's mode changes | The lookup stays as it was | The global switch changes no repository, so nothing would drop it |
+
+**Choice:** (a). A virtual's build takes nothing from an offline member that stores no snapshot of a root, and a stored snapshot whose
+signature file was never stored is served as it is. **Applied in the spec:** R-RPM-018.
 
 ## What this does not cover
 

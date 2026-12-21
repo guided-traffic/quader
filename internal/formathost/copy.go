@@ -278,17 +278,10 @@ func (s *FilesSeam) CopyFetch(ctx context.Context, source repository.Repository,
 	switch {
 	case err == nil:
 		return true, nil
-	case isUpstreamNotFound(err):
+	case errs.IsUpstreamNotFound(err):
 		return false, nil
 	}
 	return false, cf.CopyFetchFailed(path, err)
-}
-
-// isUpstreamNotFound tells the upstream's 404 from a 404 that says nothing of the upstream: an offline remote's miss
-// (not_cached_offline) is a failure of the fetch, as the upstream was not asked.
-func isUpstreamNotFound(err error) bool {
-	e, ok := errs.As(err)
-	return ok && e.Kind == errs.NotFound && e.Code != errs.CodeNotCachedOffline
 }
 
 // discard is the response of a copy's fetch: the remote stores the body, and the copy reads it from the remote's item afterwards.

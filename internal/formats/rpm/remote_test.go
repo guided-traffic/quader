@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/mirror/discover"
 )
 
 // remoteWorld is a remote repository over a fake upstream holding the files, with the rpm member given (nil for none).
@@ -243,5 +244,99 @@ func TestR_RPM_018_TheShadowingLookupReadsTheVirtualsRoots(t *testing.T) {
 	}
 	if served, known := ask("other", remoteRoot); served || !known {
 		t.Errorf("an unlisted name: served %v known %v", served, known)
+	}
+}
+
+// TestR_RPM_018_AnOfflineRemoteServesOnlyWhatItStores: an offline remote that stores no index of a root the virtual lists does not serve
+// a name and asks for no parse, one that holds a package file of the name does; a stored primary without rows, in whichever form, leaves
+// the answer unknown until its parse, beside a root nothing is stored of as well; the parsed rows then decide. The same remote online is
+// unknown throughout. A parse that ends between the lookup's two reads is found by its rows (R-REPO-048 step 3). Microseconds.
+func TestR_RPM_018_AnOfflineRemoteServesOnlyWhatItStores(t *testing.T) {
+	const other = "10/AppStream/x86_64/os"
+	a := newRemotePkg("libfoo", "1.0", "1.el10", "x86_64")
+	h, _ := remoteWorld(tree(upstreamKey(), a), nil)
+	tw := twinOf(h)
+	ask := func(name string, offline bool) string {
+		t.Helper()
+		served, known, err := New().remote.(remoteAdapter).ServesName(context.Background(), h, formats.NameQuery{
+			Remote: h.Ref(), ViaSettings: json.RawMessage(`{"paths":["` + remoteRoot + `","` + other + `"]}`), Name: name, Offline: offline,
+		})
+		switch {
+		case err != nil:
+			t.Fatal(err)
+		case served:
+			return "served"
+		case known:
+			return "not served"
+		}
+		return "unknown"
+	}
+	want := func(when, name string, offline bool, answer string) {
+		t.Helper()
+		if got := ask(name, offline); got != answer {
+			t.Errorf("%s, %s, offline %v: %s, want %s", when, name, offline, got, answer)
+		}
+	}
+	want("nothing stored", "libfoo", true, "not served")
+	if n := len(tw.remote.parses); n != 0 {
+		t.Errorf("an offline remote that stores nothing was asked for %d parses", n)
+	}
+	want("nothing stored", "libfoo", false, "unknown")
+	tw.remote.held = []string{"libheld"}
+	want("a held package file", "libheld", true, "served")
+
+	if r := serve(t, h, remoteRoot+"/repodata/"+RepoMD); r.Code != http.StatusOK {
+		t.Fatal(r.Code)
+	}
+	want("a repomd.xml whose primary is not stored", "libfoo", true, "not served")
+	tw.remote.stored = primariesOf(remoteRoot, tw.remote.roots[rootKey(h.Ref().ID, remoteRoot)].RepoMD)
+	if len(tw.remote.stored) == 0 {
+		t.Fatal("the tree's repomd.xml names no primary")
+	}
+	before := len(tw.remote.parses)
+	want("a stored primary not parsed", "libfoo", true, "unknown")
+	if n := tw.remote.parses[before:]; len(n) != 1 || strings.Join(n[0], ",") != remoteRoot {
+		t.Errorf("the parses asked for: %v, want the one of %s", n, remoteRoot)
+	}
+	want("a stored primary not parsed", "absent", true, "unknown")
+
+	tw.remote.between = func() { listed(h, a) }
+	want("a parse that ends during the lookup", "libfoo", true, "served")
+	want("a parsed primary", "libfoo", true, "served")
+	want("a parsed primary", "absent", true, "not served")
+	want("a parsed primary, the other root unread", "absent", false, "unknown")
+}
+
+// offlineUpstream is an offline remote's upstream: the documents it stores, not_cached_offline for every other.
+type offlineUpstream struct {
+	discover.Upstream
+	docs map[string][]byte
+}
+
+func (offlineUpstream) Settings() json.RawMessage { return nil }
+
+func (u offlineUpstream) Document(_ context.Context, p, _ string) ([]byte, bool, error) {
+	if b, ok := u.docs[p]; ok {
+		return b, true, nil
+	}
+	return nil, false, errs.E(errs.NotFound, errs.CodeNotCachedOffline, "The remote is offline.")
+}
+
+// TestR_RPM_016_AnOfflineRemotesMissIsNoAnswerOfItsUpstream: a root whose repomd.xml.asc the offline remote does not store keeps serving
+// its stored snapshot, and a root of which it stores nothing fails with an error that is no 404 of the upstream. Microseconds.
+func TestR_RPM_016_AnOfflineRemotesMissIsNoAnswerOfItsUpstream(t *testing.T) {
+	files := tree(upstreamKey(), newRemotePkg("libfoo", "1.0", "1.el10", "x86_64"))
+	h, _ := remoteWorld(files, nil)
+	md := remoteRoot + "/repodata/" + RepoMD
+	if r := serve(t, h, md); r.Code != http.StatusOK {
+		t.Fatal(r.Code)
+	}
+	up := offlineUpstream{docs: map[string][]byte{md: files[md]}}
+	got, err := SnapshotRoot(context.Background(), twinOf(h), up, h.Ref().ID, remoteRoot)
+	if err != nil || !bytes.Equal(got, files[md]) {
+		t.Errorf("the stored root offline: %d bytes, %v; want its repomd.xml", len(got), err)
+	}
+	if err := FetchRoot(context.Background(), twinOf(h), up, h.Ref().ID, "other"); err == nil || errs.IsUpstreamNotFound(err) {
+		t.Errorf("a root the offline remote does not store: %v; want an error that says nothing of the upstream", err)
 	}
 }

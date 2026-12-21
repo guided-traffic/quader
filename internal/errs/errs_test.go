@@ -245,3 +245,20 @@ func TestProblemWireNames(t *testing.T) {
 		}
 	})
 }
+
+func TestR_RPM_016_AnOfflineMissIsNotTheUpstreamsNotFound(t *testing.T) {
+	for name, c := range map[string]struct {
+		err  error
+		want bool
+	}{
+		"the upstream's 404":       {E(NotFound, CodeNotFound, "gone"), true},
+		"an offline remote's miss": {E(NotFound, CodeNotCachedOffline, "not stored"), false},
+		"another refusal":          {E(Unavailable, CodeFetchQueueTimeout, "busy"), false},
+		"an error of no kind":      {errors.New("broken"), false},
+		"no error":                 {nil, false},
+	} {
+		if got := IsUpstreamNotFound(c.err); got != c.want {
+			t.Errorf("%s: %v, want %v", name, got, c.want)
+		}
+	}
+}

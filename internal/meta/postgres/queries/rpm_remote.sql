@@ -107,6 +107,27 @@ SELECT root, true AS parsed FROM rpm_remote_absent_roots
    AND recheck_at > now()
  ORDER BY root;
 
+-- name: RpmRemoteStoresAny :one
+-- Whether a remote stores a file at one of the paths, as an artifact or as a document of the period: the indexes a root's repomd.xml names,
+-- for the shadowing lookup of an offline remote (R-RPM-018, Q-RPM-200).
+SELECT (EXISTS (SELECT 1 FROM remote_cache_entries e
+                 WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.kind = 'metadata' AND e.path = ANY(sqlc.arg(paths)::text[]))
+     OR EXISTS (SELECT 1 FROM items i
+                 WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.trashed_at IS NULL AND i.kind = 'file'
+                   AND i.path = ANY(sqlc.arg(paths)::text[])))::boolean;
+
+-- name: RpmRemoteHoldsName :one
+-- Whether a remote holds a live package file of a name below one of the roots (an empty root is the whole tree), whether or not a
+-- row names it (Q-RPM-201).
+SELECT EXISTS (
+  SELECT 1
+    FROM packages p
+    JOIN package_versions v ON v.package_id = p.id AND v.trashed_at IS NULL
+    JOIN items i ON i.version_id = v.id AND i.trashed_at IS NULL AND i.kind = 'file'
+   WHERE p.repo_id = sqlc.arg(repo_id)::bigint AND p.name = sqlc.arg(name)::text
+     AND EXISTS (SELECT 1 FROM unnest(sqlc.arg(roots)::text[]) AS r(root) WHERE r.root = '' OR starts_with(i.path, r.root || '/'))
+)::boolean;
+
 -- name: RpmRemoteStoredMismatches :many
 -- The package files a remote stored below a root whose bytes are not what the root's rows name (R-RPM-016): the parse removes them.
 SELECT i.path FROM items i

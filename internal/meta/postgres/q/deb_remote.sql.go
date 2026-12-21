@@ -855,6 +855,45 @@ func (q *Queries) DebRemoteHasFiles(ctx context.Context, arg DebRemoteHasFilesPa
 	return column_1, err
 }
 
+const debRemoteHoldsName = `-- name: DebRemoteHoldsName :one
+SELECT EXISTS (
+  SELECT 1
+    FROM packages p
+    JOIN package_versions v ON v.package_id = p.id AND v.trashed_at IS NULL
+    JOIN items i ON i.version_id = v.id AND i.trashed_at IS NULL AND i.kind = 'file'
+   WHERE p.repo_id = $1::bigint AND p.name = $2::text
+     AND (NOT EXISTS (SELECT 1 FROM deb_remote_coordinates c WHERE c.item_id = i.id)
+          OR EXISTS (SELECT 1 FROM deb_remote_coordinates c
+                      WHERE c.item_id = i.id AND c.suite = ANY($3::text[]) AND c.component = ANY($4::text[])))
+     AND NOT EXISTS (SELECT 1 FROM deb_binaries b
+                      WHERE b.item_id = i.id AND b.architecture <> 'all' AND b.architecture <> ALL($5::text[]))
+)::boolean
+`
+
+type DebRemoteHoldsNameParams struct {
+	RepoID        int64
+	Name          string
+	Suites        []string
+	Components    []string
+	Architectures []string
+}
+
+// Whether a remote holds a live file of a package in a scope (Q-DEB-301): one whose recorded suite and component the scope serves, or of
+// which none is recorded, and whose described architecture the scope serves, or that is not described yet. A virtual repository lists such
+// a file without an index (R-DEB-025).
+func (q *Queries) DebRemoteHoldsName(ctx context.Context, arg DebRemoteHoldsNameParams) (bool, error) {
+	row := q.db.QueryRow(ctx, debRemoteHoldsName,
+		arg.RepoID,
+		arg.Name,
+		arg.Suites,
+		arg.Components,
+		arg.Architectures,
+	)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const debRemoteHousekeepingDue = `-- name: DebRemoteHousekeepingDue :many
 SELECT DISTINCT repo_id FROM deb_remote_files WHERE NOT current AND superseded_at < $1::text::timestamptz
 `
@@ -1269,6 +1308,44 @@ func (q *Queries) DebRemotePendingGeneration(ctx context.Context, arg DebRemoteP
 	return items, nil
 }
 
+const debRemotePendingIndexes = `-- name: DebRemotePendingIndexes :many
+SELECT dir, path FROM deb_remote_index_generations
+ WHERE repo_id = $1::bigint AND dir = ANY($2::text[]) AND state = 'pending'
+ ORDER BY dir, path
+`
+
+type DebRemotePendingIndexesParams struct {
+	RepoID int64
+	Dirs   []string
+}
+
+type DebRemotePendingIndexesRow struct {
+	Dir  string
+	Path string
+}
+
+// The indexes of several directories whose parse has begun and not ended (a pending generation, Q-DEB-175): the shadowing check of an
+// offline remote waits for them (Q-DEB-300).
+func (q *Queries) DebRemotePendingIndexes(ctx context.Context, arg DebRemotePendingIndexesParams) ([]DebRemotePendingIndexesRow, error) {
+	rows, err := q.db.Query(ctx, debRemotePendingIndexes, arg.RepoID, arg.Dirs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DebRemotePendingIndexesRow{}
+	for rows.Next() {
+		var i DebRemotePendingIndexesRow
+		if err := rows.Scan(&i.Dir, &i.Path); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const debRemotePruneFiles = `-- name: DebRemotePruneFiles :execrows
 DELETE FROM deb_remote_files
  WHERE repo_id = $1::bigint AND NOT current AND superseded_at < $2::text::timestamptz
@@ -1662,6 +1739,48 @@ func (q *Queries) DebRemoteStartGeneration(ctx context.Context, arg DebRemoteSta
 		arg.Writer,
 	)
 	return err
+}
+
+const debRemoteStoredCopies = `-- name: DebRemoteStoredCopies :many
+SELECT e.path::text AS place, e.blob_sha256 AS sha256 FROM remote_cache_entries e
+ WHERE e.repo_id = $1::bigint AND e.kind = 'metadata' AND e.path = ANY($2::text[])
+UNION ALL
+SELECT i.parent_path::text AS place, i.blob_sha256 AS sha256 FROM items i
+ WHERE i.repo_id = $1::bigint AND i.trashed_at IS NULL AND i.kind = 'file'
+   AND i.parent_path = ANY($3::text[])
+`
+
+type DebRemoteStoredCopiesParams struct {
+	RepoID  int64
+	Paths   []string
+	Folders []string
+}
+
+type DebRemoteStoredCopiesRow struct {
+	Place  string
+	Sha256 []byte
+}
+
+// The stored copies an index may have (Q-DEB-300), each with the SHA-256 of its bytes: the metadata entries at the plain paths, and the
+// live files of the by-hash directories (place is the path or the directory).
+func (q *Queries) DebRemoteStoredCopies(ctx context.Context, arg DebRemoteStoredCopiesParams) ([]DebRemoteStoredCopiesRow, error) {
+	rows, err := q.db.Query(ctx, debRemoteStoredCopies, arg.RepoID, arg.Paths, arg.Folders)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DebRemoteStoredCopiesRow{}
+	for rows.Next() {
+		var i DebRemoteStoredCopiesRow
+		if err := rows.Scan(&i.Place, &i.Sha256); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const debRemoteSupersedeFiles = `-- name: DebRemoteSupersedeFiles :exec

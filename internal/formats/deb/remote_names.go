@@ -15,7 +15,8 @@ import (
 // served is true when a parsed row of an index in the scope lists the name. known is false while a suite of the scope is neither
 // settled by a stored release whose indexes of the scope are all parsed nor recorded absent (Q-DEB-41); the check then asks the
 // remote to fetch and parse what is missing through the background path, so a retry decides, and the caller gets
-// shadow_check_unavailable until then.
+// shadow_check_unavailable until then. An offline remote serves only what it stores (R-REPO-048 step 3, Q-DEB-300): a scope of which it
+// stores no unparsed index is known, and only a stored index waits for its parse, which needs no upstream.
 func (remoteAdapter) ServesName(ctx context.Context, h formats.Host, q formats.NameQuery) (served, known bool, err error) {
 	st, err := storeOf(h.FormatData(ID))
 	if err != nil {
@@ -28,6 +29,11 @@ func (remoteAdapter) ServesName(ctx context.Context, h formats.Host, q formats.N
 	served, known, err = st.ServesName(ctx, scope)
 	if err != nil || served || known {
 		return served, known, err
+	}
+	if q.Offline {
+		if served, known, err = st.ServesStoredName(ctx, scope); err != nil || known {
+			return served, known, err
+		}
 	}
 	if _, err := st.EnsureParsed(ctx, scope); err != nil {
 		return false, false, err

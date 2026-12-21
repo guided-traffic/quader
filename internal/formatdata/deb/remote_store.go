@@ -418,21 +418,26 @@ func (s remoteStore) ServesName(ctx context.Context, sc rows.NameScope) (served,
 		return false, false, err
 	}
 	dirs := scopeDirs(sc)
-	var locations []q.DebRemoteNameLocationsRow
-	err = s.g().read(ctx, nil, func(qs *q.Queries) (err error) {
-		locations, err = qs.DebRemoteNameLocations(ctx, q.DebRemoteNameLocationsParams{RepoID: sc.RepoID, Name: sc.Name})
-		return err
-	})
+	// The state of the parses first, the rows after: a parse that swaps its rows in between is then found by its rows, and never read as
+	// parsed without them.
+	unsettled, err := s.unsettled(ctx, sc, dirs)
 	if err != nil {
 		return false, false, err
 	}
-	for _, l := range locations {
-		if slices.Contains(dirs, l.Dir) && rows.InScope(l.IndexPath, sc.Components, sc.Architectures) {
-			return true, true, nil
-		}
-	}
-	unsettled, err := s.unsettled(ctx, sc, dirs)
-	return false, len(unsettled) == 0, err
+	served, err = s.listed(ctx, sc, dirs)
+	return served, err == nil && (served || len(unsettled) == 0), err
+}
+
+// listed reports whether a parsed row of an index of the scope below the directories lists the name.
+func (s remoteStore) listed(ctx context.Context, sc rows.NameScope, dirs []string) (bool, error) {
+	var locations []q.DebRemoteNameLocationsRow
+	err := s.g().read(ctx, nil, func(qs *q.Queries) (err error) {
+		locations, err = qs.DebRemoteNameLocations(ctx, q.DebRemoteNameLocationsParams{RepoID: sc.RepoID, Name: sc.Name})
+		return err
+	})
+	return slices.ContainsFunc(locations, func(l q.DebRemoteNameLocationsRow) bool {
+		return slices.Contains(dirs, l.Dir) && rows.InScope(l.IndexPath, sc.Components, sc.Architectures)
+	}), err
 }
 
 // withRemote completes a scope with what the remote's document says: whether it has keys and its not-found period.

@@ -361,14 +361,19 @@ repository holds beside such a remote; an administrator whose configuration chan
 - What makes it real: a team that pushes a model under a public name of ollama.com's library without `latest`, before anyone pulled it
   through the remote.
 
-### H-4592 · An offline Debian or RPM remote that stored no index of a scope refuses a first upload beside it
+### H-4665 · An offline Debian or RPM remote whose stored index only the upstream would make readable refuses a first upload beside it
 
-Component: the shadowing check's `NameServer` of Debian and RPM (R-REPO-048, formats/debian.md R-DEB-023, formats/rpm.md R-RPM-018,
-[Q-ARCH-1470](../spec/architecture.md#q-arch-1470--a-name-servers-question-says-whether-the-remote-is-offline)). Subject: a writer without
+Component: the shadowing check's `NameServer` of Debian and RPM (R-REPO-048, formats/debian.md
+[Q-DEB-300](../spec/formats/debian.md#q-deb-300--an-offline-remotes-scope-is-settled-by-the-indexes-it-stores), formats/rpm.md
+[Q-RPM-200](../spec/formats/rpm.md#q-rpm-200--an-offline-remotes-root-is-settled-by-the-index-it-stores)). Subject: a writer without
 `manage` who uploads the first version of a name into a local repository that a virtual repository shares with such a remote.
 
-- **Live, fail-closed.** Both formats leave `NameQuery.Offline` unread: their unknown scope may be a stored index not parsed yet, which a
-  parse settles offline. A scope of which nothing is stored queues a fetch that cannot run offline, so the upload is
-  `503 shadow_check_unavailable` for as long as the remote stays offline; a member with **manage** passes. Derived from the code, not run.
-- What makes it real: an offline Debian or RPM remote that no client read through before it went offline. CRAN and Helm answer such a
-  remote "not served" (Q-ARCH-1470).
+- **Live, fail-closed.** A stored index without rows keeps the answer unknown until its parse, which reads the form it prefers. Where the
+  remote stores another form alone, the parse fails offline and the upload is `503 shadow_check_unavailable` while the remote stays offline.
+  A member with **manage** passes. Derived from the code, not run.
+- What makes it real:
+
+| Format | What the offline remote stores |
+|---|---|
+| Debian | the index in a compression the parse does not prefer, never parsed, or an index file without its suite's release document |
+| RPM | `primary_zck` or `primary_db` alone, or a `primary` at a name without a hash that no longer is the one `repomd.xml` names |

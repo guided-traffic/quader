@@ -399,6 +399,13 @@ func KindOf(err error) Kind {
 	return Internal
 }
 
+// IsUpstreamNotFound tells the upstream's 404 from a 404 that says nothing of the upstream: an offline remote's miss
+// (not_cached_offline), whose upstream was not asked.
+func IsUpstreamNotFound(err error) bool {
+	e, ok := As(err)
+	return ok && e.Kind == NotFound && e.Code != CodeNotCachedOffline
+}
+
 // Wrap returns err as an *Error. An *Error in the chain is returned unchanged
 // except that an empty Op is filled; any other error becomes Internal and keeps
 // err as its cause. Wrap(nil) is nil.

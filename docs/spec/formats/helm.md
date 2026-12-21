@@ -1537,8 +1537,8 @@ failed fetch **decided by the development agent** on 2026-12-15 — selected fro
 Context: a remote caches a `.prov` only when a client fetched it, and a copy takes the files the source holds, so a version copied out of
 a remote arrived without its signature and `helm verify` failed in the target. The copy runs in one transaction and reads no byte
 (ADR-496); the fetch runs before it ([storage.md](../storage.md) Q-STOR-808). The upstream's 404 says the chart is unsigned; a timeout, a
-`5xx` or an offline remote (`not_cached_offline`, which asks no upstream) say nothing of it [V, `isUpstreamNotFound` of
-[formathost/copy.go](../../../internal/formathost/copy.go)].
+`5xx` or an offline remote (`not_cached_offline`, which asks no upstream) say nothing of it [V, `IsUpstreamNotFound` of
+[errs.go](../../../internal/errs/errs.go)].
 
 | Option | For | Against |
 |---|---|---|

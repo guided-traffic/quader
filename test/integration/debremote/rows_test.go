@@ -17,6 +17,7 @@ import (
 	"time"
 
 	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
+	"github.com/guided-traffic/quader/internal/formats"
 	debformat "github.com/guided-traffic/quader/internal/formats/deb"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/jobs"
@@ -342,4 +343,98 @@ func TestR_DEB_023_TheShadowingCheckAsksTheRowsOfTheScopeAndEnqueuesWhatSettlesI
 		t.Errorf("after five checks the retry runs at %d (was %d), %d jobs wait with one attempt; want the run time kept and one job", after, before, n)
 	}
 	e.st.Exec(`DELETE FROM job WHERE dedup_key = $1`, key)
+
+	t.Run("R-DEB-023 an offline remote answers from what it stores", func(t *testing.T) {
+		e := e.at(t)
+		e.offlineNames()
+	})
+}
+
+// offlineNames asks the format's shadowing check of remotes that are offline, for a virtual repository of the suites stable and testing
+// (R-DEB-023, Q-DEB-300, Q-DEB-301). One stores nothing and one the release alone: no name is served, and a generation that is being
+// written makes the answer unknown. The others store an index whose rows are gone (by statement, the state before a parse): one holds the
+// package's file, which serves the name; at the other a name is unknown until the parse, which needs no request, although nothing is
+// stored of testing, and then the names the index lists are served and no other. About 1 s, the stub's release, index and one package
+// file.
+func (e *denv) offlineNames() {
+	t := e.t
+	t.Helper()
+	ctx := context.Background()
+	host := e.r.App.FormatHost()
+	offline := func(repo string) int64 {
+		t.Helper()
+		a := e.st.Do(e.r, http.MethodPatch, "/api/v1/projects/"+project+"/repositories/"+repo, e.admin,
+			map[string]any{"remote": map[string]any{"availability": map[string]any{"mode": "offline"}}},
+			"Content-Type", "application/merge-patch+json", "If-Match", "*")
+		if a.Status != http.StatusOK {
+			t.Fatalf("set %s offline: %d %s", repo, a.Status, a.Body)
+		}
+		return e.repoID(repo)
+	}
+	ask := func(id int64, name string) string {
+		t.Helper()
+		served, known, err := formats.RemoteCapabilities(debformat.ID).Names.ServesName(ctx, host, formats.NameQuery{
+			Remote: formats.RepoRef{ID: id}, Name: name, Offline: true,
+			ViaSettings: json.RawMessage(`{"suites":["stable","testing"],"components":["main"],"architectures":["amd64"]}`),
+		})
+		switch {
+		case err != nil:
+			t.Fatal(err)
+		case served:
+			return "served"
+		case known:
+			return "not served"
+		}
+		return "unknown"
+	}
+	want := func(when string, id int64, name, answer string) {
+		t.Helper()
+		if got := ask(id, name); got != answer {
+			t.Errorf("%s, %s: %s, want %s", when, name, got, answer)
+		}
+	}
+
+	// The case above left the suite testing answering 404; here it is one the stub has and the remotes never read.
+	if err := e.stub.SetMode(debstub.Mode{}); err != nil {
+		t.Fatal(err)
+	}
+	pool, _ := e.poolFile()
+	pkg, _, _ := strings.Cut(path.Base(pool), "_")
+	empty, release, held, stored := e.fresh(true), e.fresh(true), e.fresh(true), e.fresh(true)
+	for repo, p := range map[string]string{release: suitePath + "InRelease", held: pool} {
+		if a := e.get(repo, p); a.Status != http.StatusOK {
+			t.Fatalf("%s: %d %.300s", p, a.Status, a.Body)
+		}
+	}
+	e.fetchIndexes(held)
+	e.fetchIndexes(stored)
+	id := e.repoID(stored)
+	eventually(t, 10*time.Second, "the rows of main/binary-amd64", func() bool { return e.liveRows(id, packages) > 0 })
+	for _, repo := range []string{release, held, stored} {
+		e.parsesSettled(e.repoID(repo))
+	}
+	offline(stored)
+	emptyID, releaseID, heldID := offline(empty), offline(release), offline(held)
+	e.st.Exec(`DELETE FROM deb_remote_indexes WHERE repo_id = ANY($1::bigint[])`, []int64{id, heldID})
+	e.stub.Reset()
+
+	want("nothing stored", emptyID, pkg, "not served")
+	if n := e.st.Number(`SELECT count(*) FROM job WHERE dedup_key LIKE 'deb-remote-parse:' || $1::bigint || ':%'`, emptyID); n != 0 {
+		t.Errorf("%d parses queued for an offline remote that stores nothing", n)
+	}
+	want("the release alone", releaseID, pkg, "not served")
+	e.st.Exec(`WITH i AS (INSERT INTO deb_remote_indexes (repo_id, dir, path, entries, generation, last_generation)
+		VALUES ($1, 'dists/stable', $2, 0, 0, 1) RETURNING repo_id, dir, path)
+		INSERT INTO deb_remote_index_generations (repo_id, dir, path, generation, state, sha256, file)
+		SELECT repo_id, dir, path, 1, 'pending', decode(repeat('00', 32), 'hex'), path || '.xz' FROM i`, releaseID, packages)
+	want("a generation being written", releaseID, pkg, "unknown")
+	want("a held file", heldID, pkg, "served")
+
+	want("a stored index not parsed", id, "acme-tool", "unknown")
+	want("a stored index not parsed", id, pkg, "unknown")
+	eventually(t, 10*time.Second, "the parse of the stored index", func() bool { return ask(id, "acme-tool") == "not served" })
+	want("a parsed index", id, pkg, "served")
+	if n := e.stub.Counts().Total(); n != 0 {
+		t.Errorf("the offline remotes sent %d requests to the stub", n)
+	}
 }

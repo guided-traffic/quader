@@ -16329,18 +16329,19 @@ could never run, and a first upload beside it was `503 shadow_check_unavailable`
 
 - `formats.NameQuery` gains `Offline`: the remote's offline mode or the remote engine's global switch (R-REPO-030, R-REPO-031), set by
   `formathost.NewNameServers`, which takes the engine's `GlobalOffline`.
-- CRAN and Helm answer an offline remote without a stored index known and not served, and queue no fill. Debian and RPM leave it unread.
+- CRAN and Helm answer an offline remote without a stored index known and not served, and queue no fill. Debian and RPM do so per suite
+  and root, and leave unknown only a stored index that is not parsed yet (package OFFLINE-NAMES).
 - `internal/formats/testdata/contract.txt` records the field.
 
 **Consequences.** An offline remote serves only what it stores, in the check as in a client's request. An online remote whose upstream
-cannot be reached stays unknown: the check fails closed. Debian and RPM keep the 503 for an offline remote with an unstored scope
-([H-4592](security/repository-model.md#h-4592--an-offline-debian-or-rpm-remote-that-stored-no-index-of-a-scope-refuses-a-first-upload-beside-it)).
+cannot be reached stays unknown: the check fails closed.
 
 **Alternatives considered.** The engine answering "not served" for every unknown offline answer (wrong where a stored index waits for its
 parse). The format reading the remote's settings itself (the global switch is the engine's).
 
 **Spec:** [architecture.md](spec/architecture.md) Q-ARCH-1470, R-ARCH-008; [repositories-and-proxy.md](spec/repositories-and-proxy.md)
-R-REPO-048; [formats/cran.md](spec/formats/cran.md) Q-CRAN-77, H-4591; [formats/helm.md](spec/formats/helm.md) R-HELM-015.
+R-REPO-048; [formats/cran.md](spec/formats/cran.md) Q-CRAN-77, H-4591; [formats/helm.md](spec/formats/helm.md) R-HELM-015;
+[formats/debian.md](spec/formats/debian.md) Q-DEB-300; [formats/rpm.md](spec/formats/rpm.md) Q-RPM-200.
 
 ### ADR-885 · A file whose every stored copy is damaged says why, and a remote fetches it again
 
@@ -19325,10 +19326,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-DEB
 
-144 questions on [spec/formats/debian.md](spec/formats/debian.md).
+146 questions on [spec/formats/debian.md](spec/formats/debian.md).
 
 <details>
-<summary>Q-DEB: 144 questions</summary>
+<summary>Q-DEB: 146 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19476,6 +19477,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-DEB-180](spec/formats/debian.md#q-deb-180--a-stopped-generation-is-kept-24-hours-while-its-file-is-the-listed-one) | A stopped generation is kept 24 hours while its file is the listed one | Decided by the development agent on 2026-12-21 | (a). | — |
 | [Q-DEB-181](spec/formats/debian.md#q-deb-181--an-index-read-by-its-hash-is-streamed-and-its-digest-checked-before-the-first-row) | An index read by its hash is streamed, and its digest checked before the first row | Decided by the development agent on 2026-12-21 | (a). | — |
 | [Q-DEB-182](spec/formats/debian.md#q-deb-182--a-pass-lists-its-indexes-then-reads-them-one-by-one-while-the-packages-of-the-ones-read-are-stored) | A pass lists its indexes, then reads them one by one while the packages of the ones read are stored | Decided by the development agent on 2026-12-21 | (a). | [ADR-893](#adr-893--the-contract-gains-the-lister-that-reads-its-names-out-of-indexes) |
+| [Q-DEB-300](spec/formats/debian.md#q-deb-300--an-offline-remotes-scope-is-settled-by-the-indexes-it-stores) | An offline remote's scope is settled by the indexes it stores | Decided by the development agent on 2026-12-21 | (a). | [ADR-881](#adr-881--a-name-servers-question-says-whether-the-remote-is-offline) |
+| [Q-DEB-301](spec/formats/debian.md#q-deb-301--an-offline-remote-serves-the-names-of-the-package-files-it-holds) | An offline remote serves the names of the package files it holds | Decided by the development agent on 2026-12-21 | (a). | — |
 
 </details>
 
@@ -21949,10 +21952,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-94 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+97 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 94 questions</summary>
+<summary>Q-RPM: 97 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22050,6 +22053,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-100](spec/formats/rpm.md#q-rpm-100--without-keys-the-test-offers-the-key-quader-ships-that-the-signature-names) | Without keys, the test offers the key Quader ships that the signature names | Decided by the development agent on 2026-12-18 (package RPM-KEYS-FORM) | (c) The shipped key the signature names, by its fingerprint or by its key ID where the packet names no fingerprint, offered only where it verifies the pair at the test and the keys field would keep it, with the preset that carries it; before the file's, whose request is then not made | — |
 | [Q-RPM-101](spec/formats/rpm.md#q-rpm-101--a-preset-names-the-roots-of-its-release-a-lookup-reads-baseos-first) | A preset names the roots of its release a lookup reads, BaseOS first | Decided by the development agent on 2026-12-19 (package LOOKUP-ROOTS) | (a) Per preset the roots a default installation enables, for the probe's release and architecture, the probe's root first: Rocky and Alma BaseOS, AppStream, CRB, extras; CentOS Stream BaseOS, AppStream, CRB; Fedora rawhide's Everything; EPEL's Everything; openSUSE `repo/oss`, `repo/non-oss`, `update`; the catalogue's level is a root | [ADR-760](#adr-760--a-miss-names-the-next-level-whose-index-is-not-read-rpm-and-apk-list-their-levels-and-the-format-contract-rises-to-28) |
 | [Q-RPM-102](spec/formats/rpm.md#q-rpm-102--a-virtual-repository-is-reindexed-by-its-own-build) | A virtual repository is reindexed by its own build | Decided by the development agent on 2026-12-19 (package RPM-REINDEX) | (a) `KeepsIndex` answers for the local and the virtual class; the reindex enqueues the virtual's own build, full, which merges every root again whatever its inputs | — |
+| [Q-RPM-200](spec/formats/rpm.md#q-rpm-200--an-offline-remotes-root-is-settled-by-the-index-it-stores) | An offline remote's root is settled by the index it stores | Decided by the development agent on 2026-12-21 (package OFFLINE-NAMES) | (a) A root is not served when its snapshot is missing or none of the `primary` files the snapshot names is stored; a stored one waits for its parse | [ADR-881](#adr-881--a-name-servers-question-says-whether-the-remote-is-offline) |
+| [Q-RPM-201](spec/formats/rpm.md#q-rpm-201--an-offline-remote-serves-the-names-of-the-package-files-it-holds) | An offline remote serves the names of the package files it holds | Decided by the development agent on 2026-12-21 (package OFFLINE-NAMES) | (a) A live package file of the name below a root of `rpm.paths` serves the name | — |
+| [Q-RPM-202](spec/formats/rpm.md#q-rpm-202--an-offline-remotes-miss-is-no-answer-of-its-upstream) | An offline remote's miss is no answer of its upstream | Decided by the development agent on 2026-12-21 (package OFFLINE-NAMES) | (a) Only an upstream's own `404` or `410` records a root as absent; an offline miss records nothing | — |
 
 </details>
 

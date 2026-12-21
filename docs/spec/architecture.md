@@ -18438,10 +18438,11 @@ but no rule it blocks; a virtual's manifest needs the same listing per member (R
 Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-FIX — selected from the options below; it stands
 until the owner objects. Built: `NameQuery.Offline` of [remote.go](../../internal/formats/remote.go), set by `ServesName` of
 [name_servers.go](../../internal/formathost/name_servers.go) from the remote's offline mode and the remote engine's global switch, read by
-CRAN and Helm; the regenerated [contract.txt](../../internal/formats/testdata/contract.txt)
+CRAN and Helm, and since package OFFLINE-NAMES by Debian and RPM; the regenerated [contract.txt](../../internal/formats/testdata/contract.txt)
 ([ADR-881](../decisions.md#adr-881--a-name-servers-question-says-whether-the-remote-is-offline)). Tests:
 `TestR_REPO_048_TheQuestionSaysWhetherTheRemoteIsOffline` (`formathost`), `TestR_CRAN_019_AnOfflineRemoteServesOnlyWhatItStores`,
-`TestR_HELM_015_TheShadowingCheckReadsTheIndexRows`, the integration area `cranremote`.
+`TestR_HELM_015_TheShadowingCheckReadsTheIndexRows`, `TestR_RPM_018_AnOfflineRemoteServesOnlyWhatItStores`, the integration areas
+`cranremote`, `debremote`, `rpmremote` and `rpmvirtual`.
 
 Context: R-REPO-048 step 3 answers an offline remote with nothing stored "not served", without a request. A format without a package
 document answers through its `NameServer`, which did not know the remote's mode: a CRAN or Helm remote in offline mode that stored no
@@ -18454,10 +18455,13 @@ for as long as it stayed offline (formats/cran.md H-4591, seen in the render see
 | (b) The engine answers "not served" for an offline remote whose format said unknown | No contract change | Wrong for Debian and RPM: a stored release not parsed yet may list the name, and the check would let it be shadowed |
 | (c) The format reads the remote's settings and the switch through its data port | The format decides alone | The global switch is the engine's; a second reading of the same state that can disagree with the engine's |
 
-**Choice:** (a). An addition: `ContractVersion` stays 29. Debian and RPM leave it unread (H-4592 of
-[repository-model.md](../security/repository-model.md)). An online remote whose upstream cannot be reached stays unknown: the check
-fails closed (R-REPO-048). **Applied in the spec:** R-ARCH-008's contract block; [repositories-and-proxy.md](repositories-and-proxy.md)
-R-REPO-048; [formats/cran.md](formats/cran.md) Q-CRAN-77, H-4591; [formats/helm.md](formats/helm.md) R-HELM-015.
+**Choice:** (a). An addition: `ContractVersion` stays 29. Debian and RPM read the field per suite and root: one of which the remote stores
+no index serves nothing, and a stored index not parsed yet stays unknown until its parse
+([Q-DEB-300](formats/debian.md#q-deb-300--an-offline-remotes-scope-is-settled-by-the-indexes-it-stores),
+[Q-RPM-200](formats/rpm.md#q-rpm-200--an-offline-remotes-root-is-settled-by-the-index-it-stores)). An online remote whose upstream cannot be
+reached stays unknown: the check fails closed (R-REPO-048). **Applied in the spec:** R-ARCH-008's contract block;
+[repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-048; [formats/cran.md](formats/cran.md) Q-CRAN-77, H-4591;
+[formats/helm.md](formats/helm.md) R-HELM-015; [formats/debian.md](formats/debian.md) R-DEB-023; [formats/rpm.md](formats/rpm.md) R-RPM-018.
 
 ### Q-ARCH-1488 · The contract gains the guide `hex`
 

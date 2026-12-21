@@ -334,6 +334,40 @@ SELECT dir, path, sha256 FROM deb_remote_files
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = ANY(sqlc.arg(dirs)::text[]) AND current
  ORDER BY dir, path;
 
+-- name: DebRemotePendingIndexes :many
+-- The indexes of several directories whose parse has begun and not ended (a pending generation, Q-DEB-175): the shadowing check of an
+-- offline remote waits for them (Q-DEB-300).
+SELECT dir, path FROM deb_remote_index_generations
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = ANY(sqlc.arg(dirs)::text[]) AND state = 'pending'
+ ORDER BY dir, path;
+
+-- name: DebRemoteStoredCopies :many
+-- The stored copies an index may have (Q-DEB-300), each with the SHA-256 of its bytes: the metadata entries at the plain paths, and the
+-- live files of the by-hash directories (place is the path or the directory).
+SELECT e.path::text AS place, e.blob_sha256 AS sha256 FROM remote_cache_entries e
+ WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.kind = 'metadata' AND e.path = ANY(sqlc.arg(paths)::text[])
+UNION ALL
+SELECT i.parent_path::text AS place, i.blob_sha256 AS sha256 FROM items i
+ WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.trashed_at IS NULL AND i.kind = 'file'
+   AND i.parent_path = ANY(sqlc.arg(folders)::text[]);
+
+-- name: DebRemoteHoldsName :one
+-- Whether a remote holds a live file of a package in a scope (Q-DEB-301): one whose recorded suite and component the scope serves, or of
+-- which none is recorded, and whose described architecture the scope serves, or that is not described yet. A virtual repository lists such
+-- a file without an index (R-DEB-025).
+SELECT EXISTS (
+  SELECT 1
+    FROM packages p
+    JOIN package_versions v ON v.package_id = p.id AND v.trashed_at IS NULL
+    JOIN items i ON i.version_id = v.id AND i.trashed_at IS NULL AND i.kind = 'file'
+   WHERE p.repo_id = sqlc.arg(repo_id)::bigint AND p.name = sqlc.arg(name)::text
+     AND (NOT EXISTS (SELECT 1 FROM deb_remote_coordinates c WHERE c.item_id = i.id)
+          OR EXISTS (SELECT 1 FROM deb_remote_coordinates c
+                      WHERE c.item_id = i.id AND c.suite = ANY(sqlc.arg(suites)::text[]) AND c.component = ANY(sqlc.arg(components)::text[])))
+     AND NOT EXISTS (SELECT 1 FROM deb_binaries b
+                      WHERE b.item_id = i.id AND b.architecture <> 'all' AND b.architecture <> ALL(sqlc.arg(architectures)::text[]))
+)::boolean;
+
 -- name: DebRemoteFilesOfComponent :many
 -- The current files the releases of every directory of a remote list below a component, or at the top of a directory for a flat
 -- repository (component ''): the indexes that could list a package file whose rows the gate misses (R-DEB-022, Q-DEB-160).

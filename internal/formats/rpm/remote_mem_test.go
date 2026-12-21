@@ -15,6 +15,33 @@ type remoteTwin struct {
 	roots  map[string]rows.RemoteRoot
 	pkgs   []rows.RemotePackage
 	parses [][]string
+	// stored are the paths of the files the remote stores, held the names it holds a live package file of below remoteRoot.
+	stored, held []string
+	// between runs once after the first of the shadowing lookup's two reads, the roots' state and the name's rows: a parse that ends there.
+	between func()
+}
+
+// interleave runs what a test put between the lookup's two reads.
+func (t *twin) interleave() {
+	t.mu.Lock()
+	fn := t.remote.between
+	t.remote.between = nil
+	t.mu.Unlock()
+	if fn != nil {
+		fn()
+	}
+}
+
+func (t *twin) RemoteStoresAny(_ context.Context, _ int64, paths []string) (bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return slices.ContainsFunc(paths, func(p string) bool { return slices.Contains(t.remote.stored, p) }), nil
+}
+
+func (t *twin) RemoteHoldsName(_ context.Context, _ int64, name string, roots []string) (bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return slices.Contains(t.remote.held, name) && slices.Contains(roots, remoteRoot), nil
 }
 
 func (t *twin) RemoteRoot(_ context.Context, _ formats.Tx, repoID int64, root string) (rows.RemoteRoot, bool, error) {
@@ -88,6 +115,7 @@ func (t *twin) RemotePackageAt(_ context.Context, _ formats.Tx, _ int64, path st
 }
 
 func (t *twin) RemoteNameRows(_ context.Context, _ int64, name string, roots []string, limit int) ([]rows.RemotePackage, error) {
+	defer t.interleave()
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	var out []rows.RemotePackage
@@ -120,6 +148,7 @@ func (t *twin) RemoteSearch(_ context.Context, _ int64, roots, words []string, a
 }
 
 func (t *twin) RemoteRootsParsed(_ context.Context, repoID int64, roots []string) ([]rows.RootParsed, error) {
+	defer t.interleave()
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	var out []rows.RootParsed

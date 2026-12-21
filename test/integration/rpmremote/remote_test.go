@@ -16,6 +16,7 @@ package rpmremote
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"encoding/xml"
 	"net/http"
@@ -28,7 +29,9 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
+	"github.com/guided-traffic/quader/internal/formats"
 	_ "github.com/guided-traffic/quader/internal/formats/all"
+	rpmformat "github.com/guided-traffic/quader/internal/formats/rpm"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/rpmstub"
 )
@@ -330,6 +333,106 @@ func TestR_RPM_015_R_RPM_016_R_RPM_017_R_RPM_018_ARemotePassesWhatItsKeysAndRows
 		e = e.alone()
 		e.readIndex(libfoo.Name)
 	})
+
+	t.Run("R-RPM-018 an offline remote answers the shadowing check from what it stores", func(t *testing.T) {
+		e := e.at(t)
+		e = e.alone()
+		e.offlineNames(libfoo, libbar)
+	})
+}
+
+// offlineNames asks the format's shadowing check of two remotes that are offline (R-RPM-018, Q-RPM-200, Q-RPM-201). One stores nothing of
+// the root: a name is not served, and a parse queued before it went offline records nothing of the root, which online is unknown again.
+// The other holds libbar's file, its snapshot and its primary, whose rows are gone (by statement, the state before a parse): the held
+// name is served, libfoo is unknown until the parse, which needs no request, and then served, and a name the primary does not list is
+// not. About 0.6 s, the stub's tree (repomd.xml and a primary of under 2 KB, one package).
+func (e *env) offlineNames(libfoo, libbar rpmstub.Package) {
+	t := e.t
+	t.Helper()
+	ctx := context.Background()
+	host := e.r.App.FormatHost()
+	port, ok := host.FormatData("rpm").(rpmformat.RemoteStore)
+	if !ok {
+		t.Fatal("the data port has no remote part")
+	}
+	create := func(key string) formats.NameQuery {
+		e.create(key, 600, "a")
+		return formats.NameQuery{
+			Remote:      formats.RepoRef{ID: e.number(key, `r.id FROM repositories r JOIN project p ON p.id = r.project_id`)},
+			ViaSettings: json.RawMessage(`{"paths":["` + rpmstub.Root + `"]}`),
+		}
+	}
+	offline := func(key string) {
+		t.Helper()
+		a := e.st.Do(e.r, http.MethodPatch, reposPath+"/"+key, e.admin,
+			map[string]any{"remote": map[string]any{"availability": map[string]any{"mode": "offline"}}},
+			"Content-Type", "application/merge-patch+json", "If-Match", "*")
+		if a.Status != http.StatusOK {
+			t.Fatalf("set %s offline: %d %s", key, a.Status, a.Body)
+		}
+	}
+	ask := func(q formats.NameQuery, name string, off bool) string {
+		t.Helper()
+		q.Name, q.Offline = name, off
+		served, known, err := formats.RemoteCapabilities("rpm").Names.ServesName(ctx, host, q)
+		switch {
+		case err != nil:
+			t.Fatal(err)
+		case served:
+			return "served"
+		case known:
+			return "not served"
+		}
+		return "unknown"
+	}
+	want := func(when string, q formats.NameQuery, name string, off bool, answer string) {
+		t.Helper()
+		if got := ask(q, name, off); got != answer {
+			t.Errorf("%s, %s: %s, want %s", when, name, got, answer)
+		}
+	}
+	settled := func(q formats.NameQuery) {
+		t.Helper()
+		testenv.WaitFor(t, "the parses of the remote", 10*time.Second, func() bool {
+			return e.st.Number(`SELECT count(*) FROM job WHERE dedup_key = 'parse:' || $1::bigint AND kind = 'rpm-remote-parse'
+				AND state IN ('queued', 'running', 'cancelling')`, q.Remote.ID) == 0
+		})
+	}
+	unasked := func(before int) {
+		t.Helper()
+		if n := e.stub.Counts().Total() - before; n != 0 {
+			t.Errorf("the offline remote asked the stub %d times", n)
+		}
+	}
+
+	empty := create("rpm-off-empty")
+	offline("rpm-off-empty")
+	before := e.stub.Counts().Total()
+	want("nothing stored", empty, libfoo.Name, true, "not served")
+	if err := port.EnqueueRemoteParse(ctx, nil, empty.Remote.ID, []string{rpmstub.Root}); err != nil {
+		t.Fatal(err)
+	}
+	settled(empty)
+	unasked(before)
+	want("after a parse that ran offline, asked online", empty, libfoo.Name, false, "unknown")
+
+	held := create("rpm-off-held")
+	for _, p := range []string{repoMD, repoMD + ".asc", libbar.File()} {
+		if a := e.get("rpm-off-held", p); a.Status != http.StatusOK {
+			t.Fatalf("GET %s: %d %.200s", p, a.Status, a.Body)
+		}
+	}
+	e.parsed("rpm-off-held", 3)
+	settled(held)
+	offline("rpm-off-held")
+	before = e.stub.Counts().Total()
+	e.st.Exec(`DELETE FROM rpm_remote_packages WHERE repo_id = $1`, held.Remote.ID)
+	e.st.Exec(`UPDATE rpm_remote_roots SET parsed_sha256 = NULL WHERE repo_id = $1`, held.Remote.ID)
+	want("a held file, its row gone", held, libbar.Name, true, "served")
+	want("a stored primary not parsed", held, libfoo.Name, true, "unknown")
+	testenv.WaitFor(t, "the parse of the stored primary", 10*time.Second, func() bool { return ask(held, "absent", true) == "not served" })
+	want("the parsed primary", held, libfoo.Name, true, "served")
+	unasked(before)
 }
 
 // readIndex is the first lookup on a remote no client read through (remote-curation.md Q-CUR-297, Q-CUR-298): it asks the upstream

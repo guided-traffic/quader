@@ -4246,3 +4246,18 @@ other sessions' runs, load average 50 to 60) [V] unless marked [I].
 Measured, not a test: a signed read of `packages/acme_tiny` (three releases, a 4,096-bit key, in process over the twin, 200 reads) took
 16.2 ms before and 24 µs after; a `304` 15.7 ms before and 35 µs after [V]. Neither number holds the database or the custody's opening of
 the key, which the cache spares too. No e2e case and no render: no screen changed. With 25 formats nothing grows: the cases are Hex's own.
+
+## 132. What the shadowing check of an offline Debian or RPM remote adds (OFFLINE-NAMES, 2026-12-21)
+
+An offline remote settles the check by what it stores (debian.md Q-DEB-300, Q-DEB-301; rpm.md Q-RPM-200 to Q-RPM-202).
+Measured on the development machine (`darwin/arm64`, load average 17 to 58 from other sessions) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/rpm` | `TestR_RPM_018_AnOfflineRemoteServesOnlyWhatItStores`, `TestR_RPM_016_AnOfflineRemotesMissIsNoAnswerOfItsUpstream` | 0.01 s each [V] | the port's twin | the job `unit tests`: none measurable |
+| Unit, `internal/errs` | `TestR_RPM_016_AnOfflineMissIsNotTheUpstreamsNotFound` | under 0.01 s [V] | none | as above |
+| Integration, `debremote` | the subtest "R-DEB-023 an offline remote answers from what it stores" | 0.8 to 1.2 s [V] | the stub's indexes, one package file | its shard: about 1 s [I] |
+| Integration, `rpmremote` | the subtest "R-RPM-018 an offline remote answers the shadowing check from what it stores" | 0.4 to 0.6 s [V] | the stub's `repomd.xml`, `primary` and one package | its shard: about 0.5 s [I] |
+| Integration, `rpmvirtual` | the subtest "R-RPM-018 an offline remote member that stores nothing of a root does not hold a first publish" | 0.8 s [V] | one package of a few hundred bytes | its shard: about 0.8 s [I] |
+
+No e2e leg and no client image. The two formats have indexes in place of package documents; another such format adds a unit case of its own.

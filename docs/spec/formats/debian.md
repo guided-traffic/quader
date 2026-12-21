@@ -1310,9 +1310,18 @@ CREATE INDEX deb_remote_coordinates_suite ON deb_remote_coordinates (repo_id, su
   V's scope for which R has neither a stored release nor such a record, or whose indexes are not all parsed, makes the answer
   undetermined (Q-DEB-41): the check enqueues the release fetch and the parse through the background path (Q-REPO-272) and waits
   for them, at most 10 s (R-REPO-048); unsettled after that, the caller without `manage` gets 503 `shadow_check_unavailable`, and a
-  retry decides. A remote that is offline is not served
-  (R-REPO-048 step 3). A name that exists only in a component or architecture V does not serve is not served through V and does
+  retry decides. A name that exists only in a component or architecture V does not serve is not served through V and does
   not block the upload.
+- **The same check of an offline remote** (R-REPO-048 step 3). It serves what it stores and asks no upstream, so V's settings say what the
+  scope is and the stored files say what is known of it
+  ([Q-DEB-300](#q-deb-300--an-offline-remotes-scope-is-settled-by-the-indexes-it-stores),
+  [Q-DEB-301](#q-deb-301--an-offline-remote-serves-the-names-of-the-package-files-it-holds)):
+
+  | In V's scope the remote stores | Answer |
+  |---|---|
+  | a parsed row, or a package file, of the name | served |
+  | an index without rows, or one whose parse runs | undetermined until the parse, which needs no upstream |
+  | neither, in every suite | not served; nothing is fetched |
 - The rows are cache rows: a restore without remote caches deletes them, and the rows of `deb_remote_files` with them, with the cache
   (R-BAK-008).
 - **Where the jobs run.** `deb-remote-parse` and the remote's `deb-index` job run on the roles that claim jobs; a parse reads the
@@ -1344,6 +1353,10 @@ Acceptance criteria:
 - `apt` lists `testing` in `deb.suites`, and `debian` never fetched the release of `testing`: a `deploy` holder's first upload of a
   name the stub does not list anywhere enqueues the fetch, waits for it and answers 201. With a stub that answers 404 for `testing`,
   the record `absent` is written and the upload answers 201 without a parse.
+- Integration (`debremote`, about 1 s, the stub's indexes of a few rows), the subtest "R-DEB-023 an offline remote answers from what it
+  stores": a remote that stored nothing does not serve the name and queues no job; a suite whose stored index is not parsed yet keeps the
+  answer undetermined beside a suite that stores nothing, until the parse; a held package file serves its name; the same remote online is
+  undetermined.
 - After the stub publishes a new release whose `main/binary-amd64/Packages` changed and offers it only through a pdiff, the rows
   of that index are replaced within ten seconds of the release being stored, without a client fetching the full index.
 - Unit (`formatdata/deb`, microseconds): `TestR_DEB_023_TheParseReadsAnIndexByItsHashBesideTheFileWithoutADotSegment`, the path
@@ -5299,6 +5312,46 @@ up again without much loss — selected from the options below; it stands until 
 
 **Applied:** `MirrorIndexes` and `MirrorReadIndex` of [mirror_sync.go](../../../internal/formatdata/deb/mirror_sync.go),
 [mirror.go](../../../internal/formats/deb/mirror.go), [indexes.go](../../../internal/mirror/indexes.go).
+
+### Q-DEB-300 · An offline remote's scope is settled by the indexes it stores
+
+Status: **Decided by the development agent on 2026-12-21** (package OFFLINE-NAMES) — selected from the options below; it stands until the
+owner objects. **Built.** R-DEB-023, [Q-ARCH-1470](../architecture.md#q-arch-1470--a-name-servers-question-says-whether-the-remote-is-offline).
+
+Context: a suite without a stored release or without parsed rows was undetermined whatever the remote's mode (Q-DEB-41). An offline remote
+cannot fetch either, so a first upload beside it was `503 shadow_check_unavailable` while it stayed offline. The rows alone do not tell a
+suite of which nothing is stored from a suite whose stored index waits for its parse.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) An unsettled suite is "not served" when no index file of the scope is stored and none is being parsed (chosen)** | The stored bytes are all an offline remote can serve; a stored index is never passed over | Two more reads, only for an offline remote with an unsettled suite |
+| (b) An unsettled suite is "not served" when no release is stored | One read | A stored release whose indexes were never fetched stays undetermined for ever |
+| (c) Every unsettled suite of an offline remote is "not served" | No read | A stored index not parsed yet may list the name, and the check would let it be shadowed |
+
+**Choice:** (a). Which files count as a stored index of the scope:
+
+- **The suite's release is stored:** each compression of a `Packages` index in V's components and architectures that this release lists, at
+  its plain path or below `by-hash/`, with the listed SHA-256. An index of an earlier release does not count: no parse reads it.
+- **No release is stored:** any `Packages` file at a path the scope could have.
+
+**Applied:** `ServesStoredName` of [remote_names.go](../../../internal/formatdata/deb/remote_names.go), `ServesName` of
+[remote_names.go](../../../internal/formats/deb/remote_names.go). What stays undetermined:
+[H-4665](../../security/repository-model.md#h-4665--an-offline-debian-or-rpm-remote-whose-stored-index-only-the-upstream-would-make-readable-refuses-a-first-upload-beside-it).
+
+### Q-DEB-301 · An offline remote serves the names of the package files it holds
+
+Status: **Decided by the development agent on 2026-12-21** (package OFFLINE-NAMES) — selected from the options below; it stands until the
+owner objects. **Built.** R-DEB-023, R-DEB-025.
+
+Context: a virtual repository lists a remote member's stored package files also where no index is stored. With Q-DEB-300 alone such a
+remote would be "not served" for a name its clients install.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A live file of the name serves it, unless its recorded suite, component or architecture lies outside V's scope (chosen)** | The check answers what V's clients see; a file of which nothing is recorded counts | One more read, only for an offline remote with an unsettled suite |
+| (b) The rows alone decide | One source | A name the virtual repository serves could be shadowed |
+
+**Choice:** (a). **Applied:** the query `DebRemoteHoldsName`.
 
 ### Q-REPO-630 · Ubuntu's presets' test asks the release document of the LTS release
 

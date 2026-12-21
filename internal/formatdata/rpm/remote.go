@@ -203,6 +203,24 @@ func (s *Store) RemoteRootsParsed(ctx context.Context, repoID int64, roots []str
 	return out, err
 }
 
+// RemoteStoresAny implements the port.
+func (s *Store) RemoteStoresAny(ctx context.Context, repoID int64, paths []string) (stored bool, err error) {
+	err = s.run(ctx, nil, func(qs *q.Queries) (err error) {
+		stored, err = qs.RpmRemoteStoresAny(ctx, q.RpmRemoteStoresAnyParams{RepoID: repoID, Paths: orEmpty(paths)})
+		return err
+	})
+	return stored, err
+}
+
+// RemoteHoldsName implements the port.
+func (s *Store) RemoteHoldsName(ctx context.Context, repoID int64, name string, roots []string) (held bool, err error) {
+	err = s.run(ctx, nil, func(qs *q.Queries) (err error) {
+		held, err = qs.RpmRemoteHoldsName(ctx, q.RpmRemoteHoldsNameParams{RepoID: repoID, Name: name, Roots: orEmpty(roots)})
+		return err
+	})
+	return held, err
+}
+
 // RemoteSignatures reads the stored repomd.xml.asc of at most limit roots of a remote, by root: the composition root's read of the
 // notice of a remote whose upstream signs while it holds no upstream keys (api-and-ui.md Q-UI-2379).
 func (s *Store) RemoteSignatures(ctx context.Context, repoID int64, limit int) ([]rows.RootSignature, error) {

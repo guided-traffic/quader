@@ -244,7 +244,8 @@ func (a remoteAdapter) VersionProbe(ctx context.Context, u discover.Upstream, na
 //
 // served is true when a row of a root in the scope lists the name. known is false while a root of the scope has no snapshot or no rows
 // of its snapshot yet; the check then asks rpm-remote-parse to fetch and parse what is missing through the background path, so that a
-// retry decides.
+// retry decides. An offline remote serves only what it stores (R-REPO-048 step 3, Q-RPM-200, Q-RPM-201): a package file of the name it
+// holds serves it, and a root it stores no index of serves nothing; a stored index waits for its parse, which needs no upstream.
 func (remoteAdapter) ServesName(ctx context.Context, h formats.Host, q formats.NameQuery) (served, known bool, err error) {
 	st, err := remotePortOf(h.FormatData(ID))
 	if err != nil {
@@ -258,26 +259,72 @@ func (remoteAdapter) ServesName(ctx context.Context, h formats.Host, q formats.N
 	if len(roots) == 0 {
 		return false, true, nil
 	}
-	rs, err := st.RemoteNameRows(ctx, q.Remote.ID, q.Name, roots, 1)
-	if err != nil || len(rs) > 0 {
-		return len(rs) > 0, err == nil, err
-	}
+	// The state of the parses first, the rows after: a parse that ends in between is then found by its rows, and never read as parsed
+	// without them.
 	parsed, err := st.RemoteRootsParsed(ctx, q.Remote.ID, roots)
 	if err != nil {
 		return false, false, err
+	}
+	rs, err := st.RemoteNameRows(ctx, q.Remote.ID, q.Name, roots, 1)
+	if err != nil || len(rs) > 0 {
+		return len(rs) > 0, err == nil, err
 	}
 	done := map[string]bool{}
 	for _, p := range parsed {
 		done[p.Root] = p.Parsed
 	}
-	var missing []string
-	for _, r := range roots {
-		if !done[r] {
-			missing = append(missing, r)
+	missing := slices.DeleteFunc(slices.Clone(roots), func(r string) bool { return done[r] })
+	if len(missing) > 0 && q.Offline {
+		if missing, err = storedUnparsed(ctx, st, q.Remote.ID, missing); err != nil {
+			return false, false, err
+		}
+		if held, err := st.RemoteHoldsName(ctx, q.Remote.ID, q.Name, roots); err != nil || held {
+			return held, err == nil, err
 		}
 	}
 	if len(missing) == 0 {
 		return false, true, nil
 	}
 	return false, false, st.EnqueueRemoteParse(ctx, nil, q.Remote.ID, missing)
+}
+
+// storedUnparsed keeps, of roots without parsed rows, those the remote stores an index of (Q-RPM-200): a root with a snapshot whose
+// primary, in any of the forms its repomd.xml names (primary, primary_db, primary_zck), is stored. An offline remote reads no other, so a
+// root without one lists no name. A snapshot that does not read, or names no primary, counts as stored.
+func storedUnparsed(ctx context.Context, st RemoteStore, repoID int64, roots []string) ([]string, error) {
+	var out []string
+	for _, root := range roots {
+		snap, found, err := st.RemoteRoot(ctx, nil, repoID, root)
+		if err != nil {
+			return nil, err
+		}
+		if !found {
+			continue
+		}
+		stored := true
+		if paths := primariesOf(root, snap.RepoMD); len(paths) > 0 {
+			if stored, err = st.RemoteStoresAny(ctx, repoID, paths); err != nil {
+				return nil, err
+			}
+		}
+		if stored {
+			out = append(out, root)
+		}
+	}
+	return out, nil
+}
+
+// primariesOf are the paths of the primary's forms a root's repomd.xml names below its root.
+func primariesOf(root string, repoMD []byte) []string {
+	md, err := readRepoMD(repoMD)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, d := range md.Data {
+		if (d.Type == "primary" || strings.HasPrefix(d.Type, "primary_")) && d.LocationBase == "" {
+			out = append(out, underRoot(root, d.Location))
+		}
+	}
+	return out
 }

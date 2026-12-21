@@ -49,6 +49,32 @@ func (q *Queries) RpmRemoteDropRoots(ctx context.Context, arg RpmRemoteDropRoots
 	return err
 }
 
+const rpmRemoteHoldsName = `-- name: RpmRemoteHoldsName :one
+SELECT EXISTS (
+  SELECT 1
+    FROM packages p
+    JOIN package_versions v ON v.package_id = p.id AND v.trashed_at IS NULL
+    JOIN items i ON i.version_id = v.id AND i.trashed_at IS NULL AND i.kind = 'file'
+   WHERE p.repo_id = $1::bigint AND p.name = $2::text
+     AND EXISTS (SELECT 1 FROM unnest($3::text[]) AS r(root) WHERE r.root = '' OR starts_with(i.path, r.root || '/'))
+)::boolean
+`
+
+type RpmRemoteHoldsNameParams struct {
+	RepoID int64
+	Name   string
+	Roots  []string
+}
+
+// Whether a remote holds a live package file of a name below one of the roots (an empty root is the whole tree), whether or not a
+// row names it (Q-RPM-201).
+func (q *Queries) RpmRemoteHoldsName(ctx context.Context, arg RpmRemoteHoldsNameParams) (bool, error) {
+	row := q.db.QueryRow(ctx, rpmRemoteHoldsName, arg.RepoID, arg.Name, arg.Roots)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const rpmRemoteNameRows = `-- name: RpmRemoteNameRows :many
 SELECT root, path, evr, arch, size FROM rpm_remote_packages
  WHERE repo_id = $1::bigint AND name = $2::text
@@ -572,6 +598,28 @@ func (q *Queries) RpmRemoteStoredMismatches(ctx context.Context, arg RpmRemoteSt
 		return nil, err
 	}
 	return items, nil
+}
+
+const rpmRemoteStoresAny = `-- name: RpmRemoteStoresAny :one
+SELECT (EXISTS (SELECT 1 FROM remote_cache_entries e
+                 WHERE e.repo_id = $1::bigint AND e.kind = 'metadata' AND e.path = ANY($2::text[]))
+     OR EXISTS (SELECT 1 FROM items i
+                 WHERE i.repo_id = $1::bigint AND i.trashed_at IS NULL AND i.kind = 'file'
+                   AND i.path = ANY($2::text[])))::boolean
+`
+
+type RpmRemoteStoresAnyParams struct {
+	RepoID int64
+	Paths  []string
+}
+
+// Whether a remote stores a file at one of the paths, as an artifact or as a document of the period: the indexes a root's repomd.xml names,
+// for the shadowing lookup of an offline remote (R-RPM-018, Q-RPM-200).
+func (q *Queries) RpmRemoteStoresAny(ctx context.Context, arg RpmRemoteStoresAnyParams) (bool, error) {
+	row := q.db.QueryRow(ctx, rpmRemoteStoresAny, arg.RepoID, arg.Paths)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const rpmRemoteUnparsed = `-- name: RpmRemoteUnparsed :many

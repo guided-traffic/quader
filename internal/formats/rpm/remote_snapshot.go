@@ -108,7 +108,7 @@ func takeSnapshot(
 	}
 	if ferr != nil {
 		// An upstream that cannot be asked serves the stored pair (R-REPO-031); one that has no such root answers its 404.
-		if found && errs.KindOf(ferr) != errs.NotFound {
+		if found && !errs.IsUpstreamNotFound(ferr) {
 			return stored, "", nil
 		}
 		return rows.RemoteRoot{}, "", ferr
