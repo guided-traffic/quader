@@ -78,7 +78,7 @@ version or file: `hidden/-/hidden-2.0.0.tgz` is refused.
 | Generic files | Paths (`releases/**`) |
 | OCI | Image names (`team/*`, `team/**` for nested names), each with every tag and layer |
 | Debian, RPM, Alpine | Package names, files only: APT, `dnf`, `apk` need the whole signed index, so `read` without patterns (policies, token scopes, CI mappings warn). Paths: only `**` |
-| Helm, Conda | Package names; the index leaves out names the reader may not read. Paths: only `**` |
+| Helm, Conda, CRAN | Package names; the index omits names the reader may not read. Paths: only `**` |
 | ClamAV definitions | Nothing: paths only `**` |
 | Every other format | Package names (`@web/*`, `acme.core*`); the editor warns that a path pattern admits files, not metadata |
 

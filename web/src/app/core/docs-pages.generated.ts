@@ -232,7 +232,12 @@ export interface DocPages {
     | 'upload-a-recipe-and-its-binaries'
     | 'use-conancenter-through-quader'
     | 'what-works-today';
-  'formats/cran': 'create-a-repository' | 'refusals' | 'upload-a-package' | 'what-works-today';
+  'formats/cran':
+    | 'create-a-repository'
+    | 'install-from-the-repository'
+    | 'refusals'
+    | 'upload-a-package'
+    | 'what-works-today';
   'formats/files':
     | 'browse'
     | 'copy-and-move'

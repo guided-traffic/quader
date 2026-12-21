@@ -2,10 +2,12 @@
 
 Status: specified on 2026-12-20 by the owner's order of that day ("CRAN, Editor-Erweiterungen und Hex so einplanen"), to be built after
 Conan and after the open security gaps of the following week. Built: the leaves of R's DCF, names, versions and dependencies (CRAN-1, in
-part R-CRAN-003 to R-CRAN-005), of R's serialization (CRAN-2, in part R-CRAN-005, R-CRAN-009 and R-CRAN-018) and the reader of a package
-file (CRAN-3, R-CRAN-004); nothing a client reaches yet. Every requirement names the package of
-[cran-plan.md](../../projektplan/plans/cran-plan.md) that builds it (`CRAN-<n>`); no package changes the platform's contract, and the
-plan's table says what each shared mechanism already offers. Facts marked [V] were read in the code at `d489f5349` (2026-12-20).
+part R-CRAN-003 to R-CRAN-005), of R's serialization (CRAN-2, in part R-CRAN-005, R-CRAN-009 and R-CRAN-018), the reader of a package
+file (CRAN-3, R-CRAN-004), the format with its local class and its uploads (CRAN-4) and the local's reads: the indexes, `Archive/` and
+`Meta/archive.rds` (CRAN-5, R-CRAN-005, R-CRAN-008, R-CRAN-009). R 4.6.2 installed a package with its dependency from a local
+repository by `options(repos, netrc)`, and an older version through `Meta/archive.rds` and `Archive/` (run once by hand, CRAN-5). Every
+requirement names the package of [cran-plan.md](../../projektplan/plans/cran-plan.md) that builds it (`CRAN-<n>`); no package changes
+the platform's contract, and the plan's table says what each shared mechanism already offers. Facts marked [V] were read in the code at `d489f5349` (2026-12-20).
 
 This page specifies how Quader serves R packages to R: the format `cran` with the classes `local`, `remote` and `virtual`; the repository
 layout R reads below a repository root (`src/contrib` with its index in three forms, `Archive/` and `Meta/archive.rds`, the binary trees
@@ -126,8 +128,8 @@ Priority: **P2** · Covers: PKG-CRAN-002, PKG-CRAN-016
 Status: **Built in part** (2026-12-21, package CRAN-4): every path classified, [paths.go](../../../internal/formats/cran/paths.go) (the grammar) and
 [routes.go](../../../internal/formats/cran/routes.go) (the routes, of which the indexes and `Meta/archive.rds` are of the kind Computed,
 [Q-CRAN-53](#q-cran-53--the-indexes-and-metaarchiverds-are-computed-routes)); a stored file answered at its path, a `PUT` below `<repo>` and at
-`/files/`, the reindex `405`; tests `TestR_CRAN_002_Paths`, `TestR_CRAN_002_FileNames` and the integration area `cranlocal`. Not built:
-the indexes and `Meta/archive.rds` answer `404` (CRAN-5); a remote's file below a `Path` (CRAN-7).
+`/files/`, the reindex `405`, the indexes, `Meta/archive.rds` and `Archive/` of a local (CRAN-5); tests `TestR_CRAN_002_Paths`,
+`TestR_CRAN_002_FileNames` and the integration area `cranlocal`. Not built: a remote's file below a `Path` (CRAN-7).
 
 | Path below `<repo>` | Method | Kind | Answer |
 |---|---|---|---|
@@ -256,10 +258,14 @@ Acceptance criteria:
 ### R-CRAN-005 · The index in three forms
 Priority: **P2** · Covers: PKG-CRAN-007, PKG-CRAN-016
 
-Status: **Built in part** (2026-12-21, packages CRAN-1 and CRAN-2): the leaf's renderer, [render.go](../../../internal/formats/cran/dcf/render.go),
+Status: **Built** (2026-12-21, packages CRAN-1, CRAN-2 and CRAN-5): the leaf's renderer, [dcf/render.go](../../../internal/formats/cran/dcf/render.go),
 whose bytes R 4.6.2 read back field for field; the writer of the `.rds` form, `Matrix` and `Write` of
-[write.go](../../../internal/formats/cran/rds/write.go), unit `TestR_CRAN_005_MatrixRDS`. Not built: the three forms per directory with
-their headers (CRAN-5).
+[write.go](../../../internal/formats/cran/rds/write.go), unit `TestR_CRAN_005_MatrixRDS`; the entries and the three forms of a local
+directory, [render.go](../../../internal/formats/cran/render.go), with their headers, [index.go](../../../internal/formats/cran/index.go)
+([Q-CRAN-56](#q-cran-56--an-entry-holds-rs-standard-fields-as-write_packages-writes-them-the-license-as-written),
+[Q-CRAN-59](#q-cran-59--an-entry-whose-value-would-not-read-back-is-left-out-of-every-form)); unit `TestR_CRAN_005_ThreeForms` against
+the matrices R 4.6.2 wrote ([testdata/make.R](../../../internal/formats/cran/testdata/make.R)), integration area `cranlocal`. A remote's
+served index is R-CRAN-016's (CRAN-7).
 
 Each contrib directory's index is rendered from one parsed form into three files that never disagree (Q-CRAN-6):
 
@@ -267,22 +273,34 @@ Each contrib directory's index is rendered from one parsed form into three files
 |---|---|---|
 | `PACKAGES` | DCF, one record per entry, a blank line between records, fields in the order of R's standard fields then the rest by name | `text/plain; charset=utf-8` |
 | `PACKAGES.gz` | the same bytes, gzip | `application/gzip` |
-| `PACKAGES.rds` | an RDS stream of version 3 in XDR, gzip-compressed: a character matrix with the entries as rows and the union of their fields as columns, `NA` where an entry has no such field, the package names as row names | `application/octet-stream` |
+| `PACKAGES.rds` | an RDS stream of version 3 in XDR, gzip-compressed: a character matrix with the entries as rows and the entry's fields as columns, `NA` where an entry has no such field, the package names as row names | `application/octet-stream` |
 
-- **An entry** of a local is the newest version of a name in the directory (Q-CRAN-8, H-4410) with the fields R's `write_PACKAGES` writes,
-  read from the DESCRIPTION, and `MD5sum`, `SHA256` and `Published` (the commit's time in UTC, `YYYY-MM-DD hh:mm:ss UTC`, as CRAN
-  writes it [V-live]); `File` where the file's name is not `<pkg>_<ver>` with the type's extension (R 4.6's binaries).
+- **An entry** of a local is the newest version of a name in the directory (Q-CRAN-8, H-4410) with the fields R 4.6.2's
+  `write_PACKAGES` writes, in its order, read from the DESCRIPTION, then by name the fields Quader adds: `File` for every binary (as
+  `write_PACKAGES` adds it), `Published` (the commit's time in UTC, `YYYY-MM-DD hh:mm:ss UTC`, as CRAN writes it [V-live]) and `SHA256`
+  ([Q-CRAN-56](#q-cran-56--an-entry-holds-rs-standard-fields-as-write_packages-writes-them-the-license-as-written)):
+
+  | Directory | Columns, in order |
+  |---|---|
+  | `src/contrib` | `Package`, `Version`, `Priority`, `Depends`, `Imports`, `LinkingTo`, `Suggests`, `Enhances`, `License`, `License_is_FOSS`, `License_restricts_use`, `OS_type`, `Archs`, `MD5sum`, `NeedsCompilation`, `Published`, `SHA256` |
+  | a binary tree | the same to `MD5sum`, then `Built`, `File`, `Published`, `SHA256` |
+
+  Every column is in the matrix, `NA` where the entry has none, as in R's; `PACKAGES` leaves an `NA` out. An empty value is `NA`, as
+  `write_PACKAGES` makes it. The entries are ordered by name, byte by byte.
 - **Rendered from parsed fields**: no byte of a DESCRIPTION or an upstream index reaches an index but through the leaf's renderer, which
   writes a value's lines as continuation lines and refuses a field name or a value it would not read back (Q-CRAN-38).
 - **The headers**: an `ETag` of the index's revision (R-CRAN-008) or of the stored document and the caller's view (R-CRAN-016), `304` to
-  `If-None-Match` (pak sends it [V-doc]); `Cache-Control: no-cache` for a repository that needs a credential, `public, max-age=60` for a
-  public one.
+  `If-None-Match` (pak sends it [V-doc]); `Last-Modified` of the revision; `Cache-Control: no-cache` for a repository that needs a
+  credential, `public, max-age=60` for a public one.
 
 Acceptance criteria:
 
-- Unit (`cran`, `TestR_CRAN_005_ThreeForms`): one entry list rendered three times, the plain form equal to the inflated `.gz`; the
-  `.rds` equal byte for byte, before compression, to the fixture R 4.6.2's `saveRDS(…, version = 3, compress = FALSE)` wrote for the
-  same matrix (the fixture made once by `testdata/make.R` with the pinned image, not in CI); a field with a line break; `NA`.
+- Unit (`cran`, `TestR_CRAN_005_ThreeForms`): package files read as the upload reads them and rendered three times, the plain form equal to
+  the inflated `.gz` and read back field for field; the `.rds` equal byte for byte, before compression, to the matrix R 4.6.2's
+  `tools::write_PACKAGES` wrote for the same files with `Published` and `SHA256` added (the fixtures made once by `testdata/make.R` with the
+  pinned image, not in CI): the sources with an older version left out, a field with a line break, an empty field and `NA`; a macOS
+  directory with `Built` and `File`; the empty index. A latin1 DESCRIPTION reaches every form as UTF-8; an entry the leaf's renderer
+  refuses is in no form; a name the caller may not see is absent.
 - Unit (`cran/rds`, `TestR_CRAN_005_MatrixRDS`): the writer's matrix equal byte for byte, before compression, to the `PACKAGES.rds`
   R 4.6.2's `tools::write_PACKAGES` wrote for two packages (a line break, `NA`, a UTF-8 `Title`) and to its matrix of no rows.
 - e2e (`cran`): R reads Quader's `PACKAGES.rds` (R-CRAN-028's case 1).
@@ -340,16 +358,37 @@ Acceptance criteria:
 ### R-CRAN-008 · The index of a local repository
 Priority: **P2** · Covers: PKG-CRAN-007, PKG-CRAN-008
 
-Status: **Not built** (package CRAN-5).
+Status: **Built** (2026-12-21, package CRAN-5): [index.go](../../../internal/formats/cran/index.go) (the answer, the rendition cache, the
+revision raised by a removal and a restore), [render.go](../../../internal/formats/cran/render.go), [filter.go](../../../internal/formats/cran/filter.go)
+(the caller's view), the statements `CranDirectoryRevision` and `CranDirectoryFiles` of
+[queries/cran.sql](../../../internal/meta/postgres/queries/cran.sql); integration area `cranlocal`
+(`TestR_CRAN_005_R_CRAN_008_R_CRAN_009_TheLocalsReads`). The rows of a removed file and its version are R-CRAN-014's (CRAN-6).
+
+```mermaid
+flowchart LR
+  rq["GET &lt;dir&gt;/PACKAGES.rds"] --> v{"the caller's read<br/>(filter.go)"}
+  v -- "every name" --> rev["the directory's revision<br/>(one indexed query)"]
+  rev --> e{"If-None-Match<br/>= ETag of the key?"}
+  e -- "yes" --> nm["304"]
+  e -- "no" --> c["the rendition cache:<br/>rendered once per key and replica"]
+  v -- "by name" --> r["rendered at the request,<br/>ETag of the key and the body"]
+  c & r --> rows[("cran_files of the directory<br/>whose items are live")]
+```
 
 - **Rendered from rows at the request** (Q-CRAN-7), read-your-writes (R-ARCH-012): an upload, a delete, a restore, a copy or a move
   that commits is in the next index any replica answers; nothing runs after the commit and nothing waits about 30 seconds as the
-  catalogue's entry describes.
+  catalogue's entry describes. An index lists the files whose items are live in the repository: a file in the trash or removed for good
+  is in none ([Q-CRAN-58](#q-cran-58--a-removal-reaches-the-lists-through-the-items-and-the-directorys-revision)).
 - **A revision per directory**: each contrib directory of a repository has a row with a revision raised in the transaction of every
-  change of the directory. The three forms are rendered under that revision and kept in the rendition cache (`cache.rendition_bytes`,
-  R-ARCH-018) for the caller's view; the `ETag` is the revision and the view.
-- **The caller's view**: an index lists only the names the caller may read (R-AUTHZ-005, R-AUTHZ-009); a caller whose read depends on
-  the name is served the rendition filtered while it is sent.
+  change of the directory: a commit, a removal and a restore of a file in it. The three forms are rendered under that revision and kept
+  in the rendition cache (`cache.rendition_bytes`, R-ARCH-018), keyed by the repository, the path, the revision, the endpoint and its
+  exposure, the repository's configuration version and the rendering's version; the `ETag` is a hash of that key.
+- **The caller's view**: an index lists only the names the caller may read (R-AUTHZ-005, R-AUTHZ-009). A caller who reads every package
+  gets the cached rendition; a caller whose read depends on the name is served an index rendered for it at the request, never cached,
+  whose `ETag` also hashes its bytes ([Q-CRAN-57](#q-cran-57--a-caller-whose-read-depends-on-the-name-gets-a-list-rendered-at-the-request)).
+  A caller who reads no package hears what the read of the path says: the challenge, or `404`.
+  `Classify` marks the indexes and `Meta/archive.rds` `NameFiltered`, so the resolution explanation and a virtual repository's plan decide
+  a caller's read of them anywhere in the repository (Q-AUTHZ-456).
 - **Nothing to recalculate** (PKG-CRAN-008): R-REPO-016 answers `405` for the format.
 - **The storage layout**: each file is stored once at its upload path (`src/contrib/<file>`, `<binary dir>/<file>`); `Archive/` is an
   address of the same item, never a copy (R-CRAN-009).
@@ -363,9 +402,10 @@ Acceptance criteria:
 ### R-CRAN-009 · Archived versions: `Archive/` and `Meta/archive.rds`
 Priority: **P2** · Covers: PKG-CRAN-009
 
-Status: **Built in part** (CRAN-2: the writer of `Meta/archive.rds`, `Archive` and `Write` of
-[write.go](../../../internal/formats/cran/rds/write.go), unit `TestR_CRAN_009_ArchiveRDS`). Not built: `Archive/` and the file rendered
-from rows (CRAN-5).
+Status: **Built** (2026-12-21, packages CRAN-2 and CRAN-5): the writer of `Meta/archive.rds`, `Archive` and `Write` of
+[write.go](../../../internal/formats/cran/rds/write.go), unit `TestR_CRAN_009_ArchiveRDS`; the file rendered from rows and `Archive/`,
+[archive.go](../../../internal/formats/cran/archive.go), unit `TestR_CRAN_009_ArchiveFromRows`, integration area `cranlocal`. A remote's
+archive is R-CRAN-018's (CRAN-7).
 
 - **The standard location, always** (Q-CRAN-8): a source version that is not the newest of its name is served at
   `src/contrib/Archive/<pkg>/<pkg>_<ver>.tar.gz` as CRAN lays it out, and stays at `src/contrib/<pkg>_<ver>.tar.gz` as well, so that a
@@ -378,7 +418,10 @@ from rows (CRAN-5).
   order and `mtime` alone [V-doc].
 - **Binaries are not archived**: a binary's older versions stay at their path, and only the newest of a name is in its directory's index,
   as CRAN keeps it.
-- Rendered from rows under the revision of `src/contrib`, with the caller's view, as R-CRAN-008.
+- **`Archive/<pkg>/<file>`** answers the stored file of a version that is not the newest of its name, read as the file at
+  `src/contrib/<file>`; the newest version, a file the repository does not hold and a `<pkg>` that is not the file's name answer `404`.
+- Rendered from rows under the revision of `src/contrib`, with the caller's view, as R-CRAN-008; the names in order byte by byte, a name
+  with one version left out, a directory without an archived version the empty named list.
 
 Acceptance criteria:
 
@@ -1684,6 +1727,78 @@ Q-CRAN-19, Q-CRAN-21); no client ever gets an upstream's bytes of one. Conda's i
 
 **Choice:** (a). **Applied in the spec:** R-CRAN-002.
 
+### Q-CRAN-56 · An entry holds R's standard fields as `write_PACKAGES` writes them, the License as written
+
+Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-5 — selected from the options below; it stands until
+the owner objects. Built: [render.go](../../../internal/formats/cran/render.go); unit `TestR_CRAN_005_ThreeForms`.
+
+Context: R 4.6.2's `write_PACKAGES` reads `tools:::.get_standard_repository_db_fields` of the type from each DESCRIPTION, so its matrix has
+every standard column, `NA` where a file has none; it adds `MD5sum`, `File` to every binary's entry, `NeedsCompilation` from the archive's
+`src/` where a source DESCRIPTION has none, makes an empty value `NA`, and replaces `License` by its standard form or by `NA` where R's
+license database cannot standardize it [V-doc `tools/R/packages.R`]. `available.packages` reads `Published` and `File`, and adds a column
+it misses [V-doc `utils/R/packages.R`]. The row holds the DESCRIPTION's fields as R reads them, in UTF-8 (R-CRAN-004), not the archive's
+members.
+
+| Option | For | Against |
+|---|---|---|
+| (a) R's standard columns in R's order, all of them; `File` on every binary; then `Published` and `SHA256`; `License` as written; a missing `NeedsCompilation` stays `NA` (chosen) | The `.rds` equals R's own matrix byte for byte for the same files (`testdata/make.R`); no license database in Quader | A license R would drop shows its text (H-4535); a hand-made source package without `NeedsCompilation` has none (H-4536) |
+| (b) The same with R's license standardization | R's exact `License` | R's license database and its analysis to keep in step with R; a license dropped to `NA` hides it from every client |
+| (c) The union of the entries' fields as columns, `File` only where R needs it | Smaller matrices | Never R's bytes, so no byte comparison with R's own; the spec's first wording |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-005.
+
+### Q-CRAN-57 · A caller whose read depends on the name gets a list rendered at the request
+
+Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-5 — selected from the options below; it stands until
+the owner objects. Built: [index.go](../../../internal/formats/cran/index.go), [filter.go](../../../internal/formats/cran/filter.go).
+
+Context: R-CRAN-008 said that such a caller is served the cached rendition filtered while it is sent. Only `PACKAGES` could be cut so;
+`PACKAGES.gz` and `PACKAGES.rds` are compressed as a whole, and the `.rds` names its row count first. The read scope decides a name and
+gives no fingerprint of the caller's view to key a rendition by. Conda renders such a caller's index at the request (Q-CONDA-37) [V].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Rendered from the rows at the request with the caller's filter, never cached; the `ETag` hashes the key and the bytes (chosen) | The three forms agree for every caller; a `304` still saves the transfer; no key per caller in a cache shared by all | Each request of such a caller reads the directory's rows and renders (H-4537) |
+| (b) The cached rendition cut while sent | No render per caller | Works for `PACKAGES` alone; the other two forms would be decompressed and written again, which is a render |
+| (c) A rendition per caller in the cache | Rendered once per caller and revision | No fingerprint of a view to key it; every restricted caller's copy weighs on the cache of all |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-008, R-CRAN-009.
+
+### Q-CRAN-58 · A removal reaches the lists through the items and the directory's revision
+
+Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-5 — selected from the options below; it stands until
+the owner objects. Built: `OnItemsRemoved` and `OnItemsRestored` of [index.go](../../../internal/formats/cran/index.go), the statement
+`CranDirectoryFiles`.
+
+Context: the trash can sets `items.trashed_at` and keeps the row; a delete for good removes the item, and `cran_files` goes with it
+(00327_cran.sql) [V]. The rows' state and a version's removal are R-CRAN-014's, package CRAN-6. A rendition is keyed by the directory's
+revision, which only a commit raised.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The lists read only files whose items are live in the repository; the removal and restore hooks raise the revision of each directory a file was in (chosen) | A delete through the items API or `/files/` reaches the next index on every replica at once, before CRAN-6; CRAN-6 adds the rows and the versions to the same hooks | Two hooks that do part of R-CRAN-014's work until CRAN-6 |
+| (b) Leave removals to CRAN-6 | One package per hook | Until then a deleted file stays in every cached index and its `304`s |
+| (c) A fingerprint of the directory's live items in the key | No hook | A scan of the directory on every request, `304`s included |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-008, R-CRAN-009.
+
+### Q-CRAN-59 · An entry whose value would not read back is left out of every form
+
+Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-5 — selected from the options below; it stands until
+the owner objects. Built: `index.add` of [render.go](../../../internal/formats/cran/render.go); unit `TestR_CRAN_005_ThreeForms`.
+
+Context: the leaf's renderer refuses a record whose value R would read otherwise (`dcf.Record.Check`, Q-CRAN-38), and the RDS writer
+refuses text that is not UTF-8. Every row comes from a DESCRIPTION the upload read with the same rules and converted to UTF-8 (R-CRAN-004),
+so no row is expected to fail [I]; a row written by another path (a restore of an older backup, a bug) could.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The entry is left out of all three forms and the count is logged (chosen) | The other packages of the directory stay installable; the three forms agree | One package is missing without an answer that says so |
+| (b) The index answers `500` | The fault is loud | One bad row takes every package of the directory away from every client |
+| (c) The field is left out | The package stays | An entry without its `Depends` installs against the wrong R |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-005.
+
 ## What this does not cover
 
 ### H-4410 · An older R does not see a package whose newest version needs a newer R
@@ -1691,6 +1806,24 @@ Q-CRAN-19, Q-CRAN-21); no client ever gets an upstream's bytes of one. Conda's i
 Component: the local index (R-CRAN-005, Q-CRAN-8). Subject: a name whose newest version says `Depends: R (>= 4.6)`, read by R 4.5.
 **Live** for such names: R's `R_version` filter drops the one entry, so the name is "not available" although an older stored version would
 fit; the user installs it by version (`remotes::install_version`, `renv::install("<pkg>@<ver>")`), as with CRAN.
+
+### H-4535 · An index shows a License R would not standardize
+
+Component: the index (R-CRAN-005, Q-CRAN-56). Subject: a package whose `License` R's license database cannot standardize. **Live** for such
+packages: R's own `write_PACKAGES` writes `NA`, Quader the text as written; a client that filters by `license/FOSS` reads it as it reads
+any license R cannot analyse [I].
+
+### H-4536 · A source package without NeedsCompilation has none in the index
+
+Component: the index (R-CRAN-005, Q-CRAN-56). Subject: a source package made without `R CMD build`, whose DESCRIPTION lacks
+`NeedsCompilation`. **Live** for such files: R derives the field from the archive's `src/`, Quader leaves it `NA`; R then cannot tell the
+user before an install whether the source needs a compiler [I]. `R CMD build` always writes it [V-run].
+
+### H-4537 · A caller whose read depends on the name renders each list
+
+Component: the caller's view (R-CRAN-008, Q-CRAN-57). Subject: a caller whose grants name packages. **Live**: every read of an index or of
+`archive.rds` by such a caller reads the directory's rows and renders, where a caller who reads every package is served from the cache; a
+`304` saves only the transfer.
 
 ### H-4411 · A remote of a service that chooses its bytes by the client's agent stores what Quader is sent
 

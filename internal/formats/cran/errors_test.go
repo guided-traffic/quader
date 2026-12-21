@@ -1,6 +1,7 @@
 package cran
 
 import (
+	"context"
 	"net/http"
 	"testing"
 
@@ -9,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/cran/crantest"
 	"github.com/guided-traffic/quader/internal/formats/cran/pkgfile"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/qname"
 )
 
 // TestR_CRAN_007_Sentences: every refusal of an upload answers its status with one line "<code>: <sentence>" of text that names the
@@ -138,11 +140,25 @@ func TestR_CRAN_007_Sentences(t *testing.T) {
 	}
 }
 
+// readsNone is the resolver of a caller who reads no package of the repository, as the decision point answers an anonymous caller of a
+// private repository.
+type readsNone struct{ proceedResolver }
+
+func (readsNone) ReadScope(context.Context, *formats.Request, []qname.Repo) (formats.ReadScope, error) {
+	return noneScope{}, nil
+}
+
+type noneScope struct{ formats.NoCompiledRows }
+
+func (noneScope) Shape(qname.Repo) formats.ReadShape      { return formats.ReadNone }
+func (noneScope) MayRead(qname.Repo, string, string) bool { return false }
+
 // TestR_CRAN_006_Challenge: a 401 offers Basic, which R, renv, remotes and pak send from a netrc file (R-CRAN-006, R-AUTH-002), on an
-// index and on a file alike. Unit, milliseconds.
+// index, on Meta/archive.rds and on a file alike. Unit, milliseconds.
 func TestR_CRAN_006_Challenge(t *testing.T) {
-	for _, p := range []string{"src/contrib/PACKAGES.rds", "src/contrib/acmehello_1.0.0.tar.gz"} {
+	for _, p := range []string{"src/contrib/PACKAGES.rds", "src/contrib/Meta/archive.rds", "src/contrib/acmehello_1.0.0.tar.gz"} {
 		o := hostOptions()
+		o.Resolver = readsNone{}
 		o.Allow = func(formats.Target) error {
 			return errs.E(errs.Unauthenticated, errs.CodeUnauthenticated, "Sign in to read this repository.")
 		}

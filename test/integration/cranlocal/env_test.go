@@ -3,9 +3,10 @@
 // Package cranlocal tests what only the integration stack shows of the local class of the CRAN format (formats/cran.md): the routes
 // through the dispatcher, the upload by PUT and through /files/ with Basic and Bearer credentials and the challenge (R-CRAN-002,
 // R-CRAN-006), the refusals in their one line of text (R-CRAN-007), the rows PostgreSQL holds of a source package and of each kind of
-// binary (R-CRAN-010, R-CRAN-011), and a version uploaded once per directory under its canonical form and one spelling per name
-// (R-CRAN-003, R-CRAN-012). The grammar, the placement's sentences and the reader are the unit tests' and the kit's. Packages of 300 to
-// 700 bytes built in the test.
+// binary (R-CRAN-010, R-CRAN-011), a version uploaded once per directory under its canonical form and one spelling per name (R-CRAN-003,
+// R-CRAN-012), and the reads R makes of a local: the indexes, Meta/archive.rds and Archive/ rendered from the rows on every replica for
+// the caller's view (R-CRAN-005, R-CRAN-008, R-CRAN-009). The grammar, the placement's sentences, the reader and the renderer's bytes
+// against R's are the unit tests' and the kit's. Packages of 300 to 700 bytes built in the test.
 package cranlocal
 
 import (
@@ -37,13 +38,13 @@ const (
 )
 
 // env is one installation with a private local CRAN repository whose uploads are bounded and a public one: alice may read, deploy,
-// delete and manage both, carol may only read the private one.
+// delete and manage both, carol may only read the private one, dave only its packages whose names begin with acme.
 type env struct {
 	t  *testing.T
 	st *testenv.Stack
 	r  *testenv.Replica
 
-	alice, carol string
+	alice, carol, dave string
 }
 
 func newEnv(t *testing.T) *env {
@@ -52,14 +53,17 @@ func newEnv(t *testing.T) *env {
 		"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off", "QUADER_MALWARE_ENABLED=false",
 	}})
 	e := &env{t: t, st: st}
-	alice, carol := st.User("alice"), st.User("carol")
+	alice, carol, dave := st.User("alice"), st.User("carol"), st.User("dave")
 	st.Repository(repo, "local", "cran", `{"storage": {"maxUploadSize": 65536}}`)
 	st.Repository(public, "local", "cran", "")
 	st.Exec("UPDATE project SET visibility = 'public' WHERE key = $1", project)
 	st.Exec("UPDATE repositories SET visibility_artifacts = 'public' WHERE key = $1", public)
 	st.Policy("cran-maintainers", []string{"read", "deploy", "delete", "manage"}, []string{repo, public}, alice)
 	st.Policy("cran-readers", []string{"read"}, []string{repo}, carol)
-	e.alice, e.carol = st.Token(alice, scope.Scope{Inherit: true}), st.Token(carol, scope.Default())
+	st.Policy("cran-acme-readers", []string{"read"}, []string{repo}, dave)
+	st.Exec(`INSERT INTO authz_policy_pattern (policy_id, dimension, mode, pattern)
+		SELECT id, 'package', 'include', 'acme*' FROM authz_policy WHERE name = 'cran-acme-readers'`)
+	e.alice, e.carol, e.dave = st.Token(alice, scope.Scope{Inherit: true}), st.Token(carol, scope.Default()), st.Token(dave, scope.Default())
 	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-1", Role: "all"})
 	return e
 }

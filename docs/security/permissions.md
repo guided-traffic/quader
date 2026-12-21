@@ -680,7 +680,8 @@ save counts in the same way only the repositories its saver may read, so a holde
 hidden from it. Without a warning stays a CI inline grant whose repository is a template, known only at the exchange. What serves such a caller is a repository it
 reads whole, or for RPM an endpoint whose exposure selects the packages (R-EP-018; formats/rpm.md R-RPM-029); Debian has no exposure
 adapter (formats/debian.md Q-DEB-26), and apk's rules by name build no index per endpoint (formats/alpine.md Q-APK-29). The documents of the other formats that list
-many packages are filtered by name for such a caller (`PathInfo.NameFiltered` of the format's `Classify`: Conda's indexes and shards, Cargo's
+many packages are filtered by name for such a caller (`PathInfo.NameFiltered` of the format's `Classify`: Conda's indexes and shards, CRAN's
+indexes and `Meta/archive.rds`, Cargo's
 search, Helm's index, RubyGems' `versions`, `names` and specs files, an Ansible remote's API root, role lookup and role search;
 [formats/helm.md](../spec/formats/helm.md#q-helm-43--a-caller-whose-grants-name-charts-reads-the-index-of-those-charts)
 Q-HELM-43, [formats/ansible.md](../spec/formats/ansible.md#q-ans-168--a-caller-whose-grants-name-roles-or-collections-reads-a-remotes-api-root-role-lookup-and-role-search) Q-ANS-168).

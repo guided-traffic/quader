@@ -11,9 +11,8 @@ import (
 )
 
 // conformance is the fixture of the kit over the local class (R-CRAN-001, R-CRAN-002): an upload goes through the PUT route into the
-// in-memory twin of the data port and is read back through the GET route. The indexes, Meta/archive.rds and Archive/ answer 404 until
-// package CRAN-5, the removals are package CRAN-6's, and the checks of the remote and the virtual class are skipped until their packages
-// join.
+// in-memory twin of the data port and is read back through the GET route, the indexes, Meta/archive.rds and Archive/ rendered from it. The
+// removals' rows are package CRAN-6's, and the checks of the remote and the virtual class are skipped until their packages join.
 func conformance() formattest.Fixture {
 	do := func(fn func(h *formattest.Host) error) func(context.Context, *formattest.Host) error {
 		return func(_ context.Context, h *formattest.Host) error { return fn(h) }
@@ -31,8 +30,6 @@ func conformance() formattest.Fixture {
 	win := crantest.Windows("acmehello", "1.0.0", "4.6.2")
 	held := seed(source("acmehello", "1.0.0"), source("acmehello", "1.1.0"), stored("bin/windows/contrib/4.6", win))
 	versions := []string{"0.9", "1.0-1", "1.0.2", "1.0.10", "1.2.0.9000", "2.0"}
-	notBuilt := "the indexes, Meta/archive.rds and Archive/ are served with package CRAN-5 (formats/cran.md R-CRAN-005, R-CRAN-009): " +
-		"until then the route answers 404 after the read check"
 	return formattest.Fixture{
 		Host: hostOptions,
 		Rejects: []string{
@@ -49,9 +46,9 @@ func conformance() formattest.Fixture {
 				Path: "bin/linux/noble-x86_64/contrib/4.6/Matrix_1.7-4_R_x86_64-pc-linux-gnu.tar.xz",
 				Want: formats.PathInfo{Kind: formats.Content, Package: "Matrix", Version: "1.7-4"},
 			},
-			{Path: "src/contrib/" + FilePackagesGz, Want: formats.PathInfo{Kind: formats.PathComputed}},
-			{Path: "bin/macosx/big-sur-arm64/contrib/4.6/" + FilePackagesRDS, Want: formats.PathInfo{Kind: formats.PathComputed}},
-			{Path: "src/contrib/Meta/" + FileArchiveRDS, Want: formats.PathInfo{Kind: formats.PathComputed}},
+			{Path: "src/contrib/" + FilePackagesGz, Want: formats.PathInfo{Kind: formats.PathComputed, NameFiltered: true}},
+			{Path: "bin/macosx/big-sur-arm64/contrib/4.6/" + FilePackagesRDS, Want: formats.PathInfo{Kind: formats.PathComputed, NameFiltered: true}},
+			{Path: "src/contrib/Meta/" + FileArchiveRDS, Want: formats.PathInfo{Kind: formats.PathComputed, NameFiltered: true}},
 			{
 				Path: "src/contrib/Archive/acmehello/acmehello_0.9.tar.gz",
 				Want: formats.PathInfo{Kind: formats.Content, Package: "acmehello", Version: "0.9"},
@@ -72,9 +69,14 @@ func conformance() formattest.Fixture {
 			{Name: "a source package, HEAD", Method: http.MethodHead, Path: "src/contrib/acmehello_1.0.0.tar.gz", Seed: held},
 			{Name: "a Windows binary", Path: "bin/windows/contrib/4.6/" + crantest.File(win), Seed: held},
 			{Name: "a package file the repository does not hold", Path: "src/contrib/acmehello_9.0.tar.gz", Seed: held, Status: http.StatusNotFound},
-			{Name: "the index of the sources", Path: "src/contrib/" + FilePackages, Seed: held, Status: http.StatusNotFound},
-			{Name: "the archived versions", Path: "src/contrib/Meta/" + FileArchiveRDS, Seed: held, Status: http.StatusNotFound},
-			{Name: "an archived version", Path: "src/contrib/Archive/acmehello/acmehello_1.0.0.tar.gz", Seed: held, Status: http.StatusNotFound},
+			{Name: "the index of the sources", Path: "src/contrib/" + FilePackages, Seed: held},
+			{Name: "the index of the sources, gzip", Path: "src/contrib/" + FilePackagesGz, Seed: held},
+			{Name: "the index of a binary directory, RDS", Path: "bin/windows/contrib/4.6/" + FilePackagesRDS, Seed: held},
+			{Name: "the empty index of a directory without a file", Path: "bin/macosx/big-sur-arm64/contrib/4.6/" + FilePackages, Seed: held},
+			{Name: "the archived versions", Path: "src/contrib/Meta/" + FileArchiveRDS, Seed: held},
+			{Name: "an archived version", Path: "src/contrib/Archive/acmehello/acmehello_1.0.0.tar.gz", Seed: held},
+			{Name: "the newest version below Archive/", Path: "src/contrib/Archive/acmehello/acmehello_1.1.0.tar.gz", Seed: held, Status: http.StatusNotFound},
+			{Name: "an archived version below another name", Path: "src/contrib/Archive/acmeother/acmehello_1.0.0.tar.gz", Seed: held, Status: http.StatusNotFound},
 			{Name: "a remote's nested file in a local", Path: "src/contrib/a/acmehello_1.0.0.tar.gz", Seed: held, Status: http.StatusNotFound},
 		},
 		Changes: []formattest.ChangeCase{
@@ -86,11 +88,13 @@ func conformance() formattest.Fixture {
 			},
 		},
 		NoContent: map[string]string{
-			routeIndexGet: notBuilt, routeArchiveGet: notBuilt, routeArchivedGet: notBuilt,
 			routePathGet: "a local holds no file below a remote's Path (formats/cran.md R-CRAN-016): the route answers 404 after the read check",
 		},
 		NoRevision: map[string]string{
-			"OnItemsRemoved": "the removal of a file's row and its directory's revision are R-CRAN-014's (package CRAN-6); the base hook changes nothing",
+			"OnItemsRemoved": "the hook raises the removed files' directory revisions alone (R-CRAN-008); the removal of a file's row and its " +
+				"version, which raises rev_seq, is R-CRAN-014's (package CRAN-6)",
+			"OnItemsRestored": "the hook raises the restored files' directory revisions alone (R-CRAN-008); the restore of a file's row and its " +
+				"version, which raises rev_seq, is R-CRAN-014's (package CRAN-6)",
 		},
 		View: &formattest.ViewFixture{
 			Versions: versions, Package: "acmehello",

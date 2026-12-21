@@ -93,11 +93,6 @@ func notServed(path string) error {
 	return errs.NotFoundBecause("the repository holds nothing at " + short(path))
 }
 
-// indexNotServed is the 404 of an index, of Meta/archive.rds and of an archived path until the local's reads are built (package CRAN-5).
-func indexNotServed(path string) error {
-	return errs.NotFoundBecause(short(path) + " is served with package CRAN-5")
-}
-
 // notAPackagePath is the 404 of an upload to a path outside R-CRAN-002's grammar.
 func notAPackagePath(path string) error {
 	return errs.E(errs.NotFound, errs.CodeNotFound,

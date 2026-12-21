@@ -3514,3 +3514,16 @@ Measured on the development machine (`darwin/arm64`, at a load average of about 
 
 No Erlang and no network in a test: hex.pm's files were fetched once and hex_core's escript ran once in the pinned image. No integration
 case, no e2e leg and no render. With 25 formats the cost stays Hex's own.
+
+## 100. What the reads of a local CRAN repository add (CRAN-5, 2026-12-21)
+
+The three indexes, `Meta/archive.rds` and `Archive/` rendered from the rows for the caller's view (formats/cran.md R-CRAN-005,
+R-CRAN-008, R-CRAN-009). Measured on the development machine (`darwin/arm64`, with other sessions' builds beside it) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/cran` | `TestR_CRAN_005_ThreeForms` (sources, macOS, an empty directory, latin1, the filter), `TestR_CRAN_009_ArchiveFromRows`, the kit's new content cases | under 0.01 s each; the package 0.38 s, with race and coverage 5.0 s [V] | `testdata/`: five packages of 206 to 258 bytes, three `.rds` of 403 to 1,168 bytes | the job `unit tests`: under 1 s [I] |
+| Integration, area `cranlocal` | `TestR_CRAN_005_R_CRAN_008_R_CRAN_009_TheLocalsReads`: the forms byte for byte, `304`, a hidden name, an empty Windows directory, three versions and a delete, a second replica | 1.9 s; the package 6.2 s with the uploads' test [V] | four packages under 1 KB, about 40 requests | its shard: about 2 s (`weights.txt` 4 → 6) [I] |
+
+R itself ran once by hand against a UI instance (R 4.6.2 installing two packages and an archived version); it is no test. No e2e leg is
+added (CRAN-12 is the format's). With 25 formats the cost stays CRAN's own.

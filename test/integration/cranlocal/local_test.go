@@ -17,8 +17,8 @@ import (
 // with its row and its Built, and read back at their paths (R-CRAN-010, R-CRAN-011); each refusal in its line of text with nothing
 // stored: a wrong version with the right path, Archive/, a source package below bin/, a binary for R 4.5 below 4.6, a name in another
 // spelling, a file that is no package, a length above the bound (R-CRAN-007); the repeat, other bytes, 1.0-2 after 1.0.2 and one version
-// for 4.5 and 4.6 (R-CRAN-012); the paths that are no route, a DELETE and the reindex (R-CRAN-002). The indexes answer 404 until package
-// CRAN-5. One installation, about forty requests of packages below 1 KB.
+// for 4.5 and 4.6 (R-CRAN-012); the paths that are no route, a DELETE and the reindex (R-CRAN-002). The reads are
+// TestR_CRAN_005_R_CRAN_008_R_CRAN_009_TheLocalsReads's. One installation, about forty requests of packages below 1 KB.
 func TestR_CRAN_002_R_CRAN_006_To_R_CRAN_012_ALocalRepository(t *testing.T) {
 	e := newEnv(t)
 	src := crantest.Source("acmehello", "1.0.0")
@@ -34,9 +34,13 @@ func TestR_CRAN_002_R_CRAN_006_To_R_CRAN_012_ALocalRepository(t *testing.T) {
 		}
 		refused(t, e.put("", srcPath, crantest.Build(src)), http.StatusUnauthorized, "unauthenticated", "")
 		refused(t, e.put(e.carol, srcPath, crantest.Build(src)), http.StatusForbidden, "forbidden", "")
-		// Basic with any user name and Bearer pass the read check: the index answers 404 until package CRAN-5, after it.
-		refused(t, e.get(e.carol, "src/contrib/PACKAGES.rds"), http.StatusNotFound, "not_found", "")
-		refused(t, e.send(http.MethodGet, base+"src/contrib/PACKAGES.gz", e.carol, true, nil, 0), http.StatusNotFound, "not_found", "")
+		// Basic with any user name and Bearer pass the read check.
+		if a := e.get(e.carol, "src/contrib/PACKAGES.rds"); a.Status != http.StatusOK {
+			t.Fatalf("PACKAGES.rds with Basic: %d %s", a.Status, a.Body)
+		}
+		if a := e.send(http.MethodGet, base+"src/contrib/PACKAGES.gz", e.carol, true, nil, 0); a.Status != http.StatusOK {
+			t.Fatalf("PACKAGES.gz with Bearer: %d %s", a.Status, a.Body)
+		}
 		// The public repository: an upload with deploy, a read without a credential.
 		pub := "/api/cran/" + project + "/" + public + "/" + srcPath
 		uploaded(t, e.send(http.MethodPut, pub, e.alice, false, crantest.Build(src), 0),
@@ -137,9 +141,6 @@ func TestR_CRAN_002_R_CRAN_006_To_R_CRAN_012_ALocalRepository(t *testing.T) {
 	t.Run("the paths that are no route, a DELETE and the reindex", func(t *testing.T) {
 		e := e.at(t)
 		for _, p := range []string{"src/contrib/Meta/current.rds", "bin/windows/contrib/4/acmehello_1.0.0.zip", "PACKAGES"} {
-			refused(t, e.get(e.carol, p), http.StatusNotFound, "not_found", "")
-		}
-		for _, p := range []string{"src/contrib/Meta/archive.rds", "src/contrib/Archive/acmehello/acmehello_1.0.0.tar.gz", "bin/windows/contrib/4.6/PACKAGES"} {
 			refused(t, e.get(e.carol, p), http.StatusNotFound, "not_found", "")
 		}
 		a := e.send(http.MethodDelete, base+srcPath, e.alice, false, nil, 0)

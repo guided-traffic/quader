@@ -30,6 +30,15 @@ type Store interface {
 	// StoredVersions lists at most limit versions of a package that hold a live file, the newest upload first; of versions R holds equal,
 	// the one first stored.
 	StoredVersions(ctx context.Context, repoID int64, name string, limit int) ([]string, error)
+	// Revision reads the revision of a contrib directory with one indexed query; the zero Revision for a directory nothing was ever
+	// written to (R-CRAN-008).
+	Revision(ctx context.Context, repoID int64, dir string) (rows.Revision, error)
+	// Directory reads, in one transaction, the revision of a contrib directory (the zero Revision for none), handed to begin, then each
+	// file of it whose item is live, by name and item, handed to file (R-CRAN-008, R-CRAN-009). A file's row is reused between calls.
+	Directory(ctx context.Context, repoID int64, dir string, begin func(rows.Revision) error, file func(*rows.File) error) error
+	// NameFiles lists the files of a name in a contrib directory whose items are live, oldest first, without their DESCRIPTION
+	// (R-CRAN-009).
+	NameFiles(ctx context.Context, repoID int64, dir, name string) ([]rows.File, error)
 	// RecordPublished records package.published of an upload in tx.
 	RecordPublished(ctx context.Context, tx formats.Tx, p rows.Published) error
 }

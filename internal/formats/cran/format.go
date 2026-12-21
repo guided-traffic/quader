@@ -5,13 +5,15 @@
 //	curl -T f.tar.gz   ─▶ PUT <repo>/src/contrib/<pkg>_<ver>.tar.gz                ─▶ the file read, held to its path, its row written (R-CRAN-010)
 //	curl -T f.zip      ─▶ PUT <repo>/bin/windows/contrib/<x.y>/<pkg>_<ver>.zip      ─▶ the same, Built held to the directory (R-CRAN-011)
 //	curl -T f.tar.gz   ─▶ PUT /files/<p>/<r>/src/contrib/<file>                     ─▶ the same upload (RawDeployer)
-//	install.packages   ─▶ GET <repo>/<dir>/PACKAGES[.gz|.rds]                       ─▶ 404 until package CRAN-5 renders the index
+//	install.packages   ─▶ GET <repo>/<dir>/PACKAGES[.gz|.rds]                       ─▶ the index, rendered from rows (R-CRAN-005, R-CRAN-008)
 //	                      GET <repo>/<dir>/<file>                                   ─▶ the stored item
+//	install_version    ─▶ GET <repo>/src/contrib/Meta/archive.rds                   ─▶ the archived versions, rendered from rows (R-CRAN-009)
+//	                      GET <repo>/src/contrib/Archive/<pkg>/<file>               ─▶ the stored item of an older version
 //
 // The leaves dcf, version and pkgfile read R's DCF, order R's versions and read a package file. This package holds the grammar of the
 // paths (paths.go), the routes, the upload and its placement (upload.go, place.go), the storage hook (hooks.go) over the data port
-// (store.go) that internal/formatdata/cran implements. The indexes, the classes remote and virtual and the screens are packages CRAN-5
-// to CRAN-11 of cran-plan.md.
+// (store.go) that internal/formatdata/cran implements, the indexes and the archive rendered from rows (index.go, render.go, archive.go)
+// for the caller's view (filter.go). The classes remote and virtual and the screens are packages CRAN-6 to CRAN-11 of cran-plan.md.
 package cran
 
 import (

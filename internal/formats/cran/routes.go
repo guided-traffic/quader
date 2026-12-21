@@ -64,7 +64,7 @@ func (f *Format) buildRoutes() []formats.Route {
 		},
 		{
 			Name: routeArchiveGet, Method: http.MethodGet, Template: "/src/contrib/Meta/archive.rds", Action: read, Kind: formats.Computed,
-			Examples: []string{"src/contrib/Meta/" + FileArchiveRDS}, Match: matchKind(kindArchiveIndex), Handler: f.handleIndex,
+			Examples: []string{"src/contrib/Meta/" + FileArchiveRDS}, Match: matchKind(kindArchiveIndex), Handler: f.handleArchiveIndex,
 		},
 		{
 			Name: routeFileGet, Method: http.MethodGet, Template: "/{dir}/{file}", Action: read, Kind: formats.Download,
@@ -97,7 +97,8 @@ func (f *Format) Match(method, escapedPath string) (*formats.Route, formats.Para
 
 // Classify says how a path behaves (R-CRAN-002): a package file is content of its package version, which never changes (Q-CRAN-15),
 // below src/contrib/, a binary tree or a remote's Path alike; an archived path is a second address of a source package's version; the
-// indexes and Meta/archive.rds are rendered (R-CRAN-005, R-CRAN-009). A folder and any other path name nothing.
+// indexes and Meta/archive.rds are rendered (R-CRAN-005, R-CRAN-009), filtered to the names the caller may read (NameFiltered,
+// R-CRAN-008). A folder and any other path name nothing.
 func (f *Format) Classify(p formats.Path) formats.PathInfo {
 	if p.Folder {
 		return formats.PathInfo{Kind: formats.PathMetadata}
@@ -107,7 +108,7 @@ func (f *Format) Classify(p formats.Path) formats.PathInfo {
 	case !ok:
 		return formats.PathInfo{Kind: formats.PathMetadata}
 	case l.kind == kindIndex || l.kind == kindArchiveIndex:
-		return formats.PathInfo{Kind: formats.PathComputed}
+		return formats.PathInfo{Kind: formats.PathComputed, NameFiltered: true}
 	case l.name == "":
 		return formats.PathInfo{Kind: formats.PathMetadata}
 	}
@@ -117,15 +118,6 @@ func (f *Format) Classify(p formats.Path) formats.PathInfo {
 // PackageDocumentPath reports ok false for every name: a CRAN repository has no document per package at a path of its name; a contrib
 // directory's index lists every package of it (R-CRAN-005).
 func (f *Format) PackageDocumentPath(string) (formats.Path, bool) { return formats.Path{}, false }
-
-// handleIndex is GET and HEAD of a contrib directory's index and of src/contrib/Meta/archive.rds: after the read check, 404 until the
-// local's reads are built (package CRAN-5), so that an anonymous caller of a private repository hears the challenge (R-CRAN-006).
-func (f *Format) handleIndex(ctx context.Context, rq *formats.Request, _ http.ResponseWriter) error {
-	if err := rq.Host.Authorize(ctx, rq, formats.Target{Path: rq.Path.Path, Actions: []formats.Action{formats.ActionRead}}); err != nil {
-		return err
-	}
-	return indexNotServed(rq.Path.Path)
-}
 
 // handleFile is GET and HEAD of a package file (R-CRAN-002): the stored item, as it was uploaded, with the ETag and the conditional
 // answers of every download.
@@ -143,17 +135,6 @@ func (f *Format) handleFile(ctx context.Context, rq *formats.Request, w http.Res
 		return notServed(rq.Path.Path)
 	}
 	return rq.Host.Items().Serve(ctx, rq, fileWriter{ResponseWriter: w}, it, formats.ServeStored)
-}
-
-// handleArchived is GET and HEAD of src/contrib/Archive/<pkg>/<file>: after the read check, 404 until the local serves its archived
-// versions there (R-CRAN-009, package CRAN-5).
-func (f *Format) handleArchived(ctx context.Context, rq *formats.Request, _ http.ResponseWriter) error {
-	info := f.Classify(rq.Path)
-	target := formats.Target{Package: info.Package, Version: info.Version, Path: rq.Path.Path, Actions: []formats.Action{formats.ActionRead}}
-	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
-		return err
-	}
-	return indexNotServed(rq.Path.Path)
 }
 
 // handleNested is GET and HEAD of src/contrib/<path>/<file>, a remote's file below a directory its upstream's index names (R-CRAN-016):

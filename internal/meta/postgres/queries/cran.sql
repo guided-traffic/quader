@@ -61,3 +61,35 @@ FROM (SELECT (array_agg(version ORDER BY stored_at, item_id))[1] AS version, max
        GROUP BY version_canon) v
 ORDER BY v.stored_at DESC, v.version
 LIMIT sqlc.arg(max_rows)::bigint;
+
+-- name: CranDirectoryRevision :many
+-- The revision of a contrib directory (R-CRAN-008): no row for a directory nothing was ever written to.
+SELECT revision, changed_at
+FROM cran_directories
+WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = sqlc.arg(dir)::text;
+
+-- name: CranDirectoryFiles :many
+-- The files of a contrib directory an index lists from, with the revision they were read at, in one statement (R-CRAN-008, R-CRAN-009):
+-- no row for a directory without a revision; one row without a file for a directory without a live file; else one row per file whose
+-- item is live in the repository (not in the trash, not moved away), by name and item. The row without a file has item 0, so every
+-- column scans without a null type. Read as the rows arrive through CranDirectoryFilesSQL.
+WITH rev AS (
+    SELECT revision, changed_at FROM cran_directories WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = sqlc.arg(dir)::text
+)
+SELECT rev.revision, rev.changed_at, COALESCE(f.item_id, 0)::bigint AS item_id, COALESCE(f.file, '')::text AS file,
+       COALESCE(f.name, '')::text AS name, COALESCE(f.version, '')::text AS version, f.sha256, f.md5,
+       COALESCE(f.size, 0)::bigint AS size, COALESCE(f.built, '')::text AS built, f.description,
+       COALESCE(f.stored_at, rev.changed_at)::timestamptz AS stored_at
+FROM rev
+LEFT JOIN (cran_files f JOIN items i ON i.id = f.item_id AND i.repo_id = f.repo_id AND i.trashed_at IS NULL)
+       ON f.repo_id = sqlc.arg(repo_id)::bigint AND f.dir = sqlc.arg(dir)::text AND f.state = 'live'
+ORDER BY f.name, f.item_id;
+
+-- name: CranNameFiles :many
+-- The files of a name in a contrib directory whose items are live, oldest first (R-CRAN-009): which of them is the newest decides
+-- whether a file is served below Archive/.
+SELECT f.item_id, f.file, f.version, f.size, f.stored_at
+FROM cran_files f
+JOIN items i ON i.id = f.item_id AND i.repo_id = f.repo_id AND i.trashed_at IS NULL
+WHERE f.repo_id = sqlc.arg(repo_id)::bigint AND f.dir = sqlc.arg(dir)::text AND f.name = sqlc.arg(name)::text AND f.state = 'live'
+ORDER BY f.stored_at, f.item_id;

@@ -1,10 +1,10 @@
 # CRAN
 
-Keep the R packages you build, source and binaries, in a repository R reads like CRAN; uploads work today, installing does not yet.
+Keep the R packages you build, source and binaries, in a repository R installs from like CRAN.
 
 | Class | What it serves | How a client reaches it |
 |---|---|---|
-| Local | the packages you upload | `curl -T` to upload; R's `repos` comes with installing |
+| Local | the packages you upload | `curl -T` to upload; R's `repos` to install |
 
 A package is the `Package` of its DESCRIPTION, such as `acmehello`. Its version is the `Version`, such as `1.0.0` or `1.0-2`.
 
@@ -14,7 +14,10 @@ A package is the `Package` of its DESCRIPTION, such as `acmehello`. Its version 
 |---|---|
 | uploading a source package or a binary with `curl -T` | works |
 | downloading a stored file at its path with `curl --netrc -O` | works |
-| `install.packages()`, `renv`, `pak`, `remotes` | not yet: the index answers `404`, as if the repository held nothing |
+| `install.packages()` and `available.packages()` with R 4.6 | works |
+| an older version from `Archive/`, as `remotes::install_version` reads it | works |
+| a reader who may read some packages only: the others are not in the index | works |
+| `renv`, `pak` | not tested yet |
 | deleting a version and uploading it again with other bytes | not yet |
 | a remote of CRAN or Bioconductor, a virtual repository | not yet |
 
@@ -49,6 +52,29 @@ A package goes where R reads it. Quader reads the DESCRIPTION and refuses a file
   version for R, and for Quader.
 - A binary's version may be uploaded once for each R version and platform.
 - A repository holds one spelling per name: `Acmehello` is refused beside `acmehello`.
+
+## Install from the repository
+
+Reading needs **read** on the repository, or none for a public one. R 4.6 sends the token from the netrc file of the upload.
+
+```r
+# example: ~/.Rprofile, the repository platform/cran
+options(
+  repos = c(CRAN = "https://quader.example.com/api/cran/platform/cran/"),
+  netrc = path.expand("~/.netrc")
+)
+install.packages("acmehello")
+```
+
+Without a netrc file, give the token as a header: `install.packages("acmehello", headers = c(Authorization = "Bearer <token>"))`.
+
+| Path below the repository's URL | What R reads there |
+|---|---|
+| `<directory>/PACKAGES`, `PACKAGES.gz`, `PACKAGES.rds` | the newest version of each package you may read; a directory without packages has an empty index |
+| `src/contrib/Meta/archive.rds` | the older source versions |
+| `src/contrib/Archive/<package>/<file>` | an older source version's file |
+
+An upload is in the next index on every server at once.
 
 ## Create a repository
 

@@ -11,6 +11,114 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const cranDirectoryFiles = `-- name: CranDirectoryFiles :many
+WITH rev AS (
+    SELECT revision, changed_at FROM cran_directories WHERE repo_id = $1::bigint AND dir = $2::text
+)
+SELECT rev.revision, rev.changed_at, COALESCE(f.item_id, 0)::bigint AS item_id, COALESCE(f.file, '')::text AS file,
+       COALESCE(f.name, '')::text AS name, COALESCE(f.version, '')::text AS version, f.sha256, f.md5,
+       COALESCE(f.size, 0)::bigint AS size, COALESCE(f.built, '')::text AS built, f.description,
+       COALESCE(f.stored_at, rev.changed_at)::timestamptz AS stored_at
+FROM rev
+LEFT JOIN (cran_files f JOIN items i ON i.id = f.item_id AND i.repo_id = f.repo_id AND i.trashed_at IS NULL)
+       ON f.repo_id = $1::bigint AND f.dir = $2::text AND f.state = 'live'
+ORDER BY f.name, f.item_id
+`
+
+type CranDirectoryFilesParams struct {
+	RepoID int64
+	Dir    string
+}
+
+type CranDirectoryFilesRow struct {
+	Revision    int64
+	ChangedAt   pgtype.Timestamptz
+	ItemID      int64
+	File        string
+	Name        string
+	Version     string
+	Sha256      []byte
+	Md5         []byte
+	Size        int64
+	Built       string
+	Description []byte
+	StoredAt    pgtype.Timestamptz
+}
+
+// The files of a contrib directory an index lists from, with the revision they were read at, in one statement (R-CRAN-008, R-CRAN-009):
+// no row for a directory without a revision; one row without a file for a directory without a live file; else one row per file whose
+// item is live in the repository (not in the trash, not moved away), by name and item. The row without a file has item 0, so every
+// column scans without a null type. Read as the rows arrive through CranDirectoryFilesSQL.
+func (q *Queries) CranDirectoryFiles(ctx context.Context, arg CranDirectoryFilesParams) ([]CranDirectoryFilesRow, error) {
+	rows, err := q.db.Query(ctx, cranDirectoryFiles, arg.RepoID, arg.Dir)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CranDirectoryFilesRow{}
+	for rows.Next() {
+		var i CranDirectoryFilesRow
+		if err := rows.Scan(
+			&i.Revision,
+			&i.ChangedAt,
+			&i.ItemID,
+			&i.File,
+			&i.Name,
+			&i.Version,
+			&i.Sha256,
+			&i.Md5,
+			&i.Size,
+			&i.Built,
+			&i.Description,
+			&i.StoredAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const cranDirectoryRevision = `-- name: CranDirectoryRevision :many
+SELECT revision, changed_at
+FROM cran_directories
+WHERE repo_id = $1::bigint AND dir = $2::text
+`
+
+type CranDirectoryRevisionParams struct {
+	RepoID int64
+	Dir    string
+}
+
+type CranDirectoryRevisionRow struct {
+	Revision  int64
+	ChangedAt pgtype.Timestamptz
+}
+
+// The revision of a contrib directory (R-CRAN-008): no row for a directory nothing was ever written to.
+func (q *Queries) CranDirectoryRevision(ctx context.Context, arg CranDirectoryRevisionParams) ([]CranDirectoryRevisionRow, error) {
+	rows, err := q.db.Query(ctx, cranDirectoryRevision, arg.RepoID, arg.Dir)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CranDirectoryRevisionRow{}
+	for rows.Next() {
+		var i CranDirectoryRevisionRow
+		if err := rows.Scan(&i.Revision, &i.ChangedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const cranLockName = `-- name: CranLockName :one
 INSERT INTO cran_names AS n (repo_id, name_fold, name)
 VALUES ($1::bigint, $2::text, $3::text)
@@ -32,6 +140,56 @@ func (q *Queries) CranLockName(ctx context.Context, arg CranLockNameParams) (str
 	var name string
 	err := row.Scan(&name)
 	return name, err
+}
+
+const cranNameFiles = `-- name: CranNameFiles :many
+SELECT f.item_id, f.file, f.version, f.size, f.stored_at
+FROM cran_files f
+JOIN items i ON i.id = f.item_id AND i.repo_id = f.repo_id AND i.trashed_at IS NULL
+WHERE f.repo_id = $1::bigint AND f.dir = $2::text AND f.name = $3::text AND f.state = 'live'
+ORDER BY f.stored_at, f.item_id
+`
+
+type CranNameFilesParams struct {
+	RepoID int64
+	Dir    string
+	Name   string
+}
+
+type CranNameFilesRow struct {
+	ItemID   int64
+	File     string
+	Version  string
+	Size     int64
+	StoredAt pgtype.Timestamptz
+}
+
+// The files of a name in a contrib directory whose items are live, oldest first (R-CRAN-009): which of them is the newest decides
+// whether a file is served below Archive/.
+func (q *Queries) CranNameFiles(ctx context.Context, arg CranNameFilesParams) ([]CranNameFilesRow, error) {
+	rows, err := q.db.Query(ctx, cranNameFiles, arg.RepoID, arg.Dir, arg.Name)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CranNameFilesRow{}
+	for rows.Next() {
+		var i CranNameFilesRow
+		if err := rows.Scan(
+			&i.ItemID,
+			&i.File,
+			&i.Version,
+			&i.Size,
+			&i.StoredAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const cranNameKept = `-- name: CranNameKept :one

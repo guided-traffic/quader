@@ -1,9 +1,10 @@
 # The CRAN format
 
-Status: the leaves and the class `local`'s uploads are built (packages CRAN-1 to CRAN-4 of
+Status: the leaves and the class `local` are built up to R's install (packages CRAN-1 to CRAN-5 of
 [cran-plan.md](../projektplan/plans/cran-plan.md)): R's DCF, names, versions and dependencies, R's serialization, the reader of a package
-file, every path classified, and the upload by `PUT` with its checks. The indexes and `Meta/archive.rds` answer `404` until CRAN-5; the
-deletes, the screen's upload and the signature come with CRAN-6, the remote and the virtual with CRAN-7 to CRAN-9. The requirements are in
+file, every path classified, the upload by `PUT` with its checks, and the three indexes, `Meta/archive.rds` and `Archive/` rendered from
+the rows for the caller's view. The version's deletes, the screen's upload and the signature come with CRAN-6, the remote and the virtual
+with CRAN-7 to CRAN-9. The requirements are in
 [spec/formats/cran.md](../spec/formats/cran.md).
 
 Three facts to have in your head first:
@@ -35,6 +36,28 @@ flowchart TB
 
 The read and the checks run on the spool before the transaction; the transaction takes the name's row and the directory's revision, then
 admits the file once more, so two uploads at once of one version or of two spellings cannot both pass.
+
+## The read path
+
+```mermaid
+flowchart TB
+  get["GET &lt;dir&gt;/PACKAGES[.gz|.rds]<br/>or src/contrib/Meta/archive.rds"] --> lv["filter.go listView<br/>the caller's read scope"]
+  lv -->|"reads every name"| rev["Revision(dir)"]
+  rev --> etag{"If-None-Match<br/>the key's ETag?"}
+  etag -->|yes| nm["304"]
+  etag -->|no| rc["Renditions().Load(key)<br/>one render per key and replica"]
+  lv -->|"reads some names"| now["rendered at the request<br/>ETag of key and bytes (Q-CRAN-57)"]
+  lv -->|"reads none"| ch["the challenge, 401"]
+  rc --> rd["render.go renderIndex / archive.go renderArchive<br/>over Directory(dir): live files, newest per name"]
+  now --> rd
+  rd --> rows[("cran_files ⨝ items not trashed,<br/>cran_directories.revision")]
+```
+
+The key holds the directory's revision, the path, the repository's settings version and `RenderVersion`; a commit, a removal and a
+restore raise the revision (`OnCommit`, `OnItemsRemoved`, `OnItemsRestored`, Q-CRAN-58), so every replica renders the next list. An entry
+holds R's standard fields in R's order, `NA` where a file has none, then `Published` and `SHA256` (Q-CRAN-56); an entry `Record.Check`
+refuses is left out of all three forms and logged (Q-CRAN-59). `Archive/<pkg>/<file>` serves an older file of `src/contrib/` by the
+item's own path; the newest answers `404`.
 
 ## A package file through the leaves
 
@@ -75,7 +98,11 @@ flowchart LR
 | [pkgfile/sha256.go](../../internal/formats/cran/pkgfile/sha256.go) | `SHA256` and `MD5` held to the members as R's `checkSHA256sums` and `checkMD5sums` (Q-CRAN-46) |
 | [format.go](../../internal/formats/cran/format.go) | the descriptor, `IngestOptions`, `Inspect` (the kit's hostile inputs), the name rule of patterns |
 | [paths.go](../../internal/formats/cran/paths.go) | the grammar of R-CRAN-002: `parsePath` gives a file, an index, `Meta/archive.rds`, an archived file or a nested path; `contribDir` |
-| [routes.go](../../internal/formats/cran/routes.go) | the routes, `Match`, `Classify`; the file's `GET` from the store; the indexes and the archive `404` until CRAN-5 |
+| [routes.go](../../internal/formats/cran/routes.go) | the routes, `Match`, `Classify`; the file's `GET` from the store |
+| [index.go](../../internal/formats/cran/index.go) | `handleIndex` and `serveList`: the rendition's key, `ETag`, `304`, `Cache-Control`; the removal and restore hooks that raise a directory's revision |
+| [render.go](../../internal/formats/cran/render.go) | `renderIndex`: the newest file per name, an entry's fields as `write_PACKAGES` writes them, the three forms |
+| [archive.go](../../internal/formats/cran/archive.go) | `Meta/archive.rds` from the older files of `src/contrib/`; `Archive/<pkg>/<file>` served from the file's own item |
+| [filter.go](../../internal/formats/cran/filter.go) | `listView`: the caller's read scope as a filter of names, the challenge for a caller who reads none |
 | [upload.go](../../internal/formats/cran/upload.go) | `handlePut` and `RawDeploy`: the spool, the read, the checks, the commit; the once-rule (`admit`) |
 | [place.go](../../internal/formats/cran/place.go) | where a file belongs: its kind, its name and version, `Built` against the directory (Q-CRAN-14), the sentence of the right path |
 | [hooks.go](../../internal/formats/cran/hooks.go) | `OnCommit`: the name's row, the directory's revision, the version joined or made, the claim, the file's row |
@@ -109,9 +136,9 @@ Migration `00327_cran.sql` (formats/cran.md R-CRAN-008):
 
 | Table | A row is | Kept for |
 |---|---|---|
-| `cran_files` | a stored package file: its directory, name, version and the version as R orders it (`version_canon`), SHA-256, MD5, size, `Built`, the DESCRIPTION's fields as JSON, its state | the once-rule per directory, the indexes (CRAN-5) |
+| `cran_files` | a stored package file: its directory, name, version and the version as R orders it (`version_canon`), SHA-256, MD5, size, `Built`, the DESCRIPTION's fields as JSON, its state | the once-rule per directory, the indexes (`CranDirectoryFiles` joins the items that are not trashed) |
 | `cran_names` | a name in lower case and its one spelling, per repository | one spelling per name (Q-CRAN-50); locked by the commit |
-| `cran_directories` | a contrib directory's revision, raised by each commit in it | the rendered indexes' cache key (CRAN-5, Q-CRAN-7) |
+| `cran_directories` | a contrib directory's revision, raised by each commit, removal and restore in it | the rendered lists' cache key (Q-CRAN-7, Q-CRAN-58) |
 
 ## Tests
 
@@ -121,7 +148,9 @@ Migration `00327_cran.sql` (formats/cran.md R-CRAN-008):
 | Unit, `cran/version` | `TestR_CRAN_003_*`: R's answers for 25 versions, 22 pairs with all six operators, 14 names and 10 dependency fields; the keys' order; each refusal with its entry and byte | `testdata/*.txt`, under 3 KB |
 | Unit and fuzz, `cran/rds` | `TestR_CRAN_005_MatrixRDS`, `TestR_CRAN_009_ArchiveRDS`, `TestR_CRAN_018_StrictReader`, `FuzzR_CRAN_018_StrictReader`; about 0.3 s | `testdata/*.rds`, 64 to 1,133 bytes |
 | Kit and unit, `cran` | `TestR_CRAN_001_Conformance` (the kit, a source and a Windows package as hostile inputs), `FuzzR_ARCH_028_Match`, `TestR_CRAN_002_Paths`, `TestR_CRAN_002_FileNames`, `TestR_CRAN_007_Sentences`, `TestR_CRAN_006_Challenge` | package files under 1 KB built in the test |
+| Unit, `cran` | `TestR_CRAN_005_ThreeForms`: the three forms of a source, a macOS and an empty directory, the `.rds` byte for byte against R's `write_PACKAGES`, a latin1 DESCRIPTION, the filter; `TestR_CRAN_009_ArchiveFromRows`; about 0.35 s | `testdata/*.tar.gz`, `*.tgz`, `index-*.rds`, 206 to 1,168 bytes |
 | Integration, `cranlocal` | `TestR_CRAN_002_R_CRAN_006_To_R_CRAN_012_ALocalRepository`: the credentials, each kind of upload, each refusal with nothing stored, the once-rule, the paths that are no route | about forty requests, packages under 1 KB |
+| Integration, `cranlocal` | `TestR_CRAN_005_R_CRAN_008_R_CRAN_009_TheLocalsReads`: the forms byte for byte, `304` and `HEAD`, a hidden name, an empty Windows directory, three versions and a delete, a second replica; about 1.9 s | four packages under 1 KB |
 | Unit, `cran/pkgfile` | `TestR_CRAN_004_*`: each kind built in the test, the three files of R's own tools, the encodings, every refusal with its rule and member, `Built`; `FuzzR_CRAN_004_ReadTar` and `FuzzR_CRAN_004_ReadZip` | archives under 2 KB built in the test; `testdata/real/`, 13 KB |
 
 To renew R's answers after an R release, raise the image in the `testdata/make.R` files and run them as their header says; a changed line of
@@ -129,3 +158,5 @@ To renew R's answers after an R release, raise the image in the `testdata/make.R
 `r-base@sha256:f5160a35…` without network, and no test runs R; a re-run changes the MD5sum and ctime literals in `rds_test.go`.
 `pkgfile/testdata/make.sh` builds `tinydep` (and the `tinyhello` it imports) from `testdata/src/` with `R CMD build --md5 --sha256` and
 `R CMD INSTALL --build`, the second time with `R_PLATFORM_PKGTYPE=linux.binary.trixie-arm64`, in the same image with `--network none`.
+`cran/testdata/make.R` writes the index fixtures: three source packages and two macOS binaries, `write_PACKAGES` of each directory, and
+the empty matrix; a re-run changes the tarballs' digests and so the `.rds` files.

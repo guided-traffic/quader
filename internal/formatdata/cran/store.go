@@ -1,6 +1,7 @@
 // Package cran is the data port of the CRAN format (Q-ARCH-193, formats/cran.md R-CRAN-003, R-CRAN-008, R-CRAN-010 to R-CRAN-012): the
 // statements on cran_files, cran_names and cran_directories (internal/meta/postgres/queries/cran.sql, migration 00327) behind the Store
-// interface that internal/formats/cran declares, and the event package.published of an upload. The format runs no SQL; this package holds
+// interface that internal/formats/cran declares: the rows an upload writes, the files and the revision an index is rendered from
+// (R-CRAN-008, R-CRAN-009), and the event package.published of an upload. The format runs no SQL; this package holds
 // it, and the composition root binds one value per replica. The values that cross it are those of internal/formats/cran/rows, a leaf.
 package cran
 
@@ -170,6 +171,88 @@ func (s *Store) StoredVersions(ctx context.Context, repoID int64, name string, l
 	err := s.run(ctx, nil, func(qs *q.Queries) error {
 		var err error
 		out, err = qs.CranStoredVersions(ctx, q.CranStoredVersionsParams{RepoID: repoID, Name: name, MaxRows: int64(limit)})
+		return err
+	})
+	return out, err
+}
+
+// Revision implements the port.
+func (s *Store) Revision(ctx context.Context, repoID int64, dir string) (rows.Revision, error) {
+	var out rows.Revision
+	err := s.run(ctx, nil, func(qs *q.Queries) error {
+		rs, err := qs.CranDirectoryRevision(ctx, q.CranDirectoryRevisionParams{RepoID: repoID, Dir: dir})
+		if err == nil && len(rs) > 0 {
+			out = rows.Revision{Revision: rs[0].Revision, ChangedAt: rs[0].ChangedAt.Time}
+		}
+		return err
+	})
+	return out, err
+}
+
+// Directory implements the port: one statement read as its rows arrive, so that the revision and the files are of one snapshot and a
+// directory's rows are never all held at once.
+func (s *Store) Directory(ctx context.Context, repoID int64, dir string, begin func(rows.Revision) error, file func(*rows.File) error) error {
+	return s.o.DB.InTx(ctx, func(tx meta.Tx) error {
+		ptx, ok := postgres.Unwrap(tx)
+		if !ok {
+			return errForeignTx
+		}
+		rs, err := ptx.Query(ctx, q.CranDirectoryFilesSQL, repoID, dir)
+		if err != nil {
+			return err
+		}
+		defer rs.Close()
+		var (
+			r     q.CranDirectoryFilesRow
+			out   rows.File
+			begun bool
+		)
+		for rs.Next() {
+			if err := rs.Scan(&r.Revision, &r.ChangedAt, &r.ItemID, &r.File, &r.Name, &r.Version, &r.Sha256, &r.Md5, &r.Size, &r.Built,
+				&r.Description, &r.StoredAt); err != nil {
+				return err
+			}
+			if !begun {
+				begun = true
+				if err := begin(rows.Revision{Revision: r.Revision, ChangedAt: r.ChangedAt.Time}); err != nil {
+					return err
+				}
+			}
+			if r.ItemID == 0 {
+				continue // a revision without a live file in the directory
+			}
+			out = rows.File{
+				ItemID: r.ItemID, RepoID: repoID, Dir: dir, File: r.File, Name: r.Name, Version: r.Version, Size: r.Size, Built: r.Built,
+				Description: r.Description, StoredAt: r.StoredAt.Time, State: rows.StateLive,
+			}
+			copy(out.SHA256[:], r.Sha256)
+			copy(out.MD5[:], r.Md5)
+			if err := file(&out); err != nil {
+				return err
+			}
+		}
+		if err := rs.Err(); err != nil {
+			return err
+		}
+		if !begun {
+			return begin(rows.Revision{})
+		}
+		return nil
+	})
+}
+
+// NameFiles implements the port.
+func (s *Store) NameFiles(ctx context.Context, repoID int64, dir, name string) ([]rows.File, error) {
+	var out []rows.File
+	err := s.run(ctx, nil, func(qs *q.Queries) error {
+		rs, err := qs.CranNameFiles(ctx, q.CranNameFilesParams{RepoID: repoID, Dir: dir, Name: name})
+		out = make([]rows.File, 0, len(rs))
+		for _, r := range rs {
+			out = append(out, rows.File{
+				ItemID: r.ItemID, RepoID: repoID, Dir: dir, File: r.File, Name: name, Version: r.Version, Size: r.Size,
+				StoredAt: r.StoredAt.Time, State: rows.StateLive,
+			})
+		}
 		return err
 	})
 	return out, err

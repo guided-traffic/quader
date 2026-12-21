@@ -93,7 +93,7 @@ func TestR_CRAN_002_Paths(t *testing.T) {
 	// Classify: a package file is content of its version wherever it lies; an index is rendered.
 	for p, want := range map[string]formats.PathInfo{
 		"bin/macosx/contrib/4.5/acmehello_1.0-2.tgz": {Kind: formats.Content, Package: "acmehello", Version: "1.0-2"},
-		"src/contrib/PACKAGES.rds":                   {Kind: formats.PathComputed},
+		"src/contrib/PACKAGES.rds":                   {Kind: formats.PathComputed, NameFiltered: true},
 		"src/contrib/notes.txt":                      {Kind: formats.PathMetadata},
 		"bin/windows/contrib/4/acmehello_1.0.0.zip":  {Kind: formats.PathMetadata},
 	} {

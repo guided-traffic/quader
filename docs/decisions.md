@@ -18482,10 +18482,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CRAN
 
-48 questions on [spec/formats/cran.md](spec/formats/cran.md).
+52 questions on [spec/formats/cran.md](spec/formats/cran.md).
 
 <details>
-<summary>Q-CRAN: 48 questions</summary>
+<summary>Q-CRAN: 52 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18537,6 +18537,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CRAN-51](spec/formats/cran.md#q-cran-51--a-refusals-line-carries-its-code-and-a-missing-path-answers-as-every-missing-resource) | A refusal's line carries its code, and a missing path answers as every missing resource | Decided by the development agent on 2026-12-21 in building package CRAN-4 | (a) `<code>: <sentence>` below `<repo>`; a missing path the generic `not_found` line; `/files/` in its problem document | — |
 | [Q-CRAN-52](spec/formats/cran.md#q-cran-52--no-signature-is-declared-until-the-scheme-r-sha256-is-checked) | No signature is declared until the scheme `r-sha256` is checked | Decided by the development agent on 2026-12-21 in building package CRAN-4 | (a) `NoSignatures` with its reason, R-SIG-002's row marked not built, until CRAN-6 declares the scheme with its check | — |
 | [Q-CRAN-53](spec/formats/cran.md#q-cran-53--the-indexes-and-metaarchiverds-are-computed-routes) | The indexes and `Meta/archive.rds` are Computed routes | Decided by the development agent on 2026-12-21 in building package CRAN-4 | (a) Computed: rendered by Quader, never fetched as served | — |
+| [Q-CRAN-56](spec/formats/cran.md#q-cran-56--an-entry-holds-rs-standard-fields-as-write_packages-writes-them-the-license-as-written) | An entry holds R's standard fields as `write_PACKAGES` writes them, the License as written | Decided by the development agent on 2026-12-21 in building package CRAN-5 | (a) R's standard columns in R's order, all of them; `File` on every binary; then `Published` and `SHA256`; `License` as written; a missing `NeedsCompilation` stays `NA` | — |
+| [Q-CRAN-57](spec/formats/cran.md#q-cran-57--a-caller-whose-read-depends-on-the-name-gets-a-list-rendered-at-the-request) | A caller whose read depends on the name gets a list rendered at the request | Decided by the development agent on 2026-12-21 in building package CRAN-5 | (a) Rendered from the rows at the request with the caller's filter, never cached; the `ETag` hashes the key and the bytes | — |
+| [Q-CRAN-58](spec/formats/cran.md#q-cran-58--a-removal-reaches-the-lists-through-the-items-and-the-directorys-revision) | A removal reaches the lists through the items and the directory's revision | Decided by the development agent on 2026-12-21 in building package CRAN-5 | (a) The lists read only files whose items are live in the repository; the removal and restore hooks raise the revision of each directory a file was in | — |
+| [Q-CRAN-59](spec/formats/cran.md#q-cran-59--an-entry-whose-value-would-not-read-back-is-left-out-of-every-form) | An entry whose value would not read back is left out of every form | Decided by the development agent on 2026-12-21 in building package CRAN-5 | (a) The entry is left out of all three forms and the count is logged | — |
 
 </details>
 

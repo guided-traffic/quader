@@ -119,6 +119,58 @@ func (t *twin) StoredVersions(_ context.Context, repoID int64, name string, limi
 	return out, nil
 }
 
+func (t *twin) Revision(_ context.Context, repoID int64, dir string) (rows.Revision, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.revs[fmt.Sprint(repoID, "/", dir)], nil
+}
+
+// live is the directory's live files by name and item, as the statement orders them.
+func (t *twin) live(repoID int64, dir string) []rows.File {
+	var out []rows.File
+	for _, r := range t.files {
+		if r.RepoID == repoID && r.Dir == dir && r.State == rows.StateLive {
+			out = append(out, r)
+		}
+	}
+	slices.SortFunc(out, func(a, b rows.File) int {
+		if c := strings.Compare(a.Name, b.Name); c != 0 {
+			return c
+		}
+		return int(a.ItemID - b.ItemID)
+	})
+	return out
+}
+
+func (t *twin) Directory(_ context.Context, repoID int64, dir string, begin func(rows.Revision) error, file func(*rows.File) error) error {
+	t.mu.Lock()
+	rev, files := t.revs[fmt.Sprint(repoID, "/", dir)], t.live(repoID, dir)
+	t.mu.Unlock()
+	if err := begin(rev); err != nil {
+		return err
+	}
+	for i := range files {
+		if err := file(&files[i]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (t *twin) NameFiles(_ context.Context, repoID int64, dir, name string) ([]rows.File, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []rows.File
+	for _, r := range t.live(repoID, dir) {
+		if r.Name == name {
+			r.Description = nil
+			out = append(out, r)
+		}
+	}
+	slices.SortFunc(out, func(a, b rows.File) int { return a.StoredAt.Compare(b.StoredAt) })
+	return out, nil
+}
+
 func (t *twin) RecordPublished(_ context.Context, _ formats.Tx, p rows.Published) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
