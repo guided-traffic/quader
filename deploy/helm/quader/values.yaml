@@ -358,7 +358,7 @@ vulnScannerTrivy:
 
 # ── ClamAV: the clamd container of malware-scanner-clamav and the freshclam container of malware-updater-freshclam ────
 clamav:
-  image: docker.io/clamav/clamav-debian:1.5.5_base@sha256:739c5ec70212e2d3e0c7719af2fba8776fb435f9932d7d3a3de2a95fcd6adde7  # the CLAMAV_IMAGE of tools/versions.env, which a chart test holds it to: ClamAV's own multi-arch image without a database
+  image: docker.io/clamav/clamav-debian:1.5.5_base@sha256:393e35d9bfa0bad89732073c2cff6d9ea73a31bb80d85207672b26fbf29c02de  # the CLAMAV_IMAGE of tools/versions.env, which a chart test holds it to: ClamAV's own multi-arch image without a database
   pullPolicy: IfNotPresent
 
 # ── malware-scanner-clamav Deployment: quader serve --role scanner of the kind clamav, clamd beside it (R-HA-068, Q-HA-372) ────
