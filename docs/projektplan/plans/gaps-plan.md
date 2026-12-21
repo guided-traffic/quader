@@ -1,6 +1,6 @@
 # Item 9 · The open H gaps, planned as one effort
 
-**State: planned on 2026-12-21; [GAP-48](#gap-48--debian-remote) is released ("Ja, GAP-48 ist freigegeben") and built for chain 71; every other package waits for its own discussion with the owner** (the owner,
+**State: planned on 2026-12-21; GAP-48 landed with chain 71 ("Ja, GAP-48 ist freigegeben"), so 88 packages of about 171 builder-days [I] are left; every one of them waits for its own discussion with the owner** (the owner,
 2026-12-21: "Punkt 9: Jede der 89 Lücken muss mit mir leider einzeln besprochen werden. Aber nicht jetzt.", [step 4](#continue-in-a-separate-session)). The 1,410 open `H-…` headings of `05ce724f4` are triaged and
 consolidated: 1,045 ACCEPT, 215 CLOSE, 90 DORMANT, 36 DUP, 10 STALE, 9 OWNER, 5 PLANNED. 89 packages of 173.5 builder-days [I] (80 code packages of 163.5 days,
 9 documentation packages of 10 days), **one question for the owner** (the parked items, [question 1](#questions-for-the-owner)). Once every
@@ -177,7 +177,6 @@ its own set. All times are estimates [I] until the package has run them.
 | [GAP-45](#gap-45--replica-self-protection) | REPLICA-SELF-PROTECTION | H-2543, H-323 | 1 | — | — |
 | [GAP-46](#gap-46--shared-limits) | SHARED-LIMITS | H-2260, H-2263 | 1 | — | — |
 | [GAP-47](#gap-47--followers-stream) | FOLLOWERS-STREAM | H-2927 | 3 | — | — |
-| [GAP-48](#gap-48--debian-remote) | DEBIAN-REMOTE | H-2467, H-726, H-742 | 2.5 | — | GAP-74, GAP-75 |
 | [GAP-49](#gap-49--upstream-bounds) | UPSTREAM-BOUNDS | H-3304, H-4283, H-4304, H-4199 | 1.5 | — | — |
 | [GAP-50](#gap-50--rate-stage) | RATE-STAGE | H-650, H-4393 | 1 | — | GAP-33, GAP-39 |
 | [GAP-51](#gap-51--skip-unreadable-entry) | SKIP-UNREADABLE-ENTRY | H-4029, H-4055, H-4014 | 3 | — | — |
@@ -205,8 +204,8 @@ its own set. All times are estimates [I] until the package has run them.
 | [GAP-71](#gap-71--format-screens) | FORMAT-SCREENS | H-713, H-3426, H-4285, H-4266, H-2182, H-3554 | 3 | — | — |
 | [GAP-72](#gap-72--image-and-chart-pages) | IMAGE-AND-CHART-PAGES | H-3141, H-3301 | 3 | — | GAP-68 |
 | [GAP-73](#gap-73--maven-catalog-and-flutter) | MAVEN-CATALOG-AND-FLUTTER | H-3415, H-4325 | 3 | — | — |
-| [GAP-74](#gap-74--debian-mirror-extras) | DEBIAN-MIRROR-EXTRAS | H-628 | 1.5 | — | GAP-48 |
-| [GAP-75](#gap-75--facts-at-fill) | FACTS-AT-FILL | H-4135, H-4278 | 2 | — | GAP-48 |
+| [GAP-74](#gap-74--debian-mirror-extras) | DEBIAN-MIRROR-EXTRAS | H-628 | 1.5 | — | — |
+| [GAP-75](#gap-75--facts-at-fill) | FACTS-AT-FILL | H-4135, H-4278 | 2 | — | — |
 | [GAP-76](#gap-76--rpm-remote-view) | RPM-REMOTE-VIEW | H-4145, H-4019 | 2 | — | GAP-31, GAP-56 |
 | [GAP-77](#gap-77--cargo-view) | CARGO-VIEW | H-4133, H-4134, H-4141 | 1.5 | — | — |
 | [GAP-78](#gap-78--apk-screens) | APK-SCREENS | H-4147, H-4148, H-4138 | 1.5 | — | — |
@@ -813,18 +812,6 @@ A client waiting on another's fetch streams the leader's spool.
 - **Builder-days [I]:** 3. **Depends on:** —.
 - **From:** G4 · G4-10.
 
-#### GAP-48 · DEBIAN-REMOTE
-
-The Debian remote honours its rollback decision, enqueues the virtual build in its transaction and parses in short batches.
-
-- **Closes:** [H-2467](../../security/deb-remote.md#h-2467--a-release-pair-served-during-an-outage-of-the-object-store-is-not-held-to-the-floor), [H-726](../../security/deb-virtual.md#h-726--the-build-after-a-local-publication-is-enqueued-after-the-commit-that-published-not-in-it), [H-742](../../security/deb-remote.md#h-742--a-parse-holds-a-transaction-open-for-its-length).
-- **Change:** `verifyPair` honours the record's `RolledBack` (`internal/formats/deb/handlers_remote.go:254` discards it). The virtual build is enqueued in the generation's transaction. The parse writes a new generation of rows in short batches and swaps it in one short transaction. If the owner pulls H-746 (question 1), its resumable cursor becomes a package of its own after this one (1.5 to 2 days).
-- **Files:** `internal/formats/deb/handlers_remote.go`, `internal/formatdata/deb/build.go`, `virtual_build.go`, `remote_parse.go`; spec `formats/debian.md`; security `deb-remote.md`, `deb-mirror.md`.
-- **Tests:** unit, about 0.3 s; integration `debremote` (about 1 s, bytes).
-- **What CI gains:** `make test` +0.3 s; integration +1 s.
-- **Builder-days [I]:** 2.5. **Depends on:** —. **Not at once with:** GAP-74, GAP-75.
-- **From:** G5 · G5-DEB.
-
 #### GAP-49 · UPSTREAM-BOUNDS
 
 Bounds that real upstreams pass.
@@ -1149,7 +1136,7 @@ A Debian mirror keeps `dep11` and `cnf`.
 - **Files:** `internal/formats/deb/mirror.go`; spec `formats/debian.md`; security `deb-mirror.md`.
 - **Tests:** unit; integration `debremote` (about 0.5 s).
 - **What CI gains:** integration +0.5 s.
-- **Builder-days [I]:** 1.5. **Depends on:** —. **Not at once with:** GAP-48.
+- **Builder-days [I]:** 1.5. **Depends on:** —. **Not at once with:** —.
 - **From:** G5 · G5-FEATURES-2, H-628 split out.
 
 #### GAP-75 · FACTS-AT-FILL
@@ -1161,7 +1148,7 @@ A Cargo remote's crate and a Composer version get their facts once at the fill.
 - **Files:** `internal/formats/cargo` (the remote fill, `view.go`), `internal/formats/composer` (the view, the upload, the fill); spec `formats/cargo.md`, `formats/composer.md`.
 - **Tests:** unit (0.2 s); integration `cargoremote`, `composerlocal`: one case each (about 1 s); renders of the version page.
 - **What CI gains:** `make test` +0.2 s; integration +2 s.
-- **Builder-days [I]:** 2. **Depends on:** —. **Not at once with:** GAP-48.
+- **Builder-days [I]:** 2. **Depends on:** —. **Not at once with:** —.
 - **From:** G6 · P-FACTS-AT-FILL.
 
 #### GAP-76 · RPM-REMOTE-VIEW
@@ -1550,22 +1537,21 @@ per page. A builder who finds a moving heading that carries a risk a reader must
 
 Eighteen hardenings and format features stand under "Parked, pulled only when he names one" in [open.md](../open.md) by his choice
 of 2026-12-06; item 9 says "every other gap", and a choice of his stands until he reverses it in so many words. Nine of them are
-OWNER rows here (H-46, H-22, H-746, H-891, H-2120, H-2141, H-2183, H-2170, H-35); the others the triagers kept as accepted limits
+OWNER rows here (H-46, H-22, H-746 since pulled and closed, H-891, H-2120, H-2141, H-2183, H-2170, H-35); the others the triagers kept as accepted limits
 because they are parked. No package of this plan depends on the answer.
 
 **Answered in part (the owner, 2026-12-21):** H-746 is pulled ("Ja, H-746 reinnehmen, nach GAP-48 einplanen"), as the package
-DEB-RESUME ([open.md](../open.md#1--next-in-this-order), item 8). The other three marked "pull" wait for his word.
+DEB-RESUME, landed with chain 71. The other three marked "pull" wait for his word.
 
 | Option | What it means |
 |---|---|
 | (a) All stay parked | Item 9 builds the 89 packages above; every parked heading stays as it is |
-| (b) Pull the four marked "pull" below, keep the rest parked | four packages more, about 6 to 6.5 builder-days [I], built after the packages of their tier |
+| (b) Pull the three marked "pull" below, keep the rest parked | three packages more, about 4.5 builder-days [I], built after the packages of their tier |
 | (c) Pull a different set | he names the items; each becomes a package here before it is built |
 
 | Parked item | Gap | Cost if pulled [I] | Recommendation |
 |---|---|---|---|
 | #29 signed backup manifests | [H-46](../../spec/backup-and-restore.md#h-46--backup-integrity-is-not-authenticated) | M, about 1.5 days: a manifest signed with a key sealed under the key ring, checked at restore | **pull**: a forged backup is a path to an `admin` binding through a restore; it also settles part (1) of H-555 and the precondition of H-558 |
-| #76 Debian mirror index pass | [H-746](../../security/deb-mirror.md#h-746--the-index-step-parses-every-index-of-the-scope-before-the-first-name-of-a-pass) | 1.5 to 2 days after [GAP-48](#gap-48--debian-remote), which does half of it (H-742's short-transaction parse) | **pull**: mirrors of the well-known archives are the format's main use, and every pass holds a worker for minutes |
 | #120 merged doc fragments | [H-891](../../spec/formats/ansible.md#h-891--fragments-of-ansiblebuiltin-and-of-other-collections-are-not-merged-into-a-generated-entry) | M, about 1.5 days, in G5's option (b): merge the fragments of collections the installation holds, name `ansible.builtin`'s without their text | **pull (b)**: most file modules extend `ansible.builtin.files`; (b) bundles no other project's text, so no licence question arises |
 | #126 Debian maintainer scripts | [H-2170](../../spec/formats/debian.md#h-2170--a-packages-maintainer-scripts-are-not-read-so-its-page-cannot-say-that-it-runs-code-on-install) | M, about 1.5 days: list `preinst`, `postinst`, `prerm`, `postrm` from the control archive under R-ARCH-028's bounds | **pull**: npm's page already says that a version runs an install script (R-UI-221), and a decision at one format holds for every format; the contents job already opens the archive |
 | #31 two-person rule | [H-22](../../spec/authorization.md#h-22--no-two-person-rule-for-permission-changes) | L: pending changes approved by a second administrator | keep: an approval step in every permission change goes against "simple by default" |
@@ -1580,8 +1566,8 @@ DEB-RESUME ([open.md](../open.md#1--next-in-this-order), item 8). The other thre
 | #125 role metadata | [H-2120](../../spec/formats/ansible.md#h-2120--a-roles-minimum-ansible-version-platforms-and-licence-are-not-shown), [H-2141](../../spec/formats/ansible.md#h-2141--a-remotes-role-has-no-entry-points) | M each | keep: roles are Galaxy's legacy path, served by translation (Q-ANS-6) |
 | #127 Debian upstream descriptions | [H-2200](../../spec/remote-curation.md#h-2200--a-debian-package-of-the-upstream-shows-no-long-description-homepage-or-relations) | M [I], with a schema change and the parse of `Translation-en` | keep: the tab already says these are shown once a version is stored (its own text) |
 
-**Recommendation: (b).** The four marked "pull" each close a gap a user or an administrator meets (a forged backup, a mirror pass
-that holds a worker, empty documentation tables, a package page that does not say it runs code) at M cost without a new step in
+**Recommendation: (b).** The three marked "pull" each close a gap a user or an administrator meets (a forged backup, empty
+documentation tables, a package page that does not say it runs code) at M cost without a new step in
 the plain path; the rest either cost money, add a step against "simple by default", or prove a second time what a check already
 proves.
 
@@ -1636,7 +1622,6 @@ triage file is corrected and says so.
 | [H-3231](../../spec/formats/generic.md#h-3231--a-file-that-changes-without-a-redirect-is-served-as-first-fetched) | the generic remote | `internal/formats/generic/remote.go:17-19` | agreed [V] |
 | [H-900](../../security/ansible-documentation.md#h-900--a-remote-versions-documentation-outlives-the-eviction-of-its-archive) | the Ansible remote's queries | `internal/meta/postgres/queries/ansible_remote.sql:88-99` | agreed [V] |
 | [H-564](../../spec/ha-and-helm.md#h-564--the-platform-check-does-not-show-that-a-base-backup-exists-or-a-restore-works) | the platform backup | `internal/backup/platform/platform.go:28-34` | agreed [V] |
-| [H-2467](../../security/deb-remote.md#h-2467--a-release-pair-served-during-an-outage-of-the-object-store-is-not-held-to-the-floor) | the Debian remote's handler | `internal/formats/deb/handlers_remote.go:254` | agreed [V] |
 | [H-3761](../../spec/formats/go.md#h-3761--under-require-a-version-stored-before-the-change-stays-readable-until-a-caller-who-may-fill-fetches-it) | Go's verification | `internal/formats/go/verify.go:130-145` | agreed [V] |
 | [H-3734](../../security/terraform.md#h-3734--a-git-locations-tree-is-bound-by-sha-1-without-collision-detection) | the Terraform git pack and `go.mod` | `internal/formats/terraform/git_pack.go:10`, `:109`; no `sha1cd` in `go.mod` | agreed [V] |
 | [H-3575](../../security/nuget-remote.md#h-3575--an-upstreams-vulnerability-pages-are-not-narrowed-by-the-claims-of-local-repositories) | NuGet's upstream vulnerability page | `internal/formats/nuget/vuln_upstream.go:313-316` | agreed [V] |
@@ -1702,6 +1687,14 @@ versions), H-4608 PLANNED by VSX-11 (an extension repository's own wiki level) a
 moves its opened details 200 ms after a measurement). The owner's words of the same day change two verdicts: H-3144 from ACCEPT to
 PLANNED by FILL-RESUME, H-746 from OWNER to PLANNED by DEB-RESUME ([open.md](../open.md#1--next-in-this-order), item 8). None of the
 nine belongs to a GAP package. The count is 1,424.
+
+Chain 71 (VSX-10, GAP-48, DEB-RESUME, FILL-RESUME, WORKER-SLOTS) changes nine headings [V]. Removed, their rows deleted: H-2467,
+H-726, H-742 (GAP-48), H-746 (DEB-RESUME) and H-3144 (FILL-RESUME). Added, triaged into [G6.md](gaps-triage/G6.md),
+[G5.md](gaps-triage/G5.md) and [G3.md](gaps-triage/G3.md): H-4626 ACCEPT (code-server reads a private repository's control manifest
+without its token; naming the blocked extensions to everybody would tell more), H-4630 ACCEPT (a Debian mirror that keeps only the
+newest versions stores its first package after its last index), H-4632 ACCEPT (a client whose request continues a cut fill waits until
+the file is whole; the fill goes on when it gives up) and H-4633 ACCEPT (an upstream without a length, a strong validator and a known
+digest is fetched again from its first byte, since joined parts could mix two versions). The count is 1,423.
 
 Headings otherwise added, removed or retitled: none [V]. The first package's builder takes the count again
 ([step 5](#continue-in-a-separate-session)).

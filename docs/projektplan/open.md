@@ -20,8 +20,8 @@ question of the night (item 5) and started item 9's planning (item 6).
    their readers; R packages uploaded, deleted, copied and signed on a local CRAN repository; a remote of Open VSX for VS Code and its
    relatives); chain 64 (v0.381.0: DL-WHY-7, DL-WHY-5, CRAN-7, CRAN-10, RED-62), chain 65 (v0.382.0: DL-WHY-6, CRAN-9, CRAN-8),
    chain 66 (v0.383.0: VSX-7, VSX-6, DL-WHY-8, SWITCH-1, SIG-WORDS), chain 67 (v0.384.0: CRAN-11, HEX-3, HEX-5, HEX-1),
-   chain 68 (v0.385.0: CRAN-FIX, DL-WHY-9) and chain 69 (v0.386.0: BLOB-WHY, BLOB-WHY-2, VSX-8, CRAN-12). The owner's MLX model
-   can be downloaded again from v0.376.0.
+   chain 68 (v0.385.0: CRAN-FIX, DL-WHY-9) chain 69 (v0.386.0: BLOB-WHY, BLOB-WHY-2, VSX-8, CRAN-12) and
+   chain 70 (v0.387.0: HEX-6, VSX-9, RED-67, SIG-ROOT-AGE, DL-PROGRESS; every job of its run green).
 2. **Red jobs after a release.** A chain that changes an answer several formats share needs the integration area of every format that
    reads it in its gate. Chain 68 lacked `npm` (fixed by chain 69), chain 69 lacked `nuget` (its test looked for the old words of a
    lost file; fixed by chain 70). Chain 67's red render job had two causes in the tests, fixed by RED-67 with chain 70.
@@ -33,11 +33,13 @@ question of the night (item 5) and started item 9's planning (item 6).
    a remote fetches it again) and BLOB-WHY-2 (what it left: a small file damaged at the same length
    answers in the same request, amending Q-STOR-232 by the development agent's decision; the web's sentence; the storage page's word;
    a mirror pass names the damage) landed with chain 69.
-4. **Chains 70 and after.** The owner's security review report [SECURITY_REPORT.md](SECURITY_REPORT.md) is on main unedited on his
-   word: it is worked in a run of its own later, not by the builders of this plan. **Chain 70:** HEX-6 (Hex's class local), VSX-9 (the
-   editors' setup and the extension page), RED-67, SIG-ROOT-AGE and DL-PROGRESS (item 5). **Built, for chain 71:** VSX-10 (the e2e set
-   `vsx`, needs VSX-9) and GAP-48 (item 6). **In work:** FILL-RESUME, WORKER-SLOTS and DEB-RESUME (item 8). **Next:** VSX-11 to VSX-13
-   (the local and virtual class; VSX-11 gives an extension repository its own wiki level, H-4608); HEX-7 to HEX-13; LIST-JUMP (H-4619: a
+4. **Chains 71 and after.** The owner's security review report [SECURITY_REPORT.md](SECURITY_REPORT.md) is on main unedited on his
+   word: it is worked in a run of its own later, not by the builders of this plan. **Chain 71:** VSX-10 (the e2e set `vsx`), GAP-48
+   (item 6) and the long downloads (item 8: DEB-RESUME, FILL-RESUME, WORKER-SLOTS). **Built, for chain 72:** VSX-11 (the local class
+   of the editor extensions, with a wiki level of its own) and HEX-7 (documentation, retirement and copy of Hex packages). **In work:**
+   VSX-12 (their virtual class), HEX-8 (Hex's remote, hex.pm as its preset), HEX-11 (Hex's advisories, cleanup and exposure).
+   **Next:** VSX-13 (the screens);
+   HEX-9, HEX-10, HEX-12 and HEX-13; DOCS-WEBP before the next manual pictures (they fill 6,078 of 6,144 KiB, Q-UI-1674 names WebP); LIST-JUMP (H-4619: a
    list shown as cards moves its opened details 200 ms after every measurement); ANON-ROUTE (H-4602: a format declares a path answered
    without a credential, for Mix's daily version check); a cache of Hex's signed registry documents after HEX-11 (H-4603);
    OFFLINE-NAMES (H-4592: an offline Debian or RPM remote that stored no index of a scope answers "not served" as CRAN and Helm now
@@ -68,7 +70,7 @@ question of the night (item 5) and started item 9's planning (item 6).
    alles und fahre mit deinen anderen Aufgaben fort.": every package is discussed with him on its own, when he asks for it, the
    parked items' question first; nothing of item 9 is built before his word on that package
    ([gaps-plan.md, step 4](plans/gaps-plan.md#continue-in-a-separate-session)). Released so far: GAP-48 ("Ja, GAP-48 ist
-   freigegeben"), and beside the packages H-746 and H-3144 (item 8).
+   freigegeben"), landed with chain 71, and beside the packages H-746 and H-3144 (item 8).
 7. **Follow-ups found tonight:** `UPLOAD_FORMATS` hand-kept in `repository-content.ts` (a refdocs unit test that every ScreenPublisher
    format is in it); the render check `field-apart` passes 8 px where the rhythm is 12 px; the New user dialog's body scrolls inside
    the dialog at 1440 and its request ID wraps one letter; the switcher's project mark is accent-filled in some renders and dark in
@@ -87,19 +89,24 @@ question of the night (item 5) and started item 9's planning (item 6).
    (the upload dialogs, `shared/job-progress.ts`, a backup's object sizes, the upstream registries' cards, the project cards, the
    storage problems) and the views outside downloads it did not survey; the setup of a mirror's include patterns needs an example per
    format; the file page's signature line of a file with only a registry's signature; the Blocked mark of an extension in the
-   warning tone; the manual's code-server example as a here-document.
+   warning tone; the manual's code-server example as a here-document;
+   `TestR_REPO_055_AClientFetchThatHasToWaitPreemptsThePassOfAnotherProcess` holds its fetches for 2 s, too short on a loaded host
+   (red three times beside other work on 2026-12-21, green alone): a hold it releases itself; the mirror status page has two rows
+   called "Discovery", the first is its method; the plan's rest of a suite whose release expired (with H-744).
 8. **Long downloads, resumable and beside each other** (the owner, 2026-12-21: "Besonders die langläufer transaktionen müssen so gebaut
    sein, dass der Zustand des Downloads ohne viel Verlust wieder aufgenommen werden kann. Es wäre mir auch wichtig, dass ein Worker
    mehrere Threads sollcher Downloads ausführen kann, um nicht durch ein Downlaod blockiert werden zu können. Max Threads soll im Helm
    Chart einstellbar sein, und zwischen max-threads und 1 kann ein Admin zur Laufzeit wählen. Irgendwie wäre eine Anzeigt der
-   Aggregierten Download geschwindigkeit pro Worker auch ganz nett im Admin Backend.", and: "H-3144 auch reinnehmen"). Four packages:
-   GAP-48 (built: a Debian index is parsed in short transactions with a cursor); **DEB-RESUME** (H-746, after GAP-48: a cut index step
-   continues at the cursor, and packages are stored while later indexes are read); **FILL-RESUME** (H-3144: a large file's fill cut by
-   a rollout, a dead worker or a client that goes first continues from the parts already stored; accepted before on the premise that a
-   rollout during a 50 GB fill is rare, which the owner's installation, with several rollouts a day and models of 30 GB, does not
-   meet); **WORKER-SLOTS** (the chart's maximum of parallel long downloads per worker, an administrator's choice from 1 to it at run
-   time, the speed, busy slots and queue per worker in the admin area; with a bound per upstream, clients first, and a check of the
-   memory the maximum needs).
+   Aggregierten Download geschwindigkeit pro Worker auch ganz nett im Admin Backend.", and: "H-3144 auch reinnehmen"). Four packages,
+   all landed with chain 71: GAP-48 (a Debian index is parsed in short transactions with a cursor), DEB-RESUME (H-746: a cut index
+   step continues at the cursor, and packages are stored while later indexes are read), FILL-RESUME (H-3144: a large file's fill cut
+   by a rollout, a dead worker or a client that goes first continues from the parts already stored) and WORKER-SLOTS (`worker.slots`
+   in the chart as the maximum, an administrator's choice from 1 to it at run time on the system status page, the speed, busy slots
+   and queue per worker; an upstream's background share divided among the workers; the chart refuses a worker whose memory limit does
+   not hold every long run at its peak, unless `worker.slotsMemoryCheck` is off: "Aber sie muss abschaltbar sein, über ein Helm Flag
+   kann es abgeschaltet werden. Default ist natütlich ein"). The owner raised his workers' limit to 1Gi for it. **Left:** the memory
+   of a `mirror` slot is measured on an npm pass alone, and a Debian pass now parses an index while it stores packages (to measure);
+   image scanning's 512 MiB in a worker is not in the check; a run on a cluster with a real rollout.
 
 **The session before.** The session that started on 2026-12-17 at 23:20 ended on 2026-12-20 at about 17:30, on the owner's word ("Wir
 wollen diese Session jetzt gleich schließen"), with chain 54 landed (the themes Cold and Warm; v0.371.0). In this order:

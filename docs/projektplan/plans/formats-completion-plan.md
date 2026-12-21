@@ -284,7 +284,7 @@ tags in `hf_api.py` [NV].
   NuGet's Windows rows and Visual Studio (a person on Windows, open.md §4); OpenTofu's optional fields,
   a run-time binding, OpenTofu 1.6; Hugging Face's datasets and the link of an unchanged file (Q-HF-6); generic's R-GENERIC-014 (no work:
   a plain repository) and R-GENERIC-015 (the platform's operations).
-- **Parked**, until the owner names one: #37 NuGet's upstream digests (R-NUGET-029, H-35), #76 (H-746), #110 (H-2081), #118 (H-2183),
+- **Parked**, until the owner names one: #37 NuGet's upstream digests (R-NUGET-029, H-35), #110 (H-2081), #118 (H-2183),
   #120 (H-891), #125 (H-2120, H-2141: a remote role's entry points), #126 (H-2170), #127 (H-2200).
 - **Gaps that are limits**, not work: npm's H-32 and later bounds; Hugging Face's H-2923, H-2924, H-2930, H-3067; Ansible's H-839, H-2100,
   H-2101, H-2164; Maven's H-3410 to H-3470 as [maven-plan.md](maven-plan.md) left them; Terraform's H-2964 (Q-TF-17), H-3048 (the owner).
