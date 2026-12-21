@@ -145,7 +145,6 @@ flowchart TB
 
 | ID | Content | Requirements | Files | Tests: tier, data, seconds [I] | Builder-days [I] | Depends on |
 |---|---|---|---|---|---|---|
-| VSX-13 | The screens and the setup of a local and a virtual: the three creation flows, **Upload extension** (the format's API file and upload dialog), the setup's tab **ovsx publish** and the virtual's level line, the claim line in the details, a local version's **Not signed** and uploader, a virtual version's member; the renders and the manual | R-VSX-034 | `internal/formats/vsx/setup.go`, `web/src/app/api/vsx-api.ts`, `web/src/app/features/repositories/content/vsx-upload-dialog.ts`, `web/src/app/views/packages/` (the format's blocks), `docs/manual/` | unit (`vsx`): the tab, 0.1 s; web unit under 1 s; renders `new-vsx-*`, `repository-vsx-*`, `setup-vsx-*`, about 6 tests | 1.5 | VSX-12 (landed) |
 
 vsx: 33 builder-days [I], 25 for the remote (VSX-1 to VSX-10) and 8 for the local and the virtual class (VSX-11 to VSX-13), where question 1
 estimated 6.5: the unpublish, the copy and the namespaces' answer (1 day) and the virtual's control manifest and search over the members

@@ -16,9 +16,8 @@ per target platform (`universal`, `linux-x64`, `darwin-arm64`, …).
 | Act | State |
 |---|---|
 | the editors' gallery: install, updates, search, details | works; tried with code-server 4.151.0 |
-| Open VSX's API for `ovsx get`, Theia and another Quader's remote | works; tried with ovsx 1.5.0 |
-| local, remote and virtual repositories; **Set up client**; the extension's page | works |
-| the upload on the page of a local repository | not yet |
+| Open VSX's API for `ovsx get` and `ovsx publish`, Theia and another Quader's remote | works; tried with ovsx 1.5.0 |
+| local, remote and virtual repositories; **Set up client**; **Upload extension**; the extension's page | works |
 
 ## Create a repository
 
@@ -27,8 +26,6 @@ one its upstream, with **Open VSX** filled in. Its files come from `openvsx.ecli
 administrator switches on `upstream/open-vsx` in [Upstream registries](../administer/upstream-registries.md).
 
 ![New VS Code extension repository with the class Remote and Open VSX as its upstream](../shots/new-vsx.light.webp)
-
-The details hold **Minimum release age** under **Advanced settings** ([below](#minimum-release-age)).
 
 **Test connection** shows the address, DNS, TCP, TLS, HTTP, credential and format stages, then two of its own:
 
@@ -41,49 +38,46 @@ The stage **Format** names a mistyped address, such as the Visual Studio Marketp
 
 ## Publish an extension
 
-`ovsx publish` sends a `.vsix` to a local repository. The token needs **deploy**:
+**Upload extension** on the repository's page takes one `.vsix`; the file names the extension, the version and the platform.
+
+A pipeline publishes with `ovsx`. **Set up client**, client **ovsx**, shows these lines for your repository and creates the token, which
+needs **deploy**:
 
 ```sh
 # example: the repository platform/vsx-own
 export OVSX_PAT="$QUADER_TOKEN"
-npx ovsx publish acme.hello-1.0.0.vsix --registryUrl https://quader.example.com/api/vsx/platform/vsx-own
+npx ovsx@1.5.0 publish acme.hello-1.0.0.vsix --registryUrl https://quader.example.com/api/vsx/platform/vsx-own
 ```
 
 | Case | Answer |
 |---|---|
-| the same file again | accepted, so a retried pipeline passes |
+| the same file again | accepted |
 | another file of a published version, or one that lies in the trash can | `409 vsx_version_exists`; `--skip-duplicate` goes on past the first |
-| no `.vsix`, or two manifests that name different extensions | `400 vsx_invalid_package` |
+| no `.vsix`, or manifests that name different extensions | `400 vsx_invalid_package` |
 | over 256 MiB | `413 payload_too_large` |
 
-- Each platform is a `.vsix` of its own.
 - `ovsx unpublish acme.hello@1.0.0` moves a version to the trash can, without `@1.0.0` the whole extension; it needs **delete**.
-- `ovsx create-namespace` succeeds and creates nothing. To keep a publisher's name for your team, claim `<publisher>.*` in the
-  repository's settings.
+- `ovsx create-namespace` succeeds and creates nothing. To keep a publisher's name for your team, claim `<publisher>.*` under
+  **Names** in the repository's settings.
 - **Copy to…** takes a stored version of a remote into a local repository.
-- A local version shows **Not signed**; the tab **Signatures** names its uploader.
+- The page of a version shows **No signature** and who uploaded it.
 
 ## One gallery: a virtual repository
 
 An editor reads one gallery URL. A virtual repository over your local one and a remote of Open VSX shows it your extensions beside the
-public ones, and your pipeline publishes to it.
-
-```sh
-# example: the virtual repository platform/vsx-all over platform/vsx-own and platform/open-vsx
-npx ovsx publish acme.hello-1.0.0.vsix --registryUrl https://quader.example.com/api/vsx/platform/vsx-all
-```
+public ones, and takes your pipeline's publish. Give your editors its address: **Set up client** of the virtual repository.
 
 | What | Where it comes from |
 |---|---|
 | an extension your local repository holds | the local repository alone; no remote is asked for its ID |
 | another extension's versions | every member that holds it; a version two hold, from the first |
 | a search | your extensions first, then Open VSX's |
-| `ovsx publish`, `ovsx unpublish` | the deploy target; without one `405 no_deploy_target` |
+| **Upload extension**, `ovsx publish`, `ovsx unpublish` | the deploy target; without one `405 no_deploy_target` |
 
-- Each member keeps its rules: a block or a release age of a remote holds back that remote's versions only, and a readme follows the
-  wiki of the repository it comes from.
+- Each member keeps its rules and its wiki: a block or a release age of a remote holds back that remote's versions only.
 - The first publish of an ID that a remote member serves needs **manage**.
 - An editor without a token reads it only when every member is **Public**, your local one included.
+- The page of a version names the **Member** it comes from, if you may read that one.
 - A remote that does not answer is left out; what only it may hold answers `502`.
 
 ## Who reads the readme
@@ -145,11 +139,9 @@ code-server --install-extension redhat.vscode-yaml@1.18.0
 
 ## The extension's page
 
-A version's tab **Details** shows each platform's signature, and whether the repository's rules deliver each member of the pack and each
-dependency.
+A version's tab **Details** shows each platform's signature, and whether the rules deliver each member of the pack and each dependency.
 
 ## Read it with ovsx or Theia
-
 
 ```sh
 # example: the repository platform/open-vsx, readable without a token
@@ -159,7 +151,7 @@ ovsx get redhat.vscode-yaml -v 1.18.0 -r "$R/"        # a pinned one
 ovsx get redhat.vscode-yaml -t linux-x64 -r "$R/"     # one target platform
 ```
 
-Neither ovsx nor Theia sends a token.
+Neither `ovsx get` nor Theia sends a token.
 
 | Request | Answer |
 |---|---|
@@ -167,8 +159,6 @@ Neither ovsx nor Theia sends a token.
 | `api/<namespace>/<name>/<version>`, `…/latest`, `…/pre-release` | that version |
 | `api/v2/-/query?extensionId=<namespace>.<name>` | the extension's versions, at most 100 a page; a query that names no extension is refused |
 | `api/-/search?query=<text>` | a remote asks Open VSX each time; a local searches its own |
-
-Every answer names only what the reader may see and the rules let through.
 
 ## Block a publisher or an extension
 
@@ -187,22 +177,20 @@ The version's **Details** offer both blocks with **manage**. An editor sees:
 | install or search | the extension is not found |
 | a download of its `.vsix` | `403 not_allowed_in_repository` with a link to the tab **Upstream** |
 | an extension pack with a blocked member | the pack installs without it |
-| an installed extension that is blocked later | VSCodium and code-server with `controlUrl` remove it and refuse to install it again |
+| an installed extension that is blocked later | VSCodium and code-server with `controlUrl` remove it |
 
 `<repository URL>/vscode/control` lists for the editors the extensions and publishers of which the repository, or no member of a virtual
 one, serves any version; editors keep it five minutes. A local repository's names extensions whose every version is reported as malicious.
 
 ## Minimum release age
 
-A version the upstream published fewer days ago than **Minimum release age** is not offered: the editor installs and updates to the
-version before, and a download of the young version answers `404`. **7** days is the value in the field; 0 offers every version at once.
+A version the upstream published fewer days ago than **Minimum release age** (**Advanced settings**) is not offered: the editor installs and updates to the
+version before, and a download of the young version answers `404`. The upstream writes the date. **7** days is the value in the field; 0 offers every version at once.
 
 | Case | Answer |
 |---|---|
 | the version was stored before the setting was raised | its `.vsix` stays served; it is listed once old enough |
 | the upstream names no date | the age counts from the repository's first read |
-
-The upstream writes the date; Quader cannot check it.
 
 ## What a remote checks
 
@@ -214,8 +202,8 @@ The first request for a `.vsix` fetches it from Open VSX. Before it is stored:
 | `extension/package.json` and `extension.vsixmanifest` name the ID, version and platform asked for | `upstream_package_mismatch` |
 | Where Open VSX lists a signature, its `.sigzip` verifies the file by the registry's key | `vsx_upstream_signature_invalid` |
 
-A refused file is not stored. A file without a listed signature is stored as not signed; one whose key is missing as **Key unavailable**,
-and checked again once the remote has the key.
+A refused file is not stored. A file without a listed signature shows **No signature**; one whose key is missing **Key unavailable**,
+until the remote has the key.
 
 ## Signature, advisories and malware
 

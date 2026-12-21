@@ -4185,3 +4185,17 @@ Measured on the development machine (`darwin/arm64`, beside other sessions' runs
 
 Measured once, not a test: a page of 10,000 of hex.pm's 23,955 names, 16 ms and 7.1 MB allocated; a search over them 14 ms; the kept
 form 814 KiB (R-HEX-018). No e2e leg, no client image. With 25 formats nothing grows: the stub and the area are Hex's own.
+
+## 138. What the screens and the setup of a local and a virtual VS Code extension repository add (VSX-13, 2026-12-21)
+
+The upload dialog, ovsx's publish in the setup, and the uploader and the member on a version's page (formats/vsx.md R-VSX-029, R-VSX-034,
+Q-VSX-101 to Q-VSX-104). Measured on the development machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/vsx` | `TestR_VSX_034_ALocalAndAVirtualArePublishedToWithOvsx` | under 0.01 s [V] | the setup's templates, no file | none measurable |
+| Web unit | `vsx-upload-dialog.spec.ts` (2 tests), `vsx-api.spec.ts` (2), three cases more in `client-setup.spec.ts`, one each in `vsx-facts.spec.ts` and `repository-names.spec.ts` | 0.1 s, 0.01 s and about 0.4 s [V] | fakes in memory; a file of a few bytes | the job `web (Angular)`: under 1 s [I] |
+| Render, seven screens (new): `new-vsx-local`, `repository-vsx-upload`, `repository-vsx-virtual`, `setup-vsx-local`, `setup-vsx-virtual`, `package-vsx-own`, `package-version-vsx-own` | both schemes, three widths, English and German | 37 s in English, 33 s in German, summed over three workers [V] | two repositories, one stub extension and four `.vsix` files of about 1 KB in the seed | a push that changes the format's screens: about 12 s of its render leg [I]; the nightly's pass |
+
+No integration test: no server path changed. No e2e case: ovsx's publish is `vsxlocal`'s and `vsxvirtual`'s (sections 132 and 133). With 25
+formats the cost stays the format's own.
