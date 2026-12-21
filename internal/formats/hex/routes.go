@@ -28,6 +28,8 @@ const (
 	paramVersion      = "version"
 	examplePackage    = "acme_tiny"
 	exampleOldPackage = "addressBook"
+	// installsContentType is the type of the installs file, whose body is empty (R-HEX-009).
+	installsContentType = "text/csv; charset=utf-8"
 )
 
 // matchKind matches the paths of a kind; a path that names a package names it as the route's package, and a release's version beside it.
@@ -87,8 +89,10 @@ func (f *Format) buildRoutes() []formats.Route {
 			Examples: []string{pathPublicKey}, Handler: f.handlePublicKey,
 		},
 		{
+			// Mix reads the installs file without a credential once a day; the empty list, "no newer Hex", is the same answer for every
+			// caller of every repository name, given before the repository is looked up (R-HEX-009, Q-HEX-113).
 			Name: routeInstalls, Method: http.MethodGet, Template: "/" + pathInstalls, Action: read, Kind: formats.Computed,
-			Examples: []string{pathInstalls}, Handler: f.handleInstalls,
+			Examples: []string{pathInstalls}, Constant: &formats.ConstantAnswer{ContentType: installsContentType},
 		},
 		{
 			Name: routePublish, Method: http.MethodPost, Template: "/api/packages/{name}/releases", Action: deploy, Kind: formats.Upload,
@@ -136,9 +140,11 @@ func (f *Format) buildRoutes() []formats.Route {
 			Examples: []string{pathUsersMe}, Handler: f.handleUsersMe,
 		},
 	}
-	// Mix and rebar3 send the token verbatim, without a scheme, on every request (R-HEX-007, Q-HEX-8).
+	// Mix and rebar3 send the token verbatim, without a scheme, on every request (R-HEX-007, Q-HEX-8); the constant answer reads none.
 	for i := range routes {
-		routes[i].AuthScheme = formats.AuthSchemeBare
+		if routes[i].Constant == nil {
+			routes[i].AuthScheme = formats.AuthSchemeBare
+		}
 	}
 	return routes
 }

@@ -23,8 +23,9 @@ import (
 // challenge for a name that exists and one that does not (R-HEX-007); each registry resource verifies with the repository's public_key
 // and not with another repository's, answers 304 to its ETag (R-HEX-006, R-HEX-012); three releases with one in the trash list two, and a
 // caller whose permission excludes the name gets 404 for it, its tarball and its documentation, and names and versions without it
-// (R-HEX-012, R-HEX-025); the installs file is an empty 200 to a reader
-// (R-HEX-009, Q-HEX-56); a tarball answers with its ETag and 304 (R-HEX-004); paths that are no route answer 404 and the reindex 405
+// (R-HEX-012, R-HEX-025); the installs file is the same empty 200 to a reader, to an anonymous caller of the private repository and of a
+// name that does not exist, and to a token that is no token, while the anonymous caller's next request hears the challenge (R-HEX-009,
+// Q-HEX-113, Q-ARCH-1500); a tarball answers with its ETag and 304 (R-HEX-004); paths that are no route answer 404 and the reindex 405
 // (R-HEX-002). One installation, about fifty requests
 // of tarballs of about 5 KB.
 func TestR_HEX_006_To_R_HEX_012_ALocalRepository(t *testing.T) {
@@ -199,8 +200,20 @@ func TestR_HEX_006_To_R_HEX_012_ALocalRepository(t *testing.T) {
 	t.Run("the installs file and the paths that are no route", func(t *testing.T) {
 		e := e.at(t)
 		a := e.get(repo, e.carol, "installs/hex-1.x.csv")
-		if a.Status != http.StatusOK || len(a.Body) != 0 || !strings.HasPrefix(a.Header.Get("Content-Type"), "text/csv") {
+		if a.Status != http.StatusOK || len(a.Body) != 0 || !strings.HasPrefix(a.Header.Get("Content-Type"), "text/csv") || a.Header.Get("ETag") == "" {
 			t.Fatalf("the installs file: %d %q %s", a.Status, a.Body, a.Header.Get("Content-Type"))
+		}
+		// Mix reads it without a credential: the private repository, a name that does not exist and a token that is no token get the
+		// reader's answer, given before the repository is looked up and without reading the credential (Q-HEX-113, Q-ARCH-1500).
+		for _, c := range []struct{ key, auth string }{{repo, ""}, {"hex-none", ""}, {repo, "qdr_pat_" + "notatoken"}} {
+			b := e.get(c.key, c.auth, "installs/hex-1.x.csv")
+			if b.Status != a.Status || len(b.Body) != 0 || b.Header.Get("Content-Type") != a.Header.Get("Content-Type") || b.Header.Get("ETag") != a.Header.Get("ETag") {
+				t.Fatalf("the installs file of %s with %q: %d %q %v", c.key, c.auth, b.Status, b.Body, b.Header)
+			}
+		}
+		// The anonymous caller's next request of the same repository still hears the challenge (R-HEX-007).
+		if b := e.get(repo, "", "names"); b.Status != http.StatusUnauthorized || b.Header.Get("WWW-Authenticate") != `Basic realm="quader"` {
+			t.Fatalf("an anonymous names after the installs file: %d, challenge %q", b.Status, b.Header.Get("WWW-Authenticate"))
 		}
 		// A path that is no route declares no scheme, so the token is sent as Bearer: without a scheme it is no credential there, and the
 		// caller hears the challenge (the dispatcher's rule for every format of the bare token, R-AUTH-001).

@@ -151,6 +151,8 @@ formats.Companion: field MediaType string
 formats.Companion: field Path Path
 formats.Companion: field Payload any
 formats.Companion: field Spooled Spooled
+formats.ConstantAnswer: field Body string
+formats.ConstantAnswer: field ContentType string
 formats.CopiedItem: field Replaced []byte
 formats.CopiedItem: field SHA256 []byte
 formats.CopiedItem: field Size int64
@@ -733,6 +735,7 @@ formats.Route: field AnswersAnonymous bool
 formats.Route: field AuthScheme AuthScheme
 formats.Route: field Classes []Class
 formats.Route: field ClientDigest ClientDigest
+formats.Route: field Constant *ConstantAnswer
 formats.Route: field DownloadGrant bool
 formats.Route: field DownloadGrantTTL time.Duration
 formats.Route: field Examples []string
@@ -1069,6 +1072,7 @@ formats.RemoteCapabilities: func(ID) RemoteCaps
 formats.RepositoryAllowed: func(context.Context, RepoRef) error
 formats.RequiredGuideTopics: func() []string
 formats.RouteOf: func(*http.Request) (*Route, bool)
+formats.ServeConstant: func(http.ResponseWriter, *http.Request, *Route)
 formats.ServeRoute: func(Format, http.ResponseWriter, *Request, bool)
 formats.SetupFuncs: func() template.FuncMap
 formats.SetupTemplatesOf: func(Format, Class) []SetupTemplate
@@ -1144,6 +1148,7 @@ formats.KindOther: value = catalog.KindOther
 formats.KindSearch: value = catalog.KindSearch
 formats.KindWrite: value = catalog.KindWrite
 formats.Local: value = catalog.Local
+formats.MaxConstantBody: value = 4096
 formats.MaxDeprecationMessage: value = 1024
 formats.MaxDownloadGrantTTL: value = 24 * time.Hour
 formats.MaxProbeFiles: value = 10_000

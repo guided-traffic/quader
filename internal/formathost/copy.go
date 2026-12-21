@@ -249,7 +249,7 @@ func (s *FilesSeam) CopyFetch(ctx context.Context, source repository.Repository,
 	}
 	escaped := (&url.URL{Path: at}).EscapedPath()
 	route, params, err := f.Match(http.MethodGet, escaped)
-	if err != nil || route == nil || !route.ServesClass(source.Class) {
+	if err != nil || route == nil || route.Handler == nil || !route.ServesClass(source.Class) { // a constant answer has no handler and stores nothing
 		return false, errs.E(errs.Internal, errs.CodeInternal, "No route of the format "+source.Format+" reads "+path+".")
 	}
 	base := "/api/" + source.Format + "/{project}/{key}/"

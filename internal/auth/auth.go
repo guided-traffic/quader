@@ -166,8 +166,9 @@ type EndpointRules struct {
 	// (R-AUTH-037 "Always unauthenticated", R-API-008). Nil: none is.
 	PublicRoute func(*http.Request) bool
 	// CredentialsIgnored reports whether the request matches a management API operation that declares x-quader-credentials: ignored
-	// (a status badge, R-API-087): the stage reads none of its credentials and decides it as a request without one, so a presented
-	// token, cookie or certificate changes neither its answer nor its rate-limit class, and an invalid one is no 401. Nil: none is.
+	// (a status badge, R-API-087) or a format route that declares a constant answer (formats.Route.Constant, Q-ARCH-1500, Q-REPO-723):
+	// the stage reads none of its credentials and decides it as a request without one, so a presented token, cookie or certificate
+	// changes neither its answer nor its rate-limit class, and an invalid one is no 401. Nil: none is.
 	CredentialsIgnored func(*http.Request) bool
 	// APIKeyRoute reports whether the request matches a package-protocol route that
 	// declares the API-key header (formats.Route.APIKey: NuGet's push, delete, relist

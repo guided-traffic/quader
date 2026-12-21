@@ -142,7 +142,7 @@ remote, [remote_serve.go](../../../internal/formats/hex/remote_serve.go), whose 
 | `GET`, `HEAD` `tarballs/<name>-<version>.tar` | Download | all | The tarball (R-HEX-005, R-HEX-017) |
 | `GET`, `HEAD` `docs/<name>-<version>.tar.gz` | Download | all | The documentation tarball (R-HEX-013) |
 | `GET`, `HEAD` `public_key` | Computed | all | The repository's primary public key, PEM (R-HEX-006) |
-| `GET`, `HEAD` `installs/hex-1.x.csv` | Computed | all | An empty `200` (R-HEX-009) |
+| `GET`, `HEAD` `installs/hex-1.x.csv` | Computed, a constant answer | all | An empty `200`, to every caller (R-HEX-009) |
 | `POST` `api/packages/<name>/releases` | Upload | local, virtual | A publish (R-HEX-010) |
 | `GET` `api/packages/<name>/releases/<version>` | Volatile | all | One release's information (R-HEX-015, Q-HEX-64) |
 | `DELETE` `api/packages/<name>/releases/<version>` | Delete | local, virtual | A revert (R-HEX-014) |
@@ -317,7 +317,8 @@ credential there and an anonymous caller of a private repository hears the chall
   is anonymous.
 - **An anonymous caller** reads a public repository and an internal one only after it logs in (R-AUTHZ-033); otherwise a route answers
   `401` with `WWW-Authenticate: Basic realm="quader"`, never `404`, so a private repository's names stay hidden (R-AUTHZ-009). Mix shows
-  a registry `401` as the dependency's failure to fetch [V-doc]. `installs/hex-1.x.csv` is the one route every caller reads (R-HEX-009).
+  a registry `401` as the dependency's failure to fetch [V-doc]. `installs/hex-1.x.csv` is the one route every caller reads, and no
+  credential is read there (R-HEX-009).
 - **No OAuth exchange** is served (Q-HEX-9): `api/oauth/token` answers `404`; the setup turns the client's exchange off (R-HEX-022), so the
   token is never sent to hex.pm (H-4450).
 
@@ -356,17 +357,22 @@ Acceptance criteria:
 ### R-HEX-009 · The installs file
 Priority: **P2** · Covers: PKG-HEX-005
 
-Status: **Built** (2026-12-21, package HEX-6): [installs.go](../../../internal/formats/hex/installs.go), kit, integration `hexlocal`.
+Status: **Built** (2026-12-21, packages HEX-6 and ANON-ROUTE): the route's constant answer in [routes.go](../../../internal/formats/hex/routes.go),
+kit, integration `hexlocal`.
 
-`<repo>/installs/hex-1.x.csv` answers `200`, `text/csv`, an empty body with its `ETag`, to every caller who may read the repository
-(Q-HEX-19, Q-HEX-56): Mix reads it without a credential once a day, and an empty list is "no newer Hex version" [V-doc]. An anonymous
-caller of a private repository, and of a key that does not exist, is challenged as on every route (R-HEX-007), so that the file tells
-nobody which repositories exist (H-4602). Quader stores no such file and fetches none from an upstream; a deploy of it is refused
-(R-HEX-011).
+`<repo>/installs/hex-1.x.csv` answers `200`, `text/csv`, an empty body with its `ETag`, to every caller (Q-HEX-19): Mix reads it without a
+credential once a day, and an empty list is "no newer Hex version" [V-doc]. The route declares a constant answer (Q-HEX-113,
+[architecture.md](../architecture.md) Q-ARCH-1500): the dispatcher gives it before the repository is looked up and reads no credential,
+so a private, an internal, a hidden and a missing repository name get the same bytes, and the file tells nobody which repositories exist.
+Behind a Bastion an anonymous caller can still hear the challenge
+([H-4673](../../security/roles-and-trust-boundaries.md#h-4673--behind-a-bastion-the-constant-answer-is-the-repositorys-read)), and an
+endpoint that admits no anonymous request answers it `401` ([repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-724).
+Quader stores no such file and fetches none from an upstream; a deploy of it is refused (R-HEX-011).
 
 Acceptance criteria:
 
-- Integration (`hexlocal`): a reader gets the empty `200` of `text/csv`.
+- Integration (`hexlocal`): a reader, an anonymous caller of the private repository and of a name that does not exist, and a caller with a
+  token that is no token get the same empty `200` of `text/csv` with its `ETag`; the anonymous caller's next `names` hears the challenge.
 
 ## The local class
 
@@ -1005,7 +1011,8 @@ are checked with (Q-REPO-720 to Q-REPO-722), R-ARCH-008's `RemovedDocuments.Evid
 - **No freshness of Quader's own files** (H-4463): a client configured with one key cannot tell an old signed file Quader served from a
   current one; TLS to Quader is what holds a replay out.
 - **Anonymous callers are challenged** for what they may not read (`401`, never `404`), so a private repository's names stay hidden
-  (R-HEX-007); only the empty `installs/hex-1.x.csv` answers every caller, and it says nothing of any repository.
+  (R-HEX-007); only the empty `installs/hex-1.x.csv` answers every caller, before any repository is looked up, and it says nothing of any
+  repository (Q-HEX-113).
 
 ## Decisions
 
@@ -1270,7 +1277,7 @@ Context: Mix reads it without a credential daily and prints an error for a failu
 | (b) `404` | Nothing to build | "Failed to check for new Hex version" daily |
 | (c) A remote passes hex.pm's | Update hints | An anonymous route that depends on the repository |
 
-**Choice:** (a). **Applied in the spec:** R-HEX-009.
+**Choice:** (a), for every caller of every repository name since Q-HEX-113. **Applied in the spec:** R-HEX-009.
 
 ### Q-HEX-20 · Package information and the caller answered; owners, search, keys and organizations not
 
@@ -1733,8 +1740,9 @@ Context: Hex has no README field; Hex 2.8.0 packs `README*` and `readme*` of the
 
 ### Q-HEX-56 · The installs file follows the repository's read rule
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-6 — selected from the options below; it stands until
-the owner objects. It narrows Q-HEX-19. Built: [installs.go](../../../internal/formats/hex/installs.go).
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-6 — selected from the options below. **Superseded**
+on 2026-12-21 by [Q-HEX-113](#q-hex-113--the-installs-file-is-the-routes-constant-answer), which chose (c): the file answers every caller
+again, before the repository is looked up.
 
 Context: Q-HEX-19 answers every caller of every repository, also of a key that does not exist. The dispatcher resolves the repository
 before a route runs: an anonymous caller of a key that does not exist hears the challenge there, and a route that answered anonymous
@@ -1742,11 +1750,11 @@ callers of a private repository would tell the two apart.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The read rule of every route (chosen) | Tells nobody which private repositories exist; no change to the dispatcher | Mix's daily check fails on a repository an anonymous caller cannot read (H-4602) |
+| (a) The read rule of every route (chosen) | Tells nobody which private repositories exist; no change to the dispatcher | Mix's daily check fails on a repository an anonymous caller cannot read |
 | (b) The route answers anonymous callers | No failed check on an existing repository | A `200` for a private key and a `401` for an absent one name the private repositories |
 | (c) A dispatcher rule that answers the path before it resolves a repository | Q-HEX-19 as written, nothing revealed | A new contract field and a dispatcher path for one file |
 
-**Choice:** (a), until (c) is worth a contract change. **Applied in the spec:** R-HEX-009.
+**Choice:** (a), until (c) is worth a contract change; Q-HEX-113 takes (c). **Applied in the spec:** R-HEX-009.
 
 ### Q-HEX-57 · A tarball's route declares no client digest
 
@@ -2319,6 +2327,27 @@ upstream changed a cached file's digest and that Quader kept its copy (R-REPO-04
 **Choice:** (a). The version's page shows no events; the event stands in the audit log, beside `artifact.deleted` of the old file.
 **Applied in the spec:** R-HEX-017.
 
+### Q-HEX-113 · The installs file is the route's constant answer
+
+Status: **Decided by the development agent** on 2026-12-21 in building package ANON-ROUTE — selected from the options below; it stands
+until the owner objects. It supersedes Q-HEX-56. Built: the route `hex.installs.get` of [routes.go](../../../internal/formats/hex/routes.go)
+declares `Constant` ([architecture.md](../architecture.md) Q-ARCH-1500,
+[ADR-907](../../decisions.md#adr-907--a-format-route-may-declare-a-constant-answer-given-before-the-repository-is-looked-up)). Tests: kit
+`TestR_HEX_001_Conformance`, integration `TestR_HEX_006_To_R_HEX_012_ALocalRepository` ([repository_test.go](../../../test/integration/hexlocal/repository_test.go)).
+
+Context: Mix reads `installs/hex-1.x.csv` without a credential once a day and prints "Failed to check for new Hex version" for a failure
+[V-doc] `update_checker.ex`. Under Q-HEX-56 every Mix of a private or an internal repository printed it daily. The file is empty for every
+repository: it names nothing of one.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The route declares a constant answer: the empty `text/csv` before the repository is looked up, no credential read (chosen) | No failed check; every name gets the same bytes, so nothing is revealed; no handler runs | A route the core answers; a Bastion still refuses as for any path (H-4673) |
+| (b) The read rule (Q-HEX-56) | Nothing to build | The daily line on every repository an anonymous caller cannot read |
+| (c) The route answers anonymous callers after the lookup | No failed check on an existing repository | A `200` for a private name and a `404` or `401` for a missing one name the private repositories |
+
+**Choice:** (a). The answer keeps its type and its `ETag` (the SHA-256 of the empty body). **Applied in the spec:** R-HEX-002's table,
+R-HEX-007, R-HEX-009, the security notes.
+
 ## What this does not cover
 
 ### H-4450 · A Mix setup without `--no-oauth-exchange` sends the token to hex.pm
@@ -2417,12 +2446,6 @@ Component: R-HEX-005, R-HEX-017. Subject: a tarball through a remote. **Live, no
 `upstream_package_mismatch` through a remote. Hex's writer writes neither. Measured on 2026-12-21 over 85 tarballs of hex.pm (the newest
 release of the 60 most downloaded packages, the oldest of 25 of the first 100): 2,555 entries, none a hard link, a device or a symbolic
 link. No case in 85 leaves a share of up to about 3.5 % unseen (derived, the rule of three).
-
-### H-4602 · Mix's daily check fails on a repository an anonymous caller cannot read
-
-Component: R-HEX-009. Subject: every Mix of a private or an internal repository. **Live**: Mix reads `installs/hex-1.x.csv` without a
-credential once a day and hears the challenge (Q-HEX-56); Q-HEX-19 records that it then prints "Failed to check for new Hex version".
-Nothing else fails. A dispatcher rule that answers the path before it resolves a repository would end it.
 
 ### H-4603 · Every registry read is signed anew
 

@@ -4,10 +4,12 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"mime"
 	"net/http"
 	"reflect"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -1105,6 +1107,8 @@ func checkProbes(f Format, d Descriptor) error {
 			return fmt.Errorf("%q declares a probe on route %q with method %q, not GET or HEAD", d.ID, p.Route, p.Method)
 		case r.Method != http.MethodGet:
 			return fmt.Errorf("%q declares a probe on route %q, whose method is %s", d.ID, p.Route, r.Method)
+		case r.Constant != nil:
+			return fmt.Errorf("%q declares a probe on route %q, whose constant answer never reaches an upstream (Q-ARCH-1500)", d.ID, p.Route)
 		case len(r.Classes) > 0 && !slices.Contains(r.Classes, Remote) && !slices.Contains(r.Classes, Virtual):
 			return fmt.Errorf("%q declares a probe on route %q, which serves neither the class remote nor the class virtual", d.ID, p.Route)
 		case p.What == "":
@@ -1180,6 +1184,9 @@ func checkAdapter(id ID, class string, listed, present bool) error {
 
 // checkRoutes is the ambiguity check of R-ARCH-010 (kit check 1) and the rules
 // that make a route table servable.
+// routeChecks are the checks of one route that checkRoutes runs in order, each on its own declaration.
+var routeChecks = []func(Descriptor, *Route) error{checkDownloadGrant, checkUploadGrant, checkFilesRoute, checkCoarseCheckExceptions, checkConstant}
+
 func checkRoutes(f Format, d Descriptor) error {
 	routes := f.Routes()
 	if len(routes) == 0 {
@@ -1200,7 +1207,7 @@ func checkRoutes(f Format, d Descriptor) error {
 			return fmt.Errorf("%q: route %q has method %q", d.ID, r.Name, r.Method)
 		case r.Template == "":
 			return fmt.Errorf("%q: route %q has no template", d.ID, r.Name)
-		case r.Handler == nil:
+		case r.Handler == nil && r.Constant == nil:
 			return fmt.Errorf("%q: route %q has no handler", d.ID, r.Name)
 		case !r.Kind.Valid():
 			return fmt.Errorf("%q: route %q has no kind", d.ID, r.Name)
@@ -1214,17 +1221,10 @@ func checkRoutes(f Format, d Descriptor) error {
 		if err := checkClientDigest(d.ID, r); err != nil {
 			return err
 		}
-		if err := checkDownloadGrant(d, r); err != nil {
-			return err
-		}
-		if err := checkUploadGrant(d, r); err != nil {
-			return err
-		}
-		if err := checkFilesRoute(d, r); err != nil {
-			return err
-		}
-		if err := checkCoarseCheckExceptions(d, r); err != nil {
-			return err
+		for _, check := range routeChecks {
+			if err := check(d, r); err != nil {
+				return err
+			}
 		}
 		names[r.Name] = true
 		for _, c := range r.Classes {
@@ -1271,6 +1271,51 @@ func checkCoarseCheckExceptions(d Descriptor, r *Route) error {
 	}
 	if r.AnswersAnonymous && (r.Method != http.MethodGet || r.Action != ActionRead || r.Kind != Computed) {
 		return fmt.Errorf("%q: route %q answers an anonymous caller past the coarse check and must be a GET of the kind computed with the action read: its handler decides the document itself (ADR-550)", d.ID, r.Name)
+	}
+	return nil
+}
+
+// checkConstant holds a route that declares a constant answer (Route.Constant, Q-ARCH-1500, ADR-907) to one fixed path whose answer
+// names nothing: the dispatcher answers it before the decision and before the repository is looked up, and the authentication stage
+// reads no credential of it, so nothing of the route may depend on the request or on a repository. A GET of the kind Computed with the
+// action read, below /api/<id>/ (the prefix where the stage and the dispatcher share the match); a literal Template that is its one
+// example, matched by the template alone; every class; no handler and no other declaration; a content type and a body of at most
+// MaxConstantBody bytes. That the fields are constant expressions is archtest's check (CheckConstantAnswers).
+func checkConstant(d Descriptor, r *Route) error {
+	if r.Constant == nil {
+		return nil
+	}
+	fail := func(why string) error {
+		return fmt.Errorf("%q: route %q declares a constant answer and %s (Q-ARCH-1500)", d.ID, r.Name, why)
+	}
+	literal := strings.TrimPrefix(r.Template, "/")
+	switch {
+	case r.Method != http.MethodGet || r.Kind != Computed || r.Action != ActionRead:
+		return fail("is no GET of the kind computed with the action read")
+	case d.RegistryRoot || d.ServedAtFiles() || IsBoundRegistryRoute(r):
+		return fail("is not below /api/<id>/, where the authentication stage and the dispatcher share the match")
+	case strings.ContainsAny(literal, "{}%") || literal == "":
+		return fail("has a template that is no literal path: a placeholder or an escape would let a caller widen it")
+	case len(r.Examples) != 1 || r.Examples[0] != literal:
+		return fail("must have its literal path as its one example")
+	case r.Match != nil || r.PackageParam != "":
+		return fail("has a matcher or a package parameter: its path is the literal template and names no package")
+	case len(r.Classes) != 0:
+		return fail("names classes: it is answered before the repository, and so its class, is known")
+	case r.Handler != nil:
+		return fail("has a handler: the core writes the answer")
+	case r.APIKey || r.AuthScheme != AuthSchemeNone || r.HubTokenSpelling || r.DownloadGrant || r.RegistryTokenGrant ||
+		r.DownloadGrantTTL != 0 || r.XetToken || r.UploadGrant:
+		return fail("declares a credential or a grant, which the authentication stage never reads on it")
+	case r.Identity || r.AnswersAnonymous || r.Wiki || r.ClientDigest.Checks:
+		return fail("declares a decision of its own, which it never reaches")
+	case strings.TrimSpace(r.Constant.ContentType) == "":
+		return fail("has no content type")
+	case len(r.Constant.Body) > MaxConstantBody:
+		return fail(fmt.Sprintf("has a body of %d bytes, more than %d", len(r.Constant.Body), MaxConstantBody))
+	}
+	if _, _, err := mime.ParseMediaType(r.Constant.ContentType); err != nil {
+		return fail("has the content type " + strconv.Quote(r.Constant.ContentType) + ", which is no media type")
 	}
 	return nil
 }

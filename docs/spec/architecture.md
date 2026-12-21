@@ -1817,6 +1817,17 @@ type Route struct {
 	Identity bool     // a route of the client's own login command (npm login and logout, ADR-334): the dispatcher runs no coarse check, the handler answers through Host.Logins; Register requires the action read and the kind Volatile
 	AnswersAnonymous bool // a document whose handler answers an anonymous caller who may not read the repository with what logs in and nothing of the repository (terraform's discovery with login.v1 alone, ADR-550): the coarse check passes that caller on, every other refusal stands; Register requires a GET of the kind Computed with the action read
 	ClientDigest ClientDigest // whether every client checks the body against a digest it knew (storage.md R-STOR-071); the zero value streams
+	Constant *ConstantAnswer // the one answer of a fixed path a client reads without its credential (Hex's installs file, Q-ARCH-1500, ADR-907): the dispatcher writes it after the match, before the decision and any repository lookup, and the authentication stage reads no credential of it; Register requires a GET of the kind Computed with the action read below /api/<id>/, a literal Template that is its one example, every class, no Handler and no other declaration
+}
+
+// MaxConstantBody is the largest body of a ConstantAnswer.
+const MaxConstantBody = 4096
+
+// ConstantAnswer is 200 with Body, ContentType, the strong ETag of the body's SHA-256 and Cache-Control no-cache; If-None-Match
+// with that ETag answers 304 and a HEAD the headers alone. Both fields are constant expressions (archtest CheckConstantAnswers).
+type ConstantAnswer struct {
+	ContentType string
+	Body        string // at most MaxConstantBody bytes
 }
 
 // ClientDigest says whether every client of the format compares the whole body of the route's answer with a
@@ -1945,6 +1956,10 @@ type PathInfo struct {
 // route (R-ARCH-028), WriteError for an error returned before the status line, and an aborted connection
 // for one after it.
 func ServeRoute(f Format, w http.ResponseWriter, rq *Request, sameOrigin bool)
+
+// ServeConstant writes the ConstantAnswer of a route through the content headers of R-ARCH-007; the dispatcher calls it before the
+// decision, and ServeRoute writes the same bytes for such a route (Q-ARCH-1500).
+func ServeConstant(w http.ResponseWriter, r *http.Request, route *Route)
 
 // RouteOf names the route whose handler returned the error WriteError renders; false for a refusal the dispatcher renders
 // before a route runs. A protocol that names a 404 by what the route addresses (OCI's MANIFEST_UNKNOWN) reads it, so that a
@@ -18589,6 +18604,41 @@ seconds, also without Valkey.
 **Choice:** (a), `sysstate.WorkerSlotsFollower` ([worker_slots.go](../../internal/sysstate/worker_slots.go)), which hands the choice to
 `jobs.Worker.SetSlots`. A read that fails keeps the numbers in force and is tried again after 5 s; a worker reads the key before its first
 claim. **Applied in the spec:** R-ARCH-016.
+
+### Q-ARCH-1500 · A format declares a constant answer on its route
+
+Status: **Decided by the development agent** on 2026-12-21 in building package ANON-ROUTE — selected from the options below; it stands
+until the owner objects. Built: `Route.Constant` and `ConstantAnswer` of [route.go](../../internal/formats/route.go), `checkConstant` of
+[formats.go](../../internal/formats/formats.go), `ServeConstant` of [serve.go](../../internal/formats/serve.go), `serveConstant` and
+`ConstantRoute` of [dispatcher.go](../../internal/api/dispatch/dispatcher.go), the stage's rule in
+[wire_identity.go](../../internal/app/wire_identity.go), archtest `CheckConstantAnswers` of
+[constanswer.go](../../internal/archtest/constanswer.go)
+([ADR-907](../decisions.md#adr-907--a-format-route-may-declare-a-constant-answer-given-before-the-repository-is-looked-up)). Tests:
+`TestR_ARCH_008_AConstantAnswerIsTheSameForEveryRepositoryName`, `TestR_ARCH_008_RegisterRefusesAConstantAnswerThatCouldVary`,
+`TestR_ARCH_008_AConstantAnswerIsMadeOfConstantExpressions`, integration `hexlocal`.
+
+Context: Mix reads `<repo>/installs/hex-1.x.csv` without a credential once a day ([formats/hex.md](formats/hex.md) R-HEX-009). The
+dispatcher decided every route as a read of the repository, so an anonymous caller of a private or internal repository heard the
+challenge, and Mix printed a failure daily. An answer to that caller must not depend on the repository: a `200` for a private name and a
+`401` or `404` for a missing one would name the private repositories ([authorization.md](authorization.md) R-AUTHZ-016).
+
+```mermaid
+flowchart LR
+  R[request] --> A[address, clean path] --> M[Format.Match]
+  M -->|Route.Constant| C[ServeConstant: the same bytes for every name]
+  M -->|any other route| D[decision, repository lookup, class, handler]
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) A field `Constant` of the route, a content type and a body the core answers after the match, before the decision and any lookup (chosen) | The match, the label, the `405`, the examples' ambiguity check and the kit stay the route table's; no code of the format runs; `Register` and archtest hold it to one literal path and constant bytes | A route without a handler: each place that calls a handler itself checks for one (`copy.go`) |
+| (b) A list of constant paths in the descriptor, matched before `Format.Match` | No route without a handler | A second matcher; the stage, the label and the `405` each learn it |
+| (c) `AnswersAnonymous` (ADR-550) | Exists | The decision and the lookup run first: a missing name still answers otherwise than a private one; the handler could read the repository |
+
+**Choice:** (a). The status is always `200`: a constant refusal needs no declaration. The `ETag` is the body's SHA-256, so it cannot
+disagree with the body. Only a format's route opens such a path ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-725). An
+addition: `ContractVersion` stays 29. **Applied in the spec:** R-ARCH-008's contract block; [repositories-and-proxy.md](repositories-and-proxy.md)
+R-REPO-003, Q-REPO-723 to Q-REPO-725; [formats/hex.md](formats/hex.md) R-HEX-009, Q-HEX-113.
 
 ## What this does not cover
 

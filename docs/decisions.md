@@ -16570,6 +16570,38 @@ alone (a copy from a remote would read the file inside its transaction).
 
 **Spec:** [formats/vsx.md](spec/formats/vsx.md) R-VSX-013, R-VSX-028, R-VSX-029, Q-VSX-85.
 
+### ADR-907 · A format route may declare a constant answer, given before the repository is looked up
+
+**Status:** Decided by the development agent on 2026-12-21, building package ANON-ROUTE
+([Q-ARCH-1500](spec/architecture.md#q-arch-1500--a-format-declares-a-constant-answer-on-its-route)); it stands until the owner objects. An
+addition: `ContractVersion` stays 29.
+
+**Context.** Mix reads `installs/hex-1.x.csv` without a credential once a day. The dispatcher decided every route as a read of the
+repository, so every Mix of a private or internal repository printed "Failed to check for new Hex version" daily. Answering that caller
+after the lookup would tell a private name from a missing one.
+
+**Decision.**
+
+- `formats.Route.Constant *ConstantAnswer` (`ContentType`, `Body`): the dispatcher answers the route after the match, before the decision,
+  the repository lookup and the class, with `200`, the body's SHA-256 as `ETag`, `304` and `HEAD` (`formats.ServeConstant`).
+- `Dispatcher.ConstantRoute` tells the authentication stage, which reads no credential there (`CredentialsIgnored`); an endpoint without
+  anonymous requests still answers `401`.
+- `Register` refuses a constant on anything but one literal `GET` path of the kind `Computed` below `/api/<id>/`, with a class, a
+  handler, a matcher, a parameter, a credential, a grant, a probe or a body over 4 KiB; archtest `CheckConstantAnswers` refuses a field
+  that is no constant expression.
+- Hex's `hex.installs.get` declares the empty `text/csv` (Q-HEX-113).
+
+**Consequences.** Every repository name gets the same bytes, so the path tells nobody which repositories exist. Behind a Bastion the path is
+still decided as any other (H-4673). `internal/formats/testdata/contract.txt` records the field, the type, `MaxConstantBody` and
+`ServeConstant`.
+
+**Alternatives considered.** A list of constant paths in the descriptor (a second matcher beside the route table). `AnswersAnonymous` of
+ADR-550 (the lookup still runs first). Answering a credential that comes with the request (a lookup per daily check, and a stale token
+fails a path that needs none).
+
+**Spec:** [architecture.md](spec/architecture.md) R-ARCH-008, Q-ARCH-1500; [repositories-and-proxy.md](spec/repositories-and-proxy.md)
+R-REPO-003, Q-REPO-723, Q-REPO-724, Q-REPO-725; [formats/hex.md](spec/formats/hex.md) R-HEX-009, Q-HEX-113.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -17139,10 +17171,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-409 questions on [spec/architecture.md](spec/architecture.md).
+410 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 409 questions</summary>
+<summary>Q-ARCH: 410 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17555,6 +17587,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1488](spec/architecture.md#q-arch-1488--the-contract-gains-the-guide-hex) | The contract gains the guide `hex` | Decided by the development agent on 2026-12-21 in building package HEX-8 | (a) The guide `hex`: the name in the heading of the package's page on hex.pm | [ADR-898](#adr-898--the-name-guides-gain-hex) |
 | [Q-ARCH-1492](spec/architecture.md#q-arch-1492--a-formats-own-stage-of-the-upstream-test-is-handed-the-settings-and-the-search-hint-hexnames-is-added) | A format's own stage of the upstream test is handed the settings, and the search hint `hexNames` is added | Decided by the development agent on 2026-12-21 in building package HEX-9 | (a) A field `Settings` of `ProbeRun`: the format's settings as the test's body carries them; the hint `hexNames` before `noSearch` | [ADR-902](#adr-902--a-formats-own-stage-of-the-upstream-test-is-handed-the-settings-and-hexs-search-hint) |
 | [Q-ARCH-1498](spec/architecture.md#q-arch-1498--the-contract-carries-the-settings-a-remotes-documents-are-checked-with-and-the-removal-of-replaced-files) | The contract carries the settings a remote's documents are checked with, and the removal of replaced files | Decided by the development agent on 2026-12-21 in building package HEX-REPLACE | (a) A list in the facts, a flag on the removed documents, a removal function on the fill's event | [ADR-905](#adr-905--a-format-declares-the-settings-its-remotes-documents-are-checked-with-and-a-fill-may-remove-files-the-upstream-replaced) |
+| [Q-ARCH-1500](spec/architecture.md#q-arch-1500--a-format-declares-a-constant-answer-on-its-route) | A format declares a constant answer on its route | Decided by the development agent on 2026-12-21 in building package ANON-ROUTE | (a) A field `Constant` of the route, a content type and a body the core answers after the match, before the decision and any lookup | [ADR-550](#adr-550--the-format-contract-gains-a-route-an-anonymous-caller-may-reach-and-the-hosts-authorization-code-login), [ADR-907](#adr-907--a-format-route-may-declare-a-constant-answer-given-before-the-repository-is-looked-up) |
 
 </details>
 
@@ -20078,10 +20111,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HEX
 
-88 questions on [spec/formats/hex.md](spec/formats/hex.md).
+89 questions on [spec/formats/hex.md](spec/formats/hex.md).
 
 <details>
-<summary>Q-HEX: 88 questions</summary>
+<summary>Q-HEX: 89 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20103,7 +20136,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HEX-16](spec/formats/hex.md#q-hex-16--the-registry-rendered-from-rows-per-request-filtered-per-caller-with-an-etag) | The registry rendered from rows per request, filtered per caller, with an `ETag` | Decided by the development agent on 2026-12-20 | (a) Rendered per request from rows, `Cache-Control: private, no-cache`, a strong `ETag` and `304` | — |
 | [Q-HEX-17](spec/formats/hex.md#q-hex-17--documentation-tarballs-stored-and-served-not-rendered) | Documentation tarballs stored and served, not rendered | Decided by the development agent on 2026-12-20 | (a) Stored beside the release, served for `mix hex.docs fetch` | — |
 | [Q-HEX-18](spec/formats/hex.md#q-hex-18--revert-is-a-delete-retirement-is-the-platforms-yank-with-hexs-reason) | Revert is a delete; retirement is the platform's yank with Hex's reason | Decided by the development agent on 2026-12-20 | (a) Revert to the trash with `delete`; retire through the `Yanker` with `deploy`, the reason and message in the format's row | — |
-| [Q-HEX-19](spec/formats/hex.md#q-hex-19--installshex-1xcsv-answers-an-empty-200-to-every-caller) | `installs/hex-1.x.csv` answers an empty `200` to every caller | Decided by the development agent on 2026-12-20 | (a) An empty `200` everywhere | — |
+| [Q-HEX-19](spec/formats/hex.md#q-hex-19--installshex-1xcsv-answers-an-empty-200-to-every-caller) | `installs/hex-1.x.csv` answers an empty `200` to every caller | Decided by the development agent on 2026-12-20 | (a), for every caller of every repository name since Q-HEX-113. | — |
 | [Q-HEX-20](spec/formats/hex.md#q-hex-20--package-information-and-the-caller-answered-owners-search-keys-and-organizations-not) | Package information and the caller answered; owners, search, keys and organizations not | Decided by the development agent on 2026-12-20 | (a) `packages/<name>` and `users/me` answered | — |
 | [Q-HEX-21](spec/formats/hex.md#q-hex-21--a-remote-verifies-hexpm-with-its-root-keys-another-upstream-with-its-rsa-key) | A remote verifies hex.pm with its root keys, another upstream with its RSA key | Decided by the development agent on 2026-12-20 | (a) Root keys, key lists and freshness for hex.pm (carried by the preset); `hex.upstreamPublicKey` for another | — |
 | [Q-HEX-22](spec/formats/hex.md#q-hex-22--a-remote-keeps-its-rows-held-versions-stay-listed) | A remote keeps its rows: held versions stay listed | Decided by the development agent on 2026-12-20 | (a) Rows of the verified releases; a held release stays listed | — |
@@ -20137,7 +20170,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HEX-53](spec/formats/hex.md#q-hex-53--a-route-and-a-remote-read-hexpms-older-names) | A route and a remote read hex.pm's older names | Decided by the development agent on 2026-12-21 in building package HEX-3 | (a) A route and a remote read `[a-z][a-zA-Z0-9_]*` of 2 to 63 bytes; a publish the rule of Q-HEX-52 | — |
 | [Q-HEX-54](spec/formats/hex.md#q-hex-54--contentstargz-held-to-the-clients-extraction-checksum-of-either-case) | `contents.tar.gz` held to the client's extraction; `CHECKSUM` of either case | Decided by the development agent on 2026-12-21 in building package HEX-5 | (a) The client's path and link rules, a hard link and a device refused, 10,000 entries and 100:1 over the stream; `CHECKSUM` of either case | — |
 | [Q-HEX-55](spec/formats/hex.md#q-hex-55--the-readme-is-the-roots-readme-markdown-first-cut-at-64-kib) | The README is the root's `README`, Markdown first, cut at 64 KiB | Decided by the development agent on 2026-12-21 in building package HEX-5 | (a) A file at the root named `README`, case aside, alone or with an extension: `.md`, then `.markdown`, none, `.txt`, any other; the first of a rank; at most 64 KiB, cut on a character and marked | — |
-| [Q-HEX-56](spec/formats/hex.md#q-hex-56--the-installs-file-follows-the-repositorys-read-rule) | The installs file follows the repository's read rule | Decided by the development agent on 2026-12-21 in building package HEX-6 | (a), until (c) is worth a contract change. | — |
+| [Q-HEX-56](spec/formats/hex.md#q-hex-56--the-installs-file-follows-the-repositorys-read-rule) | The installs file follows the repository's read rule | Decided by the development agent on 2026-12-21 in building package HEX-6 | (a), until (c) is worth a contract change; Q-HEX-113 takes (c). | — |
 | [Q-HEX-57](spec/formats/hex.md#q-hex-57--a-tarballs-route-declares-no-client-digest) | A tarball's route declares no client digest | Decided by the development agent on 2026-12-21 in building package HEX-6 | (a); package HEX-13's clients can bring the evidence. | — |
 | [Q-HEX-58](spec/formats/hex.md#q-hex-58--the-apis-reads-are-volatile) | The API's reads are Volatile | Decided by the development agent on 2026-12-21 in building package HEX-6 | (a) Volatile, as R-HEX-026 says | — |
 | [Q-HEX-59](spec/formats/hex.md#q-hex-59--a-release-the-malware-gate-holds-is-one-found-infected-and-not-released) | A release the malware gate holds is one found infected and not released | Decided by the development agent on 2026-12-21 in building package HEX-6 | (a) Infected and not released | — |
@@ -20173,6 +20206,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HEX-110](spec/formats/hex.md#q-hex-110--a-change-of-the-keys-drops-what-they-checked-in-the-update-a-fill-checked-with-the-old-ones-is-refused) | A change of the keys drops what they checked, in the update; a fill checked with the old ones is refused | Decided by the owner on 2026-12-21 | (a) The platform drops every stored document of the remote and the format's rows of them, the key lists included, in the update's transaction; a fill re-reads the keys before it stores and refuses a file checked with others | [ADR-905](#adr-905--a-format-declares-the-settings-its-remotes-documents-are-checked-with-and-a-fill-may-remove-files-the-upstream-replaced) |
 | [Q-HEX-111](spec/formats/hex.md#q-hex-111--a-release-without-a-publication-time-answers-inserted_at-as-nil) | A release without a publication time answers `inserted_at` as `nil` | Decided by the development agent on 2026-12-21 in building package HEX-REPLACE | (a) `nil` | — |
 | [Q-HEX-112](spec/formats/hex.md#q-hex-112--the-replacement-has-an-event-of-its-own-proxyupstream_replaced) | The replacement has an event of its own, `proxy.upstream_replaced` | Decided by the development agent on 2026-12-21 in building package HEX-REPLACE | (a) An event of its own: path, package, version, the held and the announced SHA-256, written in the fill's transaction | — |
+| [Q-HEX-113](spec/formats/hex.md#q-hex-113--the-installs-file-is-the-routes-constant-answer) | The installs file is the route's constant answer | Decided by the development agent on 2026-12-21 in building package ANON-ROUTE | (a) The route declares a constant answer: the empty `text/csv` before the repository is looked up, no credential read | [ADR-907](#adr-907--a-format-route-may-declare-a-constant-answer-given-before-the-repository-is-looked-up) |
 
 </details>
 
@@ -21519,10 +21553,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-357 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+360 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 357 questions</summary>
+<summary>Q-REPO: 360 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21883,6 +21917,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-720](spec/repositories-and-proxy.md#q-repo-720--a-format-declares-the-settings-its-remotes-documents-are-checked-with-their-change-drops-the-documents) | A format declares the settings its remote's documents are checked with; their change drops the documents | Decided by the development agent on 2026-12-21 | (a) The format names the members of its settings in its facts; an update that changes one drops every metadata document and the format's rows of them in its transaction, beside the invalidation | [ADR-905](#adr-905--a-format-declares-the-settings-its-remotes-documents-are-checked-with-and-a-fill-may-remove-files-the-upstream-replaced) |
 | [Q-REPO-721](spec/repositories-and-proxy.md#q-repo-721--only-hex-declares-settings-its-documents-are-checked-with) | Only Hex declares settings its documents are checked with | Decided by the development agent on 2026-12-21 | (a) Hex alone | [ADR-905](#adr-905--a-format-declares-the-settings-its-remotes-documents-are-checked-with-and-a-fill-may-remove-files-the-upstream-replaced) |
 | [Q-REPO-722](spec/repositories-and-proxy.md#q-repo-722--the-fill-of-such-a-format-takes-the-repositorys-row-before-the-entry) | The fill of such a format takes the repository's row before the entry | Decided by the development agent on 2026-12-21 | (a) The fill of a format that declares `UpstreamEvidence` takes the row `FOR KEY SHARE` before it locks the entry | [ADR-905](#adr-905--a-format-declares-the-settings-its-remotes-documents-are-checked-with-and-a-fill-may-remove-files-the-upstream-replaced) |
+| [Q-REPO-723](spec/repositories-and-proxy.md#q-repo-723--a-constant-answer-reads-no-credential) | A constant answer reads no credential | Decided by the development agent on 2026-12-21 in building package ANON-ROUTE | (a) The stage reads no `Authorization`, cookie or certificate of the request, as of a status badge ([api-and-ui.md](spec/api-and-ui.md) R-API-087) | [ADR-907](#adr-907--a-format-route-may-declare-a-constant-answer-given-before-the-repository-is-looked-up) |
+| [Q-REPO-724](spec/repositories-and-proxy.md#q-repo-724--an-endpoint-that-admits-no-anonymous-request-refuses-the-constant-answer-too) | An endpoint that admits no anonymous request refuses the constant answer too | Decided by the development agent on 2026-12-21 in building package ANON-ROUTE | (a) The endpoint's switch holds: `401 credentials_required` | [ADR-907](#adr-907--a-format-route-may-declare-a-constant-answer-given-before-the-repository-is-looked-up) |
+| [Q-REPO-725](spec/repositories-and-proxy.md#q-repo-725--hex-alone-declares-a-constant-answer) | Hex alone declares a constant answer | Decided by the development agent on 2026-12-21 in building package ANON-ROUTE | (a) Hex alone | [ADR-550](#adr-550--the-format-contract-gains-a-route-an-anonymous-caller-may-reach-and-the-hosts-authorization-code-login), [ADR-907](#adr-907--a-format-route-may-declare-a-constant-answer-given-before-the-repository-is-looked-up) |
 
 </details>
 

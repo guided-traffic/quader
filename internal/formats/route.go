@@ -210,6 +210,25 @@ type Route struct {
 	// and Evidence; kit check 20 holds a declaring route to answers through Items().Serve that are the stored blob under its content
 	// address. The zero value is "does not check": the route streams.
 	ClientDigest ClientDigest
+	// Constant is the one answer the route gives every caller of every repository name (architecture.md Q-ARCH-1500, ADR-907): a
+	// fixed path a client reads without its credential while its other requests carry one (Mix's daily installs/hex-1.x.csv,
+	// formats/hex.md R-HEX-009). The dispatcher answers it after the match, before the decision and before any repository is looked
+	// up, and the authentication stage reads no credential of it; the answer is the same whether the name exists, is private, hidden or
+	// missing. The route has no Handler: the core writes the answer. Register requires a GET of the kind Computed with the action read
+	// below /api/<id>/, a literal Template that is its one example, every class, and no other declaration; archtest holds the fields to
+	// constant expressions.
+	Constant *ConstantAnswer
+}
+
+// MaxConstantBody is the largest body a [ConstantAnswer] may hold: an answer that names nothing is small.
+const MaxConstantBody = 4096
+
+// ConstantAnswer is the answer of a route that declares [Route.Constant]: 200 with the body, the content type, the strong ETag of the
+// body's SHA-256 and Cache-Control no-cache; a request whose If-None-Match names the ETag answers 304 and a HEAD the headers alone. It
+// holds nothing a request or a repository could change, and both fields are constant expressions (archtest).
+type ConstantAnswer struct {
+	ContentType string // the media type of the body, e.g. "text/csv; charset=utf-8"
+	Body        string // at most MaxConstantBody bytes; "" is an empty body
 }
 
 // ClientDigest says whether every client of the format compares the whole body of the route's answer with a

@@ -217,6 +217,32 @@ The write path of Valkey is therefore a denial-of-service boundary. Its exposure
 [H-49](../spec/architecture.md#h-49--write-access-to-valkey-denies-service). The credential side of the boundary is on
 [privilege-footprint.md](privilege-footprint.md).
 
+## The one path answered without a credential
+
+A format route may carry a constant answer ([Q-ARCH-1500](../spec/architecture.md#q-arch-1500--a-format-declares-a-constant-answer-on-its-route),
+[ADR-907](../decisions.md#adr-907--a-format-route-may-declare-a-constant-answer-given-before-the-repository-is-looked-up)). Hex alone
+declares one: `GET` and `HEAD` of `/api/hex/<repository>/installs/hex-1.x.csv`, an empty `text/csv`
+([Q-REPO-725](../spec/repositories-and-proxy.md#q-repo-725--hex-alone-declares-a-constant-answer)).
+
+```mermaid
+flowchart LR
+  C[client] --> E[endpoint: limits, access log]
+  E --> A{auth stage}
+  A -- constant route: no credential read --> D[dispatcher: match]
+  D --> K[constant answer: same bytes for every name]
+  A -- any other route --> R[decision, repository lookup, format]
+```
+
+| Property | Why it reveals nothing |
+|---|---|
+| The answer is fixed in the binary | `Register` refuses a parameter, a pattern, a class, a handler or a credential on the route; archtest `CheckConstantAnswers` refuses a field that is no constant expression |
+| Every repository name gets the same bytes | the dispatcher answers after the match, before the decision and the repository lookup: an existing private, an internal, a public, a hidden and a missing name are alike, and so is the time |
+| No credential is read | the authentication stage skips the route (`Dispatcher.ConstantRoute`, [Q-REPO-723](../spec/repositories-and-proxy.md#q-repo-723--a-constant-answer-reads-no-credential)): a wrong or revoked token gets the same `200`, no token lookup and no failed-login count |
+| The fences stay | the endpoint's rate limit applies as to every anonymous caller, keyed by the client address prefix; the access log records the request; an endpoint with `auth.anonymous: false` answers `401` ([Q-REPO-724](../spec/repositories-and-proxy.md#q-repo-724--an-endpoint-that-admits-no-anonymous-request-refuses-the-constant-answer-too)) |
+
+Tests: `TestR_ARCH_008_AConstantAnswerIsTheSameForEveryRepositoryName` and `TestR_ARCH_008_RegisterRefusesAConstantAnswerThatCouldVary`
+(`internal/api/dispatch`), `TestR_ARCH_008_AConstantAnswerIsMadeOfConstantExpressions` (`internal/archtest`).
+
 ## What this does not cover
 
 The gaps of these boundaries that the spec pages record:
@@ -225,6 +251,7 @@ The gaps of these boundaries that the spec pages record:
 - [H-517](../spec/architecture.md#h-517--the-cut-into-roles-separates-the-login-secrets-not-the-data-credentials): the cut into roles separates the login secrets, not the data credentials.
 - [H-41](../spec/operations-and-observability.md#h-41--ingress-enforcement-is-verified-on-one-cni-only): the ops listener is fenced by the ingress NetworkPolicy alone, and its enforcement is verified on one CNI.
 - [H-49](../spec/architecture.md#h-49--write-access-to-valkey-denies-service): write access to Valkey denies service.
+- [H-4673](#h-4673--behind-a-bastion-the-constant-answer-is-the-repositorys-read): behind a Bastion the constant answer is decided as a read of the repository.
 
 The gaps of the scanner's boundary are on [image-scanning.md](image-scanning.md#what-this-does-not-cover): its egress
 ([H-1036](image-scanning.md#h-1036--the-chart-restricts-no-egress-of-the-scanner)), the scanner's own pair in its pod
@@ -262,3 +289,17 @@ fills caches.
 What makes it real: an exploitable flaw in a code path of the `packages` or `files` family in a `web` or `all` process that clients
 reach. The binary logs a warning at start for either role, and the status screen lists such a replica under its role; nothing
 refuses it.
+
+### H-4673 · Behind a Bastion the constant answer is the repository's read
+
+Stage: a Bastion in front of the main installation ([bastion.md](../spec/bastion.md)); subject: Mix's daily `installs/hex-1.x.csv` check
+of a private or internal Hex repository read through it.
+
+Live wherever a Bastion serves Hex. The Bastion's interface carries no constant routes, so the Bastion decides the path as a read:
+it answers an anonymous caller `401` itself while the main installation has no public repository (`anonymousReads`,
+[R-BAS-019](../spec/bastion.md#r-bas-019--credentials-at-the-bastion)) and, once it has learned that the anonymous caller is refused,
+answers the challenge from then on ([Q-BAS-560](../spec/bastion.md#q-bas-560--the-anonymous-callers-401-is-learned-by-one-check-and-the-bastion-answers-the-challenge-from-then-on)).
+Mix then prints its warning as before. No name leaks: an existing private and a missing repository get the same `401`.
+
+What ends it: the constant routes in the format facts of the Bastion's interface, so the Bastion answers them as the main installation
+does.

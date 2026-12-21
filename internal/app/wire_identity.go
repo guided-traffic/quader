@@ -392,10 +392,16 @@ func (a *App) publicRoute(rt *endpointRuntime) func(*http.Request) bool {
 	}
 }
 
-// credentialsIgnoredRoute tells the stage which requests reach an operation that answers every caller as the anonymous one (a status
-// badge, R-API-087): the router's own match, as for the public operations.
+// credentialsIgnoredRoute tells the stage which requests reach an operation that answers every caller as the anonymous one: a status
+// badge (R-API-087), by the router's own match as for the public operations, and a format route that declares a constant answer
+// (Q-ARCH-1500, Q-REPO-723), by the dispatcher's own match as for the API-key header. A replica without the format host serves no
+// format route.
 func (a *App) credentialsIgnoredRoute(rt *endpointRuntime) func(*http.Request) bool {
+	disp := part[formatHostArea](a.parts).disp
 	return func(r *http.Request) bool {
+		if disp != nil && disp.ConstantRoute(r) {
+			return true
+		}
 		if rt.router == nil {
 			return false
 		}

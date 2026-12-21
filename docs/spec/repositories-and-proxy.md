@@ -217,6 +217,11 @@ Priority: **MVP** · Covers: REPO-006
   itself answers the discovery document) with the extra hosts `github.com` and `codeload.github.com` for role archives, `ChecksumAlwaysVerified`,
   lower-case canonical paths, `enforce` ownership and the package document `collections/<ns>/<name>/collection.json`
   ([formats/ansible.md](formats/ansible.md) R-ANS-001, R-ANS-002).
+- A format MAY declare a **constant answer** on a route (`Route.Constant`, [architecture.md](architecture.md) Q-ARCH-1500): one fixed path
+  below the repository that its client reads without a credential, answered with the same bytes for every repository name before the
+  repository is looked up, and with no credential read (Q-REPO-723) unless the endpoint admits no anonymous request (Q-REPO-724). Only an
+  answer that names nothing of a repository is declared; today Hex's `installs/hex-1.x.csv` alone (Q-REPO-725,
+  [formats/hex.md](formats/hex.md) R-HEX-009).
 - The MVP formats are `npm` and `nuget`, each with all three classes (INV-14).
 - For every package-protocol and `/files/` request the plug-in MUST produce a request descriptor:
   canonical path; request kind; normalized package name and version where the request concerns a
@@ -15044,6 +15049,69 @@ Context: the update locks the repository's row and then deletes the entries; a f
 | (c) Every fill of every format | Uniform | A statement per fill where nothing needs it |
 
 **Choice:** (a). **Applied in the spec:** R-REPO-011.
+
+### Q-REPO-723 · A constant answer reads no credential
+
+Status: **Decided by the development agent** on 2026-12-21 in building package ANON-ROUTE — selected from the options below; it stands
+until the owner objects. Built: `Dispatcher.ConstantRoute` of [dispatcher.go](../../internal/api/dispatch/dispatcher.go), handed to the
+stage's `CredentialsIgnored` in [wire_identity.go](../../internal/app/wire_identity.go)
+([ADR-907](../decisions.md#adr-907--a-format-route-may-declare-a-constant-answer-given-before-the-repository-is-looked-up)). Tests:
+integration `hexlocal` (a token that is no token gets the answer); the stage's rule `R-API-087 an operation that ignores credentials…` of
+[stage_test.go](../../internal/auth/stage_test.go).
+
+Context: a route's constant answer (R-REPO-003) is the same for every caller. Mix sends no credential with it [V-doc]; another client might.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The stage reads no `Authorization`, cookie or certificate of the request, as of a status badge ([api-and-ui.md](api-and-ui.md) R-API-087) (chosen) | A wrong, expired or revoked token gets the same bytes, without a lookup, so neither the status nor the time says anything of the token or of a repository; no failed credential is counted for a client that never needed one | The request is the anonymous subject's, also for a caller who sent a valid token |
+| (b) Check a credential that comes and answer `401` for a wrong one | The request is charged to its caller | A token lookup per check; a stale token in a client fails a path that needs none |
+
+**Choice:** (a). The request is a request of R-LIM-005, charged to the anonymous subject of the client address (R-LIM-001, R-LIM-002)
+under the rule R-LIM-013 resolves for the key the path names, as every anonymous request of that key; the endpoint's rate-limit class
+(R-EP-015) applies before it. The request log names the route (`hex.installs.get`). **Applied in the spec:** R-REPO-003.
+
+### Q-REPO-724 · An endpoint that admits no anonymous request refuses the constant answer too
+
+Status: **Decided by the development agent** on 2026-12-21 in building package ANON-ROUTE — selected from the options below; it stands
+until the owner objects. Built: the stage's `noCredential` of [stage.go](../../internal/auth/stage.go), reached through
+`CredentialsIgnored` as for a status badge.
+
+Context: on an endpoint whose `auth.anonymous` is `false` (the default of a further endpoint, [endpoints.md](endpoints.md) R-EP-010) no
+request becomes anonymous.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The endpoint's switch holds: `401 credentials_required` (chosen) | An operator's "nothing here answers without a credential" stays whole; a scanner learns nothing of the formats served there | Mix on such an endpoint keeps its daily failure line |
+| (b) Answered whatever the switch | Mix never fails | A closed endpoint answers one path, and so says it serves Hex |
+
+**Choice:** (a). **Applied in the spec:** R-REPO-003; [formats/hex.md](formats/hex.md) R-HEX-009.
+
+### Q-REPO-725 · Hex alone declares a constant answer
+
+Status: **Decided by the development agent** on 2026-12-21 in building package ANON-ROUTE — selected from the options below; it stands
+until the owner objects. Built: `hex.installs.get` in [routes.go](../../internal/formats/hex/routes.go); no other format's route declares
+`Constant`.
+
+Context: every format's client was surveyed for a fixed path it reads without a credential while its other requests carry one. The
+evidence is the client's source as the format's page records it.
+
+| Client and path | Evidence | Declared? |
+|---|---|---|
+| Mix, `installs/hex-1.x.csv`, daily | `update_checker.ex` ([formats/hex.md](formats/hex.md) R-HEX-009) | yes: empty for every repository |
+| code-server, the control manifest `vscode/control` | [V-run] ([formats/vsx.md](formats/vsx.md) R-VSX-023, H-4626) | no: it lists the repository's blocked extensions |
+| Cargo, `config.json` first without the token | `http_remote.rs` ([formats/cargo.md](formats/cargo.md) R-CARGO-009) | no: Cargo sends its token after the `401`; the file names the repository's URLs |
+| Conan, `v1/ping` first | `rest_client.py` ([formats/conan.md](formats/conan.md) R-CONAN-007) | no: its `401` starts Conan's login; the capabilities are a header |
+| apk, every first request | libfetch ([formats/alpine.md](formats/alpine.md)) | no: apk retries with its credential after the `401` |
+| Terraform and OpenTofu, the service discovery | ([formats/terraform.md](formats/terraform.md) R-TF-002) | no: `AnswersAnonymous` (ADR-550) gives `login.v1` alone |
+| docker, podman, ollama, `/v2/` | ([formats/oci.md](formats/oci.md)) | no: the registry root's challenge leads to the token service; no repository in the path |
+
+| Option | For | Against |
+|---|---|---|
+| (a) Hex alone (chosen) | Each other case either needs its `401` or names the repository | — |
+| (b) Conan's ping as well | A ping without a login answers | The login flow begins at that `401`; the declaration carries no header |
+| (c) An empty control manifest for anonymous callers | code-server reads one | It would hide what the repository blocks from the editor that should remove it (H-4626 stays) |
+
+**Choice:** (a). **Applied in the spec:** R-REPO-003.
 
 ## What this does not cover
 

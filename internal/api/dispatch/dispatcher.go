@@ -95,6 +95,8 @@ type Dispatcher struct {
 	xetted map[string]bool
 	// uploadGranted holds the IDs of the formats with a route that declares the upload grant ([Dispatcher.UploadGrantRoute]).
 	uploadGranted map[string]bool
+	// constant holds the IDs of the formats with a route that declares a constant answer ([Dispatcher.ConstantRoute]).
+	constant map[string]bool
 	// grantedBelowV2 says that a format that declares BoundRegistry has a route below v2/ that declares the download grant
 	// (R-EP-023): only then does [Dispatcher.DownloadGrantRoute] read the match below /v2/.
 	grantedBelowV2 bool
@@ -128,7 +130,7 @@ func New(o Options) (*Dispatcher, error) {
 	d := &Dispatcher{
 		o: o, formats: map[string]formats.Format{}, keyed: map[string]bool{}, schemed: map[string]bool{}, hubbed: map[string]bool{},
 		bound: map[string]formats.Format{}, granted: map[string]bool{}, xetted: map[string]bool{}, uploadGranted: map[string]bool{},
-		registries: map[string]formats.Format{}, files: map[string]formats.Format{}, matrixed: map[string]bool{},
+		registries: map[string]formats.Format{}, files: map[string]formats.Format{}, matrixed: map[string]bool{}, constant: map[string]bool{},
 	}
 	for _, f := range o.Formats() {
 		for _, p := range f.Descriptor().BoundPaths {
@@ -158,6 +160,7 @@ func New(o Options) (*Dispatcher, error) {
 		d.granted[id] = slices.ContainsFunc(routes, func(r formats.Route) bool { return r.DownloadGrant })
 		d.xetted[id] = slices.ContainsFunc(routes, func(r formats.Route) bool { return r.XetToken })
 		d.uploadGranted[id] = slices.ContainsFunc(routes, func(r formats.Route) bool { return r.UploadGrant })
+		d.constant[id] = slices.ContainsFunc(routes, func(r formats.Route) bool { return r.Constant != nil })
 		d.matrixed[id] = f.Descriptor().MatrixParameters
 	}
 	return d, nil
@@ -260,6 +263,15 @@ func (d *Dispatcher) UploadGrantRoute(r *http.Request) bool {
 	}
 	route := d.matchedRoute(r, d.uploadGranted)
 	return route != nil && route.UploadGrant
+}
+
+// ConstantRoute reports whether the request reaches a route that declares a constant answer ([formats.Route.Constant], Q-ARCH-1500,
+// ADR-907): the one answer of a fixed path that the dispatcher gives every caller of every repository name. The authentication stage
+// asks it to read no credential of such a request (R-AUTH-001, Q-REPO-723), with the same match as [Dispatcher.APIKeyRoute], so the
+// stage and the dispatcher agree on the route. A format without such a route costs a map lookup.
+func (d *Dispatcher) ConstantRoute(r *http.Request) bool {
+	route := d.matchedRoute(r, d.constant)
+	return route != nil && route.Constant != nil
 }
 
 // servedHere reports whether the request's endpoint serves packages and the route family of its path (R-EP-005); without an endpoint
@@ -376,7 +388,34 @@ func (d *Dispatcher) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fail(err)
 		return
 	}
+	if route.Constant != nil {
+		d.serveConstant(w, r, f, key, route)
+		return
+	}
 	d.serveRoute(w, r, f, key, cacheView, routed{route: route, params: params, escaped: rest, cleaned: cleaned, matrix: matrix})
+}
+
+// serveConstant answers a route that declares a constant answer (Q-ARCH-1500, ADR-907): after the match and before the decision, the
+// repository lookup and the class, so the answer is the same for every repository name whether it exists, is private, hidden or
+// missing, and no step whose time depends on the repository runs. The route is labelled for the request log and told to a Bastion's
+// marking like every other (R-BAS-013), which marks it pass, since no decision computed a shape.
+func (d *Dispatcher) serveConstant(w http.ResponseWriter, r *http.Request, f formats.Format, key qname.Repo, route *formats.Route) {
+	ctx := r.Context()
+	if d.o.Label != nil {
+		d.o.Label(ctx, route.Name)
+	}
+	if obs := bastionmain.ObserverFrom(ctx); obs != nil {
+		match := bastionmain.RouteMatch{
+			Format: string(f.Descriptor().ID), Repo: key, Name: route.Name, Method: r.Method, Kind: route.Kind.String(), Action: route.Action,
+		}
+		if handled, err := obs.Matched(w, r, match); err != nil || handled {
+			if err != nil {
+				f.WriteError(w, r, err)
+			}
+			return
+		}
+	}
+	formats.ServeConstant(w, r, route)
 }
 
 // cleanable is the path CleanPath reads: the path as received, except that a first segment "." is dropped. An APT client reads the source

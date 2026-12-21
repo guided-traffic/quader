@@ -2,12 +2,17 @@ package formats
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"path"
 	"runtime/debug"
+	"strconv"
+	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver/content"
@@ -85,6 +90,12 @@ func ServeRoute(f Format, w http.ResponseWriter, rq *Request, sameOrigin bool) {
 		}
 		renderError(f, tw, rq, errs.E(errs.Internal, errs.CodeInternal, ""))
 	}()
+	if c := rq.Route.Constant; c != nil {
+		// The dispatcher answers a constant route before the decision (ServeConstant); every other path to it (the kit) gets the same
+		// bytes here.
+		writeConstant(out, rq.Request, c)
+		return
+	}
 	err := rq.Route.Handler(withRepositories(rq.Context(), rq), rq, out)
 	if err == nil {
 		return
@@ -105,6 +116,44 @@ func ServeRoute(f Format, w http.ResponseWriter, rq *Request, sameOrigin bool) {
 		rq.Host.RecordRefusal(rq.Context(), rq, rf)
 	}
 	renderError(f, tw, rq, err)
+}
+
+// ServeConstant writes the answer of a route that declares [Route.Constant] (Q-ARCH-1500, ADR-907) through the content wrapper of
+// R-ARCH-007. The dispatcher calls it after the match and before the decision: nothing it writes depends on the caller, the repository
+// or anything but the request's method and If-None-Match.
+func ServeConstant(w http.ResponseWriter, r *http.Request, route *Route) {
+	writeConstant(content.Wrap(w, content.Document, path.Base(route.Template), false), r, route.Constant)
+}
+
+// writeConstant is the answer of a constant: 200 with the body, its content type and the strong ETag of its SHA-256, revalidated by
+// If-None-Match with 304; a HEAD gets the headers alone.
+func writeConstant(w http.ResponseWriter, r *http.Request, c *ConstantAnswer) {
+	sum := sha256.Sum256([]byte(c.Body))
+	etag := `"` + hex.EncodeToString(sum[:]) + `"`
+	h := w.Header()
+	h.Set("ETag", etag)
+	h.Set("Cache-Control", "no-cache")
+	if namesETag(r.Header.Get("If-None-Match"), etag) {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	h.Set("Content-Type", c.ContentType)
+	h.Set("Content-Length", strconv.Itoa(len(c.Body)))
+	w.WriteHeader(http.StatusOK)
+	if r.Method != http.MethodHead {
+		_, _ = io.WriteString(w, c.Body)
+	}
+}
+
+// namesETag reports whether an If-None-Match header names the ETag, by the weak comparison of RFC 9110 section 13.1.2, or is "*".
+func namesETag(header, etag string) bool {
+	for _, c := range strings.Split(header, ",") {
+		c = strings.TrimSpace(c)
+		if c == "*" || strings.TrimPrefix(c, "W/") == etag {
+			return true
+		}
+	}
+	return false
 }
 
 // WrapsContent reports whether the core wraps the response of a route of this kind

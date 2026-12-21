@@ -143,7 +143,7 @@ flowchart LR
 | [hooks.go](../../internal/formats/hex/hooks.go) | `OnCommit` writes the version and the release row, or joins a documentation to its release, under the package's lock; a removal drops the row only when it is for good, a trash keeps it (Q-HEX-12), and takes the documentation along (`Cascade`); a restore joins it again (Q-HEX-67) |
 | [render.go](../../internal/formats/hex/render.go), [auth.go](../../internal/formats/hex/auth.go) | `names`, `versions`, `packages/<name>` from the rows the caller may read, signed per request; `public_key` |
 | [errors.go](../../internal/formats/hex/errors.go) | The term body below `api/`, one line of text elsewhere, the challenge (R-HEX-008) |
-| [installs.go](../../internal/formats/hex/installs.go) | The empty installs file under the read rule (Q-HEX-56) |
+| [routes.go](../../internal/formats/hex/routes.go), `hex.installs.get` | The empty installs file as the route's constant answer: no handler, no lookup, no credential read, the same bytes for every name (Q-HEX-113, [A path answered without a credential](formats.md#a-path-answered-without-a-credential)) |
 | [docs.go](../../internal/formats/hex/docs.go) | A release's documentation: publish over the one found (`MayReplace`, Q-HEX-61), serve, delete (R-HEX-013) |
 | [retire.go](../../internal/formats/hex/retire.go) | `mix hex.retire` and the platform's yank in one function; `yankText` and `retirementOf` turn the one into the other (Q-HEX-62) |
 | [revert.go](../../internal/formats/hex/revert.go) | `mix hex.publish --revert`: the tarball to the trash, the documentation after it (Q-HEX-18) |
