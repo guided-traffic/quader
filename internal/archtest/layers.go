@@ -348,10 +348,10 @@ func layerTable() []layerRule {
 		// The values that cross the Conan data port; the format (edge) and internal/formatdata/conan (domain) import it and neither
 		// imports the other.
 		{"internal/formats/conan/rows", layerLeaf},
-		// The CRAN rule libraries import only errs, internal/formats/versionkey (version, for the sort key),
-		// internal/formats/untrusted (the bounded xz reader), the standard library and each other: R's DCF, the reader of a DESCRIPTION and an index and the renderer that writes only what it reads back (dcf), names,
-		// versions and dependencies after R 4.6.2's package_version (version), and R's serialization of PACKAGES.rds and archive.rds
-		// (rds). Leaves so that the format (edge), its data port and its exposure read a DESCRIPTION, a version and an RDS stream one way
+		// The CRAN rule libraries import only errs, internal/formats/versionkey (version, for the sort key), internal/formats/untrusted
+		// (the bounded xz reader), the standard library and each other: R's DCF, the reader of a DESCRIPTION and an index and the
+		// renderer that writes only what it reads back (dcf), names, versions and dependencies after R 4.6.2's package_version
+		// (version), and R's serialization of PACKAGES.rds and archive.rds (rds). Leaves so that the format (edge), its data port and its exposure read a DESCRIPTION, a version and an RDS stream one way
 		// (formats/cran.md R-CRAN-003, R-CRAN-004, R-CRAN-005, R-CRAN-018).
 		{"internal/formats/cran/dcf", layerLeaf},
 		{"internal/formats/cran/version", layerLeaf},
@@ -361,6 +361,12 @@ func layerTable() []layerRule {
 		// directory, the DESCRIPTION, Built and the sums files held to the members. A leaf so that the upload, the remote's stored file and
 		// the screens read a package file one way (formats/cran.md R-CRAN-004).
 		{"internal/formats/cran/pkgfile", layerLeaf},
+		// The Hex term formats import only the standard library and each other: the external term format of the API's bodies
+		// (etf) and metadata.config's terms as hex_core reads them, never evaluated (erlterm, which returns etf's terms). Leaves so
+		// that the format (edge), the tarball's reader and the remote read a client's term one way, within bounds and creating
+		// nothing (formats/hex.md R-HEX-005, R-HEX-008).
+		{"internal/formats/hex/etf", layerLeaf},
+		{"internal/formats/hex/erlterm", layerLeaf},
 		{"internal/auth/scope", layerLeaf},
 		// The CI federation's pure parts (R-CI-004, R-CI-010 to R-CI-014): reason names, the claim engine
 		// and the subject-token validation import only the standard library and each other, so that the

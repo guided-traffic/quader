@@ -3458,3 +3458,16 @@ No render and no web unit is added: the screens' format list (`FORMATS` of `web/
 formats the cost stays a constant of the format's own: one leg started by its own files and its pins alone, one image that no other leg
 loads, and one job in the nightly's lane that ended first. Every case runs in a `CONAN_HOME` of its own, so no case reads another's cache.
 Not measured: the leg on an amd64 runner and its minutes in CI; they come with its first runs.
+
+## 96. What the leaves of Hex's term formats add (HEX-2, 2026-12-21)
+
+The external term format of the API's bodies and `metadata.config` read as hex_core reads it (formats/hex.md R-HEX-005, R-HEX-008).
+Measured on the development machine (`darwin/arm64`, at a load average of about 24 from other sessions) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/hex/etf` | `TestR_HEX_008_*` (six), the seeds of `FuzzR_HEX_008_Decode` | each under 0.01 s; the package with race and coverage 1.2 s [V] | `term_to_binary/1` of 25 terms written by OTP 29.2, 2.7 KB; the bounds by declared lengths, a 64 KiB body built in the test | the job `unit tests`: about 1 s [I] |
+| Unit, `internal/formats/hex/erlterm` | `TestR_HEX_005_*` (five), the seeds of `FuzzR_HEX_005_Parse` | each under 0.01 s; the package with race and coverage 1.3 s [V] | 37 case files under 2 KB each with hex_core 0.22.0's verdicts and terms, 7 KB; a 128 KiB file built in the test | the job `unit tests`: about 1 s [I] |
+
+No Erlang runs in a test: the escripts in each `testdata` wrote the answers once in the pinned image. No integration case, no e2e leg and
+no render. With 25 formats the cost stays Hex's own.

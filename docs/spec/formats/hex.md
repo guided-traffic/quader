@@ -1,7 +1,8 @@
 # Hex repositories
 
 Status: specified on 2026-12-20, the owner's order of that day ("CRAN, Editor-Erweiterungen und Hex so einplanen"; Hex built after
-Conan, after the open security gaps of the following week, after CRAN and the editor extensions); nothing of it is built. Every
+Conan, after the open security gaps of the following week, after CRAN and the editor extensions). Built: the leaves of the term formats
+(HEX-2, 2026-12-21: R-HEX-005's term reader, R-HEX-008's encoder and decoder); the rest is not built. Every
 requirement names the package of [hex-plan.md](../../projektplan/plans/hex-plan.md) that builds it (`HEX-<n>`); one package changes the
 platform (HEX-1: a remote repository of a format that declares it gets a signing key, R-HEX-006), and the plan's table says why. Facts
 marked [V] were read in the code at `d489f5349` (2026-12-20).
@@ -208,7 +209,8 @@ Acceptance criteria:
 ### R-HEX-005 · The package tarball
 Priority: **P2** · Covers: PKG-HEX-004
 
-Status: **Not built** (package HEX-5; HEX-2 the term reader).
+Status: **Partly built** (HEX-2: the term reader, [erlterm](../../../internal/formats/hex/erlterm/erlterm.go), unit
+`TestR_HEX_005_*`; the tarball, its checksums and the fields read from `metadata.config` are package HEX-5's).
 
 - **The tarball** (the specifications' `package_tarball.md`) is an uncompressed tar of `VERSION` (`3`), `CHECKSUM`, `metadata.config`
   and `contents.tar.gz`. Quader reads it as untrusted input in a stream (R-ARCH-028): at most 16 MiB, `contents.tar.gz` at most 128 MiB
@@ -217,7 +219,9 @@ Status: **Not built** (package HEX-5; HEX-2 the term reader).
   upper-case hexadecimal. **The outer checksum** is the SHA-256 of the whole tarball. Both are stored with the release and written into
   `Package` (R-HEX-004); a tarball is stored as it came and never rebuilt.
 - **`metadata.config`** is a file of Erlang terms read by the bounded reader of the leaf `internal/formats/hex/erlterm` (Q-HEX-14): at
-  most 128 KiB, `{Key, Value}.` terms of binaries, strings, atoms, integers, lists and tuples, at most 32 levels deep. Read: `name`,
+  most 128 KiB, at most 32 levels deep, `{<<"key">>, Value}.` forms of binaries (`/utf8` segments too), strings, atoms, integers,
+  lists, tuples and maps, read as hex_core's lexer and `erl_parse` read them (Q-HEX-40); a key twice, an integer outside int64 and a
+  segment type other than `utf8` are refused, an atom is read as its text (Q-HEX-41, H-4522). Read: `name`,
   `version`, `app`, `description`, `licenses`, `links`, `build_tools`, `elixir`, `files`, `requirements` (both forms Hex has written: a
   list of property lists with `name`, and `{Name, PropertyList}` pairs), `extra`. The name and version must be those of the tarball's path
   and of R-HEX-003; every requirement names a valid name and a requirement of R-HEX-003.
@@ -282,15 +286,17 @@ Acceptance criteria:
 ### R-HEX-008 · Errors and the API's term format
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package HEX-2 the encoder and decoder, HEX-6 the answers).
+Status: **Partly built** (HEX-2: the encoder and decoder, [etf](../../../internal/formats/hex/etf/etf.go), unit `TestR_HEX_008_*`; the
+answers, the sentences and the integration case are package HEX-6's).
 
 - **Below `<repo>/api/`** every answer, error or not, is `Content-Type: application/vnd.hex+erlang`: an Erlang external term (version
   131) of a map with binary keys, encoded by the leaf `internal/formats/hex/etf` (Q-HEX-13). An error is `{"status": <code>, "message":
   "<sentence>"}`, a refused publish `422` with `"errors": {"<field>": "<sentence>"}`, which Mix prints under "Validation error(s)"
   [V-run].
-- **A request's term body** (the retire's reason and message) is decoded by the same leaf within bounds: at most 64 KiB, maps, lists,
-  binaries, small integers, booleans and atoms of at most 255 bytes, never an atom created or a fun or a reference read; anything else is
-  `400`.
+- **A request's term body** (the retire's reason and message) is decoded by the same leaf within bounds: at most 64 KiB and 32 levels;
+  maps, lists (charlists too), tuples, binaries, integers within int64, and atoms of at most 255 characters read as text, Latin-1 ones of
+  releases before OTP 26 too (Q-HEX-42); never an atom created, a fun, a reference, a pid, a port, a float, a bitstring or a compressed
+  term read, nor an improper list or a map with a key twice; anything else is `400`.
 - **Below `<repo>/` but `api/`** an error is `text/plain` with the sentence; the client shows a registry failure by its status [V-doc].
 - The sentences name the cause in Quader's words: the publish's refusals (R-HEX-010), `403` with the action the caller lacks, `401`, the
   quota and the malware gate (R-MAL-016's row).
@@ -298,8 +304,8 @@ Status: **Not built** (package HEX-2 the encoder and decoder, HEX-6 the answers)
 Acceptance criteria:
 
 - Unit (`hex/etf`): the encoder's bytes for a map of binaries, integers, lists and nested maps equal Erlang's `term_to_binary` (golden
-  bytes written down from OTP 29.2); the decoder reads hex_core 0.22.0's retire body (53 bytes, logged 2026-12-20) and refuses a fun, a
-  reference, a term past its bound, an atom past 255 bytes.
+  bytes written down from OTP 29.2); the decoder reads hex_core 0.22.0's retire body (53 bytes, written by OTP 29.2's `term_to_binary/1`
+  of the map Hex 2.8.0 builds) and refuses a fun, a reference, a term past its bound, an atom past 255 characters.
 - Integration (`hexlocal`): a refused publish's body decodes to `errors`.
 
 ### R-HEX-009 · The installs file
@@ -1255,6 +1261,55 @@ Status: **Decided by the development agent** on 2026-12-20 — selected from the
 
 **Choice:** (a). **Applied in the spec:** R-HEX-027.
 
+### Q-HEX-40 · `metadata.config` is read as hex_core's lexer reads it, not as Erlang's
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-2 — selected from the options below; it stands until
+the owner objects. Built: [lex.go](../../../internal/formats/hex/erlterm/lex.go), [parse.go](../../../internal/formats/hex/erlterm/parse.go).
+
+Context: Mix's Hex and rebar3 read `metadata.config` with hex_core's lexer `safe_erl_term` and `erl_parse:parse_term/1`, after decoding
+the file as UTF-8 or else as Latin-1 [V-doc `hex_tarball.erl`, `safe_erl_term.xrl`]. That lexer knows no float, variable, comment or
+character literal, reads `\x41` as `x41` and `\12` as `12`, and drops a backslash together with a space or control character after
+it; Erlang's own `erl_scan` reads all of them otherwise.
+
+| Option | For | Against |
+|---|---|---|
+| (a) hex_core's lexer and parser, held to hex_core 0.22.0's verdicts on every case (chosen) | Quader reads a file as every client reads it; a file Quader takes, a client takes, but for H-4522 | Its quirks are kept |
+| (b) Erlang's `erl_scan` | The language's own rules | Takes files no client unpacks, and reads some escapes otherwise than the client |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-005.
+
+### Q-HEX-41 · The term reader refuses a key twice, an integer outside int64 and a segment type other than `utf8`; atoms are text
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-2 — selected from the options below; it stands until
+the owner objects. Built: [erlterm.go](../../../internal/formats/hex/erlterm/erlterm.go), [parse.go](../../../internal/formats/hex/erlterm/parse.go).
+
+Context: hex_core takes the last value of a key written twice, in the file and in a map, reads integers of any size and every segment
+type `erl_parse` knows, and takes only atoms its runtime already has [V-run 2026-12-21, `testdata/hex_core.txt`]. Hex's writer writes
+binary keys once each, small integers, `/utf8` alone, and no atom but `true`, `false` and `undefined` [V-doc `hex_tarball.erl`].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Refuse a key twice, a key that is no binary, an integer outside int64 and a type other than `utf8`; read an atom as its text (chosen) | No two readings of one file between Quader and a client; no number without bound; what Quader cannot know, the client's atom table, does not decide | A file with an atom the client lacks is taken and fails at the client (H-4522) |
+| (b) hex_core's readings | Exactly the client's verdict | The last of two keys decides what Quader shows and checks; integers without bound |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-005.
+
+### Q-HEX-42 · The term decoder reads what Hex's clients write: tuples, charlists, Latin-1 atoms, atoms of 255 characters
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-2 — selected from the options below; it stands until
+the owner objects. Built: [decode.go](../../../internal/formats/hex/etf/decode.go).
+
+Context: R-HEX-008 named maps, lists, binaries, small integers, booleans and atoms of at most 255 bytes. `term_to_binary/1` writes a list
+of bytes as a charlist (`STRING_EXT`), integers past 2^31 as big integers, an atom of 255 characters in up to 1,020 bytes, and before
+OTP 26 every Latin-1 atom as `ATOM_EXT` [V-run, `etf/testdata/accepted.txt`].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Erlang's forms of the same terms: tuples, charlists, integers within int64, Latin-1 atoms, the atom bound in characters (chosen) | A body a client of an older OTP writes is read; one rule with Erlang's | A few more tags to read |
+| (b) The named subset only | Smaller | A client's body refused for the form, not the term |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-008.
+
 ## What this does not cover
 
 ### H-4450 · A Mix setup without `--no-oauth-exchange` sends the token to hex.pm
@@ -1332,3 +1387,8 @@ advisory, although hex.pm publishes them.
 ### H-4465 · No hint of a new Hex client
 
 Component: R-HEX-009. Subject: Mix users. **Live**: the empty `installs/hex-1.x.csv` never says that a newer Hex exists.
+
+### H-4522 · A `metadata.config` with an atom the client does not know is taken
+
+Component: R-HEX-005 (Q-HEX-41). Subject: a tarball made by hand. **Dormant**: Hex's writer writes no atom but `true`, `false` and
+`undefined`; a file with another atom that the client's runtime lacks is taken by Quader, and the client fails to unpack it.

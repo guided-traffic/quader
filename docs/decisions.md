@@ -19498,10 +19498,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HEX
 
-39 questions on [spec/formats/hex.md](spec/formats/hex.md).
+42 questions on [spec/formats/hex.md](spec/formats/hex.md).
 
 <details>
-<summary>Q-HEX: 39 questions</summary>
+<summary>Q-HEX: 42 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19544,6 +19544,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HEX-37](spec/formats/hex.md#q-hex-37--exposure-by-name-version-and-requirement) | Exposure by name, version and requirement | Decided by the development agent on 2026-12-20 | (a) `packages`, `versions` with `range` as an Elixir requirement, `prereleases` | — |
 | [Q-HEX-38](spec/formats/hex.md#q-hex-38--the-e2e-set-one-image-with-mix-and-rebar3-two-cases) | The e2e set: one image with Mix and rebar3, two cases | Decided by the development agent on 2026-12-20 | (a) The Elixir image with the Hex archive and the rebar3 escript, one case per client | — |
 | [Q-HEX-39](spec/formats/hex.md#q-hex-39--the-integration-tiers-use-a-stub-of-a-hex-repository-with-test-root-keys) | The integration tiers use a stub of a Hex repository with test root keys | Decided by the development agent on 2026-12-20 | (a) `test/hexstub`: three packages, test root keys, key lists, freshness header, an RSA key, a switch that drops a release and one that changes a tarball | — |
+| [Q-HEX-40](spec/formats/hex.md#q-hex-40--metadataconfig-is-read-as-hex_cores-lexer-reads-it-not-as-erlangs) | `metadata.config` is read as hex_core's lexer reads it, not as Erlang's | Decided by the development agent on 2026-12-21 in building package HEX-2 | (a) hex_core's lexer and parser, held to hex_core 0.22.0's verdicts on every case | — |
+| [Q-HEX-41](spec/formats/hex.md#q-hex-41--the-term-reader-refuses-a-key-twice-an-integer-outside-int64-and-a-segment-type-other-than-utf8-atoms-are-text) | The term reader refuses a key twice, an integer outside int64 and a segment type other than `utf8`; atoms are text | Decided by the development agent on 2026-12-21 in building package HEX-2 | (a) Refuse a key twice, a key that is no binary, an integer outside int64 and a type other than `utf8`; read an atom as its text | — |
+| [Q-HEX-42](spec/formats/hex.md#q-hex-42--the-term-decoder-reads-what-hexs-clients-write-tuples-charlists-latin-1-atoms-atoms-of-255-characters) | The term decoder reads what Hex's clients write: tuples, charlists, Latin-1 atoms, atoms of 255 characters | Decided by the development agent on 2026-12-21 in building package HEX-2 | (a) Erlang's forms of the same terms: tuples, charlists, integers within int64, Latin-1 atoms, the atom bound in characters | — |
 
 </details>
 
