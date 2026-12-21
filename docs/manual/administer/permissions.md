@@ -7,10 +7,10 @@ Decide who reads, publishes and administers: project roles and permission polici
 ## The model
 
 - **Deny by default.** A fresh installation has no project or policy; everything is **Private**, read only by an administrator.
-- **Allow only.** Roles, policies and visibility levels only add rights. Only an exclude pattern of the same policy, a token's scope
-  and an endpoint's exposure rules narrow them.
+- **Allow only.** Roles, policies and visibility levels only add rights. Only a policy's own exclude pattern, a token's scope and an
+  endpoint's exposure rules narrow them.
 - **No action implies another.** `deploy` does not include `read`.
-- **Content and administration are apart.** Roles and policies decide repository actions; system roles and a project's Owner decide
+- **Content and administration are apart.** Roles and policies decide repository actions; system roles and a project's Owner,
   administration.
 
 ## How a request is decided
@@ -106,12 +106,12 @@ A project has one level; a repository one for its **artifacts** and one for its 
 | **Internal** | Every signed-in person and every token, but external users and the jobs of a public CI |
 | **Public** | Every request, also without a credential, where the endpoint admits that |
 
-- Never more open than the container: artifacts at most as open as the project, the wiki at most as the artifacts.
+- Never more open than the container: artifacts than the project, the wiki than the artifacts.
 - An administrator sets a project's level; its Owner or a holder of `repositories:write-config` a repository's. A level never
   allows a write.
-- A project's level shows as an icon in the project list, and in the project's **Settings**. The project switcher shows none.
+- The project list and a project's **Settings** show its level as an icon; the switcher does not.
 - **Public** needs `auth.anonymous: true` on the default endpoint (`409 public_not_allowed` otherwise).
-- A public remote repository lets anyone fill its cache from the upstream; `cacheFillAction: deploy` closes that.
+- Anyone may fill a public remote's cache; `cacheFillAction: deploy` closes that.
 - External users: [Sign-in and identities](sign-in-and-identity.md#internal-and-external-users).
 
 ### Restrict who opens content
@@ -122,7 +122,7 @@ A project has one level; a repository one for its **artifacts** and one for its 
 2. Under **Restricted visibility levels**, tick **Public**: only administrators can then choose it.
 3. **Save changes**. **Public now** lists what stays public until you lower it.
 
-**Default project visibility** sits in the same section; it cannot be a restricted level.
+**Default project visibility**, in the same section, cannot be a restricted level.
 
 ## System roles
 
@@ -137,7 +137,7 @@ Fixed roles, bound to users, groups and service accounts of no project on **Admi
 | `repository-admin` | Every repository's configuration of every project, also move; projects and endpoints: read |
 | `webhook-admin` | Reserved |
 
-`vulnerabilities:triage` sets or lifts download blocks. Quader may run without an administrator;
+`vulnerabilities:triage` sets or lifts download blocks. Without an administrator,
 [the local administrator](sign-in-and-identity.md#the-local-administrator) is the way back. A binding from the Helm values shows **Helm configuration** and no **Unbind**
 ([Administrators from the Helm values](sign-in-and-identity.md#administrators-from-the-helm-values)).
 
@@ -152,7 +152,7 @@ Fixed roles, bound to users, groups and service accounts of no project on **Admi
 4. **Repositories and patterns**: the **Repository selectors**; **Limit to package names or paths** with its **Pattern tester**.
 5. Check the **Preview**, then **Create policy**; a change ends with **Review and save**.
 
-**Try it** in the preview explains a question under this draft.
+The preview's **Try it** explains a question under this draft.
 
 ## Explain access
 
@@ -172,11 +172,11 @@ A file's **Details** show its **Effective permissions** to holders of `policies:
 
 ### A team works in its project
 
-An administrator creates project `web` with **First Owners**; an Owner adds group `team-web` as **Developer**: its members read and
-publish in all of `web` without a policy.
+An administrator creates project `web` with **First Owners**; an Owner adds group `team-web` as **Developer**, whose members then read
+and publish in `web` without a policy.
 
 ### A CI service account of a project
 
-For CI jobs, prefer [CI pipelines](../use/ci-pipelines.md). Otherwise an Owner of `web` creates `sa:web/ci` and a project policy
-giving it `read` and `deploy` on `npm-internal`, package include `@web/*`; a leaked token scoped the same reads no **Internal**
+For CI jobs, prefer [CI pipelines](../use/ci-pipelines.md). Otherwise an Owner of `web` creates `sa:web/ci` with a project policy
+of `read` and `deploy` on `npm-internal`, package include `@web/*`; a leaked token scoped the same reads no **Internal**
 repository elsewhere.
