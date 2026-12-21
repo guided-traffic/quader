@@ -179,11 +179,7 @@ All start after chain 59 lands. Each package updates the spec's "Built" lines, `
 
 Every package of the table is built and landed.
 
-**Open: DL-WHY-9**, the follow-ups of the packages built: (a) the version row's and the downloads panel's answers gain the status, the
-host and the bound, so their sentence matches the tab **Downloads**; (b) a bulk's failure line draws its stages with `requestStageRows`;
-(c) a closed key per bound sent by the server and worded per language by the screen, where a German sentence carries the bound's
-English name today (it touches the `errs.WithBound` sites); (d) the tab **Upstream** names the host of an upstream that is no preset to
-every reader (H-4583): withheld by the rule of Q-CUR-325.
+BLOB-WHY (the owner's "Option A" of 2026-12-21) is built as a package of its own beside this plan.
 
 DL-WHY: 16.5 builder-days [I]. At most two builders, and no two at once in the same file:
 

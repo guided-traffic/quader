@@ -3768,7 +3768,7 @@ development machine (`darwin/arm64`, beside other sessions' runs) [V] unless mar
 No integration case and no render is added: no format declares `Remotes` before Hex, and the area `repokeys` holds unchanged that a
 Debian remote answers `not_applicable` (18.8 s, as before [V]). No e2e leg. With 25 formats the cost stays constant.
 
-## 112. What an offline CRAN remote beside an upload and the remote's version in the renders add (CRAN-FIX, 2026-12-21)
+## 117. What an offline CRAN remote beside an upload and the remote's version in the renders add (CRAN-FIX, 2026-12-21)
 
 The shadowing check of an offline remote (`NameQuery.Offline`, architecture.md Q-ARCH-1470; formats/cran.md Q-CRAN-77, H-4591) and a
 version the remote of CRAN's cloud mirror holds on the package page (H-4590). Measured on the development machine (`darwin/arm64`,
@@ -3783,7 +3783,7 @@ beside other sessions' runs) [V] unless marked [I].
 
 No e2e leg is added. With 25 formats the cost stays CRAN's own: the platform's part is one field of the question, tested once.
 
-## 111. What one sentence for a failed download in every place adds (DL-WHY-9, 2026-12-21)
+## 118. What one sentence for a failed download in every place adds (DL-WHY-9, 2026-12-21)
 
 The bound's closed key, the failure the version's row and the panel answer, the bulk's stages, the host the tab **Upstream** withholds,
 the preview's declared 504 and the German list's room ([remote-curation.md](../spec/remote-curation.md) Q-CUR-330 to Q-CUR-334,
