@@ -2351,6 +2351,8 @@ const (
 	CopyCodeConanRecipeMissing        CopyCode = "conan_recipe_missing"
 	CopyCodeConflict                  CopyCode = "conflict"
 	CopyCodeCopyNotSupported          CopyCode = "copy_not_supported"
+	CopyCodeCranNameTaken             CopyCode = "cran_name_taken"
+	CopyCodeCranVersionExists         CopyCode = "cran_version_exists"
 	CopyCodeDebDistributionRequired   CopyCode = "deb_distribution_required"
 	CopyCodeDebFilenameConflict       CopyCode = "deb_filename_conflict"
 	CopyCodeDebVersionExists          CopyCode = "deb_version_exists"
@@ -2431,6 +2433,10 @@ func (e CopyCode) Valid() bool {
 	case CopyCodeConflict:
 		return true
 	case CopyCodeCopyNotSupported:
+		return true
+	case CopyCodeCranNameTaken:
+		return true
+	case CopyCodeCranVersionExists:
 		return true
 	case CopyCodeDebDistributionRequired:
 		return true

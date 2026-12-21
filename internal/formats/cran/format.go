@@ -76,9 +76,6 @@ func (f *Format) Descriptor() formats.Descriptor {
 		// Any package file of a version: each is the whole version for its directory.
 		VersionFetch: formats.FetchAnyFile,
 		DataPort:     reflect.TypeFor[Store](),
-		// A copy places a file into another repository, whose rows and directory revision it then needs: package CRAN-6.
-		NoCopy: "a copy of an R package needs its row and its directory's revision in the target repository, which come with package " +
-			"CRAN-6 (formats/cran.md R-CRAN-014)",
 	}
 }
 

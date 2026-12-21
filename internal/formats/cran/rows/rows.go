@@ -39,7 +39,7 @@ type Revision struct {
 	ChangedAt time.Time
 }
 
-// Published is the event package.published of an upload (R-CRAN-010).
+// Published is the event package.published of an upload (R-CRAN-010) or of a copy (R-CRAN-014).
 type Published struct {
 	RepoKey string
 	Name    string
@@ -54,6 +54,8 @@ type Published struct {
 	// virtual repository and its remote member whose package the upload shadows (R-REPO-048).
 	ShadowUndetermined bool
 	Shadowed           []ShadowPair
+	// CopiedFrom is the source repository, "<project>/<key>", of a file a copy stored; "" for an upload (R-CRAN-014).
+	CopiedFrom string
 }
 
 // ShadowPair names a virtual repository and its remote member, both "<project>/<key>".

@@ -16,7 +16,7 @@ The classes are explained in [Repositories](../use/repositories.md). **Upload** 
 | Composer | local, remote, virtual | yes | yes |
 | Conan | local, remote, virtual | – | – |
 | Conda | local, remote, virtual | yes | – |
-| CRAN | local | – | – |
+| CRAN | local | yes | – |
 | Dart and Flutter (pub) | local, remote, virtual | yes | – |
 | Debian (APT) | local, remote, virtual | yes | yes |
 | Generic | local, remote, virtual | yes | yes |
@@ -73,7 +73,7 @@ The actions of a package's page ([Packages](../use/packages.md)), and whether a 
 | Composer | yes | the whole package | – | yes | yes |
 | Conan | yes | – | – | yes | yes |
 | Conda | – | – | – | yes | yes |
-| CRAN | – | – | – | – | – |
+| CRAN | yes | – | – | – | – |
 | Dart and Flutter (pub) | yes | the whole package | yes | yes | yes |
 | Debian (APT) | yes | – | – | yes | – |
 | Generic | – | – | – | – | – |
@@ -102,7 +102,7 @@ The actions of a package's page ([Packages](../use/packages.md)), and whether a 
 | Composer | by name and version | – | – | yes | yes |
 | Conan | – | yes | – | yes | – |
 | Conda | – | – | – | – | – |
-| CRAN | – | – | – | – | – |
+| CRAN | – | yes | – | – | – |
 | Dart and Flutter (pub) | by name and version | – | – | yes | yes |
 | Debian (APT) | by name and version | yes | yes | – | – |
 | Generic | – | yes | – | yes | – |

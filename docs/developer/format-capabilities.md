@@ -146,7 +146,7 @@ Names for a mirror: `discover.Lister`; which of the methods feed, listing and na
 | `composer` | yes | package | yes | – | yes | – | yes | – |
 | `conan` | yes | – | yes | – | yes | – | yes | – |
 | `conda` | – | – | – | – | yes | – | yes | – |
-| `cran` | – | – | – | – | – | – | – | – |
+| `cran` | yes | – | – | – | – | – | – | – |
 | `pub` | yes | package | yes | yes | yes | – | yes | – |
 | `deb` | yes | – | – | – | – | yes | yes | yes |
 | `generic` | – | – | – | – | – | – | – | – |
@@ -173,7 +173,6 @@ Version line: major and minor for the cleanup conditions over them. Dependency r
 | `apk` | a copy of an apk package comes with the indexes of its directories (formats/alpine.md Q-APK-27) |
 | `clamav` | its one repository is a system repository that Quader writes |
 | `conda` | a copy of a conda file needs its record and its name's shard in the target channel, which are not written by a copy yet (formats/conda.md Q-CONDA-38) |
-| `cran` | a copy of an R package needs its row and its directory's revision in the target repository, which come with package CRAN-6 (formats/cran.md R-CRAN-014) |
 | `huggingface` | A model's or a dataset's file exists only in a commit its client made; a copy brings no commit, branch or tag. |
 | `rpm` | a copy of an RPM package comes with the index builds of its roots (formats/rpm.md R-RPM-012, package RPM-5) |
 
@@ -190,7 +189,7 @@ Version line: major and minor for the cleanup conditions over them. Dependency r
 | `composer` | yes | yes | yes | – | – |
 | `conan` | – | – | – | – | – |
 | `conda` | yes | yes | yes | – | – |
-| `cran` | – | – | yes | – | – |
+| `cran` | yes | yes | yes | – | – |
 | `pub` | yes | yes | yes | – | – |
 | `deb` | yes | yes | – | – | – |
 | `generic` | yes | – | its own protocol | yes | – |
@@ -275,7 +274,7 @@ Exposure rules: a dash refuses a rule on the format, and an endpoint with `expos
 | `composer` | – | every archive | – | – |
 | `conan` | package signing plugin (publisher) | every file of a revision but its metadata/ files | – | – |
 | `conda` | – | every package file (.conda and .tar.bz2) | – | – |
-| `cran` | – | – | – | – |
+| `cran` | package signature (publisher) | every package file (a source package or a binary); never an index or Meta/archive.rds | – | – |
 | `pub` | – | every archive | – | – |
 | `deb` | release signature (registry) | every binary package (.deb, .udeb); never an index | openpgp, co-sign | – |
 | `generic` | signature file (publisher) | every file, but one named like a signature of the file beside it | – | – |
@@ -301,7 +300,6 @@ Exposure rules: a dash refuses a rule on the format, and an endpoint with `expos
 | `clamav` | ClamAV's signature of a container is part of its file format: the import checks it before the container is stored, and the version shows it as its verification. |
 | `composer` | neither Packagist nor Composer signs a package: Composer checks an archive against the shasum of its dist entry, which is no signature (formats/composer.md R-COMPOSER-028) |
 | `conda` | no channel in use publishes signatures of its files: CEP-27's attestations are named by a record and served beside a file, and conda and mamba check none (formats/conda.md R-CONDA-024, Q-CONDA-20) |
-| `cran` | R 4.6's SHA256.sig is checked with package CRAN-6 (formats/cran.md R-CRAN-027, Q-CRAN-34); until then no signature is detected |
 | `pub` | neither pub.dev nor dart pub signs a package: the client checks the archive against the listing's archive\_sha256, which is no signature (formats/pub.md R-PUB-023, Q-PUB-31) |
 | `go` | Go has no signature of a module: the go command checks a module's h1: hashes against go.sum and the checksum database, a log its operator signs (formats/go.md Q-GO-18). |
 | `huggingface` | The Hugging Face Hub publishes no signatures of models, and neither huggingface\_hub nor llama.cpp checks one. |

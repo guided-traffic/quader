@@ -16,6 +16,9 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
+// fieldNeedsCompilation is the field of a source package's entry that says whether it has code to compile (R-CRAN-005).
+const fieldNeedsCompilation = "NeedsCompilation"
+
 // MediaType is the media type a package file is stored and served with: R names none, and reads every kind by its extension.
 const MediaType = "application/octet-stream"
 
@@ -105,7 +108,7 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, declared form
 		return o, err
 	}
 	if o.repeat {
-		return o, stillLive(ctx, rq, loc, file, where)
+		return o, nil
 	}
 	if held, err := st.Spelling(ctx, repo.ID, p.Name); err != nil {
 		return outcome{}, err
@@ -206,12 +209,20 @@ func canonical(v version.Version) string {
 	return b.String()
 }
 
-// descriptionJSON is the DESCRIPTION's fields in their order as a JSON array of [name, value] pairs, what the index of package CRAN-5
-// renders.
+// descriptionJSON is the DESCRIPTION's fields in their order as a JSON array of [name, value] pairs, what the index renders
+// (R-CRAN-005). A source package without NeedsCompilation, one made without R CMD build, gets it last, derived from the archive as R's
+// write_PACKAGES derives it: yes where the package has a src/ directory, else no (Q-CRAN-60).
 func descriptionJSON(p *pkgfile.Package) []byte {
-	pairs := make([][2]string, 0, len(p.Description.Fields))
+	pairs := make([][2]string, 0, len(p.Description.Fields)+1)
 	for _, fd := range p.Description.Fields {
 		pairs = append(pairs, [2]string{fd.Name, fd.Value})
+	}
+	if _, ok := p.Description.Get(fieldNeedsCompilation); !ok && p.Built == nil {
+		needs := "no"
+		if p.Src {
+			needs = "yes"
+		}
+		pairs = append(pairs, [2]string{fieldNeedsCompilation, needs})
 	}
 	b, _ := json.Marshal(pairs) // strings alone
 	return b
@@ -239,19 +250,6 @@ func admit(ctx context.Context, st Store, tx formats.Tx, repoID int64, r rows.Fi
 		return true, nil
 	}
 	return false, versionExists(r.Name, r.Version, held.Version, where)
-}
-
-// stillLive holds a repeat to the item it repeats: a file whose item went to the trash keeps its row live until the trash's hooks
-// (package CRAN-6) mark it, so the repeat of a file in the trash is refused as one.
-func stillLive(ctx context.Context, rq *formats.Request, loc location, r rows.File, where string) error {
-	it, found, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), formats.Path{Path: loc.path()})
-	switch {
-	case err != nil:
-		return err
-	case !found || it.Folder:
-		return versionTrashed(r.Name, r.Version, where)
-	}
-	return nil
 }
 
 // shadowing is what the shadowing check found of a name's first version, for the audit event of the commit.

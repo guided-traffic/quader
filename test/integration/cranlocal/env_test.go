@@ -37,19 +37,21 @@ const (
 	bound = 64 << 10
 )
 
-// env is one installation with a private local CRAN repository whose uploads are bounded and a public one: alice may read, deploy,
-// delete and manage both, carol may only read the private one, dave only its packages whose names begin with acme.
+// env is one installation with a private local CRAN repository whose uploads are bounded and a public one, and a login provider for a
+// browser's session: alice may read, deploy, delete and manage both, carol may only read the private one, dave only its packages whose names begin with acme.
 type env struct {
 	t  *testing.T
 	st *testenv.Stack
 	r  *testenv.Replica
 
 	alice, carol, dave string
+	// alicePerson is alice, whose browser the screen's upload signs in (R-CRAN-013).
+	alicePerson testenv.Person
 }
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
-	st := testenv.NewStack(t, testenv.StackOptions{Name: "cranlocal", Env: []string{
+	st := testenv.NewStack(t, testenv.StackOptions{Name: "cranlocal", SignIn: true, Env: []string{
 		"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off", "QUADER_MALWARE_ENABLED=false",
 	}})
 	e := &env{t: t, st: st}
@@ -63,6 +65,7 @@ func newEnv(t *testing.T) *env {
 	st.Policy("cran-acme-readers", []string{"read"}, []string{repo}, dave)
 	st.Exec(`INSERT INTO authz_policy_pattern (policy_id, dimension, mode, pattern)
 		SELECT id, 'package', 'include', 'acme*' FROM authz_policy WHERE name = 'cran-acme-readers'`)
+	e.alicePerson = alice
 	e.alice, e.carol, e.dave = st.Token(alice, scope.Scope{Inherit: true}), st.Token(carol, scope.Default()), st.Token(dave, scope.Default())
 	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-1", Role: "all"})
 	return e

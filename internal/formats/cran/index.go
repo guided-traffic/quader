@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"io"
 	"net/http"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -179,49 +178,4 @@ func writeList(w http.ResponseWriter, method, media, cache string, body []byte, 
 	}
 	_, err := w.Write(body)
 	return err
-}
-
-// OnItemsRemoved runs in the transaction that removed package files of a local repository: the delete of a file through the items API or
-// /files/, a cleanup rule, the purge of the trash. It raises the revision of each contrib directory a removed file was in (R-CRAN-008), so
-// that no replica serves an index or an archive.rds rendered before the removal; the lists read only files whose items are live, so a
-// file in the trash or removed for good is in none of them. The rows of the removed files and their versions are R-CRAN-014's
-// (package CRAN-6).
-func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
-	return raiseDirectories(ctx, tx, e)
-}
-
-var _ formats.ItemsRestorer = (*Format)(nil)
-
-// OnItemsRestored runs in the transaction that restored package files from the trash: it raises the revision of each contrib directory a
-// restored file is in (R-CRAN-008), so that the next index lists it again.
-func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
-	return raiseDirectories(ctx, tx, e)
-}
-
-// raiseDirectories raises the revision of each contrib directory of the event's package files of a local repository, in the order of the
-// directories' paths, as every commit takes their rows.
-func raiseDirectories(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
-	if e.Repo.Class != formats.Local {
-		return nil
-	}
-	var dirs []string
-	for _, it := range e.Items {
-		if l, ok := parsePath(it.Item.Path); ok && l.kind == kindFile {
-			dirs = append(dirs, l.dir.String())
-		}
-	}
-	if len(dirs) == 0 {
-		return nil
-	}
-	st, err := portOf(e.Data)
-	if err != nil {
-		return err
-	}
-	slices.Sort(dirs)
-	for _, d := range slices.Compact(dirs) {
-		if _, err := st.RaiseRevision(ctx, tx, e.Repo.ID, d); err != nil {
-			return err
-		}
-	}
-	return nil
 }

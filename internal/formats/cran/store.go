@@ -39,8 +39,17 @@ type Store interface {
 	// NameFiles lists the files of a name in a contrib directory whose items are live, oldest first, without their DESCRIPTION
 	// (R-CRAN-009).
 	NameFiles(ctx context.Context, repoID int64, dir, name string) ([]rows.File, error)
-	// RecordPublished records package.published of an upload in tx.
+	// RecordPublished records package.published of an upload or a copy in tx.
 	RecordPublished(ctx context.Context, tx formats.Tx, p rows.Published) error
+	// SetFileState sets the state of the rows of package files in tx, by their items: StateTrashed with the items' trash, StateLive with
+	// their restore (R-CRAN-014).
+	SetFileState(ctx context.Context, tx formats.Tx, repoID int64, items []int64, state string) error
+	// RemoveFiles removes the rows of package files removed for good in tx, by their items; a row already gone is skipped (R-CRAN-014).
+	RemoveFiles(ctx context.Context, tx formats.Tx, repoID int64, items []int64) error
+	// VersionCounts counts the files of a version, by its canonical form, in every directory, live and in the trash (R-CRAN-014).
+	VersionCounts(ctx context.Context, tx formats.Tx, repoID int64, name, canon string) (live, trashed int64, err error)
+	// FileByItem reads the row of a package file by its item, in any state; found is false for none (R-CRAN-014).
+	FileByItem(ctx context.Context, tx formats.Tx, repoID, itemID int64) (r rows.File, found bool, err error)
 }
 
 // portOf asserts the data port a hook or a handler was handed.

@@ -36229,6 +36229,8 @@ components:
             - composer_version_exists
             - conan_not_cached
             - conan_recipe_missing
+            - cran_name_taken
+            - cran_version_exists
             - deb_distribution_required
             - deb_filename_conflict
             - deb_version_exists

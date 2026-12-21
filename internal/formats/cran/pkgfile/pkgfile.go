@@ -91,6 +91,20 @@ func ArchiveOf(file string) (a Archive, ok bool) {
 	return 0, false
 }
 
+// Sniff names the archive of a package file by its first bytes, for a reader that holds no file name (the signature check, R-CRAN-027):
+// a zip, gzip (TarGz, which reads a .tgz alike), xz, bzip2 or Zstandard; ok is false for any other start.
+func Sniff(head []byte) (a Archive, ok bool) {
+	for _, m := range [...]struct {
+		magic string
+		a     Archive
+	}{{"PK\x03\x04", Zip}, {"\x1f\x8b", TarGz}, {"\xfd7zXZ\x00", TarXz}, {"BZh", TarBz2}, {"\x28\xb5\x2f\xfd", TarZstd}} {
+		if strings.HasPrefix(string(head), m.magic) {
+			return m.a, true
+		}
+	}
+	return 0, false
+}
+
 // String is the archive's extension.
 func (a Archive) String() string {
 	switch a {
@@ -132,6 +146,9 @@ type Package struct {
 	Signature []byte
 	// MD5 reports an MD5 file, every line held to the members.
 	MD5 bool
+	// Src reports a directory src/ below the top directory, a member of it or the directory's own entry: the package has code to compile,
+	// which R CMD build writes as NeedsCompilation: yes (R-CRAN-005).
+	Src bool
 	// Files is the number of regular files.
 	Files int
 }
@@ -212,6 +229,7 @@ type memberSum struct {
 type collector struct {
 	archive Archive
 	top     string
+	src     bool
 	files   map[string]memberSum // by the path below the top directory
 	kept    map[string][]byte    // DESCRIPTION, SHA256, SHA256.sig and MD5 as read
 }
@@ -303,6 +321,7 @@ func (c *collector) place(name string, dir bool) (string, error) {
 	case rel == "" && !dir:
 		return "", &Error{Rule: RuleLayout, Reason: "the top directory is a file"}
 	}
+	c.src = c.src || rel == "src" && dir || strings.HasPrefix(rel, "src/")
 	return rel, nil
 }
 
@@ -330,7 +349,7 @@ func (c *collector) finish() (*Package, error) {
 		}
 		p.MD5 = true
 	}
-	p.Files = len(c.files)
+	p.Files, p.Src = len(c.files), c.src
 	if err := c.description(p, desc); err != nil {
 		return nil, err
 	}

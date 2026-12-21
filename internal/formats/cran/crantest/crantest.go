@@ -8,6 +8,9 @@ import (
 	"archive/zip"
 	"bytes"
 	"compress/gzip"
+	"crypto/sha256"
+	"fmt"
+	"strings"
 	"time"
 
 	"github.com/ulikunitz/xz"
@@ -24,6 +27,13 @@ type Spec struct {
 	R, Platform, OSType string
 	// Note is a line of R/hello.R, so that two files of one version differ in their bytes.
 	Note string
+	// Src adds src/hello.c, code to compile, which a source package without NeedsCompilation has it derived from (Q-CRAN-60).
+	Src bool
+	// Sign, when set, adds SHA256 over every other file as R CMD build --sign writes it, and SHA256.sig, what Sign returns for it
+	// (R-CRAN-027).
+	Sign func(sha256 []byte) []byte
+	// Tamper changes R/hello.R after SHA256 named it: a package whose signed sums no longer hold.
+	Tamper bool
 }
 
 // Source is a source package of a name and version.
@@ -74,9 +84,25 @@ func File(s Spec) string {
 // Build writes the spec's package file. It panics on an error of the standard library's writers, which a test cannot meet.
 func Build(s Spec) []byte {
 	members := [][2]string{
-		{s.Name + "/DESCRIPTION", Description(s)},
-		{s.Name + "/NAMESPACE", "export(hello)\n"},
-		{s.Name + "/R/hello.R", "hello <- function() \"Hello\"\n# " + s.Note + "\n"},
+		{"DESCRIPTION", Description(s)},
+		{"NAMESPACE", "export(hello)\n"},
+		{"R/hello.R", "hello <- function() \"Hello\"\n# " + s.Note + "\n"},
+	}
+	if s.Src {
+		members = append(members, [2]string{"src/hello.c", "int hello(void) { return 1; }\n"})
+	}
+	if s.Sign != nil {
+		var b strings.Builder
+		for _, m := range members {
+			fmt.Fprintf(&b, "%x %d %s\n", sha256.Sum256([]byte(m[1])), len(m[1]), m[0])
+		}
+		members = append(members, [2]string{"SHA256", b.String()}, [2]string{"SHA256.sig", string(s.Sign([]byte(b.String())))})
+	}
+	if s.Tamper {
+		members[2][1] = strings.Replace(members[2][1], "Hello", "Hullo", 1)
+	}
+	for i := range members {
+		members[i][0] = s.Name + "/" + members[i][0]
 	}
 	switch s.Archive {
 	case pkgfile.Zip:

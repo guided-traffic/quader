@@ -65,6 +65,8 @@ func writeContent(ctx context.Context, in scheme.Input, obj *object, w hash.Hash
 		return nil
 	case locatorRPMHeader:
 		return rpmHeader(ctx, in, w)
+	case locatorRSHA256:
+		return rSHA256(ctx, in, w)
 	case locatorEntry + manifestEntry:
 		manifest, err := ansibleManifest(ctx, in)
 		if err != nil {

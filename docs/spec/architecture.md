@@ -3478,6 +3478,7 @@ const (
 	SignatureLocatorProvenancePrefix = "provenance:" // a Helm provenance held to its chart archive: "provenance:sha256:<hex>"
 	SignatureLocatorRPMHeader        = "rpm-header"  // an RPM package's header, its payload held to the header's digests
 	SignatureLocatorAPKControl       = "apk-control" // a v2 apk package's control member, its data held to the control member's datahash
+	SignatureLocatorRSHA256          = "r-sha256"    // an R package's SHA256 file, every other file held to the sums it names
 )
 
 const MaxSignatureRaw = 256 << 10
@@ -18231,6 +18232,23 @@ import the engine (`internal/proxy`), which holds the classification.
 | (c) Make Go's parse refusals integrity | No change of `Unchecked` | A parse cannot tell other bytes from a broken module; without a checksum database the file is unbound, which is what the gap says |
 
 **Choice:** (a). **Applied in the spec:** check 28 of R-ARCH-010; [remote-curation.md](remote-curation.md) R-CUR-034.
+
+### Q-ARCH-1453 · The contract gains the signature content `r-sha256`, an R package's `SHA256` file
+
+Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-6 — selected from the options below; it stands
+until the owner objects. Built: `SignatureLocatorRSHA256` of [signatures.go](../../internal/formats/signatures.go), the content's check in
+[cran.go](../../internal/signatures/scheme/openpgp/cran.go) (ADR-868). Test: `TestR_CRAN_027_Signature`, kit check 18 of `cran`.
+
+Context: R 4.6's `SHA256.sig` signs the package's `SHA256` file, which names every other file's SHA-256 and size
+([formats/cran.md](formats/cran.md) R-CRAN-027). The contract's content locators name what an OpenPGP packet signs inside a subject
+(`rpm-header`, `entry:MANIFEST.json`).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A locator `r-sha256` beside the others; the OpenPGP scheme reads it (chosen) | An addition: `ContractVersion` stays; one verifier for every OpenPGP signature | — |
+| (b) A scheme `r-sha256` of its own | R's name for it | A second OpenPGP check, a migration of the scheme list, the API's enum ([formats/cran.md](formats/cran.md) Q-CRAN-61) |
+
+**Choice:** (a). **Applied in the spec:** the contract's list of content locators above.
 
 ## What this does not cover
 

@@ -300,6 +300,9 @@ const (
 	// SignatureLocatorAPKControl is the control member of a v2 apk package, the compressed bytes its signature members sign (signatures.md
 	// Q-SIG-512): the check reads them from the package and holds the data member to the SHA-256 the control member's datahash names.
 	SignatureLocatorAPKControl = "apk-control"
+	// SignatureLocatorRSHA256 is the SHA256 file of an R package, the bytes its SHA256.sig signs (formats/cran.md R-CRAN-027, Q-CRAN-61):
+	// the check reads the package and holds every other file of it to the SHA-256 and the size its SHA256 names.
+	SignatureLocatorRSHA256 = "r-sha256"
 )
 
 // MaxSignatureRaw is the most bytes of a signature object kept as bytes in the store (R-SIG-003, Q-SIG-22).

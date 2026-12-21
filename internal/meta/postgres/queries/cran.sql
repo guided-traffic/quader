@@ -93,3 +93,27 @@ FROM cran_files f
 JOIN items i ON i.id = f.item_id AND i.repo_id = f.repo_id AND i.trashed_at IS NULL
 WHERE f.repo_id = sqlc.arg(repo_id)::bigint AND f.dir = sqlc.arg(dir)::text AND f.name = sqlc.arg(name)::text AND f.state = 'live'
 ORDER BY f.stored_at, f.item_id;
+
+-- name: CranSetFileState :exec
+-- Moves the rows of package files to the trash with their items, or brings them back with them (R-CRAN-014): the once-rule still holds
+-- a version in the trash (Q-CRAN-15).
+UPDATE cran_files SET state = sqlc.arg(state)::text
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND item_id = ANY(sqlc.arg(item_ids)::bigint[]);
+
+-- name: CranRemoveFiles :exec
+-- Removes the rows of package files removed for good (R-CRAN-014): the items' cascade takes them as well, so a row already gone is no
+-- error. The version is free for an upload of any bytes again (R-CRAN-012).
+DELETE FROM cran_files WHERE repo_id = sqlc.arg(repo_id)::bigint AND item_id = ANY(sqlc.arg(item_ids)::bigint[]);
+
+-- name: CranVersionCounts :one
+-- The files of a version in every directory, as R holds versions equal, live and in the trash (R-CRAN-014): a version without a live
+-- file goes, to the trash while one of its files lies there.
+SELECT count(*) FILTER (WHERE state = 'live')::bigint AS live, count(*) FILTER (WHERE state = 'trashed')::bigint AS trashed
+FROM cran_files
+WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND version_canon = sqlc.arg(version_canon)::text;
+
+-- name: CranFileByItem :many
+-- The row of a package file by its item, in any state: the source of a copy (R-CRAN-014).
+SELECT item_id, repo_id, dir, file, name, version, version_canon, sha256, md5, size, built, description, stored_at, state
+FROM cran_files
+WHERE repo_id = sqlc.arg(repo_id)::bigint AND item_id = sqlc.arg(item_id)::bigint;

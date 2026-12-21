@@ -65,6 +65,13 @@ func (e *env) expected(binary bool, files ...stored) (plain string, matrix []byt
 			"Package": s.spec.Name, "Version": s.spec.Version, "License": "MIT", "MD5sum": hex.EncodeToString(md[:]),
 			"Published": e.published(s), "SHA256": hex.EncodeToString(sh[:]),
 		}
+		if !binary {
+			// A source package's DESCRIPTION names no NeedsCompilation; the index has it from the package's src/ (Q-CRAN-60).
+			fields["NeedsCompilation"] = "no"
+			if s.spec.Src {
+				fields["NeedsCompilation"] = "yes"
+			}
+		}
 		if binary {
 			fields["Built"] = "R " + s.spec.R + "; " + s.spec.Platform + "; 2026-12-20 10:11:19 UTC; " + s.spec.OSType
 			fields["File"] = crantest.File(s.spec)

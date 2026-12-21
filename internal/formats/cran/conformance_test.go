@@ -2,6 +2,7 @@ package cran
 
 import (
 	"context"
+	"crypto/sha256"
 	"net/http"
 	"testing"
 
@@ -11,8 +12,9 @@ import (
 )
 
 // conformance is the fixture of the kit over the local class (R-CRAN-001, R-CRAN-002): an upload goes through the PUT route into the
-// in-memory twin of the data port and is read back through the GET route, the indexes, Meta/archive.rds and Archive/ rendered from it. The
-// removals' rows are package CRAN-6's, and the checks of the remote and the virtual class are skipped until their packages join.
+// in-memory twin of the data port and is read back through the GET route, the indexes, Meta/archive.rds and Archive/ rendered from it; a
+// removal and a restore go through the item store's hooks. The checks of the remote and the virtual class are skipped until their
+// packages join.
 func conformance() formattest.Fixture {
 	do := func(fn func(h *formattest.Host) error) func(context.Context, *formattest.Host) error {
 		return func(_ context.Context, h *formattest.Host) error { return fn(h) }
@@ -29,6 +31,19 @@ func conformance() formattest.Fixture {
 	}
 	win := crantest.Windows("acmehello", "1.0.0", "4.6.2")
 	held := seed(source("acmehello", "1.0.0"), source("acmehello", "1.1.0"), stored("bin/windows/contrib/4.6", win))
+	// remove removes files as the item store does, for a reason: "delete", "trash" (R-CRAN-014).
+	remove := func(reason string, paths ...string) func(context.Context, *formattest.Host) error {
+		return func(ctx context.Context, h *formattest.Host) error {
+			rq, err := h.NewRequest(ctx, http.MethodGet, paths[0], nil)
+			if err != nil {
+				return err
+			}
+			return h.Remove(ctx, rq, reason, paths...)
+		}
+	}
+	winPath := "bin/windows/contrib/4.6/" + crantest.File(win)
+	newest := "src/contrib/" + crantest.SourceFile(crantest.Source("acmehello", "1.1.0"))
+	signed, signedPath := signedSample()
 	versions := []string{"0.9", "1.0-1", "1.0.2", "1.0.10", "1.2.0.9000", "2.0"}
 	return formattest.Fixture{
 		Host: hostOptions,
@@ -86,15 +101,36 @@ func conformance() formattest.Fixture {
 				Name: "a binary of a stored version (OnCommit)", Package: "acmehello", Seed: source("acmehello", "1.0.0"),
 				Do: do(stored("bin/windows/contrib/4.6", win)),
 			},
+			{Name: "the deletion of a binary (OnItemsRemoved)", Package: "acmehello", Seed: held, Do: remove("delete", winPath)},
+			{Name: "a version's last file to the trash (OnItemsRemoved)", Package: "acmehello", Seed: held, Do: remove("trash", newest)},
+			{
+				Name: "the restore of a file from the trash (OnItemsRestored)", Package: "acmehello",
+				Seed: seed(held, func(h *formattest.Host) error { return remove("trash", newest)(context.Background(), h) }),
+				Do:   func(ctx context.Context, h *formattest.Host) error { return h.Restore(ctx, nil, newest) },
+			},
 		},
 		NoContent: map[string]string{
 			routePathGet: "a local holds no file below a remote's Path (formats/cran.md R-CRAN-016): the route answers 404 after the read check",
 		},
-		NoRevision: map[string]string{
-			"OnItemsRemoved": "the hook raises the removed files' directory revisions alone (R-CRAN-008); the removal of a file's row and its " +
-				"version, which raises rev_seq, is R-CRAN-014's (package CRAN-6)",
-			"OnItemsRestored": "the hook raises the restored files' directory revisions alone (R-CRAN-008); the restore of a file's row and its " +
-				"version, which raises rev_seq, is R-CRAN-014's (package CRAN-6)",
+		Signatures: []formattest.SignatureCase{{
+			Kind: kindPackageSignature, Path: signedPath, Commit: stored(dirSources, signed),
+			Want: []formats.SignatureCandidate{{
+				Object: formats.SignatureLocator{Raw: []byte(sampleSignature)}, Subject: sha(crantest.Build(signed)),
+				Role: formats.SignatureRolePublisher, SchemeHint: formats.SignatureSchemeOpenPGP, Source: formats.SignatureSourceEmbedded,
+				Location: signedPath, SignedContent: formats.SignatureLocator{Blob: sha(crantest.Build(signed)), Locator: formats.SignatureLocatorRSHA256},
+			}},
+		}},
+		GateCases: []formattest.GateCase{
+			{Name: "a source package is an artifact", Seed: held, Path: newest, Want: formats.GateArtifact, Attested: true},
+			{Name: "a signed package is an artifact", Seed: stored(dirSources, signed), Path: signedPath, Want: formats.GateArtifact, Attested: true},
+			{Name: "a binary is an artifact", Seed: held, Path: winPath, Want: formats.GateArtifact, Attested: true},
+			{
+				Name: "an index is nothing of its own", Path: "src/contrib/" + FilePackages, Want: formats.GateNone,
+				Seed: func(h *formattest.Host) error {
+					h.PutItem("src/contrib/"+FilePackages, "text/plain", []byte("Package: acmehello\n"))
+					return nil
+				},
+			},
 		},
 		View: &formattest.ViewFixture{
 			Versions: versions, Package: "acmehello",
@@ -122,6 +158,18 @@ func conformance() formattest.Fixture {
 		},
 	}
 }
+
+// sampleSignature stands for SHA256.sig: the detector names the bytes as read, and only the platform's check reads them as OpenPGP.
+const sampleSignature = "-----BEGIN PGP SIGNATURE-----\n\nwnUEABYKAB0WIQQ=\n-----END PGP SIGNATURE-----\n"
+
+// signedSample is a source package that holds SHA256 and SHA256.sig, and its path.
+func signedSample() (crantest.Spec, string) {
+	s := crantest.Source("acmesigned", "1.0.0")
+	s.Sign = func([]byte) []byte { return []byte(sampleSignature) }
+	return s, "src/contrib/" + crantest.SourceFile(s)
+}
+
+func sha(b []byte) [32]byte { return sha256.Sum256(b) }
 
 // TestR_CRAN_001_Conformance runs the conformance kit over the format (R-CRAN-001, R-CRAN-002, R-ARCH-010): the routes and their
 // examples, the error shape, the crafted archives of check 6, the package rows of an upload, the Bastion's checks, the view. About a

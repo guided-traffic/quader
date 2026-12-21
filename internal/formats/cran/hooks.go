@@ -100,15 +100,20 @@ func (f *Format) commitFile(ctx context.Context, tx formats.Tx, c formats.Commit
 // version R holds equal to a stored one is that version (`1.0-2` joins `1.0.2`); the first file creates the version, as its upload
 // writes it, and leads it.
 func joinVersion(ctx context.Context, c formats.CommitEvent, pkg formats.PackageRef, live []formats.VersionRow, v string) error {
-	want, err := version.Parse(v)
+	_, err := linkVersion(ctx, c.Packages, pkg, live, formats.NewVersion{Version: v, DisplayVersion: v, LeadItem: &c.Item, CreatedBy: c.Actor})
+	return err
+}
+
+// linkVersion links nv's lead item to the live version R holds equal to nv's, or creates nv with it as its lead, and returns the version.
+func linkVersion(ctx context.Context, pw formats.PackageWriter, pkg formats.PackageRef, live []formats.VersionRow, nv formats.NewVersion) (formats.VersionID, error) {
+	want, err := version.Parse(nv.Version)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	for _, row := range live {
 		if have, err := version.Parse(row.Version); err == nil && version.Compare(have, want) == 0 {
-			return c.Packages.LinkItem(ctx, c.Item, row.ID, false)
+			return row.ID, pw.LinkItem(ctx, *nv.LeadItem, row.ID, false)
 		}
 	}
-	_, err = c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{Version: v, DisplayVersion: v, LeadItem: &c.Item, CreatedBy: c.Actor})
-	return err
+	return pw.InsertVersion(ctx, pkg, nv)
 }

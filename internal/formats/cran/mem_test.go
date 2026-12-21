@@ -178,6 +178,52 @@ func (t *twin) RecordPublished(_ context.Context, _ formats.Tx, p rows.Published
 	return nil
 }
 
+func (t *twin) SetFileState(_ context.Context, _ formats.Tx, repoID int64, items []int64, state string) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for _, id := range items {
+		if r, ok := t.files[id]; ok && r.RepoID == repoID {
+			r.State = state
+			t.files[id] = r
+		}
+	}
+	return nil
+}
+
+func (t *twin) RemoveFiles(_ context.Context, _ formats.Tx, repoID int64, items []int64) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for _, id := range items {
+		if r, ok := t.files[id]; ok && r.RepoID == repoID {
+			delete(t.files, id)
+		}
+	}
+	return nil
+}
+
+func (t *twin) VersionCounts(_ context.Context, _ formats.Tx, repoID int64, name, canon string) (live, trashed int64, err error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for _, r := range t.files {
+		if r.RepoID != repoID || r.Name != name || r.Canon != canon {
+			continue
+		}
+		if r.State == rows.StateTrashed {
+			trashed++
+		} else {
+			live++
+		}
+	}
+	return live, trashed, nil
+}
+
+func (t *twin) FileByItem(_ context.Context, _ formats.Tx, repoID, itemID int64) (rows.File, bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	r, ok := t.files[itemID]
+	return r, ok && r.RepoID == repoID, nil
+}
+
 // proceedResolver lets every first version through the shadowing check.
 type proceedResolver struct{ formattest.Resolver }
 

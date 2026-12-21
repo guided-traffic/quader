@@ -11,11 +11,13 @@
 // inline signature (content locator "cleartext"), the cleartext of a Helm provenance held to a chart archive (content locator
 // "provenance:sha256:<hex>", an OCI chart's provenance layer, Q-SIG-470), the MANIFEST.json of an Ansible collection (content locator
 // "entry:MANIFEST.json"), whose FILES.json and every file are checked against the archive as ansible-galaxy collection verify does, or the
-// header of an RPM package (content locator "rpm-header", Q-SIG-510), whose payload is checked against the digests the header names.
+// header of an RPM package (content locator "rpm-header", Q-SIG-510), whose payload is checked against the digests the header names, or
+// the SHA256 file of an R package (content locator "r-sha256", formats/cran.md R-CRAN-027), whose other files are checked against the
+// sums it names.
 //
 // The check runs in this order, and the first step that fails decides: the object is split into its signature packets within the bounds
 // (malformed); the packet parses and uses no weak algorithm (unsupported); the content is read and, for an Ansible collection, every file
-// matches, for a provenance its archive's digest, for an RPM package its payload's (digest_mismatch); the digest's first two octets equal
+// matches, for a provenance its archive's digest, for an RPM package its payload's, for an R package its files' (digest_mismatch); the digest's first two octets equal
 // the packet's hash tag (digest_mismatch, decided without any key); a known key the issuer names verifies it (valid), fails
 // (signature_mismatch), or none is known (no_key).
 package openpgp

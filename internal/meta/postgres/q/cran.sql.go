@@ -119,6 +119,53 @@ func (q *Queries) CranDirectoryRevision(ctx context.Context, arg CranDirectoryRe
 	return items, nil
 }
 
+const cranFileByItem = `-- name: CranFileByItem :many
+SELECT item_id, repo_id, dir, file, name, version, version_canon, sha256, md5, size, built, description, stored_at, state
+FROM cran_files
+WHERE repo_id = $1::bigint AND item_id = $2::bigint
+`
+
+type CranFileByItemParams struct {
+	RepoID int64
+	ItemID int64
+}
+
+// The row of a package file by its item, in any state: the source of a copy (R-CRAN-014).
+func (q *Queries) CranFileByItem(ctx context.Context, arg CranFileByItemParams) ([]CranFile, error) {
+	rows, err := q.db.Query(ctx, cranFileByItem, arg.RepoID, arg.ItemID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CranFile{}
+	for rows.Next() {
+		var i CranFile
+		if err := rows.Scan(
+			&i.ItemID,
+			&i.RepoID,
+			&i.Dir,
+			&i.File,
+			&i.Name,
+			&i.Version,
+			&i.VersionCanon,
+			&i.Sha256,
+			&i.Md5,
+			&i.Size,
+			&i.Built,
+			&i.Description,
+			&i.StoredAt,
+			&i.State,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const cranLockName = `-- name: CranLockName :one
 INSERT INTO cran_names AS n (repo_id, name_fold, name)
 VALUES ($1::bigint, $2::text, $3::text)
@@ -276,6 +323,22 @@ func (q *Queries) CranRaiseRevision(ctx context.Context, arg CranRaiseRevisionPa
 	return i, err
 }
 
+const cranRemoveFiles = `-- name: CranRemoveFiles :exec
+DELETE FROM cran_files WHERE repo_id = $1::bigint AND item_id = ANY($2::bigint[])
+`
+
+type CranRemoveFilesParams struct {
+	RepoID  int64
+	ItemIds []int64
+}
+
+// Removes the rows of package files removed for good (R-CRAN-014): the items' cascade takes them as well, so a row already gone is no
+// error. The version is free for an upload of any bytes again (R-CRAN-012).
+func (q *Queries) CranRemoveFiles(ctx context.Context, arg CranRemoveFilesParams) error {
+	_, err := q.db.Exec(ctx, cranRemoveFiles, arg.RepoID, arg.ItemIds)
+	return err
+}
+
 const cranRespell = `-- name: CranRespell :exec
 UPDATE cran_names SET name = $1::text
  WHERE repo_id = $2::bigint AND name_fold = $3::text
@@ -290,6 +353,24 @@ type CranRespellParams struct {
 // Gives a folded name the spelling given, for a name whose earlier spelling keeps no file.
 func (q *Queries) CranRespell(ctx context.Context, arg CranRespellParams) error {
 	_, err := q.db.Exec(ctx, cranRespell, arg.Name, arg.RepoID, arg.NameFold)
+	return err
+}
+
+const cranSetFileState = `-- name: CranSetFileState :exec
+UPDATE cran_files SET state = $1::text
+ WHERE repo_id = $2::bigint AND item_id = ANY($3::bigint[])
+`
+
+type CranSetFileStateParams struct {
+	State   string
+	RepoID  int64
+	ItemIds []int64
+}
+
+// Moves the rows of package files to the trash with their items, or brings them back with them (R-CRAN-014): the once-rule still holds
+// a version in the trash (Q-CRAN-15).
+func (q *Queries) CranSetFileState(ctx context.Context, arg CranSetFileStateParams) error {
+	_, err := q.db.Exec(ctx, cranSetFileState, arg.State, arg.RepoID, arg.ItemIds)
 	return err
 }
 
@@ -362,6 +443,32 @@ func (q *Queries) CranStoredVersions(ctx context.Context, arg CranStoredVersions
 		return nil, err
 	}
 	return items, nil
+}
+
+const cranVersionCounts = `-- name: CranVersionCounts :one
+SELECT count(*) FILTER (WHERE state = 'live')::bigint AS live, count(*) FILTER (WHERE state = 'trashed')::bigint AS trashed
+FROM cran_files
+WHERE repo_id = $1::bigint AND name = $2::text AND version_canon = $3::text
+`
+
+type CranVersionCountsParams struct {
+	RepoID       int64
+	Name         string
+	VersionCanon string
+}
+
+type CranVersionCountsRow struct {
+	Live    int64
+	Trashed int64
+}
+
+// The files of a version in every directory, as R holds versions equal, live and in the trash (R-CRAN-014): a version without a live
+// file goes, to the trash while one of its files lies there.
+func (q *Queries) CranVersionCounts(ctx context.Context, arg CranVersionCountsParams) (CranVersionCountsRow, error) {
+	row := q.db.QueryRow(ctx, cranVersionCounts, arg.RepoID, arg.Name, arg.VersionCanon)
+	var i CranVersionCountsRow
+	err := row.Scan(&i.Live, &i.Trashed)
+	return i, err
 }
 
 const cranVersionFile = `-- name: CranVersionFile :many

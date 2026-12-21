@@ -258,6 +258,52 @@ func (s *Store) NameFiles(ctx context.Context, repoID int64, dir, name string) (
 	return out, err
 }
 
+// SetFileState implements the port.
+func (s *Store) SetFileState(ctx context.Context, tx meta.Tx, repoID int64, items []int64, state string) error {
+	if len(items) == 0 {
+		return nil
+	}
+	return s.run(ctx, tx, func(qs *q.Queries) error {
+		return qs.CranSetFileState(ctx, q.CranSetFileStateParams{State: state, RepoID: repoID, ItemIds: items})
+	})
+}
+
+// RemoveFiles implements the port.
+func (s *Store) RemoveFiles(ctx context.Context, tx meta.Tx, repoID int64, items []int64) error {
+	if len(items) == 0 {
+		return nil
+	}
+	return s.run(ctx, tx, func(qs *q.Queries) error {
+		return qs.CranRemoveFiles(ctx, q.CranRemoveFilesParams{RepoID: repoID, ItemIds: items})
+	})
+}
+
+// VersionCounts implements the port.
+func (s *Store) VersionCounts(ctx context.Context, tx meta.Tx, repoID int64, name, canon string) (live, trashed int64, err error) {
+	err = s.run(ctx, tx, func(qs *q.Queries) error {
+		r, err := qs.CranVersionCounts(ctx, q.CranVersionCountsParams{RepoID: repoID, Name: name, VersionCanon: canon})
+		live, trashed = r.Live, r.Trashed
+		return err
+	})
+	return live, trashed, err
+}
+
+// FileByItem implements the port.
+func (s *Store) FileByItem(ctx context.Context, tx meta.Tx, repoID, itemID int64) (rows.File, bool, error) {
+	var out rows.File
+	var found bool
+	err := s.run(ctx, tx, func(qs *q.Queries) error {
+		out, found = rows.File{}, false
+		rs, err := qs.CranFileByItem(ctx, q.CranFileByItemParams{RepoID: repoID, ItemID: itemID})
+		if err != nil || len(rs) == 0 {
+			return err
+		}
+		out, found = fileOf(rs[0]), true
+		return nil
+	})
+	return out, found, err
+}
+
 // RecordPublished writes package.published of an uploaded package file, with the guards of a first version (audit.PublishGuards: the
 // auto claim's outcome, an undetermined shadowing check), and repository.remote_package_shadowed when the version shadows a remote
 // member's package on the strength of manage (R-REPO-048), in the transaction of the upload.
@@ -269,7 +315,7 @@ func (s *Store) RecordPublished(ctx context.Context, tx meta.Tx, in rows.Publish
 		Package: in.Name, Version: in.Version, Files: []audit.PublishedFile{audit.File(in.Path, in.SHA256, in.Size)},
 		// The package is the unit its files' events name, so that the audit log shows a version's source package and binaries as one
 		// row (R-OPS-056).
-		Format: "cran", Unit: in.Name,
+		Format: "cran", Unit: in.Name, CopiedFrom: in.CopiedFrom,
 	}
 	details.Guards(in.Claim, in.ShadowUndetermined)
 	raw, err := details.Data()
