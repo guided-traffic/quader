@@ -35,8 +35,7 @@ order: Conan to CONAN-11, DL-WHY, then CRAN, editor extensions, Hex.
    settings); CRAN-11, VSX-6,
    -7, -8; HEX-1, -3, -5.
 5. **For the owner, one at a time:** VSX-2's streaming Ed25519 check, ported from Go's own onto `filippo.io/edwards25519`
-   and tested against the standard library (Q-VSX-39; to know, not to decide); Hex's organisation repositories (recommended: later);
-   whether to ask support@nuget.org about H-4475; the Conda upload's success sentence shows the build string `h1234567_0` (recommended: it
+   and tested against the standard library (Q-VSX-39; to know, not to decide); whether to ask support@nuget.org about H-4475; the Conda upload's success sentence shows the build string `h1234567_0` (recommended: it
    stays); Conan's version page names its tab **Revisions** and deletes an unfinished upload through its folder
    (Q-CONAN-72, Q-CONAN-73; to know); whether an integrity refusal of a blob gets an answer of its own for an OCI client instead of
    `UNKNOWN`/500 (RED-59's finding).

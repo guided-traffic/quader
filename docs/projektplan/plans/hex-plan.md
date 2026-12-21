@@ -205,7 +205,7 @@ the three creation flows (hard rule 11).
 
 ## Questions for the owner
 
-1. **Organization repositories of hex.pm (PKG-HEX-006).** A remote of `https://repo.hex.pm/repos/<org>/` needs an organization's key,
+1. **Answered by the owner on 2026-12-21: "Option A", deferred.** **Organization repositories of hex.pm (PKG-HEX-006).** A remote of `https://repo.hex.pm/repos/<org>/` needs an organization's key,
    traded at hex.pm's API for a short-lived token, and the organization's packages carry `organization:` in `mix.exs`; nothing of it can be
    tested without a paid hex.pm organization, and no user is known to need one. Options: (a) keep it deferred until a user asks or an
    organization's key is at hand (H-4452); (b) plan it now as a package of its own after HEX-10 (about 2.5 builder-days [I]), built and
