@@ -48,10 +48,11 @@ question of the night (item 5) and started item 9's planning (item 6).
    with its tab **Revisions** and the deletion of an unfinished upload through its folder (Q-CONAN-72, Q-CONAN-73).
 6. **Item 9, the open gaps, in planning** (the owner, 2026-12-21: "Starte die Planung für die H-Lücken", and: "Das Ergebnis der
    H-Lücken muss unbedingt in einer seperaten Datei dokumentiert werden, damit es in einer seperaten Session weiter bearbeitet weren
-   kann."): six read-only triagers decided all 1,410 open headings at `05ce724f4`, one file per group; a consolidating planner turns
-   them into packages and the owner's questions. The record lives on the branch `gaps-plan` (`docs/projektplan/plans/gaps-plan.md`
-   and `docs/projektplan/plans/gaps-triage/`) until the plan is complete, then on main; a separate session continues from that file
-   alone.
+   kann."): six read-only triagers decided all 1,410 open headings at `05ce724f4`, one file per group
+   ([plans/gaps-triage/](plans/gaps-triage/README.md)); a consolidating planner checked 57 rows in the code and wrote
+   [plans/gaps-plan.md](plans/gaps-plan.md): 89 packages GAP-1 to GAP-89, about 173.5 builder-days [I], data and security first;
+   one question for the owner (whether item 9 pulls any parked item). A separate session continues from that file alone. No GAP
+   package is built before the owner says so.
 7. **Follow-ups found tonight:** `UPLOAD_FORMATS` hand-kept in `repository-content.ts` (a refdocs unit test that every ScreenPublisher
    format is in it); the render check `field-apart` passes 8 px where the rhythm is 12 px; the New user dialog's body scrolls inside
    the dialog at 1440 and its request ID wraps one letter; the switcher's project mark is accent-filled in some renders and dark in
@@ -1454,8 +1455,8 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
    the next topic once the RPM, Alpine, Conda and Cargo plans of item 8 are built. On 2026-12-17 the spec and security pages held
    1177 open `H-…` headings: 958 live, 160 dormant, 59 without a mark; 620 on the security pages, 557 on the spec pages; 75 of them
    numbered H-4000 and above. Until then a builder still closes the gaps its own package names, and a new gap is written on its page
-   as before; only the sweep over all of them waits. **Planning started on 2026-12-21** on the owner's word: 1,410 open headings on
-   `05ce724f4`, the record on the branch `gaps-plan` (§1, item 6).
+   as before; only the sweep over all of them waits. **Planned on 2026-12-21** on the owner's word: 1,410 open headings on
+   `05ce724f4`, [plans/gaps-plan.md](plans/gaps-plan.md) (§1, item 6).
 10. **The formats of 2026-12-18: NuGet v2, Composer, RubyGems, sbt** ([decisions.md](decisions.md#2026-12-18--the-next-formats-nuget-v2-composer-rubygems-sbt)):
    planned the same evening by one planner each, about 85 builder-days in all, no question for the owner:
    [nuget2-plan.md](plans/nuget2-plan.md) (NV2-1 to NV2-8, 23.5 days; v2 a second protocol of `nuget`),

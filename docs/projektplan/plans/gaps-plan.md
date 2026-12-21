@@ -3,7 +3,7 @@
 **State: planned on 2026-12-21; no package built yet.** The 1,410 open `H-…` headings of `05ce724f4` are triaged and
 consolidated: 1,045 ACCEPT, 215 CLOSE, 90 DORMANT, 36 DUP, 10 STALE, 9 OWNER, 5 PLANNED. 89 packages of 173.5 builder-days [I] (80 code packages of 163.5 days,
 9 documentation packages of 10 days), **one question for the owner** (the parked items, [question 1](#questions-for-the-owner)). Once every
-package has landed about 935 headings remain [I]: the 828 accepted limits that stay, the 90 dormant gaps, the 9 parked
+package has landed about 935 headings remain [I]: the 829 accepted limits that stay, the 90 dormant gaps, the 9 parked
 OWNER rows and 8 headings of other verdicts narrowed to their rest.
 
 The owner, 2026-12-21: "Starte die Planung für die H-Lücken", and the same hour: "Das Ergebnis der H-Lücken muss unbedingt in einer
@@ -31,7 +31,7 @@ seperaten Datei dokumentiert werden, damit es in einer seperaten Session weiter 
 5. Before the first package, and again before the documentation packages, the [count](#count) is taken again on `main`. A heading
    added since `05ce724f4` is triaged with the columns of [gaps-triage/README.md](gaps-triage/README.md) into its group's file and
    planned here; a heading that went has its row deleted.
-6. `docs/projektplan/SECURITY_REPORT.md` (on `main` since `fa7f1a7dd`, after this branch's base), the security review of
+6. [SECURITY_REPORT.md](../SECURITY_REPORT.md) (on `main` since `fa7f1a7dd`), the security review of
    2026-12-21, is a separate effort: its findings are not folded into this plan, and this plan does not change it.
 
 ## Count
@@ -1414,7 +1414,7 @@ The accepted limits of CRAN, editor extensions and Hex (G6) move into their page
 
 | Page | Headings that move into the text |
 |---|---|
-| `spec/formats/cran.md` | [H-4410](../../spec/formats/cran.md#h-4410--an-older-r-does-not-see-a-package-whose-newest-version-needs-a-newer-r), [H-4413](../../spec/formats/cran.md#h-4413--an-r-universe-remote-needs-its-file-host-as-an-extra-host), [H-4415](../../spec/formats/cran.md#h-4415--the-bioconductor-presets-follow-the-newest-r), [H-4416](../../spec/formats/cran.md#h-4416--biocmanager-is-not-served), [H-4417](../../spec/formats/cran.md#h-4417--r-before-46-has-no-netrc), [H-4419](../../spec/formats/cran.md#h-4419--paks-system-requirements-database-stays-as-shipped), [H-4420](../../spec/formats/cran.md#h-4420--paks-metadata2gz-is-not-served), [H-4421](../../spec/formats/cran.md#h-4421--a-package-with-authorsr-alone-shows-no-authors), [H-4423](../../spec/formats/cran.md#h-4423--a-virtual-takes-a-name-from-one-member), [H-4427](../../spec/formats/cran.md#h-4427--a-binary-without-a-platform-and-encodings-beyond-three), [H-4507](../../spec/formats/cran.md#h-4507--a-latin1-descriptions-bytes-0x80-to-0x9f-read-as-windows-1252), [H-4535](../../spec/formats/cran.md#h-4535--an-index-shows-a-license-r-would-not-standardize), [H-4543](../../spec/formats/cran.md#h-4543--an-r-46-binary-of-xz-bzip2-or-zstandard-is-not-read-on-the-screen), [H-4565](../../spec/formats/cran.md#h-4565--a-binarys-own-description-is-not-shown) |
+| `spec/formats/cran.md` | [H-4410](../../spec/formats/cran.md#h-4410--an-older-r-does-not-see-a-package-whose-newest-version-needs-a-newer-r), [H-4415](../../spec/formats/cran.md#h-4415--the-bioconductor-presets-follow-the-newest-r), [H-4416](../../spec/formats/cran.md#h-4416--biocmanager-is-not-served), [H-4417](../../spec/formats/cran.md#h-4417--r-before-46-has-no-netrc), [H-4419](../../spec/formats/cran.md#h-4419--paks-system-requirements-database-stays-as-shipped), [H-4420](../../spec/formats/cran.md#h-4420--paks-metadata2gz-is-not-served), [H-4421](../../spec/formats/cran.md#h-4421--a-package-with-authorsr-alone-shows-no-authors), [H-4423](../../spec/formats/cran.md#h-4423--a-virtual-takes-a-name-from-one-member), [H-4427](../../spec/formats/cran.md#h-4427--a-binary-without-a-platform-and-encodings-beyond-three), [H-4507](../../spec/formats/cran.md#h-4507--a-latin1-descriptions-bytes-0x80-to-0x9f-read-as-windows-1252), [H-4535](../../spec/formats/cran.md#h-4535--an-index-shows-a-license-r-would-not-standardize), [H-4543](../../spec/formats/cran.md#h-4543--an-r-46-binary-of-xz-bzip2-or-zstandard-is-not-read-on-the-screen), [H-4565](../../spec/formats/cran.md#h-4565--a-binarys-own-description-is-not-shown) |
 | `spec/formats/hex.md` | [H-4451](../../spec/formats/hex.md#h-4451--a-key-change-reconfigures-every-client), [H-4452](../../spec/formats/hex.md#h-4452--organization-repositories-of-hexpm-are-not-proxied), [H-4453](../../spec/formats/hex.md#h-4453--gleam-cannot-use-quader), [H-4455](../../spec/formats/hex.md#h-4455--a-remotes-names-and-versions-list-only-what-it-holds), [H-4457](../../spec/formats/hex.md#h-4457--owners-keys-organizations-and-package-search-of-the-api-are-not-served), [H-4458](../../spec/formats/hex.md#h-4458--documentation-is-stored-not-rendered), [H-4460](../../spec/formats/hex.md#h-4460--staged-publishing-is-not-served), [H-4461](../../spec/formats/hex.md#h-4461--organization-dependency-policies-are-not-served), [H-4465](../../spec/formats/hex.md#h-4465--no-hint-of-a-new-hex-client) |
 | `spec/formats/vsx.md` | [H-4430](../../spec/formats/vsx.md#h-4430--vs-code-itself-is-not-served), [H-4434](../../spec/formats/vsx.md#h-4434--a-marketplace-uuid-is-resolved-by-nobody), [H-4438](../../spec/formats/vsx.md#h-4438--ratings-reviews-and-install-counts-are-not-served), [H-4449](../../spec/formats/vsx.md#h-4449--the-virtuals-search-ranks-no-hits-across-its-members), [H-4539](../../spec/formats/vsx.md#h-4539--quaders-uuid-of-an-extension-a-repository-has-not-read-is-asked-upstream), [H-4548](../../spec/formats/vsx.md#h-4548--a-rest-query-of-a-namespace-is-refused), [H-4549](../../spec/formats/vsx.md#h-4549--an-object-lacks-the-members-the-rows-do-not-hold) |
 
@@ -1532,10 +1532,10 @@ The 1,045 accepted limits are split by one rule, which the development agent dec
 | Where it goes | Count | Which |
 |---|---|---|
 | Stays a documented gap under its heading | 494 | every accepted limit on a security page: the page lists the open gaps of its mechanism ([docs/security/README.md](../../security/README.md)) |
-| Stays a documented gap under its heading | 334 | an accepted limit on a spec page of class security, data, availability or test: a risk or a missing proof a reader must weigh; and the five that the owner's choices keep as they are (H-2200, H-2081, H-821, H-803 parked, H-4475 by his Option B) |
-| Moves into the normative text; the heading goes | 217 | an accepted limit on a spec page of class ux, correctness, ops or doc: a decided behaviour, written as a sentence of the requirement it limits or into the page's `## Deferred` (37 spec pages have one [V]) |
+| Stays a documented gap under its heading | 335 | an accepted limit on a spec page of class security, data, availability or test: a risk or a missing proof a reader must weigh; and the five that the owner's choices keep as they are (H-2200, H-2081, H-821, H-803 parked, H-4475 by his Option B) |
+| Moves into the normative text; the heading goes | 216 | an accepted limit on a spec page of class ux, correctness, ops or doc: a decided behaviour, written as a sentence of the requirement it limits or into the page's `## Deferred` (37 spec pages have one [V]) |
 
-The 217 move in seven documentation packages, one per area, at the end: [GAP-83](#gap-83--limits-access-and-core), [GAP-84](#gap-84--limits-supply-chain), [GAP-85](#gap-85--limits-surfaces), [GAP-86](#gap-86--limits-older-formats-1), [GAP-87](#gap-87--limits-older-formats-2), [GAP-88](#gap-88--limits-newer-formats), [GAP-89](#gap-89--limits-formats-in-build). Each package's section lists its headings
+The 216 move in seven documentation packages, one per area, at the end: [GAP-83](#gap-83--limits-access-and-core), [GAP-84](#gap-84--limits-supply-chain), [GAP-85](#gap-85--limits-surfaces), [GAP-86](#gap-86--limits-older-formats-1), [GAP-87](#gap-87--limits-older-formats-2), [GAP-88](#gap-88--limits-newer-formats), [GAP-89](#gap-89--limits-formats-in-build). Each package's section lists its headings
 per page. A builder who finds a moving heading that carries a risk a reader must weigh keeps it and says so in the report.
 
 ## Questions for the owner
@@ -1653,7 +1653,15 @@ triage file is corrected and says so.
 | `d89eecd3e` | the translation files follow the sources of the landed screens | none |
 | `306fe391d` | a CRAN remote names an index or `archive.rds` past its bound as Quader's refusal | none added or removed; it changes the bounds [GAP-55](#gap-55--memory-guard-reads) waits for |
 
-Headings added: none. Headings removed: none. Headings retitled: none [V]. The first package's builder takes the count again
+Chain 65 (DL-WHY-6, CRAN-9, CRAN-8), brought to `main` with this plan, changes two headings [V]: CRAN-8 withdrew
+H-4413 (an R-universe remote needs its file host as an extra host: a remote follows a redirect to any host the egress rules admit,
+[Q-CRAN-78](../../spec/formats/cran.md#q-cran-78--no-hint-names-a-file-host-a-remote-follows-a-redirect-to-any-host)), so its row is
+deleted; CRAN-8 added
+[H-4571](../../spec/formats/cran.md#h-4571--the-connection-test-fetches-one-package-file) (the connection test fetches one package
+file, up to 64 MiB, into the upstream's traffic), triaged ACCEPT that stays: the test proves the file path once, and every file the
+remote fetches is held to its sum at its first install (R-CRAN-017). The count stays 1,410.
+
+Headings otherwise added, removed or retitled: none [V]. The first package's builder takes the count again
 ([step 5](#continue-in-a-separate-session)).
 
 ## Stale plan state lines
