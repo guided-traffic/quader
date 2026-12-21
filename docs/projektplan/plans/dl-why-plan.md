@@ -3,7 +3,8 @@
 > **State (2026-12-21):** specified; DL-WHY-1 (the side, the retry decision, the attempt record) and DL-WHY-4 (the formats'
 > bounds) landed with chain 62, DL-WHY-2 (what an attempt keeps, a job's trace) and DL-WHY-3 (the API) with chain 63, DL-WHY-5 (the tab **Downloads**) and
 > DL-WHY-7 (a mirror's failed packages, migration `00329_mirror_pending_failure.sql`) with chain 64, DL-WHY-6 (the other places) with
-> chain 65: DL-WHY is built whole but DL-WHY-8, which waits for the owner's answer on H-4480 (below); ordered by the owner on 2026-12-20 and built after chain 59 (CONAN-9, OLL-FACTS,
+> chain 65, DL-WHY-8 (the address withheld, the owner's "Option A", Q-CUR-325) with chain 66: DL-WHY-1 to DL-WHY-8 are built, DL-WHY-9
+> (below) is open; ordered by the owner on 2026-12-20 and built after chain 59 (CONAN-9, OLL-FACTS,
 > UI-SMALL) lands. Specified in this change: [api-and-ui.md](../../spec/api-and-ui.md) R-UI-299, Q-UI-2460, Q-UI-2461;
 > [remote-curation.md](../../spec/remote-curation.md) R-CUR-034 to R-CUR-036, Q-CUR-311 to Q-CUR-316, H-4483;
 > [repositories-and-proxy.md](../../spec/repositories-and-proxy.md) R-REPO-086, Q-REPO-696;
@@ -164,7 +165,7 @@ Read in the code [V]; each gets the sentence and the details of R-UI-299:
   (`upstreamReader`, [remote_downloads_api.go:763-766](../../../internal/api/v1/remote_downloads_api.go); `failureView`, 778-792) [V]:
   the owner's Q-CUR-268. DL-WHY adds the host a redirect ended at to that group and everything Quader measured to every reader (Q-CUR-314).
 - **The address** reaches every reader, though the configuration's consumer view hides `remote.url` from a reader without
-  `repositories:read-config` (`getRepository`, R-REPO-010) [V]: H-4480, the owner's question below.
+  `repositories:read-config` (`getRepository`, R-REPO-010) [V]: H-4480, closed by DL-WHY-8 (Q-CUR-325).
 - **A mirror's failures** go to the readers of its status (`requireMirrorReader`, [mirror_api.go:232-247](../../../internal/api/v1/mirror_api.go)) [V].
 - **Never kept**: a request header, a cookie, a token, a request body, a URL's query, an answer header beyond the limit's list. The
   excerpt passes `cleanExcerpt` (512 bytes, printable ASCII, `observability.Scrub`, [failure.go:94](../../../internal/proxy/failure.go)) [V]
@@ -178,11 +179,11 @@ All start after chain 59 lands. Each package updates the spec's "Built" lines, `
 
 Every package of the table is built and landed.
 
-**The owner's answer** (2026-12-21, "Option A"): the address follows the consumer view, so **DL-WHY-8** (0.5 builder-days, after DL-WHY-5, landed): the
-address and the exchanges' addresses withheld from a reader who neither manages, started the row nor reads the configuration, the
-preset's name or "the upstream" in their place; `remote_downloads_api.go`'s reader line, `download-words.ts`'s fallback, the security
-page's H-4480 closed. Unit `TestR_CUR_036_TheDetailsGoToTheirReaders` gains the case; the render `remote-downloads-failed` as a Reader
-shows it. If he keeps his line, H-4480 stays as written and nothing is built.
+**Open: DL-WHY-9**, the follow-ups of the packages built: (a) the version row's and the downloads panel's answers gain the status, the
+host and the bound, so their sentence matches the tab **Downloads**; (b) a bulk's failure line draws its stages with `requestStageRows`;
+(c) a closed key per bound sent by the server and worded per language by the screen, where a German sentence carries the bound's
+English name today (it touches the `errs.WithBound` sites); (d) the tab **Upstream** names the host of an upstream that is no preset to
+every reader (H-4583): withheld by the rule of Q-CUR-325.
 
 DL-WHY: 16.5 builder-days [I]. At most two builders, and no two at once in the same file:
 
@@ -249,20 +250,3 @@ the API withholds something:
 - A download's preview whose versions could not be read (`download-preview-failed`).
 - A mirror's failed packages (`mirror-failures`).
 - The connection test's renders unchanged after `<quader-stages>` is taken out (`upstream-oci`, `upstream-registry-tests`, `admin-ci-new-systems`).
-
-## Questions for the owner
-
-One, which decides only who sees the address; it does not hold any package back.
-
-**H-4480 · Should the address a failure names follow the configuration's consumer view?** Today, by your line of 2026-12-02 (Q-CUR-268),
-every reader of the queue sees the address Quader asked (scheme, host, port, path, never the query), while the repository's settings
-hide `remote.url` from a reader who may not read the configuration (R-REPO-010), and a bulk's line already names the upstream to such a
-reader only by its preset ("Docker Hub") or "the upstream" (R-CUR-018). With a remote of an internal upstream that shows an internal host
-to every signed-in reader of an internal repository (every signed-in person on a public one).
-
-| Option | For | Against |
-|---|---|---|
-| **(a) Withhold the address from a reader who neither manages the repository, started the row, nor reads the configuration; show the preset's name or "the upstream" (recommended)** | One rule for the upstream's address in Quader: the settings, the bulk's line and the failure agree; an internal host stays with who configures or fixes it; the reader still sees the stage, the status, the bytes and the trace ID to hand on | A reader who reports a failure cannot quote the host; 0.5 builder-days (DL-WHY-8) |
-| (b) Keep your line: every reader sees the address | Nothing to build; a reader can say which host failed | The settings hide what the failure shows; live for every remote of an internal upstream |
-
-Recommended: (a). Until you answer, the packages build your standing line (b), and DL-WHY-8 is built after a yes.
