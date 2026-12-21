@@ -130,7 +130,7 @@ pass `Items().Check` or the item store's `Serve`, and a remote miss is gated by 
 stored path (R-VSX-020). `WriteError` writes their codes in Open VSX's shape.
 
 The verdict shows in the section **Signatures** of the stored `.vsix`'s page (render `files-vsx-signatures`, seeded by
-[vsx.ts](../../web/e2e/renders/vsx.ts) with a stub of a registry); an extension has no version page before its view (VSX-9).
+[vsx.ts](../../web/e2e/renders/vsx.ts) with a stub of a registry).
 
 ## The gallery
 

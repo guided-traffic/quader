@@ -19,13 +19,12 @@ question of the night (item 5) and started item 9's planning (item 6).
    DL-WHY-3, CRAN-6, VSX-1 to VSX-5: a failed download keeps its exchanges, trace and earlier attempts and the API answers them to
    their readers; R packages uploaded, deleted, copied and signed on a local CRAN repository; a remote of Open VSX for VS Code and its
    relatives); chain 64 (v0.381.0: DL-WHY-7, DL-WHY-5, CRAN-7, CRAN-10, RED-62), chain 65 (v0.382.0: DL-WHY-6, CRAN-9, CRAN-8),
-   chain 66 (v0.383.0: VSX-7, VSX-6, DL-WHY-8, SWITCH-1, SIG-WORDS) and chain 67 (v0.384.0: CRAN-11, HEX-3,
-   HEX-5, HEX-1). The owner's MLX model can be downloaded again from v0.376.0.
-2. **Red jobs after a release:** chain 59's two, fixed by RED-59 in chain 61. Chain 62's `integration (shard b)` was a race in the
-   product, not in chain 62: the mirror's dispatch, every minute, cleared a pass whose job still ran, so a pass stopped by a mode
-   change ended without its `stopped` summary or event (in production usual, since a package can take longer than a minute to
-   fill). RED-62 (`e6af0f9932`, Q-REPO-700): the dispatch leaves a pass whose job is queued or running; the test makes the race a
-   step of its own. It lands with chain 64. Chain 63's run had no red job.
+   chain 66 (v0.383.0: VSX-7, VSX-6, DL-WHY-8, SWITCH-1, SIG-WORDS), chain 67 (v0.384.0: CRAN-11, HEX-3, HEX-5, HEX-1),
+   chain 68 (v0.385.0: CRAN-FIX, DL-WHY-9) and chain 69 (v0.386.0: BLOB-WHY, BLOB-WHY-2, VSX-8, CRAN-12). The owner's MLX model
+   can be downloaded again from v0.376.0.
+2. **Red jobs after a release.** A chain that changes an answer several formats share needs the integration area of every format that
+   reads it in its gate. Chain 68 lacked `npm` (fixed by chain 69), chain 69 lacked `nuget` (its test looked for the old words of a
+   lost file; fixed by chain 70). Chain 67's red render job had two causes in the tests, fixed by RED-67 with chain 70.
 3. **DL-WHY** ([plans/dl-why-plan.md](plans/dl-why-plan.md), ordered by the owner on 2026-12-20: "Es muss möglich sein, am Fehler zu
    erkennen, was das Problem war … wichtige und hilfreiche technische details zu downloads von Remote-Servern in Browser zu erfahren"):
    DL-WHY-1 to DL-WHY-8 landed (chains 62 to 66); DL-WHY-9 (one sentence for a failure in every place, a bound named by a key of a
@@ -33,21 +32,19 @@ question of the night (item 5) and started item 9's planning (item 6).
    of 2026-12-21: a file whose every stored copy is damaged answers `blob_unreadable` in its format's error form with the request ID;
    a remote fetches it again) and BLOB-WHY-2 (what it left: a small file damaged at the same length
    answers in the same request, amending Q-STOR-232 by the development agent's decision; the web's sentence; the storage page's word;
-   a mirror pass names the damage) land with chain 69.
-4. **Chains 64 to 70.** Chain 64 brought the owner's security review report [SECURITY_REPORT.md](SECURITY_REPORT.md), from its
-   branch unedited on his word: it is worked in a run of its own later, not by the builders of this plan. Chain 67 (v0.384.0: CRAN-11,
-   HEX-3, HEX-5, HEX-1) runs on the owner's installation; its run had one red job, the render `trash-deletion as power` at 390 px (an
-   empty list at a later width, the pattern of chain 66's `mirror-failures as plain`): RED-67 finds the cause. Chain 68 (CRAN-FIX,
-   DL-WHY-9) is on main; its gate lacked the area `npm`, whose test `R-CUR-024` still read a version's failure at its old place:
-   chain 69's tip fixes it. Chain 69 (BLOB-WHY, BLOB-WHY-2, VSX-8, CRAN-12: CRAN's plan built whole; CRAN-12's test found that the
-   setup's address with a trailing slash made `remotes::install_version` fail on every archived version) is in its gate. **In work:**
-   VSX-9 (with the German name "VS Code-Erweiterungen" and the mirror's versions hint for a VS Code extension remote), HEX-6 (Hex's
-   class local), RED-67. **Next:** VSX-10 (the e2e set `vsx`, after CRAN-12 so the two sets do not edit the same CI files at once),
-   VSX-11 to VSX-13 (the local and virtual class); HEX-7 to HEX-13; OFFLINE-NAMES (H-4592: an offline Debian or RPM remote that stored
-   no index of a scope answers "not served" as CRAN and Helm now do, while a stored but unparsed index still waits; about 1
-   builder-day [I]); CRAN's Current mark on a remote (H-4590, in [cran-plan.md](plans/cran-plan.md)). **Shown to the owner to know:**
-   renv sends a package's name and version to `crandb.r-pkg.org` on a restore of an archived version, a private package's too; Quader
-   cannot stop a client's own request (H-4613, accepted).
+   a mirror pass names the damage) landed with chain 69.
+4. **Chains 70 and after.** The owner's security review report [SECURITY_REPORT.md](SECURITY_REPORT.md) is on main unedited on his
+   word: it is worked in a run of its own later, not by the builders of this plan. **Chain 70:** HEX-6 (Hex's class local), VSX-9 (the
+   editors' setup and the extension page), RED-67, SIG-ROOT-AGE and DL-PROGRESS (item 5). **Built, for chain 71:** VSX-10 (the e2e set
+   `vsx`, needs VSX-9) and GAP-48 (item 6). **In work:** FILL-RESUME, WORKER-SLOTS and DEB-RESUME (item 8). **Next:** VSX-11 to VSX-13
+   (the local and virtual class; VSX-11 gives an extension repository its own wiki level, H-4608); HEX-7 to HEX-13; LIST-JUMP (H-4619: a
+   list shown as cards moves its opened details 200 ms after every measurement); ANON-ROUTE (H-4602: a format declares a path answered
+   without a credential, for Mix's daily version check); a cache of Hex's signed registry documents after HEX-11 (H-4603);
+   OFFLINE-NAMES (H-4592: an offline Debian or RPM remote that stored no index of a scope answers "not served" as CRAN and Helm now
+   do, while a stored but unparsed index still waits; about 1 builder-day [I]); CRAN's Current mark on a remote (H-4590, in
+   [cran-plan.md](plans/cran-plan.md)); the pre-release mark in the lists of extension versions (H-4607). **Shown to the owner to
+   know:** renv sends a package's name and version to `crandb.r-pkg.org` on a restore of an archived version, a private package's
+   too; Quader cannot stop a client's own request (H-4613, accepted).
 5. **The owner's answers of 2026-12-21**, every question of the night answered: a failure's address follows the consumer view
    (H-4480, "Option A", DL-WHY-8); the project switcher loses its visibility icon ("Option A", SWITCH-1); VS Code is not offered until
    a run with an eligible account shows it works, and a local extension gets no registry signature for now
@@ -55,7 +52,12 @@ question of the night (item 5) and started item 9's planning (item 6).
    writes to support@nuget.org, H-4475 stays a documented gap ("Option B"); the Conda upload's success sentence keeps the build string
    `h1234567_0` ("Option A"); BLOB-WHY ("Option A", item 4); CRAN's search keeps byte order after the exact name, as Conda and RPM
    ("Option A"). Shown to him to know: VSX-2's streaming Ed25519 check on `filippo.io/edwards25519` (Q-VSX-39), Conan's version page
-   with its tab **Revisions** and the deletion of an unfinished upload through its folder (Q-CONAN-72, Q-CONAN-73).
+   with its tab **Revisions** and the deletion of an unfinished upload through its folder (Q-CONAN-72, Q-CONAN-73). In the
+   afternoon: **DL-PROGRESS**, after his running model download showed only an old failure: the queue's columns State and Failure
+   become **Status** ("Download im Gange…"), a running row shows a progress bar and its figures, and every bare number says what it is
+   in a tooltip ("Das soll eine allgemeine Regel werden, wenn die Zahl aber an anderer Stelle auf der gleichen Seite schon hinreichend
+   erklärt wurde, muss es nicht wiederholt werden.", R-UI-300). **SIG-ROOT-AGE**, after the alert `QuaderSignatureTrustRootStale` ("Ja,
+   SIG-ROOT-AGE einplanen: Option A"): the root's age counts from the last refresh that confirmed it, Q-SIG-536.
 6. **Item 9, the open gaps, in planning** (the owner, 2026-12-21: "Starte die Planung für die H-Lücken", and: "Das Ergebnis der
    H-Lücken muss unbedingt in einer seperaten Datei dokumentiert werden, damit es in einer seperaten Session weiter bearbeitet weren
    kann."): six read-only triagers decided all 1,410 open headings at `05ce724f4`, one file per group
@@ -65,7 +67,8 @@ question of the night (item 5) and started item 9's planning (item 6).
    the same day: "Punkt 9: Jede der 89 Lücken muss mit mir leider einzeln besprochen werden. Aber nicht jetzt. Bitte dokumentiere
    alles und fahre mit deinen anderen Aufgaben fort.": every package is discussed with him on its own, when he asks for it, the
    parked items' question first; nothing of item 9 is built before his word on that package
-   ([gaps-plan.md, step 4](plans/gaps-plan.md#continue-in-a-separate-session)).
+   ([gaps-plan.md, step 4](plans/gaps-plan.md#continue-in-a-separate-session)). Released so far: GAP-48 ("Ja, GAP-48 ist
+   freigegeben"), and beside the packages H-746 and H-3144 (item 8).
 7. **Follow-ups found tonight:** `UPLOAD_FORMATS` hand-kept in `repository-content.ts` (a refdocs unit test that every ScreenPublisher
    format is in it); the render check `field-apart` passes 8 px where the rhythm is 12 px; the New user dialog's body scrolls inside
    the dialog at 1440 and its request ID wraps one letter; the switcher's project mark is accent-filled in some renders and dark in
@@ -79,7 +82,24 @@ question of the night (item 5) and started item 9's planning (item 6).
    control manifest goes to the owner with VSX-9's screens; the manual's page of remote downloads is at its word limit; the render `mirror-failures as plain` failed once at 1024 px in chain 66's gate
    (an empty list after the walk's reload; green alone and in German); the comment on `catalogueRepos` in the `cranremote` test still
    says CRAN's virtual class is not built; the German words of the bound key `hex_contents_ratio` read stiffly, and no Hex test reaches
-   `hex_contents_name_bytes` (the census holds its call site).
+   `hex_contents_name_bytes` (the census holds its call site); the table of bulk downloads still has its own columns State and
+   Failure (to become Status, as DL-PROGRESS did for the queue); NUM-WHY, the numbers DL-PROGRESS listed that still lack a tooltip
+   (the upload dialogs, `shared/job-progress.ts`, a backup's object sizes, the upstream registries' cards, the project cards, the
+   storage problems) and the views outside downloads it did not survey; the setup of a mirror's include patterns needs an example per
+   format; the file page's signature line of a file with only a registry's signature; the Blocked mark of an extension in the
+   warning tone; the manual's code-server example as a here-document.
+8. **Long downloads, resumable and beside each other** (the owner, 2026-12-21: "Besonders die langläufer transaktionen müssen so gebaut
+   sein, dass der Zustand des Downloads ohne viel Verlust wieder aufgenommen werden kann. Es wäre mir auch wichtig, dass ein Worker
+   mehrere Threads sollcher Downloads ausführen kann, um nicht durch ein Downlaod blockiert werden zu können. Max Threads soll im Helm
+   Chart einstellbar sein, und zwischen max-threads und 1 kann ein Admin zur Laufzeit wählen. Irgendwie wäre eine Anzeigt der
+   Aggregierten Download geschwindigkeit pro Worker auch ganz nett im Admin Backend.", and: "H-3144 auch reinnehmen"). Four packages:
+   GAP-48 (built: a Debian index is parsed in short transactions with a cursor); **DEB-RESUME** (H-746, after GAP-48: a cut index step
+   continues at the cursor, and packages are stored while later indexes are read); **FILL-RESUME** (H-3144: a large file's fill cut by
+   a rollout, a dead worker or a client that goes first continues from the parts already stored; accepted before on the premise that a
+   rollout during a 50 GB fill is rare, which the owner's installation, with several rollouts a day and models of 30 GB, does not
+   meet); **WORKER-SLOTS** (the chart's maximum of parallel long downloads per worker, an administrator's choice from 1 to it at run
+   time, the speed, busy slots and queue per worker in the admin area; with a bound per upstream, clients first, and a check of the
+   memory the maximum needs).
 
 **The session before.** The session that started on 2026-12-17 at 23:20 ended on 2026-12-20 at about 17:30, on the owner's word ("Wir
 wollen diese Session jetzt gleich schließen"), with chain 54 landed (the themes Cold and Warm; v0.371.0). In this order:
@@ -2565,7 +2585,6 @@ dürfen sie nicht vergessen und kommen darauf zurück." They come back after the
   [H-803](../spec/ha-and-helm.md#h-803--the-sizing-profiles-are-not-measured)).
 - **Format features**: #37 NuGet upstream digest ([H-35](../spec/formats/nuget.md#h-35--cached-nuget-packages-are-not-checked-against-an-upstream-digest)),
   #41 Java archives in the image scan ([H-810](../security/image-scanning.md#h-810--java-archives-are-not-analysed)),
-  #76 Debian mirror index pass ([H-746](../security/deb-mirror.md#h-746--the-index-step-parses-every-index-of-the-scope-before-the-first-name-of-a-pass)),
   #110 documentation of OCI, Debian and generic files ([H-2081](../spec/api-and-ui.md#h-2081--documentation-that-belongs-to-oci-debian-and-generic-files-is-not-shown-as-documentation)),
   #118 Galaxy import checks ([H-2183](../spec/formats/ansible.md#h-2183--the-import-does-not-check-a-licence-against-spdx-the-sanity-ignore-files-or-the-execution-environments-files)),
   #120 merged doc fragments ([H-891](../spec/formats/ansible.md#h-891--fragments-of-ansiblebuiltin-and-of-other-collections-are-not-merged-into-a-generated-entry); a licence question for him if built),

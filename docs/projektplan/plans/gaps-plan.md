@@ -1,6 +1,6 @@
 # Item 9 · The open H gaps, planned as one effort
 
-**State: planned on 2026-12-21; no package built yet; every package waits for its own discussion with the owner** (the owner,
+**State: planned on 2026-12-21; [GAP-48](#gap-48--debian-remote) is released ("Ja, GAP-48 ist freigegeben") and built for chain 71; every other package waits for its own discussion with the owner** (the owner,
 2026-12-21: "Punkt 9: Jede der 89 Lücken muss mit mir leider einzeln besprochen werden. Aber nicht jetzt.", [step 4](#continue-in-a-separate-session)). The 1,410 open `H-…` headings of `05ce724f4` are triaged and
 consolidated: 1,045 ACCEPT, 215 CLOSE, 90 DORMANT, 36 DUP, 10 STALE, 9 OWNER, 5 PLANNED. 89 packages of 173.5 builder-days [I] (80 code packages of 163.5 days,
 9 documentation packages of 10 days), **one question for the owner** (the parked items, [question 1](#questions-for-the-owner)). Once every
@@ -1553,6 +1553,9 @@ of 2026-12-06; item 9 says "every other gap", and a choice of his stands until h
 OWNER rows here (H-46, H-22, H-746, H-891, H-2120, H-2141, H-2183, H-2170, H-35); the others the triagers kept as accepted limits
 because they are parked. No package of this plan depends on the answer.
 
+**Answered in part (the owner, 2026-12-21):** H-746 is pulled ("Ja, H-746 reinnehmen, nach GAP-48 einplanen"), as the package
+DEB-RESUME ([open.md](../open.md#1--next-in-this-order), item 8). The other three marked "pull" wait for his word.
+
 | Option | What it means |
 |---|---|
 | (a) All stay parked | Item 9 builds the 89 packages above; every parked heading stays as it is |
@@ -1690,6 +1693,15 @@ as a trust anchor later (a key document the remote stores re-queues its `no_key`
 [G6.md](gaps-triage/G6.md): H-4613 ACCEPT (renv sends a package's name and version to `crandb.r-pkg.org` on a restore of an archived
 version, a private package's too; only the user's egress rules can stop a client's own request) and H-4614 ACCEPT (pak fetches
 Bioconductor's system requirements from github.com). The count is 1,417.
+
+Chain 70 (HEX-6, VSX-9, RED-67, SIG-ROOT-AGE, DL-PROGRESS) adds seven headings [V], triaged into [G6.md](gaps-triage/G6.md) and
+[G4.md](gaps-triage/G4.md): H-4581 ACCEPT (a remote's extension shows its readme and icon once its `.vsix` is stored), H-4582 ACCEPT
+(no list of the extensions that name one), H-4602 PLANNED by ANON-ROUTE (Mix's daily version check has no credential), H-4603
+PLANNED after HEX-11 (Hex signs its registry documents at every read), H-4607 PLANNED (Open VSX's pre-release mark in the lists of
+versions), H-4608 PLANNED by VSX-11 (an extension repository's own wiki level) and H-4619 PLANNED by LIST-JUMP (a stacked list
+moves its opened details 200 ms after a measurement). The owner's words of the same day change two verdicts: H-3144 from ACCEPT to
+PLANNED by FILL-RESUME, H-746 from OWNER to PLANNED by DEB-RESUME ([open.md](../open.md#1--next-in-this-order), item 8). None of the
+nine belongs to a GAP package. The count is 1,424.
 
 Headings otherwise added, removed or retitled: none [V]. The first package's builder takes the count again
 ([step 5](#continue-in-a-separate-session)).
