@@ -245,6 +245,7 @@ export interface DocPages {
     | 'create-a-repository'
     | 'fetch-a-file'
     | 'point-an-editor-at-the-gallery'
+    | 'read-it-with-ovsx-or-theia'
     | 'refusals'
     | 'what-a-remote-checks'
     | 'what-works-today';
