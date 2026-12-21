@@ -206,7 +206,7 @@ func reasonOf(err error) string {
 
 // openKeys opens the secrets of the keys that sign. The secrets are cleared as soon as the keys are parsed.
 func (x *Indexer) openKeys(ctx context.Context, repoID int64, now time.Time) ([]*openpgp.Key, error) {
-	signing, err := x.Store.SigningKeys(ctx, repoID)
+	signing, err := x.Store.signingKeys(ctx, repoID)
 	if err != nil {
 		return nil, err
 	}

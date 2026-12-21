@@ -237,13 +237,6 @@ type Suite struct {
 	MergedDates map[string]time.Time
 }
 
-// SigningKey is a key as the index build signs with it: the opened armored secret key, for one signing call. It is never sent in an
-// answer, written to a log or kept beyond the call (R-DEB-015).
-type SigningKey struct {
-	Fingerprint string
-	Secret      []byte
-}
-
 // IndexEntry is one paragraph of an index a build writes: the file's normalized paragraph and the fields the index computes from
 // the item (R-DEB-011).
 type IndexEntry struct {

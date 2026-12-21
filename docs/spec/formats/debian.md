@@ -872,7 +872,9 @@ Priority: **P2** · Covers: PKG-DEB-017
 - A build without a usable primary key (after a journal replay, R-DEB-032) publishes nothing: the suite's state is `failed` with
   the reason `no_signing_key`.
 - The signer is the leaf package `internal/openpgp` (Q-DEB-24, Q-ARCH-383); the index build hands it the opened key for one
-  call. The format plug-in never sees a private key.
+  call in the data port. The format plug-in never sees a private key: its `KeyStore` reads public keys only, and the archtest
+  `TestR_REPO_080_NoFormatHoldsAPrivateKey` refuses a key type or a `Secret` field in it
+  ([Q-ARCH-1503](../architecture.md#q-arch-1503--a-formats-code-asks-its-data-port-for-a-signature-and-never-holds-an-opened-key)).
 
 Acceptance criteria:
 

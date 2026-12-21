@@ -257,12 +257,12 @@ keys withheld (not erased) by the replay of a restore. The keys are the platform
 
 | File | Responsibility |
 |---|---|
-| [formats/deb/store_keys.go](../../internal/formats/deb/store_keys.go) | the key group of the data port (`debformat.KeyStore`): `PublicCertificates` for `signing-key.asc`, `SigningKeys` for the build |
-| [formatdata/deb/keys_store.go](../../internal/formatdata/deb/keys_store.go) | that group over the custody (`Options.Keys`), and the port's `KeysChanged` (raise `change_seq` of every suite, build at once) and `RepositoryCreated` (a virtual repository's first build) that `bindRepoKeys` binds |
+| [formats/deb/store_keys.go](../../internal/formats/deb/store_keys.go) | the key group of the data port (`debformat.KeyStore`): `PublicCertificates` for `signing-key.asc`; nothing that opens a key (Q-ARCH-1503) |
+| [formatdata/deb/keys_store.go](../../internal/formatdata/deb/keys_store.go) | that group over the custody (`Options.Keys`), `signingKeys` for the port's own build, and the port's `KeysChanged` (raise `change_seq` of every suite, build at once) and `RepositoryCreated` (a virtual repository's first build) that `bindRepoKeys` binds |
 | [formats/deb/handlers_keys.go](../../internal/formats/deb/handlers_keys.go) | `signing-key.asc`: the primary and next certificate of a local or virtual repository, the certificates of `deb.upstreamKeys` of a remote |
 
-**Flows.** *Sign a build:* `SigningKeys` returns the custody's `Signers`, the primary first and the next key after it, with the secret opened;
-none when there is no primary. A promotion without a primary (after a replay) retires nobody and its event names no old fingerprint (Q-DEB-74).
+**Flows.** *Sign a build:* the port's `signingKeys` returns the custody's `Signers`, the primary first and the next key after it, with the
+secret opened, to the port's index build alone; none when there is no primary. A promotion without a primary (after a replay) retires nobody and its event names no old fingerprint (Q-DEB-74).
 *Replay:* see [security/repository-signing-keys.md](../security/repository-signing-keys.md#the-withheld-state-and-the-replay-of-a-restore).
 
 ### internal/openpgp

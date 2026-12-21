@@ -9,7 +9,7 @@ package deb
 // build in parallel never edit the same file (T-17's plan, 2.2):
 //
 //	LocalStore    store_local.go    uploads, coordinates, removal, the stored file          internal/formatdata/deb/local_store.go
-//	KeyStore      store_keys.go     the public keys and the signers, read from the custody  internal/formatdata/deb/keys_store.go
+//	KeyStore      store_keys.go     the public keys, read from the custody                  internal/formatdata/deb/keys_store.go
 //	BuildStore    store_build.go    suites, the index state, a build's inputs and record    internal/formatdata/deb/build_store.go
 //	RemoteStore   store_remote.go   releases, parsed index rows, the name check             internal/formatdata/deb/remote_store.go
 //	MirrorStore   store_mirror.go   the names and entries a mirror plans from               internal/formatdata/deb/mirror_store.go
@@ -17,8 +17,8 @@ package deb
 //	ViewStore     store_view.go     the package screens                                     internal/formatdata/deb/view_store.go
 //	JournalStore  store_journal.go  deletion events and the journal replay of files         internal/formatdata/deb/journal_store.go
 //
-// The values that cross the port are those of internal/formats/deb/rows. Keys cross it as armored bytes and fingerprints; the
-// signing keys themselves are the platform's custody (internal/repokeys, R-REPO-080).
+// The values that cross the port are those of internal/formats/deb/rows. Keys cross it as public certificates; the signing keys
+// themselves are the platform's custody (internal/repokeys, R-REPO-080), and only the data port's index build opens them (Q-ARCH-1503).
 //
 // The group interfaces are frozen with this file: a change after WP0 goes through the architecture reviewer, because several
 // packages build against them at once.

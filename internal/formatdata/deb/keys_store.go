@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
-	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -53,21 +52,14 @@ func (s keysStore) PublicCertificates(ctx context.Context, repoID int64) ([]byte
 	return c.PublicBlock(ctx, repoID)
 }
 
-// SigningKeys returns the keys that sign a build, the primary first, the next key after it while one exists (R-DEB-016, R-DEB-017).
-func (s keysStore) SigningKeys(ctx context.Context, repoID int64) ([]rows.SigningKey, error) {
+// signingKeys returns the keys that sign a build, the primary first, the next key after it while one exists, with the secret opened
+// (R-DEB-016, R-DEB-017): read by the index build of this package alone, never handed to the format (Q-ARCH-1503).
+func (s keysStore) signingKeys(ctx context.Context, repoID int64) ([]repokeys.SigningKey, error) {
 	c, err := s.custody()
 	if err != nil {
 		return nil, err
 	}
-	signers, err := c.Signers(ctx, repoID)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]rows.SigningKey, 0, len(signers))
-	for _, k := range signers {
-		out = append(out, rows.SigningKey{Fingerprint: k.Fingerprint, Secret: k.Secret})
-	}
-	return out, nil
+	return c.Signers(ctx, repoID)
 }
 
 // KeysChanged is the format's part of a change of a repository's keys, the custody's hook (repokeys.Format.Changed): it raises
