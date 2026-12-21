@@ -75,12 +75,6 @@ func (f *Format) WriteError(w http.ResponseWriter, r *http.Request, err error) {
 // notFound is the 404 of what the repository does not hold, or that the caller may not read.
 func notFound(what string) error { return errs.NotFoundBecause("the repository holds no " + what) }
 
-// notServedYet is the 404 of a route whose answer a later package of the format builds (R-VSX-002): it is declared, so that its kind,
-// its package param and its authorization stand from the first version, and it answers as a path the repository does not hold.
-func notServedYet() error {
-	return errs.E(errs.NotFound, errs.CodeNotFound, "This repository does not answer this request yet.")
-}
-
 // upstreamMismatch is the 502 of a .vsix whose members name another extension, version or platform than the one asked for, or that do
 // not read (R-VSX-014): nothing is stored.
 func upstreamMismatch(detail string, opts ...errs.Option) error {

@@ -114,7 +114,7 @@ func literal(path string) resource {
 		return resQuery
 	case "vscode/item":
 		return resItem
-	case "vscode/control":
+	case pathControl:
 		return resControl
 	case pathSearch:
 		return resSearch

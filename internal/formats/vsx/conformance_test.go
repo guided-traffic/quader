@@ -220,7 +220,7 @@ func conformance() formattest.Fixture {
 			{Name: "the gallery's .vsix asset of a platform", Path: assetPath(universal, assetVSIX) + "?targetPlatform=linux-x64", Remote: remote, Seed: filledVSIX(linux)},
 			refuses("an asset the upstream does not list", assetPath(universal, assetChangelog)),
 			refuses("the signature asset, which the gallery does not answer", assetPath(universal, "Microsoft.VisualStudio.Services.VsixSignature")),
-			refuses("the control document", "vscode/control"),
+			{Name: "the control manifest", Path: "vscode/control", Remote: remote},
 			{Name: "the gallery's latest as VS Code builds its path", Path: "vscode/gallery/vscode/kit/core/latest", Remote: remote, Seed: storedUpstream(up)},
 			{Name: "an extension's document", Path: e.document(), Remote: remote, Seed: storedUpstream(up)},
 			{Name: "a version's document", Path: e.document() + "/" + kitKept, Remote: remote, Seed: storedUpstream(up)},
@@ -258,7 +258,6 @@ func conformance() formattest.Fixture {
 				"code-server sends it (gallery_test.go)",
 			routeUnpkg: "a member of the stored .vsix is written by the format after the checks of a download of the .vsix (Items.Check), " +
 				"counted and neither admitted nor paced (R-LIM-036, H-4540); the integration area vsxremote holds its answers",
-			routeControl: "the control document answers with VSX-7",
 		},
 		Changes: []formattest.ChangeCase{
 			{Name: "a remote's fill of a .vsix (OnCommit)", Package: "kit.core", Do: func(_ context.Context, h *formattest.Host) error {

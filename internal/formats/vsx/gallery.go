@@ -487,6 +487,11 @@ func (f *Format) handleItem(ctx context.Context, rq *formats.Request, w http.Res
 // writeJSON writes an answer of the gallery: JSON, never cached by a shared cache, as what it names follows the caller's rights, with
 // the digest of its body as the ETag, which a GET revalidates with If-None-Match.
 func writeJSON(rq *formats.Request, w http.ResponseWriter, v any) error {
+	return writeAnswer(rq, w, v, "private, no-cache")
+}
+
+// writeAnswer writes a JSON answer with its Cache-Control and the digest of its body as the ETag.
+func writeAnswer(rq *formats.Request, w http.ResponseWriter, v any, cacheControl string) error {
 	body, err := json.Marshal(v)
 	if err != nil {
 		return errs.E(errs.Internal, errs.CodeInternal, "", errs.WithCause(err))
@@ -494,7 +499,7 @@ func writeJSON(rq *formats.Request, w http.ResponseWriter, v any) error {
 	sum := sha256.Sum256(body)
 	etag := `"` + hex.EncodeToString(sum[:]) + `"`
 	h := w.Header()
-	h.Set("Cache-Control", "private, no-cache")
+	h.Set("Cache-Control", cacheControl)
 	h.Set("ETag", etag)
 	if rq.Method != http.MethodPost && ifNoneMatch(rq.Header.Get("If-None-Match"), etag) {
 		w.WriteHeader(http.StatusNotModified)

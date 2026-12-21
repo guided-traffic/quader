@@ -37,6 +37,7 @@ const (
 	pathQueryV1   = "api/-/query"
 	pathQueryV2   = "api/v2/-/query"
 	pathKeyPrefix = "api/-/public-key/"
+	pathControl   = "vscode/control"
 )
 
 // The suffixes of a version's files.
