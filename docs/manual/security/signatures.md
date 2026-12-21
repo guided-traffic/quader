@@ -36,7 +36,7 @@ attestation's CI job (**Published from**). Repositories stand apart, a virtual o
 | Maven | A file's OpenPGP signature `.asc` |
 | RubyGems | The `.gem`'s X.509 signature; `gem push --attestation`'s Sigstore attestation |
 | Terraform | A provider's `SHA256SUMS` signature, the publisher's and the registry's |
-| Alpine, RPM | The package's own signature |
+| Alpine, CRAN, RPM | The package's own signature |
 | Generic | A file beside the file (`.asc`, `.sig`, `.sigstore.json`, `.jws.sig`, `.cose.sig`); the signed file carries the badge |
 | Conan | Nothing: its signing plugin checks on the client (**Scheme not supported**) |
 | Every other format ([What works with which format](../reference/formats.md#security-and-access)) | None |

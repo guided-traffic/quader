@@ -16093,6 +16093,29 @@ for the download queue's jobs alone: R-OPS-018's promise stays broken for every 
 **Spec:** [operations-and-observability.md](spec/operations-and-observability.md) R-OPS-018; [remote-curation.md](spec/remote-curation.md)
 R-CUR-035.
 
+### ADR-868 · The contract gains the signature content `r-sha256`
+
+**Status:** Decided by the development agent on 2026-12-21 (package CRAN-6), building
+[Q-ARCH-1453](spec/architecture.md#q-arch-1453--the-contract-gains-the-signature-content-r-sha256-an-r-packages-sha256-file) and
+[Q-CRAN-61](spec/formats/cran.md#q-cran-61--the-signature-is-openpgp-over-the-content-r-sha256-not-a-scheme-of-its-own).
+An addition: `ContractVersion` stays 29.
+
+**Context.** R 4.6's `SHA256.sig` is a detached OpenPGP signature of the package's `SHA256` file, which names the SHA-256 and size of
+every other file. The OpenPGP scheme verifies a packet over a content that a locator of the contract names; RPM's header is one
+(`rpm-header`).
+
+**Decision.** `formats.SignatureLocatorRSHA256` (`r-sha256`) names an R package's `SHA256` file as the signed content. The OpenPGP scheme
+reads the package with `cran/pkgfile`, holds every file to the sums (else `invalid`, `digest_mismatch`) and hashes `SHA256`. CRAN's
+detector names it with the package as the subject.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the constant. No scheme is added, so no migration of the scheme list,
+no value of the API's enum and no word of the screens.
+
+**Alternatives considered.** A scheme `r-sha256` of its own (a second OpenPGP check, a migration, the API's enum, the screens' words).
+
+**Spec:** [architecture.md](spec/architecture.md) R-ARCH-008, Q-ARCH-1453; [formats/cran.md](spec/formats/cran.md) R-CRAN-027, Q-CRAN-61;
+[signatures.md](spec/signatures.md) R-SIG-002.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -17065,7 +17088,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1426](spec/architecture.md#q-arch-1426--the-catalogues-engine-flags-a-pre-release-by-the-formats-view-adapter) | The catalogue's engine flags a pre-release by the format's view adapter | Decided by the development agent on 2026-12-20 in building package FOLLOW-1 | (a) The engine adds the flag to every version of a lookup's answer by the view adapter's `Prerelease`, where the catalogue did not | — |
 | [Q-ARCH-1445](spec/architecture.md#q-arch-1445--trimslash-is-one-of-the-setup-functions-a-guides-as-a-snippets) | `trimslash` is one of the setup functions, a guide's as a snippet's | Decided by the development agent on 2026-12-21 in building package CONAN-10 | (a) `SetupFuncs` holds `trimslash`, the API and the kit take it from there | — |
 | [Q-ARCH-1450](spec/architecture.md#q-arch-1450--kit-check-28-holds-a-refusal-of-other-bytes-to-the-class-integrity) | Kit check 28 holds a refusal of other bytes to the class integrity | Decided by the development agent on 2026-12-21 in building package DL-WHY-4 | (a). | — |
-| [Q-ARCH-1453](spec/architecture.md#q-arch-1453--the-contract-gains-the-signature-content-r-sha256-an-r-packages-sha256-file) | The contract gains the signature content `r-sha256`, an R package's `SHA256` file | Decided by the development agent on 2026-12-21 in building package CRAN-6 | (a) A locator `r-sha256` beside the others; the OpenPGP scheme reads it | ADR-868 |
+| [Q-ARCH-1453](spec/architecture.md#q-arch-1453--the-contract-gains-the-signature-content-r-sha256-an-r-packages-sha256-file) | The contract gains the signature content `r-sha256`, an R package's `SHA256` file | Decided by the development agent on 2026-12-21 in building package CRAN-6 | (a) A locator `r-sha256` beside the others; the OpenPGP scheme reads it | [ADR-868](#adr-868--the-contract-gains-the-signature-content-r-sha256) |
 
 </details>
 
@@ -18507,10 +18530,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CRAN
 
-52 questions on [spec/formats/cran.md](spec/formats/cran.md).
+57 questions on [spec/formats/cran.md](spec/formats/cran.md).
 
 <details>
-<summary>Q-CRAN: 52 questions</summary>
+<summary>Q-CRAN: 57 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18566,6 +18589,11 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CRAN-57](spec/formats/cran.md#q-cran-57--a-caller-whose-read-depends-on-the-name-gets-a-list-rendered-at-the-request) | A caller whose read depends on the name gets a list rendered at the request | Decided by the development agent on 2026-12-21 in building package CRAN-5 | (a) Rendered from the rows at the request with the caller's filter, never cached; the `ETag` hashes the key and the bytes | — |
 | [Q-CRAN-58](spec/formats/cran.md#q-cran-58--a-removal-reaches-the-lists-through-the-items-and-the-directorys-revision) | A removal reaches the lists through the items and the directory's revision | Decided by the development agent on 2026-12-21 in building package CRAN-5 | (a) The lists read only files whose items are live in the repository; the removal and restore hooks raise the revision of each directory a file was in | — |
 | [Q-CRAN-59](spec/formats/cran.md#q-cran-59--an-entry-whose-value-would-not-read-back-is-left-out-of-every-form) | An entry whose value would not read back is left out of every form | Decided by the development agent on 2026-12-21 in building package CRAN-5 | (a) The entry is left out of all three forms and the count is logged | — |
+| [Q-CRAN-60](spec/formats/cran.md#q-cran-60--a-source-package-without-needscompilation-gets-it-from-its-src-directory) | A source package without NeedsCompilation gets it from its src/ directory | Decided by the development agent on 2026-12-21 in building package CRAN-6 | (a) The upload derives it, `yes` with `src/` and `no` without, and keeps it last in the row's fields | — |
+| [Q-CRAN-61](spec/formats/cran.md#q-cran-61--the-signature-is-openpgp-over-the-content-r-sha256-not-a-scheme-of-its-own) | The signature is openpgp over the content r-sha256, not a scheme of its own | Decided by the development agent on 2026-12-21 in building package CRAN-6 | (a) The scheme `openpgp` with the content locator `r-sha256`: the check reads the package, holds every file to `SHA256` and hashes `SHA256` | [ADR-868](#adr-868--the-contract-gains-the-signature-content-r-sha256) |
+| [Q-CRAN-62](spec/formats/cran.md#q-cran-62--the-screen-reads-the-description-in-the-browser-and-proposes-the-path) | The screen reads the DESCRIPTION in the browser and proposes the path | Decided by the development agent on 2026-12-21 in building package CRAN-6 | (a) The browser reads the `DESCRIPTION` of a `.tar.gz`, `.tgz` or `.zip` and proposes the path from `Package`, `Version` and `Built`; an R 4.6 binary of another archive is named by its file name, the R version, the system and the build typed | — |
+| [Q-CRAN-63](spec/formats/cran.md#q-cran-63--a-copy-takes-a-version-whole-decided-as-an-upload-decides) | A copy takes a version whole, decided as an upload decides | Decided by the development agent on 2026-12-21 in building package CRAN-6 | (a) Each file of the version decided as its upload, the version refused whole when one file refuses (`409 cran_version_exists`); a unit that is no version refused | — |
+| [Q-CRAN-64](spec/formats/cran.md#q-cran-64--a-version-goes-with-its-last-live-file) | A version goes with its last live file | Decided by the development agent on 2026-12-21 in building package CRAN-6 | (a) The version stays while a file of it is live in any directory; with its last live file it goes to the trash, or is removed when no file of it is left in the trash | — |
 
 </details>
 

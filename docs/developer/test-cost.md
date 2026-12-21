@@ -3527,3 +3527,19 @@ R-CRAN-008, R-CRAN-009). Measured on the development machine (`darwin/arm64`, wi
 
 R itself ran once by hand against a UI instance (R 4.6.2 installing two packages and an archived version); it is no test. No e2e leg is
 added (CRAN-12 is the format's). With 25 formats the cost stays CRAN's own.
+
+## 101. What the screen's upload, the removal, the copy and the signature of a CRAN repository add (CRAN-6, 2026-12-21)
+
+The screen's upload, delete, trash restore, copy and move of a local CRAN repository and its package signature (formats/cran.md
+R-CRAN-013, R-CRAN-014, R-CRAN-027). Measured on the development machine (`darwin/arm64`, with other sessions' builds beside it) [V]
+unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/cran` | `TestR_CRAN_005_NeedsCompilationDerived`; the kit's check 9 with a delete, a trash and a restore, check 18 with a signed package and the gate's classes, check 31 | the kit 0.25 s, the package 0.50 s [V] | packages under 1 KB built in the test | the job `unit tests`: under 1 s [I] |
+| Unit, `internal/signatures/scheme/openpgp` | `TestR_CRAN_027_Signature`: four archives signed by a key made in the test, a changed file, no key, no package, the bound | 0.01 s [V] | packages of a few hundred bytes, one key made in the test | the job `unit tests`: under 0.1 s [I] |
+| Unit, `web` | `cran-api.spec.ts`, `cran-upload-dialog.spec.ts`, 8 tests | 0.25 s of tests [V] | packages of a few hundred bytes built in the test | the job `web`: under 1 s [I] |
+| Integration, area `cranlocal` | `TestR_CRAN_013_R_CRAN_014_TheScreensUploadDeleteRestoreCopyAndMove`: the screen's upload of each kind, a wrong R version, delete and restore, a delete for good, a copy, a refused copy, a move | its subtests 1.0 s, the test 5.7 s as the area's first, which starts the stack; the area 8.5 s, was 6.2 s [V] | eleven packages under 1 KB, about 35 requests | its shard: about 3 s (`weights.txt` 6 → 9) [I] |
+| Render, `repository-cran-upload` | the page and the dialog in six states, as the power user | 10.2 s for both schemes and three widths [V] | the seed's two packages of about 400 bytes | no leg of a push but CRAN's own; the nightly's pass [I] |
+
+No e2e leg is added (CRAN-12 is the format's). With 25 formats the cost stays CRAN's own.

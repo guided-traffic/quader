@@ -4,7 +4,7 @@ Keep the R packages you build, source and binaries, in a repository R installs f
 
 | Class | What it serves | How a client reaches it |
 |---|---|---|
-| Local | the packages you upload | `curl -T` to upload; R's `repos` to install |
+| Local | the packages you upload | `curl -T` or the screen to upload; R's `repos` to install |
 
 A package is the `Package` of its DESCRIPTION, such as `acmehello`. Its version is the `Version`, such as `1.0.0` or `1.0-2`.
 
@@ -13,12 +13,16 @@ A package is the `Package` of its DESCRIPTION, such as `acmehello`. Its version 
 | Act | State |
 |---|---|
 | uploading a source package or a binary with `curl -T` | works |
+| uploading on the screen, the path proposed from the file | works |
 | downloading a stored file at its path with `curl --netrc -O` | works |
 | `install.packages()` and `available.packages()` with R 4.6 | works |
 | an older version from `Archive/`, as `remotes::install_version` reads it | works |
 | a reader who may read some packages only: the others are not in the index | works |
 | `renv`, `pak` | not tested yet |
-| deleting a version and uploading it again with other bytes | not yet |
+| deleting a file or a version, restoring it from the trash | works |
+| uploading a version again with other bytes after deleting it for good | works |
+| copying or moving a version to another local CRAN repository | works |
+| R 4.6's package signature `SHA256.sig`, checked against trusted keys | works |
 | a remote of CRAN or Bioconductor, a virtual repository | not yet |
 
 ## Upload a package
@@ -52,6 +56,20 @@ A package goes where R reads it. Quader reads the DESCRIPTION and refuses a file
   version for R, and for Quader.
 - A binary's version may be uploaded once for each R version and platform.
 - A repository holds one spelling per name: `Acmehello` is refused beside `acmehello`.
+- A source package without `NeedsCompilation` gets it from its `src/` directory, as R's own index does.
+
+### On the screen
+
+**Upload package** on the repository's page opens **Upload R package**: one file, and the path shown before the upload.
+
+| The file | The path proposed |
+|---|---|
+| a source package `.tar.gz` | `src/contrib/<file>` |
+| a Windows binary `.zip` | `bin/windows/contrib/<R x.y of Built>/<file>` |
+| a macOS binary `.tgz` | `bin/macosx/<build>/contrib/<R x.y of Built>/<file>`; the build is chosen, `sonoma-arm64` or `big-sur-x86_64` for R 4.6 |
+| an R 4.6 binary `.tar.xz`, `.tar.bz2`, `.tar.zst` | you type the R version, the system and the build |
+
+A path that does not fit the file is refused with the one that does.
 
 ## Install from the repository
 
@@ -76,6 +94,24 @@ Without a netrc file, give the token as a header: `install.packages("acmehello",
 
 An upload is in the next index on every server at once.
 
+## Delete, restore, copy and move
+
+| Act | What R sees next |
+|---|---|
+| delete a file | the file leaves its directory's index; the version stays while another file of it is there |
+| delete a version's last file | the version leaves the package's page |
+| restore from the trash | the file and its version are back in the index |
+| delete for good | the version may be uploaded again, with any bytes |
+| copy or move a version | every file of it in the same directories of the target, checked as an upload |
+
+A file in the trash blocks its version's upload and copy: restore it, or delete it for good. A copy is refused when the target holds the
+version with other bytes, or as a version R holds equal.
+
+## Signatures
+
+A package R 4.6 built with `--sign` carries `SHA256.sig` over its `SHA256` file. Quader checks it with the OpenPGP keys an administrator
+trusts for publishers, and shows **Verified** or why not. Quader attests every package file it receives.
+
 ## Create a repository
 
 **New CRAN repository** asks the key.
@@ -92,7 +128,7 @@ with other content; upload a new version.`
 | `unauthenticated`, `invalid_token` | no token, or one that is unknown, expired or revoked: check the netrc file |
 | `cran_wrong_path` | the file belongs at another path, which the sentence names |
 | `cran_invalid_package` | the file is no R package Quader reads: the sentence names the member and why |
-| `cran_version_exists` | the version is stored with other bytes, or as a version R holds equal |
+| `cran_version_exists` | the version is stored with other bytes, as a version R holds equal, or in the trash |
 | `cran_name_taken` | the repository holds the name in another spelling |
 | `payload_too_large` | the file is larger than the repository takes |
 | `shadows_remote_package` | a remote repository serves a package of this name |

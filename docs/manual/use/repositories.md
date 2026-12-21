@@ -51,7 +51,7 @@ A repository is named by its project's key and its own: `web/npm-internal`. Its 
 | Every other format | `https://quader.example.com/api/<format>/<project>/<key>/`, such as `/api/npm/…`; NuGet's ends in `v3/index.json`, Debian's takes a suite |
 
 Every repository's raw files are at `/files/<project>/<key>/`, to download and delete. A deploy there goes only into generic files and
-npm, PyPI, Helm, Go, Maven, Alpine, Conda, Composer, RubyGems and pub, which publish what arrives.
+npm, PyPI, Helm, Go, Maven, Alpine, Conda, Composer, CRAN, RubyGems and pub, which publish what arrives.
 
 The raw files of a virtual repository of a package format are the files its members store: the first member that holds the file and that
 you may read serves it. Nothing is fetched from an upstream there; a file no member has stored yet comes through the client address.

@@ -103,17 +103,19 @@ Priority: **P2** · Covers: PKG-CRAN-001
 
 Status: **Built in part** (2026-12-21, package CRAN-4): the format and its local class, [format.go](../../../internal/formats/cran/format.go) (the descriptor,
 `RawDeployer`, no runtime), [bastion.go](../../../internal/formats/cran/bastion.go) (the shape `text`) and [view.go](../../../internal/formats/cran/view.go) (R's order and its stored
-key); kit `TestR_CRAN_001_Conformance`. Not built: the remote and virtual classes (CRAN-7, CRAN-9), the probe path and the presets
-(CRAN-8), the digests of a remote's file (CRAN-7), the `ScreenPublisher` (CRAN-6), the signature scheme `r-sha256`, declared with its
-check ([Q-CRAN-52](#q-cran-52--no-signature-is-declared-until-the-scheme-r-sha256-is-checked), CRAN-6), and the ecosystem `CRAN`, which the
-format's `VulnerabilityAdapter` names (CRAN-10).
+key); kit `TestR_CRAN_001_Conformance`. Since package CRAN-6 the `ScreenPublisher` ([screen.go](../../../internal/formats/cran/screen.go))
+and the package signature with its check ([signatures.go](../../../internal/formats/cran/signatures.go),
+[Q-CRAN-61](#q-cran-61--the-signature-is-openpgp-over-the-content-r-sha256-not-a-scheme-of-its-own)). Not built: the remote and virtual
+classes (CRAN-7, CRAN-9), the probe path and the presets (CRAN-8), the digests of a remote's file (CRAN-7), and the ecosystem `CRAN`, which
+the format's `VulnerabilityAdapter` names (CRAN-10).
 
 - **The format** `cran` (Q-CRAN-1): repositories of the classes `local`, `remote` and `virtual`, served at `/api/cran/<p>/<r>/`; every
   class is a repository root R may name in `repos` (Q-CRAN-2). The display name is **CRAN**; a title names the thing: "New CRAN
   repository".
 - **The descriptor** declares: the OSV ecosystem `CRAN` (R-CRAN-025); the probe path `src/contrib/PACKAGES.gz` and the presets of
   R-CRAN-019; the digests a remote's file is checked against before it is stored (R-CRAN-017); a `RawDeployer` for the upload of
-  R-CRAN-010 and R-CRAN-011 and a `ScreenPublisher` (R-CRAN-013); the signature scheme `r-sha256` (R-CRAN-027); no runtime
+  R-CRAN-010 and R-CRAN-011 and a `ScreenPublisher` (R-CRAN-013); the package signature, scheme `openpgp` over the content `r-sha256`
+  (R-CRAN-027, Q-CRAN-61); no runtime
   (Q-CRAN-32); the Bastion's error shape `text` (R-CRAN-007).
 - **The package and its versions**: a package is an R package name; a version is R's version of it; a version has one source package
   and any number of binaries, each in its contrib directory (R-CRAN-002).
@@ -264,8 +266,11 @@ whose bytes R 4.6.2 read back field for field; the writer of the `.rds` form, `M
 directory, [render.go](../../../internal/formats/cran/render.go), with their headers, [index.go](../../../internal/formats/cran/index.go)
 ([Q-CRAN-56](#q-cran-56--an-entry-holds-rs-standard-fields-as-write_packages-writes-them-the-license-as-written),
 [Q-CRAN-59](#q-cran-59--an-entry-whose-value-would-not-read-back-is-left-out-of-every-form)); unit `TestR_CRAN_005_ThreeForms` against
-the matrices R 4.6.2 wrote ([testdata/make.R](../../../internal/formats/cran/testdata/make.R)), integration area `cranlocal`. A remote's
-served index is R-CRAN-016's (CRAN-7).
+the matrices R 4.6.2 wrote ([testdata/make.R](../../../internal/formats/cran/testdata/make.R)), integration area `cranlocal`. Since
+package CRAN-6 a source package without `NeedsCompilation` gets it at the upload, `descriptionJSON` of
+[upload.go](../../../internal/formats/cran/upload.go)
+([Q-CRAN-60](#q-cran-60--a-source-package-without-needscompilation-gets-it-from-its-src-directory)); unit
+`TestR_CRAN_005_NeedsCompilationDerived`. A remote's served index is R-CRAN-016's (CRAN-7).
 
 Each contrib directory's index is rendered from one parsed form into three files that never disagree (Q-CRAN-6):
 
@@ -286,7 +291,9 @@ Each contrib directory's index is rendered from one parsed form into three files
   | a binary tree | the same to `MD5sum`, then `Built`, `File`, `Published`, `SHA256` |
 
   Every column is in the matrix, `NA` where the entry has none, as in R's; `PACKAGES` leaves an `NA` out. An empty value is `NA`, as
-  `write_PACKAGES` makes it. The entries are ordered by name, byte by byte.
+  `write_PACKAGES` makes it. A source package whose DESCRIPTION has no `NeedsCompilation` (one made without `R CMD build`) gets it at
+  the upload, `yes` where the archive holds `src/` and `no` otherwise, as `write_PACKAGES` derives it (Q-CRAN-60). The entries are ordered
+  by name, byte by byte.
 - **Rendered from parsed fields**: no byte of a DESCRIPTION or an upstream index reaches an index but through the leaf's renderer, which
   writes a value's lines as continuation lines and refuses a field name or a value it would not read back (Q-CRAN-38).
 - **The headers**: an `ETag` of the index's revision (R-CRAN-008) or of the stored document and the caller's view (R-CRAN-016), `304` to
@@ -486,9 +493,11 @@ Acceptance criteria:
 ### R-CRAN-012 · A version is uploaded once
 Priority: **P2** · Covers: PKG-CRAN-004, PKG-CRAN-005
 
-Status: **Built in part** (2026-12-21, package CRAN-4): [upload.go](../../../internal/formats/cran/upload.go) and [hooks.go](../../../internal/formats/cran/hooks.go), a row per file with its
-version as R orders it (`version_canon` of `cran_files`); integration area `cranlocal` (the repeat, the `409`, `1.0-2` after `1.0.2`, one
-version for `4.5` and `4.6`). Not built: a delete frees the version (CRAN-6); until then a deleted version's upload answers `409`.
+Status: **Built** (2026-12-21, packages CRAN-4 and CRAN-6): [upload.go](../../../internal/formats/cran/upload.go) and [hooks.go](../../../internal/formats/cran/hooks.go), a row per file with its
+version as R orders it (`version_canon` of `cran_files`); a delete for good removes the row and frees the version, a file in the trash
+answers `409` naming the trash ([delete.go](../../../internal/formats/cran/delete.go),
+[Q-CRAN-64](#q-cran-64--a-version-goes-with-its-last-live-file)); integration area `cranlocal` (the repeat, the `409`, `1.0-2` after
+`1.0.2`, one version for `4.5` and `4.6`, other bytes after a delete for good).
 
 - A file, once uploaded, keeps its bytes (Q-CRAN-15): the same bytes again (the same SHA-256) answer as a first upload, so a retried CI
   step passes; other bytes `409` with R-CRAN-007's sentence. A version R holds equal to a stored one (`1.0-2` and `1.0.2`) is the same
@@ -505,14 +514,19 @@ Acceptance criteria:
 ### R-CRAN-013 · The screen's upload
 Priority: **P2** · Covers: PKG-CRAN-004, PKG-CRAN-005
 
-Status: **Not built** (package CRAN-6; the screen CRAN-11).
+Status: **Built** (2026-12-21, package CRAN-6): [screen.go](../../../internal/formats/cran/screen.go) names `/files/`; **Upload package**
+opens the dialog **Upload R package**, which reads the file's `DESCRIPTION` in the browser and proposes the path
+([Q-CRAN-62](#q-cran-62--the-screen-reads-the-description-in-the-browser-and-proposes-the-path)),
+`cran-upload-dialog.ts` and `cran-api.ts` of `web/src/app/`, rendered as `repository-cran-upload`; integration `TestR_CRAN_013_R_CRAN_014_TheScreensUploadDeleteRestoreCopyAndMove`.
+The package's other screens are CRAN-11's.
 
 - **The screen's upload** (`ScreenPublisher`, Q-CRAN-16; relative to `/files/`, where the screen appends the path) takes a package file,
   reads it (R-CRAN-004) and proposes its path: a source package `src/contrib/<file>`; a binary by its `Built` and its archive (`.zip`
   below `bin/windows/contrib/<x.y>`; `.tgz` below `bin/macosx/<build>/contrib/<x.y>` with `<build>` chosen from the builds R uses for
   that minor version (`big-sur-x86_64`, `big-sur-arm64`, `sonoma-arm64`) or typed; an R 4.6 binary by the system and build its file name
   carries). The path is shown before the upload and can only be changed where `Built` leaves it open; the upload then runs R-CRAN-010's
-  or R-CRAN-011's checks.
+  or R-CRAN-011's checks. An R 4.6 binary in `.tar.xz`, `.tar.bz2` or `.tar.zst` is not read in the browser: the R version, the system and
+  the build are typed, and the upload's `422` names the directory that fits (H-4543).
 - A file that is not a package file is refused with the sentence of its first failed check.
 
 Acceptance criteria:
@@ -522,7 +536,20 @@ Acceptance criteria:
 ### R-CRAN-014 · Deleting, restoring, copying and moving
 Priority: **P2** · Covers: PKG-CRAN-007
 
-Status: **Not built** (package CRAN-6).
+Status: **Built** (2026-12-21, package CRAN-6): [delete.go](../../../internal/formats/cran/delete.go) (`LockRemoval`, `OnItemsRemoved`,
+`OnItemsRestored`) and [copy.go](../../../internal/formats/cran/copy.go) (`OnItemsCopied`,
+[Q-CRAN-63](#q-cran-63--a-copy-takes-a-version-whole-decided-as-an-upload-decides)); kit `TestR_CRAN_001_Conformance` (check 9 with a
+delete, a trash and a restore, check 31), integration `TestR_CRAN_013_R_CRAN_014_TheScreensUploadDeleteRestoreCopyAndMove`.
+
+```mermaid
+flowchart LR
+  D["delete or trash of files"] --> L["LockRemoval: the names' locks"]
+  L --> R["OnItemsRemoved: rows trashed or removed"]
+  R --> V["the version trashed or removed with its last live file"]
+  V --> X["each directory's revision raised"]
+  T["restore"] --> RL["OnItemsRestored: rows live, revisions raised"]
+  C["copy or move of a version"] --> CP["OnItemsCopied: the upload's checks per file, rows and revisions in the target"]
+```
 
 - A version's delete removes the file and its row; the next index leaves it out, and the next older version becomes the newest
   (R-CRAN-008). A package's delete removes every file of the name in every directory.
@@ -874,12 +901,16 @@ Acceptance criteria:
 ### R-CRAN-027 · Signatures and the Bastion
 Priority: **P2** · Covers: quader-only
 
-Status: **Built in part** (2026-12-21, package CRAN-3): the `SHA256` sums held to the archive and `SHA256.sig` kept as read,
-[pkgfile/sha256.go](../../../internal/formats/cran/pkgfile/sha256.go). Not built: the scheme, its verification and the Bastion (CRAN-4,
-CRAN-6).
+Status: **Built** (2026-12-21, packages CRAN-3, CRAN-4 and CRAN-6): the `SHA256` sums held to the archive and `SHA256.sig` kept as
+read, [pkgfile/sha256.go](../../../internal/formats/cran/pkgfile/sha256.go); the Bastion's facts, [bastion.go](../../../internal/formats/cran/bastion.go);
+the detector, the gate's classes and the attestation's subjects, [signatures.go](../../../internal/formats/cran/signatures.go), and the
+check of the content `r-sha256` in the OpenPGP scheme,
+[cran.go](../../../internal/signatures/scheme/openpgp/cran.go)
+([Q-CRAN-61](#q-cran-61--the-signature-is-openpgp-over-the-content-r-sha256-not-a-scheme-of-its-own)).
 
-- **Signatures** (R-SIG-022, Q-CRAN-34): the format declares the scheme `r-sha256`, R 4.6's package signature: `SHA256.sig`, a detached
-  OpenPGP signature of the package's `SHA256` file, whose sums R-CRAN-004 checks against the archive. Quader verifies it with the
+- **Signatures** (R-SIG-022, Q-CRAN-34): the format declares R 4.6's package signature, scheme `openpgp` over the content `r-sha256`
+  (Q-CRAN-61): `SHA256.sig`, a detached OpenPGP signature of the package's `SHA256` file, whose sums R-CRAN-004 checks against the
+  archive and the check holds again before it verifies. Quader verifies it with the
   OpenPGP keys an administrator trusts for publishers (R-SIG-022's trust anchors, role `publisher`): **Verified** with the key, **Not
   verified** with the reason (no trusted key, a bad signature), and a package without the files shows "This package has no signature".
   Quader ships no keyring of R's own (H-4422). R-SIG-002's row is made with this page. `Attests` "every package file": Quader's receipt
@@ -890,8 +921,9 @@ CRAN-6).
 
 Acceptance criteria:
 
-- Unit (`cran`, `TestR_CRAN_027_Signature`): a package signed by a test key in the test (`internal/openpgp`), verified; a changed
-  `SHA256` line refused by R-CRAN-004; an unknown key not verified.
+- Unit (`internal/signatures/scheme/openpgp`, `TestR_CRAN_027_Signature`): a package of each archive signed by a key made in the test
+  (`internal/openpgp`), verified; a file changed after the signing `invalid`, `digest_mismatch`; an unknown key `no_key`. A changed
+  `SHA256` line is refused by R-CRAN-004 (`pkgfile`'s units).
 - Kit: the signature declaration and the Bastion facts.
 
 ## Tests
@@ -1710,7 +1742,8 @@ candidate without its check is shown as **Scheme not supported** on every versio
 | (a) `NoSignatures` with its reason, R-SIG-002's row marked not built, until CRAN-6 declares the scheme with its check (chosen) | No badge says something the check has not decided | The version's page shows no signature until CRAN-6 |
 | (b) Declare the candidates now, unchecked | The scheme in the descriptor from the start | Every signed package shows an unsupported scheme that is supported a package later |
 
-**Choice:** (a). **Applied in the spec:** R-CRAN-001.
+**Choice:** (a). **Applied in the spec:** R-CRAN-001. *Ended on 2026-12-21 by package CRAN-6, which declares the signature with its check
+([Q-CRAN-61](#q-cran-61--the-signature-is-openpgp-over-the-content-r-sha256-not-a-scheme-of-its-own)).*
 
 ### Q-CRAN-53 · The indexes and `Meta/archive.rds` are Computed routes
 
@@ -1741,11 +1774,13 @@ members.
 
 | Option | For | Against |
 |---|---|---|
-| (a) R's standard columns in R's order, all of them; `File` on every binary; then `Published` and `SHA256`; `License` as written; a missing `NeedsCompilation` stays `NA` (chosen) | The `.rds` equals R's own matrix byte for byte for the same files (`testdata/make.R`); no license database in Quader | A license R would drop shows its text (H-4535); a hand-made source package without `NeedsCompilation` has none (H-4536) |
+| (a) R's standard columns in R's order, all of them; `File` on every binary; then `Published` and `SHA256`; `License` as written; a missing `NeedsCompilation` stays `NA` (chosen) | The `.rds` equals R's own matrix byte for byte for the same files (`testdata/make.R`); no license database in Quader | A license R would drop shows its text (H-4535); a hand-made source package without `NeedsCompilation` has none (H-4536, closed by Q-CRAN-60) |
 | (b) The same with R's license standardization | R's exact `License` | R's license database and its analysis to keep in step with R; a license dropped to `NA` hides it from every client |
 | (c) The union of the entries' fields as columns, `File` only where R needs it | Smaller matrices | Never R's bytes, so no byte comparison with R's own; the spec's first wording |
 
-**Choice:** (a). **Applied in the spec:** R-CRAN-005.
+**Choice:** (a). **Applied in the spec:** R-CRAN-005. *Changed on 2026-12-21 by package CRAN-6: a source package without
+`NeedsCompilation` gets it at the upload, from its `src/` directory
+([Q-CRAN-60](#q-cran-60--a-source-package-without-needscompilation-gets-it-from-its-src-directory)).*
 
 ### Q-CRAN-57 · A caller whose read depends on the name gets a list rendered at the request
 
@@ -1799,6 +1834,92 @@ so no row is expected to fail [I]; a row written by another path (a restore of a
 
 **Choice:** (a). **Applied in the spec:** R-CRAN-005.
 
+### Q-CRAN-60 · A source package without NeedsCompilation gets it from its src/ directory
+
+Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-6 — selected from the options below; it stands until
+the owner objects. Built: `descriptionJSON` of [upload.go](../../../internal/formats/cran/upload.go), `Package.Src` of
+[pkgfile.go](../../../internal/formats/cran/pkgfile/pkgfile.go); unit `TestR_CRAN_005_NeedsCompilationDerived`.
+
+Context: `R CMD build` always writes `NeedsCompilation` [V-run]; a source package made by hand may lack it, and R 4.6.2's
+`write_PACKAGES` then derives it from the archive's `src/` [V-doc `tools/R/packages.R`]. The upload reads every member's name anyway
+(R-CRAN-004). The gap was H-4536.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The upload derives it, `yes` with `src/` and `no` without, and keeps it last in the row's fields (chosen) | Every entry says what R's own index would say; R tells the user before an install whether the source needs a compiler | The row holds one field the DESCRIPTION does not |
+| (b) Leave it `NA` | The row is the DESCRIPTION alone | R cannot tell whether a source needs a compiler (H-4536) |
+| (c) Refuse a source package without it | A strict upload | A package R installs is refused |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-005.
+
+### Q-CRAN-61 · The signature is openpgp over the content r-sha256, not a scheme of its own
+
+Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-6 — selected from the options below; it stands until
+the owner objects. Built: [signatures.go](../../../internal/formats/cran/signatures.go),
+[cran.go](../../../internal/signatures/scheme/openpgp/cran.go), `formats.SignatureLocatorRSHA256` (ADR-868); unit
+`TestR_CRAN_027_Signature`.
+
+Context: R-CRAN-001 and R-CRAN-027 named a scheme `r-sha256`. `SHA256.sig` is a detached OpenPGP signature [V-doc `sign.R`]; Quader's
+OpenPGP scheme verifies a packet over a content that a locator names, as it does an RPM package's header (`rpm-header`,
+[signatures.md](../signatures.md) Q-SIG-510). A scheme is a value of the database's scheme list, the API's enum and the screens' words.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The scheme `openpgp` with the content locator `r-sha256`: the check reads the package, holds every file to `SHA256` and hashes `SHA256` (chosen) | One OpenPGP verifier and its anchors; no migration, no API value, no new word on the screens; a file changed after the signing is `digest_mismatch` | The scheme shown is OpenPGP, not R's name for it |
+| (b) A scheme `r-sha256` of its own | R's signature named as its own | A second OpenPGP check to keep in step; a migration of the scheme list, the API's enum and the screens' words |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-001, R-CRAN-027; [signatures.md](../signatures.md) R-SIG-002.
+
+### Q-CRAN-62 · The screen reads the DESCRIPTION in the browser and proposes the path
+
+Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-6 — selected from the options below; it stands until
+the owner objects. Built: `cran-api.ts` and `cran-upload-dialog.ts` of `web/src/app/`; their unit tests.
+
+Context: Q-CRAN-16 has the path proposed from the file. The format contract's `ScreenPublisher` names one address and the screen appends
+the path; no route answers a path for a file. The browser reads a gzip tar (the screens' `tar-gz.ts`) and a zip; it decompresses no xz,
+bzip2 or Zstandard. Of the macOS builds CRAN serves for R 4.6 `sonoma-arm64` and `big-sur-x86_64`, for R 4.5 `big-sur-arm64` and
+`big-sur-x86_64` [V-live].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The browser reads the `DESCRIPTION` of a `.tar.gz`, `.tgz` or `.zip` and proposes the path from `Package`, `Version` and `Built`; an R 4.6 binary of another archive is named by its file name, the R version, the system and the build typed (chosen) | No second transfer of the file and no new route; the upload's `422` still names the directory that fits | The rare R 4.6 binary of another archive needs three typed fields (H-4543) |
+| (b) A route that reads the uploaded file and answers its path | Every archive proposed | The file sent twice, or held between two requests; a route of the contract for one format |
+| (c) A free field for the path | Nothing to read | The plain user must know R's tree (Q-CRAN-16's (b)) |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-013.
+
+### Q-CRAN-63 · A copy takes a version whole, decided as an upload decides
+
+Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-6 — selected from the options below; it stands until
+the owner objects. Built: [copy.go](../../../internal/formats/cran/copy.go); kit check 31, integration area `cranlocal`.
+
+Context: a version is its source package and its binaries, each in its directory (R-CRAN-002); the target's layout is the source's, so
+each file keeps its path. An upload decides per file (Q-CRAN-15): the same bytes again pass, other bytes, a version R holds equal under
+another file and a file in the trash refuse.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Each file of the version decided as its upload, the version refused whole when one file refuses (`409 cran_version_exists`); a unit that is no version refused (chosen) | The target's indexes never hold half a version; the copy's answer says why | One refused binary holds back the source package |
+| (b) The files that fit copied, the rest refused | More of the version arrives | The target holds a version without the binary its users expect |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-014.
+
+### Q-CRAN-64 · A version goes with its last live file
+
+Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-6 — selected from the options below; it stands until
+the owner objects. Built: `settleVersions` of [delete.go](../../../internal/formats/cran/delete.go); kit check 9, integration area
+`cranlocal`.
+
+Context: one version row holds every file of R's version, in every directory (R-CRAN-012). A delete removes files, and the trash keeps
+them restorable (R-STOR-022); the item store restores a trashed version with its items.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The version stays while a file of it is live in any directory; with its last live file it goes to the trash, or is removed when no file of it is left in the trash (chosen) | The package's page lists a version while a client can install it; a delete for good frees the version for other bytes (R-CRAN-012) | A version whose last file is trashed is hidden though a restore brings it back |
+| (b) A version row per directory | A binary's delete touches nothing else | A version shown once per directory; the screens and the cleanup count it several times |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-012, R-CRAN-014.
+
 ## What this does not cover
 
 ### H-4410 · An older R does not see a package whose newest version needs a newer R
@@ -1813,11 +1934,11 @@ Component: the index (R-CRAN-005, Q-CRAN-56). Subject: a package whose `License`
 packages: R's own `write_PACKAGES` writes `NA`, Quader the text as written; a client that filters by `license/FOSS` reads it as it reads
 any license R cannot analyse [I].
 
-### H-4536 · A source package without NeedsCompilation has none in the index
+### H-4543 · An R 4.6 binary of xz, bzip2 or Zstandard is not read on the screen
 
-Component: the index (R-CRAN-005, Q-CRAN-56). Subject: a source package made without `R CMD build`, whose DESCRIPTION lacks
-`NeedsCompilation`. **Live** for such files: R derives the field from the archive's `src/`, Quader leaves it `NA`; R then cannot tell the
-user before an install whether the source needs a compiler [I]. `R CMD build` always writes it [V-run].
+Component: the screen's upload (R-CRAN-013, Q-CRAN-62). Subject: an R 4.6 binary in `.tar.xz`, `.tar.bz2` or `.tar.zst`. **Live** for such
+files: the browser does not decompress them, so the dialog names the package by the file name and asks for the R version, the system and
+the build; a wrong value is answered by the upload's `422` with the directory that fits. A client's `PUT` is not concerned.
 
 ### H-4537 · A caller whose read depends on the name renders each list
 
@@ -1948,7 +2069,7 @@ sums that hold [V-run].
 ### H-4506 · A hidden file of a package is outside its sums and its signature
 
 Component: the sums and the signature (R-CRAN-004, R-CRAN-027, Q-CRAN-46). Subject: a package file with a member whose path has a name
-that starts with `.`. **Dormant** until R-CRAN-027's signature check is built (CRAN-6): R's `dir()` lists no hidden file, so `SHA256`
+that starts with `.`. **Live** for such files since R-CRAN-027's signature check is built (CRAN-6): R's `dir()` lists no hidden file, so `SHA256`
 names none and a signature verified over `SHA256` says nothing of it, in R as in Quader; a hidden file added to a signed package leaves
 the signature valid.
 

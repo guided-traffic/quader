@@ -1,10 +1,10 @@
 # The CRAN format
 
-Status: the leaves and the class `local` are built up to R's install (packages CRAN-1 to CRAN-5 of
+Status: the leaves and the class `local` are built (packages CRAN-1 to CRAN-6 of
 [cran-plan.md](../projektplan/plans/cran-plan.md)): R's DCF, names, versions and dependencies, R's serialization, the reader of a package
-file, every path classified, the upload by `PUT` with its checks, and the three indexes, `Meta/archive.rds` and `Archive/` rendered from
-the rows for the caller's view. The version's deletes, the screen's upload and the signature come with CRAN-6, the remote and the virtual
-with CRAN-7 to CRAN-9. The requirements are in
+file, every path classified, the upload by `PUT` and from the screen with its checks, the three indexes, `Meta/archive.rds` and `Archive/`
+rendered from the rows for the caller's view, delete, restore, copy and move, and R 4.6's package signature. The remote and the virtual
+come with CRAN-7 to CRAN-9. The requirements are in
 [spec/formats/cran.md](../spec/formats/cran.md).
 
 Three facts to have in your head first:
@@ -35,7 +35,40 @@ flowchart TB
 ```
 
 The read and the checks run on the spool before the transaction; the transaction takes the name's row and the directory's revision, then
-admits the file once more, so two uploads at once of one version or of two spellings cannot both pass.
+admits the file once more, so two uploads at once of one version or of two spellings cannot both pass. A source package without
+`NeedsCompilation` gets it from its `src/` directory in the row's fields (`descriptionJSON`, Q-CRAN-60).
+
+The screen's upload (`ScreenPublish` of [screen.go](../../internal/formats/cran/screen.go), R-CRAN-013) is the same `PUT` below
+`/files/` with a five-minute upload token. The dialog reads the file's `DESCRIPTION` in the browser (`readCranFacts` of
+[cran-api.ts](../../web/src/app/api/cran-api.ts)) and proposes the path (`cranPath`): a source below `src/contrib`, a binary by
+`Built` and its archive; an R 4.6 binary in xz, bzip2 or Zstandard is named by its file name, its R version, system and build typed
+(Q-CRAN-62, H-4543).
+
+## Removal, restore, copy and move
+
+```mermaid
+flowchart TB
+  rm["delete or trash of files<br/>(the item store)"] --> lk["LockRemoval<br/>each name's lock, in order"]
+  lk --> or["OnItemsRemoved<br/>rows trashed (SetFileState) or removed (RemoveFiles)"]
+  or --> sv["settleVersions<br/>VersionCounts: no live file left → version trashed,<br/>none in the trash either → removed"]
+  sv --> rv["BumpRevision, RaiseRevision per directory"]
+  rs["restore"] --> rr["OnItemsRestored<br/>rows live, revisions raised;<br/>the item store restores the version"]
+  cp["copy or move of a version"] --> oc["OnItemsCopied<br/>source rows by item, live, same SHA-256 and path"]
+  oc --> ck["TakeName, RaiseRevision, Claim and AutoClaim,<br/>admit per file (409 cran_version_exists)"]
+  ck --> wr["linkVersion, SetProperties, PutFile,<br/>package.published with copiedFrom"]
+```
+
+A move is a copy into the target and the source's removal with the reason `move`. A trashed file blocks its version's upload and copy
+until it is restored or deleted for good (R-CRAN-012); a version goes with its last live file (Q-CRAN-64).
+
+## The signature
+
+| Step | Where | What |
+|---|---|---|
+| Commit | `Detect` of [signatures.go](../../internal/formats/cran/signatures.go) | `pkgfile.Read` of the stored package; with a `SHA256.sig` one candidate: the signature as bytes, the package as the subject, the content `r-sha256` (Q-CRAN-61) |
+| Check | `rSHA256` of [cran.go](../../internal/signatures/scheme/openpgp/cran.go) | the package read again, every file held to `SHA256` (else `invalid`, `digest_mismatch`), `SHA256` hashed as the signed content; the publishers' anchors verify the packet |
+| Gate | `Gate` | every package file is an artifact; an index is no item |
+| Attestation | `AttestationSubjects` | every package file under its name and version as its file name says them |
 
 ## The read path
 
@@ -92,24 +125,29 @@ flowchart LR
 | [version/version.go](../../internal/formats/cran/version/version.go) | `ValidName`, `Parse`, `Compare`, `Canonical` (as R prints a version), `SortKey` for `versionkey` |
 | [version/deps.go](../../internal/formats/cran/version/deps.go) | `ParseDependencies`, `Condition.Holds` for the six operators, `Holds` over a name's conditions (Q-CRAN-39) |
 | [rds](../../internal/formats/cran/rds) | R's serialization: Encode/Write of a Matrix (PACKAGES.rds) and an Archive (Meta/archive.rds) as R 4.6.2 writes them, gzip when served; Read, the strict reader (versions 2 and 3; gzip, bzip2, xz or none; Limits of 256 MiB, 3,000,000 nodes, depth 16); DecodeArchive, an upstream's archive from the value read |
-| [pkgfile/pkgfile.go](../../internal/formats/cran/pkgfile/pkgfile.go) | `Read`, `ReadTar` (a stream), `ReadZip` (a spool): the one top directory, the members digested, `Package`; `ArchiveOf` by the extension; `*Error` with its `Rule` and `Member` |
+| [pkgfile/pkgfile.go](../../internal/formats/cran/pkgfile/pkgfile.go) | `Read`, `ReadTar` (a stream), `ReadZip` (a spool): the one top directory, the members digested, `Package` (with `Src`); `ArchiveOf` by the extension, `Sniff` by the first bytes; `*Error` with its `Rule` and `Member` |
 | [pkgfile/built.go](../../internal/formats/cran/pkgfile/built.go) | `ParseBuilt`: R's version, platform, date and OS type; `Minor` is the binary tree's `<x.y>` |
 | [pkgfile/encoding.go](../../internal/formats/cran/pkgfile/encoding.go) | the DESCRIPTION's values to UTF-8 from UTF-8, latin1 (as Windows-1252) and latin2 (Q-CRAN-47) |
 | [pkgfile/sha256.go](../../internal/formats/cran/pkgfile/sha256.go) | `SHA256` and `MD5` held to the members as R's `checkSHA256sums` and `checkMD5sums` (Q-CRAN-46) |
 | [format.go](../../internal/formats/cran/format.go) | the descriptor, `IngestOptions`, `Inspect` (the kit's hostile inputs), the name rule of patterns |
 | [paths.go](../../internal/formats/cran/paths.go) | the grammar of R-CRAN-002: `parsePath` gives a file, an index, `Meta/archive.rds`, an archived file or a nested path; `contribDir` |
 | [routes.go](../../internal/formats/cran/routes.go) | the routes, `Match`, `Classify`; the file's `GET` from the store |
-| [index.go](../../internal/formats/cran/index.go) | `handleIndex` and `serveList`: the rendition's key, `ETag`, `304`, `Cache-Control`; the removal and restore hooks that raise a directory's revision |
+| [index.go](../../internal/formats/cran/index.go) | `handleIndex` and `serveList`: the rendition's key, `ETag`, `304`, `Cache-Control` |
+| [delete.go](../../internal/formats/cran/delete.go) | `LockRemoval`, `OnItemsRemoved` (rows, the version settled, revisions) and `OnItemsRestored` |
+| [copy.go](../../internal/formats/cran/copy.go) | `OnItemsCopied`: a version copied or moved into a local, each file decided as its upload (Q-CRAN-63) |
+| [screen.go](../../internal/formats/cran/screen.go) | `ScreenPublish`: the screen's upload goes below `/files/` |
 | [render.go](../../internal/formats/cran/render.go) | `renderIndex`: the newest file per name, an entry's fields as `write_PACKAGES` writes them, the three forms |
 | [archive.go](../../internal/formats/cran/archive.go) | `Meta/archive.rds` from the older files of `src/contrib/`; `Archive/<pkg>/<file>` served from the file's own item |
 | [filter.go](../../internal/formats/cran/filter.go) | `listView`: the caller's read scope as a filter of names, the challenge for a caller who reads none |
 | [upload.go](../../internal/formats/cran/upload.go) | `handlePut` and `RawDeploy`: the spool, the read, the checks, the commit; the once-rule (`admit`) |
 | [place.go](../../internal/formats/cran/place.go) | where a file belongs: its kind, its name and version, `Built` against the directory (Q-CRAN-14), the sentence of the right path |
-| [hooks.go](../../internal/formats/cran/hooks.go) | `OnCommit`: the name's row, the directory's revision, the version joined or made, the claim, the file's row |
+| [hooks.go](../../internal/formats/cran/hooks.go) | `OnCommit`: the name's row, the directory's revision, the version joined or made (`linkVersion`, shared with the copy), the claim, the file's row |
 | [errors.go](../../internal/formats/cran/errors.go) | the line `<code>: <sentence>`, the challenge, every refusal's sentence (Q-CRAN-51) |
 | [store.go](../../internal/formats/cran/store.go), [rows/](../../internal/formats/cran/rows/rows.go) | the data port and its row types (leaf) |
-| [view.go](../../internal/formats/cran/view.go), [bastion.go](../../internal/formats/cran/bastion.go), [signatures.go](../../internal/formats/cran/signatures.go) | R's order for the screens, the Bastion's shape `text`, no signatures until CRAN-6 (Q-CRAN-52) |
-| [crantest/](../../internal/formats/cran/crantest/crantest.go) | package files of each kind built in a test, a few hundred bytes |
+| [view.go](../../internal/formats/cran/view.go), [bastion.go](../../internal/formats/cran/bastion.go) | R's order for the screens, the Bastion's shape `text` |
+| [signatures.go](../../internal/formats/cran/signatures.go) | the package signature: `Detect`, `Gate`, `AttestationSubjects` (R-CRAN-027) |
+| [crantest/](../../internal/formats/cran/crantest/crantest.go) | package files of each kind built in a test, a few hundred bytes; with `src/`, signed sums or a file changed after them |
+| [cran-api.ts](../../web/src/app/api/cran-api.ts), [cran-upload-dialog.ts](../../web/src/app/features/repositories/content/cran-upload-dialog.ts) | the screen's upload: `readCranFacts` reads `DESCRIPTION`, `cranPath` proposes the path, the dialog **Upload R package** (render `repository-cran-upload`) |
 | [formatdata/cran/store.go](../../internal/formatdata/cran/store.go) | the port on PostgreSQL: the queries of `queries/cran.sql`, the name folded in Go, the published event |
 
 `dcf` and `version` import `versionkey` and the standard library; `rds` imports `errs` and `untrusted` (the bounded xz reader);
@@ -136,7 +174,7 @@ Migration `00327_cran.sql` (formats/cran.md R-CRAN-008):
 
 | Table | A row is | Kept for |
 |---|---|---|
-| `cran_files` | a stored package file: its directory, name, version and the version as R orders it (`version_canon`), SHA-256, MD5, size, `Built`, the DESCRIPTION's fields as JSON, its state | the once-rule per directory, the indexes (`CranDirectoryFiles` joins the items that are not trashed) |
+| `cran_files` | a stored package file: its directory, name, version and the version as R orders it (`version_canon`), SHA-256, MD5, size, `Built`, the DESCRIPTION's fields as JSON, its state (`live`, `trashed`; removed with a delete for good) | the once-rule per directory, the indexes (`CranDirectoryFiles` joins the items that are not trashed), a version's live and trashed files (`CranVersionCounts`), a copy's source (`CranFileByItem`) |
 | `cran_names` | a name in lower case and its one spelling, per repository | one spelling per name (Q-CRAN-50); locked by the commit |
 | `cran_directories` | a contrib directory's revision, raised by each commit, removal and restore in it | the rendered lists' cache key (Q-CRAN-7, Q-CRAN-58) |
 
@@ -150,6 +188,10 @@ Migration `00327_cran.sql` (formats/cran.md R-CRAN-008):
 | Kit and unit, `cran` | `TestR_CRAN_001_Conformance` (the kit, a source and a Windows package as hostile inputs), `FuzzR_ARCH_028_Match`, `TestR_CRAN_002_Paths`, `TestR_CRAN_002_FileNames`, `TestR_CRAN_007_Sentences`, `TestR_CRAN_006_Challenge` | package files under 1 KB built in the test |
 | Unit, `cran` | `TestR_CRAN_005_ThreeForms`: the three forms of a source, a macOS and an empty directory, the `.rds` byte for byte against R's `write_PACKAGES`, a latin1 DESCRIPTION, the filter; `TestR_CRAN_009_ArchiveFromRows`; about 0.35 s | `testdata/*.tar.gz`, `*.tgz`, `index-*.rds`, 206 to 1,168 bytes |
 | Integration, `cranlocal` | `TestR_CRAN_002_R_CRAN_006_To_R_CRAN_012_ALocalRepository`: the credentials, each kind of upload, each refusal with nothing stored, the once-rule, the paths that are no route | about forty requests, packages under 1 KB |
+| Unit, `cran` | `TestR_CRAN_005_NeedsCompilationDerived`; the kit's check 9 with a delete, a trash and a restore, check 18 with a signed package and the gate's classes, check 31 | package files under 1 KB built in the test |
+| Unit, `signatures/scheme/openpgp` | `TestR_CRAN_027_Signature`: each archive signed by a key made in the test, a file changed after the signing, no key, no package, the bound; about 0.01 s | packages of a few hundred bytes |
+| Integration, `cranlocal` | `TestR_CRAN_013_R_CRAN_014_TheScreensUploadDeleteRestoreCopyAndMove`: the screen's upload of each kind at its proposed path, a wrong R version, delete and restore, a delete for good, a copy, a refused copy, a move; about 1.5 s after the stack's start | about forty requests, packages under 1 KB |
+| Unit, `web` | `cran-api.spec.ts`: the DESCRIPTION of each archive, `Built`, the paths proposed and refused; `cran-upload-dialog.spec.ts`: a source and a binary to their paths, a file that is no package, a refusal; about 0.3 s | packages of a few hundred bytes built in the test |
 | Integration, `cranlocal` | `TestR_CRAN_005_R_CRAN_008_R_CRAN_009_TheLocalsReads`: the forms byte for byte, `304` and `HEAD`, a hidden name, an empty Windows directory, three versions and a delete, a second replica; about 1.9 s | four packages under 1 KB |
 | Unit, `cran/pkgfile` | `TestR_CRAN_004_*`: each kind built in the test, the three files of R's own tools, the encodings, every refusal with its rule and member, `Built`; `FuzzR_CRAN_004_ReadTar` and `FuzzR_CRAN_004_ReadZip` | archives under 2 KB built in the test; `testdata/real/`, 13 KB |
 
