@@ -50,7 +50,7 @@ func renderedSnippetIDs(t *testing.T, scope string, f formats.Format) map[string
 								Templates: tpls, Client: tpl.Client, Credentials: cred, TokenEnvVar: "QUADER_TOKEN", MayPublish: true, Scope: scope, Kind: kind,
 								Data: formats.SetupData{
 									RegistryURL: "https://quader.example.net/x/", ImagePrefix: "quader.example.net/web/x", Repository: "x", Endpoint: "default",
-									RequiresAuth: auth, Username: "alice", BoundHost: host, UpstreamOn: on,
+									RequiresAuth: auth, Username: "alice", BoundHost: host, UpstreamOn: on, CIAudience: "https://quader.example.net",
 								},
 							})
 							if err != nil {

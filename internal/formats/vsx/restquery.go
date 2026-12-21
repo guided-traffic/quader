@@ -37,14 +37,19 @@ const (
 )
 
 // handleVersion is GET api/version: the release of Open VSX whose API the repository answers as, which a client reads to know what it
-// may ask, and the largest .vsix a repository that takes a publish stores (R-VSX-027), a virtual with a deploy target included.
+// may ask; on a repository that takes a publish (a local, a virtual with a deploy target) the largest .vsix it stores (R-VSX-027) and the
+// audience ovsx asks its CI system's ID token for, trustedPublishingAudience (Q-VSX-106). It is a read of the repository like every
+// other: ovsx asks it without a credential, so where an anonymous caller may not read the repository ovsx gets the 401 and takes the
+// registry URL as its audience, which the setup's snippet overrides with OVSX_OIDC_AUDIENCE.
 func (f *Format) handleVersion(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	a := struct {
 		Version          string `json:"version"`
 		MaxExtensionSize int64  `json:"maxExtensionSize,omitempty"`
+		Audience         string `json:"trustedPublishingAudience,omitempty"`
 	}{Version: registryVersion}
 	if target, err := writeTarget(ctx, rq); err == nil && target.RepoRef().Class == formats.Local {
 		a.MaxExtensionSize = maxVSIXBytes
+		a.Audience = rq.Host.TrustedPublishing().Audience()
 	}
 	return writeJSON(rq, w, a)
 }

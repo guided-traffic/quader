@@ -97,6 +97,11 @@ export interface DocPages {
     | 'the-gitlab-job'
     | 'what-the-trust-takes'
     | 'when-the-publish-is-refused';
+  'use/vsx-trusted-publishing':
+    | 'how-it-works'
+    | 'the-job'
+    | 'what-the-trust-takes'
+    | 'when-the-publish-is-refused';
   'use/assistant': 'limits' | 'the-panel' | 'what-is-kept-and-where-it-goes' | 'what-it-does';
   'formats/client-setup':
     | 'addresses'

@@ -1,13 +1,12 @@
 package npm
 
 import (
-	"context"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/npm/name"
 )
 
@@ -23,30 +22,9 @@ import (
 // The registry-relative route looks up no repository (Q-NPM-108): the token is bound to the package, not to the repository in the
 // path, and an answer that is the same below any two keys tells an anonymous caller nothing about which repositories exist.
 
-// TrustedPublishing is the exchange behind the routes: the composition root builds it over the CI exchange (ci-federation.md
-// R-CI-007, INV-10), a second entry into that code, not a second trust path. npm owns the protocol (the paths, the name, the
-// answer's shape); the core owns the token.
-type TrustedPublishing interface {
-	// Admit is the CI exchange's limiter per client address (R-CI-021), which runs before anything of the request is read. Its
-	// refusal is an *errs.Error of the kind RateLimited with a Retry-After.
-	Admit(ctx context.Context, r *http.Request) error
-	// Exchange validates the ID token and issues the token bound to the package (R-CI-007's order, the limiter per subject, the
-	// audit). Every refusal is an *errs.Error: Invalid (400) for a request that cannot succeed by its parameters, Unauthenticated
-	// (401) for an ID token the exchange does not accept, Forbidden (403) when no mapping grants deploy of the package,
-	// RateLimited (429) and Unavailable (503) with their Retry-After, NotFound when the CI exchange is switched off. The error
-	// names no token and no claim value.
-	Exchange(ctx context.Context, r *http.Request, x Exchange) (token string, err error)
-}
-
-// Exchange is one exchange of [TrustedPublishing].
-type Exchange struct {
-	// Package is the package name, normalized and validated as a name to publish (R-NPM-002).
-	Package string
-	// IDToken is the CI job's ID token, as the client sent it. It is a credential: never logged, never stored.
-	IDToken string
-	// TTL is npm.trusted_publishing.token_ttl; the bounds of a CI token's lifetime still cut it (R-CI-016).
-	TTL time.Duration
-}
+// The exchange behind the routes is [formats.TrustedPublishing]: the composition root builds it over the CI exchange (ci-federation.md
+// R-CI-007, INV-10), a second entry into that code, not a second trust path. npm owns the protocol (the paths, the name, the answer's
+// shape); the core owns the token. npm binds the token to the package alone, in no repository ([formats.TrustedExchange] without one).
 
 // The patterns of the two routes (INV-6, Q-NPM-1 for the host root).
 const (
@@ -84,7 +62,7 @@ func matchExchange(escaped string) (string, bool) {
 // is Cache-Control no-store: the 201 holds a credential. With npm.trusted_publishing.enabled false the host root answers the 404 of
 // every host-root path without a route (R-ARCH-005) and the registry URL the 501 of an npm endpoint Quader does not implement
 // (R-NPM-043). The body is not read: npm and Yarn send none, pnpm an empty one.
-func (f *Format) ExchangeHandler(tp TrustedPublishing, cfg config.NPMTrustedPublishing) http.Handler {
+func (f *Format) ExchangeHandler(tp formats.TrustedPublishing, cfg config.NPMTrustedPublishing) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		if err := f.exchange(w, r, tp, cfg); err != nil {
@@ -94,7 +72,7 @@ func (f *Format) ExchangeHandler(tp TrustedPublishing, cfg config.NPMTrustedPubl
 }
 
 // exchange runs the steps of [Format.ExchangeHandler]: the switch, the address limiter, the name, the ID token, the exchange.
-func (f *Format) exchange(w http.ResponseWriter, r *http.Request, tp TrustedPublishing, cfg config.NPMTrustedPublishing) error {
+func (f *Format) exchange(w http.ResponseWriter, r *http.Request, tp formats.TrustedPublishing, cfg config.NPMTrustedPublishing) error {
 	rest, registry := exchangeRest(r.URL.EscapedPath())
 	if !cfg.Enabled {
 		if registry {
@@ -120,11 +98,11 @@ func (f *Format) exchange(w http.ResponseWriter, r *http.Request, tp TrustedPubl
 	if !ok {
 		return errs.E(errs.Unauthenticated, errs.CodeUnauthenticated, "The exchange takes the CI job's ID token as Authorization: Bearer.")
 	}
-	tok, err := tp.Exchange(r.Context(), r, Exchange{Package: n.String(), IDToken: idToken, TTL: cfg.TokenTTL})
+	tok, err := tp.Exchange(r.Context(), r, formats.TrustedExchange{Format: ID, Package: n.String(), IDToken: idToken, TTL: cfg.TokenTTL})
 	if err != nil {
 		return err
 	}
-	return writeJSON(w, http.StatusCreated, map[string]string{"token": tok})
+	return writeJSON(w, http.StatusCreated, map[string]string{"token": tok.Token})
 }
 
 // exchangeRest is the escaped path from "-/npm/v1/…" on, and whether it lies below a registry URL (/api/npm/<project>/<repo>/).

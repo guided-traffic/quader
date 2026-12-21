@@ -72,3 +72,30 @@ func TestR_CI_007_TheScopeQuestionsOfTheExchange(t *testing.T) {
 		}
 	})
 }
+
+// The exchange of a publish below a repository (formats/vsx.md R-VSX-027, ci-federation.md Q-CI-149) asks whether the token publishes
+// the package to the repository named: a local repository decides deploy there, a virtual one its gate's read and deploy in its deploy
+// target, which it answers; every other repository, one that does not exist included, is false alike.
+func TestR_VSX_027_TheExchangeAsksWhetherTheTokenPublishesToTheRepository(t *testing.T) {
+	e, _ := ciEngine(t)
+	s := e.CIScopeOf(frozenOf("101", systemTier("gitlab-internal/acme", []string{idWeb},
+		inline([]string{"it/npm-internal"}, []string{"@acme-billing/*"}, "", claims.Read, claims.Deploy))), nil)
+	for _, c := range []struct {
+		repo, format, name, target string
+	}{
+		{"it/npm-internal", "npm", "@acme-billing/invoice-client", "it/npm-internal"},
+		{"it/npm-all", "npm", "@acme-billing/invoice-client", "it/npm-internal"}, // the virtual's deploy target
+		{"web/npm-web", "npm", "left-pad", "web/npm-web"},                        // the project policy's deploy
+		{"it/npm-internal", "npm", "@acme-shipping/x", ""},                       // another package
+		{"it/npm-loose", "npm", "@acme-billing/invoice-client", ""},              // read and manage only
+		{"it/npm-shop", "npm", "@acme-billing/invoice-client", ""},               // a repository the grants do not name
+		{"it/npm-nowhere", "npm", "@acme-billing/invoice-client", ""},            // no repository
+		{"it/npm-internal", "vsx", "@acme-billing/invoice-client", ""},           // another format
+		{"npm-internal", "npm", "@acme-billing/invoice-client", ""},              // no project
+	} {
+		target, ok := s.PublishesPackageIn(c.repo, c.format, c.name)
+		if target != c.target || ok != (c.target != "") {
+			t.Errorf("PublishesPackageIn(%s, %s, %s) = %q %v, want %q", c.repo, c.format, c.name, target, ok, c.target)
+		}
+	}
+}

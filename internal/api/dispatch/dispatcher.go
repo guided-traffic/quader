@@ -364,7 +364,7 @@ func (d *Dispatcher) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	})
 	fail := func(err error) { f.WriteError(w, r, err) }
 	ctx := r.Context()
-	// A path below the prefix that belongs to a family of its own (npm's exchange)
+	// A path below the prefix that belongs to a family of its own (npm's or ovsx's exchange)
 	// is served only where the endpoint serves it (an endpoint whose configured surface
 	// holds ci_exchange, Q-HA-72 (b)); elsewhere it answers in no format's shape, as
 	// every path without a route does (R-ARCH-005).

@@ -720,6 +720,8 @@ publish:
 - `aud` SHOULD be a single string. GitLab also accepts an array, which addresses the same token to
   several services. Quader rejects such a token by default when any listed audience is not one of
   the CI issuer's `allowed_audiences` (R-CI-004 step 7).
+- ovsx's trusted publishing ([formats/vsx.md](formats/vsx.md) R-VSX-027) reads the ID token from `OVSX_ID_TOKEN`, declared with
+  `aud:` the base URL, which the default `allowed_audiences` accepts.
 - Native trusted publishing of npm, pnpm and Yarn 4 ([formats/npm.md](formats/npm.md) R-NPM-022,
   P1) reads the ID token from `NPM_ID_TOKEN` instead, declared with
   `aud: npm:<host name of quader's base URL>` (for example `npm:packages.example.com`), the audience
@@ -986,6 +988,21 @@ routes run this exchange with a request the handler builds: the ID token as `sub
 the limiters, the validation, the mappings, the transaction and the audit are this requirement's; a binding replaces the scope's
 narrowing by the scope of [Q-CI-144](#q-ci-144--a-package-bound-exchange-stores-one-grant-for-the-package-and-checks-deploy-at-issue).
 The errors come in npm's shape, not as OAuth answers (R-NPM-022).
+
+**The same entry for ovsx** ([formats/vsx.md](formats/vsx.md) R-VSX-027, built on 2026-12-21). ovsx's exchange below a VS Code extension
+repository builds the same request with no `ttl` (the default of R-CI-016 applies) and a binding that also names the repository of its
+path. The token then publishes the extension in that repository alone
+([Q-CI-149](#q-ci-149--a-package-binding-may-name-the-repository-the-client-publishes-to)); the audit is `ci.exchange.succeeded` with
+`package` `{format, name, repository}`, and no event of the format's own.
+
+```mermaid
+flowchart LR
+  T["ID token + extension + repository of the path"] --> X["R-CI-007: validate, limiters, mappings"]
+  X --> B{"PublishesPackageIn:<br/>deploy of the extension where<br/>a publish there lands?"}
+  B -- "no, or no such repository" --> D["403 scope_not_granted"]
+  B -- "local" --> L["read, deploy: the local"]
+  B -- "virtual" --> V["read, deploy: its deploy target<br/>read: the virtual"]
+```
 
 ### R-CI-008 · Exchange errors and diagnostics
 Priority: **MVP** · Covers: CIOIDC-018
@@ -6978,6 +6995,25 @@ anything.
 **Choice:** (a). **Applied in the spec:** R-CI-019's acceptance criterion. Tests: `TestR_CI_009_ACachedMappingSetFollowsTheChangeAreaOnEveryReplica`
 in [mappings_test.go](../../test/integration/ci/mappings_test.go), run by `make test-performance`; the checks are in
 [testenv/latency.go](../../test/integration/testenv/latency.go).
+
+### Q-CI-149 · A package binding may name the repository the client publishes to
+
+Status: **Decided by the development agent on 2026-12-21** (VSX-TRUST) — selected from the options below; it stands until the owner objects.
+
+Context: ovsx posts its ID token below the repository it publishes to ([formats/vsx.md](formats/vsx.md) R-VSX-027). The binding of
+Q-CI-144 grants the package on every repository of the format, issued when any local repository allows `deploy` of it.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| **(a) `PackageBinding.Repository`: the job's grant index is asked whether a publish of the package to that repository is allowed as a request of the token would be decided (`CIScope.PublishesPackageIn`: `deploy` in a local repository of the format; in a virtual one the gate's `read` and `deploy` in its deploy target); the stored scope is `read` and `deploy` of the package on the repository the publish lands in, and `read` of it on the virtual one; a repository that does not exist, is disabled, of another format, a remote or a virtual without a deploy target is `scope_not_granted` like a refused one (chosen)** | The token publishes the one package in the one repository; the answer tells a job nothing of which repositories exist (Q-CI-51's rule); one question, decided by the engine every request is decided by | The index gains a method |
+| (b) Keep Q-CI-144's binding for every format | Nothing new | A token for one extension reaches every repository a mapping grants it in |
+| (c) Narrow by the scope's selector `<project>/<key>` and check nothing at issue | No new index method | A token that can do nothing is issued where the mapping does not grant the repository; a virtual's gate and its deploy target would need two selectors the caller derives |
+
+**Choice:** (a). **Rationale:** the client names the repository, so the token can be as narrow as the request, and the issue-time question
+is the one the publish will ask. **Applied in the spec:** R-CI-007 (the second entry), [formats/vsx.md](formats/vsx.md) R-VSX-027,
+Q-VSX-105. Code: `bindPackageIn` in [exchange_scope.go](../../internal/ci/exchange_scope.go), `PublishesPackageIn` in
+[authz/ci_scope.go](../../internal/authz/ci_scope.go); unit `TestR_VSX_027_TheTokenOfAnExchangeBelowARepositoryPublishesThereAlone`,
+`TestR_VSX_027_TheExchangeAsksWhetherTheTokenPublishesToTheRepository`.
 
 ## What this does not cover
 

@@ -21,14 +21,15 @@ const ScanPrefix = "/scan"
 // FamilyOf classifies a ServeMux pattern into the route families of R-EP-005:
 //
 //	ui           /ui/…, /docs/…, GET /{$}, /auth/…
-//	ci_exchange  POST /api/v1/auth/oidc/token and the npm trusted-publishing
-//	             exchange (R-NPM-022) at the host root or below a registry URL
+//	ci_exchange  POST /api/v1/auth/oidc/token, the npm trusted-publishing
+//	             exchange (R-NPM-022) at the host root or below a registry URL and
+//	             ovsx's below a VS Code extension repository (R-VSX-027)
 //	api          /api/v1/…
 //	packages     /api/<format>/<projectKey>/<repoKey>/…, /v2/…, /.well-known/…,
 //	             /scan/… (the malware scanning's routes, which only the scan listener registers)
 //	files        /files/…
 //
-// Anything else is FamilyOther. The exchange below a registry URL is the one route of two families: the endpoint's configured
+// Anything else is FamilyOther. An exchange below a registry URL is the one route of two families: the endpoint's configured
 // surface admits it by ci_exchange, and the role that serves packages, whose prefix it lies in, answers it ([Endpoint.servesPath],
 // Q-HA-72 (b)).
 func FamilyOf(pattern string) string {
@@ -46,7 +47,7 @@ func familyOfPath(path string) string {
 		path == "/docs" || strings.HasPrefix(path, "/docs/"),
 		path == "/auth" || strings.HasPrefix(path, "/auth/"):
 		return config.SurfaceUI
-	case path == "/api/v1/auth/oidc/token", strings.Contains(path, "/-/npm/v1/oidc/"):
+	case path == "/api/v1/auth/oidc/token", strings.Contains(path, "/-/npm/v1/oidc/"), vsxExchange(path):
 		return config.SurfaceCIExchange
 	case path == "/api/v1" || strings.HasPrefix(path, "/api/v1/"):
 		return config.SurfaceAPI
@@ -77,10 +78,22 @@ func (e *Endpoint) servesPattern(pattern string) bool {
 	return e.Serves(f)
 }
 
-// exchangeBelowRegistry reports whether a path is npm's trusted-publishing exchange below a registry URL,
-// /api/<format>/<projectKey>/<repoKey>/-/npm/v1/oidc/… (R-NPM-022).
+// exchangeBelowRegistry reports whether a path is a trusted-publishing exchange below a registry URL: npm's,
+// /api/<format>/<projectKey>/<repoKey>/-/npm/v1/oidc/… (R-NPM-022), or ovsx's,
+// /api/vsx/<projectKey>/<repoKey>/api/-/trusted-publishing/token (R-VSX-027).
 func exchangeBelowRegistry(path string) bool {
-	return strings.HasPrefix(path, "/api/") && strings.Contains(path, "/-/npm/v1/oidc/")
+	return strings.HasPrefix(path, "/api/") && strings.Contains(path, "/-/npm/v1/oidc/") || vsxExchange(path)
+}
+
+// vsxExchange reports whether a path, or a pattern's path, is ovsx's trusted-publishing exchange: the path
+// api/-/trusted-publishing/token right below a repository of /api/vsx/ (formats/vsx.md Q-VSX-105).
+func vsxExchange(path string) bool {
+	rest, ok := strings.CutPrefix(path, "/api/vsx/")
+	if !ok {
+		return false
+	}
+	repo, ok := strings.CutSuffix(rest, "/api/-/trusted-publishing/token")
+	return ok && strings.Count(repo, "/") == 1 && !strings.HasPrefix(repo, "/") && !strings.HasSuffix(repo, "/")
 }
 
 // servesExchangeBelowRegistry is the rule of the exchange below a registry URL (Q-HA-72 (b)): the endpoint's configured surface

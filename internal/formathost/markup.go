@@ -24,6 +24,15 @@ func (h *Host) Logins() formats.CommandLineLogins {
 	return h.o.Logins
 }
 
+// TrustedPublishing implements [formats.Host]: the exchange the composition root wired (Options.TrustedPublishing), or
+// [formats.NoTrustedPublishing] for a replica that has not wired it (Q-ARCH-1502).
+func (h *Host) TrustedPublishing() formats.TrustedPublishing {
+	if h.o.TrustedPublishing == nil {
+		return formats.NoTrustedPublishing()
+	}
+	return h.o.TrustedPublishing
+}
+
 // Files implements [formats.Host]: the hand-over the composition root wired (Options.Files), or [formats.NoFileHandover] for a replica
 // that has not wired it (ADR-525).
 func (h *Host) Files() formats.FileHandover {

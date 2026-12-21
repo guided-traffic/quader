@@ -27,6 +27,7 @@ sections:
       - { id: ci-pipelines, kind: task }
       - { id: ci-jobs, kind: task }
       - { id: npm-trusted-publishing, kind: task }
+      - { id: vsx-trusted-publishing, kind: task }
       - { id: assistant, kind: task }
 
   - id: formats

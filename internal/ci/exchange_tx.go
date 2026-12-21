@@ -369,7 +369,8 @@ func (s *ExchangeService) mint(ctx context.Context, tx meta.Tx, qs exchangeQueri
 		return issued{}, ee
 	}
 	if req.Package != nil {
-		// The second entry into the exchange, npm's trusted publishing (formats/npm.md R-NPM-022): the token is bound to the package.
+		// The second entry into the exchange, a client's native trusted publishing (formats/npm.md R-NPM-022, formats/vsx.md
+		// R-VSX-027): the token is bound to the package, and to the repository where the binding names one.
 		if ee := bindPackage(&sc, *req.Package, idx); ee != nil {
 			return issued{}, ee
 		}
@@ -461,8 +462,13 @@ func (s *ExchangeService) record(ctx context.Context, tx meta.Tx, qs exchangeQue
 	}
 	derivedDetails(sc.bundle, ignoredCount, d)
 	if b := req.Package; b != nil {
-		// The package a trusted-publishing exchange bound its token to (formats/npm.md R-NPM-022).
-		d["package"] = map[string]string{"format": b.Format, "name": b.Name}
+		// The package a trusted-publishing exchange bound its token to (formats/npm.md R-NPM-022), and the repository where the binding
+		// names one (formats/vsx.md R-VSX-027).
+		p := map[string]string{"format": b.Format, "name": b.Name}
+		if b.Repository != "" {
+			p["repository"] = b.Repository
+		}
+		d["package"] = p
 	}
 	if req.Scope != "" {
 		d["requestedScope"] = req.Scope

@@ -81,6 +81,38 @@ func (s CIScope) DeploysPackage(format, name string) bool {
 	return false
 }
 
+// PublishesPackageIn reports whether the token's grants allow a publish of the package to the repository named ("<project>/<key>"),
+// decided as a publish of the token would be decided there, with no scope (formats/vsx.md R-VSX-027, Q-CI-149): a local repository of
+// the format decides deploy of the package; a virtual one of the format decides its gate's read and deploy in its deploy target, which
+// must be a local repository of the format (authorization.md R-AUTHZ-009 rule 5). target is the repository the publish lands in. A name
+// that names no such repository is false, as a publish that is not allowed: the exchange answers both alike. Nothing is audited or
+// counted.
+func (s CIScope) PublishesPackageIn(repo, format, name string) (target string, ok bool) {
+	if s.idx == nil || format == "" || name == "" {
+		return "", false
+	}
+	key, err := qname.ParseRepo(repo)
+	if err != nil {
+		return "", false
+	}
+	r := s.idx.repo(key)
+	if r == nil || r.Format != format || r.disabled {
+		return "", false
+	}
+	t := r
+	if r.Class == repository.Virtual {
+		t = s.idx.repo(r.deployTarget)
+	}
+	if t == nil || t.Class != repository.Local || t.Format != format || t.disabled {
+		return "", false
+	}
+	c := s.e.atPackage(s.idx, Coordinate{Repository: r.Name, Class: r.Class, Format: format, Kind: KindWrite, Package: name, Actions: []Action{Deploy}})
+	if s.e.evaluate(s.idx, s.sub, c).Outcome != Allow {
+		return "", false
+	}
+	return t.Name.String(), true
+}
+
 // Held reports whether the token's grants hold the action on at least one repository the selector covers: the
 // policy and group grants of every contribution, those of its derived principals and its inline grants, each under its
 // contribution's cap and, for a project tier, its project's bound; never manage (R-CI-012, R-CI-013, Q-CI-26). Package and

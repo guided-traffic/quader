@@ -356,6 +356,7 @@ formats.Host: method Renditions() RenditionCache
 formats.Host: method Resolver() Resolver
 formats.Host: method RestoredAt(context.Context) (time.Time, error)
 formats.Host: method Signatures() SignatureVerdicts
+formats.Host: method TrustedPublishing() TrustedPublishing
 formats.Host: method UploadGrants() UploadGrants
 formats.Host: method Uploads() UploadSessions
 formats.Host: method Vulnerabilities() VulnerabilityData
@@ -775,6 +776,7 @@ formats.SetupData: field AsksCredential bool
 formats.SetupData: field Bastion bool
 formats.SetupData: field BoundHost string
 formats.SetupData: field BoundHostPrivate bool
+formats.SetupData: field CIAudience string
 formats.SetupData: field Endpoint string
 formats.SetupData: field Facts map[string]string
 formats.SetupData: field ImagePrefix string
@@ -914,6 +916,16 @@ formats.Target: field Path string
 formats.Target: field Version string
 formats.Tier: type uint8
 formats.TokenSigner: method SignsTokenRequest()
+formats.TrustedExchange: field Format ID
+formats.TrustedExchange: field IDToken string
+formats.TrustedExchange: field Package string
+formats.TrustedExchange: field Repository qname.Repo
+formats.TrustedExchange: field TTL time.Duration
+formats.TrustedPublishing: method Admit(context.Context, *http.Request) error
+formats.TrustedPublishing: method Audience() string
+formats.TrustedPublishing: method Exchange(context.Context, *http.Request, TrustedExchange) (TrustedToken, error)
+formats.TrustedToken: field ExpiresIn time.Duration
+formats.TrustedToken: field Token string
 formats.Tx: alias meta.Tx
 formats.URLMapping: field Path Path
 formats.URLMapping: field Upstream string
@@ -1062,6 +1074,7 @@ formats.NoDownloadGrants: func() DownloadGrants
 formats.NoFileHandover: func() FileHandover
 formats.NoMarkup: func() Markup
 formats.NoSignatures: func(string, string) SignatureAdapter
+formats.NoTrustedPublishing: func() TrustedPublishing
 formats.NoUploadGrants: func() UploadGrants
 formats.NoVulnerabilityData: func() VulnerabilityData
 formats.NoXetTokens: func() XetTokens

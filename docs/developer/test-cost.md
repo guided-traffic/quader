@@ -4353,3 +4353,20 @@ No new integration case: the areas `hexlocal`, `hexremote`, `hexvirtual`, `apklo
 `debvirtual`, `ollamaremote`, `repokeys` and `terraformlocal` run unchanged and show that no client's answer changed (17.8, 12.3, 5.5,
 35.7, 5.4, 6.6, 135.1, 147.1, 13.3, 16.2 and 36.3 s for the packages, at load average 35 to 40 [V]; not compared with a run before the change). No e2e case and no render: no screen
 changed. With 25 formats nothing grows: the check walks the format tree it already loads, and a format adds no case.
+
+## 148. What ovsx's trusted publishing adds (VSX-TRUST, 2026-12-22)
+
+ovsx trades a CI job's ID token for a token of one extension in one repository through the CI exchange (formats/vsx.md R-VSX-027,
+Q-VSX-105 to Q-VSX-108, ci-federation.md Q-CI-149). Measured on the development machine (`darwin/arm64`, beside other sessions' runs)
+[V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/vsx` | five `TestR_VSX_027_The*` of `trusted_publishing_test.go`, `TestR_VSX_034_APipelinePublishesWithoutAToken` | 0.02 s together [V] | JSON bodies of bytes, one of 64 KiB for the bound; a fake exchange | none measurable |
+| Unit, `internal/ci`, `internal/authz`, `internal/app`, `internal/httpserver`, `internal/auth` | one `TestR_VSX_027_*` each, `TestR_AUTH_001_TheExchangeOfOvsxBelowARepositoryIsAnAddress` | each under 0.01 s [V] | fixtures in memory | none measurable |
+| Web unit | the case of ovsx in `client-setup.spec.ts` checks the two folds | no measurable change [I] | fakes in memory | none measurable |
+| Integration in process, `vsxlocal` | `TestR_VSX_027_OvsxPublishesByTrustedPublishing`, one stack of its own with the OIDC stub | 3.7 s, the stack's start included (1.3 s on a quiet machine) [V]; the area 10.4 s (8.2 s before) [V] | three `.vsix` files of about 1 KB, five exchanges | the shard that runs `vsxlocal`: about 2 to 4 s [I] |
+| Render, `setup-vsx-local`, `setup-vsx-virtual` | one picture more each: the pipeline's fold opened | about 1 s per picture [I] | the seed's `vsx` repositories | none: renders are not a CI leg's |
+
+No e2e case: ovsx's requests are the ones its source sends (`registry.ts`, `trusted-publishing.ts` of ovsx 1.5.0), and the exchange is the
+one npm's e2e case runs. With 25 formats the cost stays the format's own.

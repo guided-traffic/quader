@@ -28,6 +28,11 @@ type GrantIndex interface {
 	// DeploysPackage reports whether the bundle's grants allow deploy of the package in at least one local repository of the
 	// format, with their package and path patterns: the check of a package-bound exchange (formats/npm.md R-NPM-022).
 	DeploysPackage(format, name string) bool
+	// PublishesPackageIn reports whether the bundle's grants allow a publish of the package to the repository named
+	// ("<project>/<key>"), decided as a publish of the token would be: in a local repository of the format, deploy there; in a virtual
+	// one of the format, the gate's read on it and deploy in its deploy target, a local repository of the format (formats/vsx.md
+	// R-VSX-027, Q-CI-149). target is the repository the publish lands in; false for a name that names no such repository.
+	PublishesPackageIn(repository, format, name string) (target string, ok bool)
 }
 
 // GrantIndexes resolves a bundle against the index. accounts maps each active service account of the bundle to the principal
@@ -118,6 +123,9 @@ func admitAdmin(sc *scoped, admin bool) *ExchangeError {
 // format is scope_not_granted, and no token is issued. The answer's scope names the two items without the package, as the request
 // grammar shows no package pattern (R-CI-007); the issuance record and the event name the package.
 func bindPackage(sc *scoped, b PackageBinding, idx GrantIndex) *ExchangeError {
+	if b.Repository != "" {
+		return bindPackageIn(sc, b, idx)
+	}
 	if !idx.DeploysPackage(b.Format, b.Name) {
 		return refuse(reason.ScopeNotGranted, "the matched grants do not allow deploy of the package in any local repository of its format")
 	}
@@ -127,5 +135,27 @@ func bindPackage(sc *scoped, b PackageBinding, idx GrantIndex) *ExchangeError {
 		Actions: []string{string(claims.Read), string(claims.Deploy)},
 	}}}
 	sc.granted = string(claims.Read) + ":" + sel + " " + string(claims.Deploy) + ":" + sel
+	return nil
+}
+
+// bindPackageIn is bindPackage for a binding that names the repository of the client's path (formats/vsx.md R-VSX-027, Q-CI-149): read
+// and deploy of the package on the repository the publish lands in, and read of it on the virtual repository named when that is where
+// the client publishes through, its gate (authorization.md R-AUTHZ-009 rule 5). A bundle that may not publish the package there, and a
+// name that names no local repository of the format and no virtual one with such a deploy target, are scope_not_granted alike, so a job
+// learns nothing of which repositories exist (Q-CI-51). The answer's scope names the items without the package.
+func bindPackageIn(sc *scoped, b PackageBinding, idx GrantIndex) *ExchangeError {
+	target, ok := idx.PublishesPackageIn(b.Repository, b.Format, b.Name)
+	if !ok {
+		return refuse(reason.ScopeNotGranted, "the matched grants do not allow a publish of the package to the repository")
+	}
+	pkg := scope.Patterns{Include: []string{claims.EscapeGlob(b.Name)}}
+	grants := []scope.Grant{{Repositories: []string{target}, Packages: pkg, Actions: []string{string(claims.Read), string(claims.Deploy)}}}
+	granted := string(claims.Read) + ":" + target + " " + string(claims.Deploy) + ":" + target
+	if target != b.Repository {
+		grants = append(grants, scope.Grant{Repositories: []string{b.Repository}, Packages: pkg, Actions: []string{string(claims.Read)}})
+		granted += " " + string(claims.Read) + ":" + b.Repository
+	}
+	sc.stored = scope.Scope{Repositories: grants}
+	sc.granted = granted
 	return nil
 }

@@ -10,6 +10,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
 )
 
 // fakeExchange is the core's trusted-publishing exchange: it records the exchanges, accepts one ID token and refuses every address
@@ -17,7 +18,7 @@ import (
 type fakeExchange struct {
 	idToken string
 	limited bool
-	seen    []Exchange
+	seen    []formats.TrustedExchange
 }
 
 func (x *fakeExchange) Admit(context.Context, *http.Request) error {
@@ -27,12 +28,14 @@ func (x *fakeExchange) Admit(context.Context, *http.Request) error {
 	return nil
 }
 
-func (x *fakeExchange) Exchange(_ context.Context, _ *http.Request, p Exchange) (string, error) {
+func (x *fakeExchange) Audience() string { return "" }
+
+func (x *fakeExchange) Exchange(_ context.Context, _ *http.Request, p formats.TrustedExchange) (formats.TrustedToken, error) {
 	x.seen = append(x.seen, p)
 	if p.IDToken != x.idToken {
-		return "", errs.E(errs.Unauthenticated, errs.CodeUnauthenticated, "no")
+		return formats.TrustedToken{}, errs.E(errs.Unauthenticated, errs.CodeUnauthenticated, "no")
 	}
-	return "qdr_cit_for_" + p.Package, nil
+	return formats.TrustedToken{Token: "qdr_cit_for_" + p.Package, ExpiresIn: p.TTL}, nil
 }
 
 func TestR_NPM_022_BothExchangeRoutesRunOneHandler(t *testing.T) {
@@ -65,7 +68,7 @@ func TestR_NPM_022_BothExchangeRoutesRunOneHandler(t *testing.T) {
 				if w.Code != 201 || json.Unmarshal(w.Body.Bytes(), &b) != nil || b["token"] != "qdr_cit_for_@acme/ui" || w.Header().Get("Cache-Control") != "no-store" {
 					t.Fatalf("%s: %d %s %v", n, w.Code, w.Body.String(), w.Header())
 				}
-				if len(x.seen) != 1 || x.seen[0] != (Exchange{Package: "@acme/ui", IDToken: "id.token.sig", TTL: 15 * time.Minute}) {
+				if len(x.seen) != 1 || x.seen[0] != (formats.TrustedExchange{Format: ID, Package: "@acme/ui", IDToken: "id.token.sig", TTL: 15 * time.Minute}) {
 					t.Fatalf("%s: exchanges %+v", n, x.seen)
 				}
 			}

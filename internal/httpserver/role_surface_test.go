@@ -63,8 +63,10 @@ func TestR_ARCH_001_ServesRequestFollowsTheEffectiveSurface(t *testing.T) {
 		// npm's exchange below a registry URL: packages answers it where the surface holds ci_exchange (Q-HA-72 (b)).
 		"/api/npm/it/npm-local/-/npm/v1/oidc/token/exchange/package/x": {false, true},
 		"/files/it/generic-local/x":                                    {false, true},
-		"/api/npm/it/npm-local/lodash":                                 {false, true},
-		"/api/nuget/it/nuget-local/v3/index.json":                      {false, true},
+		// ovsx's exchange below a VS Code extension repository, the same rule (formats/vsx.md Q-VSX-105).
+		"/api/vsx/it/vsx-own/api/-/trusted-publishing/token": {false, true},
+		"/api/npm/it/npm-local/lodash":                       {false, true},
+		"/api/nuget/it/nuget-local/v3/index.json":            {false, true},
 		"/v2/":            {false, true},
 		"/.well-known/x":  {false, true},
 		"/-/v1/login":     {false, true},
@@ -155,6 +157,44 @@ func TestR_NPM_022_TheRolePackagesRegistersTheExchangeBelowARegistryURL(t *testi
 			}
 			if got := len(CheckSurface([]string{below}, e)) == 0; got != tc.below {
 				t.Errorf("CheckSurface admits it: %v, want %v", got, tc.below)
+			}
+		})
+	}
+}
+
+// TestR_VSX_027_TheExchangeOfOvsxIsAnExchangeBelowARegistryURL: ovsx's exchange below a VS Code extension repository is family
+// ci_exchange and registered by the rule of npm's below a registry URL (formats/vsx.md Q-VSX-105); a path that only ends like it is
+// the repository's.
+func TestR_VSX_027_TheExchangeOfOvsxIsAnExchangeBelowARegistryURL(t *testing.T) {
+	const pattern = "POST /api/vsx/{projectKey}/{repoKey}/api/-/trusted-publishing/token"
+	if got := FamilyOf(pattern); got != config.SurfaceCIExchange {
+		t.Fatalf("family %q", got)
+	}
+	for path, want := range map[string]bool{
+		"/api/vsx/it/vsx-own/api/-/trusted-publishing/token":       true,
+		"/api/vsx/it/api/-/trusted-publishing/token":               false,
+		"/api/vsx/it/vsx-own/x/api/-/trusted-publishing/token":     false,
+		"/api/npm/it/npm-local/api/-/trusted-publishing/token":     false,
+		"/api/vsx/it/vsx-own/api/-/trusted-publishing/token/extra": false,
+	} {
+		if got := exchangeBelowRegistry(path); got != want {
+			t.Errorf("%s: %v, want %v", path, got, want)
+		}
+	}
+	noExchange := []string{"packages", "files", "api"}
+	for name, tc := range map[string]struct {
+		surface []string
+		role    string
+		want    bool
+	}{
+		"default on packages":             {config.Surfaces(), "packages", true},
+		"default on api":                  {config.Surfaces(), "api", false},
+		"default on web":                  {config.Surfaces(), "web", true},
+		"without ci_exchange on packages": {noExchange, "packages", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := roleEndpoint(t, tc.surface, tc.role).servesPattern(pattern); got != tc.want {
+				t.Errorf("%v, want %v", got, tc.want)
 			}
 		})
 	}

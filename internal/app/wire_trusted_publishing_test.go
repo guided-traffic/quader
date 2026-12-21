@@ -12,7 +12,9 @@ import (
 	"github.com/guided-traffic/quader/internal/ci/reason"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
 	npmformat "github.com/guided-traffic/quader/internal/formats/npm"
+	"github.com/guided-traffic/quader/internal/qname"
 )
 
 // refusingExchanger is a CI exchange that refuses every exchange with one error and records the requests.
@@ -33,11 +35,11 @@ func (x *refusingExchanger) Exchange(_ context.Context, req ci.ExchangeRequest) 
 
 func TestR_NPM_022_TheExchangeRefusalsAnswerAsTheRoutesPromise(t *testing.T) {
 	ctx := context.Background()
-	exchange := npmformat.Exchange{Package: "@acme/ui", IDToken: "id", TTL: 15 * time.Minute}
+	exchange := formats.TrustedExchange{Format: npmformat.ID, Package: "@acme/ui", IDToken: "id", TTL: 15 * time.Minute}
 	t.Run("the request is the generic exchange's, bound to the package and naming npm's audit event", func(t *testing.T) {
 		x := &refusingExchanger{}
 		tok, err := trustedPublishing{x: x, cfg: config.CIExchange{Enabled: true}}.Exchange(ctx, nil, exchange)
-		if err != nil || tok != "qdr_cit_x" || len(x.seen) != 1 {
+		if err != nil || tok.Token != "qdr_cit_x" || len(x.seen) != 1 {
 			t.Fatal(tok, err, x.seen)
 		}
 		r := x.seen[0]
@@ -95,4 +97,28 @@ func TestR_NPM_022_TheExchangeRefusalsAnswerAsTheRoutesPromise(t *testing.T) {
 			t.Fatalf("%v %v", err, x.seen)
 		}
 	})
+}
+
+func TestR_VSX_027_TheExchangeOfOvsxBindsTheExtensionToTheRepository(t *testing.T) {
+	ctx := context.Background()
+	repo, err := qname.ParseRepo("it/vsx-own")
+	if err != nil {
+		t.Fatal(err)
+	}
+	x := &refusingExchanger{}
+	tp := trustedPublishing{x: x, cfg: config.CIExchange{Enabled: true}, baseURL: "https://quader.example.com"}
+	tok, err := tp.Exchange(ctx, nil, formats.TrustedExchange{Format: "vsx", Package: "acme.hello", Repository: repo, IDToken: "id"})
+	if err != nil || tok.Token != "qdr_cit_x" || len(x.seen) != 1 {
+		t.Fatal(tok, err, x.seen)
+	}
+	r := x.seen[0]
+	if r.TTLSeconds != nil || r.Package == nil || *r.Package != (ci.PackageBinding{Format: "vsx", Name: "acme.hello", Repository: "it/vsx-own"}) {
+		t.Fatalf("the request asks the default lifetime and binds the repository, no event of npm's: %+v %+v", r, r.Package)
+	}
+	if got := tp.Audience(); got != "https://quader.example.com" {
+		t.Fatalf("audience %q", got)
+	}
+	if got := (trustedPublishing{x: x, baseURL: "https://quader.example.com"}).Audience(); got != "" {
+		t.Fatalf("a switched-off exchange names no audience: %q", got)
+	}
 }

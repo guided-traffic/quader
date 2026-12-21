@@ -600,6 +600,20 @@ export function snippetText(id: string, reader: SnippetReader = { anonymous: fal
       return text($localize`:@@setup.caption.ovsx-get:Downloads the \`.vsix\` into the current folder.`);
     case 'ovsx.publish':
       return text($localize`:@@setup.caption.ovsx-publish:ovsx reads the token from \`OVSX_PAT\`. Add \`--skip-duplicate\` in a pipeline that may publish a version again.`, null, true);
+    // The publish of a pipeline by trusted publishing (formats/vsx.md R-VSX-027, Q-VSX-108): the job's ID token becomes a short-lived
+    // token for the one extension, where an administrator mapped the job to it.
+    case 'ovsx.publish.github-actions':
+      return text(
+        $localize`:@@setup.caption.ovsx-github-actions:The job's ID token becomes a token for this extension alone, once an administrator maps the workflow to it.`,
+        $localize`:@@setup.fold.ovsx-github-actions:In GitHub Actions, no token`,
+        true,
+      );
+    case 'ovsx.publish.gitlab-ci':
+      return text(
+        $localize`:@@setup.caption.ovsx-gitlab-ci:The job's ID token becomes a token for this extension alone, once an administrator maps the pipeline to it.`,
+        $localize`:@@setup.fold.ovsx-gitlab-ci:In GitLab CI, no token`,
+        true,
+      );
     case 'conan.publish.upload':
       return text($localize`:@@setup.caption.conan-upload:Uploads the recipe and its binaries that \`conan create\` built; replace the marked reference.`);
     // R, renv and pak (formats/cran.md R-CRAN-023, Q-CRAN-35, Q-CRAN-90): the token in `~/.netrc` for all three, the repository named

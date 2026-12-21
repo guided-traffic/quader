@@ -58,6 +58,9 @@ type PackageServices struct {
 	// TokenEnvVar is ui.client_setup.token_env_var and TokenTTL ui.client_setup.token_ttl.
 	TokenEnvVar string
 	TokenTTL    time.Duration
+	// CIAudience is server.base_url while ci.exchange.enabled is on, "" otherwise: the audience a publish snippet of a client's
+	// trusted publishing names (formats.SetupData.CIAudience).
+	CIAudience string
 	// Bastions answers the base URLs a Bastion registration's deployments reported, and
 	// AdditionalBaseURLs is server.additional_base_urls: together they decide the addresses of
 	// client-setup with bastion=<name> (R-BAS-007, R-BAS-135). Without Bastions the parameter
@@ -1255,7 +1258,7 @@ func (s *Server) clientSetup(r *http.Request, ps PackageServices, repoKey qname.
 		Templates: templates, Client: p.Client, Credentials: creds, TokenEnvVar: ps.TokenEnvVar,
 		Data: formats.SetupData{
 			RegistryURL: registry, ImagePrefix: imagePrefix(f, registry), Repository: repoKey.String(), Project: repoKey.Project, Key: repoKey.Key, Endpoint: acc.Subject.Endpoint,
-			RequiresAuth: requiresAuth, AsksCredential: requiresAuth, Bastion: bastion, BoundHost: boundHost,
+			RequiresAuth: requiresAuth, AsksCredential: requiresAuth, Bastion: bastion, BoundHost: boundHost, CIAudience: ciAudience(ps, bastion),
 			BoundHostPrivate: readsPrivacy(templates, nil) && boundHostPrivate(ctx, resolveBoundHost, boundHost),
 			LocalPrefixes:    s.setupLocalPrefixes(r, ps, f, repo, templates), Facts: facts.Facts,
 			PublicKey:  s.setupPublicKey(ctx, templates, nil, repo.NumericID()),
@@ -1473,4 +1476,13 @@ func (s *Server) publishTarget(acc *edge.Access, repo repository.Repository) (*s
 	}
 	name := key.String()
 	return &name, true
+}
+
+// ciAudience is the audience of a CI job's ID token the snippets of a repository name (formats.SetupData.CIAudience): none at a Bastion,
+// which exchanges nothing.
+func ciAudience(ps PackageServices, bastion bool) string {
+	if bastion {
+		return ""
+	}
+	return ps.CIAudience
 }

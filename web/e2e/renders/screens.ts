@@ -5290,16 +5290,23 @@ async function* vsxSetupWalk(page: Page): AsyncGenerator<string> {
 
 /**
  * Set up client of a local or a virtual VS Code extension repository (formats/vsx.md R-VSX-034): the editor it opens with, which publishes
- * nothing, then ovsx with its publish, the token's row beside the level line and the line about the publisher's name opened.
+ * nothing, then ovsx with its publish, the token's row beside the level line and the line about the publisher's name opened, then the
+ * publish of a pipeline without a token in its fold.
  */
 async function* vsxPublishSetupWalk(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main [data-testid="setup-vsx-level"]')).toBeVisible();
   yield '';
   await page.locator('main select#setup-client').selectOption('ovsx');
-  await expect(page.locator('main section[aria-labelledby="step-publish"] pre')).toBeVisible();
+  await expect(page.locator('main section[aria-labelledby="step-publish"] pre[data-snippet="ovsx.publish"]')).toBeVisible();
   await page.locator('main [data-testid="setup-vsx-claim"] button.inline-toggle').click();
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   yield 'ovsx';
+  // The second way of the publish: a pipeline's job without a token (R-VSX-027), its fold of GitHub Actions opened.
+  const pipeline = page.locator('main section[aria-labelledby="step-publish"] quader-disclosure.second-way').first();
+  await pipeline.locator('button').first().click();
+  await expect(pipeline.locator('pre')).toBeVisible();
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+  yield 'ovsx-pipeline';
 }
 
 /**

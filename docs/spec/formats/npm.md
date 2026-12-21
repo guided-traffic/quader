@@ -1301,7 +1301,8 @@ handler), [wire_trusted_publishing.go](../../../internal/app/wire_trusted_publis
 since FC-43 the role `packages` answering the route below a registry URL (`servesExchangeBelowRegistry` in
 [surface.go](../../../internal/httpserver/surface.go)); where they are served is
 [Q-NPM-108](#q-npm-108--the-exchange-routes-are-the-composition-roots-and-look-up-no-repository), the answers while it is switched
-off [Q-NPM-109](#q-npm-109--switched-off-each-route-answers-as-a-path-without-it).
+off [Q-NPM-109](#q-npm-109--switched-off-each-route-answers-as-a-path-without-it). The handler calls the format contract's
+`formats.TrustedPublishing` since VSX-TRUST, which ovsx's exchange shares ([vsx.md](vsx.md) R-VSX-027).
 
 ```mermaid
 sequenceDiagram
@@ -5927,9 +5928,10 @@ dispatcher refuses the path as a family it does not serve (H-521). The read-only
 `POST /api/v1/auth/oidc/token` is allowed there, and they count among the dispatcher's own under `/api/npm/` (R-BAS-013).
 **Rationale:** the exchange is an identity operation bound to a package, not to a repository; (a) does not reach the role the
 owner put it in, and (b) costs `api` areas it otherwise never needs. **Applied in the spec:** R-NPM-022, the endpoint map.
-Code: `registerTrustedPublishing` in `internal/app/wire_trusted_publishing.go`, `ExchangeHandler` and the interface
-`TrustedPublishing` it calls in `internal/formats/npm/trusted_publishing.go`; the interface is npm's, so the frozen format contract
-(R-ARCH-025) does not change.
+Code: `registerTrustedPublishing` in `internal/app/wire_trusted_publishing.go`, `ExchangeHandler` in
+`internal/formats/npm/trusted_publishing.go`. The interface it calls was npm's until VSX-TRUST lifted it into the format contract as
+`formats.TrustedPublishing`, which ovsx's exchange below a VS Code extension repository calls too
+([architecture.md](../architecture.md) Q-ARCH-1502, [vsx.md](vsx.md) Q-VSX-105); npm's routes and answers did not change.
 
 ### Q-NPM-109 · Switched off, each route answers as a path without it
 

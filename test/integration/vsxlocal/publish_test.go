@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats/vsx/vsxtest"
+	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 // TestR_VSX_027_R_VSX_028_ALocalRepositoryTakesOvsxPublish: ovsx's three requests of a publish, the last one chunked, the 201 with the
@@ -24,7 +25,7 @@ func TestR_VSX_027_R_VSX_028_ALocalRepositoryTakesOvsxPublish(t *testing.T) {
 
 	t.Run("the requests of ovsx publish", func(t *testing.T) {
 		e := e.at(t)
-		if a := e.get(repo, "api/version", e.alice); a.Status != http.StatusOK || string(a.Body) != `{"version":"1.5.0","maxExtensionSize":268435456}` {
+		if a := e.get(repo, "api/version", e.alice); a.Status != http.StatusOK || string(a.Body) != `{"version":"1.5.0","maxExtensionSize":268435456,"trustedPublishingAudience":"`+testenv.BrowserOrigin+`"}` {
 			t.Fatalf("api/version: %d %s", a.Status, a.Body)
 		}
 		limit := "api/-/size-limit?namespace=acme&extension=hello"

@@ -184,7 +184,10 @@ Normative rules:
   - from P1, the npm trusted-publishing exchange, both at the host root,
     `POST /-/npm/v1/oidc/token/exchange/package/{name}`, and below every npm registry URL,
     `POST /api/npm/{projectKey}/{repoKey}/-/npm/v1/oidc/token/exchange/package/{name}`
-    ([formats/npm.md](formats/npm.md) R-NPM-022, Q-NPM-1).
+    ([formats/npm.md](formats/npm.md) R-NPM-022, Q-NPM-1);
+  - ovsx's trusted-publishing exchange below every VS Code extension repository,
+    `POST /api/vsx/{projectKey}/{repoKey}/api/-/trusted-publishing/token`, whose JSON body carries the ID token as `token`
+    ([formats/vsx.md](formats/vsx.md) R-VSX-027, Q-VSX-105).
 
   - from P1, the token service of the OCI registry, `GET` and `POST /v2/_token`
     ([formats/oci.md](formats/oci.md) R-OCI-004, Q-OCI-51): its input is a Quader token, which the

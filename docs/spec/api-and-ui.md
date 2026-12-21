@@ -2126,6 +2126,9 @@ on:
   repository; it is off for `credentials=none`. The npm templates contribute the configure, install and publish snippets
   (R-NPM-041, Q-API-180); the CI snippets of R-UI-017 are not templates yet. The generic templates contribute curl's, wget's and PowerShell's
   configure, install and publish snippets ([formats/generic.md](formats/generic.md) R-GENERIC-016, R-GENERIC-017).
+- A template that names `.CIAudience` receives the audience a CI job's ID token names for the CI exchange, `server.base_url` while
+  `ci.exchange.enabled` is on; empty where it is off, in a guide and for a Bastion, where such a template renders nothing and its snippet
+  is left out: ovsx's publish from GitHub Actions and GitLab CI ([formats/vsx.md](formats/vsx.md) R-VSX-034, Q-VSX-108).
 - A template that names `.LocalPrefixes` receives the prefixes of the packages the repository's local members hold (the repository itself
   when local, the local members of a virtual one, none for a remote), each cut by the format's `PackagePrefixer`, each once, at most its
   number: the go command's `GONOSUMDB` ([formats/go.md](formats/go.md) R-GO-018). They are read through the package view with the

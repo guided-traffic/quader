@@ -60,15 +60,20 @@ type ExchangeRequest struct {
 }
 
 // PackageBinding is the package an exchange of a client's native trusted publishing binds its token to (formats/npm.md
-// R-NPM-022). The token's scope holds one grant: the actions read and deploy on every repository of the format, for the one
-// package, its name escaped into a literal pattern (claims.EscapeGlob, R-CI-014), so the token publishes and tags that package
-// and nothing else. The exchange issues it only when the job's grants allow deploy of the package in a local repository of the
-// format, else it answers scope_not_granted.
+// R-NPM-022, formats/vsx.md R-VSX-027). The token's scope holds the package alone, its name escaped into a literal pattern
+// (claims.EscapeGlob, R-CI-014), so the token publishes that package and nothing else. Without a repository (npm's) its one grant
+// is read and deploy on every repository of the format, issued only when the job's grants allow deploy of the package in a local
+// repository of the format; with one (VS Code extensions', Q-CI-149) its grants are read and deploy on the repository a publish lands
+// in, the repository named or a virtual one's deploy target, and read on the virtual one, issued only when the job's grants allow that
+// publish as a request of the token would be decided. Else the exchange answers scope_not_granted, the same for a repository that
+// does not exist.
 type PackageBinding struct {
-	// Format is the format ID ("npm").
+	// Format is the format ID ("npm", "vsx").
 	Format string
 	// Name is the package name as the format normalizes it; the format validated it as a name to publish.
 	Name string
+	// Repository is the instance name "<project>/<key>" of the repository the client publishes to; "" binds none.
+	Repository string
 	// Event is the format's audit event of the exchange (npm.trusted_publishing.exchange, R-NPM-044), written beside
 	// ci.exchange.succeeded in its transaction with the package, the matched mapping and the CI issuer; "" for none.
 	Event string

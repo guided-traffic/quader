@@ -1092,8 +1092,8 @@ func npmLegacyLogin(p string) bool {
 }
 
 // isExchangeRoute reports whether a request is a POST to a route that takes a
-// GitLab ID token as request input: the CI exchange and the npm trusted-publishing
-// exchanges (R-AUTH-001). The stage does not evaluate the Authorization header
+// CI job's ID token as request input: the CI exchange, the npm trusted-publishing
+// exchanges and ovsx's (R-AUTH-001). The stage does not evaluate the Authorization header
 // of these; the handler validates the ID token. p is the escaped path of [rulePaths]:
 // on a process that does not serve the exchange, the header is a credential as on
 // any other path (Q-ARCH-302), and an escaped exchange path is no exchange.
@@ -1109,5 +1109,8 @@ func isExchangeRoute(method, p string) bool {
 		return true
 	}
 	a, ok := qname.ParseAddress(p)
-	return ok && a.Family == qname.FamilyAPI && a.Format == "npm" && strings.HasPrefix(a.Rest, marker[1:])
+	if !ok || a.Family != qname.FamilyAPI {
+		return false
+	}
+	return a.Format == "npm" && strings.HasPrefix(a.Rest, marker[1:]) || a.Format == "vsx" && a.Rest == "api/-/trusted-publishing/token"
 }

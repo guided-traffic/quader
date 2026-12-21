@@ -1985,7 +1985,32 @@ function vsxSetup(repository: string, query: ClientSetupQuery, ttl: number, base
         ? [
             shell('ovsx.configure.env', 'configure', `export OVSX_REGISTRY_URL=${url}\n`),
             shell('ovsx.install', 'install', `ovsx get acme.hello --registryUrl ${url}\n`),
-            ...(noTarget ? [] : [shell('ovsx.publish', 'publish', `${pat}npx ovsx@1.5.0 publish acme.hello-1.0.0.vsix --registryUrl ${url}\n`)]),
+            ...(noTarget
+              ? []
+              : [
+                  shell('ovsx.publish', 'publish', `${pat}npx ovsx@1.5.0 publish acme.hello-1.0.0.vsix --registryUrl ${url}\n`),
+                  // The publish of a pipeline by trusted publishing (internal/formats/vsx/setup.go, formats/vsx.md Q-VSX-108).
+                  {
+                    id: 'ovsx.publish.github-actions',
+                    tab: 'publish' as const,
+                    fileName: '.github/workflows/publish.yml',
+                    language: 'yaml' as const,
+                    content:
+                      'jobs:\n  publish:\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read\n      id-token: write\n    steps:\n' +
+                      `      - uses: actions/checkout@v7\n      - run: npx ovsx@1.5.0 publish acme.hello-1.0.0.vsix --registryUrl ${url} --trusted-publishing\n` +
+                      '        env:\n          OVSX_OIDC_AUDIENCE: https://quader.example.net\n',
+                  },
+                  {
+                    id: 'ovsx.publish.gitlab-ci',
+                    tab: 'publish' as const,
+                    fileName: '.gitlab-ci.yml',
+                    language: 'yaml' as const,
+                    content:
+                      'publish-extension:\n  image: node:24-bookworm\n  id_tokens:\n    OVSX_ID_TOKEN:\n      aud: https://quader.example.net\n  script:\n' +
+                      `    - npx ovsx@1.5.0 publish acme.hello-1.0.0.vsix --registryUrl ${url} --trusted-publishing\n` +
+                      '  rules:\n    - if: $CI_COMMIT_TAG && $CI_COMMIT_REF_PROTECTED == "true"\n',
+                  },
+                ]),
           ]
         : [
             shell('vscodium.configure.env', 'configure', `export VSCODE_GALLERY_SERVICE_URL=${url}/vscode/gallery\n`),

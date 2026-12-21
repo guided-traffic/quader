@@ -120,6 +120,9 @@ type Host interface {
 	// request's caller (formats/npm.md R-NPM-034, ADR-525). A host that has not wired it answers [NoFileHandover], so a format never
 	// meets nil.
 	Files() FileHandover
+	// TrustedPublishing is the CI exchange of a client's native trusted publishing, whose audience a format's answer may name
+	// (formats/vsx.md R-VSX-027, Q-ARCH-1502). A host that has not wired it answers [NoTrustedPublishing], so a format never meets nil.
+	TrustedPublishing() TrustedPublishing
 }
 
 // Ingestor is the upload pipeline of R-ARCH-014.

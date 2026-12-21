@@ -827,7 +827,9 @@ func (a *App) wireFormatHost(_ context.Context, in infra, fm formatsArea, repo r
 		Markup: markup,
 		// npm login and logout through the format's identity routes (R-AUTH-034, R-AUTH-035, ADR-334, wire_clilogin.go).
 		Logins: hostLogins{a},
-		Runner: in.db, Decider: fa.decider, Items: fa.items, Packages: pkgs, Deps: fm.deps, Renditions: rend, Engine: eng.remote(),
+		// The CI exchange of a client's trusted publishing, read by a format's own answer (formats/vsx.md Q-VSX-106).
+		TrustedPublishing: hostTrustedPublishing{a},
+		Runner:            in.db, Decider: fa.decider, Items: fa.items, Packages: pkgs, Deps: fm.deps, Renditions: rend, Engine: eng.remote(),
 		// A write's credential, authenticated again after its body (Q-AUTH-612).
 		Credentials: fa.standing,
 		Resolver:    resolver,

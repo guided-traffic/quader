@@ -106,7 +106,7 @@ func TestR_VSX_034_ALocalAndAVirtualArePublishedToWithOvsx(t *testing.T) {
 		var publishes []string
 		tpls := formats.SetupTemplatesOf(f, class)
 		for _, tpl := range tpls {
-			if got := renderSetup(t, tpl, d); tpl.Section == "publish" {
+			if got := renderSetup(t, tpl, d); tpl.Section == "publish" && strings.TrimSpace(got) != "" {
 				publishes = append(publishes, tpl.ID+"\n"+got)
 			}
 		}
@@ -116,7 +116,8 @@ func TestR_VSX_034_ALocalAndAVirtualArePublishedToWithOvsx(t *testing.T) {
 			}
 			continue
 		}
-		if len(tpls) != remote+1 || len(publishes) != 1 || publishes[0] != "ovsx.publish\n"+want {
+		// The publish of a pipeline renders nothing where the CI exchange names no audience (TestR_VSX_034_APipelinePublishesWithoutAToken).
+		if len(tpls) != remote+3 || len(publishes) != 1 || publishes[0] != "ovsx.publish\n"+want {
 			t.Errorf("%s: %d snippets (a remote has %d), publish %q, want %q", class, len(tpls), remote, publishes, want)
 		}
 	}
@@ -199,6 +200,63 @@ func TestR_VSX_005_TheSetupNamesNoVSCodeConfiguration(t *testing.T) {
 			if err != nil || !strings.Contains(out, "VS Code itself is not offered") {
 				t.Errorf("the configure section for %s does not name VS Code (%v):\n%s", c.ID, err, out)
 			}
+		}
+	}
+}
+
+// TestR_VSX_034_APipelinePublishesWithoutAToken holds the publish of a pipeline by trusted publishing beside the token's (R-VSX-034,
+// Q-VSX-108): a GitHub Actions job that may request an ID token and names the exchange's audience in OVSX_OIDC_AUDIENCE, and a GitLab CI
+// job whose id_tokens puts a token of that audience into OVSX_ID_TOKEN; neither holds a credential, and both render nothing where the
+// CI exchange is off. Strings, under a millisecond.
+func TestR_VSX_034_APipelinePublishesWithoutAToken(t *testing.T) {
+	f := New()
+	d := formats.SetupData{
+		RegistryURL: "https://q-1.example.com:8443/api/vsx/acme/tools/", Repository: "acme/tools", Project: "acme", Key: "tools",
+		CIAudience: "https://quader.example.com",
+	}
+	want := map[string]string{
+		"ovsx.github-actions.publish": `jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - run: npx ovsx@1.5.0 publish acme.hello-1.0.0.vsix --registryUrl https://q-1.example.com:8443/api/vsx/acme/tools --trusted-publishing
+        env:
+          OVSX_OIDC_AUDIENCE: https://quader.example.com
+`,
+		"ovsx.gitlab-ci.publish": `publish-extension:
+  image: node:24-bookworm
+  id_tokens:
+    OVSX_ID_TOKEN:
+      aud: https://quader.example.com
+  script:
+    - npx ovsx@1.5.0 publish acme.hello-1.0.0.vsix --registryUrl https://q-1.example.com:8443/api/vsx/acme/tools --trusted-publishing
+  rules:
+    - if: $CI_COMMIT_TAG && $CI_COMMIT_REF_PROTECTED == "true"
+`,
+	}
+	for _, class := range []formats.Class{formats.Local, formats.Virtual} {
+		seen := 0
+		for _, tpl := range formats.SetupTemplatesOf(f, class) {
+			w, ok := want[tpl.ID]
+			if !ok {
+				continue
+			}
+			seen++
+			if got := renderSetup(t, tpl, d); got != w {
+				t.Errorf("%s %s:\n%s\nwant\n%s", class, tpl.ID, got, w)
+			}
+			off := d
+			off.CIAudience = ""
+			if got := renderSetup(t, tpl, off); strings.TrimSpace(got) != "" {
+				t.Errorf("%s %s without the exchange: %q", class, tpl.ID, got)
+			}
+		}
+		if seen != len(want) {
+			t.Errorf("%s: %d of the pipeline's templates", class, seen)
 		}
 	}
 }

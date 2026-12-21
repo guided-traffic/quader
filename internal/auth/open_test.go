@@ -74,3 +74,22 @@ func TestR_AUTH_001_TheNpmExchangeRouteBelowTheRegistryIsAnAddress(t *testing.T)
 		t.Error("a GET is no exchange")
 	}
 }
+
+func TestR_AUTH_001_TheExchangeOfOvsxBelowARepositoryIsAnAddress(t *testing.T) {
+	const tail = "api/-/trusted-publishing/token"
+	for path, want := range map[string]bool{
+		"/api/vsx/it/vsx-own/" + tail:        true,
+		"/api/vsx/vsx-own/" + tail:           false, // one segment
+		"/api/vsx/it/vsx-own/x/" + tail:      false,
+		"/api/vsx/it/vsx-own/" + tail + "/x": false,
+		"/api/npm/it/npm-local/" + tail:      false,
+		"/api/vsx/it%2Fvsx-own/" + tail:      false,
+	} {
+		if got := isExchangeRoute(http.MethodPost, path); got != want {
+			t.Errorf("isExchangeRoute(POST %s) = %v, want %v", path, got, want)
+		}
+	}
+	if isExchangeRoute(http.MethodGet, "/api/vsx/it/vsx-own/"+tail) {
+		t.Error("a GET is no exchange")
+	}
+}

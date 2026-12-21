@@ -3146,6 +3146,37 @@ type XetTokens interface {
 // NoXetTokens returns the Xet tokens of a host that has not wired them: every request answers 503.
 func NoXetTokens() XetTokens
 
+// TrustedPublishing is a client's native trusted publishing (formats/npm.md R-NPM-022, formats/vsx.md R-VSX-027, Q-ARCH-1502): a CI
+// job's ID token, posted to a route of the format, becomes a short-lived CI token for one package. The composition root builds it over
+// the CI exchange (ci-federation.md R-CI-007): the format owns the route and the shapes, the core the validation, the mappings, the
+// token and the audit. Every refusal is an *errs.Error that names no token and no claim and is the same whether the repository exists.
+type TrustedPublishing interface {
+	Audience() string                                // server.base_url while the CI exchange is on, the audience a client asks its ID token for; "" otherwise
+	Admit(ctx context.Context, r *http.Request) error // the exchange's limiter per client address, before the request's body is read
+	Exchange(ctx context.Context, r *http.Request, x TrustedExchange) (TrustedToken, error)
+}
+
+// TrustedExchange is one exchange: the format, the package as the format normalizes it, the repository the token publishes to (the
+// zero value binds none: npm's, any local repository of the format the mappings allow), the ID token and the requested lifetime (0
+// asks ci.token.default_ttl; R-CI-016 cuts every lifetime).
+type TrustedExchange struct {
+	Format     ID
+	Package    string
+	Repository qname.Repo
+	IDToken    string
+	TTL        time.Duration
+}
+
+// TrustedToken is the token an exchange issued and its lifetime.
+type TrustedToken struct {
+	Token     string
+	ExpiresIn time.Duration
+}
+
+// NoTrustedPublishing returns the trusted publishing of a host that has not wired it: no audience, every address admitted, every
+// exchange not found.
+func NoTrustedPublishing() TrustedPublishing
+
 // CleanPath canonicalises an escaped repository path with the rules of a request's own path (R-ARCH-005): a format that builds a
 // path for another repository's route checks it as that route will.
 func CleanPath(escaped string) (Path, error)
@@ -3207,6 +3238,9 @@ type SetupTemplate struct {
 // that stores the name and not the value (dart pub token add --env-var, formats/pub.md Q-PUB-55). It holds no credential.
 // PublicKey is the PEM of the repository's primary signing key, filled only for a format whose templates or guide name .PublicKey and
 // "" without a primary key (rebar3's repo_public_key, formats/hex.md R-HEX-022, Q-ARCH-1504).
+// CIAudience is the audience a CI job's ID token names for the CI exchange, server.base_url while ci.exchange.enabled is on, "" where it
+// is off, in a guide and for a Bastion: a publish template of a client's trusted publishing renders nothing without it (formats/vsx.md
+// R-VSX-034, Q-VSX-108).
 // A template that needs the registry URL without its scheme, the key of a keyed credential line, derives it with the
 // template function schemeless (Q-ARCH-257).
 // A template of a format whose items are paths (the generic format) spells a file's path as SetupPathRef ("<path>"), the name a
@@ -3964,6 +3998,7 @@ type Host interface {
 	UploadGrants() UploadGrants // the upload grant of the request's token on a URL of a route that declares it (ADR-486, R-HF-028); NoUploadGrants until wired
 	Files() FileHandover // a request handed to another repository's routes at /files/, decided for the caller there (formats/npm.md R-NPM-034, ADR-525); NoFileHandover until wired
 	XetTokens() XetTokens // the Xet access token of the request's caller on one package (formats/huggingface.md R-HF-029, ADR-535); NoXetTokens until wired
+	TrustedPublishing() TrustedPublishing // the CI exchange of a client's trusted publishing, whose audience a format's answer may name (formats/vsx.md R-VSX-027, Q-ARCH-1502); NoTrustedPublishing until wired
 }
 
 // MemberRules is the delivery rule set of a remote member of the request's virtual repository, which a format's merge filters that
@@ -4152,6 +4187,9 @@ type UploadSession struct {
 // nothing held it. It is an addition: ContractVersion stays 28.
 // ErrorShape also gains ShapePub, the sixth of ErrorShapes() (ADR-792, bastion.md R-BAS-095, formats/pub.md R-PUB-023): a pub
 // repository's JSON error with the challenge Bearer realm="pub" on a 401 and a 403. It is an addition: ContractVersion stays 28.
+// Host also gains TrustedPublishing, with the interface TrustedPublishing, the types TrustedExchange and TrustedToken and
+// NoTrustedPublishing, lifted from npm's own port so that ovsx's exchange uses the same one; SetupData gains CIAudience (ADR-909,
+// Q-ARCH-1502, formats/vsx.md R-VSX-027, R-VSX-034). It is an addition: ContractVersion stays 29.
 
 type PackageStore interface {
 	Package(ctx context.Context, repo RepoRef, name string) (PackageRow, bool, error)
@@ -18708,6 +18746,28 @@ sees a difference: the same keys sign the same bytes, and RSA PKCS #1 v1.5 gives
 contract is unchanged: the ports are the formats' own. **Applied in the spec:** R-ARCH-008,
 [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-080, [formats/hex.md](formats/hex.md) R-HEX-006,
 [signatures.md](signatures.md) R-SIG-044; [repository-signing-keys.md](../security/repository-signing-keys.md) H-4679, H-4680.
+
+### Q-ARCH-1502 · The contract gains the host's trusted publishing, lifted from npm's port
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-TRUST — selected from the options below; it stands
+until the owner objects. Built: `TrustedPublishing`, `TrustedExchange`, `TrustedToken` and `NoTrustedPublishing` of
+[trusted_publishing.go](../../internal/formats/trusted_publishing.go), `Host.TrustedPublishing`, `SetupData.CIAudience`, the regenerated
+[contract.txt](../../internal/formats/testdata/contract.txt)
+([ADR-909](../decisions.md#adr-909--ovsxs-trusted-publishing-runs-through-the-ci-exchange-npms-port-lifted-into-the-format-contract));
+unit `TestR_VSX_027_*`, `TestR_NPM_022_*`.
+
+Context: npm declared its own port `npmformat.TrustedPublishing` for its exchange routes, which the composition root implements over the
+CI exchange (R-NPM-022). ovsx's exchange needs the same port, and its `api/version`, a route of the format host, needs the audience
+([formats/vsx.md](formats/vsx.md) Q-VSX-106).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The port moves into `formats` with a repository field and a token with its lifetime; `Host.TrustedPublishing()` serves the audience to a format's routes; npm's handlers take the same port, its behaviour unchanged (chosen) | One port, one implementation, one entry into the exchange; a format reads the audience where it renders | The frozen contract grows by one Host method and three types (an addition, `ContractVersion` stays 29) |
+| (b) A second port in `vsx`, a copy of npm's | No contract change | Two ports for one thing; the composition root implements both |
+| (c) The audience as a field of `EndpointFacts` | No Host method | The exchange's switch and the base URL are not an endpoint's facts; the port is still needed for the route |
+
+**Choice:** (a). **Applied in the spec:** R-ARCH-008, [formats/npm.md](formats/npm.md) R-NPM-022, [formats/vsx.md](formats/vsx.md)
+R-VSX-027.
 
 ## What this does not cover
 

@@ -16603,6 +16603,56 @@ fails a path that needs none).
 **Spec:** [architecture.md](spec/architecture.md) R-ARCH-008, Q-ARCH-1500; [repositories-and-proxy.md](spec/repositories-and-proxy.md)
 R-REPO-003, Q-REPO-723, Q-REPO-724, Q-REPO-725; [formats/hex.md](spec/formats/hex.md) R-HEX-009, Q-HEX-113.
 
+### ADR-909 · ovsx's trusted publishing runs through the CI exchange, npm's port lifted into the format contract
+
+**Status:** Decided by the development agent on 2026-12-21, building package VSX-TRUST
+([Q-VSX-105](spec/formats/vsx.md#q-vsx-105--ovsxs-exchange-is-the-ci-exchange-bound-to-the-extension-in-the-repository-of-its-path),
+[Q-CI-149](spec/ci-federation.md#q-ci-149--a-package-binding-may-name-the-repository-the-client-publishes-to),
+[Q-ARCH-1502](spec/architecture.md#q-arch-1502--the-contract-gains-the-hosts-trusted-publishing-lifted-from-npms-port)); it stands until the
+owner objects. An addition: `ContractVersion` stays 29.
+
+**Context.** ovsx 1.5.0 publishes from a CI job without a stored token: it posts the job's ID token to `api/-/trusted-publishing/token`
+below the registry URL and publishes with the token it gets. npm's trusted publishing already trades an ID token through the CI exchange,
+through a port npm declared for itself, and binds the token to a package in any npm local repository.
+
+**Decision.**
+
+- The port moves into the format contract: `formats.TrustedPublishing` (`Audience`, `Admit`, `Exchange`) with `TrustedExchange` and
+  `TrustedToken`, and `Host.TrustedPublishing()`; npm's handlers take it unchanged in behaviour. The composition root implements it once
+  over the CI exchange.
+- The composition root mounts `POST /api/vsx/{projectKey}/{repoKey}/api/-/trusted-publishing/token` beside npm's exchange below a registry
+  URL: family `ci_exchange`, answered by the role `packages`, no credential read by the authentication stage, open in the read-only mode.
+  It looks up no repository.
+- `ci.PackageBinding` gains the repository: the token's grants are `read` and `deploy` of the extension where a publish to the named
+  repository lands (the local, or a virtual one's deploy target) and `read` of it through the virtual one, issued only when the job's
+  grants allow that publish (`CIScope.PublishesPackageIn`); any other repository, one that does not exist included, is the same
+  `scope_not_granted`. The lifetime is the exchange's default cut by R-CI-016; the audit is `ci.exchange.succeeded` with the package's
+  format, name and repository.
+- `api/version` names `server.base_url` as `trustedPublishingAudience` on a repository that takes a publish, to whoever may read it; the
+  setup's ovsx tab adds a GitHub Actions and a GitLab CI job in folds under the token's publish, with the audience named
+  (`SetupData.CIAudience`).
+
+```mermaid
+flowchart LR
+  O[ovsx in a CI job] -->|ID token, extension| E[vsx exchange route]
+  N[npm, pnpm, Yarn] -->|ID token, package| M[npm exchange routes]
+  E --> P[formats.TrustedPublishing]
+  M --> P
+  P --> X[CI exchange R-CI-007]
+  X -->|bound to the extension in the repository| T[qdr_cit_ token, minutes]
+```
+
+**Consequences.** One trust path for every client's trusted publishing; a token from ovsx's exchange publishes one extension in one
+repository. ovsx needs the audience named on a repository an anonymous caller may not read (H-4677); its hint after a refusal names a page
+Quader does not have (H-4678). Open VSX's own publish checks remain unserved (H-4448).
+
+**Alternatives considered.** A port of vsx's own beside npm's (two ports for one thing); npm's binding to every local repository of the
+format (a token wider than the request); `api/version` answered to an anonymous caller who may not read the repository (an oracle of which
+keys exist); a setting `vsx.trusted_publishing` (none asked for, a second lifetime beside the exchange's).
+
+**Spec:** [formats/vsx.md](spec/formats/vsx.md) R-VSX-027, R-VSX-034, Q-VSX-105 to Q-VSX-108; [ci-federation.md](spec/ci-federation.md)
+R-CI-007, Q-CI-149; [architecture.md](spec/architecture.md) R-ARCH-008, Q-ARCH-1502; [formats/npm.md](spec/formats/npm.md) R-NPM-022.
+
 ### ADR-910 · A format's code asks its data port for a signature and never holds an opened key
 
 **Status:** Decided by the development agent on 2026-12-21 (package SIGN-PORT), building
@@ -17240,10 +17290,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-412 questions on [spec/architecture.md](spec/architecture.md).
+413 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 412 questions</summary>
+<summary>Q-ARCH: 413 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17657,6 +17707,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1492](spec/architecture.md#q-arch-1492--a-formats-own-stage-of-the-upstream-test-is-handed-the-settings-and-the-search-hint-hexnames-is-added) | A format's own stage of the upstream test is handed the settings, and the search hint `hexNames` is added | Decided by the development agent on 2026-12-21 in building package HEX-9 | (a) A field `Settings` of `ProbeRun`: the format's settings as the test's body carries them; the hint `hexNames` before `noSearch` | [ADR-902](#adr-902--a-formats-own-stage-of-the-upstream-test-is-handed-the-settings-and-hexs-search-hint) |
 | [Q-ARCH-1498](spec/architecture.md#q-arch-1498--the-contract-carries-the-settings-a-remotes-documents-are-checked-with-and-the-removal-of-replaced-files) | The contract carries the settings a remote's documents are checked with, and the removal of replaced files | Decided by the development agent on 2026-12-21 in building package HEX-REPLACE | (a) A list in the facts, a flag on the removed documents, a removal function on the fill's event | [ADR-905](#adr-905--a-format-declares-the-settings-its-remotes-documents-are-checked-with-and-a-fill-may-remove-files-the-upstream-replaced) |
 | [Q-ARCH-1500](spec/architecture.md#q-arch-1500--a-format-declares-a-constant-answer-on-its-route) | A format declares a constant answer on its route | Decided by the development agent on 2026-12-21 in building package ANON-ROUTE | (a) A field `Constant` of the route, a content type and a body the core answers after the match, before the decision and any lookup | [ADR-550](#adr-550--the-format-contract-gains-a-route-an-anonymous-caller-may-reach-and-the-hosts-authorization-code-login), [ADR-907](#adr-907--a-format-route-may-declare-a-constant-answer-given-before-the-repository-is-looked-up) |
+| [Q-ARCH-1502](spec/architecture.md#q-arch-1502--the-contract-gains-the-hosts-trusted-publishing-lifted-from-npms-port) | The contract gains the host's trusted publishing, lifted from npm's port | Decided by the development agent on 2026-12-21 in building package VSX-TRUST | (a) The port moves into `formats` with a repository field and a token with its lifetime; `Host.TrustedPublishing()` serves the audience to a format's routes; npm's handlers take the same port, its behaviour unchanged | [ADR-909](#adr-909--ovsxs-trusted-publishing-runs-through-the-ci-exchange-npms-port-lifted-into-the-format-contract) |
 | [Q-ARCH-1503](spec/architecture.md#q-arch-1503--a-formats-code-asks-its-data-port-for-a-signature-and-never-holds-an-opened-key) | A format's code asks its data port for a signature and never holds an opened key | Decided by the development agent on 2026-12-21 | (a) A port method per format that signs (Hex's `SignRegistry` beside RPM's `SignRepoMD`, Terraform's `Sign`, Ollama's `SignTokenRequest`); where the format's own writer takes a `crypto.Signer` and signs several files with one set of keys (apk's merge and cut), the port hands out `repokeys.Opaque` signers | [ADR-910](#adr-910--a-formats-code-asks-its-data-port-for-a-signature-and-never-holds-an-opened-key) |
 | [Q-ARCH-1504](spec/architecture.md#q-arch-1504--a-setup-template-reads-the-repositorys-primary-public-key-from-the-setup-data) | A setup template reads the repository's primary public key from the setup data | Decided by the development agent on 2026-12-22 in building package HEX-12 | (a) A field `PublicKey` of `SetupData`, filled from the custody where a template or the guide names it | [ADR-911](#adr-911--a-setup-template-may-name-the-repositorys-primary-public-key) |
 
@@ -18708,10 +18759,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CI
 
-118 questions on [spec/ci-federation.md](spec/ci-federation.md).
+119 questions on [spec/ci-federation.md](spec/ci-federation.md).
 
 <details>
-<summary>Q-CI: 118 questions</summary>
+<summary>Q-CI: 119 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18833,6 +18884,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CI-146](spec/ci-federation.md#q-ci-146--discovery-and-keys-check-what-a-creates-fetch-checks-and-a-failed-one-shows-what-it-read) | Discovery and Keys check what a create's fetch checks, and a failed one shows what it read | Decided by the development agent on 2026-12-17 | (a). | — |
 | [Q-CI-147](spec/ci-federation.md#q-ci-147--an-issuers-own-ca-bundle-is-named-by-its-reference-where-tls-names-the-trust-store) | An issuer's own CA bundle is named by its reference where TLS names the trust store | Decided by the development agent on 2026-12-17 | (a). | — |
 | [Q-CI-148](spec/ci-federation.md#q-ci-148--a-ci-mappings-propagation-is-checked-per-change-its-p99-in-the-nightly-run) | A CI mapping's propagation is checked per change, its p99 in the nightly run | Decided by the development agent on 2026-12-19 | (a). | — |
+| [Q-CI-149](spec/ci-federation.md#q-ci-149--a-package-binding-may-name-the-repository-the-client-publishes-to) | A package binding may name the repository the client publishes to | Decided by the development agent on 2026-12-21 | (a). | [ADR-909](#adr-909--ovsxs-trusted-publishing-runs-through-the-ci-exchange-npms-port-lifted-into-the-format-contract) |
 
 </details>
 
@@ -24201,10 +24253,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VSX
 
-93 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
+97 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
 
 <details>
-<summary>Q-VSX: 93 questions</summary>
+<summary>Q-VSX: 97 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24301,6 +24353,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VSX-102](spec/formats/vsx.md#q-vsx-102--a-file-no-registry-signed-reads-no-signature) | A file no registry signed reads "No signature" | Decided by the development agent on 2026-12-21 in building package VSX-13 | (a) **No signature** everywhere, the same text unit as the badge | — |
 | [Q-VSX-103](spec/formats/vsx.md#q-vsx-103--the-versions-block-names-the-uploader-and-the-member-from-the-signature-report) | The version's block names the uploader and the member from the signature report | Decided by the development agent on 2026-12-21 in building package VSX-13 | (a) The block of the extension reads the report where a local or a virtual holds the version: **Origin** "Uploaded by …", **Member** "`p/own` of `p/all`" | — |
 | [Q-VSX-104](spec/formats/vsx.md#q-vsx-104--a-refused-upload-says-what-to-do-and-the-servers-sentence-names-what) | A refused upload says what to do, and the server's sentence names what | Decided by the development agent on 2026-12-21 in building package VSX-13 | (a) The upload's API turns the answer into the screens' problem; each code has a sentence in the reader's language that ends in what helps; the server's own stands under it | — |
+| [Q-VSX-105](spec/formats/vsx.md#q-vsx-105--ovsxs-exchange-is-the-ci-exchange-bound-to-the-extension-in-the-repository-of-its-path) | ovsx's exchange is the CI exchange, bound to the extension in the repository of its path | Decided by the development agent on 2026-12-21 in building package VSX-TRUST | (a) The composition root mounts the route beside npm's exchange below a registry URL; it validates the request's shape and hands the ID token, the extension and the repository of the path to the CI exchange through the format contract's port, which binds the token to the extension there (Q-CI-149) and refuses a repository it does not know as one the mappings do not grant | [ADR-334](#adr-334--the-format-contract-gains-identity-routes-and-the-hosts-command-line-login), [ADR-909](#adr-909--ovsxs-trusted-publishing-runs-through-the-ci-exchange-npms-port-lifted-into-the-format-contract) |
+| [Q-VSX-106](spec/formats/vsx.md#q-vsx-106--apiversion-names-the-audience-to-whoever-may-read-the-repository) | `api/version` names the audience to whoever may read the repository | Decided by the development agent on 2026-12-21 in building package VSX-TRUST | (a) `api/version` of a repository that takes a publish names `server.base_url` while the exchange is on; the route stays a read decided like every read, and the setup names the audience in `OVSX_OIDC_AUDIENCE` and GitLab's `id_tokens` | [ADR-550](#adr-550--the-format-contract-gains-a-route-an-anonymous-caller-may-reach-and-the-hosts-authorization-code-login) |
+| [Q-VSX-107](spec/formats/vsx.md#q-vsx-107--no-setting-of-the-formats-own-for-trusted-publishing) | No setting of the format's own for trusted publishing | Decided by the development agent on 2026-12-21 in building package VSX-TRUST | (a) None: `ci.exchange.enabled` and an endpoint's surface without `ci_exchange` switch it off; the lifetime is `ci.token.default_ttl` cut by R-CI-016, and a mapping's `max_ttl_seconds` shortens it per job | — |
+| [Q-VSX-108](spec/formats/vsx.md#q-vsx-108--the-setup-names-the-pipelines-publish-without-a-token-as-a-second-way-with-the-audience) | The setup names the pipeline's publish without a token as a second way, with the audience | Decided by the development agent on 2026-12-21 in building package VSX-TRUST | (a) Two snippets under the token's publish, each in a closed fold: a GitHub Actions job and a GitLab CI job, each with the audience `server.base_url` named, rendered only while the exchange is on | [ADR-909](#adr-909--ovsxs-trusted-publishing-runs-through-the-ci-exchange-npms-port-lifted-into-the-format-contract) |
 
 </details>
 

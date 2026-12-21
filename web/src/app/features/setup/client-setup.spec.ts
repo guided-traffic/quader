@@ -170,10 +170,16 @@ describe('Set up client', () => {
     it('R-VSX-034 ovsx publishes to a local repository with a token of its own from the environment, and the claim is one line on demand', async () => {
       const r = await at('vsx-own', 'ovsx');
       expect(level(r)).toContain("ovsx downloads without a credential: the repository's level must be Public.");
-      expect(snippets(r, 'publish')).toEqual([
+      expect(snippets(r, 'publish')[0]).toBe(
         'export OVSX_PAT="${QUADER_TOKEN}"\nnpx ovsx@1.5.0 publish acme.hello-1.0.0.vsix --registryUrl https://quader.example.net/api/vsx/web/vsx-own',
-      ]);
+      );
       expect(text(r.root)).toContain('--skip-duplicate');
+      // The token's publish is the plain way; a pipeline's publish without a token is a second way, each in a closed fold (R-UI-067, Q-VSX-108).
+      const folds = [...r.root.querySelectorAll<HTMLElement>('section[aria-labelledby="step-publish"] quader-disclosure.second-way')];
+      expect(folds.map((f) => text(f.querySelector('button')!).replace('chevron_right', ''))).toEqual(['In GitHub Actions, no token', 'In GitLab CI, no token']);
+      expect(folds.map((f) => f.querySelector('button')?.getAttribute('aria-expanded'))).toEqual(['false', 'false']);
+      expect(folds[0]!.querySelector('pre')?.textContent).toContain('id-token: write');
+      expect(folds[1]!.querySelector('pre')?.textContent).toContain('OVSX_ID_TOKEN');
       // The token of the page is for the publish, and no value is written into a snippet: there is nothing to tick and nothing to paste.
       expect(r.root.querySelector('.credential input')).toBeNull();
       button(r.root, 'Create a token').click();

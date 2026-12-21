@@ -76,6 +76,8 @@ type HostOptions struct {
 	Data any
 	// Logins answers Host.Logins, the command-line login of an identity route (ADR-334); nil is formats.NoCommandLineLogins.
 	Logins formats.CommandLineLogins
+	// TrustedPublishing answers Host.TrustedPublishing (Q-ARCH-1502); nil is formats.NoTrustedPublishing.
+	TrustedPublishing formats.TrustedPublishing
 	// Grants answers Host.DownloadGrants, the download grant of a route that declares Route.DownloadGrant (ADR-340); nil is
 	// formats.NoDownloadGrants, every URL unchanged.
 	Grants formats.DownloadGrants
@@ -1015,6 +1017,15 @@ func (h *Host) Logins() formats.CommandLineLogins {
 		return h.opts.Logins
 	}
 	return formats.NoCommandLineLogins()
+}
+
+// TrustedPublishing implements formats.Host: HostOptions.TrustedPublishing, or formats.NoTrustedPublishing as the production Host
+// answers before the composition root wires the exchange (Q-ARCH-1502).
+func (h *Host) TrustedPublishing() formats.TrustedPublishing {
+	if h.opts.TrustedPublishing != nil {
+		return h.opts.TrustedPublishing
+	}
+	return formats.NoTrustedPublishing()
 }
 
 // UploadGrants implements formats.Host: HostOptions.UploadGrants, or formats.NoUploadGrants as a production Host without the key ring

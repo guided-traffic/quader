@@ -40,8 +40,8 @@ The stage **Format** names a mistyped address, such as the Visual Studio Marketp
 
 **Upload extension** on the repository's page takes one `.vsix`; the file names the extension, the version and the platform.
 
-A pipeline publishes with `ovsx`. **Set up client**, client **ovsx**, shows these lines for your repository and creates the token, which
-needs **deploy**:
+A pipeline publishes with `ovsx`, also [without a stored token](../use/vsx-trusted-publishing.md). **Set up client**, client
+**ovsx**, shows these lines for your repository and creates the token, which needs **deploy**:
 
 ```sh
 # example: the repository platform/vsx-own

@@ -127,6 +127,9 @@ type Options struct {
 	// Logins is the command-line login behind Host.Logins (R-AUTH-034, R-AUTH-035, ADR-334); the composition root builds it over
 	// internal/auth/clilogin. nil answers formats.NoCommandLineLogins, a replica that has not wired it.
 	Logins formats.CommandLineLogins
+	// TrustedPublishing is the CI exchange of the clients' native trusted publishing behind Host.TrustedPublishing (Q-ARCH-1502); the
+	// composition root builds it over internal/ci. nil answers formats.NoTrustedPublishing, a replica that has not wired it.
+	TrustedPublishing formats.TrustedPublishing
 	// Grants mints the download grants behind Host.DownloadGrants (endpoints.md R-EP-021, ADR-340); the composition root builds it over
 	// internal/auth/downloadgrant. nil answers formats.NoDownloadGrants, a replica that has not wired it.
 	Grants GrantMinter

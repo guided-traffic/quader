@@ -6154,7 +6154,9 @@ The HTTPRoute of R-HA-038 reads the same table and is not rendered yet (Q-HA-81)
   what it serves. The npm trusted-publishing exchange below a registry URL
   (`/api/npm/<projectKey>/<repoKey>/-/npm/v1/oidc/token/exchange/package/<name>`, [formats/npm.md](formats/npm.md) R-NPM-022, P1) needs no
   rule of its own: it matches `/api`, and `packages` answers it where the endpoint's surface holds `ci_exchange`, through the same
-  validation as `api` (Q-HA-72). The chart renders no regular-expression path and no controller setting for it, so every edge carries it.
+  validation as `api` (Q-HA-72). ovsx's exchange below a VS Code extension repository
+  (`/api/vsx/<projectKey>/<repoKey>/api/-/trusted-publishing/token`, [formats/vsx.md](formats/vsx.md) R-VSX-027) follows the same rule.
+  The chart renders no regular-expression path and no controller setting for it, so every edge carries it.
 - **Further endpoints.** Each further endpoint has its own port, its own Ingress or HTTPRoute with its own class, hosts,
   optional wildcard host and TLS Secret, and Services by role: `<fullname>-ep-<name>` and, when its surface holds families
   of both roles, `<fullname>-api-ep-<name>` ([endpoints.md](endpoints.md) R-EP-008, Q-EP-71). Its rules are the rows of the

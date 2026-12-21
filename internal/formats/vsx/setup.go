@@ -34,7 +34,17 @@ const headerTokenMember = "authorizationHeaderToken" //nolint:gosec // the name 
 // exampleVSIX is the file of the publish's example, which the reader replaces with their own.
 const exampleVSIX = "acme.hello-1.0.0.vsix"
 
-func optionNames() []string { return []string{headerTokenMember} }
+// The names of the CI systems' ID token the publish of a pipeline spells (Q-VSX-108): GitHub's permission, GitLab's keyword and the variable
+// ovsx reads the token from. Each is a name, never a value.
+const (
+	githubIDTokenPermission = "id-token"
+	gitlabIDTokens          = "id_tokens"
+	ovsxIDTokenVariable     = "OVSX_ID_TOKEN" //nolint:gosec // the name of an environment variable, not a credential
+)
+
+func optionNames() []string {
+	return []string{headerTokenMember, githubIDTokenPermission, gitlabIDTokens, ovsxIDTokenVariable}
+}
 
 // The addresses of the gallery below the repository (R-VSX-002, R-VSX-024): the service, an extension's page, the newest version of an
 // extension, a file of a version, and the control manifest. A template prints each from RegistryURL, which ends in a slash.
@@ -67,7 +77,10 @@ func galleryJSON(indent, first string) string {
 //	Theia        VSX_REGISTRY_URL of its backend
 //	ovsx         OVSX_REGISTRY_URL, and `ovsx get <id> --registryUrl <repo>`; on a local and a virtual repository the publish, with the
 //	             token in OVSX_PAT from the reader's variable and never on the command line, which a process list shows (R-VSX-034); the
-//	             API leaves it out where the caller has nothing to publish to, a virtual without a deploy target among them
+//	             API leaves it out where the caller has nothing to publish to, a virtual without a deploy target among them. Beside it
+//	             the publish of a pipeline without a token, by trusted publishing (R-VSX-027, Q-VSX-108): a GitHub Actions job that may
+//	             request an ID token, with OVSX_OIDC_AUDIENCE, and a GitLab CI job whose id_tokens names OVSX_ID_TOKEN, each for the
+//	             audience of SetupData.CIAudience; both render nothing where the exchange is off
 //
 // The install of VSCodium and code-server is their CLI's `--install-extension <id>[@<version>]`, which reads the gallery they are set up
 // with [V-run]; Kiro's CLI ignores the policy and asks open-vsx.org [V-run], and Devin Desktop and Theia have no CLI that installs from
@@ -114,6 +127,42 @@ func (f *Format) SetupTemplates() []formats.SetupTemplate {
 		{
 			ID: "ovsx.publish", Client: ClientOVSX, Section: "publish", Lang: "shell", Classes: []formats.Class{formats.Local, formats.Virtual},
 			Template: "export OVSX_PAT=\"" + formats.SetupTokenRef + "\"\nnpx ovsx@1.5.0 publish " + exampleVSIX + " --registryUrl {{shell (trimslash .RegistryURL)}}\n",
+			Examples: []string{exampleVSIX},
+		},
+		{
+			// ovsx asks GitHub for an ID token of OVSX_OIDC_AUDIENCE, posts it to the repository's exchange and publishes with the token
+			// it gets [V-doc] trusted-publishing.ts, oidc.ts; the audience is named, because ovsx's anonymous api/version of a repository
+			// it may not read falls back to the registry URL, which no issuer's default allows.
+			ID: "ovsx.github-actions.publish", Client: ClientOVSX, Section: "publish", Lang: "yaml", File: ".github/workflows/publish.yml",
+			Classes: []formats.Class{formats.Local, formats.Virtual},
+			Template: "{{if .CIAudience}}" + `jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - run: npx ovsx@1.5.0 publish ` + exampleVSIX + ` --registryUrl {{shell (trimslash .RegistryURL)}} --trusted-publishing
+        env:
+          OVSX_OIDC_AUDIENCE: {{.CIAudience}}
+{{end}}`,
+			Examples: []string{exampleVSIX},
+		},
+		{
+			// GitLab puts the ID token of id_tokens into the variable it names; ovsx reads OVSX_ID_TOKEN [V-doc] util.ts, oidc.ts.
+			ID: "ovsx.gitlab-ci.publish", Client: ClientOVSX, Section: "publish", Lang: "yaml", File: ".gitlab-ci.yml",
+			Classes: []formats.Class{formats.Local, formats.Virtual},
+			Template: "{{if .CIAudience}}" + `publish-extension:
+  image: node:24-bookworm
+  id_tokens:
+    OVSX_ID_TOKEN:
+      aud: {{.CIAudience}}
+  script:
+    - npx ovsx@1.5.0 publish ` + exampleVSIX + ` --registryUrl {{shell (trimslash .RegistryURL)}} --trusted-publishing
+  rules:
+    - if: $CI_COMMIT_TAG && $CI_COMMIT_REF_PROTECTED == "true"
+{{end}}`,
 			Examples: []string{exampleVSIX},
 		},
 	}

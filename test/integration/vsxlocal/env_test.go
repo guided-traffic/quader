@@ -3,9 +3,9 @@
 // Package vsxlocal tests what only the integration stack shows of the local class of the VS Code extension format (formats/vsx.md
 // R-VSX-027 to R-VSX-030): the publish and the unpublish as ovsx 1.5.0 sent them on 2026-12-20, chunked and with its Bearer token, the
 // page's upload, the rows PostgreSQL holds, the trash, a copy and a move, the gallery as code-server asks it, Open VSX's REST answers and
-// the search over the rows, the control manifest of a finding, and the readme by the repository's wiki level (R-AUTHZ-034). What a publish
-// checks, the once-rule and the order of a search are the unit tests' and the kit's (internal/formats/vsx). .vsix files of under a
-// kilobyte, built in the test; no upstream.
+// the search over the rows, the control manifest of a finding, the readme by the repository's wiki level (R-AUTHZ-034), and ovsx's
+// trusted publishing with the CI federation's issuer double (Q-VSX-105). What a publish checks, the once-rule and the order of a search
+// are the unit tests' and the kit's (internal/formats/vsx). .vsix files of under a kilobyte, built in the test; no upstream.
 package vsxlocal
 
 import (

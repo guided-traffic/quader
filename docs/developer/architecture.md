@@ -122,7 +122,7 @@ of the client listener are split by route family:
 | Role | Route families | Listener areas it builds | Listener areas it does not build |
 |---|---|---|---|
 | `api` | `ui`, `api`, `ci_exchange` | `limits`, `virtual-engine` (the explanation only, over `proxy.View`, a read-only view of the remote members), `management-host` (a Host of its own, Q-ARCH-1070), `packages-api`, `vuln-api`, `status-badges` (the store and the cache of the badges), `sessions`, `login`, `ui-assets` (the UI's shared asset store, [web-ui.md](web-ui.md#the-shared-asset-store)), `auth` (with sessions), `endpoints`, `api`, `ci_exchange` | `proxy-engine`, `formathost` |
-| `packages` | `packages`, `files`, npm's exchange below a registry URL | `limits`, `proxy-engine`, `virtual-engine`, `formathost`, `auth` (tokens only), `endpoints`, `api`, `ci_exchange` (whose router keeps only that exchange) | `sessions`, `login`, `ui-assets`, `packages-api`, `vuln-api`, `status-badges` |
+| `packages` | `packages`, `files`, the exchanges of npm and ovsx below a registry URL | `limits`, `proxy-engine`, `virtual-engine`, `formathost`, `auth` (tokens only), `endpoints`, `api`, `ci_exchange` (whose router keeps only those exchanges) | `sessions`, `login`, `ui-assets`, `packages-api`, `vuln-api`, `status-badges` |
 | `web`, `all` | all | the union | none |
 | `worker` | none | `packages-api` and `vuln-api` (for the renderer of the Bastions' public catalogue, [bastion.md](bastion.md#the-public-catalogues-builder-package-p6)), `bastion-catalogue`, `status-badges` (the job and its trigger, [status-badges.md](status-badges.md)) | all the others |
 | `scanner` | none | the area `scanner` alone: no infrastructure area at all | everything else |
