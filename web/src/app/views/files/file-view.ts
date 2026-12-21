@@ -25,7 +25,7 @@ import { CleanupBadge } from '../packages/cleanup-badge';
 import { SignatureBadge } from '../signatures/signature-badge';
 import { SignatureGate } from '../signatures/signature-gate';
 import { SignatureReport } from '../signatures/signature-report';
-import { hasSignatureBadge, signatureStateWord } from '../signatures/signature-words';
+import { hasSignatureBadge, noPublisherSignature, signatureStateWord } from '../signatures/signature-words';
 
 /** The names of a signature beside its file in a generic repository, longest first (R-SIG-032). */
 const SIBLING_SUFFIXES = ['.sigstore.json', '.jws.sig', '.cose.sig', '.asc', '.sig'];
@@ -132,7 +132,7 @@ const SIBLING_SUFFIXES = ['.sigstore.json', '.jws.sig', '.cose.sig', '.asc', '.s
             } @else if (badged(sig)) {
               <quader-signature-badge [state]="sig.state" [stale]="sig.stale" />
             } @else {
-              <span class="muted">{{ stateWord(sig.state) }}</span>
+              <span class="muted">{{ factWord(sig.state) }}</span>
             }
           </dd>
         }
@@ -261,10 +261,17 @@ export class FileView {
   protected reasonWord(reason: SignatureGateRefusedReason | null | undefined): string {
     return gateReasonWord(reason ?? 'missing');
   }
-  protected readonly stateWord = signatureStateWord;
+  /**
+   * The fact's word of a state without a badge. The member carries no hint of what the details list, and a registry's signature, this
+   * installation's own or a receipt may stand there (Q-SIG-235), so `none` says what is missing, the publisher's signature, and never
+   * "No signature" above a listed one (Q-SIG-530).
+   */
+  protected factWord(state: SignatureBadgeState): string {
+    return state === 'none' ? noPublisherSignature().word : signatureStateWord(state);
+  }
   protected signaturesHint(state: SignatureBadgeState): string {
     return state === 'none'
-      ? $localize`:@@files.signatures-hint-none:No signature found, and who uploaded the file or where it was fetched from.`
+      ? $localize`:@@files.signatures-hint-no-publisher:No signature of the publisher, and who uploaded the file or where it was fetched from.`
       : $localize`:@@files.signatures-hint:Who signed the file, whether a trust anchor knows the signer, and who uploaded it.`;
   }
   /**

@@ -2,8 +2,8 @@ import german from '../../../locale/messages.de.xlf' with { loader: 'text' };
 import { clearTranslations, loadTranslations } from '@angular/localize';
 import { Component, signal } from '@angular/core';
 import { SignatureBadgeState, SignatureEntry } from '../../api/signatures-api';
-import { RepositoriesApi } from '../../api/repositories-api';
-import { FakeRepositoriesApi, OCI_FORMAT } from '../../api/testing/fakes-catalog';
+import { FakeRepositoriesApi, GENERIC_FORMAT, OCI_FORMAT } from '../../api/testing/fakes-catalog';
+import { FormatDescriptor, RepositoriesApi } from '../../api/repositories-api';
 import { issuedNpmEntry, issuedReceiptEntry, repositoryReport, sigstoreEntry } from '../../api/testing/fakes-signatures';
 import { expectAccessible, renderScreen, text } from '../../testing/screen';
 import { SignatureBadge } from '../../views/signatures/signature-badge';
@@ -48,10 +48,10 @@ async function badge(state: SignatureBadgeState | null, stale = false) {
   return r.root.querySelector<HTMLElement>('[data-testid="signature-badge"]');
 }
 
-async function report(view: SignatureReportView, format = 'oci') {
+async function report(view: SignatureReportView, format = 'oci', formats: readonly FormatDescriptor[] = [OCI_FORMAT]) {
   const r = await renderScreen(ReportHost, {
     setup: (get) => {
-      (get(RepositoriesApi) as FakeRepositoriesApi).formatsResult = [OCI_FORMAT];
+      (get(RepositoriesApi) as FakeRepositoriesApi).formatsResult = formats;
     },
   });
   r.fixture.componentInstance.report.set(view);
@@ -301,6 +301,49 @@ describe('The details of the signatures (R-SIG-035)', () => {
     );
   });
 
+  // Q-SIG-530: no word says "no signature" above a registry's signature, this installation's own or a receipt. A format without a kind
+  // of the publisher (Open VSX: its registry's signature alone; Go: the receipt alone) and one with kinds (npm), a few objects each.
+  const vsx: FormatDescriptor = { ...GENERIC_FORMAT, name: 'vsx', signatureKinds: [{ name: 'Open VSX registry signature', role: 'registry' }] };
+  const goModules: FormatDescriptor = { ...GENERIC_FORMAT, name: 'go', signatureKinds: [] };
+  const npm: FormatDescriptor = {
+    ...GENERIC_FORMAT,
+    name: 'npm',
+    signatureKinds: [
+      { name: 'registry signature', role: 'registry' },
+      { name: 'provenance attestation', role: 'provenance' },
+      { name: 'publish attestation', role: 'registry' },
+    ],
+  };
+  const openVsx = sigstoreEntry({
+    id: 41, role: 'registry', scheme: 'openvsx-ed25519', trust: null, identity: undefined, oidcIssuer: undefined, ci: undefined, timeProof: undefined,
+  });
+  const npmjs = sigstoreEntry({ id: 42, role: 'registry', scheme: 'npm-registry', trust: null, identity: undefined, oidcIssuer: undefined, ci: undefined });
+  const listed = 'No signature of the publisher. What is listed below confirms where the artifact was published or received, not who built it.';
+
+  it('R-SIG-009 a format without a kind of the publisher says so without denying the registry signature or the receipt listed below', async () => {
+    let root = await report(repositoryReport({ state: 'none', signatures: [openVsx], origin: null }), 'vsx', [vsx]);
+    let state = text(root.querySelector('[data-testid="signature-state"]')!);
+    expect(state).toBe(`${listed} This format has no signatures of the publisher.`);
+    expect(state).not.toMatch(/No signature\.|no signatures\./);
+    expect(text(root.querySelector('[data-testid="signature-entry"]')!)).toContain('Origin confirmed by registry');
+
+    root = await report(repositoryReport({ state: 'none', signatures: [], attestations: [issuedReceiptEntry()], origin: null }), 'go', [goModules]);
+    state = text(root.querySelector('[data-testid="signature-state"]')!);
+    expect(state).toBe(`${listed} This format has no signatures of the publisher.`);
+  });
+
+  it('R-SIG-009 nothing listed on a format without a kind of the publisher: no signature, and the format has none of the publisher', async () => {
+    const root = await report(repositoryReport({ state: 'none', signatures: [], origin: null }), 'vsx', [vsx]);
+    expect(text(root.querySelector('[data-testid="signature-state"]')!)).toBe('No signature. No signature found. This format has no signatures of the publisher.');
+  });
+
+  it("R-SIG-009 a format with kinds of the publisher names them after the registry's signature, never 'no signature'", async () => {
+    const root = await report(repositoryReport({ state: 'none', signatures: [npmjs], origin: null }), 'npm', [npm]);
+    const state = text(root.querySelector('[data-testid="signature-state"]')!);
+    expect(state).toBe(`${listed} Signatures this format knows: provenance attestation.`);
+    expect(state).not.toMatch(/No signature\./);
+  });
+
   it('R-SIG-030 a Debian package says that apt checks the index and lists the releases that cover it', async () => {
     const root = await report(
       repositoryReport({
@@ -387,19 +430,21 @@ describe('The words of the signatures (R-SIG-009, R-SIG-010, R-SIG-035)', () => 
       'Uploaded by CI job platform/portal · main · run 88231',
     );
     expect(originWords({ kind: 'fetched', upstreamUrl: 'https://registry.npmjs.org/', at: '2026-11-21T08:00:00Z' })).toBe('Fetched from https://registry.npmjs.org/');
-    expect(knownKindsSentence([])).toBe('This format has no signatures.');
+    expect(knownKindsSentence([])).toBe('This format has no signatures of the publisher.');
   });
 
   it('R-SIG-009 the German sentence of a PyPI file names its kinds in German, none in English', () => {
     const kinds = ['publish attestation', 'provenance attestation'];
     expect(knownKindsSentence(kinds)).toBe('Signatures this format knows: publish attestation, provenance attestation.');
-    const unit = /<unit id="(sig\.kinds\.known|sig\.kind-name\.[^"]+)">[\s\S]*?<target>([\s\S]*?)<\/target>/g;
+    const unit = /<unit id="(sig\.kinds\.[^"]+|sig\.kind-name\.[^"]+)">[\s\S]*?<target>([\s\S]*?)<\/target>/g;
     const ph = (t: string): string => t.replace(/<ph id="\d+" equiv="([^"]+)"[^>]*\/>/g, '{$$$1}');
     loadTranslations(Object.fromEntries([...german.matchAll(unit)].map((m) => [m[1]!, ph(m[2]!)])));
     try {
       const sentence = knownKindsSentence(kinds);
       expect(sentence).toBe('Signaturen, die dieses Format kennt: Veröffentlichungs-Attestierung, Provenienz-Attestierung.');
       for (const k of kinds) expect(sentence).not.toContain(k);
+      // Q-SIG-530: a format without a kind of the publisher, in German too, denies none of a registry's signature listed below.
+      expect(knownKindsSentence([])).toBe('Dieses Format hat keine Signaturen des Herausgebers.');
     } finally {
       clearTranslations();
     }

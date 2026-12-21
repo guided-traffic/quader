@@ -491,7 +491,8 @@ type CoveringDocument struct {
 }
 
 // NoSignatures is the adapter of a format whose ecosystem has no signatures and whose items Quader does not attest: its declaration says
-// why for both (R-SIG-002, R-SIG-044), it detects nothing and attests nothing. "This format has no signatures" then stands in its details.
+// why for both (R-SIG-002, R-SIG-044), it detects nothing and attests nothing. "This format has no signatures of the publisher" then
+// stands in its details.
 // A future format without signatures whose clients fetch artifacts of a user's repository writes an adapter of its own that attests them.
 func NoSignatures(reason, attestsNone string) SignatureAdapter {
 	return noSignatures{reason: reason, attestsNone: attestsNone}

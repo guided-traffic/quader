@@ -18,10 +18,10 @@ A signed version carries a badge beside its number and in its page's head; a sig
 | **Signed** | No anchor knows the signer or its key yet, or an administrator blocked it (**Signed · signer not trusted**) |
 | **Invalid signature** | The only signatures do not match the content or the named publisher |
 
-Without a badge the details say **Not checked yet** (seconds), **Scheme not supported** or **No signature**. A registry's own signature
-(npm's, nuget.org's, Open VSX's) reads "Origin confirmed by registry", never a badge.
+Without a badge the details say **Not checked yet** (seconds), **Scheme not supported**, **No signature** or, beside a registry's
+signature or a receipt, **No signature of the publisher**. A registry's signature reads "Origin confirmed by registry", never a badge.
 
-The tab **Signatures** names where the artifact came from, then each signature with signer, time, certificate, anchor and an
+The tab **Signatures** names the artifact's origin, then each signature with signer, time, certificate, anchor and an
 attestation's CI job (**Published from**). Repositories stand apart; a virtual one lists each readable member.
 
 | Format | What is checked |
@@ -30,7 +30,7 @@ attestation's CI job (**Published from**). Repositories stand apart; a virtual o
 | npm | The provenance attestation; npm's registry signature, and this installation's for a local version |
 | PyPI | PEP 740 attestations |
 | NuGet | The author signature; nuget.org's countersignature |
-| Debian | No badge: APT checks the signed index; the details list the releases whose index names the package |
+| Debian | No badge: APT checks the signed index; the details list the releases naming it |
 | Ansible Galaxy | A signature a CI job posted, or the upstream's |
 | Helm | The chart's provenance file `.prov` |
 | Maven | A file's OpenPGP signature `.asc` |
@@ -49,7 +49,7 @@ attestation's CI job (**Published from**). Repositories stand apart; a virtual o
 
 **Settings › Signatures** of a repository holds **Only artifacts with a verified signature can be downloaded from this repository** and the
 **Accepted trust anchors**: any anchor of the repository, the public Sigstore included, or the ones you tick. Before a change refuses anything,
-Quader asks, with numbers per reason and examples. **Set up client** then names the accepted
+Quader asks, with numbers per reason and examples. **Set up client** names the accepted
 anchors.
 
 A refused download gets `signature_not_verified`; the version's page shows a banner with the reason, its tab **Files** says **Refused here**.
@@ -87,7 +87,7 @@ cosign verify-attestation --trusted-root root.json \
   quader.example.com/web/docker-local/app@sha256:<digest>
 ```
 
-The receipt has no log entry and no timestamp, hence the two `--insecure-ignore-…` flags. What it must say is your policy (cosign's
+The receipt has no log entry or timestamp, hence the two `--insecure-ignore-…` flags. What it must say is your policy (cosign's
 `--policy`, your cluster's policy engine).
 
 ## Trust anchors

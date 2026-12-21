@@ -175,7 +175,8 @@ that. The formats declare (R-SIG-022; sources read 2026-11-21, marked where a fa
 - A scheme Quader does not read (Docker Content Trust, whose signatures live on a separate server; Red Hat's simple signing on a lookaside
   server; minisign; an `.sbom` of a format Quader does not parse) is detected where it lives in Quader and shown as **Scheme not
   supported**, with the scheme's name where Quader can tell it.
-- A future format declares its signatures or none in the same table (R-SIG-022): "This format has no signatures" stands in its details.
+- A future format declares its signatures or none in the same table (R-SIG-022): "This format has no signatures of the publisher" stands
+  in its details ([Q-SIG-530](#q-sig-530--a-registrys-signature-alone-never-reads-as-no-signature-above-it)).
 
 Acceptance criteria:
 
@@ -548,8 +549,12 @@ four visible states, and the icon stands for what proves the publisher's origin.
   4. one `invalid`: **Invalid signature**;
   5. otherwise no icon, and the details say which: **Not checked yet** (`pending`, `failed`), **Scheme not supported** (`unsupported`,
      `malformed`), or **No signature** with the schemes the format knows ("Signatures this format knows: Notation, cosign.") or "This
-     format has no signatures.", each kind in the reader's language
-     ([Q-SIG-464](#q-sig-464--a-kinds-name-is-worded-by-the-screen-keyed-by-the-descriptors-english-name)).
+     format has no signatures of the publisher.", each kind in the reader's language
+     ([Q-SIG-464](#q-sig-464--a-kinds-name-is-worded-by-the-screen-keyed-by-the-descriptors-english-name)). Where the details list a
+     registry's signature, this installation's own or a receipt, the state reads **No signature of the publisher**
+     ([Q-SIG-235](#q-sig-235--no-badge-beside-listed-signatures-reads-no-signature-of-the-publisher)); a file's fact **Signature** reads
+     it for every file of the state `none`, since the member carries the state alone
+     ([Q-SIG-530](#q-sig-530--a-registrys-signature-alone-never-reads-as-no-signature-above-it)).
 - An invalid signature beside a better one does not change the badge; it is listed in the details with its reason, records its event and
   stands on the page Signatures under Security audit (R-SIG-038): it alarms and blocks nothing.
 - **Debian.** A package carries no badge; its details say "apt checks the signature of this repository's index, not of the package" and
@@ -7521,8 +7526,10 @@ under "No signature. No signature found."
 | (a) When the badge is `none` and the details list a signature or a receipt: **No signature of the publisher.** "What is listed below confirms where the artifact was published or received, not who built it." (chosen) | | The words agree with the list and say what the badge stands for (Q-SIG-1); a remote's npmjs signature reads right too | Two more sentences to translate |
 | (b) Keep "No signature found." | | Nothing changes | Contradicts the list below it on most local npm versions |
 
-**Choice:** (a). The kinds the format knows still follow. **Applied in the spec:** R-SIG-056. Code:
-[signature-words.ts](../../web/src/app/views/signatures/signature-words.ts) `noPublisherSignature`.
+**Choice:** (a). The kinds the format knows still follow; a format that knows none says so in words that hold beside the list, and a
+file's fact uses the same words ([Q-SIG-530](#q-sig-530--a-registrys-signature-alone-never-reads-as-no-signature-above-it)).
+**Applied in the spec:** R-SIG-056. Code: [signature-words.ts](../../web/src/app/views/signatures/signature-words.ts)
+`noPublisherSignature`.
 
 ### Q-SIG-236 · The job's backlog is one quiet line of the section Signing identity
 
@@ -8712,6 +8719,35 @@ since `KindSpec` lacked the task's 3.
 **Choice:** (a). An upload whose stored key is missing or another skips at once, as Q-SIG-522 decided: every worker reads the same row.
 The wake-ups' `KindSpec` carries the 3 attempts, so a woken job's last attempt comes within seconds, not after a back-off of minutes.
 **Applied in the spec:** R-SIG-048, R-SIG-049.
+
+### Q-SIG-530 · A registry's signature alone never reads as "No signature" above it
+
+Status: **Decided by the development agent on 2026-12-21** in building package SIG-WORDS; it stands until the owner objects. Built:
+`knownKindsSentence` and `noPublisherSignature` of [signature-words.ts](../../web/src/app/views/signatures/signature-words.ts), `factWord`
+and `signaturesHint` of [file-view.ts](../../web/src/app/views/files/file-view.ts). Tests: the `R-SIG-009` cases of
+[signatures.spec.ts](../../web/src/app/shared/signatures/signatures.spec.ts) and
+[repository-signatures.spec.ts](../../web/src/app/features/repositories/repository-signatures.spec.ts).
+
+Context: the page of a stored `.vsix` whose only signature is Open VSX's (R-VSX-015) said, from the top: the fact "Signature: No
+signature", the section's line "No signature found, and who uploaded the file …", in the details "No signature of the publisher. What is
+listed below … This format has no signatures.", and below it the registry's signature, "Origin confirmed by registry". Q-SIG-235 had fixed
+the state's words of the details, not the sentence of the kinds that follows them nor the file's fact and line, which read the member
+`signatures` (R-SIG-034): its state alone, with no hint of what the details list. Every format whose artifact carries a registry's
+signature or this installation's own while it declares no kind that counts for the badge shows it: Open VSX (its registry's signature and
+the receipt), Cargo, Composer, conda, Go and pub (the receipt, once a signing identity is set); a Debian package says apt's sentence in
+its place. The fact and the line show it on every format's file whose details list a registry's signature or a receipt: npm's, NuGet's
+repository signature, Ansible Galaxy's signing service, Terraform's registry `SHA256SUMS`.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) One wording true with the list empty and filled: the kinds' sentence "This format has no signatures of the publisher." in every case, and a file's fact of the state `none` "No signature of the publisher", its section's line "No signature of the publisher, and who uploaded the file or where it was fetched from." (chosen) | | Words only, no request and no field more; the words say what the badge stands for (Q-SIG-1) and deny nothing a list can hold; "of the publisher" is Q-SIG-235's phrase, in German "des Herausgebers" | A file with nothing listed reads "No signature of the publisher" in its fact and "No signature" in its opened details, two words for one state that do not contradict each other |
+| (b) Drop the kinds' sentence when the list is not empty, keep "This format has no signatures." otherwise | | The sentence of an empty list stays | False for Open VSX even with the list empty (the registry signs, a local upload lacks it); leaves the fact and the line |
+| (c) A member `listed` in the member `signatures` (a registry's signature, this installation's own or a receipt stands in the details), and the fact chooses between "No signature" and "No signature of the publisher" | | The fact says exactly what the details say | An API field and its count for every file and version read; a file's member reads its subject by digest, and npm's registry signature of a version is asked by its name, so a tarball's fact would need a second query; more than the words need |
+
+**Choice:** (a). The sentence of the kinds a format knows ("Signatures this format knows: provenance attestation.") stays: it names
+kinds that count for the badge and denies nothing listed. The status badge's **No signature** (Q-SIG-423) stays: it is a picture outside
+Quader's pages, never beside the details, and covers the states without a badge and signatures off alike. **Applied in the spec:**
+R-SIG-009, R-SIG-002, Q-SIG-235.
 
 ## What this does not cover
 

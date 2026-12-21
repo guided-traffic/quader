@@ -1,6 +1,8 @@
 import { Item } from '../../api/files-api';
 import { SignaturesApi } from '../../api/signatures-api';
-import { FakeSignaturesApi, fileReport } from '../../api/testing/fakes-signatures';
+import { FakeSignaturesApi, fileReport, sigstoreEntry } from '../../api/testing/fakes-signatures';
+import { FakeRepositoriesApi, GENERIC_FORMAT } from '../../api/testing/fakes-catalog';
+import { FormatDescriptor, RepositoriesApi } from '../../api/repositories-api';
 import { button, expectAccessible, helpSigns, openSection, renderScreen, settle, text } from '../../testing/screen';
 import { RepositoryFile } from './content/repository-file';
 import { RepositorySignaturesSection } from './repository-signatures';
@@ -40,9 +42,30 @@ describe('The signatures at a file (R-SIG-035, R-SIG-032)', () => {
   });
 
   it('R-SIG-009 a state without a badge is a word in the facts', async () => {
-    const { root } = await renderScreen(RepositoryFile, { inputs: { item: file('tools/other.tar.gz', { signatures: { state: 'none', stale: false } }) } });
-    expect(text(root.querySelector('[data-testid="signature-fact"]')!)).toBe('No signature');
+    const { root } = await renderScreen(RepositoryFile, { inputs: { item: file('tools/other.tar.gz', { signatures: { state: 'not_checked', stale: false } }) } });
+    expect(text(root.querySelector('[data-testid="signature-fact"]')!)).toBe('Not checked yet');
     expect(root.querySelector('[data-testid="signature-badge"]')).toBeNull();
+  });
+
+  // Q-SIG-530: the defect seen on Open VSX's page; the fact, the closed section's line and the details above the listed signature.
+  it("R-SIG-009 a .vsix with only its registry's signature reads unsigned nowhere above it: the fact, the section's line, the details", async () => {
+    const vsx: FormatDescriptor = { ...GENERIC_FORMAT, name: 'vsx', signatureKinds: [{ name: 'Open VSX registry signature', role: 'registry' }] };
+    const { fixture, root, get } = await renderScreen(RepositoryFile, {
+      inputs: { item: file('redhat/java/1.40.0/redhat.java-1.40.0.vsix', { signatures: { state: 'none', stale: false } }), format: 'vsx' },
+      setup: (g) => {
+        (g(RepositoriesApi) as FakeRepositoriesApi).formatsResult = [vsx];
+      },
+    });
+    // The member carries the state alone, so the fact says what is missing whatever the details list.
+    expect(text(root.querySelector('[data-testid="signature-fact"]')!)).toBe('No signature of the publisher');
+    const registry = sigstoreEntry({ id: 41, role: 'registry', scheme: 'openvsx-ed25519', trust: null, identity: undefined, oidcIssuer: undefined, ci: undefined });
+    (get(SignaturesApi) as FakeSignaturesApi).fileAnswer = fileReport({ state: 'none', signatures: [registry], origin: null });
+    await openSection(fixture, root, 'Signatures');
+    expect(text(root.querySelector('[data-testid="signature-entry"]')!)).toContain('Origin confirmed by registry');
+    const above = text(root.querySelector('.file-view')!).split('Origin confirmed by registry')[0]!;
+    expect(above).toContain('No signature of the publisher, and who uploaded the file');
+    expect(above).toContain('This format has no signatures of the publisher.');
+    expect(above.replaceAll('No signature of the publisher', '')).not.toMatch(/No signature|no signatures\./);
   });
 
   it('R-SIG-032 a generic signature file says whose signature it is, by its longest suffix', async () => {

@@ -118,7 +118,8 @@ export function signatureStateSentence(state: SignatureBadgeState): string {
 /**
  * The words of an artifact without a badge whose details still list a signature or a receipt (Q-SIG-235): a registry's signature, this
  * installation's own, its receipt. "No signature found" above them would contradict the list; they confirm where the artifact was
- * published or received, never who built it, which is what the badge stands for (Q-SIG-1).
+ * published or received, never who built it, which is what the badge stands for (Q-SIG-1). The word is also a file's fact of the state
+ * `none` (Q-SIG-530): the fact cannot tell whether the details list anything, and these words hold either way.
  */
 export function noPublisherSignature(): { readonly word: string; readonly sentence: string } {
   return {
@@ -127,10 +128,14 @@ export function noPublisherSignature(): { readonly word: string; readonly senten
   };
 }
 
-/** What the format knows, after "No signature found." (R-SIG-009): the kinds that count for the badge, or that it has none. */
+/**
+ * What the format knows, after the state's sentence (R-SIG-009): the kinds that count for the badge, or that it has none of them. Never
+ * "no signatures" alone (Q-SIG-530): a format without a kind of the publisher may still list a registry's signature, this installation's
+ * own or a receipt below the sentence (Open VSX's, a Go module's receipt), and the words hold with the list empty and with it filled.
+ */
 export function knownKindsSentence(kinds: readonly string[] | null): string {
   if (kinds === null) return '';
-  if (kinds.length === 0) return $localize`:@@sig.kinds.none:This format has no signatures.`;
+  if (kinds.length === 0) return $localize`:@@sig.kinds.none-publisher:This format has no signatures of the publisher.`;
   const list = kinds.map(kindName).join(', ');
   return $localize`:@@sig.kinds.known:Signatures this format knows: ${list}:kinds:.`;
 }
