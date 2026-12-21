@@ -333,8 +333,8 @@ the alert and the report banner agree (R-VULN-004). It is a duration parsed by q
   labels:
     severity: warning
   annotations:
-    summary: The public Sigstore trusted root and npm's registry keys in use are older than 14 days.
-    description: The task signature-trust-root has not stored a newer public root for 14 days, so certificate authorities, logs and keys that Sigstore and npm added since are not known, and their signatures read Signed · signer not trusted (R-SIG-017, R-SIG-039). With config.signatures.trust_root.refresh true, the admin page of the signatures and the audit event signature.trust_root.failed name the failure; check the worker's egress to config.signatures.trust_root.url. Without internet (refresh false) the age is that of the release's snapshot (H-1170); upgrade, point trust_root.url at a TUF mirror of your own, or disable the alert.
+    summary: Quader could not confirm for 14 days that the public Sigstore trusted root and npm's registry keys in use are current.
+    description: With config.signatures.trust_root.refresh true, no refresh of the task signature-trust-root has succeeded for 14 days (a refresh that finds no newer root succeeds too), so certificate authorities, logs and keys that Sigstore and npm added since may be unknown, and their signatures read Signed · signer not trusted (R-SIG-017, R-SIG-039). The admin page of the signatures and the audit event signature.trust_root.failed name why; check the worker's egress to config.signatures.trust_root.url. With refresh false, the release's snapshot is older than 14 days (H-1170); upgrade, point trust_root.url at a TUF mirror of your own, or disable the alert.
 - alert: QuaderSignatureGatePending
   expr: sum(increase(quader_signatures_download_wait_seconds_count{ {{ $ns }},outcome="pending" }[15m])) > 0
   for: 15m

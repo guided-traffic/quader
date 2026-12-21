@@ -1424,7 +1424,7 @@ SELECT st.project_anchors, st.anchor_epoch, st.version, st.updated_at,
        COALESCE(CASE p.kind WHEN 'ci_mapping' THEN 'ci' ELSE p.kind END || ':' || p.name, '')::text AS updated_by_name,
        COALESCE(st.trust_root_error, '')::text AS trust_root_error, st.trust_root_error_at,
        (tr.name IS NOT NULL)::boolean AS root_stored, COALESCE(tr.tuf_version_number, 0)::bigint AS root_tuf_version,
-       tr.fetched_at AS root_fetched_at,
+       tr.fetched_at AS root_fetched_at, st.trust_root_checked_at AS root_checked_at,
        (SELECT count(*) FROM signatures s WHERE s.due OR s.state = 'pending')::bigint AS pending,
        (SELECT count(*) FROM signature_trust t WHERE t.anchor_epoch < st.anchor_epoch)::bigint AS stale
   FROM signature_settings st
@@ -1444,6 +1444,7 @@ type SignatureSettingsRow struct {
 	RootStored       bool
 	RootTufVersion   int64
 	RootFetchedAt    pgtype.Timestamptz
+	RootCheckedAt    pgtype.Timestamptz
 	Pending          int64
 	Stale            int64
 }
@@ -1453,7 +1454,7 @@ type SignatureSettingsRow struct {
 // The conventions of queries/signatures.sql hold: every parameter carries its type, a time travels as RFC 3339 text (” for none), a
 // batch travels as parallel arrays, one element per row. A project travels as its uuid's text, ” for the installation's scope; an
 // anchor set travels as the text of a bigint array ('{1,2}').
-// The one row with the name of its last writer, the public Sigstore root the task stored, and the backlog: signatures due or waiting
+// The one row with the name of its last writer, the public Sigstore root the task stored and its last confirmation, and the backlog: signatures due or waiting
 // for their check, and trust rows computed under an older anchor epoch.
 func (q *Queries) SignatureSettings(ctx context.Context) (SignatureSettingsRow, error) {
 	row := q.db.QueryRow(ctx, signatureSettings)
@@ -1469,6 +1470,7 @@ func (q *Queries) SignatureSettings(ctx context.Context) (SignatureSettingsRow, 
 		&i.RootStored,
 		&i.RootTufVersion,
 		&i.RootFetchedAt,
+		&i.RootCheckedAt,
 		&i.Pending,
 		&i.Stale,
 	)
@@ -1485,7 +1487,8 @@ SELECT (SELECT count(*) FROM signatures WHERE due AND priority = 0)::bigint AS d
            AND EXISTS (SELECT 1 FROM signature_attachments a WHERE a.signature_id = s.id
                AND NOT EXISTS (SELECT 1 FROM items tc WHERE tc.id = a.item_id AND tc.trashed_at IS NOT NULL)))::bigint AS invalid,
        (SELECT count(*) FROM signature_trust t, signature_settings st WHERE st.id AND t.anchor_epoch < st.anchor_epoch)::bigint AS stale,
-       (SELECT tr.fetched_at FROM signature_trust_roots tr WHERE tr.name = 'trusted_root.json') AS root_fetched_at
+       (SELECT tr.fetched_at FROM signature_trust_roots tr WHERE tr.name = 'trusted_root.json') AS root_fetched_at,
+       (SELECT st.trust_root_checked_at FROM signature_settings st WHERE st.id) AS root_checked_at
 `
 
 type SignatureStatsRow struct {
@@ -1497,10 +1500,11 @@ type SignatureStatsRow struct {
 	Invalid       int64
 	Stale         int64
 	RootFetchedAt pgtype.Timestamptz
+	RootCheckedAt pgtype.Timestamptz
 }
 
 // What the worker's gauges show after a run (R-SIG-039): the due rows by priority, the oldest due row's receipt, the invalid
-// signatures with an attachment, the trust rows under an older epoch, and the public root the task stored.
+// signatures with an attachment, the trust rows under an older epoch, the public root the task stored, and the task's last success.
 func (q *Queries) SignatureStats(ctx context.Context) (SignatureStatsRow, error) {
 	row := q.db.QueryRow(ctx, signatureStats)
 	var i SignatureStatsRow
@@ -1513,6 +1517,7 @@ func (q *Queries) SignatureStats(ctx context.Context) (SignatureStatsRow, error)
 		&i.Invalid,
 		&i.Stale,
 		&i.RootFetchedAt,
+		&i.RootCheckedAt,
 	)
 	return i, err
 }
@@ -1799,10 +1804,11 @@ func (q *Queries) SignatureTrustRootFailed(ctx context.Context, detail string) (
 }
 
 const signatureTrustRootSucceeded = `-- name: SignatureTrustRootSucceeded :exec
-UPDATE signature_settings SET trust_root_error = NULL, trust_root_error_at = NULL WHERE id
+UPDATE signature_settings SET trust_root_error = NULL, trust_root_error_at = NULL, trust_root_checked_at = now() WHERE id
 `
 
-// A run of the task that succeeded clears the last failure.
+// A run of the task that succeeded, a newer root or not, clears the last failure and records that the root in use was confirmed current
+// (R-SIG-039, Q-SIG-536).
 func (q *Queries) SignatureTrustRootSucceeded(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, signatureTrustRootSucceeded)
 	return err

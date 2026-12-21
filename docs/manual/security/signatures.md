@@ -56,8 +56,7 @@ A refused download gets `signature_not_verified`; the version's page shows a ban
 An unsigned Ansible collection offers **Add signature** to whoever may publish it. A multi-platform image is decided
 per platform: one that passes is still served by its digest. A version still being checked makes the client retry.
 Whoever may push an image there may read it unsigned to sign it, audited. A holder of `vulnerabilities:triage` can
-**Release for this repository** with a reason; it holds until withdrawn, even if its signer is blocked later. A project Owner cannot
-release.
+**Release for this repository** with a reason; it holds until withdrawn, even if its signer is blocked later.
 
 ## Under Security audit
 
@@ -133,8 +132,8 @@ Without one it signs nothing. Set it in the Helm values (`signing.identity.exist
 is announced for 10 minutes, then signs. **Retire** a previous identity whose key you believe taken ([runbook](../operate/runbook.md#a-signing-key-believed-taken)).
 The configuration keys are under [`signatures`](../reference/configuration.md#signatures) and [`signing`](../reference/configuration.md#signing).
 
-The public Sigstore root and npm's keys refresh daily, or come from the release's snapshot without internet; `signatures.trust_root.url`
-names a mirror.
+The public Sigstore root and npm's keys refresh daily (**Checked** shows the last success), or come from the release's snapshot without
+internet; `signatures.trust_root.url` names a mirror.
 
 ## Signatures of a remote's content
 

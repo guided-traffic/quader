@@ -1,6 +1,7 @@
 import { personName } from '../../shared/person-name';
 import { DecimalPipe } from '@angular/common';
 import { TimePipe } from '../../shared/time-pipe';
+import { formatTime } from '../../shared/time-format';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -156,6 +157,20 @@ export class SignatureSettingsPage {
   protected readonly blocksHint = $localize`:@@sig.settings.blocks-hint:Signers whose signatures read as not trusted, whatever anchor knows them.`;
   protected readonly rootHeading = $localize`:@@sig.settings.root:Public Sigstore root`;
   protected readonly rootHint = $localize`:@@sig.settings.root-hint:Where the public Sigstore root and npm's registry keys in use come from.`;
+
+  /** The title of the root's fetch: a time alone does not say what it is (Q-SIG-536). */
+  protected fetchedTitle(source: SignatureSettings['trustRoot']['source'], at: string): string {
+    const time = formatTime(at);
+    return source === 'refreshed'
+      ? $localize`:@@sig.root.fetched-title:The root in use was fetched from the update repository on ${time}:time:`
+      : $localize`:@@sig.root.built-title:The release's snapshot was read from the update repository on ${time}:time:`;
+  }
+
+  /** The title of the last success of the refresh, which confirmed the root in use as current whether or not it brought a newer one. */
+  protected checkedTitle(at: string): string {
+    const time = formatTime(at);
+    return $localize`:@@sig.root.checked-title:A refresh last confirmed on ${time}:time: that the root in use is current`;
+  }
   protected readonly blockColumns = computed<readonly TableColumn[]>(() => [
     { id: 'value', label: $localize`:@@sig.block.col.signer:Signer`, width: '12rem', prefer: true },
     { id: 'signatures', label: $localize`:@@sig.anchor.col.signatures:Signatures`, numeric: true },

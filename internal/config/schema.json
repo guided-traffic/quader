@@ -5494,7 +5494,7 @@
           "properties": {
             "refresh": {
               "default": true,
-              "description": "true: the task signature-trust-root fetches the public Sigstore trusted root and npm's registry keys from url once a day, verified from the TUF root embedded in the release. false: the release's snapshot holds and ages with the release (H-1170); QuaderSignatureTrustRootStale fires 14 days after the release was built.",
+              "description": "true: the task signature-trust-root fetches the public Sigstore trusted root and npm's registry keys from url once a day, verified from the TUF root embedded in the release; QuaderSignatureTrustRootStale fires when no refresh succeeded for 14 days. false: the release's snapshot holds and ages with the release (H-1170); QuaderSignatureTrustRootStale fires 14 days after the release was built.",
               "type": "boolean",
               "x-quader-env": "QUADER_SIGNATURES_TRUST_ROOT_REFRESH"
             },

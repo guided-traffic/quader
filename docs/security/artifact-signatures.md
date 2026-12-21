@@ -351,7 +351,9 @@ its signatures' life by `--expiry` and relies on it.
 Component: the shipped anchor `sigstore-public` and npm's keys (R-SIG-017). Subject: installations with `signatures.trust_root.refresh:
 false` or whose refresh fails. Live there. The release's snapshot ages: a key the Sigstore project rotated in or out after the build is not
 known or still trusted until the next release, and a compromised key the project withdrew stays trusted in the installation. What shows it:
-`quader_signatures_trust_root_age_seconds` and `QuaderSignatureTrustRootStale` (14 days), the admin page's section **Public Sigstore root**.
+`quader_signatures_trust_root_age_seconds` and `QuaderSignatureTrustRootStale` (14 days: without refresh the snapshot's age, with it the
+time since the last refresh that succeeded, [Q-SIG-536](../spec/signatures.md#q-sig-536--the-roots-age-counts-from-the-last-refresh-that-confirmed-it)), the admin page's section **Public Sigstore root** with its
+**Checked** and **Last failure**.
 What makes it real: a withdrawal by the Sigstore project in an installation that follows no release for weeks.
 
 ### H-1171 · A verified signature says who signed, not that the content is safe

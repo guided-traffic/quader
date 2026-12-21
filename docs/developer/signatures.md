@@ -167,7 +167,8 @@ Verification, trust, anchors, the jobs, the API, events and metrics (R-SIG-005 t
    in a new one. The lock order this keeps is in the table below.
 4. The task `signature-trust-root` (daily) refreshes the public Sigstore root and npm's keys through TUF; a snapshot whose version is above
    the stored `signature_trust_roots.tuf_version_number` and the release's is stored, raises the epoch and, as a change of the material of
-   `sigstore-public` and `npmjs`, runs `recheckInvalid` too (Q-SIG-430).
+   `sigstore-public` and `npmjs`, runs `recheckInvalid` too (Q-SIG-430). Every success, a newer root or not, sets
+   `signature_settings.trust_root_checked_at`, from which the gauge `quader_signatures_trust_root_age_seconds` counts (`gaugesOf`, Q-SIG-536).
 5. `quader migrate` applies the release's shipped anchors (an administrator's `enabled` kept), records the release's snapshot of the two
    TUF targets when it is newer than the stored ones and narrows what it takes from them (`ApplyRelease`, Q-SIG-433), and applies the
    anchors of `signatures.anchors`. An integration stack does not run it, so it holds no shipped anchor: a test whose gate trusts

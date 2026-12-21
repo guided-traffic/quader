@@ -187,6 +187,54 @@ func TestR_SIG_017_ARefreshedRootChecksTheVerdictsItMayHaveDecidedAgain(t *testi
 	}
 }
 
+// TestR_SIG_039_EveryRefreshThatSucceedsConfirmsTheRoot: a refresh whose TUF version is not newer stores no root and still records its
+// success, which the gauge of the root's age and the admin page read; a failure records none and keeps the last success (R-SIG-017,
+// Q-SIG-536). Integration in process, under a second, no document stored.
+func TestR_SIG_039_EveryRefreshThatSucceedsConfirmsTheRoot(t *testing.T) {
+	e := newEpochEnv(t, 0)
+	ctx := context.Background()
+	checked := func() (time.Time, time.Time) {
+		t.Helper()
+		st, err := e.s.Stats(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		set, err := e.s.Settings(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !set.TrustRoot.CheckedAt.Equal(st.RootCheckedAt) {
+			t.Fatalf("the settings answer %v, the gauges read %v", set.TrustRoot.CheckedAt, st.RootCheckedAt)
+		}
+		return st.RootCheckedAt, st.RootFetchedAt
+	}
+	if err := e.s.TrustRootFailed(ctx, "refresh_failed", "the TUF repository answered 503"); err != nil {
+		t.Fatal(err)
+	}
+	if at, _ := checked(); !at.IsZero() {
+		t.Fatalf("a failure confirmed the root at %v", at)
+	}
+	rel := shipped.Release()
+	before := time.Now().Add(-time.Minute)
+	if stored, err := e.s.StoreTrustRoot(ctx, shipped.Refreshed{TrustedRoot: rel.TrustedRoot, NPMKeys: rel.NPMKeys, TUFVersion: rel.TUFVersion}); err != nil || stored {
+		t.Fatalf("a refresh of the release's version: stored %v, %v", stored, err)
+	}
+	at, fetched := checked()
+	if at.Before(before) || !fetched.IsZero() {
+		t.Fatalf("after a refresh that is not newer: checked %v (want after %v), fetched %v (want none)", at, before, fetched)
+	}
+	if set, err := e.s.Settings(ctx); err != nil || set.TrustRoot.LastError != "" {
+		t.Fatalf("the failure stays after a success: %q, %v", set.TrustRoot.LastError, err)
+	}
+	e.st.Exec(`UPDATE signature_settings SET trust_root_checked_at = now() - interval '15 days'`)
+	if err := e.s.TrustRootFailed(ctx, "refresh_failed", "the TUF repository answered 503"); err != nil {
+		t.Fatal(err)
+	}
+	if at, _ := checked(); time.Since(at) < 15*24*time.Hour-time.Minute {
+		t.Fatalf("a failure moved the last success to %v", at)
+	}
+}
+
 // TestR_SIG_066_ARefreshNarrowsTheAnchorsOfWhatItTookAway: a stored refresh records its epoch as the narrowing of the anchors whose
 // material it took something from, so that the gate waits for the trust job's rows instead of passing on rows of the previous root
 // (R-SIG-066, R-SIG-017, Q-SIG-431): a refresh of the same documents under a newer TUF version narrows nothing; one whose trusted root lost a

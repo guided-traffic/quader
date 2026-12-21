@@ -29,6 +29,9 @@ type TrustRootState struct {
 	// FetchedAt is the refresh's time, or the release snapshot's build time; TUFVersion the TUF repository's version of the root in use.
 	FetchedAt  time.Time
 	TUFVersion int64
+	// CheckedAt is the task's last success, which confirmed the root in use as current, a newer one or not (Q-SIG-536); zero before
+	// its first.
+	CheckedAt time.Time
 	// LastError and LastErrorAt are the last failure of the task, "" for none since the last success.
 	LastError   string
 	LastErrorAt time.Time

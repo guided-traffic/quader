@@ -120,12 +120,16 @@ describe('Admin area › Settings › Signatures (R-SIG-036)', () => {
     expect(api.calls).toEqual([{ op: 'deleteBlock', body: { id: 3 } }]);
   });
 
-  it('R-SIG-017 shows where the public root comes from and its last failure', async () => {
+  it('R-SIG-017 shows where the public root comes from, its last confirmation and its last failure', async () => {
     const { root } = await render(ADMIN, (fake) => {
-      fake.current = signatureSettings({ trustRoot: { source: 'refreshed', fetchedAt: '2026-11-21T04:17:00Z', tufVersion: 14, lastError: 'tuf: timeout', lastErrorAt: '2026-11-21T04:18:00Z' } });
+      fake.current = signatureSettings({ trustRoot: { source: 'refreshed', fetchedAt: '2026-11-21T04:17:00Z', checkedAt: '2026-12-20T04:17:00Z', tufVersion: 14, lastError: 'tuf: timeout', lastErrorAt: '2026-12-21T04:18:00Z' } });
     });
     const facts = text(root.querySelector('[data-testid="signature-root"]')!);
     expect(facts).toContain('Refreshed from the Sigstore update repository');
+    // The last success stands beside the fetch, and its time says what it is in its title (Q-SIG-536).
+    const checked = root.querySelector('[data-testid="signature-root-checked"] time')!;
+    expect(checked.getAttribute('datetime')).toBe('2026-12-20T04:17:00Z');
+    expect(checked.getAttribute('title')).toMatch(/^A refresh last confirmed on .+ that the root in use is current$/);
     // The sentence stands on a line of its own below the state and its time; the task's English text is a technical detail.
     const failure = root.querySelector('[data-testid="signature-root"] dd .root-failure')!;
     expect(failure.textContent).toContain('The last refresh of the public root failed');

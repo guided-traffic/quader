@@ -2914,6 +2914,7 @@ type SignatureSetting struct {
 	UpdatedAt           pgtype.Timestamptz
 	UpdatedBy           pgtype.UUID
 	HeldEpoch           int64
+	TrustRootCheckedAt  pgtype.Timestamptz
 }
 
 type SignatureTrust struct {

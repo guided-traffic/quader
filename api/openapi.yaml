@@ -51691,7 +51691,7 @@ components:
     SignatureTrustRoot:
       type: object
       additionalProperties: false
-      required: [source, fetchedAt, tufVersion, lastError, lastErrorAt]
+      required: [source, fetchedAt, checkedAt, tufVersion, lastError, lastErrorAt]
       description: Where the public Sigstore root and npm's keys in use come from (R-SIG-017).
       properties:
         source:
@@ -51702,6 +51702,10 @@ components:
           type: [string, "null"]
           format: date-time
           description: The refresh's time, or the snapshot's build time.
+        checkedAt:
+          type: [string, "null"]
+          format: date-time
+          description: The task's last success, which confirmed the root in use as current whether or not it brought a newer one (Q-SIG-536); null before its first.
         tufVersion:
           type: integer
           format: int64

@@ -53,7 +53,7 @@ type SignaturesGate struct {
 
 // SignaturesTrustRoot is the refresh of the public Sigstore root and npm's registry keys (R-SIG-017).
 type SignaturesTrustRoot struct {
-	Refresh bool   `yaml:"refresh" default:"true" doc:"true: the task signature-trust-root fetches the public Sigstore trusted root and npm's registry keys from url once a day, verified from the TUF root embedded in the release. false: the release's snapshot holds and ages with the release (H-1170); QuaderSignatureTrustRootStale fires 14 days after the release was built."`
+	Refresh bool   `yaml:"refresh" default:"true" doc:"true: the task signature-trust-root fetches the public Sigstore trusted root and npm's registry keys from url once a day, verified from the TUF root embedded in the release; QuaderSignatureTrustRootStale fires when no refresh succeeded for 14 days. false: the release's snapshot holds and ages with the release (H-1170); QuaderSignatureTrustRootStale fires 14 days after the release was built."`
 	URL     string `yaml:"url" default:"https://tuf-repo-cdn.sigstore.dev" doc:"The TUF repository the task reads, through the outbound client and its egress rules: the public one, or a TUF mirror of your own for an installation without internet. https only: the chain is verified from the embedded TUF root either way, and TLS keeps the request and its answer private."`
 }
 

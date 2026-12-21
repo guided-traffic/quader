@@ -3915,3 +3915,18 @@ Measured on the development machine (`darwin/arm64`, beside other sessions' runs
 
 No integration case and no e2e case: the setup's snippets are text proven by the unit tier, the page's reads are the API's of every
 format. With 25 formats the cost stays the format's own.
+
+## 125. What the public root's last confirmation adds (SIG-ROOT-AGE, 2026-12-21)
+
+The gauge `quader_signatures_trust_root_age_seconds` counts from the refresh's last success, a newer root or not
+([signatures.md](../spec/signatures.md) Q-SIG-536). Measured on the development machine (`darwin/arm64`, with other sessions' builds
+beside it) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/signatures/job` | `TestR_SIG_039_ARefreshWithoutANewerRootKeepsTheRootCurrent`, `TestR_SIG_039_TheRootsAgeIsTheTimeSinceItsLastConfirmation` | under 0.01 s together [V] | none | none measurable |
+| Integration in process, area `signatures` | `TestR_SIG_039_EveryRefreshThatSucceedsConfirmsTheRoot`: a refresh that is not newer confirms, a failure does not | under 1 s [I] | the settings row | the shard that runs `signatures`: under 1 s [I] |
+| Chart, `rules_test.yaml` | `QuaderSignatureTrustRootStale` silent over two days of daily successes, firing after 14 days of failures (replaces the one case) | milliseconds in promtool [I] | two series | none measurable |
+| Vitest, `web/` | the fact **Checked** and its title in the existing `R-SIG-017` case | milliseconds [V] | one settings answer | none |
+
+No e2e leg is added. With 25 formats nothing grows: the public root is one per installation.

@@ -10,7 +10,7 @@ import (
 
 // Metrics are the worker's series of signatures on artifacts (R-SIG-039): the checks by scheme and result and their duration, the due
 // rows by priority, the oldest due row, the invalid signatures with an attachment, the stale trust rows, the background fetch's
-// requests and the age of the public Sigstore root in use. A nil *Metrics records nothing.
+// requests and the time since the public Sigstore root in use was last confirmed current. A nil *Metrics records nothing.
 type Metrics struct {
 	checks   *prometheus.CounterVec
 	duration *prometheus.HistogramVec
@@ -56,7 +56,7 @@ func NewMetrics(reg prometheus.Registerer) (*Metrics, error) {
 		}, []string{"format", "result"}),
 		rootAge: prometheus.NewGauge(prometheus.GaugeOpts{
 			Name: "quader_signatures_trust_root_age_seconds",
-			Help: "Age of the public Sigstore root in use: now minus its fetch, or minus the release snapshot's build (R-SIG-017).",
+			Help: "Time since Quader last confirmed the public Sigstore root in use as current (Q-SIG-536): with the refresh on, its last successful refresh, a newer root or not; with it off, the root's fetch or the release snapshot's build (R-SIG-017).",
 		}),
 	}
 	var err error

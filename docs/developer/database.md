@@ -1976,3 +1976,11 @@ download queue's form without the upstream's answer, its headers and the earlier
 remote's address so the panel can name a preset's upstream. The table is transient; the step empties it, pre-alpha (Q-ARCH-340). Tested
 by the unit tests of [units_test.go](../../internal/fills/units_test.go) and the integration area `proxy`
 ([upstream_downloads_test.go](../../test/integration/proxy/upstream_downloads_test.go)).
+
+## The public root's last confirmation (00333)
+
+[00333_signature_trust_root_checked](../../internal/meta/postgres/migrations/00333_signature_trust_root_checked.sql) adds
+`signature_settings.trust_root_checked_at`, the last success of the task `signature-trust-root`, a newer root or not.
+`SignatureTrustRootSucceeded` sets it; `SignatureStats` and `SignatureSettings` read it for the gauge of the root's age and the admin page
+([Q-SIG-536](../spec/signatures.md#q-sig-536--the-roots-age-counts-from-the-last-refresh-that-confirmed-it)). The table stays `data`. Tested by
+`TestR_SIG_039_EveryRefreshThatSucceedsConfirmsTheRoot` ([epoch_test.go](../../test/integration/signatures/epoch_test.go)).

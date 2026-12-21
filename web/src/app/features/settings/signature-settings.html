@@ -164,9 +164,18 @@
         <dt i18n="@@sig.root.fetched">Fetched</dt>
         <dd>
           @if (root.fetchedAt; as at) {
-            <time [attr.datetime]="at" [attr.title]="at | time">{{ at | time: 'date' }}</time>
+            <time [attr.datetime]="at" [attr.title]="fetchedTitle(root.source, at)">{{ at | time: 'date' }}</time>
           } @else {
             –
+          }
+        </dd>
+        <!-- The last success of the refresh, a newer root or not: what the alert QuaderSignatureTrustRootStale counts from (Q-SIG-536). -->
+        <dt i18n="@@sig.root.checked">Checked</dt>
+        <dd data-testid="signature-root-checked">
+          @if (root.checkedAt; as at) {
+            <time [attr.datetime]="at" [attr.title]="checkedTitle(at)">{{ at | time: 'stamp' }}</time>
+          } @else {
+            <span class="muted" i18n="@@sig.root.never-checked">No refresh has succeeded yet</span>
           }
         </dd>
         <dt i18n="@@sig.root.version">Version</dt>

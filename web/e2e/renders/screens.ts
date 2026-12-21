@@ -5210,7 +5210,15 @@ async function* signatureSettings(page: Page): AsyncGenerator<string> {
   // refreshed root is answered here, without a failure, and in 'switch-off' with one.
   await answerWith<'SignatureSettings'>(page, settings, (b) => ({
     ...b,
-    trustRoot: { source: 'refreshed', fetchedAt: new Date(Date.now() - 6 * 3_600_000).toISOString(), tufVersion: 171, lastError: null, lastErrorAt: null },
+    trustRoot: {
+      source: 'refreshed',
+      fetchedAt: new Date(Date.now() - 20 * 86_400_000).toISOString(),
+      // Sigstore published no newer root for 20 days; the refresh of this morning confirmed the one in use (Q-SIG-536).
+      checkedAt: new Date(Date.now() - 6 * 3_600_000).toISOString(),
+      tufVersion: 171,
+      lastError: null,
+      lastErrorAt: null,
+    },
   }));
   await openRoot(page);
   yield 'root-refreshed';
@@ -5221,6 +5229,7 @@ async function* signatureSettings(page: Page): AsyncGenerator<string> {
     trustRoot: {
       source: 'refreshed',
       fetchedAt: new Date(Date.now() - 3 * 86_400_000).toISOString(),
+      checkedAt: new Date(Date.now() - 26 * 3_600_000).toISOString(),
       // A stored root is newer than the release's snapshot (166), or the task does not store it (R-SIG-017).
       tufVersion: 171,
       lastError: 'tuf: fetching timestamp.json from https://tuf-repo-cdn.sigstore.dev: dial tcp: i/o timeout',

@@ -368,6 +368,7 @@ export async function* signatureRootFailure(page: Page): AsyncGenerator<string> 
     trustRoot: {
       source: 'refreshed',
       fetchedAt: at(-3 * 1440),
+      checkedAt: at(-26 * 60),
       tufVersion: 171,
       lastError: 'tuf: fetching timestamp.json from https://tuf-repo-cdn.sigstore.dev: dial tcp: i/o timeout',
       lastErrorAt: at(-120),

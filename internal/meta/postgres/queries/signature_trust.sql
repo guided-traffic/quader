@@ -5,13 +5,13 @@
 -- anchor set travels as the text of a bigint array ('{1,2}').
 
 -- name: SignatureSettings :one
--- The one row with the name of its last writer, the public Sigstore root the task stored, and the backlog: signatures due or waiting
+-- The one row with the name of its last writer, the public Sigstore root the task stored and its last confirmation, and the backlog: signatures due or waiting
 -- for their check, and trust rows computed under an older anchor epoch.
 SELECT st.project_anchors, st.anchor_epoch, st.version, st.updated_at,
        COALESCE(CASE p.kind WHEN 'ci_mapping' THEN 'ci' ELSE p.kind END || ':' || p.name, '')::text AS updated_by_name,
        COALESCE(st.trust_root_error, '')::text AS trust_root_error, st.trust_root_error_at,
        (tr.name IS NOT NULL)::boolean AS root_stored, COALESCE(tr.tuf_version_number, 0)::bigint AS root_tuf_version,
-       tr.fetched_at AS root_fetched_at,
+       tr.fetched_at AS root_fetched_at, st.trust_root_checked_at AS root_checked_at,
        (SELECT count(*) FROM signatures s WHERE s.due OR s.state = 'pending')::bigint AS pending,
        (SELECT count(*) FROM signature_trust t WHERE t.anchor_epoch < st.anchor_epoch)::bigint AS stale
   FROM signature_settings st
@@ -375,7 +375,7 @@ UPDATE signatures
 
 -- name: SignatureStats :one
 -- What the worker's gauges show after a run (R-SIG-039): the due rows by priority, the oldest due row's receipt, the invalid
--- signatures with an attachment, the trust rows under an older epoch, and the public root the task stored.
+-- signatures with an attachment, the trust rows under an older epoch, the public root the task stored, and the task's last success.
 SELECT (SELECT count(*) FROM signatures WHERE due AND priority = 0)::bigint AS due0,
        (SELECT count(*) FROM signatures WHERE due AND priority = 1)::bigint AS due1,
        (SELECT count(*) FROM signatures WHERE due AND priority = 2)::bigint AS due2,
@@ -385,7 +385,8 @@ SELECT (SELECT count(*) FROM signatures WHERE due AND priority = 0)::bigint AS d
            AND EXISTS (SELECT 1 FROM signature_attachments a WHERE a.signature_id = s.id
                AND NOT EXISTS (SELECT 1 FROM items tc WHERE tc.id = a.item_id AND tc.trashed_at IS NOT NULL)))::bigint AS invalid,
        (SELECT count(*) FROM signature_trust t, signature_settings st WHERE st.id AND t.anchor_epoch < st.anchor_epoch)::bigint AS stale,
-       (SELECT tr.fetched_at FROM signature_trust_roots tr WHERE tr.name = 'trusted_root.json') AS root_fetched_at;
+       (SELECT tr.fetched_at FROM signature_trust_roots tr WHERE tr.name = 'trusted_root.json') AS root_fetched_at,
+       (SELECT st.trust_root_checked_at FROM signature_settings st WHERE st.id) AS root_checked_at;
 
 -- name: SignatureTrustBatch :many
 -- The next signatures in id order after after_id whose state the trust step judges (valid, no_key) and whose installation row is
@@ -520,8 +521,9 @@ VALUES (sqlc.arg(name)::text, sqlc.arg(document)::bytea, sqlc.arg(tuf_version_nu
 ON CONFLICT (name) DO UPDATE SET document = EXCLUDED.document, tuf_version_number = EXCLUDED.tuf_version_number, fetched_at = EXCLUDED.fetched_at;
 
 -- name: SignatureTrustRootSucceeded :exec
--- A run of the task that succeeded clears the last failure.
-UPDATE signature_settings SET trust_root_error = NULL, trust_root_error_at = NULL WHERE id;
+-- A run of the task that succeeded, a newer root or not, clears the last failure and records that the root in use was confirmed current
+-- (R-SIG-039, Q-SIG-536).
+UPDATE signature_settings SET trust_root_error = NULL, trust_root_error_at = NULL, trust_root_checked_at = now() WHERE id;
 
 -- name: SignatureTrustRootFailed :one
 -- A run of the task that failed: the failure is kept, and report says whether the event signature.trust_root.failed is due (at most

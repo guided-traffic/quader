@@ -956,8 +956,10 @@ together with their preset; no general list of public code-signing CAs; every sh
   [Q-SIG-120](#q-sig-120--the-shipped-anchors-titles-presets-and-the-version-a-refresh-compares)); a stored document raises the anchor
   epoch (R-SIG-012), narrows for the gate the anchors whose document lost or changed an entry (R-SIG-066,
   [Q-SIG-431](#q-sig-431--a-refresh-narrows-the-anchors-of-the-public-root-only-where-it-takes-something-away)), makes the `invalid` verdicts the previous root or keys may have decided due again (R-SIG-016,
-  [Q-SIG-430](#q-sig-430--a-refreshed-public-root-checks-the-invalid-verdicts-again)) and records `signature.trust_root.updated`. A failure keeps the previous document and records
-  `signature.trust_root.failed` (at most once a day).
+  [Q-SIG-430](#q-sig-430--a-refreshed-public-root-checks-the-invalid-verdicts-again)) and records `signature.trust_root.updated`. Every run that succeeds, a newer document or
+  not, records its time as the root's last confirmation (`signature_settings.trust_root_checked_at`,
+  [Q-SIG-536](#q-sig-536--the-roots-age-counts-from-the-last-refresh-that-confirmed-it)): Sigstore may publish no newer root for weeks. A failure keeps the previous
+  document and its confirmation and records `signature.trust_root.failed` (at most once a day).
 - **At an upgrade.** `quader migrate` records the release's two targets in `signature_trust_roots` with the release's TUF version and build
   time when that version is newer than every stored one, and narrows what they take from the documents stored before as a refresh does
   (R-SIG-066, [Q-SIG-433](#q-sig-433--an-upgrade-records-the-releases-snapshot-and-narrows-what-it-takes-away)): an upgrade whose snapshot dropped a log or an npm key holds back what only it passed until the trust
@@ -977,6 +979,8 @@ Acceptance criteria:
 - Integration in process (area `signatures`, `TestR_SIG_017_ARefreshedRootChecksTheVerdictsItMayHaveDecidedAgain`, about 1 s, three
   rows of bytes): a stored refresh makes `log_entry_invalid` and `timestamp_invalid` due and leaves `digest_mismatch`; a refresh that is
   not newer makes nothing due.
+- Integration in process (area `signatures`, `TestR_SIG_039_EveryRefreshThatSucceedsConfirmsTheRoot`, under a second, no document
+  stored): a refresh that is not newer stores nothing and records its confirmation; a failure records none and keeps the last.
 - Integration (area `signatures`, `TestR_SIG_017_…`, about 2 s, a TUF repository built by the test in a stub): the task stores a newer
   trusted root and records the event; a stub that serves a target not signed by the chain is refused and the previous root stays;
   switching `sigstore-public` off makes a public bundle `untrusted`.
@@ -1037,8 +1041,8 @@ The owner's reading ([Q-SIG-16](#q-sig-16--the-eight-readings-of-the-request) r4
 
 - **The switch** is `project_anchors` of the one row of `signature_settings` (`project_anchors boolean NOT NULL DEFAULT false`,
   `anchor_epoch`, `version`, `updated_at`, `updated_by`, and the job's own members: `discovery_after` and `discovery_pass_at` of discovery,
-  `failed_retried_at` of the daily retry, `trust_root_error`, `trust_root_error_at` and `trust_root_reported_at` of the task
-  `signature-trust-root`, `held_epoch` of the trust step, R-SIG-028), read and changed through `GET` and `PATCH /api/v1/signatures/settings`
+  `failed_retried_at` of the daily retry, `trust_root_error`, `trust_root_error_at`, `trust_root_reported_at` and `trust_root_checked_at`
+  of the task `signature-trust-root`, `held_epoch` of the trust step, R-SIG-028), read and changed through `GET` and `PATCH /api/v1/signatures/settings`
   (`settings:read`; `security-settings:write` with a recent authentication, R-AUTHZ-037's rule), with `If-Match`. Its label: **Project
   owners may add trust anchors for their project**.
 - **On:** the Owner of a project maintains anchors of the scope `project` through `/api/v1/projects/{projectKey}/signatures/anchors`;
@@ -1874,8 +1878,9 @@ Priority: **P1** · Covers: quader-only
      help behind the sign after its label ([api-and-ui.md](api-and-ui.md) R-UI-267, [Q-UI-1628](api-and-ui.md#q-ui-1628--the-help-sign-on-every-settings-page-and-no-info-icon-beside-a-status)): "Project anchors apply
      only to the repositories of their project. A project cannot switch off an anchor of the installation.", and below it every project's anchors with their project and **Remove**.
   3. **Blocked signers**, closed: the blocks with their reason; **Block signer** asks for the kind, the value and a reason.
-  4. **Public Sigstore root**, closed: where the root comes from (refreshed, or the release's snapshot), when it was fetched, and the last
-     failure.
+  4. **Public Sigstore root**, closed: where the root comes from (refreshed, or the release's snapshot), when it was **Fetched**, when a
+     refresh last **Checked** that it is current (Q-SIG-536), its version, and the **Last failure**; the title of each time says in a
+     sentence what it is.
 - Under the title stands: "A signature tells who signed an artifact and whether a trust anchor knows the signer. It does not tell that the
   content is safe; the malware scan and the vulnerability scanning check that."
 - Stage 2 adds the section **Signing identity** before the four (R-SIG-056).
@@ -1996,7 +2001,7 @@ the caller of the operation; of `signature.attestation_refused` the uploader (PY
 | `quader_signatures_invalid` | gauge | — | worker: signatures `invalid` with an attachment |
 | `quader_signatures_trust_rows_stale` | gauge | — | worker: trust rows below the anchor epoch |
 | `quader_signatures_remote_requests_total` | counter | `format`, `result` | worker |
-| `quader_signatures_trust_root_age_seconds` | gauge | — | worker: now minus the public root's fetch or the release's build |
+| `quader_signatures_trust_root_age_seconds` | gauge | — | worker: the time since the public root in use was last confirmed current ([Q-SIG-536](#q-sig-536--the-roots-age-counts-from-the-last-refresh-that-confirmed-it)): with `signatures.trust_root.refresh` on, now minus the newest of the task's last success and the stored root's fetch, before the first success the release's build; with it off, now minus the stored root's fetch, else the release's build (H-1170) |
 | `quader_signatures_upload_checks_total` | counter | `format`, `result` (`valid`, a reason, `failed`) | the replica that serves the upload (R-SIG-083) |
 | `quader_signatures_upload_check_duration_seconds` | histogram | `format` | the replica that serves the upload |
 
@@ -2011,7 +2016,11 @@ the caller of the operation; of `signature.attestation_refused` the uploader (PY
 Acceptance criteria:
 
 - Unit (`internal/audit`, under a second): the events are in the registry with their schemas and journal flags.
-- Chart test (`test/chart`, about 1 s): the three alerts render and `promtool` checks them.
+- Chart test (`test/chart`, about 1 s): the three alerts render and `promtool` checks them; `QuaderSignatureTrustRootStale` stays silent
+  while a daily refresh succeeds without a newer root and fires an hour after the refresh failed for 14 days.
+- Unit (`internal/signatures/job`, milliseconds): `TestR_SIG_039_ARefreshWithoutANewerRootKeepsTheRootCurrent` and
+  `TestR_SIG_039_TheRootsAgeIsTheTimeSinceItsLastConfirmation`, the gauge after a refresh that is not newer, after failures and with the
+  refresh off.
 
 ### R-SIG-040 · Configuration, defaults and what it costs
 Priority: **P1** · Covers: quader-only
@@ -8750,6 +8759,26 @@ repository signature, Ansible Galaxy's signing service, Terraform's registry `SH
 kinds that count for the badge and denies nothing listed. The status badge's **No signature** (Q-SIG-423) stays: it is a picture outside
 Quader's pages, never beside the details, and covers the states without a badge and signatures off alike. **Applied in the spec:**
 R-SIG-009, R-SIG-002, Q-SIG-235.
+
+### Q-SIG-536 · The root's age counts from the last refresh that confirmed it
+
+Status: **Decided by the owner on 2026-12-21** — option (a) ("Option A"). Built (package SIG-ROOT-AGE): the column
+`signature_settings.trust_root_checked_at` (migration `…_signature_trust_root_checked`), set by `SignatureTrustRootSucceeded` on every
+success; `gaugesOf` of [job.go](../../internal/signatures/job/job.go); the fact **Checked** of
+[signature-settings.html](../../web/src/app/features/settings/signature-settings.html); `checkedAt` of `SignatureTrustRoot` in the API.
+
+Context: `quader_signatures_trust_root_age_seconds` was now minus the fetch of the stored root, which a refresh sets only when Sigstore's
+TUF snapshot is newer than the stored one and the release's (R-SIG-017). Sigstore published no newer snapshot from 2026-11-21 (version
+166) to 2026-12-21, so `QuaderSignatureTrustRootStale` fired on the owner's installation while every daily refresh succeeded.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The age counts from the last success of the refresh, a newer root or not; with the refresh off, from the snapshot's build as before (chosen) | | The alert fires when Quader does not know whether the root is current: a refresh that fails for 14 days | One column and one statement more |
+| (b) The age counts from the newest root's publication in the TUF metadata | | Says how old the root is | Fires whenever Sigstore does not rotate for 14 days, the defect itself |
+| (c) Drop the alert and alert on `signature.trust_root.failed` | | No gauge | The event is recorded at most once a day; an installation without refresh loses H-1170's warning |
+
+**Applied in the spec:** R-SIG-017, R-SIG-036, R-SIG-039;
+[H-1170](../security/artifact-signatures.md#h-1170--without-internet-the-public-sigstore-root-is-the-releases-snapshot).
 
 ## What this does not cover
 

@@ -41,7 +41,7 @@ export function signatureSettings(over: Partial<SignatureSettings> = {}): Signat
     version: 1,
     updatedAt: '2026-11-21T08:00:00Z',
     updatedBy: null,
-    trustRoot: { source: 'release', fetchedAt: '2026-11-14T00:00:00Z', tufVersion: 12, lastError: null, lastErrorAt: null },
+    trustRoot: { source: 'release', fetchedAt: '2026-11-14T00:00:00Z', checkedAt: '2026-11-20T04:17:00Z', tufVersion: 12, lastError: null, lastErrorAt: null },
     backlog: { pending: 0, stale: 0 },
     ...over,
   };

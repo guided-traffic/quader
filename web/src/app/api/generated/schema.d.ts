@@ -25571,6 +25571,11 @@ export interface components {
              * @description The refresh's time, or the snapshot's build time.
              */
             fetchedAt: string | null;
+            /**
+             * Format: date-time
+             * @description The task's last success, which confirmed the root in use as current whether or not it brought a newer one (Q-SIG-536); null before its first.
+             */
+            checkedAt: string | null;
             /** Format: int64 */
             tufVersion: number;
             /** @description The last failure of the task since its last success. */

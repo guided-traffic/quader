@@ -61,6 +61,9 @@ type fakeStore struct {
 	reach     map[int64][]string
 	failed    []string
 	stored    []shipped.Refreshed
+	// notNewer makes StoreTrustRoot store nothing, as for a refresh whose TUF version is not newer; stats is what Stats answers.
+	notNewer bool
+	stats    store.Stats
 	// epoch is the anchor epoch a write holds (HoldEpoch); a test raises it to stand for a change of anchors during a run.
 	epoch int64
 	// material is what TrustMaterial answers; batches counts the reads of TrustBatch.
@@ -194,12 +197,14 @@ func (f *fakeStore) TrustRootFailed(_ context.Context, code, _ string) error {
 	return nil
 }
 
+// StoreTrustRoot records the refresh and, as the store does on every success, its confirmation at the job's clock (t0).
 func (f *fakeStore) StoreTrustRoot(_ context.Context, r shipped.Refreshed) (bool, error) {
 	f.stored = append(f.stored, r)
-	return true, nil
+	f.stats.RootCheckedAt = t0
+	return !f.notNewer, nil
 }
 
-func (f *fakeStore) Stats(context.Context) (store.Stats, error) { return store.Stats{}, nil }
+func (f *fakeStore) Stats(context.Context) (store.Stats, error) { return f.stats, nil }
 
 func (f *fakeStore) HoldEpoch(context.Context, meta.Tx) (int64, error) {
 	f.mu.Lock()
@@ -764,6 +769,73 @@ func TestR_SIG_017_TheTrustRootTask(t *testing.T) {
 	}
 }
 
+// TestR_SIG_039_ARefreshWithoutANewerRootKeepsTheRootCurrent: a daily refresh that succeeds while Sigstore publishes no newer root
+// leaves the gauge of the root's age near zero, so that QuaderSignatureTrustRootStale stays silent. Unit, milliseconds, no data.
+func TestR_SIG_039_ARefreshWithoutANewerRootKeepsTheRootCurrent(t *testing.T) {
+	f := newFake()
+	f.notNewer = true
+	f.stats = store.Stats{RootFetchedAt: t0.Add(-20 * 24 * time.Hour)}
+	reg := prometheus.NewRegistry()
+	m, err := NewMetrics(reg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	j := newJob(t, f, Options{TrustRoot: TrustRootOptions{Refresh: true}, Metrics: m})
+	j.refresh = func(context.Context, shipped.RefreshOptions) (shipped.Refreshed, error) {
+		return shipped.Refreshed{TUFVersion: 7}, nil
+	}
+	if err := j.RunTrustRoot(context.Background(), &nopRun{}); err != nil {
+		t.Fatal(err)
+	}
+	if got := rootAge(t, reg); got >= (14 * 24 * time.Hour).Seconds() {
+		t.Fatalf("the root's age after a successful refresh is %v s, want under 14 days", got)
+	}
+}
+
+// rootAge reads quader_signatures_trust_root_age_seconds from reg.
+func rootAge(t *testing.T, reg *prometheus.Registry) float64 {
+	t.Helper()
+	families, err := reg.Gather()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range families {
+		if f.GetName() == "quader_signatures_trust_root_age_seconds" {
+			return f.GetMetric()[0].GetGauge().GetValue()
+		}
+	}
+	t.Fatal("quader_signatures_trust_root_age_seconds is not registered")
+	return 0
+}
+
+// TestR_SIG_039_TheRootsAgeIsTheTimeSinceItsLastConfirmation: with the refresh on, the gauge counts from the task's last success, a
+// newer root or not, or from the stored root's fetch when that is newer, and from the release snapshot's build before the first success;
+// a refresh that fails for 15 days ages it past the alert's 14 days. With the refresh off, it counts from the stored root's fetch, else
+// from the snapshot's build, whatever an earlier success recorded (H-1170). Unit, microseconds, no data.
+func TestR_SIG_039_TheRootsAgeIsTheTimeSinceItsLastConfirmation(t *testing.T) {
+	day := 24 * time.Hour
+	built := t0.Add(-30 * day)
+	for _, c := range []struct {
+		name    string
+		st      store.Stats
+		refresh bool
+		want    time.Duration
+	}{
+		{"a success without a newer root", store.Stats{RootFetchedAt: t0.Add(-20 * day), RootCheckedAt: t0.Add(-time.Hour)}, true, time.Hour},
+		{"a success that stored a newer root", store.Stats{RootFetchedAt: t0.Add(-time.Hour), RootCheckedAt: t0.Add(-time.Hour)}, true, time.Hour},
+		{"a newer release recorded after the last success", store.Stats{RootFetchedAt: t0.Add(-2 * day), RootCheckedAt: t0.Add(-5 * day)}, true, 2 * day},
+		{"failing for 15 days", store.Stats{RootFetchedAt: t0.Add(-40 * day), RootCheckedAt: t0.Add(-15 * day)}, true, 15 * day},
+		{"no success yet, nothing stored", store.Stats{}, true, 30 * day},
+		{"no success yet, the release recorded", store.Stats{RootFetchedAt: built}, true, 30 * day},
+		{"refresh off, nothing stored", store.Stats{RootCheckedAt: t0.Add(-time.Hour)}, false, 30 * day},
+		{"refresh off, a root stored before", store.Stats{RootFetchedAt: t0.Add(-60 * day), RootCheckedAt: t0.Add(-time.Hour)}, false, 60 * day},
+	} {
+		if got := gaugesOf(c.st, t0, c.refresh, built).rootAge; got != c.want {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
 // TestR_SIG_039_TheMetricsAreRegistered: the eight families of R-SIG-039 register once, a second registration hands them back, and the
 // gauges and the remote counter record.
 func TestR_SIG_039_TheMetricsAreRegistered(t *testing.T) {
@@ -777,7 +849,7 @@ func TestR_SIG_039_TheMetricsAreRegistered(t *testing.T) {
 	}
 	m.check(signatures.SchemeOpenPGP, string(signatures.StateValid), time.Millisecond)
 	m.RemoteRequest("oci", "ok")
-	m.set(gaugesOf(store.Stats{Due: [4]int64{1, 2, 3, 4}, Invalid: 5, Stale: 6, RootFetchedAt: t0.Add(-time.Hour)}, t0))
+	m.set(gaugesOf(store.Stats{Due: [4]int64{1, 2, 3, 4}, Invalid: 5, Stale: 6, RootFetchedAt: t0.Add(-time.Hour)}, t0, false, time.Time{}))
 	families, err := reg.Gather()
 	if err != nil {
 		t.Fatal(err)

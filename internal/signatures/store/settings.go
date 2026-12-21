@@ -17,7 +17,7 @@ type SettingsEntry struct {
 }
 
 // Settings answers the switch, the anchor epoch, the state of the public Sigstore root and the backlog (R-SIG-034): the root is
-// "refreshed" when the task stored one, else the release's snapshot with its build time and TUF version.
+// "refreshed" when the task stored one, else the release's snapshot with its build time and TUF version; beside it the task's last success.
 func (s *Store) Settings(ctx context.Context) (signatures.Settings, error) {
 	var out signatures.Settings
 	err := s.in(ctx, func(qs *q.Queries, _ meta.Tx) error {
@@ -38,6 +38,7 @@ func settingsOf(r q.SignatureSettingsRow) signatures.Settings {
 		Backlog: signatures.Backlog{Pending: r.Pending, Stale: r.Stale},
 		TrustRoot: signatures.TrustRootState{
 			LastError: r.TrustRootError, LastErrorAt: timeOf(r.TrustRootErrorAt.Valid, r.TrustRootErrorAt.Time),
+			CheckedAt: timeOf(r.RootCheckedAt.Valid, r.RootCheckedAt.Time),
 		},
 	}
 	// A stored root no newer than the release's snapshot is the snapshot that quader migrate recorded (Q-SIG-433) or a refresh the

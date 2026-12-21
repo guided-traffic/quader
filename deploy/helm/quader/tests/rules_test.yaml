@@ -448,20 +448,30 @@ tests:
               description: The job signature-verify does not keep up with what is stored, or does not run (R-SIG-011, R-SIG-039). quader_signatures_backlog shows the due signatures by priority. Check that a worker claims the queue signatures (jobs.workers.signatures), the object store, and quader_signatures_checks_total by result; raise config.signatures.concurrency if checks finish but too slowly.
 
   # --- QuaderSignatureTrustRootStale -------------------------------------------------------------------------
-  - name: QuaderSignatureTrustRootStale fires an hour after the public root turned 14 days old
+  # The gauge counts from the task's last success, a newer root or not (Q-SIG-536): a daily refresh that finds no newer root brings it
+  # back to zero, however old the root is; a refresh that fails lets it grow by the minute.
+  - name: QuaderSignatureTrustRootStale stays silent while a daily refresh succeeds without a newer root
     interval: 1m
     input_series:
-      - {series: 'quader_signatures_trust_root_age_seconds{namespace="default",pod="w1"}', values: '86400x30 1300000x120'}
+      - {series: 'quader_signatures_trust_root_age_seconds{namespace="default",pod="w1"}', values: '82800+60x59 0+60x1439 0+60x1439'}
     alert_rule_test:
-      - {eval_time: 20m, alertname: QuaderSignatureTrustRootStale, exp_alerts: []}
-      - {eval_time: 80m, alertname: QuaderSignatureTrustRootStale, exp_alerts: []}
-      - eval_time: 100m
+      - {eval_time: 59m, alertname: QuaderSignatureTrustRootStale, exp_alerts: []}
+      - {eval_time: 2000m, alertname: QuaderSignatureTrustRootStale, exp_alerts: []}
+      - {eval_time: 2930m, alertname: QuaderSignatureTrustRootStale, exp_alerts: []}
+  - name: QuaderSignatureTrustRootStale fires an hour after the refresh has failed for 14 days
+    interval: 1m
+    input_series:
+      - {series: 'quader_signatures_trust_root_age_seconds{namespace="default",pod="w1"}', values: '1206000+60x200'}
+    alert_rule_test:
+      - {eval_time: 50m, alertname: QuaderSignatureTrustRootStale, exp_alerts: []}
+      - {eval_time: 110m, alertname: QuaderSignatureTrustRootStale, exp_alerts: []}
+      - eval_time: 130m
         alertname: QuaderSignatureTrustRootStale
         exp_alerts:
           - exp_labels: {severity: warning}
             exp_annotations:
-              summary: The public Sigstore trusted root and npm's registry keys in use are older than 14 days.
-              description: The task signature-trust-root has not stored a newer public root for 14 days, so certificate authorities, logs and keys that Sigstore and npm added since are not known, and their signatures read Signed · signer not trusted (R-SIG-017, R-SIG-039). With config.signatures.trust_root.refresh true, the admin page of the signatures and the audit event signature.trust_root.failed name the failure; check the worker's egress to config.signatures.trust_root.url. Without internet (refresh false) the age is that of the release's snapshot (H-1170); upgrade, point trust_root.url at a TUF mirror of your own, or disable the alert.
+              summary: Quader could not confirm for 14 days that the public Sigstore trusted root and npm's registry keys in use are current.
+              description: With config.signatures.trust_root.refresh true, no refresh of the task signature-trust-root has succeeded for 14 days (a refresh that finds no newer root succeeds too), so certificate authorities, logs and keys that Sigstore and npm added since may be unknown, and their signatures read Signed · signer not trusted (R-SIG-017, R-SIG-039). The admin page of the signatures and the audit event signature.trust_root.failed name why; check the worker's egress to config.signatures.trust_root.url. With refresh false, the release's snapshot is older than 14 days (H-1170); upgrade, point trust_root.url at a TUF mirror of your own, or disable the alert.
 
   # --- QuaderSigningIdentityExpiring -----------------------------------------------------------------------
   - name: QuaderSigningIdentityExpiring fires an hour after the current certificate has less than 14 days left

@@ -138,7 +138,7 @@ The backup alerts exist only with `backup.enabled: true`.
 |---|---|---|---|
 | `QuaderSignatureInvalid` | W | A signature does not match its content | `GET /api/v1/signatures/findings`; block the signer if needed ([Trust anchors](../security/signatures.md#trust-anchors)) |
 | `QuaderSignatureBacklog` | W | A due signature has waited over an hour | A worker claims the queue `signatures`; the `signature-verify` jobs |
-| `QuaderSignatureTrustRootStale` | W | The public Sigstore root is over 14 days old | `trustRoot.lastError` of `GET /api/v1/signatures/settings`; the egress, or a mirror in `signatures.trust_root.url` |
+| `QuaderSignatureTrustRootStale` | W | Public Sigstore root not confirmed for 14 days | **Checked** and **Last failure** on **Settings › Signatures**; the egress to `signatures.trust_root.url` |
 | `QuaderSignatureGatePending` | W | A verified-only repository answered `503 signature_check_pending` | Workers on the queues `signatures` and `index`, the remote's upstream |
 | `QuaderSigningIdentityExpiring` | W | The signing certificate ends within 14 days, no successor announced | cert-manager: `kubectl describe certificate <fullname>-signing`. Uploaded: **Replace**, have the CA certify, **Upload certificate** ([Signing identity](../security/signatures.md#signing-identity)) |
 | `QuaderSigningIdentityExpired` | C | It has ended; Quader signs nothing | Install a new identity at once |

@@ -356,8 +356,10 @@ type Stats struct {
 	// Invalid are the invalid signatures with an attachment; Stale the trust rows under an older epoch.
 	Invalid int64
 	Stale   int64
-	// RootFetchedAt is the fetch of the public root the task stored; zero when the release's snapshot is in use.
+	// RootFetchedAt is the fetch of the public root the task stored, or the build of the release's snapshot quader migrate recorded;
+	// zero when none is stored. RootCheckedAt is the task's last success, a newer root or not (Q-SIG-536); zero before its first.
 	RootFetchedAt time.Time
+	RootCheckedAt time.Time
 }
 
 // Stats reads the gauges' values.
@@ -371,6 +373,7 @@ func (s *Store) Stats(ctx context.Context) (Stats, error) {
 		out = Stats{
 			Due: [4]int64{r.Due0, r.Due1, r.Due2, r.Due3}, OldestPending: r.OldestPending, Invalid: r.Invalid, Stale: r.Stale,
 			RootFetchedAt: timeOf(r.RootFetchedAt.Valid, r.RootFetchedAt.Time),
+			RootCheckedAt: timeOf(r.RootCheckedAt.Valid, r.RootCheckedAt.Time),
 		}
 		return nil
 	})

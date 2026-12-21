@@ -92,7 +92,8 @@ func signatureSettingsRep(sv SignatureServices, st signatures.Settings) gen.Sign
 		Enabled: sv.Enabled, ProjectAnchors: st.ProjectAnchors, AnchorEpoch: st.AnchorEpoch, Version: st.Version,
 		UpdatedAt: st.UpdatedAt, UpdatedBy: optionalText(st.UpdatedBy),
 		TrustRoot: gen.SignatureTrustRoot{
-			Source: source, FetchedAt: optionalTime(st.TrustRoot.FetchedAt), TufVersion: st.TrustRoot.TUFVersion,
+			Source: source, TufVersion: st.TrustRoot.TUFVersion,
+			FetchedAt: optionalTime(st.TrustRoot.FetchedAt), CheckedAt: optionalTime(st.TrustRoot.CheckedAt),
 			LastError: optionalText(st.TrustRoot.LastError), LastErrorAt: optionalTime(st.TrustRoot.LastErrorAt),
 		},
 		Backlog: gen.SignatureBacklog{Pending: st.Backlog.Pending, Stale: st.Backlog.Stale},

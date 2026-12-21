@@ -29,8 +29,8 @@ func (s *Store) TrustRoots(ctx context.Context) (map[string]StoredRoot, error) {
 // in one transaction: the documents, the last failure cleared, the anchor epoch raised, the change area announced, the trust job woken,
 // signature.trust_root.updated recorded, the anchors marked narrowed whose material the refresh took something from (R-SIG-066,
 // Q-SIG-431), and the invalid verdicts made due again that the material of the shipped anchors sigstore-public and npmjs may have decided
-// (a log entry or a timestamp the previous root refuted, an npm key it replaced; R-SIG-016, Q-SIG-430). A refresh that is not newer
-// clears the last failure only. It reports whether it stored.
+// (a log entry or a timestamp the previous root refuted, an npm key it replaced; R-SIG-016, Q-SIG-430). Every refresh, newer or not,
+// clears the last failure and records that the root in use was confirmed current (Q-SIG-536). It reports whether it stored.
 func (s *Store) StoreTrustRoot(ctx context.Context, r shipped.Refreshed) (bool, error) {
 	stored := false
 	err := s.in(ctx, func(qs *q.Queries, tx meta.Tx) error {

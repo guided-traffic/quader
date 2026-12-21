@@ -28613,6 +28613,9 @@ type SignatureTrust struct {
 
 // SignatureTrustRoot Where the public Sigstore root and npm's keys in use come from (R-SIG-017).
 type SignatureTrustRoot struct {
+	// CheckedAt The task's last success, which confirmed the root in use as current whether or not it brought a newer one (Q-SIG-536); null before its first.
+	CheckedAt *time.Time `json:"checkedAt"`
+
 	// FetchedAt The refresh's time, or the snapshot's build time.
 	FetchedAt *time.Time `json:"fetchedAt"`
 

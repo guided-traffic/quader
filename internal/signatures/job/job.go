@@ -619,17 +619,30 @@ func (j *Job) gauges(ctx context.Context) {
 		j.o.Log.WarnContext(ctx, "the gauges of signatures could not be read", "error", err)
 		return
 	}
-	j.o.Metrics.set(gaugesOf(st, j.o.Now()))
+	j.o.Metrics.set(gaugesOf(st, j.o.Now(), j.o.TrustRoot.Refresh, shipped.Release().BuiltAt))
 }
 
-func gaugesOf(st store.Stats, now time.Time) gauges {
+// gaugesOf is what the gauges show of st at now. The root's age (Q-SIG-536) is, with the refresh on, the time since Quader last
+// confirmed that the public root in use is current: the newest of the task's last success and the stored root's fetch, and, before the
+// task's first success, the release snapshot's build. A root Sigstore did not change for weeks is current when every refresh succeeds.
+// With the refresh off, it is the age of the root in use as before: the stored root's fetch, else the snapshot's build (H-1170).
+func gaugesOf(st store.Stats, now time.Time, refresh bool, builtAt time.Time) gauges {
 	g := gauges{due: st.Due, oldest: st.OldestPending, invalid: st.Invalid, stale: st.Stale}
-	fetched := st.RootFetchedAt
-	if fetched.IsZero() {
-		fetched = shipped.Release().BuiltAt
+	confirmed := st.RootFetchedAt
+	switch {
+	case refresh && !st.RootCheckedAt.IsZero():
+		if st.RootCheckedAt.After(confirmed) {
+			confirmed = st.RootCheckedAt
+		}
+	case refresh:
+		if builtAt.After(confirmed) {
+			confirmed = builtAt
+		}
+	case confirmed.IsZero():
+		confirmed = builtAt
 	}
-	if !fetched.IsZero() {
-		g.rootAge = now.Sub(fetched)
+	if !confirmed.IsZero() {
+		g.rootAge = now.Sub(confirmed)
 	}
 	return g
 }
