@@ -3754,3 +3754,17 @@ Measured on the development machine (`darwin/arm64`, at a load average of about 
 
 The `erlterm` test gained one assertion (`ErrTooDeep`), no case. No integration case, no e2e leg and no render. With 25 formats the
 cost stays Hex's own.
+
+## 113. What the signing key of a remote adds (HEX-1, 2026-12-21)
+
+A remote of a format that declares `SigningKeys.Remotes` gets its key (R-REPO-080, formats/hex.md R-HEX-006, Q-HEX-4). Measured on the
+development machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/repokeys` | `TestR_HEX_006_ARemoteOfADeclaringFormatGetsItsKeyAndAnyOtherRemoteNone`, over the fake kind and the in-memory row store | 0.01 s [V] | none | none measurable |
+| Unit, `internal/formats` | `TestR_HEX_006_RegisterTakesKeysForRemotesOnlyOfAFormatWithTheClassRemote`, four cases | 0.01 s [V] | none | none measurable |
+| Web unit, `repository-detail.spec.ts` | `R-HEX-006 R-UI-290 a remote of a format that declares keys for its remotes …` | 0.43 s [V] | the fakes' Debian descriptor with `remotes` | the job `web`: under 0.5 s [I] |
+
+No integration case and no render is added: no format declares `Remotes` before Hex, and the area `repokeys` holds unchanged that a
+Debian remote answers `not_applicable` (18.8 s, as before [V]). No e2e leg. With 25 formats the cost stays constant.
