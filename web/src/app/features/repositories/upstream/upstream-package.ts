@@ -42,6 +42,8 @@ import {
 import { Loading } from '../../../shared/ui/loading';
 import { NgTemplateOutlet } from '@angular/common';
 import { Disclosure } from '../../../shared/ui/disclosure';
+import { formatCount } from '../../../shared/format-count';
+import { Count } from '../../../shared/ui/figure';
 import { HashDetails } from '../../../shared/ui/hash-details';
 import { commitTagName, commitTagsOf, imageHashes } from '../../../shared/commit-tag';
 import { TechnicalDetails } from '../../../shared/technical-details';
@@ -785,6 +787,11 @@ export class UpstreamPackageView {
 
   /** The npm tags of the package by the version they name, `latest` first (Q-UI-1190); empty for every other format. */
   protected readonly tags = computed(() => tagsByVersion(this.pkg()?.tags));
+
+  /** What the number beside **Commit tags** counts (R-UI-300). */
+  protected commitTagsCount(n: number): Count {
+    return { value: n, tip: n === 1 ? $localize`:@@upstream.versions.commit-tags-count-one:1\u00a0tag named by the hash of a commit` : $localize`:@@upstream.versions.commit-tags-count:${formatCount(n)}:count:\u00a0tags named by the hash of a commit` };
+  }
 }
 
 /** A first read ended done and the lookup still did not find the name: which index Quader read for it. */

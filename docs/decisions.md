@@ -22883,10 +22883,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1216 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1222 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1216 questions</summary>
+<summary>Q-UI: 1222 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24106,6 +24106,12 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2529](spec/api-and-ui.md#q-ui-2529--a-number-typed-and-not-saved-stays-while-the-section-is-read-again) | A number typed and not saved stays while the section is read again | Decided by the development agent on 2026-12-21 | (a). | — |
 | [Q-UI-2545](spec/api-and-ui.md#q-ui-2545--a-list-of-cards-measures-itself-with-its-closed-details-hidden) | A list of cards measures itself with its closed details hidden | Decided by the development agent on 2026-12-21 (LIST-JUMP) | (a). | — |
 | [Q-UI-2548](spec/api-and-ui.md#q-ui-2548--the-manuals-pictures-are-lossless-webp-encoded-by-playwrights-libwebp) | The manual's pictures are lossless WebP, encoded by Playwright's libwebp | Decided by the development agent on 2026-12-21 | (a). | — |
+| [Q-UI-2550](spec/api-and-ui.md#q-ui-2550--a-count-and-its-sentence-are-one-input-of-the-shared-components) | A count and its sentence are one input of the shared components | Decided by the development agent on 2026-12-21 | (a). | — |
+| [Q-UI-2551](spec/api-and-ui.md#q-ui-2551--upstream-registries-shows-the-formats-and-the-central-registries-each-with-its-word) | Upstream registries shows the formats and the central registries, each with its word | Decided by the development agent on 2026-12-21 | (a). | — |
+| [Q-UI-2552](spec/api-and-ui.md#q-ui-2552--a-number-under-every-rows-name-is-said-once-by-the-columns-help) | A number under every row's name is said once, by the column's help | Decided by the development agent on 2026-12-21 | (a) in a table; a single number on a page of its own (a version's size in its facts line, a finding's score) is a figure. | — |
+| [Q-UI-2553](spec/api-and-ui.md#q-ui-2553--a-bulks-state-and-its-failure-are-one-column-status-as-a-rows) | A bulk's state and its failure are one column Status, as a row's | Decided by the development agent on 2026-12-21 | (a), with `bulkStatus` beside `rowStatus` in [download-words.ts](../web/src/app/features/repositories/downloads/download-words.ts). | — |
+| [Q-UI-2554](spec/api-and-ui.md#q-ui-2554--a-text-rule-refuses-a-bare-number-in-a-pill-the-shared-components-types-hold-the-rest) | A text rule refuses a bare number in a pill; the shared components' types hold the rest | Decided by the development agent on 2026-12-21 | (a) with the types of Q-UI-2550. | — |
+| [Q-UI-2555](spec/api-and-ui.md#q-ui-2555--a-number-inside-a-control-is-no-tab-stop-the-controls-focus-shows-its-sentence) | A number inside a control is no tab stop; the control's focus shows its sentence | Decided by the development agent on 2026-12-21 | (a). | — |
 
 </details>
 

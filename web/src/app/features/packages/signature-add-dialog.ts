@@ -6,7 +6,8 @@ import { asFailure } from '../../core/http/failure';
 import { ErrorNotice } from '../../shared/error-notice';
 import { Busy } from '../../shared/ui/busy';
 import { DIALOG_DATA, DialogRef, DialogTitle } from '../../shared/ui/dialog';
-import { formatSize } from './format-size';
+import { fileSize } from '../../shared/file-size';
+import { FigureText } from '../../shared/ui/figure';
 
 /** What Add signature is opened with: the local repository that holds the version, and the version (Q-ANS-145). */
 export interface SignatureAddData {
@@ -32,7 +33,7 @@ export function takesDetachedSignature(format: string): boolean {
  */
 @Component({
   selector: 'quader-signature-add-dialog',
-  imports: [DialogTitle, Busy, ErrorNotice],
+  imports: [FigureText, DialogTitle, Busy, ErrorNotice],
   template: `
     <h2 quaderDialogTitle data-agent-form="addAnsibleVersionSignature" i18n="@@sig.add.title">Add signature</h2>
     <div class="dialog-body">
@@ -44,7 +45,7 @@ export function takesDetachedSignature(format: string): boolean {
         @if (file(); as f) {
           <span class="chosen">
             <span class="name" translate="no">{{ f.name }}</span>
-            <span class="size">{{ size(f.size) }}</span>
+            <quader-figure class="size" [figure]="size(f.size)" />
           </span>
           @if (!busy()) {
             <button class="btn btn-default" type="button" (click)="chooser.click()" i18n="@@sig.add.choose-other">Choose another file</button>
@@ -139,9 +140,7 @@ export class SignatureAddDialog {
     { values: () => ({}) },
   );
 
-  protected size(bytes: number): string {
-    return formatSize(bytes);
-  }
+  protected readonly size = fileSize;
 
   protected choose(list: FileList | null): void {
     const f = list?.[0];

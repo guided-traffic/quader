@@ -10,6 +10,7 @@ import { FormatIconView, FormatMark } from '../../shared/format-icon';
 import { asApiError, valueOf, readAgainWhileFailed } from '../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { ListHead } from '../../shared/ui/list-head';
+import { Figure, FigureText, NamedCount } from '../../shared/ui/figure';
 import { NoValue } from '../../shared/ui/no-value';
 import { PageHeader } from '../../shared/ui/page-header';
 import { Switch } from '../../shared/ui/switch';
@@ -72,6 +73,7 @@ function replaced(items: readonly UpstreamRepository[], next: readonly UpstreamR
     ErrorNotice,
     ProviderTermsNote,
     FormatIconView,
+    FigureText,
     FormatMark,
     DistributionMark,
     ListHead,
@@ -84,7 +86,7 @@ function replaced(items: readonly UpstreamRepository[], next: readonly UpstreamR
     VisibilityIcon,
   ],
   template: `
-    <quader-page-header [heading]="heading" [count]="items() === null ? null : presets().length" [description]="description">
+    <quader-page-header [heading]="heading" [counts]="counts()" [description]="description">
       @if (canWrite()) {
         <button quaderBusy actions class="btn btn-default" type="button" [disabled]="bulkBusy() || items() === null" (click)="setAll()" i18n="@@wellknown.set-all">
           Set visibility of all
@@ -239,6 +241,7 @@ function replaced(items: readonly UpstreamRepository[], next: readonly UpstreamR
     <div class="registry-cards listed-links">
       @for (g of groups(); track g.format) {
         <section class="card-group">
+          <!-- bare-number: the group's count says its words ("2 of 5 on"). -->
           <h2 class="card-group-head" [id]="'registry-cards-' + g.format">
             <quader-format-icon [format]="g.format" /><span translate="no">{{ formatLabel(g.format) }}</span
             ><span class="group-count">{{ onCount(g) }}</span>
@@ -298,7 +301,7 @@ function replaced(items: readonly UpstreamRepository[], next: readonly UpstreamR
                   } @else {
                     <span class="level-word"><quader-visibility-icon [level]="r.visibility" subject="upstream" />{{ levelText(r.visibility) }}</span>
                   }
-                  <span class="card-size" [attr.title]="exactBytes(r.storedBytes)">{{ size(r.storedBytes) }}</span>
+                  <quader-figure class="card-size" [figure]="cacheSize(r)" />
                 </div>
                 @if (levelErrors().get(r.key); as message) {
                   <span class="field-error" role="alert" [id]="'card-level-error-' + r.key">{{ message }}</span>
@@ -425,6 +428,12 @@ export class UpstreamRegistries {
   protected readonly cardStatus = cardStatus;
   private readonly locale = inject(LOCALE_ID);
   /** The exact bytes of a size, the title of its cell: "734,003,200 B". */
+  /** What a registry's cache holds, on its card, which has no column header (R-UI-300). */
+  protected cacheSize(r: UpstreamRepository): Figure {
+    const size = this.size(r.storedBytes);
+    return { text: size, tip: $localize`:@@wellknown.size.tip:The cache holds ${size}:size: (${this.exactBytes(r.storedBytes)}:bytes:)` };
+  }
+
   protected exactBytes(bytes: number): string {
     return `${formatNumber(bytes, this.locale, '1.0-0')}\u00a0B`;
   }
@@ -450,6 +459,22 @@ export class UpstreamRegistries {
   protected readonly reasons = computed(() => installationReasons(valueOf(this.choices) ?? null));
 
   protected readonly presets = computed(() => (this.items() ?? []).filter((r) => r.kind === 'preset'));
+  /**
+   * The list's two sizes beside the title, each with its word (Q-UI-2551): the formats that have a registry and the central registries
+   * themselves. They count the whole list, whatever the search shows of it; none before it is read.
+   */
+  protected readonly counts = computed((): readonly NamedCount[] => {
+    if (this.items() === null) return [];
+    const registries = this.presets().length;
+    const formats = new Set(this.presets().map((r) => r.format)).size;
+    return [
+      { value: formats, noun: formats === 1 ? $localize`:@@wellknown.count.format:format` : $localize`:@@wellknown.count.formats:formats` },
+      {
+        value: registries,
+        noun: registries === 1 ? $localize`:@@wellknown.count.registry:central registry` : $localize`:@@wellknown.count.registries:central registries`,
+      },
+    ];
+  });
   protected readonly system = computed(() => (this.items() ?? []).filter((r) => r.kind === 'system'));
   private readonly off = computed(() => this.presets().filter((r) => r.state === 'not-switched-on' || r.state === 'switched-off'));
   /**

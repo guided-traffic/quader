@@ -7,8 +7,9 @@ import { asFailure } from '../../../core/http/failure';
 import { ErrorNotice } from '../../../shared/error-notice';
 import { Busy } from '../../../shared/ui/busy';
 import { DIALOG_DATA, DialogRef, DialogTitle } from '../../../shared/ui/dialog';
-import { formatSize } from '../../packages/format-size';
 import { versionCommands } from '../../packages/package-links';
+import { fileSize } from '../../../shared/file-size';
+import { FigureText } from '../../../shared/ui/figure';
 
 /** What the dialog is opened with (formats/go.md R-GO-006): the repository the module goes into, `<project>/<key>`. */
 export interface GoUploadData {
@@ -27,7 +28,7 @@ type Phase = 'choose' | 'sending' | 'done' | 'refused';
  */
 @Component({
   selector: 'quader-go-upload-dialog',
-  imports: [DialogTitle, RouterLink, Busy, ErrorNotice],
+  imports: [FigureText, DialogTitle, RouterLink, Busy, ErrorNotice],
   template: `
     <h2 quaderDialogTitle data-agent-form="none" i18n="@@go.upload.title">Upload module</h2>
     <div class="dialog-body">
@@ -53,7 +54,7 @@ type Phase = 'choose' | 'sending' | 'done' | 'refused';
           @if (zip(); as f) {
             <span class="files">
               <span class="file"
-                ><span class="name" translate="no">{{ f.name }}</span>&ngsp;<span class="size">{{ size(f.size) }}</span></span
+                ><span class="name" translate="no">{{ f.name }}</span>&ngsp;<quader-figure class="size" [figure]="size(f.size)" /></span
               >
             </span>
             @if (!running()) {
@@ -193,9 +194,7 @@ export class GoUploadDialog {
     });
   }
 
-  protected size(bytes: number): string {
-    return formatSize(bytes);
-  }
+  protected readonly size = fileSize;
 
   protected choose(list: FileList | null): void {
     if (list) this.pick(Array.from(list));

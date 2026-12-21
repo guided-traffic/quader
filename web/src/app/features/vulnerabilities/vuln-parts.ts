@@ -1,21 +1,23 @@
 import { Component, computed, input } from '@angular/core';
 import { VulnerabilityEpssSource, VulnerabilityFinding, VulnerabilitySeverity } from '../../api/vulnerabilities-api';
+import { Figure, FigureText } from '../../shared/ui/figure';
 import { formatTime } from '../../shared/time-format';
 import { blockReasonLabel, severityClass, severityIcon, severityLabel, statusLabel } from './vuln-labels';
 
 /**
- * A severity as an icon and a word, with the score when there is one (R-VULN-022, R-UI-044): the icon takes the severity's
+ * A severity as an icon and a word, with the score when there is one (R-VULN-022, R-UI-044; what the score is, R-UI-300): the icon takes the severity's
  * mark tone of the one scale the bar and the trend use, the word stays in the text colour; the colour only reinforces them,
  * and the shapes of the icons differ.
  */
 @Component({
   selector: 'quader-severity',
+  imports: [FigureText],
   template: `
     <span class="sev" [class]="cls()">
       <span class="material-icons" aria-hidden="true">{{ icon() }}</span>
       <span>{{ label() }}</span>
       @if (score() !== null) {
-        {{ ' ' }}<span class="sev-score">{{ scoreText() }}</span>
+        {{ ' ' }}@if (explain()) {<quader-figure class="sev-score" [figure]="scoreFigure()" />} @else {<span class="sev-score">{{ scoreText() }}</span>}
       }
     </span>
   `,
@@ -23,9 +25,18 @@ import { blockReasonLabel, severityClass, severityIcon, severityLabel, statusLab
 export class SeverityBadge {
   readonly severity = input.required<VulnerabilitySeverity>();
   readonly score = input<number | null>(null);
+  /**
+   * The score says what it is by its tooltip (R-UI-300): where no column's help says it for every row, on a finding's and an advisory's
+   * own page.
+   */
+  readonly explain = input(false);
 
   /** A CVSS base score as CVSS writes it, with one decimal: a finding rated None showed "None 0", a 9.0 "9" (the render of G5-55). */
   protected readonly scoreText = computed(() => this.score()?.toFixed(1) ?? '');
+  protected readonly scoreFigure = computed((): Figure => ({
+    text: this.scoreText(),
+    tip: $localize`:@@vuln.score.tip:CVSS base score: ${this.scoreText()}:score: of 10`,
+  }));
   protected readonly label = computed(() => severityLabel(this.severity()));
   protected readonly icon = computed(() => severityIcon(this.severity()));
   protected readonly cls = computed(() => `sev ${severityClass(this.severity())}`);

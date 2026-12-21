@@ -18,6 +18,8 @@ import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { QuaderDialog } from '../../shared/ui/dialog';
 import { Loading } from '../../shared/ui/loading';
 import { PageHeader } from '../../shared/ui/page-header';
+import { formatCount } from '../../shared/format-count';
+import { Count } from '../../shared/ui/figure';
 import { TimeAgo } from '../../shared/ui/time-ago';
 import { factsOf } from './ci-profiles';
 import { ProvisioningDialog, ProvisioningDialogData } from './provisioning-dialog';
@@ -39,7 +41,7 @@ import { choiceWords } from './provisioning-words';
     <quader-page-header
       i18n-heading="@@ci.provisioning.heading"
       heading="Provisioning pipelines"
-      [count]="loaded() ? choices().length : null"
+      [count]="loaded() ? pipelinesCount(choices().length) : null"
       i18n-description="@@ci.provisioning.description"
       description="The pipelines whose CI token administers this installation when their job asks for admin."
     >
@@ -433,6 +435,11 @@ export class ProvisioningList {
     } finally {
       this.removing.set(null);
     }
+  }
+
+  /** What the number beside the title counts (R-UI-300). */
+  protected pipelinesCount(n: number): Count {
+    return { value: n, tip: n === 1 ? $localize`:@@ci.provisioning.count-one:1\u00a0pipeline chosen to administer this installation` : $localize`:@@ci.provisioning.count:${formatCount(n)}:count:\u00a0pipelines chosen to administer this installation` };
   }
 }
 

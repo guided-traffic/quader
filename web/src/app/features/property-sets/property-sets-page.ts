@@ -7,6 +7,8 @@ import { ErrorNotice } from '../../shared/error-notice';
 import { failureOf, valueOf } from '../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { EmptyState } from '../../shared/ui/empty-state';
+import { formatCount } from '../../shared/format-count';
+import { Figure, FigureText } from '../../shared/ui/figure';
 import { Loading } from '../../shared/ui/loading';
 import { PageHeader } from '../../shared/ui/page-header';
 import { TimeAgo } from '../../shared/ui/time-ago';
@@ -22,7 +24,7 @@ const KEYS_SHOWN = 4;
 @Component({
   selector: 'quader-property-sets-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DataTable, EmptyState, ErrorNotice, Loading, PageHeader, RouterLink, TimeAgo],
+  imports: [DataTable, EmptyState, ErrorNotice, FigureText, Loading, PageHeader, RouterLink, TimeAgo],
   template: `
     <quader-page-header i18n-heading="@@propsets.heading" heading="Property sets" [description]="description">
       @if (canWrite()) {
@@ -52,7 +54,7 @@ const KEYS_SHOWN = 4;
                     <code translate="no">{{ p }}</code>&ngsp;
                   }
                   @if (s.properties.length > keysShown) {
-                    <span class="muted">+{{ s.properties.length - keysShown }}</span>
+                    <quader-figure class="muted" [figure]="moreKeys(s.properties.length - keysShown)" />
                   }
                 </span>
               </td>
@@ -105,6 +107,14 @@ export class PropertySetsPage {
     },
     { id: 'updated', label: $localize`:@@propsets.col.updated:Last changed` },
   ];
+
+  /** "+3" after the first keys of a set (R-UI-300). */
+  protected moreKeys(n: number): Figure {
+    return {
+      text: `+${formatCount(n)}`,
+      tip: n === 1 ? $localize`:@@propsets.more-one:1\u00a0more key` : $localize`:@@propsets.more:${formatCount(n)}:count:\u00a0more keys`,
+    };
+  }
 
   protected keysOf(s: PropertySet): readonly string[] {
     return s.properties.slice(0, KEYS_SHOWN).map((p) => p.property);

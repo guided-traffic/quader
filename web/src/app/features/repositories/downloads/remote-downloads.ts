@@ -48,10 +48,11 @@ import {
   failureSentence,
   queueOriginText,
   rowAttemptText,
+  bulkStatus,
   rowStatus,
   versionRangeText,
 } from './download-words';
-import { Figure, barText, runningFigures } from '../../../shared/upstream-downloads/download-words';
+import { barText, runningFigures } from '../../../shared/upstream-downloads/download-words';
 import { TransferFigures } from '../../../shared/upstream-downloads/transfer-figures';
 import { ProgressBar } from '../../../shared/ui/progress-bar';
 import { Tooltip } from '../../../shared/ui/tooltip';
@@ -64,6 +65,7 @@ import { Loading } from '../../../shared/ui/loading';
 import { Busy } from '../../../shared/ui/busy';
 import { ValueTextView } from '../../../shared/value-list';
 import { formatCount } from '../../../shared/format-count';
+import { Count, CountPill, Figure } from '../../../shared/ui/figure';
 
 export { DOWNLOADS_REFRESH_MS };
 
@@ -96,6 +98,7 @@ type FilterState = (typeof FILTER_STATES)[number];
   selector: 'quader-remote-downloads',
   imports: [
     Busy,
+    CountPill,
     Loading,
     DataTable,
     DownloadFailure,
@@ -340,13 +343,12 @@ export class RemoteDownloads {
     ...(this.hasActions() ? [{ id: 'actions', label: $localize`:@@downloads.col.actions:Actions`, hideLabel: true }] : []),
   ]);
 
-  /** A bulk, its state, its versions with its rows by state, and its failure, which wraps; the actions only while a bulk offers one. */
+  /** A bulk, its status (the state with one sentence, Q-UI-2553), its versions with its rows by state; the actions only while a bulk offers one. */
   protected readonly bulkHasActions = computed(() => this.bulkList().some((b) => this.bulkAction(b) !== null));
   protected readonly bulkColumns = computed<readonly TableColumn[]>(() => [
     { id: 'bulk', label: $localize`:@@downloads.bulks.col.bulk:Bulk download`, width: '14rem' },
-    { id: 'state', label: $localize`:@@downloads.col.state:State` },
+    { id: 'status', label: $localize`:@@downloads.col.status:Status`, width: '18rem' },
     { id: 'versions', label: $localize`:@@downloads.bulks.col.versions:Versions` },
-    { id: 'failure', label: $localize`:@@downloads.col.failure:Failure`, width: '18rem' },
     ...(this.bulkHasActions() ? [{ id: 'actions', label: $localize`:@@downloads.col.actions:Actions`, hideLabel: true }] : []),
   ]);
 
@@ -538,6 +540,17 @@ export class RemoteDownloads {
     return c ? c[state] : null;
   }
 
+  /** What a state's number counts (R-UI-300): the repository's downloads in it. */
+  protected stateCount(n: number): Count {
+    return {
+      value: n,
+      tip:
+        n === 1
+          ? $localize`:@@downloads.filter.count-one:1\u00a0download in this state`
+          : $localize`:@@downloads.filter.count:${formatCount(n)}:count:\u00a0downloads in this state`,
+    };
+  }
+
   /** A count of the queue or of a bulk as the template prints it, grouped as the reader's language does (Q-UI-1885). */
   protected readonly count = (n: number): string => formatCount(n);
 
@@ -633,6 +646,11 @@ export class RemoteDownloads {
   /** The row's status under its badge (Q-UI-2521): its present in one sentence, a waiting row's limit in its place. */
   protected statusOf(r: RemoteDownload): ReturnType<typeof rowStatus> {
     return rowStatus(r, this.limitLine(r));
+  }
+
+  /** A bulk's status under its badge (Q-UI-2553). */
+  protected bulkStatusOf(b: RemoteDownloadBulk): ReturnType<typeof bulkStatus> {
+    return bulkStatus(b, this.bulkLimitLine(b));
   }
 
   /** The attempt under the status: a running retry's, a waiting row's with its next, a failed row's "Not retried" and why. */

@@ -205,7 +205,7 @@
   }
 
   @if (ov.previous.length > 0) {
-    <quader-disclosure [level]="3" i18n-heading="@@signing.prev" heading="Previous identities" [hint]="previousHint" [count]="ov.previous.length">
+    <quader-disclosure [level]="3" i18n-heading="@@signing.prev" heading="Previous identities" [hint]="previousHint" [count]="previousCount(ov.previous.length)">
       @if (!ov.current) {
         <div class="row-actions">
           <a class="btn btn-default" [href]="rootUrl" download="quader-trusted-root.json" i18n="@@signing.download-root">Download trusted root</a>

@@ -62,7 +62,7 @@
               }}</span>
               <span class="node-name" [attr.translate]="node.kind === 'type' ? 'no' : null">{{ node.label }}</span>
               @if (node.count !== null) {
-                <span class="badge">{{ node.count }}</span>
+                <quader-count [count]="entriesCount(node.count)" />
               }
             </span>
           </span>

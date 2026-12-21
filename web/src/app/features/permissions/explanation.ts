@@ -5,6 +5,8 @@ import { ExplanationSource, ExplanationStep, PermissionExplanation } from '../..
 import { Notifier } from '../../core/notifier';
 import { SessionStore } from '../../core/session-store';
 import { Disclosure } from '../../shared/ui/disclosure';
+import { formatCount } from '../../shared/format-count';
+import { Count } from '../../shared/ui/figure';
 import { ValueText, ValueTextView } from '../../shared/value-list';
 import {
   LinkRights,
@@ -61,7 +63,7 @@ interface StepView {
             <ng-container *ngTemplateOutlet="stepBody; context: { $implicit: v }" />
           </div>
         }
-        <quader-disclosure [inline]="true" i18n-heading="@@why.every-check" heading="Every check" [count]="views().length" [(expanded)]="traceOpen">
+        <quader-disclosure [inline]="true" i18n-heading="@@why.every-check" heading="Every check" [count]="checksCount(views().length)" [(expanded)]="traceOpen">
           @if (traceOpen()) {
             <ng-container *ngTemplateOutlet="trace" />
           }
@@ -366,6 +368,11 @@ export class Explanation {
     } catch {
       this.notifier.alert($localize`:@@copy.failed:The clipboard is not available. Select the text and copy it.`);
     }
+  }
+
+  /** What the number beside **Every check** counts (R-UI-300). */
+  protected checksCount(n: number): Count {
+    return { value: n, tip: n === 1 ? $localize`:@@why.every-check.count-one:1\u00a0check led to this decision` : $localize`:@@why.every-check.count:${formatCount(n)}:count:\u00a0checks led to this decision` };
   }
 }
 

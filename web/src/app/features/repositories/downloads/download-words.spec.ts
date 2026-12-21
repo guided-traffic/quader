@@ -1,6 +1,6 @@
 import german from '../../../../locale/messages.de.xlf' with { loader: 'text' };
 import { clearTranslations, loadTranslations } from '@angular/localize';
-import { downloadFailure, downloadRow } from '../../../api/testing/fakes-remote-downloads';
+import { downloadBulk, downloadFailure, downloadRow } from '../../../api/testing/fakes-remote-downloads';
 import { RemoteDownloadFailure } from '../../../api/remote-downloads-api';
 import { DOWNLOAD_FAILURE_CLASSES } from '../../../api/remote-downloads-api';
 import {
@@ -19,6 +19,7 @@ import {
   problemFailure,
   requestStageRows,
   rowAttemptText,
+  bulkStatus,
   rowStatus,
   stageReportLines,
   syncIntervalSentence,
@@ -862,6 +863,35 @@ describe('The interval of a sync in words', () => {
     expect(syncIntervalSentence(5_400)).toBe(
       'Quader downloads what is new every 90\u00a0minutes, the interval of this repository.',
     );
+  });
+});
+
+// Q-UI-2553: a bulk's column Status says what happens now or what went wrong, as a row's does. Unit tier, milliseconds.
+describe("A bulk's status", () => {
+  const status = (over: Parameters<typeof downloadBulk>[0], limit: string | null = null): string => {
+    const st = bulkStatus(downloadBulk(over), limit);
+    return st.failure ? plainText(failureSentence(st.failure)) : st.text!;
+  };
+
+  it('R-CUR-018 a bulk says what happens now while it reads the list and while its downloads run or wait, the limit in its place', () => {
+    expect(status({ state: 'expanding', rows: {} })).toBe("Quader reads the upstream's list.");
+    expect(status({ state: 'queued', rows: { running: 1, waiting: 4 } })).toBe('Its downloads are in progress.');
+    expect(status({ state: 'queued', rows: { waiting: 4 } })).toBe('Its downloads wait for their turn.');
+    expect(status({ state: 'queued', rows: { waiting: 4 } }, 'Waits for Docker Hub\'s rate limit until 08:12')).toBe(
+      "Waits for Docker Hub's rate limit until 08:12",
+    );
+  });
+
+  it('R-CUR-018 a bulk that ended says how, and one that failed or stopped at a bound says why in the failure\'s sentence', () => {
+    expect(status({ state: 'done', versionsQueued: 3, rows: { done: 3 } })).toBe('Every download has ended.');
+    expect(status({ state: 'done', versionsQueued: 3, rows: { done: 2, failed: 1 } })).toBe('Every download has ended, not all of them stored.');
+    expect(status({ state: 'done', versionsQueued: 0, rows: {} })).toBe('No download was queued.');
+    expect(status({ state: 'cancelled' })).toBe('The bulk download was cancelled.');
+    const failure = downloadFailure({ class: 'upstream_error', code: 'upstream_failed', status: 503, attempt: 1 });
+    expect(bulkStatus(downloadBulk({ state: 'failed', failure })).failure).toBe(failure);
+    expect(status({ state: 'failed', failure: null })).toBe('The bulk download failed.');
+    const bound = downloadFailure({ class: 'bound', code: 'bulk_max_versions' });
+    expect(bulkStatus(downloadBulk({ state: 'bounded', failure: bound })).failure).toBe(bound);
   });
 });
 

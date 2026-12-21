@@ -1,6 +1,8 @@
 import { Component, ViewEncapsulation, computed, input } from '@angular/core';
 import { AddressField } from '../address-field';
 import { NAME_MARKS, VersionText, breakParts } from '../break-parts';
+import { formatCount } from '../format-count';
+import { Count, CountPill, NamedCount } from './figure';
 
 /**
  * The header of a page (Q-UI-307, the style guide's anatomy of a page): the object's name as the `<h1>`, one muted sentence,
@@ -8,25 +10,33 @@ import { NAME_MARKS, VersionText, breakParts } from '../break-parts';
  * Set up client (`addresses`, R-UI-169), and the page's own actions as buttons at the right end (projected with `actions`: at
  * most one `btn btn-confirm`, `btn btn-default` beside it), which go under the rest where the page is narrow. Views of the same
  * object are the page's tabs, under the header; a way up to a list is the breadcrumb. A list's page may show its number of
- * entries after the heading (`count`). A picture of the page (projected with `art`, the flow on Set up client, Q-UI-800) stands at the
+ * entries after the heading (`count`, with the sentence that says what it counts, R-UI-300); a page with more than one count shows each
+ * with its word beside the heading (`counts`: "22 formats", "50 central registries", Q-UI-2551). A picture of the page (projected with `art`, the flow on Set up client, Q-UI-800) stands at the
  * row's end and decides itself where it shows. The object's own picture (projected with `picture`, a package's icon, R-NUGET-038) stands
  * before the heading. A name breaks after its marks (`/`, `:`, `.`, `-`, `_`) before it breaks inside a word, and a version after it
  * (`version`) stays whole while it fits (Q-UI-2456).
  */
 @Component({
   selector: 'quader-page-header',
-  imports: [AddressField, VersionText],
+  imports: [AddressField, CountPill, VersionText],
   encapsulation: ViewEncapsulation.None,
   template: `
     <header class="page-header-row">
       <div class="page-header-main">
-        <div class="page-header-title">
+        <div class="page-header-title" [class.with-counts]="counts().length > 0">
           <ng-content select="[picture]" />
           <h1 tabindex="-1" [attr.translate]="name() ? 'no' : null"
             >@if (name()) {@for (p of named().parts; track $index) {{{ p }}<wbr />}@if (named().version; as v) {&ngsp;<quader-version-text
                 [value]="v"
-              />}} @else {{{ heading() }}}@if (count() !== null) {&ngsp;<span class="badge heading-count" translate="no">{{ count() }}</span>}</h1
+              />}} @else {{{ heading() }}}@if (count(); as c) {&ngsp;<quader-count [count]="c" />}</h1
           >
+          @if (counts().length > 0) {
+            <p class="page-header-counts">
+              @for (c of counts(); track $index) {
+                <span class="badge">{{ number(c.value) }}&nbsp;{{ c.noun }}</span>&ngsp;
+              }
+            </p>
+          }
         </div>
         @if (description()) {
           <p class="page-header-description" [attr.translate]="descriptionAsWritten() ? 'no' : null">{{ description() }}</p>
@@ -79,8 +89,28 @@ import { NAME_MARKS, VersionText, breakParts } from '../break-parts';
 
     /* The number of the list's entries after its noun ("Members 2", Q-UI-550): the neutral badge of a count, as a tab carries it,
        a space and 4 px after the word. */
-    quader-page-header h1 .heading-count {
-      margin-inline-start: var(--quader-space-1);
+    quader-page-header h1 {
+      --quader-figure-gap: var(--quader-space-1);
+    }
+
+    /* More than one count, each with its word (Q-UI-2551): badges beside the heading on the middle of its first line, under it where
+       the row has no room for both. */
+    quader-page-header .with-counts {
+      flex-wrap: wrap;
+      row-gap: 0;
+    }
+
+    quader-page-header .page-header-counts {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--quader-space-1) var(--quader-space-2);
+      min-block-size: calc(var(--quader-heading-1) * 1.25);
+      margin: 0;
+    }
+
+    quader-page-header .page-header-counts > .badge {
+      margin-block: 0;
     }
 
     /* A description that quotes what was typed (a checksum of 64 digits in the search's, R-UI-015) breaks inside it rather than widen
@@ -122,8 +152,10 @@ export class PageHeader {
   readonly heading = input.required<string>();
   /** The heading is a name (a key, a package name): it is not translated. */
   readonly name = input(false);
-  /** A list's number of entries, a neutral badge after the heading (Q-UI-550); none when null. */
-  readonly count = input<number | null>(null);
+  /** A list's number of entries with the sentence that names them, a neutral badge after the heading (Q-UI-550, R-UI-300); none when null. */
+  readonly count = input<Count | null>(null);
+  /** The page's counts, each with its word, where it has more than one (Q-UI-2551); none when empty. */
+  readonly counts = input<readonly NamedCount[]>([]);
   /** One muted sentence under the heading; nothing when empty. */
   readonly description = input<string | null | undefined>('');
   /**
@@ -140,6 +172,7 @@ export class PageHeader {
    * fits, so the line breaks in the name or before the version, never after one of the version's dots (Q-UI-2456); empty for none.
    */
   readonly version = input<string | null | undefined>('');
+  protected readonly number = (n: number): string => formatCount(n);
   /**
    * A name's heading in the pieces after which it breaks (`NAME_MARKS`): `@acme/` `payments-` `ledger`, each followed by a place to break,
    * as text, so the heading's accessible name stays the name; and the version that ends it, where the heading ends with `version`.

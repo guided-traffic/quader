@@ -166,7 +166,7 @@
 </ng-template>
 
 @if (dependencyCount() > 0) {
-  <quader-disclosure class="dependencies-fold" [heading]="dependenciesHeading()" [count]="dependencyCount()" [level]="3" data-testid="upstream-dependencies">
+  <quader-disclosure class="dependencies-fold" [heading]="dependenciesHeading()" [count]="dependenciesCount(dependencyCount())" [level]="3" data-testid="upstream-dependencies">
     <quader-dependency-list [groups]="dependencies()" [project]="project()" [format]="format()" />
   </quader-disclosure>
 }

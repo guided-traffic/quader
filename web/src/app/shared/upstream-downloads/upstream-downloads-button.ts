@@ -39,6 +39,7 @@ export function countText(n: number): string {
       >
         <span class="material-icons" aria-hidden="true">download</span>
         @if (count() > 0) {
+          <!-- bare-number: the button's name and title say it ("Downloads, 3 running"); a tooltip would cover the panel. -->
           <span class="downloads-count" aria-hidden="true">{{ countText(count()) }}</span>
         }
       </button>

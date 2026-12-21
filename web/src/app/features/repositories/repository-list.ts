@@ -27,6 +27,8 @@ import {
 import { systemRowsClosed } from '../../core/system-clients';
 import { Confirm } from '../../shared/confirm-dialog';
 import { Disclosure } from '../../shared/ui/disclosure';
+import { formatCount } from '../../shared/format-count';
+import { Count } from '../../shared/ui/figure';
 import { PageHeader } from '../../shared/ui/page-header';
 import { ErrorNotice } from '../../shared/error-notice';
 import { NoAccess, isNoAccess } from '../../shared/no-access';
@@ -336,7 +338,20 @@ export class RepositoryList {
     () => this.upstreamPage() && ((valueOf(this.systemLoad) ?? []).length > 0 || this.systemFailure() !== null),
   );
   /** The number after the heading: the matches of the filters, every one without a filter; none while the read failed. */
-  protected readonly systemCount = computed(() => (this.systemLoad.hasValue() ? this.systemRows().length : null));
+  protected readonly systemCount = computed((): Count | null => {
+    if (!this.systemLoad.hasValue()) return null;
+    const n = this.systemRows().length;
+    if (n < (valueOf(this.systemLoad) ?? []).length) {
+      return {
+        value: n,
+        tip:
+          n === 1
+            ? $localize`:@@repo.system.count-found-one:1\u00a0system repository matches the filters`
+            : $localize`:@@repo.system.count-found:${formatCount(n)}:count:\u00a0system repositories match the filters`,
+      };
+    }
+    return { value: n, tip: n === 1 ? $localize`:@@repo.system.count-one:1\u00a0system repository` : $localize`:@@repo.system.count:${formatCount(n)}:count:\u00a0system repositories` };
+  });
   /** Closed at every visit; a filter opens it where it matches one of them and closes it where it matches none (Q-UI-894). */
   protected readonly systemOpen = signal(false);
   protected readonly systemHeading = $localize`:@@repo.system.heading:System repositories`;

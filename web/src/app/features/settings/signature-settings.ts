@@ -25,6 +25,8 @@ import { Help } from '../../shared/ui/help';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { QuaderDialog } from '../../shared/ui/dialog';
 import { Disclosure } from '../../shared/ui/disclosure';
+import { formatCount } from '../../shared/format-count';
+import { Count } from '../../shared/ui/figure';
 import { PageHeader } from '../../shared/ui/page-header';
 import { TimeAgo } from '../../shared/ui/time-ago';
 import { SigningIdentitySection } from './signing-identity';
@@ -411,5 +413,10 @@ export class SignatureSettingsPage {
 
   protected liftBusy(block: SignatureBlock): boolean {
     return this.busy().has(-block.id);
+  }
+
+  /** What the number beside **Blocked signers** counts (R-UI-300). */
+  protected blocksCount(n: number): Count {
+    return { value: n, tip: n === 1 ? $localize`:@@sig.settings.blocks-count-one:1\u00a0blocked signer` : $localize`:@@sig.settings.blocks-count:${formatCount(n)}:count:\u00a0blocked signers` };
   }
 }

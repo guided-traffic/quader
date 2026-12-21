@@ -158,7 +158,7 @@ describe('Mirror status panel', () => {
       expect(last).toMatchObject({
         Outcome: 'Partial: some packages failed',
         Kind: 'Full',
-        Discovery: 'Change feed',
+        'Discovery method': 'Change feed',
         Packages: '1,200',
         'Packages failed': '3 Show them',
         'Items stored': '5,021',

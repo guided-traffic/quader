@@ -91,6 +91,10 @@ export class TooltipBubble {
  * `quaderTooltipPin` (the help sign's, R-UI-267) makes a click or a tap pin the bubble: it stays when the pointer or the focus leaves,
  * until a second click on the element, a press outside the element and the bubble, or Escape, as a touch screen needs it; the
  * pattern of the detail popover's pin (R-UI-256). Without it a click changes nothing.
+ *
+ * `quaderTooltipControl` is the control the element is a part of (a tab with its count, R-UI-300): the element is no tab stop of its own
+ * then, so the control's focus shows the bubble at the element, and the control is described by the text. A press of the
+ * control with the pointer, which focuses it too, does what the control does and shows nothing.
  */
 @Directive({
   selector: '[quaderTooltip]',
@@ -107,6 +111,8 @@ export class Tooltip implements OnDestroy {
   readonly quaderTooltip = input.required<string>();
   /** A click or a tap pins the bubble until the next, a press outside or Escape (R-UI-267). */
   readonly quaderTooltipPin = input(false);
+  /** The control the element is a part of, whose keyboard focus shows the bubble and which the text describes (R-UI-300). */
+  readonly quaderTooltipControl = input<HTMLElement | null>(null);
 
   private readonly overlay = inject(Overlay);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -114,7 +120,7 @@ export class Tooltip implements OnDestroy {
   private ref: OverlayRef | null = null;
   private placed: MutationObserver | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
-  private described: string | null = null;
+  private described: { readonly el: HTMLElement; readonly text: string } | null = null;
   /** A click or a tap pinned the bubble: leaving with the pointer or the focus does not hide it. */
   private pinned = false;
   private readonly outside = (e: Event): void => {
@@ -128,11 +134,44 @@ export class Tooltip implements OnDestroy {
     // focus whether or not the bubble is showing.
     effect(() => {
       const text = this.quaderTooltip();
-      const el = this.host.nativeElement;
-      if (this.described !== null) this.describer.removeDescription(el, this.described);
-      if (text) this.describer.describe(el, text);
-      this.described = text || null;
-      if (!text) this.hide();
+      const el = this.quaderTooltipControl() ?? this.host.nativeElement;
+      this.undescribe();
+      if (text) {
+        this.describer.describe(el, text);
+        this.described = { el, text };
+      } else {
+        this.hide();
+      }
+    });
+    effect((onCleanup) => {
+      const control = this.quaderTooltipControl();
+      if (!control) return;
+      // A press with the pointer focuses the control too; that focus does what the control does and shows nothing.
+      let pressed = false;
+      const press = (): void => {
+        pressed = true;
+      };
+      const focused = (): void => {
+        if (!pressed) this.show();
+        pressed = false;
+      };
+      const away = (): void => {
+        pressed = false;
+        this.hide();
+      };
+      const key = (e: KeyboardEvent): void => {
+        if (e.key === 'Escape') this.hide();
+      };
+      control.addEventListener('pointerdown', press);
+      control.addEventListener('focus', focused);
+      control.addEventListener('blur', away);
+      control.addEventListener('keydown', key);
+      onCleanup(() => {
+        control.removeEventListener('pointerdown', press);
+        control.removeEventListener('focus', focused);
+        control.removeEventListener('blur', away);
+        control.removeEventListener('keydown', key);
+      });
     });
   }
 
@@ -226,6 +265,11 @@ export class Tooltip implements OnDestroy {
 
   ngOnDestroy(): void {
     this.hide();
-    if (this.described !== null) this.describer.removeDescription(this.host.nativeElement, this.described);
+    this.undescribe();
+  }
+
+  private undescribe(): void {
+    if (this.described) this.describer.removeDescription(this.described.el, this.described.text);
+    this.described = null;
   }
 }

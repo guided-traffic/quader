@@ -11,6 +11,8 @@ import { SessionStore } from '../../../core/session-store';
 import { ErrorNotice } from '../../../shared/error-notice';
 import { asApiError } from '../../../shared/paged-resource';
 import { QuaderDialog } from '../../../shared/ui/dialog';
+import { formatCount } from '../../../shared/format-count';
+import { Count, CountPill } from '../../../shared/ui/figure';
 import { TimeAgo } from '../../../shared/ui/time-ago';
 import { versionCommands } from '../../packages/package-links';
 import { downloadStateText, failureLine } from '../downloads/download-words';
@@ -33,7 +35,7 @@ const PANEL_PAGE = 20;
  */
 @Component({
   selector: 'quader-delivery-requests-panel',
-  imports: [Busy, CdkMenu, CdkMenuItem, CdkMenuTrigger, ErrorNotice, RouterLink, TimeAgo],
+  imports: [Busy, CountPill, CdkMenu, CdkMenuItem, CdkMenuTrigger, ErrorNotice, RouterLink, TimeAgo],
   template: `
     @if (failure(); as f) {
       <quader-error-notice [error]="f" (retry)="load(true)" />
@@ -46,7 +48,7 @@ const PANEL_PAGE = 20;
             <ng-container i18n="@@requests.title-mine">Your requests</ng-container>
           }
           @if (shownCount(); as n) {
-            &ngsp;<span class="badge">{{ n }}</span>
+            &ngsp;<quader-count [count]="n" />
           }
         </h2>
         <ul class="request-list">
@@ -224,7 +226,15 @@ export class DeliveryRequestsPanel {
 
   private readonly self = computed(() => this.session.whoami()?.principal.id ?? null);
   /** The count of the panel's title: the open entries for those who decide, the listed ones for an asker. */
-  protected readonly shownCount = computed(() => (this.actions.manager() ? (this.openCount() ?? this.rows().length) : this.rows().length));
+  /** The count beside the title (R-UI-300): the requests that wait for an answer for who answers them, a requester's own otherwise. */
+  protected readonly shownCount = computed((): Count | null => {
+    const manager = this.actions.manager();
+    const n = manager ? (this.openCount() ?? this.rows().length) : this.rows().length;
+    if (n === 0) return null;
+    const text = formatCount(n);
+    if (!manager) return { value: n, tip: n === 1 ? $localize`:@@requests.count.mine-one:1\u00a0request of yours` : $localize`:@@requests.count.mine:${text}:count:\u00a0requests of yours` };
+    return { value: n, tip: n === 1 ? $localize`:@@requests.count.open-one:1\u00a0request waits for an answer` : $localize`:@@requests.count.open:${text}:count:\u00a0requests wait for an answer` };
+  });
 
   protected readonly downloadState = downloadStateText;
   protected readonly refusalText = examinationRefusalText;

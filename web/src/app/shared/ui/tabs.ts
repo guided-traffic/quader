@@ -11,6 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { Tab as AriaTab, TabContent as AriaTabContent, TabList, TabPanel, Tabs } from '@angular/aria/tabs';
+import { Count, CountPill } from './figure';
 import { TabStrip } from './tab-strip';
 
 /** Marks the lazy content of a tab: `<ng-template quaderTabContent>` is created when the tab is selected and gone when it is left. */
@@ -27,8 +28,8 @@ export class TabContent {}
 })
 export class TabPage {
   readonly label = input.required<string>();
-  /** A count shown in the strip as a neutral badge after the label (R-UI-062); `null` shows none. */
-  readonly count = input<number | null>(null);
+  /** A count shown in the strip as a neutral badge after the label (R-UI-062), with what it counts (R-UI-300); `null` shows none. */
+  readonly count = input<Count | null>(null);
   readonly eager = viewChild.required(TemplateRef);
   readonly lazy = contentChild(TabContent, { read: TemplateRef });
 }
@@ -51,7 +52,7 @@ export class TabPage {
  */
 @Component({
   selector: 'quader-tab-group',
-  imports: [NgTemplateOutlet, Tabs, TabList, AriaTab, TabPanel, AriaTabContent, TabStrip],
+  imports: [NgTemplateOutlet, Tabs, TabList, AriaTab, TabPanel, AriaTabContent, TabStrip, CountPill],
   template: `
     <div ngTabs>
       <div class="tab-row">
@@ -66,8 +67,8 @@ export class TabPage {
         @for (t of tabs(); track t; let i = $index) {
           <button ngTab class="tab-link" type="button" [value]="i.toString()">
             {{ t.label() }}
-            @if (t.count() !== null) {
-              <span class="badge">{{ t.count() }}</span>
+            @if (t.count(); as c) {
+              <quader-count [count]="c" />
             }
           </button>
         }
@@ -103,8 +104,8 @@ export class TabPage {
     :host {
       display: block;
     }
-    .tab-link .badge {
-      margin-inline-start: var(--quader-space-1);
+    .tab-link {
+      --quader-figure-gap: var(--quader-space-1);
     }
     /* The strip and an action of the group on one row, the free room between; the action wraps under the strip where the row has
        no room for both (its host puts it at the end). The strip is as wide as its tabs and grows to the action, so its hairline reaches it; it scrolls

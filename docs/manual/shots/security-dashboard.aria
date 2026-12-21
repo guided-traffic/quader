@@ -61,10 +61,11 @@
 - table "Vulnerability findings":
   - caption: Vulnerability findings
   - rowgroup:
-    - row "Select Severity Identifier Package Detected":
+    - row "Select Severity About the column Severity Identifier Package Detected":
       - columnheader "Select"
-      - columnheader "Severity":
+      - columnheader "Severity About the column Severity":
         - button "Severity"
+        - button "About the column Severity"
       - columnheader "Identifier":
         - button "Identifier"
       - columnheader "Package":

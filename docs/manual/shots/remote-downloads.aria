@@ -4,45 +4,43 @@
   - table "Bulk downloads of this repository, newest first":
     - caption: Bulk downloads of this repository, newest first
     - rowgroup:
-      - row "Bulk download State Versions Failure Actions":
+      - row "Bulk download Status Versions Actions":
         - columnheader "Bulk download"
-        - columnheader "State"
+        - columnheader "Status"
         - columnheader "Versions"
-        - columnheader "Failure"
         - columnheader "Actions"
     - rowgroup:
-      - 'row "The downloads of the bulk: The sub-section @acme · Started by Priya Raman · <time> State Finding versions Cancel @acme"':
+      - 'row "The downloads of the bulk: The sub-section @acme · Started by Priya Raman · <time> Status Finding versions Quader reads the upstream''s list. Cancel @acme"':
         - 'rowheader "The downloads of the bulk: The sub-section @acme · Started by Priya Raman · <time>"':
           - 'link "The downloads of the bulk: The sub-section @acme"':
             - /url: /ui/projects/web-frontend/repositories/npmjs/downloads?bulk=<id>
             - text: The sub-section @acme
           - text: · Started by Priya Raman ·
           - time: <time>
-        - cell "State Finding versions"
+        - cell "Status Finding versions Quader reads the upstream's list."
         - cell "Cancel @acme":
           - button "Cancel @acme"
-      - 'row "The downloads of the bulk: Every version of @customer-portal/release-candidates-for-the-frontend-design-system-components · Below 3.0.0 · <time> State Failed Failure npm public registry''s version list could not be read The upstream points to replicate.registry.example.com, which is neither the upstream nor one of the repository''s further hosts, so Quader sent no request there. If you trust this host, add it to the repository''s further hosts. Start again @customer-portal/release-candidates-for-the-frontend-design-system-components"':
+      - 'row "The downloads of the bulk: Every version of @customer-portal/release-candidates-for-the-frontend-design-system-components · Below 3.0.0 · <time> Status Failed npm public registry''s version list could not be read The upstream points to replicate.registry.example.com, which is neither the upstream nor one of the repository''s further hosts, so Quader sent no request there. If you trust this host, add it to the repository''s further hosts. Start again @customer-portal/release-candidates-for-the-frontend-design-system-components"':
         - 'rowheader "The downloads of the bulk: Every version of @customer-portal/release-candidates-for-the-frontend-design-system-components · Below 3.0.0 · <time>"':
           - 'link "The downloads of the bulk: Every version of @customer-portal/release-candidates-for-the-frontend-design-system-components"':
             - /url: /ui/projects/web-frontend/repositories/npmjs/downloads?bulk=<id>
             - text: Every version of @customer-portal/release-candidates-for-the-frontend-design-system-components
           - text: · Below 3.0.0 ·
           - time: <time>
-        - cell "State Failed"
-        - cell "Failure npm public registry's version list could not be read The upstream points to replicate.registry.example.com, which is neither the upstream nor one of the repository's further hosts, so Quader sent no request there. If you trust this host, add it to the repository's further hosts.":
-          - text: Failure npm public registry's version list could not be read The upstream points to
+        - cell "Status Failed npm public registry's version list could not be read The upstream points to replicate.registry.example.com, which is neither the upstream nor one of the repository's further hosts, so Quader sent no request there. If you trust this host, add it to the repository's further hosts.":
+          - text: Status Failed npm public registry's version list could not be read The upstream points to
           - code: replicate.registry.example.com
           - text: ", which is neither the upstream nor one of the repository's further hosts, so Quader sent no request there. If you trust this host, add it to the repository's further hosts."
         - cell "Start again @customer-portal/release-candidates-for-the-frontend-design-system-components":
           - button "Start again @customer-portal/release-candidates-for-the-frontend-design-system-components"
-      - 'row "The downloads of the bulk: Every version of @acme/design-tokens · From 5.0.0 up to 5.4.7 · Started by you · <time> State Queued Versions 38 of 38 queued Running 2 · Waiting 10 · Done 26 Cancel @acme/design-tokens"':
+      - 'row "The downloads of the bulk: Every version of @acme/design-tokens · From 5.0.0 up to 5.4.7 · Started by you · <time> Status Queued Its downloads are in progress. Versions 38 of 38 queued Running 2 · Waiting 10 · Done 26 Cancel @acme/design-tokens"':
         - 'rowheader "The downloads of the bulk: Every version of @acme/design-tokens · From 5.0.0 up to 5.4.7 · Started by you · <time>"':
           - 'link "The downloads of the bulk: Every version of @acme/design-tokens"':
             - /url: /ui/projects/web-frontend/repositories/npmjs/downloads?bulk=<id>
             - text: Every version of @acme/design-tokens
           - text: · From 5.0.0 up to 5.4.7 · Started by you ·
           - time: <time>
-        - cell "State Queued"
+        - cell "Status Queued Its downloads are in progress."
         - cell "Versions 38 of 38 queued Running 2 · Waiting 10 · Done 26"
         - cell "Cancel @acme/design-tokens":
           - button "Cancel @acme/design-tokens"

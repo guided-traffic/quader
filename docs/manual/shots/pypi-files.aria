@@ -1,8 +1,10 @@
 - table "Files of this version":
   - caption: Files of this version
   - rowgroup:
-    - row "File Python Platform Uploaded Malware scan About the column Malware scan Signature":
-      - columnheader "File"
+    - row "File About the column File Python Platform Uploaded Malware scan About the column Malware scan Signature":
+      - columnheader "File About the column File":
+        - text: File
+        - button "About the column File"
       - columnheader "Python"
       - columnheader "Platform"
       - columnheader "Uploaded"

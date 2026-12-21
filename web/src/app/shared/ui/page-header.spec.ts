@@ -39,19 +39,23 @@ describe('Page header and empty state', () => {
     await expectAccessible(root);
   });
 
-  it('R-UI-142 a list page shows its number of entries as a badge after the heading', async () => {
+  it('R-UI-142 R-UI-300 a list page shows its number of entries as a badge after the heading, with what it counts', async () => {
     @Component({
       imports: [PageHeader],
-      template: `<quader-page-header heading="Members" [count]="2" /><quader-page-header heading="Groups" />`,
+      template: `<quader-page-header heading="Members" [count]="members" /><quader-page-header heading="Groups" />`,
     })
-    class Counted {}
+    class Counted {
+      readonly members = { value: 2, tip: '2 members of this project' };
+    }
     TestBed.resetTestingModule();
     await TestBed.configureTestingModule({ imports: [Counted] }).compileComponents();
     const fixture = TestBed.createComponent(Counted);
     await settle(fixture);
     const [members, groups] = [...(fixture.nativeElement as HTMLElement).querySelectorAll('h1')];
     expect(members!.textContent).toBe('Members 2');
-    expect(members!.querySelector('.badge.heading-count')?.textContent).toBe('2');
+    const badge = members!.querySelector('.badge.heading-count')!;
+    expect(badge.textContent).toBe('2');
+    expect(document.getElementById(badge.getAttribute('aria-describedby')!)?.textContent).toBe('2 members of this project');
     expect(groups!.textContent).toBe('Groups');
     expect(groups!.querySelector('.badge')).toBeNull();
   });

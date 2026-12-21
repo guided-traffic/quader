@@ -216,7 +216,7 @@
         data-testid="upstream-commit-tags"
         [heading]="commitTagsHeading"
         [hint]="commitTagsHint"
-        [count]="p.commitTags"
+        [count]="commitTagsCount(p.commitTags)"
         [expanded]="commitsOpen()"
         (expandedChange)="commitsOpen.set($event)"
       >

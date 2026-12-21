@@ -5,6 +5,7 @@ import { formatSize } from '../../features/packages/format-size';
 import { buildLocale } from '../format-count';
 import { elapsedText } from '../duration-text';
 import { fileWords } from '../blob-name';
+import { Figure } from '../ui/figure';
 
 /*
  * The words of the downloads panel of the top bar (api-and-ui.md R-UI-210 to R-UI-212). A row is one download: the unit a person asked
@@ -59,15 +60,6 @@ export function subjectTitle(d: Pick<UpstreamDownload, 'name' | 'version' | 'pat
 /** The speed in the unit of the sizes per second (`12.3 MiB/s`); the en dash while the API has none yet (the first second). */
 export function speedText(bytesPerSecond: number | null): string {
   return bytesPerSecond === null ? '–' : `${formatSize(bytesPerSecond)}/s`;
-}
-
-/**
- * A number of a transfer as it stands (`text`) with what it is in a short sentence with its value (`tip`), its tooltip and its
- * accessible description (api-and-ui.md R-UI-300, Q-UI-2523).
- */
-export interface Figure {
-  readonly text: string;
-  readonly tip: string;
 }
 
 /** What a running transfer reports: the bytes so far, the whole where it is known, the speed and the time since it began. */

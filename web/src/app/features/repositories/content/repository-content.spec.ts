@@ -193,7 +193,7 @@ describe('Repository content page', () => {
     // The newest ten, under the list's own head (its columns are the tags', not the images').
     const leads = [...opened.querySelectorAll(':scope table > tbody > tr')].map((tr) => text(tr.querySelector('th a')!));
     expect(leads).toEqual(['1.12.0', '1.11.0', '1.10.0', '1.9.0', '1.8.0', '1.7.0', '1.6.0', '1.5.0', '1.4.0', '1.3.0']);
-    expect([...opened.querySelectorAll(':scope table > thead th')].map((th) => text(th))[0]).toBe('Tag');
+    expect([...opened.querySelectorAll(':scope table > thead th')].map((th) => text(th).replace(/info$/, ''))[0]).toBe('Tag');
     expect(opened.querySelector('.table-more')).toBeNull();
     const all = opened.querySelector<HTMLAnchorElement>('.all-versions a')!;
     // The image's row counts its tags, and so does the link (R-UI-052).

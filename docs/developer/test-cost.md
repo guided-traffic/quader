@@ -4279,3 +4279,17 @@ other sessions' runs) [V] unless marked [I].
 
 No e2e leg and no client image: R sees the same documents. With 25 formats the cost stays the same: the list is one component, and only a
 format with the hook `ViewCurrent` reads an index for a mark.
+
+## 144. What the sentences of the bare numbers add (NUM-WHY, 2026-12-21)
+
+Every number the web app shows says what it is (R-UI-300): `<quader-figure>` and `<quader-count>`, the counts of the shared components, the
+bulk table's column Status, the check. Measured on the development machine (`darwin/arm64`, beside other sessions' runs) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Web unit | `figure.spec.ts`, three cases: a figure by itself, a count inside a control, a header with two named counts | 0.17 s | none | 0.17 s on the web unit job |
+| Web unit | two cases of a bulk's status in `download-words.spec.ts`; changed assertions in `page-header`, `disclosure`, `filter-panel`, `remote-downloads`, `upstream-registries`, `mirror-status`, `search-files` | the file 18 ms with its 22 cases; the others unchanged within noise | none | none measurable |
+| Lint rule | `R-UI-300 a pill or a figure …` in `lint-rules.test.mjs`; the rule itself over `src/app` in `npm run lint` | under 2 ms; the rule over 981 files 95 ms [V] | sixteen template lines | none measurable |
+| Renders | four screens `number-tip-header`, `-tab`, `-disclosure`, `-figure`, one kind each, 1,440 and 390 px, English and German | 1.4 to 2.7 s a screen, about 8 s a language [V] | the seed's | the render legs, once each |
+
+No e2e case and no new set: a number's sentence is the same for every format. With 25 formats nothing grows.

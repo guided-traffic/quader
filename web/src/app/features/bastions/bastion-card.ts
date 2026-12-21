@@ -13,6 +13,8 @@ import { asApiError } from '../../shared/paged-resource';
 import { formatTime } from '../../shared/time-format';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { Disclosure } from '../../shared/ui/disclosure';
+import { formatCount } from '../../shared/format-count';
+import { Count } from '../../shared/ui/figure';
 import { Help } from '../../shared/ui/help';
 import { TimeAgo } from '../../shared/ui/time-ago';
 import { Tooltip } from '../../shared/ui/tooltip';
@@ -225,7 +227,7 @@ export function stateBadge(state: Bastion['state']): StateBadge {
               i18n-heading="@@bastion.replicas.heading"
               heading="Replicas"
               [level]="3"
-              [count]="bastion().contacts.length"
+              [count]="contactsCount(bastion().contacts.length)"
               [help]="sharingHelp()"
               [note]="contactsNote()"
               [noteTone]="contactsWarn() ? 'warn' : 'muted'"
@@ -288,7 +290,7 @@ export function stateBadge(state: Bastion['state']): StateBadge {
               i18n-heading="@@bastion.tokens"
               heading="Tokens"
               [level]="3"
-              [count]="bastion().tokens.length"
+              [count]="tokensCount(bastion().tokens.length)"
               [note]="tokensNote()"
               [noteTone]="tokensWarn() ? 'warn' : 'muted'"
               [(expanded)]="tokensOpen"
@@ -1016,6 +1018,16 @@ export class BastionCard {
     } finally {
       this.busy.set(false);
     }
+  }
+
+  /** What the number beside **Replicas** counts (R-UI-300). */
+  protected contactsCount(n: number): Count {
+    return { value: n, tip: n === 1 ? $localize`:@@bastion.replicas.count-one:1\u00a0replica that made contact` : $localize`:@@bastion.replicas.count:${formatCount(n)}:count:\u00a0replicas that made contact` };
+  }
+
+  /** What the number beside **Tokens** counts (R-UI-300). */
+  protected tokensCount(n: number): Count {
+    return { value: n, tip: n === 1 ? $localize`:@@bastion.tokens.count-one:1\u00a0token of this Bastion` : $localize`:@@bastion.tokens.count:${formatCount(n)}:count:\u00a0tokens of this Bastion` };
   }
 }
 

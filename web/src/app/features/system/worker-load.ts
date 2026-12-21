@@ -14,7 +14,7 @@ import { Busy } from '../../shared/ui/busy';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { Loading } from '../../shared/ui/loading';
 import { NoValue } from '../../shared/ui/no-value';
-import { Figure } from '../../shared/upstream-downloads/download-words';
+import { Figure } from '../../shared/ui/figure';
 import { TransferFigures } from '../../shared/upstream-downloads/transfer-figures';
 import { SystemRefresh } from './system-refresh';
 import { LongQueue, busyFigure, queueWords, runningFigure, speedFigure, waitingFigure, works } from './worker-load-model';

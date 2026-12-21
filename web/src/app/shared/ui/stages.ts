@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { TechnicalDetails } from '../technical-details';
 import { ValueText, ValueTextView } from '../value-list';
+import { Figure, FigureText } from './figure';
 import { Loading } from './loading';
 
 /** A stage's state: ✓ passed, ✗ failed, ○ not reached, – skipped (R-UI-288). */
@@ -56,7 +57,7 @@ const ICONS: Readonly<Record<StageState, string>> = {
 @Component({
   selector: 'quader-stages',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Loading, TechnicalDetails, ValueTextView],
+  imports: [FigureText, Loading, TechnicalDetails, ValueTextView],
   template: `
     <ol class="stages">
       @for (s of stages(); track $index) {
@@ -67,7 +68,7 @@ const ICONS: Readonly<Record<StageState, string>> = {
               <span class="title">{{ s.title }}</span
               ><span class="visually-hidden">: {{ s.stateText }}</span>
               @if (s.time !== null) {
-                <span class="time">{{ s.time }}</span>
+                <quader-figure class="time" [figure]="took(s.time)" />
               }
             </p>
             @if (s.reason; as r) {
@@ -216,7 +217,7 @@ const ICONS: Readonly<Record<StageState, string>> = {
       font-weight: 600;
     }
     .time {
-      margin-inline-start: auto;
+      --quader-figure-gap: auto;
       color: var(--quader-text-muted);
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
@@ -256,4 +257,8 @@ export class Stages {
   readonly testid = input('stages');
 
   protected readonly icons = ICONS;
+  /** A stage's time with the sentence that says so (R-UI-300). */
+  protected took(time: string): Figure {
+    return { text: time, tip: $localize`:@@stages.time.tip:This stage took ${time}:time:` };
+  }
 }

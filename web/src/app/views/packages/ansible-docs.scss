@@ -31,8 +31,8 @@ span.tree-row {
   color: var(--quader-text-muted);
 }
 
-.node-label .badge {
-  margin-inline-start: auto;
+.node-label {
+  --quader-figure-gap: auto;
 }
 
 .match-count:empty {

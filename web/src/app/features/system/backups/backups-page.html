@@ -479,7 +479,7 @@
                             <span class="kind">{{ findingKindText(f.kind) }}</span>
                             @if (o.sha256; as sha) {
                               <span class="object"
-                                ><span translate="no">{{ o.name }}</span>@if (o.size !== null) {&ngsp;<span class="muted">· {{ formatSize(o.size) }}</span>}<quader-hash-details
+                                ><span translate="no">{{ o.name }}</span>@if (o.size !== null) {&ngsp;<span class="muted">· <quader-figure [figure]="objectSize(o.size)" /></span>}<quader-hash-details
                                   [hashes]="[digestOf(sha)]"
                                   [label]="checksumsOf(o.name)"
                               /></span>

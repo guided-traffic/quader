@@ -75,6 +75,13 @@ async function render() {
 
 const toggle = (root: HTMLElement) => root.querySelector<HTMLButtonElement>('button.filter-toggle')!;
 const drawer = () => document.querySelector<HTMLElement>('.quader-drawer [role="dialog"]');
+/** The sentence that describes Filters: its count's (R-UI-300). */
+const described = (root: HTMLElement): string =>
+  (toggle(root).getAttribute('aria-describedby') ?? '')
+    .split(' ')
+    .map((id) => document.getElementById(id)?.textContent ?? '')
+    .join(' ')
+    .trim();
 
 describe('Filter drawer and the head of a list', () => {
   afterEach(() => document.body.replaceChildren());
@@ -168,17 +175,17 @@ describe('Filter drawer and the head of a list', () => {
     expect(host.dismissed).toBe(0);
   });
 
-  it('R-UI-100 the count beside Filters names one filter in the singular and more in the plural', async () => {
+  it('R-UI-100 R-UI-300 the count beside Filters names one filter in the singular and more in the plural', async () => {
     const { root, host, settle } = await render();
     host.chips.set([{ key: 'format', label: 'Format', value: 'OCI (Docker)' }]);
     await settle();
-    expect(root.querySelector('.filter-count')?.getAttribute('aria-label')).toBe('1\u00a0filter active');
+    expect(described(root)).toBe('1\u00a0filter active');
     host.chips.set([
       { key: 'format', label: 'Format', value: 'OCI (Docker)' },
       { key: 'class', label: 'Class', value: 'Remote' },
     ]);
     await settle();
-    expect(root.querySelector('.filter-count')?.getAttribute('aria-label')).toBe('2\u00a0filters active');
+    expect(described(root)).toBe('2\u00a0filters active');
   });
 
   it('R-UI-100 a set filter is a chip beside Filters with its name, its value and a button that removes it', async () => {

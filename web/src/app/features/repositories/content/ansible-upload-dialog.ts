@@ -8,9 +8,10 @@ import { ErrorNotice } from '../../../shared/error-notice';
 import { Busy } from '../../../shared/ui/busy';
 import { DIALOG_DATA, DialogRef, DialogTitle } from '../../../shared/ui/dialog';
 import { AnsibleImportTaskView } from '../../packages/ansible-import-task';
-import { formatSize } from '../../packages/format-size';
 import { versionCommands } from '../../packages/package-links';
 import { addSignature } from '../../packages/signature-add-dialog';
+import { fileSize } from '../../../shared/file-size';
+import { FigureText } from '../../../shared/ui/figure';
 
 /** What the dialog is opened with (R-ANS-061). */
 export interface AnsibleUploadData {
@@ -39,7 +40,7 @@ type Signed = { readonly added: true } | { readonly added: false; readonly failu
  */
 @Component({
   selector: 'quader-ansible-upload-dialog',
-  imports: [DialogTitle, RouterLink, Busy, ErrorNotice, AnsibleImportTaskView],
+  imports: [FigureText, DialogTitle, RouterLink, Busy, ErrorNotice, AnsibleImportTaskView],
   template: `
     <h2 quaderDialogTitle data-agent-form="none" i18n="@@ansible.upload.title">Upload collection</h2>
     <div class="dialog-body">
@@ -96,7 +97,7 @@ type Signed = { readonly added: true } | { readonly added: false; readonly failu
           @if (file(); as f) {
             <span class="chosen">
               <span class="name" translate="no">{{ f.name }}</span>
-              <span class="size">{{ size(f.size) }}</span>
+              <quader-figure class="size" [figure]="size(f.size)" />
             </span>
             @if (!running()) {
               <button class="btn btn-default" type="button" (click)="chooser.click()" i18n="@@ansible.upload.choose-other">Choose another file</button>
@@ -308,9 +309,7 @@ export class AnsibleUploadDialog {
     });
   }
 
-  protected size(bytes: number): string {
-    return formatSize(bytes);
-  }
+  protected readonly size = fileSize;
 
   protected choose(list: FileList | null): void {
     const f = list?.[0];

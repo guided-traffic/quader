@@ -57,9 +57,10 @@
 - table "Vulnerability findings":
   - caption: Vulnerability findings
   - rowgroup:
-    - row "Severity Identifier Package Detected":
-      - columnheader "Severity":
+    - row "Severity About the column Severity Identifier Package Detected":
+      - columnheader "Severity About the column Severity":
         - button "Severity"
+        - button "About the column Severity"
       - columnheader "Identifier":
         - button "Identifier"
       - columnheader "Package":

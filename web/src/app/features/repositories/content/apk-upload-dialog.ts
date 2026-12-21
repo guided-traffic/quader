@@ -9,8 +9,9 @@ import { ErrorNotice } from '../../../shared/error-notice';
 import { Busy } from '../../../shared/ui/busy';
 import { DIALOG_DATA, DialogRef, DialogTitle } from '../../../shared/ui/dialog';
 import { Loading } from '../../../shared/ui/loading';
-import { formatSize } from '../../packages/format-size';
 import { versionCommands } from '../../packages/package-links';
+import { fileSize } from '../../../shared/file-size';
+import { FigureText } from '../../../shared/ui/figure';
 
 /** What the dialog is opened with (formats/alpine.md R-APK-022): the repository the package goes into, `<project>/<key>`. */
 export interface ApkUploadData {
@@ -56,7 +57,7 @@ export function apkProblem(directory: string, arch: string, file: string | null)
  */
 @Component({
   selector: 'quader-apk-upload-dialog',
-  imports: [DialogTitle, RouterLink, Busy, ErrorNotice, Loading],
+  imports: [FigureText, DialogTitle, RouterLink, Busy, ErrorNotice, Loading],
   template: `
     <h2 quaderDialogTitle data-agent-form="none" i18n="@@apk.upload.title">Upload package</h2>
     <div class="dialog-body">
@@ -83,7 +84,7 @@ export function apkProblem(directory: string, arch: string, file: string | null)
           @if (file(); as f) {
             <span class="file"
               ><span class="name" translate="no">{{ f.name }}</span
-              ><span class="size">{{ size(f.size) }}</span></span
+              ><quader-figure class="size" [figure]="size(f.size)" /></span
             >
             @if (!running()) {
               <button class="btn btn-default" type="button" (click)="chooser.click()" i18n="@@apk.upload.choose-other">Choose another file</button>
@@ -361,9 +362,7 @@ export class ApkUploadDialog {
     }
   }
 
-  protected size(bytes: number): string {
-    return formatSize(bytes);
-  }
+  protected readonly size = fileSize;
 
   protected choose(list: FileList | null): void {
     if (list) this.pick(Array.from(list));

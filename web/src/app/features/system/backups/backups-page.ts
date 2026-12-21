@@ -14,6 +14,8 @@ import { describeBackupProblem } from '../../../core/http/problem-messages-backu
 import { SelectField, SelectOption } from '../../../shared/access/fields';
 import { ErrorNotice } from '../../../shared/error-notice';
 import { EmptyState } from '../../../shared/ui/empty-state';
+import { fileSize } from '../../../shared/file-size';
+import { FigureText } from '../../../shared/ui/figure';
 import { FilterPanel } from '../../../shared/ui/filter-panel';
 import { ListChip, ListHead } from '../../../shared/ui/list-head';
 import { NoValue } from '../../../shared/ui/no-value';
@@ -71,6 +73,7 @@ export const FINDINGS_SHOWN = 20;
   selector: 'quader-backups-page',
   imports: [
     Busy,
+    FigureText,
     DataTable,
     Loading,
     DocumentBlock,
@@ -107,6 +110,9 @@ export class BackupsPage {
   protected readonly phaseText = phaseText;
   protected readonly durationText = durationText;
   protected readonly formatSize = formatSize;
+
+  /** The size of a file that a finding names (R-UI-300). */
+  protected readonly objectSize = fileSize;
   protected readonly describeBackupProblem = describeBackupProblem;
   protected readonly errorCode = errorCode;
   protected readonly resultNumber = resultNumber;

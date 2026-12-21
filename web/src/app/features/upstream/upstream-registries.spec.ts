@@ -32,7 +32,9 @@ function row(root: HTMLElement, name: string): HTMLTableRowElement {
 describe('Upstream registries (R-UI-187)', () => {
   it('R-UI-187 groups the fourteen registries by format in catalog order and puts scanner-trivy under System repositories, the name of the project\'s page', async () => {
     const { root } = await render();
-    expect(text(root.querySelector('h1')!)).toBe('Upstream registries 14');
+    // The two counts beside the title name themselves (R-UI-300): the formats with a registry and the registries.
+    expect(text(root.querySelector('h1')!)).toBe('Upstream registries');
+    expect([...root.querySelectorAll('.page-header-counts .badge')].map((b) => b.textContent)).toEqual(['5\u00a0formats', '14\u00a0central registries']);
     const groups = [...root.querySelectorAll('tr.group-row .format-name > span')].map((name) => text(name));
     expect(groups).toEqual(['Ansible Galaxy', 'Debian (APT)', 'npm', 'NuGet', 'OCI (Docker)']);
     const oci = [...root.querySelectorAll('tbody tr')];
@@ -407,10 +409,10 @@ describe('Upstream registries: the cards where the table would stack (R-UI-187)'
     // The tab order of a card: the name, the switch, the level's select.
     const stops = [...docker.querySelectorAll<HTMLElement>('a[href], button, select')].slice(0, 3);
     expect(stops.map((e) => e.getAttribute('aria-label') ?? text(e))).toEqual(['Docker Hub', 'Switch on Docker Hub', 'Visibility of Docker Hub']);
-    // The size at the end of the level's line, the exact bytes its title, as the table's cell.
-    const size = docker.querySelector<HTMLElement>('.card-level > .card-size')!;
+    // The size at the end of the level's line, which says what it is with the exact bytes (R-UI-300): a card has no column header.
+    const size = docker.querySelector<HTMLElement>('.card-level > .card-size .figure')!;
     expect(text(size)).toBe('8.6 MiB');
-    expect(size.getAttribute('title')).toBe('9,000,000\u00a0B');
+    expect(document.getElementById(size.getAttribute('aria-describedby')!)?.textContent).toBe('The cache holds 8.6\u00a0MiB (9,000,000\u00a0B)');
     await expectAccessible(root);
   });
 

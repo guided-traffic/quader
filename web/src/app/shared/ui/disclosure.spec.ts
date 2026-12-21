@@ -30,10 +30,10 @@ class InlineHost {}
 @Component({
   imports: [Disclosure],
   template: `
-    <quader-disclosure heading="Replicas" [level]="3" [count]="2" note="The replicas run different versions: 0.42.0, 0.41.3." noteTone="warn">
+    <quader-disclosure heading="Replicas" [level]="3" [count]="{ value: 2, tip: '2 replicas' }" note="The replicas run different versions: 0.42.0, 0.41.3." noteTone="warn">
       <p class="inside">Two replicas.</p>
     </quader-disclosure>
-    <quader-disclosure heading="Tokens" [level]="3" [count]="2" note="The next expires in 12 months">
+    <quader-disclosure heading="Tokens" [level]="3" [count]="{ value: 2, tip: '2 tokens' }" note="The next expires in 12 months">
       <p class="inside">Two tokens.</p>
     </quader-disclosure>
   `,

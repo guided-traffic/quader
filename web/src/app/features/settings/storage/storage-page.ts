@@ -14,7 +14,9 @@ import { ErrorNotice } from '../../../shared/error-notice';
 import { FailureToasts } from '../../../shared/failure-dialog';
 import { asApiError, failureOf, valueOf, readAgainWhileFailed } from '../../../shared/paged-resource';
 import { TimePipe } from '../../../shared/time-pipe';
+import { formatCount } from '../../../shared/format-count';
 import { Busy } from '../../../shared/ui/busy';
+import { Figure, FigureText } from '../../../shared/ui/figure';
 import { Loading } from '../../../shared/ui/loading';
 import { PageHeader } from '../../../shared/ui/page-header';
 import { Tooltip } from '../../../shared/ui/tooltip';
@@ -66,6 +68,7 @@ export function periodOf(value: string | undefined): StoragePeriod {
 @Component({
   selector: 'quader-storage-page',
   imports: [
+    FigureText,
     RouterLink,
     AvailabilitySection,
     CapacitySection,
@@ -136,7 +139,13 @@ export class StoragePage {
   protected readonly canResume = computed(() => this.session.isInstanceAdmin());
   /** The download links' settings as their section read them, for the marks Links and Bastion of the connections. */
   protected readonly links = signal<DownloadLinkSettings | null>(null);
-  protected readonly shownCount = computed(() => shownConnections(this.connections() ?? []).length);
+  protected readonly shownCount = computed((): Figure => {
+    const n = shownConnections(this.connections() ?? []).length;
+    return {
+      text: formatCount(n),
+      tip: n === 1 ? $localize`:@@storage.connections.count-one:1\u00a0connection of the object store` : $localize`:@@storage.connections.count:${formatCount(n)}:count:\u00a0connections of the object store`,
+    };
+  });
 
   /** The overview's failure is the page's (R-UI-216); its notice's Retry reads it again. */
   protected readonly failure = failureOf(this.overviewResource);

@@ -7,9 +7,12 @@ import { asApiError } from '../../../shared/paged-resource';
 import { Busy } from '../../../shared/ui/busy';
 import { DataTable, TableColumn } from '../../../shared/ui/data-table';
 import { Disclosure } from '../../../shared/ui/disclosure';
+import { formatCount } from '../../../shared/format-count';
+import { Count } from '../../../shared/ui/figure';
 import { HashDetails, HashFact, checksumsOf, sha256Fact } from '../../../shared/ui/hash-details';
 import { blobName } from '../../../shared/blob-name';
 import { formatSize } from '../../packages/format-size';
+import { fileSizeHelp } from '../../../shared/file-size';
 
 /** The blobs no connection holds whole that the list shows; the operator check lists every one. */
 export const DAMAGED_SHOWN = 20;
@@ -25,7 +28,7 @@ export const DAMAGED_SHOWN = 20;
   imports: [Busy, DataTable, Disclosure, HashDetails, RouterLink],
   template: `
     @let d = page();
-    <quader-disclosure [heading]="caption" [hint]="hint" [count]="d.items.length" [level]="3">
+    <quader-disclosure [heading]="caption" [hint]="hint" [count]="shownCount(d.items.length)" [level]="3">
       <quader-data-table [caption]="caption" [columns]="columns()">
         @for (b of d.items; track b.sha256) {
           <tr>
@@ -115,7 +118,7 @@ export class DamagedBlobs {
   protected readonly caption = $localize`:@@storage.damaged.caption:Blobs no connection holds whole`;
   protected readonly hint = $localize`:@@storage.damaged.hint-short:Not served until a copy returns: a later upload of the same file, a refetch or the object's return.`;
   protected readonly columns = computed<readonly TableColumn[]>(() => [
-    { id: 'blob', label: $localize`:@@storage.damaged.col.blob:Blob` },
+    { id: 'blob', label: $localize`:@@storage.damaged.col.blob:Blob`, help: fileSizeHelp() },
     { id: 'state', label: $localize`:@@storage.damaged.col.state:State` },
     { id: 'copies', label: $localize`:@@storage.damaged.col.copies:Copies`, width: '13rem' },
     { id: 'item', label: $localize`:@@storage.damaged.col.item:Referenced by`, width: '12rem', prefer: true },
@@ -185,5 +188,10 @@ export class DamagedBlobs {
     } finally {
       this.checking.set(null);
     }
+  }
+
+  /** What the number beside the section counts: the blobs listed, at most `DAMAGED_SHOWN` (R-UI-300). */
+  protected shownCount(n: number): Count {
+    return { value: n, tip: n === 1 ? $localize`:@@storage.damaged.count-tip-one:1\u00a0blob listed here` : $localize`:@@storage.damaged.count-tip:${formatCount(n)}:count:\u00a0blobs listed here` };
   }
 }

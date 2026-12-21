@@ -29,6 +29,7 @@ import { HashDetails, checksumsOf } from '../../shared/ui/hash-details';
 import { imageHashes, imageTitle } from '../../shared/commit-tag';
 import { HeldSize, MODEL_FORMAT, committedColumn } from '../packages/model-commit';
 import { commitParts, newestCommitsFirst, rowVersionName } from '../packages/commit-name';
+import { versionSizeHelp } from '../../shared/file-size';
 
 /**
  * How many versions an opened item lists: its newest, and a link to the package's page for all of them (R-UI-215, Q-UI-1111). The
@@ -288,7 +289,7 @@ export class RepositoryItemVersions {
   protected readonly arrivalWord = arrivalWord;
   protected readonly columns = computed<readonly TableColumn[]>(() => {
     const s = this.shape();
-    const columns: TableColumn[] = [{ id: 'version', label: s.versionLabel }];
+    const columns: TableColumn[] = [{ id: 'version', label: s.versionLabel, ...(this.model() ? {} : { help: versionSizeHelp() }) }];
     // A model's commits stand newest first by their date, which its own column shows (formats/huggingface.md Q-HF-55).
     if (this.dated()) columns.push(committedColumn(false));
     columns.push({ id: 'published', label: this.arrived().label });

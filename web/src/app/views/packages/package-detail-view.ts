@@ -60,6 +60,7 @@ import { commitParts, latestName, rowVersionName } from './commit-name';
 import { HashDetails, checksumsOf } from '../../shared/ui/hash-details';
 import { imageHashes, imageTitle } from '../../shared/commit-tag';
 import { NoAccess, isNoAccess } from '../../shared/no-access';
+import { versionSizeHelp } from '../../shared/file-size';
 
 /**
  * A package's page is its versions (R-UI-007, R-UI-110, the owner's walk of 2026-11-18): the name, the format and the
@@ -337,6 +338,8 @@ export class PackageDetailView {
           : $localize`:@@pkg.ver.version:Version`,
       // A model's commit sorts by its date, in its own column, never by its hash (formats/huggingface.md Q-HF-55).
       sortable: !this.model(),
+      // The size under each version is said once for the column, not by a tab stop per row (R-UI-300); a commit's "held of declared" says itself.
+      ...(this.model() ? {} : { help: versionSizeHelp() }),
     },
     // The grade and the malware scan apart where they fit and in one column where they do not (Q-UI-1708), sorted by the grade; a table
     // with only one of them keeps its own column (an Ansible collection or a generic file has no grade).

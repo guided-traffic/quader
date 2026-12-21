@@ -1790,10 +1790,12 @@ style guide's; every screen is rendered in both schemes, wide and narrow, with r
     and the menu **Run now**, **Edit…**, **Pause** or **Resume**, **Remove…** for those who may; a run of a sync in the table of bulks says "A run
     of a sync".
     Over the head, once the repository has a bulk, a table **Bulk downloads**, newest first, five and **Load more**: what it downloads
-    (a link to `?bulk=<id>`, who started it and when under it), its state, "2 of 100 queued" with its rows by state, and where its
-    expansion failed the cause in words ("Docker Hub's version list could not be read", the upstream's preset name where the reader
-    has the remote's address, else "The upstream's …"), then the class and the screen's sentence of the failure's code (Q-CUR-169); a
-    bound's note stands muted, in the screen's words too. Its one action is **Cancel** while it expands or its rows wait, and **Start
+    (a link to `?bulk=<id>`, who started it and when under it); **Status**, the state's badge and one sentence: what happens now ("Quader
+    reads the upstream's list.", "Its downloads wait for their turn.", the limit that holds them, "Every download has ended.") or, where
+    its expansion failed or a bound stopped it, the cause in words ("Docker Hub's version list could not be read", the upstream's preset
+    name where the reader has the remote's address, else "The upstream's …") and the screen's sentence of the failure's code (Q-CUR-169,
+    [Q-UI-2553](api-and-ui.md#q-ui-2553--a-bulks-state-and-its-failure-are-one-column-status-as-a-rows)); then "2 of 100 queued" with
+    its rows by state. Its one action is **Cancel** while it expands or its rows wait, and **Start
     again** for a person's failed bulk to who may start one; the bulk of the address shows the same failure and action, with
     **Technical details** (the server's sentence and the code) folded under it. The table **Downloads** of the rows stands under it, and the notice of
     a start says that the bulk reads the versions first and leads to the bulk

@@ -24,8 +24,10 @@
     - table "Files of this version":
       - caption: Files of this version
       - rowgroup:
-        - row "File Malware scan About the column Malware scan":
-          - columnheader "File"
+        - row "File About the column File Malware scan About the column Malware scan":
+          - columnheader "File About the column File":
+            - text: File
+            - button "About the column File"
           - columnheader "Malware scan About the column Malware scan":
             - text: Malware scan
             - button "About the column Malware scan"

@@ -240,9 +240,8 @@ li.registry-card {
   }
 
   > .card-size {
-    margin-inline-start: auto;
+    --quader-figure-gap: auto;
     font-variant-numeric: tabular-nums;
-    white-space: nowrap;
   }
 }
 

@@ -82,8 +82,8 @@ describe('The file search in the browser (R-UI-015)', () => {
     expect(text(where)).toBe('web/generic-local');
     // A generic file has the clients' commands of its folder; nothing leads into the admin area.
     expect(msi.querySelector('td.actions quader-client-command-menu')).not.toBeNull();
-    const heads = [...r.root.querySelectorAll('thead th')].map((th) => text(th).replace(/(info|unfold_more)$/, '').trim());
-    // The size stands under the name with its folder (one column less, a table at 1,024 px).
+    const heads = [...r.root.querySelectorAll('thead th')].map((th) => text(th).replace(/(info|unfold_more)+$/, '').trim());
+    // The size stands under the name with its folder (one column less, a table at 1,024 px), which the column's help says (R-UI-300).
     expect(heads.slice(0, 3)).toEqual(['Name', 'Where', 'Last change']);
     expect(text(msi.querySelector('.hit-facts')!)).toContain('47.1 KiB');
     expect([...r.root.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')!).filter((h) => h.startsWith('/admin'))).toEqual([]);

@@ -16,6 +16,7 @@ import { PageVisibility } from '../core/page-visibility';
 import { ErrorNotice } from './error-notice';
 import { formatCount } from './format-count';
 import { asApiError } from './paged-resource';
+import { Figure, FigureText } from './ui/figure';
 
 /** Poll interval of a running job (R-API-015 suggests it through `Retry-After`; the client uses a fixed one). */
 export const JOB_POLL_INTERVAL_MS = 2_000;
@@ -81,7 +82,7 @@ export function jobProgressText(p: NonNullable<Job['progress']>, locale: string)
  */
 @Component({
   selector: 'quader-job-progress',
-  imports: [ErrorNotice],
+  imports: [ErrorNotice, FigureText],
   template: `
     <div class="job">
       @if (failure(); as f) {
@@ -95,7 +96,7 @@ export function jobProgressText(p: NonNullable<Job['progress']>, locale: string)
           }
           <span class="state" [attr.data-state]="j.state">{{ stateText() }}</span>
           @if (counts(); as c) {
-            <span class="counts">{{ c }}</span>
+            <quader-figure class="counts" [figure]="c" />
           }
         }
         <span class="visually-hidden" role="status">{{ announcement() }}</span>
@@ -147,9 +148,16 @@ export class JobProgress {
     const p = this.job()?.progress;
     return p && p.total ? { done: p.done, total: p.total } : null;
   });
-  protected readonly counts = computed(() => {
+  /** What the job has done, with the sentence that says so (R-UI-300). */
+  protected readonly counts = computed((): Figure | null => {
     const p = this.job()?.progress;
-    return p ? jobProgressText(p, this.locale) : '';
+    if (!p) return null;
+    const text = jobProgressText(p, this.locale);
+    const done = formatCount(p.done, this.locale);
+    if (p.total === null) return { text, tip: $localize`:@@job.progress.tip:Done so far: ${text}:done:` };
+    const total = formatCount(p.total, this.locale);
+    const all = p.unit ? `${total}\u00a0${jobUnitText(p.unit, p.total)}` : total;
+    return { text, tip: $localize`:@@job.progress.tip-of:Done so far: ${done}:done: of ${all}:all:` };
   });
   protected readonly stateText = computed(() => {
     const j = this.job();

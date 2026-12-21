@@ -1,5 +1,6 @@
 import {
   RemoteDownload,
+  RemoteDownloadBulk,
   RemoteDownloadBound,
   RemoteDownloadBoundKey,
   RemoteDownloadExchange,
@@ -744,6 +745,42 @@ export function rowStatus(
     }
     case 'cancelled':
       return { failure: null, text: $localize`:@@downloads.status.cancelled:The download was cancelled.` };
+  }
+}
+
+/**
+ * What a bulk's column **Status** says under its state's badge (R-CUR-018, Q-UI-2553), as `rowStatus` for a row: what happens now while it
+ * reads the upstream's list or its downloads run or wait (`limit`, the upstream's limit that holds them, in its place), what went wrong
+ * (`failure`) once it failed or a bound stopped it, and how it ended.
+ */
+export function bulkStatus(
+  b: Pick<RemoteDownloadBulk, 'state' | 'failure' | 'rows' | 'versionsQueued'>,
+  limit: string | null = null,
+): { readonly failure: RemoteDownloadFailure | null; readonly text: string | null } {
+  const says = (text: string) => ({ failure: null, text });
+  switch (b.state) {
+    case 'expanding':
+      return says(limit ?? $localize`:@@downloads.bulk.status.expanding:Quader reads the upstream's list.`);
+    case 'queued':
+      if (limit !== null) return says(limit);
+      return says(
+        (b.rows['running'] ?? 0) > 0
+          ? $localize`:@@downloads.bulk.status.running:Its downloads are in progress.`
+          : $localize`:@@downloads.bulk.status.waiting:Its downloads wait for their turn.`,
+      );
+    case 'done':
+      if (b.versionsQueued === 0) return says($localize`:@@downloads.bulk.status.none:No download was queued.`);
+      return says(
+        (b.rows['failed'] ?? 0) > 0
+          ? $localize`:@@downloads.bulk.status.done-failed:Every download has ended, not all of them stored.`
+          : $localize`:@@downloads.bulk.status.done:Every download has ended.`,
+      );
+    case 'cancelled':
+      return says($localize`:@@downloads.bulk.status.cancelled:The bulk download was cancelled.`);
+    case 'bounded':
+      return b.failure ? { failure: b.failure, text: null } : says($localize`:@@downloads.bulk.status.bounded:A bound stopped the bulk download.`);
+    case 'failed':
+      return b.failure ? { failure: b.failure, text: null } : says($localize`:@@downloads.bulk.status.failed:The bulk download failed.`);
   }
 }
 

@@ -82,7 +82,7 @@ settings.
 | A row | Package and version; origin (**You**, a person, **Request**, **Allow**, **Bulk**, **Sync**, **Probe**, **Client** for a client's failed fetch); **Status**: the state now (**Download in progress…**, the failure, the attempt, **Not retried** and why); **Progress**: a running row's bar and figures, else files and bytes |
 | A row opened | The run's stages, the failed one's request and answer folded; the attempts; code, address, trace ID; **Copy report** |
 | **Kept in sync** | Each sync with its range, last run and next run; **Run now**, **Edit…**, **Pause**, **Remove…** |
-| **Bulk downloads** | Each bulk with its state (**Finding versions**, **Queued**, **Done**, **Stopped at a bound**, **Cancelled**, **Failed**, opened to its request's stages); **Start again**, **Cancel** |
+| **Bulk downloads** | A bulk's **Status**: state (**Finding versions**, **Queued**, **Done**, **Stopped at a bound**, **Cancelled**, **Failed**) and what happens or failed; **Start again**, **Cancel** |
 
 Point at or tap a figure for its meaning. Quader retries only where that can help: not at its bound or a wrong digest. The trace ID
 finds the attempt in the log. The upstream's answer and headers go to Maintainers, Owners and the

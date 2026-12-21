@@ -2,9 +2,10 @@
 - table "Files":
   - caption: Files
   - rowgroup:
-    - row "Name Where Malware scan About the column Malware scan Last change Actions":
-      - columnheader "Name":
+    - row "Name About the column Name Where Malware scan About the column Malware scan Last change Actions":
+      - columnheader "Name About the column Name":
         - button "Name"
+        - button "About the column Name"
       - columnheader "Where"
       - columnheader "Malware scan About the column Malware scan":
         - text: Malware scan

@@ -39,6 +39,8 @@ import {
 } from './docs-model';
 import { PackageReadmeView } from './package-readme';
 import { Loading } from '../../shared/ui/loading';
+import { formatCount } from '../../shared/format-count';
+import { Count, CountPill } from '../../shared/ui/figure';
 
 /** The silence after the last key before a search is sent (Q-UI-243). */
 export const SEARCH_DEBOUNCE_MS = 300;
@@ -61,7 +63,7 @@ type DocPage =
  */
 @Component({
   selector: 'quader-ansible-docs',
-  imports: [Loading, 
+  imports: [CountPill, Loading, 
     TimePipe,
     NgTemplateOutlet,
     RouterLink,
@@ -327,6 +329,11 @@ export class AnsibleDocs {
     const next = text.length >= SEARCH_MIN_LENGTH ? text : null;
     if (next === this.committed()) return;
     void this.router.navigate([], { queryParams: { q: next }, queryParamsHandling: 'merge', replaceUrl: true });
+  }
+
+  /** What the number beside a kind counts, also while a search narrows the tree (R-UI-300). */
+  protected entriesCount(n: number): Count {
+    return { value: n, tip: n === 1 ? $localize`:@@docs.tree.count-one:1\u00a0entry in this group in all` : $localize`:@@docs.tree.count:${formatCount(n)}:count:\u00a0entries in this group in all` };
   }
 }
 

@@ -9872,7 +9872,8 @@ a single tab, **Members 2**, stood above it ([Q-UI-550](#q-ui-550--the-members-l
   name or **Group** under it), **Source**, **Role** and the row's menu. **Account** and **Role** sort by their column headers;
   **Role** puts the strongest role first and then the accounts in order. The answer holds every member, so the search and the sort
   run in the browser and are exact. Where the columns do not fit the rows stack as every list's do (R-UI-174).
-- The page has one view and no tab strip. The number of members is a neutral badge after the heading, **Members 2**
+- The page has one view and no tab strip. The number of members is a neutral badge after the heading, **Members 2**, whose tooltip says
+  "2 members of this project" (R-UI-300)
   (`count` of the page header).
 
 Acceptance criteria:
@@ -11277,7 +11278,9 @@ action that switches all on and one that sets the visibility of all
 - **Where.** The admin area's single entry **Upstream registries** after **Repositories** (R-UI-002), icon `cloud_download`
   ([Q-UI-838](#q-ui-838--upstream-registries-takes-the-icon-cloud_download-of-the-admin-areas-side-bar)), route `/admin/upstream`, for a caller with `repositories:read-config`; the page reads
   `listUpstreamRepositories` (R-API-083).
-- **Header.** Title **Upstream registries**, with the number of preset repositories as its badge; the sentence "The public
+- **Header.** Title **Upstream registries**, beside it the number of formats with a registry and the number of preset repositories, each
+  with its word, "22 formats", "50 central registries", counted over the whole list whatever the search shows
+  ([Q-UI-2551](#q-ui-2551--upstream-registries-shows-the-formats-and-the-central-registries-each-with-its-word)); the sentence "The public
   registries this installation offers to every project. Each is off until you switch it on." The primary action **Switch all on**
   (`btn btn-confirm`), the second **Set visibility of all** (`btn btn-default`); both only for `repositories:write-config`, and
   **Switch all on** disabled with the reason "Every registry is on." when nothing is off.
@@ -16242,10 +16245,33 @@ wurde, muss es nicht wiederholt werden."
 - **The figures of a transfer** stand in `<quader-transfer-figures>`
   ([transfer-figures.ts](../../web/src/app/shared/upstream-downloads/transfer-figures.ts)), each figure a text and its sentence; a bar is
   `<quader-progress-bar>` ([progress-bar.ts](../../web/src/app/shared/ui/progress-bar.ts)) with its share as its value text and tooltip.
+- **A count beside a title, a heading or a tab** is `<quader-count>` ([figure.ts](../../web/src/app/shared/ui/figure.ts)): the neutral
+  pill, unchanged, with one sentence that names what it counts ("12 members of this project"). `<quader-page-header>`,
+  `<quader-disclosure>` and `<quader-tabs>` take a `Count`, the number and its sentence together, so no count can be given without it
+  ([Q-UI-2550](#q-ui-2550--a-count-and-its-sentence-are-one-input-of-the-shared-components)). Where a filter narrows the list, the
+  sentence says which number it is: the whole list, or what the filter shows.
+- **Inside a control** (a tab, a section's toggle, a filter button) the number is no tab stop of its own: the control's keyboard focus
+  shows its sentence and the sentence describes the control
+  ([Q-UI-2555](#q-ui-2555--a-number-inside-a-control-is-no-tab-stop-the-controls-focus-shows-its-sentence)).
+- **More than one count beside a title** stands as figures with their word, "22 formats", "50 central registries", which need no tooltip
+  ([Q-UI-2551](#q-ui-2551--upstream-registries-shows-the-formats-and-the-central-registries-each-with-its-word)).
+- **Any other bare number** is `<quader-figure>` with its sentence: a file's size in an upload dialog ("Size of the file: 3.4 MiB"), a
+  stage's time ("This stage took 12 ms"), a job's progress ("Done so far: 1,240 of 3,000 items"), a severity segment's count ("Open
+  findings: 3 Critical").
+- **A number under every row's name** (a file's size under its path, a version's under its name) is said once, by the help sign of the
+  column, never by a tab stop per row; the same holds for a severity's CVSS score in a list. A score on a finding's or an advisory's own
+  page is a figure ([Q-UI-2552](#q-ui-2552--a-number-under-every-rows-name-is-said-once-by-the-columns-help)).
+- **The check.** `npm run lint` refuses a pill or a figure class (`badge`, `count`, `heading-count`, `…-count`, `…-number`, `…size`,
+  `time`) whose whole content is one number without a tooltip or a word after it
+  ([bare-number-rule.mjs](../../web/scripts/bare-number-rule.mjs),
+  [Q-UI-2554](#q-ui-2554--a-text-rule-refuses-a-bare-number-in-a-pill-the-shared-components-types-hold-the-rest)); a reviewed exception
+  carries the comment `bare-number: <why>`.
 
 Status: **Built** for the top bar's downloads panel (R-UI-211, R-UI-212) and the tab **Downloads** of a remote (R-UI-299) in package
-DL-PROGRESS ([Q-UI-2523](#q-ui-2523--a-running-downloads-figures-each-say-what-they-are-and-the-time-left-stands-beside-the-time-it-runs)).
-The other screens follow; their bare numbers are listed in the package's report to the planning.
+DL-PROGRESS ([Q-UI-2523](#q-ui-2523--a-running-downloads-figures-each-say-what-they-are-and-the-time-left-stands-beside-the-time-it-runs)),
+and for every other screen in package NUM-WHY: the counts of the page header, the disclosure and the tabs, the bare numbers of the
+survey of every screen, the bulk table's column **Status**
+([Q-UI-2553](#q-ui-2553--a-bulks-state-and-its-failure-are-one-column-status-as-a-rows)) and the check.
 
 Acceptance criteria:
 
@@ -16256,6 +16282,16 @@ Acceptance criteria:
   tooltip say its share, without a total the bytes so far; a stored row's bytes on the tab say "Stored: …".
 - Renders: `upstream-downloads-panel-running` and `remote-downloads-running` with a figure's tooltip opened by the keyboard's focus,
   light and dark, at 1,440, 1,024 and 390 px, in English and German.
+- Vitest ([figure.spec.ts](../../web/src/app/shared/ui/figure.spec.ts),
+  [page-header.spec.ts](../../web/src/app/shared/ui/page-header.spec.ts),
+  [filter-panel.spec.ts](../../web/src/app/shared/ui/filter-panel.spec.ts),
+  [upstream-registries.spec.ts](../../web/src/app/features/upstream/upstream-registries.spec.ts),
+  [download-words.spec.ts](../../web/src/app/features/repositories/downloads/download-words.spec.ts), milliseconds): a figure by itself is
+  a tab stop described by its sentence; a count inside a control is none, and the control's keyboard focus shows its sentence; a header
+  with two counts names each by its word; Upstream registries shows "5 formats" and "14 central registries" of its fixture; a bulk says
+  what happens now or why it failed.
+- `node --test` ([lint-rules.test.mjs](../../web/scripts/lint-rules.test.mjs)): the check refuses a pill with a bare count, size or time
+  and passes one with its sentence, its word after it or a reviewed exception.
 
 ## Decisions
 
@@ -46359,3 +46395,93 @@ of `npm-internal` (50 rows) 576 to 588 px, 185 to 224 ms after each change of a 
 a column's least width: its one cell spans the table and its region has no height, and details that close while the list is measured are
 taken out of the columns (`position: absolute`). After the change the same acts ran no transition and moved nothing after the list was
 drawn, in Chromium, Firefox and WebKit, and with reduced motion. **Applied in the spec:** R-UI-174.
+
+### Q-UI-2550 · A count and its sentence are one input of the shared components
+
+Status: **Decided by the development agent on 2026-12-21** (package NUM-WHY) — selected from the options below; it stands until the
+owner objects.
+
+Context: the owner's rule R-UI-300 for every screen, after a pill "50" beside **Upstream registries**: "Im Admin Bereich wird eine Pille
+mit einer 50 angezeigt. Eine nicht näher erleuterte Zahl." `<quader-page-header>`, `<quader-disclosure>` and `<quader-tabs>` took a bare
+number as `count`.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) `count` is a `Count`, `{value, tip}`: the number and the sentence that names what it counts, drawn by `<quader-count>` with the sentence as tooltip and description (chosen)** | A count without its sentence does not compile; every page says it in its own words | Every caller writes two texts, one for one |
+| (b) A second input `countLabel` beside the number | No change of the type | It can be forgotten, as the 50 was |
+| (c) A generic sentence of the component ("2 entries") | Nothing to write | Says nothing the number does not |
+
+**Choice:** (a). `<quader-figure>` is the same for a number that is no count, `Figure` `{text, tip}`. **Applied in the spec:** R-UI-300,
+R-UI-142.
+
+### Q-UI-2551 · Upstream registries shows the formats and the central registries, each with its word
+
+Status: **Decided by the development agent on 2026-12-21** (package NUM-WHY) on the owner's words of the same day: "Es soll seperat die
+Anzahl der Registry-Formate und die Anzahl der mitgelieferten Zentralen Registry angezeigt werden." It stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Two figures beside the title, each with its word: "22 formats", "50 central registries" ("22 Formate", "50 zentrale Registrys"), in the pill's look, under the title where the row has no room (chosen)** | Each says what it is without a tooltip; the owner's two numbers | Two badges where there was one |
+| (b) One pill with a tooltip naming both | One badge | The owner asked for two numbers, and a tooltip hides them |
+| (c) A sentence under the title | Plain | A third line in the header |
+
+**Choice:** (a). The formats are those with a registry in the list, the registries the presets; both count the whole list whatever the
+search shows. A page with more than one count beside its title takes the same form (`counts` of `<quader-page-header>`, a
+`NamedCount` each). **Applied in the spec:** R-UI-187, R-UI-300.
+
+### Q-UI-2552 · A number under every row's name is said once, by the column's help
+
+Status: **Decided by the development agent on 2026-12-21** (package NUM-WHY) — selected from the options below; it stands until the
+owner objects.
+
+Context: lists show a file's size under its path and a version's under its name, without a column of their own (Q-UI-450), and a
+severity with its CVSS score. A tooltip on each would be one tab stop per row.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The help sign of the column says it once: "Under each name stands the size of the file.", "The number beside a severity is its CVSS base score, from 0 to 10." (chosen)** | One tab stop per table; R-UI-300's "once per page" | The row's number has no tooltip of its own |
+| (b) A figure with its tooltip on every row | Said where it stands | A tab stop per row, hundreds on a long list |
+| (c) A column **Size** of its own | Explained by its header | The column Q-UI-450 removed to keep the table at 1,024 px |
+
+**Choice:** (a) in a table; a single number on a page of its own (a version's size in its facts line, a finding's score) is a figure.
+**Applied in the spec:** R-UI-300.
+
+### Q-UI-2553 · A bulk's state and its failure are one column Status, as a row's
+
+Status: **Decided by the development agent on 2026-12-21** (package NUM-WHY) on the owner's words: "Das Feld Fehler, sollte "Status"
+heißen". It stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) One column **Status**: the state's badge, then one sentence of what happens now ("Its downloads wait for their turn.", the limit that holds them) or what went wrong (what could not be read and the failure's sentence), as a row's column Status (Q-UI-2521) (chosen)** | The same column in both tables; a running or done bulk says something too | A long failure makes the column tall |
+| (b) Rename **Failure** to **Status** and keep **State** | Small | Two columns that both say the state |
+
+**Choice:** (a), with `bulkStatus` beside `rowStatus` in
+[download-words.ts](../../web/src/app/features/repositories/downloads/download-words.ts). The limit's line moves from **Versions** to the
+status. **Applied in the spec:** R-CUR-018 ([remote-curation.md](remote-curation.md)), R-UI-300.
+
+### Q-UI-2554 · A text rule refuses a bare number in a pill; the shared components' types hold the rest
+
+Status: **Decided by the development agent on 2026-12-21** (package NUM-WHY) — selected from the options below; it stands until the
+owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A rule of `npm run lint` over the templates: an element with a number class whose whole content is one number, without a tooltip or a word after it, fails; a reviewed exception carries `bare-number: <why>` (chosen)** | Runs in a second, at the cheapest tier; finds a new pill at once | It sees only elements with those classes |
+| (b) A render check over every screen's DOM | Sees every number | Slow, needs the renders, and cannot tell a column's explained number from a bare one |
+| (c) No check, only the types | Nothing to maintain | A page that draws its own pill escapes |
+
+**Choice:** (a) with the types of Q-UI-2550. The rule does not see a number in a plain `<span>` or a cell, a number built by a method
+whose name says nothing of a number, or one a component draws from TypeScript. **Applied in the spec:** R-UI-300.
+
+### Q-UI-2555 · A number inside a control is no tab stop; the control's focus shows its sentence
+
+Status: **Decided by the development agent on 2026-12-21** (package NUM-WHY) — selected from the options below; it stands until the
+owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A figure inside a button, a link, a tab or a tree item has no tab stop; the control's focus shows the bubble at the number, unless a press of the pointer focused it, and the sentence describes the control (`quaderTooltipControl` of [tooltip.ts](../../web/src/app/shared/ui/tooltip.ts)) (chosen)** | One tab stop per control; a press does what the control does | The bubble opens on focus and hover, not on a click |
+| (b) The figure a tab stop inside the control | Its own focus | A focusable element inside a control is invalid and a second stop |
+
+**Choice:** (a). **Applied in the spec:** R-UI-300.

@@ -8,8 +8,9 @@ import { asFailure } from '../../../core/http/failure';
 import { ErrorNotice } from '../../../shared/error-notice';
 import { Busy } from '../../../shared/ui/busy';
 import { DIALOG_DATA, DialogRef, DialogTitle } from '../../../shared/ui/dialog';
-import { formatSize } from '../../packages/format-size';
 import { versionCommands } from '../../packages/package-links';
+import { fileSize } from '../../../shared/file-size';
+import { FigureText } from '../../../shared/ui/figure';
 
 /** What the dialog is opened with (formats/huggingface.md R-HF-037): the repository the commit goes into, `<project>/<key>`. */
 export interface HuggingFaceUploadData {
@@ -35,7 +36,7 @@ const LISTED = 8;
  */
 @Component({
   selector: 'quader-huggingface-upload-dialog',
-  imports: [DialogTitle, FormsModule, RouterLink, Busy, ErrorNotice],
+  imports: [FigureText, DialogTitle, FormsModule, RouterLink, Busy, ErrorNotice],
   template: `
     <h2 quaderDialogTitle data-agent-form="none" i18n="@@hf.upload.title">Upload files</h2>
     <div class="dialog-body">
@@ -145,7 +146,7 @@ const LISTED = 8;
             <span class="files" data-testid="hf-upload-files">
               @for (f of listed(); track f.path) {
                 <span class="file"
-                  ><span class="name" translate="no">{{ f.path }}</span>&ngsp;<span class="size">{{ size(f.file.size) }}</span></span
+                  ><span class="name" translate="no">{{ f.path }}</span>&ngsp;<quader-figure class="size" [figure]="size(f.file.size)" /></span
                 >
               }
               @if (unlisted() > 0) {
@@ -339,9 +340,7 @@ export class HuggingFaceUploadDialog {
     });
   }
 
-  protected size(bytes: number): string {
-    return formatSize(bytes);
-  }
+  protected readonly size = fileSize;
 
   protected choose(list: FileList | null): void {
     if (list) this.pick(Array.from(list));

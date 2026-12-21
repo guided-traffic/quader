@@ -25,6 +25,8 @@ import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { HashDetails, HashFact, fingerprintFact, fingerprintsOf, keyIdFact } from '../../shared/ui/hash-details';
 import { QuaderDialog } from '../../shared/ui/dialog';
 import { Disclosure } from '../../shared/ui/disclosure';
+import { formatCount } from '../../shared/format-count';
+import { Count } from '../../shared/ui/figure';
 import { TimeAgo } from '../../shared/ui/time-ago';
 import {
   SigningCertificateDialog,
@@ -386,5 +388,10 @@ export class SigningIdentitySection {
     });
     if (answer === null) return;
     await this.act(() => this.api.retire(i.id), $localize`:@@signing.retire.done:The identity is retired.`);
+  }
+
+  /** What the number beside **Previous identities** counts (R-UI-300). */
+  protected previousCount(n: number): Count {
+    return { value: n, tip: n === 1 ? $localize`:@@signing.prev.count-one:1\u00a0identity that signed before` : $localize`:@@signing.prev.count:${formatCount(n)}:count:\u00a0identities that signed before` };
   }
 }

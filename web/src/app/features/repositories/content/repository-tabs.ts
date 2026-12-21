@@ -6,6 +6,7 @@ import { LIVE_SLOW_MS, live, refreshResource } from '../../../core/live-refresh'
 import { SessionStore } from '../../../core/session-store';
 import { formatCount } from '../../../shared/format-count';
 import { valueOf } from '../../../shared/paged-resource';
+import { Figure, FigureText } from '../../../shared/ui/figure';
 import { TabStrip } from '../../../shared/ui/tab-strip';
 
 /**
@@ -29,14 +30,14 @@ const REQUESTS_COUNTED = 100;
  */
 @Component({
   selector: 'quader-repository-tabs',
-  imports: [RouterLink, TabStrip],
+  imports: [FigureText, RouterLink, TabStrip],
   template: `
     <nav quaderTabStrip class="tab-nav repository-tabs" aria-label="Views of the repository" i18n-aria-label="@@repo.tabs">
       <a class="tab-link" [routerLink]="base()" [attr.aria-current]="current() === 'content' ? 'page' : null">{{ contentLabel() }}</a>
       @if (remote()) {
         <a class="tab-link" [routerLink]="upstreamLink()" [attr.aria-current]="current() === 'upstream' ? 'page' : null"
           ><ng-container i18n="@@repo.tab.upstream">Upstream</ng-container
-          >@if (openRequests(); as n) {&ngsp;<span class="badge">{{ n }}</span>}</a
+          >@if (openRequests(); as n) {&ngsp;<quader-figure [figure]="n" [pill]="true" />}</a
         >
         <a class="tab-link" [routerLink]="downloadsLink()" [attr.aria-current]="current() === 'downloads' ? 'page' : null"
           ><ng-container i18n="@@repo.tab.downloads">Downloads</ng-container
@@ -155,11 +156,16 @@ export class RepositoryTabs {
     },
   });
 
-  protected readonly openRequests = computed<string | null>(() => {
+  protected readonly openRequests = computed<Figure | null>(() => {
     const given = this.requestCount();
-    if (given !== undefined) return given && given > 0 ? formatCount(given) : null;
+    if (given !== undefined) return given && given > 0 ? requestsFigure(formatCount(given)) : null;
     const r = valueOf(this.readRequests);
     if (!r || r.n === 0) return null;
-    return r.more ? `${formatCount(r.n)}+` : formatCount(r.n);
+    return requestsFigure(r.more ? `${formatCount(r.n)}+` : formatCount(r.n));
   });
+}
+
+/** The count of the tab Upstream with what it counts (R-UI-300): "12", "50+". */
+function requestsFigure(text: string): Figure {
+  return { text, tip: $localize`:@@repo.tab.upstream.count:Requests that wait for an answer: ${text}:open:` };
 }

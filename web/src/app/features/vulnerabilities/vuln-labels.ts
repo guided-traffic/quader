@@ -171,3 +171,8 @@ export function statusText(f: Pick<VulnerabilityFinding, 'status' | 'blocked' | 
 export function severityClass(s: VulnerabilitySeverity): string {
   return `sev-${s}`;
 }
+
+/** The column help of a list's severities (R-UI-300): what the number beside a severity is, said once for the column. */
+export function cvssScoreHelp(): string {
+  return $localize`:@@vuln.score.help:The number beside a severity is its CVSS base score, from 0 to 10.`;
+}

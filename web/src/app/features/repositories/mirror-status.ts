@@ -335,7 +335,7 @@ export function mirrorErrorText(code: MirrorErrorCode): string {
           <dl class="facts" data-testid="mirror-pass">
             <dt i18n="@@mirror.pass.kind">Kind</dt>
             <dd>{{ kind(p.kind) }}</dd>
-            <dt i18n="@@mirror.pass.method">Discovery</dt>
+            <dt i18n="@@mirror.pass.method">Discovery method</dt>
             <dd>{{ method(p.method) }}</dd>
             <dt i18n="@@mirror.pass.started">Started</dt>
             <dd><time [attr.datetime]="p.startedAt">{{ p.startedAt | time }}</time></dd>
@@ -380,7 +380,7 @@ export function mirrorErrorText(code: MirrorErrorCode): string {
             <dd>{{ outcome(l.outcome) }}</dd>
             <dt i18n="@@mirror.pass.kind">Kind</dt>
             <dd>{{ kind(l.kind) }}</dd>
-            <dt i18n="@@mirror.pass.method">Discovery</dt>
+            <dt i18n="@@mirror.pass.method">Discovery method</dt>
             <dd>{{ method(l.method) }}</dd>
             <dt i18n="@@mirror.last.started">Started</dt>
             <dd><time [attr.datetime]="l.startedAt">{{ l.startedAt | time }}</time></dd>

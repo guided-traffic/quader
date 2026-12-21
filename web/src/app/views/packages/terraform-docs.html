@@ -82,7 +82,7 @@
         <section class="tfdocs-group" [attr.data-kind]="g.kind">
           <h3>
             {{ kindLabel(g.kind) }}
-            <span class="badge">{{ g.count }}</span>
+            <quader-count [count]="pagesCount(g.count)" />
           </h3>
           @for (s of g.subcategories; track s.name) {
             @if (s.name) {

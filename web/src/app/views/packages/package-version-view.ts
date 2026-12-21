@@ -170,7 +170,10 @@ import {
 } from './clamav-definitions';
 import { Loading } from '../../shared/ui/loading';
 import { Help } from '../../shared/ui/help';
+import { Count } from '../../shared/ui/figure';
+import { formatCount } from '../../shared/format-count';
 import { FormatName, perFormat, unnamedFormat } from '../../shared/per-format';
+import { fileSizeHelp } from '../../shared/file-size';
 
 /** Two answers name the same version. */
 function sameVersion(a: { id: string; version: string } | undefined, b: { id: string; version: string } | undefined): boolean {
@@ -283,6 +286,12 @@ function chartDependency(d: ChartDependency): { name: string; written: string; q
 
 /** How many dependencies of a version the read asks about; a name past the bound stays text. */
 const MAX_DEPENDENCY_LOOKUPS = 60;
+
+/** The number on the tab **Contents**: what the collection's version contains (R-UI-062, R-UI-300). */
+function contentsCount(n: number): Count {
+  return { value: n, tip: n === 1 ? $localize`:@@pkg.tab.contents-count-one:1\u00a0entry in this version` : $localize`:@@pkg.tab.contents-count:${formatCount(n)}:count:\u00a0entries in this version` };
+}
+
 /** How many of the newest versions the switch in the head lists before its link to all of them (Q-UI-1243). */
 export const SWITCH_VERSIONS = 10;
 /** The content route of `upstream/clamav`, whose files are downloaded while ClamAV definition updates is on (R-UI-194). */
@@ -292,7 +301,7 @@ interface TabEntry {
   readonly id: VersionTab;
   readonly label: string;
   /** Shown in the strip as a neutral badge after the label (the Contents tab, R-UI-062). */
-  readonly count?: number;
+  readonly count?: Count;
 }
 
 /**
@@ -591,7 +600,7 @@ export class PackageVersionView {
             {
               id: 'contents' as const,
               label: $localize`:@@pkg.tab.contents:Contents`,
-              ...(announcement?.entries !== undefined ? { count: announcement.entries } : {}),
+              ...(announcement?.entries !== undefined ? { count: contentsCount(announcement.entries) } : {}),
             },
           ]
         : []),
@@ -947,7 +956,7 @@ export class PackageVersionView {
     { id: 'actions', label: $localize`:@@repo.col.actions:Actions`, hideLabel: true, width: '6rem' },
   ]);
   protected readonly conanRecipeColumns = computed<readonly TableColumn[]>(() => [
-    { id: 'path', label: $localize`:@@pkg.file.path:File`, width: '12rem' },
+    { id: 'path', label: $localize`:@@pkg.file.path:File`, width: '12rem', help: fileSizeHelp() },
     ...(this.malwareShown() ? [malwareColumn('file')] : []),
     ...(this.signatureShown() ? [{ id: 'signature', label: $localize`:@@pkg.file.signature:Signature`, width: '9rem' }] : []),
   ]);
@@ -1613,7 +1622,7 @@ export class PackageVersionView {
     return d && this.format() === 'pypi' ? pypiFiles(d.files) : null;
   });
   protected readonly pypiFileColumns = computed<readonly TableColumn[]>(() => [
-    { id: 'path', label: $localize`:@@pkg.file.path:File`, width: '14rem' },
+    { id: 'path', label: $localize`:@@pkg.file.path:File`, width: '14rem', help: fileSizeHelp() },
     // 7 rem holds "CPython 3.12" on one line; "CPython 3.9 or later" breaks between its words where the room is short.
     { id: 'python', label: $localize`:@@pypi.file.python:Python`, width: '7rem' },
     { id: 'platform', label: $localize`:@@pypi.file.platform:Platform`, width: '11rem' },
@@ -1654,7 +1663,7 @@ export class PackageVersionView {
   });
   protected readonly cranPlatform = cranPlatformName;
   protected readonly cranFileColumns = computed<readonly TableColumn[]>(() => [
-    { id: 'platform', label: $localize`:@@pkg.cran.platform:Platform`, width: '14rem' },
+    { id: 'platform', label: $localize`:@@pkg.cran.platform:Platform`, width: '14rem', help: $localize`:@@pkg.cran.platform.help:Under each platform stand the name and the size of its file.` },
     { id: 'r', label: 'R', width: '4rem' },
     { id: 'published', label: $localize`:@@pkg.conda.published:Published`, width: '7rem' },
     ...(this.malwareShown() ? [malwareColumn('file')] : []),
@@ -1665,7 +1674,7 @@ export class PackageVersionView {
   /** The server listed the first 500 files of the version and cut the rest (view.go's maxViewFiles). */
   protected readonly condaFilesCut = computed(() => condaFilesCut(this.metadata()));
   protected readonly condaFileColumns = computed<readonly TableColumn[]>(() => [
-    { id: 'path', label: $localize`:@@pkg.file.path:File`, width: '14rem' },
+    { id: 'path', label: $localize`:@@pkg.file.path:File`, width: '14rem', help: fileSizeHelp() },
     // 8 rem holds linux-aarch64 and emscripten-wasm32 breaks at its hyphen; a build string such as py311h1234567_0 needs 9 rem.
     { id: 'subdir', label: $localize`:@@pkg.conda.subdir:Subdir`, width: '8rem' },
     { id: 'build', label: $localize`:@@pkg.conda.build:Build`, width: '9rem' },
@@ -1684,7 +1693,7 @@ export class PackageVersionView {
     return mavenFiles(d.metadata, d.name.slice(d.name.indexOf(':') + 1), d.version, d.files);
   });
   protected readonly mavenFileColumns = computed<readonly TableColumn[]>(() => [
-    { id: 'path', label: $localize`:@@pkg.file.path:File`, width: '16rem' },
+    { id: 'path', label: $localize`:@@pkg.file.path:File`, width: '16rem', help: fileSizeHelp() },
     { id: 'uploaded', label: $localize`:@@pkg.maven.file.stored:Deployed`, width: '7rem' },
     ...(this.malwareShown() ? [malwareColumn('file')] : []),
     ...(this.signatureShown() ? [{ id: 'signature', label: $localize`:@@pkg.file.signature:Signature`, width: '9rem' }] : []),
@@ -1704,7 +1713,7 @@ export class PackageVersionView {
   /** A snapshot version's earlier builds (formats/maven.md R-MVN-009, R-MVN-021); null for a release and a snapshot of one build. */
   protected readonly mavenEarlier = computed(() => (this.format() === 'maven' ? mavenEarlierBuilds(this.metadata()) : null));
   protected readonly modelFileColumns = computed<readonly TableColumn[]>(() => [
-    { id: 'path', label: $localize`:@@pkg.file.path:File`, width: '12rem' },
+    { id: 'path', label: $localize`:@@pkg.file.path:File`, width: '12rem', help: fileSizeHelp() },
     { id: 'stored', label: $localize`:@@pkg.file.held:In Quader`, width: '8rem' },
     ...(this.malwareShown() ? [malwareColumn('file')] : []),
   ]);
@@ -1858,7 +1867,7 @@ export class PackageVersionView {
     // One form at 1,440 and 1,024 px whatever the files hold (Q-UI-1002, the rule of Q-UI-969): a file's size and its SHA-256 stand under
     // its path, the hash as its first twelve characters with the whole as its title and its copy button; the malware scan and the
     // signature keep their columns. Blocks only at 390 px.
-    { id: 'path', label: $localize`:@@pkg.file.path:File`, width: '12rem' },
+    { id: 'path', label: $localize`:@@pkg.file.path:File`, width: '12rem', help: fileSizeHelp() },
     ...(this.malwareShown() ? [malwareColumn('file')] : []),
     ...(this.signatureShown() ? [{ id: 'signature', label: $localize`:@@pkg.file.signature:Signature`, width: '9rem' }] : []),
   ]);

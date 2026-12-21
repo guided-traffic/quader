@@ -1,6 +1,7 @@
 import type { WorkerLoad, WorkerQueue } from '../../api/system-api';
 import { formatCount } from '../../shared/format-count';
-import { Figure, speedText } from '../../shared/upstream-downloads/download-words';
+import { speedText } from '../../shared/upstream-downloads/download-words';
+import { Figure } from '../../shared/ui/figure';
 
 /** The queues of the long-running work (architecture.md R-ARCH-016). */
 export type LongQueue = WorkerQueue['queue'];

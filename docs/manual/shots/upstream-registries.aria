@@ -1,4 +1,5 @@
-- heading "Upstream registries 51" [level=1]
+- heading "Upstream registries" [level=1]
+- paragraph: 24 formats 51 central registries
 - paragraph: The public registries this installation offers to every project. Each is off until you switch it on.
 - button "Set visibility of all"
 - button "Switch all on"

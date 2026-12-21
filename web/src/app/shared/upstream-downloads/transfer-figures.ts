@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { Figure } from '../ui/figure';
 import { Tooltip } from '../ui/tooltip';
-import { Figure } from './download-words';
 
 /**
  * A transfer's figures in one line, separated by dots, each with its tooltip that says what it is (api-and-ui.md R-UI-300, Q-UI-2523):

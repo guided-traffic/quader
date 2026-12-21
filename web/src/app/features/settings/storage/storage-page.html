@@ -55,7 +55,7 @@
       <h2 id="storage-connections-heading" tabindex="-1">
         <ng-container i18n="@@storage.connections.heading">Connections</ng-container>
         @if (connections()) {
-          &ngsp;<span class="count">{{ shownCount() }}</span>
+          &ngsp;<quader-figure class="count" [figure]="shownCount()" />
         }
       </h2>
       <a class="help-link" [href]="docHref('operate/storage', 'connections')" target="_blank" rel="noopener" [quaderTooltip]="connectionsHelp" i18n-aria-label="@@storage.connections.about" aria-label="About the connections">

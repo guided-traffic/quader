@@ -33,8 +33,10 @@
   - table "Open findings of this version in web-frontend/npm-vendor":
     - caption: Open findings of this version in web-frontend/npm-vendor
     - rowgroup:
-      - row "Severity Identifier Status Fixed in":
-        - columnheader "Severity"
+      - row "Severity About the column Severity Identifier Status Fixed in":
+        - columnheader "Severity About the column Severity":
+          - text: Severity
+          - button "About the column Severity"
         - columnheader "Identifier"
         - columnheader "Status"
         - columnheader "Fixed in"

@@ -3,6 +3,8 @@ import { ProjectContext } from '../../core/project-context';
 import { SessionStore } from '../../core/session-store';
 import { ProjectMembers } from './project-members';
 import { PageHeader } from '../../shared/ui/page-header';
+import { formatCount } from '../../shared/format-count';
+import { Count } from '../../shared/ui/figure';
 
 /**
  * The members of the project and their roles (R-UI-041, Q-UI-129, Q-UI-214): the screen of `/projects/:project/members`. The page
@@ -12,7 +14,7 @@ import { PageHeader } from '../../shared/ui/page-header';
   selector: 'quader-project-members-page',
   imports: [PageHeader, ProjectMembers],
   template: `
-    <quader-page-header heading="Members" i18n-heading="@@project.members" [description]="hint" [count]="count()">
+    <quader-page-header heading="Members" i18n-heading="@@project.members" [description]="hint" [count]="membersCount()">
       @if (canWrite()) {
         <button actions class="btn btn-confirm" type="button" (click)="list().openAdd()" i18n="@@project-members.add">Add member</button>
       }
@@ -33,4 +35,11 @@ export class ProjectMembersPage {
   private readonly session = inject(SessionStore);
   /** As in the list; the API decides in any case (R-UI-005). */
   protected readonly canWrite = computed(() => this.session.has('projects:write') || this.session.isOwnerOf(this.project()));
+
+  /** What the number beside the title counts: every member, whatever the list's search shows (R-UI-300). */
+  protected readonly membersCount = computed((): Count | null => {
+    const n = this.count();
+    if (n === null) return null;
+    return { value: n, tip: n === 1 ? $localize`:@@project.members.count-one:1\u00a0member of this project` : $localize`:@@project.members.count:${formatCount(n)}:count:\u00a0members of this project` };
+  });
 }

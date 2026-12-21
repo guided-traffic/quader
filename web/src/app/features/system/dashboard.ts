@@ -1,6 +1,6 @@
-import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
+import { DecimalPipe, NgTemplateOutlet, formatNumber } from '@angular/common';
 import { TimePipe } from '../../shared/time-pipe';
-import { Component, computed, inject, resource, signal } from '@angular/core';
+import { Component, LOCALE_ID, computed, inject, resource, signal } from '@angular/core';
 import { live } from '../../core/live-refresh';
 import { RouterLink } from '@angular/router';
 import { BackupsApi } from '../../api/backups-api';
@@ -8,6 +8,8 @@ import { StorageApi, StorageOverview } from '../../api/storage-api';
 import { DeletionsApi, EncryptionApi, SystemApi } from '../../api/system-api';
 import { SessionStore } from '../../core/session-store';
 import { ErrorNotice } from '../../shared/error-notice';
+import { formatCount } from '../../shared/format-count';
+import { Figure, FigureText } from '../../shared/ui/figure';
 import { failureOf, valueOf } from '../../shared/paged-resource';
 import { formatSize } from '../packages/format-size';
 import { CheckSummary, VerificationMark, checkSummary, lastBackup, roleLoad, share } from './dashboard-model';
@@ -41,7 +43,7 @@ export function storageAlarm(c: StorageOverview['connections'] | undefined): 'no
 
 @Component({
   selector: 'quader-dashboard',
-  imports: [Loading, PageHeader, TimePipe, DecimalPipe, NgTemplateOutlet, RouterLink, ErrorNotice, StorageSummary, TimeAgo],
+  imports: [Loading, PageHeader, TimePipe, DecimalPipe, NgTemplateOutlet, RouterLink, ErrorNotice, FigureText, StorageSummary, TimeAgo],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
 })
@@ -52,7 +54,30 @@ export class Dashboard {
   private readonly storageApi = inject(StorageApi);
   private readonly deletionsApi = inject(DeletionsApi);
   protected readonly session = inject(SessionStore);
+  private readonly locale = inject(LOCALE_ID);
   protected readonly size = formatSize;
+
+  // The number of a card's head beside its title (R-UI-300): what of the whole installation it counts.
+  protected artifactsFigure(n: number): Figure {
+    const text = formatCount(n);
+    return { text, tip: n === 1 ? $localize`:@@dashboard.artifacts.count-one:1\u00a0artifact in all repositories` : $localize`:@@dashboard.artifacts.count:${text}:count:\u00a0artifacts in all repositories` };
+  }
+
+  protected repositoriesFigure(n: number): Figure {
+    const text = formatCount(n);
+    return { text, tip: n === 1 ? $localize`:@@dashboard.repositories.count-one:1\u00a0repository in this installation` : $localize`:@@dashboard.repositories.count:${text}:count:\u00a0repositories in this installation` };
+  }
+
+  protected packagesFigure(n: number): Figure {
+    const text = formatCount(n);
+    return { text, tip: n === 1 ? $localize`:@@dashboard.packages.count-one:1\u00a0package in all repositories` : $localize`:@@dashboard.packages.count:${text}:count:\u00a0packages in all repositories` };
+  }
+
+  /** How long the slowest replica's check of a dependency took, beside its state (R-UI-300). */
+  protected slowestCheck(ms: number): Figure {
+    const text = `${formatNumber(ms, this.locale, '1.0-1')}\u00a0ms`;
+    return { text, tip: $localize`:@@dashboard.check.slowest:Slowest check: ${text}:time:` };
+  }
   /** A resource's value without the throw of its error state, which would stop the whole template. */
   protected readonly valueOf = valueOf;
 

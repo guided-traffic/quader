@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { TerraformModuleInterface } from '../../api/packages-api';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { NoValue } from '../../shared/ui/no-value';
+import { formatCount } from '../../shared/format-count';
+import { Count, CountPill } from '../../shared/ui/figure';
 
 /**
  * The inputs and outputs of a Terraform module's directory (formats/terraform.md R-TF-022, Q-TF-90): what its .tf files declare, read
@@ -11,7 +13,7 @@ import { NoValue } from '../../shared/ui/no-value';
  */
 @Component({
   selector: 'quader-terraform-interface',
-  imports: [DataTable, NoValue],
+  imports: [CountPill, DataTable, NoValue],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './terraform-interface.html',
   styleUrl: './terraform-interface.scss',
@@ -46,6 +48,16 @@ export class TerraformInterface {
       defaultLines: v.default === undefined ? [] : sourceLines(v.default),
     })),
   );
+
+  /** What the number beside **Inputs** counts (R-UI-300). */
+  protected inputsCount(n: number): Count {
+    return { value: n, tip: n === 1 ? $localize`:@@tfiface.inputs-count-one:1\u00a0input this module takes` : $localize`:@@tfiface.inputs-count:${formatCount(n)}:count:\u00a0inputs this module takes` };
+  }
+
+  /** What the number beside **Outputs** counts (R-UI-300). */
+  protected outputsCount(n: number): Count {
+    return { value: n, tip: n === 1 ? $localize`:@@tfiface.outputs-count-one:1\u00a0output this module gives` : $localize`:@@tfiface.outputs-count:${formatCount(n)}:count:\u00a0outputs this module gives` };
+  }
 }
 
 /** A line of an input's type or default as the source writes it (R-TF-022). */

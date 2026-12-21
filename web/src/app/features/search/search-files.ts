@@ -331,7 +331,14 @@ export class SearchFiles {
    * that the hits stay a table at 1,024 px with the side bar pinned.
    */
   protected readonly columns = computed<readonly TableColumn[]>(() => [
-    { id: 'name', label: $localize`:@@repo.content.col.name:Name`, width: '10rem', prefer: true, sortable: true },
+    {
+      id: 'name',
+      label: $localize`:@@repo.content.col.name:Name`,
+      width: '10rem',
+      prefer: true,
+      sortable: true,
+      help: $localize`:@@search.col.name.help:Under each name stand the file's folder, its size and the version it belongs to.`,
+    },
     { id: 'where', label: $localize`:@@search.col.where:Where`, width: '7rem' },
     ...(this.malware() ? [malwareColumn('file')] : []),
     { id: 'modified', label: $localize`:@@repo.content.col.modified:Last change`, sortable: true },

@@ -569,8 +569,14 @@ describe('The tab Downloads of a remote repository', () => {
     expect(text(failed)).toContain('Failed');
     expect(text(failed)).not.toContain('0 of 0');
     expect(text(failed)).toContain("Docker Hub's version list could not be read");
-    // The bulk's line is the row's form: what could not be read, then one sentence (R-UI-299); the class is a detail.
-    expect(text(failed)).toContain("Docker Hub's version list could not be readThe upstream points to hub.docker.com, which is neither the upstream nor");
+    // The column Status is the row's form (Q-UI-2553): the state's badge, what could not be read, then one sentence (R-UI-299); the class
+    // is a detail, and no column Failure or State is left.
+    const heads = [...bulks.querySelectorAll('thead th')].map((h) => text(h));
+    expect(heads).toEqual(expect.arrayContaining(['Status', 'Versions']));
+    expect(heads).not.toContain('Failure');
+    expect(heads).not.toContain('State');
+    expect(text(failed.querySelector('.status-cell')!)).toContain("FailedDocker Hub's version list could not be readThe upstream points to hub.docker.com, which is neither the upstream nor");
+    expect(text(done.querySelector('.status-cell')!)).toContain('Every download has ended.');
     expect(text(failed)).not.toContain('Unexpected answer of the upstream');
     expect(text(failed)).toContain('hub.docker.com');
     // The rows below say that there is none, and the bulk's title leads to the bulk.

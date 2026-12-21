@@ -13,6 +13,8 @@ import { asApiError } from '../../shared/paged-resource';
 import { Busy } from '../../shared/ui/busy';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { Disclosure } from '../../shared/ui/disclosure';
+import { formatCount } from '../../shared/format-count';
+import { Count } from '../../shared/ui/figure';
 import { Help } from '../../shared/ui/help';
 import { ListHead } from '../../shared/ui/list-head';
 import { PageHeader } from '../../shared/ui/page-header';
@@ -151,7 +153,7 @@ export function distributedNote(repositories: number): string {
         [heading]="heading"
         [help]="help"
         [level]="3"
-        [count]="(rows()?.length ?? 0) > 0 ? totals().projects : null"
+        [count]="(rows()?.length ?? 0) > 0 ? projectsCount(totals().projects) : null"
         [note]="note()"
         [noteTone]="failure() ? 'warn' : 'muted'"
         [(expanded)]="open"
@@ -400,6 +402,11 @@ export class BastionProjects {
     } finally {
       this.busy.set(false);
     }
+  }
+
+  /** What the number beside **Projects** counts: every one, also where the card lists the first (R-UI-300). */
+  protected projectsCount(n: number): Count {
+    return { value: n, tip: n === 1 ? $localize`:@@bastion.projects.count-one:1\u00a0project may distribute through it` : $localize`:@@bastion.projects.count:${formatCount(n)}:count:\u00a0projects may distribute through it` };
   }
 }
 

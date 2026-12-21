@@ -1,15 +1,17 @@
-import { Component, input, model, output, viewChild } from '@angular/core';
+import { Component, computed, input, model, output, viewChild } from '@angular/core';
+import { formatCount } from '../format-count';
 import { QuaderDrawer } from './drawer';
+import { Figure, FigureText } from './figure';
 
 let nextPanelId = 1;
 
 /**
  * The button above a list that opens its filter drawer (`<quader-filter-panel>`, Q-UI-420). It says that it opens a dialog,
- * whether it is open, and the number of filters that are set, as text as well as a badge.
+ * whether it is open, and the number of filters that are set, whose sentence is its tooltip and the button's description (R-UI-300).
  */
 @Component({
   selector: 'quader-filter-toggle',
-  imports: [],
+  imports: [FigureText],
   template: `
     <button
       type="button"
@@ -22,7 +24,7 @@ let nextPanelId = 1;
       <span class="material-icons" aria-hidden="true">filter_list</span>
       <span i18n="@@filters.toggle">Filters</span>
       @if (activeCount() > 0) {
-        <span class="filter-count" [attr.aria-label]="countLabel()">{{ activeCount() }}</span>
+        <span class="filter-count"><quader-figure [figure]="count()" /></span>
       }
     </button>
   `,
@@ -34,10 +36,13 @@ export class FilterToggle {
   /** The id of the drawer this button opens (`FilterPanel.panelId`). */
   readonly controls = input<string | null>(null);
 
-  protected countLabel(): string {
+  protected readonly count = computed((): Figure => {
     const count = this.activeCount();
-    return count === 1 ? $localize`:@@filters.active-count-one:1\u00a0filter active` : $localize`:@@filters.active-count:${count}:count:\u00a0filters active`;
-  }
+    return {
+      text: formatCount(count),
+      tip: count === 1 ? $localize`:@@filters.active-count-one:1\u00a0filter active` : $localize`:@@filters.active-count:${count}:count:\u00a0filters active`,
+    };
+  });
 }
 
 /**

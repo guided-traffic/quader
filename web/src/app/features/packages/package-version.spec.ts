@@ -376,7 +376,7 @@ describe('The page of a version (R-UI-111)', () => {
     expect(download.hasAttribute('download')).toBe(true);
     expect(download.getAttribute('title')).toBe('Download');
     // No column of its own for the download: the path is it (Q-UI-1051).
-    expect([...r.root.querySelectorAll('.version-files thead th')].map((th) => text(th))).toEqual(['File']);
+    expect([...r.root.querySelectorAll('.version-files thead th')].map((th) => text(th).replace(/info$/, ''))).toEqual(['File']);
     await expectAccessible(r.root);
   });
 
@@ -1341,7 +1341,10 @@ describe('The page of a version (R-UI-111)', () => {
           }
         }
       });
-      expect(text(r.root.querySelector('.facts-line')!)).toContain('≥ at least 30.0 MiB');
+      // In the line of facts the size says what it is by its sentence (R-UI-300), "at least" in it.
+      expect(text(r.root.querySelector('.facts-line')!)).toContain('≥ 30.0 MiB');
+      const figure = r.root.querySelector<HTMLElement>('.facts-line quader-version-size .figure')!;
+      expect(document.getElementById(figure.getAttribute('aria-describedby')!)?.textContent).toContain('Size of this version: at least 30.0');
       expect(text(r.root.querySelector('.facts-line')!)).not.toContain('Size not known');
       expect(pairs(r)).toContain('Size ≥ at least 30.0 MiB');
       const platforms = [...r.root.querySelectorAll('.version-tabs table')].find((t) => text(t.querySelector('caption')!) === 'Platforms of this image index')!;
@@ -1504,7 +1507,7 @@ describe('The page of a version (R-UI-111)', () => {
   describe('PyPI', () => {
     it('R-PYPI-021 the files say the Python and the platform of each wheel in words, the tags and the SHA-256 in the row\'s details', async () => {
       const r = await open({ format: 'pypi', version: '2.1.0', tab: 'files' }, pypiFixture, 'acme-client');
-      expect([...r.root.querySelectorAll('.pypi-files thead th')].map((th) => text(th))).toEqual(['File', 'Python', 'Platform', 'Uploaded']);
+      expect([...r.root.querySelectorAll('.pypi-files thead th')].map((th) => text(th).replace(/info$/, ''))).toEqual(['File', 'Python', 'Platform', 'Uploaded']);
       const rows = [...r.root.querySelectorAll('.pypi-files tbody tr')].map((tr) => [...tr.children].map((c) => text(c)));
       expect(rows.map((row) => row.slice(1, 3))).toEqual([
         ['CPython 3.12', 'Linux (glibc 2.17 or later) x86-64'],
@@ -1541,7 +1544,7 @@ describe('The page of a version (R-UI-111)', () => {
         },
         'acme-client',
       );
-      expect([...r.root.querySelectorAll('.pypi-files thead th')].map((th) => text(th))).toEqual(['File', 'Python', 'Platform', 'Uploaded', 'Signature']);
+      expect([...r.root.querySelectorAll('.pypi-files thead th')].map((th) => text(th).replace(/info$/, ''))).toEqual(['File', 'Python', 'Platform', 'Uploaded', 'Signature']);
       const cells = [...r.root.querySelectorAll('.pypi-files tbody tr')].map((tr) => text(tr.lastElementChild!));
       expect(cells).toEqual(['gpp_goodVerified · public', '–None', '–None', 'gpp_badInvalid signature']);
     });
@@ -2120,7 +2123,7 @@ describe('The page of a version (R-UI-111)', () => {
 describe("A Hugging Face commit's page (formats/huggingface.md R-HF-014)", () => {
   it('R-HF-014 the Files list every file of the listing with its size and digest; a stored file links to its download, one not stored is listed, not linked', async () => {
     const r = await open({ format: 'huggingface', version: 'a'.repeat(40), tab: 'files' }, (fake) => modelFixture(fake), 'acme/tiny-llm');
-    expect([...r.root.querySelectorAll('.version-files thead th')].map((th) => text(th))).toEqual(['File', 'In Quader']);
+    expect([...r.root.querySelectorAll('.version-files thead th')].map((th) => text(th).replace(/info$/, ''))).toEqual(['File', 'In Quader']);
     const rows = [...r.root.querySelectorAll('.version-files tbody tr')];
     expect(rows.map((tr) => text(tr.querySelector('.file-path')!))).toEqual(['.gitattributes', 'config.json', 'model-q4.gguf', 'model-q8.gguf']);
     // The icon of Stored is its ligature's name to a test's text, and hidden from assistive technology.

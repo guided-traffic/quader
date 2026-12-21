@@ -60,9 +60,19 @@
                 <span><quader-time-ago [at]="b.createdAt" absolute="title" /></span> </span
             ></span>
           </th>
-          <td class="keep">
+          <!-- The status, as a row's (Q-UI-2553): the state's badge and what happens now or what went wrong. -->
+          <td class="status-cell">
             @let badge = bulkBadge(b);
             <span [class]="badge.cls"><span class="material-icons" aria-hidden="true">{{ badge.icon }}</span>{{ bulkStateText(b) }}</span>
+            @let st = bulkStatusOf(b);
+            @if (st.failure; as f) {
+              @if (bulkFailureLead(b); as lead) {
+                <span class="status-line failure-lead">{{ lead }}</span>
+              }
+              <span class="status-line"><quader-value-text [text]="sentence(f)" /></span>
+            } @else if (st.text; as t) {
+              <span class="status-line" [class.limit-line]="!!bulkLimitLine(b)">{{ t }}</span>
+            }
           </td>
           <td class="keep">
             @if (b.versionsFound > 0 || b.versionsQueued > 0) {
@@ -72,21 +82,6 @@
             }
             @if (bulkRowsLine(b); as line) {
               <span class="secondary">{{ line }}</span>
-            }
-            @if (bulkLimitLine(b); as wait) {
-              <span class="limit-line wraps under">{{ wait }}</span>
-            }
-          </td>
-          <td class="failure-cell">
-            @if (b.failure; as f) {
-              @if (bulkFailureLead(b); as lead) {
-                <span class="failure-lead">{{ lead }}</span>
-                <span class="secondary"><quader-value-text [text]="sentence(f)" /></span>
-              } @else {
-                <span class="secondary"><quader-value-text [text]="sentence(f)" /></span>
-              }
-            } @else {
-              <quader-no-value />
             }
           </td>
           @if (bulkHasActions()) {
@@ -117,7 +112,7 @@
       <button class="btn btn-default" type="button" [attr.aria-pressed]="state() === s" (click)="setState(s)">
         {{ stateText(s) }}
         @if (countOf(s); as n) {
-          <span class="badge">{{ count(n) }}</span>
+          <quader-count [count]="stateCount(n)" />
         }
       </button>
     }

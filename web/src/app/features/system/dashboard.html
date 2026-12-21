@@ -333,7 +333,7 @@
     <section class="card" aria-labelledby="dash-artifacts">
       <div class="card-head">
         <h3 id="dash-artifacts" i18n="@@dashboard.artifacts">Artifacts</h3>
-        <span class="count">{{ o.artifacts.count | number }}</span>
+        <quader-figure class="count" [figure]="artifactsFigure(o.artifacts.count)" />
       </div>
       <dl class="kv">
         <div>
@@ -352,7 +352,7 @@
     <section class="card" aria-labelledby="dash-repos">
       <div class="card-head">
         <h3 id="dash-repos" i18n="@@dashboard.repositories">Repositories</h3>
-        <span class="count">{{ o.counts.repositories.total }}</span>
+        <quader-figure class="count" [figure]="repositoriesFigure(o.counts.repositories.total)" />
       </div>
       <dl class="kv">
         @for (c of classes; track c.key) {
@@ -376,7 +376,7 @@
     <section class="card" aria-labelledby="dash-packages">
       <div class="card-head">
         <h3 id="dash-packages" i18n="@@dashboard.packages">Packages</h3>
-        <span class="count">{{ o.counts.packages | number }}</span>
+        <quader-figure class="count" [figure]="packagesFigure(o.counts.packages)" />
       </div>
       <dl class="kv">
         <div>
@@ -528,7 +528,7 @@
           ><ng-container i18n="@@dashboard.check.ok">Connected</ng-container></span
         >
         @if (c.maxMs !== null) {
-          <span class="muted">{{ c.maxMs | number: '1.0-1' }}&nbsp;ms</span>
+          <quader-figure class="muted" [figure]="slowestCheck(c.maxMs)" />
         }
       </span>
     }

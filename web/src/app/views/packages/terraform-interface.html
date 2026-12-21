@@ -5,7 +5,7 @@
   </p>
 }
 <section class="tfiface-part" aria-labelledby="tfiface-inputs">
-  <h2 class="tfiface-head" id="tfiface-inputs"><ng-container i18n="@@tfiface.inputs">Inputs</ng-container> <span class="badge">{{ i.inputs.length }}</span></h2>
+  <h2 class="tfiface-head" id="tfiface-inputs"><ng-container i18n="@@tfiface.inputs">Inputs</ng-container> <quader-count [count]="inputsCount(i.inputs.length)" /></h2>
   <quader-data-table [caption]="inputsCaption" [columns]="inputColumns()" [empty]="i.inputs.length === 0" [emptyText]="noInputs" data-testid="tfiface-inputs">
     @for (v of inputs(); track v.name) {
       <tr>
@@ -40,7 +40,7 @@
   </quader-data-table>
 </section>
 <section class="tfiface-part" aria-labelledby="tfiface-outputs">
-  <h2 class="tfiface-head" id="tfiface-outputs"><ng-container i18n="@@tfiface.outputs">Outputs</ng-container> <span class="badge">{{ i.outputs.length }}</span></h2>
+  <h2 class="tfiface-head" id="tfiface-outputs"><ng-container i18n="@@tfiface.outputs">Outputs</ng-container> <quader-count [count]="outputsCount(i.outputs.length)" /></h2>
   <quader-data-table [caption]="outputsCaption" [columns]="outputColumns" [empty]="i.outputs.length === 0" [emptyText]="noOutputs" data-testid="tfiface-outputs">
     @for (o of i.outputs; track o.name) {
       <tr>

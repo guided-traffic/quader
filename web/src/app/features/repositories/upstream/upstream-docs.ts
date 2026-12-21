@@ -6,6 +6,8 @@ import { UpstreamAbout, UpstreamCatalogueApi, UpstreamReadme } from '../../../ap
 import { ErrorNotice } from '../../../shared/error-notice';
 import { asApiError } from '../../../shared/paged-resource';
 import { Disclosure } from '../../../shared/ui/disclosure';
+import { formatCount } from '../../../shared/format-count';
+import { Count } from '../../../shared/ui/figure';
 import { Loading } from '../../../shared/ui/loading';
 import { RemoteFormatName, perFormat, unnamedFormat } from '../../../shared/per-format';
 import { EXTERNAL_REL, safeHttpUrl } from '../../packages/package-links';
@@ -321,5 +323,10 @@ export class UpstreamDocs {
   /** The reader picked a version: its README is read once (one catalogue request, charged to the budget); the newest is no pick. */
   protected pick(version: string): void {
     this.picked.set(version === this.about()?.version ? null : version);
+  }
+
+  /** What the number beside the dependencies counts (R-UI-300). */
+  protected dependenciesCount(n: number): Count {
+    return { value: n, tip: n === 1 ? $localize`:@@upstream.docs.dependencies-count-one:1\u00a0dependency of this version` : $localize`:@@upstream.docs.dependencies-count:${formatCount(n)}:count:\u00a0dependencies of this version` };
   }
 }

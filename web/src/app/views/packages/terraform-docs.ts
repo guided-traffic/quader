@@ -10,6 +10,8 @@ import { Loading } from '../../shared/ui/loading';
 import { TimePipe } from '../../shared/time-pipe';
 import { PackageReadmeView } from './package-readme';
 import { FILTER_MIN_PAGES, docParam, entryLabel, filterGroups, kindLabel, parseDocParam } from './terraform-docs-model';
+import { formatCount } from '../../shared/format-count';
+import { Count, CountPill } from '../../shared/ui/figure';
 
 /**
  * The Documentation tab of a Terraform provider version (R-TF-023): the index of its pages, or one page. The index is the answer of
@@ -23,7 +25,7 @@ import { FILTER_MIN_PAGES, docParam, entryLabel, filterGroups, kindLabel, parseD
  */
 @Component({
   selector: 'quader-terraform-docs',
-  imports: [DecimalPipe, ErrorNotice, Loading, PackageReadmeView, RouterLink, TimePipe],
+  imports: [CountPill, DecimalPipe, ErrorNotice, Loading, PackageReadmeView, RouterLink, TimePipe],
   templateUrl: './terraform-docs.html',
   styleUrl: './terraform-docs.scss',
 })
@@ -111,5 +113,13 @@ export class TerraformDocs {
   /** The heading of a page: the name a configuration writes, else its title. */
   protected pageHeading(p: TerraformProviderDocPage): string {
     return p.name || p.title || p.slug;
+  }
+
+  /** What the number beside a kind counts: its pages, or those the filter finds (R-UI-300). */
+  protected pagesCount(n: number): Count {
+    if (this.filter().trim() !== '') {
+      return { value: n, tip: n === 1 ? $localize`:@@tfdocs.count-found-one:1\u00a0page matches the filter` : $localize`:@@tfdocs.count-found:${formatCount(n)}:count:\u00a0pages match the filter` };
+    }
+    return { value: n, tip: n === 1 ? $localize`:@@tfdocs.count-one:1\u00a0page of this kind` : $localize`:@@tfdocs.count:${formatCount(n)}:count:\u00a0pages of this kind` };
   }
 }

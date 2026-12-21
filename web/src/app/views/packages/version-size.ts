@@ -1,4 +1,5 @@
 import { Component, computed, input } from '@angular/core';
+import { Figure, FigureText } from '../../shared/ui/figure';
 import { NoValue } from '../../shared/ui/no-value';
 import { formatSize } from '../../features/packages/format-size';
 
@@ -10,12 +11,14 @@ import { formatSize } from '../../features/packages/format-size';
  */
 @Component({
   selector: 'quader-version-size',
-  imports: [NoValue],
+  imports: [FigureText, NoValue],
   template: `
     @if (bytes() === null && spelled()) {
       <span [attr.title]="unknownTitle" i18n="@@pkg.size.not-known">Size not known</span>
     } @else if (bytes() === null) {
       <span [attr.title]="unknownTitle"><quader-no-value /></span>
+    } @else if (spelled()) {
+      <quader-figure [figure]="figure()" />
     } @else if (partial()) {
       <span class="nowrap" [attr.title]="partialTitle()"
         ><span aria-hidden="true">≥&#8239;</span><span class="visually-hidden"
@@ -37,10 +40,16 @@ export class VersionSize {
   readonly bytes = input.required<number | null>();
   /** The size counts only the parts the repository holds. */
   readonly partial = input(false);
-  /** A size that is not known is said in words: in a line of facts, where a dash between two separators would say nothing. */
+  /** In a line of facts, without a column's header: a size not known is said in words, a known one says what it is (R-UI-300). */
   readonly spelled = input(false);
 
   protected readonly text = computed(() => formatSize(this.bytes() ?? 0));
+  protected readonly figure = computed((): Figure => ({
+    text: this.partial() ? `≥\u202f${this.text()}` : this.text(),
+    tip: this.partial()
+      ? $localize`:@@pkg.size.tip-partial:Size of this version: at least ${this.text()}:size:. ${this.partialTitle()}:why:`
+      : $localize`:@@pkg.size.tip:Size of this version: ${this.text()}:size:`,
+  }));
   protected readonly partialTitle = computed(
     () =>
       $localize`:@@pkg.size.partial-title:${this.bytes() ?? 0}:bytes:\u00a0B: the platforms of this image fetched so far. The others are not counted until a client fetches them.`,

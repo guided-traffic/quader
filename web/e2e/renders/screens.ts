@@ -195,6 +195,7 @@ import { debMemberDates } from './deb-member-dates';
 import { documentationRefused, explainPath } from './explain-path';
 import { nestedMembers } from './nested-members';
 import { runningJob } from './job-units';
+import { disclosureCountTip, figureTip, headerCountTip, tabCountTip } from './number-tips';
 import { debUpload } from './deb-upload';
 import { brokenDeb, debRelationLookups, docLinkedDeb, docsDeb, forwarderDeb, manyFilesDeb } from './debdocs';
 import { managePanels } from './manage-panels';
@@ -8443,6 +8444,19 @@ export const screens: readonly Screen[] = [
   { id: 'admin-system', path: '/ui/admin/system', kinds: admins, de: true, walk: systemScanners },
   // A running job's progress line with its unit in the reader's words (Q-UI-1885): Run now of a task, the job answered as running.
   { id: 'admin-system-job-progress', path: '/ui/admin/system', kinds: admins, walk: runningJob, de: true },
+  // A number that does not say what it is by itself carries its sentence (R-UI-300): one screen per shared component, its tooltip opened
+  // by the keyboard's focus.
+  { id: 'number-tip-header', path: `${P}/members`, kinds: ['plain'], walk: headerCountTip, only: narrowAndWide, de: true },
+  {
+    id: 'number-tip-tab',
+    path: ver(O, { format: 'ansible', name: collectionName }, ansiblePackage.versions[1]),
+    kinds: ['plain'],
+    walk: tabCountTip,
+    only: narrowAndWide,
+    de: true,
+  },
+  { id: 'number-tip-disclosure', path: '/ui/admin/bastions', kinds: admins, walk: disclosureCountTip, only: narrowAndWide, de: true },
+  { id: 'number-tip-figure', path: '/ui/admin/dashboard', kinds: admins, walk: figureTip, only: narrowAndWide, de: true },
   // The owner's page (R-UI-277): three roles of several replicas each, their tables and the scanner kinds' on shared column lines.
   { id: 'admin-system-roles', path: '/ui/admin/system', kinds: admins, walk: threeRoles },
   // The workers with what each one does, and the choice of how much at once (R-ARCH-016, Q-UI-2527).

@@ -19,9 +19,7 @@
 
 // The states: the shared segmented control (Q-UI-1663), each state's count a badge in its segment.
 .state-filter {
-  .badge {
-    margin-inline-start: var(--quader-space-1);
-  }
+  --quader-figure-gap: var(--quader-space-1);
 }
 
 // The failure's class is a field as wide as its longest class at most (`max-content`), never as the row's room: a field is as wide as
@@ -121,10 +119,6 @@
 
 .subject-name {
   font-weight: 600;
-}
-
-.failure-cell {
-  overflow-wrap: anywhere;
 }
 
 // The status (Q-UI-2521): the state's badge on the row's line, its sentence under it, which wraps in the column's room, and the attempt.

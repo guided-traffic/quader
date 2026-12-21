@@ -45,7 +45,8 @@ three kinds of user they serve are [R-UI-067](../spec/api-and-ui.md#r-ui-067--th
 Take the first of these that fits, in this order:
 
 1. A shared control: `<quader-text-field>`, `<quader-select-field>`, `<quader-checkbox>`, `<quader-switch>`, `<quader-tab-group>`,
-   `<quader-data-table>`, `<quader-avatar>`, `QuaderDialog`, the `[quaderTooltip]` directive for a sentence of plain text, the
+   `<quader-data-table>`, `<quader-avatar>`, `QuaderDialog`, the `[quaderTooltip]` directive for a sentence of plain text,
+   `<quader-figure>` and `<quader-count>` for a number that does not say what it is by itself (R-UI-300), the
    `[quaderDetailPopover]` directive on a `<button>` for details on demand in lines (hover, focus and tap, R-UI-256),
    `<quader-help>` for the sentence that explains a setting, a heading or a column behind an info sign, and `<quader-setting>` for
    a row of a settings card, its name beside its control (R-UI-267) ([web/src/app/shared/](../../web/src/app/shared/)).

@@ -15,7 +15,7 @@ import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { fiveCounts } from '../../shared/vulnerability/grade-words';
 import { BarSeverity } from '../../shared/vulnerability/severity-bar';
 import { findingCommands } from '../../features/vulnerabilities/vuln-context';
-import { severityLabel } from '../../features/vulnerabilities/vuln-labels';
+import { cvssScoreHelp, severityLabel } from '../../features/vulnerabilities/vuln-labels';
 import { FindingStatus, SeverityBadge } from '../../features/vulnerabilities/vuln-parts';
 
 /** The findings of a version on the package page come 25 at a time (Q-UI-379). */
@@ -133,7 +133,7 @@ export class VersionFindings {
   /** The pages of the handed-over rows shown so far. */
   private readonly pages = signal(1);
   protected readonly columns = computed<readonly TableColumn[]>(() => [
-    { id: 'severity', label: $localize`:@@vuln.col.severity:Severity`, width: '7rem' },
+    { id: 'severity', label: $localize`:@@vuln.col.severity:Severity`, width: '7rem', help: cvssScoreHelp() },
     { id: 'identifier', label: $localize`:@@vuln.col.identifier:Identifier`, width: '14rem' },
     ...(this.given() ? [] : [{ id: 'status', label: $localize`:@@vuln.col.status:Status` }]),
     { id: 'fixed', label: $localize`:@@pkg.vuln.col-fixed:Fixed in` },

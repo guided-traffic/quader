@@ -12,6 +12,8 @@ import { AnchorDialog, AnchorDialogData } from '../../shared/signatures/anchor-d
 import { AnchorRowControls, AnchorTable } from '../../shared/signatures/anchor-table';
 import { QuaderDialog } from '../../shared/ui/dialog';
 import { Disclosure } from '../../shared/ui/disclosure';
+import { formatCount } from '../../shared/format-count';
+import { Count } from '../../shared/ui/figure';
 
 /**
  * The closed section **Trust anchors** of a project's settings (R-SIG-037, R-SIG-019): while the administrator's switch is on, the
@@ -29,7 +31,7 @@ import { Disclosure } from '../../shared/ui/disclosure';
     }
     @if (shown()) {
       @let l = list()!;
-      <quader-disclosure i18n-heading="@@sig.project.heading" heading="Trust anchors" [hint]="hint()" [count]="items().length" data-testid="project-anchors">
+      <quader-disclosure i18n-heading="@@sig.project.heading" heading="Trust anchors" [hint]="hint()" [count]="anchorsCount(items().length)" data-testid="project-anchors">
         @if (error(); as e) {
           <quader-error-notice [error]="e" />
         }
@@ -179,5 +181,10 @@ export class ProjectSignatureAnchors {
     } finally {
       this.busy.set(new Set());
     }
+  }
+
+  /** What the number beside **Trust anchors** counts (R-UI-300). */
+  protected anchorsCount(n: number): Count {
+    return { value: n, tip: n === 1 ? $localize`:@@sig.project.count-one:1\u00a0trust anchor of this project` : $localize`:@@sig.project.count:${formatCount(n)}:count:\u00a0trust anchors of this project` };
   }
 }

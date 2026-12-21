@@ -1,6 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, Injector, effect, inject, input, model, untracked } from '@angular/core';
 import { DisclosureMemory } from '../../core/disclosure-memory';
+import { Count, CountPill } from './figure';
 import { Help } from './help';
 
 let nextDisclosureId = 1;
@@ -33,8 +34,8 @@ let nextDisclosureId = 1;
         <span class="material-icons chevron" aria-hidden="true">chevron_right</span>
         <span>{{ heading() }}</span>
         <!-- The space is the heard one between the heading and its number ("System repositories 2"); a flex row gives it no room. -->
-        @if (count() !== null) {
-          &ngsp;<span class="badge heading-count" translate="no">{{ count() }}</span>
+        @if (count(); as c) {
+          &ngsp;<quader-count [count]="c" />
         }
         @if (note()) {
           <span class="note" [class.warning]="noteTone() === 'warn'"
@@ -60,7 +61,7 @@ let nextDisclosureId = 1;
       </div>
     </div>
   `,
-  imports: [Help, NgTemplateOutlet],
+  imports: [CountPill, Help, NgTemplateOutlet],
   styles: `
     :host {
       display: block;
@@ -173,9 +174,9 @@ export class Disclosure {
   readonly noteTone = input<'muted' | 'warn'>('muted');
   /**
    * The number of entries of a section that is a list, after its heading as the neutral badge of a count, as a page's heading and a
-   * tab carry it (Q-UI-550): **System repositories 2** (R-UI-192). `null` shows none.
+   * tab carry it (Q-UI-550): **System repositories 2** (R-UI-192), with the sentence that says what it counts (R-UI-300). `null` shows none.
    */
-  readonly count = input<number | null>(null);
+  readonly count = input<Count | null>(null);
   readonly expanded = model(false);
   /** A fold inside a section or a cell: the toggle without a heading, a rule or room around it (Q-UI-552). */
   readonly inline = input(false);

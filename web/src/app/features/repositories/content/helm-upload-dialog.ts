@@ -7,8 +7,9 @@ import { asFailure } from '../../../core/http/failure';
 import { ErrorNotice } from '../../../shared/error-notice';
 import { Busy } from '../../../shared/ui/busy';
 import { DIALOG_DATA, DialogRef, DialogTitle } from '../../../shared/ui/dialog';
-import { formatSize } from '../../packages/format-size';
 import { versionCommands } from '../../packages/package-links';
+import { fileSize } from '../../../shared/file-size';
+import { FigureText } from '../../../shared/ui/figure';
 
 /** What the dialog is opened with (R-HELM-011): the repository the chart goes into, `<project>/<key>`. */
 export interface HelmUploadData {
@@ -27,7 +28,7 @@ type Phase = 'choose' | 'sending' | 'done' | 'refused';
  */
 @Component({
   selector: 'quader-helm-upload-dialog',
-  imports: [DialogTitle, RouterLink, Busy, ErrorNotice],
+  imports: [FigureText, DialogTitle, RouterLink, Busy, ErrorNotice],
   template: `
     <h2 quaderDialogTitle data-agent-form="none" i18n="@@helm.upload.title">Upload chart</h2>
     <div class="dialog-body">
@@ -60,11 +61,11 @@ type Phase = 'choose' | 'sending' | 'done' | 'refused';
           @if (archive(); as f) {
             <span class="files">
               <span class="file"
-                ><span class="name" translate="no">{{ f.name }}</span>&ngsp;<span class="size">{{ size(f.size) }}</span></span
+                ><span class="name" translate="no">{{ f.name }}</span>&ngsp;<quader-figure class="size" [figure]="size(f.size)" /></span
               >
               @if (provenance(); as p) {
                 <span class="file"
-                  ><span class="name" translate="no">{{ p.name }}</span>&ngsp;<span class="size">{{ size(p.size) }}</span></span
+                  ><span class="name" translate="no">{{ p.name }}</span>&ngsp;<quader-figure class="size" [figure]="size(p.size)" /></span
                 >
               }
             </span>
@@ -207,9 +208,7 @@ export class HelmUploadDialog {
     });
   }
 
-  protected size(bytes: number): string {
-    return formatSize(bytes);
-  }
+  protected readonly size = fileSize;
 
   protected choose(list: FileList | null): void {
     if (list) this.pick(Array.from(list));

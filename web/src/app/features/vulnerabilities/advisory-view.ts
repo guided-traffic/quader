@@ -65,7 +65,7 @@ export function referenceLinks(advisory: Pick<VulnerabilityAdvisory, 'references
         <dd>{{ kind() }}</dd>
         <dt i18n="@@vuln.adv.severity">Severity</dt>
         <dd>
-          <quader-severity [severity]="a.severity" [score]="a.cvss?.score ?? null" />
+          <quader-severity [severity]="a.severity" [score]="a.cvss?.score ?? null" [explain]="true" />
           @if (a.cvss; as c) {
             <span class="secondary" translate="no">CVSS {{ c.version }} {{ c.vector }}</span>
           }
