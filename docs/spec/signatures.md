@@ -2202,6 +2202,11 @@ Two kinds of signature, both made with the installation's one identity (R-SIG-04
 - **A receipt attestation** of every artifact a user's repository receives (R-SIG-051).
 - **Never a publisher's signature** (Q-SIG-12): Quader's signatures have the roles `registry` and `attestation` and never carry the badge
   of R-SIG-009; who uploaded is shown as the origin (R-SIG-010).
+- **A repository's own key** (Debian's, RPM's, apk's, Hex's indexes and registry files, Terraform's `SHA256SUMS`) signs in the format's
+  data port: the format's code gets the signature, or for apk a signer that is no key type, and never the key
+  ([Q-ARCH-1503](architecture.md#q-arch-1503--a-formats-code-asks-its-data-port-for-a-signature-and-never-holds-an-opened-key),
+  [Q-SIG-537](#q-sig-537--the-signer-a-data-port-hands-out-holds-the-key-in-a-closure) to
+  [Q-SIG-539](#q-sig-539--hexs-port-signs-only-with-the-key-the-etag-named)).
 
 | Format | Registry signature | Receipt attestation of | How a client gets the attestation |
 |---|---|---|---|
@@ -8781,6 +8786,65 @@ The owner's words: "Ja, SIG-ROOT-AGE einplanen: Option A".
 
 **Applied in the spec:** R-SIG-017, R-SIG-036, R-SIG-039;
 [H-1170](../security/artifact-signatures.md#h-1170--without-internet-the-public-sigstore-root-is-the-releases-snapshot).
+
+### Q-SIG-537 · The signer a data port hands out holds the key in a closure
+
+Status: **Decided by the development agent on 2026-12-21** in building package SIGN-PORT; it stands until the owner objects. Built:
+`Opaque` and `OpenRSASigner` of [repokeys/signer.go](../../internal/repokeys/signer.go), apk's `Signers` of
+[formatdata/apk/index.go](../../internal/formatdata/apk/index.go). Tests: `TestR_REPO_080_AnOpenedKeyIsHandedOutAsASignerThatIsNoKeyType`,
+`TestR_REPO_080_OpenRSASignerReadsTheSecretAndClearsIt`, `TestR_APK_012_ThePortsSignersSignTheIndexesAsTheKeysDid`.
+
+Context: apk's writers (`apkindex`, `adb`) take one `crypto.Signer` per key and need its public part for the key's name and id
+([Q-ARCH-1503](architecture.md#q-arch-1503--a-formats-code-asks-its-data-port-for-a-signature-and-never-holds-an-opened-key)). The value
+the port hands the format must sign without giving the key up.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A struct of the public part and the key's `Sign` as a function value, with `Public` and `Sign` alone (chosen) | No type assertion reaches a key type; reflection sees a public key and a function, whose captured key it does not open; `fmt` prints addresses | One allocation per key and merge |
+| (b) A struct with the key in an unexported field | As simple | Reflection walks the field to the private numbers |
+| (c) An interface of apk's own with `Sign` alone | Narrower | The writers need the public part for the key id; a second interface beside `crypto.Signer` in every writer |
+
+**Choice:** (a). `OpenRSASigner` clears the secret it reads, also when it refuses it. **Applied in the spec:**
+[repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-080, R-SIG-044.
+
+### Q-SIG-538 · The check refuses key types, the custody and a signer from a port, by type and name
+
+Status: **Decided by the development agent on 2026-12-21** in building package SIGN-PORT; it stands until the owner objects. Built:
+`CheckFormatKeys` and `FormatSignersAllowed` of [archtest/formatkeys.go](../../internal/archtest/formatkeys.go), its fixture
+`testdata/formatkeys`. Tests: `TestR_REPO_080_NoFormatHoldsAPrivateKey`.
+
+Context: the rule of [Q-ARCH-1503](architecture.md#q-arch-1503--a-formats-code-asks-its-data-port-for-a-signature-and-never-holds-an-opened-key)
+needs a check that a format package cannot get around unseen, and formats use the same packages (`crypto/rsa`, `crypto/ed25519`,
+`internal/openpgp`) to verify signatures with public keys.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Over the typed tree of `internal/formats`: an import of `internal/repokeys`; any expression, declaration or field whose type is or holds `*rsa.PrivateKey`, `*ecdsa.PrivateKey`, `ed25519.PrivateKey`, `repokeys.SigningKey` or `openpgp.Key`; a field `Secret`, `PrivateKey` or `Seed` of bytes; a method of a port interface that returns a `crypto.Signer`, unless `FormatSignersAllowed` names it with its reason; test doubles (`…test` packages) left out (chosen) | Run on the tree before, it named Hex's `Store.Signer` and Ollama's `rows.SignTokenRequest` (Debian's `SigningKey.Secret` and Terraform's `rows.NewKey.Armored` were found by reading, the field rule came after); a signer from a port is named where it is allowed, and a stale allowance fails | Types and names only (H-4679) |
+| (b) Forbid the imports `crypto/rsa`, `crypto/ecdsa`, `crypto/ed25519` in formats | Simple | Every format that verifies a signature imports them for the public key |
+| (c) Check the dynamic type of what a port returns, at start | Sees the value | A port's value exists only when a method is called; the unit tests of the ports do this per port |
+
+**Choice:** (a). The check also holds a key that is not a repository's, an Ollama remote's own key (R-OLL-011): it is a key all the
+same. **Applied in the spec:** [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-080, R-SIG-044;
+[H-4679](../security/repository-signing-keys.md#h-4679--the-check-reads-types-and-names-not-what-a-value-holds).
+
+### Q-SIG-539 · Hex's port signs only with the key the ETag named
+
+Status: **Decided by the development agent on 2026-12-21** in building package SIGN-PORT; it stands until the owner objects. Built:
+`SignRegistry` of [formatdata/hex/store.go](../../internal/formatdata/hex/store.go), `signFile` of
+[formats/hex/render.go](../../internal/formats/hex/render.go). Tests: `TestR_HEX_006_ThePortSignsARegistryResourceAsTheKeyDid`,
+`TestR_HEX_012_AKeyPromotedDuringTheReadSignsNothing`.
+
+Context: a Hex registry file's `ETag` names the primary key's PEM, read before the signature
+([formats/hex.md](formats/hex.md) Q-HEX-117). A promotion between the read and the signature would put another key's signature under the
+`ETag`. Before, the format compared the key it was handed with the PEM.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The format passes the PEM; the port compares the opened key with it and signs nothing for another, `rows.ErrSigningKeyChanged`, which the format answers `503` with `Retry-After` (chosen) | No signature is made that cannot be used; the format gets the signature alone | The port reads the PEM |
+| (b) The port signs and returns the signature with the public key that made it; the format compares | The port knows nothing of the `ETag` | A signature for nothing on every promotion during a read |
+
+**Choice:** (a). A repository without a primary key is `rows.ErrNoSigningKey`, the format's `500` as before. **Applied in the spec:**
+[formats/hex.md](formats/hex.md) R-HEX-006, R-SIG-044.
 
 ## What this does not cover
 

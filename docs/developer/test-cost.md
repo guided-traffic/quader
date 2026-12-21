@@ -4335,3 +4335,21 @@ The plan's step of about 60 s was an estimate; the measured 68 to 84 s are the d
 test is 38 s. No render and no web unit is added. With 25 formats the cost stays a constant of the format's own: one leg started by its
 own files and its pins alone, one image that no other leg loads, and one job in the nightly's lane that ended first. Not measured: the leg
 on an amd64 runner and its minutes in CI; they come with its first runs.
+
+## 147. What a format's signature through its data port adds (SIGN-PORT, 2026-12-21)
+
+A format's code asks its data port for a signature and holds no opened key
+([architecture.md](../spec/architecture.md) Q-ARCH-1503, [signatures.md](../spec/signatures.md) Q-SIG-537 to Q-SIG-539). Measured on the
+development machine (`darwin/arm64`, beside other sessions' runs, load average 25 to 40) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/repokeys` | `TestR_REPO_080_AnOpenedKeyIsHandedOutAsASignerThatIsNoKeyType`, `TestR_REPO_080_OpenRSASignerReadsTheSecretAndClearsIt` | 0.03 to 0.17 s and 0.05 to 0.12 s [V] | one RSA key of 2,048 bits, one ECDSA and one Ed25519 key, made in the test | the job `unit tests`: under 0.3 s [I] |
+| Unit, `internal/formatdata/hex` | `TestR_HEX_006_ThePortSignsARegistryResourceAsTheKeyDid`: the port's signed file equals the one the key builds, byte for byte | 0.04 to 0.12 s [V] | the kit's two 2,048-bit keys, a payload of a few bytes | under 0.2 s [I] |
+| Unit, `internal/formatdata/apk` | `TestR_APK_012_ThePortsSignersSignTheIndexesAsTheKeysDid`: the v2 and v3 indexes signed by the port's signers equal the ones the keys sign | 0.11 to 0.13 s [V] | the kit's two keys, one package entry | under 0.2 s [I] |
+| Unit, `internal/archtest` | `TestR_REPO_080_NoFormatHoldsAPrivateKey`: the fixture and the current tree | 0.25 s and 0.05 s inside the package's run; 5 s alone, which is the typed load the package's other checks share [V] | a fixture module of six small files | under 0.3 s [I] |
+
+No new integration case: the areas `hexlocal`, `hexremote`, `hexvirtual`, `apklocal`, `apkremote`, `apkvirtual`, `deblocal`,
+`debvirtual`, `ollamaremote`, `repokeys` and `terraformlocal` run unchanged and show that no client's answer changed (17.8, 12.3, 5.5,
+35.7, 5.4, 6.6, 135.1, 147.1, 13.3, 16.2 and 36.3 s for the packages, at load average 35 to 40 [V]; not compared with a run before the change). No e2e case and no render: no screen
+changed. With 25 formats nothing grows: the check walks the format tree it already loads, and a format adds no case.

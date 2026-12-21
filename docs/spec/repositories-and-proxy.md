@@ -6566,6 +6566,13 @@ Built (2026-12-21, package HEX-1): keys for a remote of a format that declares t
 format declares it before Hex. Tests: `TestR_HEX_006_*` of [remote_test.go](../../internal/repokeys/remote_test.go) and
 [signing_keys_test.go](../../internal/formats/signing_keys_test.go) (unit, milliseconds).
 
+Built (2026-12-21, package SIGN-PORT): a format's code never holds an opened key; its data port signs, or hands apk's writers signers
+that are no key type ([Q-ARCH-1503](architecture.md#q-arch-1503--a-formats-code-asks-its-data-port-for-a-signature-and-never-holds-an-opened-key),
+[signer.go](../../internal/repokeys/signer.go)). Tests: `TestR_REPO_080_NoFormatHoldsAPrivateKey` of
+[formatkeys_test.go](../../internal/archtest/formatkeys_test.go), `TestR_REPO_080_AnOpenedKeyIsHandedOutAsASignerThatIsNoKeyType` and
+`TestR_REPO_080_OpenRSASignerReadsTheSecretAndClearsIt` of [signer_test.go](../../internal/repokeys/signer_test.go) (unit, under a second
+beside the archtest's shared load).
+
 ```mermaid
 stateDiagram-v2
   [*] --> primary: create hook (local, virtual; remote where declared)
@@ -6604,6 +6611,11 @@ stateDiagram-v2
   R-DEB-017) or `announce` (the next key is served with the primary in the public block, the index is signed by the primary alone,
   RPM's R-RPM-008). The operations are the same for both, Debian's of today: create the next key (generated or imported), promote it,
   retire the next key or a withheld one, reinstate a withheld one. A key is withheld only by the journal's replay after a restore.
+- **The format's data port signs** ([Q-ARCH-1503](architecture.md#q-arch-1503--a-formats-code-asks-its-data-port-for-a-signature-and-never-holds-an-opened-key)):
+  the custody opens a key for the port alone, and the format's code gets a signature (RPM's `SignRepoMD`, Hex's `SignRegistry`) or, where
+  its own writer takes a `crypto.Signer` (apk), a signer that shows its public part and signs and is no key type
+  ([Q-SIG-537](signatures.md#q-sig-537--the-signer-a-data-port-hands-out-holds-the-key-in-a-closure)). A format package imports no custody
+  and holds no key type (`internal/archtest`, [Q-SIG-538](signatures.md#q-sig-538--the-check-refuses-key-types-the-custody-and-a-signer-from-a-port-by-type-and-name)).
 - **What a key change does** is the format's: the custody calls the format's hook, which raises its index's change sequence and
   enqueues a build without delay (R-REPO-081).
 - **Audit events** `repository.signing_key.created`, `.promoted`, `.retired`, `.reinstated` (security events; `.promoted` and `.retired`

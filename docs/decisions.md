@@ -16603,6 +16603,47 @@ fails a path that needs none).
 **Spec:** [architecture.md](spec/architecture.md) R-ARCH-008, Q-ARCH-1500; [repositories-and-proxy.md](spec/repositories-and-proxy.md)
 R-REPO-003, Q-REPO-723, Q-REPO-724, Q-REPO-725; [formats/hex.md](spec/formats/hex.md) R-HEX-009, Q-HEX-113.
 
+### ADR-910 · A format's code asks its data port for a signature and never holds an opened key
+
+**Status:** Decided by the development agent on 2026-12-21 (package SIGN-PORT), building
+[Q-ARCH-1503](spec/architecture.md#q-arch-1503--a-formats-code-asks-its-data-port-for-a-signature-and-never-holds-an-opened-key);
+it stands until the owner objects. No change of the format contract, no migration.
+
+**Context.** The security page said a format's code never sees a repository's private key. It was not true: Hex's port handed the
+format a `crypto.Signer` that was the `*rsa.PrivateKey` itself, apk's port did the same for its index writers, Debian's interface
+returned the armored secret, Ollama's rows took an `ed25519.PrivateKey`, and Terraform's rows declared the type that carries an imported
+secret from the API to the port. Nothing checked it.
+
+```mermaid
+flowchart LR
+  C[(custody)] -->|opened key| P[data port]
+  P -->|signature| F[format's code]
+  P -->|"Opaque signer (apk)"| F
+```
+
+**Decision.**
+
+- A format's data port opens the key, signs and clears it; the format gets the signature (Hex `SignRegistry`, RPM `SignRepoMD`,
+  Debian's build, Ollama's token request).
+- A type that carries a secret between the API and a port (Terraform's `NewKey`) is declared in the port's package.
+- Where a format's own writer takes a `crypto.Signer` (apk's v2 and v3 indexes), the port hands it `repokeys.Opaque`: a value that shows
+  its public part and signs, with the key in a closure, never a key type.
+- `internal/archtest` refuses a package under `internal/formats` that imports the custody or holds `*rsa.PrivateKey`,
+  `*ecdsa.PrivateKey`, `ed25519.PrivateKey`, the custody's `SigningKey` or an opened OpenPGP key, a `[]byte` field named `Secret`,
+  `PrivateKey` or `Seed`, or an interface method that returns a `crypto.Signer` unless it is listed by name with its reason.
+
+**Consequences.** Hex's key change during a read still answers 503: the port signs only with the key whose public part the ETag named
+(Q-SIG-539). Outputs are byte for byte the same (RSA PKCS#1 v1.5 is deterministic, shown by identical-output tests of Hex and apk). The
+check reads types and names, so a key smuggled as bytes under another name passes it (H-4679), and a format's code still chooses the
+bytes it has signed (H-4680).
+
+**Alternatives considered.** One signing port shared by all formats (apk's merge would call it four times in two transactions, and the
+format would name the custody's rotation). `Opaque` signers for every format (the format would still hold something that signs any
+bytes, also where it needs only one signature).
+
+**Spec:** [architecture.md](spec/architecture.md) Q-ARCH-1503, R-ARCH-008; [signatures.md](spec/signatures.md) R-SIG-044, Q-SIG-537 to
+Q-SIG-539; [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-080; [formats/hex.md](spec/formats/hex.md) R-HEX-006.
+
 ### ADR-911 · A setup template may name the repository's primary public key
 
 **Status:** Decided by the development agent on 2026-12-22, building package HEX-12
@@ -17199,10 +17240,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-411 questions on [spec/architecture.md](spec/architecture.md).
+412 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 411 questions</summary>
+<summary>Q-ARCH: 412 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17616,6 +17657,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1492](spec/architecture.md#q-arch-1492--a-formats-own-stage-of-the-upstream-test-is-handed-the-settings-and-the-search-hint-hexnames-is-added) | A format's own stage of the upstream test is handed the settings, and the search hint `hexNames` is added | Decided by the development agent on 2026-12-21 in building package HEX-9 | (a) A field `Settings` of `ProbeRun`: the format's settings as the test's body carries them; the hint `hexNames` before `noSearch` | [ADR-902](#adr-902--a-formats-own-stage-of-the-upstream-test-is-handed-the-settings-and-hexs-search-hint) |
 | [Q-ARCH-1498](spec/architecture.md#q-arch-1498--the-contract-carries-the-settings-a-remotes-documents-are-checked-with-and-the-removal-of-replaced-files) | The contract carries the settings a remote's documents are checked with, and the removal of replaced files | Decided by the development agent on 2026-12-21 in building package HEX-REPLACE | (a) A list in the facts, a flag on the removed documents, a removal function on the fill's event | [ADR-905](#adr-905--a-format-declares-the-settings-its-remotes-documents-are-checked-with-and-a-fill-may-remove-files-the-upstream-replaced) |
 | [Q-ARCH-1500](spec/architecture.md#q-arch-1500--a-format-declares-a-constant-answer-on-its-route) | A format declares a constant answer on its route | Decided by the development agent on 2026-12-21 in building package ANON-ROUTE | (a) A field `Constant` of the route, a content type and a body the core answers after the match, before the decision and any lookup | [ADR-550](#adr-550--the-format-contract-gains-a-route-an-anonymous-caller-may-reach-and-the-hosts-authorization-code-login), [ADR-907](#adr-907--a-format-route-may-declare-a-constant-answer-given-before-the-repository-is-looked-up) |
+| [Q-ARCH-1503](spec/architecture.md#q-arch-1503--a-formats-code-asks-its-data-port-for-a-signature-and-never-holds-an-opened-key) | A format's code asks its data port for a signature and never holds an opened key | Decided by the development agent on 2026-12-21 | (a) A port method per format that signs (Hex's `SignRegistry` beside RPM's `SignRepoMD`, Terraform's `Sign`, Ollama's `SignTokenRequest`); where the format's own writer takes a `crypto.Signer` and signs several files with one set of keys (apk's merge and cut), the port hands out `repokeys.Opaque` signers | [ADR-910](#adr-910--a-formats-code-asks-its-data-port-for-a-signature-and-never-holds-an-opened-key) |
 | [Q-ARCH-1504](spec/architecture.md#q-arch-1504--a-setup-template-reads-the-repositorys-primary-public-key-from-the-setup-data) | A setup template reads the repository's primary public key from the setup data | Decided by the development agent on 2026-12-22 in building package HEX-12 | (a) A field `PublicKey` of `SetupData`, filled from the custody where a template or the guide names it | [ADR-911](#adr-911--a-setup-template-may-name-the-repositorys-primary-public-key) |
 
 </details>
@@ -22101,10 +22143,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-273 questions on [spec/signatures.md](spec/signatures.md).
+276 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 273 questions</summary>
+<summary>Q-SIG: 276 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22381,6 +22423,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-523](spec/signatures.md#q-sig-523--a-worker-without-the-key-of-the-files-leaves-the-run-to-another-while-attempts-are-left) | A worker without the key of the files leaves the run to another while attempts are left | Decided by the development agent on 2026-12-19 in building package SIG-HELD | (a) An error while attempts are left, the skip on the last | — |
 | [Q-SIG-530](spec/signatures.md#q-sig-530--a-registrys-signature-alone-never-reads-as-no-signature-above-it) | A registry's signature alone never reads as "No signature" above it | Decided by the development agent on 2026-12-21 in building package SIG-WORDS | (a) One wording true with the list empty and filled: the kinds' sentence "This format has no signatures of the publisher." in every case, and a file's fact of the state `none` "No signature of the publisher", its section's line "No signature of the publisher, and who uploaded the file or where it was fetched from." | — |
 | [Q-SIG-536](spec/signatures.md#q-sig-536--the-roots-age-counts-from-the-last-refresh-that-confirmed-it) | The root's age counts from the last refresh that confirmed it | Decided by the owner on 2026-12-21 | (a) Fix it in the code: every successful refresh records that it checked the root, and the age counts from the last confirmation that the root is current; with the refresh off it stays the snapshot's age; the alert's text and the runbook follow (recommended, chosen) | — |
+| [Q-SIG-537](spec/signatures.md#q-sig-537--the-signer-a-data-port-hands-out-holds-the-key-in-a-closure) | The signer a data port hands out holds the key in a closure | Decided by the development agent on 2026-12-21 in building package SIGN-PORT | (a) A struct of the public part and the key's `Sign` as a function value, with `Public` and `Sign` alone | [ADR-910](#adr-910--a-formats-code-asks-its-data-port-for-a-signature-and-never-holds-an-opened-key) |
+| [Q-SIG-538](spec/signatures.md#q-sig-538--the-check-refuses-key-types-the-custody-and-a-signer-from-a-port-by-type-and-name) | The check refuses key types, the custody and a signer from a port, by type and name | Decided by the development agent on 2026-12-21 in building package SIGN-PORT | (a) Over the typed tree of `internal/formats`: an import of `internal/repokeys`; any expression, declaration or field whose type is or holds `*rsa.PrivateKey`, `*ecdsa.PrivateKey`, `ed25519.PrivateKey`, `repokeys.SigningKey` or `openpgp.Key`; a field `Secret`, `PrivateKey` or `Seed` of bytes; a method of a port interface that returns a `crypto.Signer`, unless `FormatSignersAllowed` names it with its reason; test doubles (`…test` packages) left out | — |
+| [Q-SIG-539](spec/signatures.md#q-sig-539--hexs-port-signs-only-with-the-key-the-etag-named) | Hex's port signs only with the key the ETag named | Decided by the development agent on 2026-12-21 in building package SIGN-PORT | (a) The format passes the PEM; the port compares the opened key with it and signs nothing for another, `rows.ErrSigningKeyChanged`, which the format answers `503` with `Retry-After` | [ADR-910](#adr-910--a-formats-code-asks-its-data-port-for-a-signature-and-never-holds-an-opened-key) |
 
 </details>
 

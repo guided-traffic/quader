@@ -1564,7 +1564,8 @@ A format owns:
 The core owns authentication, authorization, the upload and download pipeline, freshness, negative
 caching, collapsing misses, offline state, audit, jobs and metrics. Formats reach the core only
 through `Host` (R-ARCH-009). They MUST NOT open outbound connections, run SQL or touch the object
-store.
+store, nor hold an opened private key: a format asks its data port for a signature ([Q-ARCH-1503](#q-arch-1503--a-formats-code-asks-its-data-port-for-a-signature-and-never-holds-an-opened-key),
+`TestR_REPO_080_NoFormatHoldsAPrivateKey`).
 
 ```go
 package formats
@@ -18678,6 +18679,35 @@ R-REPO-080).
 
 **Choice:** (a). An addition: `ContractVersion` stays 29. **Applied in the spec:** R-ARCH-008's contract block;
 [formats/hex.md](formats/hex.md) R-HEX-022, Q-HEX-122.
+
+### Q-ARCH-1503 · A format's code asks its data port for a signature and never holds an opened key
+
+Status: **Decided by the development agent on 2026-12-21** (package SIGN-PORT) — selected from the options below; it stands until the
+owner objects. Built: Hex's `SignRegistry` ([formatdata/hex/store.go](../../internal/formatdata/hex/store.go)) in place of `Signer`;
+`repokeys.Opaque` and `OpenRSASigner` ([signer.go](../../internal/repokeys/signer.go)) behind apk's `Signers`; Debian's format interface
+without `SigningKeys`; Ollama's `rows.TokenRequestText` and `TokenAuthorization`, signed by the port; Terraform's `NewKey` (an imported secret on its way from the API to the port) in the port's package instead of
+the format's `rows`; the check `CheckFormatKeys`
+([formatkeys.go](../../internal/archtest/formatkeys.go)). Recorded in
+[ADR-910](../decisions.md#adr-910--a-formats-code-asks-its-data-port-for-a-signature-and-never-holds-an-opened-key).
+
+Context: [repository-signing-keys.md](../security/repository-signing-keys.md) said that a format never sees a private key. Hex's data port
+handed the format the opened RSA key as a `crypto.Signer`, apk's handed it `*rsa.PrivateKey` values behind the same interface, Debian's
+format interface declared `SigningKeys` with the opened armored secret, Ollama's rows leaf took an `ed25519.PrivateKey`, and Terraform's rows declared the `NewKey` that carries an imported secret. A
+`crypto.Signer` that is an `*rsa.PrivateKey` gives its private numbers to a type assertion. RPM's and Terraform's ports already signed
+themselves (`SignRepoMD`, `Sign`).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A port method per format that signs (Hex's `SignRegistry` beside RPM's `SignRepoMD`, Terraform's `Sign`, Ollama's `SignTokenRequest`); where the format's own writer takes a `crypto.Signer` and signs several files with one set of keys (apk's merge and cut), the port hands out `repokeys.Opaque` signers (chosen) | The key is opened, used and dropped in the port; each method states its format's scheme and the checks it needs (Hex's key against the `ETag`'s, Q-SIG-539); apk's writers stay as they are and one merge signs both files with one set of keys | A method per format; apk's code holds a signing capability while a merge or a cut runs (H-4680) |
+| (b) One signing port of the platform, `Sign(repository, key, algorithm, digest)` | One method for every format | A format names the custody's keys and algorithms; apk's two files and two keys are four calls, each opening a key in a transaction, and a rotation between them signs one file with other keys than the other |
+| (c) `repokeys.Opaque` signers for every format | One shape | Hex holds a signer it needs for one call, and the check of its key against the `ETag` moves into the format |
+
+**Choice:** (a). The rule is held by `TestR_REPO_080_NoFormatHoldsAPrivateKey` (Q-SIG-538); the signer's form is Q-SIG-537. No client
+sees a difference: the same keys sign the same bytes, and RSA PKCS #1 v1.5 gives the same signatures
+(`TestR_HEX_006_ThePortSignsARegistryResourceAsTheKeyDid`, `TestR_APK_012_ThePortsSignersSignTheIndexesAsTheKeysDid`). The format
+contract is unchanged: the ports are the formats' own. **Applied in the spec:** R-ARCH-008,
+[repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-080, [formats/hex.md](formats/hex.md) R-HEX-006,
+[signatures.md](signatures.md) R-SIG-044; [repository-signing-keys.md](../security/repository-signing-keys.md) H-4679, H-4680.
 
 ## What this does not cover
 

@@ -3,8 +3,8 @@
 Perspective: who holds the key that makes the clients of a repository trust the index Quader builds for it, how it is created, kept,
 rotated and restored, and what each party (a manager, a reader, the operator of the database, a holder of the journal) can do to it. The
 keys are one custody for every format that declares them in its contract (`Descriptor.SigningKeys`, ADR-692; today Debian with the
-kind `openpgp` and Alpine with the kind `rsa`, both with the rotation `co-sign`, and RPM with the kind `openpgp` and the rotation
-`announce`): [internal/repokeys](../../internal/repokeys) (the custody [custody.go](../../internal/repokeys/custody.go), the
+kind `openpgp` and Alpine with the kind `rsa`, both with the rotation `co-sign`, RPM with the kind `openpgp` and Hex with the kind `rsa`,
+both with the rotation `announce`): [internal/repokeys](../../internal/repokeys) (the custody [custody.go](../../internal/repokeys/custody.go), the
 states [keyset.go](../../internal/repokeys/keyset.go), the replay [journal.go](../../internal/repokeys/journal.go), the re-seal walk
 [reseal.go](../../internal/repokeys/reseal.go)), its statements ([repo_keys.sql](../../internal/meta/postgres/queries/repo_keys.sql)),
 the management API ([signing_keys.go](../../internal/api/v1/signing_keys.go)), the format's public key route (Debian's
@@ -28,9 +28,10 @@ flowchart LR
   C -->|sealed private key| DB[(repo_signing_keys)]
   C -->|journaled promote, retire| J[(journal, object store)]
   J -->|replay after a restore: withhold, never erase| C
-  B[format's index build] -->|Signers, one signing call| C
+  B[data port's index build] -->|Signers, one signing call| C
   E[RPM's cut on an endpoint with rules] -->|ExposedStore.SignRepoMD: Signers, one signing call| C
-  A[apk's merge and cut on a request] -->|Store.Signers, one signing call| C
+  A[apk's merge and cut on a request] -->|Store.Signers: Opaque signers, one merge or cut| C
+  X[Hex's registry file on a request] -->|SignRegistry: Signers, one signature| C
   K[client] -->|signing-key.asc, repomd.xml.key, -/keys/| F[format route] -->|PublicBlock, key files| C
 ```
 
@@ -72,22 +73,43 @@ of a restore (below).
   canary and `secrets-reencrypt` cover it ([reseal.go](../../internal/repokeys/reseal.go)). A key sealed under another table does not open
 here: the migration that made this table took Debian's keys as retired
 ([H-4010](../spec/repositories-and-proxy.md#h-4010--after-the-update-that-brings-r-repo-080-a-debian-repository-has-no-signing-key-until-a-manager-rotates)).
-- **Where it is opened.** Only `Signers` (the format's index build, for one signing call) and the self-test of `ParseSecret` at generation and
-  import hold the plain secret. `Signers` is also called on a request path: an Alpine virtual's merge (R-APK-018), an Alpine local's
-  indexes cut for an endpoint with exposure rules ([R-APK-025](../spec/formats/alpine.md#r-apk-025--exposure-cleanup-quotas-malware-the-bastion),
-  Q-APK-74), and RPM's `repomd.xml` of a root cut for an endpoint with exposure rules or for a virtual's caller who may not fill a remote
-  member, through the data port's `SignRepoMD` ([R-RPM-029](../spec/formats/rpm.md#r-rpm-029--endpoint-exposure), Q-RPM-93, Q-RPM-98);
-  each cut once per replica and once per key in flight (Q-ARCH-1360). What is signed there is Quader's own rendering of what the index
-  build published, cut by rules an administrator wrote and by what the members cache; the caller picks the endpoint and the directory or
-  root, not the bytes. The cut
-  is signed with the key that signs the whole tree, so its signature does not name the endpoint
+- **Where it is opened.** Only the custody's `Signers`, called by the data port of the format that signs, and the self-test of
+  `ParseSecret` at generation and import hold the plain secret. A format's code never does: it gets a signature from its data port, or,
+  where its own writer takes a `crypto.Signer`, a signer that is no key type ([repokeys.Opaque](../../internal/repokeys/signer.go):
+  `Public` and `Sign` alone, the key inside a closure)
+  ([Q-ARCH-1503](../spec/architecture.md#q-arch-1503--a-formats-code-asks-its-data-port-for-a-signature-and-never-holds-an-opened-key)).
+
+  | Format | What is signed | Where the key is opened | What the format's code gets |
+  |---|---|---|---|
+  | Debian | `InRelease`, `Release.gpg` of each suite | the data port's index build | nothing: the build runs in the port |
+  | RPM | `repomd.xml` of each root | the data port's index build; `SignRepoMD` for an endpoint's cut | the signature |
+  | Alpine and OpenWrt (apk) | `APKINDEX.tar.gz`, `Packages.adb` | the data port's index build; `Signers` for a virtual's merge and an endpoint's cut | `repokeys.Opaque` signers for one merge or cut, which apk's writers take |
+  | Hex | `names`, `versions`, `packages/<name>` | the data port's `SignRegistry`, which signs only with the key whose PEM named the `ETag` ([Q-SIG-539](../spec/signatures.md#q-sig-539--hexs-port-signs-only-with-the-key-the-etag-named)) | the signature |
+
+  The check `TestR_REPO_080_NoFormatHoldsAPrivateKey` ([formatkeys.go](../../internal/archtest/formatkeys.go),
+  [Q-SIG-538](../spec/signatures.md#q-sig-538--the-check-refuses-key-types-the-custody-and-a-signer-from-a-port-by-type-and-name)) refuses
+  a package under `internal/formats` that imports the custody; holds `*rsa.PrivateKey`, `*ecdsa.PrivateKey`, `ed25519.PrivateKey`,
+  `repokeys.SigningKey` or `openpgp.Key`; carries a field `Secret`, `PrivateKey` or `Seed` of bytes; or declares a port method that returns
+  a `crypto.Signer` other than apk's `Store.Signers`, whose value `TestR_APK_012_ThePortsSignersSignTheIndexesAsTheKeysDid` holds to
+  `Opaque`. It holds Terraform's own keys (R-TF-008, signed by its port's `Sign`; an imported key goes from the API to the port in the port's own
+  `NewKey`, never through the format's `rows`) and an Ollama remote's key (R-OLL-011, signed by its
+  port's `SignTokenRequest`) the same way. Its limits are [H-4679](#h-4679--the-check-reads-types-and-names-not-what-a-value-holds).
+
+  Signing on a request path: an Alpine virtual's merge (R-APK-018), an Alpine local's indexes cut for an endpoint with exposure rules
+  ([R-APK-025](../spec/formats/alpine.md#r-apk-025--exposure-cleanup-quotas-malware-the-bastion), Q-APK-74), and RPM's `repomd.xml` of a
+  root cut for an endpoint with exposure rules or for a virtual's caller who may not fill a remote member
+  ([R-RPM-029](../spec/formats/rpm.md#r-rpm-029--endpoint-exposure), Q-RPM-93, Q-RPM-98); each cut once per replica and once per key in
+  flight (Q-ARCH-1360). What is signed there is Quader's own rendering of what the index build published, cut by rules an administrator
+  wrote and by what the members cache; the caller picks the endpoint and the directory or root, not the bytes
+  ([H-4680](#h-4680--a-formats-code-can-have-bytes-of-its-choosing-signed)). The cut is signed with the key that signs the whole tree, so
+  its signature does not name the endpoint
   ([H-4178](../spec/formats/rpm.md#h-4178--a-client-cannot-tell-an-endpoints-cut-from-the-whole-tree-by-its-signature),
   for apk [H-4192](../spec/formats/alpine.md#h-4192--a-client-cannot-tell-an-endpoints-cut-from-the-whole-directory-by-its-signature)).
   A Hex repository signs `names`, `versions` and `packages/<name>` on the request path, each the caller's view rendered from rows, once
   per input and replica: the replica keeps the signed file under the digest of the payload and the key, never the opened key, and a
   `304` signs nothing ([R-HEX-012](../spec/formats/hex.md#r-hex-012--the-registry-rendered-from-rows), Q-HEX-117 to Q-HEX-119; the first
-  read of an input still signs, [H-4675](../spec/formats/hex.md#h-4675--the-first-read-of-an-input-signs-on-each-replica)). The format plug-in never sees it: the contracts carry keys as armored bytes and fingerprints, and the
-  library is imported by the custody's kind alone. The secret is a byte slice that the API handler wipes after the call; see
+  read of an input still signs, [H-4675](../spec/formats/hex.md#h-4675--the-first-read-of-an-input-signs-on-each-replica)). The secret
+  is a byte slice that the API handler wipes after the call; see
   [H-735](#h-735--the-secret-key-of-an-import-and-its-passphrase-stay-in-process-memory-until-the-collector-frees-them).
 - **Where it never goes.** Not into an API answer (the schema has no such member), an audit event (details hold fingerprints and states),
   a journal entry, a log line, an error text (the library's errors name a reason and never material), the configuration export, Valkey
@@ -188,3 +210,20 @@ field to be saved (the field is `autocomplete="off"`, which not every manager ho
 real for an operator whose browser or machine is not trusted with the signing identity of an archive. The API accepts the same
 request from `curl` with the key read from a file, which keeps it out of a browser; the import is for an archive whose clients already
 trust a key, so it is rare.
+
+### H-4679 · The check reads types and names, not what a value holds
+
+`CheckFormatKeys` reads the static types of the format packages. A `crypto.Signer` behind apk's allowed `Store.Signers` is no key type
+because the port wraps it, which a unit test of the port holds, not the check; a private key passed as bytes under another field name, or
+as a string, passes it; and code of the process that uses `unsafe` reads any memory, the opened keys of a running build included.
+Live: no format does any of these today; run on the tree before the change that brought it, the check named Hex's `Store.Signer` and
+Ollama's `rows.SignTokenRequest`; Debian's `SigningKey.Secret` and Terraform's `rows.NewKey`, which carried an imported secret as
+`Armored`, were found by reading the formats, and the field rule came after (it would still not name `Armored`). Real
+for a later change that hands a key to a format through a path the check does not name.
+
+### H-4680 · A format's code can have bytes of its choosing signed
+
+The rule keeps the key out of a format's reach, not the content: Hex's `SignRegistry`, RPM's `SignRepoMD` and apk's opaque signers sign
+what the format's code hands them, while a merge or a cut runs. No API lets a caller choose the bytes, and what is signed is Quader's
+rendering of rows and published indexes. Live on every request path that signs (Hex's registry, apk's merge and cut, RPM's cut); real for
+a defect in a format's rendering that lets a caller steer the signed bytes, which would then carry the repository's signature.
