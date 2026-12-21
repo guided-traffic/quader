@@ -1943,7 +1943,7 @@ A format whose upstream holds a package document under one of several spellings 
 and 2 read each path, step 5 probes them in turn, and the first that is served decides; not served when none is, undetermined when one is
 undetermined and none served (Cargo: a crate's index file also with every `_` written `-`, formats/cargo.md R-CARGO-018).
 
-A format without a package document (Debian, Helm, Conda, apk) is asked through its `NameServer` instead, per pair (V, R), from the rows of the
+A format without a package document (Debian, Helm, Conda, apk, CRAN) is asked through its `NameServer` instead, per pair (V, R), from the rows of the
 indexes R holds ([Q-REPO-270](#q-repo-270--a-format-without-a-package-document-answers-the-shadowing-check-from-its-index-rows-in-the-scope-of-the-virtual-repository));
 `Register` refuses such a format with the classes `remote` and `virtual` that has none ([architecture.md](architecture.md) Q-ARCH-1342).
 A scope R has not read yet enqueues its fill through the background path, and the check asks again while the fill runs (after
@@ -2958,6 +2958,7 @@ egress rules, proxy and credentials that real fetches use (Q-REPO-90).
   | Credential | `credential` (`none`, `basic`, `bearer`: how the probe carried it, never its value); for a Bearer challenge the facts of R-REPO-064 | `credential_refused` (`401` or `403` to the credential sent), `login_required` (`401` or `403` without one), the reasons of R-REPO-064 |
   | Format | `probePath` (`none`: the URL itself) or `file`, `contentType` | the format's `hint` code (below), `probe_not_found` (`404` or `410`), `probe_error` (another status from 400 on); a challenge followed to its token service passes |
   | Signature, only for a format that verifies its upstream with keys of its settings (apk, RPM) | the format's: apk's `signedBy` (the key's algorithm and size), `keyId`, `packages`; RPM's `dataFiles`, `request` and `status` of the `repomd.xml.asc` it asks beside the probe ([architecture.md](architecture.md) Q-ARCH-1339) and, without keys, of `repomd.xml.key` ([Q-REPO-678](#q-repo-678--the-stage-signature-asks-the-key-file-beside-the-signature-and-may-offer-its-key)), `upstreamKeys` (their number, or `none`), `signedBy` (the key's user ID; a fingerprint is a detail, R-UI-283), `signatureVersion`; the stage's `offer` | the format's code (`apk_upstream_signature_invalid`, `apk_index_unreadable`, `rpm_upstream_signature_invalid`, `rpm_upstream_keys_missing`, `rpm_repomd_unreadable`), `probe_error` (an answer that is not `2xx`), `response_too_large` (more than the format reads), the request's reasons for the requests beside the probe ([Q-REPO-659](#q-repo-659--a-formats-own-stage-of-the-upstream-test-reads-the-whole-answer-with-the-formats-settings)) |
+  | The format's own stages, only for a format that has them (CRAN's `index` and `file`, [architecture.md](architecture.md) Q-ARCH-1462) | the format's: CRAN's `packages`, `firstPackage`, `leftOut`; `packageFile`, `request` and `status` of the file it asks, `size`, `checkedAgainst`, `fileHost` ([formats/cran.md](formats/cran.md) R-CRAN-019) | the format's code (`cran_index_unreadable`, `cran_file_absent`, `cran_file_mismatch`), `probe_error` (a probe's answer that is not `2xx`), `response_too_large` (more than the format reads), the request's reasons for a request the stage asks |
 
   A failed stage carries its last request and answer (`exchange`): the method, the address without the values of its query, the
   status, the head with every credential header `[redacted]`, and the first KiB of the body, in which every value of the repository's
@@ -2981,6 +2982,8 @@ egress rules, proxy and credentials that real fetches use (Q-REPO-90).
   | OCI | `oci_registry_expected` | a web page below `500` at `/v2/`: `https://docker.io/` answers `200` with one, `hub.docker.com` `404` |
   | RPM | `rpm_root_expected` | a web page with `2xx`: a distribution's site, not its tree ([formats/rpm.md](formats/rpm.md) R-RPM-018) |
   | RPM | `rpm_root_absent` | `404` or `410`: the URL is no root; a tree's top is tested at a root only for a preset ([formats/rpm.md](formats/rpm.md) H-4127) |
+  | CRAN | `cran_web_page` | a web page with `2xx`, `404` or `410`: a site, such as CRAN's page of packages ([formats/cran.md](formats/cran.md) R-CRAN-019) |
+  | CRAN | `cran_no_index` | `404` or `410` of both `src/contrib/PACKAGES.gz` and `PACKAGES`: a directory below the root |
 
   The hook does not read an answer whose Bearer challenge the stage Credential followed: the challenge is the registry's API, whatever
   page it carries (Quay answers `/v2/` with `401`, the challenge and `text/html` [V-live 2026-12-17]).
@@ -2988,6 +2991,9 @@ egress rules, proxy and credentials that real fetches use (Q-REPO-90).
   Debian, the generic format and ClamAV give none: a Debian archive root answers a directory listing like any other directory, and
   `remote.url` may name a flat directory anywhere, so neither the answer nor the address tells a mistyped root; the other two have no
   API root.
+- **A second probe path**: a format may name one more document the probe asks where its own answers `404` or `410`, as R reads
+  `PACKAGES` where `PACKAGES.gz` is missing (CRAN, [architecture.md](architecture.md) Q-ARCH-1462); the fact `probePath` names the one
+  that answered.
 - **A file to try** ([Q-REPO-546](#q-repo-546--the-upstream-test-of-a-format-without-package-names-can-try-one-file-below-the-url)):
   a format without package names (`PatternSubject: path`: generic) has no probe path, so its test asks the URL itself, a folder that
   many file servers answer with `403` or `404`. Its test takes `path`, a file below the URL (the format's path rules, at most 1,024

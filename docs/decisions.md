@@ -16215,6 +16215,34 @@ twice). No check (files stored unchecked, where R checks them).
 **Spec:** [architecture.md](spec/architecture.md) Q-ARCH-1458; [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-041;
 [remote-curation.md](spec/remote-curation.md) Q-CUR-166; [formats/cran.md](spec/formats/cran.md) R-CRAN-017, R-CRAN-019, Q-CRAN-67.
 
+### ADR-876 · The format contract gains the format's own stages of the upstream test
+
+**Status:** Decided by the development agent on 2026-12-21 (package CRAN-8), building
+[Q-ARCH-1462](spec/architecture.md#q-arch-1462--a-format-adds-stages-of-its-own-to-the-upstream-test-and-a-second-probe-path).
+An addition: `ContractVersion` stays 29.
+
+**Context.** R-UI-288 asks for the protocol's own stages after TLS. CRAN's are the source index read whole and counted and one package
+file held to the index's sum. The test read 64 KiB of one probe path, and a format could only hint, name facts or verify a signature.
+
+**Decision.**
+
+- `formats.ProbeStager` (`ProbeStages`, `ProbeStageBytes`, `ProbeStage`), found by `CapabilitiesOf` on the remote adapter as
+  `RemoteCaps.Stages`; Register derives `catalog.Entry.Stages`, `StageBodyBytes` and `Stage`. `catalog.ProbeRun` hands a stage the
+  probe's answer up to its bound, the carry of the stage before and `Fetch`, a GET below the upstream through the test's client.
+- `ProbeVerdict` gains `Carry` and `Err`; `ProbeAnswer` gains `Reached`, the address after redirects.
+- `catalog.Facts.ProbeFallbackPath`, asked when the probe path answers `404` or `410`.
+- `internal/formats/testdata/contract.txt` records the names.
+
+**Consequences.** A stage's requests and answers are its own in the test's view, and a failed stage marks the ones after it not reached.
+A stage reads through the test's client alone, so the policy, the egress rules and the redirect rule stay the engine's. A stage's fetch
+reads at most 1 GiB.
+
+**Alternatives considered.** The index and the file inside `ProbeVerifier` (one stage named Signature for two other things, and a client
+of the format's own). The index alone (an upstream whose files are missing passes).
+
+**Spec:** [architecture.md](spec/architecture.md) Q-ARCH-1462, R-ARCH-008; [repositories-and-proxy.md](spec/repositories-and-proxy.md)
+R-REPO-024; [formats/cran.md](spec/formats/cran.md) R-CRAN-019, Q-CRAN-76.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -16784,10 +16812,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-399 questions on [spec/architecture.md](spec/architecture.md).
+400 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 399 questions</summary>
+<summary>Q-ARCH: 400 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17190,6 +17218,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1450](spec/architecture.md#q-arch-1450--kit-check-28-holds-a-refusal-of-other-bytes-to-the-class-integrity) | Kit check 28 holds a refusal of other bytes to the class integrity | Decided by the development agent on 2026-12-21 in building package DL-WHY-4 | (a). | — |
 | [Q-ARCH-1453](spec/architecture.md#q-arch-1453--the-contract-gains-the-signature-content-r-sha256-an-r-packages-sha256-file) | The contract gains the signature content `r-sha256`, an R package's `SHA256` file | Decided by the development agent on 2026-12-21 in building package CRAN-6 | (a) A locator `r-sha256` beside the others; the OpenPGP scheme reads it | [ADR-868](#adr-868--the-contract-gains-the-signature-content-r-sha256) |
 | [Q-ARCH-1458](spec/architecture.md#q-arch-1458--a-remotes-file-is-held-to-an-announced-md5-and-the-search-hint-cranindex-is-added) | A remote's file is held to an announced MD5, and the search hint `cranIndex` is added | Decided by the development agent on 2026-12-21 in building package CRAN-7 | (a) The engine compares an announced MD5 as every other digest, and it never counts as SHA-256 or stronger for `require`; the hint `cranIndex` appended | [ADR-873](#adr-873--the-engine-compares-an-announced-md5-and-the-contract-gains-crans-search-hint) |
+| [Q-ARCH-1462](spec/architecture.md#q-arch-1462--a-format-adds-stages-of-its-own-to-the-upstream-test-and-a-second-probe-path) | A format adds stages of its own to the upstream test, and a second probe path | Decided by the development agent on 2026-12-21 in building package CRAN-8 | (a) An optional interface `ProbeStager`: named stages after Signature, each handed the answer up to its own bound, the carry of the stage before and a `Fetch` through the test's client; `Facts.ProbeFallbackPath` asked on a 404 or 410 of the probe path | [ADR-876](#adr-876--the-format-contract-gains-the-formats-own-stages-of-the-upstream-test) |
 
 </details>
 
@@ -18631,10 +18660,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CRAN
 
-70 questions on [spec/formats/cran.md](spec/formats/cran.md).
+73 questions on [spec/formats/cran.md](spec/formats/cran.md).
 
 <details>
-<summary>Q-CRAN: 70 questions</summary>
+<summary>Q-CRAN: 73 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18704,6 +18733,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CRAN-73](spec/formats/cran.md#q-cran-73--an-endpoint-cuts-a-list-by-its-files) | An endpoint cuts a list by its files | Decided by the development agent on 2026-12-21 in building package CRAN-10 | (a) The view decides each file by its name and version before the list is built: the newest admitted version is the entry, the hidden ones are in no list, and `Archive/` serves what that `archive.rds` lists | — |
 | [Q-CRAN-74](spec/formats/cran.md#q-cran-74--one-release-line-the-first-three-numbers) | One release line, the first three numbers | Decided by the development agent on 2026-12-21 in building package CRAN-10 | (a) One line per package, the first three numbers as major, minor and patch, a missing one `0`, whatever separates them | — |
 | [Q-CRAN-75](spec/formats/cran.md#q-cran-75--the-search-reads-the-title-of-the-stored-descriptions) | The search reads the Title of the stored DESCRIPTIONs | Decided by the development agent on 2026-12-21 in building package CRAN-10 | (a) The `Title` of every live file's DESCRIPTION, in any case, within the repositories asked | — |
+| [Q-CRAN-76](spec/formats/cran.md#q-cran-76--the-connection-test-reads-the-whole-index-and-fetches-one-file-held-to-its-sum) | The connection test reads the whole index and fetches one file held to its sum | Decided by the development agent on 2026-12-21 in building package CRAN-8 | (a) Two stages of the format's own: `index` reads the whole index as the remote does (64 MiB); `file` fetches the first entry's file through the test's client, hashed as it streams, held to its `SHA256`, else its `MD5sum`; a file past 64 MiB passes unchecked; `PACKAGES` asked after a `404` of `PACKAGES.gz` | [ADR-876](#adr-876--the-format-contract-gains-the-formats-own-stages-of-the-upstream-test) |
+| [Q-CRAN-77](spec/formats/cran.md#q-cran-77--the-shadowing-check-reads-the-source-index-the-remote-stores-filled-by-a-job) | The shadowing check reads the source index the remote stores, filled by a job | Decided by the development agent on 2026-12-21 in building package CRAN-8 | (a) A file the remote holds, else the stored `PACKAGES.gz` or `PACKAGES`, parsed once per content; none stored: the job `cran-remote-index` fills it and the engine asks again for up to 10 s, as Helm's | — |
+| [Q-CRAN-78](spec/formats/cran.md#q-cran-78--no-hint-names-a-file-host-a-remote-follows-a-redirect-to-any-host) | No hint names a file host: a remote follows a redirect to any host | Decided by the development agent on 2026-12-21 in building package CRAN-8 | (a) No hint; the stage `file` names the host a redirect served the file from | — |
 | [Q-CRAN-81](spec/formats/cran.md#q-cran-81--a-caller-who-may-not-fill-a-remote-member-sees-the-entries-of-its-stored-files) | A caller who may not fill a remote member sees the entries of its stored files | Decided by the development agent on 2026-12-21 in building package CRAN-9 | (a) The upstream entries whose files the remote stores; a name with none of them, its newest stored version rendered from its DESCRIPTION, as a held name (R-CRAN-016) | — |
 | [Q-CRAN-82](spec/formats/cran.md#q-cran-82--the-choice-is-the-same-for-every-caller-the-callers-read-applies-after-it) | The choice is the same for every caller; the caller's read applies after it | Decided by the development agent on 2026-12-21 in building package CRAN-9 | (a) The member of each name is chosen over the members' parts; a name the caller may not read in that member is left out | — |
 | [Q-CRAN-83](spec/formats/cran.md#q-cran-83--a-file-is-asked-of-the-member-that-lists-its-name-first-then-of-the-others) | A file is asked of the member that lists its name first, then of the others | Decided by the development agent on 2026-12-21 in building package CRAN-9 | (a) The member whose index of the directory lists the name first, then the name's other members of the plan in their order; a miss or a remote member's failure goes on to the next | — |

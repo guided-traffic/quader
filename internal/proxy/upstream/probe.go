@@ -229,12 +229,18 @@ func (c *Clients) refused(s repository.RemoteSettings, stages []string, reason, 
 }
 
 // testStages are the upstream test's stages after the connection's for a format: Signature for a format that verifies its upstream's
-// answer with keys of its settings.
+// answer with keys of its settings, then the format's own stages (Q-ARCH-1462).
 func (c *Clients) testStages(format string) []string {
-	if e, ok := c.cat.Lookup(format); ok && e.Verify != nil {
-		return []string{StageHTTP, StageCredential, StageFormat, StageSignature}
+	out := []string{StageHTTP, StageCredential, StageFormat}
+	e, ok := c.cat.Lookup(format)
+	if !ok {
+		return out
 	}
-	return []string{StageHTTP, StageCredential, StageFormat}
+	if e.Verify != nil {
+		out = append(out, StageSignature)
+	}
+	// The format's own stages follow (Q-ARCH-1462).
+	return append(out, e.Stages...)
 }
 
 // memberOf is the format's member of a stored repository document, nil without one.
@@ -317,6 +323,11 @@ type probeCheck struct {
 	wantsKey           func(catalog.ProbeAnswer, json.RawMessage) bool
 	member             string // the format's member of the repository document, the only one an offer may name
 	settings           json.RawMessage
+	fallback           string // the path asked when the probe path answers 404 or 410 (Q-ARCH-1462), "" for none
+	stages             []string
+	stageBytes         int64
+	stage              func(context.Context, string, catalog.ProbeRun) catalog.ProbeVerdict
+	carry              any // what the format's last stage handed on
 
 	// The probe's answer, read by the stages after HTTP.
 	status     int
@@ -324,8 +335,9 @@ type probeCheck struct {
 	header     http.Header
 	body       []byte
 	cut        bool
-	whole      []byte // the body up to verifyBytes, for the stage Signature
-	wholeCut   bool
+	whole      []byte // the body up to verifyBytes or stageBytes, for the stage Signature and the format's own stages
+	wholeLen   int    // the body's bytes read, up to one past the larger bound
+	reached    string // the address the answer came from after a redirect, "" for none
 	exchange   *outbound.Exchange
 	challenged bool // the answer's Bearer challenge led to the registry's token service, whose stage judged the credential
 }
@@ -346,6 +358,11 @@ func (c *Clients) probe(ctx context.Context, cl *Client, q probeOf, progress out
 		pc.probePath, pc.challengeReachable, registryRoot, pc.hint = e.ProbePathFor(s.URL), e.ProbeChallengeReachable, e.RegistryRoot, e.Hint
 		pc.verify, pc.verifyBytes, pc.signatureSuffix, pc.facts = e.Verify, e.VerifyBodyBytes, e.VerifySignatureSuffix, e.ProbeFacts
 		pc.keySuffix, pc.wantsKey, pc.member = e.VerifyKeySuffix, e.VerifyWantsKey, "/"+q.format+"/"
+		pc.stages, pc.stageBytes, pc.stage = e.Stages, e.StageBodyBytes, e.Stage
+		// A preset's own probe path is the only one asked of that registry.
+		if pc.probePath == e.ProbePath {
+			pc.fallback = e.ProbeFallbackPath
+		}
 	}
 	pc.target = probeURL(cl.origin, pc.probePath, registryRoot)
 	if file != "" {
@@ -355,7 +372,7 @@ func (c *Clients) probe(ctx context.Context, cl *Client, q probeOf, progress out
 			t.RefuseAddress(outbound.ReasonRequestFailed, "the file to try cannot be sent to the upstream")
 			return t.Result()
 		}
-		pc.target = u
+		pc.target, pc.fallback = u, ""
 	}
 	pc.asked = addressOf(pc.target)
 	// The guard of the fetches (client.go) fails a request whose credential cannot be resolved; the test's client has none, so it
@@ -374,6 +391,9 @@ func (c *Clients) probe(ctx context.Context, cl *Client, q probeOf, progress out
 	if pc.verify != nil {
 		t.Run(ctx, StageSignature, signatureBound, pc.signature)
 	}
+	for _, name := range pc.stages {
+		t.Run(ctx, name, bound, func(ctx context.Context, st *outbound.Step) error { return pc.own(ctx, st, name) })
+	}
 	return t.Result()
 }
 
@@ -390,29 +410,30 @@ func (p *probeCheck) http(ctx context.Context, s *outbound.Step) error {
 			}
 		}})
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, p.target.String(), nil)
+	resp, err := p.send(ctx, s, local.Load)
 	if err != nil {
-		return outbound.Failed(outbound.ReasonRequestFailed, "the probe request cannot be built from the upstream URL")
+		return err
 	}
-	resp, err := p.t.Client().Do(req) //nolint:gosec // G704: the upstream an administrator tests; the client checks every address against the egress policy (R-REPO-038)
-	if a := local.Load(); a != nil {
-		p.t.AddressFacts(outbound.Fact{Name: "sourceAddress", Value: *a})
-	}
-	if err != nil {
-		return redirectFailure(err)
+	if p.fallback != "" && (resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusGone) {
+		// The format's clients read the other document where this one is missing (Q-ARCH-1462): it is the probe's answer.
+		_ = resp.Body.Close()
+		p.target, p.probePath = probeURL(p.cl.origin, p.fallback, false), p.fallback
+		p.asked = addressOf(p.target)
+		if resp, err = p.send(ctx, s, local.Load); err != nil {
+			return err
+		}
 	}
 	defer func() { _ = resp.Body.Close() }()
-	limit := max(int64(maxProbeBody), p.verifyBytes)
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, limit+1))
+	whole := max(p.verifyBytes, p.stageBytes)
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, max(int64(maxProbeBody), whole)+1))
 	p.cut = len(body) > maxProbeBody
 	p.body = body[:min(len(body), maxProbeBody)]
-	if p.verify != nil {
-		p.wholeCut = int64(len(body)) > p.verifyBytes
-		p.whole = body[:min(int64(len(body)), p.verifyBytes)]
+	p.wholeLen = len(body)
+	p.whole = body[:min(int64(len(body)), whole)]
+	if u := resp.Request.URL; u.String() != p.target.String() {
+		p.reached = addressOf(u)
 	}
 	p.status, p.statusLine, p.header = resp.StatusCode, resp.Status, resp.Header
-	s.Fact("request", "GET "+p.asked)
-	s.Fact("status", resp.Status)
 	s.Fact("protocol", resp.Proto)
 	if v := resp.Header.Get("Server"); v != "" {
 		s.Fact("server", v)
@@ -421,6 +442,25 @@ func (p *probeCheck) http(ctx context.Context, s *outbound.Step) error {
 		return outbound.Failed(ReasonUpstreamServerError, "GET "+p.asked+" answered "+resp.Status)
 	}
 	return nil
+}
+
+// send asks the probe's target and names the request and its status on the stage; with a source network the address the replica bound
+// is a fact of the stage Address.
+func (p *probeCheck) send(ctx context.Context, s *outbound.Step, local func() *string) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, p.target.String(), nil)
+	if err != nil {
+		return nil, outbound.Failed(outbound.ReasonRequestFailed, "the probe request cannot be built from the upstream URL")
+	}
+	resp, err := p.t.Client().Do(req) //nolint:gosec // G704: the upstream an administrator tests; the client checks every address against the egress policy (R-REPO-038)
+	if a := local(); a != nil {
+		p.t.AddressFacts(outbound.Fact{Name: "sourceAddress", Value: *a})
+	}
+	if err != nil {
+		return nil, redirectFailure(err)
+	}
+	s.Fact("request", "GET "+p.asked)
+	s.Fact("status", resp.Status)
+	return resp, nil
 }
 
 // redirectFailure names a refused redirect of the probe; any other error is the connection's or the time's, which the recorder words.
@@ -584,10 +624,10 @@ func (p *probeCheck) signature(ctx context.Context, s *outbound.Step) error {
 	switch {
 	case p.status < http.StatusOK || p.status >= http.StatusMultipleChoices:
 		return outbound.Failed(ReasonProbeError, "GET "+p.asked+" answered "+p.statusLine+", which holds nothing to verify")
-	case p.wholeCut:
+	case int64(p.wholeLen) > p.verifyBytes:
 		return outbound.Failed(ReasonResponseTooLarge, "GET "+p.asked+" answered more than the "+strconv.FormatInt(p.verifyBytes>>20, 10)+" MiB the test reads to verify it")
 	}
-	a := catalog.ProbeAnswer{Address: p.asked, Status: p.status, ContentType: p.header.Get("Content-Type"), Body: p.whole}
+	a := catalog.ProbeAnswer{Address: p.asked, Status: p.status, ContentType: p.header.Get("Content-Type"), Body: p.whole[:min(int64(len(p.whole)), p.verifyBytes)]}
 	if p.signatureSuffix != "" {
 		sig, err := p.beside(ctx, s, p.signatureSuffix, "the signature")
 		if err != nil {

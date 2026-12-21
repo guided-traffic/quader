@@ -46,7 +46,7 @@ What a remote repository can do with its upstream: offer packages it has not sto
 | Composer | Packagist, Drupal | yes | yes | yes | yes |
 | Conan | ConanCenter | yes | yes | yes | – |
 | Conda | conda-forge, bioconda, Anaconda main, Anaconda R, Anaconda MSYS2 | yes | yes | – | – |
-| CRAN | CRAN, Bioconductor, Bioconductor annotation, Bioconductor experiment | yes | yes | – | – |
+| CRAN | CRAN, Bioconductor, Bioconductor annotation, Bioconductor experiment | yes | yes | yes | – |
 | Dart and Flutter (pub) | pub.dev | yes | yes | yes | – |
 | Debian (APT) | Debian, Debian security updates, Ubuntu, Ubuntu security updates, Ubuntu ports | yes | yes | yes | yes |
 | Generic | GitHub releases | – | – | – | yes |

@@ -687,12 +687,17 @@ Acceptance criteria:
 ### R-CRAN-019 · Remote: the presets, the connection test, the probe, the catalogue, the shadowing check, the mirror
 Priority: **P2** · Covers: PKG-CRAN-012
 
-Status: **Built in part** (2026-12-21, package CRAN-7): the presets, [presets.go](../../../internal/formats/cran/presets.go); the probe path and the probe,
-[remote.go](../../../internal/formats/cran/remote.go), unit `TestR_REPO_065_WhatAProbeOfCRANIs`; the catalogue, [catalogue.go](../../../internal/formats/cran/catalogue.go), kit
-`TestR_CRAN_001_Conformance` (its catalogue case), unit `TestR_CRAN_019_SearchNamesTheSpelledNameFirst`
-([Q-CRAN-67](#q-cran-67--the-catalogue-is-built-with-the-remote-and-keeps-lists-of-names-and-versions)). Not built (CRAN-8): the test's
-stages after the probe (the count of entries, the file's `HEAD`), the format's hint, the shadowing check and the mirror. The connection
-test ends with the engine's probe of `src/contrib/PACKAGES.gz` until then.
+Status: **Built** (2026-12-21, packages CRAN-7 and CRAN-8): the presets, [presets.go](../../../internal/formats/cran/presets.go); the probe
+path, its fallback and the probe, [remote.go](../../../internal/formats/cran/remote.go), unit `TestR_REPO_065_WhatAProbeOfCRANIs`; the catalogue,
+[catalogue.go](../../../internal/formats/cran/catalogue.go), kit `TestR_CRAN_001_Conformance` (its catalogue case), unit
+`TestR_CRAN_019_SearchNamesTheSpelledNameFirst` ([Q-CRAN-67](#q-cran-67--the-catalogue-is-built-with-the-remote-and-keeps-lists-of-names-and-versions));
+the hints and the test's stages `index` and `file`, [probe_hint.go](../../../internal/formats/cran/probe_hint.go) (Q-CRAN-76, the engine's part
+[Q-ARCH-1462](../architecture.md#q-arch-1462--a-format-adds-stages-of-its-own-to-the-upstream-test-and-a-second-probe-path)); the
+shadowing check, [names.go](../../../internal/formats/cran/names.go) and the job `cran-remote-index` of
+[remote_index.go](../../../internal/formatdata/cran/remote_index.go) (Q-CRAN-77); the mirror, [mirror.go](../../../internal/formats/cran/mirror.go).
+Tests: unit `TestR_CRAN_019_TheHintsNameAMistypedAddress`, `…_TheIndexStageCountsTheEntries`, `…_TheFileStageHoldsTheFileToItsSum`,
+`…_TheRegistrationCarriesThePresetsAndTheTest`, `…_TheShadowingCheckReadsTheSourceIndex`, `…_TheMirrorFetchesTheNamedSourcePackages`; the
+kit's check 28; the integration area `cranremote` (its four cases of R-CRAN-019).
 
 - **The presets** (R-REPO-062, Q-CRAN-23), switched-off repositories of the project `upstream` from the release that brings the format
   (R-REPO-066):
@@ -708,31 +713,52 @@ None carries terms: CRAN's Mirror HOWTO explains how to mirror it and sets no ru
 authors' license; Bioconductor's packages likewise. The Bioconductor presets name the release for the newest R when the format is
 released (3.24 for R 4.6 [V-live]); the release after Bioconductor's next one raises them, as R-REPO-067 moves a preset's address
 (H-4415). R-universe has no preset: there is no one R-universe, one host per owner (Q-CRAN-23).
-- **The connection test** (R-UI-288, Q-CRAN-24) ends with the format's probe, `GET <url>src/contrib/PACKAGES.gz` (else `PACKAGES`):
-  it passes when the document parses as an index, and its facts name the number of entries and the first entry; a last stage asks
-  `HEAD` of that entry's file and names the host a redirect sends it to. The format's hint (`ProbeHinter`):
+- **The connection test** (R-UI-288, Q-CRAN-24, Q-CRAN-76) shows the connection's stages, then the probe `GET <url>src/contrib/PACKAGES.gz`,
+  and `PACKAGES` where that answers `404` or `410` (the probe's fallback, as the remote reads them, Q-CRAN-18), then CRAN's own two:
 
-| Code | When | The words (English) |
+```mermaid
+flowchart LR
+  P["http: PACKAGES.gz, else PACKAGES"] --> F["format: the hints"]
+  F --> I["index: the whole index read as the remote reads it (≤ 64 MiB); entries counted, the first named"]
+  I --> L["file: the first entry's file fetched through the test's client, held to its SHA256, else its MD5sum (≤ 64 MiB)"]
+```
+
+| Stage | Facts | Fails with |
 |---|---|---|
-| `cran_web_page` | a success or `404` that is a web page | The address answered with a web page, not as an R package repository. Use the address R takes in repos, the one with src/contrib below it. |
-| `cran_no_index` | a `404` of both index files | The address has no src/contrib/PACKAGES.gz or PACKAGES. Use the repository's root, not a directory below it. |
-| `cran_file_host` | the file's redirect leads to a host outside the URL and `extraHosts` | The repository serves its files from <host>. Add it as an extra host to let the remote fetch them. |
+| `format` | `probePath` (the document that answered), `contentType` | `cran_web_page`: a `2xx`, `404` or `410` that is a web page; `cran_no_index`: a `404` or `410` of both index files |
+| `index` | `packages` (the entries), `firstPackage` (name and version), `leftOut` (entries dropped or not read, where any) | `cran_index_unreadable`: no index R reads, with the reason; `response_too_large` past 64 MiB |
+| `file` | `packageFile`, `request`, `status`, `size`, `checkedAgainst` (`SHA256`, `MD5sum`, `none`, or `not_checked` for a file past 64 MiB), `fileHost` (the host a redirect served it from) | `cran_file_absent`: a `404`, `410` or another status that is not `2xx`; `cran_file_mismatch`: other bytes than the sum names; a failed request with its own reason |
 
-- **A remote of an R-universe** needs its file host as an extra host; the test's last stage names it (H-4413).
+  A failed stage shows its last request and answer, and the stages after it are not reached. An index without an entry passes the
+  stage file with `packageFile: none`. The words of the hints (English):
+
+| Code | The words |
+|---|---|
+| `cran_web_page` | `<address>` answered with a web page, not as an R package repository. Use the address R takes in repos, the one with src/contrib below it, such as https://cloud.r-project.org/. |
+| `cran_no_index` | `<root>` has no src/contrib/PACKAGES.gz or src/contrib/PACKAGES. Use the repository's root, the address R takes in repos, not a directory below it. |
+
+- **A remote of an R-universe** needs no extra host: its files answer `302` to `r2.ropensci.org` [V-live], and a remote follows a
+  redirect to any host the egress rules admit (R-REPO-039); the stage `file` names that host (Q-CRAN-78).
 - **The probe** (R-REPO-065): a `HEAD` of a source package names its version.
 - **The catalogue** (R-CUR-007, Q-CRAN-25, Q-CRAN-67): `Lookup` by exact name reads the stored source index and `Meta/archive.rds` (the
   upstream's when none is stored, kept per replica and never stored), the versions newest first; `Search` matches names containing the
   term, ignoring case, the name the term spells first, then by name, 50 to a page (the search hint `cranIndex`); `VersionProbe` names
   the source package's path of the version.
-- **The shadowing check** (R-REPO-048) asks whether the upstream's source index lists the name.
-- **The mirror** (R-REPO-051, Q-CRAN-26): `names` only, the names the include patterns name literally; a pass's plan is the current source
-  package of each name in the upstream's index; binaries and archived versions are fetched by clients, not by the mirror (H-4426).
+- **The shadowing check** (R-REPO-048, Q-CRAN-77) asks whether the remote holds a file of the name, else whether the source index it
+  stores (`PACKAGES.gz`, else `PACKAGES`) lists it, compared as written. A remote that stores neither index answers unknown and queues the
+  job `cran-remote-index`, which fetches the index through the remote; the check asks again until the index is stored, for up to 10 s.
+- **The mirror** (R-REPO-051, Q-CRAN-26): `names` only, the names the include patterns name literally that are R package names; a pass's
+  plan is each source package the upstream's index lists of the name, newest first (CRAN lists one, the current); binaries and archived
+  versions are fetched by clients, not by the mirror (H-4426).
 
 Acceptance criteria:
 
-- Unit (`cran`): the hint for a web page, a missing index, a file host outside the list; the presets' registration.
-- Kit: the probe and the catalogue's cases. Integration (`cranremote`): a mirror pass with `include: ["tinystub"]` stores its source and
-  asks for no other name; a first upload of a name the remote serves `403 shadows_remote_package`.
+- Unit (`cran`): the hint for a web page and a missing index; the stages index and file (a pass, a mismatch, a missing file, a file host,
+  a file past the bound); the presets' and the stages' registration; the shadowing check; the mirror's names and plan.
+- Kit: the probe, the catalogue's cases and the mirror's plan (check 28). Integration (`cranremote`): a mirror pass with
+  `include: ["acmehello"]` stores its source and fetches no other name's file; a first upload of a name the remote's index lists
+  `403 shadows_remote_package`, after the job filled the index; the connection test of a root whose files come from a second host, and of
+  a file that differs from its entry; a remote that fetches a file a redirect serves from another host, without an extra host.
 
 ## The virtual class
 
@@ -791,7 +817,8 @@ Priority: **P2** · Covers: PKG-CRAN-006
 
 Status: **Built** (2026-12-21, package CRAN-9): the dispatcher's way to the deploy target (R-REPO-021), the refusal's sentence in
 [errors.go](../../../internal/formats/cran/errors.go), the remote's `NameServer` of the shadowing check in
-[names.go](../../../internal/formats/cran/names.go) (H-4574); integration area `cranvirtual`.
+[names.go](../../../internal/formats/cran/names.go) over the remote's stored source index (R-CRAN-019, Q-CRAN-77); integration area
+`cranvirtual`.
 
 - A `PUT` below `<virtual>` and the screen's upload go to the virtual's deploy target as an upload to that local repository
   (Q-CRAN-29), with its checks and the shadowing check (R-REPO-048); without a target `405` with the sentence "cran-all has no deploy
@@ -1016,7 +1043,7 @@ By the owner's rule "Tests stay runnable" of 2026-11-20 ([test-cost.md](../../de
 |---|---|---|---|
 | Unit and kit | names, versions and dependencies (R 4.6.2's answers as a table), R's DCF, the RDS writer and the strict reader, the package files of each kind, the index's three forms, the served index of a remote, the merges, the hints, the snippets, the signature; the kit's checks | package files of a few hundred bytes built in the test; R 4.6.2's RDS fixtures (under 2 KB each, made once by `testdata/make.R`); CRAN's first 30 index entries and its 15 `Path` entries (11,661 bytes); OSV's `CRAN/all.zip` (11,944 bytes) | about 6 |
 | Integration `cranlocal` | R-CRAN-002 to R-CRAN-014, R-CRAN-025 to R-CRAN-027 | package files under 1 KB built in the test | about 8 |
-| Integration `cranremote` | R-CRAN-015 to R-CRAN-018 (CRAN-7), R-CRAN-019's mirror and shadowing (CRAN-8) | the counting stub `test/cranstub` (Q-CRAN-37) with two names, one archived version and one binary, each file under 1 KB | 4.5 [M, CRAN-7, one local run] |
+| Integration `cranremote` | R-CRAN-015 to R-CRAN-018 (CRAN-7), R-CRAN-019's mirror, shadowing, connection test and file host (CRAN-8) | the counting stub `test/cranstub` (Q-CRAN-37) with two names, one archived version and one binary, each file under 1 KB, and a second host name for files | 5.0, of which CRAN-8's four cases 0.32 [M, CRAN-8, one local run] |
 | Integration `cranvirtual` | R-CRAN-020, R-CRAN-021 (CRAN-9) | the counting stub with five names and one archived version, and a local; three uploads under 1 KB | about 4 |
 | e2e `e2e (cran)` | three cases, one per thing a client does differently (R-CRAN-022) | the client image (R 4.6.2 with renv, remotes and pak); two source packages of one R function, built by the test (a few hundred bytes each); the stub as upstream | the step about 70 s; the leg about 10 runner-minutes |
 
@@ -1049,7 +1076,8 @@ packages that build the format (the plan's checklist): R-ARCH-003's tree, R-ARCH
 `require` row, R-OPS-049's row, the hint `cranIndex` of Q-CUR-166's table and Q-ARCH-1458, and R-REPO-066's preset repositories, which
 the registered presets bring, with their words of R-UI-272 and `cran` in the API's `RemoteFormatName` (R-ARCH-010) (CRAN-7); R-VULN-003's ecosystem list, its attribution of `RSEC-` and its acceptance list, R-VULN-010's
 default `public_upstreams`, R-VULN-038's list of formats without a runtime and the formats R-EP-018 names, R-API-086's and R-API-087's
-rows (CRAN-10).
+rows (CRAN-10); R-ARCH-008's contract block and table and Q-ARCH-1462, R-REPO-024's own stages, R-REPO-048's and R-REPO-051's lists of
+formats and R-OPS-049's mirror column (CRAN-8).
 
 ## Deferred
 
@@ -1456,7 +1484,8 @@ Context: R-UI-288 asks a test that shows its stages and ends with the protocol's
 | (a) `GET src/contrib/PACKAGES.gz` (else `PACKAGES`), parsed; then `HEAD` of the first entry's file, naming the host of a redirect (chosen) | The file host to add is named before the first install fails | One request more |
 | (b) The index alone | Fewer requests | An R-universe remote passes the test and fails at every file |
 
-**Choice:** (a). **Applied in the spec:** R-CRAN-019.
+**Choice:** (a). **Applied in the spec:** R-CRAN-019. The `HEAD` became a `GET` held to the entry's sum (Q-CRAN-76), and no host has to be
+added (Q-CRAN-78).
 
 ### Q-CRAN-25 · The catalogue reads the stored source index
 
@@ -2158,6 +2187,63 @@ DESCRIPTION into the file's row and no attribute of the version.
 
 **Choice:** (a). **Applied in the spec:** R-CRAN-024.
 
+### Q-CRAN-76 · The connection test reads the whole index and fetches one file held to its sum
+
+Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-8 — selected from the options below; it stands until
+the owner objects. Built: [probe_hint.go](../../../internal/formats/cran/probe_hint.go), the probe's fallback in
+[remote.go](../../../internal/formats/cran/remote.go); the engine's part is Q-ARCH-1462. Tests: `TestR_CRAN_019_TheIndexStageCountsTheEntries`,
+`TestR_CRAN_019_TheFileStageHoldsTheFileToItsSum`, the integration area `cranremote`.
+
+Context: Q-CRAN-24 chose the index and a `HEAD` of one file. The test read 64 KiB of one probe path: CRAN's `PACKAGES.gz` is about 2 MB
+[V-live], so its entries could not be counted, and an R-universe has no `PACKAGES.gz` [V-live]. A `HEAD` shows that a file is there, not
+that it is the one the index names, which the remote refuses at every install (R-CRAN-017).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Two stages of the format's own: `index` reads the whole index as the remote does (64 MiB); `file` fetches the first entry's file through the test's client, hashed as it streams, held to its `SHA256`, else its `MD5sum`; a file past 64 MiB passes unchecked; `PACKAGES` asked after a `404` of `PACKAGES.gz` (chosen) | The test fails where the remote would: an index R cannot read, a file missing or other than its sum; each stage shows its own request | The test fetches one package file, a few kilobytes to megabytes on CRAN |
+| (b) Q-CRAN-24 as written: the index's first 64 KiB, `HEAD` of the file | One small request | Neither the count nor the sum is checked; an R-universe fails the probe on `PACKAGES.gz` |
+| (c) The index alone, whole | No file fetched | A mirror whose files are missing or tampered passes |
+
+**Choice:** (a). The bound keeps a large data package, as Bioconductor's experiment repository holds, from being downloaded whole by a
+test (H-4571). **Applied in the spec:** R-CRAN-019's connection test.
+
+### Q-CRAN-77 · The shadowing check reads the source index the remote stores, filled by a job
+
+Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-8 — selected from the options below; it stands until
+the owner objects. Built: [names.go](../../../internal/formats/cran/names.go), `RemoteSourceIndex`, `OpenDocument` and the job
+`cran-remote-index` of [formatdata/cran](../../../internal/formatdata/cran/remote_index.go), the query `CranRemoteSourceIndex`. Tests:
+`TestR_CRAN_019_TheShadowingCheckReadsTheSourceIndex`, the integration area `cranremote`.
+
+Context: a CRAN root has no document per package, so the check needs a `NameServer` (R-REPO-048, Q-ARCH-1342). A remote stores its source
+index when a client or the catalogue reads it; a remote nobody read yet stores none.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A file the remote holds, else the stored `PACKAGES.gz` or `PACKAGES`, parsed once per content; none stored: the job `cran-remote-index` fills it and the engine asks again for up to 10 s, as Helm's (chosen) | The answer is the remote's own index, as R would read it; one fetch per remote, through its client, policy and credential | A first upload beside a remote nobody read waits for the job, at most 10 s |
+| (b) The stored index only, as Conda's | No job | A remote nobody read never shadows a name: the first upload of a public name passes |
+| (c) The upstream asked in the check | No stored state | A request upstream inside an upload's transaction |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-019's shadowing check; [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-048's
+list of formats.
+
+### Q-CRAN-78 · No hint names a file host: a remote follows a redirect to any host
+
+Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-8 — selected from the options below; it stands until
+the owner objects. Built: the stage `file` names the host as the fact `fileHost`; the stub's second host, `cranstub.FileHost`. Tests: the
+integration area `cranremote` (the connection test and the fetch of a file served from the second host).
+
+Context: R-CRAN-019 planned the hint `cran_file_host` for R-universe, whose files answer `302` to `r2.ropensci.org` [V-live], and H-4413
+said a remote needs that host as an extra host. A remote follows a redirect to any host the egress rules admit (R-REPO-039); `extraHosts`
+governs the URLs an upstream's documents name (R-REPO-043). The integration case fetched a file the stub redirected to a second host
+through a remote without an extra host [V-run].
+
+| Option | For | Against |
+|---|---|---|
+| (a) No hint; the stage `file` names the host a redirect served the file from (chosen) | Nothing to add, as nothing is needed; the operator still sees where files come from | None |
+| (b) The hint `cran_file_host` as planned | The plan's word | It would ask for a setting that changes nothing |
+
+**Choice:** (a). H-4413 is withdrawn. **Applied in the spec:** R-CRAN-019's hints and its sentence on R-universe.
+
 ### Q-CRAN-81 · A caller who may not fill a remote member sees the entries of its stored files
 
 Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-9 — selected from the options below; it stands until
@@ -2277,12 +2363,6 @@ Component: the served index of a remote (R-CRAN-016). Subject: an upstream entry
 binary repository writes [V-run]. **Live** for such upstreams: the entry is not served and the remote's screen counts it; such a
 repository is used directly by its own client or not at all.
 
-### H-4413 · An R-universe remote needs its file host as an extra host
-
-Component: the remote's file fetch (R-CRAN-015, R-CRAN-019). Subject: every R-universe, whose files answer `302` to `r2.ropensci.org`
-[V-live]. **Live**: a remote without the extra host fails at every file; the connection test's last stage names the host and the hint
-`cran_file_host` says to add it.
-
 ### H-4414 · No advisories for Bioconductor
 
 Component: advisories (R-CRAN-025, Q-CRAN-31). Subject: every package of a Bioconductor remote. **Live**: OSV has no Bioconductor
@@ -2378,13 +2458,6 @@ Component: the remote's commit (R-CRAN-017, Q-CRAN-15). Subject: an upstream dir
 equal (`1.0-1` and `1.0.1`). **Dormant** until such an upstream is configured: the second is answered `502
 upstream_package_mismatch` with the file the remote holds, as a second upload of an equal version is refused.
 
-### H-4574 · The shadowing check of a CRAN remote member knows only the names it stores
-
-Component: the remote's `NameServer` (R-CRAN-021, R-REPO-048). Subject: an upload to a local repository that is a member of a virtual
-with a CRAN remote member, of a name the remote stores no file of. **Live**: the check is undetermined, so a publisher with manage on the
-local proceeds and one without is answered `503 shadow_check_unavailable`; a name the remote stores a file of is shadowed and refused
-without manage. Whether the remote's source index lists the name is not read.
-
 ### H-4426 · A mirror fetches source packages only
 
 Component: the mirror (R-CRAN-019, Q-CRAN-26). Subject: a mirror pass. **Live**: binaries and archived versions are stored when a client
@@ -2427,3 +2500,10 @@ the signature valid.
 Component: the encodings (R-CRAN-004, Q-CRAN-47). Subject: a DESCRIPTION with `Encoding: latin1` and a byte from 0x80 to 0x9F. **Live**
 for such files: the screens show Windows-1252's character (0x92 as `’`) where R on Linux reads a control character; the five bytes
 Windows-1252 leaves undefined refuse the file.
+
+### H-4571 · The connection test fetches one package file
+
+Component: the connection test's stage `file` (R-CRAN-019, Q-CRAN-76). Subject: a test of a remote. **Live** on every test: it downloads
+the first entry's file, up to 64 MiB, and counts it in the upstream's traffic; a file past 64 MiB is served but its sum is not checked. The
+remote holds every file it fetches to its sum (R-CRAN-017), so a tampered file larger than the bound is refused at its first install,
+not in the test.

@@ -3663,3 +3663,19 @@ development machine (`darwin/arm64`, with other sessions' builds beside it) [V] 
 No e2e leg is added. The proof with R (R 4.6.2 in `r-base`, `install.packages("acmegreet")` through a virtual over a local that holds it
 and a remote of the counting stub that holds the `acmetool` it imports) was run once and is written down in formats/cran.md R-CRAN-020;
 it is no test. With 25 formats the cost stays CRAN's own.
+
+## 110. What the connection test, the shadowing check and the mirror of a CRAN remote add (CRAN-8, 2026-12-21)
+
+The format's own stages of the upstream test, the hints, the shadowing check with its job and the mirror (formats/cran.md R-CRAN-019,
+architecture.md Q-ARCH-1462). Measured on the development machine (`darwin/arm64`, with other sessions' builds beside it) [V] unless
+marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/cran` | six `TestR_CRAN_019_*` tests: the hints, the stages index and file, the registration, the shadowing check, the mirror's names and plan | 0.04 s together, of which the file bound 0.03 s [V] | indexes of a few entries and files of a few hundred bytes built in the test; 64 MiB of zeros hashed in chunks of 1 MiB, where the bound is what is tested | the job `unit tests`: under 0.1 s [I] |
+| Unit, `internal/proxy/upstream` | `TestR_REPO_024_AFormatsOwnStagesFollowTheProbe`: the stages in order, the carry, a fetch through a redirect, the fallback path, a failing stage with its exchange, a body past the bound | 0.04 s [V] | a test format's answers of a few KiB, one of 64 KiB and more | none measurable |
+| Unit, `test/cranstub` | the second host name in the existing test | unchanged | — | none |
+| Integration, area `cranremote` | four subtests in `TestR_CRAN_015_…`: a mirror pass, the shadowing check with the job's fill, two connection tests, a file a redirect serves from a second host | 0.32 s of subtests; the area 5.0 s with the stack's start [V] | four more roots of the stub, one or two packages under 1 KB each | the leg of `integration (shard …)` that holds `cranremote`: about 0.5 s [I] |
+| Render, `new-cran-remote` | two more states: the test failing at the package file, and failing Format with the hint | 10.8 s for both schemes and three widths, was about 7 s [I] | answered in the browser | no leg of a push but CRAN's own; the nightly's pass [I] |
+
+No e2e leg is added. With 25 formats the cost stays CRAN's own: a format's stages run only in its own tests.

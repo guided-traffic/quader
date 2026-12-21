@@ -58,6 +58,7 @@ read by the format host, the composition root, the API or the upstream client's 
 | `formats.VersionProber` | the run of a version's download ([formathost/background_download.go](../../internal/formathost/background_download.go), remote-curation.md R-CUR-011) |
 | `formats.IndexReader` | the download queue's read of a level's index ([formathost/background_download.go](../../internal/formathost/background_download.go)) and [api/v1/remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go) |
 | `formats.ProbeHinter` | the upstream test (`Entry.Hint` of [formats.go](../../internal/formats/formats.go), read by the upstream client's probe in [proxy/upstream/probe.go](../../internal/proxy/upstream/probe.go), R-REPO-024) |
+| `formats.ProbeStager` | the upstream test's own stages of a format after Format and Signature (`Entry.Stages`, `Entry.Stage`, run by `own` and `fetch` of [proxy/upstream/probe_own.go](../../internal/proxy/upstream/probe_own.go), architecture.md Q-ARCH-1462) |
 
 The URL map (`remote_url_map`) addresses a metadata path as it does an artifact (the non-inlined page of a listing), under the same foreign-host rule.
 `Request.MaxBytes` (a format's `MaxDocumentBytes`) bounds a metadata document only.
@@ -196,6 +197,12 @@ addresses, source network and client certificate on Address, and with a `sourceN
   `WebPage` tells a page for a browser) and gives `hint`, a code and a sentence. A hint fails the stage with its code; so does a `404` or
   `410` (`probe_not_found`) and another error status (`probe_error`). The hooks are the `probe_hint.go` of the formats with **Hint** in
   [format-capabilities.md](format-capabilities.md#the-upstream-of-a-remote).
+
+A format's own stages follow (`formats.ProbeStager`, Q-ARCH-1462): each gets the probe's answer up to its `ProbeStageBytes`, what the
+stage before carried, and `Fetch`, a GET below the upstream through the test's client whose `request` and `status` become the stage's
+facts and whose answer its exchange; `Fetch` streams the body to the format's writer, keeps its first 64 KiB and ends at 1 GiB
+(`maxStageFetchBytes`). `Facts.ProbeFallbackPath` is asked when the probe path answers `404` or `410`; the fact `probePath` names the
+document that answered. CRAN's `index` and `file` are the stages built ([probe_hint.go](../../internal/formats/cran/probe_hint.go)).
 
 The messages are built from the code and the host, never from the error text of the request, which repeats the URL; addresses pass
 `addressOf` (scheme, host, port and path: a query or user information never leaves the process). A stage's exchange holds the first KiB of

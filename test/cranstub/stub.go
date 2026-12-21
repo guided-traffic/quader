@@ -36,8 +36,12 @@ import (
 // Host is the stub's host name.
 const Host = "cran.localhost"
 
+// FileHost is the second host name of the stub: the host a root with Options.FileHost serves its files from, as R-universe serves its
+// files from another host (formats/cran.md Q-CRAN-78).
+const FileHost = "files.cran.localhost"
+
 // LoopbackHosts are the names a certificate of the stub needs, and the loopback address.
-func LoopbackHosts() []string { return []string{Host, "127.0.0.1"} }
+func LoopbackHosts() []string { return []string{Host, FileHost, "127.0.0.1"} }
 
 // Kinds of the counted requests.
 const (
@@ -45,6 +49,7 @@ const (
 	KindIndexRDS = "index-rds" // PACKAGES.rds, which a remote never reads
 	KindArchive  = "archive"   // Meta/archive.rds
 	KindFile     = "file"      // a package file
+	KindRedirect = "redirect"  // a package file's 302 to FileHost
 )
 
 // Paths below a root.
@@ -77,6 +82,8 @@ type Options struct {
 	Tampered []string
 	// Broken serves a source index that is no index.
 	Broken bool
+	// FileHost answers each file with a 302 to the same path on FileHost, which serves it.
+	FileHost bool
 }
 
 type root struct {
@@ -194,9 +201,9 @@ func (r *Running) URL(name string) string {
 	return "https://" + net.JoinHostPort(Host, r.port) + "/" + name + "/"
 }
 
-// DialOverride maps the stub's "host:port" to the listener: app.Options.DialOverride of a replica.
+// DialOverride maps the stub's "host:port" of both its names to the listener: app.Options.DialOverride of a replica.
 func (r *Running) DialOverride() map[string]string {
-	return map[string]string{net.JoinHostPort(Host, r.port): r.Addr}
+	return map[string]string{net.JoinHostPort(Host, r.port): r.Addr, net.JoinHostPort(FileHost, r.port): r.Addr}
 }
 
 // Close stops the listener.
@@ -219,14 +226,26 @@ func KindOf(p string) string {
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	kind := KindOf(r.URL.Path)
-	w, done := s.counts.Record(w, r, kind)
-	defer done()
 	name, rest, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/"), "/")
 	s.mu.Lock()
-	rt := s.roots[name]
+	rt, port := s.roots[name], s.port
 	s.mu.Unlock()
-	if rt == nil || stubkit.HostName(r.Host) != Host {
+	host := stubkit.HostName(r.Host)
+	redirect := rt != nil && rt.o.FileHost && host == Host && kind == KindFile
+	if redirect {
+		kind = KindRedirect
+	}
+	w, done := s.counts.Record(w, r, kind)
+	defer done()
+	switch {
+	case rt == nil || (host != Host && host != FileHost):
 		http.NotFound(w, r)
+		return
+	case host == FileHost && (!rt.o.FileHost || kind != KindFile):
+		http.NotFound(w, r)
+		return
+	case redirect:
+		http.Redirect(w, r, "https://"+net.JoinHostPort(FileHost, port)+r.URL.Path, http.StatusFound) //nolint:gosec // G710: the stub sends to its own second host; only the path is the request's
 		return
 	}
 	body, found := rt.lookup(kind, rest)

@@ -1,7 +1,7 @@
 import { Locator, Page, Route, expect } from '@playwright/test';
 import { Problem, Schema, Schemas, amend, answer, problem, read } from './answer';
 import { holdCalls } from './routes';
-import { TestResult, exchange, failedTest, passedTest, testStream } from './upstream-test';
+import { TestResult, exchange, failedTest, passedTest, stage, testStream } from './upstream-test';
 import { settle } from './settle';
 import { expandHoldsColumns } from './expand-holds';
 import { backupVerifications, dashboardVerification } from './backups';
@@ -4031,16 +4031,59 @@ async function* vsxRemoteForm(page: Page): AsyncGenerator<string> {
 }
 
 /** A passed test of the CRAN cloud mirror as the server answers it [V-live 2026-12-21]: the source index, gzip-compressed. */
-const cranPassed = passedTest({
+const cranProbed = passedTest({
   asked: 'https://cloud.r-project.org/src/contrib/PACKAGES.gz',
   status: '200 OK',
   format: { probePath: 'src/contrib/PACKAGES.gz', contentType: 'application/x-gzip' },
 });
 
+/** The file of the first entry of CRAN's source index, which the stage file fetches. */
+const cranFirstFile = 'https://cloud.r-project.org/src/contrib/A3_1.0.0.tar.gz';
+
+/** A test with CRAN's own stages after Format (R-CRAN-019, Q-CRAN-76): the whole index counted, then its first file held to its MD5sum. */
+const withCranStages = (probed: TestResult): TestResult => ({
+  ...probed,
+  durationMs: 486,
+  stages: [
+    ...probed.stages,
+    stage('index', 41, { packages: '22417', firstPackage: 'A3 1.0.0' }),
+    stage('file', 187, { packageFile: 'src/contrib/A3_1.0.0.tar.gz', request: `GET ${cranFirstFile}`, status: '200 OK', size: '42736', checkedAgainst: 'MD5sum' }),
+  ],
+});
+
+/** The passed test of the CRAN cloud mirror. */
+const cranPassed = withCranStages(cranProbed);
+
+/** The test of a mirror whose first file is not the one its index names: the stage file fails with its request and answer. */
+const cranMismatch = failedTest(
+  cranPassed,
+  'file',
+  'cran_file_mismatch',
+  `${cranFirstFile} is not the file the index names: its MD5sum differs, so the remote refuses it (R-CRAN-017).`,
+  { exchange: exchange(cranFirstFile, 200, { 'Content-Type': 'application/x-gzip', 'Content-Length': '42736' }) },
+);
+
+/** The test of CRAN's web page of packages, typed in place of the mirror's root: the hint fails Format, index and file not reached. */
+const cranWebPage = failedTest(
+  withCranStages(
+    passedTest({
+      asked: 'https://cran.r-project.org/web/packages/src/contrib/PACKAGES',
+      status: '404 Not Found',
+      format: { probePath: 'src/contrib/PACKAGES', contentType: 'text/html' },
+    }),
+  ),
+  'format',
+  'cran_web_page',
+  'https://cran.r-project.org/web/packages/src/contrib/PACKAGES answered with a web page, not as an R package repository. Use the address R takes in repos, the one with src/contrib below it, such as https://cloud.r-project.org/.',
+  { exchange: exchange('https://cran.r-project.org/web/packages/src/contrib/PACKAGES', 404, { 'Content-Type': 'text/html' }, '<!DOCTYPE html>\n<html lang="en">') },
+);
+
 /**
  * A new CRAN remote (formats/cran.md R-CRAN-015, R-CRAN-019): the cloud mirror, the default, in the field with Bioconductor's software,
  * annotation and experiment repositories beside it; Bioconductor pressed; then the mirror chosen again and tested in stages, the stage
- * Format naming the source index. The test is answered by the route, so no upstream is contacted, and nothing is created.
+ * Format naming the source index, CRAN's own stages counting it and holding its first file to its MD5sum; the same test failing at that
+ * file; and CRAN's page of packages typed in place of the root, failing Format with the hint. The tests are answered by the route, so no
+ * upstream is contacted, and nothing is created.
  */
 async function* cranRemoteForm(page: Page): AsyncGenerator<string> {
   await chooseProject(page);
@@ -4055,8 +4098,19 @@ async function* cranRemoteForm(page: Page): AsyncGenerator<string> {
   await expect(page.locator('#f-remote-url')).toHaveValue('https://cloud.r-project.org/');
   await page.route('**/upstream-tests', (route) => testStream(route, cranPassed));
   await upstream.locator('.test > button').click();
-  await expect(upstream.locator('[data-stage="format"]')).toBeVisible();
+  await expect(upstream.locator('[data-stage="file"]')).toBeVisible();
   yield 'test';
+  await page.unroute('**/upstream-tests');
+  await page.route('**/upstream-tests', (route) => testStream(route, cranMismatch));
+  await upstream.locator('.test > button').click();
+  await expect(upstream.locator('[data-stage="file"] [data-testid="connection-test-reason"]')).toBeVisible();
+  yield 'test-file';
+  await page.unroute('**/upstream-tests');
+  await page.locator('#f-remote-url').fill('https://cran.r-project.org/web/packages/');
+  await page.route('**/upstream-tests', (route) => testStream(route, cranWebPage));
+  await upstream.locator('.test > button').click();
+  await hintShown(upstream);
+  yield 'test-hint';
   await page.unroute('**/upstream-tests');
 }
 

@@ -201,6 +201,10 @@ func testCatalog() *catalog.Registry {
 		ProtocolBasePath: "/api/hintregistryfmt/{project}/{key}/", PatternSubject: catalog.SubjectPath, ProbePath: "v2/", ProbeChallengeReachable: true,
 	}, Hint: hintOfPages})
 	r.Register(catalog.Entry{Facts: catalog.Facts{
+		ID: "stagedfmt", Classes: []catalog.Class{catalog.Remote}, Layout: "stagedfmt", ProtocolBasePath: "/api/stagedfmt/{project}/{key}/",
+		PatternSubject: catalog.SubjectPath, ProbePath: "index.gz", ProbeFallbackPath: "index",
+	}, Stages: []string{"count", "fetch"}, StageBodyBytes: stagedBodyBytes, Stage: stagedStage})
+	r.Register(catalog.Entry{Facts: catalog.Facts{
 		ID: "presetfmt", Classes: []catalog.Class{catalog.Remote}, Layout: "presetfmt", ProtocolBasePath: "/api/presetfmt/{project}/{key}/",
 		PatternSubject: catalog.SubjectPath, ProbePath: "v2/",
 		UpstreamPresets: []catalog.UpstreamPreset{

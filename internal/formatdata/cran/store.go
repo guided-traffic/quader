@@ -41,6 +41,10 @@ type Options struct {
 	// Source describes the request of an event; Actor its principal.
 	Source func(ctx context.Context) audit.Source
 	Actor  func(ctx context.Context) audit.Actor
+	// Blobs reads the source index a remote stores for the shadowing check (remote_index.go); nil reads none.
+	Blobs BlobReader
+	// Jobs queues the fill of a remote's source index that the shadowing check asks for (remote_index.go); nil queues none.
+	Jobs Jobs
 }
 
 // Store implements the data port of the format.

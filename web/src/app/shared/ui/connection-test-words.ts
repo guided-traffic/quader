@@ -23,6 +23,8 @@ const STAGES: Readonly<Record<string, string>> = {
   signature: $localize`:@@conntest.stage.signature:Signature`,
   discovery: $localize`:@@conntest.stage.discovery:Discovery`,
   keys: $localize`:@@conntest.stage.keys:Keys`,
+  index: $localize`:@@conntest.stage.index:Index`,
+  file: $localize`:@@conntest.stage.file:Package file`,
 };
 
 const STATES: Readonly<Record<ConnectionTestStage['state'], string>> = {
@@ -115,6 +117,11 @@ const REASONS: Readonly<Record<string, string>> = {
   rpm_root_absent: $localize`:@@upstream.test.hint.rpm-root-absent:The address holds no repodata/repomd.xml, so it is no root. The top of a tree is tested at one of its roots only for a preset: test the URL of a root below it.`,
   rpm_upstream_signature_invalid: $localize`:@@upstream.test.rpm-signature-invalid:No key of the upstream keys verifies the repository's repomd.xml; the server's note says why.`,
   rpm_repomd_unreadable: $localize`:@@upstream.test.rpm-repomd-unreadable:The address answered, but not with a repomd.xml dnf reads.`,
+  cran_web_page: $localize`:@@upstream.test.hint.cran-web-page:The address answered with a web page, not as an R package repository. Use the address R takes in repos, the one with src/contrib below it, such as https://cloud.r-project.org/.`,
+  cran_no_index: $localize`:@@upstream.test.hint.cran-no-index:The address has no src/contrib/PACKAGES.gz or PACKAGES. Use the repository's root, the address R takes in repos, not a directory below it.`,
+  cran_index_unreadable: $localize`:@@upstream.test.cran-index-unreadable:The address answered, but not with an index R reads; the server's note says why.`,
+  cran_file_absent: $localize`:@@upstream.test.cran-file-absent:The index lists a file the repository does not serve, so installing it fails.`,
+  cran_file_mismatch: $localize`:@@upstream.test.cran-file-mismatch:The file differs from the checksum its index names, so the remote refuses it.`,
   rpm_upstream_keys_missing: $localize`:@@upstream.test.rpm-keys-missing:The upstream signs its repomd.xml, but no upstream keys are entered: Quader and its clients check the metadata by TLS alone.`,
   validation_failed: $localize`:@@conntest.reason.validation-failed:A setting breaks a rule: the fields below name it, the server's message says why.`,
   public_issuer_required: $localize`:@@conntest.reason.public-issuer-required:Anyone can get a token from this issuer: it has to be marked as a public issuer.`,
@@ -209,6 +216,12 @@ const FACTS: Readonly<Record<string, string>> = {
   usableKeys: $localize`:@@conntest.fact.usable-keys:Usable keys`,
   keyAlgorithms: $localize`:@@conntest.fact.key-algorithms:Their algorithms`,
   ignoredBecause: $localize`:@@conntest.fact.ignored-because:Others ignored because`,
+  firstPackage: $localize`:@@conntest.fact.first-package:First package`,
+  leftOut: $localize`:@@conntest.fact.left-out:Entries left out`,
+  packageFile: $localize`:@@conntest.fact.package-file:Package file asked`,
+  fileHost: $localize`:@@conntest.fact.file-host:File served from`,
+  size: $localize`:@@conntest.fact.size:Size in bytes`,
+  checkedAgainst: $localize`:@@conntest.fact.checked-against:Checked against`,
 };
 
 const VALUES: Readonly<Record<string, string>> = {
@@ -219,6 +232,7 @@ const VALUES: Readonly<Record<string, string>> = {
   not_asked: $localize`:@@conntest.value.not-asked:Not asked for by the server`,
   basic: $localize`:@@conntest.value.basic:User name and password`,
   bearer: $localize`:@@conntest.value.bearer:Token`,
+  not_checked: $localize`:@@conntest.value.not-checked:Not checked: larger than the test reads`,
 };
 
 export const CONNECTION_TEST_WORDS = {

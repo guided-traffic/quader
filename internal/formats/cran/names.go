@@ -1,21 +1,33 @@
 package cran
 
 import (
+	"bytes"
 	"context"
+	"io"
+	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/cran/rows"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/mirror/discover"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
-// The shadowing check of a remote member (repositories-and-proxy.md R-REPO-048, formats/cran.md R-CRAN-019, R-CRAN-021): a repository
-// root has no document per package. A remote that holds a file of the name serves it; whether its stored source index lists a name it
-// holds no file of is the check over the source index of R-CRAN-019, and until then the answer is undetermined: an upload of a first
-// version by a publisher without manage answers 503 shadow_check_unavailable, never a shadowing let through (H-4574).
+// The shadowing check of a remote member (repositories-and-proxy.md R-REPO-048, formats/cran.md R-CRAN-019, Q-CRAN-77): a repository root
+// has no document per package, so the check reads the source index the remote stores and the names it holds files of. A remote that
+// stores no source index yet is unknown: the fill of its index is queued (the job cran-remote-index), and the engine asks again until the
+// fill has stored it, at most 10 s.
+//
+//	ServesName ─▶ a live file of the name the remote holds ─▶ served
+//	           ─▶ the stored PACKAGES.gz, else PACKAGES, parsed once per content ─▶ lists the name: served; else not served
+//	           ─▶ neither stored ─▶ QueueIndexFill ─▶ job cran-remote-index ─▶ FillIndex ─▶ unknown until it is stored
 
 var _ formats.NameServer = remoteAdapter{}
 
-// ServesName implements [formats.NameServer]. A name is compared as written (R-CRAN-003).
-func (remoteAdapter) ServesName(ctx context.Context, h formats.Host, q formats.NameQuery) (served, known bool, err error) {
+// ServesName implements [formats.NameServer]. A name is compared as written (R-CRAN-003). The virtual repository's settings name no
+// scope: R reads the source index of every repository it names.
+func (a remoteAdapter) ServesName(ctx context.Context, h formats.Host, q formats.NameQuery) (served, known bool, err error) {
 	st, err := portOf(h.FormatData(ID))
 	if err != nil {
 		return false, false, err
@@ -24,6 +36,56 @@ func (remoteAdapter) ServesName(ctx context.Context, h formats.Host, q formats.N
 	if err != nil || len(held) > 0 {
 		return len(held) > 0, err == nil, err
 	}
-	return false, false, errs.E(errs.Unavailable, errs.CodeShadowCheckUnavailable,
-		"Whether the CRAN remote's source index lists the name is not read yet.")
+	d, found, err := st.RemoteSourceIndex(ctx, q.Remote.ID)
+	if err != nil {
+		return false, false, err
+	}
+	if !found {
+		return false, false, st.QueueIndexFill(ctx, q.Remote.ID)
+	}
+	x, err := a.f.storedSourceIndex(ctx, st, q.Remote.ID, d)
+	if err != nil {
+		return false, false, err
+	}
+	return x.lists(q.Name), true, nil
+}
+
+// storedSourceIndex is a remote's stored source index, parsed once per content and kept with the indexes the remote's routes parsed.
+func (f *Format) storedSourceIndex(ctx context.Context, st Store, repoID int64, d rows.StoredDocument) (*upstreamIndex, error) {
+	key := docKey{repo: repoID, path: d.Path, digest: d.SHA256}
+	if x, ok := f.caches.indexes.get(key); ok {
+		return x, nil
+	}
+	gz := strings.HasSuffix(d.Path, ".gz")
+	release, err := workmem.Charge(ctx, readIndexCost(d.Size, gz))
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	rc, err := st.OpenDocument(ctx, d)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rc.Close() }()
+	b, err := io.ReadAll(untrusted.WithContext(ctx, untrusted.Limit(rc, MaxDocumentBytes)))
+	if err != nil {
+		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The source index the remote stores could not be read.", errs.WithCause(err))
+	}
+	x, err := readUpstreamIndex(ctx, bytes.NewReader(b), gz, contribDir{kind: dirSource})
+	if err != nil {
+		return nil, err
+	}
+	f.caches.indexes.put(key, x)
+	return x, nil
+}
+
+// FillIndex is the work of the job cran-remote-index (R-CRAN-019): the source index through the remote's background upstream, fetched or
+// revalidated when stale, PACKAGES where PACKAGES.gz is missing, so that the shadowing check finds it stored.
+func FillIndex(ctx context.Context, up discover.Upstream) error {
+	for _, file := range []string{FilePackagesGz, FilePackages} {
+		if _, found, err := up.Document(ctx, dirSources+"/"+file, ""); err != nil || found {
+			return err
+		}
+	}
+	return nil
 }

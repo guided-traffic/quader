@@ -67,3 +67,10 @@ type ViewFile struct {
 	VersionID int64
 	File
 }
+
+// StoredDocument is the source index a remote stores (R-CRAN-019's shadowing check): its path below the repository and its blob.
+type StoredDocument struct {
+	Path   string
+	SHA256 [32]byte
+	Size   int64
+}

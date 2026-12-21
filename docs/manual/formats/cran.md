@@ -31,7 +31,8 @@ A package is the `Package` of its DESCRIPTION, such as `acmehello`. Its version 
 | a version's dependencies and the versions that depend on it | works |
 | cleanup rules by release line | works |
 | a remote of CRAN, Bioconductor or another R repository; its search on the tab **Upstream** | works |
-| a remote's connection test naming the number of packages, the mode **Mirror** | not yet |
+| a remote's connection test: the number of packages, one file checked against its checksum | works |
+| a remote in the mode **Mirror**, of the packages you name | works |
 | a virtual repository over local and remote repositories, uploads through it | works |
 
 ## Upload a package
@@ -131,7 +132,27 @@ A private remote needs the netrc file of [Install from the repository](#install-
   such a reader only the stored ones.
 - `checksumPolicy: require` cannot be set: CRAN names MD5 sums only.
 
-**Test connection** asks the upstream's `src/contrib/PACKAGES.gz`.
+**Test connection** reads the upstream as the remote does, in stages:
+
+| Stage | What it checks | Fails with |
+|---|---|---|
+| Format | `src/contrib/PACKAGES.gz`, else `PACKAGES`, is there | a web page, or no index: the reason names the root to enter |
+| Index | the whole index reads as R reads it; it names the number of packages and the first one | an index R cannot read |
+| Package file | the first package's file is fetched and checked against the index's `SHA256` or `MD5sum`; a redirect's host is named | the file is missing, or its bytes differ |
+
+An R-universe serves its files from another host, `r2.ropensci.org`. The remote follows that redirect: add no further host. A file
+larger than 64 MiB is fetched only up to that size and not checked by the test; the remote checks it at its first install.
+
+### Mirror
+
+In the mode [**Mirror**](../administer/remote-repositories.md#mirror) a remote stores, in background passes, the source package of
+each name **Mirror only these packages** lists, such as `ggplot2`. A pattern with `*` is not taken: it would mirror CRAN. Binaries and
+older versions come when a client first asks.
+
+| Mirror only these packages | A pass stores |
+|---|---|
+| `here`, `ggplot2` | the current source package of each, as the upstream's index lists it |
+| `gg*` | nothing: name packages exactly |
 
 The tab **Upstream** [searches the index](../security/remote-curation.md#the-tab-upstream) for a part of a name, the exact name first.
 **Look up by exact name** lists a package's versions, the archived ones included.

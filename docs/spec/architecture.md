@@ -2271,6 +2271,7 @@ type RemoteCaps struct {
 	Verify     ProbeVerifier    // the upstream test's stage Signature, with the format's settings (Q-ARCH-1335); nil: no such stage
 	SignatureFile ProbeSignatureFile // the detached signature beside the probe's file that stage reads too (Q-ARCH-1339); nil: none
 	KeyFile    ProbeKeyFile     // the key file beside it that stage asks when the verifier wants it (repositories-and-proxy.md Q-REPO-678); nil: none
+	Stages     ProbeStager      // the format's own stages of the upstream test after Format and Signature (Q-ARCH-1462); nil: the test ends there
 	Index      IndexReader      // Read the index of a level (formats/debian.md R-DEB-036, remote-curation.md Q-CUR-270); nil for a catalogue that asks its upstream itself
 	Rows       DocumentRowsDropper // the rows parsed from the metadata documents remote-cache-cleanup removes (storage.md R-STOR-045); nil for a fill that writes none
 	Versions   VersionLister       // the versions the upstream offers, read from the documents the remote fetches anyway (R-REPO-079); nil for a format whose upstream says none
@@ -2411,6 +2412,20 @@ type ProbeSignatureFile interface {
 type ProbeKeyFile interface {
 	ProbeKeySuffix() string
 	ProbeWantsKey(a ProbeAnswer, settings json.RawMessage) bool
+}
+
+// ProbeStager names the format's own stages of the upstream test after Format and Signature, where the probe's answer alone does not
+// show that a remote of the address works (api-and-ui.md R-UI-288, "then the protocol's own stages"): CRAN's index read whole and
+// counted, then one package file fetched and held to its entry's sum. ProbeStages names them in order, none of them one of the test's
+// own; ProbeStageBytes bounds the probe's body they are handed. ProbeStage runs one stage with a ProbeRun (= catalog.ProbeRun: the
+// probe's answer, what the stage before it carried, and Fetch, a GET of a path below the upstream through the test's client whose
+// request and answer become the stage's own); its ProbeVerdict passes the stage with its facts, fails it with the format's code and
+// sentence, or carries Err, a failed request the test words as it words its own. The verdict's Carry goes to the next stage. Register
+// derives catalog.Entry.Stages, StageBodyBytes and Stage from it (Q-ARCH-1462).
+type ProbeStager interface {
+	ProbeStages() []string
+	ProbeStageBytes() int64
+	ProbeStage(ctx context.Context, name string, r ProbeRun) ProbeVerdict
 }
 
 // Catalogue is a remote adapter's view of its upstream for a person (remote-curation.md R-CUR-007, Q-CUR-109): the browsing calls of
@@ -3675,8 +3690,8 @@ R-ARCH-025 says which changes keep the version (Q-ARCH-280).
 **Optional behaviour.** `Format` holds what every format answers. A behaviour that only some formats have, or that
 the core cannot call yet, is an optional interface of this package, found by `CapabilitiesOf` when the format registers
 and recorded in the registry (`CapabilitiesFor`, `RemoteCapabilities`); the core never asks the format value (the architecture
-test allows that assertion in `CapabilitiesOf` alone). Today there are 72: 37 on the format and 35 on its remote adapter, the
-fields of `Capabilities` and of `RemoteCaps` (`Capabilities.Remote`). Register derives a catalog fact from ten of them (the
+test allows that assertion in `CapabilitiesOf` alone). Today there are 73: 37 on the format and 36 on its remote adapter, the
+fields of `Capabilities` and of `RemoteCaps` (`Capabilities.Remote`). Register derives a catalog fact from eleven of them (the
 `Entry` field named in the row). `TestR_ARCH_008_TheTablesOfOptionalInterfacesNameWhatCapabilitiesOfReads` holds the two
 tables and the three numbers to `CapabilitiesOf`.
 
@@ -3753,6 +3768,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `ProbeVerifier` | `Verify` | the upstream test's stage Signature: the whole answer judged with the format's settings; `Entry.Verify`, `Entry.VerifyBodyBytes` | R-REPO-024, [Q-ARCH-1335](#q-arch-1335--a-format-verifies-the-upstream-tests-answer-with-its-settings-in-a-stage-of-its-own) |
 | `ProbeSignatureFile` | `SignatureFile` | the detached signature beside the probe's file, which that stage asks and hands the verifier; `Entry.VerifySignatureSuffix` | R-REPO-024, [Q-ARCH-1339](#q-arch-1339--the-stage-signature-reads-a-detached-signature-beside-the-probes-file) |
 | `ProbeKeyFile` | `KeyFile` | the key file beside the probe's file, which that stage asks where the verifier wants it and whose key the verdict may offer for a setting; `Entry.VerifyKeySuffix`, `Entry.VerifyWantsKey` | R-REPO-024, [Q-REPO-678](repositories-and-proxy.md#q-repo-678--the-stage-signature-asks-the-key-file-beside-the-signature-and-may-offer-its-key) |
+| `ProbeStager` | `Stages` | the format's own stages of the upstream test after Format and Signature, each with its own requests through the test's client; `Entry.Stages`, `Entry.StageBodyBytes`, `Entry.Stage` | R-UI-288, [Q-ARCH-1462](#q-arch-1462--a-format-adds-stages-of-its-own-to-the-upstream-test-and-a-second-probe-path) |
 | `DocumentRowsDropper` | `Rows` | the rows a fill parsed from the metadata documents remote-cache-cleanup removes, dropped in its transaction; with `Descriptor.DocumentRows` | R-STOR-045, [Q-STOR-787](storage.md#q-stor-787--a-formats-hook-drops-the-rows-of-the-documents-the-cache-cleanup-removes), [ADR-551](../decisions.md#adr-551--the-format-contract-gains-the-hook-that-drops-the-rows-of-a-removed-document) |
 | `VersionLister` | `Versions` | the versions a stored document names and the ones a document the upstream deleted took with it, for the mark of a held version the upstream no longer offers | R-REPO-079, [Q-REPO-620](repositories-and-proxy.md#q-repo-620--the-fact-that-the-upstream-no-longer-offers-a-version-is-kept-per-package-and-version), [ADR-684](../decisions.md#adr-684--the-format-contract-gains-the-versions-a-remotes-documents-name) |
 | `StoredDeletion` (of a `VersionLister`) | `StoredDeletion` | what the 404 or 410 of a document the remote had stored took with it, where a 404 of a document never stored says nothing | R-REPO-079, [Q-REPO-661](repositories-and-proxy.md#q-repo-661--a-stored-documents-404-is-asked-of-the-format-apart), [ADR-701](../decisions.md#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint) |
@@ -18299,6 +18315,38 @@ file stored unchecked. CRAN's catalogue searches its source index and needs a hi
 
 **Choice:** (a). **Applied in the spec:** [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-041;
 [remote-curation.md](remote-curation.md) Q-CUR-166's table; [formats/cran.md](formats/cran.md) R-CRAN-017, R-CRAN-019.
+
+### Q-ARCH-1462 · A format adds stages of its own to the upstream test, and a second probe path
+
+Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-8 — selected from the options below; it stands
+until the owner objects. Built: `ProbeStager` of [remote.go](../../internal/formats/remote.go), `Entry.Stages`, `Entry.StageBodyBytes`,
+`Entry.Stage`, `Facts.ProbeFallbackPath`, `ProbeRun` and `ProbeAnswer.Reached` of [catalog.go](../../internal/formats/catalog/catalog.go),
+run by [probe_own.go](../../internal/proxy/upstream/probe_own.go); the regenerated [contract.txt](../../internal/formats/testdata/contract.txt)
+([ADR-876](../decisions.md#adr-876--the-format-contract-gains-the-formats-own-stages-of-the-upstream-test)). Tests:
+`TestR_REPO_024_AFormatsOwnStagesFollowTheProbe` (`proxy/upstream`), the tests of [formats/cran/probe_hint_test.go](../../internal/formats/cran/probe_hint_test.go).
+
+Context: R-UI-288 asks for "the protocol's own stages" after TLS. CRAN's are the index read whole and counted, and one package file
+fetched and held to the index's sum ([formats/cran.md](formats/cran.md) R-CRAN-019, Q-CRAN-76). The test read 64 KiB of one probe path
+and handed only that to a format; CRAN's source index is megabytes, and an R-universe serves `PACKAGES` without `PACKAGES.gz`.
+
+```mermaid
+flowchart LR
+  A[address · dns · tcp · tls] --> H[http: probe path, then the fallback on 404 or 410]
+  H --> C[credential] --> F[format: hint, facts]
+  F --> S[signature, with Verify]
+  S --> O1[own stage 1]
+  O1 -- carry --> O2[own stage 2: Fetch]
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) An optional interface `ProbeStager`: named stages after Signature, each handed the answer up to its own bound, the carry of the stage before and a `Fetch` through the test's client; `Facts.ProbeFallbackPath` asked on a 404 or 410 of the probe path (chosen) | An addition: `ContractVersion` stays 29 (R-ARCH-025); each stage shows its own requests and verdict, a failed one marks the rest not reached; the test's client, policy and redirect rule stay the engine's | Seven more names in the contract's surface |
+| (b) `ProbeVerifier` reads the whole index and fetches the file itself | No new interface | One stage named Signature for two things that are neither; the format would need its own client, outside the test's policy |
+| (c) Only the index counted, no file fetched | Smaller | The test would pass an upstream whose files are missing or differ from the index |
+
+**Choice:** (a). The bound of a stage's fetch is `maxStageFetchBytes` (1 GiB) of `probe_own.go`, so a file of any size the index names is
+read once and hashed while it streams; its first 64 KiB is kept for the stage's exchange. **Applied in the spec:** R-ARCH-008's contract
+block and its table of optional interfaces; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-024.
 
 ## What this does not cover
 

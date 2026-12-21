@@ -13,8 +13,10 @@
 package catalog
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"mime"
 	"net/http"
 	neturl "net/url"
@@ -132,6 +134,10 @@ type Facts struct {
 	// upstream URL itself, which is the probe for a format whose URL names the
 	// service index.
 	ProbePath string
+	// ProbeFallbackPath is the resource the probe asks when ProbePath answers 404 or 410, relative to the upstream URL as ProbePath: a
+	// format whose clients read one of two documents, as R reads PACKAGES where PACKAGES.gz is missing (formats/cran.md Q-CRAN-18,
+	// Q-ARCH-1462). Empty: none. A preset's own probe path has none.
+	ProbeFallbackPath string
 	// ProbeChallengeReachable is true for a format whose upstream authenticates with a token handshake: its probe resource
 	// answers 401 with a Bearer challenge to a client that holds no token, and the upstream test's stage Credential follows the
 	// challenge to its token service, which it names and asks once for a Basic credential that host receives (R-OCI-021, R-REPO-024, R-REPO-064).
@@ -571,6 +577,14 @@ type Entry struct {
 	// nothing.
 	VerifyKeySuffix string
 	VerifyWantsKey  func(a ProbeAnswer, settings json.RawMessage) bool
+	// Stages are the format's own stages of the upstream test, after Format and Signature, where the probe's answer alone does not show
+	// that a remote of the address works (api-and-ui.md R-UI-288; CRAN's index read whole and counted, then one package file fetched and
+	// held to its entry's sum, architecture.md Q-ARCH-1462). Each runs with Stage once the stages before it passed; StageBodyBytes bounds
+	// the probe's body they are handed, beyond the 64 KiB of the stage Format. formats.Register derives them from the remote adapter's
+	// optional formats.ProbeStager. Nil: the test has none.
+	Stages         []string
+	StageBodyBytes int64
+	Stage          func(ctx context.Context, name string, r ProbeRun) ProbeVerdict
 
 	// settings is the compiled SettingsSchema, filled by Register.
 	settings *settingsSchema
@@ -603,6 +617,21 @@ type ProbeAnswer struct {
 	// formats/pub.md R-PUB-017) fails the stage for a host the repository cannot reach (architecture.md Q-ARCH-1384); nil where no
 	// repository's rule is known, which checks nothing.
 	MayReach func(*neturl.URL) bool
+	// Reached is the address the answer came from after the redirects the client followed, as Address names one; "" where no redirect
+	// was followed. A format's stage names the host a file is served from by it (architecture.md Q-ARCH-1462).
+	Reached string
+}
+
+// ProbeRun is what a format's own stage of the upstream test is handed (Entry.Stages): the probe's answer, its Body up to the entry's
+// StageBodyBytes and Cut beyond; what the format's stage before it handed on (ProbeVerdict.Carry), nil for the first; and Fetch.
+type ProbeRun struct {
+	Answer ProbeAnswer
+	Carry  any
+	// Fetch sends GET <upstream URL><rel> through the test's client, as every request of the test: the repository's credential, the
+	// egress, TLS and redirect rules. The whole body streams to body (nil reads it to its end), bounded by the test's time and by the
+	// stage's bytes; the answer keeps its first 64 KiB. The stage names the request and its status, and a failure of the stage shows the
+	// exchange. A request that fails, or whose body is not read to its end, is the error.
+	Fetch func(ctx context.Context, rel string, body io.Writer) (ProbeAnswer, error)
 }
 
 // WebPage reports whether the answer is a page for a browser: its media type is text/html or application/xhtml+xml, or, without a
@@ -631,6 +660,11 @@ type ProbeVerdict struct {
 	// Offer is a value the test offers for a setting of the format's member, nil for none (Q-REPO-678): the key the upstream publishes
 	// beside its signature, for a remote without keys.
 	Offer *ProbeOffer
+	// Carry is what a format's own stage hands the next one (Entry.Stages): what it read, so that the next does not read it again.
+	Carry any
+	// Err is the failure of a request a format's own stage sent through ProbeRun.Fetch, which fails the stage as the test words a failed
+	// request of its own (a timeout, a refused redirect); nil for none.
+	Err error
 }
 
 // ProbeOffer is a value the upstream test offers for a setting the form holds empty: Setting is its JSON pointer in the repository
@@ -827,7 +861,8 @@ func check(e Entry) error {
 		return fmt.Errorf("%q is system only and declares the class remote or virtual: only the product writes its repository (R-CLAMAV-001)", e.ID)
 	}
 	signature := func(Facts) error { return checkSignatureSuffix(e) }
-	for _, checkFacts := range []func(Facts) error{checkRemoteFacts, checkPresets, checkBastion, checkBoundPaths, checkRefusedKeys, signature} {
+	stages := func(Facts) error { return checkStages(e) }
+	for _, checkFacts := range []func(Facts) error{checkRemoteFacts, checkPresets, checkBastion, checkBoundPaths, checkRefusedKeys, signature, stages} {
 		if err := checkFacts(e.Facts); err != nil {
 			return err
 		}
@@ -838,6 +873,26 @@ func check(e Entry) error {
 			return fmt.Errorf("%q lists class %q invalidly", e.ID, c)
 		}
 		seen[c] = true
+	}
+	return nil
+}
+
+// testStages are the stages of the upstream test that are not a format's own: the connection's and the engine's.
+var testStages = []string{"address", "dns", "tcp", "tls", "http", "credential", "format", "signature"}
+
+// checkStages refuses a format's own stages of the upstream test without the function that runs them, a name twice or one of the test's
+// own, and a fallback probe path that is not relative to the upstream URL (Q-ARCH-1462).
+func checkStages(e Entry) error {
+	if (len(e.Stages) > 0) != (e.Stage != nil) {
+		return fmt.Errorf("%q names its own stages of the upstream test without the function that runs them, or the reverse", e.ID)
+	}
+	for i, n := range e.Stages {
+		if n == "" || slices.Contains(testStages, n) || slices.Contains(e.Stages[:i], n) {
+			return fmt.Errorf("%q names the stage %q of the upstream test, which is empty, the test's own or named twice", e.ID, n)
+		}
+	}
+	if strings.HasPrefix(e.ProbeFallbackPath, "/") || e.ProbeFallbackPath != "" && e.ProbePath == "" {
+		return fmt.Errorf("%q names the fallback probe path %q, which needs a probe path and is relative to the upstream URL", e.ID, e.ProbeFallbackPath)
 	}
 	return nil
 }

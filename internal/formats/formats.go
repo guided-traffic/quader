@@ -110,9 +110,11 @@ type (
 	ProbeAnswer = catalog.ProbeAnswer
 	// ProbeHint is what a [ProbeHinter] says of it.
 	ProbeHint = catalog.ProbeHint
-	// ProbeVerdict is what a [ProbeVerifier] says of the answer, with its facts.
+	// ProbeVerdict is what a [ProbeVerifier] or a [ProbeStager] says of the answer, with its facts.
 	ProbeVerdict = catalog.ProbeVerdict
-	ProbeFact    = catalog.ProbeFact
+	// ProbeRun is what a [ProbeStager]'s stage is handed: the probe's answer, what the stage before it carried, and a fetch.
+	ProbeRun  = catalog.ProbeRun
+	ProbeFact = catalog.ProbeFact
 	// ProbeOffer is a value a [ProbeVerifier] offers for a setting of its member (Q-REPO-678).
 	ProbeOffer = catalog.ProbeOffer
 	// Tx is the storage transaction as a format holds it: opaque, with no way to
@@ -707,6 +709,7 @@ func CapabilitiesOf(f Format) Capabilities {
 		c.Remote.Verify, _ = ra.(ProbeVerifier)
 		c.Remote.SignatureFile, _ = ra.(ProbeSignatureFile)
 		c.Remote.KeyFile, _ = ra.(ProbeKeyFile)
+		c.Remote.Stages, _ = ra.(ProbeStager)
 		c.Remote.Rows, _ = ra.(DocumentRowsDropper)
 		c.Remote.Versions, _ = ra.(VersionLister)
 		c.Remote.StoredDeletion, _ = ra.(StoredDeletion)
@@ -805,6 +808,9 @@ func CatalogEntry(f Format) catalog.Entry {
 		if kf := caps.Remote.KeyFile; kf != nil {
 			e.VerifyKeySuffix, e.VerifyWantsKey = kf.ProbeKeySuffix(), kf.ProbeWantsKey
 		}
+	}
+	if st := caps.Remote.Stages; st != nil {
+		e.Stages, e.StageBodyBytes, e.Stage = st.ProbeStages(), st.ProbeStageBytes(), st.ProbeStage
 	}
 	e.ClientDigest = slices.ContainsFunc(f.Routes(), func(r Route) bool { return r.ClientDigest.Checks })
 	if x := f.Exposure(); x != nil {

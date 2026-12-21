@@ -149,6 +149,7 @@ func (a *App) wireFormatPorts(ctx context.Context, in infra) (formatPortsArea, e
 		}
 		a.startNuGetSymbols(in, ports)
 		a.startHelmRemote(ports)
+		a.startCranRemote(ports)
 		a.startCondaIndex(ports)
 		a.startRubyGemsIndex(ports)
 		a.startSignatureFetch(in)
@@ -260,6 +261,7 @@ func (a *App) registerFormatJobs(r *jobs.Registry) {
 	nugetdata.RegisterNuspecJob(r, a.nugetNuspec.handler("NuGet .nuspec extraction", runLate))
 	nugetdata.RegisterReindexJob(r, a.nugetReindex.handler("NuGet reindex", runLate))
 	helmdata.RegisterIndexFillJob(r, a.helmIndexFill.handler("Helm remote index fill", runLate))
+	crandata.RegisterIndexFillJob(r, a.cranIndexFill.handler("CRAN remote index fill", runLate))
 	helmdata.RegisterDescribeJob(r, a.helmDescribe.handler("Helm describe", runLate))
 	r.RegisterKind(condadata.IndexJobKind, condadata.IndexJobSpec(a.condaIndex.handler("Conda index build", runLate)))
 	r.RegisterKind(rubygemsdata.IndexJobKind, rubygemsdata.IndexJobSpec(a.rubygemsIndex.handler("RubyGems index build", runLate)))
@@ -552,7 +554,7 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	if err != nil {
 		return nil, nil, fmt.Errorf("formats: go data port: %w", err)
 	}
-	recorded, err := recordedPorts(db, rec, blobs)
+	recorded, err := recordedPorts(db, rec, blobs, queue)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -597,7 +599,7 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 }
 
 // recordedPorts are the data ports that need the database and the audit recorder, and the blob store for what a remote stored.
-func recordedPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store) (map[formats.ID]any, error) {
+func recordedPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nugetdata.Jobs) (map[formats.ID]any, error) {
 	actor := func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) }
 	// A deployed file is recorded as package.published in its transaction (formats/maven.md R-MVN-006).
 	maven, err := mavendata.New(mavendata.Options{DB: db, Recorder: rec, Source: caller.SourceFrom, Actor: actor})
@@ -638,8 +640,13 @@ func recordedPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store) (map[f
 	if err != nil {
 		return nil, fmt.Errorf("formats: conan data port: %w", err)
 	}
-	// An upload is recorded as package.published in its transaction (formats/cran.md R-CRAN-010).
-	cran, err := crandata.New(crandata.Options{DB: db, Recorder: rec, Source: caller.SourceFrom, Actor: actor})
+	// An upload is recorded as package.published in its transaction (formats/cran.md R-CRAN-010); the shadowing check reads a remote's
+	// stored source index and queues its fill where none is stored (R-CRAN-019).
+	cranOpts := crandata.Options{DB: db, Recorder: rec, Source: caller.SourceFrom, Actor: actor, Blobs: cranBlobs(blobs)}
+	if queue != nil {
+		cranOpts.Jobs = queue
+	}
+	cran, err := crandata.New(cranOpts)
 	if err != nil {
 		return nil, fmt.Errorf("formats: cran data port: %w", err)
 	}

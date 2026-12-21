@@ -78,6 +78,7 @@ func TestR_CRAN_015_ARemoteServesAnUpstreamRepository(t *testing.T) {
 	e.repo("cran-broken", "broken")
 	e.repo("cran-moving", "moving")
 	e.repo("cran-purge", "cran")
+	uploader := catalogueRepos(e)
 	e.start()
 
 	t.Run("R-CRAN-016 the source index is fetched once as PACKAGES.gz and served in its three forms", func(t *testing.T) {
@@ -248,6 +249,8 @@ func TestR_CRAN_015_ARemoteServesAnUpstreamRepository(t *testing.T) {
 			t.Errorf("archive.rds after the upstream moved on lists %v, want the stored acmehello 1.0.0", got)
 		}
 	})
+
+	catalogueCases(t, e, uploader)
 
 	t.Run("R-CRAN-015 the purge of a restore empties a remote's cache, and the next request fetches again", func(t *testing.T) {
 		e := e.at(t)

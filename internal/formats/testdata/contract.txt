@@ -544,7 +544,11 @@ formats.ProbeRoute: field File bool
 formats.ProbeRoute: field Method string
 formats.ProbeRoute: field Route string
 formats.ProbeRoute: field What string
+formats.ProbeRun: alias catalog.ProbeRun
 formats.ProbeSignatureFile: method ProbeSignatureSuffix() string
+formats.ProbeStager: method ProbeStage(context.Context, string, ProbeRun) ProbeVerdict
+formats.ProbeStager: method ProbeStageBytes() int64
+formats.ProbeStager: method ProbeStages() []string
 formats.ProbeVerdict: alias catalog.ProbeVerdict
 formats.ProbeVerifier: method ProbeBodyBytes() int64
 formats.ProbeVerifier: method ProbeVerify(ProbeAnswer, json.RawMessage) ProbeVerdict
@@ -621,6 +625,7 @@ formats.RemoteCaps: field SignatureFile ProbeSignatureFile
 formats.RemoteCaps: field Signatures SignatureFetcher
 formats.RemoteCaps: field Signs bool
 formats.RemoteCaps: field Spellings DocumentSpeller
+formats.RemoteCaps: field Stages ProbeStager
 formats.RemoteCaps: field Stood StoodChallengeReader
 formats.RemoteCaps: field StoredDeletion StoredDeletion
 formats.RemoteCaps: field Verify ProbeVerifier
@@ -1273,6 +1278,9 @@ catalog.Entry: field PropertyPrefix string
 catalog.Entry: field RepositoryEcosystem func(Class, string) string
 catalog.Entry: field SpellingRewrite func(string) []Rewrite
 catalog.Entry: field Spellings func(string, string) (string, string)
+catalog.Entry: field Stage func(context.Context, string, ProbeRun) ProbeVerdict
+catalog.Entry: field StageBodyBytes int64
+catalog.Entry: field Stages []string
 catalog.Entry: field Verify func(ProbeAnswer, json.RawMessage) ProbeVerdict
 catalog.Entry: field VerifyBodyBytes int64
 catalog.Entry: field VerifyKeySuffix string
@@ -1317,6 +1325,7 @@ catalog.Facts: field PatternSubject PatternSubject
 catalog.Facts: field PinsAndClaims bool
 catalog.Facts: field PriorityMembers bool
 catalog.Facts: field ProbeChallengeReachable bool
+catalog.Facts: field ProbeFallbackPath string
 catalog.Facts: field ProbePath string
 catalog.Facts: field ProtocolBasePath string
 catalog.Facts: field RefusedKeys []string
@@ -1358,6 +1367,7 @@ catalog.ProbeAnswer: field Cut bool
 catalog.ProbeAnswer: field Header http.Header
 catalog.ProbeAnswer: field Key *ProbeAnswer
 catalog.ProbeAnswer: field MayReach func(*neturl.URL) bool
+catalog.ProbeAnswer: field Reached string
 catalog.ProbeAnswer: field Signature *ProbeAnswer
 catalog.ProbeAnswer: field Status int
 catalog.ProbeAnswer: method WebPage() bool
@@ -1368,7 +1378,12 @@ catalog.ProbeHint: field Message string
 catalog.ProbeOffer: field Facts []ProbeFact
 catalog.ProbeOffer: field Setting string
 catalog.ProbeOffer: field Value string
+catalog.ProbeRun: field Answer ProbeAnswer
+catalog.ProbeRun: field Carry any
+catalog.ProbeRun: field Fetch func(context.Context, string, io.Writer) (ProbeAnswer, error)
+catalog.ProbeVerdict: field Carry any
 catalog.ProbeVerdict: field Code string
+catalog.ProbeVerdict: field Err error
 catalog.ProbeVerdict: field Facts []ProbeFact
 catalog.ProbeVerdict: field Message string
 catalog.ProbeVerdict: field Offer *ProbeOffer

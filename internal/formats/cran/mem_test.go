@@ -3,7 +3,9 @@ package cran
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"fmt"
+	"io"
 	"net/http"
 	"slices"
 	"strings"
@@ -25,12 +27,22 @@ type twin struct {
 	names     map[string]string // repo/fold -> spelling
 	revs      map[string]rows.Revision
 	published []rows.Published
+	// indexes are the source indexes the remotes store, by repository: the path and the bytes; fills the repositories whose index fill
+	// was queued.
+	indexes map[int64]twinIndex
+	fills   []int64
+}
+
+// twinIndex is a source index a remote of the twin stores.
+type twinIndex struct {
+	path string
+	body []byte
 }
 
 var _ Store = (*twin)(nil)
 
 func newTwin() *twin {
-	return &twin{files: map[int64]rows.File{}, names: map[string]string{}, revs: map[string]rows.Revision{}}
+	return &twin{files: map[int64]rows.File{}, names: map[string]string{}, revs: map[string]rows.Revision{}, indexes: map[int64]twinIndex{}}
 }
 
 func (t *twin) VersionFile(_ context.Context, _ formats.Tx, repoID int64, dir, name, canon string) (rows.File, bool, error) {
@@ -222,6 +234,34 @@ func (t *twin) FileByItem(_ context.Context, _ formats.Tx, repoID, itemID int64)
 	defer t.mu.Unlock()
 	r, ok := t.files[itemID]
 	return r, ok && r.RepoID == repoID, nil
+}
+
+func (t *twin) RemoteSourceIndex(_ context.Context, repoID int64) (rows.StoredDocument, bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	x, ok := t.indexes[repoID]
+	if !ok {
+		return rows.StoredDocument{}, false, nil
+	}
+	return rows.StoredDocument{Path: x.path, SHA256: sha256.Sum256(x.body), Size: int64(len(x.body))}, true, nil
+}
+
+func (t *twin) OpenDocument(_ context.Context, d rows.StoredDocument) (io.ReadCloser, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for _, x := range t.indexes {
+		if sha256.Sum256(x.body) == d.SHA256 {
+			return io.NopCloser(bytes.NewReader(x.body)), nil
+		}
+	}
+	return nil, fmt.Errorf("no stored document %x", d.SHA256)
+}
+
+func (t *twin) QueueIndexFill(_ context.Context, repoID int64) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.fills = append(t.fills, repoID)
+	return nil
 }
 
 // proceedResolver lets every first version through the shadowing check.

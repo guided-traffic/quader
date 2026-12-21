@@ -238,6 +238,7 @@ export interface DocPages {
     | 'delete-restore-copy-and-move'
     | 'dependencies-and-cleanup'
     | 'install-from-the-repository'
+    | 'mirror'
     | 'on-a-customer-endpoint'
     | 'on-the-screen'
     | 'one-url-for-r-a-virtual-repository'

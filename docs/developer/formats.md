@@ -1018,7 +1018,7 @@ and writes its row there.
    ([remote-curation.md](../spec/remote-curation.md) R-CUR-023). Where its clients' documented root is often mistyped, its remote adapter
    implements the optional `formats.ProbeHinter` in `probe_hint.go` with a unit test beside it; its code fails the upstream test's stage
    Format, goes into the list of reasons of `ConnectionTestStage.reason` in the API (`TestEveryFormatsProbeHintCodeIsInTheAPIEnum`) and,
-   in English and German, into `REASONS` of [connection-test-words.ts](../../web/src/app/shared/ui/connection-test-words.ts) (ADR-329). Its `Package` fills `PackageInfo.About` with the newest version's
+   in English and German, into `REASONS` of [connection-test-words.ts](../../web/src/app/shared/ui/connection-test-words.ts) (ADR-329). Where the probe's answer alone does not show that a remote works, it implements `formats.ProbeStager` for stages of its own after Format (architecture.md Q-ARCH-1462): their names into `STAGES`, their codes into the API's reasons and `REASONS`, their facts into `FACTS`. Its `Package` fills `PackageInfo.About` with the newest version's
    facts its answers hold (licence, links, dependencies, deprecation) and `Keywords`, and where its upstream serves a README it
    implements `discover.Documented.Readme` (one request at most, an address the lent upstream refuses answered with
    `formats.UnreachedHost`; a README the lookup read anyway handed over on `PackageInfo.Readme`), and its kit case names `License` and

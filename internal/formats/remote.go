@@ -565,6 +565,9 @@ type RemoteCaps struct {
 	// KeyFile names the key file beside the probe's file that the stage Signature asks after the signature and hands Verify
 	// (Q-REPO-678); nil for an adapter that offers no key, or that has no SignatureFile.
 	KeyFile ProbeKeyFile
+	// Stages are the format's own stages of the upstream test after Format and Signature (Q-ARCH-1462); nil for an adapter whose test
+	// ends with them.
+	Stages ProbeStager
 	// Rows drops the rows the format parsed from metadata documents the cache cleanup removes (storage.md R-STOR-045, Q-STOR-787); nil for
 	// an adapter whose fill writes none (Descriptor.DocumentRows false).
 	Rows DocumentRowsDropper
@@ -650,6 +653,19 @@ type ProbeSignatureFile interface {
 type ProbeKeyFile interface {
 	ProbeKeySuffix() string
 	ProbeWantsKey(a ProbeAnswer, settings json.RawMessage) bool
+}
+
+// ProbeStager is an optional interface of a [RemoteAdapter]: the format's own stages of the upstream test after the stage Format (and
+// Signature), where the probe's answer alone does not show that a remote of the address works (api-and-ui.md R-UI-288, "then the
+// protocol's own stages"; architecture.md Q-ARCH-1462): CRAN's index read whole and counted, then one package file fetched and held to its
+// entry's sum. ProbeStages names them in order, none of them a stage of the test's own; ProbeStageBytes bounds the probe's body they are
+// handed. ProbeStage runs one of them: it reads the run and asks the upstream through the run's Fetch alone, and its verdict passes the
+// stage with its facts or fails it with the format's code and sentence; the verdict's Carry goes to the next stage. Register derives the
+// catalog's Stages, StageBodyBytes and Stage from it.
+type ProbeStager interface {
+	ProbeStages() []string
+	ProbeStageBytes() int64
+	ProbeStage(ctx context.Context, name string, r ProbeRun) ProbeVerdict
 }
 
 // RemoteCapabilities returns the capabilities Register recorded for a format; the zero value for an ID that

@@ -323,6 +323,44 @@ func (q *Queries) CranRaiseRevision(ctx context.Context, arg CranRaiseRevisionPa
 	return i, err
 }
 
+const cranRemoteSourceIndex = `-- name: CranRemoteSourceIndex :many
+SELECT e.path, e.blob_sha256, b.size
+  FROM remote_cache_entries e
+  JOIN blobs b ON b.sha256 = e.blob_sha256
+ WHERE e.repo_id = $1::bigint AND e.variant = '' AND e.kind = 'metadata'
+   AND e.path IN ('src/contrib/PACKAGES.gz', 'src/contrib/PACKAGES')
+ ORDER BY e.path DESC
+ LIMIT 1
+`
+
+type CranRemoteSourceIndexRow struct {
+	Path       string
+	BlobSha256 []byte
+	Size       int64
+}
+
+// The source index a remote stores, PACKAGES.gz first, else PACKAGES, its blob and its size (R-CRAN-019, the shadowing check). A copy
+// the upstream deleted is still served and counts (R-REPO-029); an absence is no row of this table.
+func (q *Queries) CranRemoteSourceIndex(ctx context.Context, repoID int64) ([]CranRemoteSourceIndexRow, error) {
+	rows, err := q.db.Query(ctx, cranRemoteSourceIndex, repoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CranRemoteSourceIndexRow{}
+	for rows.Next() {
+		var i CranRemoteSourceIndexRow
+		if err := rows.Scan(&i.Path, &i.BlobSha256, &i.Size); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const cranRemoveFiles = `-- name: CranRemoveFiles :exec
 DELETE FROM cran_files WHERE repo_id = $1::bigint AND item_id = ANY($2::bigint[])
 `

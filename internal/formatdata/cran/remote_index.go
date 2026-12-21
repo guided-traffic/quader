@@ -1,0 +1,132 @@
+package cran
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"strconv"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/cran/rows"
+	"github.com/guided-traffic/quader/internal/jobs"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/mirror/discover"
+)
+
+// A CRAN remote's source index for the shadowing check (formats/cran.md R-CRAN-019, Q-CRAN-77; repositories-and-proxy.md R-REPO-048): the
+// stored PACKAGES.gz, else PACKAGES, by its blob, and the job that fills it in the background when the check finds neither stored.
+//
+//	shadowing check ─▶ RemoteSourceIndex: none stored ─▶ QueueIndexFill ─▶ job cran-remote-index ─▶ the index through the remote, stored
+
+// IndexFillJobKind fills a remote's source index in the background (queue index, coalesced per repository): the shadowing check of a
+// remote that stores none queues it and waits for it (R-CRAN-019, R-REPO-048).
+const IndexFillJobKind = "cran-remote-index"
+
+// The bounds of one run: an index of at most 64 MiB, fetched once; a failing upstream is tried again a few times.
+const (
+	indexFillAttempts = 5
+	indexFillTimeout  = 5 * time.Minute
+)
+
+// BlobReader opens a stored blob by its digest, verified as it is read.
+type BlobReader interface {
+	Open(ctx context.Context, sha256 [32]byte, size int64) (io.ReadCloser, error)
+}
+
+// Jobs enqueues a job in the caller's transaction; *jobs.Queue implements it.
+type Jobs interface {
+	Enqueue(ctx context.Context, tx meta.Tx, e jobs.EnqueueSpec) (jobs.Result, error)
+}
+
+// IndexFillArgs are the arguments of a job of kind [IndexFillJobKind].
+type IndexFillArgs struct {
+	RepoID int64 `json:"repoId"`
+}
+
+// IndexFillKey is the dedup key of the job of a repository.
+func IndexFillKey(repoID int64) string { return IndexFillJobKind + ":" + strconv.FormatInt(repoID, 10) }
+
+// Background gives a job the upstream of one remote repository for one run (Host.BackgroundUpstream, Q-REPO-272); the composition root
+// implements it.
+type Background interface {
+	Upstream(ctx context.Context, repoID int64, jobID string) (discover.Upstream, error)
+}
+
+// RegisterIndexFillJob registers the kind cran-remote-index in the registry the composition root freezes; a nil handler answers the
+// permanent failure of a job this replica cannot run.
+func RegisterIndexFillJob(r *jobs.Registry, fill jobs.Handler) {
+	if fill == nil {
+		fill = func(context.Context, *jobs.Run) error {
+			return jobs.Permanent(errors.New("cran-remote-index: this replica has no CRAN data port"))
+		}
+	}
+	r.RegisterKind(IndexFillJobKind, jobs.KindSpec{
+		Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: indexFillAttempts, Timeout: indexFillTimeout, Handler: fill,
+	})
+}
+
+// IndexFillHandler is the handler of cran-remote-index: the upstream of the job's repository, and the fill of its source index through
+// it (cran.FillIndex). A remote that stores its index by the time the job runs has nothing to fill. A repository that is gone ends the
+// job; an upstream that fails is an error, and the job tries again.
+func (s *Store) IndexFillHandler(bg Background, fill func(ctx context.Context, up discover.Upstream) error) jobs.Handler {
+	return func(ctx context.Context, run *jobs.Run) error {
+		var a IndexFillArgs
+		if err := json.Unmarshal(run.Args, &a); err != nil {
+			return jobs.Permanent(fmt.Errorf("cran-remote-index: the arguments do not read: %w", err))
+		}
+		if _, stored, err := s.RemoteSourceIndex(ctx, a.RepoID); err != nil || stored {
+			return err
+		}
+		up, err := bg.Upstream(ctx, a.RepoID, run.ID)
+		if e, ok := errs.As(err); ok && e.Kind == errs.NotFound {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		return fill(ctx, up)
+	}
+}
+
+// QueueIndexFill implements the port. The shadowing check asks it at each of its questions while it waits (R-REPO-048), so the enqueue
+// keeps the run time of a fill that failed and waits for its retry (EnqueueSpec.KeepRetry): an upstream that keeps failing is asked on the
+// job's backoff, not once per question.
+func (s *Store) QueueIndexFill(ctx context.Context, repoID int64) error {
+	if s.o.Jobs == nil {
+		return errs.E(errs.NotImplemented, errs.CodeNotImplemented, "cran: the data port has no job queue to fill a remote's index")
+	}
+	return s.o.DB.InTx(ctx, func(tx meta.Tx) error {
+		_, err := s.o.Jobs.Enqueue(ctx, tx, jobs.EnqueueSpec{
+			Kind: IndexFillJobKind, Args: IndexFillArgs{RepoID: repoID}, DedupKey: IndexFillKey(repoID),
+			TargetKind: "repository", TargetKey: strconv.FormatInt(repoID, 10), KeepRetry: true,
+		})
+		return err
+	})
+}
+
+// RemoteSourceIndex implements the port.
+func (s *Store) RemoteSourceIndex(ctx context.Context, repoID int64) (rows.StoredDocument, bool, error) {
+	var got []q.CranRemoteSourceIndexRow
+	err := s.run(ctx, nil, func(qs *q.Queries) (err error) {
+		got, err = qs.CranRemoteSourceIndex(ctx, repoID)
+		return err
+	})
+	if err != nil || len(got) == 0 || len(got[0].BlobSha256) != 32 {
+		return rows.StoredDocument{}, false, err
+	}
+	d := rows.StoredDocument{Path: got[0].Path, Size: got[0].Size}
+	copy(d.SHA256[:], got[0].BlobSha256)
+	return d, true, nil
+}
+
+// OpenDocument implements the port: a stored index as it is stored, verified against its digest as it is read.
+func (s *Store) OpenDocument(ctx context.Context, d rows.StoredDocument) (io.ReadCloser, error) {
+	if s.o.Blobs == nil {
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "cran: the data port reads no stored document without the blob store")
+	}
+	return s.o.Blobs.Open(ctx, d.SHA256, d.Size)
+}

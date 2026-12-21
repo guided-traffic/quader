@@ -42,8 +42,9 @@ const (
 func remoteFacts(d *formats.Descriptor) {
 	metadataTTL, notFoundTTL := remoteMetadataTTL, remoteNotFoundTTL
 	d.Classes = append(d.Classes, formats.Remote)
-	// The upstream test reads the source index every repository root has (Q-CRAN-24).
-	d.ProbePath = dirSources + "/" + FilePackagesGz
+	// The upstream test reads the source index every repository root has, PACKAGES where PACKAGES.gz is missing (Q-CRAN-24, Q-CRAN-76),
+	// and then, in the format's own stages, the whole index and one package file (probe_hint.go).
+	d.ProbePath, d.ProbeFallbackPath = dirSources+"/"+FilePackagesGz, dirSources+"/"+FilePackages
 	d.DefaultMetadataTTLSeconds, d.DefaultNotFoundTTLSeconds = &metadataTTL, &notFoundTTL
 	// An entry's SHA256, else its MD5sum binds its file whatever the checksum policy (Q-CRAN-20); CRAN and Bioconductor announce an MD5
 	// alone, so require, which wants a SHA-256, could only ever refuse their files (R-REPO-041).

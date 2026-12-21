@@ -78,6 +78,7 @@ The reason names the root the format expects:
 | Conan | `https://center2.conan.io/` |
 | Conda | `https://conda.anaconda.org/conda-forge/` |
 | Container images | `https://registry-1.docker.io/` |
+| CRAN | `https://cloud.r-project.org/` |
 | Go | `https://proxy.golang.org/` |
 | Helm | `https://charts.jetstack.io/` |
 | Maven | `https://repo.maven.apache.org/maven2/` |

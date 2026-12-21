@@ -392,11 +392,20 @@ func capabilityReference(all []formatFacts) ([]byte, error) {
 			if f.d.ProbePath == "" {
 				return no
 			}
+			if f.d.ProbeFallbackPath != "" {
+				return code(f.d.ProbePath) + ", else " + code(f.d.ProbeFallbackPath)
+			}
 			return code(f.d.ProbePath)
 		}},
 		caps("Token handshake", func(f formatFacts) bool { return f.c.Remote.Auth != nil }),
 		caps("Hint", func(f formatFacts) bool { return f.c.Remote.Hint != nil }),
 		caps("Stage Signature", func(f formatFacts) bool { return f.c.Remote.Verify != nil }),
+		column{"Own stages", func(f formatFacts) string {
+			if f.c.Remote.Stages == nil {
+				return no
+			}
+			return list(f.c.Remote.Stages.ProbeStages())
+		}},
 		caps("Look up a name", func(f formatFacts) bool { return f.d.Catalogue.Lookup }),
 		caps("Search", func(f formatFacts) bool { return f.d.Catalogue.Search }),
 		column{"Levels to browse", levels},
@@ -405,7 +414,8 @@ func capabilityReference(all []formatFacts) ([]byte, error) {
 			return ok
 		}))
 	d.para("Probe: what the connection test asks below the upstream's address; a dash asks the address itself, and a preset may name " +
-		"another. Hint: `formats.ProbeHinter` reads the answer. Stage Signature: `formats.ProbeVerifier` judges it.")
+		"another. Hint: `formats.ProbeHinter` reads the answer. Stage Signature: `formats.ProbeVerifier` judges it. " +
+		"Own stages: `formats.ProbeStager`'s stages after it.")
 	d.reasons(all, "Why an upstream is not searched", func(f formatFacts) string { return f.d.Catalogue.NoSearch })
 
 	d.heading("Mirror, versions and the stored copy")

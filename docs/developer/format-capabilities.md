@@ -37,34 +37,34 @@ Settings: `SettingsSchema`, the member of the repository document named after th
 
 ## The upstream of a remote
 
-| Format | Presets | Probe | Token handshake | Hint | Stage Signature | Look up a name | Search | Levels to browse | README in the lookup |
-|---|---|---|---|---|---|---|---|---|---|
-| `apk` | Alpine Linux, OpenWrt | `latest-stable/main/x86_64/APKINDEX.tar.gz` | – | – | yes | yes | yes | directory | – |
-| `ansible` | Ansible Galaxy | – | – | yes | – | yes | yes | namespace | yes |
-| `cargo` | crates.io | `config.json` | – | yes | – | yes | yes | – | – |
-| `clamav` | – | – | – | – | – | – | – | – | – |
-| `composer` | Packagist, Drupal | `packages.json` | – | yes | – | yes | yes | – | – |
-| `conan` | ConanCenter | `v1/ping` | – | yes | – | yes | yes | – | – |
-| `conda` | conda-forge, bioconda, Anaconda main, Anaconda R, Anaconda MSYS2 | `noarch/repodata.json` | – | yes | – | yes | yes | – | – |
-| `cran` | CRAN, Bioconductor, Bioconductor annotation, Bioconductor experiment | `src/contrib/PACKAGES.gz` | – | – | – | yes | yes | – | – |
-| `pub` | pub.dev | `api/packages/meta` | – | yes | – | yes | yes | – | – |
-| `deb` | Debian, Debian security updates, Ubuntu, Ubuntu security updates, Ubuntu ports | – | – | – | – | yes | yes | suite, component, architecture | – |
-| `generic` | GitHub releases | – | – | – | – | – | – | – | – |
-| `go` | Go module mirror | `golang.org/x/mod/@v/list` | – | yes | – | yes | – | – | – |
-| `helm` | Prometheus Community | `index.yaml` | – | yes | – | yes | yes | – | – |
-| `huggingface` | Hugging Face | – | – | – | – | yes | yes | – | yes |
-| `maven` | Maven Central, Google Maven, Gradle Plugin Portal | `org/apache/maven/apache-maven/maven-metadata.xml` | – | yes | – | yes | – | – | – |
-| `npm` | npm public registry | `-/ping` | – | yes | – | yes | yes | scope | yes |
-| `nuget` | nuget.org, PowerShell Gallery, Chocolatey community | – | – | yes | – | yes | yes | – | yes |
-| `oci` | Docker Hub, Quay, GitHub (ghcr.io), GitLab | `v2/` | yes | yes | – | yes | yes | namespace | – |
-| `ollama` | Ollama, Hugging Face GGUF | `v2/` | yes | – | – | yes | – | – | – |
-| `pypi` | PyPI | – | – | yes | – | yes | – | – | – |
-| `rpm` | Rocky Linux, AlmaLinux, CentOS Stream, Fedora, EPEL, openSUSE | `repodata/repomd.xml` | – | yes | yes | yes | yes | root | – |
-| `rubygems` | rubygems.org | `versions` | – | yes | – | yes | yes | – | – |
-| `terraform` | Terraform Registry, OpenTofu Registry | `.well-known/terraform.json` | – | – | – | yes | – | – | – |
-| `vsx` | Open VSX | `api/version` | – | – | – | yes | – | – | – |
+| Format | Presets | Probe | Token handshake | Hint | Stage Signature | Own stages | Look up a name | Search | Levels to browse | README in the lookup |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `apk` | Alpine Linux, OpenWrt | `latest-stable/main/x86_64/APKINDEX.tar.gz` | – | – | yes | – | yes | yes | directory | – |
+| `ansible` | Ansible Galaxy | – | – | yes | – | – | yes | yes | namespace | yes |
+| `cargo` | crates.io | `config.json` | – | yes | – | – | yes | yes | – | – |
+| `clamav` | – | – | – | – | – | – | – | – | – | – |
+| `composer` | Packagist, Drupal | `packages.json` | – | yes | – | – | yes | yes | – | – |
+| `conan` | ConanCenter | `v1/ping` | – | yes | – | – | yes | yes | – | – |
+| `conda` | conda-forge, bioconda, Anaconda main, Anaconda R, Anaconda MSYS2 | `noarch/repodata.json` | – | yes | – | – | yes | yes | – | – |
+| `cran` | CRAN, Bioconductor, Bioconductor annotation, Bioconductor experiment | `src/contrib/PACKAGES.gz`, else `src/contrib/PACKAGES` | – | yes | – | index, file | yes | yes | – | – |
+| `pub` | pub.dev | `api/packages/meta` | – | yes | – | – | yes | yes | – | – |
+| `deb` | Debian, Debian security updates, Ubuntu, Ubuntu security updates, Ubuntu ports | – | – | – | – | – | yes | yes | suite, component, architecture | – |
+| `generic` | GitHub releases | – | – | – | – | – | – | – | – | – |
+| `go` | Go module mirror | `golang.org/x/mod/@v/list` | – | yes | – | – | yes | – | – | – |
+| `helm` | Prometheus Community | `index.yaml` | – | yes | – | – | yes | yes | – | – |
+| `huggingface` | Hugging Face | – | – | – | – | – | yes | yes | – | yes |
+| `maven` | Maven Central, Google Maven, Gradle Plugin Portal | `org/apache/maven/apache-maven/maven-metadata.xml` | – | yes | – | – | yes | – | – | – |
+| `npm` | npm public registry | `-/ping` | – | yes | – | – | yes | yes | scope | yes |
+| `nuget` | nuget.org, PowerShell Gallery, Chocolatey community | – | – | yes | – | – | yes | yes | – | yes |
+| `oci` | Docker Hub, Quay, GitHub (ghcr.io), GitLab | `v2/` | yes | yes | – | – | yes | yes | namespace | – |
+| `ollama` | Ollama, Hugging Face GGUF | `v2/` | yes | – | – | – | yes | – | – | – |
+| `pypi` | PyPI | – | – | yes | – | – | yes | – | – | – |
+| `rpm` | Rocky Linux, AlmaLinux, CentOS Stream, Fedora, EPEL, openSUSE | `repodata/repomd.xml` | – | yes | yes | – | yes | yes | root | – |
+| `rubygems` | rubygems.org | `versions` | – | yes | – | – | yes | yes | – | – |
+| `terraform` | Terraform Registry, OpenTofu Registry | `.well-known/terraform.json` | – | – | – | – | yes | – | – | – |
+| `vsx` | Open VSX | `api/version` | – | – | – | – | yes | – | – | – |
 
-Probe: what the connection test asks below the upstream's address; a dash asks the address itself, and a preset may name another. Hint: `formats.ProbeHinter` reads the answer. Stage Signature: `formats.ProbeVerifier` judges it.
+Probe: what the connection test asks below the upstream's address; a dash asks the address itself, and a preset may name another. Hint: `formats.ProbeHinter` reads the answer. Stage Signature: `formats.ProbeVerifier` judges it. Own stages: `formats.ProbeStager`'s stages after it.
 
 <details>
 <summary>Why an upstream is not searched</summary>
@@ -91,7 +91,7 @@ Probe: what the connection test asks below the upstream's address; a dash asks t
 | `composer` | yes | yes | – | yes | – | by policy; `require` refused | – |
 | `conan` | yes | yes | – | – | – | by policy; `require` refused | read before it is stored; streams to the first client |
 | `conda` | – | – | – | – | – | always verified | read before it is stored; streams to the first client |
-| `cran` | – | yes | – | – | – | always verified; `require` refused | read before it is stored; streams to the first client |
+| `cran` | yes | yes | – | – | – | always verified; `require` refused | read before it is stored; streams to the first client |
 | `pub` | yes | yes | – | – | – | always verified | read before it is stored; held back until then |
 | `deb` | yes | – | – | yes | – | by policy | read before it is stored; streams to the first client |
 | `generic` | – | – | – | yes | – | by policy | – |
