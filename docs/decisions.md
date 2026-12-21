@@ -23548,10 +23548,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VSX
 
-53 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
+58 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
 
 <details>
-<summary>Q-VSX: 53 questions</summary>
+<summary>Q-VSX: 58 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23608,6 +23608,11 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VSX-52](spec/formats/vsx.md#q-vsx-52--a-versions-documents-are-the-remotes-documents-listed-where-the-upstream-lists-them) | A version's documents are the remote's documents, listed where the upstream lists them | Decided by the development agent on 2026-12-21 in building package VSX-4 | (a) Each a document of the remote at `<ns>.<ext>-<v>[@<tp>].<kind>`, fetched from the address the version lists, kept with its period; listed in an answer only where the version lists it; the manifest from `extension/package.json` of the stored `.vsix` where none is listed | [ADR-866](#adr-866--a-vsx-remotes-gallery-keeps-what-it-reads-from-the-upstream-as-the-remotes-documents) |
 | [Q-VSX-53](spec/formats/vsx.md#q-vsx-53--a-web-resource-is-read-from-the-stored-vsix) | A web resource is read from the stored `.vsix` | Decided by the development agent on 2026-12-21 in building package VSX-4 | (a) The member at the path asked, which begins with `extension/`, read from the stored `.vsix` through the untrusted zip reader, at most 16 MiB; a version not stored is filled first | — |
 | [Q-VSX-54](spec/formats/vsx.md#q-vsx-54--a-searchs-page-is-at-most-100-hits-each-read-as-a-lookup) | A search's page is at most 100 hits, each read as a lookup | Decided by the development agent on 2026-12-21 in building package VSX-4 | (a) The page size within 1 to 100; each hit read as a lookup (document and page, at most 8 at once) and rendered from the rows; `TotalCount` the upstream's `totalSize` | — |
+| [Q-VSX-55](spec/formats/vsx.md#q-vsx-55--a-rest-query-names-one-extension) | A REST query names one extension | Decided by the development agent on 2026-12-21 in building package VSX-5 | (a) The query names one extension, by `extensionId`, `namespaceName` with `extensionName`, or `extensionUuid`; anything else `400` with the parameters it needs | — |
+| [Q-VSX-56](spec/formats/vsx.md#q-vsx-56--an-object-carries-the-members-the-rows-hold) | An object carries the members the rows hold | Decided by the development agent on 2026-12-21 in building package VSX-5 | (a) The members the rows hold, `publishedBy` kept with the facts; one the rows do not hold left out; `downloadable` always `true` | — |
+| [Q-VSX-57](spec/formats/vsx.md#q-vsx-57--a-versions-documents-are-served-below-file-under-quaders-names) | A version's documents are served below `file/` under Quader's names | Decided by the development agent on 2026-12-21 in building package VSX-5 | (a) `files` names each document by its stored name, `<ns>.<ext>-<v>[@<tp>].readme` and so on, and the file route answers that name as the gallery's asset does | — |
+| [Q-VSX-58](spec/formats/vsx.md#q-vsx-58--a-rest-page-holds-at-most-100-objects) | A REST page holds at most 100 objects | Decided by the development agent on 2026-12-21 in building package VSX-5 | (a) `size` checked as Open VSX checks it, the page cut to 100; `totalSize` counts all, so a client pages on | — |
+| [Q-VSX-59](spec/formats/vsx.md#q-vsx-59--vs-codes-form-of-latest-is-a-route) | VS Code's form of `latest` is a route | Decided by the development agent on 2026-12-21 in building package VSX-5 | (a) The path a route of its own, answered by the handler of `latest` | — |
 
 </details>
 

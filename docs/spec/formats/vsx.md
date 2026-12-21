@@ -1,9 +1,9 @@
 # VS Code extension repositories
 
 Status: specified on 2026-12-20 for the second of the formats of the owner's order of that day (CRAN, editor extensions, Hex); the rule
-leaves of VSX-1 (R-VSX-003, R-VSX-007, R-VSX-009 in part), the readers of VSX-2 and the class remote of VSX-3 are built (R-VSX-001,
-R-VSX-002, R-VSX-006, R-VSX-011 to R-VSX-016 in part); the gallery, the read API's documents and the rules answer `404` until VSX-4,
-VSX-5 and VSX-7. Every requirement names the package of [vsx-plan.md](../../projektplan/plans/vsx-plan.md) that builds it (`VSX-<n>`); no
+leaves of VSX-1 (R-VSX-003, R-VSX-007, R-VSX-009 in part), the readers of VSX-2, the class remote of VSX-3, the gallery of VSX-4 and
+Open VSX's read API of VSX-5 are built (R-VSX-001, R-VSX-002, R-VSX-006 to R-VSX-016 in part); the control manifest answers `404` and the
+rules keep every version until VSX-7. Every requirement names the package of [vsx-plan.md](../../projektplan/plans/vsx-plan.md) that builds it (`VSX-<n>`); no
 package changes the platform's contract, and the plan's table says what each shared mechanism already offers. Facts marked [V] were read
 in the code at `37bcc113f` (2026-12-20), those of the local and the virtual class (R-VSX-027 to R-VSX-034) at `ec7ff7d1b` the same day.
 
@@ -129,16 +129,17 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-AI-018
 
 Status: **Built in part** (VSX-3: every route of the remote declared in [routes.go](../../../internal/formats/vsx/routes.go); the
-`.vsix`, its `.sha256`, its `.sigzip` and a key answered; every other route `404` "This repository does not answer this request yet." until
-VSX-4, VSX-5 and VSX-7 answer it (Q-VSX-46); the four routes of the class local `405` with `Allow`; integration `vsxremote`
-(`routes_test.go`). Not built: the answers of VSX-4, VSX-5 and VSX-7; VSX-11 declares and answers the last four of the table).
+`.vsix`, its `.sha256`, its `.sigzip` and a key answered (Q-VSX-46); VSX-4: the gallery's routes; VSX-5: Open VSX's read routes and
+VS Code's form of `latest` (Q-VSX-59); the four routes of the class local `405` with `Allow`; integration `vsxremote` (`routes_test.go`).
+Not built: `vscode/control` answers `404` "This repository does not answer this request yet." until VSX-7; VSX-11 declares and answers
+the last four of the table).
 
 The routes are Open VSX's own paths below the repository URL (Q-VSX-3), so every tool that takes an Open VSX URL takes `<repo>` as it is:
 
 | Route below `<repo>/` | Method | Kind | Answer |
 |---|---|---|---|
 | `vscode/gallery/extensionquery` | `POST` | Metadata, a read with a body | The gallery's query (R-VSX-007) |
-| `vscode/gallery/{ns}/{ext}/latest` | `GET` | Metadata | The extension with its newest version, in the query's shape (R-VSX-008) |
+| `vscode/gallery/{ns}/{ext}/latest`, `vscode/gallery/vscode/{ns}/{ext}/latest` | `GET` | Metadata | The extension with its newest version, in the query's shape (R-VSX-008, Q-VSX-59) |
 | `vscode/item?itemName=<id>` | `GET` | Computed | `302` to the extension's page in Quader (R-VSX-008) |
 | `vscode/asset/{ns}/{ext}/{v}/{assetType}` | `GET` | Download or Metadata | A file of the version (R-VSX-008) |
 | `vscode/unpkg/{ns}/{ext}/{v}/{path...}` | `GET` | Download | A file inside the `.vsix`, the editor's web resources (R-VSX-008) |
@@ -318,12 +319,13 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-AI-018
 
 Status: **Built in part** (VSX-4: `latest` and `item` of [gallery.go](../../../internal/formats/vsx/gallery.go), the assets and `unpkg`
-of [assets.go](../../../internal/formats/vsx/assets.go), unit `TestR_VSX_008_*`, integration `vsxremote` (`gallery_test.go`)). Not built:
+of [assets.go](../../../internal/formats/vsx/assets.go), unit `TestR_VSX_008_*`, integration `vsxremote` (`gallery_test.go`); VSX-5: VS
+Code's form of `latest`, unit `TestR_VSX_008_VSCodesFormOfTheLatestPathAnswersAsTheGallerys`). Not built:
 the release age and the delivery rules (VSX-7), the malware gate and the vulnerability block (VSX-6) of every asset.
 
 - `vscode/gallery/{ns}/{ext}/latest` answers one extension with its newest delivered version, in the shape of R-VSX-007 with flags `950`.
-  VS Code 1.151 builds `<gallery>/vscode/{publisher}/{name}/latest` from `serviceUrl` and reads it before its query; that path is no route,
-  answers `404`, and the editor goes on with its query [V-run].
+  VS Code 1.151 builds `<gallery>/vscode/{publisher}/{name}/latest` from `serviceUrl` and reads it before its query [V-run]; that path
+  answers the same (Q-VSX-59), as open-vsx.org answers it, though Open VSX's server maps only the shorter one.
 - `vscode/item?itemName=<id>` answers `302` to the extension's page in Quader's UI (R-VSX-025), so an editor's "Marketplace" link stays in
   Quader (Q-VSX-12).
 - `vscode/asset/{ns}/{ext}/{v}/{assetType}` with an optional `targetPlatform` (default `universal`) answers:
@@ -375,32 +377,61 @@ Acceptance criteria:
 ### R-VSX-010 · Open VSX's read API
 Priority: **P2** · Covers: PKG-AI-018
 
-Status: **Not built** (package VSX-5).
+Status: **Built** (VSX-5: the extension's documents and the queries of [restquery.go](../../../internal/formats/vsx/restquery.go), the
+search of [restsearch.go](../../../internal/formats/vsx/restsearch.go), the shapes of [restrender.go](../../../internal/formats/vsx/restrender.go),
+the version's documents below `file/` of [restapi.go](../../../internal/formats/vsx/restapi.go); unit `TestR_VSX_010_*`, kit
+`TestR_VSX_001_Conformance`, integration `vsxremote` (`rest_test.go`); ovsx 1.5.0 run once against the stack, 2026-12-21 [V-run]).
 
-The REST reads Theia and `ovsx get` send [V-doc, V-run], and that a remote of another Quader reads (R-VSX-012):
+The REST reads Theia and `ovsx get` send [V-doc, V-run], and that a remote of another Quader reads (R-VSX-012), each answered from the rows
+after the remote read the extension through its engine, through the caller's view (delivery, exposure, VSX-7's filter):
 
-- `api/{ns}/{ext}[/{tp}][/{v}]`: Open VSX's extension document for the newest delivered version, or the one named: `namespace`, `name`,
-  `version`, `targetPlatform`, `displayName`, `description`, `timestamp`, `preRelease`, `engines`, `dependencies`, `bundledExtensions`,
-  `categories`, `tags`, `license`, `repository`, `homepage`, `bugs`, `verified`, `publishedWithTrustedPublishing`, `deprecated`,
-  `replacement`, `downloadable`, `allVersions` (each `<v>` to its URL), `downloads` (each `<tp>` to its URL) and `files` (`download`,
-  `signature`, `sha256`, `manifest`, `readme`, `changelog`, `license`, `icon`, `vsixmanifest`, `publicKey`), every URL Quader's. The exact
-  members are those Theia's `VSXExtensionRaw` and ovsx's types read (VSX-5 reads them); statistics, reviews and `namespaceAccess` are not
-  carried (Q-VSX-22).
-- `api/v2/-/query` with `namespaceName`, `extensionName`, `extensionId`, `extensionVersion`, `extensionUuid`, `targetPlatform`,
-  `includeAllVersions` (`true`, `false`, `links`), `size` and `offset` (at most 100), `api/-/query` likewise: answered from rows after the
-  remote read the extension (R-VSX-012).
-- `api/-/search` with `query`, `category`, `targetPlatform`, `size`, `offset`, `sortBy`, `sortOrder`, `includeAllVersions`: passed to the
-  upstream's search as R-VSX-007 does, the hits filtered and their URLs Quader's.
-- The files below `api/{ns}/{ext}/[{tp}/]{v}/file/{name}`: the `.vsix`, its `.sha256` and `.sigzip`, and the version's documents, as
-  R-VSX-008 serves them.
+```mermaid
+flowchart LR
+  T[Theia, ovsx, another Quader] -->|api/ns/ext, api/v2/-/query| R[remote]
+  T -->|api/-/search| R
+  R -->|document and pages, once per period| U[upstream]
+  R -->|search, every time| U
+  R --> W[rows] --> A[answer: Quader's URLs, the versions the view keeps]
+```
+
+- `api/{ns}/{ext}[/{tp}][/{v}]`: Open VSX's `ExtensionJson` of one version: the newest (none or `latest`), the newest marked as a
+  pre-release (`pre-release`) or the one named, of the platform named or of any (universal first). Members: `namespace`, `name` (the
+  upstream's spelling), `version`, `targetPlatform`, `preRelease`, `timestamp`, `displayName`, `namespaceDisplayName`, `description`,
+  `publishedBy`, `verified`, `versionAlias`, `allVersions` (`latest`, `pre-release`, then each version newest first, to its URL),
+  `files`, `downloads` (each platform of the version to its `.vsix`), `engines`, `categories`, `tags`, `license`, `homepage`,
+  `repository`, `bugs`, `dependencies`, `bundledExtensions`, `deprecated`, `downloadable`. A member the rows do not hold is left out
+  (Q-VSX-56); statistics, reviews and `namespaceAccess` are not carried (Q-VSX-22). Every URL is Quader's. An extension or a version the
+  upstream does not have, or that the view hides, is `404`; a package or a version the delivery rules refuse is their refusal, before the
+  upstream is asked.
+- `files`: `download` and `manifest` always (the manifest read from the `.vsix` where the upstream lists none, R-VSX-008), `sha256` and
+  `signature` with `publicKey` where the upstream lists them, `readme`, `changelog`, `license`, `icon` and `vsixmanifest` where the
+  upstream lists them (Q-VSX-52), each below `file/` under Quader's name of it (Q-VSX-57).
+- `api/v2/-/query` and `api/-/query` with `extensionId` or `namespaceName` and `extensionName` (which `extensionId` must not contradict),
+  `extensionUuid` (resolved as R-VSX-009 resolves one), `namespaceUuid`, `extensionVersion`, `targetPlatform`, `includeAllVersions`
+  (`true`, `false`, `links` of v2, `links` its default; a boolean of v1, `false` its default), `size` (default 100, at most 1,000, a page
+  of at most 100, Q-VSX-58) and `offset`: one extension's versions (Q-VSX-55), every one newest first where all are asked, else the newest
+  of each platform, universal first; v2's objects carry their `url` and `allVersions` only for `links`, v1's always `allVersions`.
+  `totalSize` counts what the parameters select. An extension the caller may not read, the view hides or the upstream does not have is an
+  empty page; a query that names no extension is `400` (Q-VSX-55); a parameter Open VSX refuses is `400` with Open VSX's sentence.
+- `api/-/search` with `query`, `category`, `targetPlatform`, `size` (default 18, a page of at most 100), `offset`, `sortBy`, `sortOrder`,
+  `includeAllVersions`: passed to the upstream's search without versions, each hit read as R-VSX-007 reads a search's hit and rendered
+  from the rows as Open VSX's `SearchEntryJson` (its newest version of the platform asked, its `.vsix` and icon, `allVersions` with each
+  version's engine where asked); a hit the caller may not read, the view hides or the upstream does not have is left out; `offset` and
+  `totalSize` are the upstream's. An upstream that cannot be reached answers an empty page (H-4440).
+- The files below `api/{ns}/{ext}/[{tp}/]{v}/file/{name}`: the `.vsix`, its `.sha256` and `.sigzip` (R-VSX-012, R-VSX-015), and the
+  version's documents as R-VSX-008 serves them.
 - `api/version` answers `{"version": "1.5.0"}`, the Open VSX server version whose API this page follows (open-vsx.org answers
   `v1.5.0-ef.1` with its size bounds and its trusted-publishing audience [V-live]); a repository that takes a publish (a local, a virtual
   with a deploy target) adds `maxExtensionSize` (R-VSX-027), and none carries a trusted-publishing audience (H-4448).
+- Not served: `api/{ns}/{ext}/versions`, `api/{ns}/{ext}/version-references`, `api/{ns}` and the other routes of Open VSX's API outside
+  R-VSX-002's table (H-4547).
 
 Acceptance criteria:
 
-- Integration `vsxremote` (`rest_test.go`): Theia's query and search and `ovsx get`'s two reads as logged, a remote of a Quader
-  repository through `httptest` (one extension, one version).
+- Unit `TestR_VSX_010_*`: the objects over rows, the query's parameters and its selection, the documents, queries and search through the
+  kit's host; kit: the documents and the queries list the kept version alone under the delivery rules and are refused under a package's
+  refusal; integration `vsxremote` (`rest_test.go`): Theia's query and search and `ovsx get`'s reads as they send them, a remote of a
+  repository of the installation as another installation reads it.
 
 ### R-VSX-011 · Error answers
 Priority: **P2** · Covers: quader-only
@@ -427,9 +458,12 @@ Acceptance criteria:
 ### R-VSX-012 · The remote reads an Open VSX registry
 Priority: **P2** · Covers: PKG-AI-018
 
-Status: **Built in part** (VSX-3: the documents, the pages of versions and the files with their periods, the redirect, `429` and held
+Status: **Built** (VSX-3: the documents, the pages of versions and the files with their periods, the redirect, `429` and held
 versions, [remote.go](../../../internal/formats/vsx/remote.go) and [documents.go](../../../internal/formats/vsx/documents.go);
-integration `vsxremote` (`remote_test.go`). Not built: the search passed through, VSX-4 and VSX-5).
+integration `vsxremote` (`remote_test.go`); VSX-4 and VSX-5: the search passed through, `search` of
+[gallery.go](../../../internal/formats/vsx/gallery.go) and [restsearch.go](../../../internal/formats/vsx/restsearch.go); a remote of a
+repository of another installation, integration `vsxremote` (`rest_test.go`), read anonymously; the Bearer credential to an upstream is
+the engine's (R-REPO-024) and was not run against a vsx upstream).
 
 - **The upstream's protocol is Open VSX's REST API** (Q-VSX-7), at the remote's URL (`https://open-vsx.org/` for the preset): the
   extension's document `api/{ns}/{ext}` and its versions `api/v2/-/query?namespaceName=<ns>&extensionName=<ext>&includeAllVersions=true`
@@ -459,7 +493,7 @@ Status: **Built in part** (VSX-3: the rows `vsx_extensions`, `vsx_versions` and 
 [00328_vsx.sql](../../../internal/meta/postgres/migrations/00328_vsx.sql), written by `OnFill` and `OnCommit`
 ([hooks.go](../../../internal/formats/vsx/hooks.go)) through [formatdata/vsx](../../../internal/formatdata/vsx/store.go); unit
 `TestR_VSX_013_*` against the in-memory twin, integration `vsxremote` against PostgreSQL; VSX-4: the gallery's answers rendered from the
-rows, `render.go`. Not built: the REST answers (VSX-5)).
+rows, `render.go`; VSX-5: Open VSX's REST answers rendered from the rows, `restrender.go`. Not built: a local's rows, VSX-11).
 
 - The remote writes rows from the upstream's documents (R-ARCH-012): per extension its ID, display name, namespace, the upstream's facts
   of R-VSX-025; per version and target platform its timestamp (the upstream's `timestamp`, never Quader's clock), the pre-release flag, the
@@ -1882,6 +1916,98 @@ its newest version, not the versions and platforms the rows hold.
 **Choice:** (a). **Applied in the spec:** R-VSX-007. Built: `search` and `searchParams` of [gallery.go](../../../internal/formats/vsx/gallery.go);
 unit `TestR_VSX_007_ASearchIsPassedToTheUpstreamsSearch`.
 
+### Q-VSX-55 · A REST query names one extension
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-5 — selected from the options below; it stands until
+the owner objects.
+
+Context: Open VSX's `api/v2/-/query` and `api/-/query` take any combination of their parameters and answer every version of the
+registry that matches, a namespace's or all of them [V-doc] (`LocalRegistryService.query`). A remote holds rows only of the extensions it
+has read; Theia, ovsx and a downstream Quader always name one extension (by ID, by namespace and name, or by UUID) [V-doc].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The query names one extension, by `extensionId`, `namespaceName` with `extensionName`, or `extensionUuid`; anything else `400` with the parameters it needs (chosen) | Every client of this page is answered; the answer is the extension's, read through the engine like a lookup; a client that asks more learns why | A namespace's listing by query is not served (H-4548) |
+| (b) A query of a namespace passed to the upstream's query and its hits read as lookups | Open VSX's answer for a namespace | A page of a namespace's hundreds of versions read one extension at a time; no client of this page asks it |
+| (c) Such a query answered with an empty page | No `400` | Says "none" where the repository does not know; a client cannot tell the difference |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-010. Built: `parseRESTQuery` and `answerQuery` of
+[restquery.go](../../../internal/formats/vsx/restquery.go); unit `TestR_VSX_010_TheParametersOfAQueryAreOpenVSXs`.
+
+### Q-VSX-56 · An object carries the members the rows hold
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-5 — selected from the options below; it stands until
+the owner objects.
+
+Context: Open VSX's `ExtensionJson` has about 50 members [V-doc]; the rows of R-VSX-013 hold an extension's facts as the upstream's newest
+object wrote them and per version its platform, timestamp, pre-release flag, engine, dependencies, pack and listed files. Theia reads
+`publishedBy` beside `verified` to show who published [V-doc] (`vsx-extensions-model.ts`); `extensionKind`, `replacement`,
+`publishedWithTrustedPublishing`, `namespaceUrl`, `reviewsUrl` and the statistics are in no row.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The members the rows hold, `publishedBy` kept with the facts; one the rows do not hold left out; `downloadable` always `true` (chosen) | No member says something the repository does not know; one more fact in the facts' JSON, no column | Theia shows no download count and no rating (Q-VSX-22); an `extensionKind` the upstream sent is not passed on (H-4549) |
+| (b) Each object read from the upstream's stored page and its URLs rewritten | Every member the upstream wrote | A second rendering beside the rows; the view's filter would have to rewrite `allVersions` and `downloads` of a document it does not own |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-010. Built: `restObject` and `object` of
+[restrender.go](../../../internal/formats/vsx/restrender.go), `publishedBy` in `extensionRow` of
+[documents.go](../../../internal/formats/vsx/documents.go); unit `TestR_VSX_010_AnObjectIsRenderedFromTheRows`.
+
+### Q-VSX-57 · A version's documents are served below `file/` under Quader's names
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-5 — selected from the options below; it stands until
+the owner objects.
+
+Context: Open VSX names a version's documents below `file/` by the names inside the `.vsix` (`package.json`, `README.md`, `icon.png`)
+[V-live]. The remote stores each as `<ns>.<ext>-<v>[@<tp>].<kind>` beside the `.vsix` (VSX-4, Q-VSX-52), and the gallery's assets answer
+them from there.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `files` names each document by its stored name, `<ns>.<ext>-<v>[@<tp>].readme` and so on, and the file route answers that name as the gallery's asset does (chosen) | One stored path and one answer per document; the URL in `files` is the one served; no name of the `.vsix`'s members parsed from the upstream's URL | A client that builds Open VSX's name itself gets `404`; none of this page's does, they follow `files` [V-doc] |
+| (b) Open VSX's names, read from the upstream's URLs, mapped to the stored paths | The same paths as open-vsx.org | A second name per document, kept in a row; an upstream's member name in Quader's path |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-010. Built: `fileOf` of [routes.go](../../../internal/formats/vsx/routes.go),
+`handleFileDocument` of [restapi.go](../../../internal/formats/vsx/restapi.go); unit
+`TestR_VSX_010_AVersionsDocumentsAreServedUnderTheNamesOfItsFiles`.
+
+### Q-VSX-58 · A REST page holds at most 100 objects
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-5 — selected from the options below; it stands until
+the owner objects.
+
+Context: Open VSX takes `size` from 0 to 1,000 and refuses more [V-doc] (`RegistryAPI.java`); Theia asks 5, then doubles to 100 [V-doc];
+the remote reads the upstream's versions in pages of 100 (`pageSize`), the gallery's search at most 100 hits (Q-VSX-54).
+
+| Option | For | Against |
+|---|---|---|
+| (a) `size` checked as Open VSX checks it, the page cut to 100; `totalSize` counts all, so a client pages on (chosen) | A client's valid request is answered; one page of a search reads at most 100 extensions; the same bound as the gallery's | A client that asks 500 gets 100 and must page |
+| (b) Open VSX's bound alone, 1,000 | A page as large as asked | A search of 1,000 hits reads 1,000 extensions through the engine in one request |
+| (c) `400` above 100 | Says the bound | Refuses what open-vsx.org answers |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-010. Built: `parseRESTQuery` of [restquery.go](../../../internal/formats/vsx/restquery.go),
+`restSearchParams` of [restsearch.go](../../../internal/formats/vsx/restsearch.go); unit `TestR_VSX_010_TheParametersOfAQueryAreOpenVSXs`,
+`TestR_VSX_010_ASearchIsPassedToTheUpstreamAndRenderedFromTheRows`.
+
+### Q-VSX-59 · VS Code's form of `latest` is a route
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-5 — selected from the options below; it stands until
+the owner objects.
+
+Context: VS Code 1.151 builds `<serviceUrl>/vscode/{publisher}/{name}/latest` from its gallery's manifest
+(`extensionGalleryManifestService.ts`) and reads it before its query [V-run]. Open VSX's server 1.5.0 maps only
+`/vscode/gallery/{ns}/{ext}/latest` (`VSCodeAPI.java`) [V-doc], yet open-vsx.org answers
+`vscode/gallery/vscode/redhat/vscode-yaml/latest` with `200` and the same body as the shorter path [V-live 2026-12-21, two requests each].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The path a route of its own, answered by the handler of `latest` (chosen) | The editor gets the answer open-vsx.org gives; one request less to fail; no namespace collides, as the path has five segments and `latest`'s four | A route Open VSX's server does not declare |
+| (b) `404`, as VSX-4 answered | Open VSX's server as written | The editor's read fails where open-vsx.org answers it, and it falls back to its query |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-002, R-VSX-008. Built: `parseGallery` and the route `vsx.gallery.latest.vscode` of
+[routes.go](../../../internal/formats/vsx/routes.go); unit `TestR_VSX_002_EveryPathOfTheTableIsOneRoute`,
+`TestR_VSX_008_VSCodesFormOfTheLatestPathAnswersAsTheGallerys`.
+
 ## What this does not cover
 
 ### H-4430 · VS Code itself is not served
@@ -2035,3 +2161,27 @@ a Download for the `.vsix` and a Metadata route for the rest would close it; rou
 Component: `unpkg` (R-VSX-008, Q-VSX-53). Subject: a web extension's files, read by VS Code for the Web one request each. **Live**: each
 request opens the stored `.vsix`, reads its zip directory in ranged reads of 256 KiB and then the member; nothing of the directory is kept
 between requests, so a web extension of many files reads its directory as often.
+
+### H-4547 · Open VSX's API beyond the read routes is not served
+
+Component: R-VSX-010. Subject: `api/{ns}/{ext}/versions`, `api/{ns}/{ext}/version-references`, `api/{ns}` (a namespace's document) and
+the other routes of Open VSX 1.5.0 outside R-VSX-002's table. **Live**, and reached by one client: `ovsx get -v <range>` asks
+`api/{ns}/{ext}/versions` when no key of `allVersions` satisfies the range [V-doc] (`registry.ts`); the answer is `404` and ovsx says
+"The resource does not exist." where Open VSX would say that no version matches. `allVersions` lists every version the view keeps, so a
+range that names a kept version never reaches the route.
+
+### H-4548 · A REST query of a namespace is refused
+
+Component: the queries (R-VSX-010, Q-VSX-55). Subject: `api/v2/-/query` and `api/-/query` with `namespaceName` alone, `namespaceUuid`
+alone or no parameter. **Live** for a client that asks it, of which none is known: the answer is `400` with the parameters a query needs,
+where Open VSX lists the namespace's or the registry's versions. `namespaceUuid` beside an extension narrows only by Quader's UUID of the
+namespace (R-VSX-009), so Open VSX's UUID of a namespace names nothing.
+
+### H-4549 · An object lacks the members the rows do not hold
+
+Component: the REST answers (R-VSX-010, Q-VSX-56). Subject: Theia's extension view and its check of the verified mark, which read
+`publishedBy.loginName`, `downloadCount`, `averageRating`, `reviewCount`, `namespaceUrl` and `reviewsUrl` [V-doc] (`ovsx-types.ts`,
+`vsx-extensions-model.ts`). **Live** for every remote: `publishedBy` is passed on where the upstream's object carries it; an upstream
+that sends none (the stub of the integration tier) leaves Theia's check to log that the publisher is unknown and to show the extension
+as not verified; the statistics and the reviews are not shown (Q-VSX-22); `extensionKind`, `replacement` and the trusted-publishing
+mark are not passed on.

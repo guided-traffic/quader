@@ -3598,3 +3598,18 @@ development machine (`darwin/arm64`, beside other sessions' runs) [V] unless mar
 
 The editor ran once and is no test: code-server 4.151.0 installed, pinned and searched an extension against a stack of its own (the
 gallery's section of [vsx.md](vsx.md)). No e2e leg, no client image, no render. With 25 formats the cost stays the format's own.
+
+## 106. What Open VSX's read API of VS Code extensions adds (VSX-5, 2026-12-21)
+
+The extension's documents, the REST queries and search, a version's documents below `file/`, `api/version` and VS Code's form of
+`latest` (formats/vsx.md R-VSX-010, R-VSX-008, Q-VSX-55 to Q-VSX-59). Measured on the development machine (`darwin/arm64`, beside other
+sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/vsx` | six `TestR_VSX_010_*` and `TestR_VSX_008_VSCodesFormOfTheLatestPathAnswersAsTheGallerys` against the in-memory twin; the kit gains 15 content cases, three documents and a listing of the delivery fixture, the same three in the held case | each under 0.01 s, the kit 0.47 s (0.23 s to 0.29 s before); the package 0.7 s, with race and coverage 11.9 s (8.0 s in §105, a run beside other sessions) [V] | `.vsix` files of a few hundred bytes from `vsxtest`; the rows of three versions built in the test | the job `unit tests`: about 1 s [I] |
+| Integration, `test/integration/vsxremote` | `TestR_VSX_010_TheRESTAPIAnswersAsTheiaAndOvsxAsk` (four cases); `TestR_VSX_002_And_R_VSX_011_*` asks four refusals in place of three `404`s | 2.6 s and 3.5 s in two runs, of which about 1 s starts the stack in process; the package 15.6 s [V] | the counting stub: three versions of one extension, a README of 8 bytes; a remote of a repository of the same stack through an `httptest` forwarder; no request to open-vsx.org | the job `integration`: about 3 s [I] |
+
+ovsx ran once and is no test: ovsx 1.5.0 in the pinned image `E2E_CLIENTS_NODE_IMAGE` fetched the newest version, a pinned one and one
+target platform against a stack of its own, each `.vsix` byte-equal to the stub's (the section of [vsx.md](vsx.md) on Open VSX's read API).
+No e2e leg, no client image, no render. With 25 formats the cost stays the format's own.

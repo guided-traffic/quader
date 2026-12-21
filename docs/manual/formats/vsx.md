@@ -17,7 +17,7 @@ per target platform (`universal`, `linux-x64`, `darwin-arm64`, …).
 | a remote repository of Open VSX; **Test connection** reaches its `api/version` | works |
 | a version's `.vsix`, `.sha256` and `.sigzip` at Open VSX's file paths, and the registry's public key | works |
 | the editors' gallery: install, a pinned version, updates, search, an extension's details and icon | works; tried with code-server 4.151.0 |
-| Open VSX's documents and search below `api/` (`ovsx get`, Theia) | not yet; answers `404` |
+| Open VSX's documents, queries and search below `api/` (`ovsx get`, Theia, another Quader's remote) | works; tried with ovsx 1.5.0 |
 | **Set up client**, the extension's page, local and virtual repositories | not yet |
 
 ## Create a repository
@@ -60,6 +60,30 @@ code-server --install-extension redhat.vscode-yaml@1.18.0   # a pinned one
 The extensions view searches through the gallery; a search asks Open VSX each time, so it finds nothing while Open VSX cannot be
 reached. Installs and update checks of extensions the repository has read before are answered from Quader.
 
+## Read it with ovsx or Theia
+
+The repository's URL is an Open VSX registry URL. ovsx downloads with it:
+
+```sh
+# example: the repository platform/open-vsx, readable without a token
+R=https://quader.example.com/api/vsx/platform/open-vsx
+ovsx get redhat.vscode-yaml -r "$R/"                  # the newest version
+ovsx get redhat.vscode-yaml -v 1.18.0 -r "$R/"        # a pinned one
+ovsx get redhat.vscode-yaml -t linux-x64 -r "$R/"     # one target platform
+```
+
+Theia takes it as `VSX_REGISTRY_URL="$R"`. Neither sends a token, so the repository must be public. A remote repository of another
+Quader takes the URL as its upstream, as it takes Open VSX.
+
+| Request | Answer |
+|---|---|
+| `api/<namespace>/<name>` | the newest version: its files, its versions, its platforms |
+| `api/<namespace>/<name>/<version>`, `…/latest`, `…/pre-release` | that version |
+| `api/v2/-/query?extensionId=<namespace>.<name>` | the extension's versions, at most 100 a page; a query that names no extension is refused |
+| `api/-/search?query=<text>` | asked of Open VSX each time; each hit shown as Quader holds it |
+
+Every answer names only what the reader may see and the repository's rules let through. Download counts and ratings are not shown.
+
 ## What a remote checks
 
 The first request for a `.vsix` fetches it from Open VSX. Before it is stored:
@@ -86,5 +110,6 @@ whose key Open VSX does not serve, as **Key unavailable**.
 |---|---|
 | `unauthenticated`, `invalid_token` | no token, or one that is unknown, expired or revoked |
 | `vsx_invalid_name`, `vsx_invalid_version`, `vsx_invalid_platform` | the path names no ID, version or target platform Open VSX accepts; nothing was asked of the upstream |
+| `malformed_request` | a query or search parameter Open VSX does not accept, or a query that names no extension |
 | `upstream_integrity_mismatch`, `upstream_package_mismatch`, `vsx_upstream_signature_invalid` | the upstream's file failed a check above; nothing was stored |
 | `upstream_error` | Open VSX answered with an error or not at all, and the file was not stored before |
