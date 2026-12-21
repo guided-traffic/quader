@@ -15,8 +15,8 @@ import { cranCloudRepos } from './upstream';
  *   acmestats 1.2.0               a long Description, twelve dependencies of four kinds (acmegeo held here and linked, three of R's base
  *                                 packages), SystemRequirements; its source package and three binaries: Windows, macOS arm64, Linux
  *   readxl 1.0.0, 1.4.3           vendored public versions; 1.0.0 is affected by two advisories of OSV's CRAN archive (RSEC-2023-0, -1)
- *   ggplot2 3.5.2                 the one version the remote of CRAN's cloud mirror holds, an older one than the mirror's current 4.0.5
- *                                 (seedCranCloud): the package page marks it Current, the highest it holds (H-4590)
+ *   ggplot2 3.5.2                 the one version the remote of CRAN's cloud mirror holds; the index it stores lists 4.0.5, as CRAN's does
+ *                                 (seedCranCloud): the package page gives it no mark, since R installs another (Q-CRAN-120)
  */
 
 /** The local repositories and the virtual over them and the remote of the CRAN cloud mirror, in the other project. */
@@ -33,8 +33,10 @@ export const cranStatsPackage = { format: 'cran', name: 'acmestats', version: '1
 /** A vendored version with advisories of OSV's CRAN archive (R-CRAN-025). */
 export const cranAdvisoryPackage = { format: 'cran', name: 'readxl', version: '1.0.0' } as const;
 
-/** The one version the remote of the CRAN cloud mirror holds (R-CRAN-024, H-4590): the remote's mark on the package page. */
+/** The one version the remote of the CRAN cloud mirror holds (R-CRAN-024): a remote's version without a mark on the package page. */
 export const cranCloudPackage = { format: 'cran', name: 'ggplot2', version: '3.5.2' } as const;
+/** The version of it the index that remote stores lists: what install.packages installs through the remote. */
+const cranCloudCurrent = '4.0.5';
 
 /** The package the walk uploads, a version the seed does not hold. */
 export const cranUpload = { name: 'acmegeo', version: '2.5.0' } as const;
@@ -180,11 +182,11 @@ export async function seedCran(ctx: APIRequestContext, project: string, token: s
 }
 
 /** ggplot2's source package as the remote of the CRAN cloud mirror stores it: the DESCRIPTION's own fields, a few hundred bytes. */
-function ggplot2File(): Buffer {
+function ggplot2File(version: string): Buffer {
   const d = [
     'Package: ggplot2',
     'Title: Create Elegant Data Visualisations Using the Grammar of Graphics',
-    `Version: ${cranCloudPackage.version}`,
+    `Version: ${version}`,
     'Description: A system for \'declaratively\' creating graphics, based on "The Grammar of',
     '    Graphics". You provide the data, tell \'ggplot2\' how to map variables to aesthetics,',
     '    what graphical primitives to use, and it takes care of the details.',
@@ -210,17 +212,20 @@ async function until(seconds: number, what: string, ok: () => Promise<boolean>):
 }
 
 /**
- * Gives the remote of the CRAN cloud mirror the one version it holds on the pictures (H-4590), and the virtual its three members. The
+ * Gives the remote of the CRAN cloud mirror the one version it holds on the pictures (R-CRAN-024), and the virtual its three members. The
  * profile reaches no mirror and the remote is offline through the seed (seed.ts publicRemotes), so the seed points it for one fetch at a
- * local of this installation that holds the file (cachedSources.cran, deleted after the seed as the other sources are), online, fetches
- * the file through it as R does, and points it back at its upstream, offline: a change of the upstream drops the documents it stored,
- * not the file (R-REPO-011). A run on a database of an earlier run finds the file stored and sets the virtual's members the seed names.
+ * local of this installation that holds the file and a newer version (cachedSources.cran, deleted after the seed as the other sources
+ * are), online, fetches the index and the older file through it as R does, and points it back at its upstream, offline. A change of the
+ * upstream makes the index stale and keeps it (R-REPO-011), and an offline remote goes on serving it, so what R installs through the
+ * remote is the newer version. A run on a database of an earlier run finds the file stored, reads the index again and sets the virtual's
+ * members the seed names.
  */
 export async function seedCranCloud(admin: Api, ctx: APIRequestContext, project: string, token: string): Promise<void> {
   const auth = { Authorization: `Bearer ${token}` };
   const { name, version } = cranCloudPackage;
   const file = `src/contrib/${name}_${version}.tar.gz`;
-  await put(ctx, project, cachedSources.cran, file, ggplot2File(), token);
+  await put(ctx, project, cachedSources.cran, file, ggplot2File(version), token);
+  await put(ctx, project, cachedSources.cran, `src/contrib/${name}_${cranCloudCurrent}.tar.gz`, ggplot2File(cranCloudCurrent), token);
   const remote = `/api/v1/projects/${project}/repositories/${cranCloudRepos.remote}`;
   const got = await admin.get(remote);
   await expectStatus(got, [200], `read ${project}/${cranCloudRepos.remote}`);
@@ -231,8 +236,10 @@ export async function seedCranCloud(admin: Api, ctx: APIRequestContext, project:
   };
   await point(`${edge}/api/cran/${project}/${cachedSources.cran}/`, 'online');
   try {
-    const res = await patient(() => ctx.get(`/api/cran/${project}/${cranCloudRepos.remote}/${file}`, { headers: auth }));
-    await expectStatus(res, [200], `${file} through ${cranCloudRepos.remote}`);
+    for (const path of ['src/contrib/PACKAGES.gz', file]) {
+      const res = await patient(() => ctx.get(`/api/cran/${project}/${cranCloudRepos.remote}/${path}`, { headers: auth }));
+      await expectStatus(res, [200], `${path} through ${cranCloudRepos.remote}`);
+    }
   } finally {
     await point(upstream, 'offline');
   }

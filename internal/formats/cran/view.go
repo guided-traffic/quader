@@ -35,7 +35,10 @@ func (f *Format) View() formats.ViewAdapter { return viewAdapter{} }
 
 type viewAdapter struct{}
 
-var _ formats.ViewAdapter = viewAdapter{}
+var (
+	_ formats.ViewAdapter   = viewAdapter{}
+	_ formats.ViewCurrenter = (*Format)(nil)
+)
 
 // viewStore is the part of the data port the screens, the search and the dependencies read and write through (internal/formatdata/cran).
 type viewStore interface {
@@ -155,6 +158,40 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 	}
 	for _, l := range leads {
 		out[formats.VersionID(l.VersionID)] = describe(l, files[l.VersionID], want)
+	}
+	return out, nil
+}
+
+// ViewCurrent implements [formats.ViewCurrenter] (R-CRAN-024, Q-CRAN-120): the version install.packages takes of the package through
+// each remote, the highest entry of the source index the remote stores. A remote that stores no index names none, and so does one whose
+// stored index cannot be read: the page shows its versions without a mark.
+func (f *Format) ViewCurrent(ctx context.Context, ports formats.DataPorts, pkg string, remotes []formats.RepoRef) (map[int64]string, error) {
+	out := map[int64]string{}
+	if len(remotes) == 0 {
+		return out, nil
+	}
+	st, err := hostPort(ports)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range remotes {
+		d, found, err := st.RemoteSourceIndex(ctx, r.ID)
+		if err != nil {
+			return nil, err
+		}
+		if !found {
+			continue
+		}
+		x, err := f.storedSourceIndex(ctx, st, r.ID, d)
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil, err
+			}
+			continue
+		}
+		if v, ok := x.newest[pkg]; ok {
+			out[r.ID] = v.String()
+		}
 	}
 	return out, nil
 }

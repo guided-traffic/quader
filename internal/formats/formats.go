@@ -541,6 +541,9 @@ type Capabilities struct {
 	// ViewHolderMarks marks the copy of a version one repository holds (formats/terraform.md Q-TF-109); nil for a format whose copies
 	// carry no mark.
 	ViewHolderMarks ViewHolderMarker
+	// ViewCurrent names the version of a package a remote's stored upstream index lists as current (formats/cran.md Q-CRAN-120); nil for a
+	// format whose version list says no version is current.
+	ViewCurrent ViewCurrenter
 	// SignatureCoverage answers which signed documents name a stored file (signatures.md R-SIG-030); nil for a format whose signatures
 	// cover the artifact itself.
 	SignatureCoverage SignatureCoverage
@@ -647,6 +650,7 @@ func CapabilitiesOf(f Format) Capabilities {
 		c.ViewLatest = ln
 	}
 	c.ViewHolderMarks, _ = f.(ViewHolderMarker)
+	c.ViewCurrent, _ = f.(ViewCurrenter)
 	if sc, ok := f.(SignatureCoverage); ok {
 		c.SignatureCoverage = sc
 	}

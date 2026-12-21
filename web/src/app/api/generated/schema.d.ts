@@ -6777,7 +6777,8 @@ export interface paths {
          *     the format's metadata (an OCI tag: `sha256:…` of its manifest, R-UI-052); a format without one
          *     has no `digest`. `include=kind` reads each version's `kind` the same way (an OCI artifact's: `image`, `helm-chart`, `model`, …, R-OCI-041).
          *     `include=state` reads each version's `state` from the format's metadata the same way (the ClamAV
-         *     definitions: `in_use`, `previous`, `superseded`, `files_removed`, R-UI-194); a format without one has no `state`.
+         *     definitions: `in_use`, `previous`, `superseded`, `files_removed`, R-UI-194), and an R package's from the copies of the version
+         *     (`current`, `archived`, formats/cran.md R-CRAN-024); a format without one has no `state`.
          *     `include=refs` reads the branches and tags that resolve to each version now, and `include=declaredSize` the size its upstream
          *     declares of all its files, the same way (a Hugging Face commit's, formats/huggingface.md R-HF-014). `include=platforms` reads the
          *     platforms of each version's files the same way (a gem's, `ruby` for the pure one, formats/rubygems.md R-GEMS-024).
@@ -21352,8 +21353,10 @@ export interface components {
             yanked?: components["schemas"]["PackageYank"];
             /**
              * @description With `include=state` only, the version's state from the format's metadata (the member `state` of its details): for the
-             *     ClamAV definitions `in_use`, `previous`, `superseded` or `files_removed` (R-CLAMAV-003, R-UI-194); absent for a format
-             *     without one.
+             *     ClamAV definitions `in_use`, `previous`, `superseded` or `files_removed` (R-CLAMAV-003, R-UI-194). For an R package what
+             *     `install.packages` does with the version in the listed repositories (formats/cran.md R-CRAN-024): `current`, the highest
+             *     version of a local repository or the current entry of the upstream's index a remote stores; `archived`, any other version a
+             *     local repository holds; absent for any other version only a remote holds. Absent for a format without a state.
              */
             state?: string;
             /**

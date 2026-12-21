@@ -105,12 +105,12 @@ For a private CA, pak needs `options(async_http_cainfo = "<CA file>")`.
 
 ### A package's page
 
-The highest version is **Current**, the others **Archived**, installed by version. **Files** names each binary by platform and R
-version.
+**Current** is what `install.packages` installs: a local's highest version, or what a remote's upstream lists now. A local's others are
+**Archived**, installed by version. **Files** names binaries by platform and R version.
 
 ## Use CRAN through Quader
 
-Create a repository of the class **Remote**; **CRAN** (`https://cloud.r-project.org/`) is filled in, Bioconductor's three repositories
+Create a **Remote**; **CRAN** (`https://cloud.r-project.org/`) is filled in, Bioconductor's three repositories
 for R 4.6 are one click away, or an administrator switches on `upstream/cran` in
 [Upstream registries](../administer/upstream-registries.md). Another repository is entered by its root, with `src/contrib/` below it.
 Then name it in R:
@@ -141,8 +141,8 @@ cannot be set: CRAN names MD5 sums only.
 | Index | R reads the whole index; the number of packages | an index R cannot read |
 | Package file | the first package's file against its sum; a redirect's host | a missing file, other bytes |
 
-An R-universe's files come from `r2.ropensci.org`; the remote follows that redirect, so add no host. The test checks no file past
-64 MiB; the remote checks it at its first install.
+An R-universe's files come from `r2.ropensci.org`; the remote follows that redirect, so add no host. A file past 64 MiB is checked
+at its first install.
 
 ### Mirror
 

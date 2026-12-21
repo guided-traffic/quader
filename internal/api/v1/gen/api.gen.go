@@ -24763,8 +24763,10 @@ type PackageVersionSummary struct {
 	SizePartial bool `json:"sizePartial"`
 
 	// State With `include=state` only, the version's state from the format's metadata (the member `state` of its details): for the
-	// ClamAV definitions `in_use`, `previous`, `superseded` or `files_removed` (R-CLAMAV-003, R-UI-194); absent for a format
-	// without one.
+	// ClamAV definitions `in_use`, `previous`, `superseded` or `files_removed` (R-CLAMAV-003, R-UI-194). For an R package what
+	// `install.packages` does with the version in the listed repositories (formats/cran.md R-CRAN-024): `current`, the highest
+	// version of a local repository or the current entry of the upstream's index a remote stores; `archived`, any other version a
+	// local repository holds; absent for any other version only a remote holds. Absent for a format without a state.
 	State *string `json:"state,omitempty"`
 
 	// Unlisted `true` for a version the format hides from its search while it still serves it by its exact number (NuGet's unlist,

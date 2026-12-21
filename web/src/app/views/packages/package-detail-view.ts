@@ -182,13 +182,13 @@ export class PackageDetailView {
   /** The heading of a Hugging Face package's card: its dataset card or its model card. */
   protected readonly cardHeading = computed(() => (this.dataset() ? $localize`:@@pkg.dataset-card:Dataset card` : $localize`:@@pkg.model-card:Model card`));
   /**
-   * The query of the version list: the format's order, a ClamAV database's states, a commit's refs and size, a gem's platforms
-   * (formats/rubygems.md R-GEMS-024), an image's list by content.
+   * The query of the version list: the format's order, a ClamAV database's states and an R package's (formats/cran.md R-CRAN-024), a
+   * commit's refs and size, a gem's platforms (formats/rubygems.md R-GEMS-024), an image's list by content.
    */
   private versionQuery(): VersionFilters {
     return {
       sort: '-version',
-      ...(this.clamav() ? { include: ['state'] } : {}),
+      ...(this.clamav() || this.format() === 'cran' ? { include: ['state'] } : {}),
       ...(this.model() ? { include: ['refs', 'declaredSize'] } : {}),
       ...(this.format() === 'rubygems' ? { include: ['platforms'] } : {}),
       ...(this.images() ? { group: 'content' as const } : {}),
@@ -289,8 +289,10 @@ export class PackageDetailView {
       ? [...sorted].sort((a, b) => stateRank(clamavState(a.state)) - stateRank(clamavState(b.state)))
       : sorted;
   });
-  /** The mark of an R package's version: Current or Archived (formats/cran.md R-CRAN-024). */
-  protected readonly cranMark = cranVersionMark;
+  /** The mark of an R package's version, Current or Archived (formats/cran.md R-CRAN-024); null for none and for another format. */
+  protected cranMark(state: string | null): ReturnType<typeof cranVersionMark> {
+    return this.format() === 'cran' ? cranVersionMark(state) : null;
+  }
   /** The badge of a version's state; null where the version has none. */
   protected stateBadge(state: string | null): { readonly text: string; readonly cls: string } | null {
     const s = clamavState(state);

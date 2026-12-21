@@ -918,8 +918,9 @@ Status: **Built** (2026-12-21, packages CRAN-6, CRAN-8 and CRAN-11): the creatio
 the local's upload (CRAN-6), the package and version pages ([cran-facts.ts](../../../web/src/app/views/packages/cran-facts.ts), the
 blocks of `package-version-view` and `package-detail-view`) over the view data of CRAN-10 (R-CRAN-025); the client setup's clients in
 `clients.ts`; renders `new-cran-*`, `setup-cran-*`, `repository-cran-upload`, `package-cran-versions`, `package-cran-cached` (the one
-version the remote of CRAN's cloud mirror holds), `package-version-cran*` and `cleanup-editor-cran`. **Current** marks the highest
-version the package holds, which in a remote may be one its upstream archived (H-4590).
+version the remote of CRAN's cloud mirror holds, without a mark), `package-version-cran*` and `cleanup-editor-cran`; the mark by
+`ViewCurrent` of [view.go](../../../internal/formats/cran/view.go) and `fillCurrent` of
+[current.go](../../../internal/packages/view/current.go) (Q-CRAN-120).
 
 By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-user-the-plain-user-the-power-user-and-the-administrator)):
 
@@ -929,8 +930,19 @@ By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-
   R-CRAN-019. Virtual: the key, **Members** and **Deploy target**. Periods, mirror, delivery rules and notes stay in the details.
 - **A local repository's page** offers **Upload package** beside the curl line: the file, the path R-CRAN-013 proposes, the macOS build
   chosen where the file leaves it open.
-- **A package's page** (`acmehello`) shows its `Title`, its versions newest first, the highest marked **Current** and the others
-  **Archived** (still installable by version), a held one R-REPO-079's mark.
+- **A package's page** (`acmehello`) shows its `Title`, its versions newest first, a held one R-REPO-079's mark, and says of a version
+  what `install.packages` does with it, by the repositories that hold it
+  ([Q-CRAN-120](#q-cran-120--a-version-is-current-by-its-copies-a-remotes-by-the-index-the-remote-stores)):
+
+  | The version is held by | Mark |
+  |---|---|
+  | a local repository, as its highest version | **Current** |
+  | a local repository, below its highest | **Archived** (still installable by version) |
+  | a remote, equal to the current entry of the upstream's index the remote stores | **Current** |
+  | a remote, any other, or the remote stores no index | none, and no tip that says R installs it |
+
+  A list narrowed to a virtual repository marks the copies of the member `install.packages` is answered from alone: the first local member
+  that holds the package, else the first remote member that lists or holds it. Nothing is asked of an upstream for the mark.
 - **A version's page** shows **Package** (`Title`, `Description`, `Author`, `Maintainer`, `License`, `URL`, `BugReports`, `Published`
   or the upload's time), **Requires** (the R version of `Depends`, `SystemRequirements`, whether it needs compilation),
   **Dependencies** by kind (`Depends`, `Imports`, `LinkingTo`, `Suggests`, `Enhances`), each with its constraint, linked where the
@@ -948,6 +960,14 @@ Acceptance criteria:
 - Renders `cran-*` (both schemes, 390, 1,024 and 1,440 px): a package of four versions, three archived; a version with a long
   `Description`, twelve dependencies of four kinds and three binaries; a held version of a remote; the upload with a macOS build to
   choose; the three creation flows; the connection test's file-host hint.
+- Unit: a remote's current version is its stored index's newest entry; a remote without an index and one whose index does not list the
+  package name none (`TestR_CRAN_024_TheCurrentVersionOfARemoteIsItsStoredIndexs`); the member a virtual answers from, and the state of a
+  version by its copies (`TestR_CRAN_024_AVirtualIsAnsweredByOneMember`, `TestR_CRAN_024_AVersionsStateIsItsCopies`).
+- Web unit: the mark follows the state the server answers, and a version without one has no mark (`package-detail.spec.ts`,
+  `cran-facts.spec.ts`).
+- Integration `cranremote`: through the versions API, a remote that holds an older version than its index lists marks none, the listed one
+  once it is held; a local's highest is current and its older one archived; the virtual follows the local member that holds the name
+  (`R-CRAN-024 the version list marks what R installs of each repository`).
 
 ## Scanning, exposure, signatures and the Bastion
 
@@ -2417,6 +2437,31 @@ fails. A dropped connection fails at the client's timeout: case 2 took 71 s and 
 
 **Choice:** (a). **Applied in the spec:** R-CRAN-028.
 
+### Q-CRAN-120 · A version is Current by its copies, a remote's by the index the remote stores
+
+Status: **Decided by the development agent** on 2026-12-21 (LIST-JUMP) — selected from the options below; it stands until the owner
+objects. Built: `ViewCurrent` of [view.go](../../../internal/formats/cran/view.go), `fillCurrent` of
+[current.go](../../../internal/packages/view/current.go), `cranVersionMark` of
+[cran-facts.ts](../../../web/src/app/views/packages/cran-facts.ts).
+
+Context: the package's page marked the highest version held **Current**, with the tip that `install.packages` installs it. For a local
+repository that is so: its index lists the highest version it holds. Through a remote R installs the current entry of the upstream's index,
+which the remote may never have fetched: the remote of CRAN's cloud mirror held ggplot2 3.5.2, marked **Current**, while CRAN listed 4.0.5.
+The remote stores that index (R-CRAN-016), parsed once per content for the merge and the checks.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The server answers each version's state from its copies: a local's highest is current and its others archived; a remote's is current only where it equals the current entry of the stored index; the version list carries it as `state` (`include=state`) (chosen)** | True for every repository; no request per row, none to the upstream; the Bastion's catalogue, which asks for states already, carries it too | A hook of the format contract; the first page after a new index waits for its one parse |
+| (b) The page marks nothing in a remote | No server change | A held current version loses a true mark |
+| (c) The page reads the upstream's version from the tab Upstream's data | No contract change | A request per remote, and one that may ask the upstream while a person only looks |
+| (d) A remote's other versions are **Archived** | Every row has a mark | Not known: a version the index does not list may be archived, or taken away by the upstream |
+
+**Choice:** (a). **Rationale:** the fact is the server's: it holds the index and knows which copy is whose. The versions are compared as the
+index writes them, so a version an upstream writes in another form (`1.0-0` against `1.0.0`) has no mark rather than a wrong one. A stored
+index that cannot be read marks nothing. The mark follows the stored index as it is, also a stale one: an offline remote serves it, and an
+online one, whose upstream may have moved on or been changed (R-REPO-011), reads it again at the next request for it. A virtual's mark reads members in their order, the local ones first (R-REPO-023), and no routing
+rule (H-4661). **Applied in the spec:** R-CRAN-024.
+
 ## What this does not cover
 
 ### H-4563 · The search by Title reads the DESCRIPTIONs without an index
@@ -2625,13 +2670,19 @@ Component: the encodings (R-CRAN-004, Q-CRAN-47). Subject: a DESCRIPTION with `E
 for such files: the screens show Windows-1252's character (0x92 as `’`) where R on Linux reads a control character; the five bytes
 Windows-1252 leaves undefined refuse the file.
 
-### H-4590 · Current marks the highest version held, not the upstream's
+### H-4660 · A package's page over several repositories can mark two versions Current
 
-Component: the package page's mark (R-CRAN-024, `cranVersionMark` of [cran-facts.ts](../../../web/src/app/views/packages/cran-facts.ts)).
-Subject: a package a remote holds. **Live** for a remote that stored only older versions: the highest stored version is marked **Current**
-though the upstream's index lists a newer one, and its tip says `install.packages` installs it, where R installs the upstream's current
-one through the remote. The page lists stored versions; the upstream's current one is the tab Upstream's. The render
-`package-cran-cached` shows it: ggplot2 3.5.2 **Current** in the remote of CRAN's cloud mirror, whose tab Upstream lists 4.0.5.
+Component: the version list of a package's page (R-CRAN-024, Q-CRAN-120). Subject: a package that more than one repository the reader sees
+holds. **Live** where a local repository and a remote hold different versions of one name: each repository's current version is marked
+**Current**, and the mark does not say of which repository. Each mark is true for the repository that holds the version; which one an
+`install.packages` takes depends on the URL R is set up with. What would end it: a mark that names its repository where the marks differ.
+
+### H-4661 · The mark of a virtual repository reads no routing rule
+
+Component: `answering` of [current.go](../../../internal/packages/view/current.go) (Q-CRAN-120). Subject: a version list narrowed to a
+virtual repository (`repository=<virtual>` with `include=state`) whose rules keep a remote member away from the name although no local
+member holds it. **Live** in the API's answer only: the mark takes the first remote that lists the name, where the virtual answers from a
+later one; no screen narrows an R package's list to a virtual. What would end it: the resolver's own answer for the name.
 
 ### H-4591 · A remote whose upstream cannot be reached refuses a first upload beside it until it has stored its index
 

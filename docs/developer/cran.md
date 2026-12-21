@@ -210,7 +210,7 @@ flowchart TB
 | Upload | `<client>.curl.publish` | `curl -T` below `src/contrib/` with the token of `~/.netrc` |
 | Guide | [guide.go](../../internal/formats/cran/guide.go), [guide/](../../internal/formats/cran/guide) | ten sections; the CI lines use `bundlehost`, the API's `hostname` is no guide function |
 | The page's facts | [cran-facts.ts](../../web/src/app/views/packages/cran-facts.ts) | the metadata of `Describe` to Package details, Requires, links, the five fields (a base package marked "part of R", not linked) and the table Files by platform; MD5 and SHA-256 are details (R-UI-283) |
-| Current, Archived | `cranVersionMark`, [package-detail-view.html](../../web/src/app/views/packages/package-detail-view.html) | the highest version held is Current, every other Archived (H-4590) |
+| Current, Archived | `cranVersionMark`, [package-detail-view.html](../../web/src/app/views/packages/package-detail-view.html) | by the version's `state`: `ViewCurrent` of [view.go](../../internal/formats/cran/view.go) answers each remote's current entry from the index it stores, `fillCurrent` of [current.go](../../internal/packages/view/current.go) adds the local repositories' highest and derives current, archived or none from the copies (Q-CRAN-120) |
 
 ## A package file through the leaves
 

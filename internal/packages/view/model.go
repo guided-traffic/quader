@@ -77,6 +77,29 @@ type HolderMarker interface {
 	HolderMarks(ctx context.Context, vs []Version) (map[int64][]string, error)
 }
 
+// Currenter is the optional part of an Adapter whose format's client installs one version of a package unless told another
+// (formats.ViewCurrenter, formats/cran.md Q-CRAN-120): CurrentOf answers by the id of each given remote repository the version its
+// stored upstream index lists as current, absent where it stores none or does not list the name; ok is false for a format without such a
+// state, whose versions keep the state of their metadata. The core asks it once per page of versions with their state.
+type Currenter interface {
+	CurrentOf(ctx context.Context, pkg string, remotes []Repo) (current map[int64]string, ok bool, err error)
+}
+
+// Repo names a repository for the adapter.
+type Repo struct {
+	ID    int64
+	Name  qname.Repo
+	Class repository.Class
+}
+
+// The states of a version of a format whose adapter is a [Currenter].
+const (
+	// StateCurrent: the client installs it unless told another version.
+	StateCurrent = "current"
+	// StateArchived: a local repository holds it below its highest version.
+	StateArchived = "archived"
+)
+
 // RangeReader is the optional part of an Adapter whose format's versions name dependencies (formats.DependencyRanges, R-API-086,
 // Q-API-490): RangeHolds reads a dependency's range as the format's client does and says whether it holds the version v (v "" a name
 // provided without a version).
@@ -286,7 +309,8 @@ type VersionSummary struct {
 	// Digest is the version's content digest (an OCI tag: `sha256:…` of its manifest), read from the format's metadata when the caller
 	// asks (VersionFilter.WithDigest); "" for none.
 	Digest string
-	// State is the version's state from the format's metadata (the ClamAV definitions: in_use, previous, superseded, files_removed,
+	// State is the version's state: of its copies for a format with a current version (Currenter: StateCurrent, StateArchived,
+	// formats/cran.md Q-CRAN-120), else from the format's metadata (the ClamAV definitions: in_use, previous, superseded, files_removed,
 	// R-UI-194), read when the caller asks (VersionFilter.WithState); "" for none.
 	State string
 	// Kind is what the version is in the format's words (an OCI artifact's kind, R-OCI-041), read when the caller asks

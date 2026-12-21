@@ -3771,7 +3771,7 @@ Debian remote answers `not_applicable` (18.8 s, as before [V]). No e2e leg. With
 ## 117. What an offline CRAN remote beside an upload and the remote's version in the renders add (CRAN-FIX, 2026-12-21)
 
 The shadowing check of an offline remote (`NameQuery.Offline`, architecture.md Q-ARCH-1470; formats/cran.md Q-CRAN-77, H-4591) and a
-version the remote of CRAN's cloud mirror holds on the package page (H-4590). Measured on the development machine (`darwin/arm64`,
+version the remote of CRAN's cloud mirror holds on the package page (R-CRAN-024). Measured on the development machine (`darwin/arm64`,
 beside other sessions' runs) [V] unless marked [I].
 
 | Tier | What | Run time | Data | Every CI leg gains |
@@ -4263,3 +4263,19 @@ Measured on the development machine (`darwin/arm64`, load average 17 to 58 from 
 | Integration, `mirror` | `TestR_REPO_055_AClientFetchThatHasToWaitPreemptsThePassOfAnotherProcess`, reworked | 3.9 to 5.7 s in three runs, 6.3 to 9.2 s before in three [V] | 19 packages of the stub, a few hundred bytes each | its shard: about 2.5 s less [I] |
 
 No e2e leg and no client image. The two formats have indexes in place of package documents; another such format adds a unit case of its own.
+
+## 143. What a list of cards that moves nothing and the mark of an R package's current version add (LIST-JUMP, 2026-12-21)
+
+The data table measures itself with its closed details hidden (api-and-ui.md R-UI-174, Q-UI-2545); a version is Current by its copies, a
+remote's by the index it stores (formats/cran.md R-CRAN-024, Q-CRAN-120). Measured on the development machine (`darwin/arm64`, beside
+other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Browser, `make ui-states` | three tests of `data-table.states.spec.ts`: a list alone, one in a group, a row opened and closed by hand; the time is the 200 ms of motion they wait for | 2.5 s per language | a list of three rows in the test | the job that runs `make ui-states`: 5 s [I] |
+| Unit, `internal/formats/cran`, `internal/packages/view` | `TestR_CRAN_024_TheCurrentVersionOfARemoteIsItsStoredIndexs`, `TestR_CRAN_024_AVirtualIsAnsweredByOneMember`, `TestR_CRAN_024_AVersionsStateIsItsCopies` | milliseconds | indexes of one to three entries | none measurable |
+| Web unit | one test of the package page's marks, one of the mark's words | under 0.5 s [I] | the fakes' package of three versions | none measurable |
+| Integration, `cranremote` | one subtest in the installation of the area's one test: the version list of a remote, a local and the virtual over them | 0.5 s | four packages of 300 bytes | the job `integration`: 0.5 s |
+
+No e2e leg and no client image: R sees the same documents. With 25 formats the cost stays the same: the list is one component, and only a
+format with the hook `ViewCurrent` reads an index for a mark.

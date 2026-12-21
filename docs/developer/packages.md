@@ -159,6 +159,12 @@ carries the marks of its own copy (`holderEntries`): a format with the hook `Vie
 with every visible row, not only the primary one, and a virtual repository's entry carries its members' marks (Terraform's
 `unencryptedSource`, Q-UI-2184).
 
+A version's `state` (`include=state`) is a member of its metadata (ClamAV), or follows its copies for a format with the hook `ViewCurrent`
+(`formats.ViewCurrenter`, CRAN): `fillCurrent` of [current.go](../../internal/packages/view/current.go) asks the hook once per page which
+version each remote's stored index lists as current, reads the highest version of each local repository in one statement, and derives
+`current`, `archived` or none from the copies of each version; a list narrowed to a virtual repository reads the member that answers it
+alone (`answering`, Q-CRAN-120).
+
 ## Who depends on a package
 
 R-API-086, Q-API-455 to Q-API-459, Q-API-490, Q-UI-1709, ADR-333. The rows are kept in `package_dependencies` (migration 00139,

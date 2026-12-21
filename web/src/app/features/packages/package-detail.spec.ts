@@ -383,6 +383,27 @@ describe('The package page: its versions (R-UI-110)', () => {
     expect(npm.root.querySelector('[data-testid="version-platforms"]')).toBeNull();
   });
 
+  it("R-CRAN-024 an R package's versions are marked by the state the server answers: a remote's version its index does not list has no mark", async () => {
+    const cran = (states: Record<string, string>) => (fake: FakePackagesApi): void => {
+      const p = fake.packages.find((x) => x.name === '@team-a/ui')!;
+      fake.packages = [...fake.packages.filter((x) => x !== p), { ...p, format: 'cran', name: 'ggplot2' }];
+      fake.versionList = fake.versionList.map((v) => {
+        const state = states[v.version];
+        return v.packageId === p.id ? { ...v, format: 'cran', name: 'ggplot2', metadata: { kind: 'cran-package', ...(state ? { state } : {}) } } : v;
+      });
+    };
+    const marks = (r: { root: HTMLElement }) =>
+      [...r.root.querySelectorAll('[data-testid="cran-version-mark"]')].map((m) => [text(m), m.classList.contains('ok'), m.getAttribute('title')]);
+    const local = await open({ format: 'cran' }, cran({ '1.5.0-beta.1': 'current', '1.4.0': 'archived', '1.3.0': 'archived' }), 'ggplot2');
+    expect(local.fake.versionFilters.at(-1)?.include).toEqual(['state']);
+    const archived = ['Archived', false, "Still installable by its version, through the repository's archive."];
+    expect(marks(local)).toEqual([['Current', true, 'The index lists this version: install.packages installs it.'], archived, archived]);
+    // A remote that holds only versions its upstream replaced: none is the one install.packages installs, and no tip says so.
+    const remote = await open({ format: 'cran' }, cran({}), 'ggplot2');
+    expect(rows(remote)).toHaveLength(3);
+    expect(marks(remote)).toEqual([]);
+  });
+
   it('R-UI-007 R-UI-003 an unknown package shows the no-access state, which never says whether it exists, and offers no explanation', async () => {
     const r = await open({}, undefined, 'no-such-package');
     const state = r.root.querySelector('[data-testid="no-access"]')!;

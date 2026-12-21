@@ -101,8 +101,9 @@ describe('The facts of an R package version (R-CRAN-024)', () => {
     expect([cranFacts(npm), cranRequires(npm), cranLinks(npm), cranDependencies(npm), cranFileRows(npm, stored)]).toEqual([[], [], [], [], []]);
   });
 
-  it('R-CRAN-024 marks the highest version Current and every other Archived', () => {
-    expect([cranVersionMark(0).text, cranVersionMark(0).current]).toEqual(['Current', true]);
-    expect([cranVersionMark(3).text, cranVersionMark(3).current]).toEqual(['Archived', false]);
+  it('R-CRAN-024 marks a version by the state the server answers, and one without a state not at all', () => {
+    expect([cranVersionMark('current')?.text, cranVersionMark('current')?.current]).toEqual(['Current', true]);
+    expect([cranVersionMark('archived')?.text, cranVersionMark('archived')?.current]).toEqual(['Archived', false]);
+    expect([cranVersionMark(null), cranVersionMark('in_use')]).toEqual([null, null]);
   });
 });

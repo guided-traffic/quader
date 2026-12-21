@@ -189,19 +189,26 @@ export function cranDependencies(m: Record<string, unknown>): DependencyGroup[] 
 }
 
 /**
- * The mark of a version in a package's list (R-CRAN-024): the highest version is **Current**, the one R's index lists; every other is
- * **Archived**, still installable by its version through `Meta/archive.rds`. `order` is the version's place in R's order, 0 the highest.
+ * The mark of a version in a package's list (R-CRAN-024, Q-CRAN-120), by the state the server answers with the version's copies:
+ * **Current** is the one install.packages installs, a local repository's highest or the current entry of the index a remote stores;
+ * **Archived** is a local repository's every other, still installable by its version through `Meta/archive.rds`. A version only a remote
+ * holds and its index does not list has no mark.
  */
-export function cranVersionMark(order: number): { readonly text: string; readonly tip: string; readonly current: boolean } {
-  return order === 0
-    ? {
+export function cranVersionMark(state: string | null): { readonly text: string; readonly tip: string; readonly current: boolean } | null {
+  switch (state) {
+    case 'current':
+      return {
         text: $localize`:@@pkg.cran.current:Current`,
         tip: $localize`:@@pkg.cran.current-tip:The index lists this version: install.packages installs it.`,
         current: true,
-      }
-    : {
+      };
+    case 'archived':
+      return {
         text: $localize`:@@pkg.cran.archived:Archived`,
         tip: $localize`:@@pkg.cran.archived-tip:Still installable by its version, through the repository's archive.`,
         current: false,
       };
+    default:
+      return null;
+  }
 }

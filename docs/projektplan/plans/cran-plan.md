@@ -104,9 +104,6 @@ change):
 Every package is built (CRAN-1 to CRAN-12); what each built is in [formats/cran.md](../../spec/formats/cran.md)
 and the git history.
 
-**Follow-up.** A remote's version is marked Current only when it equals the stored index's current entry, otherwise no mark: H-4590's
-tip is false for a remote, since through the remote R installs the upstream's current version.
-
 CRAN: 30 builder-days [I]. At most four builders, and no two at once in the same file:
 
 | Builder | Packages, in days from the start |

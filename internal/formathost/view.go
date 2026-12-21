@@ -36,10 +36,10 @@ func NewViewAdapters(fs []formats.Format, ports formats.DataPorts) *ViewAdapters
 		if a := f.View(); a != nil {
 			id := string(f.Descriptor().ID)
 			b := viewBridge{
-				a: a, ports: ports, fetch: f.Descriptor().VersionFetch, dep: formats.CapabilitiesOf(f).Deprecations, rank: formats.CapabilitiesOf(f).ViewRanker,
+				id: f.Descriptor().ID, a: a, ports: ports, fetch: f.Descriptor().VersionFetch, dep: formats.CapabilitiesOf(f).Deprecations, rank: formats.CapabilitiesOf(f).ViewRanker,
 				emb: formats.CapabilitiesOf(f).ViewEmbedder, ranges: formats.CapabilitiesOf(f).DependencyRanges,
 				latest: formats.CapabilitiesOf(f).ViewLatest, wiki: formats.CapabilitiesOf(f).ViewWikiFinder,
-				marks: formats.CapabilitiesOf(f).ViewHolderMarks,
+				marks: formats.CapabilitiesOf(f).ViewHolderMarks, current: formats.CapabilitiesOf(f).ViewCurrent,
 			}
 			v.bridges[id] = b
 			v.by[id] = b
@@ -83,6 +83,7 @@ func (v *ViewAdapters) Stored(ctx context.Context, repo authz.StoredRepo, pkg st
 }
 
 type viewBridge struct {
+	id    formats.ID
 	a     formats.ViewAdapter
 	ports formats.DataPorts
 	fetch formats.VersionFetch
@@ -101,6 +102,8 @@ type viewBridge struct {
 	wiki formats.ViewWikiFinder
 	// marks marks the copy of a version one repository holds (formats.ViewHolderMarker), nil for a format whose copies carry no mark.
 	marks formats.ViewHolderMarker
+	// current names the version a remote's stored index lists as current (formats.ViewCurrenter), nil for a format without such a state.
+	current formats.ViewCurrenter
 }
 
 var (
@@ -109,6 +112,7 @@ var (
 	_ view.LatestNamer  = viewBridge{}
 	_ view.WikiFinder   = viewBridge{}
 	_ view.HolderMarker = viewBridge{}
+	_ view.Currenter    = viewBridge{}
 )
 
 // FindWiki asks the format for the versions whose wiki text matches (formats.ViewWikiFinder, R-API-029); a format without the hook
@@ -153,6 +157,20 @@ func (b viewBridge) HolderMarks(ctx context.Context, vs []view.Version) (map[int
 		out[int64(id)] = names
 	}
 	return out, nil
+}
+
+// CurrentOf asks the format which version of the package each remote's stored index lists as current (formats.ViewCurrenter,
+// formats/cran.md Q-CRAN-120); ok is false for a format without the hook, which reads nothing.
+func (b viewBridge) CurrentOf(ctx context.Context, pkg string, remotes []view.Repo) (map[int64]string, bool, error) {
+	if b.current == nil {
+		return nil, false, nil
+	}
+	refs := make([]formats.RepoRef, len(remotes))
+	for i, r := range remotes {
+		refs[i] = formats.RepoRef{ID: r.ID, Name: r.Name, Class: r.Class, Format: b.id}
+	}
+	got, err := b.current.ViewCurrent(ctx, b.ports, pkg, refs)
+	return got, true, err
 }
 
 // RangeHolds says whether a dependency's range holds a version as the format's client reads it (R-API-086, Q-API-490); a format whose

@@ -81,6 +81,7 @@ formats.Capabilities: field SourceSpeller SourceSpeller
 formats.Capabilities: field StoredPather StoredPather
 formats.Capabilities: field VersionCopier VersionCopier
 formats.Capabilities: field VersionLine VersionLiner
+formats.Capabilities: field ViewCurrent ViewCurrenter
 formats.Capabilities: field ViewEmbedder ViewEmbedder
 formats.Capabilities: field ViewHolderMarks ViewHolderMarker
 formats.Capabilities: field ViewLatest ViewLatestNamer
@@ -962,6 +963,7 @@ formats.ViewAdapter: method Prerelease(string) bool
 formats.ViewAdapter: method SortKey(string) []byte
 formats.ViewAdapter: method Stored(context.Context, DataPorts, StoredQuery) (Stored, error)
 formats.ViewAdapter: method Withheld(context.Context, DataPorts, []string) ([]VersionID, error)
+formats.ViewCurrenter: method ViewCurrent(context.Context, DataPorts, string, []RepoRef) (map[int64]string, error)
 formats.ViewData: field ContentKey string
 formats.ViewData: field ContentMetadata []string
 formats.ViewData: field ContentPaths []string

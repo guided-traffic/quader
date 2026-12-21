@@ -331,6 +331,16 @@ type ViewHolderMarker interface {
 	ViewHolderMarks(ctx context.Context, ports DataPorts, vs []ViewVersion) (map[VersionID][]string, error)
 }
 
+// ViewCurrenter is the optional hook of a format whose client installs one version of a package unless told another, the current entry
+// of an upstream's index (formats/cran.md R-CRAN-024, Q-CRAN-120): ViewCurrent answers, by the id of each given remote repository, the
+// version of the package its stored upstream index lists as current, as the index writes it. A remote that stores no index, or whose
+// index does not list the name, is absent; nothing is asked of an upstream. With the hook the version list says `current` or `archived`
+// of a version (`include=state`), a local repository's highest version being its current one. One call per page. [CapabilitiesOf] finds
+// it; a format without it has no such state.
+type ViewCurrenter interface {
+	ViewCurrent(ctx context.Context, ports DataPorts, pkg string, remotes []RepoRef) (map[int64]string, error)
+}
+
 // RankedVersion is a version a [ViewRanker] found, with its rank.
 type RankedVersion struct {
 	ID   VersionID

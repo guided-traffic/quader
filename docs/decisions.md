@@ -19030,10 +19030,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CRAN
 
-77 questions on [spec/formats/cran.md](spec/formats/cran.md).
+78 questions on [spec/formats/cran.md](spec/formats/cran.md).
 
 <details>
-<summary>Q-CRAN: 77 questions</summary>
+<summary>Q-CRAN: 78 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19114,6 +19114,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CRAN-91](spec/formats/cran.md#q-cran-91--rs-tab-installs-with-remotes-which-names-a-version) | R's tab installs with remotes, which names a version | Decided by the development agent on 2026-12-21 in building package CRAN-11 | (a) `remotes::install_version("<pkg>")`, the version as its second argument | — |
 | [Q-CRAN-95](spec/formats/cran.md#q-cran-95--the-setup-names-the-repository-without-a-trailing-slash-paks-metadata-address-with-one) | The setup names the repository without a trailing slash, pak's metadata address with one | Decided by the development agent on 2026-12-21 in building package CRAN-12 | (a) `repos` without the trailing slash, `pkg.cran_metadata_url` with it | — |
 | [Q-CRAN-96](spec/formats/cran.md#q-cran-96--the-client-pod-refuses-renvs-and-paks-outside-hosts-at-once) | The client pod refuses renv's and pak's outside hosts at once | Decided by the development agent on 2026-12-21 in building package CRAN-12 | (a) `hostAliases` names the two hosts `127.0.0.1`, where nothing listens on 443: the connection is refused at once | — |
+| [Q-CRAN-120](spec/formats/cran.md#q-cran-120--a-version-is-current-by-its-copies-a-remotes-by-the-index-the-remote-stores) | A version is Current by its copies, a remote's by the index the remote stores | Decided by the development agent on 2026-12-21 (LIST-JUMP) | (a). | — |
 
 </details>
 

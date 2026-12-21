@@ -1386,6 +1386,9 @@ func (s *Service) Versions(ctx context.Context, sc Scope, format, name string, f
 	if err := s.fillFromMetadata(ctx, sc, a, format, groupOf, out, f); err != nil {
 		return nil, true, err
 	}
+	if err := s.fillCurrent(ctx, sc, a, format, name, hs, withheld, groupOf, out, f); err != nil {
+		return nil, true, err
+	}
 	return out, true, nil
 }
 

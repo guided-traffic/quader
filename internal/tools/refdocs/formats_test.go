@@ -37,6 +37,7 @@ var notShown = map[string]map[string]string{
 		"ViewWikiFinder":       "the search reads wiki text; the column Wiki content says which formats have one",
 		"ViewLatest":           "which version is the latest, an inner detail of the screens",
 		"ViewHolderMarks":      "the marks of a repository's copy of a version, an inner detail of the screens",
+		"ViewCurrent":          "the version a remote's stored index lists as current, an inner detail of the screens",
 		"SignatureCoverage":    "which signed documents name a file; the kinds are in the table Signatures",
 		"SignaturePublishers":  "where a publisher statement is read from; the kinds are in the table Signatures",
 		"SignatureCarriers":    "the objects a signature is read with; the kinds are in the table Signatures",

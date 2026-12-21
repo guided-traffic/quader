@@ -7235,7 +7235,7 @@ export const screens: readonly Screen[] = [
   // version's source package and three binaries, each named by its platform and R version with its MD5, SHA-256 and SHA-1 behind the
   // checksums button; its details with the long Description, Requires, the links and twelve dependencies of four kinds, acmegeo held here
   // and linked and three of R's base packages marked; a vendored version with two advisories of OSV's CRAN archive; the one version the
-  // remote of CRAN's cloud mirror holds, marked Current though the mirror's index lists a newer one (H-4590).
+  // remote of CRAN's cloud mirror holds, without a mark, since the index it stores lists a newer one (R-CRAN-024).
   { id: 'package-cran-versions', path: pkg(O, cranVersionsPackage), kinds: ['plain'], de: true, tables: versionList },
   { id: 'package-cran-cached', path: pkg(O, cranCloudPackage), kinds: ['plain'], de: true, tables: versionList },
   { id: 'package-version-cran', path: `${ver(O, cranStatsPackage, cranStatsPackage.version)}?tab=files`, kinds: ['plain'], walk: checksumsOpened, de: true },

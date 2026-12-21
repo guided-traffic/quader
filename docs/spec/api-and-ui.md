@@ -1871,7 +1871,8 @@ remain as their owners define them.)
   `digest`, the content digest the format's version metadata names (an OCI tag: `sha256:…` of its manifest, R-UI-052), absent for a format without one;
   with `include=state` also `state`, the member `state` of the format's version metadata (the ClamAV definitions: `in_use`, `previous`,
   `superseded`, `files_removed`, R-UI-194), read in the same one read of the page as the digest and absent for a format without one
-  ([Q-API-384](#q-api-384--the-version-list-reads-a-versions-state-from-the-formats-metadata-behind-includestate)); with `include=kind`
+  ([Q-API-384](#q-api-384--the-version-list-reads-a-versions-state-from-the-formats-metadata-behind-includestate)), or an R package's
+  (`current`, `archived`), read from the version's copies ([formats/cran.md](formats/cran.md) R-CRAN-024, Q-CRAN-120); with `include=kind`
   also `kind`, the member `kind` of the format's version metadata (an OCI artifact's: `image`, `helm-chart`, …,
   [formats/oci.md](formats/oci.md) R-OCI-041) and for a model `modelPackaging` (`docker`, `modelpack`, `kitops`, R-OCI-047), in the
   same read, with `group=content` the kind of the entry's leading version; with
