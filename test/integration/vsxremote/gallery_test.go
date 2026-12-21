@@ -57,7 +57,13 @@ type answer struct {
 // query posts a body to the gallery's query of the remote as alice.
 func (e *env) query(body string) (answer, testenv.Answer) {
 	e.t.Helper()
-	a := e.st.Do(e.r, http.MethodPost, "/api/vsx/"+project+"/"+remote+"/vscode/gallery/extensionquery", e.alice, []byte(body),
+	return e.queryIn(remote, body)
+}
+
+// queryIn posts a body to the gallery's query of a repository as alice.
+func (e *env) queryIn(repo, body string) (answer, testenv.Answer) {
+	e.t.Helper()
+	a := e.st.Do(e.r, http.MethodPost, "/api/vsx/"+project+"/"+repo+"/vscode/gallery/extensionquery", e.alice, []byte(body),
 		"Accept", "application/json;api-version=3.0-preview.1", "User-Agent", "VSCode 1.151.0 (code-server)")
 	var out answer
 	if a.Status != http.StatusOK || json.Unmarshal(a.Body, &out) != nil || len(out.Results) != 1 {

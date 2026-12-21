@@ -42,6 +42,8 @@ const (
 	remote = "vsx-remote"
 	public = "vsx-public"
 	chain  = "vsx-chain"
+	// fresh is a remote over the stub's registry hub whose minimum release age is 0 (R-VSX-022).
+	fresh = "vsx-fresh"
 	// published is the timestamp of every version, as Open VSX writes it.
 	published = "2026-12-01T10:00:00.250250Z"
 )
@@ -53,7 +55,9 @@ type env struct {
 	stub  *vsxstub.Server
 	r     *testenv.Replica
 	alice string
-	key   vsxtest.Key
+	// lead may manage the remote's delivery rules (R-CUR-006).
+	lead string
+	key  vsxtest.Key
 	// self is the address of the replica's default endpoint, which the forwarder passes to.
 	self *atomic.Value
 }
@@ -65,7 +69,8 @@ func (e *env) at(t *testing.T) *env {
 	return &c
 }
 
-func newEnv(t *testing.T) *env {
+// newEnv starts the stub, the stack and its replica; seed writes rows before the replica starts, so its first snapshot holds them.
+func newEnv(t *testing.T, seed ...func(e *env)) *env {
 	t.Helper()
 	ss, err := stubkit.NewSelfSigned("vsxremote", vsxstub.LoopbackHosts()...)
 	if err != nil {
@@ -88,11 +93,18 @@ func newEnv(t *testing.T) *env {
 	e.repo(remote, run.URL("hub"))
 	e.repo(public, run.URL("hub"))
 	e.repo(chain, "http://"+testenv.DefaultHost+"/api/vsx/"+project+"/"+public+"/")
+	e.repo(fresh, run.URL("hub"), map[string]any{"minimumReleaseAge": 0})
 	e.st.Exec("UPDATE project SET visibility = 'public' WHERE key = $1", project)
 	e.st.Exec("UPDATE repositories SET visibility_artifacts = 'public' WHERE key = $1", public)
 	alice := e.st.User("alice")
-	e.st.Policy("vsx-remote-readers", []string{"read"}, []string{remote, chain}, alice)
+	e.st.Policy("vsx-remote-readers", []string{"read"}, []string{remote, chain, fresh}, alice)
 	e.alice = e.st.Token(alice, scope.Scope{Inherit: true})
+	lead := e.st.User("lead")
+	e.st.Policy("vsx-remote-managers", []string{"read", "manage"}, []string{remote}, lead)
+	e.lead = e.st.Token(lead, scope.Scope{Inherit: true})
+	for _, fn := range seed {
+		fn(e)
+	}
 	dial := run.DialOverride()
 	dial[testenv.DefaultHost+":80"] = e.forwarder(t)
 	e.r = e.st.Start(t, testenv.ReplicaOptions{Name: "all-1", Role: "all", DialOverride: dial})
@@ -120,11 +132,11 @@ func (e *env) forwarder(t *testing.T) string {
 }
 
 // repo writes a remote over an upstream with the format's periods; the content host is its one further host, as the preset's, which
-// receives no credential.
-func (e *env) repo(key, url string) {
+// receives no credential. vsx is the format's settings member, none for its defaults.
+func (e *env) repo(key, url string, vsx ...map[string]any) {
 	e.t.Helper()
 	hosts := []any{map[string]any{"pattern": vsxstub.ContentHost, "sendCredentials": false}}
-	doc, err := json.Marshal(map[string]any{"remote": map[string]any{
+	settings := map[string]any{"remote": map[string]any{
 		"url": url, "authMode": "none", "username": "", "password": nil,
 		"clientCertificate": nil, "headers": []any{}, "forwardAuthOnRedirect": false, "outboundProxy": map[string]any{"mode": "direct"},
 		"connectTimeoutMs": 5000, "readTimeoutMs": 15000, "sourceNetwork": nil, "cacheFillAction": "read",
@@ -136,7 +148,11 @@ func (e *env) repo(key, url string) {
 		"availability": map[string]any{"mode": "online", "failureThreshold": 100, "circuitOpenSeconds": 30},
 		"limits":       map[string]any{"maxArtifactBytes": nil, "maxMetadataBytes": nil, "maxConcurrentFetches": 16},
 		"extraHosts":   hosts,
-	}})
+	}}
+	for _, v := range vsx {
+		settings["vsx"] = v
+	}
+	doc, err := json.Marshal(settings)
 	if err != nil {
 		e.t.Fatal(err)
 	}

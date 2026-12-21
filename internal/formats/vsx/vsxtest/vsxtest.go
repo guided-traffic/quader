@@ -24,6 +24,8 @@ type Spec struct {
 	Platform string
 	// PreRelease marks the version for Open VSX's pre-release channel.
 	PreRelease bool
+	// Pack and Dependencies are the IDs of the extensions the version bundles and depends on, as its object lists them.
+	Pack, Dependencies []string
 }
 
 // ID is the extension's ID as written.
@@ -167,9 +169,20 @@ func Object(base string, s Spec, signed *Key, published string) map[string]any {
 	return map[string]any{
 		"namespace": s.Namespace, "name": s.Name, "version": s.Version, "targetPlatform": tp, "preRelease": s.PreRelease,
 		"timestamp": published, "displayName": s.Name, "description": "An extension of a test.", "license": "MIT",
-		"files": files, "engines": map[string]any{"vscode": "^1.90.0"}, "dependencies": []any{}, "bundledExtensions": []any{},
-		"extensionKind": []any{"workspace"}, "verified": false, "deprecated": false,
+		"files": files, "engines": map[string]any{"vscode": "^1.90.0"}, "dependencies": references(s.Dependencies),
+		"bundledExtensions": references(s.Pack),
+		"extensionKind":     []any{"workspace"}, "verified": false, "deprecated": false,
 	}
+}
+
+// references are extension IDs as Open VSX's objects list them: {namespace, extension}.
+func references(ids []string) []any {
+	out := []any{}
+	for _, id := range ids {
+		ns, ext, _ := strings.Cut(id, ".")
+		out = append(out, map[string]any{"namespace": ns, "extension": ext})
+	}
+	return out
 }
 
 // Document is the answer of api/<ns>/<ext>: the object of the version Open VSX calls latest.
