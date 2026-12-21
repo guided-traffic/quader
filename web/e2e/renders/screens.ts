@@ -145,7 +145,7 @@ import { conanCachedPackage, conanChannel, conanDeprecated, conanLocalPackage, c
 import { pubArchive, pubDiscontinued, pubLongName, pubPackage, pubPath, pubRepos, pubUpload } from './pub';
 import { vsxExtension, vsxFile, vsxRepos } from './vsx';
 import { condaPackage, condaRepos, condaUnverified, condaUpload, condaUploadBytes } from './conda';
-import { cranAdvisoryPackage, cranLinuxBytes, cranMacBytes, cranRepos, cranSourceBytes, cranStatsPackage, cranUpload, cranVersionsPackage } from './cran';
+import { cranAdvisoryPackage, cranCloudPackage, cranLinuxBytes, cranMacBytes, cranRepos, cranSourceBytes, cranStatsPackage, cranUpload, cranVersionsPackage } from './cran';
 import { apkIndex, apkKeys, apkPackage, apkRemoteForm, apkRepos, apkUpload, apkUploadBytes } from './apk';
 import {
   capacityConnections,
@@ -6863,8 +6863,10 @@ export const screens: readonly Screen[] = [
   // An R package (formats/cran.md R-CRAN-024, R-CRAN-025, cran.ts): a package of four versions, the newest Current and three Archived; a
   // version's source package and three binaries, each named by its platform and R version with its MD5, SHA-256 and SHA-1 behind the
   // checksums button; its details with the long Description, Requires, the links and twelve dependencies of four kinds, acmegeo held here
-  // and linked and three of R's base packages marked; a vendored version with two advisories of OSV's CRAN archive.
+  // and linked and three of R's base packages marked; a vendored version with two advisories of OSV's CRAN archive; the one version the
+  // remote of CRAN's cloud mirror holds, marked Current though the mirror's index lists a newer one (H-4590).
   { id: 'package-cran-versions', path: pkg(O, cranVersionsPackage), kinds: ['plain'], de: true, tables: versionList },
+  { id: 'package-cran-cached', path: pkg(O, cranCloudPackage), kinds: ['plain'], de: true, tables: versionList },
   { id: 'package-version-cran', path: `${ver(O, cranStatsPackage, cranStatsPackage.version)}?tab=files`, kinds: ['plain'], walk: checksumsOpened, de: true },
   { id: 'package-version-cran-details', path: `${ver(O, cranStatsPackage, cranStatsPackage.version)}?tab=details`, kinds: ['plain'], de: true },
   { id: 'package-version-cran-advisories', path: ver(O, cranAdvisoryPackage, cranAdvisoryPackage.version), kinds: ['plain'], de: true },

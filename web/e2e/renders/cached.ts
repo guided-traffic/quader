@@ -252,13 +252,13 @@ async function until(seconds: number, what: string, ok: () => Promise<boolean>):
 }
 
 /**
- * Deletes the two source repositories once the remotes cached from them, as the break-glass account: a version page lists every
+ * Deletes the source repositories once the remotes cached from them, as the break-glass account: a version page lists every
  * repository the reader may read that holds the version, and the pictures are of a version the remote alone holds, so that every fact
  * on them is the remote's. A run again creates the sources anew, publishes into them and deletes them again; the remotes keep what they
  * cached.
  */
 export async function removeCachedSources(admin: Api): Promise<void> {
-  for (const key of [cachedSources.npm, cachedSources.deb, cachedSources.ollama]) {
+  for (const key of [cachedSources.npm, cachedSources.deb, cachedSources.ollama, cachedSources.cran]) {
     const path = `/api/v1/projects/${otherProject}/repositories/${key}`;
     await expectStatus(await admin.delete(path), [202, 204, 404], `delete the source ${key}`);
     await until(120, `the deletion of ${key}`, async () => (await admin.get(path)).status() === 404);

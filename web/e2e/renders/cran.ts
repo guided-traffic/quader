@@ -1,6 +1,8 @@
 import { APIRequestContext } from '@playwright/test';
 import { zipArchive } from './advisories';
-import { expectStatus, patient, tarEntry, tarGz } from './seed';
+import { edge } from './paths';
+import { Api, cachedSources, expectStatus, patient, tarEntry, tarGz } from './seed';
+import { cranCloudRepos } from './upstream';
 
 /*
  * The R packages of the renders (formats/cran.md R-CRAN-013, R-CRAN-024, R-CRAN-025). The seed uploads each file with one PUT to its
@@ -13,9 +15,11 @@ import { expectStatus, patient, tarEntry, tarGz } from './seed';
  *   acmestats 1.2.0               a long Description, twelve dependencies of four kinds (acmegeo held here and linked, three of R's base
  *                                 packages), SystemRequirements; its source package and three binaries: Windows, macOS arm64, Linux
  *   readxl 1.0.0, 1.4.3           vendored public versions; 1.0.0 is affected by two advisories of OSV's CRAN archive (RSEC-2023-0, -1)
+ *   ggplot2 3.5.2                 the one version the remote of CRAN's cloud mirror holds, an older one than the mirror's current 4.0.5
+ *                                 (seedCranCloud): the package page marks it Current, the highest it holds (H-4590)
  */
 
-/** The local repositories and the virtual over the local one and the CRAN cloud mirror, in the other project. */
+/** The local repositories and the virtual over them and the remote of the CRAN cloud mirror, in the other project. */
 export const cranRepos = {
   local: 'cran-local',
   vendor: 'cran-vendor',
@@ -28,6 +32,9 @@ export const cranVersionsPackage = { format: 'cran', name: 'acmegeo', version: '
 export const cranStatsPackage = { format: 'cran', name: 'acmestats', version: '1.2.0' } as const;
 /** A vendored version with advisories of OSV's CRAN archive (R-CRAN-025). */
 export const cranAdvisoryPackage = { format: 'cran', name: 'readxl', version: '1.0.0' } as const;
+
+/** The one version the remote of the CRAN cloud mirror holds (R-CRAN-024, H-4590): the remote's mark on the package page. */
+export const cranCloudPackage = { format: 'cran', name: 'ggplot2', version: '3.5.2' } as const;
 
 /** The package the walk uploads, a version the seed does not hold. */
 export const cranUpload = { name: 'acmegeo', version: '2.5.0' } as const;
@@ -171,3 +178,78 @@ export async function seedCran(ctx: APIRequestContext, project: string, token: s
     await put(ctx, project, cranRepos.vendor, `src/contrib/readxl_${version}.tar.gz`, vendored(version), token);
   }
 }
+
+/** ggplot2's source package as the remote of the CRAN cloud mirror stores it: the DESCRIPTION's own fields, a few hundred bytes. */
+function ggplot2File(): Buffer {
+  const d = [
+    'Package: ggplot2',
+    'Title: Create Elegant Data Visualisations Using the Grammar of Graphics',
+    `Version: ${cranCloudPackage.version}`,
+    'Description: A system for \'declaratively\' creating graphics, based on "The Grammar of',
+    '    Graphics". You provide the data, tell \'ggplot2\' how to map variables to aesthetics,',
+    '    what graphical primitives to use, and it takes care of the details.',
+    'License: MIT + file LICENSE',
+    'URL: https://ggplot2.tidyverse.org, https://github.com/tidyverse/ggplot2',
+    'Depends: R (>= 3.5)',
+    'Imports: cli, glue, grDevices, grid, gtable (>= 0.1.1), isoband, lifecycle (> 1.0.1), MASS, mgcv, rlang (>= 1.1.0), scales (>= 1.3.0), stats, tibble, vctrs (>= 0.6.0), withr (>= 2.5.0)',
+    'NeedsCompilation: no',
+  ].join('\n');
+  return tarGz([
+    ['ggplot2/', Buffer.alloc(0)],
+    ['ggplot2/DESCRIPTION', Buffer.from(d + '\n')],
+    ['ggplot2/NAMESPACE', Buffer.from('export(ggplot)\n')],
+  ]);
+}
+
+async function until(seconds: number, what: string, ok: () => Promise<boolean>): Promise<void> {
+  const deadline = Date.now() + seconds * 1000;
+  while (!(await ok())) {
+    if (Date.now() > deadline) throw new Error(`${what}: not within ${seconds} s`);
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+}
+
+/**
+ * Gives the remote of the CRAN cloud mirror the one version it holds on the pictures (H-4590), and the virtual its three members. The
+ * profile reaches no mirror and the remote is offline through the seed (seed.ts publicRemotes), so the seed points it for one fetch at a
+ * local of this installation that holds the file (cachedSources.cran, deleted after the seed as the other sources are), online, fetches
+ * the file through it as R does, and points it back at its upstream, offline: a change of the upstream drops the documents it stored,
+ * not the file (R-REPO-011). A run on a database of an earlier run finds the file stored and sets the virtual's members the seed names.
+ */
+export async function seedCranCloud(admin: Api, ctx: APIRequestContext, project: string, token: string): Promise<void> {
+  const auth = { Authorization: `Bearer ${token}` };
+  const { name, version } = cranCloudPackage;
+  const file = `src/contrib/${name}_${version}.tar.gz`;
+  await put(ctx, project, cachedSources.cran, file, ggplot2File(), token);
+  const remote = `/api/v1/projects/${project}/repositories/${cranCloudRepos.remote}`;
+  const got = await admin.get(remote);
+  await expectStatus(got, [200], `read ${project}/${cranCloudRepos.remote}`);
+  const upstream = ((await got.json()) as { remote: { url: string } }).remote.url;
+  const point = async (url: string, mode: 'online' | 'offline'): Promise<void> => {
+    const res = await admin.patch(remote, { remote: { url, availability: { mode } } }, { 'If-Match': '*' });
+    await expectStatus(res, [200], `${project}/${cranCloudRepos.remote} at ${url}, ${mode}`);
+  };
+  await point(`${edge}/api/cran/${project}/${cachedSources.cran}/`, 'online');
+  try {
+    const res = await patient(() => ctx.get(`/api/cran/${project}/${cranCloudRepos.remote}/${file}`, { headers: auth }));
+    await expectStatus(res, [200], `${file} through ${cranCloudRepos.remote}`);
+  } finally {
+    await point(upstream, 'offline');
+  }
+  const repo = `${project}/${cranCloudRepos.remote}`;
+  await until(60, `${name} in ${repo}`, async () => {
+    const res = await ctx.get(`/api/v1/packages?format=cran&repository=${encodeURIComponent(repo)}`, { headers: auth });
+    return res.ok() && ((await res.json()) as { items: { name: string }[] }).items.some((p) => p.name === name);
+  });
+  const virtual = `/api/v1/projects/${project}/repositories/${cranRepos.virtual}`;
+  const v = await admin.get(virtual);
+  await expectStatus(v, [200], `read ${project}/${cranRepos.virtual}`);
+  const members = ((await v.json()) as { virtual: { members: string[] } }).virtual.members;
+  if (members.join() !== cranVirtualMembers.join()) {
+    const res = await admin.patch(virtual, { virtual: { members: cranVirtualMembers } }, { 'If-Match': '*' });
+    await expectStatus(res, [200], `the members of ${project}/${cranRepos.virtual}`);
+  }
+}
+
+/** The virtual's members: the platform team's packages, the vendored ones, then the CRAN cloud mirror. */
+export const cranVirtualMembers: readonly string[] = [cranRepos.local, cranRepos.vendor, cranCloudRepos.remote];

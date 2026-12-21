@@ -28,7 +28,7 @@ import { cargoRepos, seedCargo } from './cargo';
 import { apkRepos, seedApk } from './apk';
 import { composerRepos, seedComposer } from './composer';
 import { condaRepos, seedConda } from './conda';
-import { cranAdvisoryPackage, cranRepos, seedCran } from './cran';
+import { cranAdvisoryPackage, cranRepos, cranVirtualMembers, seedCran } from './cran';
 import { rubygemsRepos, seedRubygems } from './rubygems';
 import { pubRepos, seedPub } from './pub';
 import { seedVsx, vsxRepos, vsxStubUrl } from './vsx';
@@ -114,6 +114,7 @@ export const cachedSources = {
   debCache: 'deb-docs-cache',
   ollama: 'ollama-docs-source',
   ollamaCache: 'ollama-docs-cache',
+  cran: 'cran-cloud-source',
 } as const;
 /**
  * A remote over the same upstream whose tag arrived by a background download (W-25, R-REPO-065): the seed asks only `HEAD` of the
@@ -356,8 +357,9 @@ export const repositories: readonly RepoSeed[] = [
   // The R packages of the platform team (formats/cran.md R-CRAN-013, R-CRAN-024, cran.ts), at Public: the page of Upload R package, a
   // package of four versions and one with three binaries; its setup without a login but for the upload. Public R packages the analytics
   // team vendors, checked against public advisories: readxl's from OSV's CRAN archive. The one repository named CRAN of the team's packages
-  // and the vendored ones, the first its deploy target (R-CRAN-021), at Internal: its setup with the token in ~/.netrc. Not over the offline
-  // remote of CRAN's cloud mirror: a remote that stores no source index refuses the seed's uploads into a local beside it (H-4591).
+  // and the vendored ones and CRAN's cloud mirror, the first its deploy target (R-CRAN-021), at Internal: its setup with the token in
+  // ~/.netrc. The mirror's remote is offline while the seed uploads beside it and serves only what it stores (R-REPO-048 step 3); it holds
+  // one version of ggplot2 (cran.ts seedCranCloud).
   { project: otherProject, key: cranRepos.local, format: 'cran', class: 'local', description: 'R packages of the platform team.', visibility: { artifacts: 'public', wiki: 'public' } },
   {
     project: otherProject,
@@ -394,8 +396,8 @@ export const repositories: readonly RepoSeed[] = [
     key: cranRepos.virtual,
     format: 'cran',
     class: 'virtual',
-    members: [cranRepos.local, cranRepos.vendor],
-    description: 'R packages of the platform team and the vendored ones in one place.',
+    members: [...cranVirtualMembers],
+    description: 'R packages of the platform team, the vendored ones and CRAN in one place.',
     visibility: { artifacts: 'internal', wiki: 'internal' },
   },
   // The Dart and Flutter packages of the platform team (formats/pub.md R-PUB-025, R-PUB-026, pub.ts), at Public: its setup without a token
@@ -440,6 +442,8 @@ export const repositories: readonly RepoSeed[] = [
   // A model an Ollama remote fetched (formats/ollama.md R-OLL-018): a version of the package screens with the page of a pushed model.
   { project: otherProject, key: cachedSources.ollama, format: 'ollama', class: 'local', description: 'The upstream of ollama-docs-cache.', visibility: { artifacts: 'public', wiki: 'public' } },
   { project: otherProject, key: cachedSources.ollamaCache, format: 'ollama', class: 'remote', description: 'The models of ollama-docs-source, cached.', url: `${edge}/api/ollama/${otherProject}/${cachedSources.ollama}/` },
+  // The file the remote of CRAN's cloud mirror fetches once, pointed at it for the fetch (cran.ts seedCranCloud).
+  { project: otherProject, key: cachedSources.cran, format: 'cran', class: 'local', description: 'The upstream of cran-cloud while the seed fills it.', visibility: { artifacts: 'public', wiki: 'public' } },
 ];
 
 /** Who is what: the project roles of R-AUTHZ-026 and the system role `admin` (R-AUTHZ-010); see R-UI-067. */

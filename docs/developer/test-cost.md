@@ -3767,3 +3767,18 @@ development machine (`darwin/arm64`, beside other sessions' runs) [V] unless mar
 
 No integration case and no render is added: no format declares `Remotes` before Hex, and the area `repokeys` holds unchanged that a
 Debian remote answers `not_applicable` (18.8 s, as before [V]). No e2e leg. With 25 formats the cost stays constant.
+
+## 112. What an offline CRAN remote beside an upload and the remote's version in the renders add (CRAN-FIX, 2026-12-21)
+
+The shadowing check of an offline remote (`NameQuery.Offline`, architecture.md Q-ARCH-1470; formats/cran.md Q-CRAN-77, H-4591) and a
+version the remote of CRAN's cloud mirror holds on the package page (H-4590). Measured on the development machine (`darwin/arm64`,
+beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/cran` | `TestR_CRAN_019_AnOfflineRemoteServesOnlyWhatItStores`: offline with and without a stored name, online with an upstream that fails | under 0.01 s [V] | an index of one entry | none measurable |
+| Unit, `internal/formats/helm`, `internal/formathost` | an offline case in `TestR_HELM_015_TheShadowingCheckReadsTheIndexRows`; `TestR_REPO_048_TheQuestionSaysWhetherTheRemoteIsOffline` | each under 0.01 s [V] | none | none measurable |
+| Integration, area `cranremote` | one subtest in `TestR_CRAN_015_…`: a deployer's first upload beside an offline remote that stores no index | 0.08 s; the area 5.5 s with the stack's start [V] | one more root of the stub and one package under 1 KB; no request upstream | under 0.1 s [I] |
+| Render | `package-cran-cached` joins CRAN's budget (10 to 11 pairs); the seed fills the remote once through a local of the profile (one package of 594 bytes) and puts `cran-cloud` into the virtual | 2.1 s a language [V] | one package under 1 KB | a push that changes CRAN's own code: about 2 s a language [I] |
+
+No e2e leg is added. With 25 formats the cost stays CRAN's own: the platform's part is one field of the question, tested once.

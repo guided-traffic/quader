@@ -6,6 +6,7 @@ import {
   expectStatus,
   kinds,
   mainProject,
+  otherProject,
   publicRemotesOnline,
   seedAuditMode,
   seedContent,
@@ -32,6 +33,7 @@ import { seedManagedMarkers } from './managed';
 import { seedBastion, seedDistribution } from './bastions';
 import { awaitBastionCatalogue } from './bastion-gui';
 import { removeCachedSources, seedCachedVersions } from './cached';
+import { seedCranCloud } from './cran';
 import { seedDebDocs } from './debdocs';
 import { seedDeprecations } from './deprecations';
 import { seedFacts } from './facts';
@@ -95,7 +97,7 @@ export default async function setup(): Promise<void> {
     await seedDelegations(admin);
     // After the project's member, repository, policy and CI mapping: the pipeline that provisions them marks them (R-TFP-013).
     await seedManagedMarkers(admin);
-    const linkDownloads = await publishAsPowerUser(browser);
+    const linkDownloads = await publishAsPowerUser(browser, admin);
     // After the power user's links to the file: the administrator's and the auditor's beside them, the auditor's paused.
     await seedForeignFileLinks(admin, browser);
     await removeCachedSources(admin);
@@ -256,9 +258,9 @@ async function plainUserToken(browser: Browser): Promise<void> {
 
 /**
  * The power user's packages and files, with a personal access token of an hour that is revoked afterwards; returns the wait for the
- * downloads through its link.
+ * downloads through its link. The break-glass account points the remote of CRAN's cloud mirror at its fill (seedCranCloud).
  */
-async function publishAsPowerUser(browser: Browser): Promise<LinkDownloads> {
+async function publishAsPowerUser(browser: Browser, admin: Api): Promise<LinkDownloads> {
   const context = await browser.newContext({ baseURL: edge, ignoreHTTPSErrors: true, storageState: authFile('power') });
   try {
     const api = await Api.of(context.request, edge);
@@ -274,6 +276,8 @@ async function publishAsPowerUser(browser: Browser): Promise<LinkDownloads> {
     try {
       await seedContent(context.request, edge, value);
       await seedCachedVersions(context.request, edge, value);
+      // After the CRAN uploads beside the offline remote, which then stores no index (R-REPO-048 step 3).
+      await seedCranCloud(admin, context.request, otherProject, value);
       // A second cached tag of the remote model, pulled after the first while its source stands (ollama-cleanup.ts).
       await seedOllamaCacheTags(context.request, value);
       await seedDebDocs(context.request, value);
