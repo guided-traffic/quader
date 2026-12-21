@@ -10,6 +10,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/formats/cran/crantest"
@@ -157,10 +158,12 @@ func TestR_CRAN_019_TheFileStageHoldsTheFileToItsSum(t *testing.T) {
 			t.Errorf("%s: size %q, want %d", c.name, factOf(v, factSize), len(body))
 		}
 	}
+	var refused error
 	large := func(_ context.Context, p string, w io.Writer) (formats.ProbeAnswer, error) {
 		chunk := make([]byte, 1<<20)
 		for {
 			if _, err := w.Write(chunk); err != nil {
+				refused = err
 				return formats.ProbeAnswer{Address: kitUpstream + p, Status: http.StatusOK}, err
 			}
 		}
@@ -168,6 +171,11 @@ func TestR_CRAN_019_TheFileStageHoldsTheFileToItsSum(t *testing.T) {
 	if v := (remoteAdapter{}).ProbeStage(ctx, StageFile, formats.ProbeRun{Carry: carry(bySHA), Fetch: large}); v.Code != "" || v.Err != nil ||
 		factOf(v, factCheckedAgainst) != valueNotChecked {
 		t.Errorf("a file past the stage's bound: %+v, want a pass with its sum not checked", v)
+	}
+	// The read past the bound is Quader's refusal, marked with the bound, the count and its name (R-CUR-034).
+	if b, ok := errs.BoundOf(refused); !ok || b.Name != probeFileBound || b.Limit != probeFileBytes || b.Value != probeFileBytes+1<<20 {
+		t.Errorf("the read past the stage's bound ended with %v (bound %+v, %v), want the mark of %d bytes at %d", refused, b, ok,
+			probeFileBytes, probeFileBytes+1<<20)
 	}
 	if v := (remoteAdapter{}).ProbeStage(ctx, StageFile, formats.ProbeRun{}); v.Code != "" || factOf(v, factPackageFile) != "none" {
 		t.Errorf("no entry: %+v, want a pass with no file", v)

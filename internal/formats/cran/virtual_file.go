@@ -92,7 +92,7 @@ func (f *Format) listedBy(ctx context.Context, ms []*vmember, dir contribDir, na
 		if err != nil {
 			return -1, err
 		}
-		if slices.ContainsFunc(fs, func(r rows.File) bool { return m.admits(r.Name, r.Version) }) {
+		if slices.ContainsFunc(fs, func(r rows.File) bool { return m.files.admits(r.Name, r.Version) }) {
 			return i, nil
 		}
 	}
@@ -110,7 +110,7 @@ func (f *Format) upstreamLists(ctx context.Context, m *vmember, dir contribDir, 
 		return false, err
 	}
 	return x.lists(name) && slices.ContainsFunc(x.entries, func(e upstreamEntry) bool {
-		return e.name == name && m.admits(e.name, e.version)
+		return e.name == name && m.files.admits(e.name, e.version)
 	}), nil
 }
 
@@ -172,7 +172,7 @@ func (f *Format) localFile(ctx context.Context, m *vmember, loc location) (forma
 	switch loc.kind {
 	case kindFile:
 		it, found, err := items.Stat(ctx, m.pm.Member, formats.Path{Path: loc.dir.String() + "/" + loc.file})
-		return it, found && !it.Folder && m.admits(loc.name, loc.version), err
+		return it, found && !it.Folder && m.files.admits(loc.name, loc.version), err
 	case kindArchived:
 	default:
 		return formats.Item{}, false, nil
@@ -185,13 +185,12 @@ func (f *Format) localFile(ctx context.Context, m *vmember, loc location) (forma
 	if err != nil {
 		return formats.Item{}, false, err
 	}
+	fs = m.files.keep(fs) // the newest is the newest the view admits, as the member's archive.rds lists it (R-CRAN-026)
 	var best newest
 	held := false
 	for i := range fs {
-		if m.admits(fs[i].Name, fs[i].Version) {
-			best.offer(&fs[i])
-			held = held || fs[i].File == loc.file
-		}
+		best.offer(&fs[i])
+		held = held || fs[i].File == loc.file
 	}
 	if !held || best.best.File == loc.file {
 		return formats.Item{}, false, nil

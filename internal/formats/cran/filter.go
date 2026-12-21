@@ -81,6 +81,9 @@ func (v fileView) directory(files func(begin func(rows.Revision) error, file fun
 	}
 }
 
+// admits reports whether the view lets a version of a name pass.
+func (v fileView) admits(name, version string) bool { return v == nil || v(name, version) }
+
 // keep is the files of a name the view lets pass.
 func (v fileView) keep(fs []rows.File) []rows.File {
 	if v == nil {

@@ -175,6 +175,7 @@ func conformance() formattest.Fixture {
 			Refused:   []string{"", " , ", "1.0", ">= 1", "~ 1.0", ">= 1.0 < 2.0", strings.Repeat(">= 1.0, ", 40)},
 			Documents: []string{"src/contrib/" + FilePackages},
 			Hidden:    "2.0",
+			Virtual:   exposedVirtual(),
 		},
 		Skip: map[formattest.Check]string{
 			formattest.CheckMerge: "the core merges no path: the handlers take each name of a directory from one member (R-CRAN-020, Q-CRAN-27)",

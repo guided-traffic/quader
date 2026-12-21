@@ -103,6 +103,9 @@ func (remoteAdapter) ProbeStageBytes() int64 { return MaxDocumentBytes }
 // holds every file to it (R-CRAN-017). A Bioconductor experiment package may be gigabytes.
 const probeFileBytes = 64 << 20
 
+// probeFileBound names the bound of probeFileBytes in its refusal's mark.
+const probeFileBound = "bytes of the tested file"
+
 // errProbeFileBound is the stage file's end of a read past probeFileBytes.
 var errProbeFileBound = errors.New("the file is larger than the test reads")
 
@@ -178,8 +181,8 @@ func probePackageFile(ctx context.Context, r formats.ProbeRun, f *probeFile) for
 		facts = append(facts, formats.ProbeFact{Name: factFileHost, Value: host})
 	}
 	if errors.Is(err, errProbeFileBound) {
-		// DL-WHY-4: the format's bound on the file the test reads, errs.WithBound("bytes of the tested file", probeFileBytes, body.n);
-		// the stage passes: the file is served, its sum is the remote fetch's to hold.
+		// Quader's own bound on the file the test reads (countingHash's refusal carries errs.WithBound, R-CUR-034); the stage passes:
+		// the file is served, its sum is the remote fetch's to hold.
 		return formats.ProbeVerdict{Facts: append(facts, formats.ProbeFact{Name: factSize, Value: "> " + strconv.Itoa(probeFileBytes)},
 			formats.ProbeFact{Name: factCheckedAgainst, Value: valueNotChecked})}
 	}
@@ -220,8 +223,8 @@ func servedFrom(a formats.ProbeAnswer) string {
 	return strings.ToLower(reached.Hostname())
 }
 
-// countingHash counts the bytes written to it and hashes them where it has a hash; past max bytes it ends the read with
-// errProbeFileBound.
+// countingHash counts the bytes written to it and hashes them where it has a hash; past max bytes it ends the read with Quader's
+// refusal, marked with the bound (errs.WithBound) and caused by errProbeFileBound.
 type countingHash struct {
 	h   hash.Hash
 	n   int64
@@ -231,7 +234,8 @@ type countingHash struct {
 func (c *countingHash) Write(b []byte) (int, error) {
 	c.n += int64(len(b))
 	if c.max > 0 && c.n > c.max {
-		return 0, errProbeFileBound
+		return 0, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The file is larger than "+strconv.FormatInt(c.max, 10)+
+			" bytes, the most the connection test reads.", errs.WithBound(probeFileBound, c.max, c.n), errs.WithCause(errProbeFileBound))
 	}
 	if c.h != nil {
 		return c.h.Write(b)

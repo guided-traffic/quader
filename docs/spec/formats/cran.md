@@ -767,8 +767,8 @@ Priority: **P2** · Covers: PKG-CRAN-013
 
 Status: **Built** (2026-12-21, package CRAN-9): the choice and the merge in [virtual.go](../../../internal/formats/cran/virtual.go), the members'
 parts and the kept merge in [virtual_serve.go](../../../internal/formats/cran/virtual_serve.go), the files in
-[virtual_file.go](../../../internal/formats/cran/virtual_file.go); unit `TestR_CRAN_020_TheMergeTakesEachNameFromOneMember`, integration area
-`cranvirtual`. Run once [V-run 2026-12-21]: R 4.6.2 of the pinned `r-base`, `repos` naming a virtual over a local and a remote of the
+[virtual_file.go](../../../internal/formats/cran/virtual_file.go); unit `TestR_CRAN_020_TheMergeTakesEachNameFromOneMember`, kit check
+35's virtual case (a local member's files through the endpoint's view, `fileView` of R-CRAN-026), integration area `cranvirtual`. Run once [V-run 2026-12-21]: R 4.6.2 of the pinned `r-base`, `repos` naming a virtual over a local and a remote of the
 counting stub, listed both names and installed the local's `acmegreet` with the remote's `acmetool` it imports, the stub asked once for
 `acmetool`'s file. A caller who may not fill a remote member sees the entries of its stored files
 ([Q-CRAN-81](#q-cran-81--a-caller-who-may-not-fill-a-remote-member-sees-the-entries-of-its-stored-files)); the caller's read applies after

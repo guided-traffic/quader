@@ -45,8 +45,11 @@ type vmember struct {
 	pm formats.PlannedMember
 	// mrq is the member's request; for a remote member the caller may not fill, its cache view, which never contacts the upstream and
 	// never refuses (R-AUTHZ-008).
-	mrq  *formats.Request
-	view formats.ExposureView
+	mrq *formats.Request
+	// view is the member's request's view of its documents, the remote's readers' (servedIndex, joinedArchive); files is the same view
+	// over a list's files (fileView, R-CRAN-026), as a local's own lists and files read it.
+	view  formats.ExposureView
+	files fileView
 	// failure is what left a remote member out (R-REPO-020): it brings no part, and the merge is partial and kept for no one.
 	failure error
 	// state names what the member's parts are read from, for the kept merge's key; changed is the newest time of it.
@@ -65,21 +68,12 @@ func (m *vmember) restricted() bool { return !m.local() && !m.pm.MayFill }
 // absent reports a member left out of the merge for a failure of its upstream (R-REPO-020).
 func (m *vmember) absent() bool { return m.failure != nil }
 
-// directory reads the member's files of a contrib directory that its request's view admits (R-EP-018, R-CUR-003), as Store.Directory.
+// directory reads the member's files of a contrib directory that its request's view admits (R-EP-018, R-CUR-003), as Store.Directory
+// through the view a local's own lists read (fileView.directory).
 func (m *vmember) directory(ctx context.Context, st Store, dir string) func(begin func(rows.Revision) error, file func(*rows.File) error) error {
-	return func(begin func(rows.Revision) error, file func(*rows.File) error) error {
-		return st.Directory(ctx, m.pm.Member.ID, dir, begin, func(r *rows.File) error {
-			if !m.admits(r.Name, r.Version) {
-				return nil
-			}
-			return file(r)
-		})
-	}
-}
-
-// admits reports whether the member's request's view admits a version.
-func (m *vmember) admits(name, version string) bool {
-	return m.view == nil || (m.view.Package(name) && m.view.Version(name, version))
+	return m.files.directory(func(begin func(rows.Revision) error, file func(*rows.File) error) error {
+		return st.Directory(ctx, m.pm.Member.ID, dir, begin, file)
+	})
 }
 
 // vmerge is one request's merge of a list of a virtual repository.
@@ -144,7 +138,7 @@ func members(rq *formats.Request, plan *formats.VirtualPlan) ([]*vmember, error)
 		if !ok {
 			continue
 		}
-		m := &vmember{pm: pm, mrq: mrq, view: formats.DocumentView(mrq)}
+		m := &vmember{pm: pm, mrq: mrq, view: formats.DocumentView(mrq), files: filesView(mrq)}
 		if m.restricted() {
 			cv := *mrq
 			cv.CacheView = true

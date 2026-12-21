@@ -1,15 +1,22 @@
 package cran
 
 import (
+	"bytes"
 	"context"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/cran/crantest"
 	"github.com/guided-traffic/quader/internal/formats/cran/dcf"
+	"github.com/guided-traffic/quader/internal/formats/cran/pkgfile"
 	"github.com/guided-traffic/quader/internal/formats/cran/rds"
 	"github.com/guided-traffic/quader/internal/formats/cran/rows"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // localPart is a local member's part: one entry per name, as the local's index renders it.
@@ -130,5 +137,53 @@ func TestR_CRAN_020_TheMergeTakesEachNameFromOneMember(t *testing.T) {
 	// restricted one; acmegone from the restricted one; acmetool's member archives nothing of it.
 	if want := []string{"acmeboot", "acmegone", "acmehello", "acmeold"}; !slices.Equal(from, want) {
 		t.Fatalf("archive.rds lists %q, want %q", from, want)
+	}
+}
+
+// vLocalMember is the local member of check 35's virtual case.
+var vLocalMember = formats.RepoRef{ID: 21, Name: qname.Repo{Project: "it", Key: "cran-local"}, Class: formats.Local, Format: ID}
+
+// localPlan plans the virtual repository's local member for every path and keeps no name away from it (R-REPO-019, R-REPO-023).
+type localPlan struct{ proceedResolver }
+
+func (localPlan) Plan(context.Context, *formats.Request, formats.Path, formats.PathInfo) (*formats.VirtualPlan, error) {
+	return &formats.VirtualPlan{Admitted: true, Members: []formats.PlannedMember{{Member: vLocalMember, Tier: formats.TierLocal}}}, nil
+}
+
+func (localPlan) KeepsAway(context.Context, *formats.Request, formats.RepoRef, string) (bool, error) {
+	return false, nil
+}
+
+// exposedVirtual is check 35's virtual case (R-CRAN-020, R-CRAN-026): the source index of a virtual repository over a local member that
+// holds acmeexposed 1.0.2 and 2.0, 2.0 hidden by the endpoint's rule, so the merged index names 1.0.2 as the newest the endpoint admits.
+// The core merges no CRAN path (CheckMerge is skipped), so the format's own merge is held to the view here.
+func exposedVirtual() *formattest.ExposedVirtual {
+	versions := []string{"1.0.2", "2.0"}
+	return &formattest.ExposedVirtual{
+		Edit: func(o *formattest.HostOptions) {
+			o.Resolver = localPlan{}
+			o.Members = []repository.Repository{{
+				ID: "21", Name: vLocalMember.Name, Class: vLocalMember.Class, Format: string(ID), Lifecycle: repository.Active, Version: 1,
+			}}
+		},
+		Seed: func(h *formattest.Host) error {
+			st := h.FormatData(ID).(*twin)
+			for i, v := range versions {
+				s := crantest.Source("acmeexposed", v)
+				p, err := pkgfile.ReadTar(context.Background(), bytes.NewReader(crantest.Build(s)), pkgfile.TarGz, untrusted.DefaultLimits())
+				if err != nil {
+					return err
+				}
+				st.mu.Lock()
+				item := int64(1<<41) + int64(i) // of no other file of the host
+				st.files[item] = rows.File{
+					RepoID: vLocalMember.ID, ItemID: item, Dir: dirSources, File: crantest.SourceFile(s), Name: p.Name,
+					Version: p.Version.String(), Canon: canonical(p.Version), Description: descriptionJSON(p), State: rows.StateLive,
+				}
+				st.mu.Unlock()
+			}
+			return nil
+		},
+		Package: "acmeexposed", Versions: versions, Hidden: "2.0", Documents: []string{"src/contrib/" + FilePackages},
 	}
 }
