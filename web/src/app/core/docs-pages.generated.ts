@@ -240,6 +240,7 @@ export interface DocPages {
     | 'install-from-the-repository'
     | 'on-a-customer-endpoint'
     | 'on-the-screen'
+    | 'one-url-for-r-a-virtual-repository'
     | 'refusals'
     | 'signatures'
     | 'upload-a-package'

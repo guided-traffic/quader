@@ -107,9 +107,9 @@ key); kit `TestR_CRAN_001_Conformance`. Since package CRAN-6 the `ScreenPublishe
 and the package signature with its check ([signatures.go](../../../internal/formats/cran/signatures.go),
 [Q-CRAN-61](#q-cran-61--the-signature-is-openpgp-over-the-content-r-sha256-not-a-scheme-of-its-own)). Since package CRAN-7 the remote
 class, [remote.go](../../../internal/formats/cran/remote.go) (the probe path, the digests, `ChecksumAlwaysVerified`, the probe, the download unit) and
-[presets.go](../../../internal/formats/cran/presets.go). Since package CRAN-10 the view data, the dependencies, the version lines, the
-ecosystem `CRAN` of the `VulnerabilityAdapter` and the exposure (R-CRAN-025, R-CRAN-026). Not built: the virtual class (CRAN-9: the
-registry takes the class with its `VirtualAdapter`, so the descriptor names it then).
+[presets.go](../../../internal/formats/cran/presets.go). Since package CRAN-9 the virtual class, [virtual.go](../../../internal/formats/cran/virtual.go) (the
+`VirtualAdapter`) and [names.go](../../../internal/formats/cran/names.go) (the remote's `NameServer`). Since package CRAN-10 the view data, the
+dependencies, the version lines, the ecosystem `CRAN` of the `VulnerabilityAdapter` and the exposure (R-CRAN-025, R-CRAN-026).
 
 - **The format** `cran` (Q-CRAN-1): repositories of the classes `local`, `remote` and `virtual`, served at `/api/cran/<p>/<r>/`; every
   class is a repository root R may name in `repos` (Q-CRAN-2). The display name is **CRAN**; a title names the thing: "New CRAN
@@ -739,7 +739,27 @@ Acceptance criteria:
 ### R-CRAN-020 · Virtual: each name from the first member that lists it
 Priority: **P2** · Covers: PKG-CRAN-013
 
-Status: **Not built** (package CRAN-9).
+Status: **Built** (2026-12-21, package CRAN-9): the choice and the merge in [virtual.go](../../../internal/formats/cran/virtual.go), the members'
+parts and the kept merge in [virtual_serve.go](../../../internal/formats/cran/virtual_serve.go), the files in
+[virtual_file.go](../../../internal/formats/cran/virtual_file.go); unit `TestR_CRAN_020_TheMergeTakesEachNameFromOneMember`, integration area
+`cranvirtual`. Run once [V-run 2026-12-21]: R 4.6.2 of the pinned `r-base`, `repos` naming a virtual over a local and a remote of the
+counting stub, listed both names and installed the local's `acmegreet` with the remote's `acmetool` it imports, the stub asked once for
+`acmetool`'s file. A caller who may not fill a remote member sees the entries of its stored files
+([Q-CRAN-81](#q-cran-81--a-caller-who-may-not-fill-a-remote-member-sees-the-entries-of-its-stored-files)); the caller's read applies after
+the choice ([Q-CRAN-82](#q-cran-82--the-choice-is-the-same-for-every-caller-the-callers-read-applies-after-it)); a file is asked of the
+listing member first ([Q-CRAN-83](#q-cran-83--a-file-is-asked-of-the-member-that-lists-its-name-first-then-of-the-others)); a kept merge
+holds its claim decisions ([Q-CRAN-84](#q-cran-84--a-kept-merge-holds-its-claim-decisions-and-is-served-only-while-they-stand)).
+
+```mermaid
+flowchart LR
+  R["GET …/cran-all/src/contrib/PACKAGES"] --> P["plan: members the caller reads,<br/>their fill right"]
+  P --> L["local: its rows"]
+  P --> RM["remote: its upstream index;<br/>stored entries alone without fill"]
+  L --> C{"per name: the first member<br/>that lists it, after claims"}
+  RM --> C
+  C --> V["the caller's read per member"]
+  V --> O["index · archive.rds"]
+```
 
 After claims (R-REPO-023), in the members' resolution order (tier, position, R-REPO-019), per contrib directory (Q-CRAN-27):
 
@@ -769,7 +789,9 @@ Acceptance criteria:
 ### R-CRAN-021 · Virtual: uploads go to the deploy target
 Priority: **P2** · Covers: PKG-CRAN-006
 
-Status: **Not built** (package CRAN-9).
+Status: **Built** (2026-12-21, package CRAN-9): the dispatcher's way to the deploy target (R-REPO-021), the refusal's sentence in
+[errors.go](../../../internal/formats/cran/errors.go), the remote's `NameServer` of the shadowing check in
+[names.go](../../../internal/formats/cran/names.go) (H-4574); integration area `cranvirtual`.
 
 - A `PUT` below `<virtual>` and the screen's upload go to the virtual's deploy target as an upload to that local repository
   (Q-CRAN-29), with its checks and the shadowing check (R-REPO-048); without a target `405` with the sentence "cran-all has no deploy
@@ -995,7 +1017,7 @@ By the owner's rule "Tests stay runnable" of 2026-11-20 ([test-cost.md](../../de
 | Unit and kit | names, versions and dependencies (R 4.6.2's answers as a table), R's DCF, the RDS writer and the strict reader, the package files of each kind, the index's three forms, the served index of a remote, the merges, the hints, the snippets, the signature; the kit's checks | package files of a few hundred bytes built in the test; R 4.6.2's RDS fixtures (under 2 KB each, made once by `testdata/make.R`); CRAN's first 30 index entries and its 15 `Path` entries (11,661 bytes); OSV's `CRAN/all.zip` (11,944 bytes) | about 6 |
 | Integration `cranlocal` | R-CRAN-002 to R-CRAN-014, R-CRAN-025 to R-CRAN-027 | package files under 1 KB built in the test | about 8 |
 | Integration `cranremote` | R-CRAN-015 to R-CRAN-018 (CRAN-7), R-CRAN-019's mirror and shadowing (CRAN-8) | the counting stub `test/cranstub` (Q-CRAN-37) with two names, one archived version and one binary, each file under 1 KB | 4.5 [M, CRAN-7, one local run] |
-| Integration `cranvirtual` | R-CRAN-020, R-CRAN-021 | the same and a local | about 4 |
+| Integration `cranvirtual` | R-CRAN-020, R-CRAN-021 (CRAN-9) | the counting stub with five names and one archived version, and a local; three uploads under 1 KB | about 4 |
 | e2e `e2e (cran)` | three cases, one per thing a client does differently (R-CRAN-022) | the client image (R 4.6.2 with renv, remotes and pak); two source packages of one R function, built by the test (a few hundred bytes each); the stub as upstream | the step about 70 s; the leg about 10 runner-minutes |
 
 - **The e2e cases** (Q-CRAN-36), in the client pod with a home of its own per case, the stack's CA in the image's trust store, the netrc
@@ -2136,6 +2158,70 @@ DESCRIPTION into the file's row and no attribute of the version.
 
 **Choice:** (a). **Applied in the spec:** R-CRAN-024.
 
+### Q-CRAN-81 · A caller who may not fill a remote member sees the entries of its stored files
+
+Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-9 — selected from the options below; it stands until
+the owner objects. Built: `storedIndex` of [virtual.go](../../../internal/formats/cran/virtual.go); unit
+`TestR_CRAN_020_TheMergeTakesEachNameFromOneMember`, integration area `cranvirtual`.
+
+Context: R-CRAN-020 says a caller who may not fill a remote member sees its stored files only (R-AUTHZ-008, Q-REPO-113). A remote stores
+files; its stored upstream index lists versions it holds no file of, and a version it holds may have left that index.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The upstream entries whose files the remote stores; a name with none of them, its newest stored version rendered from its DESCRIPTION, as a held name (R-CRAN-016) (chosen) | Every entry the caller is shown can be fetched; an entry keeps the upstream's fields (`Path`, the digests) | A second merge kept beside the one of a caller who may fill |
+| (b) The stored upstream index as it stands | One form for every caller | `install.packages` ends in `403` through the virtual too (H-4560) |
+| (c) Every stored version rendered from its DESCRIPTION | No upstream index read | A `Path` entry and the upstream's digests are lost |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-020.
+
+### Q-CRAN-82 · The choice is the same for every caller; the caller's read applies after it
+
+Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-9 — selected from the options below; it stands until
+the owner objects. Built: `choose`, `mergedIndex` and `mergedArchive` of [virtual.go](../../../internal/formats/cran/virtual.go), `show` of
+[virtual_serve.go](../../../internal/formats/cran/virtual_serve.go); unit `TestR_CRAN_020_TheMergeTakesEachNameFromOneMember`.
+
+Context: R-AUTHZ-009 leaves out a name the caller may not read in a member. If the choice ran over what the caller reads, a name hidden in
+the first member would be taken from a later one.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The member of each name is chosen over the members' parts; a name the caller may not read in that member is left out (chosen) | A read rule never lets a later member's package of the name in, as a claim does not; the merge of a caller who reads every member whole is kept once for all of them | The caller gets no version of that name through the virtual |
+| (b) The choice runs over what the caller reads | The caller gets the later member's version | A rule meant to hide a name lets a public package of it in (dependency confusion) |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-020.
+
+### Q-CRAN-83 · A file is asked of the member that lists its name first, then of the others
+
+Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-9 — selected from the options below; it stands until
+the owner objects. Built: `handleVirtualFile` and `listedBy` of [virtual_file.go](../../../internal/formats/cran/virtual_file.go); integration area
+`cranvirtual`.
+
+Context: R-CRAN-020 serves a name's files from the member its index entry came from first. A path names a file, and a later member's
+version stays reachable by it (H-4423).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The member whose index of the directory lists the name first, then the name's other members of the plan in their order; a miss or a remote member's failure goes on to the next (chosen) | The file is the one its entry describes; a later member's version is reached by its path; claims and rules decide first, through the plan | A miss in the listing member costs one question more |
+| (b) The plan's order alone | One walk | A file of a remote listed second is asked of the first member's remote first when both hold the version |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-020.
+
+### Q-CRAN-84 · A kept merge holds its claim decisions and is served only while they stand
+
+Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-9 — selected from the options below; it stands until
+the owner objects. Built: `kept`, `pack` and `unpack` of [virtual_serve.go](../../../internal/formats/cran/virtual_serve.go).
+
+Context: Q-CRAN-28 keeps the merge under the members' states. A claim (R-REPO-023) is not a member's state: a claim set after the merge
+was kept would leave a remote's entry of the claimed name in the index until a member changes.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The kept merge holds every claim answer it asked; a hit asks them again and renders anew when one differs; a merge a member was left out of, or that a caller's read narrows, is not kept (chosen) | A new claim takes effect at the next request; a hit asks only the names two members list | A hit asks the claims of those names |
+| (b) The claims in the key | No question on a hit | The key would need every claim of every member's names before the cache is read |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-020.
+
 ## What this does not cover
 
 ### H-4563 · The search by Title reads the DESCRIPTIONs without an index
@@ -2283,13 +2369,21 @@ it over TLS; its DESCRIPTION's name and version are still held to its path.
 
 Component: the caller's view (R-CRAN-016, Q-CRAN-66). Subject: a caller with read but not fill on the remote itself. **Live**: the index
 lists the upstream's every entry, and `install.packages` of one not stored ends in `403 populate_not_permitted`. A virtual over the remote
-serves such a caller the stored entries alone (R-CRAN-020).
+serves such a caller the stored entries alone (R-CRAN-020, Q-CRAN-81), so a reader whose R names the virtual, as the setup does
+(R-CRAN-023), does not meet it.
 
 ### H-4561 · An upstream file of a version R holds equal to a stored one is refused
 
 Component: the remote's commit (R-CRAN-017, Q-CRAN-15). Subject: an upstream directory with two files of one name whose versions R holds
 equal (`1.0-1` and `1.0.1`). **Dormant** until such an upstream is configured: the second is answered `502
 upstream_package_mismatch` with the file the remote holds, as a second upload of an equal version is refused.
+
+### H-4574 · The shadowing check of a CRAN remote member knows only the names it stores
+
+Component: the remote's `NameServer` (R-CRAN-021, R-REPO-048). Subject: an upload to a local repository that is a member of a virtual
+with a CRAN remote member, of a name the remote stores no file of. **Live**: the check is undetermined, so a publisher with manage on the
+local proceeds and one without is answered `503 shadow_check_unavailable`; a name the remote stores a file of is shadowed and refused
+without manage. Whether the remote's source index lists the name is not read.
 
 ### H-4426 · A mirror fetches source packages only
 

@@ -37,7 +37,7 @@ type renderer func(ctx context.Context, st Store, filter nameFilter) (rendering,
 // handleIndex is GET and HEAD of a contrib directory's PACKAGES, PACKAGES.gz and PACKAGES.rds of a local repository (R-CRAN-005,
 // R-CRAN-008): rendered from the directory's rows at the request, under its revision, for the caller's view and the endpoint's
 // (fileView, R-CRAN-026). A directory of the grammar that holds nothing answers the empty index (Q-CRAN-10). A remote's is its
-// upstream's (handleRemoteIndex, R-CRAN-016).
+// upstream's (handleRemoteIndex, R-CRAN-016), a virtual's the merge of its members' (handleVirtualList, R-CRAN-020).
 func (f *Format) handleIndex(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	loc, ok := parsePath(rq.Path.Path)
 	if !ok || loc.kind != kindIndex {
@@ -50,8 +50,11 @@ func (f *Format) handleIndex(ctx context.Context, rq *formats.Request, w http.Re
 	case FilePackagesRDS:
 		media = mediaRDS
 	}
-	if rq.RepoRef().Class == formats.Remote {
+	switch rq.RepoRef().Class {
+	case formats.Remote:
 		return f.handleRemoteIndex(ctx, rq, w, loc, media)
+	case formats.Virtual:
+		return f.handleVirtualList(ctx, rq, w, loc, media)
 	}
 	dir, view := loc.dir, filesView(rq)
 	return serveList(ctx, rq, w, dir.String(), loc.path(), media, func(ctx context.Context, st Store, filter nameFilter) (rendering, error) {

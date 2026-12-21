@@ -1,0 +1,576 @@
+package cran
+
+import (
+	"bytes"
+	"cmp"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"io"
+	"net/http"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/cran/rds"
+	"github.com/guided-traffic/quader/internal/formats/cran/rows"
+	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/workmem"
+)
+
+// What a client reads of a virtual repository (R-CRAN-020): an index and Meta/archive.rds merged at the request from the members' parts,
+// kept in the replica's rendition cache under the members' states (Q-CRAN-28), and a package file from the member whose index lists its
+// name. Every request passes the read of the virtual repository's path first (R-AUTHZ-009 rule 1).
+//
+//	plan (members the caller reads, their fill right) ─▶ per member its state: a local's directory revision; a remote's stored index (and
+//	archive.rds), fetched or revalidated for a caller who may fill it, its cache view for another, and the revision of what it stores
+//	─▶ key: the members, their states, fill rights, settings, delivery rules; the endpoint and its exposure
+//	─▶ kept and its claim decisions unchanged: served; else merged and kept, unless a member was left out or the caller's read narrows
+//	   names (rendered for that caller at the request, as a local's list is)
+
+// The Cache-Status of a merge a member was left out of (R-REPO-020): it is never kept.
+const statusPartial = "quader; detail=partial"
+
+// resolvedFromHeader names the member that served a package file (R-REPO-019); an endpoint with exposure rules sends none (R-EP-018).
+const resolvedFromHeader = "Quader-Resolved-From"
+
+// virtualRenderVersion is part of a kept merge's key: a change of what the merge writes raises it.
+const virtualRenderVersion = 1
+
+// vmember is one member of a virtual repository's request.
+type vmember struct {
+	pm formats.PlannedMember
+	// mrq is the member's request; for a remote member the caller may not fill, its cache view, which never contacts the upstream and
+	// never refuses (R-AUTHZ-008).
+	mrq  *formats.Request
+	view formats.ExposureView
+	// failure is what left a remote member out (R-REPO-020): it brings no part, and the merge is partial and kept for no one.
+	failure error
+	// state names what the member's parts are read from, for the kept merge's key; changed is the newest time of it.
+	state   []string
+	changed time.Time
+	// x and arch are a remote member's stored upstream index of the directory and archive.rds, nil where none is stored.
+	x    *upstreamIndex
+	arch *upstreamArchive
+}
+
+func (m *vmember) local() bool { return m.pm.Tier == formats.TierLocal }
+
+// restricted reports a remote member the caller may not fill: its part is what it stores.
+func (m *vmember) restricted() bool { return !m.local() && !m.pm.MayFill }
+
+// absent reports a member left out of the merge for a failure of its upstream (R-REPO-020).
+func (m *vmember) absent() bool { return m.failure != nil }
+
+// directory reads the member's files of a contrib directory that its request's view admits (R-EP-018, R-CUR-003), as Store.Directory.
+func (m *vmember) directory(ctx context.Context, st Store, dir string) func(begin func(rows.Revision) error, file func(*rows.File) error) error {
+	return func(begin func(rows.Revision) error, file func(*rows.File) error) error {
+		return st.Directory(ctx, m.pm.Member.ID, dir, begin, func(r *rows.File) error {
+			if !m.admits(r.Name, r.Version) {
+				return nil
+			}
+			return file(r)
+		})
+	}
+}
+
+// admits reports whether the member's request's view admits a version.
+func (m *vmember) admits(name, version string) bool {
+	return m.view == nil || (m.view.Package(name) && m.view.Version(name, version))
+}
+
+// vmerge is one request's merge of a list of a virtual repository.
+type vmerge struct {
+	f    *Format
+	rq   *formats.Request
+	st   Store
+	plan *formats.VirtualPlan
+	ms   []*vmember
+	// decisions are the answers of the claims, pin rules and patterns about each name in each member, in the order the merge asked them;
+	// a kept merge is served only while every answer is the same, since a claim set by hand changes no member's state.
+	decisions []decision
+	asked     map[decisionKey]bool
+	askErr    error
+}
+
+type decision struct {
+	member int
+	name   string
+	away   bool
+}
+
+type decisionKey struct {
+	member int
+	name   string
+}
+
+// newMerge plans the request's members (R-REPO-019 steps 1 to 5) for the path, local before remote and each in its position. The plan
+// decides each member's read and fill anywhere in it (PathInfo.NameFiltered), and the members' requests fetch so
+// (formats.Request.WithRepositoryFill): a caller whose grants name packages is shown each member's names as that member would show them.
+func (f *Format) newMerge(ctx context.Context, rq *formats.Request, p formats.Path) (*vmerge, error) {
+	rq = rq.WithRepositoryFill()
+	st, err := hostPort(rq.Host)
+	if err != nil {
+		return nil, err
+	}
+	plan, err := rq.Host.Resolver().Plan(ctx, rq, p, f.Classify(p))
+	if err != nil {
+		return nil, err
+	}
+	vm := &vmerge{f: f, rq: rq, st: st, plan: plan, asked: map[decisionKey]bool{}}
+	if !plan.Admitted {
+		return vm, nil
+	}
+	vm.ms, err = members(rq, plan)
+	return vm, err
+}
+
+// members are the plan's members in the resolution order with their requests: a remote member the caller may not fill is read through
+// its cache view.
+func members(rq *formats.Request, plan *formats.VirtualPlan) ([]*vmember, error) {
+	pms := slices.Clone(plan.Members)
+	slices.SortStableFunc(pms, func(a, b formats.PlannedMember) int {
+		return cmp.Or(cmp.Compare(a.Tier, b.Tier), cmp.Compare(a.Position, b.Position))
+	})
+	out := make([]*vmember, 0, len(pms))
+	for _, pm := range pms {
+		mrq, ok, err := memberRequest(rq, pm.Member.Name)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			continue
+		}
+		m := &vmember{pm: pm, mrq: mrq, view: formats.DocumentView(mrq)}
+		if m.restricted() {
+			cv := *mrq
+			cv.CacheView = true
+			m.mrq = &cv
+		}
+		out = append(out, m)
+	}
+	return out, nil
+}
+
+// read reads each member's state of the directory, and of archive.rds where archive is set: a local's revision; a remote's stored
+// documents through its engine and the revision of what it stores. A remote member that cannot be asked is left out with the failure.
+func (vm *vmerge) read(ctx context.Context, dir contribDir, archive bool) error {
+	for _, m := range vm.ms {
+		if m.local() {
+			rev, err := vm.st.Revision(ctx, m.pm.Member.ID, dir.String())
+			if err != nil {
+				return err
+			}
+			m.state, m.changed = []string{strconv.FormatInt(rev.Revision, 10)}, rev.ChangedAt
+			continue
+		}
+		if err := vm.readRemote(ctx, m, dir, archive); err != nil {
+			if !leftOut(ctx, m, err) {
+				return err
+			}
+			m.failure, m.x, m.arch = err, nil, nil
+		}
+	}
+	return nil
+}
+
+// readRemote reads a remote member's stored documents and the revision of what it stores of the directory.
+func (vm *vmerge) readRemote(ctx context.Context, m *vmember, dir contribDir, archive bool) error {
+	x, doc, err := vm.f.upstreamIndexOf(ctx, m.mrq, dir)
+	if err = noneStored(err); err != nil {
+		return err
+	}
+	m.x, m.state = x, []string{"index " + docDigest(doc)}
+	if doc != nil && !absentDoc(doc) {
+		m.changed = doc.FetchedAt
+	}
+	if archive {
+		a, adoc, err := vm.f.upstreamArchiveOf(ctx, m.mrq)
+		if err = noneStored(err); err != nil {
+			return err
+		}
+		m.arch, m.state = a, append(m.state, "archive "+docDigest(adoc))
+		if adoc != nil && !absentDoc(adoc) && adoc.FetchedAt.After(m.changed) {
+			m.changed = adoc.FetchedAt
+		}
+	}
+	rev, err := vm.st.Revision(ctx, m.pm.Member.ID, dir.String())
+	if err != nil {
+		return err
+	}
+	m.state = append(m.state, "stored "+strconv.FormatInt(rev.Revision, 10))
+	if rev.ChangedAt.After(m.changed) {
+		m.changed = rev.ChangedAt
+	}
+	return nil
+}
+
+// noneStored is err, except a cache view's 404 of a document the remote never stored: the member then lists what it stores alone.
+func noneStored(err error) error {
+	if e, ok := errs.As(err); ok && e.Kind == errs.NotFound {
+		return nil
+	}
+	return err
+}
+
+// leftOut reports whether a remote member is left out of the merge for err: its upstream failed or its document cannot be read
+// (R-REPO-020). A local member's error and a cancelled request fail the request.
+func leftOut(ctx context.Context, m *vmember, err error) bool {
+	return !m.local() && ctx.Err() == nil && errs.IsMemberFailure(err)
+}
+
+// failed is the first failure when every member was left out: the answer of R-REPO-019 step 7. Nil when one member was read, or none
+// takes part, which is the empty list of a directory no member serves (Q-CRAN-10).
+func (vm *vmerge) failed() error {
+	var first error
+	for _, m := range vm.ms {
+		if m.failure == nil {
+			return nil
+		}
+		first = cmp.Or(first, m.failure)
+	}
+	return first
+}
+
+func (vm *vmerge) partial() bool {
+	return slices.ContainsFunc(vm.ms, func(m *vmember) bool { return m.failure != nil })
+}
+
+// changed is the newest time of the members' states: a list's Last-Modified.
+func (vm *vmerge) changed() time.Time {
+	var t time.Time
+	for _, m := range vm.ms {
+		if m.changed.After(t) {
+			t = m.changed
+		}
+	}
+	return t
+}
+
+// key is the kept merge's key: the virtual repository, its settings, the path, and of each member in the resolution order its id, tier,
+// fill right, settings, delivery rules and state; the endpoint and its exposure fingerprint, whose view the parts are read through.
+func (vm *vmerge) key(path string) formats.RenditionKey {
+	h := sha256.New()
+	field := func(s string) {
+		_, _ = io.WriteString(h, s)
+		_, _ = h.Write([]byte{0})
+	}
+	for _, m := range vm.ms {
+		field(strconv.FormatInt(m.pm.Member.ID, 10) + "/" + strconv.Itoa(int(m.pm.Tier)) + "/" + strconv.FormatBool(m.pm.MayFill) + "/" +
+			strconv.FormatInt(m.mrq.Repo.Version, 10) + "/" + formats.Delivery(m.mrq).Fingerprint())
+		field(strings.Join(m.state, " "))
+	}
+	return formats.RenditionKey{
+		Repo: vm.rq.RepoRef(), Variant: "virtual@" + path + "@" + hex.EncodeToString(h.Sum(nil)), Encoding: "identity",
+		Endpoint: vm.rq.Endpoint.Name, Exposure: vm.rq.Endpoint.ExposureFingerprint, Settings: strconv.FormatInt(vm.rq.Repo.Version, 10),
+		RenderVersion: virtualRenderVersion,
+	}
+}
+
+// away asks once per name and member whether the claims, pin rules or patterns keep the name from the member at place i, and records
+// the answer; an error is kept for the merge to return.
+func (vm *vmerge) away(ctx context.Context, i int, name string) bool {
+	k := decisionKey{member: i, name: name}
+	if a, ok := vm.asked[k]; ok {
+		return a
+	}
+	a, err := vm.rq.Host.Resolver().KeepsAway(ctx, vm.rq, vm.ms[i].pm.Member, name)
+	if err != nil {
+		vm.askErr = cmp.Or(vm.askErr, err)
+		return true
+	}
+	vm.asked[k] = a
+	vm.decisions = append(vm.decisions, decision{member: i, name: name, away: a})
+	return a
+}
+
+// show is how the members' names are shown to the caller: nil for a caller who reads every member whole; else, per member, a name passes
+// when the caller may read it there (R-AUTHZ-009 rule 2, Q-CRAN-82). It runs after the choice, so a name the caller may not read in the member it is
+// taken from is absent, never taken from a later member.
+func (vm *vmerge) show(ctx context.Context) (func(member int, name string) bool, error) {
+	names := make([]qname.Repo, len(vm.ms))
+	for i, m := range vm.ms {
+		names[i] = m.pm.Member.Name
+	}
+	scope, err := vm.rq.Host.Resolver().ReadScope(ctx, vm.rq, names)
+	if err != nil {
+		return nil, err
+	}
+	shapes := make([]formats.ReadShape, len(vm.ms))
+	all := true
+	for i, n := range names {
+		shapes[i] = scope.Shape(n)
+		all = all && shapes[i] == formats.ReadAll
+	}
+	if all {
+		return nil, nil
+	}
+	return func(i int, name string) bool {
+		switch shapes[i] {
+		case formats.ReadAll:
+			return true
+		case formats.ReadRows:
+			return scope.MayRead(names[i], name, "")
+		}
+		return false
+	}, nil
+}
+
+// indexPart reads a member's part of a contrib directory (nil for a member left out): a local's newest file of each name; a remote's served
+// index, or what it stores for a caller who may not fill it.
+func (vm *vmerge) indexPart(ctx context.Context, m *vmember, dir contribDir) (*vpart, error) {
+	if m.absent() {
+		return nil, nil
+	}
+	if m.local() {
+		x, _, err := renderIndex(dir, m.directory(ctx, vm.st, dir.String()), nil)
+		if err != nil {
+			return nil, err
+		}
+		return partOf(x, dir.binary()), nil
+	}
+	x := m.x
+	if x == nil {
+		x = &upstreamIndex{dir: dir, files: map[string]int{}}
+	}
+	if m.restricted() {
+		var stored []*rows.File
+		err := m.directory(ctx, vm.st, dir.String())(func(rows.Revision) error { return nil }, func(r *rows.File) error {
+			c := *r
+			stored = append(stored, &c)
+			return nil
+		})
+		if err != nil {
+			return nil, err
+		}
+		ix, err := storedIndex(x, stored, m.view)
+		if err != nil {
+			return nil, err
+		}
+		return partOf(ix, dir.binary()), nil
+	}
+	held, err := heldFiles(ctx, vm.st, m.pm.Member.ID, x, nil, m.view)
+	if err != nil {
+		return nil, err
+	}
+	ix, err := servedIndex(x, nil, m.view, held)
+	if err != nil {
+		return nil, err
+	}
+	return partOf(ix, dir.binary()), nil
+}
+
+// archivePart reads a member's archive.rds (nil for a member left out): a local's from its rows (R-CRAN-009); a remote's joined with what
+// it stores (R-CRAN-018), or what it stores alone for a caller who may not fill it.
+func (vm *vmerge) archivePart(ctx context.Context, m *vmember) (varchive, error) {
+	if m.absent() {
+		return nil, nil
+	}
+	if m.local() {
+		a, _, err := renderArchive(m.directory(ctx, vm.st, dirSources), nil)
+		return archiveOf(a), err
+	}
+	stored := map[string][]rows.File{}
+	err := m.directory(ctx, vm.st, dirSources)(func(rows.Revision) error { return nil }, func(r *rows.File) error {
+		c := *r
+		c.Description = nil
+		stored[r.Name] = append(stored[r.Name], c)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	if m.restricted() {
+		return archiveOf(joinedArchive(nil, nil, stored, nil, m.view)), nil
+	}
+	files := len(stored)
+	if m.arch != nil {
+		files += m.arch.files
+	}
+	release, err := workmem.Charge(ctx, int64(files)*256)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	return archiveOf(joinedArchive(m.arch, m.x, stored, nil, m.view)), nil
+}
+
+// indexParts reads every member's part of the directory.
+func (vm *vmerge) indexParts(ctx context.Context, dir contribDir) ([]*vpart, error) {
+	parts := make([]*vpart, len(vm.ms))
+	for i, m := range vm.ms {
+		p, err := vm.indexPart(ctx, m, dir)
+		if err != nil {
+			return nil, err
+		}
+		parts[i] = p
+	}
+	return parts, nil
+}
+
+// renderIndexForm merges the members' parts of the directory and renders one form of the index.
+func (vm *vmerge) renderIndexForm(ctx context.Context, dir contribDir, file string, show func(int, string) bool) ([]byte, error) {
+	parts, err := vm.indexParts(ctx, dir)
+	if err != nil {
+		return nil, err
+	}
+	picks := choose(parts, func(i int, n string) bool { return vm.away(ctx, i, n) })
+	if vm.askErr != nil {
+		return nil, vm.askErr
+	}
+	return mergedIndex(parts, picks, show, dir.binary()).form(file)
+}
+
+// renderArchiveRDS merges the members' archive.rds by the choice of the source index and writes it (R-CRAN-009's writer).
+func (vm *vmerge) renderArchiveRDS(ctx context.Context, show func(int, string) bool) ([]byte, error) {
+	src := contribDir{kind: dirSource}
+	parts, err := vm.indexParts(ctx, src)
+	if err != nil {
+		return nil, err
+	}
+	away := func(i int, n string) bool { return vm.away(ctx, i, n) }
+	picks := choose(parts, away)
+	archives := make([]varchive, len(vm.ms))
+	for i, m := range vm.ms {
+		if archives[i], err = vm.archivePart(ctx, m); err != nil {
+			return nil, err
+		}
+	}
+	a := mergedArchive(archives, picks, away, show)
+	if vm.askErr != nil {
+		return nil, vm.askErr
+	}
+	v, err := a.Value()
+	if err != nil {
+		return nil, err
+	}
+	var buf bytes.Buffer
+	if err := rds.Write(&buf, v); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+// handleVirtualList is GET and HEAD of a contrib directory's index and of src/contrib/Meta/archive.rds of a virtual repository
+// (R-CRAN-020, Q-CRAN-28): the members' parts merged by name, kept for every caller who reads every member whole, rendered at the request
+// for a caller whose read depends on the name and for a merge a member was left out of. The ETag hashes the key and the body.
+func (f *Format) handleVirtualList(ctx context.Context, rq *formats.Request, w http.ResponseWriter, loc location, media string) error {
+	path := loc.path()
+	if err := rq.Host.Authorize(ctx, rq, formats.Target{Path: path, Actions: []formats.Action{formats.ActionRead}}); err != nil {
+		return err
+	}
+	vm, err := f.newMerge(ctx, rq, formats.Path{Path: path})
+	if err != nil {
+		return err
+	}
+	if !vm.plan.Admitted {
+		return vm.plan.Unknown(notServed(path))
+	}
+	archive := loc.kind == kindArchiveIndex
+	if err := vm.read(ctx, loc.dir, archive); err != nil {
+		return err
+	}
+	if err := vm.failed(); err != nil {
+		return err
+	}
+	show, err := vm.show(ctx)
+	if err != nil {
+		return err
+	}
+	render := func() ([]byte, error) {
+		if archive {
+			return vm.renderArchiveRDS(ctx, show)
+		}
+		return vm.renderIndexForm(ctx, loc.dir, loc.file, show)
+	}
+	body, sum, err := vm.kept(ctx, vm.key(path), show == nil && !vm.partial(), render)
+	if err != nil {
+		return err
+	}
+	cache := listPrivate
+	if rq.Host.ReadableAnonymously(ctx, rq) {
+		cache = listPublic
+	}
+	if vm.partial() {
+		w.Header().Set("Cache-Status", statusPartial)
+	}
+	etag, changed := keyETag(vm.key(path), sum[:]), vm.changed()
+	if ifNoneMatch(rq.Header.Get("If-None-Match"), etag) {
+		return notModified(w, cache, etag, changed)
+	}
+	return writeList(w, rq.Method, media, cache, body, etag, changed)
+}
+
+// kept is the list under key (Q-CRAN-84): the kept one when keep is set and its claim decisions are the answers still, else rendered, and kept when
+// keep is set. sum is the body's SHA-256.
+func (vm *vmerge) kept(ctx context.Context, key formats.RenditionKey, keep bool, render func() ([]byte, error)) ([]byte, [32]byte, error) {
+	cache := vm.rq.Host.Renditions()
+	if keep {
+		if b, ok := cache.Get(key); ok {
+			body, sum, ok, err := vm.unpack(ctx, b)
+			if err != nil || ok {
+				return body, sum, err
+			}
+		}
+	}
+	body, err := render()
+	if err != nil {
+		return nil, [32]byte{}, err
+	}
+	sum := sha256.Sum256(body)
+	if keep {
+		cache.Put(key, vm.pack(sum, body))
+	}
+	return body, sum, nil
+}
+
+// pack is a merge as the rendition cache keeps it: the body's SHA-256, the decisions' length in decimal and a newline, their lines
+// "<member> <0|1> <name>", then the body.
+func (vm *vmerge) pack(sum [32]byte, body []byte) []byte {
+	var d strings.Builder
+	for _, x := range vm.decisions {
+		bit := "0"
+		if x.away {
+			bit = "1"
+		}
+		d.WriteString(strconv.Itoa(x.member) + " " + bit + " " + x.name + "\n")
+	}
+	n := strconv.Itoa(d.Len()) + "\n"
+	out := make([]byte, 0, len(sum)+len(n)+d.Len()+len(body))
+	out = append(out, sum[:]...)
+	out = append(out, n...)
+	out = append(out, d.String()...)
+	return append(out, body...)
+}
+
+// unpack reads a kept merge; ok is false when one of its decisions is no longer the answer of the claims, pin rules and patterns, or the
+// entry does not read, and the merge is made again.
+func (vm *vmerge) unpack(ctx context.Context, kept []byte) (body []byte, sum [32]byte, ok bool, err error) {
+	if len(kept) < len(sum) {
+		return nil, sum, false, nil
+	}
+	copy(sum[:], kept)
+	rest := kept[len(sum):]
+	k := bytes.IndexByte(rest, '\n')
+	n, nerr := strconv.Atoi(string(rest[:max(k, 0)]))
+	if k < 0 || nerr != nil || n < 0 || n > len(rest)-k-1 {
+		return nil, sum, false, nil
+	}
+	lines, body := string(rest[k+1:k+1+n]), rest[k+1+n:]
+	for line := range strings.Lines(lines) {
+		i, tail, ok1 := strings.Cut(strings.TrimSuffix(line, "\n"), " ")
+		bit, name, ok2 := strings.Cut(tail, " ")
+		at, aerr := strconv.Atoi(i)
+		if !ok1 || !ok2 || aerr != nil || at < 0 || at >= len(vm.ms) {
+			return nil, sum, false, nil
+		}
+		away, err := vm.rq.Host.Resolver().KeepsAway(ctx, vm.rq, vm.ms[at].pm.Member, name)
+		if err != nil || away != (bit == "1") {
+			return nil, sum, false, err
+		}
+	}
+	return body, sum, true, nil
+}

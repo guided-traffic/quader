@@ -3617,7 +3617,7 @@ No e2e leg, no client image, no render. With 25 formats the cost stays the forma
 ## 107. What the class remote of a CRAN repository adds (CRAN-7, 2026-12-21)
 
 The remote's documents, files, `archive.rds`, catalogue and restore purger (formats/cran.md R-CRAN-015 to R-CRAN-019). Measured on the
-development machine (`darwin/arm64`, with other sessions' builds beside it) [V] unless marked [I]. The lander renumbers this section.
+development machine (`darwin/arm64`, with other sessions' builds beside it) [V] unless marked [I].
 
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
@@ -3648,3 +3648,18 @@ The view data, the dependencies, the ranges, the release lines, OSV's `CRAN` and
 No e2e leg and no screen of the render pass are added (CRAN-12 is the format's leg, CRAN-11 its screens; the version page, the grade's
 sources and the cleanup editor were rendered once by hand). With 25 formats the cost stays CRAN's own: one archive of one record in the
 shared test source, every other case in the format's package or area.
+
+## 109. What the class virtual of a CRAN repository adds (CRAN-9, 2026-12-21)
+
+The virtual's merge per name, its files and its uploads to the deploy target (formats/cran.md R-CRAN-020, R-CRAN-021). Measured on the
+development machine (`darwin/arm64`, with other sessions' builds beside it) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/cran` | `TestR_CRAN_020_TheMergeTakesEachNameFromOneMember`: four members' parts, a claim, a hidden name, `archive.rds` | under 0.01 s; the kit 0.50 s, as before; the package 0.76 to 0.86 s [V] | entries built in the test, no files | the job `unit tests`: none measurable [I] |
+| Integration, area `cranvirtual` (new) | `TestR_CRAN_020_AVirtualRepositoryMergesItsMembers`: 9 subtests from the uploads through the virtual to the virtual without a deploy target | the test 2.5 s, the area 3.6 to 6.0 s with the stack's start [V] | the counting stub: five names, one archived version; three uploads; files under 1 KB | its shard: about 4 s (`weights.txt` `cranvirtual 4`, from the local run until `weights.sh` reads CI) [I] |
+| Render, `new-cran-virtual` (new) | the creation form with the members and the deploy target, as the administrator, in English and German | 8.6 s for both schemes and three widths in English, as `new-cran-local` takes (8.4 s) [V]; German in the locale's pass [I] | the seed's `cran-local` and `cran-cloud` | no leg of a push but CRAN's own; the nightly's pass [I] |
+
+No e2e leg is added. The proof with R (R 4.6.2 in `r-base`, `install.packages("acmegreet")` through a virtual over a local that holds it
+and a remote of the counting stub that holds the `acmetool` it imports) was run once and is written down in formats/cran.md R-CRAN-020;
+it is no test. With 25 formats the cost stays CRAN's own.

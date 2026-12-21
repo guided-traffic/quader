@@ -3595,9 +3595,12 @@ const terraformCreate: Screen[] = [
   // A Conan virtual (formats/conan.md R-CONAN-021, R-CONAN-022): its members and its deploy target, in the project of the seeded Conan
   // repositories (conan.ts).
   { id: 'new-conan-virtual', path: `/ui/projects/${otherProject}/repositories/new/conan`, kinds: ['admin'], walk: createForm('Virtual'), de: true },
-  // A CRAN local's creation form as it stands before its screens are built (formats/cran.md R-CRAN-024): the one class. The manual's shot
-  // of the format (docs/manual/formats/cran.md).
+  // A CRAN local's creation form (formats/cran.md R-CRAN-024): the three classes, the key. The manual's shot of the format
+  // (docs/manual/formats/cran.md).
   { id: 'new-cran-local', path: `/ui/projects/${mainProject}/repositories/new/cran`, kinds: ['power'], walk: createForm('Local'), de: true },
+  // A CRAN virtual (formats/cran.md R-CRAN-020, R-CRAN-021): its members and its deploy target, in the project of the seeded local and the
+  // remote of the CRAN cloud mirror, the two members it offers.
+  { id: 'new-cran-virtual', path: `/ui/projects/${otherProject}/repositories/new/cran`, kinds: ['admin'], walk: createForm('Virtual'), de: true },
   // A new CRAN remote (formats/cran.md R-CRAN-015, R-CRAN-019): the CRAN cloud mirror, the default, in the field and the three repositories of
   // Bioconductor beside it; Bioconductor pressed; then the mirror tested in stages, the stage Format naming the source index it read.
   { id: 'new-cran-remote', path: `/ui/projects/${mainProject}/repositories/new/cran`, kinds: ['power'], walk: cranRemoteForm, de: true },

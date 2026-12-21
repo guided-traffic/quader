@@ -5,6 +5,7 @@
   "composer": {"path": "p2/acme/hello.json", "stored": "p2/acme/hello.json", "kind": "metadata", "package": "acme/hello", "version": ""},
   "conan": {"path": "v2/conans/zlib/1.3.1/_/_/revisions/b8bc2603263cf7eccbd6e17e66b0ed76/files/conanfile.py", "stored": "zlib/1.3.1/_/_/b8bc2603263cf7eccbd6e17e66b0ed76/export/conanfile.py", "kind": "artifact", "package": "zlib", "version": "1.3.1"},
   "conda": {"path": "noarch/acme-hello-1.0.0-py_0.conda", "stored": "noarch/acme-hello-1.0.0-py_0.conda", "kind": "artifact", "package": "acme-hello", "version": "1.0.0"},
+  "cran": {"path": "src/contrib/acmehello_1.0.0.tar.gz", "stored": "src/contrib/acmehello_1.0.0.tar.gz", "kind": "artifact", "package": "acmehello", "version": "1.0.0"},
   "deb": {"path": "pool/h/hello/hello_2.10-3_amd64.deb", "stored": "pool/h/hello/hello_2.10-3_amd64.deb", "kind": "artifact", "package": "hello", "version": "2.10-3"},
   "generic": {"path": "releases/v1.2/tool.tar.gz", "stored": "releases/v1.2/tool.tar.gz", "kind": "artifact", "package": "", "version": ""},
   "go": {"path": "golang.org/x/text/@v/v0.3.0.zip", "stored": "golang.org/x/text/@v/v0.3.0.zip", "kind": "artifact", "package": "golang.org/x/text", "version": "v0.3.0"},

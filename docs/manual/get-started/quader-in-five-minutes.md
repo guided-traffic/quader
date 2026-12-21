@@ -64,7 +64,7 @@ flowchart TD
 | [VS Code extensions](../formats/vsx.md) | a `.vsix` by its path for now; the editors later |
 | [Generic files](../formats/files.md) | curl, wget, the browser |
 
-Every format has local, remote and virtual repositories, but CRAN, which has local and remote ones so far, and VS Code extensions, which have remote ones only. [Known limitations](../operate/limitations.md) lists what is not built yet.
+Every format has local, remote and virtual repositories, but VS Code extensions, which have remote ones only. [Known limitations](../operate/limitations.md) lists what is not built yet.
 
 ## Who sees what
 

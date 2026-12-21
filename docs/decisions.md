@@ -18631,10 +18631,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CRAN
 
-66 questions on [spec/formats/cran.md](spec/formats/cran.md).
+70 questions on [spec/formats/cran.md](spec/formats/cran.md).
 
 <details>
-<summary>Q-CRAN: 66 questions</summary>
+<summary>Q-CRAN: 70 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18704,6 +18704,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CRAN-73](spec/formats/cran.md#q-cran-73--an-endpoint-cuts-a-list-by-its-files) | An endpoint cuts a list by its files | Decided by the development agent on 2026-12-21 in building package CRAN-10 | (a) The view decides each file by its name and version before the list is built: the newest admitted version is the entry, the hidden ones are in no list, and `Archive/` serves what that `archive.rds` lists | — |
 | [Q-CRAN-74](spec/formats/cran.md#q-cran-74--one-release-line-the-first-three-numbers) | One release line, the first three numbers | Decided by the development agent on 2026-12-21 in building package CRAN-10 | (a) One line per package, the first three numbers as major, minor and patch, a missing one `0`, whatever separates them | — |
 | [Q-CRAN-75](spec/formats/cran.md#q-cran-75--the-search-reads-the-title-of-the-stored-descriptions) | The search reads the Title of the stored DESCRIPTIONs | Decided by the development agent on 2026-12-21 in building package CRAN-10 | (a) The `Title` of every live file's DESCRIPTION, in any case, within the repositories asked | — |
+| [Q-CRAN-81](spec/formats/cran.md#q-cran-81--a-caller-who-may-not-fill-a-remote-member-sees-the-entries-of-its-stored-files) | A caller who may not fill a remote member sees the entries of its stored files | Decided by the development agent on 2026-12-21 in building package CRAN-9 | (a) The upstream entries whose files the remote stores; a name with none of them, its newest stored version rendered from its DESCRIPTION, as a held name (R-CRAN-016) | — |
+| [Q-CRAN-82](spec/formats/cran.md#q-cran-82--the-choice-is-the-same-for-every-caller-the-callers-read-applies-after-it) | The choice is the same for every caller; the caller's read applies after it | Decided by the development agent on 2026-12-21 in building package CRAN-9 | (a) The member of each name is chosen over the members' parts; a name the caller may not read in that member is left out | — |
+| [Q-CRAN-83](spec/formats/cran.md#q-cran-83--a-file-is-asked-of-the-member-that-lists-its-name-first-then-of-the-others) | A file is asked of the member that lists its name first, then of the others | Decided by the development agent on 2026-12-21 in building package CRAN-9 | (a) The member whose index of the directory lists the name first, then the name's other members of the plan in their order; a miss or a remote member's failure goes on to the next | — |
+| [Q-CRAN-84](spec/formats/cran.md#q-cran-84--a-kept-merge-holds-its-claim-decisions-and-is-served-only-while-they-stand) | A kept merge holds its claim decisions and is served only while they stand | Decided by the development agent on 2026-12-21 in building package CRAN-9 | (a) The kept merge holds every claim answer it asked; a hit asks them again and renders anew when one differs; a merge a member was left out of, or that a caller's read narrows, is not kept | — |
 
 </details>
 

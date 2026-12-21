@@ -14,8 +14,8 @@ import (
 
 // conformance is the fixture of the kit over the local class (R-CRAN-001, R-CRAN-002): an upload goes through the PUT route into the
 // in-memory twin of the data port and is read back through the GET route, the indexes, Meta/archive.rds and Archive/ rendered from it; a
-// removal and a restore go through the item store's hooks. The remote class runs over a fake upstream (remoteConformance); the checks of the virtual class are skipped until their
-// packages join.
+// removal and a restore go through the item store's hooks. The remote class runs over a fake upstream (remoteConformance); the core
+// merges no path of the virtual class, whose merge is the unit tests' (virtual_test.go) and the integration area cranvirtual's.
 func conformance() formattest.Fixture {
 	do := func(fn func(h *formattest.Host) error) func(context.Context, *formattest.Host) error {
 		return func(_ context.Context, h *formattest.Host) error { return fn(h) }
@@ -177,7 +177,7 @@ func conformance() formattest.Fixture {
 			Hidden:    "2.0",
 		},
 		Skip: map[formattest.Check]string{
-			formattest.CheckMerge: "no virtual class yet: it joins with R-CRAN-020 (package CRAN-9)",
+			formattest.CheckMerge: "the core merges no path: the handlers take each name of a directory from one member (R-CRAN-020, Q-CRAN-27)",
 			formattest.CheckWiki:  "no wiki content: a package's DESCRIPTION is shown as the version's facts (R-CRAN-024)",
 			formattest.CheckSetup: "no clients yet: the setup snippets and the guide of R, renv, remotes and pak are R-CRAN-023's (package CRAN-11)",
 		},

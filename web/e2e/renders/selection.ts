@@ -81,8 +81,8 @@ export const BUDGET: Readonly<Record<Format, readonly string[]>> = {
     'package-version-conda',
     'package-version-conda-details',
   ],
-  // A local's form; the other classes and screens come with them (formats/cran.md R-CRAN-024, packages CRAN-7, CRAN-9 and CRAN-11).
-  cran: ['new-cran-local'],
+  // The forms of a local and a virtual; the other screens come with them (formats/cran.md R-CRAN-024, package CRAN-11).
+  cran: ['new-cran-local', 'new-cran-virtual'],
   rpm: ['new-rpm-local', 'new-rpm-virtual', 'setup-rpm', 'repository-settings-rpm', 'repository-settings-rpm-keys', 'repository-rpm-upload', 'package-rpm', 'package-version-rpm-details'],
   cargo: [
     'new-cargo-local',

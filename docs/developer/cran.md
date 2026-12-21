@@ -5,8 +5,8 @@ Status: the leaves and the class `local` are built (packages CRAN-1 to CRAN-6 of
 file, every path classified, the upload by `PUT` and from the screen with its checks, the three indexes, `Meta/archive.rds` and `Archive/`
 rendered from the rows for the caller's view, delete, restore, copy and move, and R 4.6's package signature. Built too is what the
 screens and the scanners know of a package: a version's facts, its dependencies, its ranges and release lines, an endpoint's exposure
-and OSV's `CRAN` advisories. The class `remote` with its presets, probe and catalogue is built (CRAN-7); the connection test's later
-stages, the mirror (CRAN-8) and the virtual (CRAN-9) are not. The requirements are in
+and OSV's `CRAN` advisories. The class `remote` with its presets, probe and catalogue is built (CRAN-7), and so is the class `virtual`
+(CRAN-9); the connection test's later stages and the mirror (CRAN-8) are not. The requirements are in
 [spec/formats/cran.md](../spec/formats/cran.md).
 
 Three facts to have in your head first:
@@ -144,6 +144,34 @@ flowchart TB
 - **Bounds are Quader's refusals** (R-CUR-034): `indexTooLarge` (an index's bytes, entries, field names and cells), `AcceptResponse`
   (a document's 64 MiB) and the rds reader (bytes, items, depth, kept as the cause by `archiveRefused`) mark each with `errs.WithBound`.
 
+## The virtual
+
+```mermaid
+flowchart TB
+  list["GET &lt;dir&gt;/PACKAGES[.gz|.rds] or Meta/archive.rds"] --> plan["Resolver.Plan: the members the caller reads,<br/>tier, position, MayFill"]
+  plan --> parts["a part per member: a local's rows (renderIndex);<br/>a remote's served index; storedIndex without fill"]
+  parts --> key["key: members, states (revision, document), fill rights,<br/>delivery; Renditions().Get"]
+  key -->|hit| re["unpack: each recorded KeepsAway asked again"]
+  key -->|miss| choose["choose: per name the first part that lists it,<br/>KeepsAway asked once per name and member"]
+  choose --> show["ReadScope per member after the choice"]
+  show --> out["mergedIndex · mergedArchive → pack, Put"]
+  file["GET a package file, Archive/ or a Path"] --> fplan["Plan of the file's path"]
+  fplan --> lb["listedBy: the member whose index lists the name, first"]
+  lb --> walk["serveMemberFile per member: a miss or a failure goes on;<br/>Quader-Resolved-From"]
+  put["PUT below the virtual"] --> dt["the dispatcher → the deploy target, 405 without one"]
+```
+
+- **The core merges nothing.** `virtualAdapter` declares `FirstMatch`, and `Merge` refuses: the index's handlers ask the resolver
+  themselves (`newMerge`, `members`), as Conda's and RubyGems' do. `handleIndex`, `handleArchiveIndex`, `handleFile`, `handleNested` and
+  `handleArchived` send the class `virtual` to [virtual_serve.go](../../internal/formats/cran/virtual_serve.go) and
+  [virtual_file.go](../../internal/formats/cran/virtual_file.go).
+- **A restricted member** (a remote the caller may not fill) is read through `CacheView`: its stored index and what it stores, never an
+  upstream request (`storedIndex`, Q-CRAN-81). Its file is read from the cache with the member's own request.
+- **A kept merge** carries its claim decisions (`pack`); a hit asks each again and renders anew when one changed (Q-CRAN-84). A partial
+  merge or one a caller's read narrows is not kept.
+- **The shadowing check** asks the remote's `ServesName` ([names.go](../../internal/formats/cran/names.go)): a name the remote stores a file of
+  is served; any other is undetermined (H-4574).
+
 ## A package file through the leaves
 
 ```mermaid
@@ -211,6 +239,10 @@ flowchart LR
 | [catalogue.go](../../internal/formats/cran/catalogue.go) | the catalogue: `CatalogueCaps`, `Search` (`rankNames`), `Package`, `VersionProbe` over the kept lists |
 | [presets.go](../../internal/formats/cran/presets.go) | the CRAN cloud mirror and Bioconductor's three repositories at 3.24 |
 | [formatdata/cran/remote_purge.go](../../internal/formatdata/cran/remote_purge.go), [backup/fixup/cran.go](../../internal/backup/fixup/cran.go) | the purger `cran-remote` of a restore: every CRAN remote's items through the storage delete path, its cache rows |
+| [virtual.go](../../internal/formats/cran/virtual.go) | the class `virtual`: the `VirtualAdapter`, the choice per name (`choose`), the merged index and `archive.rds`, a restricted member's part (`storedIndex`) |
+| [virtual_serve.go](../../internal/formats/cran/virtual_serve.go) | a virtual's lists: the members and their states, each member's part, the key, the kept merge with its claim decisions, the answer |
+| [virtual_file.go](../../internal/formats/cran/virtual_file.go) | a virtual's package file: the member that lists the name first, then the others; `Quader-Resolved-From` |
+| [names.go](../../internal/formats/cran/names.go) | the remote's `NameServer` for the shadowing check of an upload (R-REPO-048, H-4574) |
 | [test/cranstub](../../test/cranstub/stub.go) | the counting stub on `test/stubkit`: a repository root with its index in two forms, `archive.rds`, files with `MD5sum` or `SHA256`, the faults a test sets |
 | [formatdata/cran/facts.go](../../internal/formatdata/cran/facts.go) | the view's rows (`queries/cran_view.sql`), the dependency rows, `DependencySource` |
 
@@ -262,6 +294,8 @@ Migration `00327_cran.sql` (formats/cran.md R-CRAN-008):
 | Integration, `cranremote` | `TestR_CRAN_015_ARemoteServesAnUpstreamRepository`: the three forms from one fetch, `304`, `PACKAGES` after a `404`, an absence remembered, a broken index, a file once with MD5, a wrong MD5 and SHA256, `Archive/` and a `Path` stored at their directory, a binary, `archive.rds` joined, empty and moving, the purge; about 4.5 s after the stack's start | the stub's two names, one archived version, one binary; files under 1 KB |
 | Unit, `cran`, `cran/version`, `formatdata/cran` | `TestR_CRAN_025_*`: ranges and uses, a version's facts and content key, the dependencies of the five fields, the 14 advisories of OSV's `CRAN/all.zip`; the kit's ranges, lines and exposure in `TestR_CRAN_001_Conformance`; about 0.1 s | `testdata/osv/all.zip`, 11,944 bytes |
 | Integration, `cranlocal` | `TestR_CRAN_025_R_CRAN_026_AdvisoriesFactsDependenciesAndAnEndpoint`: `RSEC-2023-0` from the test source, the version page, the search, dependents, an endpoint's rule `< 2.0` on a second replica; about 5 s | four packages under 1 KB |
+| Unit, `cran` | `TestR_CRAN_020_TheMergeTakesEachNameFromOneMember`: a local, a remote with a `Path` entry, a failed and a restricted member, a claim, a hidden name, `archive.rds` by the same choice; about 0.01 s | entries built in the test |
+| Integration, `cranvirtual` | `TestR_CRAN_020_AVirtualRepositoryMergesItsMembers`: uploads through the virtual to its deploy target, the index per name from one member with `304`, files from the listing member, a held and a claimed name never asked of the stub, `archive.rds` and `Archive/` by the same choice, a claim set after the merge was kept, a reader without fill, no deploy target; about 4 s with the stack's start | the stub's five names, one archived version; files under 1 KB |
 | Unit, `cran/pkgfile` | `TestR_CRAN_004_*`: each kind built in the test, the three files of R's own tools, the encodings, every refusal with its rule and member, `Built`; `FuzzR_CRAN_004_ReadTar` and `FuzzR_CRAN_004_ReadZip` | archives under 2 KB built in the test; `testdata/real/`, 13 KB |
 
 To renew R's answers after an R release, raise the image in the `testdata/make.R` files and run them as their header says; a changed line of

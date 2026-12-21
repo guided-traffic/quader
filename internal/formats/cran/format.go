@@ -14,7 +14,8 @@
 // paths (paths.go), the routes, the upload and its placement (upload.go, place.go), the storage hook (hooks.go) over the data port
 // (store.go) that internal/formatdata/cran implements, the indexes and the archive rendered from rows (index.go, render.go, archive.go)
 // for the caller's view (filter.go). A remote reads its upstream's indexes, archive.rds and files (remote.go, upstream.go, served.go,
-// fill.go, catalogue.go); the class virtual is package CRAN-9 of cran-plan.md.
+// fill.go, catalogue.go); a virtual merges its members' lists by name and serves a file from the member that lists it (virtual.go,
+// virtual_serve.go, virtual_file.go).
 package cran
 
 import (
@@ -52,8 +53,8 @@ func New() *Format {
 	return f
 }
 
-// Descriptor returns the catalog entry of R-CRAN-001 for the classes local and remote (remoteFacts); the class virtual comes with package
-// CRAN-9. The OSV ecosystem `CRAN` is the VulnerabilityAdapter's (advisories.go, R-CRAN-025).
+// Descriptor returns the catalog entry of R-CRAN-001 for the classes local, remote (remoteFacts) and virtual (virtualFacts). The OSV
+// ecosystem `CRAN` is the VulnerabilityAdapter's (advisories.go, R-CRAN-025).
 func (f *Format) Descriptor() formats.Descriptor {
 	d := formats.Descriptor{
 		Facts: catalog.Facts{
@@ -82,6 +83,7 @@ func (f *Format) Descriptor() formats.Descriptor {
 		DataPort:     reflect.TypeFor[Store](),
 	}
 	remoteFacts(&d)
+	virtualFacts(&d)
 	return d
 }
 

@@ -37,6 +37,7 @@ coordination 223
 repokeys 23
 cranlocal 10 # not from that run, which predates the package: 9.6 s of one local run with the advisories, facts, dependents and an endpoint (CRAN-10), until weights.sh next reads CI
 cranremote 5 # not from that run, which predates the package: 5.2 s of one local run, until weights.sh next reads CI
+cranvirtual 4 # not from that run, which predates the package: 4.1 s of one local run, until weights.sh next reads CI
 deblocal 150
 debremote 77
 debvirtual 137

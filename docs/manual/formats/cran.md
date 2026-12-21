@@ -7,6 +7,7 @@ through Quader.
 |---|---|---|
 | Local | the packages you upload | `curl -T` or the screen to upload; R's `repos` to install |
 | Remote | another repository's, such as CRAN's; what a client fetched stays | R's `repos` |
+| Virtual | its members' packages behind one index; a package comes whole from the first member that holds it | R's `repos`; an upload goes to its deploy target |
 
 A package is the `Package` of its DESCRIPTION, such as `acmehello`. Its version is the `Version`, such as `1.0.0` or `1.0-2`.
 
@@ -31,7 +32,7 @@ A package is the `Package` of its DESCRIPTION, such as `acmehello`. Its version 
 | cleanup rules by release line | works |
 | a remote of CRAN, Bioconductor or another R repository; its search on the tab **Upstream** | works |
 | a remote's connection test naming the number of packages, the mode **Mirror** | not yet |
-| a virtual repository | not yet |
+| a virtual repository over local and remote repositories, uploads through it | works |
 
 ## Upload a package
 
@@ -126,14 +127,40 @@ A private remote needs the netrc file of [Install from the repository](#install-
 
 - A package Quader stored stays in the index after the upstream drops it.
 - An archived file is stored as the upstream sent it: CRAN's archive names no checksum.
-- A reader who may not fetch new packages through the remote gets `403` for a file Quader does not hold yet. A virtual repository will
-  list such a reader only the stored ones.
+- A reader who may not fetch new packages through the remote gets `403` for a file Quader does not hold yet. A virtual repository lists
+  such a reader only the stored ones.
 - `checksumPolicy: require` cannot be set: CRAN names MD5 sums only.
 
 **Test connection** asks the upstream's `src/contrib/PACKAGES.gz`.
 
 The tab **Upstream** [searches the index](../security/remote-curation.md#the-tab-upstream) for a part of a name, the exact name first.
 **Look up by exact name** lists a package's versions, the archived ones included.
+
+## One URL for R: a virtual repository
+
+Point R at a virtual repository over your local repository and a remote of CRAN. R then needs one URL, and your CI uploads to the
+same one.
+
+```r
+# example: ~/.Rprofile, the virtual platform/cran-all over platform/cran and platform/cran-cloud
+options(
+  repos = c(CRAN = "https://quader.example.com/api/cran/platform/cran-all/"),
+  netrc = path.expand("~/.netrc")
+)
+install.packages("acmehello")
+```
+
+| What | Where it comes from |
+|---|---|
+| a package in the index | the first member, in the order you set, that holds it; its versions come from that member only |
+| a package your local repository holds | the local repository; a remote is never asked for that name, so a public package of the same name cannot take its place |
+| `Meta/archive.rds`, `Archive/` | the member the index takes the package from |
+| a package file | the member whose index lists it, then the others |
+| an upload with `curl -T` to the virtual's URL | its deploy target; without one `405 no_deploy_target` |
+
+- A member that cannot answer is left out, and the answer is marked partial until it answers again.
+- A reader who may not fetch new packages through a remote member sees only the packages Quader stores of it.
+- Put CRAN before a member of development versions, such as an R-universe: the first member wins a name, not the highest version.
 
 ## Delete, restore, copy and move
 
@@ -173,7 +200,7 @@ An [exposure rule](../operate/endpoints.md#exposure-rules) narrows by names, ver
 
 ## Create a repository
 
-**New CRAN repository** asks the key.
+**New CRAN repository** asks the class and the key. A remote asks the upstream, a virtual its **Members** and its **Deploy target**.
 
 ![New CRAN repository with the class Local, and the key](../shots/new-cran.light.png)
 
@@ -191,3 +218,5 @@ with other content; upload a new version.`
 | `cran_name_taken` | the repository holds the name in another spelling |
 | `payload_too_large` | the file is larger than the repository takes |
 | `shadows_remote_package` | a remote repository serves a package of this name |
+| `no_deploy_target` | the virtual repository takes no upload: upload to a local repository |
+| `shadow_check_unavailable` | Quader cannot tell whether a remote member of a virtual serves the name; someone with **manage** on the repository uploads its first version |

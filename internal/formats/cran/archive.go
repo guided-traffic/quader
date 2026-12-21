@@ -26,10 +26,15 @@ const fileMode = 0o644
 
 // handleArchiveIndex is GET and HEAD of src/contrib/Meta/archive.rds of a local repository (R-CRAN-009): rendered from the rows of
 // src/contrib under its revision, for the caller's view and the endpoint's, as the index is (R-CRAN-008, R-CRAN-026). A remote's joins
-// its upstream's (handleRemoteArchive, R-CRAN-018).
+// its upstream's (handleRemoteArchive, R-CRAN-018); a virtual's merges its members' by the choice of its source index (handleVirtualList,
+// R-CRAN-020).
 func (f *Format) handleArchiveIndex(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-	if rq.RepoRef().Class == formats.Remote {
+	switch rq.RepoRef().Class {
+	case formats.Remote:
 		return f.handleRemoteArchive(ctx, rq, w)
+	case formats.Virtual:
+		loc, _ := parsePath(archivePath)
+		return f.handleVirtualList(ctx, rq, w, loc, mediaRDS)
 	}
 	view := filesView(rq)
 	return serveList(ctx, rq, w, dirSources, rq.Path.Path, mediaRDS, func(ctx context.Context, st Store, filter nameFilter) (rendering, error) {
@@ -131,8 +136,11 @@ func (f *Format) handleArchived(ctx context.Context, rq *formats.Request, w http
 	if loc.name == "" || loc.sub != segArchive+"/"+loc.name {
 		return notServed(rq.Path.Path)
 	}
-	if rq.RepoRef().Class == formats.Remote {
+	switch rq.RepoRef().Class {
+	case formats.Remote:
 		return f.handleRemoteFile(ctx, rq, w, loc)
+	case formats.Virtual:
+		return f.handleVirtualFile(ctx, rq, w, loc)
 	}
 	st, err := hostPort(rq.Host)
 	if err != nil {

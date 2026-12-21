@@ -15,7 +15,7 @@ The source of a column is the format's `Descriptor`, its `Facts`, the optional i
 | `composer` | Composer | local, remote, virtual | `/api/composer/{project}/{key}/` | `composer.` | Composer 2 | yes | `enforce` | – | – |
 | `conan` | Conan | local, remote, virtual | `/api/conan/{project}/{key}/` | `conan.` | Conan 2 | – | `enforce` | – | – |
 | `conda` | Conda | local, remote, virtual | `/api/conda/{project}/{key}/` | `conda.` | conda 26; mamba and micromamba 2; pixi 0 | – | `enforce` | – | – |
-| `cran` | CRAN | local, remote | `/api/cran/{project}/{key}/` | `cran.` | – | – | `enforce` | – | – |
+| `cran` | CRAN | local, remote, virtual | `/api/cran/{project}/{key}/` | `cran.` | – | – | `enforce` | – | – |
 | `pub` | Dart and Flutter (pub) | local, remote, virtual | `/api/pub/{project}/{key}/` | `pub.` | Dart (dart pub) 3; Flutter (flutter pub) | – | `enforce` | – | – |
 | `deb` | Debian (APT) | local, remote, virtual | `/api/deb/{project}/{key}/` | `deb.` | APT (apt, apt-get) 2.4, 2.6, 2.7, 3.0 | yes | `enforce` | – | – |
 | `generic` | Generic | local, remote, virtual | `/files/{project}/{key}/` | – | curl; wget; PowerShell (Invoke-WebRequest) | yes | – | – | – |
@@ -122,7 +122,7 @@ Names for a mirror: `discover.Lister`; which of the methods feed, listing and na
 | `composer` | the status of the package document |
 | `conan` | a probe document of its own (`ShadowProber`) |
 | `conda` | the rows of the remote's indexes |
-| `cran` | the status of the package document |
+| `cran` | the rows of the remote's indexes |
 | `pub` | the status of the package document |
 | `deb` | the rows of the remote's indexes |
 | `generic` | – |
