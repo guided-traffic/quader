@@ -26,9 +26,8 @@ order: Conan to CONAN-11, DL-WHY, then CRAN, editor extensions, Hex.
 3. **DL-WHY** ([plans/dl-why-plan.md](plans/dl-why-plan.md), ordered by the owner on 2026-12-20: "Es muss möglich sein, am Fehler zu
    erkennen, was das Problem war … wichtige und hilfreiche technische details zu downloads von Remote-Servern in Browser zu erfahren"):
    DL-WHY-1 to DL-WHY-4 landed; DL-WHY-5 (the tab **Downloads**: one sentence, the stages, attempts, trace and **Copy report** on
-   demand) and DL-WHY-7 (a mirror's failed packages) in chain 64; DL-WHY-6 (the other places) in work. DL-WHY-8 is not built: it
-   the owner chose on 2026-12-21 that a failure's address follows the consumer view (H-4480, "Option A"); it
-   is built after chain 65.
+   demand) and DL-WHY-7 (a mirror's failed packages) in chain 64; DL-WHY-6 (the other places) in work. DL-WHY-8 follows the owner's answer of
+   2026-12-21 that a failure's address follows the consumer view (H-4480, "Option A"); it is built after chain 65.
 4. **Chain 64** (worktree `landing64`, being picked): DL-WHY-7, DL-WHY-5, CRAN-7 (a remote of CRAN: R installed `here` with its
    dependency from the real CRAN through it, MD5 checked; an announced MD5 is now held for every format, Q-ARCH-1458), CRAN-10
    (an R package's facts, dependencies and advisories), RED-62. **In work:** DL-WHY-6, CRAN-8, CRAN-9. **Next:** CRAN-11, VSX-6,
