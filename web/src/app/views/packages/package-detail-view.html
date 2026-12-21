@@ -117,6 +117,12 @@
                   >@if (model()) {@let c = commitParts(v.refs, v.committedAt, v.publishedAt, v.commitSummary);{{ c.before }}@if (c.time) {<time [attr.datetime]="c.at">{{ c.time }}</time>}{{ c.after }}} @else {<ng-container>{{ v.version }}</ng-container>}</a
                 >
                 <quader-dist-tags [tags]="v.tags" [package]="name()" />
+                <!-- An R package's highest version is the one R's index lists, every other is archived and installable by its version
+                     (formats/cran.md R-CRAN-024). -->
+                @if (format() === 'cran') {
+                  @let m = cranMark(v.order);
+                  <span class="badge" [class.ok]="m.current" [attr.title]="m.tip" data-testid="cran-version-mark">{{ m.text }}</span>
+                }
                 @if (v.prerelease) {
                   <span class="badge" i18n="@@pkg.badge.prerelease">Pre-release</span>
                 }

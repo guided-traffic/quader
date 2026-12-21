@@ -738,6 +738,66 @@
                     </tr>
                   }
                 </quader-data-table>
+              } @else if (cranFiles(); as rf) {
+                <!-- An R package version's files (formats/cran.md R-CRAN-024): its source package and each binary, named by its platform and
+                     the R version of its tree; the name is the download (Q-UI-1051), the file's name and size under it, the MD5, the SHA-256
+                     and the SHA-1 behind the checksums button (R-UI-283); when it was stored. -->
+                <quader-data-table class="version-files cran-files" [caption]="tableCaptionFiles" [columns]="cranFileColumns()" [empty]="rf.length === 0">
+                  @for (r of rf; track r.view.path) {
+                    <tr>
+                      <th scope="row" class="wrap-name">
+                        @if (r.file && offersDownload(r.file)) {
+                          <a class="file-path" [href]="r.file.contentUrl" download quaderDownload [attr.title]="downloadTitle" translate="no">{{ cranPlatform(r.view) }}</a>
+                        } @else {
+                          <span class="file-path" translate="no">{{ cranPlatform(r.view) }}</span>
+                        }
+                        <span class="secondary file-size"
+                          ><span translate="no">{{ r.view.file }}</span
+                          >@if (r.file; as f) {&ngsp;· <span [attr.title]="f.sizeBytes + ' B'">{{ size(f.sizeBytes) }}</span
+                            >&ngsp;<quader-hash-details [hashes]="fileHashes(f)" [label]="checksumsOf(r.view.file)" />}</span
+                        >
+                      </th>
+                      <td translate="no">
+                        @if (r.view.rVersion !== '') {
+                          {{ r.view.rVersion }}
+                        } @else {
+                          <quader-no-value />
+                        }
+                      </td>
+                      <td>
+                        @if (r.file; as f) {
+                          <quader-time-ago [at]="f.storedAt" absolute="title" />
+                        } @else {
+                          <quader-no-value />
+                        }
+                      </td>
+                      @if (malwareShown()) {
+                        <td class="malware-cell">
+                          @if (r.file?.malware; as m) {
+                            <quader-malware-mark [malware]="m" [digest]="r.file!.sha256" />
+                          } @else {
+                            <quader-no-value />
+                          }
+                        </td>
+                      }
+                      @if (signatureShown()) {
+                        <td>
+                          @if (r.file?.signatures?.refused === true) {
+                            <span class="fstatus bad" data-testid="signature-refused"
+                              ><span class="fstatus-main"
+                                ><span class="material-icons" aria-hidden="true">block</span><span i18n="@@sig.gate.refused-here">Refused here</span></span
+                              ></span
+                            >&ngsp;<span class="secondary block">{{ reasonWord(r.file!.signatures!.refusedReason) }}</span>
+                          } @else if (badged(r.file?.signatures); as sig) {
+                            <quader-signature-badge [state]="sig.state" [stale]="sig.stale" />
+                          } @else {
+                            <quader-no-value />
+                          }
+                        </td>
+                      }
+                    </tr>
+                  }
+                </quader-data-table>
               } @else if (condaFiles(); as cf) {
                 <!-- A conda version's files (formats/conda.md R-CONDA-022): the name is the download, as every package's file (Q-UI-1051);
                      its kind and size under it, the MD5, the SHA-256 and the SHA-1 behind the checksums button (R-UI-283), and a remote's
@@ -1200,6 +1260,21 @@
                     @for (r of pubRequires(); track r[0]) {
                       <dt>{{ r[0] }}</dt>
                       <dd><code translate="no">{{ r[1] }}</code></dd>
+                    }
+                  </dl>
+                }
+                <!-- What an R package needs beside its dependencies (formats/cran.md R-CRAN-024): the R version of Depends, the system's
+                     requirements as written, whether it compiles. -->
+                @if (cranRequires().length > 0) {
+                  <h2 i18n="@@pkg.pub.requires">Requires</h2>
+                  <dl class="facts" data-testid="cran-requires">
+                    @for (r of cranRequires(); track r.label) {
+                      <dt>{{ r.label }}</dt>
+                      @if (r.code) {
+                        <dd><code translate="no">{{ r.value }}</code></dd>
+                      } @else {
+                        <dd translate="no">{{ r.value }}</dd>
+                      }
                     }
                   </dl>
                 }

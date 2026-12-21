@@ -126,6 +126,7 @@ import { rubygemsDependencies, rubygemsDescription, rubygemsFacts, rubygemsLinks
 import { KeptText, pubDependencies, pubFacts, pubLinks, pubRequires, pubText } from './pub-facts';
 import { KeptTextBlock } from './kept-text';
 import { CondaUnverifiedMark } from './conda-unverified-mark';
+import { cranDependencies, cranDescription, cranFacts, cranFileHashes, cranFileRows, cranLinks, cranPlatformName, cranRequires } from './cran-facts';
 import {
   ConanBinaryRow,
   ConanPending,
@@ -252,8 +253,9 @@ const LINKED_DEPENDENCIES: Readonly<Record<FormatName, boolean>> = {
   pub: true,
   // A requirement names a recipe, which a Conan repository holds by its name (formats/conan.md R-CONAN-003, R-CONAN-027).
   conan: true,
-  // Until a package's dependencies are read (formats/cran.md R-CRAN-025, package CRAN-10), **Used by** would say that nothing uses it.
-  cran: false,
+  // A dependency names an R package, which a CRAN repository holds by its name as written; one of R's base packages is held nowhere and
+  // stays text (formats/cran.md R-CRAN-024, R-CRAN-025).
+  cran: true,
   // An extension's dependencies and pack name extensions, which come with the extension's page (formats/vsx.md R-VSX-025, package VSX-9).
   vsx: false,
 };
@@ -789,8 +791,7 @@ export class PackageVersionView {
       case 'conan':
         return conanDependencies(m);
       case 'cran':
-        // A package's dependencies come with the format's view data (formats/cran.md R-CRAN-025, package CRAN-10).
-        return [];
+        return cranDependencies(m);
       case 'vsx':
         // An extension's dependencies and pack come with the extension's page (formats/vsx.md R-VSX-025, package VSX-9).
         return [];
@@ -853,9 +854,9 @@ export class PackageVersionView {
         return pypiFacts(d.metadata);
       case 'conan':
         return conanFacts(d.metadata);
-      // A DESCRIPTION's facts come with CRAN's view data (formats/cran.md R-CRAN-025, package CRAN-10), an extension's with the
-      // extension's page (formats/vsx.md R-VSX-025, package VSX-9).
       case 'cran':
+        return cranFacts(d.metadata);
+      // An extension's facts come with the extension's page (formats/vsx.md R-VSX-025, package VSX-9).
       case 'vsx':
       case 'generic':
       case 'clamav':
@@ -1103,7 +1104,11 @@ export class PackageVersionView {
   protected readonly arrivalWord = arrivalWord;
   /** The description of the tab Details: a Debian package's extended one (R-DEB-038), a gem's where it says more than its summary (R-GEMS-024). */
   protected readonly longDescription = computed(() =>
-    this.format() === 'rubygems' ? rubygemsDescription(this.metadata()) : debLongDescription(this.metadata()),
+    this.format() === 'rubygems'
+      ? rubygemsDescription(this.metadata())
+      : this.format() === 'cran'
+        ? cranDescription(this.metadata())
+        : debLongDescription(this.metadata()),
   );
   /** An RPM version's newest changelog entries (formats/rpm.md R-RPM-026); its files stand in the tab Files by their paths. */
   protected readonly rpmChangelog = computed(() =>
@@ -1240,6 +1245,7 @@ export class PackageVersionView {
     if (d.format === 'rubygems') return rubygemsLinks(d.metadata);
     if (d.format === 'pub') return pubLinks(d.metadata);
     if (d.format === 'conan') return conanLinks(d.metadata);
+    if (d.format === 'cran') return cranLinks(d.metadata);
     // NuGet's repository branch and commit after its source (R-NUGET-038, Q-UI-1362): links where the page knows the host's addresses;
     // a Chocolatey package's five addresses after them (R-NUGET-049).
     return d.format === 'nuget'
@@ -1428,13 +1434,15 @@ export class PackageVersionView {
   protected fileHashes(f: { readonly path: string; readonly sha256: string; readonly sha1: string }, manifest = false): HashFact[] {
     if (manifest) return [sha256Fact(f.sha256)];
     // An apk file's identity and datahash beside them, the checksums its index and its client check (R-APK-022).
-    // A conda file's MD5 beside them, the checksum its index names (R-CONDA-022).
+    // A conda file's MD5 beside them, the checksum its index names (R-CONDA-022), and an R package file's (R-CRAN-024).
     const own =
       this.format() === 'apk'
         ? apkFileHashes(this.metadata(), f.path)
         : this.format() === 'conda'
           ? condaFileHashes(this.metadata(), f.path)
-          : [];
+          : this.format() === 'cran'
+            ? cranFileHashes(this.metadata(), f.path)
+            : [];
     return [sha256Fact(f.sha256), sha1Fact(f.sha1), ...own];
   }
   protected readonly digest = digestFact;
@@ -1596,6 +1604,25 @@ export class PackageVersionView {
     const d = this.detail();
     return d && this.format() === 'conda' ? condaFileRows(d.metadata, d.files) : null;
   });
+  /**
+   * An R package version's files (formats/cran.md R-CRAN-024): its source package and each binary, one row named by its platform and the
+   * R version of its tree, the name the download, the file's name and size under it and its MD5, SHA-256 and SHA-1 behind the checksums
+   * button (R-UI-283); when it was stored. Null for every other format.
+   */
+  protected readonly cranFiles = computed(() => {
+    const d = this.detail();
+    return d && this.format() === 'cran' ? cranFileRows(d.metadata, d.files) : null;
+  });
+  protected readonly cranPlatform = cranPlatformName;
+  protected readonly cranFileColumns = computed<readonly TableColumn[]>(() => [
+    { id: 'platform', label: $localize`:@@pkg.cran.platform:Platform`, width: '14rem' },
+    { id: 'r', label: 'R', width: '4rem' },
+    { id: 'published', label: $localize`:@@pkg.conda.published:Published`, width: '7rem' },
+    ...(this.malwareShown() ? [malwareColumn('file')] : []),
+    ...(this.signatureShown() ? [{ id: 'signature', label: $localize`:@@pkg.file.signature:Signature` }] : []),
+  ]);
+  /** **Requires** of an R package (R-CRAN-024): the R version, the system's requirements, whether it compiles. */
+  protected readonly cranRequires = computed(() => (this.format() === 'cran' ? cranRequires(this.metadata()) : []));
   /** The server listed the first 500 files of the version and cut the rest (view.go's maxViewFiles). */
   protected readonly condaFilesCut = computed(() => condaFilesCut(this.metadata()));
   protected readonly condaFileColumns = computed<readonly TableColumn[]>(() => [

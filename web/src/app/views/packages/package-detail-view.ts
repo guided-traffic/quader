@@ -1,3 +1,4 @@
+import { cranVersionMark } from './cran-facts';
 import { CleanupBadge } from './cleanup-badge';
 import { DecimalPipe, NgComponentOutlet } from '@angular/common';
 import { NamespaceOf } from './namespace-of';
@@ -288,6 +289,8 @@ export class PackageDetailView {
       ? [...sorted].sort((a, b) => stateRank(clamavState(a.state)) - stateRank(clamavState(b.state)))
       : sorted;
   });
+  /** The mark of an R package's version: Current or Archived (formats/cran.md R-CRAN-024). */
+  protected readonly cranMark = cranVersionMark;
   /** The badge of a version's state; null where the version has none. */
   protected stateBadge(state: string | null): { readonly text: string; readonly cls: string } | null {
     const s = clamavState(state);

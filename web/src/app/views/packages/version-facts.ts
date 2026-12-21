@@ -117,7 +117,7 @@ export class DependencyList {
   selector: 'quader-version-links',
   template: `
     <ul class="version-links dot-separated" [attr.aria-label]="label">
-      @for (l of links(); track l.label) {
+      @for (l of links(); track $index) {
         <li>
           @if (l.href; as href) {
             <a class="external-link" [href]="href" [attr.rel]="rel" target="_blank" [attr.title]="l.text"
