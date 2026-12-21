@@ -8,8 +8,11 @@
 //	GET https://open-vsx.localhost/<reg>/api/version                       ─▶ {"version": …}
 //	GET https://open-vsx.localhost/<reg>/api/<ns>/<ext>                     ─▶ the newest version's object
 //	GET https://open-vsx.localhost/<reg>/api/v2/-/query?namespaceName=…     ─▶ a page of every version, newest first
-//	GET https://open-vsx.localhost/<reg>/api/<ns>/<ext>[/<tp>]/<v>/file/<f> ─▶ the .vsix, .sha256 or .sigzip; with Redirect 302 to
-//	                                                                          https://content.vsx.localhost/<reg>/… , which serves it
+//	GET https://open-vsx.localhost/<reg>/api/v2/-/query?extensionUuid=…     ─▶ the newest version of the extension a test gave the UUID
+//	GET https://open-vsx.localhost/<reg>/api/-/search?query=…               ─▶ the extensions whose ID holds the text, newest version each
+//	GET https://open-vsx.localhost/<reg>/api/<ns>/<ext>[/<tp>]/<v>/file/<f> ─▶ the .vsix, .sha256, .sigzip, package.json,
+//	                                                                          extension.vsixmanifest, README.md or icon.png; with Redirect
+//	                                                                          302 to https://content.vsx.localhost/<reg>/… , which serves it
 //	GET https://open-vsx.localhost/<reg>/api/-/public-key/<id>              ─▶ the key's PEM
 //	what the registry does not hold                                         ─▶ 404 with Open VSX's JSON
 //	Fail, Throttle                                                          ─▶ its status, 429 with Retry-After: 1
@@ -19,6 +22,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
+	"encoding/json"
 	"errors"
 	"net"
 	"net/http"
@@ -47,6 +51,8 @@ const (
 	KindPage     = "page"
 	KindFile     = "file"
 	KindKey      = "key"
+	KindSearch   = "search"
+	KindUUID     = "uuid"
 )
 
 // Version is a version of an extension for one target platform as the registry holds it.
@@ -60,6 +66,9 @@ type Version struct {
 	Serve []byte
 	// WrongSHA256 has the .sha256 state another digest; WrongSignature has the .sigzip sign other bytes.
 	WrongSHA256, WrongSignature bool
+	// Readme and Icon are the version's README.md and icon.png, listed and served where they are not empty.
+	Readme string
+	Icon   []byte
 }
 
 // file is the .vsix the registry serves for the version.
@@ -74,6 +83,7 @@ func (v Version) file() []byte {
 // request answers with (0 for none) and the requests still to answer 429.
 type registry struct {
 	versions  []Version
+	uuids     map[string]string
 	keys      map[string]vsxtest.Key
 	redirect  bool
 	fail      int
@@ -95,7 +105,7 @@ func (s *Server) change(reg string, fn func(r *registry)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.regs[reg] == nil {
-		s.regs[reg] = &registry{keys: map[string]vsxtest.Key{}}
+		s.regs[reg] = &registry{keys: map[string]vsxtest.Key{}, uuids: map[string]string{}}
 	}
 	fn(s.regs[reg])
 }
@@ -121,6 +131,11 @@ func (s *Server) Drop(reg string, spec vsxtest.Spec) {
 
 func (g *registry) drop(spec vsxtest.Spec) {
 	g.versions = slices.DeleteFunc(g.versions, func(v Version) bool { return v.VSIXPath() == spec.VSIXPath() })
+}
+
+// UUID gives an extension of a registry the UUID Open VSX knows it by, as api/v2/-/query?extensionUuid= finds it.
+func (s *Server) UUID(reg, id, uuid string) {
+	s.change(reg, func(g *registry) { g.uuids[strings.ToLower(uuid)] = id })
 }
 
 // ForgetKey has the registry answer 404 for a key it signed with.
@@ -187,8 +202,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	content := stubkit.HostName(r.Host) == ContentHost
 	kind := KindDocument
 	switch {
+	case rest == "api/v2/-/query" && r.URL.Query().Has("extensionUuid"):
+		kind = KindUUID
 	case rest == "api/v2/-/query":
 		kind = KindPage
+	case rest == "api/-/search":
+		kind = KindSearch
 	case strings.Contains(rest, "/file/"):
 		kind = KindFile
 	case strings.HasPrefix(rest, "api/-/public-key/"):
@@ -222,6 +241,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		write(w, "application/x-pem-file", k.PEM())
+	case kind == KindUUID:
+		s.byUUID(w, reg, g, r.URL.Query().Get("extensionUuid"))
+	case kind == KindSearch:
+		q := r.URL.Query()
+		size, _ := strconv.Atoi(q.Get("size"))
+		offset, _ := strconv.Atoi(q.Get("offset"))
+		s.search(w, reg, g, q.Get("query"), size, offset)
 	case kind == KindPage:
 		q := r.URL.Query()
 		offset, _ := strconv.Atoi(q.Get("offset"))
@@ -244,9 +270,63 @@ func (g *registry) of(ns, name string) []Version {
 	return out
 }
 
-// object is a version's object with the registry's file URLs.
+// object is a version's object with the registry's file URLs, its README and icon among them where it has them.
 func (s *Server) object(reg string, v Version) map[string]any {
-	return vsxtest.Object(s.base(reg), v.Spec, v.Key, v.Published)
+	o := vsxtest.Object(s.base(reg), v.Spec, v.Key, v.Published)
+	files, _ := o["files"].(map[string]any)
+	if v.Readme != "" {
+		files["readme"] = s.base(reg) + v.Dir() + "README.md"
+	}
+	if len(v.Icon) > 0 {
+		files["icon"] = s.base(reg) + v.Dir() + "icon.png"
+	}
+	return o
+}
+
+// newest is the newest version of each extension, in the order of the registry's versions, newest first.
+func (g *registry) newest() []Version {
+	seen := map[string]bool{}
+	var out []Version
+	for _, v := range g.versions {
+		if id := strings.ToLower(v.ID()); !seen[id] {
+			seen[id] = true
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
+// byUUID answers api/v2/-/query?extensionUuid=: the newest version's object of the extension of the UUID, none for a UUID it does not
+// know.
+func (s *Server) byUUID(w http.ResponseWriter, reg string, g *registry, uuid string) {
+	var objects []map[string]any
+	if id, ok := g.uuids[strings.ToLower(uuid)]; ok {
+		ns, name, _ := strings.Cut(id, ".")
+		if vs := g.of(ns, name); len(vs) > 0 {
+			objects = append(objects, s.object(reg, vs[0]))
+		}
+	}
+	write(w, "application/json", vsxtest.Page(0, len(objects), objects...))
+}
+
+// search answers api/-/search: the newest version of each extension whose ID holds the text, without case, as Open VSX's search entries.
+func (s *Server) search(w http.ResponseWriter, reg string, g *registry, text string, size, offset int) {
+	var hits []Version
+	for _, v := range g.newest() {
+		if strings.Contains(strings.ToLower(v.ID()), strings.ToLower(text)) {
+			hits = append(hits, v)
+		}
+	}
+	entries := []map[string]any{}
+	for i := offset; i < len(hits) && i < offset+max(size, 1); i++ {
+		v := hits[i]
+		entries = append(entries, map[string]any{
+			"url": s.base(reg) + "api/" + v.Namespace + "/" + v.Name, "files": map[string]any{"download": s.base(reg) + v.VSIXPath()},
+			"name": v.Name, "namespace": v.Namespace, "version": v.Version, "timestamp": v.Published, "displayName": v.Name,
+			"description": "An extension of a test.", "verified": false, "deprecated": false,
+		})
+	}
+	write(w, "application/json", mustJSON(map[string]any{"offset": offset, "totalSize": len(hits), "extensions": entries}))
 }
 
 func (s *Server) document(w http.ResponseWriter, reg string, g *registry, p string) {
@@ -273,7 +353,7 @@ func (s *Server) page(w http.ResponseWriter, reg string, g *registry, ns, name s
 	write(w, "application/json", vsxtest.Page(offset, len(vs), objects...))
 }
 
-// file answers a version's .vsix, .sha256 or .sigzip below p's directory.
+// file answers a version's .vsix, .sha256, .sigzip or one of its documents below p's directory.
 func (g *registry) file(w http.ResponseWriter, p string) {
 	for _, v := range g.versions {
 		name, ok := strings.CutPrefix(p, v.Dir())
@@ -289,6 +369,22 @@ func (g *registry) file(w http.ResponseWriter, p string) {
 				data = append(bytes.Clone(data), 0)
 			}
 			write(w, "text/plain", vsxtest.SHA256(data))
+		case "package.json":
+			write(w, "application/json", vsxtest.PackageJSON(v.Spec))
+		case "extension.vsixmanifest":
+			write(w, "application/xml", vsxtest.VSIXManifest(v.Spec))
+		case "README.md":
+			if v.Readme == "" {
+				notFound(w, "")
+				return
+			}
+			write(w, "text/markdown", []byte(v.Readme))
+		case "icon.png":
+			if len(v.Icon) == 0 {
+				notFound(w, "")
+				return
+			}
+			write(w, "image/png", v.Icon)
 		case v.FileName(".sigzip"):
 			if v.Key == nil {
 				notFound(w, "")
@@ -304,6 +400,14 @@ func (g *registry) file(w http.ResponseWriter, p string) {
 		return
 	}
 	notFound(w, "")
+}
+
+func mustJSON(v any) []byte {
+	b, err := json.Marshal(v)
+	if err != nil {
+		panic(err) // maps of strings, numbers and booleans encode
+	}
+	return b
 }
 
 func write(w http.ResponseWriter, contentType string, b []byte) {

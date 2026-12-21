@@ -8,7 +8,7 @@ import (
 )
 
 // Integration, area vsxremote: the routes of R-VSX-002 through the endpoint and the chain. A route the remote does not answer yet (the
-// gallery, the REST documents and searches) is 404 in Open VSX's shape; an ID, a version or a platform outside Open VSX's rule is 400
+// REST documents and searches) is 404 in Open VSX's shape; a query that is no JSON 400 with its code; an ID, a version or a platform outside Open VSX's rule is 400
 // with its code; a path outside the table 404 and a method a path does not take 405 with Allow. None of them asks the upstream.
 func TestR_VSX_002_And_R_VSX_011_TheRoutesAnswerThroughTheEndpoint(t *testing.T) {
 	e := newEnv(t)
@@ -17,8 +17,7 @@ func TestR_VSX_002_And_R_VSX_011_TheRoutesAnswerThroughTheEndpoint(t *testing.T)
 		status       int
 		code         string
 	}{
-		{http.MethodPost, "vscode/gallery/extensionquery", http.StatusNotFound, "not_found"},
-		{http.MethodGet, "vscode/gallery/acme/core/latest", http.StatusNotFound, "not_found"},
+		{http.MethodPost, "vscode/gallery/extensionquery", http.StatusBadRequest, "vsx_invalid_query"},
 		{http.MethodGet, "api/acme/core", http.StatusNotFound, "not_found"},
 		{http.MethodGet, "api/-/search?query=core", http.StatusNotFound, "not_found"},
 		{http.MethodGet, "api/version", http.StatusNotFound, "not_found"},
