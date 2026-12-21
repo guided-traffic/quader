@@ -13,7 +13,7 @@ import (
 )
 
 // RemoteKey is the public half of an Ollama remote's own key (ollama_remote_keys, formats/ollama.md R-OLL-011, Q-OLL-10): the private
-// half never crosses the data port, which signs with it (SignTokenRequest).
+// half never crosses the data port, which signs with it (the port's SignTokenRequest).
 type RemoteKey struct {
 	// PublicKey is the key in the form of an authorized_keys line, "ssh-ed25519 AAAA…".
 	PublicKey string
@@ -86,21 +86,18 @@ func Fingerprint(pub ed25519.PublicKey) string {
 	return "SHA256:" + base64.RawStdEncoding.EncodeToString(sum[:])
 }
 
-// ErrNotEd25519 is the refusal of a private key that is no ed25519 key.
+// ErrNotEd25519 is the refusal of a key that is no ed25519 key.
 var ErrNotEd25519 = errors.New("rows: the key is no ed25519 private key")
 
-// SignTokenRequest is the Authorization value of Ollama's token request to tokenURL, as Ollama's auth.Sign makes it (R-AUTH-050's
-// form): the base64 SSH wire blob of the public key, a colon, and the base64 ed25519 signature over "GET,<tokenURL>,<base64 of the hex
-// SHA-256 of the empty body>". tokenURL is the request's URL as it is sent, its query included.
-func SignTokenRequest(key ed25519.PrivateKey, tokenURL string) (string, error) {
-	if len(key) != ed25519.PrivateKeySize {
-		return "", ErrNotEd25519
-	}
-	pub, ok := key.Public().(ed25519.PublicKey)
-	if !ok {
-		return "", ErrNotEd25519
-	}
-	text := strings.Join([]string{http.MethodGet, tokenURL, emptyBodyHash}, ",")
-	sig := ed25519.Sign(key, []byte(text))
-	return base64.StdEncoding.EncodeToString(wireBlob(pub)) + ":" + base64.StdEncoding.EncodeToString(sig), nil
+// TokenRequestText is the text Ollama's token request to tokenURL is signed over, as Ollama's auth.Sign makes it (R-AUTH-050's form):
+// "GET,<tokenURL>,<base64 of the hex SHA-256 of the empty body>". tokenURL is the request's URL as it is sent, its query included.
+func TokenRequestText(tokenURL string) []byte {
+	return []byte(strings.Join([]string{http.MethodGet, tokenURL, emptyBodyHash}, ","))
+}
+
+// TokenAuthorization is the Authorization value of Ollama's token request: the base64 SSH wire blob of the public key, a colon, and the
+// base64 ed25519 signature of TokenRequestText. The data port signs with the remote's key; its private half never reaches this
+// package (Q-ARCH-1503).
+func TokenAuthorization(pub ed25519.PublicKey, sig []byte) string {
+	return base64.StdEncoding.EncodeToString(wireBlob(pub)) + ":" + base64.StdEncoding.EncodeToString(sig)
 }

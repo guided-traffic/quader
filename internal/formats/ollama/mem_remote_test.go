@@ -62,7 +62,7 @@ func (t *twin) SignTokenRequest(_ context.Context, _ int64, tokenURL string) (st
 	if key == nil {
 		return "", errs.E(errs.NotFound, errs.CodeNotFound, "The repository has no key.")
 	}
-	return rows.SignTokenRequest(key, tokenURL)
+	return rows.TokenAuthorization(key.Public().(ed25519.PublicKey), ed25519.Sign(key, rows.TokenRequestText(tokenURL))), nil
 }
 
 func (t *twin) HeldTags(_ context.Context, _ int64, name string, limit int) ([]rows.HeldTag, error) {

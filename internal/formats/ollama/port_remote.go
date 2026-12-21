@@ -10,7 +10,8 @@ import (
 // never leaves the data port, the tags a remote holds, and the tags the last lookup read of ollama.com's page (Q-OLL-75, Q-OLL-76).
 type RemoteStore interface {
 	// SignTokenRequest is the Authorization value of Ollama's token request to tokenURL, signed with the remote's own key
-	// (rows.SignTokenRequest). A repository without a key answers an error of the kind NotFound.
+	// (rows.TokenRequestText, rows.TokenAuthorization); the key stays in the port (Q-ARCH-1503). A repository without a key answers an
+	// error of the kind NotFound.
 	SignTokenRequest(ctx context.Context, repoID int64, tokenURL string) (string, error)
 	// HeldTags lists at most limit tags a remote repository holds of a name, the most recently fetched first: a tag document whose
 	// manifest has its row, whether or not the upstream still lists it.

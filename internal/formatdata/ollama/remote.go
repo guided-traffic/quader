@@ -144,7 +144,11 @@ func (s *Store) SignTokenRequest(ctx context.Context, repoID int64, tokenURL str
 	}
 	key := ed25519.NewKeyFromSeed(seed)
 	defer clear(key)
-	return rows.SignTokenRequest(key, tokenURL)
+	pub, ok := key.Public().(ed25519.PublicKey)
+	if !ok {
+		return "", rows.ErrNotEd25519
+	}
+	return rows.TokenAuthorization(pub, ed25519.Sign(key, rows.TokenRequestText(tokenURL))), nil
 }
 
 // IsChild implements the port: whether a recorded list of the name names the target as a child.
