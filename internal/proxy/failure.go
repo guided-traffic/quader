@@ -89,8 +89,9 @@ func binaryMedia(contentType string) bool {
 	return true
 }
 
-// cleanExcerpt cuts b at 512 bytes and replaces every byte outside printable ASCII and line ends by '?' (R-CUR-011), then scrubs it
-// as free text: an upstream's error page that names a signed address or echoes a credential keeps neither (R-OPS-013).
+// cleanExcerpt cuts b at 512 bytes and replaces every byte outside printable ASCII and line ends by '?' (R-CUR-011), cuts the query
+// of every address in it to "?…" (R-CUR-035), then scrubs it as free text: an upstream's error page or a refused document that names a
+// signed address or echoes a credential keeps neither (R-OPS-013).
 func cleanExcerpt(b []byte) string {
 	if len(b) > excerptBytes {
 		b = b[:excerptBytes]
@@ -104,7 +105,36 @@ func cleanExcerpt(b []byte) string {
 			out[i] = '?'
 		}
 	}
-	return observability.Scrub(string(out))
+	// The scrub reads the mark "…" as a query and redacts it; the second cut writes the mark again.
+	return cutQueries(observability.Scrub(cutQueries(string(out))))
+}
+
+// cutQueries cuts the query and the fragment of every address in s to "?…" (R-CUR-035): an address runs from its "://" (or a JSON
+// writer's ":\/\/") to the next blank, quote, angle bracket or backtick. A query is cut whatever its parameters are called, so a
+// signature under a name no scrubber knows does not pass.
+func cutQueries(s string) string {
+	var b strings.Builder
+	for {
+		i, sep := strings.Index(s, "://"), 3
+		if j := strings.Index(s, `:\/\/`); j >= 0 && (i < 0 || j < i) {
+			i, sep = j, len(`:\/\/`)
+		}
+		if i < 0 {
+			b.WriteString(s)
+			return b.String()
+		}
+		end := i + sep
+		for end < len(s) && !strings.ContainsRune(" \t\r\n\"'<>`", rune(s[end])) {
+			end++
+		}
+		if q := strings.IndexAny(s[i+sep:end], "?#"); q >= 0 {
+			b.WriteString(s[:i+sep+q])
+			b.WriteString("?…")
+		} else {
+			b.WriteString(s[:end])
+		}
+		s = s[end:]
+	}
 }
 
 // excerptOf reads the excerpt of a non-success answer: sniffed are bytes of the body read before (the background throttle's sniff).
@@ -171,7 +201,18 @@ func withExchange(e *errs.Error, x Exchange) *errs.Error {
 // upstream_failed, an error of no shape of Quader's) from the attempt's last answer in ctx's [AttemptLog] (Q-CUR-311): a success the
 // format refused is upstream_invalid at parse, any other status the class of its status. The caller sets the file, the attempt, the
 // time and the retry decision.
+//
+// The failure keeps what the attempt saw (R-CUR-035): the exchanges of ctx's [AttemptLog] and the trace ID of ctx, the job's run's
+// span or the client's request.
 func Describe(ctx context.Context, err error) remotecuration.Failure {
+	f := describe(ctx, err)
+	f.Exchanges = AttemptLogOf(ctx).Exchanges()
+	f.Trace = observability.RequestID(ctx)
+	return f
+}
+
+// describe is [Describe] without what the attempt saw besides its last answer.
+func describe(ctx context.Context, err error) remotecuration.Failure {
 	f := remotecuration.Failure{Class: remotecuration.ClassInternal, Step: remotecuration.StepPlan, Code: errs.CodeInternal}
 	if err == nil {
 		return sided(f)
@@ -222,8 +263,13 @@ func Describe(ctx context.Context, err error) remotecuration.Failure {
 			// A format's reader refused the document the upstream sent (a manifest that does not parse).
 			f.Class, f.Step = remotecuration.ClassUpstreamInvalid, remotecuration.StepParse
 			answerFacts(&f, last)
+			refusedExcerpt(&f, last)
 		case ee.Code == errs.CodeUpstreamBodyShort && seen:
 			answerFacts(&f, last)
+		case f.Class == remotecuration.ClassUpstreamInvalid && !exchanged && seen && last.Success():
+			// A format's own code of a document it refused (npm_invalid_upstream_document): the answer it refused (R-CUR-035).
+			answerFacts(&f, last)
+			refusedExcerpt(&f, last)
 		}
 		if ee.RetryAfter > 0 && f.RetryAfter == 0 && f.Class == remotecuration.ClassUpstreamRateLimited {
 			f.RetryAfter = int(ee.RetryAfter / time.Second)
@@ -289,6 +335,7 @@ func fromAnswer(f *remotecuration.Failure, a Answer) {
 	switch s := a.Status; {
 	case a.Success():
 		f.Class, f.Step = remotecuration.ClassUpstreamInvalid, remotecuration.StepParse
+		refusedExcerpt(f, a)
 	case s == http.StatusUnauthorized || s == http.StatusForbidden:
 		f.Class = remotecuration.ClassUpstreamAuth
 	case s == http.StatusNotFound || s == http.StatusGone:
@@ -301,6 +348,14 @@ func fromAnswer(f *remotecuration.Failure, a Answer) {
 		f.Class = remotecuration.ClassUpstreamUnexpected
 	}
 	answerFacts(f, a)
+}
+
+// refusedExcerpt keeps the excerpt of a success the format refused (R-CUR-035), where no exchange named one: the first 512 bytes of a
+// body not declared binary, cleaned as an error's.
+func refusedExcerpt(f *remotecuration.Failure, a Answer) {
+	if f.Excerpt == "" && len(a.head) > 0 {
+		f.Excerpt = cleanExcerpt(a.head)
+	}
 }
 
 // answerFacts adds what the attempt measured of an answer to its failure: the address and the status where no exchange named them,

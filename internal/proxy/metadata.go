@@ -594,7 +594,10 @@ func (f *fetcher) fillDocument(ctx context.Context, resp *http.Response, sp *ite
 	}
 	prepared, err := rq.Adapter.PrepareFill(ctx, rq.Path, rq.Variant, ra, size)
 	if err != nil {
-		return flightResult{err: asUpstreamError(err), status: resp.StatusCode}
+		// The format refused the upstream's success: a client's fetch records it as its failure, as a failed exchange does (R-CUR-034).
+		err = asUpstreamError(err)
+		f.clientFailure(ctx, err)
+		return flightResult{err: err, status: resp.StatusCode}
 	}
 	var out fillOutcome
 	_, err = e.o.Blobs.Commit(ctx, sp, f.fillLink(resp, sp, prepared, fetchedUs, &out))

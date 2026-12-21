@@ -235,6 +235,7 @@ func (s *Service) Finish(ctx context.Context, row Row, jobID, repo string, res R
 		if err := s.limitAfter(ctx, t, row, &set, now); err != nil {
 			return err
 		}
+		set.Failure.Fit() // what a row keeps is bounded (R-CUR-035)
 		ok, err := t.Settle(ctx, row.ID, jobID, set, res, now)
 		if err != nil || !ok {
 			return err

@@ -220,16 +220,23 @@ UPDATE remote_download
    SET state = 'cancelled', finished_at = now(), updated_at = now(), not_before = NULL
  WHERE bulk_id = sqlc.arg(bulk_id)::text::uuid AND state = 'waiting';
 
--- name: RemoteDownloadClientFailureUpdate :many
--- A client's failed fetch of a download that has its row already, by its name and version (an image's layers are one download,
--- operations-and-observability.md R-OPS-049): the next failure counts and replaces the failure, which names the file (Q-CUR-19).
+-- name: RemoteDownloadClientFailureLatest :many
+-- The row of a client's failed fetch of a download, by its name and version (an image's layers are one download,
+-- operations-and-observability.md R-OPS-049), locked for the next failure, which carries its failure as an earlier attempt (R-CUR-035).
+SELECT c.id::text AS id, COALESCE(c.failure::text, '')::text AS failure
+  FROM remote_download c
+ WHERE c.repo_id = sqlc.arg(repo_id)::bigint AND c.origin = 'client' AND c.state = 'failed'
+   AND c.name = sqlc.arg(name)::text AND c.version = sqlc.arg(version)::text
+ ORDER BY c.created_at DESC
+ LIMIT 1
+   FOR UPDATE;
+
+-- name: RemoteDownloadClientFailureUpdate :execrows
+-- The next failure of a client's fetch of a download that has its row already counts and replaces the failure, which names the file
+-- (Q-CUR-19).
 UPDATE remote_download
    SET occurrences = occurrences + 1, failure = sqlc.arg(failure)::text::jsonb, updated_at = now(), finished_at = now()
- WHERE id = (SELECT c.id FROM remote_download c
-              WHERE c.repo_id = sqlc.arg(repo_id)::bigint AND c.origin = 'client' AND c.state = 'failed'
-                AND c.name = sqlc.arg(name)::text AND c.version = sqlc.arg(version)::text
-              ORDER BY c.created_at DESC LIMIT 1)
-RETURNING id::text AS id;
+ WHERE id = sqlc.arg(id)::text::uuid AND origin = 'client' AND state = 'failed';
 
 -- name: RemoteDownloadClientFailureInsert :exec
 -- The first failure of a download a client fetched: a row of origin client, failed (Q-CUR-19).

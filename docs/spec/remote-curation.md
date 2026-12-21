@@ -2747,11 +2747,13 @@ What R-UI-299 shows and R-CUR-036 answers is kept with the row
   without path and query; `trace`, the trace ID of the run (a job's run continues the trace of its enqueue in a span of its own,
   [Q-OPS-500](operations-and-observability.md#q-ops-500--a-jobs-run-is-a-span-of-its-own-and-every-log-line-of-it-carries-its-trace-id);
   a client's failed fetch carries its request's); `job`, the ID of the run's job; `earlier`, the attempts before, newest first, at most 10,
-  each `{"attempt", "at", "class", "step", "code", "status", "side"}`, carried from failure to failure and kept across a person's **Retry**.
+  each `{"attempt", "at", "class", "step", "code", "status", "side"}`, carried from failure to failure and kept across a person's **Retry**;
+  an attempt the upstream's limit held is none ([Q-CUR-319](#q-cur-319--the-earlier-attempts-are-the-counted-ones-and-a-clients-row-carries-its-own)).
 - **Nothing more of the exchange**: no request header, no cookie, no request body, no answer header beyond the limit's (Q-CUR-174), no
   query (R-CUR-011). The excerpt (512 bytes, as R-CUR-011) is also kept for a success the format refused; the query of every URL in it is
   cut to `?…` before the scrub, so a signed address inside a document is cut as the address member is.
-- **Bounded**: the document is at most 8 KiB as JSON; beyond it the excerpt goes first, then `earlier`'s oldest entries.
+- **Bounded**: the document is at most 8 KiB as JSON; beyond it the excerpt goes first, then `earlier`'s oldest entries, then every free
+  text is cut to 512 bytes ([Q-CUR-320](#q-cur-320--a-failure-still-above-its-bound-has-its-free-texts-cut)).
 - **Where**: in the row's `failure` (jsonb, Q-CUR-20); no table and no migration. A client's failed fetch (origin `client`) and a bulk's
   expansion have the same form. It goes with its row: R-CUR-011's retention (`done` and `cancelled` after 168 h, `failed` after 720 h, at
   most 1,000 rows of failed client fetches per repository); a row that ends `done` keeps no failure, as today.
@@ -2764,7 +2766,11 @@ What R-UI-299 shows and R-CUR-036 answers is kept with the row
   code as its reason and its exchange, the rest not reached; where every file was already stored, `transfer`, `verify` and `store` are
   `skipped`.
 
-Status: Not built (package DL-WHY-2).
+Status: built by DL-WHY-2 on 2026-12-21, but the stages: `exchanges` from the attempt's record (the plan's last answer and the failing
+file's; a client's fetch has its file's), `trace` and `job`, `earlier` carried by the settle and by a client failure's write, the 8 KiB
+bound ([Failure.Fit](../../internal/remotecuration/contracts.go)), the excerpt of a success the format refused, every URL's query in an
+excerpt cut. A client's fetch whose document the format refuses is recorded as its failure. The API answers none of the new members yet:
+the integration step reads the row's column. Not built: the stages and the members in `GET downloads/{id}` (DL-WHY-3, R-CUR-036).
 
 Acceptance criteria:
 
@@ -2778,8 +2784,9 @@ Acceptance criteria:
 - Unit (`internal/app`, `TestR_OPS_018_AJobsRunContinuesTheTraceOfItsEnqueue`, milliseconds, a job with a `traceparent` and one without):
   the run's log lines carry one `trace_id`, the enqueue's trace where it was stored, a new one otherwise.
 - Integration (area `npm`, the step "R-CUR-035 the attempt's details" of `TestR_CUR_011_AFailureInItsOwnWordsAndTheRetries`, about 0.3 s
-  more, no new stub): the `503` row's `GET` answers the exchange, a trace ID of 32 hex digits, `earlier` after the second attempt and
-  `transfer` failed.
+  more, no new stub): the `503` row keeps the exchange, a trace ID of 32 hex digits (the first attempt's the `X-Request-Id` of the request
+  that started it) and `earlier` after the second attempt; a client's document the format refuses is its row's `upstream_invalid` with
+  the exchange and the request's trace. With DL-WHY-3 the step reads them from the row's `GET` and sees `transfer` failed.
 
 ### R-CUR-036 · The details through the API, and who reads which
 Priority: **P1** · Covers: quader-only
@@ -6722,6 +6729,39 @@ others stop reading at the bound, so the true count is never seen (a body read t
 | (c) No value where the count is unknown | Never a partial number | The member and the sentence then have two shapes |
 
 **Choice:** (a). **Applied in the spec:** R-CUR-034 (its status line).
+
+### Q-CUR-319 · The earlier attempts are the counted ones, and a client's row carries its own
+
+Status: **Decided by the development agent on 2026-12-21** (package DL-WHY-2) — selected from the options below; it stands until the
+owner objects.
+
+Context: R-CUR-035 carries the attempts before a failure in `earlier`. An attempt the upstream's rate limit ends is not counted
+(Q-CUR-170), and a client's failed fetches of one download update one row (Q-CUR-19).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Carry the counted attempts: a held one is not carried, a row that ends done carries none, a client's row carries its failures before, read under the row's lock (chosen)** | `earlier` matches the row's attempts; a long limit does not push the failures out of the ten | A hold before a failure is not listed; the row's failure says the hold while it holds |
+| (b) Carry every end of an attempt, holds included | Every wait listed | A limit of hours writes a hold per look and fills the ten with them |
+| (c) Carry nothing for a client's row | No read before its write | A client that fails over and over shows only its last failure |
+
+**Choice:** (a). A client's entries all name attempt 1, as its row counts one attempt and its `occurrences`; their times tell them apart.
+**Applied in the spec:** R-CUR-035.
+
+### Q-CUR-320 · A failure still above its bound has its free texts cut
+
+Status: **Decided by the development agent on 2026-12-21** (package DL-WHY-2) — selected from the options below; it stands until the
+owner objects.
+
+Context: R-CUR-035 bounds a failure at 8 KiB and drops the excerpt, then the earlier attempts. An address, a file and the exchanges'
+addresses have no bound of their own: a path of kilobytes keeps a failure above 8 KiB without them.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Then cut every free text (address, file, target, sentence, the exchanges' addresses, the limit's headers) to 512 bytes, ending it with "…" (chosen)** | The bound holds for every failure; the class, the code and the counts stay whole | The end of a path of kilobytes is not shown |
+| (b) Keep the failure above the bound | Every byte | The bound is no bound; a row's write grows with an upstream's path |
+| (c) Keep only the class and the code | Small | Loses why, for a path that is merely long |
+
+**Choice:** (a). **Applied in the spec:** R-CUR-035.
 
 ## What this does not cover
 

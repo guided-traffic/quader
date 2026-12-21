@@ -312,6 +312,7 @@ func (s *Service) endBulk(ctx context.Context, b Bulk, state BulkState, f *remot
 		if f != nil && f.Side == "" {
 			f.Side = f.Class.Side()
 		}
+		f.Fit() // a bulk's failure has the bound of a row's (R-CUR-035)
 		locked.State, locked.Failure, locked.Cursor = state, f, nil
 		return t.UpdateBulk(ctx, locked)
 	})

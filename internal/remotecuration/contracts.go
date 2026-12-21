@@ -2,7 +2,9 @@ package remotecuration
 
 import (
 	"context"
+	"encoding/json"
 	"time"
+	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/errs"
 )
@@ -301,7 +303,8 @@ const (
 // most 512 bytes of printable ASCII. Detail is an English sentence for a script and an administrator; a screen writes its own
 // sentence from Code and the other members (Q-CUR-169). Side, Retry and Bound say whose the failure is, what follows it and which of
 // Quader's bounds refused it; Received and Expected are the bytes of the failing body and those it announced, 0 where unknown
-// (R-CUR-034).
+// (R-CUR-034). Exchanges, Trace, Job and Earlier are what the attempt saw and the attempts before it (R-CUR-035, Q-CUR-313); [Failure.Fit]
+// keeps the whole within FailureMaxBytes.
 type Failure struct {
 	Class      FailureClass  `json:"class"`
 	Side       FailureSide   `json:"side,omitempty"`
@@ -323,6 +326,135 @@ type Failure struct {
 	Detail  string            `json:"detail"`
 	Attempt int               `json:"attempt"`
 	At      time.Time         `json:"at"`
+	// Exchanges are the plan's last answer and the failing file's, at most two, oldest first (R-CUR-035).
+	Exchanges []FailureExchange `json:"exchanges,omitempty"`
+	// Trace is the trace ID of the run (a job's span, R-OPS-018) or of the client's request; Job the ID of the run's job.
+	Trace string `json:"trace,omitempty"`
+	Job   string `json:"job,omitempty"`
+	// Earlier are the attempts before this one, newest first, at most FailureMaxEarlier ([Failure.Follow]).
+	Earlier []EarlierAttempt `json:"earlier,omitempty"`
+}
+
+// The bounds of what a failure keeps (R-CUR-035, Q-CUR-313).
+const (
+	// FailureMaxBytes bounds a failure as JSON.
+	FailureMaxBytes = 8 << 10
+	// FailureMaxEarlier bounds the earlier attempts a failure carries.
+	FailureMaxEarlier = 10
+	// failureMaxText bounds a free text member (an address, the file, the sentence) where the excerpt and the earlier attempts gone do
+	// not bring a failure within FailureMaxBytes.
+	failureMaxText = 512
+)
+
+// ExchangeRole says which request of an attempt an exchange was (R-CUR-035).
+type ExchangeRole string
+
+// The roles of an exchange.
+const (
+	// ExchangePlan: the last document the plan read to name the files.
+	ExchangePlan ExchangeRole = "plan"
+	// ExchangeFile: the request of the file that failed (of a client's fetch, the file the client asked for).
+	ExchangeFile ExchangeRole = "file"
+)
+
+// FailureExchange is what an attempt measured of one answer of the upstream (R-CUR-035): never a header, a cookie, a token or a body.
+// Address has no query; ContentType is at most 100 bytes; AnsweredHost is the host a redirect ended at, without path and query, ""
+// where the host asked answered.
+type FailureExchange struct {
+	Role         ExchangeRole `json:"role"`
+	Method       string       `json:"method"`
+	Address      string       `json:"address"`
+	Status       int          `json:"status"`
+	ContentType  string       `json:"contentType,omitempty"`
+	Received     int64        `json:"received"`
+	Expected     int64        `json:"expected,omitempty"`
+	Ms           int64        `json:"ms"`
+	AnsweredHost string       `json:"answeredHost,omitempty"`
+}
+
+// EarlierAttempt is an attempt before the failure's, as short as the list of attempts shows it (R-CUR-035).
+type EarlierAttempt struct {
+	Attempt int          `json:"attempt"`
+	At      time.Time    `json:"at"`
+	Class   FailureClass `json:"class"`
+	Step    FailureStep  `json:"step"`
+	Code    string       `json:"code"`
+	Status  int          `json:"status,omitempty"`
+	Side    FailureSide  `json:"side,omitempty"`
+}
+
+// Follow carries the attempts before f from prev, the failure of the attempt before it (R-CUR-035): prev itself, newest first, then
+// prev's own earlier ones, at most FailureMaxEarlier. A failure held by the upstream's rate limit is no attempt (its attempt is not
+// counted, Q-CUR-170) and is not carried itself; its earlier ones are. A nil prev carries nothing.
+func (f *Failure) Follow(prev *Failure) {
+	if prev == nil {
+		f.Earlier = nil
+		return
+	}
+	out := make([]EarlierAttempt, 0, FailureMaxEarlier)
+	if prev.Retry == nil || prev.Retry.Decision != RetryHeld {
+		out = append(out, EarlierAttempt{
+			Attempt: prev.Attempt, At: prev.At, Class: prev.Class, Step: prev.Step, Code: prev.Code, Status: prev.Status, Side: prev.Side,
+		})
+	}
+	for _, e := range prev.Earlier {
+		if len(out) == FailureMaxEarlier {
+			break
+		}
+		out = append(out, e)
+	}
+	if len(out) == 0 {
+		out = nil
+	}
+	f.Earlier = out
+}
+
+// Fit keeps f within FailureMaxBytes as JSON (R-CUR-035): beyond it the excerpt goes first, then the earlier attempts from the
+// oldest; a failure still too large (addresses of kilobytes) has its free texts cut to 512 bytes.
+func (f *Failure) Fit() {
+	if f == nil || f.size() <= FailureMaxBytes {
+		return
+	}
+	f.Excerpt = ""
+	for len(f.Earlier) > 0 && f.size() > FailureMaxBytes {
+		f.Earlier = f.Earlier[:len(f.Earlier)-1]
+	}
+	if len(f.Earlier) == 0 {
+		f.Earlier = nil
+	}
+	if f.size() <= FailureMaxBytes {
+		return
+	}
+	for _, s := range []*string{&f.File, &f.Address, &f.Target, &f.Detail} {
+		*s = cutText(*s)
+	}
+	for i := range f.Exchanges {
+		f.Exchanges[i].Address = cutText(f.Exchanges[i].Address)
+	}
+	for k, v := range f.Headers {
+		f.Headers[k] = cutText(v)
+	}
+}
+
+// size is the length of f as JSON.
+func (f *Failure) size() int {
+	b, err := json.Marshal(f)
+	if err != nil {
+		return 0
+	}
+	return len(b)
+}
+
+// cutText cuts s to failureMaxText bytes, at a rune's start, ending it with "…".
+func cutText(s string) string {
+	if len(s) <= failureMaxText {
+		return s
+	}
+	n := failureMaxText - len("…")
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n] + "…"
 }
 
 // QueuedDownload is what a row that waits or runs tells about the version it fetches: the catalogue's state queued of a version

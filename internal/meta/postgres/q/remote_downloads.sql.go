@@ -444,6 +444,49 @@ func (q *Queries) RemoteDownloadClientFailureInsert(ctx context.Context, arg Rem
 	return err
 }
 
+const remoteDownloadClientFailureLatest = `-- name: RemoteDownloadClientFailureLatest :many
+SELECT c.id::text AS id, COALESCE(c.failure::text, '')::text AS failure
+  FROM remote_download c
+ WHERE c.repo_id = $1::bigint AND c.origin = 'client' AND c.state = 'failed'
+   AND c.name = $2::text AND c.version = $3::text
+ ORDER BY c.created_at DESC
+ LIMIT 1
+   FOR UPDATE
+`
+
+type RemoteDownloadClientFailureLatestParams struct {
+	RepoID  int64
+	Name    string
+	Version string
+}
+
+type RemoteDownloadClientFailureLatestRow struct {
+	ID      string
+	Failure string
+}
+
+// The row of a client's failed fetch of a download, by its name and version (an image's layers are one download,
+// operations-and-observability.md R-OPS-049), locked for the next failure, which carries its failure as an earlier attempt (R-CUR-035).
+func (q *Queries) RemoteDownloadClientFailureLatest(ctx context.Context, arg RemoteDownloadClientFailureLatestParams) ([]RemoteDownloadClientFailureLatestRow, error) {
+	rows, err := q.db.Query(ctx, remoteDownloadClientFailureLatest, arg.RepoID, arg.Name, arg.Version)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RemoteDownloadClientFailureLatestRow{}
+	for rows.Next() {
+		var i RemoteDownloadClientFailureLatestRow
+		if err := rows.Scan(&i.ID, &i.Failure); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const remoteDownloadClientFailureTrim = `-- name: RemoteDownloadClientFailureTrim :execrows
 DELETE FROM remote_download
  WHERE id IN (
@@ -467,48 +510,25 @@ func (q *Queries) RemoteDownloadClientFailureTrim(ctx context.Context, arg Remot
 	return result.RowsAffected(), nil
 }
 
-const remoteDownloadClientFailureUpdate = `-- name: RemoteDownloadClientFailureUpdate :many
+const remoteDownloadClientFailureUpdate = `-- name: RemoteDownloadClientFailureUpdate :execrows
 UPDATE remote_download
    SET occurrences = occurrences + 1, failure = $1::text::jsonb, updated_at = now(), finished_at = now()
- WHERE id = (SELECT c.id FROM remote_download c
-              WHERE c.repo_id = $2::bigint AND c.origin = 'client' AND c.state = 'failed'
-                AND c.name = $3::text AND c.version = $4::text
-              ORDER BY c.created_at DESC LIMIT 1)
-RETURNING id::text AS id
+ WHERE id = $2::text::uuid AND origin = 'client' AND state = 'failed'
 `
 
 type RemoteDownloadClientFailureUpdateParams struct {
 	Failure string
-	RepoID  int64
-	Name    string
-	Version string
+	ID      string
 }
 
-// A client's failed fetch of a download that has its row already, by its name and version (an image's layers are one download,
-// operations-and-observability.md R-OPS-049): the next failure counts and replaces the failure, which names the file (Q-CUR-19).
-func (q *Queries) RemoteDownloadClientFailureUpdate(ctx context.Context, arg RemoteDownloadClientFailureUpdateParams) ([]string, error) {
-	rows, err := q.db.Query(ctx, remoteDownloadClientFailureUpdate,
-		arg.Failure,
-		arg.RepoID,
-		arg.Name,
-		arg.Version,
-	)
+// The next failure of a client's fetch of a download that has its row already counts and replaces the failure, which names the file
+// (Q-CUR-19).
+func (q *Queries) RemoteDownloadClientFailureUpdate(ctx context.Context, arg RemoteDownloadClientFailureUpdateParams) (int64, error) {
+	result, err := q.db.Exec(ctx, remoteDownloadClientFailureUpdate, arg.Failure, arg.ID)
 	if err != nil {
-		return nil, err
+		return 0, err
 	}
-	defer rows.Close()
-	items := []string{}
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
+	return result.RowsAffected(), nil
 }
 
 const remoteDownloadCounts = `-- name: RemoteDownloadCounts :one

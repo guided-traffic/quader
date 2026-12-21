@@ -16037,7 +16037,8 @@ to [Q-CUR-316](spec/remote-curation.md#q-cur-316--a-downloads-stages-are-the-run
 [Q-UI-2461](spec/api-and-ui.md#q-ui-2461--the-failures-cell-is-one-sentence-and-the-opened-row-shows-the-stages-the-attempts-and-the-trace),
 [Q-REPO-696](spec/repositories-and-proxy.md#q-repo-696--a-mirrors-failed-package-keeps-the-queues-failure-and-its-list-is-the-mirror-statuss-readers)
 and [Q-OPS-500](spec/operations-and-observability.md#q-ops-500--a-jobs-run-is-a-span-of-its-own-and-every-log-line-of-it-carries-its-trace-id).
-Not built (plan [dl-why-plan.md](projektplan/plans/dl-why-plan.md)). `ContractVersion` is not raised.
+Built in part (DL-WHY-1 the classes and the retry decision, DL-WHY-2 what an attempt keeps and a job's trace, both 2026-12-21); the rest
+not built (plan [dl-why-plan.md](projektplan/plans/dl-why-plan.md)). `ContractVersion` is not raised.
 
 **Context.** A model whose manifest named more layers than Quader's bound failed on the tab Downloads as "upstream error ·
 `upstream_failed`", attempt 4 of 5. The formats and the engine raise 181 errors under two unspecific upstream codes for an upstream's failure, an answer
@@ -16068,6 +16069,29 @@ a migration, a purge and data the screen does not show. An audit event per failu
 **Spec:** [remote-curation.md](spec/remote-curation.md) R-CUR-034 to R-CUR-036, R-CUR-011, R-CUR-012, R-CUR-018;
 [api-and-ui.md](spec/api-and-ui.md) R-UI-299, R-UI-288; [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-086;
 [operations-and-observability.md](spec/operations-and-observability.md) R-OPS-018.
+
+### ADR-867 · A job's run continues the trace of its enqueue
+
+**Status:** Decided by the development agent on 2026-12-21 (package DL-WHY-2) — it stands until the owner objects. Builds
+[Q-OPS-500](spec/operations-and-observability.md#q-ops-500--a-jobs-run-is-a-span-of-its-own-and-every-log-line-of-it-carries-its-trace-id),
+[Q-OPS-501](spec/operations-and-observability.md#q-ops-501--a-jobs-run-is-a-child-of-its-enqueues-span-not-a-link) and
+[Q-OPS-502](spec/operations-and-observability.md#q-ops-502--a-runs-lines-without-its-context-carry-its-trace-through-the-runs-logger).
+
+**Context.** R-OPS-018 promised a trace ID for every job and a span linked to its enqueue. The job's row had a column `traceparent` that no
+enqueue filled, and the worker's `Wrap` was not set: a run had no span, and its log lines named the job, not a trace.
+
+**Decision.** Every enqueue stores the `traceparent` of its context where the caller names none. The worker runs each job in a span
+`job <kind>` that is a child of that traceparent, or the root of a new trace. The run's logger writes the trace into every line, with or
+without the run's context, and the worker's lines that settle the run carry it.
+
+**Consequences.** The `X-Request-Id` a person got for an act finds the log lines of the jobs it started, on any replica; a failed download
+names that trace (R-CUR-035). The runs one dispatch or one run starts share its trace; their job IDs tell them apart.
+
+**Alternatives considered.** A new trace per run with a link to the enqueue: the ID a person holds finds none of the run's lines. A trace
+for the download queue's jobs alone: R-OPS-018's promise stays broken for every other job.
+
+**Spec:** [operations-and-observability.md](spec/operations-and-observability.md) R-OPS-018; [remote-curation.md](spec/remote-curation.md)
+R-CUR-035.
 
 ## Decisions by the development agent
 
@@ -18546,10 +18570,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CUR
 
-181 questions on [spec/remote-curation.md](spec/remote-curation.md).
+183 questions on [spec/remote-curation.md](spec/remote-curation.md).
 
 <details>
-<summary>Q-CUR: 181 questions</summary>
+<summary>Q-CUR: 183 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18734,6 +18758,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-315](spec/remote-curation.md#q-cur-315--a-failed-attempt-writes-no-audit-event-and-sends-no-notification) | A failed attempt writes no audit event and sends no notification | Decided by the development agent on 2026-12-20 | (a). | — |
 | [Q-CUR-316](spec/remote-curation.md#q-cur-316--a-downloads-stages-are-the-runs-five-steps-composed-from-what-the-row-keeps) | A download's stages are the run's five steps, composed from what the row keeps | Decided by the development agent on 2026-12-20 | (a). | [ADR-845](#adr-845--a-failure-of-a-download-says-whose-it-is-keeps-what-its-attempt-saw-and-is-retried-only-where-another-attempt-can-end-otherwise) |
 | [Q-CUR-317](spec/remote-curation.md#q-cur-317--a-bounds-value-is-the-count-where-it-is-known-and-where-the-reader-stopped-where-it-is-not) | A bound's value is the count where it is known, and where the reader stopped where it is not | Decided by the development agent on 2026-12-21 | (a). | — |
+| [Q-CUR-319](spec/remote-curation.md#q-cur-319--the-earlier-attempts-are-the-counted-ones-and-a-clients-row-carries-its-own) | The earlier attempts are the counted ones, and a client's row carries its own | Decided by the development agent on 2026-12-21 | (a). | — |
+| [Q-CUR-320](spec/remote-curation.md#q-cur-320--a-failure-still-above-its-bound-has-its-free-texts-cut) | A failure still above its bound has its free texts cut | Decided by the development agent on 2026-12-21 | (a). | — |
 
 </details>
 
@@ -20616,10 +20642,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OPS
 
-150 questions on [spec/operations-and-observability.md](spec/operations-and-observability.md).
+152 questions on [spec/operations-and-observability.md](spec/operations-and-observability.md).
 
 <details>
-<summary>Q-OPS: 150 questions</summary>
+<summary>Q-OPS: 152 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20772,7 +20798,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OPS-493](spec/operations-and-observability.md#q-ops-493--a-bastions-client-listener-logs-a-broken-tls-handshake-at-debug-without-the-address) | A Bastion's client listener logs a broken TLS handshake at DEBUG, without the address | Decided by the development agent on 2026-12-14, building package SW-5 | (a) The Bastion's client listener writes it at `DEBUG` and every net/http line of the listener without the peer's address; the ops listener and the main installation keep `WARN` | — |
 | [Q-OPS-494](spec/operations-and-observability.md#q-ops-494--a-bundle-drops-every-profiling-label-at-the-writer) | A bundle drops every profiling label at the writer | Decided by the development agent on 2026-12-15, building package LO-1 | (a) The writer drops every label with a string value from `heap.pb.gz` and `cpu.pb.gz`, empties the strings of the table only such labels named, and cuts the labels out of each header of `goroutines-<n>.txt` | — |
 | [Q-OPS-495](spec/operations-and-observability.md#q-ops-495--read-only-maintenance-without-cache-filling-cuts-the-fetches-already-running) | Read-only maintenance without cache filling cuts the fetches already running | Decided by the development agent on 2026-12-15 (package LO-81) | (a) Cut like the switch | — |
-| [Q-OPS-500](spec/operations-and-observability.md#q-ops-500--a-jobs-run-is-a-span-of-its-own-and-every-log-line-of-it-carries-its-trace-id) | A job's run is a span of its own, and every log line of it carries its trace ID | Decided by the development agent on 2026-12-20 | (a). | [ADR-845](#adr-845--a-failure-of-a-download-says-whose-it-is-keeps-what-its-attempt-saw-and-is-retried-only-where-another-attempt-can-end-otherwise) |
+| [Q-OPS-500](spec/operations-and-observability.md#q-ops-500--a-jobs-run-is-a-span-of-its-own-and-every-log-line-of-it-carries-its-trace-id) | A job's run is a span of its own, and every log line of it carries its trace ID | Decided by the development agent on 2026-12-20 | (a). | [ADR-845](#adr-845--a-failure-of-a-download-says-whose-it-is-keeps-what-its-attempt-saw-and-is-retried-only-where-another-attempt-can-end-otherwise), [ADR-867](#adr-867--a-jobs-run-continues-the-trace-of-its-enqueue) |
+| [Q-OPS-501](spec/operations-and-observability.md#q-ops-501--a-jobs-run-is-a-child-of-its-enqueues-span-not-a-link) | A job's run is a child of its enqueue's span, not a link | Decided by the development agent on 2026-12-21 | (a). | [ADR-867](#adr-867--a-jobs-run-continues-the-trace-of-its-enqueue) |
+| [Q-OPS-502](spec/operations-and-observability.md#q-ops-502--a-runs-lines-without-its-context-carry-its-trace-through-the-runs-logger) | A run's lines without its context carry its trace through the run's logger | Decided by the development agent on 2026-12-21 | (a). | [ADR-867](#adr-867--a-jobs-run-continues-the-trace-of-its-enqueue) |
 
 </details>
 

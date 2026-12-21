@@ -115,3 +115,11 @@ func (s *Service) ClientFailure(ctx context.Context, repoID int64, name, version
 		s.o.Log.Warn("a client's failed fetch could not be recorded in the download queue", "repo_id", repoID, "error", err)
 	}
 }
+
+// clientFollow is the failure a client's failed fetch writes into its download's row: next, carrying prev (the row's failure, nil for
+// a new row) as its earlier attempt, fitted to its bound (R-CUR-035), as JSON.
+func clientFollow(next remotecuration.Failure, prev *remotecuration.Failure) (string, error) {
+	next.Follow(prev)
+	next.Fit()
+	return jsonText(&next)
+}

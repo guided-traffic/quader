@@ -7,10 +7,13 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/npmstub"
@@ -91,6 +94,34 @@ func dispatchUntil(t *testing.T, r *renv, rep *testenv.Replica, id, what string,
 		return false
 	})
 	return got
+}
+
+// failureDoc is what a row's failure keeps of an attempt (R-CUR-035), read from its column: the API answers it with DL-WHY-3.
+type failureDoc struct {
+	Class, Step, Trace, Job, Excerpt string
+	Attempt, Status                  int
+	Exchanges                        []struct {
+		Role, Method, Address string
+		Status                int
+		Received              int64
+	}
+	Earlier []struct {
+		Attempt int
+		Class   string
+		Status  int
+	}
+}
+
+// storedFailure reads a row's failure from its column.
+func storedFailure(r *renv, id string) failureDoc {
+	r.t.Helper()
+	var doc string
+	r.st.Query(`SELECT COALESCE(failure::text, '') FROM remote_download WHERE id = $1::uuid`, func(rows pgx.Rows) error { return rows.Scan(&doc) }, id)
+	var f failureDoc
+	if err := json.Unmarshal([]byte(doc), &f); err != nil {
+		r.t.Fatalf("the row's failure %q: %v", doc, err)
+	}
+	return f
 }
 
 func waitRow(t *testing.T, r *renv, rep *testenv.Replica, id, what string, ok func(map[string]any) bool) map[string]any {
@@ -377,11 +408,39 @@ func TestR_CUR_011_AFailureInItsOwnWordsAndTheRetries(t *testing.T) {
 			t.Errorf("the row waits for no next attempt: %v", got)
 		}
 	})
-	t.Run("a second attempt fails, the third after the upstream is back ends done", func(t *testing.T) {
+	t.Run("R-CUR-035 the first attempt's run continues the trace of the request that started it", func(t *testing.T) {
+		r := r.at(t)
+		f := storedFailure(r, id)
+		if want := a.Header.Get("X-Request-Id"); f.Trace != want || f.Job == "" {
+			t.Errorf("the attempt's trace %q and job %q; the request that started it had %q", f.Trace, f.Job, want)
+		}
+	})
+	t.Run("a second attempt fails", func(t *testing.T) {
 		r := r.at(t)
 		dispatchUntil(t, r, rep, id, "the second attempt failed", func(m map[string]any) bool {
 			return m["state"] == "waiting" && m["attempts"] == float64(2)
 		})
+	})
+	t.Run("R-CUR-035 the attempt's details", func(t *testing.T) {
+		r := r.at(t)
+		f := storedFailure(r, id)
+		if len(f.Exchanges) == 0 {
+			t.Fatalf("no exchange: %+v", f)
+		}
+		last := f.Exchanges[len(f.Exchanges)-1]
+		if last.Status != http.StatusServiceUnavailable || last.Method != http.MethodGet || !strings.HasPrefix(last.Address, r.run.URL) ||
+			strings.Contains(last.Address, "?") || last.Received == 0 {
+			t.Errorf("the failing exchange %+v", last)
+		}
+		if !regexp.MustCompile(`^[0-9a-f]{32}$`).MatchString(f.Trace) || f.Job == "" || f.Attempt != 2 {
+			t.Errorf("trace %q, job %q, attempt %d", f.Trace, f.Job, f.Attempt)
+		}
+		if len(f.Earlier) != 1 || f.Earlier[0].Attempt != 1 || f.Earlier[0].Class != "upstream_error" || f.Earlier[0].Status != http.StatusServiceUnavailable {
+			t.Errorf("earlier %+v, want the first attempt's 503", f.Earlier)
+		}
+	})
+	t.Run("the third after the upstream is back ends done", func(t *testing.T) {
+		r := r.at(t)
 		if err := r.stub.SetMode(npmstub.Mode{}); err != nil {
 			t.Fatal(err)
 		}
@@ -513,6 +572,32 @@ func TestR_CUR_011_AFailureInItsOwnWordsAndTheRetries(t *testing.T) {
 		}
 		if n := r.st.Number(`SELECT count(*) FROM audit_event WHERE action = 'remote.download.cancelled'`); n != 1 {
 			t.Errorf("%d events remote.download.cancelled, want 1", n)
+		}
+	})
+	t.Run("R-CUR-034 a document the format refuses is a client's failure, with its exchange and the request's trace", func(t *testing.T) {
+		r := r.at(t)
+		other := otherPackage(t, 1, p.Name).Name
+		if err := r.stub.SetMode(npmstub.Mode{WrongName: []string{other}}); err != nil {
+			t.Fatal(err)
+		}
+		v := r.view(rep, rRemote, other, r.tokL)
+		if v.Status != http.StatusBadGateway {
+			t.Fatalf("the client's view of %s: %d %s", other, v.Status, v.Body)
+		}
+		var doc string
+		testenv.WaitFor(t, "the client's failure is recorded", 10*time.Second, func() bool {
+			r.st.Query(`SELECT failure::text FROM remote_download WHERE origin = 'client' AND name = $1`, func(rows pgx.Rows) error {
+				return rows.Scan(&doc)
+			}, other)
+			return doc != ""
+		})
+		var f failureDoc
+		if err := json.Unmarshal([]byte(doc), &f); err != nil {
+			t.Fatal(err)
+		}
+		if f.Class != "upstream_invalid" || f.Step != "parse" || f.Trace != v.Header.Get("X-Request-Id") || len(f.Exchanges) != 1 ||
+			f.Exchanges[0].Role != "file" || f.Exchanges[0].Status != http.StatusOK || f.Status != http.StatusOK || f.Excerpt == "" {
+			t.Errorf("the client's failure %s", doc)
 		}
 	})
 }

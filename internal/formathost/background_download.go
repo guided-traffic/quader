@@ -46,7 +46,8 @@ type DownloadOptions struct {
 // RunDownload runs one attempt of a row of the download queue (R-CUR-011) and reports its end for queue.Service.Finish: the plan
 // (the row's probe, else the format's VersionProbe through the worker's upstream; the step plan), the content the format names
 // (formats.RemoteAdapter.ProbeContent) and each file's fill. A refusal of a single file is counted and the run goes on; any other
-// failure ends the attempt with the failure in words (proxy.Describe). The error is the context's when the run was stopped before it
+// failure ends the attempt with the failure in words (proxy.Describe), with what the attempt saw, the run's trace and its job
+// (R-CUR-035). The error is the context's when the run was stopped before it
 // ended (the caller tells a cancellation from a release); the result is then partial.
 func (m *MirrorHost) RunDownload(ctx context.Context, row queue.Row, jobID string, o DownloadOptions) (queue.Result, error) {
 	now := o.Now
@@ -61,7 +62,7 @@ func (m *MirrorHost) RunDownload(ctx context.Context, row queue.Row, jobID strin
 			return res, ctx.Err()
 		}
 		f := proxy.Describe(ctx, err)
-		f.File, f.Attempt, f.At = file, row.Attempts, now()
+		f.File, f.Attempt, f.At, f.Job = file, row.Attempts, now(), jobID
 		res.Failed, res.Failure = true, &f
 		hold.Fail(f) // the run's download failed with it, whatever its files did (R-OPS-049)
 		return res, nil
@@ -145,7 +146,7 @@ func (m *MirrorHost) RunDownload(ctx context.Context, row queue.Row, jobID strin
 				notFound++
 			}
 			d := proxy.Describe(ctx, err)
-			d.File, d.Attempt, d.At = it.Path, row.Attempts, now()
+			d.File, d.Attempt, d.At, d.Job = it.Path, row.Attempts, now(), jobID
 			res.Failure = &d
 			hold.Settle(it.Path)
 			continue

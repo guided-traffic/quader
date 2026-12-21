@@ -666,7 +666,9 @@ job remote-download (queue downloads, one attempt, exclusive per row)
   places that read an answer (`sendOnce` of [fetch.go](../../internal/proxy/fetch.go), `Engine.Get`, `Engine.Exchange`) call
   `recordAnswer`, which wraps the body to count it. The record is a value of the context (`WithAttemptLog`): a job's run installs it
   (`RunDownload`, the bulk's `expand` through `Attempts.Attempt`), and `Engine.fetch` installs one where none is; a flight's detached
-  context keeps it. `Begin` starts a new file, so an earlier file's answer never classifies a later failure. `Describe(ctx, err)` reads
+  context keeps it. `Begin` starts a new file, so an earlier file's answer never classifies a later failure; the first `Begin` keeps the
+  plan's last answer, and a failure keeps both as its `exchanges` with the run's trace (R-CUR-035). A client's fetch begins its record at
+  once, so its answer is the file's, and a document its `PrepareFill` refuses is its failure. `Describe(ctx, err)` reads
   it: a format's unspecific code (`upstream_error`, `upstream_failed`, an error of no shape of Quader's) after a success read whole is
   `upstream_invalid` at `parse`, after any other answer the class of its status. A bound marked with `errs.WithBound` anywhere in the
   cause chain is `bound`, side `quader`, whatever code a wrapper gave it; each format marks its own bounds where it decides them

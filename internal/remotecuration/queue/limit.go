@@ -47,6 +47,8 @@ func isLimit(f *remotecuration.Failure) bool {
 // were running when it began: it keeps the count and the later of the two times. An answer after the hold ended is the next wait in a
 // row. The time is the upstream's where it named one (at most six hours), else the queue's back-off over the waits in a row.
 func nextLimit(prev Limit, found bool, repoID int64, f remotecuration.Failure, now time.Time, jitter float64) Limit {
+	f.Earlier = nil // a row's earlier attempts are the row's, not the repository's limit's (R-CUR-035)
+	f.Fit()
 	l := Limit{RepoID: repoID, Since: now, Waits: 1, Failure: f}
 	if found {
 		l.Since, l.Waits = prev.Since, max(prev.Waits, 1)

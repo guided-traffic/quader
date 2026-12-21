@@ -3090,13 +3090,15 @@ Resource attributes:
   A waiter on another replica adds one when the flight's outcome message carries the leader's trace
   context ([architecture.md](architecture.md) R-ARCH-033, cross-page); it always carries the
   attribute `quader.flight.role`.
-- Job spans link to the trace that enqueued the job, whose `traceparent` is stored with the job, so a
-  job run on a `worker` replica links to the `web` request that started it.
-- A job's run is a span of its own in the trace its `traceparent` names (a new trace where the job holds none), and every log line of
-  the run carries that `trace_id`, so a failure of the download queue names the trace of its attempt
-  ([remote-curation.md](remote-curation.md) R-CUR-035, [Q-OPS-500](#q-ops-500--a-jobs-run-is-a-span-of-its-own-and-every-log-line-of-it-carries-its-trace-id)).
-  Not built: the worker's `Wrap` of `jobs.WorkerOptions` is not set ([wire_coordination.go](../../internal/app/wire_coordination.go)), so
-  a run has no span and its log lines name the job, not a trace; package DL-WHY-2 builds it.
+- A job's run is a span of its own (`job <kind>`, kind consumer, with `quader.job.kind` and `quader.job.id`) in the trace its enqueue
+  stored: an enqueue keeps the `traceparent` of the request or the run that enqueued it, so a job run on a `worker` replica continues the
+  `web` request that started it, and a job enqueued without one (a schedule's task) starts a new trace
+  ([Q-OPS-501](#q-ops-501--a-jobs-run-is-a-child-of-its-enqueues-span-not-a-link)). Every log line of the run written with its context
+  or through its logger carries that `trace_id`, and so do the upstream log's records of its requests and the worker's lines that settle it
+  ([Q-OPS-502](#q-ops-502--a-runs-lines-without-its-context-carry-its-trace-through-the-runs-logger)), so a failure of the download queue
+  names the trace of its attempt ([remote-curation.md](remote-curation.md) R-CUR-035,
+  [Q-OPS-500](#q-ops-500--a-jobs-run-is-a-span-of-its-own-and-every-log-line-of-it-carries-its-trace-id)). Built: `Tracer.RunJob` of
+  [jobtrace.go](../../internal/observability/jobtrace.go) is the worker's `Wrap` ([wire_coordination.go](../../internal/app/wire_coordination.go)).
 - Webhook deliveries get a span per attempt.
 - A `quader backup` run is one trace, with the run ID as `quader.backup.run_id`.
 
@@ -3147,6 +3149,8 @@ tracing:
 - No exported attribute matches `qdr_`.
 - A request sent directly from outside the trusted proxies with a forged `traceparent` gets a new
   trace ID.
+- Unit (`internal/app`, `TestR_OPS_018_AJobsRunContinuesTheTraceOfItsEnqueue`, milliseconds): a job with its enqueue's `traceparent` and
+  one without; every line of the run, with and without its context, carries one `trace_id`: the enqueue's, else a new one.
 
 ## Maintenance and administrative operations
 
@@ -8722,6 +8726,39 @@ download should name one ID an administrator searches the logs by (R-UI-299); th
 
 **Choice:** (a). The run's log lines keep `job`; the failure stores both (R-CUR-035). **Applied in the spec:** R-OPS-018,
 [remote-curation.md](remote-curation.md) R-CUR-035.
+
+### Q-OPS-501 · A job's run is a child of its enqueue's span, not a link
+
+Status: **Decided by the development agent on 2026-12-21** (package DL-WHY-2) — selected from the options below; it stands until the
+owner objects.
+
+Context: R-OPS-018 said a job's span links to the trace that enqueued it; Q-OPS-500 chose a run that continues the enqueue's trace. No
+enqueue stored a `traceparent` (`EnqueueSpec.Traceparent` was set nowhere).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Every enqueue stores the `traceparent` of its context; the run is a child span in that trace (chosen)** | The `X-Request-Id` a person got for starting a download finds the attempt's log lines; one trace from the request to the run | The runs one dispatch starts, and a run started by another run, share that trace; the job's ID tells them apart |
+| (b) A new trace per run with a span link to the enqueue | Each run has its own trace ID | The ID a person got finds no line of the run; a second ID to hand over |
+| (c) Only the download queue's enqueues store it | Narrow | R-OPS-018's promise stays broken for every other job |
+
+**Choice:** (a). `jobs.Queue`'s enqueue takes the span of its context where the caller gives none, so every caller gains it; a failure of
+the download queue names `trace` and `job` (R-CUR-035). **Applied in the spec:** R-OPS-018.
+
+### Q-OPS-502 · A run's lines without its context carry its trace through the run's logger
+
+Status: **Decided by the development agent on 2026-12-21** (package DL-WHY-2) — selected from the options below; it stands until the
+owner objects.
+
+Context: the log handler adds `trace_id` from a line's context (`InfoContext`); many lines of a job's run are written without one
+(`Info`, `Warn`), and the worker's lines that settle a run are written after its context ended.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The run's logger in its context writes a line without a trace with the run's (`TracedLogger`); the worker's settle lines carry the run's `trace_id` (chosen)** | Every line of the run through its logger names its trace; no field twice | A line through a logger the code holds of its own (not the context's) and without the context still has none |
+| (b) Only lines written with the run's context | No change | Most lines of a run name no trace |
+| (c) `With("trace_id", …)` on the run's logger | Simple | A line written with the context then carries `trace_id` twice |
+
+**Choice:** (a). **Applied in the spec:** R-OPS-018.
 
 ## What this does not cover
 

@@ -251,6 +251,7 @@ func (a *App) startWorker(ctx context.Context, db *postgres.DB, registry *jobs.R
 		Role: a.id.Role, Instance: a.id.Instance, UID: a.id.UID, Main: db.Main(), Control: db.ControlPool(),
 		Registry: registry, Config: a.cfg.Jobs, Maintenance: a.cfg.Maintenance, Signals: signals, Leases: leases,
 		Ready: a.health.Ready, ReadOnly: a.readOnlyMode, Watchdog: a.health, WatchdogTimeout: wd, Log: a.log, Metrics: a.tele.metrics.Registry(),
+		Wrap: jobRunWrap(a.tele.tracer),
 	})
 	if err != nil {
 		return nil, nil, err
@@ -266,3 +267,12 @@ func (a *App) startWorker(ctx context.Context, db *postgres.DB, registry *jobs.R
 }
 
 func (a *App) leasesOrNil() *cluster.Leases { a.mu.Lock(); defer a.mu.Unlock(); return a.leases }
+
+// jobRunWrap is the worker's Wrap (R-OPS-018, Q-OPS-500): a job's run is a span of its own in the trace its enqueue stored, a new trace
+// where the job holds none, and every log line of the run carries that trace_id, so that a failure of the download queue names the
+// trace of its attempt (remote-curation.md R-CUR-035).
+func jobRunWrap(t *observability.Tracer) func(context.Context, jobs.Job, func(context.Context) error) error {
+	return func(ctx context.Context, j jobs.Job, run func(context.Context) error) error {
+		return t.RunJob(ctx, j.Kind, j.ID, j.Traceparent, run)
+	}
+}

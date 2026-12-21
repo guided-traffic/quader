@@ -125,6 +125,9 @@ type runningJob struct {
 	validUntil time.Time
 	// result is what the handler set with Run.SetResult; guarded by Worker.mu.
 	result string
+	// trace is the trace ID of the run's context as the handler received it (WorkerOptions.Wrap's span, R-OPS-018): the lines that
+	// settle the run name it. Written before the handler runs and read after it returned, on the run's goroutine.
+	trace string
 }
 
 // NewWorker creates a worker. A role that does not run workers gets
@@ -471,6 +474,7 @@ func (w *Worker) execute(ctx context.Context, rj *runningJob) {
 				err = fmt.Errorf("handler panicked: %v", r)
 			}
 		}()
+		rj.trace = observability.RequestID(ctx)
 		return spec.Handler(ctx, run)
 	}
 	err := w.awaitEnqueuers(ctx, j)
@@ -585,6 +589,9 @@ func (w *Worker) settle(rj *runningJob, err error, cause error, took time.Durati
 	qs := q.New(w.o.Main)
 	outcome := OutcomeSucceeded
 	log := w.log.With("job", j.ID, "kind", j.Kind, "attempt", j.Attempt)
+	if rj.trace != "" {
+		log = log.With("trace_id", rj.trace) // the run's trace (R-OPS-018): the settle's context carries none
+	}
 	attempt := int32(j.Attempt) //nolint:gosec // attempts are small
 
 	switch {

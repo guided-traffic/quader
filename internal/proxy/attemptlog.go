@@ -44,6 +44,20 @@ type Answer struct {
 	AnsweredHost string
 	// Whole reports that the body was read to its end (a HEAD's empty one included).
 	Whole bool
+	// head is the first 512 bytes of a body not declared binary, as read: the excerpt of a success the format refused (R-CUR-035).
+	head []byte
+}
+
+// exchange is the answer as a failure keeps it (R-CUR-035), in the role of its request.
+func (a Answer) exchange(role remotecuration.ExchangeRole) remotecuration.FailureExchange {
+	x := remotecuration.FailureExchange{
+		Role: role, Method: a.Method, Address: a.Address, Status: a.Status, ContentType: a.ContentType, Received: a.Received,
+		Ms: a.Took.Milliseconds(), AnsweredHost: a.AnsweredHost,
+	}
+	if a.Expected > 0 {
+		x.Expected = a.Expected
+	}
+	return x
 }
 
 // Success reports whether the answer's status is a success.
@@ -54,6 +68,11 @@ type AttemptLog struct {
 	mu   sync.Mutex
 	last Answer
 	has  bool
+	// plan is the last answer before the first [AttemptLog.Begin]: the last document the plan read (R-CUR-035); begun reports that
+	// the plan has ended.
+	plan    Answer
+	hasPlan bool
+	begun   bool
 	// gen counts the answers recorded, so that the body of an earlier answer still being read does not write into a later one.
 	gen uint64
 }
@@ -81,16 +100,41 @@ func (l *AttemptLog) Last() (Answer, bool) {
 	return l.last, l.has
 }
 
-// Begin starts a new step of the attempt (the next file of a download): an error raised from here on is not classified by an answer
-// of an earlier step.
+// Begin starts a new step of the attempt (the next file of a download, the file a client asked for): an error raised from here on is
+// not classified by an answer of an earlier step. The first call ends the plan, whose last answer the log keeps as the plan's exchange.
 func (l *AttemptLog) Begin() {
 	if l == nil {
 		return
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	if !l.begun {
+		l.begun, l.plan, l.hasPlan = true, l.last, l.has
+	}
 	l.has = false
 	l.gen++
+}
+
+// Exchanges are the answers a failure of the attempt keeps (R-CUR-035): the plan's last and the current step's last, at most two,
+// oldest first; an answer of the plan while the plan runs is the plan's.
+func (l *AttemptLog) Exchanges() []remotecuration.FailureExchange {
+	if l == nil {
+		return nil
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	var out []remotecuration.FailureExchange
+	if l.hasPlan {
+		out = append(out, l.plan.exchange(remotecuration.ExchangePlan))
+	}
+	if l.has {
+		role := remotecuration.ExchangePlan
+		if l.begun {
+			role = remotecuration.ExchangeFile
+		}
+		out = append(out, l.last.exchange(role))
+	}
+	return out
 }
 
 // recordAnswer writes the answer resp to the request asked, sent at sent, into the attempt's record of ctx and returns the body that
@@ -127,7 +171,7 @@ func recordAnswer(ctx context.Context, method string, asked *url.URL, resp *http
 	if resp.Body == nil {
 		return nil
 	}
-	return &attemptBody{rc: resp.Body, l: l, gen: gen, sent: sent}
+	return &attemptBody{rc: resp.Body, l: l, gen: gen, sent: sent, text: !binaryMedia(a.ContentType)}
 }
 
 // attemptBody counts what is read of an answer's body into the record of its answer.
@@ -136,12 +180,17 @@ type attemptBody struct {
 	l    *AttemptLog
 	gen  uint64
 	sent time.Time
+	// text: the answer is not declared binary, so its first bytes are kept for an excerpt.
+	text bool
 }
 
 func (c *attemptBody) Read(p []byte) (int, error) {
 	n, err := c.rc.Read(p)
 	c.l.mu.Lock()
 	if c.l.gen == c.gen && c.l.has {
+		if room := excerptBytes - len(c.l.last.head); c.text && room > 0 && n > 0 {
+			c.l.last.head = append(c.l.last.head, p[:min(n, room)]...)
+		}
 		c.l.last.Received += int64(n)
 		c.l.last.Took = time.Since(c.sent)
 		if errors.Is(err, io.EOF) {

@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/observability"
 )
 
 // Signals is the part of the cluster's signal path the queue uses: a wake-up
@@ -69,7 +70,8 @@ type EnqueueSpec struct {
 	// CreatedBy is the principal's ID (a UUID); empty for system and scheduled runs.
 	CreatedBy string
 	// Traceparent is the W3C trace context of the enqueuing request or job. It
-	// holds trace context only, never a credential.
+	// holds trace context only, never a credential. Empty takes the span of the
+	// enqueue's context, if it has one.
 	Traceparent string
 	// MergeArgs, for a kind in the Coalesce mode only, is called with the arguments of the job that waits under the key when this
 	// enqueue finds one, and returns the arguments the waiting job gets and whether they differ: the way a request for more work (a
@@ -242,6 +244,9 @@ func (qu *Queue) EnqueueNow(ctx context.Context, e EnqueueSpec) (Result, error) 
 // work that arrives during a run waits as the one job behind it. An enqueue of the Coalesce mode without MergeArgs is one statement
 // that shares the waiting job's row (enqueueCoalesced, Q-ARCH-1310).
 func insertJob(ctx context.Context, qs *q.Queries, p q.InsertJobParams, e EnqueueSpec) (Result, error) {
+	if p.Traceparent == "" {
+		p.Traceparent = observability.Traceparent(ctx) // the run continues the trace of its enqueue (R-OPS-018, Q-OPS-500)
+	}
 	mode := DedupMode(p.DedupMode)
 	if mode == Coalesce && e.MergeArgs == nil && p.DedupKey != "" {
 		return enqueueCoalesced(ctx, qs, p, e)

@@ -94,6 +94,9 @@ Every answer carries `X-Request-Id`; a problem answer repeats it as `requestId`,
 the `trace_id` of the request's log records, the trace ID of its spans, and the **Trace ID** of its audit events
 (`GET /api/v1/audit/events?traceId=<id>`).
 
+A background job the request started, such as a remote's download, runs in that trace on any replica: its upstream records and log
+lines carry the same `trace_id`.
+
 ## System status
 
 **Who:** holders of `settings:read` (roles `admin`, `security-admin`, `auditor`); **Run now** needs `settings:write`

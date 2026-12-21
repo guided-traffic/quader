@@ -402,6 +402,43 @@ What a leg gains: the unit job well under a second; the integration shards about
 1.3 s). A new format adds its `version_probe.go` and kit check 28 over its Delivery fixture, milliseconds; an integration case of its own
 only where its plan reads rows of its own store, as Debian's does.
 
+### What an attempt keeps (DL-WHY-2)
+
+Built on 2026-12-21 (R-CUR-035 but the stages, R-OPS-018's job runs; Q-CUR-319, Q-CUR-320, Q-OPS-501, Q-OPS-502). No migration: the
+row's `failure` is jsonb and carries it.
+
+```mermaid
+flowchart LR
+  E[enqueue: jobs.traceparent of the request or run] --> W[worker Wrap: Tracer.RunJob, span job remote-download]
+  W --> R[RunDownload: AttemptLog, Begin per file]
+  R --> D[proxy.Describe: exchanges, trace]
+  D --> J[RunDownload: job]
+  J --> S[settle: Follow the row's failure before]
+  S --> F[Finish: Fit to 8 KiB, Settle]
+```
+
+| Where | What |
+|---|---|
+| [contracts.go](../../internal/remotecuration/contracts.go) | `Failure.Exchanges`, `Trace`, `Job`, `Earlier`; `Follow(prev)`: the failure before, newest first, at most ten, a held one not carried; `Fit()`: within 8 KiB, the excerpt first, then the oldest earlier ones, then every free text cut to 512 bytes |
+| [attemptlog.go](../../internal/proxy/attemptlog.go) | the plan's last answer (kept at the first `Begin`) and the step's last, `Exchanges()`; the first 512 bytes of a body not declared binary, the excerpt of a success the format refused |
+| [failure.go](../../internal/proxy/failure.go) | `Describe` adds the exchanges and `observability.RequestID(ctx)`; `cutQueries` cuts every address's query in an excerpt to `?…`, before the scrub and again after it (the scrub reads the mark as a query) |
+| [fetch.go](../../internal/proxy/fetch.go), [metadata.go](../../internal/proxy/metadata.go) | a client's fetch begins its record as the file's; a document `PrepareFill` refuses is the client's failure |
+| [decide.go](../../internal/remotecuration/queue/decide.go), [service.go](../../internal/remotecuration/queue/service.go), [limit.go](../../internal/remotecuration/queue/limit.go) | `settle` carries the row's failure before (none for `done`); `Finish` fits it after the decision; a limit keeps no row's earlier attempts |
+| [client.go](../../internal/remotecuration/queue/client.go), [store_pg.go](../../internal/remotecuration/queue/store_pg.go), `RemoteDownloadClientFailureLatest` | a client's row is read `FOR UPDATE` and its failure carried by the next (`clientFollow`) |
+| [background_download.go](../../internal/formathost/background_download.go), [wire_remote_downloads.go](../../internal/app/wire_remote_downloads.go) | the run's `job` on every failure, the timeout's `trace` and `job` |
+| [jobtrace.go](../../internal/observability/jobtrace.go), [wire_coordination.go](../../internal/app/wire_coordination.go), `jobs.insertJob` | a job's run as a span in its enqueue's trace ([observability.md](observability.md#tracing-and-request-ids)) |
+
+The API answers none of these members until DL-WHY-3 (`failureView`); the integration step reads the column.
+
+| Test | Tier | Run time | Data |
+|---|---|---|---|
+| `TestR_CUR_035_AnAttemptRecordsItsExchanges` (`internal/proxy`) | unit | about 10 ms | `httptest` answers of under 300 bytes; a request carrying a header, a cookie, a token, a body and a query each |
+| `TestR_CUR_035_TheEarlierAttemptsAreKeptAndBounded` (`internal/remotecuration/queue`) | unit | under 5 ms | the memory store, 17 failures of a few dozen bytes |
+| `TestR_OPS_018_AJobsRunContinuesTheTraceOfItsEnqueue` (`internal/app`) | unit | under 5 ms | three log lines per run |
+| the steps "R-CUR-035 …" and "R-CUR-034 a document the format refuses is a client's failure …" of `TestR_CUR_011_AFailureInItsOwnWordsAndTheRetries` (area `npm`) | integration | about 0.05 s | no new stub: the corpus's documents, the mode `WrongName` |
+
+What a leg gains: the unit job about 20 ms, the `npm` shard about 0.05 s.
+
 ## R2b · Requests, examination, retention
 
 Built on 2026-11-24 (R-CUR-014 to R-CUR-016, [Q-CUR-140](../spec/remote-curation.md#q-cur-140--an-examination-row-names-the-files-its-runs-stored-a-discard-removes-what-belongs-to-the-version-alone)

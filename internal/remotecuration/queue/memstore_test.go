@@ -2,6 +2,7 @@ package queue
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"sort"
@@ -377,6 +378,23 @@ func (m *memStore) SettleBulks(context.Context) (int, error)                   {
 func (m *memStore) Prune(context.Context, time.Time, time.Time) (int64, error) { return 0, nil }
 func (m *memStore) Gauge(context.Context) ([]GaugeRow, error)                  { return nil, nil }
 func (m *memStore) ClientFailure(_ context.Context, r Row, _ int) error {
+	// The download's row carries its failure before as an earlier attempt, as PGStore's does (R-CUR-035).
+	var prev *remotecuration.Failure
+	for i := len(m.written) - 1; i >= 0; i-- {
+		if w := m.written[i]; w.RepoID == r.RepoID && w.Name == r.Name && w.Version == r.Version {
+			prev = w.Failure
+			break
+		}
+	}
+	doc, err := clientFollow(*r.Failure, prev)
+	if err != nil {
+		return err
+	}
+	var f remotecuration.Failure
+	if err := json.Unmarshal([]byte(doc), &f); err != nil {
+		return err
+	}
+	r.Failure = &f
 	m.written = append(m.written, r)
 	return nil
 }

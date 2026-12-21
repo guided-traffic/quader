@@ -145,6 +145,7 @@ func (e *Engine) fetch(ctx context.Context, rq Request, st *reqState, fl *flight
 	st.fetched.Store(true)
 	if AttemptLogOf(ctx) == nil {
 		ctx = WithAttemptLog(ctx) // a client's fetch is an attempt of its own; a run of the download queue brings its record (R-CUR-034)
+		AttemptLogOf(ctx).Begin() // what it asks is the client's file: its exchange has the role file (R-CUR-035)
 	}
 	f := &fetcher{e: e, rq: rq, st: st, fl: fl}
 	return f.uncut(f.run(ctx))

@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/proxy"
 	"github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/remotecuration/catalogue"
@@ -405,7 +406,7 @@ func (a *App) downloadHandler() jobs.Handler {
 			case errors.Is(cause, jobs.ErrCancelRequested):
 				res.Cancelled = true
 			case errors.Is(cause, jobs.ErrTimeout):
-				res.Failed, res.Failure = true, downloadTimeout(row, res)
+				res.Failed, res.Failure = true, downloadTimeout(ctx, row, run.ID, res)
 			default:
 				return runErr // released for shutdown or lease lost: the row keeps its job
 			}
@@ -424,15 +425,16 @@ func (a *App) downloadHandler() jobs.Handler {
 }
 
 // downloadTimeout is the failure of an attempt that reached the job's time (R-CUR-034): Quader's bound, retried while each attempt
-// stores something, the next one going on from what this one stored (the files stored are present to it).
-func downloadTimeout(row queue.Row, res queue.Result) *remotecuration.Failure {
+// stores something, the next one going on from what this one stored (the files stored are present to it). It names the run's trace
+// and job (R-CUR-035).
+func downloadTimeout(ctx context.Context, row queue.Row, jobID string, res queue.Result) *remotecuration.Failure {
 	detail := "Quader ended the download after " + downloadRunTimeout.String() + "; what it stored stays and the next attempt goes on from it."
 	if res.Stored == 0 && res.Bytes == 0 {
 		detail = "Quader ended the download after " + downloadRunTimeout.String() + " and it stored nothing in that time; another attempt ends the same."
 	}
 	return &remotecuration.Failure{
 		Class: remotecuration.ClassBound, Side: remotecuration.SideQuader, Step: remotecuration.StepBody, Code: remotecuration.CodeDownloadTimeout,
-		Attempt: row.Attempts, Detail: detail, At: time.Now(),
+		Attempt: row.Attempts, Detail: detail, At: time.Now(), Trace: observability.RequestID(ctx), Job: jobID,
 	}
 }
 

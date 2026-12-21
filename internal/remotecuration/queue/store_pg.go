@@ -657,11 +657,11 @@ func (s *PGStore) Gauge(ctx context.Context) (out []GaugeRow, err error) {
 	return out, err
 }
 
-// ClientFailure implements [Maintenance].
+// ClientFailure implements [Maintenance]: the download's row of a client's failed fetch counts the failure, which carries the row's
+// failure before it as an earlier attempt (R-CUR-035); without a row, one is inserted.
 func (s *PGStore) ClientFailure(ctx context.Context, r Row, trim int) error {
-	failure, err := jsonText(r.Failure)
-	if err != nil || failure == "" {
-		return err
+	if r.Failure == nil {
+		return nil
 	}
 	return s.db.InTx(ctx, func(tx meta.Tx) error {
 		ptx, ok := postgres.Unwrap(tx)
@@ -669,10 +669,30 @@ func (s *PGStore) ClientFailure(ctx context.Context, r Row, trim int) error {
 			return errNotPostgres
 		}
 		qs := q.New(ptx)
-		ids, err := qs.RemoteDownloadClientFailureUpdate(ctx, q.RemoteDownloadClientFailureUpdateParams{
-			RepoID: r.RepoID, Name: r.Name, Version: r.Version, Failure: failure,
+		latest, err := qs.RemoteDownloadClientFailureLatest(ctx, q.RemoteDownloadClientFailureLatestParams{
+			RepoID: r.RepoID, Name: r.Name, Version: r.Version,
 		})
-		if err != nil || len(ids) > 0 {
+		if err != nil {
+			return err
+		}
+		f := *r.Failure
+		if len(latest) > 0 {
+			var prev *remotecuration.Failure
+			if latest[0].Failure != "" {
+				prev = new(remotecuration.Failure)
+				if err := json.Unmarshal([]byte(latest[0].Failure), prev); err != nil {
+					return err
+				}
+			}
+			failure, err := clientFollow(f, prev)
+			if err != nil {
+				return err
+			}
+			_, err = qs.RemoteDownloadClientFailureUpdate(ctx, q.RemoteDownloadClientFailureUpdateParams{ID: latest[0].ID, Failure: failure})
+			return err
+		}
+		failure, err := clientFollow(f, nil)
+		if err != nil {
 			return err
 		}
 		if err := qs.RemoteDownloadClientFailureInsert(ctx, q.RemoteDownloadClientFailureInsertParams{

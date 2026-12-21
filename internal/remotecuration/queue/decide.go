@@ -1,6 +1,7 @@
 package queue
 
 import (
+	"slices"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/remotecuration"
@@ -46,16 +47,23 @@ type settlement struct {
 // limit (Q-CUR-170, the retry decision held); a failure another attempt can end otherwise (Failure.Recourse: may_pass, or progress
 // for a timed-out attempt that stored something) waits for the next attempt until the row's attempts are spent (attempts_spent); any
 // other failure ends the row failed (repeats); a run without a failure ends done with its outcome, keeping the last refusal of a file
-// as the row's failure. The failure carries whose it is and the decision (Q-CUR-312).
+// as the row's failure. The failure carries whose it is and the decision (Q-CUR-312), and the row's earlier attempts: the failure the
+// row held before this attempt, carried with its own earlier ones (R-CUR-035), so that they stay across a person's Retry, which keeps
+// the row's failure. A row that ends done carries none. Finish fits the failure to its bound once its decision is whole.
 func settle(row Row, res Result, now time.Time, jitter float64) settlement {
 	switch {
 	case res.Cancelled:
-		return settlement{State: remotecuration.StateCancelled, Failure: sidedCopy(res.Failure)}
+		f := sidedCopy(res.Failure)
+		if f != nil {
+			f.Follow(row.Failure)
+		}
+		return settlement{State: remotecuration.StateCancelled, Failure: f}
 	case res.Failed:
 		f := sidedCopy(res.Failure)
 		if f == nil {
 			f = &remotecuration.Failure{Class: remotecuration.ClassInternal, Side: remotecuration.SideQuader, Step: remotecuration.StepPlan, Code: "internal"}
 		}
+		f.Follow(row.Failure)
 		if isLimit(f) {
 			f.Retry = &remotecuration.Retry{Decision: remotecuration.RetryHeld, Reason: remotecuration.RetryLimitHolds}
 			return settlement{State: remotecuration.StateWaiting, Failure: f, Limited: true}
@@ -77,7 +85,11 @@ func settle(row Row, res Result, now time.Time, jitter float64) settlement {
 	if out == "" {
 		out = remotecuration.OutcomeCompleted
 	}
-	return settlement{State: remotecuration.StateDone, Outcome: out, Failure: sidedCopy(res.Failure)}
+	f := sidedCopy(res.Failure)
+	if f != nil {
+		f.Earlier = nil
+	}
+	return settlement{State: remotecuration.StateDone, Outcome: out, Failure: f}
 }
 
 // sidedCopy is a copy of the attempt's failure with whose it is (R-CUR-034), so that the decision written into it is the row's alone;
@@ -87,6 +99,7 @@ func sidedCopy(f *remotecuration.Failure) *remotecuration.Failure {
 		return nil
 	}
 	c := *f
+	c.Exchanges, c.Earlier = slices.Clone(c.Exchanges), slices.Clone(c.Earlier)
 	if c.Side == "" {
 		c.Side = c.Class.Side()
 	}
