@@ -1938,3 +1938,17 @@ bulk or a sync reads it (`OllamaListedTags`); nothing else reads the table. The 
 (`upstream_repository_purge`, replaced in the same file), and a backup holds the table as data
 ([internal/formatdata/ollama/store.go](../../internal/formatdata/ollama/store.go)). Tested by the subtest R-OLL-016 of
 `TestR_OLL_018_ARemotesFetchedTagsAreVersionsWithTheModelPage` ([versions_test.go](../../test/integration/ollamaremote/versions_test.go)).
+
+## A mirror's failed package keeps its failure (00329)
+
+[00329_mirror_pending_failure](../../internal/meta/postgres/migrations/00329_mirror_pending_failure.sql) replaces the text
+`mirror_pending.last_error` ([R-REPO-086](../spec/repositories-and-proxy.md#r-repo-086--a-mirrors-failed-packages-say-why)):
+
+| Column | What |
+|---|---|
+| `failure` | the package's last failure in the download queue's form (`remotecuration.Failure`, no `earlier`), at most 8 KiB as compact JSON |
+| `failed_at` | its time; set together with `failure` (a check), the order and the cursor of `MirrorFailuresList` (index `mirror_pending_failed`) |
+
+`MirrorPackageFailed` writes both; the row's delete (the package filled, a name the patterns refuse, a mode change) takes them. The table
+stays transient. Pre-alpha, the dropped texts are not carried over (Q-ARCH-340). Tested by
+`TestR_REPO_086_TheMirrorsFailedPackagesAreListed` ([failures_test.go](../../test/integration/mirrorapi/failures_test.go)).

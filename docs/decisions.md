@@ -21039,10 +21039,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-348 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+351 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 348 questions</summary>
+<summary>Q-REPO: 351 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21394,6 +21394,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-690](spec/repositories-and-proxy.md#q-repo-690--the-kit-holds-every-virtual-format-to-the-package-its-handler-plans) | The kit holds every virtual format to the package its handler plans | Decided by the development agent on 2026-12-19 (package STORED-PATH-2) | (a) The check runs for every format with the class virtual, an example being its own stored path where the format has no `StoredPath`; `Fixture.Canonical` goes, so `StoredPath` is the one mapping | — |
 | [Q-REPO-691](spec/repositories-and-proxy.md#q-repo-691--the-explanations-answer-names-the-stored-path-with-its-package-and-version) | The explanation's answer names the stored path, with its package and version | Decided by the development agent on 2026-12-19 (package EXPLAIN-FOLLOW) | (a) `descriptor` names the stored path, its kind, package and version; the screen shows the path where it is another document than the path asked | — |
 | [Q-REPO-696](spec/repositories-and-proxy.md#q-repo-696--a-mirrors-failed-package-keeps-the-queues-failure-and-its-list-is-the-mirror-statuss-readers) | A mirror's failed package keeps the queue's failure, and its list is the mirror status's readers' | Decided by the development agent on 2026-12-20 | (a). | [ADR-845](#adr-845--a-failure-of-a-download-says-whose-it-is-keeps-what-its-attempt-saw-and-is-retried-only-where-another-attempt-can-end-otherwise) |
+| [Q-REPO-697](spec/repositories-and-proxy.md#q-repo-697--a-mirrors-package-whose-failure-every-attempt-repeats-is-not-retried-in-the-pass) | A mirror's package whose failure every attempt repeats is not retried in the pass | Decided by the development agent on 2026-12-21 | (a). | — |
+| [Q-REPO-698](spec/repositories-and-proxy.md#q-repo-698--a-mirrors-failure-is-ordered-by-a-column-of-its-time-and-stays-until-the-package-is-filled) | A mirror's failure is ordered by a column of its time, and stays until the package is filled | Decided by the development agent on 2026-12-21 | (a). | — |
+| [Q-REPO-699](spec/repositories-and-proxy.md#q-repo-699--a-mirrors-failure-is-answered-without-stages) | A mirror's failure is answered without stages | Decided by the development agent on 2026-12-21 | (a). | — |
 
 </details>
 

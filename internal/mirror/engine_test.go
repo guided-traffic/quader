@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -369,11 +370,12 @@ func TestR_REPO_053_ANameWhoseRetryComesWhileThePassReadsIsFilledInThatPass(t *t
 		PassMethod: discover.MethodFeed, PassDiscoveryDone: true, PassJobID: "the job of a process that died", PassHolder: "holder-b", PassNames: 1,
 	}
 	g.store.pending[rigRepoID] = map[string]*memPending{
-		"a": {attempts: 1, notBefore: g.clock.Now().Add(5 * time.Millisecond), lastError: "the upstream answered 500"},
+		"a": {attempts: 1, notBefore: g.clock.Now().Add(5 * time.Millisecond), failure: &remotecuration.Failure{Class: remotecuration.ClassUpstreamError, Code: "upstream_error"}},
 	}
 	g.store.mu.Unlock()
 	e, err := New(Options{
-		Share: testShare, Store: slowFeed{g.store}, Repos: g.repos, Host: g.host, Queue: g.queue, Audit: g.rec, Metrics: g.met,
+		Describer: testDescriber{},
+		Share:     testShare, Store: slowFeed{g.store}, Repos: g.repos, Host: g.host, Queue: g.queue, Audit: g.rec, Metrics: g.met,
 		Holder: "holder-a", Clock: g.clock, Jitter: fixedJitter(0.5),
 	})
 	if err != nil {
@@ -663,7 +665,8 @@ func TestR_REPO_053_OfflineEndsThePassWithoutAFailure(t *testing.T) {
 	g.plan("a", "1.0.0")
 	off := true
 	e, err := New(Options{
-		Share: testShare, Store: g.store, Repos: g.repos, Host: g.host, Queue: g.queue, Audit: g.rec, Metrics: g.met, Holder: "holder-a",
+		Describer: testDescriber{},
+		Share:     testShare, Store: g.store, Repos: g.repos, Host: g.host, Queue: g.queue, Audit: g.rec, Metrics: g.met, Holder: "holder-a",
 		Clock: g.clock, Jitter: fixedJitter(0.5), GlobalOffline: func() bool { return off },
 	})
 	if err != nil {
@@ -708,7 +711,8 @@ func TestR_REPO_031_AnItemTheSwitchCutsEndsThePassOfflineWithoutAFailure(t *test
 		return FillResult{}, errors.New("it/npm-mirror went offline while the item was fetched; it is not in its cache")
 	}
 	e, err := New(Options{
-		Share: testShare, Store: g.store, Repos: g.repos, Host: g.host, Queue: g.queue, Audit: g.rec, Metrics: g.met, Holder: "holder-a",
+		Describer: testDescriber{},
+		Share:     testShare, Store: g.store, Repos: g.repos, Host: g.host, Queue: g.queue, Audit: g.rec, Metrics: g.met, Holder: "holder-a",
 		Clock: g.clock, Jitter: fixedJitter(0.5), GlobalOffline: func() bool { return off },
 	})
 	if err != nil {
@@ -724,7 +728,7 @@ func TestR_REPO_031_AnItemTheSwitchCutsEndsThePassOfflineWithoutAFailure(t *test
 	g.store.mu.Lock()
 	p, pending := g.store.pending[rigRepoID]["a"]
 	g.store.mu.Unlock()
-	if !pending || p.attempts != 0 || p.lastError != "" {
+	if !pending || p.attempts != 0 || p.failure != nil {
 		t.Fatalf("the cut package: pending %v, %+v; want it kept without an attempt", pending, p)
 	}
 	off = false

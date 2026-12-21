@@ -96,7 +96,7 @@ func TestR_REPO_058_TwoDispatchersNeverYieldTwoUnfinishedPasses(t *testing.T) {
 	}
 	engine := func() *mirror.Engine {
 		eng, err := mirror.New(mirror.Options{
-			Share: proxy.BackgroundShare, Store: e.store, Repos: rep.App.Repositories(), Host: w, Queue: rep.App.Queue(),
+			Share: proxy.BackgroundShare, Store: e.store, Repos: rep.App.Repositories(), Host: w, Queue: rep.App.Queue(), Describer: proxy.Attempts{},
 			Holder: e.st.Text(`SELECT gen_random_uuid()::text`),
 		})
 		if err != nil {
@@ -193,7 +193,7 @@ func TestR_REPO_053_AWriteUnderAnOldFenceChangesNoRow(t *testing.T) {
 	}{
 		{"PackageDone", func() error { return e.store.PackageDone(ctx, a, mirror.PackageResult{Name: "a", Items: 1, Bytes: 5}) }},
 		{"PackageFailed", func() error {
-			_, err := e.store.PackageFailed(ctx, a, mirror.PackageResult{Name: "b", Now: now})
+			_, err := e.store.PackageFailed(ctx, a, mirror.PackageResult{Name: "b", Now: now, Failure: failed500()})
 			return err
 		}},
 		{"PackageKept", func() error { return e.store.PackageKept(ctx, a, mirror.PackageResult{Name: "c", Items: 1}) }},
@@ -227,7 +227,7 @@ func TestR_REPO_053_AWriteUnderAnOldFenceChangesNoRow(t *testing.T) {
 	}
 	// A package that fails keeps its row with a retry a minute later per attempt and is left after three attempts.
 	for i := 1; i <= mirror.MaxPackageAttempts; i++ {
-		n, err := e.store.PackageFailed(ctx, b, mirror.PackageResult{Name: "b", Now: now, Error: "500"})
+		n, err := e.store.PackageFailed(ctx, b, mirror.PackageResult{Name: "b", Now: now, Failure: failed500()})
 		if err != nil || n != i {
 			t.Fatalf("attempt %d: %d %v", i, n, err)
 		}

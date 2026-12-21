@@ -54,6 +54,9 @@ func (e pgError) Error() string { return string(e) }
 
 const errNotPostgres = pgError("mirror: the transaction does not come from the PostgreSQL store")
 
+// errNoFailure: a failed package is written with its failure (R-REPO-086).
+const errNoFailure = pgError("mirror: a failed package has no failure to keep")
+
 // fenced turns the row count of a fenced statement into an error.
 func fenced(n int64) error {
 	if n == 0 {
@@ -255,12 +258,19 @@ func (s *PGStore) PackageDone(ctx context.Context, f Fence, r PackageResult) err
 	})
 }
 
-// PackageFailed counts one more attempt.
+// PackageFailed counts one more attempt and keeps the attempt's failure as JSON (R-REPO-086).
 func (s *PGStore) PackageFailed(ctx context.Context, f Fence, r PackageResult) (attempts int, err error) {
+	if r.Failure == nil {
+		return 0, errNoFailure
+	}
+	doc, err := json.Marshal(r.Failure)
+	if err != nil {
+		return 0, err
+	}
 	err = s.write(ctx, func(qs *q.Queries) error {
 		row, e := qs.MirrorPackageFailed(ctx, q.MirrorPackageFailedParams{
 			RepoID: f.RepoID, JobID: f.JobID, Holder: f.Holder, NowUs: r.Now.UnixMicro(), RetryStepSecs: int32(PackageRetryStep / time.Second),
-			LastError: r.Error, Name: r.Name, MaxAttempts: maxAttempts, Items: r.Items, Bytes: r.Bytes, Permanent: r.Permanent,
+			Failure: doc, Name: r.Name, MaxAttempts: maxAttempts, Items: r.Items, Bytes: r.Bytes, Permanent: r.Permanent,
 		})
 		if e != nil {
 			return e

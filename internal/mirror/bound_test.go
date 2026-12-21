@@ -33,7 +33,8 @@ func TestR_REPO_052_AMirrorWithoutABoundDoesNotRun(t *testing.T) {
 	g.names("a")
 	g.plan("a", "1.0.0")
 	eng, err := New(Options{
-		Share: testShare, Store: g.store, Repos: g.repos, Host: g.host, Queue: g.queue, Audit: g.rec, Metrics: g.met, Holder: "holder-a",
+		Describer: testDescriber{},
+		Share:     testShare, Store: g.store, Repos: g.repos, Host: g.host, Queue: g.queue, Audit: g.rec, Metrics: g.met, Holder: "holder-a",
 		Clock: g.clock, Jitter: fixedJitter(0.5), Catalog: presetCatalog(),
 		NormalizeName: func(_, n string) (string, bool) { return strings.ToLower(n), true },
 	})

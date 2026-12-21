@@ -25,6 +25,7 @@ import (
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
+	"github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -94,7 +95,7 @@ type memStore struct {
 type memPending struct {
 	attempts  int
 	notBefore time.Time
-	lastError string
+	failure   *remotecuration.Failure
 }
 
 func newMemStore(c *fakeClock) *memStore {
@@ -360,7 +361,7 @@ func (s *memStore) PackageFailed(_ context.Context, f Fence, r PackageResult) (i
 		p.attempts = max(p.attempts, MaxPackageAttempts)
 	}
 	p.notBefore = r.Now.Add(time.Duration(p.attempts) * PackageRetryStep)
-	p.lastError = r.Error
+	p.failure = r.Failure
 	if p.attempts >= MaxPackageAttempts {
 		st.PassPackagesFailed++
 	}
@@ -920,14 +921,32 @@ func newRig(t *testing.T, include []string, mirrorSettings string) *rig {
 	return g
 }
 
+// testDescriber says an error as the remote engine's describer would for an error it found no answer for: the class internal,
+// the error's code where it is one of Quader's, its text as the sentence. The engine imports no proxy package (R-ARCH-002).
+type testDescriber struct{}
+
+func (testDescriber) Attempt(ctx context.Context) context.Context { return ctx }
+
+func (testDescriber) Describe(_ context.Context, err error) remotecuration.Failure {
+	f := remotecuration.Failure{Class: remotecuration.ClassInternal, Side: remotecuration.SideQuader, Step: remotecuration.StepPlan, Code: "internal"}
+	if ee, ok := errs.As(err); ok {
+		f.Code = ee.Code
+	}
+	if err != nil {
+		f.Detail = err.Error()
+	}
+	return f
+}
+
 // testShare is the background share of R-REPO-055 for the tests: min(concurrency, max(1, budget / 4)). The composition root hands
 // the engine proxy.BackgroundShare, which owns the formula; the engine imports no proxy package (Q-ARCH-322).
 func testShare(budget, concurrency int) int { return max(1, min(concurrency, max(1, budget/4))) }
 
 func (g *rig) newEngine(holder string) *Engine {
 	e, err := New(Options{
-		Share: testShare,
-		Store: g.store, Repos: g.repos, Host: g.host, Queue: g.queue, Audit: g.rec, Metrics: g.met, Holder: holder, Clock: g.clock, Jitter: fixedJitter(0.5),
+		Describer: testDescriber{},
+		Share:     testShare,
+		Store:     g.store, Repos: g.repos, Host: g.host, Queue: g.queue, Audit: g.rec, Metrics: g.met, Holder: holder, Clock: g.clock, Jitter: fixedJitter(0.5),
 		NormalizeName: func(_, n string) (string, bool) { return strings.ToLower(n), true },
 		Bounds:        g.bounds,
 	})

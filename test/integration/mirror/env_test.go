@@ -32,6 +32,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/mirror"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
+	"github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
@@ -361,3 +362,11 @@ func (e *env) waitMirror(rep *testenv.Replica, what string, cond func(s reposito
 
 // testenvName is the name of a repository key in the default project of the stack.
 func testenvName(key string) qname.Repo { return qname.Repo{Project: testenv.DefaultProject, Key: key} }
+
+// failed500 is a package's failure as the engine keeps it for an upstream's 503 (R-REPO-086): the store's writes take a failure.
+func failed500() *remotecuration.Failure {
+	return &remotecuration.Failure{
+		Class: remotecuration.ClassUpstreamError, Side: remotecuration.SideUpstream, Step: remotecuration.StepStatus,
+		Code: "upstream_error", Status: 503, Detail: "The upstream answered 503.",
+	}
+}

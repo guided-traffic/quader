@@ -186,7 +186,8 @@ func TestR_REPO_054_ALongWaitReleasesEveryWorkerAtOnce(t *testing.T) {
 		}
 	}
 	e, err := New(Options{
-		Share: testShare, Store: g.store, Repos: g.repos, Host: g.host, Queue: g.queue, Audit: g.rec, Metrics: g.met, Holder: "holder-a",
+		Describer: testDescriber{},
+		Share:     testShare, Store: g.store, Repos: g.repos, Host: g.host, Queue: g.queue, Audit: g.rec, Metrics: g.met, Holder: "holder-a",
 		Clock: blockingClock{g.clock}, Jitter: fixedJitter(0.5),
 	})
 	if err != nil {
@@ -468,7 +469,8 @@ func TestR_REPO_053_OfflineDuringDiscoveryStopsBeforeTheNextPage(t *testing.T) {
 		return nil
 	}
 	e, err := New(Options{
-		Share: testShare, Store: g.store, Repos: g.repos, Host: g.host, Queue: g.queue, Audit: g.rec, Metrics: g.met, Holder: "holder-a",
+		Describer: testDescriber{},
+		Share:     testShare, Store: g.store, Repos: g.repos, Host: g.host, Queue: g.queue, Audit: g.rec, Metrics: g.met, Holder: "holder-a",
 		Clock: g.clock, Jitter: fixedJitter(0.5), GlobalOffline: func() bool { return off },
 	})
 	if err != nil {

@@ -7,6 +7,7 @@ package q
 
 import (
 	"context"
+	"encoding/json"
 )
 
 const mirrorAddNames = `-- name: MirrorAddNames :one
@@ -630,7 +631,8 @@ WITH f AS (
     UPDATE mirror_pending m
        SET attempts = CASE WHEN $4::boolean THEN GREATEST(m.attempts + 1, $5::int) ELSE m.attempts + 1 END,
            not_before = to_timestamp($6::bigint / 1000000.0) + (m.attempts + 1) * make_interval(secs => $7::int),
-           last_error = left($8::text, 1024)
+           failure = $8::jsonb,
+           failed_at = to_timestamp($6::bigint / 1000000.0)
       FROM f
      WHERE m.repo_id = f.repo_id AND m.name = $9::text
  RETURNING m.attempts
@@ -655,7 +657,7 @@ type MirrorPackageFailedParams struct {
 	MaxAttempts   int32
 	NowUs         int64
 	RetryStepSecs int32
-	LastError     string
+	Failure       json.RawMessage
 	Name          string
 	Items         int64
 	Bytes         int64
@@ -668,7 +670,8 @@ type MirrorPackageFailedRow struct {
 
 // A package that failed keeps its row with one more attempt and a retry one step of the back-off later per attempt; the
 // attempt that reaches the limit leaves it to the next pass and counts it as failed (R-REPO-053 step 3). A permanent failure
-// (a tampered artifact) takes the package to the limit at once. The counters grow by what the attempt stored before it failed.
+// (a tampered artifact, a failure every attempt repeats) takes the package to the limit at once. The row keeps the attempt's
+// failure in the download queue's form and its time (R-REPO-086). The counters grow by what the attempt stored before it failed.
 func (q *Queries) MirrorPackageFailed(ctx context.Context, arg MirrorPackageFailedParams) (MirrorPackageFailedRow, error) {
 	row := q.db.QueryRow(ctx, mirrorPackageFailed,
 		arg.RepoID,
@@ -678,7 +681,7 @@ func (q *Queries) MirrorPackageFailed(ctx context.Context, arg MirrorPackageFail
 		arg.MaxAttempts,
 		arg.NowUs,
 		arg.RetryStepSecs,
-		arg.LastError,
+		arg.Failure,
 		arg.Name,
 		arg.Items,
 		arg.Bytes,

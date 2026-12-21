@@ -28,7 +28,7 @@ func TestR_REPO_053_ATransientFailureNextToAPermanentOneKeepsThePackagesRetries(
 	}
 	mustEqual(t, "failed items, two per attempt", g.item(ResultFailed), float64(2*MaxPackageAttempts))
 	mustEqual(t, "packagesFailed", g.lastPass()["packagesFailed"].(float64), 1)
-	if got := g.store.lastError(rigRepoID, "a"); !strings.Contains(got, "500") {
-		t.Errorf("the recorded reason is %q, want the transient failure", got)
+	if got := g.store.failureOf(rigRepoID, "a"); got == nil || !strings.Contains(got.Detail, "500") {
+		t.Errorf("the recorded reason is %+v, want the transient failure", got)
 	}
 }

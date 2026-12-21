@@ -69,13 +69,21 @@ clients ([Q-REPO-139](../spec/repositories-and-proxy.md#q-repo-139--the-mirrors-
 `cursor_too_large`, `not_applicable`, `upstream_unavailable`, `internal`). The counters and gauges carry the repository's qualified name (`<projectKey>/<repoKey>`) and no
 package name (Q-OPS-158); the label sets are closed.
 
-A package that fails is kept, after DL-WHY-7, with the failure of the download queue in `mirror_pending.failure` instead of the text of
-`last_error` ([repositories-and-proxy.md](../spec/repositories-and-proxy.md) R-REPO-086,
+A package that fails keeps the failure of the download queue in `mirror_pending.failure`, written by `failPackage`
+([fill.go](../../internal/mirror/fill.go)) through the remote engine's `proxy.Describe`
+([repositories-and-proxy.md](../spec/repositories-and-proxy.md) R-REPO-086,
 [Q-REPO-696](../spec/repositories-and-proxy.md#q-repo-696--a-mirrors-failed-package-keeps-the-queues-failure-and-its-list-is-the-mirror-statuss-readers)):
-its address keeps the path without the query, as a row of the queue does, and no header but a limit's. The list
-`GET …/mirror/failures` goes to the status's readers above; the upstream's words in it (the excerpt, a limit's headers, a refused or a
-redirect's host) only to a holder of `manage` or `repositories:write-config` and the system role `admin`
+its address keeps the path without the query, as a row of the queue does, and no header but a limit's; at most 8 KiB. The list
+`GET …/mirror/failures` (`ListRepositoryMirrorFailures`, [mirror_api.go](../../internal/api/v1/mirror_api.go)) goes to the status's
+readers above; the upstream's words in it (the excerpt, a limit's headers, a refused or a redirect's host) only to a holder of `manage`
+or `repositories:write-config` and the system role `admin` (`mirrorUpstreamReader`), drawn by the queue's own `failureView`
 ([remote-curation.md](remote-curation.md#the-bounds-on-what-an-upstream-answers) for the bounds and the scrub).
+
+| Reader of the list | Class, side, step, code, address, status, bytes, exchanges, retry, trace, job | Excerpt, headers, target, a redirect's host |
+|---|---|---|
+| `repositories:read-config` alone (an auditor) | yes | `null`, `upstreamWithheld: true` |
+| `manage` on the repository (a Maintainer, an Owner), `repositories:write-config`, `admin` | yes | yes |
+| `read` on the repository alone | `403` | `403` |
 
 ## What a restore leaves
 

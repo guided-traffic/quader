@@ -12,6 +12,64 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const mirrorFailuresList = `-- name: MirrorFailuresList :many
+SELECT name, attempts, failure, failed_at
+  FROM mirror_pending
+ WHERE repo_id = $1::bigint
+   AND failure IS NOT NULL
+   AND (NOT $2::boolean OR (failed_at, name) < ($3::text::timestamptz, $4::text))
+ ORDER BY failed_at DESC, name DESC
+ LIMIT $5::int
+`
+
+type MirrorFailuresListParams struct {
+	RepoID     int64
+	HasCursor  bool
+	CursorAt   string
+	CursorName string
+	RowLimit   int32
+}
+
+type MirrorFailuresListRow struct {
+	Name     string
+	Attempts int32
+	Failure  json.RawMessage
+	FailedAt pgtype.Timestamptz
+}
+
+// The pending names of a repository that keep a failure, the latest first, keyset after (cursor_at, cursor_name) when has_cursor
+// (R-REPO-086, R-API-010).
+func (q *Queries) MirrorFailuresList(ctx context.Context, arg MirrorFailuresListParams) ([]MirrorFailuresListRow, error) {
+	rows, err := q.db.Query(ctx, mirrorFailuresList,
+		arg.RepoID,
+		arg.HasCursor,
+		arg.CursorAt,
+		arg.CursorName,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MirrorFailuresListRow{}
+	for rows.Next() {
+		var i MirrorFailuresListRow
+		if err := rows.Scan(
+			&i.Name,
+			&i.Attempts,
+			&i.Failure,
+			&i.FailedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const mirrorRequestPass = `-- name: MirrorRequestPass :exec
 INSERT INTO mirror_state (repo_id, pass_requested_at, pass_requested_by, pass_requested_full)
 VALUES ($1::bigint, now(), NULLIF($2::text, '')::uuid, $3::boolean)
@@ -92,10 +150,10 @@ type MirrorStatusReadRow struct {
 	UsedBytes            int64
 }
 
-// Statements of the mirror's status and run operations (R-REPO-056, work package D, docs/developer/mirror.md). The engine's
-// statements are in mirror.sql. These two touch mirror_state as the API may: the status reads it, the run writes only
-// pass_requested_at, pass_requested_by and pass_requested_full (never an engine column, so a request cannot move a fence,
-// a cursor or a counter).
+// Statements of the mirror's status, failures and run operations (R-REPO-056, R-REPO-086, work package D,
+// docs/developer/mirror.md). The engine's statements are in mirror.sql. These touch mirror_state and mirror_pending as the API
+// may: the status and the failures read them, the run writes only pass_requested_at, pass_requested_by and pass_requested_full
+// (never an engine column, so a request cannot move a fence, a cursor or a counter).
 // One row for the repository, whether or not the dispatch has created its mirror_state row yet: has_state says which. The
 // pending count, the usage counters and the owning job are joined here so that the answer is one statement of one
 // snapshot, whichever replica serves it.

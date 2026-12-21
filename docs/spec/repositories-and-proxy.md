@@ -5809,8 +5809,11 @@ Priority: **MVP** · Covers: quader-only
      throttling, R-REPO-054); after three attempts it is left to the next pass and counted as failed. An artifact that came back
      with a digest other than the announced one, or whose document announces none to compare with (`*PermanentError`:
      `upstream_integrity_mismatch`, `upstream_digest_missing`), is fetched wrong again by a retry: the package is counted failed
-     after that attempt, with the reason, and the next pass tries it again (Q-REPO-252); when another artifact of the package failed
-     transiently in the same attempt, the package keeps its retries and that failure is the recorded reason.
+     after that attempt, with the reason, and the next pass tries it again (Q-REPO-252); so is a failure whose class every attempt
+     repeats (R-CUR-034's `repeats`: a bound, an answer the protocol does not allow, the account refused,
+     [Q-REPO-697](#q-repo-697--a-mirrors-package-whose-failure-every-attempt-repeats-is-not-retried-in-the-pass)); when another
+     artifact of the package failed transiently in the same attempt, the package keeps its retries and that failure is the recorded
+     reason (R-REPO-086).
   4. **End.** (The summary and the job are two writes: the end of the pass is written first and the job is marked
      `succeeded` when the pass returns, so a reader may see the outcome while the job is still `running`; the pass does not
      depend on its job, Q-REPO-135.) When discovery has ended and every pending row is done or left, one transaction writes the summary of the pass,
@@ -5894,7 +5897,9 @@ CREATE TABLE mirror_pending (
   queued_at   timestamptz NOT NULL DEFAULT now(),
   attempts    integer NOT NULL DEFAULT 0 CHECK (attempts >= 0),
   not_before  timestamptz,
-  last_error  text CHECK (length(last_error) <= 1024),
+  failure     jsonb CHECK (jsonb_typeof(failure) = 'object' AND octet_length(failure::text) <= 16384), -- R-REPO-086, migration 00329
+  failed_at   timestamptz,
+  CHECK ((failure IS NULL) = (failed_at IS NULL)),
   PRIMARY KEY (repo_id, name)
 );
 ```
@@ -6136,7 +6141,15 @@ text in `mirror_pending.last_error` that no API answered.
 - The remote's **Mirror** section shows "3 packages failed" with a link to the list, each package with the sentence and the details of
   R-UI-299.
 
-Status: Not built (package DL-WHY-7).
+Status: built by DL-WHY-7 on 2026-12-21, but the screen (DL-WHY-6): `failPackage` of [fill.go](../../internal/mirror/fill.go) describes
+a failure when it happens, inside the package's record of exchanges (`mirror.Describer`, bound to `proxy.Attempts`), with the attempt,
+the time, the job, the file and the retry decision; a failure every attempt repeats is not retried in the pass
+([Q-REPO-697](#q-repo-697--a-mirrors-package-whose-failure-every-attempt-repeats-is-not-retried-in-the-pass)). `mirror_pending.failure`
+and `failed_at` (migration 00329, the order of the list,
+[Q-REPO-698](#q-repo-698--a-mirrors-failure-is-ordered-by-a-column-of-its-time-and-stays-until-the-package-is-filled)).
+`ListRepositoryMirrorFailures` of [mirror_api.go](../../internal/api/v1/mirror_api.go) answers each failure through the queue's
+`failureView`, without `earlier` and without stages
+([Q-REPO-699](#q-repo-699--a-mirrors-failure-is-answered-without-stages)).
 
 Acceptance criteria:
 
@@ -6144,8 +6157,9 @@ Acceptance criteria:
   `503` keeps its class, address and status; a success of it removes the failure.
 - Unit (`internal/api/v1`, `TestR_REPO_086_TheMirrorsFailuresGoToItsReaders`, microseconds): a reader of the configuration gets the
   failures with `upstreamWithheld`, a holder of `manage` the excerpt, a reader without the configuration `403`.
-- Integration (area `mirrorapi`, `TestR_REPO_086_TheMirrorsFailedPackagesAreListed`, about 0.5 s, two pending rows written through the
-  store, no pass): the list, its paging and the migration's column.
+- Integration (area `mirrorapi`, `TestR_REPO_086_TheMirrorsFailedPackagesAreListed`, about 2 s with the replica's start, its steps about
+  50 ms, two pending rows written through the store, no pass): the list, its paging and the migration's column; a package filled leaves
+  the list.
 
 ### R-REPO-057 · Mirror observability
 Priority: **MVP** · Covers: quader-only
@@ -14754,7 +14768,9 @@ answered, and the screen showed none of it.
 ### Q-REPO-696 · A mirror's failed package keeps the queue's failure, and its list is the mirror status's readers'
 
 Status: **Decided by the development agent on 2026-12-20** (plan DL-WHY) — selected from the options below; it stands until the owner
-objects.
+objects. Built: `failPackage` of [fill.go](../../internal/mirror/fill.go), `ListRepositoryMirrorFailures` and `mirrorUpstreamReader` of
+[mirror_api.go](../../internal/api/v1/mirror_api.go). Tests: `TestR_REPO_086_AFailedPackageKeepsItsFailure`,
+`TestR_REPO_086_TheMirrorsFailuresGoToItsReaders` (unit), `TestR_REPO_086_TheMirrorsFailedPackagesAreListed` (integration).
 
 Context: `mirror_pending.last_error` (text, at most 1,024 characters, [00040_mirror.sql](../../internal/meta/postgres/migrations/00040_mirror.sql))
 holds a package's last error with every URL reduced to its host (`sanitize` of [end.go](../../internal/mirror/end.go)); no API answers it.
@@ -14769,6 +14785,62 @@ The mirror's status goes to the readers of the configuration (R-REPO-056, `requi
 
 **Choice:** (a). The address loses its query as the queue's does (R-CUR-011); its path is a file of the upstream, which a reader of the
 configuration can derive from the remote's address. **Applied in the spec:** R-REPO-086; [../security/mirror.md](../security/mirror.md).
+
+### Q-REPO-697 · A mirror's package whose failure every attempt repeats is not retried in the pass
+
+Status: **Decided by the development agent on 2026-12-21** (package DL-WHY-7) — selected from the options below; it stands until the
+owner objects. Built: `failPackage` and `retryOf` of [fill.go](../../internal/mirror/fill.go). Tests:
+`TestR_REPO_086_AFailedPackageKeepsItsFailure` (unit).
+
+Context: a pass retried every failed package three times, a minute longer apart each, unless the host raised a `*PermanentError`
+(Q-REPO-252). The failure it now keeps carries R-CUR-034's retry decision, which says `repeats` for a bound, an answer the protocol does
+not allow, the account refused or a configuration of the remote's: a retry meets the same answer.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A failure whose class repeats (`Failure.Recourse`) fails the package at once, as a `*PermanentError` does; its retry says `none`, `repeats` (chosen)** | The owner's rule of R-UI-299 for every download from a remote: a failure every attempt repeats is not retried; the decision kept is the one the pass took | A failure the class calls repeating that a minute later would pass waits for the next pass |
+| (b) Keep three attempts for every failure but the tampered ones; write the queue's decision anyway | No change of the pass | The failure says "not retried" while the pass retries it twice |
+| (c) Keep three attempts and write `retry` from the pass's own rule only | The failure tells the truth | Two attempts more of a request that ends the same, for every such package of every pass |
+
+**Choice:** (a). The next pass tries the package again, as it does after a `*PermanentError`. **Applied in the spec:** R-REPO-053 step 3,
+R-REPO-086.
+
+### Q-REPO-698 · A mirror's failure is ordered by a column of its time, and stays until the package is filled
+
+Status: **Decided by the development agent on 2026-12-21** (package DL-WHY-7) — selected from the options below; it stands until the
+owner objects. Built: [00329_mirror_pending_failure.sql](../../internal/meta/postgres/migrations/00329_mirror_pending_failure.sql),
+`MirrorPackageFailed` and `MirrorFailuresList` of [mirror.sql](../../internal/meta/postgres/queries/mirror.sql) and
+[mirror_api.sql](../../internal/meta/postgres/queries/mirror_api.sql). Tests: `TestR_REPO_086_TheMirrorsFailedPackagesAreListed`
+(integration).
+
+Context: R-REPO-086 lists the failed packages the latest first with cursor paging. The failure's own `at` is a member of the jsonb; the
+claim of a new pass sets every row's attempts back to 0 (R-REPO-053 step 1).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A column `failed_at` beside `failure`, set in the same write, with a partial index; the claim keeps both (chosen)** | A keyset over a typed column and an index; the list shows a package's last failure until it is filled, also while the next pass has not reached it | A second column that holds what the jsonb holds |
+| (b) Order by `(failure->>'at')::timestamptz` | One column | A cast in every row's order and comparison, no index |
+| (c) Clear the failure at the claim of a new pass | The list is the current pass's | A package left failed vanishes from the list when the next pass starts, before anyone read why |
+
+**Choice:** (a). `attempts` of the list are the current pass's, so a package failed in an earlier pass is listed with 0 attempts and its
+failure. **Applied in the spec:** R-REPO-053 (the data model), R-REPO-086.
+
+### Q-REPO-699 · A mirror's failure is answered without stages
+
+Status: **Decided by the development agent on 2026-12-21** (package DL-WHY-7) — selected from the options below; it stands until the
+owner objects. Built: `mirrorFailureView` of [mirror_api.go](../../internal/api/v1/mirror_api.go).
+
+Context: a row of the download queue answers its failure with stages composed from the row's counters (R-CUR-035, Q-CUR-316: files
+named, admitted and refused, stored, bytes). A pending row of a mirror keeps the attempts and the failure; the files of a package's
+attempt are counted only in the pass's totals.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The failure whole with its exchanges, no `stages`; a screen shows the step, the exchange and the facts the failure carries (chosen)** | Nothing is answered that the row does not hold | The mirror's details show no stages beside the failure |
+| (b) Compose the stages from the failure alone, the counters zero | One shape with the queue | "0 files named" before a failed transfer, which is false |
+| (c) Count the attempt's files in the pending row | Whole stages | Three more columns written on every package's attempt, for a detail |
+
+**Choice:** (a). **Applied in the spec:** R-REPO-086.
 
 ## What this does not cover
 

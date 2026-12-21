@@ -601,7 +601,7 @@ GitLab CI OIDC federation: trusted CI issuers and their signing keys, identity m
 Repository configuration (create, read, update, list, delete) and the format catalog.
 
 <details>
-<summary>39 operations</summary>
+<summary>40 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
@@ -633,6 +633,7 @@ Repository configuration (create, read, update, list, delete) and the format cat
 | Replace the manual namespace claims of a repository | `PUT` `/api/v1/projects/{projectKey}/repositories/{repoKey}/claims` | `manage` on the repository; a recent sign-in |
 | Explain how a virtual repository resolves a client path | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/resolution` | `read` on the repository |
 | Read the status of a remote repository's mirror | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/mirror` | Signed in |
+| List the failed packages of a remote repository's mirror | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/mirror/failures` | Signed in |
 | Request a pass of a remote repository's mirror now | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/mirror/run` | Signed in |
 | List the signing keys of a repository | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys` | `read` on the repository |
 | Create the next signing key of a repository | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys` | `manage` on the repository |

@@ -10289,6 +10289,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{projectKey}/repositories/{repoKey}/mirror/failures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002). */
+                repoKey: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List the failed packages of a remote repository's mirror
+         * @description The packages of the mirror's pending names that keep a failure, the latest first (R-REPO-086): each with the attempts of the
+         *     current pass, whether the failure is one every attempt repeats (`permanent`), the failure in the download queue's form with its
+         *     exchanges (R-CUR-011, R-CUR-034, R-CUR-035; no earlier attempts and no stages: the row counts the attempts) and its time. A
+         *     failure goes when the package is filled, when its pending name is removed, and at a restore. Cursor pagination (R-API-010).
+         *     Needs what the status needs (`repositories:read-config`, `manage` on the repository, or administration of its project); a
+         *     repository that is hidden from the caller answers `404`, a local or virtual one `400 not_applicable`. What the upstream wrote
+         *     (`excerpt`, `headers`, `target`, an exchange's `answeredHost`) goes only to a holder of `manage` on the repository or of
+         *     `repositories:write-config` and the system role `admin`; to another reader it is null and `upstreamWithheld` is true where it
+         *     was kept (Q-REPO-696).
+         */
+        get: operations["listRepositoryMirrorFailures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{projectKey}/repositories/{repoKey}/mirror/run": {
         parameters: {
             query?: never;
@@ -26932,6 +26965,23 @@ export interface components {
          * @enum {string}
          */
         MirrorBoundKind: "bytes" | "quota" | "capacity";
+        MirrorFailurePage: {
+            items: components["schemas"]["MirrorFailure"][];
+            nextCursor: string | null;
+        };
+        /**
+         * @description A package of a mirror's pass that failed (R-REPO-086): its name, the attempts of the current pass (a new pass starts them at 0
+         *     and keeps the failure until the package is filled), whether the failure is one every attempt repeats, so the pass does not
+         *     retry it (Q-REPO-697), the failure and its time.
+         */
+        MirrorFailure: {
+            name: string;
+            attempts: number;
+            permanent: boolean;
+            failure: components["schemas"]["RemoteDownloadFailure"];
+            /** Format: date-time */
+            at: string;
+        };
         /** @description The optional body of `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/mirror/run` (R-REPO-056). */
         MirrorRunRequest: {
             /**
@@ -51732,6 +51782,97 @@ export interface operations {
                      *     }
                      */
                     "application/json": components["schemas"]["MirrorStatus"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listRepositoryMirrorFailures: {
+        parameters: {
+            query?: {
+                /** @description Page size, 1 to `api.page_size_max` (R-API-010). */
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002). */
+                repoKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of failed packages. */
+            200: {
+                headers: {
+                    Link: components["headers"]["Link"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "name": "left-pad",
+                     *           "attempts": 3,
+                     *           "permanent": false,
+                     *           "at": "2026-12-21T09:14:03Z",
+                     *           "failure": {
+                     *             "class": "upstream_error",
+                     *             "side": "upstream",
+                     *             "step": "status",
+                     *             "code": "upstream_error",
+                     *             "retry": {
+                     *               "decision": "none",
+                     *               "reason": "attempts_spent",
+                     *               "at": null
+                     *             },
+                     *             "bound": null,
+                     *             "received": 19,
+                     *             "expected": null,
+                     *             "file": "left-pad/-/left-pad-1.3.0.tgz",
+                     *             "address": "https://registry.example.org/left-pad/-/left-pad-1.3.0.tgz",
+                     *             "target": null,
+                     *             "status": 503,
+                     *             "excerpt": null,
+                     *             "retryAfter": null,
+                     *             "headers": null,
+                     *             "upstreamWithheld": true,
+                     *             "detail": "The upstream registry.example.org answered 503. Another attempt may pass.",
+                     *             "attempt": 3,
+                     *             "at": "2026-12-21T09:14:03Z",
+                     *             "trace": "4bf92f3577b34da6a3ce929d0e0e4736",
+                     *             "job": "0193f2c4-7a7e-7b51-9b1e-2f0d6c9e1a10",
+                     *             "exchanges": [
+                     *               {
+                     *                 "role": "file",
+                     *                 "method": "GET",
+                     *                 "address": "https://registry.example.org/left-pad/-/left-pad-1.3.0.tgz",
+                     *                 "status": 503,
+                     *                 "contentType": "text/plain",
+                     *                 "received": 19,
+                     *                 "expected": null,
+                     *                 "ms": 41,
+                     *                 "answeredHost": null
+                     *               }
+                     *             ]
+                     *           }
+                     *         }
+                     *       ],
+                     *       "nextCursor": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["MirrorFailurePage"];
                 };
             };
             400: components["responses"]["BadRequest"];

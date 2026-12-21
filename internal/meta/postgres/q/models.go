@@ -1708,7 +1708,8 @@ type MirrorPending struct {
 	QueuedAt  pgtype.Timestamptz
 	Attempts  int32
 	NotBefore pgtype.Timestamptz
-	LastError pgtype.Text
+	Failure   json.RawMessage
+	FailedAt  pgtype.Timestamptz
 }
 
 type MirrorState struct {

@@ -608,7 +608,7 @@ func (r *rig) diag() string {
 		finished_at, created_at, now() AS db_now, progress_done, progress_total, error, result, dedup_key FROM job
 		WHERE kind LIKE 'mirror%' ORDER BY created_at) x`)
 	add("pending", `SELECT format('%s names, %s with attempts > 0, %s with a wait', count(*), count(*) FILTER (WHERE attempts > 0), count(*) FILTER (WHERE not_before IS NOT NULL)) FROM mirror_pending`)
-	add("pending with attempts", `SELECT format('%s attempts=%s queued_at=%s not_before=%s now=%s last_error=%s', name, attempts, queued_at, not_before, now(), last_error)
+	add("pending with attempts", `SELECT format('%s attempts=%s queued_at=%s not_before=%s now=%s failure=%s', name, attempts, queued_at, not_before, now(), failure)
 		FROM mirror_pending WHERE attempts > 0 OR not_before IS NOT NULL ORDER BY name LIMIT 20`)
 	return b.String()
 }

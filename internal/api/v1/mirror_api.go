@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"time"
@@ -23,6 +24,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/mirror"
+	"github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -92,6 +94,18 @@ type MirrorState interface {
 	Status(ctx context.Context, repoID int64) (MirrorRow, error)
 	// RequestPass records a request of the run operation in tx: the columns pass_requested_* and no other.
 	RequestPass(ctx context.Context, tx meta.Tx, repoID int64, requestedBy string, full bool) error
+	// Failures reads up to limit of the repository's pending names that keep a failure, the latest first, after the one after
+	// names (nil: from the first), R-REPO-086.
+	Failures(ctx context.Context, repoID int64, after *MirrorFailure, limit int) ([]MirrorFailure, error)
+}
+
+// MirrorFailure is a pending name of a mirror that keeps a failure (R-REPO-086): the attempts of the current pass, the failure in
+// the download queue's form and its time, the order of the list.
+type MirrorFailure struct {
+	Name     string
+	Attempts int
+	Failure  remotecuration.Failure
+	At       time.Time
 }
 
 // MirrorRow is what the status reads: the mirror_state row (HasState false: none yet, every other member zero), the job
@@ -215,6 +229,34 @@ func (pgMirrorState) RequestPass(ctx context.Context, tx meta.Tx, repoID int64, 
 	return q.New(ptx).MirrorRequestPass(ctx, q.MirrorRequestPassParams{RepoID: repoID, RequestedBy: requestedBy, FullPass: full})
 }
 
+func (pgMirrorState) failuresParams(repoID int64, after *MirrorFailure, limit int) q.MirrorFailuresListParams {
+	arg := q.MirrorFailuresListParams{RepoID: repoID, CursorAt: "1970-01-01T00:00:00Z", RowLimit: int32(max(limit, 1))} //nolint:gosec // a page size, bounded by the caller
+	if after != nil {
+		arg.HasCursor, arg.CursorAt, arg.CursorName = true, after.At.UTC().Format(time.RFC3339Nano), after.Name
+	}
+	return arg
+}
+
+func (p pgMirrorState) Failures(ctx context.Context, repoID int64, after *MirrorFailure, limit int) ([]MirrorFailure, error) {
+	var out []MirrorFailure
+	err := p.store.Read(ctx, func(db q.DBTX) error {
+		rows, err := q.New(db).MirrorFailuresList(ctx, p.failuresParams(repoID, after, limit))
+		if err != nil {
+			return err
+		}
+		out = make([]MirrorFailure, 0, len(rows))
+		for _, r := range rows {
+			f := MirrorFailure{Name: r.Name, Attempts: int(r.Attempts), At: r.FailedAt.Time.UTC()}
+			if err := json.Unmarshal(r.Failure, &f.Failure); err != nil {
+				return fmt.Errorf("the failure of the pending name %q does not read: %w", r.Name, err)
+			}
+			out = append(out, f)
+		}
+		return nil
+	})
+	return out, err
+}
+
 func (s *Server) mirrorState() (MirrorState, error) {
 	if st := s.o.Mirror.State; st != nil {
 		return st, nil
@@ -229,22 +271,32 @@ func (s *Server) mirrorState() (MirrorState, error) {
 // repository's project, or a caller with manage on the repository (R-REPO-056, as the full configuration read of
 // R-REPO-010). The exposure ceiling of the request's endpoint binds a configuration reader like everyone (R-EP-013), and
 // a repository hidden from a caller with neither answers 404 (R-AUTHZ-016) through the decision on manage.
-func (s *Server) requireMirrorReader(ctx context.Context, key qname.Repo) error {
+func (s *Server) requireMirrorReader(ctx context.Context, key qname.Repo) (context.Context, *edge.Access, error) {
 	ctx, acc, err := requestHolder(ctx, s.o.Repositories.Authz, key)
 	if err != nil {
-		return err
+		return ctx, nil, err
 	}
 	if acc == nil {
-		return errNoDecisionPoint()
+		return ctx, nil, errNoDecisionPoint()
 	}
 	cfg, err := s.readsConfig(ctx, key.Project)
 	if err != nil {
-		return err
+		return ctx, nil, err
 	}
 	if cfg {
-		return exposed(acc, key)
+		return ctx, acc, exposed(acc, key)
 	}
-	return hiddenOr(ctx, acc, key, acc.Decide(ctx, manageCoordinate(key)).Err())
+	return ctx, acc, hiddenOr(ctx, acc, key, acc.Decide(ctx, manageCoordinate(key)).Err())
+}
+
+// mirrorUpstreamReader reports whether a reader of the mirror's status also reads what an upstream wrote into a package's failure
+// (R-REPO-086, Q-REPO-696): a holder of manage on the repository (its project's Owner and Maintainers included) or of the system
+// role admin, and a holder of repositories:write-config, who may change the remote. A pass has no starter.
+func (s *Server) mirrorUpstreamReader(ctx context.Context, acc *edge.Access, key qname.Repo) (bool, error) {
+	if downloadManager(ctx, acc, key) {
+		return true, nil
+	}
+	return s.holds(ctx, capabilityWriteConfig)
 }
 
 func manageCoordinate(key qname.Repo) authz.Coordinate {
@@ -341,7 +393,7 @@ func (s *Server) GetRepositoryMirror(w http.ResponseWriter, r *http.Request, pro
 	ctx := r.Context()
 	state, err := s.mirrorState()
 	if err == nil {
-		err = s.requireMirrorReader(ctx, key)
+		ctx, _, err = s.requireMirrorReader(ctx, key)
 	}
 	var t MirrorTarget
 	if err == nil {
@@ -356,6 +408,66 @@ func (s *Server) GetRepositoryMirror(w http.ResponseWriter, r *http.Request, pro
 		return
 	}
 	writeJSON(w, r, http.StatusOK, buildMirrorStatus(t, row))
+}
+
+// ListRepositoryMirrorFailures implements GET …/mirror/failures (R-REPO-086): the mirror's pending names that keep a failure, the
+// latest first, to the readers of the status; the failure in the download queue's form through the same view, so the line of what
+// an upstream wrote is drawn once (failureView), without the earlier attempts the pending row counts itself.
+func (s *Server) ListRepositoryMirrorFailures(w http.ResponseWriter, r *http.Request, projectKey, repoKeyText string, _ gen.ListRepositoryMirrorFailuresParams) {
+	key := qname.Repo{Project: projectKey, Key: repoKeyText}
+	ctx := r.Context()
+	var acc *edge.Access
+	state, err := s.mirrorState()
+	if err == nil {
+		ctx, acc, err = s.requireMirrorReader(ctx, key)
+	}
+	var t MirrorTarget
+	if err == nil {
+		t, err = s.mirrorRemote(ctx, key)
+	}
+	var lq ListQuery
+	if err == nil {
+		lq, err = ParseList(r, ListSpec{}, s.o.API.Config)
+	}
+	var after *MirrorFailure
+	if err == nil && lq.After != nil {
+		after, err = mirrorFailureCursor(lq.After)
+	}
+	var rows []MirrorFailure
+	if err == nil {
+		rows, err = state.Failures(ctx, t.ID, after, lq.FetchLimit())
+	}
+	var upstream bool
+	if err == nil {
+		upstream, err = s.mirrorUpstreamReader(ctx, acc, key)
+	}
+	if err != nil {
+		httpserver.Problem(w, r, errs.Wrap(err, "api.listRepositoryMirrorFailures"))
+		return
+	}
+	page := NewPage(lq, rows, func(f MirrorFailure) []string { return []string{f.At.UTC().Format(time.RFC3339Nano), f.Name} })
+	WritePage(w, r, MapPage(page, func(f MirrorFailure) map[string]any { return mirrorFailureView(f, upstream) }))
+}
+
+// mirrorFailureView is a failed package as the list answers it (R-REPO-086): permanent where the failure is one every attempt
+// repeats, which the pass does not retry (Q-REPO-697).
+func mirrorFailureView(f MirrorFailure, upstream bool) map[string]any {
+	v := failureView(&f.Failure, upstream, true)
+	delete(v, "earlier") // the pending row counts the attempts of the pass
+	permanent := f.Failure.Retry != nil && f.Failure.Retry.Reason == remotecuration.RetryRepeats
+	return map[string]any{"name": f.Name, "attempts": f.Attempts, "permanent": permanent, "failure": v, "at": f.At.UTC()}
+}
+
+// mirrorFailureCursor reads the keyset position of the list: the last row's failure time and name.
+func mirrorFailureCursor(key []string) (*MirrorFailure, error) {
+	if len(key) != 2 {
+		return nil, invalidCursor()
+	}
+	at, err := time.Parse(time.RFC3339Nano, key[0])
+	if err != nil {
+		return nil, invalidCursor()
+	}
+	return &MirrorFailure{At: at, Name: key[1]}, nil
 }
 
 // buildMirrorStatus is the status document of R-REPO-056 from the repository's remote section and the row read.

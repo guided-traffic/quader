@@ -35,6 +35,9 @@ type Options struct {
 	Repos repository.Reader
 	// Host is what the engine needs from the remote engine and the formats (host.go).
 	Host Host
+	// Describer says a package's failure in the download queue's words (R-REPO-086); the composition root hands in
+	// proxy.Attempts.
+	Describer Describer
 	// Queue enqueues the passes.
 	Queue Enqueuer
 	// Audit records the pass events; nil records none.
@@ -80,6 +83,8 @@ func New(o Options) (*Engine, error) {
 		return nil, errors.New("mirror: no repository reader")
 	case o.Host == nil:
 		return nil, errors.New("mirror: no host")
+	case o.Describer == nil:
+		return nil, errors.New("mirror: no describer")
 	case o.Holder == "":
 		return nil, errors.New("mirror: no instance id")
 	case o.Share == nil:

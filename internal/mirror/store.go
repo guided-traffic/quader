@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/mirror/discover"
+	"github.com/guided-traffic/quader/internal/remotecuration"
 )
 
 // The persistence port of the engine: mirror_state and mirror_pending (R-REPO-053's data model). The PostgreSQL
@@ -113,8 +114,9 @@ type PackageResult struct {
 	Items int64
 	Bytes int64
 	Now   time.Time
-	// Error is the message recorded with a failed package.
-	Error string
+	// Failure is the failure recorded with a failed package, in the download queue's form (R-REPO-086); PackageFailed keeps it with
+	// the row until the name is filled or the row goes.
+	Failure *remotecuration.Failure
 	// Permanent makes PackageFailed take the package to MaxPackageAttempts at once: no retry of this pass changes the failure.
 	Permanent bool
 }
@@ -195,8 +197,8 @@ type Store interface {
 
 	// PackageDone deletes the pending row and adds to the counters in one transaction.
 	PackageDone(ctx context.Context, f Fence, r PackageResult) error
-	// PackageFailed counts one more attempt of the package and returns the attempts made; the attempt that reaches
-	// MaxPackageAttempts counts the package as failed.
+	// PackageFailed counts one more attempt of the package, keeps its failure and returns the attempts made; the attempt that
+	// reaches MaxPackageAttempts counts the package as failed.
 	PackageFailed(ctx context.Context, f Fence, r PackageResult) (attempts int, err error)
 	// PackageKept adds to the counters and leaves the row as it is.
 	PackageKept(ctx context.Context, f Fence, r PackageResult) error

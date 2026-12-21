@@ -8,6 +8,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/panics"
+	"github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -79,15 +80,15 @@ func (p *pass) isDeferred(name string) bool {
 // fillRound reads the pending names that are due in name order and hands them to the workers; it returns the number of
 // names it handed out.
 func (p *pass) fillRound(ctx context.Context) (int, error) {
-	names := make(chan string)
+	names := make(chan PendingName)
 	var wg sync.WaitGroup
 	for range p.ceiling {
 		wg.Add(1)
 		// A panic of a request is that item's failure (call); a panic of the pass's own code ends the pass with an internal error,
 		// and its job is retried (R-ARCH-028). Neither ends the replica.
 		panics.Go(p.log, "a worker of a mirror pass", func() {
-			for name := range names {
-				if err := panics.Contain(p.log, "the fill of a mirrored package", func() { p.fillPackage(ctx, name) }); err != nil {
+			for pn := range names {
+				if err := panics.Contain(p.log, "the fill of a mirrored package", func() { p.fillPackage(ctx, pn) }); err != nil {
 					p.fatal(&passError{code: CodeInternal, err: err})
 				}
 			}
@@ -109,8 +110,8 @@ func (p *pass) fillRound(ctx context.Context) (int, error) {
 	return n, nil
 }
 
-// feed sends the due pending names to the workers in name order.
-func (p *pass) feed(ctx context.Context, names chan<- string) int {
+// feed sends the due pending names to the workers in name order, each with the attempts it has had.
+func (p *pass) feed(ctx context.Context, names chan<- PendingName) int {
 	n, after := 0, ""
 	for !p.isHalted() {
 		rows, err := p.e.o.Store.NextPending(ctx, p.id, p.e.o.Clock.Now(), after, batch)
@@ -129,7 +130,7 @@ func (p *pass) feed(ctx context.Context, names chan<- string) int {
 				continue
 			}
 			select {
-			case names <- r.Name:
+			case names <- r:
 				n++
 			case <-ctx.Done():
 				return n
@@ -149,8 +150,10 @@ type pkgState struct {
 
 // fillPackage fills one package: its plan, then each artifact the version bounds keep (R-REPO-051). The package leaves the
 // pending table when every artifact is stored or present; it stays, with its counters raised, when the attempt halted, a
-// client pre-empted a fetch or the bound was reached, and is retried with one more attempt when it failed.
-func (p *pass) fillPackage(ctx context.Context, name string) {
+// client pre-empted a fetch or the bound was reached, and is retried with one more attempt when it failed. The attempt runs in a
+// record of its exchanges with the upstream, and a failure is described when it happens, by the answers it had (R-REPO-086).
+func (p *pass) fillPackage(ctx context.Context, pn PendingName) {
+	name := pn.Name
 	if p.checkStop(ctx) {
 		return
 	}
@@ -161,13 +164,14 @@ func (p *pass) fillPackage(ctx context.Context, name string) {
 		p.finishPackage(ctx, name, pkgState{})
 		return
 	}
+	ctx = p.e.o.Describer.Attempt(ctx)
 	var st pkgState
 	plan, err := p.plan(ctx, name, &st)
 	if err != nil {
-		p.afterError(ctx, name, st, err)
+		p.afterError(ctx, pn, st, err)
 		return
 	}
-	var transient, permanent error
+	var transient, permanent *remotecuration.Failure
 	stored := map[string]bool{} // the paths this attempt stored or found: an artifact that two versions name is filled once
 	for _, item := range SelectItems(plan.Items, rs.Mirror.IncludePrereleases, rs.Mirror.MaxVersionsPerPackage, deliveredOf(repo, name)) {
 		if p.isHalted() {
@@ -201,19 +205,19 @@ func (p *pass) fillPackage(ctx context.Context, name string) {
 			// Nothing outside the pass changed, so the artifact is not stored: counted, and the next item goes on (R-REPO-057).
 			p.m.item(ResultRefused)
 		case errors.Is(err, errHalted), errors.Is(err, ErrPreempted), ctx.Err() != nil:
-			p.afterError(ctx, name, st, err)
+			p.afterError(ctx, pn, st, err)
 			return
 		case errors.As(err, &perm):
 			// The other items go on; the package fails once, after them (R-REPO-041, R-REPO-053).
 			p.m.item(ResultFailed)
 			if permanent == nil {
-				permanent = err
+				permanent = p.describe(ctx, err, item.Path)
 			}
 		default:
 			// A transient failure of one item does not keep the others from being stored: the package fails once, after them.
 			p.m.item(ResultFailed)
 			if transient == nil {
-				transient = err
+				transient = p.describe(ctx, err, item.Path)
 			}
 		}
 	}
@@ -223,10 +227,10 @@ func (p *pass) fillPackage(ctx context.Context, name string) {
 	switch {
 	case transient != nil:
 		// An item that may succeed later keeps the package's retries, and its error is the reason (Q-REPO-252).
-		p.failPackage(ctx, name, st, transient, false)
+		p.failPackage(ctx, pn, st, transient, false)
 		return
 	case permanent != nil:
-		p.failPackage(ctx, name, st, permanent, true)
+		p.failPackage(ctx, pn, st, permanent, true)
 		return
 	}
 	p.finishPackage(ctx, name, st)
@@ -300,7 +304,8 @@ func (p *pass) keep(ctx context.Context, name string, st pkgState) {
 
 // afterError decides what an error of a package's request means: the end of the attempt (a halt, the context), a pre-emption
 // (the package comes back later, no failure), or a failure of the package (R-REPO-053 step 3).
-func (p *pass) afterError(ctx context.Context, name string, st pkgState, err error) {
+func (p *pass) afterError(ctx context.Context, pn PendingName, st pkgState, err error) {
+	name := pn.Name
 	switch {
 	case errors.Is(err, errHalted):
 		p.keep(ctx, name, st)
@@ -315,15 +320,31 @@ func (p *pass) afterError(ctx context.Context, name string, st pkgState, err err
 		p.keep(ctx, name, st)
 	default:
 		p.m.item(ResultFailed)
-		p.failPackage(ctx, name, st, err, false)
+		p.failPackage(ctx, pn, st, p.describe(ctx, err, ""), false)
 	}
 }
 
+// describe is the failure of an error of the package's attempt in the download queue's words, told by the answers the attempt
+// had so far (R-REPO-086): file names the artifact whose fill failed, "" for the plan.
+func (p *pass) describe(ctx context.Context, err error, file string) *remotecuration.Failure {
+	f := p.e.o.Describer.Describe(ctx, err)
+	f.File = file
+	return &f
+}
+
 // failPackage records one failed attempt of a package: one more attempt and a retry a minute later per attempt; the attempt
-// that reaches the limit leaves it to the next pass and counts it failed (R-REPO-053 step 3).
-func (p *pass) failPackage(ctx context.Context, name string, st pkgState, err error, permanent bool) {
+// that reaches the limit leaves it to the next pass and counts it failed (R-REPO-053 step 3). The row keeps the failure with
+// the attempt, the time, the job and the retry decision (R-REPO-086): a failure every attempt repeats (Failure.Recourse: a bound,
+// an answer the protocol does not allow, the account refused) is permanent like a tampered artifact and not retried in this pass
+// (Q-REPO-697).
+func (p *pass) failPackage(ctx context.Context, pn PendingName, st pkgState, f *remotecuration.Failure, permanent bool) {
+	now := p.e.o.Clock.Now()
+	permanent = permanent || f.Recourse(st.items > 0) == remotecuration.RetryRepeats
+	f.Attempt, f.At, f.Job, f.Earlier = pn.Attempts+1, now, p.fence.JobID, nil
+	f.Retry = retryOf(pn.Attempts+1, permanent, now)
+	f.Fit()
 	attempts, ferr := p.e.o.Store.PackageFailed(ctx, p.fence, PackageResult{
-		Name: name, Items: st.items, Bytes: st.bytes, Now: p.e.o.Clock.Now(), Error: sanitize(err.Error()), Permanent: permanent,
+		Name: pn.Name, Items: st.items, Bytes: st.bytes, Now: now, Failure: f, Permanent: permanent,
 	})
 	if !p.wrote(ferr) {
 		return
@@ -335,7 +356,21 @@ func (p *pass) failPackage(ctx context.Context, name string, st pkgState, err er
 			c.failed++
 		}
 	})
-	p.log.Warn("a package could not be filled", "attempts", attempts, "error", sanitize(err.Error()))
+	p.log.Warn("a package could not be filled", "attempts", attempts, "class", f.Class, "code", f.Code, "error", sanitize(f.Detail))
+}
+
+// retryOf is the retry decision of a package's failed attempt (R-REPO-086, remote-curation.md R-CUR-034): none where every attempt
+// would end the same (repeats) or this pass's attempts are spent, else another attempt one step of the back-off later per attempt
+// made, the time PackageFailed gives the row. The next pass starts the package's attempts again either way (R-REPO-053).
+func retryOf(attempt int, permanent bool, now time.Time) *remotecuration.Retry {
+	switch {
+	case permanent:
+		return &remotecuration.Retry{Decision: remotecuration.RetryNone, Reason: remotecuration.RetryRepeats}
+	case attempt >= MaxPackageAttempts:
+		return &remotecuration.Retry{Decision: remotecuration.RetryNone, Reason: remotecuration.RetryAttemptsSpent}
+	}
+	at := now.Add(time.Duration(attempt) * PackageRetryStep).UTC()
+	return &remotecuration.Retry{Decision: remotecuration.RetryAgain, Reason: remotecuration.RetryMayPass, At: &at}
 }
 
 // deliveredOf is whether the delivery rules of the repository deliver a version of the package, for the version bounds (Q-CUR-226); nil

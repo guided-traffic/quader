@@ -95,12 +95,14 @@ share from [test/stubkit](../../test/stubkit/throttle.go) (one `stubkit.Throttle
 
 `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/mirror` (`getRepositoryMirror`) and
 `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/mirror/run` (`runRepositoryMirror`), R-REPO-056. The decisions are Q-API-196
-to Q-API-200 and Q-REPO-163 to Q-REPO-166.
+to Q-API-200 and Q-REPO-163 to Q-REPO-166. `GET …/mirror/failures` (`listRepositoryMirrorFailures`, R-REPO-086) lists the failed
+packages to the status's readers, each failure through the download queue's `failureView`, so the line of what an upstream wrote is
+the queue's code (Q-REPO-696).
 
 | File | Responsibility |
 |---|---|
-| [internal/api/v1/mirror_api.go](../../internal/api/v1/mirror_api.go) | the two handlers; the permission decisions (`requireMirrorReader`, `requireMirrorWriter`, `hiddenOr`); the state derivation (`mirrorStateOf`); the status document (`buildMirrorStatus`, `decodeLastPass`); the enqueue and the request in one transaction (`enqueueMirrorPass`); `MirrorServices`, `MirrorState` and `MirrorRepositories`, the seams that the handler tests replace, with the PostgreSQL implementation `pgMirrorState` |
-| [internal/meta/postgres/queries/mirror_api.sql](../../internal/meta/postgres/queries/mirror_api.sql) | `MirrorStatusRead` (one row from the repository outwards: the state row if any, the owning job, the count of `mirror_pending`, `repository_usage.logical_bytes`) and `MirrorRequestPass` (the only write) |
+| [internal/api/v1/mirror_api.go](../../internal/api/v1/mirror_api.go) | the three handlers; the permission decisions (`requireMirrorReader`, `requireMirrorWriter`, `hiddenOr`, `mirrorUpstreamReader`); the failed packages (`mirrorFailureView`, `mirrorFailureCursor`); the state derivation (`mirrorStateOf`); the status document (`buildMirrorStatus`, `decodeLastPass`); the enqueue and the request in one transaction (`enqueueMirrorPass`); `MirrorServices`, `MirrorState` and `MirrorRepositories`, the seams that the handler tests replace, with the PostgreSQL implementation `pgMirrorState` |
+| [internal/meta/postgres/queries/mirror_api.sql](../../internal/meta/postgres/queries/mirror_api.sql) | `MirrorStatusRead` (one row from the repository outwards: the state row if any, the owning job, the count of `mirror_pending`, `repository_usage.logical_bytes`), `MirrorFailuresList` (the failed packages by `failed_at` and name, latest first) and `MirrorRequestPass` (the only write) |
 | [internal/audit/events_mirror_api.go](../../internal/audit/events_mirror_api.go) | the type `mirror.pass_requested`; C registers the other `mirror.*` types in its own file |
 | [internal/errs/codes.go](../../internal/errs/codes.go) | `mirror_pass_running`, `mirror_off`, `mirror_paused` (all 409) |
 | [internal/api/v1/repositories_api.go](../../internal/api/v1/repositories_api.go) | `ListFormats` serves `mirror` from the catalog fact (`mirrorFact`) |
@@ -151,11 +153,11 @@ PostgreSQL through `mirror.Store`.
 
 | File | Responsibility |
 |---|---|
-| [mirror.go](../../internal/mirror/mirror.go), [host.go](../../internal/mirror/host.go) | the names of the kinds and the queue, `PassKey`, `PassArgs`; the seam `Host`, `Pass`, `FillResult`, `ErrPreempted`, `*WaitError` (the contract, C1 implements it) |
+| [mirror.go](../../internal/mirror/mirror.go), [host.go](../../internal/mirror/host.go) | the names of the kinds and the queue, `PassKey`, `PassArgs`; the seam `Host`, `Pass`, `FillResult`, `ErrPreempted`, `*WaitError` (the contract, C1 implements it); the seam `Describer`, which the composition root binds to `proxy.Attempts` (R-REPO-086) |
 | [engine.go](../../internal/mirror/engine.go) | `Options`, `New`, `Dispatch` (the task `mirror-dispatch`), the summary shape, `background` (the share B of R-REPO-055 through `Options.Share`, which the composition root binds to `proxy.BackgroundShare`; the engine imports no proxy package, Q-ARCH-322) |
 | [pass.go](../../internal/mirror/pass.go) | `RunPass` (the job `mirror-pass`): `begin` (the checks before a claim, the claim), `run`, `prepare`, `execute`, the halts (`setHalt`, `checkStop`, `applySnapshot`) |
 | [discovery.go](../../internal/mirror/discovery.go) | the discovery step: the method, the held and exact names of a full pass, a page of names and its cursor, the codes of a failed attempt |
-| [fill.go](../../internal/mirror/fill.go) | the fill step: the feeder, the package workers, the plan and the artifacts of a package, what an error of a request means |
+| [fill.go](../../internal/mirror/fill.go) | the fill step: the feeder, the package workers, the plan and the artifacts of a package in one record of exchanges (`Describer.Attempt`), what an error of a request means; a failure described when it happens, with its retry decision (`retryOf`, R-REPO-086) |
 | [request.go](../../internal/mirror/request.go) | `call`: one request through the window, with the waits of a rate limit and of a `*WaitError`; the event of a rate limit; the long wait |
 | [throttle.go](../../internal/mirror/throttle.go) | the window: slow start, additive increase, one halving per wait, the ceiling, the wait itself |
 | [bounds.go](../../internal/mirror/bounds.go) | the bounds before each artifact: `maxBytes` against the counter and the unfolded deltas in one read (`MirrorUsage`, through the index `storage_usage_deltas_repo` of 00203), then `StorageBounds` (the project's quota, the capacity guard's warning level, storage.md R-STOR-029); the first that holds is the pass's bound |
@@ -218,6 +220,9 @@ PostgreSQL through `mirror.Store`.
 - **The pass in progress** is `pass_started_at IS NOT NULL`; `pass_names` counts the names inserted, `pass_packages_done`,
   `pass_packages_failed`, `pass_items_stored` and `pass_bytes_stored` what the attempts did. Pending names are the rows of
   `mirror_pending` (`attempts < 3` are the ones a pass still takes, `mirror.MaxPackageAttempts`: the status and the gauge count those, Q-OPS-173). `pass_job_id` is the job to name in `pass.job`.
+- **A package's failure** is `mirror_pending.failure` (jsonb, the download queue's `remotecuration.Failure` without `earlier`, at most
+  8 KiB) with its time `failed_at`, written by `MirrorPackageFailed` (migration 00329, R-REPO-086). It stays until the package is filled
+  or its row goes; a new pass sets the attempts to 0 and keeps it (Q-REPO-698).
 - **`rate_limited_until`** is set by every wait of a pass (the end of the wait), also a short one, and cleared by an end; the claim leaves it;
   the same write upserts the repository's `remote_download_limits` row (`MirrorShareRateLimit`), so the download queue holds too (R-CUR-011);
   a job that starts while it lies ahead is skipped, and the run operation answers 409 `mirror_rate_limited` with `until` while it lies
@@ -491,7 +496,7 @@ behind it. Specified in R-REPO-054, R-REPO-055 and R-REPO-057; the decisions are
 | an open circuit, a refused spool admission | `*mirror.WaitError` | waits `After`, repeats |
 | a rate-limit answer (`RateLimitError`, with `HTTPStatus()`) | the error as it is | waits, halves the window |
 | `upstream_integrity_mismatch`, `upstream_digest_missing` (the fetched bytes do not match what the document announced, or it announces nothing to compare with) | `*mirror.PermanentError` | a failure of the item; the package fails at once with the reason, no retry in the pass (R-REPO-041) |
-| anything else | the error as it is | a failure of the item |
+| anything else | the error as it is | a failure of the item; where its class repeats on every attempt (`Failure.Recourse`: a bound, an answer the protocol does not allow, the account refused) the package fails at once, as above (Q-REPO-697) |
 
 A `*mirror.RefusedError` keeps the engine's error as its cause: read it with `errors.As`, not a type assertion.
 

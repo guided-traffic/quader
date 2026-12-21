@@ -65,7 +65,8 @@ func (a *App) wireMirror(_ context.Context, in infra, repo repositoryArea) (mirr
 	a.tele.metrics.DBGauges().Add(mirror.GaugeSource(store.Gauges, repo.reader))
 	build := func() (*mirror.Engine, error) {
 		o := mirror.Options{
-			Store: store, Repos: repo.reader, Host: a.mirrorHost(), Queue: in.queue, Audit: in.rec, Metrics: m, Holder: a.id.UID,
+			Store: store, Repos: repo.reader, Host: a.mirrorHost(), Describer: proxy.Attempts{}, Queue: in.queue, Audit: in.rec, Metrics: m,
+			Holder:        a.id.UID,
 			Share:         proxy.BackgroundShare,
 			GlobalOffline: a.globalOffline(in), Log: a.log,
 		}

@@ -19,6 +19,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/mirror"
 	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -54,6 +55,22 @@ type fakeMirror struct {
 	targets  map[string]MirrorTarget
 	row      MirrorRow
 	requests []mirrorRequest
+	// failures are the failed packages, the latest first, as the statement orders them.
+	failures []MirrorFailure
+}
+
+func (f *fakeMirror) Failures(_ context.Context, _ int64, after *MirrorFailure, limit int) ([]MirrorFailure, error) {
+	var out []MirrorFailure
+	for _, x := range f.failures {
+		if after != nil && (x.At.After(after.At) || (x.At.Equal(after.At) && x.Name >= after.Name)) {
+			continue
+		}
+		if len(out) == limit {
+			break
+		}
+		out = append(out, x)
+	}
+	return out, nil
 }
 
 func (f *fakeMirror) Target(_ context.Context, key qname.Repo) (MirrorTarget, error) {
@@ -676,4 +693,106 @@ func TestR_REPO_056_ErrorCodesAreCataloged(t *testing.T) {
 			t.Errorf("%s is not in the catalog", c)
 		}
 	}
+}
+
+// R-REPO-086, Q-REPO-696: the failed packages of a mirror go to the readers of its status, in the download queue's failure form
+// through the queue's own view; what the upstream wrote only to who may change the remote. Unit tier, microseconds, three failures
+// of a few hundred bytes each.
+func TestR_REPO_086_TheMirrorsFailuresGoToItsReaders(t *testing.T) {
+	val := newValidator(t)
+	failuresPath := mirrorPath + "/failures"
+	at1, at2 := time.Date(2026, 12, 21, 9, 14, 3, 0, time.UTC), time.Date(2026, 12, 21, 9, 10, 0, 0, time.UTC)
+	retryAt := at2.Add(time.Minute)
+	served := func(f *fakeMirror) {
+		f.failures = []MirrorFailure{
+			{Name: "left-pad", Attempts: 3, At: at1, Failure: remotecuration.Failure{
+				Class: remotecuration.ClassUpstreamError, Side: remotecuration.SideUpstream, Step: remotecuration.StepStatus, Code: "upstream_error",
+				Retry: &remotecuration.Retry{Decision: remotecuration.RetryNone, Reason: remotecuration.RetryAttemptsSpent},
+				File:  "left-pad/-/left-pad-1.3.0.tgz", Address: "https://registry.example.org/left-pad/-/left-pad-1.3.0.tgz", Status: 503,
+				Excerpt: "Service Unavailable", Detail: "The upstream answered 503.", Attempt: 3, At: at1, Job: "0193f2c4-7a7e-7b51-9b1e-2f0d6c9e1a10",
+				Exchanges: []remotecuration.FailureExchange{{
+					Role: remotecuration.ExchangeFile, Method: "GET",
+					Address: "https://registry.example.org/left-pad/-/left-pad-1.3.0.tgz", Status: 503, Received: 19, Ms: 41, AnsweredHost: "cdn.example.org",
+				}},
+			}},
+			{Name: "lodash", Attempts: 1, At: at2, Failure: remotecuration.Failure{
+				Class: remotecuration.ClassBound, Side: remotecuration.SideQuader, Step: remotecuration.StepBody, Code: "upstream_item_too_large",
+				Retry: &remotecuration.Retry{Decision: remotecuration.RetryNone, Reason: remotecuration.RetryRepeats},
+				Bound: &remotecuration.FailureBound{Name: "size", Limit: 100, Value: 200}, Detail: "Quader does not take it.", Attempt: 1, At: at2,
+			}},
+			{Name: "chalk", Attempts: 1, At: at2, Failure: remotecuration.Failure{
+				Class: remotecuration.ClassNetwork, Side: remotecuration.SideConnection, Step: remotecuration.StepConnect, Code: "upstream_unreachable",
+				Retry:  &remotecuration.Retry{Decision: remotecuration.RetryAgain, Reason: remotecuration.RetryMayPass, At: &retryAt},
+				Detail: "No connection.", Attempt: 1, At: at2,
+			}},
+		}
+	}
+	list := func(t *testing.T, access Access, dec authz.Decider, query string) map[string]any {
+		t.Helper()
+		e := newMirrorEnv(t, val, access, dec, served)
+		w := e.do("GET", failuresPath+query, "", nil)
+		if w.Code != 200 {
+			t.Fatalf("%d %s", w.Code, w.Body)
+		}
+		var m map[string]any
+		if err := json.Unmarshal(w.Body.Bytes(), &m); err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+	first := func(m map[string]any) map[string]any {
+		return m["items"].([]any)[0].(map[string]any)["failure"].(map[string]any)
+	}
+	t.Run("R-REPO-086 a reader of the configuration gets the failures, the upstream's words withheld", func(t *testing.T) {
+		m := list(t, readConfigCaller, mirrorDecider{}, "")
+		items := m["items"].([]any)
+		if len(items) != 3 || m["nextCursor"] != nil {
+			t.Fatalf("items %d, next %v", len(items), m["nextCursor"])
+		}
+		f := first(m)
+		if f["excerpt"] != nil || f["upstreamWithheld"] != true || f["address"] == nil || f["status"] != float64(503) || f["class"] != "upstream_error" {
+			t.Errorf("failure = %v, want the address and the status, the excerpt withheld", f)
+		}
+		if x := f["exchanges"].([]any)[0].(map[string]any); x["answeredHost"] != nil {
+			t.Errorf("exchange = %v, want the answered host withheld", x)
+		}
+		if _, has := f["earlier"]; has {
+			t.Errorf("a pending row counts its attempts; earlier = %v", f["earlier"])
+		}
+		item := items[1].(map[string]any)
+		if item["name"] != "lodash" || item["permanent"] != true || items[0].(map[string]any)["permanent"] != false {
+			t.Errorf("items = %v, want lodash's bound permanent and left-pad's spent attempts not", items)
+		}
+	})
+	t.Run("R-REPO-086 a holder of manage and one of repositories:write-config get the upstream's words", func(t *testing.T) {
+		for name, c := range map[string]struct {
+			access Access
+			dec    authz.Decider
+		}{
+			"manage":       {readOnlyCaller, mirrorDecider{manage: true}},
+			"write-config": {projectCaller{caps: map[string]bool{capabilityReadConfig: true, capabilityWriteConfig: true}}, mirrorDecider{}},
+		} {
+			f := first(list(t, c.access, c.dec, ""))
+			x := f["exchanges"].([]any)[0].(map[string]any)
+			if f["excerpt"] != "Service Unavailable" || f["upstreamWithheld"] != false || x["answeredHost"] != "cdn.example.org" {
+				t.Errorf("%s: failure = %v, want the excerpt and the answered host", name, f)
+			}
+		}
+	})
+	t.Run("R-REPO-086 a reader of the repository without the configuration gets 403", func(t *testing.T) {
+		e := newMirrorEnv(t, val, readOnlyCaller, mirrorDecider{read: true}, served)
+		problem(t, e.do("GET", failuresPath, "", nil), 403, "forbidden")
+	})
+	t.Run("R-REPO-086 R-API-010 the pages follow the latest first", func(t *testing.T) {
+		m := list(t, readConfigCaller, mirrorDecider{}, "?limit=2")
+		next, _ := m["nextCursor"].(string)
+		if len(m["items"].([]any)) != 2 || next == "" {
+			t.Fatalf("page 1: %v", m)
+		}
+		m = list(t, readConfigCaller, mirrorDecider{}, "?limit=2&cursor="+next)
+		items := m["items"].([]any)
+		if len(items) != 1 || items[0].(map[string]any)["name"] != "chalk" || m["nextCursor"] != nil {
+			t.Errorf("page 2: %v", m)
+		}
+	})
 }

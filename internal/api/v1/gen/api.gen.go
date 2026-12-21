@@ -22573,6 +22573,35 @@ type MirrorErrors struct {
 // MirrorErrorsLastCode The code of the last failed pass attempt (R-REPO-056), which the screen says in its own words (R-UI-214); `null` when no attempt has failed.
 type MirrorErrorsLastCode string
 
+// MirrorFailure A package of a mirror's pass that failed (R-REPO-086): its name, the attempts of the current pass (a new pass starts them at 0
+// and keeps the failure until the package is filled), whether the failure is one every attempt repeats, so the pass does not
+// retry it (Q-REPO-697), the failure and its time.
+type MirrorFailure struct {
+	At       time.Time `json:"at"`
+	Attempts int       `json:"attempts"`
+
+	// Failure The failure of a row's attempt in its own words (R-CUR-011, Q-CUR-20): the class and the step a script filters on, the engine's
+	// code, the file, the address asked without its query (a signed address of a CDN carries a credential in it), the address the
+	// upstream named and Quader refused to ask, the upstream's status, the first 512 bytes of a non-success answer as text, the
+	// upstream's Retry-After and an English sentence for a script and an administrator. A screen writes its own sentence from the
+	// code and these members, in its language (Q-CUR-169). Whose the failure is, the retry decision, the bound, the bytes, the trace
+	// and the job say what Quader measured or decided (R-CUR-034, R-CUR-035). What the upstream wrote (`excerpt`, `headers`, `target`,
+	// an exchange's `answeredHost`) is answered only to a holder of `manage` on the repository or of the system role `admin` and to
+	// the person who started the row or the bulk; to another reader these are null and `upstreamWithheld` is true where one of them
+	// was kept. A limit's and a preview's failure have no starter (Q-CUR-268, Q-CUR-314, R-CUR-036). `exchanges`, `earlier` and
+	// `stages` are answered by `GET downloads/{id}`; the list leaves the three out, a bulk and the limit answer the first two, a
+	// preview `exchanges` alone.
+	Failure   RemoteDownloadFailure `json:"failure"`
+	Name      string                `json:"name"`
+	Permanent bool                  `json:"permanent"`
+}
+
+// MirrorFailurePage defines model for MirrorFailurePage.
+type MirrorFailurePage struct {
+	Items      []MirrorFailure `json:"items"`
+	NextCursor *string         `json:"nextCursor"`
+}
+
 // MirrorMethod How a pass discovers names (R-REPO-051).
 type MirrorMethod string
 
@@ -35361,6 +35390,15 @@ type CreateFileLinkParams struct {
 	Path string `form:"path" json:"path"`
 }
 
+// ListRepositoryMirrorFailuresParams defines parameters for ListRepositoryMirrorFailures.
+type ListRepositoryMirrorFailuresParams struct {
+	// Limit Page size, 1 to `api.page_size_max` (R-API-010).
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // RunRepositoryMirrorParams defines parameters for RunRepositoryMirror.
 type RunRepositoryMirrorParams struct {
 	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
@@ -39661,6 +39699,9 @@ type ServerInterface interface {
 	// GetRepositoryMirror Read the status of a remote repository's mirror
 	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/mirror)
 	GetRepositoryMirror(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string)
+	// ListRepositoryMirrorFailures List the failed packages of a remote repository's mirror
+	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/mirror/failures)
+	ListRepositoryMirrorFailures(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string, params ListRepositoryMirrorFailuresParams)
 	// RunRepositoryMirror Request a pass of a remote repository's mirror now
 	// (POST /api/v1/projects/{projectKey}/repositories/{repoKey}/mirror/run)
 	RunRepositoryMirror(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string, params RunRepositoryMirrorParams)
@@ -57348,6 +57389,70 @@ func (siw *ServerInterfaceWrapper) GetRepositoryMirror(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// ListRepositoryMirrorFailures operation middleware
+func (siw *ServerInterfaceWrapper) ListRepositoryMirrorFailures(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListRepositoryMirrorFailuresParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRepositoryMirrorFailures(w, r, projectKey, repoKey, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RunRepositoryMirror operation middleware
 func (siw *ServerInterfaceWrapper) RunRepositoryMirror(w http.ResponseWriter, r *http.Request) {
 
@@ -70949,6 +71054,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/signing/chain.pem", wrapper.GetSigningChain)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/attestation", wrapper.GetAttestation)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/mirror", wrapper.GetRepositoryMirror)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/mirror/failures", wrapper.ListRepositoryMirrorFailures)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/mirror/run", wrapper.RunRepositoryMirror)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/delivery-rules", wrapper.ListDeliveryRules)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/delivery-rules", wrapper.PutDeliveryRule)

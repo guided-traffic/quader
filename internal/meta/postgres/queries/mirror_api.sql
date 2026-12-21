@@ -1,7 +1,7 @@
--- Statements of the mirror's status and run operations (R-REPO-056, work package D, docs/developer/mirror.md). The engine's
--- statements are in mirror.sql. These two touch mirror_state as the API may: the status reads it, the run writes only
--- pass_requested_at, pass_requested_by and pass_requested_full (never an engine column, so a request cannot move a fence,
--- a cursor or a counter).
+-- Statements of the mirror's status, failures and run operations (R-REPO-056, R-REPO-086, work package D,
+-- docs/developer/mirror.md). The engine's statements are in mirror.sql. These touch mirror_state and mirror_pending as the API
+-- may: the status and the failures read them, the run writes only pass_requested_at, pass_requested_by and pass_requested_full
+-- (never an engine column, so a request cannot move a fence, a cursor or a counter).
 
 -- name: MirrorStatusRead :many
 -- One row for the repository, whether or not the dispatch has created its mirror_state row yet: has_state says which. The
@@ -34,3 +34,14 @@ ON CONFLICT (repo_id) DO UPDATE
                              OR (mirror_state.pass_requested_at IS NOT NULL AND mirror_state.pass_requested_full),
        pass_requested_at = EXCLUDED.pass_requested_at,
        pass_requested_by = EXCLUDED.pass_requested_by;
+
+-- name: MirrorFailuresList :many
+-- The pending names of a repository that keep a failure, the latest first, keyset after (cursor_at, cursor_name) when has_cursor
+-- (R-REPO-086, R-API-010).
+SELECT name, attempts, failure, failed_at
+  FROM mirror_pending
+ WHERE repo_id = sqlc.arg(repo_id)::bigint
+   AND failure IS NOT NULL
+   AND (NOT sqlc.arg(has_cursor)::boolean OR (failed_at, name) < (sqlc.arg(cursor_at)::text::timestamptz, sqlc.arg(cursor_name)::text))
+ ORDER BY failed_at DESC, name DESC
+ LIMIT sqlc.arg(row_limit)::int;

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/mirror/discover"
+	"github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -50,8 +51,18 @@ type Host interface {
 	// Fill stores one artifact of a plan through the format's artifact gate (BeforeArtifact, the integrity of R-REPO-041)
 	// and the remote engine (R-REPO-025 steps 4 to 10) as a background request of the pass. An artifact that is stored
 	// already costs no upstream request and answers Present. The fill writes the populate event of a cache fill with the
-	// system actor and reason mirror in its transaction (R-REPO-057, Q-REPO-145).
+	// system actor and reason mirror in its transaction (R-REPO-057, Q-REPO-145). It starts a file's step of the attempt's record
+	// of exchanges in ctx (Describer.Attempt), so that its failure is told by its own answers, not by the plan's (R-REPO-086).
 	Fill(ctx context.Context, repo repository.Repository, pass Pass, item discover.Item) (FillResult, error)
+}
+
+// Describer says the failure of a package's attempt in the download queue's words (R-REPO-086, remote-curation.md R-CUR-034 and
+// R-CUR-035): Attempt gives the attempt a context in which the remote engine records its exchanges with the upstream, and Describe
+// reads them with the error: the class, whose it is, the step, the code, the address without its query, the status, the exchanges
+// and the trace. proxy.Attempts implements it; the engine does not import the remote engine (R-ARCH-002).
+type Describer interface {
+	Attempt(ctx context.Context) context.Context
+	Describe(ctx context.Context, err error) remotecuration.Failure
 }
 
 // Pass names the pass a background request belongs to.

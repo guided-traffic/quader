@@ -208,6 +208,7 @@ func (m *MirrorHost) newPassUpstream(repo repository.Repository, rem proxy.Remot
 
 // Fill implements [mirror.Host]: the artifact goes through the format's gate and the remote engine as a background request.
 func (m *MirrorHost) Fill(ctx context.Context, repo repository.Repository, pass mirror.Pass, item discover.Item) (mirror.FillResult, error) {
+	proxy.AttemptLogOf(ctx).Begin() // a file's failure is told by its own exchanges, not the plan's (R-REPO-086)
 	// The item's version names the unit its download belongs to (R-OPS-049): an image's blobs name no tag of their own.
 	f, err := m.fillPath(discover.ForVersion(ctx, item.Version), repo, pass, formats.Path{Path: item.Path})
 	return f.res, err

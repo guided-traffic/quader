@@ -150,7 +150,7 @@ func TestR_REPO_053_ThePendingCountTakesEveryRowAndDropsRefusedNamesUnderTheFenc
 		t.Fatal(err)
 	}
 	for range mirror.MaxPackageAttempts {
-		if _, err := e.store.PackageFailed(ctx, f, mirror.PackageResult{Name: "b", Now: time.Now(), Error: "500"}); err != nil {
+		if _, err := e.store.PackageFailed(ctx, f, mirror.PackageResult{Name: "b", Now: time.Now(), Failure: failed500()}); err != nil {
 			t.Fatal(err)
 		}
 	}
