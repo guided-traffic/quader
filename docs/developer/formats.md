@@ -898,6 +898,17 @@ What a format still does itself: the rules of its own protocol (npm's single fir
 its own finite limits, as R-ARCH-028 allows a streaming pass), which entry is the manifest, and the mapping of the two error kinds to its codes. `CountTarGz` is the generic form of the counting pass
 (`dist.unpackedSize`); npm's own pass stays in `tarball`. Names are never file-system paths: nothing in the package writes to disk.
 
+**A bound of a remote's download carries a key.** A format that refuses what an upstream sent because it crossed a bound of Quader's
+marks the error with `errs.WithBound(errs.BoundX, limit, value)` ([R-CUR-034](../spec/remote-curation.md#r-cur-034--a-failure-says-whose-it-is-and-whether-another-attempt-can-change-it)),
+so the queue's failure is class `bound` with `{"key", "limit", "value"}`. The key is a value of [bounds.go](../../internal/errs/bounds.go)
+and nothing else: `errs.BoundKey` cannot be made outside `errs`, and `TestR_CUR_034_EveryBoundNamesAKeyOfTheList` refuses a call that
+names none ([Q-CUR-330](../spec/remote-curation.md#q-cur-330--a-bound-is-named-by-a-key-of-a-closed-list-and-worded-by-the-screen)).
+A new bound adds, in the same change: its `BoundKey` with English words to `bounds.go` and to `BoundKeys()`; the key to the enum
+`RemoteDownloadBoundKey` of `api/openapi.yaml` (`make generate`; `TestR_CUR_034_TheBoundKeysOfTheAPIAreTheCodes` holds both lists equal);
+its English and German words to `boundWords` of
+[download-words.ts](../../web/src/app/features/repositories/downloads/download-words.ts) and `messages.de.xlf` (the web build fails on
+a key without words). A bound that means the same as one listed takes that key.
+
 What is not covered: an archive in several parts is refused, not read; the zip reader takes sizes from the central directory and does not look at a local header's own sizes or data descriptor;
 an entry whose compressed stream is longer than the central directory says is read only up to the declared compressed size by the standard library and refused as damaged (this path is not covered by a
 test of its own).

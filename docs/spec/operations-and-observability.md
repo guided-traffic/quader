@@ -1108,7 +1108,9 @@ with a running record runs.
   R-REPO-026); `failed` when the queue row's run failed (`DownloadHold.Fail`, its failure's class, code and file) or a file failed, with
   that file's class and code of R-CUR-011 (`proxy.Describe`: the body broke off, the size limit, the integrity check, the format's
   inspection, the store, or the object store was unavailable and the body went to its client unstored, class `storage`, code
-  `object_store_unavailable`) and its path (`failure.path`); `cancelled` when a file's fetch was cancelled and none failed (its context
+  `object_store_unavailable`) and its path (the failure's `file`); the failure is kept in the queue's form of
+  [remote-curation.md](remote-curation.md) R-CUR-036 without what the upstream wrote
+  ([Q-CUR-331](remote-curation.md#q-cur-331--the-version-row-and-the-top-bar-answer-a-failure-as-the-queues-list-does)); `cancelled` when a file's fetch was cancelled and none failed (its context
   ended before its result: a client's fetch pre-empted a background fill, R-REPO-055; the job was cancelled; the replica shut down);
   `interrupted` (the replica stopped publishing while it ran, R-OPS-051). The read of merged records takes failed before interrupted
   before cancelled before completed.
@@ -1202,7 +1204,8 @@ Acceptance criteria:
 Priority: **P1** · Covers: quader-only
 
 - **The table** ([Q-OPS-422](#q-ops-422--the-last-100-are-a-table-trimmed-to-100-not-backed-up-a-stopped-replicas-downloads-end-interrupted)),
-  one row per unit and replica (migrations `00118_upstream_downloads.sql` and `00140_upstream_download_units.sql`):
+  one row per unit and replica (migrations `00118_upstream_downloads.sql`, `00140_upstream_download_units.sql` and
+  `00342_upstream_download_failure.sql`):
 
   ```sql
   CREATE TABLE upstream_download_finished (
@@ -1219,9 +1222,7 @@ Priority: **P1** · Covers: quader-only
     finished_at   timestamptz NOT NULL,
     duration_ms   bigint      NOT NULL,
     outcome       text        NOT NULL CHECK (outcome IN ('completed', 'failed', 'cancelled', 'interrupted')),
-    failure_class text        NULL,
-    failure_code  text        NULL,
-    failure_path  text        NULL,                 -- the file whose failure failed the unit
+    failure       jsonb       NULL,                 -- the queue's failure without the upstream's answer (00342, Q-CUR-331), at most 16 KiB
     origin        text        NOT NULL CHECK (origin IN ('client', 'queue', 'mirror', 'scanner_database')),
     queue_origin  text        NULL CHECK (queue_origin IN ('person', 'request', 'allow', 'bulk', 'sync', 'probe')),
     queue_row     uuid        NULL,                 -- no reference: the queue's retention is its own
@@ -1234,7 +1235,8 @@ Priority: **P1** · Covers: quader-only
 
   Export class `transient`: a backup holds neither table, and a restored installation starts with both empty. A name or a version
   longer than the bounds is cut to them; a download of a repository that was removed before its end is not written, and a principal
-  that was removed before it reads as nobody. Migration 00140 removed the rows of single files that 00118's table held.
+  that was removed before it reads as nobody. Migration 00140 removed the rows of single files that 00118's table held; 00342 replaced the
+  failure's class, code and path by the failure and emptied the table.
 - **Writing and trimming.** A replica keeps each ended unit in a buffer. Its next publication inserts them (at most 100, the newest;
   `ON CONFLICT (id) DO UPDATE`), then removes the rows of every unit older than the 100th newest unit by the newest end of its rows, or
   whose newest end is more than seven days old; the sweep below trims the same way, so a quiet installation drops them too
@@ -1310,14 +1312,18 @@ Priority: **P1** · Covers: quader-only
 ```
 
 - **The schemas** of the API document: `UpstreamDownloadList`, `UpstreamDownloadSummary`, `UpstreamDownloadRunning`,
-  `UpstreamDownloadFinished`, `UpstreamDownloadRepository`, `UpstreamDownloadPrincipal`, `UpstreamDownloadFailure` (its `class` is the
-  queue's `RemoteDownloadFailureClass`, its `path` the file it failed at or null), `UpstreamDownloadOrigin` and `UpstreamDownloadWaiting`.
+  `UpstreamDownloadFinished`, `UpstreamDownloadRepository`, `UpstreamDownloadPrincipal`, `UpstreamDownloadOrigin` and
+  `UpstreamDownloadWaiting`. A finished download's `failure` is the queue's `RemoteDownloadFailure` in the list's form, drawn for the
+  caller by the queue's line ([remote-curation.md](remote-curation.md) R-CUR-036,
+  [Q-CUR-331](remote-curation.md#q-cur-331--the-version-row-and-the-top-bar-answer-a-failure-as-the-queues-list-does)): per repository,
+  the caller reads what a holder of `manage`, a reader of its configuration or the starter of the queue row reads, so the panel says the
+  sentence the tab **Downloads** says and withholds the address where the queue does (Q-CUR-325).
   Every entry is one download (R-OPS-049), with `parts`, the number of its files; no operation lists the files. A finished download's
   `bytesPerSecond` is its average, null for a duration of 0.
 - **`waiting`** ([remote-curation.md](remote-curation.md) R-CUR-011,
   [Q-CUR-176](remote-curation.md#q-cur-176--the-top-bars-panel-lists-the-queues-a-limit-holds-from-the-limits-rows)): the download queues
   an upstream's rate limit holds at the read, the longest held first, at most 100: the repository, its waiting rows, the upstream's name
-  (its preset's, else the host of the remote's address), since when, until when, whether the upstream named that time, and the status of
+  (its preset's; else the host of the remote's address to who may read the addresses by Q-CUR-325, `null` to any other reader), since when, until when, whether the upstream named that time, and the status of
   its last answer. Their rows run nowhere, so `running` alone would read as nothing left to do. Read from `remote_download_limits` (a
   handful of rows) with an index count of each one's waiting rows.
 - **Who** ([Q-OPS-423](#q-ops-423--the-holders-of-contentmetadata-read-see-the-downloads-of-every-repository-and-nobody-else)): the

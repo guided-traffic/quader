@@ -3782,3 +3782,22 @@ beside other sessions' runs) [V] unless marked [I].
 | Render | `package-cran-cached` joins CRAN's budget (10 to 11 pairs); the seed fills the remote once through a local of the profile (one package of 594 bytes) and puts `cran-cloud` into the virtual | 2.1 s a language [V] | one package under 1 KB | a push that changes CRAN's own code: about 2 s a language [I] |
 
 No e2e leg is added. With 25 formats the cost stays CRAN's own: the platform's part is one field of the question, tested once.
+
+## 111. What one sentence for a failed download in every place adds (DL-WHY-9, 2026-12-21)
+
+The bound's closed key, the failure the version's row and the panel answer, the bulk's stages, the host the tab **Upstream** withholds,
+the preview's declared 504 and the German list's room ([remote-curation.md](../spec/remote-curation.md) Q-CUR-330 to Q-CUR-334,
+[api-and-ui.md](../spec/api-and-ui.md) Q-UI-2505, Q-UI-2506). Measured on the development machine (`darwin/arm64`, with other sessions'
+builds beside it) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/errs` | `TestR_CUR_034_EveryBoundNamesAKeyOfTheList`: every `WithBound` of the tree names a key of the list, every key is used, its words are set | 0.2 to 0.8 s, by the machine's load [V] | the Go files of the tree, parsed | the job `unit tests`: under 1 s [I] |
+| Unit, `internal/remotecuration` | `TestR_CUR_034_QuadersSentenceNamesTheBoundByItsKey` | under 0.01 s [V] | one failure | none measurable |
+| Unit, `internal/api/v1` | `TestR_CUR_034_TheBoundKeysOfTheAPIAreTheCodes`, the host of an internal upstream in `TestR_CUR_009_…`, the version's row against the list in `TestR_CUR_036_TheDetailsGoToTheirReaders`, the preview's 504 in `TestR_CUR_036_APreviewThat…`, the panel's failure and waiting line in `TestR_OPS_052_…` | under 0.05 s together; the 504's subtest 1.5 s alone, where it reads the API document first, none in the package's run that has read it [V] | failures and rows built in the test | none measurable |
+| Vitest, `web/` | the bound's words per key in English and German, the panel's and the version row's sentence from one failure, the bulk's stages, "the upstream" without a host | milliseconds; `make web-test` 68 s as before [V] | fixtures of one failure each | none measurable |
+| Integration, area `mirrorapi` | the existing test with the bound's key | unchanged | — | none |
+| Render, `repository-oci-upstream-unknown-host` | new screen: the tab **Upstream** of an internal upstream as an administrator and as a Reader | about 4 s per kind, both schemes and three widths [V] | answered in the browser | the render legs of a change under `web/`: about 8 s [I] |
+| Render, `remote-downloads-failed` | the bulk's stages, in the existing states | 26 to 29 s per kind, as before [V] | answered in the browser | none |
+
+No e2e leg is added. With 25 formats nothing grows: the bound's keys are one list, tested once, whatever format names them.

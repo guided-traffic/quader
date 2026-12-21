@@ -448,16 +448,22 @@ Q-CUR-323).
 | `GET downloads`, a row in any other answer (`downloadView`) | every member but those three |
 | a bulk (`bulkView`), the list's `limit` (`limitView`) | every member, `exchanges` and `earlier`, no `stages` |
 | a preview's `502`/`504` (`previewFailure`) | every member and `exchanges`, as a problem's extension |
+| a version's `failed` of the tab Upstream (`versionFailed`), a finished download of the top bar's list (`finishedFailure`) | the list's form, drawn by the same line (Q-CUR-331): the version's reader is the catalogue's caller, starter by the queue row; the panel's per repository (`panelReaders`) |
 
 | Where | What |
 |---|---|
 | [remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go) | `failureView(f, reader, whole)`: the excerpt, headers, target and each exchange's `answeredHost` only where `reader.upstream` (`upstreamReader`; a preview's and the limit's: `downloadManager`); the addresses and the limit's host only where `reader.addresses` (`failureReader`: an upstream reader, or `readsConfig`), else `addressWithheld`, the preset's `upstreamName` and `withheldDetail`'s sentence (`Failure.Sentence` of [sentence.go](../../internal/remotecuration/sentence.go), Q-CUR-325); `side` falls back to the class's for a failure kept before DL-WHY-1; `previewFailure` describes an error of the kinds `UpstreamFailed` and `UpstreamTimeout` with the `Describer` (`proxy.Attempts`, wired in `remoteDownloadsAPI`) |
+| [contracts.go](../../internal/remotecuration/contracts.go) | `Failure.Brief(path)`: the failure without the excerpt, the headers and the earlier attempts, kept by the queue's `Failed` and by the overview's unit (`upstream_download.failure`, migration 00342) |
+| [upstream_catalogue_api.go](../../internal/api/v1/upstream_catalogue_api.go), [upstream_downloads_api.go](../../internal/api/v1/upstream_downloads_api.go) | `versionFailed`; `catalogueUpstream` (a level's `unknown.upstream`: the preset's name, the host to a manager or a reader of the configuration, else `null`, Q-CUR-332); `panelReaders`, `finishedFailure` and the waiting queue's `upstream` |
+| [bounds.go](../../internal/errs/bounds.go) | the closed list of bound keys (`errs.BoundKey`, Q-CUR-330): only `errs` declares one, `errs.WithBound(errs.BoundX, limit, value)` takes it; the OpenAPI enum `RemoteDownloadBoundKey` and `boundWords` of [download-words.ts](../../web/src/app/features/repositories/downloads/download-words.ts) follow it |
 | [downloadstages.go](../../internal/api/v1/downloadstages.go) | `downloadStages(row, reader)`: the failed stage from the failure (`failedStage`: no file is the plan's, but a timeout with files begun; `gate`, `verify`/`parse`, `store` by step; every other step the transfer's), the facts from the row's counters, the failed stage's exchange by role |
 
 | Test | Tier | Run time | Data |
 |---|---|---|---|
 | `TestR_CUR_035_TheStagesOfAFailedDownload`, `TestR_CUR_036_TheDetailsGoToTheirReaders`, `TestR_CUR_036_APreviewThatCouldNotReadTheVersionsSaysWhy` (`internal/api/v1`) | unit | under 10 ms together | 16 rows; a failure of about 3 KiB for five readers and for a reader without the configuration of a preset's remote |
 | the steps "R-CUR-035 …" and "R-CUR-034 a document the format refuses …" of `TestR_CUR_011_AFailureInItsOwnWordsAndTheRetries` (area `npm`) read the failure through `GET downloads/{id}` | integration | 0.11 s for the three steps (measured) | no new stub |
+| `TestR_CUR_034_EveryBoundNamesAKeyOfTheList` (`internal/errs`) | unit | about 0.2 s | the syntax trees of `internal` and `cmd` |
+| `TestR_CUR_034_TheBoundKeysOfTheAPIAreTheCodes`, `TestR_CUR_009_AnUnknownLevelNamesTheUpstream` (`internal/api/v1`), `TestR_CUR_034_QuadersSentenceNamesTheBoundByItsKey` (`internal/remotecuration`) | unit | milliseconds | the API document; four readers |
 
 ## R2b · Requests, examination, retention
 

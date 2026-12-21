@@ -16070,14 +16070,17 @@ in Browser zu erfahren."
 - **Simple by default**: a row is closed; its cell holds the sentence and nothing technical. The details are one click away for every
   reader, and what the upstream wrote only for whom R-CUR-036 answers it.
 - **The other places** a failed download from a remote is shown:
-  - the tab **Upstream**'s version row of a download that failed: the sentence of its class and code, and **Details** opens the row on
-    the tab **Downloads** (`?name=&row=`, R-UI-211);
-  - the top bar's downloads panel (R-UI-210): the sentence from the failure's class and code; **Show in queue** opens the row;
+  - the tab **Upstream**'s version row of a download that failed: the sentence the tab **Downloads** says of its row, from the same
+    facts ([remote-curation.md](remote-curation.md) Q-CUR-331), and **Details** opens the row on the tab **Downloads** (`?name=&row=`,
+    R-UI-211);
+  - the top bar's downloads panel (R-UI-210): the same sentence from the same facts; **Show in queue** opens the row;
   - the dialogs of a download's and a sync's preview: the error notice (R-UI-216) with its request ID, and under it the problem's
     `failure` (R-CUR-036) as its stages;
   - a mirror's failed packages (R-REPO-086): each with the sentence, what the pass does with it, and the same details.
 
-  Where the API answers a failure without stages (a preview's, a mirror package's), the screen draws three from its step, side and last
+  Each place reads `failureSentence` of one file; a bound is named by its key in the screen's language
+  ([remote-curation.md](remote-curation.md) Q-CUR-330). Where the API answers a failure without stages (a preview's, a mirror package's, a
+  bulk's), the screen draws three from its step, side and last
   exchange: the connection to the upstream, the request and answer, what the upstream sent
   ([Q-UI-2490](#q-ui-2490--a-failure-the-api-answers-without-stages-is-shown-in-three-stages-of-its-request)).
 
@@ -16087,24 +16090,25 @@ in Browser zu erfahren."
 - **One scrollbar** (R-UI-215): the stages, the attempts and the upstream's answer wrap in the row; nothing in it scrolls by itself.
 - **No reload** (R-UI-213): an opened row reads its details again while it is seen, as the tab reads its rows.
 
-Status: **Built** (packages DL-WHY-5 and DL-WHY-6).
+Status: **Built** (packages DL-WHY-5, DL-WHY-6 and DL-WHY-9).
 
 Built (package DL-WHY-5): `<quader-stages>` in [stages.ts](../../web/src/app/shared/ui/stages.ts), taken out of
 [connection-test.ts](../../web/src/app/shared/ui/connection-test.ts); the sentence, the stages' and the attempts' words and **Copy
 report**'s text in [download-words.ts](../../web/src/app/features/repositories/downloads/download-words.ts) (`failureSentence`,
 `notRetriedText`, `followText`, `downloadStageRows`, `attemptLines`, `downloadReport`); the opened row's details in
 [download-failure.ts](../../web/src/app/features/repositories/downloads/download-failure.ts), used by a row and by a bulk's line (a
-bulk's without stages, which the API does not give it); [remote-downloads.ts](../../web/src/app/features/repositories/downloads/remote-downloads.ts)
+bulk's with the stages of its one request since DL-WHY-9, [Q-UI-2505](#q-ui-2505--a-bulks-failure-shows-the-stages-of-its-one-request)); [remote-downloads.ts](../../web/src/app/features/repositories/downloads/remote-downloads.ts)
 reads an opened row's whole failure with `GET downloads/{id}` while it is open, the spinner in the stages' place until it is read. A
 file is not named in the sentence at all: its path stands only in the facts, with a copy action; "layer 4 of 12" is not built, the API
-gives no file's place among the files. A bound's name is the server's English words ("layers of a model's manifest"), which stand as they are in the German sentence too.
+gives no file's place among the files. A bound is named by its key in the screen's language since DL-WHY-9 (`boundWords`; before, the
+server's English words stood in the German sentence too).
 Renders: `remote-downloads-failed` (an Ollama remote, as an administrator, who reads what a Maintainer reads, and as a Reader) and
 `repository-npm-remote-downloads`.
 
 Built (package DL-WHY-6): the tab **Upstream**'s cache cell of a failed version
 ([upstream-package.html](../../web/src/app/features/repositories/upstream/upstream-package.html)) and the panel's finished row
 ([upstream-downloads-panel.html](../../web/src/app/shared/upstream-downloads/upstream-downloads-panel.html)) say the sentence of the class
-and the code (`classCodeSentence`): their answers carry nothing more, so no host, status or bound stands in it. **Details** and **Show in
+and the code: their answers carried nothing more (until DL-WHY-9, below). **Details** and **Show in
 queue** add `row=`, which [remote-downloads.ts](../../web/src/app/features/repositories/downloads/remote-downloads.ts) opens once it is
 listed. The preview dialog's notice ([download-preview-dialog.ts](../../web/src/app/features/repositories/upstream/download-preview-dialog.ts))
 shows the sentence, and under it the stages of `requestStageRows` in the dialog's colours, not the notice's red;
@@ -16115,10 +16119,24 @@ too. A mirror's list is
 Renders: `upstream-version-failed`, `download-preview-failed`, `upstream-downloads-panel-failed`, `mirror-failures`,
 `failure-repository-mirror`.
 
+Built (package DL-WHY-9): the version row and the panel say `failureSentence` of the failure their answers now carry in the list's form
+([remote-curation.md](remote-curation.md) Q-CUR-331); `classCodeSentence` is gone. A bound's words are `boundWords`, a record over the
+API's enum `RemoteDownloadBoundKey` with English and German words; a key it does not know reads without a name (Q-CUR-330). A bulk's
+failure draws the stages of `requestStageRows` (Q-UI-2505). Where the API withholds an upstream's host, the panel's waiting line says "the
+upstream" and the tab **Upstream**'s sentence of a level it does not have says "The upstream" (`upstreamSubject`, Q-CUR-332).
+The German list of downloads is a table at 1,440 px as the English one is: the columns **Package** and **Failure** declare 12 and 11 rem,
+and the attempt's line wraps between its parts (Q-UI-2506).
+Renders: `remote-downloads-failed` (the bulk's stages), `upstream-version-failed`, `upstream-downloads-panel-failed`, `mirror-failures`,
+`repository-oci-upstream-unknown-host` (as an administrator and as a Reader).
+
 Acceptance criteria:
 
 - Vitest ([download-words.spec.ts](../../web/src/app/features/repositories/downloads/download-words.spec.ts), milliseconds): each class,
-  side and retry decision gives its sentence; no sentence names a digest; an unknown code reads the class's sentence.
+  side and retry decision gives its sentence; no sentence names a digest; an unknown code reads the class's sentence; every bound key has
+  words of its own in English and German, an unknown key none.
+- Vitest (`upstream-downloads-panel.spec.ts`, `remote-upstream.spec.ts`, `upstream-words.spec.ts`, milliseconds): the panel's and the
+  version row's sentence is `failureSentence` of the same failure; a withheld host reads "the upstream"; a bulk's failure shows the stages
+  of `requestStageRows` (`remote-downloads.spec.ts`).
 - Vitest (`remote-downloads.spec.ts`, `stages.spec.ts`, milliseconds): a row opens to its stages, attempts and facts; the withheld line;
   the trace ID's copy; **Copy report**'s text; the connection test's own spec passes unchanged on `<quader-stages>`.
 - Vitest (`remote-upstream.spec.ts`, `upstream-downloads-panel.spec.ts`, `error-notice.spec.ts`, `mirror-failures.spec.ts`,
@@ -45960,3 +45978,45 @@ Context: the switcher's button showed the project's level icon (a lock, a shield
 **Choice:** (a). **Rationale:** the switcher names the project the screens are in; the level matters where a project is chosen or
 managed, and it is shown there: the project list, the start page and the project's settings. The panel stays as it is. **Applied in
 the spec:** R-UI-002, R-UI-054, R-UI-190.
+
+### Q-UI-2505 · A bulk's failure shows the stages of its one request
+
+Status: **Decided by the development agent on 2026-12-21** (package DL-WHY-9) — selected from the options below; it stands until the
+owner objects.
+
+Context: a bulk fails before its first row where the upstream's versions could not be read: one request, which the API answers without
+stages (R-CUR-036). The bulk's line showed the attempts and the facts and no stages, while a mirror's package and a preview of the same
+kind of failure show the three stages of their request (Q-UI-2490).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The bulk's details draw `requestStageRows` as a mirror's package's do (chosen)** | One look for one kind of failure; nothing new to build | The stages are coarser than a row's |
+| (b) No stages for a bulk | Nothing changes | Two looks for the same failure, against R-UI-299 |
+
+**Choice:** (a). `<quader-download-failure [request]="true">` on the bulk's line of
+[remote-downloads.html](../../web/src/app/features/repositories/downloads/remote-downloads.html). **Applied in the spec:** R-UI-299.
+Tested by `remote-downloads.spec.ts`; render `remote-downloads-failed`.
+
+### Q-UI-2506 · The German list of downloads stays a table at 1,440 px
+
+Status: **Decided by the development agent on 2026-12-21** (package DL-WHY-9) — selected from the options below; it stands until the
+owner objects.
+
+Context: a list stacks its rows where the least widths of its columns do not fit its room (R-UI-174). The list of downloads on the tab
+**Downloads** needed 1,218 px in German and had 1,113 at a window of 1,440 px, so it showed cards where the English list (1,053 px) was a
+table. The German words are longer: the progress column's "Nicht wiederholt: Jeder Versuch würde genauso enden" did not wrap, and
+**Package** and **Failure** declared 14 rem each.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Less room asked: Package 12 rem, Failure 11 rem, the attempt's line wraps between its parts (chosen)** | The list still decides by its content, in every language; German needs 1,090 px and fits at 1,440 | The two languages still stack at different widths (German below about 1,417 px, English below about 1,259) |
+| (b) Both stack at one fixed width | The same switch in both languages | A list that fits would stack, against R-UI-174; a third language may need another width |
+| (c) Shorter German words | Nothing in the layout changes | The sentence says less; the next long word brings it back |
+
+**Choice:** (a). The columns' `width` in
+[remote-downloads.ts](../../web/src/app/features/repositories/downloads/remote-downloads.ts); in
+[remote-downloads.html](../../web/src/app/features/repositories/downloads/remote-downloads.html) the attempt and the next one's time are
+two units that break only between them, "Not retried" and why is a sentence that wraps;
+[remote-downloads.scss](../../web/src/app/features/repositories/downloads/remote-downloads.scss). Measured on the render
+`remote-downloads-failed` at 1,440, 1,024 and 390 px: German 1,090 px needed, English 932 to 943; both are tables at 1,440 and cards at
+1,024 and 390. **Applied in the spec:** R-UI-299. Render `remote-downloads-failed` (English and German).

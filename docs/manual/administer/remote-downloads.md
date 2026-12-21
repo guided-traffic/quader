@@ -19,8 +19,8 @@ On the tab **Upstream** ([Curating a remote repository](../security/remote-curat
 | A lookup on a Debian, RPM or Alpine remote | No package: the unread indexes the remote names, one after the other until one lists the package; at once for a lookup you type, after **Read the package index of …** for one opened from a link. Charged to you |
 | **Try again** at a read that failed | A failed read waits an hour, for a lookup and anyone else; **Try again** starts it now. Charged to you |
 
-**Cache** says for a day why a download failed; **Details** opens its row on **Downloads**, as **Show in queue** does in the top
-bar's **Downloads**. **Size** says "about" for a rounded size.
+**Cache** says for a day why a download failed, in its row's words; **Details** opens that row, as **Show in queue** does in the
+top bar. **Size** says "about" for a rounded size.
 
 Both bulk downloads preview versions, bytes, what is stored and what is not delivered, under bounds you may lower. A range follows the
 format's version order; a tag such as `latest` lies outside it. Pre-releases, marked **Pre-release** by the format's rule (Maven
@@ -33,9 +33,9 @@ decline or **Discard**. Through the API: `POST …/downloads` ([Management API](
 
 ## Keep in sync
 
-The preview also offers **Keep in sync** beside **Once**: Quader downloads what the bounds take now, then what is new at every interval
-of the repository. **Keep this many of the newest versions** and **At most this many GiB** bound it. A sync stores only delivered
-versions and removes nothing. An image's tag the publisher moved is downloaded again; the earlier image stays.
+The preview also offers **Keep in sync** beside **Once**: Quader downloads what the bounds take now, then what is new at every interval.
+**Keep this many of the newest versions** and **At most this many GiB** bound it. A sync stores only delivered versions and removes
+nothing. An image's tag the publisher moved is downloaded again; the earlier image stays.
 
 An Ollama model's sync finds new tags after the next lookup ([Ollama](../formats/ollama.md#finding-a-model-of-the-library)).
 
@@ -83,11 +83,11 @@ settings.
 | A row | Package and version; origin (**You**, a person, **Request**, **Allow**, **Bulk**, **Sync**, **Probe**, **Client** for a client's failed fetch); state with the attempt, or **Not retried** and why; files and bytes; the failure in one sentence |
 | A row opened | The run's stages, the failed one's facts and, folded, its request and answer; the attempts; code, address, trace ID; **Copy report** |
 | **Kept in sync** | Each sync with its range, last run and next run; **Run now**, **Edit…**, **Pause**, **Remove…** |
-| **Bulk downloads** | Each bulk with its state (**Finding versions**, **Queued**, **Done**, **Stopped at a bound**, **Cancelled**, **Failed**); **Start again**, **Cancel** |
+| **Bulk downloads** | Each bulk with its state (**Finding versions**, **Queued**, **Done**, **Stopped at a bound**, **Cancelled**, **Failed**, opened to its request's stages); **Start again**, **Cancel** |
 
-Quader retries only where that can help, not at its own bound or a wrong digest. **Copy report**
+Quader retries only where that can help: not at its bound or a wrong digest. **Copy report**
 copies it as text; the trace ID finds the attempt in the log. The upstream's answer and headers go to Maintainers, Owners and the
-row's starter, its address also to readers of the settings; others read its name.
+row's starter, its address also to readers of the settings; others read its name, also on the tab **Upstream**.
 
 **Retry** and **Cancel** act on your own rows, on the rows of probes and clients for a version you could fetch, and on every row for
 Maintainers, Owners and administrators, who also get **Retry all failed**.
@@ -95,6 +95,6 @@ Maintainers, Owners and administrators, who also get **Retry all failed**.
 **Edit…** changes a sync's bounds, with the preview. **Save and run** applies them at once; a run in progress ends first, a paused
 sync waits. What is stored stays.
 
-When an upstream limits requests, a line above the list says who limits and when the downloads go on; waiting counts as no failed
-attempt. Where the registry allows more with an account, the line says who can add one. Done and cancelled rows leave after seven days,
-failed ones after 30 ([`proxy.downloads`](../reference/configuration.md#proxy)).
+When an upstream limits requests, a line above the list says who limits and until when; waiting counts as no failed attempt. Where
+an account allows more, it says who can add one. Done and cancelled rows leave after seven days, failed ones after 30
+([`proxy.downloads`](../reference/configuration.md#proxy)).

@@ -870,7 +870,7 @@ Below `/api/v1/projects/{projectKey}/repositories/{repoKey}` (tag `remote-curati
 |---|---|
 | `upstream` | the capabilities (R-CUR-007, with `guide` and `sites` of R-CUR-029) for this repository, the mode, the counts of rules, open requests (for those who may see them) and of the queue by state, and `"hosts"`; a remote of a format without package names answers `search: none` and no levels without asking its upstream ([api-and-ui.md](api-and-ui.md) Q-UI-2014) |
 | `upstream/search?q=&namesOnly=&level=&cursor=&limit=` | a page of hits; `400 catalogue_not_offered` where the capability is `none` |
-| `upstream/levels?level=&cursor=&limit=` | a page of a level (`level` is the path joined by `/`, each part URL-encoded); `unknown` when the upstream does not have it: `upstream` (the preset's display name, else the URL's host), `rule`, `forbidden`, `suggestion` (Q-CUR-165); `note: guarded` where the guard withheld the level (R-CUR-008) |
+| `upstream/levels?level=&cursor=&limit=` | a page of a level (`level` is the path joined by `/`, each part URL-encoded); `unknown` when the upstream does not have it: `upstream` (the preset's display name; else the URL's host to who manages the repository or reads its configuration, `null` to any other reader, [Q-CUR-332](#q-cur-332--the-tab-upstream-names-an-upstream-that-is-no-preset-as-a-failure-does)), `rule`, `forbidden`, `suggestion` (Q-CUR-165); `note: guarded` where the guard withheld the level (R-CUR-008) |
 | `upstream/package?name=&cursor=&limit=&filter=` | the package and a page of its versions; `name` is the name the rules, the requests and the downloads use, `displayName` the name a person knows where it differs, else `null` (a Galaxy role's `<owner>.<name>` beside `role/<id>`, [Q-ANS-169](formats/ansible.md#q-ans-169--the-tab-upstream-names-a-role-by-its-owner-and-name-and-the-rules-keep-its-id)); `filter` keeps the versions whose text or whose tag's name holds it, over the whole list ([Q-CUR-182](#q-cur-182--the-version-filter-of-the-catalogue-finds-a-version-by-the-name-of-its-tag)); `note`: `guarded` (R-CUR-008), `notAllowed` (a reader's lookup of a package mode `onlyAllowed` does not deliver: its name and state, no version, nothing asked of the upstream), else `null`; `404 catalogue_not_found` when the upstream does not have it; `404 catalogue_not_indexed` with `indexesRead` when no index Quader read of an upstream that looks no name up lists it ([Q-CUR-287](#q-cur-287--where-the-upstream-looks-no-name-up-a-miss-says-what-quader-read)), and while none is read `index`, the level a first read of the index takes ([Q-CUR-297](#q-cur-297--a-first-lookup-on-a-remote-whose-indexes-quader-reads-reads-the-index-it-needs)); `422 validation_failed` on `/name` for a name of no shape the format reads ([R-CUR-029](#r-cur-029--where-the-upstream-answers-no-search-the-tab-upstream-links-the-providers-own-search-and-says-how-to-enter-a-name)); `name` may be a copied command or a page's address, read as the package it names, and `askedVersion` is the version it named, which filters a first page asked without `filter` or `cursor` ([Q-CUR-288](#q-cur-288--the-version-a-lookups-text-names-filters-its-first-page)) |
 | `upstream/readme?name=&version=` | the README of a version of the package, read through and not stored, rendered and sanitized, or why there is none (`none`, `unreachable` with the host, `limited` with `until`); asked after the wiki check, `404` for a reader who may not read the wiki; `400 catalogue_not_offered` for a format whose packages carry none ([R-CUR-028](#r-cur-028--an-opened-package-of-the-tab-upstream-shows-its-documentation-and-the-facts-of-its-newest-version-read-through-and-not-stored)) |
 | `upstream/vulnerabilities` (`POST`, `{"name", "versions": [≤ 50]}`) | the vulnerability verdict of each version that is not stored, computed as the miss gate computes it (`Evaluator.EvaluateMiss`, nothing written, [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-015); a format the vulnerability scanning does not cover answers `"notCovered": true` (R-CUR-014) |
@@ -880,7 +880,8 @@ Below `/api/v1/projects/{projectKey}/repositories/{repoKey}` (tag `remote-curati
   for OCI the platforms held), `examination` (a version stored that the rules do not deliver, R-CUR-014), the stored version's gate verdicts
   (`malware`, `vulnerabilities`, `signatures`, each as the version views of the package API carry them, R-VULN-020, R-MAL-022, R-SIG-034),
   `queued` (the queue row of a waiting or running download, R-CUR-011), `failed` (the newest download of a version not stored that failed
-  within a day, with its class and code, [Q-CUR-306](#q-cur-306--a-failed-download-shows-in-its-versions-row-for-a-day)) and `request` (the open request entry of its subject, R-CUR-015).
+  within a day, [Q-CUR-306](#q-cur-306--a-failed-download-shows-in-its-versions-row-for-a-day): its row's ID, its time and its failure in
+  the list's form of R-CUR-036, [Q-CUR-331](#q-cur-331--the-version-row-and-the-top-bar-answer-a-failure-as-the-queues-list-does)) and `request` (the open request entry of its subject, R-CUR-015).
   As built, `stored` is `none` or `partial` for a hit and a package and `none` or `whole` for a version, and a stored version's gate
   verdicts are read from the package API's version view, not repeated in the row; `examination` waits for R2b
   ([Q-CUR-61](#q-cur-61--a-rows-stored-state-is-what-the-repository-holds-the-stored-versions-verdicts-stay-the-version-views)).
@@ -2685,8 +2686,9 @@ Decided by the owner on 2026-12-20, after a model's download failed on Quader's 
   `configuration`, side `quader`: the remote's own configuration stops the request (`upstream_secret_unavailable`, `upstream_loop`,
   `certificate_host_refused`).
 - **A bound is Quader's.** A bound Quader sets (the layers of a model, a document's or a file's size, the entries of a page, a download's
-  time) carries `bound` `{"name", "limit", "value"}` from where it is decided, through every wrapper of a format: class `bound`, side
-  `quader`. What a client of the format reads is unchanged (an Ollama client still reads `MANIFEST_INVALID` where the protocol says so).
+  time) carries `bound` `{"key", "limit", "value"}` from where it is decided, through every wrapper of a format: class `bound`, side
+  `quader`. `key` is one of a closed list, one key per distinct bound (`errs.BoundKey`, the OpenAPI enum `RemoteDownloadBoundKey`), which
+  the screen words in its language ([Q-CUR-330](#q-cur-330--a-bound-is-named-by-a-key-of-a-closed-list-and-worded-by-the-screen)). What a client of the format reads is unchanged (an Ollama client still reads `MANIFEST_INVALID` where the protocol says so).
 - **An unspecific code is classified by what the attempt saw.** The engine records each exchange of an attempt with the upstream (R-CUR-035).
   A format's error with an unspecific code (`upstream_error`, `upstream_failed`, or no error of Quader's shape) takes its class from the
   attempt's last exchange: a success read whole is `upstream_invalid` at `parse`, with that exchange's address, status and bytes; an answer
@@ -2719,21 +2721,28 @@ Decided by the owner on 2026-12-20, after a model's download failed on Quader's 
   more than the 10,000 it reads. Another attempt ends the same." It never says "the upstream answered with an error" of a refusal of
   Quader's.
 
-Status: built in part by DL-WHY-1 on 2026-12-21: the classes `upstream_invalid` and `configuration`, the step `parse`, the members `side`, `retry`, `bound`, `received` and `expected`, the engine's record of each answer of an attempt ([attemptlog.go](../../internal/proxy/attemptlog.go)), `errs.WithBound` found through the cause chain, `upstream_body_short`, every row of the table but the formats' bounds, the census of the codes (36 on 2026-12-21), the retry decision of a run and of a bulk's expansion, Quader's sentence by side. An answer a format refused while it was read (no success read whole) takes the class of its status; a rate-limit answer that is no limit of the queue (a client's pre-emption) is retried with `may_pass`, as R-CUR-011 had it. The formats' bounds and wrappers built by DL-WHY-4 on 2026-12-21: Ollama (a model's layers, a list's children, a manifest's bytes, the cause kept through `manifestRefused`), OCI (a manifest's descriptors and bytes, a document's bytes, a tags list's entries, a token's bytes, an index a mirror takes), Debian (a release document's bytes), Go (a `go.mod`'s and a module zip's bytes, the cause kept in `refusal`), PyPI (a provenance's bytes), generic (a name's bytes and redirects), Ansible (a role document held for the rewrite), Terraform (the lines of a SHA256SUMS, its signature's bytes, the cause kept in `archiveError` and `docsError`) Helm (an `index.yaml`'s bytes and versions), VS Code extensions (a JSON document's, a `.sha256`'s and a key's bytes, a `.vsix`'s two members, a `.sigzip`'s members, an extension's pages past 5,000 versions and platforms, the cause kept through `upstreamMismatch` and `signatureInvalid`) and, at its landing, CRAN (an index's bytes, entries, field names and cells, a document's bytes, an `archive.rds`'s bytes, items and depth, the cause kept through `archiveRefused`); each value is the count where it is known, else where the reader stopped ([Q-CUR-317](#q-cur-317--a-bounds-value-is-the-count-where-it-is-known-and-where-the-reader-stopped-where-it-is-not)). Kit check 28 holds that other bytes of a fetched file are refused as `integrity` ([Q-ARCH-1450](architecture.md#q-arch-1450--kit-check-28-holds-a-refusal-of-other-bytes-to-the-class-integrity)). Not marked, by reason: conda's merge bounds, which no download reads (an index build and a virtual listing); a bound of a client's upload; a code that is already class `bound` (`item_too_large`, `catalogue_answer_too_large`); and the shared readers' bounds of `internal/formats/untrusted`, which stay `upstream_invalid` ([H-4538](#h-4538--a-bound-of-the-shared-readers-carries-no-mark)).
+Status: built in part by DL-WHY-1 on 2026-12-21: the classes `upstream_invalid` and `configuration`, the step `parse`, the members `side`, `retry`, `bound`, `received` and `expected`, the engine's record of each answer of an attempt ([attemptlog.go](../../internal/proxy/attemptlog.go)), `errs.WithBound` found through the cause chain, `upstream_body_short`, every row of the table but the formats' bounds, the census of the codes (36 on 2026-12-21), the retry decision of a run and of a bulk's expansion, Quader's sentence by side. An answer a format refused while it was read (no success read whole) takes the class of its status; a rate-limit answer that is no limit of the queue (a client's pre-emption) is retried with `may_pass`, as R-CUR-011 had it. The formats' bounds and wrappers built by DL-WHY-4 on 2026-12-21: Ollama (a model's layers, a list's children, a manifest's bytes, the cause kept through `manifestRefused`), OCI (a manifest's descriptors and bytes, a document's bytes, a tags list's entries, a token's bytes, an index a mirror takes), Debian (a release document's bytes), Go (a `go.mod`'s and a module zip's bytes, the cause kept in `refusal`), PyPI (a provenance's bytes), generic (a name's bytes and redirects), Ansible (a role document held for the rewrite), Terraform (the lines of a SHA256SUMS, its signature's bytes, the cause kept in `archiveError` and `docsError`) Helm (an `index.yaml`'s bytes and versions), VS Code extensions (a JSON document's, a `.sha256`'s and a key's bytes, a `.vsix`'s two members, a `.sigzip`'s members, an extension's pages past 5,000 versions and platforms, the cause kept through `upstreamMismatch` and `signatureInvalid`) and, at its landing, CRAN (an index's bytes, entries, field names and cells, a document's bytes, an `archive.rds`'s bytes, items and depth, the cause kept through `archiveRefused`); each value is the count where it is known, else where the reader stopped ([Q-CUR-317](#q-cur-317--a-bounds-value-is-the-count-where-it-is-known-and-where-the-reader-stopped-where-it-is-not)). Kit check 28 holds that other bytes of a fetched file are refused as `integrity` ([Q-ARCH-1450](architecture.md#q-arch-1450--kit-check-28-holds-a-refusal-of-other-bytes-to-the-class-integrity)). Not marked, by reason: conda's merge bounds, which no download reads (an index build and a virtual listing); a bound of a client's upload; a code that is already class `bound` (`item_too_large`, `catalogue_answer_too_large`); and the shared readers' bounds of `internal/formats/untrusted`, which stay `upstream_invalid` ([H-4538](#h-4538--a-bound-of-the-shared-readers-carries-no-mark)). Since DL-WHY-9 (2026-12-21) a bound carries a key of [bounds.go](../../internal/errs/bounds.go) in place of its English words (33 keys; [Q-CUR-330](#q-cur-330--a-bound-is-named-by-a-key-of-a-closed-list-and-worded-by-the-screen)).
 
 Acceptance criteria:
 
 - Unit (`internal/proxy`, `TestR_CUR_034_AFailureSaysWhoseItIs`, milliseconds, `httptest` answers of a few hundred bytes): every row of the
   table; a `200` whose document the adapter refuses is `upstream_invalid` at `parse` with the address, the status and the bytes; a `503` a
   format reports under its own code is `upstream_error` at `status`; a body cut at 100 of 300 bytes is `upstream_body_short` with both
-  counts; a bound wrapped twice is `bound` with its name, limit and value.
+  counts; a bound wrapped twice is `bound` with its key, limit and value.
 - Unit (`internal/proxy`, `TestR_CUR_034_EveryUpstreamCodeHasItsClass`, about 1 s, the syntax trees of `internal/formats`, `internal/proxy`,
   `internal/formathost`, `internal/hopmark` and `internal/outbound`): every code raised there with the kind `UpstreamFailed` or
   `UpstreamTimeout` has a row of `classOf` (35 codes on 2026-12-20).
 - Unit (`internal/remotecuration/queue`, `TestR_CUR_034_TheRetryDecision`, milliseconds, the memory store and a fixed clock): each class's
   decision and reason; `download_timeout` with and without progress; the end at `max_attempts` says `attempts_spent`.
 - Unit (`internal/formats/ollama`, `TestR_CUR_034_AModelAboveTheLayerBoundIsQuadersBound`, milliseconds, a manifest of one more
-  descriptor than the bound built in memory): `bound` with the bound's name, limit and count, not retried.
+  descriptor than the bound built in memory): `bound` with the bound's key, limit and count, not retried.
+- Unit (`internal/errs`, `TestR_CUR_034_EveryBoundNamesAKeyOfTheList`, about 0.2 s, the syntax trees of `internal` and `cmd`): the keys
+  are distinct; every `errs.WithBound` names a declared key, never a literal; no key is made outside the list.
+- Unit (`internal/api/v1`, `TestR_CUR_034_TheBoundKeysOfTheAPIAreTheCodes`, milliseconds): the OpenAPI enum is the code's list, in its
+  order. `internal/remotecuration`, `TestR_CUR_034_QuadersSentenceNamesTheBoundByItsKey`: Quader's sentence words a key, and says an
+  unknown key without a name.
+- Vitest (`download-words.spec.ts`, milliseconds): every key has words of its own in English and in German; an unknown key reads "Quader
+  refused what the upstream sent: 12, more than Quader's limit of 10." without a name.
 - Kit (check 28's tampered file, every remote format, microseconds; the failure "R-CUR-034 a tampered file is integrity"): the class is
   `integrity`; `TestR_CUR_034_TheKitsIntegrityCodesAreTheQueues` (`internal/formats/formattest`, milliseconds) holds the kit's list of
   integrity codes to the queue's rows.
@@ -2815,7 +2824,13 @@ Priority: **P1** · Covers: quader-only
   readers ([Q-CUR-325](#q-cur-325--the-address-a-failure-names-follows-the-configurations-consumer-view)). The limit's `upstream` follows them alike.
 - **The previews** of a download and of a sync (R-CUR-010, R-CUR-027): a refusal because the upstream's versions could not be read answers
   its problem with the extension `failure` in this form, without stages and earlier attempts, drawn by the same line.
-- **The top bar's downloads** (R-UI-210): `failure` keeps `class`, `code` and `path`; the new classes and codes reach it unchanged.
+- **The top bar's downloads and a version's row** (R-UI-210, Q-CUR-306): a finished download's `failure` and a version's `failed.failure`
+  are the failure in the list's form, drawn by the same line for the caller
+  ([Q-CUR-331](#q-cur-331--the-version-row-and-the-top-bar-answer-a-failure-as-the-queues-list-does)), so each place says the sentence the
+  tab **Downloads** says of it. The panel's starter is who started the queue row the download ran for; a waiting queue's `upstream` is
+  the preset's name, else the host to who reads the addresses, else `null`.
+- **The tab Upstream** names the upstream of a level it does not have by the same rule (R-CUR-009 `unknown.upstream`,
+  [Q-CUR-332](#q-cur-332--the-tab-upstream-names-an-upstream-that-is-no-preset-as-a-failure-does)).
 - **The Terraform provider** reads no part of the queue: its client has no operation of it
   ([client.gen.go](../../internal/tfprovider/gen/client.gen.go)), and a row is the state of a run, not a resource to declare. Nothing is
   added to it.
@@ -2826,9 +2841,16 @@ Status: built by DL-WHY-3 on 2026-12-21: `failureView` of [remote_downloads_api.
 answers every failure, `downloadDetail` the row's whole with its stages, `previewFailure` a preview's
 ([Q-CUR-321](#q-cur-321--a-clients-earlier-attempts-are-answered-as-kept-with-their-times),
 [Q-CUR-322](#q-cur-322--a-previews-failure-draws-the-limits-line)). The preview's refusal is `502` (`504` for a timeout) with the
-extension `failure`. Since DL-WHY-8 (2026-12-21) the addresses follow the configuration's consumer view: `failureReader` of the same file
+extension `failure`; the document declares both since DL-WHY-9
+([Q-CUR-334](#q-cur-334--the-previews-timeout-is-a-504-the-document-declares)). Since DL-WHY-8 (2026-12-21) the addresses follow the configuration's consumer view: `failureReader` of the same file
 decides them per caller, `withheldDetail` composes the sentence again where it named a withheld host
-([Q-CUR-325](#q-cur-325--the-address-a-failure-names-follows-the-configurations-consumer-view)).
+([Q-CUR-325](#q-cur-325--the-address-a-failure-names-follows-the-configurations-consumer-view)). Since DL-WHY-9 (2026-12-21) the
+version row (`versionFailed` of [upstream_catalogue_api.go](../../internal/api/v1/upstream_catalogue_api.go)) and the top bar's list
+(`finishedFailure` and `panelReaders` of [upstream_downloads_api.go](../../internal/api/v1/upstream_downloads_api.go)) answer the
+failure through `failureView`; the overview keeps a unit's failure as `upstream_download.failure` (`jsonb`, migration 00342), the
+queue's `Failure.Brief`; `catalogueUpstream` names a level's upstream
+([Q-CUR-331](#q-cur-331--the-version-row-and-the-top-bar-answer-a-failure-as-the-queues-list-does),
+[Q-CUR-332](#q-cur-332--the-tab-upstream-names-an-upstream-that-is-no-preset-as-a-failure-does)).
 
 Acceptance criteria:
 
@@ -2837,7 +2859,12 @@ Acceptance criteria:
   kept; a reader without the configuration's view of a remote whose upstream is no preset gets no address and no host in the sentence,
   of a preset's remote its name.
 - Unit (`internal/api/v1`, `TestR_CUR_036_APreviewThatCouldNotReadTheVersionsSaysWhy`, microseconds): the problem's `failure` for a reader
-  and a holder of `manage`.
+  and a holder of `manage`; a timeout is a `504` the document declares.
+- Unit (`internal/api/v1`, `TestR_CUR_036_TheDetailsGoToTheirReaders`, the same): a version row's `failed.failure` has the facts of the
+  list's, for each of the four readers. `TestR_OPS_052…` (`upstream_downloads_api_test.go`, microseconds): the panel answers a failure
+  with its address to an auditor and without it, its host left out of `detail`, to a reader of `content:metadata-read` alone.
+- Unit (`internal/api/v1`, `TestR_CUR_009_AnUnknownLevelNamesTheUpstream`, microseconds): a preset's name to every reader, an internal
+  host to a holder of `manage` and to a reader of the configuration, `null` to any other reader.
 
 ## Changes to other pages
 
@@ -2894,6 +2921,9 @@ Made in the same change as this page, each named in a decision block below or on
   the failure of a mirror's package.
 - Q-CUR-325 (2026-12-21, DL-WHY-8): R-CUR-012, R-CUR-018 and R-CUR-036 (the addresses follow the consumer view);
   [../security/remote-curation.md](../security/remote-curation.md) closes H-4480 and records H-4583.
+- Q-CUR-330 to Q-CUR-332 and Q-CUR-334 (2026-12-21, DL-WHY-9): R-CUR-009 (`failed`, `unknown.upstream`), R-CUR-034 (the bound's key),
+  R-CUR-036; [api-and-ui.md](api-and-ui.md) R-UI-299 and Q-UI-2505; [operations-and-observability.md](operations-and-observability.md)
+  R-OPS-051 and R-OPS-052 (the unit's failure); [../security/remote-curation.md](../security/remote-curation.md) closes H-4583.
 - The format pages: R-NPM-037, R-NPM-049, R-NUGET-016, R-NUGET-035, R-OCI-017, R-OCI-038, R-DEB-036, R-ANS-017, R-ANS-047, and the
   sections "Mirror discovery" and the mirror settings (R-OCI-026, R-DEB-024, R-ANS-021), whose include patterns become
   `remote.mirror.include`.
@@ -4138,7 +4168,7 @@ a person reports a typo the rule does not catch.
 [formats/oci.md](formats/oci.md) R-OCI-038, [formats/npm.md](formats/npm.md) R-NPM-049, [formats/ansible.md](formats/ansible.md)
 R-ANS-047, [formats/debian.md](formats/debian.md) R-DEB-036; [architecture.md](architecture.md) check 22. Code: `UnknownLevel`,
 `Forbidden`, `Exists` and `EmptyOrUnknown` in [discover/catalogue.go](../../internal/mirror/discover/catalogue.go); each format's
-`catalogue.go`; `unknownLevel` in [upstream_catalogue_api.go](../../internal/api/v1/upstream_catalogue_api.go); `unknownLevelText`,
+`catalogue.go`; `unknownLevel` and `catalogueUpstream` in [upstream_catalogue_api.go](../../internal/api/v1/upstream_catalogue_api.go); `unknownLevelText`,
 `nameRuleText` and `suggestionText` in [upstream-words.ts](../../web/src/app/features/repositories/upstream/upstream-words.ts).
 
 ### Q-CUR-166 · The hint under the upstream search is a code the screen says in its language
@@ -5844,8 +5874,9 @@ Context: after a download failed, its row said **Not stored**, as if nobody had 
 | (b) Every failed download the queue keeps | Nothing is missed | A version stored and evicted since reads as failed for as long as its row is kept |
 | (c) **Not stored** as before | Nothing to build | The row hides what the person needs |
 
-**Choice:** (a). The column **Cache** says **Failed** and the failure's class in words, a link to the package's rows on **Downloads**,
-which hold the whole cause; the download button stays and tries again. A reader sees no failure of a download a request started, as on
+**Choice:** (a). The column **Cache** says **Failed** and why in the sentence the tab **Downloads** says of the row (since DL-WHY-9 from
+the same facts, [Q-CUR-331](#q-cur-331--the-version-row-and-the-top-bar-answer-a-failure-as-the-queues-list-does)), a link to the
+package's rows on **Downloads**, which hold the whole cause; the download button stays and tries again. A reader sees no failure of a download a request started, as on
 **Downloads**. **Applied in the spec:** R-CUR-009, R-CUR-018. Tested by `TestR_CUR_024_AFailedDownloadIsToldForADay` (unit, microseconds),
 a subtest of `TestR_CUR_011_AFailure…` (integration, area `npm`) and `remote-upstream.spec.ts`.
 
@@ -6876,6 +6907,80 @@ sentence, the line and a bulk's line (Q-CUR-168, whose name came only from the f
 `Failure.Sentence` of [sentence.go](../../internal/remotecuration/sentence.go), `failureSentence` of
 [download-words.ts](../../web/src/app/features/repositories/downloads/download-words.ts).
 
+
+### Q-CUR-330 · A bound is named by a key of a closed list, and worded by the screen
+
+Status: **Decided by the development agent on 2026-12-21** (package DL-WHY-9) — selected from the options below; it stands until the
+owner objects.
+
+Context: a bound carried its English words (`"name": "layers of a model's manifest"`), which the German sentence showed as they were, and
+nothing held the words of the 50-odd places that mark a bound to a list.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A key of a closed list: an opaque `errs.BoundKey` that only `errs` declares, one per distinct bound; the OpenAPI enum lists the keys; the screen has words per key and language, and says an unknown key without a name (chosen)** | The compiler refuses a bound without a key; a census test refuses a key made elsewhere; every language words every bound; the limit and the value stay numbers | A new bound adds a key in three places (the list, the enum, the words) |
+| (b) Keep the English words, translate them on the screen by matching the text | Nothing changes on the server | A changed word breaks the translation without a failing build |
+| (c) A key as a free string | Simple | A typo is a key the screen does not know, found by nobody |
+
+**Choice:** (a). The keys are [bounds.go](../../internal/errs/bounds.go)'s; Quader's sentence (`detail`) takes each key's English words
+from there; the screen's words are `boundWords` of
+[download-words.ts](../../web/src/app/features/repositories/downloads/download-words.ts), a record over the enum, so a key without words
+fails the web build. A key the screen does not know (a newer server) reads "Quader refused what the upstream sent: 12,000, more than
+Quader's limit of 10,000." **Applied in the spec:** R-CUR-034, R-CUR-036. Tested by `TestR_CUR_034_EveryBoundNamesAKeyOfTheList` and
+`TestR_CUR_034_TheBoundKeysOfTheAPIAreTheCodes` (unit, under a second) and `download-words.spec.ts`.
+
+### Q-CUR-331 · The version row and the top bar answer a failure as the queue's list does
+
+Status: **Decided by the development agent on 2026-12-21** (package DL-WHY-9) — selected from the options below; it stands until the
+owner objects.
+
+Context: the tab **Upstream**'s version row and the top bar's downloads panel answered a failure's class and code alone (the panel also
+its path), so they said a coarser sentence than the tab **Downloads** of the same failure: no host, no status, no bound.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Both answer the failure in the list's form, drawn by the queue's reader line; the overview keeps a unit's failure as the queue keeps it, without the upstream's excerpt, headers and earlier attempts (chosen)** | One source: each place says the tab's sentence; one rule withholds the host (Q-CUR-325) | The overview's row grows by a bounded document (at most 16 KiB, a check of the column) |
+| (b) Add the status, the host and the bound as members of their own | Small | A second form of the same facts, and a second place for Q-CUR-325's rule |
+| (c) Keep class and code | Nothing to build | Three sentences for one failure |
+
+**Choice:** (a). `Failure.Brief` of [contracts.go](../../internal/remotecuration/contracts.go) drops what the list does not answer; the
+queue's `Failed` and the overview's unit (`upstream_download.failure`, migration 00342, which empties the table: pre-alpha) keep it. The
+panel's reader is per repository: who manages it reads what the queue answers a manager, who reads its configuration the addresses, and
+who started the queue row the download ran for what its starter reads. **Applied in the spec:** R-CUR-009, R-CUR-036;
+[operations-and-observability.md](operations-and-observability.md) R-OPS-051, R-OPS-052; [api-and-ui.md](api-and-ui.md) R-UI-299.
+
+### Q-CUR-332 · The tab Upstream names an upstream that is no preset as a failure does
+
+Status: **Decided by the development agent on 2026-12-21** (package DL-WHY-9) — selected from the options below; it stands until the
+owner objects.
+
+Context: the page of a level the upstream does not have named the upstream by its host to every reader of the catalogue (H-4583), while
+a failure withholds that host from the same reader (Q-CUR-325).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The preset's name to every reader; the host to who manages the repository or reads its configuration; `null` to any other reader, and the screen says "The upstream" (chosen)** | Q-CUR-325's rule, one more place | The sentence of such a reader is less specific |
+| (b) Never the host | Simpler | The administrator who fixes it loses the host |
+
+**Choice:** (a). `catalogueUpstream` of [upstream_catalogue_api.go](../../internal/api/v1/upstream_catalogue_api.go);
+`upstreamSubject` of [upstream-words.ts](../../web/src/app/features/repositories/upstream/upstream-words.ts). Closes H-4583 of
+[../security/remote-curation.md](../security/remote-curation.md). **Applied in the spec:** R-CUR-009, R-CUR-036.
+
+### Q-CUR-334 · The preview's timeout is a 504 the document declares
+
+Status: **Decided by the development agent on 2026-12-21** (package DL-WHY-9) — selected from the options below; it stands until the
+owner objects.
+
+Context: the preview of a download answers `504` with the extension `failure` where the upstream's versions timed out (DL-WHY-3), and
+`api/openapi.yaml` declared `502` alone.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Declare `504` with the same problem as `502` (chosen)** | The generated clients and the screen know the answer | None |
+| (b) Answer `502` for a timeout too | One status | A timeout is a gateway timeout; a script loses the difference |
+
+**Choice:** (a). **Applied in the spec:** R-CUR-036. Tested by `TestR_CUR_036_APreviewThatCouldNotReadTheVersionsSaysWhy`.
+
 ## What this does not cover
 
 - [H-1720](../security/remote-curation.md#h-1720--a-search-tells-the-upstreams-operator-what-people-look-for) to
@@ -6895,8 +7000,6 @@ sentence, the line and a bulk's line (Q-CUR-168, whose name came only from the f
   [H-4482](../security/remote-curation.md#h-4482--a-secret-the-scrub-does-not-know-reaches-who-reads-the-upstreams-words): the gaps of a
   failure's details (R-CUR-035, R-CUR-036), on the security page; [H-4483](#h-4483--a-fetch-that-is-no-exchange-of-the-engine-keeps-the-class-its-format-gives):
   a fetch outside the engine keeps its format's class.
-- [H-4583](../security/remote-curation.md#h-4583--the-tab-upstream-names-an-internal-upstreams-host-to-every-reader): a level page of
-  the catalogue names an upstream that is no preset by its host to every reader (R-CUR-009).
 
 - [H-2200](#h-2200--a-debian-package-of-the-upstream-shows-no-long-description-homepage-or-relations) to
   [H-2203](#h-2203--a-collections-readme-reads-its-whole-docs-blob): what the tab Upstream shows of a package not stored (R-CUR-028).

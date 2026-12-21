@@ -18848,10 +18848,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CUR
 
-188 questions on [spec/remote-curation.md](spec/remote-curation.md).
+192 questions on [spec/remote-curation.md](spec/remote-curation.md).
 
 <details>
-<summary>Q-CUR: 188 questions</summary>
+<summary>Q-CUR: 192 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19043,6 +19043,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-323](spec/remote-curation.md#q-cur-323--a-cancel-keeps-the-rows-failure-and-its-earlier-attempts) | A cancel keeps the row's failure and its earlier attempts | Decided by the development agent on 2026-12-21 | (a). | — |
 | [Q-CUR-324](spec/remote-curation.md#q-cur-324--a-failure-breaks-the-stage-of-its-step-and-a-failure-of-no-file-is-the-plans) | A failure breaks the stage of its step, and a failure of no file is the plan's | Decided by the development agent on 2026-12-21 | (a). | — |
 | [Q-CUR-325](spec/remote-curation.md#q-cur-325--the-address-a-failure-names-follows-the-configurations-consumer-view) | The address a failure names follows the configuration's consumer view | Decided by the owner on 2026-12-21 | (a), the owner's. | — |
+| [Q-CUR-330](spec/remote-curation.md#q-cur-330--a-bound-is-named-by-a-key-of-a-closed-list-and-worded-by-the-screen) | A bound is named by a key of a closed list, and worded by the screen | Decided by the development agent on 2026-12-21 | (a). | — |
+| [Q-CUR-331](spec/remote-curation.md#q-cur-331--the-version-row-and-the-top-bar-answer-a-failure-as-the-queues-list-does) | The version row and the top bar answer a failure as the queue's list does | Decided by the development agent on 2026-12-21 | (a). | — |
+| [Q-CUR-332](spec/remote-curation.md#q-cur-332--the-tab-upstream-names-an-upstream-that-is-no-preset-as-a-failure-does) | The tab Upstream names an upstream that is no preset as a failure does | Decided by the development agent on 2026-12-21 | (a). | — |
+| [Q-CUR-334](spec/remote-curation.md#q-cur-334--the-previews-timeout-is-a-504-the-document-declares) | The preview's timeout is a 504 the document declares | Decided by the development agent on 2026-12-21 | (a). | — |
 
 </details>
 
@@ -22524,10 +22528,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1203 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1205 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1203 questions</summary>
+<summary>Q-UI: 1205 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23734,6 +23738,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2461](spec/api-and-ui.md#q-ui-2461--the-failures-cell-is-one-sentence-and-the-opened-row-shows-the-stages-the-attempts-and-the-trace) | The failure's cell is one sentence, and the opened row shows the stages, the attempts and the trace | Decided by the development agent on 2026-12-20 | (a). | [ADR-845](#adr-845--a-failure-of-a-download-says-whose-it-is-keeps-what-its-attempt-saw-and-is-retried-only-where-another-attempt-can-end-otherwise) |
 | [Q-UI-2490](spec/api-and-ui.md#q-ui-2490--a-failure-the-api-answers-without-stages-is-shown-in-three-stages-of-its-request) | A failure the API answers without stages is shown in three stages of its request | Decided by the development agent on 2026-12-21 | (a). | — |
 | [Q-UI-2495](spec/api-and-ui.md#q-ui-2495--the-project-switcher-shows-no-visibility-level) | The project switcher shows no visibility level | Decided by the owner on 2026-12-21 | (a). | — |
+| [Q-UI-2505](spec/api-and-ui.md#q-ui-2505--a-bulks-failure-shows-the-stages-of-its-one-request) | A bulk's failure shows the stages of its one request | Decided by the development agent on 2026-12-21 | (a). | — |
+| [Q-UI-2506](spec/api-and-ui.md#q-ui-2506--the-german-list-of-downloads-stays-a-table-at-1440-px) | The German list of downloads stays a table at 1,440 px | Decided by the development agent on 2026-12-21 | (a). | — |
 
 </details>
 

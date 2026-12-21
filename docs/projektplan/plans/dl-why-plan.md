@@ -3,8 +3,8 @@
 > **State (2026-12-21):** specified; DL-WHY-1 (the side, the retry decision, the attempt record) and DL-WHY-4 (the formats'
 > bounds) landed with chain 62, DL-WHY-2 (what an attempt keeps, a job's trace) and DL-WHY-3 (the API) with chain 63, DL-WHY-5 (the tab **Downloads**) and
 > DL-WHY-7 (a mirror's failed packages, migration `00329_mirror_pending_failure.sql`) with chain 64, DL-WHY-6 (the other places) with
-> chain 65, DL-WHY-8 (the address withheld, the owner's "Option A", Q-CUR-325) with chain 66: DL-WHY-1 to DL-WHY-8 are built, DL-WHY-9
-> (below) is open; ordered by the owner on 2026-12-20 and built after chain 59 (CONAN-9, OLL-FACTS,
+> chain 65, DL-WHY-8 (the address withheld, the owner's "Option A", Q-CUR-325) with chain 66 and DL-WHY-9 (one sentence in
+> every place, in the reader's language) with chain 68: DL-WHY is built whole. Ordered by the owner on 2026-12-20 and built after chain 59 (CONAN-9, OLL-FACTS,
 > UI-SMALL) lands. Specified in this change: [api-and-ui.md](../../spec/api-and-ui.md) R-UI-299, Q-UI-2460, Q-UI-2461;
 > [remote-curation.md](../../spec/remote-curation.md) R-CUR-034 to R-CUR-036, Q-CUR-311 to Q-CUR-316, H-4483;
 > [repositories-and-proxy.md](../../spec/repositories-and-proxy.md) R-REPO-086, Q-REPO-696;
@@ -184,11 +184,6 @@ host and the bound, so their sentence matches the tab **Downloads**; (b) a bulk'
 (c) a closed key per bound sent by the server and worded per language by the screen, where a German sentence carries the bound's
 English name today (it touches the `errs.WithBound` sites); (d) the tab **Upstream** names the host of an upstream that is no preset to
 every reader (H-4583): withheld by the rule of Q-CUR-325.
-
-**DL-WHY-9** (in work, 2026-12-21): every place a failed download is shown says the tab's sentence from the same facts (the version
-row and the top bar's list answer the failure in the list's form, Q-CUR-331); a bound is named by a key of a closed list and worded in
-the reader's language (Q-CUR-330); a bulk's failure shows its request's stages (Q-UI-2505); the tab Upstream withholds an internal
-upstream's host as a failure does (Q-CUR-332, closes H-4583); the preview's `504` is declared (Q-CUR-334).
 
 DL-WHY: 16.5 builder-days [I]. At most two builders, and no two at once in the same file:
 

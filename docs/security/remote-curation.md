@@ -147,8 +147,10 @@ who can make Quader download how much, and what is kept of content that no clien
     Markdown), wrapped in its row (R-UI-299). A failure's document is bounded at 8 KiB: the excerpt goes first, then the oldest earlier
     attempts, then every free text is cut to 512 bytes (`Failure.Fit`).
   - Open: [H-4481](#h-4481--the-starter-of-a-row-reads-an-internal-upstreams-words-without-reading-the-configuration),
-    [H-4482](#h-4482--a-secret-the-scrub-does-not-know-reaches-who-reads-the-upstreams-words); outside the failures, the tab Upstream
-    still names such a host ([H-4583](#h-4583--the-tab-upstream-names-an-internal-upstreams-host-to-every-reader)).
+    [H-4482](#h-4482--a-secret-the-scrub-does-not-know-reaches-who-reads-the-upstreams-words). The version row and the top bar's
+    downloads answer a failure drawn by the same line, and the tab Upstream names the upstream of a level it does not have by the same
+    rule ([Q-CUR-331](../spec/remote-curation.md#q-cur-331--the-version-row-and-the-top-bar-answer-a-failure-as-the-queues-list-does),
+    [Q-CUR-332](../spec/remote-curation.md#q-cur-332--the-tab-upstream-names-an-upstream-that-is-no-preset-as-a-failure-does)).
 
 ## An upstream's README, read through
 
@@ -576,14 +578,3 @@ header of its own it echoes back in a debug page. Quader sends its credential on
 the scrub's `Bearer` and `Basic` patterns catch where an upstream echoes them. Since DL-WHY the excerpt is kept also of a success the
 format refused (a document of up to 512 bytes shown), where before only error answers were. What makes it real: an upstream whose error
 or document body carries a live credential of its own.
-
-### H-4583 · The tab Upstream names an internal upstream's host to every reader
-
-Component: the `unknown` of a level page of the catalogue (R-CUR-009,
-[Q-CUR-165](../spec/remote-curation.md#q-cur-165--a-level-the-upstream-does-not-have-says-so-with-the-formats-naming-rule-and-one-suggestion-built-from-it);
-`unknownLevel` of [upstream_catalogue_api.go](../../internal/api/v1/upstream_catalogue_api.go)). Subject: a reader of the repository who
-may not read its configuration. Live for a remote whose upstream is no preset: the page of a level the upstream does not have names the
-upstream by its host (`upstreamName`), to every reader of the catalogue, while a failure withholds that host from the same reader since
-[Q-CUR-325](../spec/remote-curation.md#q-cur-325--the-address-a-failure-names-follows-the-configurations-consumer-view). Dormant for a
-preset, whose name it says. What makes it real: an internal upstream behind a remote whose readers should not learn its host, and a
-reader who opens a sub-section the upstream does not have.
