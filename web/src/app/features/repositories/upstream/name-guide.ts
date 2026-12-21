@@ -286,6 +286,14 @@ export function nameGuideText(guide: NameGuide): NameGuideText {
         ],
         shapes: [{ shape: $localize`:@@upstream.guide.vsx.extension:An extension`, example: 'redhat.vscode-yaml' }],
       };
+    case 'hex':
+      return {
+        steps: [
+          $localize`:@@upstream.guide.hex.open:Open the package on hex.pm.`,
+          $localize`:@@upstream.guide.hex.copy:Copy the name from the page's heading, without the version beside it; it is also the first word of the line for mix.exs.`,
+        ],
+        shapes: [{ shape: $localize`:@@upstream.guide.hex.package:A package`, example: 'phoenix_html' }],
+      };
   }
 }
 

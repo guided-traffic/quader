@@ -22,7 +22,7 @@ The classes are explained in [Repositories](../use/repositories.md). **Upload** 
 | Generic | local, remote, virtual | yes | yes |
 | Go | local, remote, virtual | yes | yes |
 | Helm | local, remote, virtual | yes | – |
-| Hex | local | – | – |
+| Hex | local, remote | – | yes |
 | Hugging Face | local, remote, virtual | yes | yes |
 | Maven | local, remote, virtual | yes | yes |
 | npm | local, remote, virtual | yes | yes |
@@ -53,6 +53,7 @@ What a remote repository can do with its upstream: offer packages it has not sto
 | Generic | GitHub releases | – | – | – | yes |
 | Go | Go module mirror | yes | – | yes | yes |
 | Helm | Prometheus Community | yes | yes | yes | yes |
+| Hex | hex.pm | yes | – | – | – |
 | Hugging Face | Hugging Face | yes | yes | – | yes |
 | Maven | Maven Central, Google Maven, Gradle Plugin Portal | yes | – | yes | yes |
 | npm | npm public registry | yes | yes | yes | yes |

@@ -195,6 +195,10 @@ describe('The sentence of a download failure', () => {
     expect(says({ class: 'integrity', code: 'vsx_upstream_signature_invalid' })).toContain(
       "registry's key",
     );
+    // A Hex registry's file no key of the remote's settings verifies, or one that is not current (R-HEX-016).
+    expect(says({ class: 'integrity', code: 'hex_upstream_unverified' })).toContain(
+      'did not pass the check of its signature',
+    );
     for (const c of DOWNLOAD_FAILURE_CLASSES) {
       const s = says({ class: c, code: 'a_code_of_tomorrow' });
       expect(s.length, c).toBeGreaterThan(20);
@@ -753,7 +757,7 @@ describe('The sentence of a download failure', () => {
     const translations = Object.fromEntries(
       [...german.matchAll(unit)].map((m) => [m[1]!, xml(ph(m[2]!))]),
     );
-    expect(Object.keys(translations)).toHaveLength(74 + BOUND_KEYS.length);
+    expect(Object.keys(translations)).toHaveLength(75 + BOUND_KEYS.length);
     const english = BOUND_KEYS.map((k) => boundWords(k));
     loadTranslations(translations);
     try {

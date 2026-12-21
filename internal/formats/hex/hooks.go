@@ -9,10 +9,10 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/hex/rows"
 )
 
-// OnCommit runs in the transaction that stores a tarball (R-HEX-010, R-HEX-011). It takes the package row lock of the name, so that the
-// checks after it run alone among the commits that could break them: the version once (Q-HEX-12) and the name's first version (another
-// publish may have taken it meanwhile). It creates the version, records the release's row and records package.published. Anything else
-// is refused: a tarball enters a Hex repository through its publish, the deploy through /files/ included; a file that reached it any
+// OnCommit runs in the transaction that stores a tarball (R-HEX-010, R-HEX-011); a remote's fill is commitFill (fill.go). It takes the
+// package row lock of the name, so that the checks after it run alone among the commits that could break them: the version once
+// (Q-HEX-12) and the name's first version (another publish may have taken it meanwhile). It creates the version, records the release's
+// row and records package.published. Anything else is refused: a tarball enters a Hex repository through its publish, the deploy through /files/ included; a file that reached it any
 // other way would be one no Package lists. A release's documentation joins the release it was published for (commitDocs, R-HEX-013); a
 // copy writes its rows in OnItemsCopied (copy.go, R-HEX-014).
 func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
@@ -21,6 +21,9 @@ func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEv
 		return f.commitRelease(ctx, tx, c, p)
 	case *docsUpload:
 		return f.commitDocs(ctx, tx, c, p)
+	}
+	if c.Repo.Class == formats.Remote && c.Origin == formats.OriginFill {
+		return f.commitFill(ctx, tx, c)
 	}
 	return errs.E(errs.Conflict, errs.CodeConflict,
 		"A tarball reaches a Hex repository through its publish (POST api/packages/<name>/releases) or a deploy through /files/ at "+
@@ -158,11 +161,12 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 			return err
 		}
 		for _, r := range groups[n] {
+			// The row of a remote's release stays: the upstream lists it still, and it holds no tarball any longer (R-HEX-017).
 			if r.docs {
 				continue
 			}
 			docs = append(docs, DocsPath(n, r.version))
-			if permanent {
+			if permanent && e.Repo.Class != formats.Remote {
 				if err := st.DropRelease(ctx, tx, e.Repo.ID, n, r.version, r.item.ID); err != nil {
 					return err
 				}

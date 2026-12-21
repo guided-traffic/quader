@@ -116,6 +116,8 @@ export function describeAccessProblem(code: string | null): string | null {
       return $localize`:@@problem.principal_not_allowed:Only users and groups can be members of a project. A service account, a CI mapping and the principals anonymous and authenticated cannot: a visibility level opens content to everyone instead.`;
     case 'secret_value_required':
       return $localize`:@@problem.secret_value_required:Enter the password or token of this upstream again.`;
+    case 'hex_upstream_key_required':
+      return $localize`:@@problem.hex_upstream_key_required:A Hex remote reads only what its upstream signed. Paste the upstream's public key, the file it serves at public_key.`;
     case 'outbound_path_restricted':
       return $localize`:@@problem.outbound_path_restricted:The outbound path of this repository is set by an administrator of Quader.`;
     default:

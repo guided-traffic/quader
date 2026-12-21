@@ -1,7 +1,10 @@
 package formattest
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
+	"io"
 	"net/http"
 	"slices"
 	"strings"
@@ -352,10 +355,22 @@ func (r *run) deliveryRange(fx *DeliveryFixture) {
 		}
 	}
 	if resp, ok := r.refusedUnasked(fx, ranged, fx.Artifact, "the file "+fx.Artifact+" of a version outside the range"); ok {
-		if body := resp.Body.String(); resp.Code == http.StatusForbidden && !strings.Contains(body, "outside the versions a rule of the repository allows") {
+		if body := documentText(resp); resp.Code == http.StatusForbidden && !strings.Contains(body, "outside the versions a rule of the repository allows") {
 			r.failf("the file %s of a version outside the range answered 403 without the reason outsideRange: %s", fx.Artifact, snippet(body))
 		}
 	}
+}
+
+// documentText is the text of an answered document the checks look for versions in: a body that is a gzip file (a Hex repository's signed
+// resource, formats/hex.md R-HEX-004) decompressed, any other as it came.
+func documentText(resp *Response) string {
+	body := resp.Body.Bytes()
+	if zr, err := gzip.NewReader(bytes.NewReader(body)); err == nil {
+		if text, err := io.ReadAll(io.LimitReader(zr, 16<<20)); err == nil {
+			return string(text)
+		}
+	}
+	return string(body)
 }
 
 // listsKeptOnly holds a document under the rules d to 200, listing Kept and not Refused.
@@ -364,7 +379,7 @@ func (r *run) listsKeptOnly(fx *DeliveryFixture, d *DeliveryRules, p, under stri
 	if !ok {
 		return
 	}
-	switch body := resp.Body.String(); {
+	switch body := documentText(resp); {
 	case resp.Code != http.StatusOK:
 		r.failf("document %s answered %d under %s, want 200", p, resp.Code, under)
 	case strings.Contains(body, fx.Refused):
@@ -381,7 +396,7 @@ func (r *run) listsWithout(fx *DeliveryFixture, d *DeliveryRules, p, under strin
 	if !ok {
 		return
 	}
-	switch body := resp.Body.String(); {
+	switch body := documentText(resp); {
 	case resp.Code != http.StatusOK:
 		r.failf("listing %s answered %d under %s, want 200 without the package", p, resp.Code, under)
 	case strings.Contains(body, fx.Package):
@@ -460,7 +475,7 @@ func (r *run) refusedUnasked(fx *DeliveryFixture, d *DeliveryRules, path, what s
 
 // refused holds an answer to the refusal of R-CUR-004: 403, Cache-Control: no-store, and the code or the refusal's text in the body.
 func (r *run) refused(resp *Response, what string) {
-	body := resp.Body.String()
+	body := documentText(resp)
 	switch {
 	case resp.Code != http.StatusForbidden:
 		r.failf("%s answered %d, want 403 %s", what, resp.Code, errs.CodeNotAllowedInRepository)

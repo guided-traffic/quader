@@ -77,7 +77,7 @@ import {
 import { RepositoryVisibilityBlock, VisibilityChange } from './repository-visibility';
 import { DistributionMark, distributingBastions } from '../../shared/ui/distribution-mark';
 import { SETTINGS_SECTIONS, SettingsSection, rebaseForm, sectionMembers, sectionPatch, withSection } from './settings-sections';
-import { SettingSchema, errorTarget, settingNodes } from './settings-schema';
+import { SettingSchema, errorTarget, settingLabel, settingNodes } from './settings-schema';
 
 /** The member of a remote Debian repository's settings that holds its upstream keys as one armored block. */
 const DEB_KEYS = 'upstreamKeys';
@@ -1099,7 +1099,7 @@ export class RepositoryDetail implements HasUnsavedChanges {
       case 'hideExistence':
         return $localize`:@@repo.field.hide:Hide existence from callers without access`;
       default:
-        return pointer;
+        return settingLabel(this.settingNodes(), pointer) ?? pointer;
     }
   }
 

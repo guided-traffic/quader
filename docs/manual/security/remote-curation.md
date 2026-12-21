@@ -45,7 +45,7 @@ flowchart TD
 | Maven | `org.apache.maven:*`, a group |
 | Composer | `symfony/*`, a vendor |
 | Debian, Alpine, RPM, Conda, Conan, CRAN | `lib*`, a name prefix |
-| PyPI, Helm, Cargo, RubyGems, pub | `django-*`, `serde_*`, a name prefix |
+| PyPI, Helm, Cargo, RubyGems, pub, Hex | `django-*`, `serde_*`, a name prefix |
 | Generic | `nightly/**`, a folder |
 
 The rules apply before a fetch, when a stored file is served, and in the version lists, so a range resolves to the
@@ -84,7 +84,7 @@ Where only allowed packages are delivered, other readers see those and a count; 
 
 ### When the registry has no search
 
-Terraform, Go, Maven, PyPI, Ollama, VS Code extensions, ghcr.io and GitLab answer no search, so the field is **Look up**:
+Terraform, Go, Maven, PyPI, Ollama, VS Code extensions, Hex, ghcr.io and GitLab answer no search, so the field is **Look up**:
 
 ![A Terraform remote's tab Upstream: the links to the registry's searches and the guide under the field, open](../shots/remote-upstream-name-guide.light.png)
 
@@ -98,7 +98,7 @@ Terraform, Go, Maven, PyPI, Ollama, VS Code extensions, ghcr.io and GitLab answe
 
 ### npm tags
 
-An npm tag such as `latest` or `next` names one version; it stands as a badge on that version's row, and **Filter versions and npm
+An npm tag such as `latest` names one version and stands as a badge on its row, and **Filter versions and npm
 tags** finds a version by it. An image's tags are its versions.
 
 ## Ask for a package

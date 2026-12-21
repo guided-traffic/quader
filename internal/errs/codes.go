@@ -1414,6 +1414,12 @@ const (
 	// CodeHexWrongPath: hex_wrong_path (Unprocessable), a deploy to a path that is not a tarball's, or a publish whose path names
 	// another package than its tarball (R-HEX-010, R-HEX-011).
 	CodeHexWrongPath = "hex_wrong_path"
+	// CodeHexUpstreamUnverified: hex_upstream_unverified (UpstreamFailed), a file of a remote's upstream that failed a check before it was
+	// stored: its signature, a key list, the freshness, the package or the repository it names (R-HEX-016, Q-HEX-75).
+	CodeHexUpstreamUnverified = "hex_upstream_unverified"
+	// CodeHexUpstreamKeyRequired: hex_upstream_key_required (Invalid), the field code of a remote saved without a key of its upstream
+	// (R-HEX-016, Q-HEX-72). It has a code of its own so that the form can say it in the reader's language.
+	CodeHexUpstreamKeyRequired = "hex_upstream_key_required"
 )
 
 // Codes of the VS Code extension format (formats/vsx.md R-VSX-003, R-VSX-007). The format answers each in Open VSX's shape
@@ -2095,6 +2101,8 @@ var registry = []CodeInfo{
 	{CodeHexInvalidPackage, Unprocessable, "Invalid Hex package", "The tarball is not a Hex package Quader reads: no tar of VERSION 3, CHECKSUM, metadata.config and contents.tar.gz, a CHECKSUM that is not the members' checksum, a metadata.config whose terms do not read, a contents.tar.gz the client would not unpack, a new name outside hex.pm's rule or reserved, a version with build metadata, or a requirement Hex does not read; or a documentation that is no gzipped tar the client unpacks. The detail names what is wrong. Nothing was stored."},
 	{CodeHexVersionExists, Unprocessable, "Hex version published", "The repository holds this version with other bytes, or holds it in the trash: a published version is never replaced, with replace=true too. Publish a new version, or restore the one in the trash."},
 	{CodeHexWrongPath, Unprocessable, "Hex tarball at the wrong path", "A tarball is deployed at tarballs/<name>-<version>.tar of its own name and version, and published at api/packages/<name>/releases of its own name. The detail names the path it belongs at. Nothing was stored."},
+	{CodeHexUpstreamUnverified, UpstreamFailed, "Hex upstream not verified", "A file of the upstream did not pass the check a Hex remote makes before it stores one: no key of hex.upstreamRootKeys or hex.upstreamPublicKey signed it, a key list is older than one read before or has expired, the answer carries no proof that it is current, or the file names another package or repository. The detail names the file and what is wrong. Nothing was stored; what the remote stored before is still served."},
+	{CodeHexUpstreamKeyRequired, Invalid, "Hex upstream key required", "A Hex remote reads only what a key of its upstream signed. Set hex.upstreamPublicKey to the upstream's public key as PEM, the file it serves at public_key, or hex.upstreamRootKeys for an upstream that signs with key lists. A create from the preset's URL has hex.pm's root keys."},
 	{CodeVSXInvalidName, Invalid, "Invalid extension ID", "An extension ID is <namespace>.<name>, each part 1 to 255 characters of ASCII letters, digits, _, -, +, $ and ~, the namespace not - alone, as Open VSX accepts them; case does not matter. Nothing was asked of the upstream."},
 	{CodeVSXInvalidVersion, Invalid, "Invalid extension version", "An extension version is a Semantic Versioning 2.0 version of at most 128 bytes, MAJOR.MINOR.PATCH without a leading v or zero and each number at most 2147483647, then an optional pre-release and build metadata, as Open VSX accepts it."},
 	{CodeVSXInvalidPlatform, Invalid, "Invalid target platform", "A target platform is one Open VSX knows: universal, web, win32-x64, win32-ia32, win32-arm64, linux-x64, linux-arm64, linux-armhf, alpine-x64, alpine-arm64, darwin-x64 or darwin-arm64."},

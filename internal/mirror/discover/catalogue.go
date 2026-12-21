@@ -161,6 +161,8 @@ const (
 	NameGuideConan NameGuide = "conan"
 	// NameGuideVSX: a VS Code extension's ID, its namespace and its name with a dot between them (open-vsx.org and every Open VSX registry).
 	NameGuideVSX NameGuide = "vsx"
+	// NameGuideHex: a package's name, in lower case with underscores (hex.pm and every Hex repository).
+	NameGuideHex NameGuide = "hex"
 )
 
 // NameGuides returns every guide, in the order of the API's enum.
@@ -168,7 +170,7 @@ func NameGuides() []NameGuide {
 	return []NameGuide{
 		NameGuideTerraform, NameGuideGoModule, NameGuideMaven, NameGuideGradlePlugin, NameGuidePyPI, NameGuideOllama, NameGuideDockerHub,
 		NameGuideGHCR, NameGuideGitLab, NameGuideOCIImage, NameGuideNpm, NameGuideNuGet, NameGuideGalaxy, NameGuideCargo,
-		NameGuideComposer, NameGuideRubyGems, NameGuidePub, NameGuideConan, NameGuideVSX,
+		NameGuideComposer, NameGuideRubyGems, NameGuidePub, NameGuideConan, NameGuideVSX, NameGuideHex,
 	}
 }
 

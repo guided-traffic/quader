@@ -193,7 +193,7 @@ func (r *run) listedOver(fx *DeliveryFixture, up *MemRemote, paths []string) ([]
 		r.failf("the remote's URL %q is no URL: %v", base, err)
 		return nil, false
 	}
-	rc := formats.RemoteContext{Repo: h.Repo(), Upstream: bu, Data: o.Data}
+	rc := formats.RemoteContext{Repo: h.Repo(), Upstream: bu, Settings: h.settings(), Data: o.Data}
 	var out []listing
 	for _, d := range lr.read {
 		b, ok := up.Docs[d.path]

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -38,7 +39,7 @@ func (h *Host) FillUpstream(ctx context.Context, p string) error {
 	if err != nil {
 		return err
 	}
-	rc := formats.RemoteContext{Repo: h.Repo(), Upstream: bu, Data: h.opts.Data}
+	rc := formats.RemoteContext{Repo: h.Repo(), Upstream: bu, Settings: h.settings(), Data: h.opts.Data}
 	prep, err := ra.PrepareFill(ctx, rc, formats.Path{Path: p}, "", bytes.NewReader(b), int64(len(b)))
 	if err != nil {
 		return fmt.Errorf("formattest: PrepareFill refuses the upstream's document %s: %w", p, err)
@@ -50,6 +51,20 @@ func (h *Host) FillUpstream(ctx context.Context, p string) error {
 		})
 		return err
 	})
+}
+
+// settings is the format's member of the repository's document, as the remote engine hands it to a fill: the member of HostOptions.Document
+// that carries the format's name; nil for none.
+func (h *Host) settings() json.RawMessage {
+	m, ok := h.opts.Document[string(h.f.Descriptor().ID)]
+	if !ok {
+		return nil
+	}
+	b, err := json.Marshal(m)
+	if err != nil {
+		panic("formattest: " + err.Error())
+	}
+	return b
 }
 
 // upstreamOf is the fake upstream behind a remote engine of the kit, nil for none.

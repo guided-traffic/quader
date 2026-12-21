@@ -173,7 +173,7 @@ func (r *run) heldListed(fx *DeliveryFixture) {
 		if !ok {
 			continue
 		}
-		if without.Code == http.StatusOK && strings.Contains(without.Body.String(), fx.Refused) {
+		if without.Code == http.StatusOK && strings.Contains(documentText(without), fx.Refused) {
 			r.failf("list %s names %s although the upstream dropped it and the remote holds nothing of it: the fixture's Dropped does not drop it", p, fx.Refused)
 		}
 		with, ok := r.heldRequest(fx, p, true)
@@ -181,7 +181,7 @@ func (r *run) heldListed(fx *DeliveryFixture) {
 		case !ok:
 		case with.Code != http.StatusOK:
 			r.failf("list %s answered %d when the remote holds %s, want 200: %s", p, with.Code, fx.Refused, snippet(with.Body.String()))
-		case !strings.Contains(with.Body.String(), fx.Refused):
+		case !strings.Contains(documentText(with), fx.Refused):
 			r.failf("list %s does not list %s, which the remote holds although the upstream dropped it (Q-REPO-494): %s", p, fx.Refused, snippet(with.Body.String()))
 		}
 	}

@@ -341,6 +341,10 @@ const boundWordsTable = (): Readonly<Record<RemoteDownloadBoundKey, string>> => 
   hex_docs_ratio: $localize`:@@downloads.bound.hex-docs-ratio:times its packed size that a Hex release's documentation unpacks to`,
   hex_term_bytes: $localize`:@@downloads.bound.hex-term-bytes:bytes of the term in a request to Hex's API`,
   hex_registry_bytes: $localize`:@@downloads.bound.hex-registry-bytes:decoded bytes of a Hex registry resource Quader renders`,
+  hex_upstream_bytes: $localize`:@@downloads.bound.hex-upstream-bytes:decoded bytes of a Hex registry resource of the upstream`,
+  hex_upstream_fields: $localize`:@@downloads.bound.hex-upstream-fields:fields of a Hex registry resource of the upstream`,
+  hex_key_list_bytes: $localize`:@@downloads.bound.hex-key-list-bytes:bytes of a key list of a Hex upstream`,
+  hex_unknown_bytes: $localize`:@@downloads.bound.hex-unknown-bytes:bytes of the fields of a Hex package that Quader does not know`,
 });
 
 /** The words of a bound's key; null for a key the screen does not know (a bound added after it was built). */
@@ -532,6 +536,8 @@ export function contentSentence(code: string): string | null {
       return $localize`:@@downloads.why.rpm-signature:No key of the repository's upstream keys verifies the upstream's repomd.xml, so Quader read none of its metadata. A Maintainer or Owner can check the upstream keys in the repository's settings.`;
     case 'vsx_upstream_signature_invalid':
       return $localize`:@@downloads.why.vsx-signature:The upstream lists a signature of the extension that does not verify it with the registry's key, so it was not stored.`;
+    case 'hex_upstream_unverified':
+      return $localize`:@@downloads.why.hex-unverified:The upstream's Hex registry did not pass the check of its signature, its keys or its freshness, so nothing of it was stored. A Maintainer or Owner can check the upstream keys in the repository's settings.`;
     case 'apk_identity_mismatch':
       return $localize`:@@downloads.why.apk-identity:The package does not match the checksum the upstream's signed index lists for it, so it was not stored.`;
     default:

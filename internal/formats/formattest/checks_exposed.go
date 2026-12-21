@@ -306,7 +306,7 @@ func (r *run) exposedServe(s exposedSet, p string, rule bool) (*Response, string
 		r.failf("the %s document %s matches no route: %v", s.class, p, err)
 		return nil, "", false
 	}
-	text := resp.Body.String()
+	text := documentText(resp)
 	if x := r.fx.Exposure; x != nil && x.Reach != nil && resp.Code == http.StatusOK {
 		if text, err = x.Reach(p, resp.Body.Bytes(), get); err != nil {
 			r.failf("the %s document %s answered 200 and a client cannot read what it names (Reach): %v", s.class, p, err)

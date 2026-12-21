@@ -116,6 +116,18 @@ export function settingTexts(): Readonly<Record<string, SettingTexts>> {
       title: $localize`:@@format-setting.go.privatePaths.title:Private module paths`,
       description: $localize`:@@format-setting.go.privatePaths.description:Comma-separated module path prefixes, in the form of GONOSUMDB, that are never looked up in the checksum database: their modules are stored as not checked, and a client's lookup of one through this repository is refused.`,
     },
+    '/hex/upstreamPublicKey': {
+      title: $localize`:@@format-setting.hex.upstreamPublicKey.title:Upstream public key`,
+      description: $localize`:@@format-setting.hex.upstreamPublicKey.description:The public key of an upstream that signs with one RSA key, as another Quader and most own Hex repositories do, pasted as PEM. With root keys set, those are used instead.`,
+    },
+    '/hex/upstreamRepositoryName': {
+      title: $localize`:@@format-setting.hex.upstreamRepositoryName.title:Upstream repository name`,
+      description: $localize`:@@format-setting.hex.upstreamRepositoryName.description:The name the upstream gives itself in its signed files, which Quader refuses under any other name. Change it only for an own Hex repository that was built with a name of its own.`,
+    },
+    '/hex/upstreamRootKeys': {
+      title: $localize`:@@format-setting.hex.upstreamRootKeys.title:Upstream root keys`,
+      description: $localize`:@@format-setting.hex.upstreamRootKeys.description:The root keys of an upstream that signs with several keys, as the public Hex registry does, pasted as PEM. Leave it empty for an upstream with one public key.`,
+    },
     '/huggingface/downloadFiles': {
       title: $localize`:@@format-setting.huggingface.downloadFiles.title:Files to download ahead`,
       description: $localize`:@@format-setting.huggingface.downloadFiles.description:When a client reads a model's information, the files of its commit that match one of these patterns are downloaded ahead; a star matches within one folder, two stars across folders. Leave it empty to download nothing ahead when a client reads a model's information.`,

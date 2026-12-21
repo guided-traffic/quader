@@ -3685,9 +3685,19 @@ const terraformCreate: Screen[] = [
   // A CRAN local's creation form (formats/cran.md R-CRAN-024): the three classes, the key. The manual's shot of the format
   // (docs/manual/formats/cran.md).
   { id: 'new-cran-local', path: `/ui/projects/${mainProject}/repositories/new/cran`, kinds: ['power'], walk: createForm('Local'), de: true },
-  // A Hex local's creation form (formats/hex.md R-HEX-001, R-HEX-023): the class local alone, the key. The manual's shot of the format
-  // (docs/manual/formats/hex.md).
+  // A Hex local's creation form (formats/hex.md R-HEX-001, R-HEX-023): the classes local and remote, the key. The manual's shot of the
+  // format (docs/manual/formats/hex.md).
   { id: 'new-hex-local', path: `/ui/projects/${mainProject}/repositories/new/hex`, kinds: ['power'], walk: createForm('Local'), de: true },
+  // A new Hex remote (formats/hex.md R-HEX-016, R-HEX-018): hex.pm, the one preset, in the field with its root keys in the advanced settings,
+  // and an upstream of the user's own, whose public key is asked for.
+  {
+    id: 'new-hex-remote',
+    path: `/ui/projects/${mainProject}/repositories/new/hex`,
+    kinds: ['power'],
+    walk: hexRemoteForm,
+    expected: [{ match: /^POST \/api\/v1\/projects\/[^/]+\/repositories answered 422$/, why: 'the create the server refuses without a key of the upstream' }],
+    de: true,
+  },
   // A CRAN virtual (formats/cran.md R-CRAN-020, R-CRAN-021): its members and its deploy target, in the project of the seeded local and the
   // remote of the CRAN cloud mirror, the two members it offers.
   { id: 'new-cran-virtual', path: `/ui/projects/${otherProject}/repositories/new/cran`, kinds: ['admin'], walk: createForm('Virtual'), de: true },
@@ -4135,6 +4145,26 @@ const vsxNoVersion: TestResult = (() => {
     { exchange: exchange(asked, 200, { 'Content-Type': 'application/json' }, '{"status":"UP"}') },
   );
 })();
+
+/**
+ * A new Hex remote (formats/hex.md R-HEX-016, R-HEX-018): the remote class, hex.pm in the field, the advanced settings with its root keys,
+ * then an upstream of the user's own without a key, which the form refuses at the public key's field. Nothing is created.
+ */
+async function* hexRemoteForm(page: Page): AsyncGenerator<string> {
+  await expect(page.locator('main h1')).toBeVisible();
+  await chooseProject(page);
+  await page.locator('main #class-remote').check();
+  await expect(page.locator('#f-remote-url')).toHaveValue('https://repo.hex.pm/');
+  yield 'presets';
+  await page.getByRole('button', { name: ui('repo.create.advanced', locale) }).click();
+  await expect(page.locator('.advanced-settings .collapse-region.open')).toHaveCount(1);
+  yield 'advanced';
+  await page.locator('#f-remote-url').fill('https://hex.example.com/repo/');
+  await expect(page.locator('#f-hex-upstreamRootKeys')).toHaveValue('');
+  await page.locator('main button[type="submit"]').click();
+  await expect(page.locator('main quader-error-summary [role="alert"]')).toBeVisible();
+  yield 'own-without-key';
+}
 
 /**
  * A new VS Code extension remote (formats/vsx.md R-VSX-016, R-VSX-017, R-VSX-022): the remote class, Open VSX in the field; its connection

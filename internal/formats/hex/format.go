@@ -9,13 +9,15 @@
 //	mix hex.publish docs ─▶ POST <repo>/api/packages/<name>/releases/<v>/docs ─▶ the documentation, an item beside the tarball (R-HEX-013)
 //	mix hex.retire   ─▶ POST <repo>/api/packages/<name>/releases/<v>/retire   ─▶ the release's retirement, the next Package's (R-HEX-014)
 //	mix hex.info     ─▶ GET <repo>/api/packages/<name>                ─▶ the package's information as a term (R-HEX-015)
+//	a remote         ─▶ packages/<name> of the upstream, verified, kept as rows and signed anew; its tarballs fetched once (R-HEX-016)
 //	mix (daily)      ─▶ GET <repo>/installs/hex-1.x.csv                ─▶ an empty list (R-HEX-009)
 //
 // The leaves erlterm, etf, hexver, registry and tarball read Hex's terms, names, versions, registry messages and tarballs; rows holds the
 // values of the data port (store.go) that internal/formatdata/hex implements. This package holds the grammar of the paths (paths.go),
 // the routes, the publish and the deploy, the rendering of the registry (render.go), the documentation (docs.go), the retirement
 // (retire.go), the revert (revert.go), the package's information and the caller (info.go), the storage hook (hooks.go), the copy
-// (copy.go) and the errors in the API's term format (errors.go). The class remote is package HEX-8's, virtual HEX-10's.
+// (copy.go) and the errors in the API's term format (errors.go). The class remote is remote.go, verify.go, fill.go, remote_serve.go and
+// catalogue.go; the class virtual comes with package HEX-10.
 package hex
 
 import (
@@ -51,10 +53,10 @@ func New() *Format {
 	return f
 }
 
-// Descriptor returns the catalog entry of R-HEX-001 for the class local. The classes remote and virtual, the preset, the probe and the
-// digest a remote announces come with package HEX-8, the OSV ecosystem with HEX-11, the clients with HEX-12.
+// Descriptor returns the catalog entry of R-HEX-001 for the classes local and remote (remoteFacts, remote.go). The class virtual comes
+// with package HEX-10, the OSV ecosystem with HEX-11, the clients with HEX-12.
 func (f *Format) Descriptor() formats.Descriptor {
-	return formats.Descriptor{
+	d := formats.Descriptor{
 		Facts: catalog.Facts{
 			Bastion:          bastionFacts(),
 			ID:               ID,
@@ -77,9 +79,11 @@ func (f *Format) Descriptor() formats.Descriptor {
 		VersionFetch: formats.FetchLeadFile,
 		DataPort:     reflect.TypeFor[Store](),
 		// Every resource is signed with the repository's own RSA key; a client holds one key, so the next key is announced and the
-		// promotion switches at once (R-HEX-006, Q-HEX-3, Q-HEX-5). Remotes join with the class remote (HEX-8, Q-HEX-4).
-		SigningKeys: &formats.SigningKeys{Kind: formats.KeyKindRSA, Rotation: formats.RotationAnnounce},
+		// promotion switches at once (R-HEX-006, Q-HEX-3, Q-HEX-5). A remote re-signs what it renders with its own (Q-HEX-4).
+		SigningKeys: &formats.SigningKeys{Kind: formats.KeyKindRSA, Rotation: formats.RotationAnnounce, Remotes: true},
 	}
+	remoteFacts(&d)
+	return d
 }
 
 // Routes returns the endpoint map of R-HEX-002.

@@ -206,7 +206,8 @@ func (q *Queries) HexPackageDetails(ctx context.Context, arg HexPackageDetailsPa
 }
 
 const hexPackageReleases = `-- name: HexPackageReleases :many
-SELECT r.version, r.inner_checksum, r.outer_checksum, r.requirements, r.retired_reason, r.retired_msg, r.published_at, r.changed_at
+SELECT r.version, r.inner_checksum, r.outer_checksum, r.requirements, r.retired_reason, r.retired_msg, r.unknown, r.published_at,
+       r.changed_at
 FROM hex_releases r
 JOIN items i ON i.id = r.item_id AND i.repo_id = r.repo_id AND i.trashed_at IS NULL
 WHERE r.repo_id = $1::bigint AND r.name = $2::text
@@ -227,6 +228,7 @@ type HexPackageReleasesRow struct {
 	Requirements  json.RawMessage
 	RetiredReason pgtype.Int2
 	RetiredMsg    string
+	Unknown       []byte
 	PublishedAt   pgtype.Timestamptz
 	ChangedAt     pgtype.Timestamptz
 }
@@ -248,6 +250,7 @@ func (q *Queries) HexPackageReleases(ctx context.Context, arg HexPackageReleases
 			&i.Requirements,
 			&i.RetiredReason,
 			&i.RetiredMsg,
+			&i.Unknown,
 			&i.PublishedAt,
 			&i.ChangedAt,
 		); err != nil {

@@ -98,6 +98,17 @@ func gzipTar(files ...[2]string) []byte {
 	return buf.Bytes()
 }
 
+// Link is a contents.tar.gz of one hard link, which Quader takes in no package (Q-HEX-54).
+func Link(name, target string) []byte {
+	var buf bytes.Buffer
+	zw := gzip.NewWriter(&buf)
+	tw := tar.NewWriter(zw)
+	_ = tw.WriteHeader(&tar.Header{Name: name, Linkname: target, Typeflag: tar.TypeLink, Mode: 0o777})
+	_ = tw.Close()
+	_ = zw.Close()
+	return buf.Bytes()
+}
+
 // moduleOf is the Elixir module of a package name: acme_tiny is AcmeTiny.
 func moduleOf(name string) string {
 	var b strings.Builder

@@ -18442,6 +18442,24 @@ for as long as it stayed offline (formats/cran.md H-4591, seen in the render see
 fails closed (R-REPO-048). **Applied in the spec:** R-ARCH-008's contract block; [repositories-and-proxy.md](repositories-and-proxy.md)
 R-REPO-048; [formats/cran.md](formats/cran.md) Q-CRAN-77, H-4591; [formats/helm.md](formats/helm.md) R-HELM-015.
 
+### Q-ARCH-1488 · The contract gains the guide `hex`
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-8 — selected from the options below; it stands until
+the owner objects. Built: `NameGuideHex` of [catalogue.go](../../internal/mirror/discover/catalogue.go), the regenerated
+[contract.txt](../../internal/formats/testdata/contract.txt); kit `TestR_HEX_001_Conformance` (check 22).
+
+Context: a remote whose catalogue answers no search names a guide of the closed list `discover.NameGuides` (R-CUR-029, kit check 22), as
+for VS Code extensions ([Q-ARCH-1443](#q-arch-1443--the-contract-gains-the-guide-vsx)). A Hex remote searches nothing before package HEX-9
+([formats/hex.md](formats/hex.md) R-HEX-018).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The guide `hex`: the name in the heading of the package's page on hex.pm (chosen) | The reader is sent to the site that shows the name | One more code in the closed list and the API's enum |
+| (b) No guide until HEX-9 | No code | Kit check 22 refuses a catalogue without a search that names no guide |
+
+**Choice:** (a). **Applied in the spec:** [remote-curation.md](remote-curation.md) R-CUR-029;
+[ADR-898](../decisions.md#adr-898--the-name-guides-gain-hex).
+
 ### Q-ARCH-1475 · An internal error may show a sentence its caller wrote for the client
 
 Status: **Decided by the development agent on 2026-12-21** (package BLOB-WHY) — selected from the options below; it stands until the

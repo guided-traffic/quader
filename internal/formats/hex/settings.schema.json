@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/guided-traffic/quader/internal/formats/hex/settings.schema.json",
+  "title": "Hex repository settings",
+  "description": "The hex member of a repository document. A member lists the classes it applies to in x-quader-classes; a member of another class is refused as not applicable.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "upstreamRootKeys": {
+      "title": "Upstream root keys",
+      "description": "The root keys of an upstream that signs with several keys, as the public Hex registry does, pasted as PEM. Leave it empty for an upstream with one public key.",
+      "type": "string",
+      "x-quader-classes": ["remote"],
+      "maxLength": 16384
+    },
+    "upstreamPublicKey": {
+      "title": "Upstream public key",
+      "description": "The public key of an upstream that signs with one RSA key, as another Quader and most own Hex repositories do, pasted as PEM. With root keys set, those are used instead.",
+      "type": "string",
+      "x-quader-classes": ["remote"],
+      "maxLength": 16384
+    },
+    "upstreamRepositoryName": {
+      "title": "Upstream repository name",
+      "description": "The name the upstream gives itself in its signed files, which Quader refuses under any other name. Change it only for an own Hex repository that was built with a name of its own.",
+      "type": "string",
+      "x-quader-classes": ["remote"],
+      "minLength": 1,
+      "maxLength": 255,
+      "pattern": "^[A-Za-z0-9_.:-]+$",
+      "default": "hexpm"
+    }
+  }
+}

@@ -93,6 +93,8 @@ type Settings struct {
 	Composer json.RawMessage `json:"composer,omitempty"`
 	// VSX is the settings member of the VS Code extensions format (formats/vsx.md R-VSX-022), under the same rules as NPM.
 	VSX json.RawMessage `json:"vsx,omitempty"`
+	// Hex is the settings member of the Hex format (formats/hex.md R-HEX-016), under the same rules as NPM.
+	Hex json.RawMessage `json:"hex,omitempty"`
 	// Vulnerabilities is the member owned by vulnerability-scanning.md (R-VULN-002): local and remote repositories of a
 	// format with the vulnerability adapter. It is absent until set, and an absent member means the defaults of
 	// [vuln.DefaultSettings]; a member set with a few fields takes the defaults of the others (Q-VULN-26). Virtual
@@ -318,6 +320,7 @@ func (s *Settings) normalize() {
 	s.APK = canonicalObject(emptyToNil(s.APK))
 	s.Composer = canonicalObject(emptyToNil(s.Composer))
 	s.VSX = canonicalObject(emptyToNil(s.VSX))
+	s.Hex = canonicalObject(emptyToNil(s.Hex))
 }
 
 // formatMembers are the members of a document that hold the settings of one format,
@@ -337,6 +340,7 @@ func formatMembers() []formatMember {
 		{"apk", func(s *Settings) json.RawMessage { return s.APK }, func(s *Settings, v json.RawMessage) { s.APK = v }},
 		{"composer", func(s *Settings) json.RawMessage { return s.Composer }, func(s *Settings, v json.RawMessage) { s.Composer = v }},
 		{"vsx", func(s *Settings) json.RawMessage { return s.VSX }, func(s *Settings, v json.RawMessage) { s.VSX = v }},
+		{"hex", func(s *Settings) json.RawMessage { return s.Hex }, func(s *Settings, v json.RawMessage) { s.Hex = v }},
 	}
 }
 

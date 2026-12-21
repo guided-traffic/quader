@@ -79,9 +79,9 @@ export const BUDGET: Readonly<Record<Format, readonly string[]>> = {
     'package-version-vsx',
     'package-version-vsx-details',
   ],
-  // The local's form and its repository page, empty and with releases; a retired release when the format's code changed; the other screens
+  // The local's and the remote's form and the local's page, empty and with releases; a retired release when the format's code changed; the other screens
   // of a package and a release come with the format's view (formats/hex.md R-HEX-023, package HEX-12).
-  hex: ['new-hex-local', 'repository-hex-local', 'repository-hex-empty'],
+  hex: ['new-hex-local', 'new-hex-remote', 'repository-hex-local', 'repository-hex-empty'],
   conda: [
     'new-conda-local',
     'new-conda-remote',

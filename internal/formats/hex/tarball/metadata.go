@@ -54,8 +54,8 @@ var buildToolFiles = [...][2]string{
 }
 
 // readMetadata reads metadata.config. Its terms are read by erlterm; a term nested past the bound is a bound crossed, every other
-// fault a refusal with ErrMetadata as its cause.
-func readMetadata(data []byte, lim erlterm.Limits) (Metadata, error) {
+// fault a refusal with ErrMetadata as its cause. loose leaves a field that is not Hex's empty (ReadPublished).
+func readMetadata(data []byte, lim erlterm.Limits, loose bool) (Metadata, error) {
 	m, err := erlterm.ReadConfig(data, lim)
 	switch {
 	case errors.Is(err, erlterm.ErrTooDeep):
@@ -77,7 +77,7 @@ func readMetadata(data []byte, lim erlterm.Limits) (Metadata, error) {
 	md.Requirements = f.requirements(m)
 	md.BuildTools = f.buildTools(m, md.Files)
 	md.Extra, _ = m.Get("extra")
-	if f.err != nil {
+	if f.err != nil && !loose {
 		return Metadata{}, refuse(fmt.Errorf("%w: %w", ErrMetadata, f.err), "The tarball's metadata.config is not Hex's metadata: "+
 			f.err.Error()+".")
 	}

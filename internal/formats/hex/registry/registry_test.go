@@ -515,6 +515,53 @@ func TestR_HEX_016_RootKeysThresholdAndVersions(t *testing.T) {
 	}
 }
 
+// TestR_HEX_016_KeyListsCheckedOneAfterTheOther checks the two files as a remote reads them, each against the lists it stored: a rollback
+// and a conflict of either are refused, a signing key list of another intermediate key too, and stored lists the configured root keys did
+// not sign, those of the upstream before, hold nothing back.
+func TestR_HEX_016_KeyListsCheckedOneAfterTheOther(t *testing.T) {
+	r, other := newTestRepo(t), newTestRepo(t)
+	root := r.rootKeys(2, 3)
+	stored := r.files(5, r.roots...)
+	stored.Signing = r.signingList(4, r.now.Add(time.Hour))
+	foreign := other.files(9, other.roots...)
+
+	for name, c := range map[string]struct {
+		version uint64
+		stored  *KeyListFiles
+		want    error
+	}{
+		"the first":                        {3, nil, nil},
+		"the first below the lowest":       {2, nil, ErrKeyListRollback},
+		"a newer":                          {6, &stored, nil},
+		"an older":                         {4, &stored, ErrKeyListRollback},
+		"after another upstream's version": {3, &foreign, nil},
+	} {
+		if err := CheckIntermediate(r.intermediateList(c.version, KeyActive, r.roots...), c.stored, root, r.now); !errors.Is(err, c.want) {
+			t.Errorf("intermediate, %s: %v", name, err)
+		}
+	}
+	if err := CheckIntermediate(foreign.Intermediate, &stored, root, r.now); !errors.Is(err, ErrUntrustedKeyList) {
+		t.Errorf("another repository's intermediate list: %v", err)
+	}
+	for name, c := range map[string]struct {
+		file   []byte
+		stored KeyListFiles
+		want   error
+	}{
+		"the first":              {r.signingList(1, r.now.Add(time.Hour)), KeyListFiles{Intermediate: stored.Intermediate}, nil},
+		"a newer":                {r.signingList(5, r.now.Add(time.Hour)), stored, nil},
+		"an older":               {r.signingList(3, r.now.Add(time.Hour)), stored, ErrKeyListRollback},
+		"the same version again": {r.signingList(4, r.now.Add(2*time.Hour)), stored, ErrKeyListConflict},
+		"another repository's":   {foreign.Signing, stored, ErrUntrustedKeyList},
+		"no intermediate list":   {r.signingList(5, r.now.Add(time.Hour)), KeyListFiles{}, ErrUntrustedKeyList},
+		"expired":                {r.signingList(5, r.now.Add(-time.Hour)), stored, ErrKeyListExpired},
+	} {
+		if err := CheckSigning(c.file, c.stored, root, r.now); !errors.Is(err, c.want) {
+			t.Errorf("signing, %s: %v", name, err)
+		}
+	}
+}
+
 func mustBuild(t *testing.T, l interface {
 	Build([]crypto.Signer) ([]byte, error)
 }, signers ...crypto.Signer,

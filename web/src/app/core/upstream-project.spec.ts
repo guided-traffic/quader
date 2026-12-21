@@ -121,6 +121,7 @@ describe('A text the product writes in the reader\'s language (R-UI-272)', () =>
     { key: 'opensuse', stored: 'openSUSE' },
     { key: 'openwrt', stored: 'OpenWrt' },
     { key: 'rubygems', stored: 'rubygems.org' },
+    { key: 'hex-pm', stored: 'hex.pm' },
     { key: 'pub-dev', stored: 'pub.dev' },
     { key: 'conancenter', stored: 'ConanCenter' },
     { key: 'open-vsx', stored: 'Open VSX' },

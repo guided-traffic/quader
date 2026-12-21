@@ -117,25 +117,38 @@ func (f *Format) handlePackage(ctx context.Context, rq *formats.Request, w http.
 	if err != nil {
 		return err
 	}
-	served, err = visible(ctx, rq, name, served, func(s rows.Served) string { return s.Version })
+	msg, err := visiblePackage(ctx, rq, name, served)
 	if err != nil {
 		return err
-	}
-	msg := registry.Package{Name: name, Repository: repoName}
-	for _, s := range served {
-		msg.Releases = append(msg.Releases, releaseOf(s))
 	}
 	return f.writeSigned(ctx, rq, w, PackagePath(name), msg.Marshal())
 }
 
-// releaseOf is a release as Package writes it (R-HEX-004).
+// visiblePackage is the Package of the releases the caller may read; 404 for none.
+func visiblePackage(ctx context.Context, rq *formats.Request, name string, served []rows.Served) (registry.Package, error) {
+	msg := registry.Package{Name: name, Repository: repoName}
+	served, err := visible(ctx, rq, name, served, func(s rows.Served) string { return s.Version })
+	if err != nil {
+		return msg, err
+	}
+	for _, s := range served {
+		msg.Releases = append(msg.Releases, releaseOf(s))
+	}
+	return msg, nil
+}
+
+// releaseOf is a release as Package writes it (R-HEX-004). An upstream's release may name no time and carry fields Quader does not know,
+// which are written as they came (R-HEX-016).
 func releaseOf(s rows.Served) registry.Release {
 	r := registry.Release{
-		Version: s.Version, InnerChecksum: s.InnerChecksum[:], OuterChecksum: s.OuterChecksum[:], PublishedAt: timestamp(s.PublishedAt),
+		Version: s.Version, InnerChecksum: s.InnerChecksum[:], OuterChecksum: s.OuterChecksum[:], Unknown: s.Unknown,
+	}
+	if s.PublishedAt.Unix() != 0 {
+		r.PublishedAt = timestamp(s.PublishedAt)
 	}
 	for _, d := range s.Requirements {
 		r.Dependencies = append(r.Dependencies, registry.Dependency{
-			Package: d.Name, Requirement: d.Requirement, Optional: d.Optional, App: appOf(d),
+			Package: d.Name, Requirement: d.Requirement, Optional: d.Optional, App: appOf(d), Unknown: d.Unknown,
 		})
 	}
 	if s.Retired != nil {

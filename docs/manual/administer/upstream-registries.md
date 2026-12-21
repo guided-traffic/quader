@@ -32,6 +32,7 @@ in it; it has no members, policies or service accounts.
 | RubyGems | `rubygems` |
 | pub | `pub-dev` |
 | Conan | `conancenter` |
+| Hex | `hex-pm` |
 | VS Code extensions | `open-vsx` |
 | CRAN | `cran`, `bioconductor`, `bioconductor-*` |
 | Generic | `github` (GitHub releases) |
@@ -56,7 +57,7 @@ Every registry starts **switched off** and **Internal**: nothing reaches it unti
 - Switching on a registry that virtual repositories list beside local ones first lists every name it would answer for beside their
   packages; **Switch on** confirms, and the audit log records each name.
 - **Switch all on** switches on every registry that is off, each at **Internal**, a Private one too; it never makes one public. It asks
-  the same way, once for all of them.
+  the same way, once for all.
 - `anaconda-*`, `chocolatey` and `ollama` carry provider terms, a red **!** shows them on hover; confirmed when switched on, skipped by
   **Switch all on**.
 - A switched-off registry answers `404 repository_disabled` and is listed only here.

@@ -1,0 +1,68 @@
+package repository
+
+import (
+	"encoding/json"
+	"strings"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
+	"github.com/guided-traffic/quader/internal/formats/hex/registry"
+)
+
+// The rules of the Hex format's member of a document that the schema cannot say (formats/hex.md R-HEX-016, Q-HEX-72): a remote needs a
+// key of its upstream, and each key is read when it is saved. A create from the preset's URL has hex.pm's root keys by then
+// (applyPresetSettings).
+
+const (
+	hexFormat           = "hex"
+	hexRootKeysPointer  = "/hex/upstreamRootKeys"
+	hexPublicKeyPointer = "/hex/upstreamPublicKey"
+	// hexMinRSABits is the smallest key of an upstream with one public key.
+	hexMinRSABits = 2048
+	// hexMaxRootKeys is the most root keys a remote is set up with: hex.pm has three.
+	hexMaxRootKeys = 16
+)
+
+// validateHex checks the keys of a remote repository (R-HEX-016): neither set answers hex_upstream_key_required at the public key's
+// pointer, one that does not read invalid_value at its own with the reason.
+func validateHex(v *validation, info catalog.Entry, d *Document) {
+	if string(info.ID) != hexFormat || d.Class != Remote {
+		return
+	}
+	var m struct {
+		RootKeys  string `json:"upstreamRootKeys"`
+		PublicKey string `json:"upstreamPublicKey"`
+	}
+	if len(d.Hex) > 0 && json.Unmarshal(d.Hex, &m) != nil {
+		return // the schema refused it
+	}
+	root, public := strings.TrimSpace(m.RootKeys), strings.TrimSpace(m.PublicKey)
+	if root == "" && public == "" {
+		if !d.probeOnly {
+			v.add(hexPublicKeyPointer, errs.CodeHexUpstreamKeyRequired, "is required: a Hex remote reads only what a key of the upstream signed; paste the "+
+				"upstream's public key as PEM, the file it serves at public_key")
+		}
+		return
+	}
+	if root != "" {
+		keys, err := registry.RootKeysOf([]byte(root))
+		switch {
+		case err != nil:
+			v.add(hexRootKeysPointer, codeInvalidValue, plainKeyError(err))
+		case len(keys.Keys) > hexMaxRootKeys:
+			v.add(hexRootKeysPointer, codeInvalidValue, "at most 16 root keys")
+		}
+	}
+	if public != "" {
+		key, err := registry.ParseRSAPublicKey([]byte(public))
+		switch {
+		case err != nil:
+			v.add(hexPublicKeyPointer, codeInvalidValue, plainKeyError(err))
+		case key.N.BitLen() < hexMinRSABits:
+			v.add(hexPublicKeyPointer, codeInvalidValue, "an RSA key of 2048 bits or more")
+		}
+	}
+}
+
+// plainKeyError is a key's error without the package that read it.
+func plainKeyError(err error) string { return strings.TrimPrefix(err.Error(), "hex registry: ") }

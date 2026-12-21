@@ -62,7 +62,7 @@ import {
   mirrorDefaultsOf,
   refusedKeyText,
 } from './repository-model';
-import { SettingSchema, errorTarget, settingNodes, withPresetDefaults } from './settings-schema';
+import { SettingSchema, errorTarget, settingLabel, settingNodes, withPresetDefaults } from './settings-schema';
 import { effectiveUrl, initialUpstream, presetSettingsOf, upstreamDefaultsOf } from './upstream-model';
 import { UpstreamSettings, upstreamPointerLabel, upstreamTarget } from './upstream-settings';
 import { Loading } from '../../shared/ui/loading';
@@ -691,7 +691,7 @@ export class RepositoryCreate implements HasUnsavedChanges {
       case 'virtual':
         return $localize`:@@repo.create.members:Members`;
       default:
-        return pointer;
+        return settingLabel(this.nodes(), pointer) ?? pointer;
     }
   }
 

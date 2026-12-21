@@ -58,8 +58,11 @@ type Served struct {
 	Requirements                 []Requirement
 	// Retired is the release's retirement, nil for none (R-HEX-014).
 	Retired *Retirement
-	// PublishedAt is when the release was stored; ChangedAt when its row last changed.
+	// PublishedAt is when the release was stored, for a remote's the time its upstream names, Unix time 0 for none; ChangedAt when its
+	// row last changed.
 	PublishedAt, ChangedAt time.Time
+	// Unknown are the fields of the upstream's release Quader does not know, as they came (Q-HEX-44); empty for a local's.
+	Unknown []byte
 }
 
 // Requirement is one dependency of a release, as Package's Dependency carries it (Q-HEX-7: without a repository).
@@ -69,6 +72,8 @@ type Requirement struct {
 	Optional    bool   `json:"optional,omitempty"`
 	// App is the dependency's OTP application, "" when it is the package's name.
 	App string `json:"app,omitempty"`
+	// Unknown are the fields of the upstream's dependency Quader does not know (Q-HEX-44); empty for a local's.
+	Unknown []byte `json:"unknown,omitempty"`
 }
 
 // Meta is what a release keeps of its metadata.config for the screens and the package's information (R-HEX-015, R-HEX-023): the JSON
@@ -153,3 +158,41 @@ type Published struct {
 type ShadowPair struct {
 	Virtual, Remote string
 }
+
+// Upstream is an upstream's verified Package as a remote stores it (R-HEX-016): every release it lists that Quader can list too.
+type Upstream struct {
+	RepoID int64
+	Name   string
+	// Unknown are the fields of the Package Quader does not know, as they came (Q-HEX-44).
+	Unknown  []byte
+	Releases []UpstreamRelease
+}
+
+// UpstreamRelease is one release of an upstream's Package.
+type UpstreamRelease struct {
+	Version                      string
+	Precedence                   []byte
+	InnerChecksum, OuterChecksum [32]byte
+	Requirements                 []Requirement
+	Retired                      *Retirement
+	Unknown                      []byte
+	// PublishedAt is the time the upstream names, Unix time 0 for none.
+	PublishedAt time.Time
+}
+
+// UpstreamPackage is what a remote keeps of an upstream's Package besides its releases.
+type UpstreamPackage struct {
+	ReadAt  time.Time
+	Unknown []byte
+}
+
+// KeyLists are an upstream's key lists as they came, nil for one the remote does not hold (R-HEX-016).
+type KeyLists struct {
+	Intermediate, Signing []byte
+}
+
+// The names of the key lists, as hex_key_lists holds them.
+const (
+	ListIntermediate = "intermediate"
+	ListSigning      = "signing"
+)

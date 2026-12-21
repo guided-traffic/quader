@@ -1,10 +1,10 @@
 # The Hex format
 
 Status: the leaves of the term formats, the registry, the names, versions and requirements and the package tarball (packages HEX-2 to
-HEX-5 of [hex-plan.md](../projektplan/plans/hex-plan.md)) and the format with the class local (HEX-6, HEX-7) are built: every route, the
-publish and the deploy by path, the registry rendered from rows and signed with the repository's key, `public_key`, the installs file,
-documentation, retirement, revert, the package's information, copies. The remote (HEX-8), the virtual (HEX-10), advisories and exposure
-(HEX-11), the screens and the setup (HEX-12) and the clients' cases (HEX-13) come later. The requirements are in [spec/formats/hex.md](../spec/formats/hex.md).
+HEX-5 of [hex-plan.md](../projektplan/plans/hex-plan.md)), the format with the class local (HEX-6, HEX-7) and the class remote (HEX-8) are
+built: every route, the publish and the deploy by path, the registry rendered from rows and signed with the repository's key, `public_key`,
+the installs file, documentation, retirement, revert, the package's information, copies. The remote's search and mirror (HEX-9), the
+virtual (HEX-10), advisories and exposure (HEX-11), the screens and the setup (HEX-12) and the clients' cases (HEX-13) come later. The requirements are in [spec/formats/hex.md](../spec/formats/hex.md).
 
 Two facts to have in your head first:
 
@@ -56,7 +56,8 @@ flowchart LR
 ```
 
 `registry` imports `errs`, `untrusted`, `protowire` and the standard library. Every check is a function of the files, the stored lists and
-the time; the remote (HEX-8) fetches, keeps the lists, retries once after an update and checks `name` and `repository` (Q-HEX-45).
+the time; [the remote](#the-class-remote) fetches, keeps the lists and checks `name` and `repository` (Q-HEX-45). It reads a changed list
+at the next period, not at once (Q-HEX-71).
 
 | File | Responsibility |
 |---|---|
@@ -74,7 +75,7 @@ the time; the remote (HEX-8) fetches, keeps the lists, retries once after an upd
 |---|---|
 | Why is a file written again not always the same bytes? | Unknown fields move behind the known ones, an optional field set to its default is dropped, a packed field is written as the `.proto` declares it; hex.pm's files come out byte for byte |
 | Why constant-time comparisons of public keys? | No secret is compared; one rule for every comparison of a key (R-AUTH-023's check) |
-| What does the leaf not check? | The upstream's `name` and `repository`, the names and versions as strings, and where the lists are kept (HEX-8; H-4533) |
+| What does the leaf not check? | The upstream's `name` and `repository`, the names and versions as strings, and where the lists are kept: the remote's part |
 
 ## Names, versions and requirements
 
@@ -113,7 +114,7 @@ flowchart LR
 | [tarball.go](../../internal/formats/hex/tarball/tarball.go) | `Read`, the limits, the members and their bounds, both checksums, `FormatChecksum` |
 | [contents.go](../../internal/formats/hex/tarball/contents.go) | The walk of `contents.tar.gz`: the client's path rule, the README, its bounds marked (Q-HEX-54, Q-HEX-55); the rules an archive's entry is held to |
 | [docs.go](../../internal/formats/hex/tarball/docs.go) | `CheckDocs`: a documentation tarball by the same rules, its bounds under keys of their own (R-HEX-013) |
-| [metadata.go](../../internal/formats/hex/tarball/metadata.go) | The fields of `metadata.config` after hex_core's `normalize_metadata/1`; `Metadata.Check` against the path and `hexver` |
+| [metadata.go](../../internal/formats/hex/tarball/metadata.go) | The fields of `metadata.config` after hex_core's `normalize_metadata/1`; `Metadata.Check` against the path and `hexver`; `ReadPublished`'s looser reading of a tarball the upstream published (Q-HEX-73) |
 
 | Question | Answer |
 |---|---|
@@ -178,7 +179,9 @@ stateDiagram-v2
 
 [00332_hex](../../internal/meta/postgres/migrations/00332_hex.sql) adds `hex_releases`, a row per release (both checksums, the
 requirements and metadata as JSON, the README, the retirement, `precedence` for Elixir's order), keyed by repository, name and version, its
-tarball an item it points at (`ON DELETE SET NULL`); `hex_packages` and `hex_key_lists`, what a remote will read of its upstream (HEX-8).
+tarball an item it points at (`ON DELETE SET NULL`); `hex_packages`, when a remote read a package and the fields Quader does not know;
+`hex_key_lists`, the upstream's key lists as they came, the ones the next are held to. A remote's release without an item is one its
+upstream lists and nobody fetched.
 A trashed release keeps its row: the queries join live items, so it leaves the registry and still holds its version.
 
 | Question | Answer |
@@ -186,6 +189,35 @@ A trashed release keeps its row: the queries join live items, so it leaves the r
 | Why is the registry not cached? | Each caller sees what its permissions show (Q-HEX-16); each read signs with the 4,096-bit key anew (H-4603) |
 | Why does a token without a scheme fail on a path that is no route? | The dispatcher asks the matched route for its scheme; no route, no scheme (R-HEX-007) |
 | Why `ScreenPublisher` with no screen? | The contract asks a `RawDeployer` to declare it; the screen's dialog is HEX-12's |
+
+## The class remote
+
+```mermaid
+flowchart LR
+  g["GET packages/jason"] --> k["keys/intermediate, keys/signing<br/>root keys, version, expiry"] --> p["packages/jason<br/>its x-hex-freshness as a first line"]
+  p --> c["PrepareFill<br/>signature, freshness, name, repository"]
+  c -- "a check fails" --> e["502 hex_upstream_unverified<br/>nothing stored"]
+  c --> rows[("hex_packages,<br/>hex_releases")] --> s["rendered per caller,<br/>signed with the remote's key"]
+  t["GET tarballs/jason-1.4.4.tar"] --> l["listed release?<br/>else 404, nothing asked"] --> f["one fetch<br/>held to the outer checksum"] --> i["InspectFill<br/>inner checksum, name, version"] --> h["the row holds the item"]
+```
+
+| File | Responsibility |
+|---|---|
+| [remote.go](../../internal/formats/hex/remote.go) | The descriptor's facts of a remote and the adapter: the upstream's paths, the freshness line, `PrepareFill`, `OnFill`, the checksum announced before a tarball's fetch, the versions listed, the rows the cache's cleanup drops |
+| [verify.go](../../internal/formats/hex/verify.go) | Each check with its sentence, the bounds marked, the verified package as rows (R-HEX-016) |
+| [remote_serve.go](../../internal/formats/hex/remote_serve.go) | `packages/<name>`, tarballs and documentation of a remote; the probe of a `HEAD` |
+| [fill.go](../../internal/formats/hex/fill.go) | A fetched tarball read and held to its release, the version and the row written with it (R-HEX-017) |
+| [settings.go](../../internal/formats/hex/settings.go), [presets.go](../../internal/formats/hex/presets.go) | The member `hex`, its keys parsed; the preset hex.pm with its root keys |
+| [catalogue.go](../../internal/formats/hex/catalogue.go) | The lookup of a package by its exact name; no search until HEX-9 |
+| [validate_hex.go](../../internal/repository/validate_hex.go) | A save refuses a remote without a key and a key that does not read |
+| [formatdata/hex/remote.go](../../internal/formatdata/hex/remote.go) | The statements of [hex_remote.sql](../../internal/meta/postgres/queries/hex_remote.sql), the purge of a restore |
+
+| Question | Answer |
+|---|---|
+| Why does no byte the upstream signed reach a client? | The client trusts the remote's key alone; the package is rendered from rows (Q-HEX-2). `Rewrite` is the identity and serves nothing |
+| Why a line before the stored file? | `PrepareFill` sees bytes only, and the freshness is a header (Q-HEX-70) |
+| What if the upstream drops a release, or the package? | A release whose tarball is stored stays listed; a package the upstream deleted is listed as it was last read (R-REPO-029) |
+| Does the bound of `erlterm`'s quoted text ever end a read? | No: a character is visited at most twice, where the bound allows four a byte, so it carries no key of `errs`; a test shows it |
 
 ## Tests
 
@@ -196,10 +228,13 @@ A trashed release keeps its row: the queries join live items, so it leaves the r
 | Unit, `hexver` | `TestR_HEX_003_*` (six) and `FuzzR_HEX_003_ParseRequirement` in [hexver_test.go](../../internal/formats/hex/hexver/hexver_test.go): Elixir's verdicts, hex.pm's release and requirement rules, the names at their bounds, reserved and older | [testdata](../../internal/formats/hex/hexver/testdata/README.md): 305 cases ported from Elixir 1.20.5's `version_test.exs` and beyond, with Elixir's recorded verdict, 19 KB |
 | Unit, `tarball` | `TestR_HEX_005_*` (seven) and `FuzzR_HEX_005_Read` in [tarball_test.go](../../internal/formats/hex/tarball/tarball_test.go): jason 1.4.4 with both checksums, its metadata and README; both requirement forms; the members in any order; 18 refusals; 7 bounds marked; the README's choice and cut; `Check` | [testdata](../../internal/formats/hex/tarball/testdata/README.md): hex.pm's `jason-1.4.4.tar`, 26 KB; the other tarballs built in the test, a few hundred bytes, the ratio's 1 MiB of zeros packed into about 1 KiB |
 | Unit, `registry` | `TestR_HEX_004_*` (five), `TestR_HEX_016_*` (four) and `FuzzR_HEX_004_Decode` in [registry_test.go](../../internal/formats/hex/registry/registry_test.go) and [hexpm_test.go](../../internal/formats/hex/registry/hexpm_test.go): hex.pm's files read, written again and verified both ways; hex_core's encoding and its signed repository; unknown fields; the refusals and bounds; root keys made in the test | [testdata](../../internal/formats/hex/registry/testdata/README.md): hex.pm's `packages/jason`, key lists, freshness header and RSA key, 4.2 KB; hex_core 0.22.0's payloads and a signed repository, 6.7 KB |
-
 | Unit, `hex` | `TestR_HEX_010_*`, `TestR_HEX_005_*`, `TestR_HEX_012_*` in [publish_test.go](../../internal/formats/hex/publish_test.go): the publish's answers and refusals with their fields, the bound before the spool, the registry verified and rendered twice to the same bytes | tarballs of [hextest](../../internal/formats/hex/hextest/hextest.go), about 5 KB |
 | Unit, `hex` | `TestR_HEX_013_*`, `TestR_HEX_014_*` (two), `TestR_HEX_015_*` in [api_test.go](../../internal/formats/hex/api_test.go): the information's terms, a retirement's body at its bounds, the yank's text both ways, the refusals of a documentation; `TestR_HEX_013_*` in [tarball_test.go](../../internal/formats/hex/tarball/tarball_test.go): its five bounds with their keys | terms and gzipped tars of a few hundred bytes; 64 KiB of one byte, zeros packed into about 1 KiB |
 | Kit | `TestR_HEX_001_Conformance` and `FuzzR_ARCH_028_Match` in [conformance_test.go](../../internal/formats/hex/conformance_test.go), over an in-memory twin of the port ([mem_test.go](../../internal/formats/hex/mem_test.go)) | the same |
+| Unit, the remote | `TestR_HEX_016_*`, `TestR_HEX_017_*` and `TestR_REPO_065_WhatAProbeOfHexIs` in [remote_test.go](../../internal/formats/hex/remote_test.go): each failed check stores nothing, hex.pm's `packages/jason` served under Quader's key, a tarball held to its release; `TestR_HEX_016_ARemotesKeysAreRequiredAndRead` in [validate_hex_test.go](../../internal/repository/validate_hex_test.go) | the registry's fixtures and `hextest`'s signer |
+| Kit, the remote | the same test's fixtures in [remote_conformance_test.go](../../internal/formats/hex/remote_conformance_test.go) | an upstream in memory |
+| Stub | [hexstub](../../test/hexstub/stub.go): a Hex repository on TLS that counts its requests, signed with keys made for the run; a fault breaks one check | releases of about 5 KB |
+| Integration | `TestR_HEX_016_And_R_HEX_017_ARemoteReadsAHexRepository` in [hexremote](../../test/integration/hexremote/remote_test.go): one read per period, a tarball once, a held release, a changed tarball, a `HEAD`, eight broken checks, an upstream with one key, the purge of a restore | five packages; about 8 s |
 | Integration | `TestR_HEX_006_To_R_HEX_012_ALocalRepository` in [hexlocal](../../test/integration/hexlocal/repository_test.go): Mix's request, every refusal, the deploy, the credentials, the key of each repository, the trash, a reader of one name | the same; about 6 s |
 | Integration | [docs_test.go](../../test/integration/hexlocal/docs_test.go) (`TestR_HEX_013_*`): documentation published, served, replaced, deleted and gone with its release; [retire_test.go](../../test/integration/hexlocal/retire_test.go) (`TestR_HEX_014_R_HEX_015_*`): a retirement in the next `Package`, the platform's yank, revert and restore, the information, copy and move with documentation | the same tarballs and a documentation of two pages under 2 KB; about 0.4 s and 0.9 s beside the repositories they create |
 

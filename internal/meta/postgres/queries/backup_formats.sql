@@ -93,6 +93,15 @@ DELETE FROM conan_revisions WHERE repo_id = sqlc.arg(repo_id)::bigint;
 -- an extension mirrors the upstream's documents again. The rows of the stored .vsix files went with the items.
 DELETE FROM vsx_extensions WHERE repo_id = sqlc.arg(repo_id)::bigint;
 
+-- name: BackupHexDeleteRemoteReleases :execrows
+-- The releases of one Hex remote repository (formats/hex.md R-HEX-016): the next read of a package takes them from the upstream again. The
+-- key lists stay: they are what the upstream's next ones are held to, not a cache.
+DELETE FROM hex_releases WHERE repo_id = sqlc.arg(repo_id)::bigint;
+
+-- name: BackupHexDeleteRemotePackages :execrows
+-- The packages one Hex remote repository read of its upstream, with BackupHexDeleteRemoteReleases.
+DELETE FROM hex_packages WHERE repo_id = sqlc.arg(repo_id)::bigint;
+
 -- name: BackupComposerDeleteRemoteVersions :execrows
 -- The version rows of one Composer remote repository's cached archives, the tombstones its erase left among them (formats/composer.md
 -- R-COMPOSER-014): a remote keeps no tombstone, so a version the upstream still lists is fetched again.

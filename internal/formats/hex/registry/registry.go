@@ -39,7 +39,10 @@ type Limits struct {
 func DefaultLimits() Limits { return Limits{Bytes: 16 << 20, Values: 2_000_000} }
 
 // keyListBytes is the largest decompressed key list file a client reads (registry-signing-keys.md, "File size").
-const keyListBytes = 64 << 10
+const keyListBytes = KeyListBytes
+
+// KeyListBytes is the largest key list file, compressed and decompressed: what a remote reads and keeps of one.
+const KeyListBytes = 64 << 10
 
 // maxSignatures is the most signatures entries a message may carry, counted on the encoded bytes before it is decoded; a message
 // with more is signed by nothing (registry-signing-keys.md, "Terms").

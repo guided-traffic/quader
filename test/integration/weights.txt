@@ -53,6 +53,7 @@ helmlocal 16
 helmremote 9
 helmvirtual 8
 hexlocal 6 # not from that run, which predates the package: 6.2 s of one local run, until weights.sh next reads CI
+hexremote 8 # not from that run, which predates the package: 8.1 s of one local run, until weights.sh next reads CI
 huggingfacelocal 24 # 21 from that run and 3.1 s of the dataset test added since (one local run), until weights.sh next reads CI
 huggingfaceremote 37
 huggingfacevirtual 7

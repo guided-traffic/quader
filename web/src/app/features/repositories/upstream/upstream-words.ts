@@ -403,6 +403,7 @@ export function notCoveredText(format: string): string {
     case 'rubygems':
     case 'pub':
     case 'conan':
+    case 'hex': // OSV's Hex ecosystem comes with package HEX-11 (formats/hex.md R-HEX-024)
     case 'cran':
       break;
     default:
@@ -436,6 +437,7 @@ const SECTION_EXAMPLES: Readonly<Record<RemoteFormatName, string>> = {
   conan: 'boost*',
   vsx: 'redhat.*',
   cran: 'tidy*',
+  hex: 'phoenix_*',
 };
 
 export function sectionExample(format: string): string {
@@ -477,6 +479,7 @@ const TOKEN_ONLY: Readonly<Record<RemoteFormatName, boolean>> = {
   conan: false,
   vsx: false,
   cran: false,
+  hex: false,
 };
 
 /** The token field of a format that takes a token alone; null for every other format. */

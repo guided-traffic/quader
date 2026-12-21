@@ -4131,3 +4131,22 @@ sessions' runs) [V] unless marked [I].
 
 No e2e case: the clients' are package HEX-13's. With 25 formats nothing grows: each case is Hex's own; what is the same for every format (a
 yank's operation, a copy's transaction) stays in the kit.
+
+## 135. What the remote class of Hex adds (HEX-8, 2026-12-21)
+
+The class remote of the format `hex` with hex.pm as its preset: the upstream's files checked and kept as rows, tarballs held to their release
+(formats/hex.md R-HEX-016, R-HEX-017). Measured on the development machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked
+[I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/hex` | `TestR_HEX_016_*` (three), `TestR_HEX_017_ATarballIsHeldToItsRelease`, `TestR_REPO_065_WhatAProbeOfHexIs` | 0.25 s together; the package 1.9 s [V] | hex.pm's `packages/jason`, 2.3 KB; tarballs of one module, about 5 KB | the job `unit tests`: about 1 s [I] |
+| Kit | `TestR_HEX_001_Conformance`, now with the class remote over an upstream in memory | 0.73 s, 0.26 s before [V] | the same | in the second above |
+| Unit, the leaves and the settings | `TestR_HEX_016_ARemotesOwnRootKeys`, `TestR_HEX_017_APublishedTarballWithOlderMetadataIsRead`, `TestR_HEX_005_TheQuotedTextsBoundIsNeverReached`, `TestR_HEX_016_ARemotesKeysAreRequiredAndRead` | under 0.01 s, 0.01 s, 0.10 s, 0.03 s [V] | keys and tarballs made in the test; 336,000 texts of up to seven characters | in the second above |
+| Unit, `test/hexstub` | `TestTheStubAnswersAsHexPm` | the package 0.4 s [V] | two releases of about 5 KB | in the second above |
+| Integration `hexremote` (new area) | `TestR_HEX_016_And_R_HEX_017_ARemoteReadsAHexRepository`: nine cases on one replica, three remotes with their own 4,096-bit keys | 6.9 to 9.0 s, the package 8.1 to 10.3 s with the stack's start [V] | five packages of one or two releases of about 5 KB, built by the stub | the shard that draws it: about 8 s (`weights.txt` 8) |
+| Unit, cross-cutting | one row each in the tables of `internal/formats/all`, `internal/proxy`, `internal/tfprovider`, `internal/wellknown` and the web's words | none measurable [V] | none | none |
+| Renders | `new-hex-remote` in the budget of `hex`, English and German; the shots `new-hex` and `upstream-registries` retaken | 5.8 s in German [V] | the form's answers | none on another format's push |
+
+Measured, not a test: the hard links and devices in 85 tarballs of hex.pm (formats/hex.md H-4601), each fetched once. With 25 formats
+nothing grows: the stub and the area are Hex's own.

@@ -168,6 +168,45 @@ func UpdateKeyLists(fetched KeyListFiles, stored *KeyListFiles, root RootKeys, n
 	return &KeyLists{Files: fetched, Intermediate: in.intermediate, Signing: sg.signing}, info, nil
 }
 
+// CheckIntermediate checks a fetched keys/intermediate alone against the stored lists (nil for none), as UpdateKeyLists does its first
+// half: a caller that stores the two files one after the other checks the signing key list with CheckSigning once this one is stored.
+// Stored lists the configured root keys did not sign are another repository's or another configuration's, and say nothing about this
+// one's versions.
+func CheckIntermediate(file []byte, stored *KeyListFiles, root RootKeys, now time.Time) error {
+	if err := root.check(); err != nil {
+		return err
+	}
+	current := decodeStored(stored)
+	if current != nil && current.intermediate.signers(prefixIntermediate,
+		trustedRootKeys(root.Keys, current.intermediate.intermediate)) < root.Threshold {
+		current = nil
+	}
+	var storedRoot *IntermediateKeys
+	if current != nil {
+		storedRoot = current.intermediate.intermediate
+		if storedRoot.Version < root.MinVersion {
+			current = nil
+		}
+	}
+	_, err := newestIntermediate(file, current, storedRoot, root, now.Unix())
+	return err
+}
+
+// CheckSigning checks a fetched keys/signing against the stored lists, whose intermediate key list is the one it must be signed under:
+// that list is checked from the root keys down first, as LoadKeyLists checks it, and a stored signing key list it still covers is the
+// version the new one is held to.
+func CheckSigning(file []byte, stored KeyListFiles, root RootKeys, now time.Time) error {
+	if err := root.check(); err != nil {
+		return err
+	}
+	in, err := loadIntermediate(stored.Intermediate, root, now.Unix())
+	if err != nil {
+		return err
+	}
+	_, err = newestSigning(file, decodeStored(&stored), in.intermediate, now.Unix())
+	return err
+}
+
 func newestIntermediate(file []byte, current *storedLists, storedRoot *IntermediateKeys, root RootKeys, now int64) (*keyList, error) {
 	l, err := decodeKeyList(file, true)
 	if err != nil {
@@ -324,18 +363,9 @@ func LoadKeyLists(files KeyListFiles, root RootKeys, now time.Time) (*KeyLists, 
 	if err := root.check(); err != nil {
 		return nil, err
 	}
-	in, err := decodeKeyList(files.Intermediate, true)
+	in, err := loadIntermediate(files.Intermediate, root, now.Unix())
 	if err != nil {
 		return nil, err
-	}
-	if in.version() < root.MinVersion {
-		return nil, ErrKeyListRollback
-	}
-	if in.signers(prefixIntermediate, trustedRootKeys(root.Keys, in.intermediate)) < root.Threshold {
-		return nil, ErrUntrustedKeyList
-	}
-	if in.expiresAt() <= now.Unix() {
-		return nil, expiry(ErrKeyListExpired, in.expiresAt())
 	}
 	sg, err := decodeKeyList(files.Signing, false)
 	if err != nil {
@@ -351,6 +381,24 @@ func LoadKeyLists(files KeyListFiles, root RootKeys, now time.Time) (*KeyLists, 
 		return nil, expiry(ErrKeyListExpired, sg.expiresAt())
 	}
 	return &KeyLists{Files: files, Intermediate: in.intermediate, Signing: sg.signing}, nil
+}
+
+// loadIntermediate checks a stored intermediate key list: its version, the root keys that signed it, its expiry.
+func loadIntermediate(file []byte, root RootKeys, now int64) (*keyList, error) {
+	in, err := decodeKeyList(file, true)
+	if err != nil {
+		return nil, err
+	}
+	if in.version() < root.MinVersion {
+		return nil, ErrKeyListRollback
+	}
+	if in.signers(prefixIntermediate, trustedRootKeys(root.Keys, in.intermediate)) < root.Threshold {
+		return nil, ErrUntrustedKeyList
+	}
+	if in.expiresAt() <= now {
+		return nil, expiry(ErrKeyListExpired, in.expiresAt())
+	}
+	return in, nil
 }
 
 // Stale reports whether the lists must be fetched again before a file is verified with them: updated more than 24 hours ago, or one

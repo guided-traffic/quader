@@ -43361,7 +43361,7 @@ components:
     RemoteFormatName:
       type: string
       description: The formats whose classes contain `remote`. The create form offers these for a remote repository.
-      enum: [ansible, apk, cargo, composer, conan, conda, cran, deb, generic, go, helm, huggingface, maven, npm, nuget, oci, ollama, pub, pypi, rpm, rubygems, terraform, vsx]
+      enum: [ansible, apk, cargo, composer, conan, conda, cran, deb, generic, go, helm, hex, huggingface, maven, npm, nuget, oci, ollama, pub, pypi, rpm, rubygems, terraform, vsx]
 
     VirtualFormatName:
       type: string
@@ -43683,6 +43683,8 @@ components:
           $ref: "#/components/schemas/ComposerSettings"
         vsx:
           $ref: "#/components/schemas/VsxSettings"
+        hex:
+          $ref: "#/components/schemas/HexSettings"
         vulnerabilities:
           $ref: "#/components/schemas/VulnerabilitySettings"
         malware:
@@ -55353,6 +55355,37 @@ components:
             to the editors and not downloaded, so an editor gets the version before; a version already stored stays served at its
             file. The age counts from the upstream's timestamp, or, where the upstream writes none, from when the remote first read
             the version. 0 offers every version at once.
+    HexSettings:
+      type: object
+      additionalProperties: false
+      description: |
+        The settings of the Hex format, the `hex` member of a repository document (R-REPO-004, formats/hex.md R-HEX-016). A remote has
+        one of the two keys, or both; a repository of another class has none of the members. The document of the format's JSON Schema is
+        `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference
+        between the two.
+      properties:
+        upstreamRootKeys:
+          type: string
+          maxLength: 16384
+          description: |
+            The class remote (R-HEX-016, Q-HEX-72): the root keys of an upstream that signs with key lists, as hex.pm does, as PEM: up to 16
+            ECDSA P-256 or P-384 public keys. The upstream's packages are read only when two of them, or the one there is, signed its key
+            lists. A create from the preset's URL has hex.pm's. With both keys set, these are used.
+        upstreamPublicKey:
+          type: string
+          maxLength: 16384
+          description: |
+            The class remote (R-HEX-016): the public key of an upstream that signs with one key, as another Quader does, as PEM: an RSA key
+            of 2048 bits or more, the file the upstream serves at `public_key`. The upstream's packages are read only when it signed them.
+        upstreamRepositoryName:
+          type: string
+          minLength: 1
+          maxLength: 255
+          pattern: "^[A-Za-z0-9_.:-]+$"
+          default: hexpm
+          description: |
+            The class remote (R-HEX-016): the name the upstream's signed files give its repository. A file that names another repository is
+            refused.
     AnsibleImportTask:
       type: object
       required: [id, state, namespace, name, version, createdAt, finishedAt, error, messages]
@@ -57771,6 +57804,10 @@ components:
           - hex_docs_ratio
           - hex_term_bytes
           - hex_registry_bytes
+          - hex_upstream_bytes
+          - hex_upstream_fields
+          - hex_key_list_bytes
+          - hex_unknown_bytes
     RemoteDownloadExchange:
       type: object
       additionalProperties: false
@@ -58556,7 +58593,7 @@ components:
 
         guide:
           type: [string, "null"]
-          enum: [terraform, goModule, maven, gradlePlugin, pypi, ollama, dockerHub, ghcr, gitlab, ociImage, npm, nuget, galaxy, cargo, composer, rubygems, pub, conan, vsx, null]
+          enum: [terraform, goModule, maven, gradlePlugin, pypi, ollama, dockerHub, ghcr, gitlab, ociImage, npm, nuget, galaxy, cargo, composer, rubygems, pub, conan, vsx, hex, null]
           description: |
             The code of the guide "How to find a package's name" the screen shows under the lookup, in its own language (R-CUR-029,
             Q-CUR-274): where the provider's site shows a package's name, the shapes the lookup takes and an example of each. Every

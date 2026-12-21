@@ -4,6 +4,7 @@ import { germanTranslations } from '../../testing/german';
 import {
   SettingSchema,
   errorTarget,
+  settingLabel,
   numberOrText,
   pruneDefaults,
   settingEntries,
@@ -199,6 +200,15 @@ describe('Settings schema model', () => {
     expect(targetOf(nodes, '/npm', 'f-npm')).toBe('f-npm');
     expect(errorTarget('/npm/audit/timeout', nodes, '/npm')).toBe('f-npm-audit-timeout');
     expect(errorTarget('/includePatterns/0', nodes, '/npm')).toBe('f-includePatterns');
+  });
+
+  it('R-UI-021 a server field error is named by the label of its setting, else of the nearest group, never by a pointer the form can name', () => {
+    const nodes = settingNodes(SCHEMA, 'remote', 'npm');
+    const audit = nodes.find((n) => n.pointer === '/npm/audit')!;
+    const timeout = audit.kind === 'group' ? audit.children.find((n) => n.pointer === '/npm/audit/timeout')! : audit;
+    expect(settingLabel(nodes, '/npm/audit/timeout')).toBe(timeout.label);
+    expect(settingLabel(nodes, '/npm/audit/unknown')).toBe(audit.label);
+    expect(settingLabel(nodes, '/npm/latestGuard')).toBeNull();
   });
 
   it('R-UI-021 the review lists the written settings flattened', () => {

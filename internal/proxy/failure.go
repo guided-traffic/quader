@@ -463,6 +463,7 @@ func codeRows() map[string]codeRow {
 		errs.CodeAPKIdentityMismatch:         {class: remotecuration.ClassIntegrity, step: remotecuration.StepVerify},
 		errs.CodeRPMUpstreamSignatureInvalid: {class: remotecuration.ClassIntegrity, step: remotecuration.StepVerify},
 		errs.CodeVSXUpstreamSignatureInvalid: {class: remotecuration.ClassIntegrity, step: remotecuration.StepVerify},
+		errs.CodeHexUpstreamUnverified:       {class: remotecuration.ClassIntegrity, step: remotecuration.StepVerify},
 		errs.CodeDebIndexMismatch:            {class: remotecuration.ClassIntegrity, step: remotecuration.StepVerify},
 		errs.CodeTerraformUpstreamUnverified: {class: remotecuration.ClassIntegrity, step: remotecuration.StepVerify},
 

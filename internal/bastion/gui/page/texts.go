@@ -116,6 +116,7 @@ func properNames() map[string]string {
 		"opensuse":    "openSUSE",
 		"openwrt":     "OpenWrt",
 		"rubygems":    "rubygems.org",
+		"hex-pm":      "hex.pm",
 		"pub-dev":     "pub.dev",
 		"conancenter": "ConanCenter",
 		"open-vsx":    "Open VSX",

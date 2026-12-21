@@ -117888,5 +117888,140 @@
         <target>Mix installiert diese Version weiterhin und warnt vor ihr; mix hex.audit schlägt fehl.</target>
       </segment>
     </unit>
+    <unit id="problem.hex_upstream_key_required">
+      <notes>
+        <note category="location">src/app/core/http/problem-messages-access.ts:120</note>
+      </notes>
+      <segment>
+        <source>A Hex remote reads only what its upstream signed. Paste the upstream&apos;s public key, the file it serves at public_key.</source>
+        <target>Ein Hex-Remote liest nur, was sein Upstream signiert hat. Fügen Sie den öffentlichen Schlüssel des Upstreams ein, die Datei, die er unter public_key ausliefert.</target>
+      </segment>
+    </unit>
+    <unit id="downloads.bound.hex-upstream-bytes">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:334</note>
+      </notes>
+      <segment>
+        <source>decoded bytes of a Hex registry resource of the upstream</source>
+        <target>entpackte Bytes einer Datei der Hex-Registry des Upstreams</target>
+      </segment>
+    </unit>
+    <unit id="downloads.bound.hex-upstream-fields">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:335</note>
+      </notes>
+      <segment>
+        <source>fields of a Hex registry resource of the upstream</source>
+        <target>Felder einer Datei der Hex-Registry des Upstreams</target>
+      </segment>
+    </unit>
+    <unit id="downloads.bound.hex-key-list-bytes">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:336</note>
+      </notes>
+      <segment>
+        <source>bytes of a key list of a Hex upstream</source>
+        <target>Bytes einer Schlüsselliste eines Hex-Upstreams</target>
+      </segment>
+    </unit>
+    <unit id="downloads.bound.hex-unknown-bytes">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:337</note>
+      </notes>
+      <segment>
+        <source>bytes of the fields of a Hex package that Quader does not know</source>
+        <target>Bytes in Feldern eines Hex-Pakets, die Quader nicht kennt</target>
+      </segment>
+    </unit>
+    <unit id="downloads.why.hex-unverified">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:530</note>
+      </notes>
+      <segment>
+        <source>The upstream&apos;s Hex registry did not pass the check of its signature, its keys or its freshness, so nothing of it was stored. A Maintainer or Owner can check the upstream keys in the repository&apos;s settings.</source>
+        <target>Die Hex-Registry des Upstreams hat die Prüfung ihrer Signatur, ihrer Schlüssel oder ihrer Aktualität nicht bestanden, deshalb wurde nichts davon gespeichert. Ein Maintainer oder Eigentümer kann die Upstream-Schlüssel in den Einstellungen des Repositorys prüfen.</target>
+      </segment>
+    </unit>
+    <unit id="format-setting.hex.upstreamPublicKey.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:120</note>
+      </notes>
+      <segment>
+        <source>Upstream public key</source>
+        <target>Öffentlicher Upstream-Schlüssel</target>
+      </segment>
+    </unit>
+    <unit id="format-setting.hex.upstreamPublicKey.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:121</note>
+      </notes>
+      <segment>
+        <source>The public key of an upstream that signs with one RSA key, as another Quader and most own Hex repositories do, pasted as PEM. With root keys set, those are used instead.</source>
+        <target>Der öffentliche Schlüssel eines Upstreams, der mit einem RSA-Schlüssel signiert, wie ein anderer Quader und die meisten eigenen Hex-Repositorys, als PEM eingefügt. Sind Root-Schlüssel gesetzt, werden stattdessen diese verwendet.</target>
+      </segment>
+    </unit>
+    <unit id="format-setting.hex.upstreamRepositoryName.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:124</note>
+      </notes>
+      <segment>
+        <source>Upstream repository name</source>
+        <target>Repository-Name des Upstreams</target>
+      </segment>
+    </unit>
+    <unit id="format-setting.hex.upstreamRepositoryName.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:125</note>
+      </notes>
+      <segment>
+        <source>The name the upstream gives itself in its signed files, which Quader refuses under any other name. Change it only for an own Hex repository that was built with a name of its own.</source>
+        <target>Der Name, den sich der Upstream in seinen signierten Dateien gibt; unter jedem anderen Namen lehnt Quader sie ab. Ändern Sie ihn nur für ein eigenes Hex-Repository, das mit einem eigenen Namen gebaut wurde.</target>
+      </segment>
+    </unit>
+    <unit id="format-setting.hex.upstreamRootKeys.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:128</note>
+      </notes>
+      <segment>
+        <source>Upstream root keys</source>
+        <target>Root-Schlüssel des Upstreams</target>
+      </segment>
+    </unit>
+    <unit id="format-setting.hex.upstreamRootKeys.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:129</note>
+      </notes>
+      <segment>
+        <source>The root keys of an upstream that signs with several keys, as the public Hex registry does, pasted as PEM. Leave it empty for an upstream with one public key.</source>
+        <target>Die Root-Schlüssel eines Upstreams, der mit mehreren Schlüsseln signiert, wie die öffentliche Hex-Registry, als PEM eingefügt. Lassen Sie das Feld für einen Upstream mit einem öffentlichen Schlüssel leer.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.guide.hex.open">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/name-guide.ts:292</note>
+      </notes>
+      <segment>
+        <source>Open the package on hex.pm.</source>
+        <target>Öffnen Sie das Paket auf hex.pm.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.guide.hex.copy">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/name-guide.ts:293</note>
+      </notes>
+      <segment>
+        <source>Copy the name from the page&apos;s heading, without the version beside it; it is also the first word of the line for mix.exs.</source>
+        <target>Kopieren Sie den Namen aus der Überschrift der Seite, ohne die Version daneben; er ist auch das erste Wort der Zeile für mix.exs.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.guide.hex.package">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/name-guide.ts:295</note>
+      </notes>
+      <segment>
+        <source>A package</source>
+        <target>Ein Paket</target>
+      </segment>
+    </unit>
   </file>
 </xliff>

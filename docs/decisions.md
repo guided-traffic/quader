@@ -16378,6 +16378,26 @@ its own for the shown sentence (every switch over the kinds learns it).
 [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-025, Q-REPO-701; [architecture.md](spec/architecture.md) R-ARCH-023,
 Q-ARCH-1475.
 
+### ADR-898 · The name guides gain `hex`
+
+**Status:** Decided by the development agent on 2026-12-21, building package HEX-8
+([Q-ARCH-1488](spec/architecture.md#q-arch-1488--the-contract-gains-the-guide-hex)); it stands until the owner objects. An addition:
+`ContractVersion` stays where it stands.
+
+**Context.** A remote whose catalogue answers no search names a guide of the closed list `discover.NameGuides` (R-CUR-029, kit check 22);
+a Hex remote searches nothing before package HEX-9.
+
+**Decision.** `discover.NameGuideHex` (`hex`) joins the list and the API's enum of `guide`, worded in English and German: the name from
+the heading of the package's page on hex.pm.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the constant. No other format changes. The conformance kit reads a
+gzipped body decompressed where it looks for text, hands a format its settings member in `PrepareFill`, and lets a remote's fixture
+store documents first.
+
+**Alternatives considered.** No guide until HEX-9 (kit check 22 refuses a catalogue without a search that names none).
+
+**Spec:** [formats/hex.md](spec/formats/hex.md) R-HEX-018; [remote-curation.md](spec/remote-curation.md) R-CUR-029.
+
 ### ADR-879 · The contract gains the search hint `vsxSearch`
 
 **Status:** Decided by the development agent on 2026-12-21 (package VSX-8), building
@@ -17065,10 +17085,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-406 questions on [spec/architecture.md](spec/architecture.md).
+407 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 406 questions</summary>
+<summary>Q-ARCH: 407 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17478,6 +17498,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1475](spec/architecture.md#q-arch-1475--an-internal-error-may-show-a-sentence-its-caller-wrote-for-the-client) | An internal error may show a sentence its caller wrote for the client | Decided by the development agent on 2026-12-21 | (a) An option on the error, `WithShownDetail()`, set by the one caller that wrote the sentence for the client; a Bastion's forward keeps the generic sentence | [ADR-885](#adr-885--a-file-whose-every-stored-copy-is-damaged-says-why-and-a-remote-fetches-it-again) |
 | [Q-ARCH-1483](spec/architecture.md#q-arch-1483--the-engine-runs-the-index-step-of-a-pass-and-stores-early-what-the-read-indexes-list) | The engine runs the index step of a pass and stores early what the read indexes list | Decided by the development agent on 2026-12-21 | (a). | [ADR-893](#adr-893--the-contract-gains-the-lister-that-reads-its-names-out-of-indexes) |
 | [Q-ARCH-1485](spec/architecture.md#q-arch-1485--a-worker-takes-the-chosen-slots-over-from-the-change-log-with-a-read-a-minute-as-its-net) | A worker takes the chosen slots over from the change log, with a read a minute as its net | Decided by the development agent on 2026-12-21 | (a), `sysstate.WorkerSlotsFollower` ([worker_slots.go](../internal/sysstate/worker_slots.go)), which hands the choice to `jobs.Worker.SetSlots`. | — |
+| [Q-ARCH-1488](spec/architecture.md#q-arch-1488--the-contract-gains-the-guide-hex) | The contract gains the guide `hex` | Decided by the development agent on 2026-12-21 in building package HEX-8 | (a) The guide `hex`: the name in the heading of the package's page on hex.pm | [ADR-898](#adr-898--the-name-guides-gain-hex) |
 
 </details>
 
@@ -20001,10 +20022,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HEX
 
-65 questions on [spec/formats/hex.md](spec/formats/hex.md).
+72 questions on [spec/formats/hex.md](spec/formats/hex.md).
 
 <details>
-<summary>Q-HEX: 65 questions</summary>
+<summary>Q-HEX: 72 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20051,7 +20072,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HEX-41](spec/formats/hex.md#q-hex-41--the-term-reader-refuses-a-key-twice-an-integer-outside-int64-and-a-segment-type-other-than-utf8-atoms-are-text) | The term reader refuses a key twice, an integer outside int64 and a segment type other than `utf8`; atoms are text | Decided by the development agent on 2026-12-21 in building package HEX-2 | (a) Refuse a key twice, a key that is no binary, an integer outside int64 and a type other than `utf8`; read an atom as its text | — |
 | [Q-HEX-42](spec/formats/hex.md#q-hex-42--the-term-decoder-reads-what-hexs-clients-write-tuples-charlists-latin-1-atoms-atoms-of-255-characters) | The term decoder reads what Hex's clients write: tuples, charlists, Latin-1 atoms, atoms of 255 characters | Decided by the development agent on 2026-12-21 in building package HEX-2 | (a) Erlang's forms of the same terms: tuples, charlists, integers within int64, Latin-1 atoms, the atom bound in characters | — |
 | [Q-HEX-44](spec/formats/hex.md#q-hex-44--registry-messages-are-read-on-protowire-unknown-fields-kept-a-field-twice-refused) | Registry messages are read on `protowire`: unknown fields kept, a field twice refused | Decided by the development agent on 2026-12-21 in building package HEX-4 | (a) Hand-written readers on `protowire`: a field the reader does not know kept as its bytes and written after the known ones; a singular field twice, a wire type the field does not have, a group and a missing required field refused | — |
-| [Q-HEX-45](spec/formats/hex.md#q-hex-45--key-lists-checked-as-hex_core-0220-checks-them-the-caller-keeps-them) | Key lists checked as hex_core 0.22.0 checks them; the caller keeps them | Decided by the development agent on 2026-12-21 in building package HEX-4 | (a) The same functions: fetched and stored files and the time given; the remote of HEX-8 fetches, stores and retries | — |
+| [Q-HEX-45](spec/formats/hex.md#q-hex-45--key-lists-checked-as-hex_core-0220-checks-them-the-caller-keeps-them) | Key lists checked as hex_core 0.22.0 checks them; the caller keeps them | Decided by the development agent on 2026-12-21 in building package HEX-4 | (a) The same functions: fetched and stored files and the time given; the remote of HEX-8 fetches and stores | — |
 | [Q-HEX-46](spec/formats/hex.md#q-hex-46--a-registry-files-bounds-16-mib-16-signatures-2000000-fields) | A registry file's bounds: 16 MiB, 16 signatures, 2,000,000 fields | Decided by the development agent on 2026-12-21 in building package HEX-4 | (a) hex_core's bounds and at most 2,000,000 fields per message, nested ones counted | — |
 | [Q-HEX-47](spec/formats/hex.md#q-hex-47--the-leaf-also-writes-a-repository-with-root-keys) | The leaf also writes a repository with root keys | Decided by the development agent on 2026-12-21 in building package HEX-4 | (a) The builders in the leaf beside the verifier | — |
 | [Q-HEX-50](spec/formats/hex.md#q-hex-50--a-releases-version-is-hexpms-no-build-metadata-a-pre-release-of-at-most-64-bytes) | A release's version is hex.pm's: no build metadata, a pre-release of at most 64 bytes | Decided by the development agent on 2026-12-21 in building package HEX-3 | (a) hex.pm's rule for a release | — |
@@ -20073,6 +20094,13 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HEX-66](spec/formats/hex.md#q-hex-66--documentation-is-read-by-who-reads-the-package) | Documentation is read by who reads the package | Decided by the development agent on 2026-12-21 in building package HEX-7 | (a) The tarball is a file of the release: read with the artifacts, `Wiki` stays unset | — |
 | [Q-HEX-67](spec/formats/hex.md#q-hex-67--documentation-follows-its-release-and-is-never-served-without-it) | Documentation follows its release and is never served without it | Decided by the development agent on 2026-12-21 in building package HEX-7 | (a) A removal of the tarball takes the documentation into the same removal; a restore of documentation whose release the repository does not serve answers `409` | — |
 | [Q-HEX-68](spec/formats/hex.md#q-hex-68--usersme-names-a-caller-as-the-platform-does) | `users/me` names a caller as the platform does | Decided by the development agent on 2026-12-21 in building package HEX-7 | (a) `sa:<name>` and `ci:<name>` beside a user's plain name, as R-AUTH-033 writes them; the address of the account the token belongs to, `nil` where Quader knows none | — |
+| [Q-HEX-70](spec/formats/hex.md#q-hex-70--the-freshness-stands-as-a-line-before-the-stored-package) | The freshness stands as a line before the stored package | Decided by the development agent on 2026-12-21 in building package HEX-8 | (a) `AcceptResponse` writes the header as one line before the file | — |
+| [Q-HEX-71](spec/formats/hex.md#q-hex-71--a-package-and-the-key-lists-are-fresh-for-600-s-and-no-request-is-conditional) | A package and the key lists are fresh for 600 s, and no request is conditional | Decided by the development agent on 2026-12-21 in building package HEX-8 | (a); the metadata period of a remote is a setting. | — |
+| [Q-HEX-72](spec/formats/hex.md#q-hex-72--a-remote-needs-a-key-the-root-keys-win-over-the-public-key-the-threshold-is-two-or-one-for-a-single-key) | A remote needs a key; the root keys win over the public key; the threshold is two, or one for a single key | Decided by the development agent on 2026-12-21 in building package HEX-8 | (a) One of the two required; the root keys used where both are set; a threshold of `min(2, n)`; hex.pm's lowest list version for hex.pm's keys alone | — |
+| [Q-HEX-73](spec/formats/hex.md#q-hex-73--a-tarball-the-upstream-published-is-read-as-the-client-reads-it-not-as-a-publish) | A tarball the upstream published is read as the client reads it, not as a publish | Decided by the development agent on 2026-12-21 in building package HEX-8 | (a) The bounds, the checksums and the paths as at a publish; the metadata's members read where they have the shape and left out else; `name` and `version` held to the release where they are written | — |
+| [Q-HEX-74](spec/formats/hex.md#q-hex-74--a-held-release-keeps-the-checksums-and-dependencies-its-tarball-was-checked-with) | A held release keeps the checksums and dependencies its tarball was checked with | Decided by the development agent on 2026-12-21 in building package HEX-8 | (a) The row of a held release takes the upstream's retirement, publication time and unknown fields, never its checksums or dependencies | — |
+| [Q-HEX-75](spec/formats/hex.md#q-hex-75--one-code-hex_upstream_unverified-for-every-failed-check-with-a-sentence-per-check) | One code `hex_upstream_unverified` for every failed check, with a sentence per check | Decided by the development agent on 2026-12-21 in building package HEX-8 | (a) One code of the class integrity; the sentence names the file, the check and what helps | — |
+| [Q-HEX-76](spec/formats/hex.md#q-hex-76--a-release-quader-cannot-list-is-left-out-the-package-is-not-refused) | A release Quader cannot list is left out, the package is not refused | Decided by the development agent on 2026-12-21 in building package HEX-8 | (a) That release left out of the rows | — |
 
 </details>
 

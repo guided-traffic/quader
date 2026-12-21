@@ -120,15 +120,27 @@ type reader struct {
 	tb                Tarball
 
 	inner hash.Hash     // the inner checksum, fed in its order
+	loose bool          // ReadPublished: a field of metadata.config that is not Hex's is left empty
 	held  *bytes.Buffer // contents.tar.gz when it came before VERSION or metadata.config
 }
 
 // Read reads a Hex package tarball from r within lim (R-HEX-005). ctx carries the deadline (untrusted.Limits.Context).
 func Read(ctx context.Context, r io.Reader, lim Limits) (*Tarball, error) {
+	return readTarball(ctx, r, lim, false)
+}
+
+// ReadPublished reads a tarball another repository published (R-HEX-017, Q-HEX-73): as Read does, but a field of metadata.config that is
+// missing or of another type is left empty, the name and the version too. Older releases of hex.pm have such fields, and the client
+// unpacks them: it holds a tarball to its checksums. A file that does not read as terms and every bound are refused as by Read.
+func ReadPublished(ctx context.Context, r io.Reader, lim Limits) (*Tarball, error) {
+	return readTarball(ctx, r, lim, true)
+}
+
+func readTarball(ctx context.Context, r io.Reader, lim Limits, loose bool) (*Tarball, error) {
 	src := &source{r: r, max: lim.Bytes, sum: sha256.New(), over: func(limit, n int64) error {
 		return bound(fmt.Sprintf("The tarball is larger than %d bytes.", limit), errs.BoundHexTarballBytes, limit, n, nil)
 	}}
-	rd := &reader{ctx: ctx, lim: lim, src: src, seen: map[string]bool{}, inner: sha256.New()}
+	rd := &reader{loose: loose, ctx: ctx, lim: lim, src: src, seen: map[string]bool{}, inner: sha256.New()}
 	rd.tr = untrusted.NewTarGz(ctx, rd.src, untrusted.Limits{
 		Entries: 16, UncompressedBytes: lim.Bytes, StreamBytes: lim.Bytes, ManifestEntryBytes: int64(lim.Metadata.MaxBytes),
 	}, untrusted.Uncompressed())
@@ -215,7 +227,7 @@ func (rd *reader) finish() (*Tarball, error) {
 		return nil, refuse(ErrChecksum, fmt.Sprintf("The tarball's CHECKSUM is %s; its members' checksum is %s.",
 			short(string(rd.checksum)), FormatChecksum(rd.tb.InnerChecksum)))
 	}
-	md, err := readMetadata(rd.tb.MetadataConfig, rd.lim.Metadata)
+	md, err := readMetadata(rd.tb.MetadataConfig, rd.lim.Metadata, rd.loose)
 	if err != nil {
 		return nil, err
 	}

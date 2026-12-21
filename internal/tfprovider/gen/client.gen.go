@@ -2096,6 +2096,25 @@ type GoSettings struct {
 	PrivatePaths *string `json:"privatePaths,omitempty"`
 }
 
+// HexSettings The settings of the Hex format, the `hex` member of a repository document (R-REPO-004, formats/hex.md R-HEX-016). A remote has
+// one of the two keys, or both; a repository of another class has none of the members. The document of the format's JSON Schema is
+// `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference
+// between the two.
+type HexSettings struct {
+	// UpstreamPublicKey The class remote (R-HEX-016): the public key of an upstream that signs with one key, as another Quader does, as PEM: an RSA key
+	// of 2048 bits or more, the file the upstream serves at `public_key`. The upstream's packages are read only when it signed them.
+	UpstreamPublicKey *string `json:"upstreamPublicKey,omitempty"`
+
+	// UpstreamRepositoryName The class remote (R-HEX-016): the name the upstream's signed files give its repository. A file that names another repository is
+	// refused.
+	UpstreamRepositoryName *string `json:"upstreamRepositoryName,omitempty"`
+
+	// UpstreamRootKeys The class remote (R-HEX-016, Q-HEX-72): the root keys of an upstream that signs with key lists, as hex.pm does, as PEM: up to 16
+	// ECDSA P-256 or P-384 public keys. The upstream's packages are read only when two of them, or the one there is, signed its key
+	// lists. A create from the preset's URL has hex.pm's. With both keys set, these are used.
+	UpstreamRootKeys *string `json:"upstreamRootKeys,omitempty"`
+}
+
 // HuggingfaceSettings The settings of the Hugging Face format, the `huggingface` member of a repository document (R-REPO-004, formats/huggingface.md
 // R-HF-012). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
 // `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. Every setting is
@@ -3134,7 +3153,13 @@ type Repository struct {
 	// Go The settings of the Go format, the `go` member of a repository document (R-REPO-004, formats/go.md R-GO-012). The document
 	// of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember`
 	// fails on any difference between the two. An omitted setting takes its default.
-	Go            *GoSettings              `json:"go,omitempty"`
+	Go *GoSettings `json:"go,omitempty"`
+
+	// Hex The settings of the Hex format, the `hex` member of a repository document (R-REPO-004, formats/hex.md R-HEX-016). A remote has
+	// one of the two keys, or both; a repository of another class has none of the members. The document of the format's JSON Schema is
+	// `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference
+	// between the two.
+	Hex           *HexSettings             `json:"hex,omitempty"`
 	HideExistence *RepositoryHideExistence `json:"hideExistence,omitempty"`
 
 	// Huggingface The settings of the Hugging Face format, the `huggingface` member of a repository document (R-REPO-004, formats/huggingface.md

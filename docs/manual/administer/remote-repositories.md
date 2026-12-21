@@ -44,8 +44,8 @@ periods start at the format's values. A registry whose provider attaches terms s
 Saving such an address (or one on `repo.anaconda.com`) asks you to confirm them; the audit log records it. Packagist asks for a
 contact: add the custom header `User-Agent` *(example: `acme-build ops@acme.example`)*.
 
-**The password is write-only.** It is sealed when saved and never shown again: leave the field empty to keep it, type one to replace
-it, or tick **Remove the stored password**. A new URL or receiving host needs it typed again; for a new URL the field's hint says so.
+**The password is write-only.** It is sealed when saved, never shown again: leave the field empty to keep it, type a new one, or
+tick **Remove the stored password**. A new URL or receiving host needs it typed again; for a new URL the field's hint says so.
 A change of the URL, the hosts or the credential discards the cached metadata and remembered misses; stored files stay.
 **Invalidate cache** (section **Cache**, `manage`) does this by hand, narrowed in **Advanced** to a path prefix, metadata or misses.
 
@@ -81,6 +81,7 @@ The reason names the root the format expects:
 | CRAN | `https://cloud.r-project.org/` |
 | Go | `https://proxy.golang.org/` |
 | Helm | `https://charts.jetstack.io/` |
+| Hex | `https://repo.hex.pm/` |
 | Maven | `https://repo.maven.apache.org/maven2/` |
 | npm | `https://registry.npmjs.org/` |
 | NuGet | `https://api.nuget.org/v3/index.json` |

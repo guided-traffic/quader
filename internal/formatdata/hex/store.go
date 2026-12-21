@@ -1,7 +1,7 @@
-// Package hex is the data port of the Hex format (Q-ARCH-193, formats/hex.md R-HEX-006, R-HEX-010 to R-HEX-015): the statements on
-// hex_releases (internal/meta/postgres/queries/hex.sql, migration 00332) behind the Store interface that internal/formats/hex declares,
-// the repository's signing key read from the platform's custody, and the events package.published of a publish and
-// package.metadata_changed of a retirement. The format runs no SQL;
+// Package hex is the data port of the Hex format (Q-ARCH-193, formats/hex.md R-HEX-006, R-HEX-010 to R-HEX-016): the statements on
+// hex_releases, hex_packages and hex_key_lists (internal/meta/postgres/queries/{hex,hex_remote}.sql, migration 00332) behind the Store
+// interface that internal/formats/hex declares, the repository's signing key read from the platform's custody, and the events
+// package.published of a publish and package.metadata_changed of a retirement. The format runs no SQL;
 // this package holds it, and the composition root binds one value per replica. The values that cross it are those of
 // internal/formats/hex/rows, a leaf.
 package hex
@@ -127,11 +127,7 @@ func (s *Store) Release(ctx context.Context, tx meta.Tx, repoID int64, name, ver
 
 // PutRelease implements the port.
 func (s *Store) PutRelease(ctx context.Context, tx meta.Tx, r rows.Release) error {
-	reqs := r.Requirements
-	if reqs == nil {
-		reqs = []rows.Requirement{}
-	}
-	rj, err := json.Marshal(reqs)
+	rj, err := requirementsJSON(r.Requirements)
 	if err != nil {
 		return err
 	}
@@ -139,14 +135,10 @@ func (s *Store) PutRelease(ctx context.Context, tx meta.Tx, r rows.Release) erro
 	if err != nil {
 		return err
 	}
-	readme := r.Readme.Text
-	if readme == nil {
-		readme = []byte{}
-	}
 	arg := q.HexPutReleaseParams{
 		RepoID: r.RepoID, Name: r.Name, Version: r.Version, Precedence: r.Precedence, ItemID: r.ItemID,
 		InnerChecksum: r.InnerChecksum[:], OuterChecksum: r.OuterChecksum[:], Requirements: rj, Meta: mj, ReadmeName: r.Readme.Name,
-		Readme: readme, ReadmeCut: r.Readme.Cut,
+		Readme: blob(r.Readme.Text), ReadmeCut: r.Readme.Cut,
 	}
 	return s.run(ctx, tx, func(qs *q.Queries) error { return qs.HexPutRelease(ctx, arg) })
 }
@@ -181,12 +173,9 @@ func (s *Store) PackageReleases(ctx context.Context, repoID int64, name string) 
 		}
 		out = make([]rows.Served, 0, len(rs))
 		for _, r := range rs {
-			sv := rows.Served{
-				Version: r.Version, InnerChecksum: sum32(r.InnerChecksum), OuterChecksum: sum32(r.OuterChecksum),
-				Retired: retirement(r.RetiredReason.Valid, r.RetiredReason.Int16, r.RetiredMsg), PublishedAt: r.PublishedAt.Time, ChangedAt: r.ChangedAt.Time,
-			}
-			if err := json.Unmarshal(r.Requirements, &sv.Requirements); err != nil {
-				return fmt.Errorf("hex: the requirements of %s %s: %w", name, r.Version, err)
+			sv, err := served(name, r)
+			if err != nil {
+				return err
 			}
 			out = append(out, sv)
 		}
@@ -302,6 +291,21 @@ func (s *Store) CallerEmail(ctx context.Context, principalID string) (string, er
 		return err
 	})
 	return out, err
+}
+
+// served is a row of a release as the registry renders it.
+func served(name string, r q.HexPackageReleasesRow) (rows.Served, error) {
+	sv := rows.Served{
+		Version: r.Version, InnerChecksum: sum32(r.InnerChecksum), OuterChecksum: sum32(r.OuterChecksum),
+		PublishedAt: r.PublishedAt.Time, ChangedAt: r.ChangedAt.Time, Unknown: r.Unknown,
+	}
+	if err := json.Unmarshal(r.Requirements, &sv.Requirements); err != nil {
+		return rows.Served{}, fmt.Errorf("hex: the requirements of %s %s: %w", name, r.Version, err)
+	}
+	if r.RetiredReason.Valid {
+		sv.Retired = &rows.Retirement{Reason: int32(r.RetiredReason.Int16), Message: r.RetiredMsg}
+	}
+	return sv, nil
 }
 
 // StoredVersions implements the port.

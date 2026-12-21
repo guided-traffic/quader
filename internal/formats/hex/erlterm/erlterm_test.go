@@ -211,3 +211,31 @@ func FuzzR_HEX_005_Parse(f *testing.F) {
 		_, _ = ReadConfig(data, DefaultLimits())
 	})
 }
+
+// TestR_HEX_005_TheQuotedTextsBoundIsNeverReached lexes every text of up to seven of the characters the rule of quoted text tells apart:
+// no text costs more than two visits a character, where lex allows four a byte. 336,000 texts, a tenth of a second.
+func TestR_HEX_005_TheQuotedTextsBoundIsNeverReached(t *testing.T) {
+	const most = 7
+	src := make([]rune, 0, most)
+	var each func()
+	each = func() {
+		l := lexer{src: src, budget: 4*len(src) + 64}
+		for {
+			if _, ok, err := l.next(); err != nil || !ok {
+				break
+			}
+		}
+		if used := 4*len(src) + 64 - l.budget; used > 2*len(src) {
+			t.Fatalf("%q: %d visits of %d characters", string(src), used, len(src))
+		}
+		if len(src) == most {
+			return
+		}
+		for _, c := range []rune{'\'', '"', '\\', '^', 'a', ' '} {
+			src = append(src, c)
+			each()
+			src = src[:len(src)-1]
+		}
+	}
+	each()
+}

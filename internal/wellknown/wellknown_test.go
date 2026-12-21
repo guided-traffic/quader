@@ -39,6 +39,7 @@ func TestR_REPO_066_TheProductDeclaresOneRepositoryPerPresetAndTheSystemReposito
 		"generic:github",
 		"go:golang",
 		"helm:prometheus-community",
+		"hex:hex-pm",
 		"huggingface:huggingface",
 		"maven:maven-central", "maven:google", "maven:gradle-plugins",
 		"npm:npmjs",

@@ -19944,7 +19944,7 @@ export interface components {
          * @description The formats whose classes contain `remote`. The create form offers these for a remote repository.
          * @enum {string}
          */
-        RemoteFormatName: "ansible" | "apk" | "cargo" | "composer" | "conan" | "conda" | "cran" | "deb" | "generic" | "go" | "helm" | "huggingface" | "maven" | "npm" | "nuget" | "oci" | "ollama" | "pub" | "pypi" | "rpm" | "rubygems" | "terraform" | "vsx";
+        RemoteFormatName: "ansible" | "apk" | "cargo" | "composer" | "conan" | "conda" | "cran" | "deb" | "generic" | "go" | "helm" | "hex" | "huggingface" | "maven" | "npm" | "nuget" | "oci" | "ollama" | "pub" | "pypi" | "rpm" | "rubygems" | "terraform" | "vsx";
         /**
          * @description The formats whose classes contain `virtual`. The create form offers these for a virtual repository.
          * @enum {string}
@@ -20146,6 +20146,7 @@ export interface components {
             apk?: components["schemas"]["ApkSettings"];
             composer?: components["schemas"]["ComposerSettings"];
             vsx?: components["schemas"]["VsxSettings"];
+            hex?: components["schemas"]["HexSettings"];
             vulnerabilities?: components["schemas"]["VulnerabilitySettings"];
             malware?: components["schemas"]["RepositoryMalwareSettings"];
             signatures?: components["schemas"]["RepositorySignatureSettings"];
@@ -28045,6 +28046,31 @@ export interface components {
              */
             minimumReleaseAge: number;
         };
+        /**
+         * @description The settings of the Hex format, the `hex` member of a repository document (R-REPO-004, formats/hex.md R-HEX-016). A remote has
+         *     one of the two keys, or both; a repository of another class has none of the members. The document of the format's JSON Schema is
+         *     `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference
+         *     between the two.
+         */
+        HexSettings: {
+            /**
+             * @description The class remote (R-HEX-016, Q-HEX-72): the root keys of an upstream that signs with key lists, as hex.pm does, as PEM: up to 16
+             *     ECDSA P-256 or P-384 public keys. The upstream's packages are read only when two of them, or the one there is, signed its key
+             *     lists. A create from the preset's URL has hex.pm's. With both keys set, these are used.
+             */
+            upstreamRootKeys?: string;
+            /**
+             * @description The class remote (R-HEX-016): the public key of an upstream that signs with one key, as another Quader does, as PEM: an RSA key
+             *     of 2048 bits or more, the file the upstream serves at `public_key`. The upstream's packages are read only when it signed them.
+             */
+            upstreamPublicKey?: string;
+            /**
+             * @description The class remote (R-HEX-016): the name the upstream's signed files give its repository. A file that names another repository is
+             *     refused.
+             * @default hexpm
+             */
+            upstreamRepositoryName: string;
+        };
         /** @description The import task of a publish (R-ANS-009), final when it is created. */
         AnsibleImportTask: {
             /** Format: uuid */
@@ -29739,7 +29765,7 @@ export interface components {
          *     its name.
          * @enum {string}
          */
-        RemoteDownloadBoundKey: "model_layers" | "model_list_children" | "model_manifest_bytes" | "image_manifest_bytes" | "image_manifest_descriptors" | "upstream_document_bytes" | "tag_list_entries" | "token_bytes" | "mirror_index_manifests" | "release_document_bytes" | "gomod_bytes" | "module_zip_bytes" | "provenance_bytes" | "path_name_bytes" | "path_redirects" | "role_document_bytes" | "sha256sums_lines" | "sha256sums_signature_bytes" | "helm_index_bytes" | "helm_index_versions" | "json_document_bytes" | "checksum_or_key_bytes" | "vsix_bytes" | "vsix_engine_bytes" | "vsix_references" | "vsix_member_bytes" | "sigzip_member_bytes" | "extension_page_items" | "cran_document_bytes" | "cran_index_inflated_bytes" | "cran_index_entries" | "cran_index_field_names" | "cran_index_cells" | "rds_inflated_bytes" | "rds_items" | "rds_levels" | "tested_file_bytes" | "hex_tarball_bytes" | "hex_tarball_declared_bytes" | "hex_tarball_member_bytes" | "hex_metadata_levels" | "hex_contents_bytes" | "hex_contents_entries" | "hex_contents_name_bytes" | "hex_contents_ratio" | "hex_docs_bytes" | "hex_docs_unpacked_bytes" | "hex_docs_entries" | "hex_docs_name_bytes" | "hex_docs_ratio" | "hex_term_bytes" | "hex_registry_bytes";
+        RemoteDownloadBoundKey: "model_layers" | "model_list_children" | "model_manifest_bytes" | "image_manifest_bytes" | "image_manifest_descriptors" | "upstream_document_bytes" | "tag_list_entries" | "token_bytes" | "mirror_index_manifests" | "release_document_bytes" | "gomod_bytes" | "module_zip_bytes" | "provenance_bytes" | "path_name_bytes" | "path_redirects" | "role_document_bytes" | "sha256sums_lines" | "sha256sums_signature_bytes" | "helm_index_bytes" | "helm_index_versions" | "json_document_bytes" | "checksum_or_key_bytes" | "vsix_bytes" | "vsix_engine_bytes" | "vsix_references" | "vsix_member_bytes" | "sigzip_member_bytes" | "extension_page_items" | "cran_document_bytes" | "cran_index_inflated_bytes" | "cran_index_entries" | "cran_index_field_names" | "cran_index_cells" | "rds_inflated_bytes" | "rds_items" | "rds_levels" | "tested_file_bytes" | "hex_tarball_bytes" | "hex_tarball_declared_bytes" | "hex_tarball_member_bytes" | "hex_metadata_levels" | "hex_contents_bytes" | "hex_contents_entries" | "hex_contents_name_bytes" | "hex_contents_ratio" | "hex_docs_bytes" | "hex_docs_unpacked_bytes" | "hex_docs_entries" | "hex_docs_name_bytes" | "hex_docs_ratio" | "hex_term_bytes" | "hex_registry_bytes" | "hex_upstream_bytes" | "hex_upstream_fields" | "hex_key_list_bytes" | "hex_unknown_bytes";
         /**
          * @description What an attempt measured of one answer of the upstream (R-CUR-035): never a header, a cookie, a token or a body. `address` has no
          *     query and is null to a reader the failure's `addressWithheld` names (Q-CUR-325); `answeredHost` is the host a redirect ended at,
@@ -30246,7 +30272,7 @@ export interface components {
              *     repository whose upstream answers no search names one; null where the format names none.
              * @enum {string|null}
              */
-            guide: "terraform" | "goModule" | "maven" | "gradlePlugin" | "pypi" | "ollama" | "dockerHub" | "ghcr" | "gitlab" | "ociImage" | "npm" | "nuget" | "galaxy" | "cargo" | "composer" | "rubygems" | "pub" | "conan" | "vsx" | null;
+            guide: "terraform" | "goModule" | "maven" | "gradlePlugin" | "pypi" | "ollama" | "dockerHub" | "ghcr" | "gitlab" | "ociImage" | "npm" | "nuget" | "galaxy" | "cargo" | "composer" | "rubygems" | "pub" | "conan" | "vsx" | "hex" | null;
             /**
              * @description The searches of the provider's own site, offered where the upstream answers no search (R-CUR-029, Q-CUR-273); empty for an
              *     upstream with a search and for one without a known site (a registry without a preset, a private index).

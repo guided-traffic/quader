@@ -5,7 +5,8 @@ Keep the Elixir and Erlang packages you build in a repository Mix and rebar3 res
 | Class | What it serves | How a client reaches it |
 |---|---|---|
 | Local | the packages you publish | `mix hex.publish` or a deploy by path; Mix's and rebar3's repository `hexpm` to resolve |
-| Remote, Virtual | not offered yet | |
+| Remote | hex.pm's packages, or another Hex repository's; what a client fetched stays | Mix's and rebar3's repository `hexpm` |
+| Virtual | not offered yet | |
 
 A package is the `name` of its `mix.exs`, such as `acme_billing`: lower-case letters, digits and `_`. Its version is a SemVer version,
 such as `1.2.0` or `1.0.0-rc.1`.
@@ -21,13 +22,14 @@ such as `1.2.0` or `1.0.0-rc.1`.
 | `mix hex.publish docs` and `mix hex.docs fetch` | works; Quader does not show the pages |
 | `mix hex.retire`, `mix hex.info` | works |
 | `mix hex.publish --revert`, delete, restore, copy and move | works |
-| **Set up client**, the package's and the release's pages, advisories, remote and virtual repositories | not yet |
+| a remote of hex.pm or of another Hex repository: packages, tarballs, documentation tarballs, a package by its exact name on the tab **Upstream** | works |
+| **Set up client**, the package's and the release's pages, advisories, a remote's search and mirror, virtual repositories | not yet |
 
 ## Create a repository
 
 **New Hex repository** asks the key. Quader gives the repository its own RSA key; it signs every registry file the repository serves.
 
-![New Hex repository with the class Local, and the key](../shots/new-hex.light.png)
+![New Hex repository with the classes Local and Remote, and the key](../shots/new-hex.light.png)
 
 The key stands in the repository's settings with its fingerprint. A client trusts this key and no other: a new key means every client
 is set up again.
@@ -60,6 +62,25 @@ rebar3 takes the same URL and key in `~/.config/rebar3/rebar.config`:
                   repo_root_keys => undefined,
                   oauth_exchange => false}]}]}.
 ```
+
+## Packages from hex.pm
+
+Create a repository of the class **Remote**; **hex.pm** (`https://repo.hex.pm/`) is filled in with its keys, or an administrator switches
+on `upstream/hex-pm` in [Upstream registries](../administer/upstream-registries.md). Mix and rebar3 are set up as above, with the remote's
+URL and the remote's own `public_key`.
+
+| What | How a remote answers |
+|---|---|
+| `packages/<name>` | read from the upstream, checked, signed with the remote's key; asked again after ten minutes |
+| a tarball | fetched once, held to the checksum in the upstream's signed package |
+| `names`, `versions` | what the remote stores, not all of hex.pm |
+| the upstream is down, or dropped a release | what Quader stored is still listed and installed |
+
+Quader stores nothing it could not check. A failed check answers `502` with the reason, such as a proxy that removed hex.pm's
+`x-hex-freshness` header. Mix shows the status only; the reason stands in the answer.
+
+Another Hex repository, also another Quader's, is entered by its URL. Paste its public key, the file it serves at `public_key`, into
+**Upstream public key** under **Advanced settings**. The repositories of a hex.pm organization are not offered.
 
 ## Publish a package
 

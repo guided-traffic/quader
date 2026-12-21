@@ -78,6 +78,33 @@ func (q *Queries) BackupDeleteCacheEntries(ctx context.Context, repoID int64) (i
 	return result.RowsAffected(), nil
 }
 
+const backupHexDeleteRemotePackages = `-- name: BackupHexDeleteRemotePackages :execrows
+DELETE FROM hex_packages WHERE repo_id = $1::bigint
+`
+
+// The packages one Hex remote repository read of its upstream, with BackupHexDeleteRemoteReleases.
+func (q *Queries) BackupHexDeleteRemotePackages(ctx context.Context, repoID int64) (int64, error) {
+	result, err := q.db.Exec(ctx, backupHexDeleteRemotePackages, repoID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const backupHexDeleteRemoteReleases = `-- name: BackupHexDeleteRemoteReleases :execrows
+DELETE FROM hex_releases WHERE repo_id = $1::bigint
+`
+
+// The releases of one Hex remote repository (formats/hex.md R-HEX-016): the next read of a package takes them from the upstream again. The
+// key lists stay: they are what the upstream's next ones are held to, not a cache.
+func (q *Queries) BackupHexDeleteRemoteReleases(ctx context.Context, repoID int64) (int64, error) {
+	result, err := q.db.Exec(ctx, backupHexDeleteRemoteReleases, repoID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const backupNPMDeleteJournalTombstone = `-- name: BackupNPMDeleteJournalTombstone :execrows
 DELETE FROM npm_tombstones
  WHERE repo_id = $1::bigint AND name = $2::text AND version = $3::text

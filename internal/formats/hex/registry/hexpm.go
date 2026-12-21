@@ -1,5 +1,7 @@
 package registry
 
+import "fmt"
+
 // hexPMRootKeys are hex.pm's three root keys, ECDSA P-384, as hex_core 0.22.0's src/hex_core.erl compiles them in
 // (HEXPM_ROOT_KEYS, from https://hex.pm/docs/public_keys).
 const hexPMRootKeys = `-----BEGIN PUBLIC KEY-----
@@ -30,4 +32,29 @@ func HexPM() RootKeys {
 		panic(err) // a constant of this file
 	}
 	return RootKeys{Keys: keys, Threshold: 2, MinVersion: 3}
+}
+
+// RootKeysOf reads the root keys a remote is set up with (R-HEX-016, Q-HEX-72): the PEM text of one or more different keys. The threshold
+// is hex_core's 2, or 1 for a single key. The lowest intermediate key list version is hex.pm's 3 where one of the keys is hex.pm's, whose
+// client knows it, and none for any other repository's.
+func RootKeysOf(text []byte) (RootKeys, error) {
+	keys, err := ParseRootKeys(text)
+	if err != nil {
+		return RootKeys{}, err
+	}
+	root := RootKeys{Keys: keys, Threshold: min(2, len(keys))}
+	pm := HexPM()
+	for i, k := range keys {
+		for j, o := range keys[:i] {
+			if sameBytes(o.PublicKey, k.PublicKey) {
+				return RootKeys{}, fmt.Errorf("hex registry: the root keys %d and %d are the same key", j+1, i+1)
+			}
+		}
+		for _, o := range pm.Keys {
+			if sameBytes(o.PublicKey, k.PublicKey) {
+				root.MinVersion = pm.MinVersion
+			}
+		}
+	}
+	return root, nil
 }

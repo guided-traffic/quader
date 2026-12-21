@@ -28,7 +28,9 @@ type token struct {
 func (t token) is(p string) bool { return t.kind == tokPunct && t.text == p }
 
 // lex splits the characters into tokens as safe_erl_term does: the longest match of its rules at each position, whitespace (the
-// characters 0 to 32) skipped. size is the file's size in bytes, which bounds the work of reading quoted text.
+// characters 0 to 32) skipped. size is the file's size in bytes, which bounds the work of reading quoted text. No text reaches that
+// bound, so it carries no key of errs (TestR_HEX_005_TheQuotedTextsBoundIsNeverReached): a scan that runs past its token's end would take
+// the next quote of its kind that starts a token as the longer end, so each character is visited at most once for each of the two quotes.
 func lex(src []rune, size int) ([]token, error) {
 	l := lexer{src: src, budget: 4*size + 64}
 	var toks []token

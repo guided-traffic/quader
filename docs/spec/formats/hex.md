@@ -3,8 +3,9 @@
 Status: specified on 2026-12-20, the owner's order of that day ("CRAN, Editor-Erweiterungen und Hex so einplanen"; Hex built after
 Conan, after the open security gaps of the following week, after CRAN and the editor extensions). Built: the leaves of the term formats
 (HEX-2, 2026-12-21: R-HEX-005's term reader, R-HEX-008's encoder and decoder), the leaf of the registry (HEX-4, 2026-12-21:
-R-HEX-004's messages and signature, R-HEX-016's verification) and the platform's keys for a remote (HEX-1, 2026-12-21: R-HEX-006 in
-part) and the class local (HEX-6 and HEX-7, 2026-12-21: R-HEX-007 to R-HEX-015); the rest is not built. Every
+R-HEX-004's messages and signature, R-HEX-016's verification), the platform's keys for a remote (HEX-1, 2026-12-21: R-HEX-006 in
+part), the class local (HEX-6 and HEX-7, 2026-12-21: R-HEX-007 to R-HEX-015) and the class remote (HEX-8, 2026-12-21: R-HEX-016,
+R-HEX-017); the rest is not built. Every
 requirement names the package of [hex-plan.md](../../projektplan/plans/hex-plan.md) that builds it (`HEX-<n>`); one package changes the
 platform (HEX-1: a remote repository of a format that declares it gets a signing key, R-HEX-006), and the plan's table says why. Facts
 marked [V] were read in the code at `d489f5349` (2026-12-20).
@@ -105,9 +106,9 @@ stand-in repository that signed its registry with an RSA key of its own, served 
 Priority: **P2** · Covers: PKG-HEX-001
 
 Status: **Built in part** (2026-12-21, package HEX-6): the format `hex` with the class local, its descriptor with every fact known
-before a remote exists, [format.go](../../../internal/formats/hex/format.go), and `Yanker`, `ItemsCopier` and `ItemsRestorer` (package HEX-7); kit
-`TestR_HEX_001_Conformance`. The remote's facts come with HEX-8, the virtual with HEX-10, `VersionLiner`, `DependencyRanges` and `Exposure`
-with HEX-11.
+before a remote exists, [format.go](../../../internal/formats/hex/format.go), and `Yanker`, `ItemsCopier` and `ItemsRestorer` (package HEX-7);
+package HEX-8: the class remote and its facts, [remote.go](../../../internal/formats/hex/remote.go); kit `TestR_HEX_001_Conformance` of
+both classes. The virtual comes with HEX-10, `VersionLiner`, `DependencyRanges` and `Exposure` with HEX-11.
 
 - **The format** `hex` (Q-HEX-1): repositories of the classes `local`, `remote` and `virtual`, served at `/api/hex/<p>/<r>/`, for Mix
   with the Hex client and for rebar3 (Q-HEX-30). Every class is a Hex repository a client configures as its `hexpm` (Q-HEX-6).
@@ -128,7 +129,8 @@ Priority: **P2** · Covers: PKG-HEX-002
 
 Status: **Built in part** (2026-12-21, packages HEX-6 and HEX-7): every route declared, [routes.go](../../../internal/formats/hex/routes.go), and answered by the
 class local; integration `TestR_HEX_006_To_R_HEX_012_ALocalRepository` ([repository_test.go](../../../test/integration/hexlocal/repository_test.go)). The remote
-comes with HEX-8, the virtual with HEX-10. The API's reads are `Volatile`, not `Computed` (Q-HEX-58).
+comes with HEX-8, the virtual with HEX-10. Package HEX-8:
+the reads on a remote, [remote_serve.go](../../../internal/formats/hex/remote_serve.go). The API's reads are `Volatile`, not `Computed` (Q-HEX-58).
 
 | Method and path below `<repo>/` | Kind | Classes | Answer |
 |---|---|---|---|
@@ -234,7 +236,7 @@ Priority: **P2** · Covers: PKG-HEX-004
 Status: **Partly built** (HEX-2: the term reader, [erlterm](../../../internal/formats/hex/erlterm/erlterm.go); HEX-5: the tarball, its
 checksums, its metadata and its README, [tarball](../../../internal/formats/hex/tarball/tarball.go); both unit `TestR_HEX_005_*`; the
 `422` and `413` of a publish and the tarball stored with its checksums built 2026-12-21 by package HEX-6, unit `TestR_HEX_005_*` and
-`TestR_HEX_010_*` of [publish_test.go](../../../internal/formats/hex/publish_test.go); the remote's tarball is HEX-8's).
+`TestR_HEX_010_*` of [publish_test.go](../../../internal/formats/hex/publish_test.go); the remote's tarball read by `ReadPublished`, package HEX-8, R-HEX-017).
 
 - **The tarball** (the specifications' `package_tarball.md`) is an uncompressed tar of `VERSION` (`3`), `CHECKSUM`, `metadata.config`
   and `contents.tar.gz`. Quader reads it as untrusted input in a stream (R-ARCH-028): at most 16 MiB, `contents.tar.gz` at most 128 MiB
@@ -276,7 +278,8 @@ Status: **Built in part** (2026-12-21, package HEX-1): a remote of a format that
 listed and rotated as a local's ([remote_test.go](../../../internal/repokeys/remote_test.go), ADR-835). 2026-12-21, package HEX-6: Hex's
 declaration of the kind `rsa` and the rotation `announce`, the local's resources signed with the primary key and `public_key`
 ([render.go](../../../internal/formats/hex/render.go), the data port's `PublicKey` and `Signer`), integration `hexlocal`: a resource verifies with its
-repository's key and not with another's. The remote's key comes with HEX-8 (`SigningKeys.Remotes`).
+repository's key and not with another's. Package HEX-8: `SigningKeys.Remotes`, a remote's resources signed with its own key,
+integration `hexremote`.
 
 - **Every Hex repository of every class has its own RSA key** in the platform's custody (R-REPO-080; the kind `rsa`: generated with
   4,096 bits in the transaction that creates the repository, importable as a PEM key of 2,048 to 8,192 bits, the private part a sealed
@@ -540,9 +543,12 @@ Acceptance criteria:
 ### R-HEX-016 · Remote: what is read from the upstream and how it is checked
 Priority: **P2** · Covers: PKG-HEX-008, PKG-HEX-016
 
-Status: **Partly built** (HEX-4: the verification, [keylists.go](../../../internal/formats/hex/registry/keylists.go) and
-[freshness.go](../../../internal/formats/hex/registry/freshness.go), unit `TestR_HEX_016_*`; reading the upstream, keeping its key lists,
-the checks of `name` and `repository` and the rows are package HEX-8's).
+Status: **Built** (HEX-4: the verification, [keylists.go](../../../internal/formats/hex/registry/keylists.go) and
+[freshness.go](../../../internal/formats/hex/registry/freshness.go); 2026-12-21, package HEX-8: the upstream's files read, checked
+([verify.go](../../../internal/formats/hex/verify.go)) and kept as rows ([remote.go](../../../internal/formats/hex/remote.go), the data port
+[remote.go](../../../internal/formatdata/hex/remote.go)), the settings' keys checked at a save
+([validate_hex.go](../../../internal/repository/validate_hex.go)); unit `TestR_HEX_016_*`, kit, integration `hexremote`
+([remote_test.go](../../../test/integration/hexremote/remote_test.go))).
 
 - **The upstream** is a Hex repository URL (`https://repo.hex.pm/` by the preset, R-HEX-018). The remote reads `packages/<name>` when a
   client asks it and the stored rows are older than the metadata period (R-REPO-025), and a tarball when a client asks one the remote
@@ -553,12 +559,20 @@ the checks of `name` and `repository` and the rows are package HEX-8's).
   `x-hex-freshness` header, whose `expires` must not have passed (each check as hex_core 0.22.0's `hex_registry.erl` makes it, Q-HEX-45);
   for another upstream, `signature` through `hex.upstreamPublicKey`, the
   RSA key the repository is set up with (required when the upstream is not hex.pm, PKG-HEX-008). Then `name` and `repository` are held to
-  the name asked and to `hex.upstreamRepositoryName` (`hexpm` by default). A resource that fails any check is `502` and stores nothing;
-  the remote keeps serving what it held (R-REPO-026).
+  the name asked and to `hex.upstreamRepositoryName` (`hexpm` by default). A resource that fails any check is `502`
+  `hex_upstream_unverified` (Q-HEX-75), whose sentence names the file, what is wrong and what helps (R-UI-299), and stores nothing;
+  the remote keeps serving what it held (R-REPO-026). A file past a bound of Quader's is `502` `upstream_item_too_large` with the bound.
+- **The keys of the settings** (Q-HEX-72): a remote needs root keys or a public key (field code `hex_upstream_key_required`); the root keys are
+  used where both are set. A create from the preset's URL gets hex.pm's. A threshold is 2, or 1 for a single root key; the lowest version 3
+  is hex.pm's keys' alone.
+- **The periods** (Q-HEX-71): a package and the key lists are fresh for 600 s, an absence for 600 s; no request is conditional. A key the
+  upstream changed within the period answers `502` until the lists are read again.
 - **Stored as rows** (Q-HEX-22): each release of the verified `Package` with its checksums, dependencies, retirement and publication
   time; the remote renders its own `Package` from them as R-HEX-012 does and signs it with its own key (R-HEX-006). A release the upstream
   no longer lists stays listed while the remote holds its tarball (R-REPO-079, Q-REPO-494); a release it does not hold is dropped with the
-  upstream's listing. hex.pm's advisories are not copied (R-HEX-024).
+  upstream's listing. A held release keeps the checksums and dependencies its tarball was checked with (Q-HEX-74). A requirement is
+  kept as written, one Hex does not read included. A release Quader cannot list is left out (Q-HEX-76). hex.pm's advisories are not
+  copied (R-HEX-024); the fields Quader does not know are kept and served.
 - **`names` and `versions`** of a remote list the packages and releases it holds (Q-HEX-24, H-4455).
 - **The upstream's credential** (`Authorization` as the upstream wants it, R-REPO-024) is sent as the repository's settings say; hex.pm's
   public repository needs none.
@@ -576,11 +590,14 @@ Acceptance criteria:
 ### R-HEX-017 · Remote: tarballs held to the outer checksum
 Priority: **P2** · Covers: PKG-HEX-016
 
-Status: **Not built** (package HEX-8).
+Status: **Built** (2026-12-21, package HEX-8): [fill.go](../../../internal/formats/hex/fill.go),
+[remote.go](../../../internal/formats/hex/remote.go) (`BeforeArtifact`, `ProbeContent`); unit `TestR_HEX_017_*`, `TestR_REPO_065_WhatAProbeOfHexIs`,
+kit, integration `hexremote`.
 
 - A tarball is fetched from `<upstream>/tarballs/<name>-<version>.tar` only for a release the verified `Package` lists, and the
   remote announces its outer checksum before the fetch (`ChecksumAlwaysVerified`, R-REPO-041): a tarball whose SHA-256 differs is `502`
-  and not stored (Q-HEX-23). The stored tarball is read as R-HEX-005 says and its inner checksum held to the release's.
+  and not stored (Q-HEX-23). The tarball is then read within R-HEX-005's bounds, as the client reads it and not by the rules of a publish
+  (Q-HEX-73), and its inner checksum held to the release's; one that does not hold is `502` `upstream_package_mismatch`, not stored.
 - `docs/<name>-<version>.tar.gz` of a remote is fetched from the upstream the same way, without a checksum to hold it to, and stored as a
   document of the release.
 - **The probe** (R-REPO-065) is a `HEAD` of a tarball, as Cargo's, pub's and RubyGems' are [V]: it downloads that tarball. Mix and
@@ -594,7 +611,10 @@ Acceptance criteria:
 ### R-HEX-018 · Remote: the preset, the connection test, the catalogue, the mirror
 Priority: **P2** · Covers: PKG-HEX-016
 
-Status: **Not built** (package HEX-9).
+Status: **Built in part** (2026-12-21, package HEX-8): the preset with its keys ([presets.go](../../../internal/formats/hex/presets.go)) and
+its repository `upstream/hex-pm`, the test's probe of `names`, which checks no signature yet, and the lookup of a package by its exact
+name ([catalogue.go](../../../internal/formats/hex/catalogue.go)). The test's own stage and hint, the search and the mirror are package
+HEX-9's.
 
 - **The preset** `hex-pm` (R-REPO-062, Q-HEX-25): **hex.pm** at `https://repo.hex.pm/`, the default, no extra host (its tarballs and key
   lists are on the same host [V-live]), with `hex.upstreamRootKeys` of hex.pm and no terms. hex.pm's terms allow access through its
@@ -831,7 +851,7 @@ Made in this change: the preset's row in R-REPO-062's table and the sentence on 
 list of ecosystems ([vulnerability-scanning.md](../vulnerability-scanning.md)); the page's rows in [spec/README.md](../README.md). Made by
 the packages that build the format (the plan's checklist): R-REPO-080's text that a declaring format's remotes have keys, ADR-835 (HEX-1);
 R-ARCH-003's tree, R-ARCH-005's route row, R-API-079's row and R-AUTH-033's row (HEX-6); R-MAL-016's row, R-SIG-044's row, R-STOR-071's
-row (HEX-6); R-REPO-065's probe row and R-OPS-049's row (HEX-8); R-REPO-066's preset repository (HEX-9); R-VULN-038's
+row (HEX-6); R-REPO-065's probe row, R-REPO-066's preset, R-REPO-079's row, R-OPS-049's row and R-CUR-029's guide (HEX-8); R-VULN-038's
 list of formats without a runtime and the formats R-EP-018 names (HEX-11).
 
 ## Deferred
@@ -1443,7 +1463,7 @@ implements them as functions of the fetched files, the stored files, the root ke
 
 | Option | For | Against |
 |---|---|---|
-| (a) The same functions: fetched and stored files and the time given; the remote of HEX-8 fetches, stores and retries (chosen) | One reading of the specification with the client's; each check testable at a fixed time | The caller must hand in its stored lists, or it has no rollback check (H-4533) |
+| (a) The same functions: fetched and stored files and the time given; the remote of HEX-8 fetches and stores (chosen) | One reading of the specification with the client's; each check testable at a fixed time | The caller must hand in its stored lists, or it has no rollback check; the remote keeps them in `hex_key_lists`, which neither the cache's cleanup nor a restore's purge empties |
 | (b) A verifier that fetches and caches the lists itself | One call for the remote | I/O and state in a leaf; the stub and the tests would need a server |
 
 Verified: hex.pm's lists and a repository hex_core signed pass the unit tests; hex_core passed the lists and files the leaf signed
@@ -1785,6 +1805,115 @@ may have a user's name.
 
 **Choice:** (a). **Applied in the spec:** R-HEX-015.
 
+### Q-HEX-70 · The freshness stands as a line before the stored package
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-8 — selected from the options below; it stands until
+the owner objects. Built: `AcceptResponse` of [remote.go](../../../internal/formats/hex/remote.go), `splitFreshness` of
+[verify.go](../../../internal/formats/hex/verify.go).
+
+Context: a package is checked with its `x-hex-freshness` header, and the engine's `PrepareFill` sees the bytes alone (R-HEX-016).
+
+| Option | For | Against |
+|---|---|---|
+| (a) `AcceptResponse` writes the header as one line before the file (chosen) | The check runs before anything is stored; the contract stays as it is | The stored document is not the upstream's file byte for byte; no client gets it |
+| (b) The headers handed to `PrepareFill` | The file stays as it came | A change of the contract for one format |
+| (c) The check in `AcceptResponse` | No line | It would read the whole file there, past the engine's bounds |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-016.
+
+### Q-HEX-71 · A package and the key lists are fresh for 600 s, and no request is conditional
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-8 — selected from the options below; it stands until
+the owner objects. Built: `remoteMetadataTTL`, `remoteNotFoundTTL` of [remote.go](../../../internal/formats/hex/remote.go).
+
+Context: hex.pm names `max-age=3600` and a freshness of about 23 hours for a package [V-live 2026-12-21]. A `304` carries no file to
+check the header's hash of.
+
+| Option | For | Against |
+|---|---|---|
+| (a) 600 s for a package, the key lists and an absence; the validators dropped, so each period reads the file whole (chosen) | A new release is seen within 10 minutes; every stored copy was checked with its own freshness | About 2 KB per package and period; a key the upstream changed answers `502` for up to 10 minutes |
+| (b) An hour, as hex.pm's header says | Fewer requests | A release published an hour ago is missing |
+| (c) Conditional requests | Fewer bytes | A copy renewed without a freshness that was checked |
+| (d) The lists read again at once when a package's signature fails | No wait after a key change | Every wrongly signed file costs two more requests of the upstream |
+
+**Choice:** (a); the metadata period of a remote is a setting. **Applied in the spec:** R-HEX-016.
+
+### Q-HEX-72 · A remote needs a key; the root keys win over the public key; the threshold is two, or one for a single key
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-8 — selected from the options below; it stands until
+the owner objects. Built: [settings.go](../../../internal/formats/hex/settings.go),
+[validate_hex.go](../../../internal/repository/validate_hex.go), `RootKeysOf` of [keylists.go](../../../internal/formats/hex/registry/keylists.go).
+
+Context: `hex.upstreamRootKeys` and `hex.upstreamPublicKey` are two ways to trust an upstream; the preset fills the first.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One of the two required; the root keys used where both are set; a threshold of `min(2, n)`; hex.pm's lowest list version for hex.pm's keys alone (chosen) | No remote reads unsigned files; the stronger check wins; an own repository with one root key works | A second root key raises the threshold without a setting that says so |
+| (b) A setting for the threshold and the lowest version | Every upstream's rule | Two fields only an author of a Hex repository understands |
+| (c) No key: the files taken unchecked | Works with every upstream | An unsigned registry under Quader's signature |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-016.
+
+### Q-HEX-73 · A tarball the upstream published is read as the client reads it, not as a publish
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-8 — selected from the options below; it stands until
+the owner objects. Built: `ReadPublished` of [tarball.go](../../../internal/formats/hex/tarball/tarball.go).
+
+Context: the publish's reader refused 11 of the 85 tarballs of H-4601's measurement: eight name no `name` in `metadata.config`, two hold
+`optional` as `nil`, one a requirement as a text. Mix installs all of them.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The bounds, the checksums and the paths as at a publish; the metadata's members read where they have the shape and left out else; `name` and `version` held to the release where they are written (chosen) | Every tarball of the sample is read; what decides is the verified registry | A release's page may show less of an old tarball |
+| (b) The publish's rules | One reader | An eighth of old releases answers `502` |
+| (c) The metadata not read | Nothing to refuse | No description, license or README of a remote's release |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-017.
+
+### Q-HEX-74 · A held release keeps the checksums and dependencies its tarball was checked with
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-8 — selected from the options below; it stands until
+the owner objects. Built: `HexPutUpstreamReleases` of [hex_remote.sql](../../../internal/meta/postgres/queries/hex_remote.sql).
+
+Context: hex.pm lets a publisher replace a release within an hour; the remote may hold the first tarball by then.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The row of a held release takes the upstream's retirement, publication time and unknown fields, never its checksums or dependencies (chosen) | What is listed is what is served; a `mix.lock` stays valid | The replaced tarball stays (H-4644) |
+| (b) The upstream's row wins and the tarball is dropped | The upstream's state | A lock file breaks; a stored artifact vanishes |
+| (c) The upstream's checksums over the held tarball | — | Every client refuses the tarball |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-016.
+
+### Q-HEX-75 · One code `hex_upstream_unverified` for every failed check, with a sentence per check
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-8 — selected from the options below; it stands until
+the owner objects. Built: `CodeHexUpstreamUnverified` of [codes.go](../../../internal/errs/codes.go), [verify.go](../../../internal/formats/hex/verify.go).
+
+Context: a signature, a freshness, a name, a repository or a key list may fail; R-UI-299 wants the reason in one sentence.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One code of the class integrity; the sentence names the file, the check and what helps (chosen) | One thing to look up; the reason stands where it is read | A script cannot tell the checks apart |
+| (b) A code per check | Told apart by a script | Seven codes whose remedy is the same: the key, a cache, the clock |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-016.
+
+### Q-HEX-76 · A release Quader cannot list is left out, the package is not refused
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-8 — selected from the options below; it stands until
+the owner objects. Built: `upstreamRelease` of [verify.go](../../../internal/formats/hex/verify.go).
+
+Context: a verified package may hold a release with a version Elixir does not read, a checksum that is no SHA-256 or a dependency whose
+name or texts are none.
+
+| Option | For | Against |
+|---|---|---|
+| (a) That release left out of the rows (chosen) | One odd release does not take the package's others | It is missing without a word |
+| (b) The package refused | Nothing missing silently | A package unusable for one old release |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-016.
+
 ## What this does not cover
 
 ### H-4450 · A Mix setup without `--no-oauth-exchange` sends the token to hex.pm
@@ -1875,13 +2004,6 @@ Component: R-HEX-016 (Q-HEX-45). Subject: a remote of hex.pm. **Dormant**: every
 2026-12-21], and the specifications name no other family. A list that adds keys of a stronger family is verified with its ECDSA keys,
 as a client released before the family is (registry-signing-keys.md, "Algorithm families"), until the leaf implements it.
 
-### H-4533 · Without stored key lists an older list passes until it expires
-
-Component: R-HEX-016 (Q-HEX-45). Subject: a remote whose stored lists are lost or never kept. **Dormant** until HEX-8 decides where the
-remote keeps them: `UpdateKeyLists` rejects a rollback only against the stored lists and `RootKeys.MinVersion` it is given, so whoever
-controls the connection to the upstream could hand a remote without them a list that revokes nothing, until that list expires (the
-specification's limit for a client without state).
-
 ### H-4600 · An exposure by requirement admits no pre-release that Mix would resolve to
 
 Component: R-HEX-003, R-HEX-025. Subject: an endpoint with a `range` (HEX-11). **Dormant** until HEX-11: `Match` decides as
@@ -1891,9 +2013,11 @@ pre-release the endpoint hides, and fails.
 
 ### H-4601 · A tarball with a hard link or a device is refused, which the client unpacks
 
-Component: R-HEX-005. Subject: a tarball through a remote (HEX-8). **Dormant** until HEX-8: Quader refuses a hard link and a device in
-`contents.tar.gz` (Q-HEX-54), hex_core ignores the first and makes the second an empty file, so a release of hex.pm with one would answer
-`422` through a remote. Hex's writer writes neither; how many of hex.pm's tarballs hold one is not measured.
+Component: R-HEX-005, R-HEX-017. Subject: a tarball through a remote. **Live, no case known**: Quader refuses a hard link and a device in
+`contents.tar.gz` (Q-HEX-54), hex_core ignores the first and makes the second an empty file, so a release with one answers `502`
+`upstream_package_mismatch` through a remote. Hex's writer writes neither. Measured on 2026-12-21 over 85 tarballs of hex.pm (the newest
+release of the 60 most downloaded packages, the oldest of 25 of the first 100): 2,555 entries, none a hard link, a device or a symbolic
+link. No case in 85 leaves a share of up to about 3.5 % unseen (derived, the rule of three).
 
 ### H-4602 · Mix's daily check fails on a repository an anonymous caller cannot read
 
@@ -1912,3 +2036,15 @@ limits of R-LIM-036 let it read documents. No answer is cached.
 Component: the facts' `Wiki` (R-HEX-013, Q-HEX-66). Subject: a release's documentation tarball. **Live** for every repository: whoever may
 install a package may read its documentation; a repository cannot keep the one from a caller who has the other. HEX-12 decides it with the
 README on the release's page.
+
+### H-4644 · A release its publisher replaced within hex.pm's hour stays as it was first fetched
+
+Component: R-HEX-016 (Q-HEX-74). Subject: a remote that held the release before it was replaced. **Live, rare**: hex.pm lets a publisher
+replace a release for an hour [V-doc]. The remote goes on serving the first tarball under its checksum, and a `mix.lock` written against
+hex.pm later names another. Deleting the release from the remote takes the new one at the next request.
+
+### H-4645 · A revoked key takes effect at the next read, and a copy served stale is not checked again
+
+Component: R-HEX-016. Subject: a remote. **Live**: rows verified with a key that was revoked since, or before the settings' keys were
+changed, are served until their period ends (600 s by default); while the upstream does not answer, a stale copy is served for
+`remote.cache.maxStaleSeconds` also past the freshness it was checked with.

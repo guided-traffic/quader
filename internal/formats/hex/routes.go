@@ -69,16 +69,16 @@ func (f *Format) buildRoutes() []formats.Route {
 		{
 			Name: routePackage, Method: http.MethodGet, Template: "/packages/{name}", Action: read, Kind: formats.Metadata,
 			Examples: []string{PackagePath(examplePackage), PackagePath(exampleOldPackage)}, Match: matchKind(kindPackage),
-			PackageParam: paramName, Handler: f.handlePackage,
+			PackageParam: paramName, Handler: byClass(f.handlePackage, f.handleRemotePackage),
 		},
 		{
 			Name: routeTarball, Method: http.MethodGet, Template: "/tarballs/{file}", Action: read, Kind: formats.Download,
-			Examples: tarballs, Match: matchKind(kindTarball), PackageParam: paramName, Handler: f.handleTarball,
+			Examples: tarballs, Match: matchKind(kindTarball), PackageParam: paramName, Handler: byClass(f.handleTarball, f.handleRemoteFile),
 		},
 		{
 			Name: routeDocs, Method: http.MethodGet, Template: "/docs/{file}", Action: read, Kind: formats.Download,
 			Examples: []string{DocsPath(examplePackage, "0.1.1")}, Match: matchKind(kindDocs), PackageParam: paramName,
-			Handler: f.handleDocs,
+			Handler: byClass(f.handleDocs, f.handleRemoteFile),
 		},
 		{
 			Name: routePublicKey, Method: http.MethodGet, Template: "/" + pathPublicKey, Action: read, Kind: formats.Computed,

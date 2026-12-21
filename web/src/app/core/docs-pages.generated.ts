@@ -271,6 +271,7 @@ export interface DocPages {
     | 'documentation'
     | 'look-at-a-package'
     | 'not-served'
+    | 'packages-from-hexpm'
     | 'point-mix-at-the-repository'
     | 'publish-a-package'
     | 'retire-a-release'

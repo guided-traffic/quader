@@ -210,7 +210,7 @@ func TestR_HEX_005_BothRequirementFormsAreRead(t *testing.T) {
 	// The map form of the requirements and links, and build tools guessed from the files at the root.
 	md, err := readMetadata([]byte(tinyMetadata+`{<<"links">>,#{<<"Docs">>=><<"https://example.org">>}}.
 {<<"extra">>,#{}}.
-`), erlterm.DefaultLimits())
+`), erlterm.DefaultLimits(), false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -424,6 +424,34 @@ func TestR_HEX_005_MetadataIsHeldToItsPathAndToHexsRules(t *testing.T) {
 				t.Fatalf("got %v, want %v", err, c.want)
 			}
 		})
+	}
+}
+
+// TestR_HEX_017_APublishedTarballWithOlderMetadataIsRead reads what 11 of 85 tarballs of hex.pm held (Q-HEX-73): a metadata.config without
+// a name, an optional that is nil, a requirement that is no map. A publish refuses each; a remote reads the rest of the file. A file that
+// does not read as terms is refused by both.
+func TestR_HEX_017_APublishedTarballWithOlderMetadataIsRead(t *testing.T) {
+	published := func(metadata string) (*Tarball, error) {
+		return ReadPublished(context.Background(), bytes.NewReader(tarball(t, metadata, tinyContents(t))), DefaultLimits())
+	}
+	rest := strings.TrimPrefix(tinyMetadata, "{<<\"name\">>,<<\"acme_tiny\">>}.\n")
+	named := strings.Replace(tinyMetadata, "{<<\"requirements\">>,[]}.\n", "", 1)
+	for name, c := range map[string]struct{ metadata, wantName string }{
+		"no name":                  {rest, ""},
+		"an optional of nil":       {named + `{<<"requirements">>,[{<<"tiny">>,[{<<"requirement">>,<<"~> 1.0">>},{<<"optional">>,nil}]}]}.`, "acme_tiny"},
+		"a requirement of a text":  {named + `{<<"requirements">>,[{<<"tiny">>,<<"~> 1.0">>}]}.`, "acme_tiny"},
+		"licenses that are a text": {tinyMetadata + `{<<"licenses">>,<<"MIT">>}.`, "acme_tiny"},
+	} {
+		if _, err := read(t, tarball(t, c.metadata, tinyContents(t)), DefaultLimits()); !errors.Is(err, ErrMetadata) {
+			t.Errorf("%s: a publish: %v", name, err)
+		}
+		tb, err := published(c.metadata)
+		if err != nil || tb.Metadata.Name != c.wantName || tb.Metadata.Version != "0.1.0" || tb.Metadata.App != "acme_tiny" || tb.Readme == nil {
+			t.Errorf("%s: a remote: %v, %+v", name, err, tb)
+		}
+	}
+	if _, err := published("{<<\"name\">>"); !errors.Is(err, ErrMetadata) {
+		t.Errorf("no terms: %v", err)
 	}
 }
 

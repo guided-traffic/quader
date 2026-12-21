@@ -72,6 +72,13 @@ describe('describeProblem', () => {
     expect(describeProblem(write).text).toBe('The request could not be understood.');
   });
 
+  it('R-HEX-016 a Hex remote refused without a key of its upstream says what to paste, in the page\'s language', () => {
+    expect(describeProblem(new ApiError(422, { code: 'hex_upstream_key_required', detail: 'is required' }, null))).toEqual({
+      text: "A Hex remote reads only what its upstream signed. Paste the upstream's public key, the file it serves at public_key.",
+      known: true,
+    });
+  });
+
   it('R-UI-042 a lost connection and a rate limit with a wait time are described', () => {
     expect(describeProblem(new ApiError(0, null, null)).text).toContain('could not be reached');
     expect(describeProblem(new ApiError(429, { code: 'rate_limited' }, null, 7)).text).toContain('7');

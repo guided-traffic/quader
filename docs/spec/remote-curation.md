@@ -2098,6 +2098,7 @@ of this page changes for it. The protocol research of 2026-11-23 forecast four f
 | Helm (classic) | `index`: the names, descriptions and keywords of the remote's stored index, or of the upstream's index kept parsed ([Q-CUR-296](#q-cur-296--a-helm-remote-that-stores-no-index-reads-the-upstreams-index-once-and-keeps-it-parsed)) | none | the index's entries | `unknown` | search over chart names, descriptions and keywords |
 | RubyGems | `upstream`: `api/v1/search.json`, its first page of 30 hits, a gem the text names exactly first ([Q-GEMS-50](formats/rubygems.md#q-gems-50--the-search-is-the-sources-search-api-a-gems-name-first)) | none: a gem's name has no levels | `info/<gem>`, newest first, each version with its platforms | `unknown` | search within the first 30 hits; a gem's versions and platforms |
 | VS Code extensions | `upstream`: `api/-/search`, its first page of 50 hits, an extension the text names exactly first ([formats/vsx.md](formats/vsx.md) R-VSX-018) | none: an extension ID has no levels | `api/<ns>/<ext>` and its pages of versions, newest first by SemVer's precedence | `perVersion`: the sum of the platforms' `downloadSizes` | an extension found by a word of its ID, name or description, with its versions |
+| Hex | none until package HEX-9 ([formats/hex.md](formats/hex.md) R-HEX-018): the field is **Look up** | none: a name has no levels | `packages/<name>`, verified, newest first by Elixir's order | `unknown` | a package by its exact name, with its releases |
 
 ### R-CUR-024 · A package's and a version's switch
 Priority: **P1** · Covers: SEC-007
@@ -2580,7 +2581,7 @@ flowchart LR
 
 - **The guide** ([Q-CUR-274](#q-cur-274--the-guide-is-a-code-the-screen-writes-in-its-language)): `discover.CatalogueCaps.Guide`, a code
   of `discover.NameGuides()` (`terraform`, `goModule`, `maven`, `gradlePlugin`, `pypi`, `ollama`, `dockerHub`, `ghcr`, `gitlab`,
-  `ociImage`, `npm`, `nuget`, `galaxy`, `cargo`, `composer`, `pub`, `conan`, `vsx`), named per upstream by every format with package names; the screen writes the steps (where the
+  `ociImage`, `npm`, `nuget`, `galaxy`, `cargo`, `composer`, `pub`, `conan`, `vsx`, `hex`), named per upstream by every format with package names; the screen writes the steps (where the
   site shows the name) and the shapes the lookup takes, each with an example, in its own language, as for `searchHint` (Q-CUR-166). The
   engine clears a code it does not know.
 - **The names the lookup takes** ([Q-CUR-275](#q-cur-275--terraform-takes-the-names-its-registrys-pages-show-a-module-included),
@@ -2602,6 +2603,7 @@ flowchart LR
   | pub | a package's name `http` as written, the spelling the upstream's listing is asked by ([formats/pub.md](formats/pub.md) R-PUB-003, Q-PUB-42) | a name the name rule refuses (`kit core`, `9lives`, `class`) |
   | Conan | a recipe's name `zlib` in any case, looked up in lower case; a reference `zlib/1.3.1` ([formats/conan.md](formats/conan.md) R-CONAN-003, R-CONAN-020, Q-CONAN-60) | a name R-CONAN-003 refuses (`Kit Core`, `z`) |
   | VS Code extensions | an extension's ID `redhat.vscode-yaml` in any case, looked up folded ([formats/vsx.md](formats/vsx.md) R-VSX-003, [Q-ARCH-1443](architecture.md#q-arch-1443--the-contract-gains-the-guide-vsx)) | an ID R-VSX-003 refuses (`redhat`, `kit core`) |
+  | Hex | a package's name `phoenix_html`, looked up as written ([formats/hex.md](formats/hex.md) R-HEX-003, [Q-ARCH-1488](architecture.md#q-arch-1488--the-contract-gains-the-guide-hex)) | a name R-HEX-003 refuses (`phoenix-html`, `phoenix 1.8`) |
 
 - **What a person copies** ([Q-CUR-286](#q-cur-286--a-lookup-reads-what-a-person-copies-as-the-name-it-holds)) is read as the name
   it holds, by the format's `discover.LookupReader` before the guard and before any request: an install command of the format's

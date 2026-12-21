@@ -7,7 +7,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 400 Bad Request
 
 <details>
-<summary>154 codes</summary>
+<summary>155 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -67,6 +67,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `format_not_exposable` | **Format not exposable.** The repository's format cannot be served on an endpoint with exposure rules yet. |
 | `format_system_only` | **Format is system only.** The format has one repository, which Quader declares in the project upstream (systemOnly in GET /api/v1/formats); no repository of it is created. |
 | `groups_not_allowed_in_project` | **Groups not allowed in a project mapping.** A project Owner's mapping grants through the project's own policies and inline grants over its repositories; groups are global grants. |
+| `hex_upstream_key_required` | **Hex upstream key required.** A Hex remote reads only what a key of its upstream signed. Set hex.upstreamPublicKey to the upstream's public key as PEM, the file it serves at public\_key, or hex.upstreamRootKeys for an upstream that signs with key lists. A create from the preset's URL has hex.pm's root keys. |
 | `invalid_action` | **Invalid action.** The name is neither one of the six repository actions nor a preset (read, write, maintain, full). |
 | `invalid_audit_range` | **Invalid audit range.** The time range of the audit query or export is missing, ends before it starts, or exceeds the 400 days an export may cover. Send from and to as RFC 3339 times, with to after from. |
 | `invalid_chart` | **Invalid chart.** The archive is not a chart Quader stores: not a gzip-compressed tar with one top directory, no Chart.yaml at the chart's root, an entry beyond its bound or outside the archive, a Chart.yaml or requirements.yaml that Helm's validation refuses, or a file name other than \<name\>-\<version\>.tgz of its Chart.yaml. The detail names the file and the field. Nothing was stored. |
@@ -645,7 +646,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 502 Bad Gateway
 
 <details>
-<summary>44 codes</summary>
+<summary>45 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -665,6 +666,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `egress_denied` | **Egress denied.** The address policy of the outbound client refuses the upstream address. |
 | `foreign_host_denied` | **Foreign host denied.** The upstream document points to a host that is neither the upstream origin nor an entry of the remote repository's extraHosts; Quader did not send a request. |
 | `helm_provenance_unavailable` | **Helm provenance file unavailable.** The chart version is copied out of a remote repository that holds no provenance file of it, and asking the upstream for one failed: it did not answer, answered with an error, or the remote is offline. A chart is not copied without the signature it may have: copy it again once the upstream answers. The detail names the failure. |
+| `hex_upstream_unverified` | **Hex upstream not verified.** A file of the upstream did not pass the check a Hex remote makes before it stores one: no key of hex.upstreamRootKeys or hex.upstreamPublicKey signed it, a key list is older than one read before or has expired, the answer carries no proof that it is current, or the file names another package or repository. The detail names the file and what is wrong. Nothing was stored; what the remote stored before is still served. |
 | `insecure_redirect` | **Insecure redirect.** The upstream sent a request from https to http, by a redirect or by a URL in its metadata, which Quader refuses. |
 | `npm_invalid_upstream_document` | **Invalid npm upstream document.** The upstream package document failed validation and was not stored. |
 | `nuget_invalid_upstream_document` | **Invalid NuGet upstream document.** The upstream answered a NuGet metadata request (version list, registration index or page) with a document that is not what the request promises. The previous copy, if any, is kept and served. |

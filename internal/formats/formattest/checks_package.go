@@ -163,6 +163,12 @@ func (r *run) remoteShapes() {
 	served := 0
 	for _, d := range fx.Docs {
 		h := r.classHost(formats.Remote, func(o *HostOptions) { o.RemoteURL, o.Remote = fx.Upstream, &MemRemote{Docs: upstream} })
+		if fx.Seed != nil {
+			if err := fx.Seed(h); err != nil {
+				r.failf("the Remote fixture's seed fails: %v", err)
+				return
+			}
+		}
 		c := ContentCase{Name: d.Name, Path: orPath(d.Request, d.Path)}
 		if ok, _ := r.comparePackageReader("remote document", c, http.MethodGet, h, nil, false); ok {
 			served++

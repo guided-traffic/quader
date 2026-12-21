@@ -387,3 +387,13 @@ export function targetOf(
   }
   return sectionId;
 }
+
+/** The label a field error at `pointer` is named by: that of the deepest member `nodes` hold at or above it; null where none does. */
+export function settingLabel(nodes: readonly SettingNode[], pointer: string): string | null {
+  for (const n of nodes) {
+    if (pointer === n.pointer || pointer.startsWith(`${n.pointer}/`)) {
+      return (n.kind === 'group' ? settingLabel(n.children, pointer) : null) ?? n.label;
+    }
+  }
+  return null;
+}

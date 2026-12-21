@@ -45,7 +45,8 @@ ORDER BY r.name, r.precedence;
 
 -- name: HexPackageReleases :many
 -- The releases a repository serves of one package, for its Package (R-HEX-004): in Elixir's order, oldest first.
-SELECT r.version, r.inner_checksum, r.outer_checksum, r.requirements, r.retired_reason, r.retired_msg, r.published_at, r.changed_at
+SELECT r.version, r.inner_checksum, r.outer_checksum, r.requirements, r.retired_reason, r.retired_msg, r.unknown, r.published_at,
+       r.changed_at
 FROM hex_releases r
 JOIN items i ON i.id = r.item_id AND i.repo_id = r.repo_id AND i.trashed_at IS NULL
 WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.name = sqlc.arg(name)::text

@@ -21,7 +21,7 @@ The source of a column is the format's `Descriptor`, its `Facts`, the optional i
 | `generic` | Generic | local, remote, virtual | `/files/{project}/{key}/` | – | curl; wget; PowerShell (Invoke-WebRequest) | yes | – | – | – |
 | `go` | Go | local, remote, virtual | `/api/go/{project}/{key}/` | `go.` | Go (go command) 1 | yes | `enforce` | – | – |
 | `helm` | Helm | local, remote, virtual | `/api/helm/{project}/{key}/` | `helm.` | Helm 4; Helm push plugin (helm cm-push) 0.11 | – | `enforce` | – | – |
-| `hex` | Hex | local | `/api/hex/{project}/{key}/` | `hex.` | – | – | `enforce` | – | – |
+| `hex` | Hex | local, remote | `/api/hex/{project}/{key}/` | `hex.` | – | yes | `enforce` | – | – |
 | `huggingface` | Hugging Face | local, remote, virtual | `/api/huggingface/{project}/{key}/` | `huggingface.` | hf and huggingface\_hub; datasets; llama.cpp | yes | – | – | – |
 | `maven` | Maven | local, remote, virtual | `/api/maven/{project}/{key}/` | `maven.` | Maven (mvn) 3; Gradle 9; sbt 1 | yes | `enforce` | – | – |
 | `npm` | npm | local, remote, virtual | `/api/npm/{project}/{key}/` | `npm.` | npm; pnpm; Yarn Berry (2 and later); Yarn Classic (1.x) | yes | `enforce` | scope | – |
@@ -53,7 +53,7 @@ Settings: `SettingsSchema`, the member of the repository document named after th
 | `generic` | GitHub releases | – | – | – | – | – | – | – | – | – |
 | `go` | Go module mirror | `golang.org/x/mod/@v/list` | – | yes | – | – | yes | – | – | – |
 | `helm` | Prometheus Community | `index.yaml` | – | yes | – | – | yes | yes | – | – |
-| `hex` | – | – | – | – | – | – | – | – | – | – |
+| `hex` | hex.pm | `names` | – | – | – | – | yes | – | – | – |
 | `huggingface` | Hugging Face | – | – | – | – | – | yes | yes | – | yes |
 | `maven` | Maven Central, Google Maven, Gradle Plugin Portal | `org/apache/maven/apache-maven/maven-metadata.xml` | – | yes | – | – | yes | – | – | – |
 | `npm` | npm public registry | `-/ping` | – | yes | – | – | yes | yes | scope | yes |
@@ -74,6 +74,7 @@ Probe: what the connection test asks below the upstream's address; a dash asks t
 | Format | Reason the code gives |
 |---|---|
 | `go` | no module proxy offers a search; a module is looked up by its path |
+| `hex` | the search over the upstream's names comes with the catalogue of package HEX-9 (formats/hex.md R-HEX-018) |
 | `maven` | the Maven 2 layout offers no search; an artifact is looked up by its groupId:artifactId |
 | `ollama` | registry.ollama.ai and Hugging Face's Ollama view answer no search; enter a model's name, such as library/llama3.2 |
 | `pypi` | pypi.org offers no search API; its XML-RPC search is disabled |
@@ -98,7 +99,7 @@ Probe: what the connection test asks below the upstream's address; a dash asks t
 | `generic` | – | – | – | yes | – | by policy | – |
 | `go` | yes | yes | yes | yes | – | by policy; the format's own hashes count | read before it is stored; streams to the first client |
 | `helm` | yes | yes | yes | yes | – | always verified | – |
-| `hex` | – | – | – | – | – | – | – |
+| `hex` | – | yes | – | – | – | always verified | read before it is stored; held back until then |
 | `huggingface` | – | yes | yes | yes | – | always verified; `require` refused | read before it is stored; a large one is staged |
 | `maven` | yes | yes | yes | yes | – | always verified; `require` refused | read before it is stored; held back until then |
 | `npm` | yes | yes | yes | yes | – | always verified | – |
@@ -130,7 +131,7 @@ Names for a mirror: `discover.Lister`; which of the methods feed, listing and na
 | `generic` | – |
 | `go` | the status of the package document |
 | `helm` | the rows of the remote's indexes |
-| `hex` | – |
+| `hex` | the status of the package document |
 | `huggingface` | the status of the package document |
 | `maven` | the status of the package document |
 | `npm` | the status of the package document |
@@ -294,7 +295,7 @@ Exposure rules: a dash refuses a rule on the format, and an endpoint with `expos
 | `generic` | signature file (publisher) | every file, but one named like a signature of the file beside it | – | – |
 | `go` | – | every module zip | – | – |
 | `helm` | provenance file (publisher) | every chart archive | – | – |
-| `hex` | – | – | rsa, announce | – |
+| `hex` | – | – | rsa, announce, remotes too | – |
 | `huggingface` | – | – | – | – |
 | `maven` | signature file (publisher) | every file of a version, but its .asc | – | – |
 | `npm` | registry signature (registry), provenance attestation (provenance), publish attestation (registry) | every tarball | – | yes |
@@ -383,6 +384,7 @@ Exposure rules: a dash refuses a rule on the format, and an endpoint with `expos
 | `generic` | `github` | GitHub releases | `https://github.com/` | – | yes | – |
 | `go` | `golang` | Go module mirror | `https://proxy.golang.org/` | `sum.golang.org` | yes | – |
 | `helm` | `prometheus-community` | Prometheus Community | `https://prometheus-community.github.io/helm-charts/` | `github.com` | yes | – |
+| `hex` | `hex-pm` | hex.pm | `https://repo.hex.pm/` | – | yes | – |
 | `huggingface` | `huggingface` | Hugging Face | `https://huggingface.co/` | – | yes | – |
 | `maven` | `maven-central` | Maven Central | `https://repo.maven.apache.org/maven2/` | – | yes | – |
 | `maven` | `google` | Google Maven | `https://maven.google.com/` | `dl.google.com` | – | – |

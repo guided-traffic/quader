@@ -192,6 +192,7 @@ func TestR_CUR_011_TheFailureOfAnExchangeInPreciseWords(t *testing.T) {
 			{"integrity", errs.E(errs.UpstreamFailed, errs.CodeUpstreamIntegrityMismatch, "x"), want{remotecuration.ClassIntegrity, remotecuration.StepVerify, errs.CodeUpstreamIntegrityMismatch, 0}},
 			{"rpm metadata unsigned", errs.E(errs.UpstreamFailed, errs.CodeRPMUpstreamSignatureInvalid, "x"), want{remotecuration.ClassIntegrity, remotecuration.StepVerify, errs.CodeRPMUpstreamSignatureInvalid, 0}},
 			{"vsx signature invalid", errs.E(errs.UpstreamFailed, errs.CodeVSXUpstreamSignatureInvalid, "x"), want{remotecuration.ClassIntegrity, remotecuration.StepVerify, errs.CodeVSXUpstreamSignatureInvalid, 0}},
+			{"hex resource unverified", errs.E(errs.UpstreamFailed, errs.CodeHexUpstreamUnverified, "x"), want{remotecuration.ClassIntegrity, remotecuration.StepVerify, errs.CodeHexUpstreamUnverified, 0}},
 			{"content type", errs.E(errs.UpstreamFailed, errs.CodeUpstreamContentTypeBlocked, "x"), want{remotecuration.ClassContentRefused, remotecuration.StepVerify, errs.CodeUpstreamContentTypeBlocked, 0}},
 			{"too large", errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "x"), want{remotecuration.ClassBound, remotecuration.StepBody, errs.CodeUpstreamItemTooLarge, 0}},
 			{"vulnerability", errs.E(errs.Forbidden, errs.CodeVulnerabilityBlocked, "x"), want{remotecuration.ClassGateRefused, remotecuration.StepGate, errs.CodeVulnerabilityBlocked, 0}},

@@ -35,9 +35,17 @@ var testKey = sync.OnceValue(func() *rsa.PrivateKey {
 // twinRow is a release the twin holds.
 type twinRow struct {
 	rows.Release
-	at      time.Time
-	docs    int64
+	at time.Time
+	// What an upstream says of the release, and its documentation. A remote's row without an item holds no tarball.
 	retired *rows.Retirement
+	unknown []byte
+	docs    int64
+}
+
+// packageKey names a package of a repository.
+type packageKey struct {
+	repo int64
+	name string
 }
 
 // twin is the in-memory twin of the data port: the releases by repository, name and version in the order of their publishes, and the
@@ -48,11 +56,15 @@ type twin struct {
 	releases  []twinRow
 	published []rows.Published
 	retired   []rows.RetireChange
+	packages  map[packageKey]rows.UpstreamPackage
+	lists     map[int64]rows.KeyLists
 }
 
 var _ Store = (*twin)(nil)
 
-func newTwin() *twin { return &twin{} }
+func newTwin() *twin {
+	return &twin{packages: map[packageKey]rows.UpstreamPackage{}, lists: map[int64]rows.KeyLists{}}
+}
 
 func (t *twin) find(repoID int64, name, version string) int {
 	return slices.IndexFunc(t.releases, func(r twinRow) bool {
@@ -68,7 +80,9 @@ func (t *twin) Release(_ context.Context, _ formats.Tx, repoID int64, name, vers
 		return rows.Held{}, false, nil
 	}
 	r := t.releases[i]
-	return rows.Held{Version: r.Version, InnerChecksum: r.InnerChecksum, OuterChecksum: r.OuterChecksum, Stored: true, Retired: r.retired}, true, nil
+	return rows.Held{
+		Version: r.Version, InnerChecksum: r.InnerChecksum, OuterChecksum: r.OuterChecksum, Stored: r.ItemID != 0, Retired: r.retired,
+	}, true, nil
 }
 
 func (t *twin) PutRelease(_ context.Context, _ formats.Tx, r rows.Release) error {
@@ -112,24 +126,121 @@ func (t *twin) Listed(_ context.Context, repoID int64) ([]rows.Listed, error) {
 	defer t.mu.Unlock()
 	var out []rows.Listed
 	for _, r := range t.sorted(repoID) {
-		out = append(out, rows.Listed{Name: r.Name, Version: r.Version, ChangedAt: r.at, Retired: r.retired != nil})
+		if r.ItemID != 0 {
+			out = append(out, rows.Listed{Name: r.Name, Version: r.Version, Retired: r.retired != nil, ChangedAt: r.at})
+		}
 	}
 	return out, nil
 }
 
-func (t *twin) PackageReleases(_ context.Context, repoID int64, name string) ([]rows.Served, error) {
+// served are the releases of a package, those without a tarball only where all is set.
+func (t *twin) served(repoID int64, name string, all bool) []rows.Served {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	var out []rows.Served
 	for _, r := range t.sorted(repoID) {
-		if r.Name == name {
+		if r.Name == name && (all || r.ItemID != 0) {
 			out = append(out, rows.Served{
 				Version: r.Version, InnerChecksum: r.InnerChecksum, OuterChecksum: r.OuterChecksum, Requirements: r.Requirements,
-				PublishedAt: r.at, ChangedAt: r.at, Retired: r.retired,
+				Retired: r.retired, Unknown: r.unknown, PublishedAt: r.at, ChangedAt: r.at,
 			})
 		}
 	}
-	return out, nil
+	return out
+}
+
+func (t *twin) PackageReleases(_ context.Context, repoID int64, name string) ([]rows.Served, error) {
+	return t.served(repoID, name, false), nil
+}
+
+func (t *twin) UpstreamReleases(_ context.Context, repoID int64, name string) ([]rows.Served, error) {
+	return t.served(repoID, name, true), nil
+}
+
+func (t *twin) UpstreamPackage(_ context.Context, repoID int64, name string) (rows.UpstreamPackage, bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	p, ok := t.packages[packageKey{repoID, name}]
+	return p, ok, nil
+}
+
+// PutUpstream answers changed for every read: the kit asks whether a change is announced, the statement's own comparison is the
+// integration test's.
+func (t *twin) PutUpstream(_ context.Context, _ formats.Tx, up rows.Upstream) (bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.packages[packageKey{up.RepoID, up.Name}] = rows.UpstreamPackage{ReadAt: time.Now(), Unknown: up.Unknown}
+	t.dropUnheld(up.RepoID, up.Name)
+	for _, r := range up.Releases {
+		row := twinRow{
+			Release: rows.Release{
+				RepoID: up.RepoID, Name: up.Name, Version: r.Version, Precedence: r.Precedence, InnerChecksum: r.InnerChecksum,
+				OuterChecksum: r.OuterChecksum, Requirements: r.Requirements,
+			},
+			at: r.PublishedAt, retired: r.Retired, unknown: r.Unknown,
+		}
+		if i := t.find(up.RepoID, up.Name, r.Version); i >= 0 {
+			row.Release, row.docs = t.releases[i].Release, t.releases[i].docs
+			t.releases[i] = row
+			continue
+		}
+		t.releases = append(t.releases, row)
+	}
+	return true, nil
+}
+
+func (t *twin) dropUnheld(repoID int64, name string) {
+	t.releases = slices.DeleteFunc(t.releases, func(r twinRow) bool { return r.RepoID == repoID && r.Name == name && r.ItemID == 0 })
+}
+
+func (t *twin) HoldRelease(_ context.Context, _ formats.Tx, r rows.Release) (bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	i := t.find(r.RepoID, r.Name, r.Version)
+	if i < 0 || t.releases[i].OuterChecksum != r.OuterChecksum {
+		return false, nil
+	}
+	t.releases[i].ItemID, t.releases[i].Meta, t.releases[i].Readme = r.ItemID, r.Meta, r.Readme
+	return true, nil
+}
+
+func (t *twin) HoldDocs(_ context.Context, _ formats.Tx, repoID int64, name, version string, itemID int64) (bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	i := t.find(repoID, name, version)
+	if i >= 0 {
+		t.releases[i].docs = itemID
+	}
+	return i >= 0, nil
+}
+
+func (t *twin) DropUpstream(_ context.Context, _ formats.Tx, repoID int64, names []string) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for _, n := range names {
+		delete(t.packages, packageKey{repoID, n})
+		t.dropUnheld(repoID, n)
+	}
+	return nil
+}
+
+func (t *twin) KeyLists(_ context.Context, repoID int64) (rows.KeyLists, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.lists[repoID], nil
+}
+
+func (t *twin) PutKeyList(_ context.Context, _ formats.Tx, repoID int64, list string, body []byte) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	l := t.lists[repoID]
+	if list == rows.ListIntermediate {
+		l.Intermediate = body
+	} else {
+		l.Signing = body
+	}
+	t.lists[repoID] = l
+	return nil
 }
 
 func (t *twin) PackageDetails(_ context.Context, repoID int64, name string) ([]rows.Detail, error) {
@@ -236,10 +347,12 @@ func (proceedResolver) ShadowCheck(context.Context, *formats.Request, string) (f
 	return formats.ShadowOutcome{Proceed: true}, nil
 }
 
-// hostOptions is a fresh host over the twin and a resolver that lets every publish through, for alice.
+// hostOptions is a fresh host over the twin and a resolver that lets every publish through, for alice; a remote is set up with the key of
+// the kit's upstream.
 func hostOptions() formattest.HostOptions {
 	return formattest.HostOptions{
 		Data: newTwin(), Resolver: proceedResolver{}, Subject: authz.Subject{Kind: principal.KindUser, ID: "p-alice", Name: "alice"},
+		Document: map[string]any{string(ID): kitSettings()},
 	}
 }
 

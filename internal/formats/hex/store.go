@@ -8,7 +8,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/hex/rows"
 )
 
-// Store is the format's data port (Q-ARCH-193): the table hex_releases and the repository's signing key, implemented by
+// Store is the format's data port (Q-ARCH-193): the tables hex_releases, hex_packages and hex_key_lists and the repository's signing key, implemented by
 // internal/formatdata/hex and bound by the composition root. The storage hook writes through it in the item's transaction; the publish,
 // the registry and the view read through it. Where a method takes a transaction, a nil one reads in a transaction of its own.
 type Store interface {
@@ -37,6 +37,24 @@ type Store interface {
 	CallerEmail(ctx context.Context, principalID string) (string, error)
 	// StoredVersions lists at most limit versions of a package whose tarball is live, the newest publish first.
 	StoredVersions(ctx context.Context, repoID int64, name string, limit int) ([]string, error)
+	// PutUpstream stores what an upstream's verified Package says in tx (R-HEX-016): its releases, a held one's checksums and dependencies
+	// aside, and drops the releases it lists no longer and the remote does not hold. changed is true when a row changed.
+	PutUpstream(ctx context.Context, tx formats.Tx, up rows.Upstream) (changed bool, err error)
+	// UpstreamPackage reads what a remote keeps of an upstream's Package besides its releases; found is false for a name it never read.
+	UpstreamPackage(ctx context.Context, repoID int64, name string) (p rows.UpstreamPackage, found bool, err error)
+	// UpstreamReleases lists the releases a remote lists of a package in Elixir's order: the upstream's and those it holds.
+	UpstreamReleases(ctx context.Context, repoID int64, name string) ([]rows.Served, error)
+	// HoldRelease records in tx the tarball a remote stored of a listed release; held is false when the remote lists no release of the
+	// version with the tarball's outer checksum.
+	HoldRelease(ctx context.Context, tx formats.Tx, r rows.Release) (held bool, err error)
+	// HoldDocs records in tx the documentation a remote stored of a listed release; held is false when it lists none.
+	HoldDocs(ctx context.Context, tx formats.Tx, repoID int64, name, version string, itemID int64) (held bool, err error)
+	// DropUpstream drops in tx what the upstream's Packages of the names wrote; the releases whose tarballs the remote holds stay.
+	DropUpstream(ctx context.Context, tx formats.Tx, repoID int64, names []string) error
+	// KeyLists reads the upstream's key lists a remote keeps; PutKeyList keeps in tx one that passed its checks (rows.ListIntermediate,
+	// rows.ListSigning).
+	KeyLists(ctx context.Context, repoID int64) (rows.KeyLists, error)
+	PutKeyList(ctx context.Context, tx formats.Tx, repoID int64, list string, body []byte) error
 	// RecordPublished records package.published of a publish in tx.
 	RecordPublished(ctx context.Context, tx formats.Tx, p rows.Published) error
 	// PublicKey is the PEM of the repository's primary public key (R-HEX-006); nil for a repository without one.

@@ -69,8 +69,8 @@ func TestR_CUR_007_EveryRemoteFormatDeclaresItsCatalogue(t *testing.T) {
 		// A lookup by exact ID over the extension's pages of versions and the search through the upstream's api/-/search, an exact ID
 		// first; an ID has no levels (formats/vsx.md R-VSX-018).
 		"vsx": {search: "search", built: true},
-		// No class remote yet; the catalogue over the upstream's names comes with package HEX-8 (formats/hex.md R-HEX-018).
-		"hex": nil,
+		// A lookup by exact name over the upstream's Package; the search over its names comes with package HEX-9 (formats/hex.md R-HEX-018).
+		"hex": {built: true},
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -154,6 +154,7 @@ func TestR_CUR_006_EveryRemoteFormatHasItsVersionCanon(t *testing.T) {
 		"cran":  {"1.3.7": "1.3.7", " 1.0-1 ": "1.0-1", "0.9.1.9000": "0.9.1.9000", "1": "", "v1.0": "", ">= 1.0": "", "1.0.": "", "": ""},
 		"pub":   {"1.2.0": "1.2.0", " 2.0.0-dev.1 ": "2.0.0-dev.1", "1.0.0+1": "1.0.0+1", "v1.0.0": "", "1.0": "", "^1.0.0": "", "any": "", "": ""},
 		"vsx":   {"1.15.0": "1.15.0", " 2.0.0-beta.1 ": "2.0.0-beta.1", "1.0.0+build.7": "1.0.0+build.7", "latest": "", "pre-release": "", "1.0": "", "^1.0.0": "", "": ""},
+		"hex":   {"1.4.4": "1.4.4", " 2.0.0-rc.1 ": "2.0.0-rc.1", "1.0.0+build.7": "1.0.0+build.7", "v1.0.0": "", "1.0": "", "~> 1.0": "", "": ""},
 	}
 	for _, f := range formats.List() {
 		if d := f.Descriptor(); d.VersionCanon != nil && table[d.ID] == nil {

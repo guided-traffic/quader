@@ -284,6 +284,9 @@ type RemoteFixture struct {
 	// the upstream's and are passed through byte for byte (an APT archive, R-DEB-019). The check then holds Rewrite to the identity
 	// and needs no DownloadLinks.
 	Identity string
+	// Seed stores what the format renders a document from besides the fake upstream (the rows its fill writes, Host.FillUpstream) in the
+	// Host check 21 serves the documents on; nil stores nothing.
+	Seed func(h *Host) error
 }
 
 // RemoteDoc is one upstream document.

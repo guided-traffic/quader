@@ -84,6 +84,11 @@ var (
 	BoundHexTermBytes         = BoundKey{"hex_term_bytes", "bytes of the term in a request to Hex's API"}
 	// Hex (R-HEX-004): a registry resource Quader renders, which a client decodes up to hex_core's 16 MiB.
 	BoundHexRegistryBytes = BoundKey{"hex_registry_bytes", "decoded bytes of a Hex registry resource Quader renders"}
+	// Hex (R-HEX-016): what a remote reads of its upstream's registry.
+	BoundHexUpstreamBytes  = BoundKey{"hex_upstream_bytes", "decoded bytes of a Hex registry resource of the upstream"}
+	BoundHexUpstreamFields = BoundKey{"hex_upstream_fields", "fields of a Hex registry resource of the upstream"}
+	BoundHexKeyListBytes   = BoundKey{"hex_key_list_bytes", "bytes of a key list of a Hex upstream"}
+	BoundHexUnknownBytes   = BoundKey{"hex_unknown_bytes", "bytes of the fields of a Hex package that Quader does not know"}
 )
 
 // BoundKeys lists every key, in the order of the enum `RemoteDownloadBoundKey` of api/openapi.yaml.
@@ -106,7 +111,7 @@ func BoundKeys() []BoundKey {
 		BoundHexTarballBytes, BoundHexTarballDeclaredBytes, BoundHexTarballMemberBytes, BoundHexMetadataLevels,
 		BoundHexContentsBytes, BoundHexContentsEntries, BoundHexContentsNameBytes, BoundHexContentsRatio,
 		BoundHexDocsBytes, BoundHexDocsUnpackedBytes, BoundHexDocsEntries, BoundHexDocsNameBytes, BoundHexDocsRatio, BoundHexTermBytes,
-		BoundHexRegistryBytes,
+		BoundHexRegistryBytes, BoundHexUpstreamBytes, BoundHexUpstreamFields, BoundHexKeyListBytes, BoundHexUnknownBytes,
 	}
 }
 

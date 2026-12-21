@@ -126,3 +126,26 @@ func TestR_HEX_016_HexPMVerifiedWithItsKeys(t *testing.T) {
 		t.Fatalf("freshness at its expiry: %v", err)
 	}
 }
+
+// TestR_HEX_016_ARemotesOwnRootKeys: the preset's text reads as hex.pm's keys, threshold and lowest list version; one key of another
+// repository needs one signature and names no version; no key, a text that is none and a key given twice are refused. Two keys made for the
+// test.
+func TestR_HEX_016_ARemotesOwnRootKeys(t *testing.T) {
+	got, err := RootKeysOf([]byte(HexPMRootKeysPEM()))
+	if want := HexPM(); err != nil || len(got.Keys) != 3 || got.Threshold != want.Threshold || got.MinVersion != want.MinVersion {
+		t.Errorf("hex.pm's root keys read as %d keys, threshold %d, version %d: %v", len(got.Keys), got.Threshold, got.MinVersion, err)
+	}
+	r := newTestRepo(t)
+	one := string(pemOf(t, "PUBLIC KEY", r.key(r.roots[0], KeyActive).PublicKey))
+	two := string(pemOf(t, "PUBLIC KEY", r.key(r.roots[1], KeyActive).PublicKey))
+	for text, threshold := range map[string]int{one: 1, one + two: 2} {
+		if got, err := RootKeysOf([]byte(text)); err != nil || got.Threshold != threshold || got.MinVersion != 0 {
+			t.Errorf("%d keys: threshold %d, version %d, %v", len(got.Keys), got.Threshold, got.MinVersion, err)
+		}
+	}
+	for what, text := range map[string]string{"no key": "", "no PEM": "a key", "a key twice": one + two + one} {
+		if _, err := RootKeysOf([]byte(text)); err == nil {
+			t.Errorf("%s is taken", what)
+		}
+	}
+}
