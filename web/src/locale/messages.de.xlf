@@ -57261,8 +57261,8 @@
         <note category="location">src/app/features/repositories/setting-texts.generated.ts:253</note>
       </notes>
       <segment>
-        <source>A version the upstream published fewer days ago than this will not be offered or downloaded, while a version already stored stays served; 0 offers every version at once. Kept, not applied yet: today every version is offered and downloaded.</source>
-        <target>Eine Version, die der Upstream vor weniger Tagen veröffentlicht hat, wird nicht angeboten und nicht heruntergeladen, eine bereits gespeicherte Version wird weiter ausgeliefert; 0 bietet jede Version sofort an. Gespeichert, aber noch nicht angewendet: Heute wird jede Version angeboten und heruntergeladen.</target>
+        <source>A version the upstream published fewer days ago than this is not offered or downloaded, so editors get the version before it; a version already stored stays available. 0 offers every version at once.</source>
+        <target>Eine Version, die der Upstream vor weniger Tagen veröffentlicht hat, wird nicht angeboten und nicht heruntergeladen, Editoren erhalten die Version davor; eine bereits gespeicherte Version bleibt verfügbar. 0 bietet jede Version sofort an.</target>
       </segment>
     </unit>
     <unit id="shadowing.delete.title">

@@ -126,8 +126,11 @@ func (f *Format) serveVersionDocument(ctx context.Context, rq *formats.Request, 
 		if err != nil {
 			return err
 		}
-		if !delivered(rq, o.versionRow("")) {
-			return notFound("version " + l.version + " of " + l.ext.id())
+		if held, err := objectHeldBack(ctx, rq.Host, rq, l, o); err != nil || held {
+			if err == nil {
+				err = notFound("version " + l.version + " of " + l.ext.id())
+			}
+			return err
 		}
 		if o.Files[l.kind.upstreamFile()] == "" {
 			if l.kind == fileManifest {

@@ -28,8 +28,11 @@ type Version struct {
 	Version  string
 	Platform string
 	// SortKey orders versions by SemVer's precedence (version.Key).
-	SortKey      []byte
-	PublishedAt  time.Time
+	SortKey     []byte
+	PublishedAt time.Time
+	// SeenAt is when the repository first wrote the row, which the minimum release age counts from where PublishedAt is zero (R-VSX-022);
+	// zero for a row not read back from the store.
+	SeenAt       time.Time
 	PreRelease   bool
 	Engine       string
 	Dependencies []string

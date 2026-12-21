@@ -59,8 +59,11 @@ func prepareVSIX(ctx context.Context, h formats.Host, rq *formats.Request, l loc
 	if err != nil {
 		return formats.Digests{}, err
 	}
-	if !delivered(rq, o.versionRow("")) {
-		return formats.Digests{}, notFound("version " + l.version + " of " + l.ext.id())
+	if held, err := objectHeldBack(ctx, h, rq, l, o); err != nil || held {
+		if err == nil {
+			err = notFound("version " + l.version + " of " + l.ext.id())
+		}
+		return formats.Digests{}, err
 	}
 	var d formats.Digests
 	if o.Files["sha256"] != "" {

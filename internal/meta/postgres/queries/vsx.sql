@@ -20,7 +20,7 @@ VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(folded)::text, sqlc.arg(namespace)::
 ON CONFLICT (repo_id, folded) DO NOTHING;
 
 -- name: VsxPutVersion :exec
--- One version and platform a page lists, as the page says it.
+-- One version and platform a page lists, as the page says it; seen_at is the first write's and stays (R-VSX-022).
 INSERT INTO vsx_versions (repo_id, folded, version, platform, sort_key, published_at, pre_release, engine, dependencies, pack, web,
                           signature_listed, sha256_listed, key_id, page)
 VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(folded)::text, sqlc.arg(version)::text, sqlc.arg(platform)::text, sqlc.arg(sort_key)::bytea,
@@ -62,8 +62,9 @@ SELECT DISTINCT folded FROM vsx_versions WHERE repo_id = sqlc.arg(repo_id)::bigi
 
 -- name: VsxListedVersion :one
 -- One version and platform of an extension. No row: none is listed or held.
-SELECT version, platform, sort_key, COALESCE((extract(epoch FROM published_at) * 1000000)::bigint, 0)::bigint AS published_at_us, pre_release, engine, dependencies, pack, web, signature_listed, sha256_listed, key_id,
-       page
+SELECT version, platform, sort_key, COALESCE((extract(epoch FROM published_at) * 1000000)::bigint, 0)::bigint AS published_at_us,
+       (extract(epoch FROM seen_at) * 1000000)::bigint AS seen_at_us, pre_release, engine, dependencies, pack, web, signature_listed,
+       sha256_listed, key_id, page
   FROM vsx_versions
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND folded = sqlc.arg(folded)::text AND version = sqlc.arg(version)::text
    AND platform = sqlc.arg(platform)::text;
@@ -93,7 +94,8 @@ SELECT folded, namespace, name, display_name, facts
 -- name: VsxVersionsOf :many
 -- Every version and platform of the extensions of the folded IDs given.
 SELECT folded, version, platform, sort_key, COALESCE((extract(epoch FROM published_at) * 1000000)::bigint, 0)::bigint AS published_at_us,
-       pre_release, engine, dependencies, pack, web, signature_listed, sha256_listed, key_id, page
+       (extract(epoch FROM seen_at) * 1000000)::bigint AS seen_at_us, pre_release, engine, dependencies, pack, web, signature_listed,
+       sha256_listed, key_id, page
   FROM vsx_versions
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND folded = ANY (sqlc.arg(folded)::text[]);
 

@@ -335,11 +335,11 @@ func (f *Format) chosen(ctx context.Context, rq *formats.Request, st Store, ids 
 	for _, l := range ls {
 		byID[l.Folded] = l
 	}
-	view := formats.DocumentView(rq)
+	view, aged := formats.DocumentView(rq), versionFilter(rq)
 	r := renderer{
 		flags: flags, repo: rq.Host.Links(rq).Repository(), asked: asked,
 		keep: func(id string, v rows.Version) bool {
-			return (view == nil || view.Version(id, v.Version)) && delivered(rq, v)
+			return (view == nil || view.Version(id, v.Version)) && aged(v)
 		},
 	}
 	var cs []chosen

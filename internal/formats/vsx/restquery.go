@@ -19,7 +19,7 @@ import (
 
 // Open VSX's documents and queries of an extension (R-VSX-010), as Theia, ovsx and a Quader whose upstream is this repository read them.
 // Each one reads the extension through the engine first (its document and its pages within their metadata period), then its rows once,
-// and names what the caller may read of it: the versions the delivery rules, the endpoint's view and VSX-7's filter keep.
+// and names what the caller may read of it: the versions the delivery rules, the endpoint's view and the minimum release age keep (filter.go).
 //
 //	api/<ns>/<ext>[/<tp>][/<v>]   one version: the newest, the newest pre-release, or the one named
 //	api/-/query, api/v2/-/query   the versions of one extension the parameters name, a page of them (Q-VSX-55)
@@ -128,12 +128,12 @@ func readListed(ctx context.Context, rq *formats.Request, st Store, e extension)
 }
 
 // keptVersions are the versions of an extension an answer may name, newest first: those the delivery rules and the endpoint's view list
-// and VSX-7's filter keeps.
+// and the minimum release age keeps (versionFilter).
 func keptVersions(rq *formats.Request, l rows.Listed) []rows.Version {
-	view := formats.DocumentView(rq)
+	view, aged := formats.DocumentView(rq), versionFilter(rq)
 	var out []rows.Version
 	for _, v := range newest(l.Versions) {
-		if (view == nil || view.Version(l.Folded, v.Version)) && delivered(rq, v) {
+		if (view == nil || view.Version(l.Folded, v.Version)) && aged(v) {
 			out = append(out, v)
 		}
 	}

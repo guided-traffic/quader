@@ -51000,7 +51000,7 @@
         <note category="location">src/app/features/repositories/setting-texts.generated.ts:253</note>
       </notes>
       <segment>
-        <source>A version the upstream published fewer days ago than this will not be offered or downloaded, while a version already stored stays served; 0 offers every version at once. Kept, not applied yet: today every version is offered and downloaded.</source>
+        <source>A version the upstream published fewer days ago than this is not offered or downloaded, so editors get the version before it; a version already stored stays available. 0 offers every version at once.</source>
       </segment>
     </unit>
     <unit id="shadowing.delete.title">

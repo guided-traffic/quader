@@ -250,7 +250,7 @@ export function settingTexts(): Readonly<Record<string, SettingTexts>> {
     },
     '/vsx/minimumReleaseAge': {
       title: $localize`:@@format-setting.vsx.minimumReleaseAge.title:Minimum release age in days`,
-      description: $localize`:@@format-setting.vsx.minimumReleaseAge.description:A version the upstream published fewer days ago than this will not be offered or downloaded, while a version already stored stays served; 0\u00a0offers every version at once. Kept, not applied yet: today every version is offered and downloaded.`,
+      description: $localize`:@@format-setting.vsx.minimumReleaseAge.description:A version the upstream published fewer days ago than this is not offered or downloaded, so editors get the version before it; a version already stored stays available. 0\u00a0offers every version at once.`,
     },
   };
 }

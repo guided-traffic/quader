@@ -153,7 +153,7 @@ type renderer struct {
 	flags query.Flags
 	// repo is the repository's base URL, "<base>/api/vsx/<project>/<key>/".
 	repo string
-	// keep says whether an answer may name a version: the delivery rules, the endpoint's view and the filter of VSX-7.
+	// keep says whether an answer may name a version: the delivery rules, the endpoint's view and the minimum release age (filter.go).
 	keep func(id string, v rows.Version) bool
 	// mapped are the stored paths of the versions' documents the upstream lists (the URL map, R-REPO-043).
 	mapped map[string]bool

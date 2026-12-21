@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -60,6 +61,10 @@ func (t *twin) MirrorPage(_ context.Context, _ formats.Tx, repoID int64, e rows.
 	for _, v := range versions {
 		k := repoKey(repoID, e.Folded, v.Version, v.Platform)
 		listed[k] = true
+		v.SeenAt = time.Now().UTC() // the column's default; a later write keeps it, as the store's upsert does
+		if was, ok := t.versions[k]; ok && !was.SeenAt.IsZero() {
+			v.SeenAt = was.SeenAt
+		}
 		t.versions[k] = v
 	}
 	for k, v := range t.versions {

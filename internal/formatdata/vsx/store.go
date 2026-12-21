@@ -182,6 +182,7 @@ func (s *Store) ListedVersion(ctx context.Context, tx meta.Tx, repoID int64, fol
 	if r.PublishedAtUs != 0 {
 		v.PublishedAt = time.UnixMicro(r.PublishedAtUs).UTC()
 	}
+	v.SeenAt = time.UnixMicro(r.SeenAtUs).UTC()
 	return v, true, nil
 }
 
@@ -225,6 +226,7 @@ func (s *Store) Extensions(ctx context.Context, tx meta.Tx, repoID int64, folded
 		if r.PublishedAtUs != 0 {
 			v.PublishedAt = time.UnixMicro(r.PublishedAtUs).UTC()
 		}
+		v.SeenAt = time.UnixMicro(r.SeenAtUs).UTC()
 		out[i].Versions = append(out[i].Versions, v)
 	}
 	return out, nil

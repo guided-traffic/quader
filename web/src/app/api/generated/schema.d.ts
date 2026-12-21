@@ -27900,9 +27900,10 @@ export interface components {
          */
         VsxSettings: {
             /**
-             * @description The class remote (R-VSX-022, Q-VSX-19): a version the upstream published fewer days ago than this is not offered to the
-             *     editors and not downloaded; a version already stored stays served. 0 offers every version at once. The filter that holds a
-             *     version back by it comes with the delivery of the answers (package VSX-7); until then the value is stored and not applied.
+             * @description The class remote (R-VSX-022, Q-VSX-19, Q-VSX-61): a version the upstream published fewer days ago than this is not offered
+             *     to the editors and not downloaded, so an editor gets the version before; a version already stored stays served at its
+             *     file. The age counts from the upstream's timestamp, or, where the upstream writes none, from when the remote first read
+             *     the version. 0 offers every version at once.
              * @default 7
              */
             minimumReleaseAge: number;

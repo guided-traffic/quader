@@ -169,8 +169,9 @@ func (q *Queries) VsxHoldUnlisted(ctx context.Context, arg VsxHoldUnlistedParams
 }
 
 const vsxListedVersion = `-- name: VsxListedVersion :one
-SELECT version, platform, sort_key, COALESCE((extract(epoch FROM published_at) * 1000000)::bigint, 0)::bigint AS published_at_us, pre_release, engine, dependencies, pack, web, signature_listed, sha256_listed, key_id,
-       page
+SELECT version, platform, sort_key, COALESCE((extract(epoch FROM published_at) * 1000000)::bigint, 0)::bigint AS published_at_us,
+       (extract(epoch FROM seen_at) * 1000000)::bigint AS seen_at_us, pre_release, engine, dependencies, pack, web, signature_listed,
+       sha256_listed, key_id, page
   FROM vsx_versions
  WHERE repo_id = $1::bigint AND folded = $2::text AND version = $3::text
    AND platform = $4::text
@@ -188,6 +189,7 @@ type VsxListedVersionRow struct {
 	Platform        string
 	SortKey         []byte
 	PublishedAtUs   int64
+	SeenAtUs        int64
 	PreRelease      bool
 	Engine          string
 	Dependencies    []string
@@ -213,6 +215,7 @@ func (q *Queries) VsxListedVersion(ctx context.Context, arg VsxListedVersionPara
 		&i.Platform,
 		&i.SortKey,
 		&i.PublishedAtUs,
+		&i.SeenAtUs,
 		&i.PreRelease,
 		&i.Engine,
 		&i.Dependencies,
@@ -387,7 +390,7 @@ type VsxPutVersionParams struct {
 	Page            string
 }
 
-// One version and platform a page lists, as the page says it.
+// One version and platform a page lists, as the page says it; seen_at is the first write's and stays (R-VSX-022).
 func (q *Queries) VsxPutVersion(ctx context.Context, arg VsxPutVersionParams) error {
 	_, err := q.db.Exec(ctx, vsxPutVersion,
 		arg.RepoID,
@@ -436,7 +439,8 @@ func (q *Queries) VsxStoredDocument(ctx context.Context, arg VsxStoredDocumentPa
 
 const vsxVersionsOf = `-- name: VsxVersionsOf :many
 SELECT folded, version, platform, sort_key, COALESCE((extract(epoch FROM published_at) * 1000000)::bigint, 0)::bigint AS published_at_us,
-       pre_release, engine, dependencies, pack, web, signature_listed, sha256_listed, key_id, page
+       (extract(epoch FROM seen_at) * 1000000)::bigint AS seen_at_us, pre_release, engine, dependencies, pack, web, signature_listed,
+       sha256_listed, key_id, page
   FROM vsx_versions
  WHERE repo_id = $1::bigint AND folded = ANY ($2::text[])
 `
@@ -452,6 +456,7 @@ type VsxVersionsOfRow struct {
 	Platform        string
 	SortKey         []byte
 	PublishedAtUs   int64
+	SeenAtUs        int64
 	PreRelease      bool
 	Engine          string
 	Dependencies    []string
@@ -479,6 +484,7 @@ func (q *Queries) VsxVersionsOf(ctx context.Context, arg VsxVersionsOfParams) ([
 			&i.Platform,
 			&i.SortKey,
 			&i.PublishedAtUs,
+			&i.SeenAtUs,
 			&i.PreRelease,
 			&i.Engine,
 			&i.Dependencies,

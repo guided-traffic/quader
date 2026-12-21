@@ -3553,6 +3553,7 @@ type VsxVersion struct {
 	Sha256Listed    bool
 	KeyID           string
 	Page            string
+	SeenAt          pgtype.Timestamptz
 }
 
 type VulnAdvisory struct {
