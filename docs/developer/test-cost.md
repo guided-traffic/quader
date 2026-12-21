@@ -3613,3 +3613,20 @@ sessions' runs) [V] unless marked [I].
 ovsx ran once and is no test: ovsx 1.5.0 in the pinned image `E2E_CLIENTS_NODE_IMAGE` fetched the newest version, a pinned one and one
 target platform against a stack of its own, each `.vsix` byte-equal to the stub's (the section of [vsx.md](vsx.md) on Open VSX's read API).
 No e2e leg, no client image, no render. With 25 formats the cost stays the format's own.
+
+## 107. What the class remote of a CRAN repository adds (CRAN-7, 2026-12-21)
+
+The remote's documents, files, `archive.rds`, catalogue and restore purger (formats/cran.md R-CRAN-015 to R-CRAN-019). Measured on the
+development machine (`darwin/arm64`, with other sessions' builds beside it) [V] unless marked [I]. The lander renumbers this section.
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/cran` | `TestR_CRAN_016_ServedIndex`, `TestR_CRAN_019_SearchNamesTheSpelledNameFirst`, `TestR_REPO_065_WhatAProbeOfCRANIs`; the kit's checks 4, 22, 23, 24, 28 and 30 on the remote | the kit 0.50 s, was 0.25 s; the new tests under 0.01 s; the package 0.77 to 0.85 s, was 0.50 s [V] | `testdata/cran-packages-excerpt`, 11,661 bytes; an index and files of a few hundred bytes built in the test | the job `unit tests`: under 1 s [I] |
+| Unit, `test/cranstub` | `TestR_CRAN_015_TheCountingStubServesARepository` | 0.01 s [V] | two names, files under 1 KB | the job `unit tests`: under 0.3 s [I] |
+| Unit, `internal/proxy` | `TestVerify` gains two MD5 cases | under 0.01 s [V] | a few bytes | none measurable |
+| Integration, area `cranremote` (new) | `TestR_CRAN_015_ARemoteServesAnUpstreamRepository`: 13 subtests from the three forms of one fetch to the purge | the test 4.5 s, the area 5.2 to 5.8 s with the stack's start [V] | the counting stub: two names, one archived version, one binary, files under 1 KB | its shard: about 5 s (`weights.txt` `cranremote 5`, from the local run until `weights.sh` reads CI) [I] |
+| Render, `new-cran-remote`, `repository-cran-upstream` | the creation form with its presets, Bioconductor pressed and the test in stages; the tab **Upstream** with the search, a lookup of 57 versions and a name not found, answered in the browser | about 20 s for both schemes and three widths [I, from the pass's 3.3 min for 102 renders] | the seed's remote `cran-cloud`, which fetches nothing | no leg of a push but CRAN's own; the nightly's pass [I] |
+
+No e2e leg is added. The proof against CRAN itself (R 4.6.2 in `r-base`, `available.packages()` and `install.packages("here")` through a
+remote of `https://cloud.r-project.org/`) was run once and written down in formats/cran.md H-4425 and Q-CRAN-67; it is no test. With 25
+formats the cost stays CRAN's own.

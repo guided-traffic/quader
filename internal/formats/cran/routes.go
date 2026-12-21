@@ -127,6 +127,13 @@ func (f *Format) handleFile(ctx context.Context, rq *formats.Request, w http.Res
 	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
 		return err
 	}
+	if rq.RepoRef().Class == formats.Remote {
+		loc, ok := parsePath(rq.Path.Path)
+		if !ok || loc.kind != kindFile {
+			return notServed(rq.Path.Path)
+		}
+		return f.handleRemoteFile(ctx, rq, w, loc)
+	}
 	it, found, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), rq.Path)
 	if err != nil {
 		return err
@@ -138,12 +145,17 @@ func (f *Format) handleFile(ctx context.Context, rq *formats.Request, w http.Res
 }
 
 // handleNested is GET and HEAD of src/contrib/<path>/<file>, a remote's file below a directory its upstream's index names (R-CRAN-016):
-// a local holds none, so after the read check it answers 404.
-func (f *Format) handleNested(ctx context.Context, rq *formats.Request, _ http.ResponseWriter) error {
+// a remote serves the file stored at src/contrib/<file>, or fetches it (handleRemoteFile, Q-CRAN-65); a local holds none, so after the
+// read check it answers 404.
+func (f *Format) handleNested(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	info := f.Classify(rq.Path)
 	target := formats.Target{Package: info.Package, Version: info.Version, Path: rq.Path.Path, Actions: []formats.Action{formats.ActionRead}}
 	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
 		return err
+	}
+	loc, ok := parsePath(rq.Path.Path)
+	if rq.RepoRef().Class == formats.Remote && ok && loc.kind == kindNested && loc.name != "" {
+		return f.handleRemoteFile(ctx, rq, w, loc)
 	}
 	return notServed(rq.Path.Path)
 }

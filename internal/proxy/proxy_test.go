@@ -63,8 +63,11 @@ func rq(policy string, always bool, want Digests) Request {
 
 func TestVerify(t *testing.T) {
 	sum := blob.Digests{}
-	sum.SHA256[0], sum.SHA512[0], sum.SHA1[0] = 1, 2, 3
-	same := Digests{SHA256: append([]byte(nil), sum.SHA256[:]...), SHA512: append([]byte(nil), sum.SHA512[:]...), SHA1: append([]byte(nil), sum.SHA1[:]...)}
+	sum.SHA256[0], sum.SHA512[0], sum.SHA1[0], sum.MD5[0] = 1, 2, 3, 4
+	same := Digests{
+		SHA256: append([]byte(nil), sum.SHA256[:]...), SHA512: append([]byte(nil), sum.SHA512[:]...), SHA1: append([]byte(nil), sum.SHA1[:]...),
+		MD5: append([]byte(nil), sum.MD5[:]...),
+	}
 	other := Digests{SHA512: bytes.Repeat([]byte{9}, 64)}
 	t.Run("R-REPO-041 verify-if-available compares what is announced and accepts what is not", func(t *testing.T) {
 		if verify(rq(repository.ChecksumVerifyIfAvailable, false, same), sum) != verdictOK || verify(rq(repository.ChecksumVerifyIfAvailable, false, Digests{}), sum) != verdictOK {
@@ -91,6 +94,8 @@ func TestVerify(t *testing.T) {
 			"sha512": {Digests{SHA512: same.SHA512}, Digests{SHA512: other.SHA512}},
 			"sha256": {Digests{SHA256: same.SHA256}, Digests{SHA256: bytes.Repeat([]byte{9}, 32)}},
 			"sha1":   {Digests{SHA1: same.SHA1}, Digests{SHA1: bytes.Repeat([]byte{9}, 20)}},
+			// A CRAN index's MD5sum, the one digest CRAN and Bioconductor announce (formats/cran.md R-CRAN-017).
+			"md5": {Digests{MD5: same.MD5}, Digests{MD5: bytes.Repeat([]byte{9}, 16)}},
 		} {
 			if verify(rq(repository.ChecksumVerifyIfAvailable, false, c.right), sum) != verdictOK {
 				t.Errorf("%s: the matching digest was refused", name)
@@ -101,7 +106,8 @@ func TestVerify(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-041 require wants an announced SHA-256 or stronger", func(t *testing.T) {
-		if admitsDigests(rq(repository.ChecksumRequire, false, Digests{SHA1: []byte{1}})) || !admitsDigests(rq(repository.ChecksumRequire, false, Digests{SHA512: []byte{1}})) {
+		if admitsDigests(rq(repository.ChecksumRequire, false, Digests{SHA1: []byte{1}})) ||
+			admitsDigests(rq(repository.ChecksumRequire, false, Digests{MD5: []byte{1}})) || !admitsDigests(rq(repository.ChecksumRequire, false, Digests{SHA512: []byte{1}})) {
 			t.Fatal("the require rule is wrong")
 		}
 		if !admitsDigests(rq(repository.ChecksumVerifyIfAvailable, false, Digests{})) {

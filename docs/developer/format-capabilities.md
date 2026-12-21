@@ -15,7 +15,7 @@ The source of a column is the format's `Descriptor`, its `Facts`, the optional i
 | `composer` | Composer | local, remote, virtual | `/api/composer/{project}/{key}/` | `composer.` | Composer 2 | yes | `enforce` | – | – |
 | `conan` | Conan | local, remote, virtual | `/api/conan/{project}/{key}/` | `conan.` | Conan 2 | – | `enforce` | – | – |
 | `conda` | Conda | local, remote, virtual | `/api/conda/{project}/{key}/` | `conda.` | conda 26; mamba and micromamba 2; pixi 0 | – | `enforce` | – | – |
-| `cran` | CRAN | local | `/api/cran/{project}/{key}/` | `cran.` | – | – | `enforce` | – | – |
+| `cran` | CRAN | local, remote | `/api/cran/{project}/{key}/` | `cran.` | – | – | `enforce` | – | – |
 | `pub` | Dart and Flutter (pub) | local, remote, virtual | `/api/pub/{project}/{key}/` | `pub.` | Dart (dart pub) 3; Flutter (flutter pub) | – | `enforce` | – | – |
 | `deb` | Debian (APT) | local, remote, virtual | `/api/deb/{project}/{key}/` | `deb.` | APT (apt, apt-get) 2.4, 2.6, 2.7, 3.0 | yes | `enforce` | – | – |
 | `generic` | Generic | local, remote, virtual | `/files/{project}/{key}/` | – | curl; wget; PowerShell (Invoke-WebRequest) | yes | – | – | – |
@@ -46,7 +46,7 @@ Settings: `SettingsSchema`, the member of the repository document named after th
 | `composer` | Packagist, Drupal | `packages.json` | – | yes | – | yes | yes | – | – |
 | `conan` | ConanCenter | `v1/ping` | – | yes | – | yes | yes | – | – |
 | `conda` | conda-forge, bioconda, Anaconda main, Anaconda R, Anaconda MSYS2 | `noarch/repodata.json` | – | yes | – | yes | yes | – | – |
-| `cran` | – | – | – | – | – | – | – | – | – |
+| `cran` | CRAN, Bioconductor, Bioconductor annotation, Bioconductor experiment | `src/contrib/PACKAGES.gz` | – | – | – | yes | yes | – | – |
 | `pub` | pub.dev | `api/packages/meta` | – | yes | – | yes | yes | – | – |
 | `deb` | Debian, Debian security updates, Ubuntu, Ubuntu security updates, Ubuntu ports | – | – | – | – | yes | yes | suite, component, architecture | – |
 | `generic` | GitHub releases | – | – | – | – | – | – | – | – |
@@ -91,7 +91,7 @@ Probe: what the connection test asks below the upstream's address; a dash asks t
 | `composer` | yes | yes | – | yes | – | by policy; `require` refused | – |
 | `conan` | yes | yes | – | – | – | by policy; `require` refused | read before it is stored; streams to the first client |
 | `conda` | – | – | – | – | – | always verified | read before it is stored; streams to the first client |
-| `cran` | – | – | – | – | – | – | – |
+| `cran` | – | yes | – | – | – | always verified; `require` refused | read before it is stored; streams to the first client |
 | `pub` | yes | yes | – | – | – | always verified | read before it is stored; held back until then |
 | `deb` | yes | – | – | yes | – | by policy | read before it is stored; streams to the first client |
 | `generic` | – | – | – | yes | – | by policy | – |
@@ -122,7 +122,7 @@ Names for a mirror: `discover.Lister`; which of the methods feed, listing and na
 | `composer` | the status of the package document |
 | `conan` | a probe document of its own (`ShadowProber`) |
 | `conda` | the rows of the remote's indexes |
-| `cran` | – |
+| `cran` | the status of the package document |
 | `pub` | the status of the package document |
 | `deb` | the rows of the remote's indexes |
 | `generic` | – |
@@ -361,6 +361,10 @@ Exposure rules: a dash refuses a rule on the format, and an endpoint with `expos
 | `conda` | `anaconda-main` | Anaconda main | `https://repo.anaconda.com/pkgs/main/` | – | – | yes |
 | `conda` | `anaconda-r` | Anaconda R | `https://repo.anaconda.com/pkgs/r/` | – | – | yes |
 | `conda` | `anaconda-msys2` | Anaconda MSYS2 | `https://repo.anaconda.com/pkgs/msys2/` | – | – | yes |
+| `cran` | `cran` | CRAN | `https://cloud.r-project.org/` | – | yes | – |
+| `cran` | `bioconductor` | Bioconductor | `https://bioconductor.org/packages/3.24/bioc/` | – | – | – |
+| `cran` | `bioconductor-annotation` | Bioconductor annotation | `https://bioconductor.org/packages/3.24/data/annotation/` | – | – | – |
+| `cran` | `bioconductor-experiment` | Bioconductor experiment | `https://bioconductor.org/packages/3.24/data/experiment/` | – | – | – |
 | `pub` | `pub-dev` | pub.dev | `https://pub.dev/` | – | yes | – |
 | `deb` | `debian` | Debian | `https://deb.debian.org/debian/` | – | yes | – |
 | `deb` | `debian-security` | Debian security updates | `https://deb.debian.org/debian-security/` | – | – | – |

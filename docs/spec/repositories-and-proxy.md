@@ -2148,12 +2148,13 @@ Priority: **MVP** · Covers: quader-only
   repositories the product declares (`wellknown.Declared`, package `internal/wellknown`), and every one of them:
   - one **preset repository** per upstream preset of every registered format (R-REPO-062): the preset's `id` is its key, the preset's
     format its format, the class `remote`, the preset's `url` and `extraHosts`, and the format settings the preset carries
-    (Q-REPO-379); today forty-six: `docker-hub`, `quay`, `ghcr`, `gitlab` (OCI), `npmjs` (npm), `nuget-org`, `powershell-gallery`, `chocolatey` (NuGet), `debian`,
+    (Q-REPO-379); today fifty: `docker-hub`, `quay`, `ghcr`, `gitlab` (OCI), `npmjs` (npm), `nuget-org`, `powershell-gallery`, `chocolatey` (NuGet), `debian`,
     `debian-security`, `ubuntu`, `ubuntu-security`, `ubuntu-ports` (Debian), `github` (generic), `galaxy` (Ansible Galaxy), `terraform-registry`,
     `opentofu-registry` (Terraform), `huggingface` (Hugging Face), `ollama`, `huggingface-gguf` (Ollama), `pypi` (PyPI),
     `prometheus-community` (Helm), `golang` (Go), `maven-central`, `google`, `gradle-plugins` (Maven),
     `alpine`, `openwrt` (apk), `crates-io` (Cargo), `packagist`, `drupal` (Composer), `conda-forge`, `bioconda`, `anaconda-main`, `anaconda-r`, `anaconda-msys2` (Conda), `rocky`,
-    `almalinux`, `centos-stream`, `fedora`, `epel`, `opensuse` (RPM), `rubygems` (RubyGems), `pub-dev` (pub), `conancenter` (Conan), `open-vsx` (VS Code extensions). A new format's presets appear with the release that brings the format (R-REPO-067);
+    `almalinux`, `centos-stream`, `fedora`, `epel`, `opensuse` (RPM), `rubygems` (RubyGems), `pub-dev` (pub), `conancenter` (Conan), `open-vsx` (VS Code extensions), `cran`, `bioconductor`,
+    `bioconductor-annotation`, `bioconductor-experiment` (CRAN). A new format's presets appear with the release that brings the format (R-REPO-067);
   - the **system repositories** the product declares for its own work, today three: `scanner-trivy` (R-REPO-070), a remote of the
     format `oci`, `scanner-grype` (R-REPO-070), a local repository of the format `generic`, and `clamav` (R-REPO-075), a local repository of the format `clamav`, which an administrator may also offer to the
     company's ClamAV installations. A system repository's class is the
@@ -3155,8 +3156,8 @@ Priority: **MVP** · Covers: RMT-004
 | `pub` | `pub-dev` | pub.dev | `https://pub.dev/` | none (the archives its listings name are on its own origin; no terms: pub.dev's policy restricts no mirror and the packages carry their authors' licenses, [formats/pub.md](formats/pub.md) R-PUB-017, Q-PUB-21) | yes |
 | `vsx` | `open-vsx` | Open VSX | `https://open-vsx.org/` | `openvsx.eclipsecontent.org`, no credential (the host open-vsx.org redirects every file to; no terms: Open VSX's terms leave each extension under its publisher's licence and restrict no proxy, [formats/vsx.md](formats/vsx.md) R-VSX-016, Q-VSX-8) | yes |
 | `hex` | `hex-pm` | hex.pm | `https://repo.hex.pm/` | none (its tarballs and key lists are on the same host; carries hex.pm's three root keys as `hex.upstreamRootKeys`, which the remote checks its key lists and every registry file against; no terms: hex.pm's terms allow access through its published interfaces, [formats/hex.md](formats/hex.md) R-HEX-018, Q-HEX-25) | yes |
-| `cran` | `cran` | CRAN | `https://cloud.r-project.org/` | none: the indexes, `Archive/` and every binary tree are served by the same host (no terms: CRAN's Mirror HOWTO sets no rule of use and the packages carry their authors' licenses, [formats/cran.md](formats/cran.md) R-CRAN-019, Q-CRAN-23; not built, CRAN-8) | yes |
-| `cran` | `bioconductor` | Bioconductor | `https://bioconductor.org/packages/3.24/bioc/` | none (the release for R 4.6, raised by the release after Bioconductor's next one, [formats/cran.md](formats/cran.md) H-4415; not built, CRAN-8) | |
+| `cran` | `cran` | CRAN | `https://cloud.r-project.org/` | none: the indexes, `Archive/` and every binary tree are served by the same host (no terms: CRAN's Mirror HOWTO sets no rule of use and the packages carry their authors' licenses, [formats/cran.md](formats/cran.md) R-CRAN-019, Q-CRAN-23) | yes |
+| `cran` | `bioconductor` | Bioconductor | `https://bioconductor.org/packages/3.24/bioc/` | none (the release for R 4.6, raised by the release after Bioconductor's next one, [formats/cran.md](formats/cran.md) H-4415) | |
 | `cran` | `bioconductor-annotation` | Bioconductor annotation | `https://bioconductor.org/packages/3.24/data/annotation/` | none (as above) | |
 | `cran` | `bioconductor-experiment` | Bioconductor experiment | `https://bioconductor.org/packages/3.24/data/experiment/` | none (as above) | |
 
@@ -4841,13 +4842,15 @@ Priority: **MVP** · Covers: RMT-022
 
 - The format plug-in supplies the digests the upstream announces for an artifact (npm: the `dist`
   integrity value, [Subresource Integrity](https://www.w3.org/TR/SRI/) form, else its SHA-1; NuGet:
-  per [formats/nuget.md](formats/nuget.md); content-addressed protocols: the digest in the reference).
-  Digests are computed while spooling ([R-STOR-002](storage.md)) and compared at the end.
+  per [formats/nuget.md](formats/nuget.md); content-addressed protocols: the digest in the reference;
+  CRAN: an index entry's `SHA256`, else its `MD5sum`, [R-CRAN-017](formats/cran.md#r-cran-017--remote-every-file-is-checked-against-its-entry)).
+  Digests are computed while spooling ([R-STOR-002](storage.md)) and compared at the end; an announced MD5
+  is compared like every other and never counts as SHA-256 or stronger.
 
 | `integrity.checksumPolicy` | Behavior |
 |---|---|
 | `verify-if-available` (default) | A mismatch refuses the artifact. Without an announced digest the computed digests are recorded and the artifact is accepted. |
-| `require` | Also refuses an artifact without an announced SHA-256 or stronger digest. A format whose upstream announces none for some of its artifacts (NuGet before R-NUGET-029; Hugging Face, whose files in git carry a SHA-1 alone, [Q-HF-34](formats/huggingface.md#q-hf-34--checksumpolicy-require-is-not-applicable-to-the-format); Maven, whose upstreams announce a `.sha1`, [Q-MVN-32](formats/maven.md#q-mvn-32--checksumpolicy-require-is-not-applicable-to-the-format); Alpine, whose index names a package's identity, [Q-APK-78](formats/alpine.md#q-apk-78--a-remote-holds-every-package-to-its-index-whatever-the-checksum-policy)) declares the policy unsupported in the catalog (`ChecksumRequireUnsupported`); creating or updating a remote repository of it with `require` answers 422 `not_applicable` at `/remote/integrity/checksumPolicy` (Q-ARCH-269). A format whose own fill check binds every artifact to digests it records from a source other than the upstream's answers (Go: the `h1:` hashes of its checksum database, [Q-GO-32](formats/go.md#q-go-32--require-is-the-go-formats-own-the-engine-leaves-it-to-the-checksum-database)) declares `ChecksumFormatChecked`: the engine leaves `require` to that check, which refuses what its source does not announce. Kit check 28 fails a format with neither fact whose gate announces a planned file no SHA-256 or stronger ([Q-ARCH-1389](architecture.md#q-arch-1389--check-28-holds-a-format-that-admits-require-to-a-sha-256-for-each-planned-file)). |
+| `require` | Also refuses an artifact without an announced SHA-256 or stronger digest. A format whose upstream announces none for some of its artifacts (NuGet before R-NUGET-029; Hugging Face, whose files in git carry a SHA-1 alone, [Q-HF-34](formats/huggingface.md#q-hf-34--checksumpolicy-require-is-not-applicable-to-the-format); Maven, whose upstreams announce a `.sha1`, [Q-MVN-32](formats/maven.md#q-mvn-32--checksumpolicy-require-is-not-applicable-to-the-format); Alpine, whose index names a package's identity, [Q-APK-78](formats/alpine.md#q-apk-78--a-remote-holds-every-package-to-its-index-whatever-the-checksum-policy); CRAN, whose index names an `MD5sum` alone, [R-CRAN-017](formats/cran.md#r-cran-017--remote-every-file-is-checked-against-its-entry)) declares the policy unsupported in the catalog (`ChecksumRequireUnsupported`); creating or updating a remote repository of it with `require` answers 422 `not_applicable` at `/remote/integrity/checksumPolicy` (Q-ARCH-269). A format whose own fill check binds every artifact to digests it records from a source other than the upstream's answers (Go: the `h1:` hashes of its checksum database, [Q-GO-32](formats/go.md#q-go-32--require-is-the-go-formats-own-the-engine-leaves-it-to-the-checksum-database)) declares `ChecksumFormatChecked`: the engine leaves `require` to that check, which refuses what its source does not announce. Kit check 28 fails a format with neither fact whose gate announces a planned file no SHA-256 or stronger ([Q-ARCH-1389](architecture.md#q-arch-1389--check-28-holds-a-format-that-admits-require-to-a-sha-256-for-each-planned-file)). |
 | `ignore` | Announced digests are not compared. |
 | `pass-through` | As `ignore`; for formats with separate checksum files, the upstream's checksum files are served unchanged. |
 
@@ -5481,6 +5484,7 @@ the same. Every format with the classes remote and virtual answers its probes th
 | pub | `HEAD` of an archive | the archive ([formats/pub.md](formats/pub.md) R-PUB-017) | `dart pub get` reads a package's listing, which names every version, and fetches the archive itself: a listing is no probe |
 | Conan | `HEAD` of a recipe revision's `conanfile.py` | every recipe file the revision's `files` answer names, the manifest first and `conan_sources.tgz` among them ([formats/conan.md](formats/conan.md) R-CONAN-020, Q-CONAN-52, Q-CONAN-61) | `conan install` reads `latest` of every reference of its graph and fetches the files itself: a JSON answer is no probe |
 | VS Code extensions | `HEAD` of a `.vsix` | that platform's `.vsix` ([formats/vsx.md](formats/vsx.md) R-VSX-012) | the editors read the gallery's query, which names every version, and fetch the `.vsix` themselves: a document and a page of versions are no probe |
+| CRAN | `HEAD` of a source package or a binary (*file*) | the file ([formats/cran.md](formats/cran.md) R-CRAN-019) | `install.packages` reads `PACKAGES.rds` (or `PACKAGES.gz`) of a directory, which names every current version, and fetches the file itself: an index and `Meta/archive.rds` are no probe |
 | RubyGems | `HEAD` of a `.gem` (*file*) | the `.gem` ([formats/rubygems.md](formats/rubygems.md) R-GEMS-018) | `gem` and Bundler read `info/<name>`, which names every version, and fetch the `.gem` themselves: a document and a `.rz` are no probe |
 
 **The decision**, taken on the probe's request when it was answered, in this order; the first that refuses starts nothing and the

@@ -212,6 +212,8 @@ export function searchHintText(hint: SearchHint | null | undefined): string | nu
       return $localize`:@@upstream.hint.hugging-face:Search for a word of a model's or a dataset's ID, for example Qwen2.5 or imdb; open one by its full ID, for example Qwen/Qwen2.5-0.5B-Instruct or datasets/stanfordnlp/imdb.`;
     case 'condaIndex':
       return $localize`:@@upstream.hint.conda-index:Search for a word of a package's name, for example numpy; Quader searches the indexes it has read.`;
+    case 'cranIndex':
+      return $localize`:@@upstream.hint.cran-index:Search for a part of a package's name, for example ggplot; a package's exact name is found first.`;
     case 'rpmIndex':
       return $localize`:@@upstream.hint.rpm-index:Search for a word of a package's name, for example httpd; Quader searches the folders whose index it has read.`;
     case 'noSearch':
@@ -388,6 +390,7 @@ export function notCoveredText(format: string): string {
     case 'rubygems':
     case 'pub':
     case 'conan':
+    case 'cran':
       break;
     default:
       unnamedFormat(f);
@@ -419,6 +422,7 @@ const SECTION_EXAMPLES: Readonly<Record<RemoteFormatName, string>> = {
   pub: 'flutter_*',
   conan: 'boost*',
   vsx: 'redhat.*',
+  cran: 'tidy*',
 };
 
 export function sectionExample(format: string): string {
@@ -459,6 +463,7 @@ const TOKEN_ONLY: Readonly<Record<RemoteFormatName, boolean>> = {
   pub: false,
   conan: false,
   vsx: false,
+  cran: false,
 };
 
 /** The token field of a format that takes a token alone; null for every other format. */

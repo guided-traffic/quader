@@ -115174,5 +115174,14 @@
         <target><ph id="0" equiv="received" disp="formatSize(received)"/> von <ph id="1" equiv="expected" disp="formatSize(expected)"/></target>
       </segment>
     </unit>
+    <unit id="upstream.hint.cran-index">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:216</note>
+      </notes>
+      <segment>
+        <source>Search for a part of a package&apos;s name, for example ggplot; a package&apos;s exact name is found first.</source>
+        <target>Suchen Sie nach einem Teil des Namens eines Pakets, z. B. ggplot; der genaue Name eines Pakets wird zuerst gefunden.</target>
+      </segment>
+    </unit>
   </file>
 </xliff>

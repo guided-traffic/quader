@@ -87,7 +87,7 @@ func (r *remote) Artifact(ctx context.Context, rq *formats.Request, p formats.Pa
 	if err != nil {
 		return err
 	}
-	if expected.SHA256 == nil && expected.SHA512 == nil && expected.SHA1 == nil {
+	if expected.SHA256 == nil && expected.SHA512 == nil && expected.SHA1 == nil && expected.MD5 == nil {
 		// The format's marks and the digests its metadata announces (BeforeArtifact). A cached artifact is read first, in one
 		// statement with the rows the gate decides on, so that the hit costs no second one (R-ARCH-027): the gate works on
 		// those rows and the engine serves the item it read.
@@ -132,7 +132,7 @@ func (r *remote) Artifact(ctx context.Context, rq *formats.Request, p formats.Pa
 			}
 		}
 	}
-	preq.Expected = proxy.Digests{SHA256: expected.SHA256, SHA512: expected.SHA512, SHA1: expected.SHA1}
+	preq.Expected = proxy.Digests{SHA256: expected.SHA256, SHA512: expected.SHA512, SHA1: expected.SHA1, MD5: expected.MD5}
 	// Where the malware gate is strict, the fill is held and its body reaches no client before its verdict (R-MAL-015); a body
 	// the object store cannot take passes only as the gate decides on its digest's row (R-MAL-013).
 	if preq.HoldFill, err = r.h.holdFill(ctx, rq); err != nil {

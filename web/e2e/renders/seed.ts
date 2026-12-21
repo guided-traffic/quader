@@ -31,7 +31,7 @@ import { condaRepos, seedConda } from './conda';
 import { cranRepos, seedCran } from './cran';
 import { rubygemsRepos, seedRubygems } from './rubygems';
 import { pubRepos, seedPub } from './pub';
-import { conanCenterRepos } from './upstream';
+import { conanCenterRepos, cranCloudRepos } from './upstream';
 import { conanNativeRepos, conanRepos, seedConan, seedConanRecipes } from './conan';
 import { seedNugetOutsideLimits } from './nuget-limits';
 import { seedEarlierImages } from './earlier-images';
@@ -371,6 +371,8 @@ export const repositories: readonly RepoSeed[] = [
   { project: otherProject, key: rubygemsRepos.virtual, format: 'rubygems', class: 'virtual', members: [rubygemsRepos.local, rubygemsRepos.remote], description: 'Ruby gems of the platform team and rubygems.org in one place.', visibility: { artifacts: 'internal', wiki: 'internal' } },
   // A remote of ConanCenter (formats/conan.md R-CONAN-020): it fetches nothing in the profile; its tab Upstream is answered in the browser.
   { project: otherProject, key: conanCenterRepos.remote, format: 'conan', class: 'remote', description: 'ConanCenter, cached.', downloadOnProbe: false },
+  // A remote of the CRAN cloud mirror (formats/cran.md R-CRAN-015): it fetches nothing in the profile; its tab Upstream is answered in the browser.
+  { project: otherProject, key: cranCloudRepos.remote, format: 'cran', class: 'remote', description: 'The CRAN cloud mirror, cached.', downloadOnProbe: false },
   // The Dart and Flutter packages of the platform team (formats/pub.md R-PUB-025, R-PUB-026, pub.ts), at Public: its setup without a token
   // but for a publish; its cleanup rule editor offers the release lines. An empty one. A remote of pub.dev (R-PUB-017), which fetches nothing
   // in the profile: its tab Upstream is answered in the browser. The virtual over the first and the remote, the local one its deploy target

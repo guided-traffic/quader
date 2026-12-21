@@ -89,11 +89,15 @@ func NewRemote(repo repository.Repository) (Remote, error) {
 func (r Remote) ID() int64 { return r.id }
 
 // Digests are the digests the upstream announced for an artifact (R-REPO-041). An
-// absent digest is nil.
-type Digests struct{ SHA256, SHA512, SHA1 []byte }
+// absent digest is nil. MD5 is the one an upstream announces that knows no other (a CRAN
+// index's MD5sum, formats/cran.md R-CRAN-017): it finds a damaged transfer, never satisfies
+// checksumPolicy require (Strong) and is compared as every other.
+type Digests struct{ SHA256, SHA512, SHA1, MD5 []byte }
 
 // Empty reports whether no digest is announced.
-func (d Digests) Empty() bool { return len(d.SHA256) == 0 && len(d.SHA512) == 0 && len(d.SHA1) == 0 }
+func (d Digests) Empty() bool {
+	return len(d.SHA256) == 0 && len(d.SHA512) == 0 && len(d.SHA1) == 0 && len(d.MD5) == 0
+}
 
 // Strong reports whether a digest of SHA-256 or stronger is announced
 // (checksumPolicy: require).

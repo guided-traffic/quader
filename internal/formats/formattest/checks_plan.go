@@ -509,7 +509,7 @@ func (r *run) fillAt(ctx context.Context, w *planWorld, p string, data []byte, h
 }
 
 // heldTo is what the engine holds the fill at p to before its commit (proxy heldTo, R-REPO-041), which the format's hook reads as
-// CommitEvent.Verified: the SHA-256, SHA-512 and SHA-1 the gate announced where they bind, by the format's ChecksumAlwaysVerified, a
+// CommitEvent.Verified: the SHA-256, SHA-512, SHA-1 and MD5 the gate announced where they bind, by the format's ChecksumAlwaysVerified, a
 // digest-addressed path or the remote's checksum policy, nothing under ignore and pass-through. A remote is created with
 // verify-if-available where its document names no policy; the host's section, built from the fixture's document, keeps none, and a
 // fixture without an upstream URL builds none.
@@ -529,7 +529,7 @@ func (r *run) heldTo(h *Host, p formats.Path, announced formats.Digests) formats
 	if !binding {
 		return formats.Digests{}
 	}
-	return formats.Digests{SHA256: announced.SHA256, SHA512: announced.SHA512, SHA1: announced.SHA1}
+	return formats.Digests{SHA256: announced.SHA256, SHA512: announced.SHA512, SHA1: announced.SHA1, MD5: announced.MD5}
 }
 
 // admitsRequire says that a remote of the format may be written with integrity.checksumPolicy require and that the engine enforces it:
@@ -546,7 +546,7 @@ func differs(held formats.Digests, data []byte) (alg string, want []byte) {
 	for _, c := range []struct {
 		alg        string
 		want, have []byte
-	}{{"SHA-256", held.SHA256, have.SHA256}, {"SHA-512", held.SHA512, have.SHA512}, {"SHA-1", held.SHA1, have.SHA1}} {
+	}{{"SHA-256", held.SHA256, have.SHA256}, {"SHA-512", held.SHA512, have.SHA512}, {"SHA-1", held.SHA1, have.SHA1}, {"MD5", held.MD5, have.MD5}} {
 		if c.want != nil && !bytes.Equal(c.want, c.have) {
 			return c.alg, c.want
 		}

@@ -6,9 +6,9 @@ Switch on the public registries Quader offers every project, choose who reads ea
 
 ## The project Upstream
 
-The built-in project Upstream (`upstream`) holds one remote repository per registry Quader knows. Quader maintains them; teams list them in their virtual repositories instead of configuring the same registry each
+The built-in project Upstream (`upstream`) holds one remote repository per registry Quader knows. Quader maintains them; teams list them in their virtual repositories instead of configuring each registry
 ([Members of a virtual repository](repositories.md#members-of-a-virtual-repository)). Nobody creates, moves or deletes a repository
-in it, and it has no members, policies or service accounts.
+in it; it has no members, policies or service accounts.
 
 | Format | Registries, each `upstream/<key>` |
 |---|---|
@@ -33,6 +33,7 @@ in it, and it has no members, policies or service accounts.
 | pub | `pub-dev` |
 | Conan | `conancenter` |
 | VS Code extensions | `open-vsx` |
+| CRAN | `cran`, `bioconductor`, `bioconductor-*` |
 | Generic | `github` (GitHub releases) |
 
 Each is addressed like any repository: `docker pull quader.example.com/upstream/docker-hub/library/nginx:1.27`. A release adds a new

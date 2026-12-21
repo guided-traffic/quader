@@ -1662,6 +1662,104 @@ export async function* upstreamConanWalk(p: Page): AsyncGenerator<string> {
   await leaveRoutes(p);
 }
 
+// ---- CRAN: one source index, searched by a part of a name (formats/cran.md R-CRAN-015, R-CRAN-016) ----
+
+/** The seed's remote of the CRAN cloud mirror, which fetches nothing in the profile: its tab Upstream is answered in the browser. */
+export const cranCloudRepos = { remote: 'cran-cloud' } as const;
+
+/** A CRAN remote of the cloud mirror as the server answers it [V-live 2026-12-21]: the source index searched, no level above a package. */
+const cranCaps: Schema<'UpstreamCatalogue'> = {
+  ...npmCaps({
+    search: 'index',
+    searchWindow: null,
+    searchHint: 'cranIndex',
+    guide: null,
+    levels: [],
+    levelsReason: 'a repository root lists every package in one source index: there is no level above a package',
+    hosts: [],
+  }),
+  mode: 'allExceptBlocked', rules: 0, openRequests: 0, queue: { waiting: 0, running: 0, failed: 0, done: 0 },
+};
+
+/** The 13 hits of "ggplot" in the cloud mirror's source index [V-live 2026-12-21], in the server's order; the index names no description. */
+function ggplotHits(): Schema<'UpstreamHit'>[] {
+  const latest: [string, string][] = [
+    ['RcmdrPlugin.KMggplot2', '0.2-7'], ['add2ggplot', '0.3.0'], ['blockr.ggplot', '0.1.0'], ['ggplot.multistats', '1.0.1'], ['ggplot2', '4.0.5'],
+    ['ggplot2.utils', '0.3.3'], ['ggplot2movies', '0.0.1'], ['ggplotAssist', '0.1.3'], ['ggplotgui', '1.0.0'], ['ggplotify', '0.1.4'],
+    ['ggplotplus', '0.5.7'], ['loon.ggplot', '1.3.5'], ['qtl2ggplot', '1.2.6'],
+  ];
+  return latest.map(([name, v]) => ({
+    name, description: '', latest: v, updated: null, flags: [], delivery: allExceptBlocked, stored: name === 'ggplot2' ? 'partial' : 'none', request: null,
+  }));
+}
+
+/**
+ * ggplot2's 57 versions [V-live 2026-12-21]: the index's current one and the archive's, newest first, without a date or a size (neither
+ * file names them); one stored, so the screen shows the mark.
+ */
+function ggplot2Versions(): Schema<'UpstreamVersion'>[] {
+  const all = (
+    '4.0.5 4.0.4 4.0.3 4.0.2 4.0.1 4.0.0 3.5.2 3.5.1 3.5.0 3.4.4 3.4.3 3.4.2 3.4.1 3.4.0 3.3.6 3.3.5 3.3.4 3.3.3 3.3.2 3.3.1 3.3.0 3.2.1 3.2.0 ' +
+    '3.1.1 3.1.0 3.0.0 2.2.1 2.2.0 2.1.0 2.0.0 1.0.1 1.0.0 0.9.3.1 0.9.3 0.9.2.1 0.9.2 0.9.1 0.9.0 0.8.9 0.8.8 0.8.7 0.8.6 0.8.5 0.8.4 0.8.3 ' +
+    '0.8.2 0.8.1 0.8 0.7 0.6 0.5.7 0.5.6 0.5.5 0.5.4 0.5.2 0.5.1 0.5'
+  ).split(' ');
+  return all.map((version) => ({
+    version,
+    published: null,
+    size: null,
+    unpackedSize: null,
+    flags: [],
+    platforms: [],
+    digest: null,
+    delivery: allExceptBlocked,
+    stored: version === '3.5.2' ? 'whole' : 'none',
+    queued: null,
+    request: null,
+  }));
+}
+
+/** The capabilities of the seed's CRAN remote, answered before the screen's first load so that its server asks no mirror. */
+export async function answerCran(p: Page): Promise<void> {
+  await p.unrouteAll({ behavior: 'ignoreErrors' });
+  await p.route(capsUrl, (r) => answer<'UpstreamCatalogue'>(r, cranCaps));
+}
+
+/**
+ * A CRAN remote of the cloud mirror (the seed's, answered in the browser as the server answers): the field with the source index's
+ * search and its hint; a search for ggplot with its 13 names; ggplot2 looked up, its versions newest first, the archive's included; and a
+ * name the mirror does not have.
+ */
+export async function* upstreamCranWalk(p: Page): AsyncGenerator<string> {
+  await answerCran(p);
+  await p.route(requestsUrl, (r) => answer<'DeliveryRequestPage'>(r, { items: [], nextCursor: null }));
+  await p.route(verdictsUrl, (r) => answer<'UpstreamVulnerabilities'>(r, { notCovered: true, versions: [] }));
+  await p.route(searchUrl, (r) => answer<'UpstreamSearchPage'>(r, { hits: ggplotHits(), total: 13, nextCursor: null, done: true, truncated: false, note: null, withheld: null }));
+  await p.route(packageUrl, (r) => {
+    const name = new URL(r.request().url()).searchParams.get('name') ?? '';
+    if (name === 'ggplot2') {
+      const versions = ggplot2Versions();
+      return answer<'UpstreamPackage'>(r, {
+        askedVersion: null, partial: false, commitTags: 0, name, displayName: null, note: null, description: '', tags: {},
+        delivery: allExceptBlocked, stored: 'partial', request: null, versions, total: versions.length, nextCursor: null, done: true,
+      });
+    }
+    return refuse(r, 404, 'catalogue_not_found', `The upstream of platform/${cranCloudRepos.remote} does not have a package named ${name}.`);
+  });
+  await p.reload();
+  await expect(p.locator(`${tab} form.search`)).toBeVisible();
+  yield '';
+  await open(p, '?q=ggplot');
+  await expect(p.locator(`${tab} quader-data-table tbody tr`).first()).toBeVisible();
+  yield 'search';
+  await open(p, '?name=ggplot2');
+  await expect(p.locator(`${tab} [data-testid="upstream-lookup"] quader-upstream-package tbody tr`).first()).toBeVisible();
+  yield 'found';
+  await open(p, '?name=ggplot3');
+  await expect(p.locator(`${tab} [data-testid="upstream-not-found"]`)).toBeVisible();
+  yield 'not-found';
+  await leaveRoutes(p);
+}
+
 // ---- RPM and apk: the levels a lookup reads one after the other (Q-CUR-301, Q-UI-2394) ----
 
 /** What an RPM and an apk remote answer of their levels: the kind, the levels in the remote's order, and a package of a later level. */

@@ -1,10 +1,12 @@
 # CRAN
 
-Keep the R packages you build, source and binaries, in a repository R installs from like CRAN.
+Keep the R packages you build, source and binaries, in a repository R installs from like CRAN, and fetch CRAN's and Bioconductor's
+through Quader.
 
 | Class | What it serves | How a client reaches it |
 |---|---|---|
 | Local | the packages you upload | `curl -T` or the screen to upload; R's `repos` to install |
+| Remote | another repository's, such as CRAN's; what a client fetched stays | R's `repos` |
 
 A package is the `Package` of its DESCRIPTION, such as `acmehello`. Its version is the `Version`, such as `1.0.0` or `1.0-2`.
 
@@ -23,7 +25,9 @@ A package is the `Package` of its DESCRIPTION, such as `acmehello`. Its version 
 | uploading a version again with other bytes after deleting it for good | works |
 | copying or moving a version to another local CRAN repository | works |
 | R 4.6's package signature `SHA256.sig`, checked against trusted keys | works |
-| a remote of CRAN or Bioconductor, a virtual repository | not yet |
+| a remote of CRAN, Bioconductor or another R repository; its search on the tab **Upstream** | works |
+| a remote's connection test naming the number of packages, the mode **Mirror** | not yet |
+| a virtual repository | not yet |
 
 ## Upload a package
 
@@ -93,6 +97,39 @@ Without a netrc file, give the token as a header: `install.packages("acmehello",
 | `src/contrib/Archive/<package>/<file>` | an older source version's file |
 
 An upload is in the next index on every server at once.
+
+## Use CRAN through Quader
+
+Create a repository of the class **Remote**; **CRAN** (`https://cloud.r-project.org/`) is filled in. **Bioconductor**, **Bioconductor
+annotation** and **Bioconductor experiment** are one click away, at Bioconductor 3.24 for R 4.6. Or an administrator switches on
+`upstream/cran` in [Upstream registries](../administer/upstream-registries.md). Another repository is entered by its root, the address
+with `src/contrib/` below it. Then name it in R:
+
+```r
+# example: ~/.Rprofile, the remote platform/cran-cloud
+options(repos = c(CRAN = "https://quader.example.com/api/cran/platform/cran-cloud/"))
+install.packages("here")
+```
+
+A private remote needs the netrc file of [Install from the repository](#install-from-the-repository).
+
+| What | How a remote answers |
+|---|---|
+| `PACKAGES`, `PACKAGES.gz`, `PACKAGES.rds` | read from the upstream's `PACKAGES.gz` (else `PACKAGES`), asked again after ten minutes; the upstream's `PACKAGES.rds` is never read |
+| `src/contrib/Meta/archive.rds` | the upstream's older versions and those Quader stores |
+| a package file, also from `Archive/` | fetched once, checked against the index's `MD5sum` (or `SHA256`), then served from Quader |
+| the upstream cannot be reached | what Quader fetched is still listed and installed |
+
+- A package Quader stored stays in the index after the upstream drops it.
+- An archived file is stored as the upstream sent it: CRAN's archive names no checksum.
+- A reader who may not fetch new packages through the remote gets `403` for a file Quader does not hold yet. A virtual repository will
+  list such a reader only the stored ones.
+- `checksumPolicy: require` cannot be set: CRAN names MD5 sums only.
+
+**Test connection** asks the upstream's `src/contrib/PACKAGES.gz`.
+
+The tab **Upstream** [searches the index](../security/remote-curation.md#the-tab-upstream) for a part of a name, the exact name first.
+**Look up by exact name** lists a package's versions, the archived ones included.
 
 ## Delete, restore, copy and move
 

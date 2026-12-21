@@ -240,6 +240,7 @@ export interface DocPages {
     | 'refusals'
     | 'signatures'
     | 'upload-a-package'
+    | 'use-cran-through-quader'
     | 'what-works-today';
   'formats/vsx':
     | 'create-a-repository'

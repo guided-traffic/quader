@@ -16187,6 +16187,34 @@ are fetched on their first read; an answer lists one only where the upstream's v
 
 **Spec:** [formats/vsx.md](spec/formats/vsx.md) R-VSX-007, R-VSX-008, R-VSX-009, R-VSX-013, Q-VSX-51, Q-VSX-52.
 
+### ADR-873 · The engine compares an announced MD5, and the contract gains CRAN's search hint
+
+**Status:** Decided by the development agent on 2026-12-21 (package CRAN-7), building
+[Q-ARCH-1458](spec/architecture.md#q-arch-1458--a-remotes-file-is-held-to-an-announced-md5-and-the-search-hint-cranindex-is-added).
+An addition: `ContractVersion` stays 29.
+
+**Context.** A CRAN index names each file's `MD5sum` and no stronger digest. The contract's `formats.Digests` had `MD5`, but the engine
+copied only SHA-256, SHA-512 and SHA-1 into its own digests, so a format's announced MD5 was dropped. CRAN's catalogue searches the
+source index of the remote and needs a hint of the closed list `discover.SearchHints`.
+
+**Decision.**
+
+- `proxy.Digests` gains `MD5`. The remote's and the mirror's fill pass it on; the spool's MD5 is compared as every other digest, and a
+  mismatch answers `502` with nothing stored. `Strong` stays SHA-256 or SHA-512, so `checksumPolicy: require` is never met by MD5 alone;
+  CRAN declares `ChecksumRequireUnsupported`.
+- The search hint `cranIndex` appended to `discover.SearchHints`, before `noSearch`; the API's enum and the screen's words in English and
+  German.
+- `internal/formats/testdata/contract.txt` records the value.
+
+**Consequences.** Every format whose `BeforeArtifact` announces an MD5 is held to it; at this change CRAN's is the only one that does
+(Maven's four digests are of documents Quader renders). MD5 finds a damaged transfer, not a crafted collision.
+
+**Alternatives considered.** The format's own MD5 check in its fill inspection (a second read of every byte, the engine's refusal written
+twice). No check (files stored unchecked, where R checks them).
+
+**Spec:** [architecture.md](spec/architecture.md) Q-ARCH-1458; [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-041;
+[remote-curation.md](spec/remote-curation.md) Q-CUR-166; [formats/cran.md](spec/formats/cran.md) R-CRAN-017, R-CRAN-019, Q-CRAN-67.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -16756,10 +16784,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-398 questions on [spec/architecture.md](spec/architecture.md).
+399 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 398 questions</summary>
+<summary>Q-ARCH: 399 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17161,6 +17189,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1445](spec/architecture.md#q-arch-1445--trimslash-is-one-of-the-setup-functions-a-guides-as-a-snippets) | `trimslash` is one of the setup functions, a guide's as a snippet's | Decided by the development agent on 2026-12-21 in building package CONAN-10 | (a) `SetupFuncs` holds `trimslash`, the API and the kit take it from there | — |
 | [Q-ARCH-1450](spec/architecture.md#q-arch-1450--kit-check-28-holds-a-refusal-of-other-bytes-to-the-class-integrity) | Kit check 28 holds a refusal of other bytes to the class integrity | Decided by the development agent on 2026-12-21 in building package DL-WHY-4 | (a). | — |
 | [Q-ARCH-1453](spec/architecture.md#q-arch-1453--the-contract-gains-the-signature-content-r-sha256-an-r-packages-sha256-file) | The contract gains the signature content `r-sha256`, an R package's `SHA256` file | Decided by the development agent on 2026-12-21 in building package CRAN-6 | (a) A locator `r-sha256` beside the others; the OpenPGP scheme reads it | [ADR-868](#adr-868--the-contract-gains-the-signature-content-r-sha256) |
+| [Q-ARCH-1458](spec/architecture.md#q-arch-1458--a-remotes-file-is-held-to-an-announced-md5-and-the-search-hint-cranindex-is-added) | A remote's file is held to an announced MD5, and the search hint `cranIndex` is added | Decided by the development agent on 2026-12-21 in building package CRAN-7 | (a) The engine compares an announced MD5 as every other digest, and it never counts as SHA-256 or stronger for `require`; the hint `cranIndex` appended | [ADR-873](#adr-873--the-engine-compares-an-announced-md5-and-the-contract-gains-crans-search-hint) |
 
 </details>
 
@@ -18602,10 +18631,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CRAN
 
-57 questions on [spec/formats/cran.md](spec/formats/cran.md).
+61 questions on [spec/formats/cran.md](spec/formats/cran.md).
 
 <details>
-<summary>Q-CRAN: 57 questions</summary>
+<summary>Q-CRAN: 61 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18666,6 +18695,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CRAN-62](spec/formats/cran.md#q-cran-62--the-screen-reads-the-description-in-the-browser-and-proposes-the-path) | The screen reads the DESCRIPTION in the browser and proposes the path | Decided by the development agent on 2026-12-21 in building package CRAN-6 | (a) The browser reads the `DESCRIPTION` of a `.tar.gz`, `.tgz` or `.zip` and proposes the path from `Package`, `Version` and `Built`; an R 4.6 binary of another archive is named by its file name, the R version, the system and the build typed | — |
 | [Q-CRAN-63](spec/formats/cran.md#q-cran-63--a-copy-takes-a-version-whole-decided-as-an-upload-decides) | A copy takes a version whole, decided as an upload decides | Decided by the development agent on 2026-12-21 in building package CRAN-6 | (a) Each file of the version decided as its upload, the version refused whole when one file refuses (`409 cran_version_exists`); a unit that is no version refused | — |
 | [Q-CRAN-64](spec/formats/cran.md#q-cran-64--a-version-goes-with-its-last-live-file) | A version goes with its last live file | Decided by the development agent on 2026-12-21 in building package CRAN-6 | (a) The version stays while a file of it is live in any directory; with its last live file it goes to the trash, or is removed when no file of it is left in the trash | — |
+| [Q-CRAN-65](spec/formats/cran.md#q-cran-65--a-remote-stores-a-file-once-at-its-directory-whichever-address-asked-for-it) | A remote stores a file once at its directory, whichever address asked for it | Decided by the development agent on 2026-12-21 in building package CRAN-7 | (a) The file is stored once, at `<dir>/<file>` of the directory it belongs to; the gate decides which upstream address to fetch (the entry's `Path`, `Archive/` for a version the index no longer lists) and which digests to hold it to | — |
+| [Q-CRAN-66](spec/formats/cran.md#q-cran-66--a-direct-remotes-index-is-the-stored-one-for-every-reader-the-stored-files-view-is-a-virtuals) | A direct remote's index is the stored one for every reader; the stored-files view is a virtual's | Decided by the development agent on 2026-12-21 in building package CRAN-7 | (a) A direct remote follows R-AUTHZ-008 as every format's does; the view of stored files alone comes through a virtual (R-CRAN-020) | — |
+| [Q-CRAN-67](spec/formats/cran.md#q-cran-67--the-catalogue-is-built-with-the-remote-and-keeps-lists-of-names-and-versions) | The catalogue is built with the remote and keeps lists of names and versions | Decided by the development agent on 2026-12-21 in building package CRAN-7 | (a) The catalogue in CRAN-7, keeping two lists: each name's versions of the source index (2.0 MB for CRAN's 26,163 entries) and of `archive.rds` (3.2 MB for its 185,580 files), counted by their bytes [M] | [ADR-873](#adr-873--the-engine-compares-an-announced-md5-and-the-contract-gains-crans-search-hint) |
+| [Q-CRAN-68](spec/formats/cran.md#q-cran-68--an-upstream-index-is-bounded-by-its-field-names-and-its-cells-too) | An upstream index is bounded by its field names and its cells too | Decided by the development agent on 2026-12-21 in building package CRAN-7 | (a) 256 distinct field names and 8,000,000 cells besides the bytes and the entries; past one the document is refused (`502`) and the previous one kept | — |
 
 </details>
 
@@ -18755,7 +18788,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-163](spec/remote-curation.md#q-cur-163--the-background-engine-of-the-role-api-shares-the-caches-of-its-read-only-view) | The background engine of the role api shares the caches of its read-only view | Decided by the development agent on 2026-11-24 | (a) The engine takes the view (`proxy.Options.View`) and reads the state and the negative L1 through the view's two caches | — |
 | [Q-CUR-164](spec/remote-curation.md#q-cur-164--the-catalogue-keeps-a-page-that-found-nothing-only-when-it-asked-the-upstream) | The catalogue keeps a page that found nothing only when it asked the upstream | Decided by the development agent on 2026-11-24 | (a) A page that found nothing is kept only when a request of the call reached the network; the engine sees it in the budget's `Spend`, which the lent upstream calls before every request | — |
 | [Q-CUR-165](spec/remote-curation.md#q-cur-165--a-level-the-upstream-does-not-have-says-so-with-the-formats-naming-rule-and-one-suggestion-built-from-it) | A level the upstream does not have says so, with the format's naming rule and one suggestion built from it | Decided by the development agent on 2026-11-24 | 1 (a), 2 as stated, 3 (a), 4 (a). | [ADR-277](#adr-277--a-remote-repository-can-be-curated-delivery-rules-in-two-modes-an-upstream-catalogue-downloads-ahead-and-their-queue-requests-with-examination) |
-| [Q-CUR-166](spec/remote-curation.md#q-cur-166--the-hint-under-the-upstream-search-is-a-code-the-screen-says-in-its-language) | The hint under the upstream search is a code the screen says in its language | Decided by the development agent on 2026-11-24 | (a) A code: `discover.CatalogueCaps.SearchHint` from a closed list in the leaf (`discover.SearchHints`), one per upstream whose hint differs; `UnavailableError.Hint` for a search the engine turns off; the API's `searchHint` enum replaces `searchNote` and `searchReason`; the screen writes the sentence per code with `$localize` | [ADR-277](#adr-277--a-remote-repository-can-be-curated-delivery-rules-in-two-modes-an-upstream-catalogue-downloads-ahead-and-their-queue-requests-with-examination), [ADR-360](#adr-360--the-upstream-search-of-a-hugging-face-remote-has-a-hint-of-its-own), [ADR-453](#adr-453--the-upstream-search-of-a-helm-remote-has-a-hint-of-its-own), [ADR-475](#adr-475--a-lookup-refuses-a-name-of-no-shape-and-the-catalogue-names-a-guide-and-the-sites-search), [ADR-694](#adr-694--the-upstream-search-of-a-conda-remote-has-a-hint-of-its-own), [ADR-697](#adr-697--the-upstream-search-of-an-apk-remote-has-a-hint-of-its-own), [ADR-701](#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint), [ADR-756](#adr-756--nugets-catalogue-reads-a-lookups-copied-text-and-a-v2-upstreams-feed-and-search), [ADR-761](#adr-761--the-format-contract-gains-the-facts-of-a-probes-answer-and-composers-search-hint), [ADR-811](#adr-811--the-format-contract-gains-the-repositorys-host-rule-in-a-probes-answer-and-pubs-search-hint), [ADR-820](#adr-820--the-format-contract-gains-the-header-of-a-probes-answer-and-conans-search-hint) |
+| [Q-CUR-166](spec/remote-curation.md#q-cur-166--the-hint-under-the-upstream-search-is-a-code-the-screen-says-in-its-language) | The hint under the upstream search is a code the screen says in its language | Decided by the development agent on 2026-11-24 | (a) A code: `discover.CatalogueCaps.SearchHint` from a closed list in the leaf (`discover.SearchHints`), one per upstream whose hint differs; `UnavailableError.Hint` for a search the engine turns off; the API's `searchHint` enum replaces `searchNote` and `searchReason`; the screen writes the sentence per code with `$localize` | [ADR-277](#adr-277--a-remote-repository-can-be-curated-delivery-rules-in-two-modes-an-upstream-catalogue-downloads-ahead-and-their-queue-requests-with-examination), [ADR-360](#adr-360--the-upstream-search-of-a-hugging-face-remote-has-a-hint-of-its-own), [ADR-453](#adr-453--the-upstream-search-of-a-helm-remote-has-a-hint-of-its-own), [ADR-475](#adr-475--a-lookup-refuses-a-name-of-no-shape-and-the-catalogue-names-a-guide-and-the-sites-search), [ADR-694](#adr-694--the-upstream-search-of-a-conda-remote-has-a-hint-of-its-own), [ADR-697](#adr-697--the-upstream-search-of-an-apk-remote-has-a-hint-of-its-own), [ADR-701](#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint), [ADR-756](#adr-756--nugets-catalogue-reads-a-lookups-copied-text-and-a-v2-upstreams-feed-and-search), [ADR-761](#adr-761--the-format-contract-gains-the-facts-of-a-probes-answer-and-composers-search-hint), [ADR-811](#adr-811--the-format-contract-gains-the-repositorys-host-rule-in-a-probes-answer-and-pubs-search-hint), [ADR-820](#adr-820--the-format-contract-gains-the-header-of-a-probes-answer-and-conans-search-hint), [ADR-873](#adr-873--the-engine-compares-an-announced-md5-and-the-contract-gains-crans-search-hint) |
 | [Q-CUR-167](spec/remote-curation.md#q-cur-167--a-bulks-expansion-reaches-the-hosts-the-catalogue-reaches-a-rows-fetch-reaches-no-more) | A bulk's expansion reaches the hosts the catalogue reaches; a row's fetch reaches no more | Decided by the development agent on 2026-11-24 | (a) The expansion's upstream reaches the hosts of `catalogueHosts` (the mirror's hosts and the preset's catalogue hosts), as hosts without a credential; a row's run keeps the mirror's hosts | — |
 | [Q-CUR-168](spec/remote-curation.md#q-cur-168--the-tab-downloads-lists-the-repositorys-bulks-over-its-rows-a-failed-one-says-what-failed-and-starts-again) | The tab Downloads lists the repository's bulks over its rows; a failed one says what failed and starts again | Decided by the development agent on 2026-11-24 | (a) `GET download-bulks` lists a repository's bulks newest first; the tab shows them in a table over its rows (five and **Load more**), with the state, the counters, the failure in words and one action; the notice of a start says that the bulk reads the versions first and leads to the bulk | — |
 | [Q-CUR-169](spec/remote-curation.md#q-cur-169--a-download-failure-is-said-in-the-screens-language-from-its-code-the-servers-english-sentence-folds-under-it) | A download failure is said in the screen's language from its code; the server's English sentence folds under it | Decided by the development agent on 2026-11-24 | (a) The screen writes the sentence from `code` and the members with `$localize`; a code it does not know reads as its class's sentence; the failure gains `target` (the address the upstream named and Quader refused, without its query); a bulk's bounds get a code each and a bulk without a planner `catalogue_unavailable`; `detail` stays the API's English sentence and folds under **Technical details** | — |

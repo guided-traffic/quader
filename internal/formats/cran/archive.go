@@ -25,8 +25,12 @@ import (
 const fileMode = 0o644
 
 // handleArchiveIndex is GET and HEAD of src/contrib/Meta/archive.rds of a local repository (R-CRAN-009): rendered from the rows of
-// src/contrib under its revision, for the caller's view, as the index is (R-CRAN-008).
+// src/contrib under its revision, for the caller's view, as the index is (R-CRAN-008). A remote's joins its upstream's
+// (handleRemoteArchive, R-CRAN-018).
 func (f *Format) handleArchiveIndex(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	if rq.RepoRef().Class == formats.Remote {
+		return f.handleRemoteArchive(ctx, rq, w)
+	}
 	return serveList(ctx, rq, w, dirSources, rq.Path.Path, mediaRDS, func(ctx context.Context, st Store, filter nameFilter) (rendering, error) {
 		a, rev, err := renderArchive(func(begin func(rows.Revision) error, file func(*rows.File) error) error {
 			return st.Directory(ctx, rq.RepoRef().ID, dirSources, begin, file)
@@ -110,7 +114,8 @@ func archived(group []rows.File, newest *rows.File) rds.ArchivedPackage {
 
 // handleArchived is GET and HEAD of src/contrib/Archive/<pkg>/<pkg>_<ver>.tar.gz of a local repository (R-CRAN-009): the stored source
 // package of that version when it is not the newest of its name, with the answers of every download of it; 404 for the newest version,
-// for a file the repository does not hold, and for a directory below Archive/ that is not the file's package.
+// for a file the repository does not hold, and for a directory below Archive/ that is not the file's package. A remote serves the file
+// stored at src/contrib/<file>, or fetches it (handleRemoteFile, Q-CRAN-65).
 func (f *Format) handleArchived(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	loc, ok := parsePath(rq.Path.Path)
 	if !ok || loc.kind != kindArchived {
@@ -124,6 +129,9 @@ func (f *Format) handleArchived(ctx context.Context, rq *formats.Request, w http
 	}
 	if loc.name == "" || loc.sub != segArchive+"/"+loc.name {
 		return notServed(rq.Path.Path)
+	}
+	if rq.RepoRef().Class == formats.Remote {
+		return f.handleRemoteFile(ctx, rq, w, loc)
 	}
 	st, err := hostPort(rq.Host)
 	if err != nil {

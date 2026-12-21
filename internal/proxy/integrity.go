@@ -65,6 +65,9 @@ func verify(rq Request, got blob.Digests) verdict {
 	if len(want.SHA1) > 0 && !bytes.Equal(want.SHA1, got.SHA1[:]) {
 		return verdictMismatch
 	}
+	if len(want.MD5) > 0 && !bytes.Equal(want.MD5, got.MD5[:]) {
+		return verdictMismatch
+	}
 	return verdictOK
 }
 
@@ -81,7 +84,7 @@ func heldTo(rq Request) items.Expected {
 
 // expectedOf is the announced digests as the item store takes them.
 func expectedOf(d Digests) items.Expected {
-	return items.Expected{SHA256: d.SHA256, SHA512: d.SHA512, SHA1: d.SHA1}
+	return items.Expected{SHA256: d.SHA256, SHA512: d.SHA512, SHA1: d.SHA1, MD5: d.MD5}
 }
 
 // announcedJSON is the announced digests as the audit events name them.
@@ -95,6 +98,9 @@ func announcedJSON(d Digests) map[string]string {
 	}
 	if len(d.SHA1) > 0 {
 		out["sha1"] = hex.EncodeToString(d.SHA1)
+	}
+	if len(d.MD5) > 0 {
+		out["md5"] = hex.EncodeToString(d.MD5)
 	}
 	return out
 }

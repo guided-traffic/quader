@@ -92,6 +92,8 @@ const (
 	SearchHintPubSearch SearchHint = "pubSearch"
 	// SearchHintConanSearch: a part of a package's name, through the remote's recipe search, a package's exact name first (Conan).
 	SearchHintConanSearch SearchHint = "conanSearch"
+	// SearchHintCranIndex: a part of a package's name, over the source index Quader read (CRAN).
+	SearchHintCranIndex SearchHint = "cranIndex"
 
 	// SearchHintNoSearch: no search; a package's exact name. The hint of a format without one of its own.
 	SearchHintNoSearch SearchHint = "noSearch"
@@ -104,7 +106,7 @@ func SearchHints() []SearchHint {
 		SearchHintNpmRegistry, SearchHintNpmNoSearch, SearchHintNuGetSearch, SearchHintNuGetNoSearch, SearchHintNuGetV2Search, SearchHintGalaxy,
 		SearchHintGalaxyNoSearch, SearchHintAptIndex, SearchHintHuggingFace, SearchHintHelmIndex, SearchHintCondaIndex, SearchHintApkIndex,
 		SearchHintCargoSearch, SearchHintComposerSearch, SearchHintRubyGemsSearch, SearchHintRpmIndex, SearchHintPubSearch, SearchHintConanSearch,
-		SearchHintNoSearch,
+		SearchHintCranIndex, SearchHintNoSearch,
 	}
 }
 

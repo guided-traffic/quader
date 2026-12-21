@@ -136,8 +136,8 @@ func TestR_REPO_065_EveryFormatDeclaresItsProbes(t *testing.T) {
 		"pub": {"HEAD pub.archive.get"},
 		// A HEAD of a recipe revision's conanfile.py names its version; a JSON answer is no probe (formats/conan.md R-CONAN-020).
 		"conan": {"HEAD conan.recipe.file"},
-		// No class remote yet (formats/cran.md R-CRAN-019, package CRAN-7).
-		"cran": nil,
+		// A HEAD of a source package or a binary names that file; the version's other files are left alone (formats/cran.md R-CRAN-019).
+		"cran": {"HEAD cran.file.get file"},
 		// A HEAD of a remote's .vsix names that file of its version and platform; a document is no probe (formats/vsx.md R-VSX-012).
 		// The gallery's probes come with its answers (R-VSX-017, package VSX-8).
 		"vsx": {"HEAD vsx.file.get file", "HEAD vsx.file.platform.get file"},
@@ -245,8 +245,8 @@ func TestR_OPS_053_EveryRemoteFormatDeclaresWhatOneDownloadIs(t *testing.T) {
 		"pub": formats.DownloadUnitVersion,
 		// The files of a recipe and of a binary of one version one caller fetches (formats/conan.md R-CONAN-018).
 		"conan": formats.DownloadUnitVersion,
-		// No class remote yet: the row of R-OPS-049 comes with the remote (formats/cran.md R-CRAN-019, package CRAN-8).
-		"cran": formats.DownloadUnitUndeclared,
+		// A package file one caller fetches: a source package or one binary (formats/cran.md R-CRAN-019).
+		"cran": formats.DownloadUnitVersion,
 		// A version is one .vsix of each target platform it is built for (formats/vsx.md R-VSX-001).
 		"vsx": formats.DownloadUnitVersion,
 	}

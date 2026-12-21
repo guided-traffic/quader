@@ -14,11 +14,14 @@ import (
 // among the commits that could break them: one spelling per name (R-CRAN-003), the version once in its directory (Q-CRAN-15) and the
 // name's first version (another upload may have taken it meanwhile). It creates the version, or joins the version R holds equal that
 // holds a file of another directory, sets the file's properties, records the file's row and records package.published. Anything else is
-// refused: a file enters a CRAN repository through its upload, the deploy through /files/ included; a file that reached it any other way
-// would be one no index lists.
+// refused: a file enters a CRAN repository through its upload, the deploy through /files/ included, or a remote's fill (commitFill,
+// R-CRAN-017); a file that reached it any other way would be one no index lists.
 func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
 	if p, ok := c.Payload.(*upload); ok {
 		return f.commitFile(ctx, tx, c, p)
+	}
+	if c.Origin == formats.OriginFill && c.Repo.Class == formats.Remote {
+		return f.commitFill(ctx, tx, c)
 	}
 	return errs.E(errs.Conflict, errs.CodeConflict,
 		"A package file reaches a CRAN repository through its upload (PUT of src/contrib/<file> or of a binary's directory) or a deploy "+

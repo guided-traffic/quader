@@ -13,7 +13,8 @@
 // The leaves dcf, version and pkgfile read R's DCF, order R's versions and read a package file. This package holds the grammar of the
 // paths (paths.go), the routes, the upload and its placement (upload.go, place.go), the storage hook (hooks.go) over the data port
 // (store.go) that internal/formatdata/cran implements, the indexes and the archive rendered from rows (index.go, render.go, archive.go)
-// for the caller's view (filter.go). The classes remote and virtual and the screens are packages CRAN-6 to CRAN-11 of cran-plan.md.
+// for the caller's view (filter.go). A remote reads its upstream's indexes, archive.rds and files (remote.go, upstream.go, served.go,
+// fill.go, catalogue.go); the class virtual is package CRAN-9 of cran-plan.md.
 package cran
 
 import (
@@ -37,21 +38,24 @@ const Layout = "cran"
 type Format struct {
 	formats.Base
 	routes []formats.Route
+	// pending hands what a remote's gate read to the fetch it lets through; caches keep the remotes' parsed documents (remote.go).
+	pending *pendingFetches
+	caches  *remoteCaches
 }
 
 var _ formats.Format = (*Format)(nil)
 
 // New creates the format.
 func New() *Format {
-	f := &Format{}
+	f := &Format{pending: &pendingFetches{}, caches: newRemoteCaches()}
 	f.routes = f.buildRoutes()
 	return f
 }
 
-// Descriptor returns the catalog entry of R-CRAN-001 for the class local; the classes remote and virtual, their presets, the probe path
-// and the digests of a remote's file come with package CRAN-7, the OSV ecosystem with the advisories of package CRAN-10.
+// Descriptor returns the catalog entry of R-CRAN-001 for the classes local and remote (remoteFacts); the class virtual comes with package
+// CRAN-9, the OSV ecosystem with the advisories of package CRAN-10.
 func (f *Format) Descriptor() formats.Descriptor {
-	return formats.Descriptor{
+	d := formats.Descriptor{
 		Facts: catalog.Facts{
 			Bastion:          bastionFacts(),
 			ID:               ID,
@@ -77,6 +81,8 @@ func (f *Format) Descriptor() formats.Descriptor {
 		VersionFetch: formats.FetchAnyFile,
 		DataPort:     reflect.TypeFor[Store](),
 	}
+	remoteFacts(&d)
+	return d
 }
 
 // Routes returns the endpoint map of R-CRAN-002.

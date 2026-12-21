@@ -7149,6 +7149,7 @@ const (
 	RemoteFormatNameComposer    RemoteFormatName = "composer"
 	RemoteFormatNameConan       RemoteFormatName = "conan"
 	RemoteFormatNameConda       RemoteFormatName = "conda"
+	RemoteFormatNameCran        RemoteFormatName = "cran"
 	RemoteFormatNameDeb         RemoteFormatName = "deb"
 	RemoteFormatNameGeneric     RemoteFormatName = "generic"
 	RemoteFormatNameGo          RemoteFormatName = "go"
@@ -7181,6 +7182,8 @@ func (e RemoteFormatName) Valid() bool {
 	case RemoteFormatNameConan:
 		return true
 	case RemoteFormatNameConda:
+		return true
+	case RemoteFormatNameCran:
 		return true
 	case RemoteFormatNameDeb:
 		return true
@@ -10260,6 +10263,7 @@ const (
 	UpstreamCatalogueSearchHintComposerSearch       UpstreamCatalogueSearchHint = "composerSearch"
 	UpstreamCatalogueSearchHintConanSearch          UpstreamCatalogueSearchHint = "conanSearch"
 	UpstreamCatalogueSearchHintCondaIndex           UpstreamCatalogueSearchHint = "condaIndex"
+	UpstreamCatalogueSearchHintCranIndex            UpstreamCatalogueSearchHint = "cranIndex"
 	UpstreamCatalogueSearchHintDockerHub            UpstreamCatalogueSearchHint = "dockerHub"
 	UpstreamCatalogueSearchHintDockerHubUnavailable UpstreamCatalogueSearchHint = "dockerHubUnavailable"
 	UpstreamCatalogueSearchHintGalaxy               UpstreamCatalogueSearchHint = "galaxy"
@@ -10296,6 +10300,8 @@ func (e UpstreamCatalogueSearchHint) Valid() bool {
 	case UpstreamCatalogueSearchHintConanSearch:
 		return true
 	case UpstreamCatalogueSearchHintCondaIndex:
+		return true
+	case UpstreamCatalogueSearchHintCranIndex:
 		return true
 	case UpstreamCatalogueSearchHintDockerHub:
 		return true
@@ -30596,7 +30602,8 @@ type UpstreamCatalogue struct {
 	// names (formats/cargo.md R-CARGO-018); `composerSearch` the search a Composer repository's packages.json names
 	// (formats/composer.md R-COMPOSER-018); `rubygemsSearch` the search API of a gem source (formats/rubygems.md R-GEMS-018); `pubSearch` the
 	// search API of a hosted pub repository (formats/pub.md R-PUB-017); `conanSearch` a Conan remote's recipe search
-	// (formats/conan.md R-CONAN-020);
+	// (formats/conan.md R-CONAN-020); `cranIndex` the source index a CRAN remote reads from its upstream (formats/cran.md
+	// R-CRAN-019);
 	// `rpmIndex` an RPM remote's parsed roots (formats/rpm.md R-RPM-016); `noSearch` an
 	// upstream without a search and without a hint of its own.
 	// Null where the format names none.
@@ -30633,7 +30640,8 @@ type UpstreamCatalogueSearch string
 // names (formats/cargo.md R-CARGO-018); `composerSearch` the search a Composer repository's packages.json names
 // (formats/composer.md R-COMPOSER-018); `rubygemsSearch` the search API of a gem source (formats/rubygems.md R-GEMS-018); `pubSearch` the
 // search API of a hosted pub repository (formats/pub.md R-PUB-017); `conanSearch` a Conan remote's recipe search
-// (formats/conan.md R-CONAN-020);
+// (formats/conan.md R-CONAN-020); `cranIndex` the source index a CRAN remote reads from its upstream (formats/cran.md
+// R-CRAN-019);
 // `rpmIndex` an RPM remote's parsed roots (formats/rpm.md R-RPM-016); `noSearch` an
 // upstream without a search and without a hint of its own.
 // Null where the format names none.

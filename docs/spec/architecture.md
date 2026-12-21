@@ -18278,6 +18278,28 @@ Context: R 4.6's `SHA256.sig` signs the package's `SHA256` file, which names eve
 
 **Choice:** (a). **Applied in the spec:** the contract's list of content locators above.
 
+### Q-ARCH-1458 · A remote's file is held to an announced MD5, and the search hint `cranIndex` is added
+
+Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-7 — selected from the options below; it stands
+until the owner objects. Built: `proxy.Digests.MD5` of [types.go](../../internal/proxy/types.go), compared in
+[integrity.go](../../internal/proxy/integrity.go) and passed on by [remote.go](../../internal/formathost/remote.go) and
+[mirror_host.go](../../internal/formathost/mirror_host.go); `SearchHintCranIndex` of
+[catalogue.go](../../internal/mirror/discover/catalogue.go), the regenerated [contract.txt](../../internal/formats/testdata/contract.txt)
+(ADR-873). Tests: `TestVerify` (`proxy`), the integration area `cranremote`, kit check 28 of `cran`.
+
+Context: a CRAN index names a file's `MD5sum` and no stronger digest [V-live] ([formats/cran.md](formats/cran.md) R-CRAN-017). The
+contract's `formats.Digests` carried `MD5`, but the engine's `proxy.Digests` had no field for it, so an announced MD5 was dropped and the
+file stored unchecked. CRAN's catalogue searches its source index and needs a hint of the closed list `discover.SearchHints`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The engine compares an announced MD5 as every other digest, and it never counts as SHA-256 or stronger for `require`; the hint `cranIndex` appended (chosen) | A damaged or swapped file is refused before it is stored; `require` keeps its meaning; both are additions | MD5 finds no collision an attacker crafted (the upstream is trusted over TLS, as the client trusts it) |
+| (b) The format compares MD5 in its own fill check | No engine change | The format would read every byte a second time, and the engine's check of a mismatch (`502`, nothing stored) would be written twice |
+| (c) No MD5 | Nothing to build | CRAN's files stored as the upstream sent them, against what R itself checks |
+
+**Choice:** (a). **Applied in the spec:** [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-041;
+[remote-curation.md](remote-curation.md) Q-CUR-166's table; [formats/cran.md](formats/cran.md) R-CRAN-017, R-CRAN-019.
+
 ## What this does not cover
 
 ### H-1 · Format code runs in-process without isolation

@@ -9,9 +9,9 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/cran/version"
 )
 
-// Removing from a local repository and restoring into it (R-CRAN-014). Whatever removes a package file (its delete on the screen, the delete
-// of its version or its package, a path of /files/, a cleanup rule, a move, the purge of the trash) reaches the storage hook below in the
-// transaction of the removal, and so does the trash's restore:
+// Removing from a local or a remote repository and restoring into it (R-CRAN-014, R-CRAN-015). Whatever removes a package file (its
+// delete on the screen, the delete of its version or its package, a path of /files/, a cleanup rule, a move, the purge of the trash, a
+// remote's cache emptied) reaches the storage hook below in the transaction of the removal, and so does the trash's restore:
 //
 //	trash    ─▶ the file's row to the trash with its item; the version to the trash with its last live file
 //	delete   ─▶ the file's row removed, which frees the version for an upload of any bytes (R-CRAN-012); the version removed with its last
@@ -58,7 +58,7 @@ func sortedKeys[T any](m map[string]T) []string {
 // the rows of the files: an upload writes its file and then takes the name's package row in OnCommit, so a removal that changed rows first
 // and locked the package in its hook could wait for an upload that waits for it.
 func (f *Format) LockRemoval(ctx context.Context, _ formats.Tx, w formats.PackageWriter, repo formats.RepoRef, paths []string) error {
-	if repo.Class != formats.Local {
+	if repo.Class == formats.Virtual {
 		return nil
 	}
 	names := map[string]bool{}
@@ -75,11 +75,11 @@ func (f *Format) LockRemoval(ctx context.Context, _ formats.Tx, w formats.Packag
 	return nil
 }
 
-// OnItemsRemoved runs in the transaction that removed package files of a local repository (R-CRAN-014): a trashed file's row goes to the
+// OnItemsRemoved runs in the transaction that removed package files of a local or a remote repository (R-CRAN-014): a trashed file's row goes to the
 // trash with it, a file removed for good takes its row along, and a version goes with the last of its live files: to the trash while one
 // of its files lies there, for good when none is left. The package's revision and every directory's revision rise.
 func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
-	if e.Repo.Class != formats.Local {
+	if e.Repo.Class == formats.Virtual {
 		return nil
 	}
 	groups := filesOf(e.Items)
@@ -145,7 +145,7 @@ func settleVersions(ctx context.Context, tx formats.Tx, st Store, e formats.Item
 // file's row is live again, unchanged, so the next index lists it with the same MD5sum and SHA256; the item store brings its version back.
 // The package's revision and every directory's revision rise.
 func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
-	if e.Repo.Class != formats.Local {
+	if e.Repo.Class == formats.Virtual {
 		return nil
 	}
 	groups := filesOf(e.Items)

@@ -8,6 +8,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"compress/gzip"
+	"crypto/md5" //nolint:gosec // G501: a CRAN index names the MD5 of a file; the test writes it, nothing is protected by it
 	"crypto/sha256"
 	"fmt"
 	"strings"
@@ -16,6 +17,7 @@ import (
 	"github.com/ulikunitz/xz"
 
 	"github.com/guided-traffic/quader/internal/formats/cran/pkgfile"
+	"github.com/guided-traffic/quader/internal/formats/cran/rds"
 )
 
 // Spec is a package file to build: a source package without Built, a binary with it.
@@ -121,6 +123,54 @@ func Build(s Spec) []byte {
 	_, err := zw.Write(tarOf(s.Name, members))
 	must(err)
 	must(zw.Close())
+	return buf.Bytes()
+}
+
+// Entry is the entry of a built file in an upstream's index as CRAN's write_PACKAGES writes it (formats/cran.md R-CRAN-005): Package,
+// Version, Imports where imports names some, License, MD5sum of body, NeedsCompilation for a source package, Built and File for a binary,
+// then the extra lines as written ("Path: 4.7.0/Recommended"). Two entries are joined by a blank line.
+func Entry(s Spec, body []byte, imports string, extra ...string) string {
+	e := "Package: " + s.Name + "\nVersion: " + s.Version + "\n"
+	if imports != "" {
+		e += "Imports: " + imports + "\n"
+	}
+	e += fmt.Sprintf("License: MIT\nMD5sum: %x\n", md5.Sum(body)) //nolint:gosec // see the import
+	if s.R == "" {
+		e += "NeedsCompilation: no\n"
+	} else {
+		e += "Built: R " + s.R + "; " + s.Platform + "; 2026-12-20 10:11:19 UTC; " + s.OSType + "\nFile: " + File(s) + "\n"
+	}
+	for _, x := range extra {
+		e += x + "\n"
+	}
+	return e
+}
+
+// Index joins entries into an index, PACKAGES.
+func Index(entries ...string) []byte { return []byte(strings.Join(entries, "\n")) }
+
+// Gzip compresses b as PACKAGES.gz is.
+func Gzip(b []byte) []byte {
+	var buf bytes.Buffer
+	zw := gzip.NewWriter(&buf)
+	_, err := zw.Write(b)
+	must(err)
+	must(zw.Close())
+	return buf.Bytes()
+}
+
+// ArchiveRDS writes src/contrib/Meta/archive.rds of the archived files of a name, each "<pkg>/<file>" of size bytes stored at the time
+// given, by the format's writer (R-CRAN-009).
+func ArchiveRDS(name string, size int, at time.Time, files ...string) []byte {
+	t := rds.Seconds(at)
+	p := rds.ArchivedPackage{Name: name}
+	for _, f := range files {
+		p.Files = append(p.Files, rds.ArchivedFile{Path: name + "/" + f, Size: float64(size), Mode: 0o644, MTime: t, CTime: t, ATime: t})
+	}
+	v, err := rds.Archive{p}.Value()
+	must(err)
+	var buf bytes.Buffer
+	must(rds.Write(&buf, v))
 	return buf.Bytes()
 }
 

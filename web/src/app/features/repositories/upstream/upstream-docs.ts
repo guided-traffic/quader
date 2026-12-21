@@ -97,6 +97,7 @@ export function aboutDependencies(about: UpstreamAbout | null | undefined, forma
       case 'pub':
       case 'conan':
       case 'vsx':
+      case 'cran':
         return null;
       default:
         unnamedFormat(f);
@@ -135,6 +136,7 @@ const README: Readonly<Record<RemoteFormatName, 'none' | 'latest' | 'per-version
   conan: 'none',
   // Open VSX's page of an extension opens on its README, which the catalogue does not read yet (formats/vsx.md R-VSX-018, package VSX-8).
   vsx: 'none',
+  cran: 'none',
 };
 
 /** The height a README shows before **Show the whole README**: the versions stay within reach (R-UI-215, Q-UI-1340). */

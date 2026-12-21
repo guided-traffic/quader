@@ -291,8 +291,11 @@ import {
   answerComposer,
   answerConan,
   conanCenterRepos,
+  cranCloudRepos,
+  answerCran,
   upstreamComposerWalk,
   upstreamConanWalk,
+  upstreamCranWalk,
   upstreamRubyGemsWalk,
   answerRubyGems,
   upstreamCopiedWalk,
@@ -3543,6 +3546,9 @@ const terraformCreate: Screen[] = [
   // A CRAN local's creation form as it stands before its screens are built (formats/cran.md R-CRAN-024): the one class. The manual's shot
   // of the format (docs/manual/formats/cran.md).
   { id: 'new-cran-local', path: `/ui/projects/${mainProject}/repositories/new/cran`, kinds: ['power'], walk: createForm('Local'), de: true },
+  // A new CRAN remote (formats/cran.md R-CRAN-015, R-CRAN-019): the CRAN cloud mirror, the default, in the field and the three repositories of
+  // Bioconductor beside it; Bioconductor pressed; then the mirror tested in stages, the stage Format naming the source index it read.
+  { id: 'new-cran-remote', path: `/ui/projects/${mainProject}/repositories/new/cran`, kinds: ['power'], walk: cranRemoteForm, de: true },
   // A new pub remote (formats/pub.md R-PUB-017): pub.dev in the field, its connection test, and a server whose archives lie on a host the
   // repository may not reach.
   { id: 'new-pub-remote', path: `/ui/projects/${mainProject}/repositories/new/pub`, kinds: ['power'], walk: pubRemoteForm, de: true },
@@ -3967,6 +3973,36 @@ async function* vsxRemoteForm(page: Page): AsyncGenerator<string> {
   await page.getByRole('button', { name: ui('repo.create.advanced', locale) }).click();
   await expect(page.locator('.advanced-settings .collapse-region.open')).toHaveCount(1);
   yield 'advanced';
+}
+
+/** A passed test of the CRAN cloud mirror as the server answers it [V-live 2026-12-21]: the source index, gzip-compressed. */
+const cranPassed = passedTest({
+  asked: 'https://cloud.r-project.org/src/contrib/PACKAGES.gz',
+  status: '200 OK',
+  format: { probePath: 'src/contrib/PACKAGES.gz', contentType: 'application/x-gzip' },
+});
+
+/**
+ * A new CRAN remote (formats/cran.md R-CRAN-015, R-CRAN-019): the cloud mirror, the default, in the field with Bioconductor's software,
+ * annotation and experiment repositories beside it; Bioconductor pressed; then the mirror chosen again and tested in stages, the stage
+ * Format naming the source index. The test is answered by the route, so no upstream is contacted, and nothing is created.
+ */
+async function* cranRemoteForm(page: Page): AsyncGenerator<string> {
+  await chooseProject(page);
+  await page.locator('main input[name="class"][value="remote"]').check();
+  const upstream = page.locator('quader-upstream-settings');
+  await expect(page.locator('#f-remote-url')).toHaveValue('https://cloud.r-project.org/');
+  yield 'presets';
+  await page.locator('main quader-upstream-settings button.preset', { hasText: /^\s*Bioconductor\s*$/ }).click();
+  await expect(page.locator('#f-remote-url')).toHaveValue('https://bioconductor.org/packages/3.24/bioc/');
+  yield 'bioconductor';
+  await page.locator('main quader-upstream-settings button.preset', { hasText: /^\s*CRAN\s*$/ }).click();
+  await expect(page.locator('#f-remote-url')).toHaveValue('https://cloud.r-project.org/');
+  await page.route('**/upstream-tests', (route) => testStream(route, cranPassed));
+  await upstream.locator('.test > button').click();
+  await expect(upstream.locator('[data-stage="format"]')).toBeVisible();
+  yield 'test';
+  await page.unroute('**/upstream-tests');
 }
 
 /** A passed test of pub.dev as the server answers it: the listing of meta read as far as the probe's 64 KiB reach, so no count. */
@@ -6113,6 +6149,9 @@ export const screens: readonly Screen[] = [
   // A Conan remote of ConanCenter (formats/conan.md R-CONAN-020, Q-CONAN-59, Q-CONAN-60): the recipe search and its names, a recipe's page
   // on conan.io pasted and found with its versions, and a name ConanCenter does not have.
   { id: 'repository-conan-upstream', path: `${O}/repositories/${conanCenterRepos.remote}/upstream`, kinds: ['power'], walk: upstreamConanWalk, answers: answerConan, expected: upstreamGuideExpected, de: true, tables: upstreamVersions },
+  // A CRAN remote of the cloud mirror (formats/cran.md R-CRAN-015, R-CRAN-016): the search of the source index and its names, ggplot2 found
+  // with its versions, the archive's included, and a name the mirror does not have.
+  { id: 'repository-cran-upstream', path: `${O}/repositories/${cranCloudRepos.remote}/upstream`, kinds: ['power'], walk: upstreamCranWalk, answers: answerCran, expected: upstreamGuideExpected, de: true, tables: upstreamVersions },
   { id: 'repository-oci-upstream-unknown-level', path: `${O}/repositories/docker-hub-remote/upstream`, kinds: ['power'], walk: upstreamUnknownLevelWalk, de: true },
   { id: 'repository-deb-upstream', path: `${O}/repositories/debian/upstream`, kinds: ['power'], walk: upstreamDebWalk, tables: upstreamVersions, de: true },
   { id: 'repository-deb-upstream-not-indexed', path: `${O}/repositories/debian/upstream`, kinds: ['power'], walk: upstreamNotIndexedWalk, expected: upstreamGuideExpected, de: true },

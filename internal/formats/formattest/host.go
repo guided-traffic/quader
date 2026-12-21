@@ -751,7 +751,9 @@ func (h *Host) Fill(ctx context.Context, p formats.Path, mediaType string, data 
 // checksum policy: they reach the hook as CommitEvent.Verified.
 func (h *Host) FillHeld(ctx context.Context, p formats.Path, mediaType string, data []byte, ins *formats.Inspection, verified formats.Digests) (formats.Committed, error) {
 	have := digests(data)
-	for _, c := range []struct{ want, got []byte }{{verified.SHA256, have.SHA256}, {verified.SHA512, have.SHA512}, {verified.SHA1, have.SHA1}} {
+	for _, c := range []struct{ want, got []byte }{
+		{verified.SHA256, have.SHA256}, {verified.SHA512, have.SHA512}, {verified.SHA1, have.SHA1}, {verified.MD5, have.MD5},
+	} {
 		if c.want != nil && !bytes.Equal(c.want, c.got) {
 			// The engine stores nothing of a body that differs from what it is held to (R-REPO-041).
 			return formats.Committed{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamIntegrityMismatch, "The body differs from the announced digest.")

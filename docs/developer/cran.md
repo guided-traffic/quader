@@ -3,8 +3,8 @@
 Status: the leaves and the class `local` are built (packages CRAN-1 to CRAN-6 of
 [cran-plan.md](../projektplan/plans/cran-plan.md)): R's DCF, names, versions and dependencies, R's serialization, the reader of a package
 file, every path classified, the upload by `PUT` and from the screen with its checks, the three indexes, `Meta/archive.rds` and `Archive/`
-rendered from the rows for the caller's view, delete, restore, copy and move, and R 4.6's package signature. The remote and the virtual
-come with CRAN-7 to CRAN-9. The requirements are in
+rendered from the rows for the caller's view, delete, restore, copy and move, and R 4.6's package signature. The class `remote` with its
+presets, probe and catalogue is built (CRAN-7); the connection test's later stages, the mirror (CRAN-8) and the virtual (CRAN-9) are not. The requirements are in
 [spec/formats/cran.md](../spec/formats/cran.md).
 
 Three facts to have in your head first:
@@ -92,6 +92,33 @@ holds R's standard fields in R's order, `NA` where a file has none, then `Publis
 refuses is left out of all three forms and logged (Q-CRAN-59). `Archive/<pkg>/<file>` serves an older file of `src/contrib/` by the
 item's own path; the newest answers `404`.
 
+## The remote
+
+```mermaid
+flowchart TB
+  get["GET &lt;dir&gt;/PACKAGES[.gz|.rds]"] --> doc["the engine's document of &lt;dir&gt;/PACKAGES.gz<br/>600 s, If-None-Match / If-Modified-Since"]
+  doc -->|404| plain["&lt;dir&gt;/PACKAGES, a document of its own"]
+  doc --> prep["PrepareFill: readUpstreamIndex<br/>64 MiB, 200,000 entries, 256 names, 8,000,000 cells"]
+  prep --> srv["served.go servedIndex<br/>entries re-rendered, leaving ones dropped,<br/>held names from cran_files"]
+  srv --> rc["Renditions().Load<br/>key: the document's digest, the directory's revision<br/>(raised by a fill), the exposure"]
+  file["GET a package file"] --> gate["BeforeArtifact → fetchFor<br/>the entry: upstream address, SHA256 else MD5sum"]
+  gate --> eng["the engine fetches, compares the digests (502)"]
+  eng --> insp["fill.go InspectFill<br/>DESCRIPTION's name and version against the path"]
+  insp --> cm["commitFill → cran_files at &lt;dir&gt;/&lt;file&gt; (Q-CRAN-65)"]
+  arch["GET Meta/archive.rds"] --> ad["the document, rds.Read strict"]
+  ad --> join["joinedArchive: the upstream's rows<br/>and the stored older versions"]
+```
+
+- **Documents** are the engine's: `UpstreamRequest` asks the upstream's path, `AcceptResponse` bounds a document at `MaxDocumentBytes`
+  (64 MiB), `PrepareFill` parses before anything is stored. `Rewrite` renders an index for a response the engine serves from the stored document itself; `PACKAGES.rds` is never read upstream.
+- **A file** is decided by the gate: `fetchFor` finds the entry in the parsed index (`Path` honoured), else `Archive/<pkg>/` for a
+  version only `archive.rds` names, and hands the upstream's address to `UpstreamRequest` through `pendingFetches`. One item per file,
+  stored at its directory whichever address asked (`src/contrib/`, `Archive/`, a `Path`).
+- **The parsed forms** (`remoteCaches` of [upstream.go](../../internal/formats/cran/upstream.go)) are kept per document digest; the
+  catalogue's lists (`catalogueList`) are kept by `discover.Kept` when nothing is stored (Q-CRAN-67).
+- **DL-WHY-4.** The bounds a CRAN upstream can cross are marked `// DL-WHY-4:` where they will carry `errs.WithBound`: `indexTooLarge`
+  and its four callers of `readUpstreamIndex`, `archiveRefused` (rds's byte, node and depth bounds) and `AcceptResponse`.
+
 ## A package file through the leaves
 
 ```mermaid
@@ -149,6 +176,14 @@ flowchart LR
 | [crantest/](../../internal/formats/cran/crantest/crantest.go) | package files of each kind built in a test, a few hundred bytes; with `src/`, signed sums or a file changed after them |
 | [cran-api.ts](../../web/src/app/api/cran-api.ts), [cran-upload-dialog.ts](../../web/src/app/features/repositories/content/cran-upload-dialog.ts) | the screen's upload: `readCranFacts` reads `DESCRIPTION`, `cranPath` proposes the path, the dialog **Upload R package** (render `repository-cran-upload`) |
 | [formatdata/cran/store.go](../../internal/formatdata/cran/store.go) | the port on PostgreSQL: the queries of `queries/cran.sql`, the name folded in Go, the published event |
+| [remote.go](../../internal/formats/cran/remote.go) | the remote's facts (probe path, digests, `ChecksumAlwaysVerified`, probes, download unit, presets) and the `RemoteAdapter`: the request, the document bound, `Rewrite`, `BeforeArtifact` and `fetchFor`, the versions listed |
+| [upstream.go](../../internal/formats/cran/upstream.go) | `readUpstreamIndex` within its bounds (Q-CRAN-68), the entry's checks (`Path`, `File`, query), `archive.rds` through `rds.Read`, the parsed caches |
+| [served.go](../../internal/formats/cran/served.go) | a remote's index (`servedIndex`, `heldFiles`), its `archive.rds` (`joinedArchive`) and its files |
+| [fill.go](../../internal/formats/cran/fill.go) | `InspectFill` (the DESCRIPTION against the path, 502) and `commitFill` (the row at its directory, the version joined) |
+| [catalogue.go](../../internal/formats/cran/catalogue.go) | the catalogue: `CatalogueCaps`, `Search` (`rankNames`), `Package`, `VersionProbe` over the kept lists |
+| [presets.go](../../internal/formats/cran/presets.go) | the CRAN cloud mirror and Bioconductor's three repositories at 3.24 |
+| [formatdata/cran/remote_purge.go](../../internal/formatdata/cran/remote_purge.go), [backup/fixup/cran.go](../../internal/backup/fixup/cran.go) | the purger `cran-remote` of a restore: every CRAN remote's items through the storage delete path, its cache rows |
+| [test/cranstub](../../test/cranstub/stub.go) | the counting stub on `test/stubkit`: a repository root with its index in two forms, `archive.rds`, files with `MD5sum` or `SHA256`, the faults a test sets |
 
 `dcf` and `version` import `versionkey` and the standard library; `rds` imports `errs` and `untrusted` (the bounded xz reader);
 `pkgfile` imports `errs`, `untrusted`, `dcf`, `version` and `x/text`'s charmap. All are leaves (`internal/archtest/layers.go`).
@@ -176,7 +211,7 @@ Migration `00327_cran.sql` (formats/cran.md R-CRAN-008):
 |---|---|---|
 | `cran_files` | a stored package file: its directory, name, version and the version as R orders it (`version_canon`), SHA-256, MD5, size, `Built`, the DESCRIPTION's fields as JSON, its state (`live`, `trashed`; removed with a delete for good) | the once-rule per directory, the indexes (`CranDirectoryFiles` joins the items that are not trashed), a version's live and trashed files (`CranVersionCounts`), a copy's source (`CranFileByItem`) |
 | `cran_names` | a name in lower case and its one spelling, per repository | one spelling per name (Q-CRAN-50); locked by the commit |
-| `cran_directories` | a contrib directory's revision, raised by each commit, removal and restore in it | the rendered lists' cache key (Q-CRAN-7, Q-CRAN-58) |
+| `cran_directories` | a contrib directory's revision, raised by each commit, removal and restore in it; a remote's fill raises it too, though the migration's comment names the local alone | the rendered lists' cache key (Q-CRAN-7, Q-CRAN-58) |
 
 ## Tests
 
@@ -193,6 +228,9 @@ Migration `00327_cran.sql` (formats/cran.md R-CRAN-008):
 | Integration, `cranlocal` | `TestR_CRAN_013_R_CRAN_014_TheScreensUploadDeleteRestoreCopyAndMove`: the screen's upload of each kind at its proposed path, a wrong R version, delete and restore, a delete for good, a copy, a refused copy, a move; about 1.5 s after the stack's start | about forty requests, packages under 1 KB |
 | Unit, `web` | `cran-api.spec.ts`: the DESCRIPTION of each archive, `Built`, the paths proposed and refused; `cran-upload-dialog.spec.ts`: a source and a binary to their paths, a file that is no package, a refusal; about 0.3 s | packages of a few hundred bytes built in the test |
 | Integration, `cranlocal` | `TestR_CRAN_005_R_CRAN_008_R_CRAN_009_TheLocalsReads`: the forms byte for byte, `304` and `HEAD`, a hidden name, an empty Windows directory, three versions and a delete, a second replica; about 1.9 s | four packages under 1 KB |
+| Unit, `cran` | `TestR_CRAN_016_ServedIndex`: CRAN's excerpt with its 15 `Path` entries, R-universe's `Path` query removed, pak's `File` dropped, a held entry appended, the three forms alike; `TestR_CRAN_019_SearchNamesTheSpelledNameFirst`; `TestR_REPO_065_WhatAProbeOfCRANIs`; the kit's remote, catalogue and delivery fixtures | `testdata/cran-packages-excerpt`, 11,661 bytes; entries built in the test |
+| Unit, `test/cranstub` | `TestR_CRAN_015_TheCountingStubServesARepository` | entries and files under 1 KB |
+| Integration, `cranremote` | `TestR_CRAN_015_ARemoteServesAnUpstreamRepository`: the three forms from one fetch, `304`, `PACKAGES` after a `404`, an absence remembered, a broken index, a file once with MD5, a wrong MD5 and SHA256, `Archive/` and a `Path` stored at their directory, a binary, `archive.rds` joined, empty and moving, the purge; about 4.5 s after the stack's start | the stub's two names, one archived version, one binary; files under 1 KB |
 | Unit, `cran/pkgfile` | `TestR_CRAN_004_*`: each kind built in the test, the three files of R's own tools, the encodings, every refusal with its rule and member, `Built`; `FuzzR_CRAN_004_ReadTar` and `FuzzR_CRAN_004_ReadZip` | archives under 2 KB built in the test; `testdata/real/`, 13 KB |
 
 To renew R's answers after an R release, raise the image in the `testdata/make.R` files and run them as their header says; a changed line of

@@ -13,7 +13,7 @@ import (
 
 // conformance is the fixture of the kit over the local class (R-CRAN-001, R-CRAN-002): an upload goes through the PUT route into the
 // in-memory twin of the data port and is read back through the GET route, the indexes, Meta/archive.rds and Archive/ rendered from it; a
-// removal and a restore go through the item store's hooks. The checks of the remote and the virtual class are skipped until their
+// removal and a restore go through the item store's hooks. The remote class runs over a fake upstream (remoteConformance); the checks of the virtual class are skipped until their
 // packages join.
 func conformance() formattest.Fixture {
 	do := func(fn func(h *formattest.Host) error) func(context.Context, *formattest.Host) error {
@@ -45,7 +45,7 @@ func conformance() formattest.Fixture {
 	newest := "src/contrib/" + crantest.SourceFile(crantest.Source("acmehello", "1.1.0"))
 	signed, signedPath := signedSample()
 	versions := []string{"0.9", "1.0-1", "1.0.2", "1.0.10", "1.2.0.9000", "2.0"}
-	return formattest.Fixture{
+	fx := formattest.Fixture{
 		Host: hostOptions,
 		Rejects: []string{
 			"src/contrib//acmehello_1.0.0.tar.gz", "acmehello_1.0.0.tar.gz", "src/acmehello_1.0.0.tar.gz", "src/contrib/../x.tar.gz",
@@ -110,7 +110,8 @@ func conformance() formattest.Fixture {
 			},
 		},
 		NoContent: map[string]string{
-			routePathGet: "a local holds no file below a remote's Path (formats/cran.md R-CRAN-016): the route answers 404 after the read check",
+			routePathGet: "a local holds no file below a remote's Path (formats/cran.md R-CRAN-016), and a remote fetches it with the engine's " +
+				"download from the address its gate names (R-CRAN-017), which the integration area cranremote holds",
 		},
 		Signatures: []formattest.SignatureCase{{
 			Kind: kindPackageSignature, Path: signedPath, Commit: stored(dirSources, signed),
@@ -147,16 +148,13 @@ func conformance() formattest.Fixture {
 			},
 		},
 		Skip: map[formattest.Check]string{
-			formattest.CheckRewrite:         "local class only: the remote class joins with R-CRAN-015 (package CRAN-7)",
-			formattest.CheckMerge:           "local class only: the virtual class joins with R-CRAN-020 (package CRAN-9)",
-			formattest.CheckDelivery:        "local class only: no remote class, so no delivery rules (remote-curation.md R-CUR-023)",
-			formattest.CheckUpstreamDeleted: "local class only: no remote class, so no upstream that deletes (repositories-and-proxy.md R-REPO-029)",
-			formattest.CheckCatalogue:       "local class only: no remote class, so no upstream catalogue (remote-curation.md R-CUR-023)",
-			formattest.CheckVersionPlan:     "local class only: no remote class, so no download ahead and no mirror pass (remote-curation.md R-CUR-011)",
-			formattest.CheckWiki:            "no wiki content: a package's DESCRIPTION is shown as the version's facts (R-CRAN-024)",
-			formattest.CheckSetup:           "no clients yet: the setup snippets and the guide of R, renv, remotes and pak are R-CRAN-023's (package CRAN-11)",
+			formattest.CheckMerge: "no virtual class yet: it joins with R-CRAN-020 (package CRAN-9)",
+			formattest.CheckWiki:  "no wiki content: a package's DESCRIPTION is shown as the version's facts (R-CRAN-024)",
+			formattest.CheckSetup: "no clients yet: the setup snippets and the guide of R, renv, remotes and pak are R-CRAN-023's (package CRAN-11)",
 		},
 	}
+	remoteConformance(&fx)
+	return fx
 }
 
 // sampleSignature stands for SHA256.sig: the detector names the bytes as read, and only the platform's check reads them as OpenPGP.

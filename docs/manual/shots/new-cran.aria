@@ -7,8 +7,8 @@
     - text: Class
     - radio "Local Holds content that is deployed to Quader." [checked]
     - text: Local Holds content that is deployed to Quader.
-    - radio "Remote Caches content from an upstream registry. CRAN does not implement the class Remote." [disabled]
-    - text: Remote Caches content from an upstream registry. CRAN does not implement the class Remote.
+    - radio "Remote Caches content from an upstream registry."
+    - text: Remote Caches content from an upstream registry.
     - radio "Virtual Presents several repositories under one address. CRAN does not implement the class Virtual." [disabled]
     - text: Virtual Presents several repositories under one address. CRAN does not implement the class Virtual.
   - text: Key

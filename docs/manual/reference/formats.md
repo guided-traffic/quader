@@ -16,7 +16,7 @@ The classes are explained in [Repositories](../use/repositories.md). **Upload** 
 | Composer | local, remote, virtual | yes | yes |
 | Conan | local, remote, virtual | – | – |
 | Conda | local, remote, virtual | yes | – |
-| CRAN | local | yes | – |
+| CRAN | local, remote | yes | – |
 | Dart and Flutter (pub) | local, remote, virtual | yes | – |
 | Debian (APT) | local, remote, virtual | yes | yes |
 | Generic | local, remote, virtual | yes | yes |
@@ -46,6 +46,7 @@ What a remote repository can do with its upstream: offer packages it has not sto
 | Composer | Packagist, Drupal | yes | yes | yes | yes |
 | Conan | ConanCenter | yes | yes | yes | – |
 | Conda | conda-forge, bioconda, Anaconda main, Anaconda R, Anaconda MSYS2 | yes | yes | – | – |
+| CRAN | CRAN, Bioconductor, Bioconductor annotation, Bioconductor experiment | yes | yes | – | – |
 | Dart and Flutter (pub) | pub.dev | yes | yes | yes | – |
 | Debian (APT) | Debian, Debian security updates, Ubuntu, Ubuntu security updates, Ubuntu ports | yes | yes | yes | yes |
 | Generic | GitHub releases | – | – | – | yes |

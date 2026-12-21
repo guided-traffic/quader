@@ -362,11 +362,13 @@ func (e *Engine) checkAnnounced(ctx context.Context, rq Request, it items.Item) 
 	have := blob.Digests{SHA256: it.Digest}
 	copy(have.SHA512[:], it.SHA512)
 	copy(have.SHA1[:], it.SHA1)
+	copy(have.MD5[:], it.MD5)
 	if storedMatches(rq.Expected, have) {
 		return
 	}
 	e.m.integrity.WithLabelValues(rq.Remote.Repo.Name.String(), "digest_changed").Inc()
-	key := rq.Remote.Repo.Name.String() + "\x00" + rq.Path + "\x00" + hex.EncodeToString(rq.Expected.SHA512) + hex.EncodeToString(rq.Expected.SHA1)
+	key := rq.Remote.Repo.Name.String() + "\x00" + rq.Path + "\x00" + hex.EncodeToString(rq.Expected.SHA512) + hex.EncodeToString(rq.Expected.SHA1) +
+		hex.EncodeToString(rq.Expected.MD5)
 	if !e.throttle(key, time.Hour) {
 		return
 	}
@@ -514,7 +516,7 @@ func (f *fetcher) artifactBody(ctx context.Context, resp *http.Response, idle *a
 	}
 	early := f.tailAtVerification(ctx, tee, sp)
 	var changed [32]byte
-	declared := items.Expected{SHA256: rq.Expected.SHA256, SHA512: rq.Expected.SHA512, SHA1: rq.Expected.SHA1}
+	declared := expectedOf(rq.Expected)
 	final := f.finalAddress(resp)
 	spec := items.CommitSpec{
 		Repo: rem.Repo, Path: repository.Cleaned{Path: rq.Path}, Spooled: sp, MediaType: resp.Header.Get("Content-Type"),

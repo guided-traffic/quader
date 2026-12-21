@@ -263,7 +263,7 @@ func (m *MirrorHost) fillPath(ctx context.Context, repo repository.Repository, p
 	if err != nil {
 		return filled{}, mapGate(err)
 	}
-	out.preq.Expected = proxy.Digests{SHA256: expected.SHA256, SHA512: expected.SHA512, SHA1: expected.SHA1}
+	out.preq.Expected = proxy.Digests{SHA256: expected.SHA256, SHA512: expected.SHA512, SHA1: expected.SHA1, MD5: expected.MD5}
 	fo, err := m.e.Fill(ctx, out.preq)
 	if err != nil {
 		return filled{}, mapFill(err)

@@ -119,6 +119,9 @@ func properNames() map[string]string {
 		"pub-dev":     "pub.dev",
 		"conancenter": "ConanCenter",
 		"open-vsx":    "Open VSX",
+		// CRAN's presets (formats/cran.md R-CRAN-019): the names Bioconductor gives its repositories.
+		"cran": "CRAN", "bioconductor": "Bioconductor", "bioconductor-annotation": "Bioconductor annotation",
+		"bioconductor-experiment": "Bioconductor experiment",
 	}
 }
 
