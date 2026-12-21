@@ -49,14 +49,17 @@ type settlement struct {
 // other failure ends the row failed (repeats); a run without a failure ends done with its outcome, keeping the last refusal of a file
 // as the row's failure. The failure carries whose it is and the decision (Q-CUR-312), and the row's earlier attempts: the failure the
 // row held before this attempt, carried with its own earlier ones (R-CUR-035), so that they stay across a person's Retry, which keeps
-// the row's failure. A row that ends done carries none. Finish fits the failure to its bound once its decision is whole.
+// the row's failure. A cancelled run that failed nothing keeps the row's failure as it stood, with its earlier attempts: a cancel is a
+// person's act, not a failure (Q-CUR-323). A row that ends done carries none. Finish fits the failure to its bound once its decision is
+// whole.
 func settle(row Row, res Result, now time.Time, jitter float64) settlement {
 	switch {
 	case res.Cancelled:
 		f := sidedCopy(res.Failure)
-		if f != nil {
-			f.Follow(row.Failure)
+		if f == nil {
+			return settlement{State: remotecuration.StateCancelled, Failure: sidedCopy(row.Failure)}
 		}
+		f.Follow(row.Failure)
 		return settlement{State: remotecuration.StateCancelled, Failure: f}
 	case res.Failed:
 		f := sidedCopy(res.Failure)

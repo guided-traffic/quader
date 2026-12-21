@@ -84,6 +84,21 @@ func TestR_CUR_035_TheEarlierAttemptsAreKeptAndBounded(t *testing.T) {
 		again()
 	})
 
+	t.Run("a cancelled run keeps the row's failure and its earlier attempts", func(t *testing.T) {
+		before := fx.store.byID(r.ID).Failure
+		if s := fx.finish(fx.store.byID(r.ID), Result{Cancelled: true}); s.State != remotecuration.StateCancelled {
+			t.Fatalf("%s", s.State)
+		}
+		f := fx.store.byID(r.ID).Failure
+		if f == nil || f.Status != before.Status || f.Attempt != before.Attempt || len(f.Earlier) != len(before.Earlier) || len(f.Earlier) == 0 {
+			t.Fatalf("after the cancel, the row's failure %+v, before %+v", f, before)
+		}
+		if _, err := fx.svc.Retry(context.Background(), nil, 1, r.ID, "", nil); err != nil {
+			t.Fatal(err)
+		}
+		again()
+	})
+
 	t.Run("done drops the failure", func(t *testing.T) {
 		if s := fx.finish(fx.store.byID(r.ID), Result{Files: 1, Stored: 1, Bytes: 100}); s.State != remotecuration.StateDone {
 			t.Fatalf("%s", s.State)

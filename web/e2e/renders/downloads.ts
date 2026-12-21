@@ -66,11 +66,27 @@ function row(over: Partial<Row>): Row {
   };
 }
 
+/** Whose a failure of the class is, as the server writes it (R-CUR-034, `FailureClass.Side`). */
+function sideOf(c: Failure['class']): Failure['side'] {
+  if (c === 'network' || c === 'tls') return 'connection';
+  const upstream: readonly Failure['class'][] = [
+    'upstream_not_found', 'upstream_auth', 'upstream_rate_limited', 'upstream_error', 'upstream_unexpected', 'upstream_invalid', 'integrity',
+  ];
+  return upstream.includes(c) ? 'upstream' : 'quader';
+}
+
 function failure(over: Partial<Failure>): Failure {
   return {
     class: 'upstream_error',
+    side: sideOf(over.class ?? 'upstream_error'),
     step: 'status',
     code: 'upstream_error',
+    retry: null,
+    bound: null,
+    received: null,
+    expected: null,
+    trace: null,
+    job: null,
     file: null,
     address: null,
     target: null,

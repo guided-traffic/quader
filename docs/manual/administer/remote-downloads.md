@@ -85,7 +85,9 @@ version downloads it under its own settings.
 | **Kept in sync** | Each sync with its range, last run and next run; **Run now**, **Edit…**, **Pause**, **Remove…** |
 | **Bulk downloads** | Each bulk with its state (**Finding versions**, **Queued**, **Done**, **Stopped at a bound**, **Cancelled**, **Failed**); **Start again**, **Cancel** |
 
-A failure names its side, upstream, connection or Quader, and is retried only where another attempt can help.
+A failure names its side, upstream, connection or Quader, and is retried only where another attempt can help. Through the API,
+`GET …/downloads/{id}` also answers its stages, its exchanges with the upstream, the attempts before it and the trace ID by which an
+administrator finds its log lines.
 
 **Retry** and **Cancel** act on your own rows, on the rows of probes and clients for a version you could fetch, and on every row for
 Maintainers, Owners and administrators, who also get **Retry all failed**.

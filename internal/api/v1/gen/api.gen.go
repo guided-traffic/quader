@@ -6766,45 +6766,18 @@ func (e RemoteDownloadBulkState) Valid() bool {
 	}
 }
 
-// Defines values for RemoteDownloadFailureStep.
+// Defines values for RemoteDownloadExchangeRole.
 const (
-	DownloadStepBody    RemoteDownloadFailureStep = "body"
-	DownloadStepConnect RemoteDownloadFailureStep = "connect"
-	DownloadStepGate    RemoteDownloadFailureStep = "gate"
-	DownloadStepParse   RemoteDownloadFailureStep = "parse"
-	DownloadStepPlan    RemoteDownloadFailureStep = "plan"
-	DownloadStepRequest RemoteDownloadFailureStep = "request"
-	DownloadStepResolve RemoteDownloadFailureStep = "resolve"
-	DownloadStepStatus  RemoteDownloadFailureStep = "status"
-	DownloadStepStore   RemoteDownloadFailureStep = "store"
-	DownloadStepTls     RemoteDownloadFailureStep = "tls"
-	DownloadStepVerify  RemoteDownloadFailureStep = "verify"
+	DownloadExchangeFile RemoteDownloadExchangeRole = "file"
+	DownloadExchangePlan RemoteDownloadExchangeRole = "plan"
 )
 
-// Valid indicates whether the value is a known member of the RemoteDownloadFailureStep enum.
-func (e RemoteDownloadFailureStep) Valid() bool {
+// Valid indicates whether the value is a known member of the RemoteDownloadExchangeRole enum.
+func (e RemoteDownloadExchangeRole) Valid() bool {
 	switch e {
-	case DownloadStepBody:
+	case DownloadExchangeFile:
 		return true
-	case DownloadStepConnect:
-		return true
-	case DownloadStepGate:
-		return true
-	case DownloadStepParse:
-		return true
-	case DownloadStepPlan:
-		return true
-	case DownloadStepRequest:
-		return true
-	case DownloadStepResolve:
-		return true
-	case DownloadStepStatus:
-		return true
-	case DownloadStepStore:
-		return true
-	case DownloadStepTls:
-		return true
-	case DownloadStepVerify:
+	case DownloadExchangePlan:
 		return true
 	default:
 		return false
@@ -6874,6 +6847,72 @@ func (e RemoteDownloadFailureClass) Valid() bool {
 	}
 }
 
+// Defines values for RemoteDownloadFailureSide.
+const (
+	DownloadSideConnection RemoteDownloadFailureSide = "connection"
+	DownloadSideQuader     RemoteDownloadFailureSide = "quader"
+	DownloadSideUpstream   RemoteDownloadFailureSide = "upstream"
+)
+
+// Valid indicates whether the value is a known member of the RemoteDownloadFailureSide enum.
+func (e RemoteDownloadFailureSide) Valid() bool {
+	switch e {
+	case DownloadSideConnection:
+		return true
+	case DownloadSideQuader:
+		return true
+	case DownloadSideUpstream:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RemoteDownloadFailureStep.
+const (
+	DownloadStepBody    RemoteDownloadFailureStep = "body"
+	DownloadStepConnect RemoteDownloadFailureStep = "connect"
+	DownloadStepGate    RemoteDownloadFailureStep = "gate"
+	DownloadStepParse   RemoteDownloadFailureStep = "parse"
+	DownloadStepPlan    RemoteDownloadFailureStep = "plan"
+	DownloadStepRequest RemoteDownloadFailureStep = "request"
+	DownloadStepResolve RemoteDownloadFailureStep = "resolve"
+	DownloadStepStatus  RemoteDownloadFailureStep = "status"
+	DownloadStepStore   RemoteDownloadFailureStep = "store"
+	DownloadStepTls     RemoteDownloadFailureStep = "tls"
+	DownloadStepVerify  RemoteDownloadFailureStep = "verify"
+)
+
+// Valid indicates whether the value is a known member of the RemoteDownloadFailureStep enum.
+func (e RemoteDownloadFailureStep) Valid() bool {
+	switch e {
+	case DownloadStepBody:
+		return true
+	case DownloadStepConnect:
+		return true
+	case DownloadStepGate:
+		return true
+	case DownloadStepParse:
+		return true
+	case DownloadStepPlan:
+		return true
+	case DownloadStepRequest:
+		return true
+	case DownloadStepResolve:
+		return true
+	case DownloadStepStatus:
+		return true
+	case DownloadStepStore:
+		return true
+	case DownloadStepTls:
+		return true
+	case DownloadStepVerify:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RemoteDownloadPreviewNote.
 const (
 	RemoteDownloadPreviewNoteCountedOnExpand  RemoteDownloadPreviewNote = "counted_on_expand"
@@ -6922,6 +6961,105 @@ func (e RemoteDownloadRequestLevel) Valid() bool {
 	case DownloadLevelSection:
 		return true
 	case DownloadLevelVersion:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RemoteDownloadRetryDecision.
+const (
+	DownloadRetryAgain RemoteDownloadRetryDecision = "retry"
+	DownloadRetryHeld  RemoteDownloadRetryDecision = "held"
+	DownloadRetryNone  RemoteDownloadRetryDecision = "none"
+)
+
+// Valid indicates whether the value is a known member of the RemoteDownloadRetryDecision enum.
+func (e RemoteDownloadRetryDecision) Valid() bool {
+	switch e {
+	case DownloadRetryAgain:
+		return true
+	case DownloadRetryHeld:
+		return true
+	case DownloadRetryNone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RemoteDownloadRetryReason.
+const (
+	DownloadRetryAttemptsSpent RemoteDownloadRetryReason = "attempts_spent"
+	DownloadRetryLimitHolds    RemoteDownloadRetryReason = "limit_holds"
+	DownloadRetryMayPass       RemoteDownloadRetryReason = "may_pass"
+	DownloadRetryProgress      RemoteDownloadRetryReason = "progress"
+	DownloadRetryRepeats       RemoteDownloadRetryReason = "repeats"
+)
+
+// Valid indicates whether the value is a known member of the RemoteDownloadRetryReason enum.
+func (e RemoteDownloadRetryReason) Valid() bool {
+	switch e {
+	case DownloadRetryAttemptsSpent:
+		return true
+	case DownloadRetryLimitHolds:
+		return true
+	case DownloadRetryMayPass:
+		return true
+	case DownloadRetryProgress:
+		return true
+	case DownloadRetryRepeats:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RemoteDownloadStageStage.
+const (
+	DownloadStageGate     RemoteDownloadStageStage = "gate"
+	DownloadStagePlan     RemoteDownloadStageStage = "plan"
+	DownloadStageStore    RemoteDownloadStageStage = "store"
+	DownloadStageTransfer RemoteDownloadStageStage = "transfer"
+	DownloadStageVerify   RemoteDownloadStageStage = "verify"
+)
+
+// Valid indicates whether the value is a known member of the RemoteDownloadStageStage enum.
+func (e RemoteDownloadStageStage) Valid() bool {
+	switch e {
+	case DownloadStageGate:
+		return true
+	case DownloadStagePlan:
+		return true
+	case DownloadStageStore:
+		return true
+	case DownloadStageTransfer:
+		return true
+	case DownloadStageVerify:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RemoteDownloadStageState.
+const (
+	DownloadStageFailed     RemoteDownloadStageState = "failed"
+	DownloadStageNotReached RemoteDownloadStageState = "not_reached"
+	DownloadStagePassed     RemoteDownloadStageState = "passed"
+	DownloadStageSkipped    RemoteDownloadStageState = "skipped"
+)
+
+// Valid indicates whether the value is a known member of the RemoteDownloadStageState enum.
+func (e RemoteDownloadStageState) Valid() bool {
+	switch e {
+	case DownloadStageFailed:
+		return true
+	case DownloadStageNotReached:
+		return true
+	case DownloadStagePassed:
+		return true
+	case DownloadStageSkipped:
 		return true
 	default:
 		return false
@@ -25063,6 +25201,35 @@ type RemoteDownloadOrigin string
 // RemoteDownloadState defines model for RemoteDownload.State.
 type RemoteDownloadState string
 
+// RemoteDownloadAttempt An attempt before the failure's, as short as the list of attempts shows it (R-CUR-035).
+type RemoteDownloadAttempt struct {
+	At      time.Time `json:"at"`
+	Attempt int       `json:"attempt"`
+
+	// Class The class of a failure (remote-curation.md R-CUR-011, Q-CUR-20, R-CUR-034): `upstream_invalid` is a success of the upstream
+	// whose content the format does not read as the protocol says; `configuration` is the remote's own configuration that stops the
+	// request (its secret, a URL that loops back, a client certificate whose hosts exclude the upstream).
+	Class RemoteDownloadFailureClass `json:"class"`
+	Code  string                     `json:"code"`
+
+	// Side Whose a failure is (R-CUR-034): `upstream` (its answer is the cause), `connection` (no answer came: the name, the connection,
+	// TLS, a body cut short), `quader` (Quader decided: a bound, a policy, a gate, the remote's configuration, the storage, the
+	// circuit, an error of its own).
+	Side   RemoteDownloadFailureSide `json:"side"`
+	Status *int                      `json:"status"`
+
+	// Step Where the attempt failed (R-CUR-011, R-CUR-034).
+	Step RemoteDownloadFailureStep `json:"step"`
+}
+
+// RemoteDownloadBound The bound of Quader's own that refused what the upstream sent (R-CUR-034): what is counted, the most Quader takes, what the
+// answer had.
+type RemoteDownloadBound struct {
+	Limit int64  `json:"limit"`
+	Name  string `json:"name"`
+	Value int64  `json:"value"`
+}
+
 // RemoteDownloadBounds defines model for RemoteDownloadBounds.
 type RemoteDownloadBounds struct {
 	// FromVersion The range's lowest version in the format's canonical form, included; null for no lower bound (Q-CUR-193).
@@ -25130,17 +25297,40 @@ type RemoteDownloadCounts struct {
 	Waiting int64 `json:"waiting"`
 }
 
+// RemoteDownloadExchange What an attempt measured of one answer of the upstream (R-CUR-035): never a header, a cookie, a token or a body. `address` has no
+// query; `answeredHost` is the host a redirect ended at, without path and query, answered only to who reads the upstream's words
+// (R-CUR-036) and null where the host asked answered.
+type RemoteDownloadExchange struct {
+	Address      string                     `json:"address"`
+	AnsweredHost *string                    `json:"answeredHost"`
+	ContentType  *string                    `json:"contentType"`
+	Expected     *int64                     `json:"expected"`
+	Method       string                     `json:"method"`
+	Ms           int64                      `json:"ms"`
+	Received     int64                      `json:"received"`
+	Role         RemoteDownloadExchangeRole `json:"role"`
+	Status       int                        `json:"status"`
+}
+
+// RemoteDownloadExchangeRole defines model for RemoteDownloadExchange.Role.
+type RemoteDownloadExchangeRole string
+
 // RemoteDownloadFailure The failure of a row's attempt in its own words (R-CUR-011, Q-CUR-20): the class and the step a script filters on, the engine's
 // code, the file, the address asked without its query (a signed address of a CDN carries a credential in it), the address the
 // upstream named and Quader refused to ask, the upstream's status, the first 512 bytes of a non-success answer as text, the
 // upstream's Retry-After and an English sentence for a script and an administrator. A screen writes its own sentence from the
-// code and these members, in its language (Q-CUR-169). What the upstream wrote (`excerpt`, `headers`, `target`) is answered only
-// to a holder of `manage` on the repository and to the person who started the row or the bulk; to another reader these three are
-// null and `upstreamWithheld` is true where one of them was kept. A limit's failure has no starter (Q-CUR-268).
+// code and these members, in its language (Q-CUR-169). Whose the failure is, the retry decision, the bound, the bytes, the trace
+// and the job say what Quader measured or decided (R-CUR-034, R-CUR-035). What the upstream wrote (`excerpt`, `headers`, `target`,
+// an exchange's `answeredHost`) is answered only to a holder of `manage` on the repository or of the system role `admin` and to
+// the person who started the row or the bulk; to another reader these are null and `upstreamWithheld` is true where one of them
+// was kept. A limit's and a preview's failure have no starter (Q-CUR-268, Q-CUR-314, R-CUR-036). `exchanges`, `earlier` and
+// `stages` are answered by `GET downloads/{id}`; the list leaves the three out, a bulk and the limit answer the first two, a
+// preview `exchanges` alone.
 type RemoteDownloadFailure struct {
-	Address *string   `json:"address,omitempty"`
-	At      time.Time `json:"at"`
-	Attempt int       `json:"attempt"`
+	Address *string              `json:"address,omitempty"`
+	At      time.Time            `json:"at"`
+	Attempt int                  `json:"attempt"`
+	Bound   *RemoteDownloadBound `json:"bound"`
 
 	// Class The class of a failure (remote-curation.md R-CUR-011, Q-CUR-20, R-CUR-034): `upstream_invalid` is a success of the upstream
 	// whose content the format does not read as the protocol says; `configuration` is the remote's own configuration that stops the
@@ -25153,36 +25343,72 @@ type RemoteDownloadFailure struct {
 	// installation's storage reached its warning level) and `bulk_tags_unlisted` (nobody has looked the Ollama model up yet, so the
 	// run took only the tags the repository holds and `latest`, formats/ollama.md Q-OLL-75) (R-CUR-011, Q-CUR-169, storage.md
 	// R-STOR-029).
-	Code    string  `json:"code"`
-	Detail  string  `json:"detail"`
-	Excerpt *string `json:"excerpt,omitempty"`
-	File    *string `json:"file,omitempty"`
+	Code   string `json:"code"`
+	Detail string `json:"detail"`
+
+	// Earlier The attempts before this one, newest first, carried across a person's Retry; an attempt the upstream's rate limit held is
+	// none. A client's row names each failure as the attempt 1 its row counts; their times tell them apart (Q-CUR-319, Q-CUR-321).
+	Earlier *[]RemoteDownloadAttempt `json:"earlier,omitempty"`
+	Excerpt *string                  `json:"excerpt,omitempty"`
+
+	// Exchanges The plan's last answer and the failing file's, oldest first (R-CUR-035).
+	Exchanges *[]RemoteDownloadExchange `json:"exchanges,omitempty"`
+
+	// Expected The bytes the failing answer's `Content-Length` or the plan announced; null where unknown.
+	Expected *int64  `json:"expected"`
+	File     *string `json:"file,omitempty"`
 
 	// Headers The headers of a rate-limit answer that say the limit, by their names: `Retry-After`, `RateLimit`, `RateLimit-Policy`,
 	// `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset` and the `X-RateLimit-` ones, each at most 200 bytes; no other
 	// header is kept (a registry's own one can name the caller's address). Null for another failure (Q-CUR-174).
 	Headers *map[string]string `json:"headers,omitempty"`
 
+	// Job The ID of the job that ran the attempt; null for a client's fetch and a preview.
+	Job *string `json:"job"`
+
+	// Received The bytes of the failing body read; null where none were counted.
+	Received *int64               `json:"received"`
+	Retry    *RemoteDownloadRetry `json:"retry"`
+
 	// RetryAfter Seconds.
-	RetryAfter *int                      `json:"retryAfter,omitempty"`
-	Status     *int                      `json:"status,omitempty"`
-	Step       RemoteDownloadFailureStep `json:"step"`
+	RetryAfter *int `json:"retryAfter,omitempty"`
+
+	// Side Whose a failure is (R-CUR-034): `upstream` (its answer is the cause), `connection` (no answer came: the name, the connection,
+	// TLS, a body cut short), `quader` (Quader decided: a bound, a policy, a gate, the remote's configuration, the storage, the
+	// circuit, an error of its own).
+	Side RemoteDownloadFailureSide `json:"side"`
+
+	// Stages The run's five stages, composed from the failure and the row's counters (R-CUR-035, Q-CUR-316).
+	Stages *[]RemoteDownloadStage `json:"stages,omitempty"`
+	Status *int                   `json:"status,omitempty"`
+
+	// Step Where the attempt failed (R-CUR-011, R-CUR-034).
+	Step RemoteDownloadFailureStep `json:"step"`
 
 	// Target The address the upstream named and Quader did not ask, without its query: the host of `foreign_host_denied` (neither the
 	// upstream nor one of the repository's `extraHosts`) or the cleartext address of `insecure_redirect`; null otherwise.
 	Target *string `json:"target,omitempty"`
 
+	// Trace The trace ID of the attempt's run (a job's span, which continues the trace of its enqueue) or of the client's request: an
+	// administrator finds every log line of the attempt by it (R-CUR-035, operations-and-observability.md Q-OPS-500).
+	Trace *string `json:"trace"`
+
 	// UpstreamWithheld The upstream's excerpt, headers or target exist and this reader does not get them: they are null (Q-CUR-268).
 	UpstreamWithheld bool `json:"upstreamWithheld"`
 }
-
-// RemoteDownloadFailureStep defines model for RemoteDownloadFailure.Step.
-type RemoteDownloadFailureStep string
 
 // RemoteDownloadFailureClass The class of a failure (remote-curation.md R-CUR-011, Q-CUR-20, R-CUR-034): `upstream_invalid` is a success of the upstream
 // whose content the format does not read as the protocol says; `configuration` is the remote's own configuration that stops the
 // request (its secret, a URL that loops back, a client certificate whose hosts exclude the upstream).
 type RemoteDownloadFailureClass string
+
+// RemoteDownloadFailureSide Whose a failure is (R-CUR-034): `upstream` (its answer is the cause), `connection` (no answer came: the name, the connection,
+// TLS, a body cut short), `quader` (Quader decided: a bound, a policy, a gate, the remote's configuration, the storage, the
+// circuit, an error of its own).
+type RemoteDownloadFailureSide string
+
+// RemoteDownloadFailureStep Where the attempt failed (R-CUR-011, R-CUR-034).
+type RemoteDownloadFailureStep string
 
 // RemoteDownloadLimit The upstream's rate limit that holds the repository's queue, or held it last (R-CUR-011 "An upstream's rate limit", R-CUR-012,
 // Q-CUR-170 to Q-CUR-175). While it holds, no row of the repository starts and a bulk's expansion asks nothing; after `until` one
@@ -25197,9 +25423,13 @@ type RemoteDownloadLimit struct {
 	// code, the file, the address asked without its query (a signed address of a CDN carries a credential in it), the address the
 	// upstream named and Quader refused to ask, the upstream's status, the first 512 bytes of a non-success answer as text, the
 	// upstream's Retry-After and an English sentence for a script and an administrator. A screen writes its own sentence from the
-	// code and these members, in its language (Q-CUR-169). What the upstream wrote (`excerpt`, `headers`, `target`) is answered only
-	// to a holder of `manage` on the repository and to the person who started the row or the bulk; to another reader these three are
-	// null and `upstreamWithheld` is true where one of them was kept. A limit's failure has no starter (Q-CUR-268).
+	// code and these members, in its language (Q-CUR-169). Whose the failure is, the retry decision, the bound, the bytes, the trace
+	// and the job say what Quader measured or decided (R-CUR-034, R-CUR-035). What the upstream wrote (`excerpt`, `headers`, `target`,
+	// an exchange's `answeredHost`) is answered only to a holder of `manage` on the repository or of the system role `admin` and to
+	// the person who started the row or the bulk; to another reader these are null and `upstreamWithheld` is true where one of them
+	// was kept. A limit's and a preview's failure have no starter (Q-CUR-268, Q-CUR-314, R-CUR-036). `exchanges`, `earlier` and
+	// `stages` are answered by `GET downloads/{id}`; the list leaves the three out, a bulk and the limit answer the first two, a
+	// preview `exchanges` alone.
 	Failure RemoteDownloadFailure `json:"failure"`
 
 	// Hinted The upstream named `until` (its `Retry-After` or the reset of its quota); otherwise it is the queue's back-off.
@@ -25261,6 +25491,48 @@ type RemoteDownloadPreview struct {
 // RemoteDownloadPreviewNote The code of what the counts leave open, which the screen says in its own words (R-UI-214): `section_uncounted` (the upstream does not tell a sub-section's versions and sizes; the bounds cut while the bulk runs), `sizes_unannounced` (no size is announced; a size counts once the file is stored), `more_versions` (the upstream lists more versions than one answer holds; the bulk counts the rest while it runs), `size_once_stored` and `counted_on_expand` (without the catalogue: a version's size is known once it is stored; a package's versions are counted when the bulk is expanded); `null` when the counts are complete.
 type RemoteDownloadPreviewNote string
 
+// RemoteDownloadPreviewProblem The problem of a download's or a sync's preview that could not read the upstream (R-CUR-036): a problem with the extension
+// `failure`, the attempt's failure in a row's failure's form without stages and earlier attempts. A preview has no starter, so what
+// the upstream wrote is answered to a holder of `manage` or the system role `admin` only (Q-CUR-322).
+type RemoteDownloadPreviewProblem struct {
+	// Code Stable snake_case identifier; clients match on it.
+	Code string `json:"code"`
+
+	// CurrentEtag Extension of `precondition_failed`: the current ETag of the resource (R-API-012).
+	CurrentEtag *string       `json:"currentEtag,omitempty"`
+	Detail      *string       `json:"detail,omitempty"`
+	Errors      *[]FieldError `json:"errors,omitempty"`
+
+	// Failure The failure of a row's attempt in its own words (R-CUR-011, Q-CUR-20): the class and the step a script filters on, the engine's
+	// code, the file, the address asked without its query (a signed address of a CDN carries a credential in it), the address the
+	// upstream named and Quader refused to ask, the upstream's status, the first 512 bytes of a non-success answer as text, the
+	// upstream's Retry-After and an English sentence for a script and an administrator. A screen writes its own sentence from the
+	// code and these members, in its language (Q-CUR-169). Whose the failure is, the retry decision, the bound, the bytes, the trace
+	// and the job say what Quader measured or decided (R-CUR-034, R-CUR-035). What the upstream wrote (`excerpt`, `headers`, `target`,
+	// an exchange's `answeredHost`) is answered only to a holder of `manage` on the repository or of the system role `admin` and to
+	// the person who started the row or the bulk; to another reader these are null and `upstreamWithheld` is true where one of them
+	// was kept. A limit's and a preview's failure have no starter (Q-CUR-268, Q-CUR-314, R-CUR-036). `exchanges`, `earlier` and
+	// `stages` are answered by `GET downloads/{id}`; the list leaves the three out, a bulk and the limit answer the first two, a
+	// preview `exchanges` alone.
+	Failure *RemoteDownloadFailure `json:"failure,omitempty"`
+
+	// Instance The request path.
+	Instance *string       `json:"instance,omitempty"`
+	Job      *JobReference `json:"job,omitempty"`
+
+	// References Extension of `repository_in_use` (409 of a move): the objects of the source project that name the repository, and for an Owner without `repositories:write-config` the global policies that name it by key (R-REPO-060, Q-REPO-232).
+	References *[]RepositoryReference `json:"references,omitempty"`
+
+	// RequestId Equals the `X-Request-Id` response header.
+	RequestId *string `json:"requestId,omitempty"`
+	Status    int     `json:"status"`
+	Title     string  `json:"title"`
+
+	// Type The relative URI `/api/v1/problems/<code>`; `about:blank` on a problem a Bastion answers or one rendered for a forward
+	// of a Bastion (bastion.md R-BAS-099).
+	Type string `json:"type"`
+}
+
 // RemoteDownloadRequest A download ahead of a client (R-CUR-010): `version` with `name` and `version`; `package` with `name`; `section` with `section`,
 // a level of the upstream catalogue. The bounds of a package and a section default to `proxy.downloads.max_versions_per_bulk`
 // and `proxy.downloads.max_bytes_per_bulk` and may only be lowered. A package's bulk may take a range of its versions in the
@@ -25311,6 +25583,22 @@ type RemoteDownloadRetried struct {
 	Retried int `json:"retried"`
 }
 
+// RemoteDownloadRetry What follows the failed attempt (R-CUR-034, Q-CUR-312): `retry` at `at` where another attempt can end otherwise (`may_pass`, or
+// `progress` for a timed-out attempt that stored something); `none` where every attempt would end the same (`repeats`) or the
+// attempts are spent (`attempts_spent`); `held` where the upstream's rate limit holds the queue until `at` (`limit_holds`). A
+// person's Retry starts the row again whatever it says.
+type RemoteDownloadRetry struct {
+	At       *time.Time                  `json:"at"`
+	Decision RemoteDownloadRetryDecision `json:"decision"`
+	Reason   RemoteDownloadRetryReason   `json:"reason"`
+}
+
+// RemoteDownloadRetryDecision defines model for RemoteDownloadRetry.Decision.
+type RemoteDownloadRetryDecision string
+
+// RemoteDownloadRetryReason defines model for RemoteDownloadRetry.Reason.
+type RemoteDownloadRetryReason string
+
 // RemoteDownloadRetryRequest defines model for RemoteDownloadRetryRequest.
 type RemoteDownloadRetryRequest struct {
 	Bulk *openapi_types.UUID `json:"bulk,omitempty"`
@@ -25320,6 +25608,28 @@ type RemoteDownloadRetryRequest struct {
 	// request (its secret, a URL that loops back, a client certificate whose hosts exclude the upstream).
 	Class *RemoteDownloadFailureClass `json:"class,omitempty"`
 }
+
+// RemoteDownloadStage One of the run's stages (R-CUR-035, Q-CUR-316): `plan` (the documents that name the files), `gate` (the format's gate, the
+// vulnerability scanning's rule for a miss, the populate record), `transfer` (each file's request and answer), `verify` (digest,
+// size, media type, signature; a success whose content the format refused), `store`. The stages before the failed one passed,
+// the failed one carries the failure's code as `reason` and its exchange, the rest are not reached; a client's fetch skips `plan`
+// (`client_fetch`), and where every file was stored already `transfer` and `verify` are skipped (`already_stored`). `facts` are
+// what the stage learned, from the row's counters: the plan's `files`, the gate's `admitted` and `refused`, the transfer's
+// `bytes`, the storing's `stored` and `present` (stored already); the failed one adds the `file`, the bytes `received` and
+// `expected` and the bound's `bound`, `limit` and `value`.
+type RemoteDownloadStage struct {
+	Exchange *RemoteDownloadExchange  `json:"exchange"`
+	Facts    []ConnectionTestFact     `json:"facts"`
+	Reason   *string                  `json:"reason"`
+	Stage    RemoteDownloadStageStage `json:"stage"`
+	State    RemoteDownloadStageState `json:"state"`
+}
+
+// RemoteDownloadStageStage defines model for RemoteDownloadStage.Stage.
+type RemoteDownloadStageStage string
+
+// RemoteDownloadStageState defines model for RemoteDownloadStage.State.
+type RemoteDownloadStageState string
 
 // RemoteDownloadStarted The answer of a start (R-CUR-010): the row of one version, or the bulk of a package or a sub-section.
 type RemoteDownloadStarted struct {

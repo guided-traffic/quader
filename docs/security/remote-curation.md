@@ -115,12 +115,17 @@ who can make Quader download how much, and what is kept of content that no clien
   | class, step, code, file, address, status, Retry-After, Quader's sentence, the limit's times | yes | yes | yes |
   | the attempt's details of DL-WHY: side, retry decision, bound, bytes received and expected, the exchanges' method, address, status, content type, bytes and time, the trace and job IDs, the earlier attempts, the stages | yes | yes | yes |
   | the excerpt, the limit's headers, the address the upstream named (`target`) of a row or a bulk, the host a redirect ended at | yes | yes | no, `upstreamWithheld` |
-  | the same of the list's limit (no starter) | yes | — | no, `upstreamWithheld` |
+  | the same of the list's limit and of a preview's `failure` (no starter) | yes | — | no, `upstreamWithheld` |
 
   Quader's sentence never repeats a refused address. A reader still learns that the limit holds and until when
   ([H-1883](#h-1883--a-reader-of-the-queue-sees-that-the-upstreams-quota-is-used-up-and-when-it-returns)).
-- **The details of an attempt** (R-CUR-035, R-CUR-036, built by the packages of DL-WHY; decided in
-  [Q-CUR-314](../spec/remote-curation.md#q-cur-314--what-quader-knows-of-an-attempt-goes-to-every-reader-what-the-upstream-wrote-to-who-acts-on-it)):
+- **The details of an attempt** (R-CUR-035, R-CUR-036; decided in
+  [Q-CUR-314](../spec/remote-curation.md#q-cur-314--what-quader-knows-of-an-attempt-goes-to-every-reader-what-the-upstream-wrote-to-who-acts-on-it)).
+  Built: kept by DL-WHY-1 and DL-WHY-2, answered since DL-WHY-3 by one function for every answer that carries a failure, `failureView` of
+  [remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go), so a row, the list, a bulk, the limit and a preview draw the
+  same line (`TestR_CUR_036_TheDetailsGoToTheirReaders`, `TestR_CUR_036_APreviewThatCouldNotReadTheVersionsSaysWhy`). The holder of
+  `manage` of the table includes the system role `admin`; reading the configuration alone (`repositories:read-config`) does not
+  lift the line (H-4480).
   - What Quader measured or decided goes to every reader of the queue, because it says why and holds no word of the upstream's: the bytes,
     the times, the status, the stages, the trace ID. A trace ID opens nothing by itself; the logs it finds are the administrators'
     (R-OPS-018), so it lets a reader hand a case over without the log.

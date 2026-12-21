@@ -54,6 +54,9 @@ type RemoteDownloadsServices struct {
 	Catalogue *catalogue.Engine
 	// Stored reads which versions a repository holds, for the preview's stored count; nil counts none.
 	Stored StoredVersions
+	// Describer records a preview's exchanges with the upstream and says its failure in a row's words (proxy.Attempts, R-CUR-036); nil
+	// answers a preview's refusal without the extension failure.
+	Describer queue.Describer
 }
 
 // downloadTarget is the remote repository an operation addresses.
@@ -536,13 +539,42 @@ func (s *Server) PreviewRemoteDownload(w http.ResponseWriter, r *http.Request, p
 	}
 	var out map[string]any
 	if err == nil {
-		out, err = s.preview(ctx, t, in, b)
+		if d := s.o.RemoteDownloads.Describer; d != nil {
+			ctx = d.Attempt(ctx) // the engine records the preview's exchanges, for its failure (R-CUR-036)
+		}
+		if out, err = s.preview(ctx, t, in, b); err != nil {
+			err = s.previewFailure(ctx, acc, t, err)
+		}
 	}
 	if err != nil {
 		httpserver.Problem(w, r, errs.Wrap(err, "api.previewRemoteDownload"))
 		return
 	}
 	writeJSON(w, r, http.StatusOK, out)
+}
+
+// previewFailure gives a preview's refusal because the upstream could not be read (an error of the upstream's kinds: its versions,
+// its level's page, its catalogue's answers) the extension failure in a row's failure's form, without stages and earlier attempts
+// (R-CUR-036). A preview has no starter, so it draws the line of the queue's limit: what the upstream wrote goes to a holder of
+// manage or the system role admin (Q-CUR-322). Any other error, and every error without a describer, is answered as it is.
+func (s *Server) previewFailure(ctx context.Context, acc *edge.Access, t downloadTarget, err error) error {
+	d := s.o.RemoteDownloads.Describer
+	ee, ok := errs.As(err)
+	if d == nil || !ok || (ee.Kind != errs.UpstreamFailed && ee.Kind != errs.UpstreamTimeout) {
+		return err
+	}
+	f := d.Describe(ctx, err)
+	f.At = time.Now()
+	f.Fit()
+	c := *ee
+	c.Extensions = maps.Clone(ee.Extensions)
+	if c.Extensions == nil {
+		c.Extensions = map[string]any{}
+	}
+	v := failureView(&f, downloadManager(ctx, acc, t.Key), true)
+	delete(v, "earlier") // a preview is one attempt
+	c.Extensions["failure"] = v
+	return &c
 }
 
 // sectionNotOffered answers a sub-section of an upstream whose catalogue lists no levels.
@@ -716,7 +748,7 @@ func (s *Server) downloadView(ctx context.Context, acc *edge.Access, t downloadT
 		"attempts": r.Attempts, "maxAttempts": r.MaxAttempts, "nextAttemptAt": nullTime(r.NotBefore),
 		"startedBy": s.starter(ctx, acc, t, r.StartedBy), "bulk": nullString(r.BulkID), "request": nullString(r.RequestID),
 		"files": r.Files, "stored": r.Stored, "present": r.Present, "refused": r.Refused, "bytes": r.Bytes, "occurrences": r.Occurrences,
-		"failure":   failureFor(ctx, acc, t, r.Failure, r.StartedBy),
+		"failure":   failureFor(ctx, acc, t, r.Failure, r.StartedBy, false),
 		"createdAt": r.CreatedAt.UTC(), "startedAt": nullTime(r.StartedAt), "finishedAt": nullTime(r.FinishedAt),
 	}
 	out["index"] = r.Probe != nil && r.Probe.Index
@@ -764,18 +796,18 @@ func upstreamReader(ctx context.Context, acc *edge.Access, t downloadTarget, sta
 	return (startedBy != "" && startedBy == callerID(ctx)) || downloadManager(ctx, acc, t.Key)
 }
 
-// failureFor is the failure of a row or a bulk that startedBy started, for the caller; nil for none, without a decision.
-func failureFor(ctx context.Context, acc *edge.Access, t downloadTarget, f *remotecuration.Failure, startedBy string) any {
-	if f == nil {
-		return nil
-	}
-	return failureView(f, upstreamReader(ctx, acc, t, startedBy))
+// failureFor is the failure of a row or a bulk that startedBy started, for the caller, in the form whole or the list's; nil for none.
+func failureFor(ctx context.Context, acc *edge.Access, t downloadTarget, f *remotecuration.Failure, startedBy string, whole bool) map[string]any {
+	return failureView(f, upstreamReader(ctx, acc, t, startedBy), whole)
 }
 
-// failureView is a failure as the API answers it (R-CUR-011, R-CUR-012). What the upstream wrote (the excerpt, the limit's headers and
-// the address it named) goes to an upstream reader only; to another reader these members are null and upstreamWithheld says that one
-// of them was there (Q-CUR-268). What Quader knows goes to every reader.
-func failureView(f *remotecuration.Failure, upstream bool) any {
+// failureView is a failure as the API answers it (R-CUR-011, R-CUR-012, R-CUR-036). What the upstream wrote (the excerpt, the limit's
+// headers, the address it named and the host a redirect ended at) goes to an upstream reader only; to another reader these members are
+// null and upstreamWithheld says that one of them was there (Q-CUR-268, Q-CUR-314). What Quader measured or decided goes to every
+// reader: whose the failure is, the retry decision, the bound, the bytes, the trace and the job. whole adds the attempt's exchanges and
+// the earlier attempts (a row's GET, a bulk, the limit, a preview); the list's form leaves them out, so a page of rows stays small.
+// nil for no failure.
+func failureView(f *remotecuration.Failure, upstream, whole bool) map[string]any {
 	if f == nil {
 		return nil
 	}
@@ -784,11 +816,78 @@ func failureView(f *remotecuration.Failure, upstream bool) any {
 		withheld = excerpt != "" || len(headers) > 0 || target != ""
 		excerpt, headers, target = "", nil, ""
 	}
-	return map[string]any{
-		"class": f.Class, "step": f.Step, "code": f.Code, "file": nullString(f.File), "address": nullString(f.Address), "target": nullString(target),
+	side := f.Side
+	if side == "" {
+		side = f.Class.Side() // a failure kept before whose it is was written
+	}
+	out := map[string]any{
+		"class": f.Class, "side": side, "step": f.Step, "code": f.Code, "retry": retryView(f.Retry), "bound": boundView(f.Bound),
+		"received": nullInt64(f.Received), "expected": nullInt64(f.Expected),
+		"file": nullString(f.File), "address": nullString(f.Address), "target": nullString(target),
 		"status": nullInt(f.Status), "excerpt": nullString(excerpt), "retryAfter": nullInt(f.RetryAfter), "headers": nullHeaders(headers),
 		"upstreamWithheld": withheld, "detail": f.Detail, "attempt": f.Attempt, "at": f.At.UTC(),
+		"trace": nullString(f.Trace), "job": nullString(f.Job),
 	}
+	if !whole {
+		return out
+	}
+	exchanges := make([]map[string]any, 0, len(f.Exchanges))
+	for _, x := range f.Exchanges {
+		v, held := exchangeView(x, upstream)
+		exchanges = append(exchanges, v)
+		withheld = withheld || held
+	}
+	earlier := make([]map[string]any, 0, len(f.Earlier))
+	for _, e := range f.Earlier {
+		side := e.Side
+		if side == "" {
+			side = e.Class.Side()
+		}
+		earlier = append(earlier, map[string]any{
+			"attempt": e.Attempt, "at": e.At.UTC(), "class": e.Class, "step": e.Step, "code": e.Code, "status": nullInt(e.Status), "side": side,
+		})
+	}
+	out["exchanges"], out["earlier"], out["upstreamWithheld"] = exchanges, earlier, withheld
+	return out
+}
+
+// exchangeView is an exchange of an attempt as the API answers it (R-CUR-035, R-CUR-036): the host a redirect ended at only to an
+// upstream reader; withheld reports that it was there and is not answered.
+func exchangeView(x remotecuration.FailureExchange, upstream bool) (view map[string]any, withheld bool) {
+	answered := x.AnsweredHost
+	if !upstream {
+		withheld, answered = answered != "", ""
+	}
+	return map[string]any{
+		"role": x.Role, "method": x.Method, "address": x.Address, "status": x.Status, "contentType": nullString(x.ContentType),
+		"received": x.Received, "expected": nullInt64(x.Expected), "ms": x.Ms, "answeredHost": nullString(answered),
+	}, withheld
+}
+
+// retryView is a failure's retry decision (R-CUR-034); nil for a failure kept before the decision was written.
+func retryView(r *remotecuration.Retry) any {
+	if r == nil {
+		return nil
+	}
+	return map[string]any{"decision": r.Decision, "reason": r.Reason, "at": nullTime(r.At)}
+}
+
+// boundView is the bound of Quader's a failure names (R-CUR-034); nil for none.
+func boundView(b *remotecuration.FailureBound) any {
+	if b == nil {
+		return nil
+	}
+	return map[string]any{"name": b.Name, "limit": b.Limit, "value": b.Value}
+}
+
+// rowFailure is a row's failure as GET downloads/{id} answers it (R-CUR-036): whole, with the stages composed from the row (R-CUR-035).
+func rowFailure(ctx context.Context, acc *edge.Access, t downloadTarget, r queue.Row) map[string]any {
+	upstream := upstreamReader(ctx, acc, t, r.StartedBy)
+	out := failureView(r.Failure, upstream, true)
+	if out != nil {
+		out["stages"] = downloadStages(r, upstream)
+	}
+	return out
 }
 
 func nullHeaders(h map[string]string) any {
@@ -808,7 +907,7 @@ func limitView(t downloadTarget, l queue.Limit, found, upstream bool, now time.T
 	}
 	return map[string]any{
 		"since": l.Since.UTC(), "until": l.Until.UTC(), "holds": l.Holds(now), "hinted": l.Hinted, "waits": l.Waits,
-		"upstream": upstreamName(t.Format, t.Upstream), "failure": failureView(&l.Failure, upstream), "accountRaisesLimit": t.RaisesLimit,
+		"upstream": upstreamName(t.Format, t.Upstream), "failure": failureView(&l.Failure, upstream, true), "accountRaisesLimit": t.RaisesLimit,
 	}
 }
 
@@ -824,7 +923,7 @@ func (s *Server) bulkView(ctx context.Context, acc *edge.Access, t downloadTarge
 		"id": b.ID, "level": b.Level, "subject": b.Subject, "origin": origin, "sync": nullString(b.SyncID), "state": b.State,
 		"bounds":        boundsOf(b),
 		"versionsFound": b.VersionsFound, "versionsQueued": b.VersionsQueued, "versionsRefused": b.VersionsRefused,
-		"failure":   failureFor(ctx, acc, t, b.Failure, b.StartedBy),
+		"failure":   failureFor(ctx, acc, t, b.Failure, b.StartedBy, true),
 		"startedBy": s.starter(ctx, acc, t, b.StartedBy), "createdAt": b.CreatedAt.UTC(), "finishedAt": nullTime(b.FinishedAt), "rows": rows,
 	}
 }
@@ -978,7 +1077,14 @@ func (s *Server) GetRemoteDownload(w http.ResponseWriter, r *http.Request, proje
 		httpserver.Problem(w, r, errs.Wrap(s.downloadError(ctx, acc, t, err), "api.getRemoteDownload"))
 		return
 	}
-	writeJSON(w, r, http.StatusOK, s.downloadView(ctx, acc, t, row))
+	writeJSON(w, r, http.StatusOK, s.downloadDetail(ctx, acc, t, row))
+}
+
+// downloadDetail is a row as GET downloads/{id} answers it (R-CUR-036): the list's row with its failure whole, its stages included.
+func (s *Server) downloadDetail(ctx context.Context, acc *edge.Access, t downloadTarget, row queue.Row) map[string]any {
+	out := s.downloadView(ctx, acc, t, row)
+	out["failure"] = rowFailure(ctx, acc, t, row)
+	return out
 }
 
 // mayActOnRow is R-CUR-005's retry and cancel of one row: the holders of manage and the administrator; the person who started the row;

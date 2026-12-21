@@ -1016,8 +1016,9 @@ export async function* upstreamDebWalk(p: Page): AsyncGenerator<string> {
     startedAt: at(0),
     finishedAt: at(0),
     failure: {
-      class: 'integrity', step: 'verify', code: 'deb_upstream_signature_invalid', file: null, address: null, target: null, status: null, excerpt: null,
-      retryAfter: null, upstreamWithheld: false, detail: 'No key of deb.upstreamKeys verifies the release of dists/trixie; Quader reads no index of it.',
+      class: 'integrity', side: 'upstream', step: 'verify', code: 'deb_upstream_signature_invalid', retry: null, bound: null, received: null,
+      expected: null, trace: null, job: null, file: null, address: null, target: null, status: null, excerpt: null, retryAfter: null,
+      upstreamWithheld: false, detail: 'No key of deb.upstreamKeys verifies the release of dists/trixie; Quader reads no index of it.',
       attempt: 1, at: at(0),
     },
   });
@@ -1426,8 +1427,9 @@ export async function* upstreamNotIndexedWalk(p: Page): AsyncGenerator<string> {
     startedAt: at(0),
     finishedAt: at(0),
     failure: {
-      class: 'integrity', step: 'verify', code: 'deb_upstream_signature_invalid', file: null, address: null, target: null, status: null, excerpt: null,
-      retryAfter: null, upstreamWithheld: false, detail: 'No key of deb.upstreamKeys verifies the release of dists/stable; Quader reads no index of it.',
+      class: 'integrity', side: 'upstream', step: 'verify', code: 'deb_upstream_signature_invalid', retry: null, bound: null, received: null,
+      expected: null, trace: null, job: null, file: null, address: null, target: null, status: null, excerpt: null, retryAfter: null,
+      upstreamWithheld: false, detail: 'No key of deb.upstreamKeys verifies the release of dists/stable; Quader reads no index of it.',
       attempt: 1, at: at(0),
     },
   });
@@ -1811,7 +1813,10 @@ function indexLevelsWalk(f: IndexLevels): (p: Page) => AsyncGenerator<string> {
       attempts: 1,
       startedAt: at(-20),
       finishedAt: at(-20),
-      failure: { ...f.failure, file: null, address: null, target: null, excerpt: null, retryAfter: null, upstreamWithheld: false, attempt: 1, at: at(-20) },
+      failure: {
+        ...f.failure, side: 'upstream', retry: null, bound: null, received: null, expected: null, trace: null, job: null, file: null, address: null,
+        target: null, excerpt: null, retryAfter: null, upstreamWithheld: false, attempt: 1, at: at(-20),
+      },
     });
     rows.set(refuse.id, refuse);
     await open(p, '');

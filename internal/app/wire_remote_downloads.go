@@ -449,7 +449,7 @@ func (a *App) remoteDownloadsAPI() v1.RemoteDownloadsServices {
 	}
 	out := v1.RemoteDownloadsServices{
 		Queue: svc, Limits: part[downloadLimitsArea](a.parts).engine, Settings: a.cfg.Proxy.Downloads,
-		Decider: part[deliveryRulesArea](a.parts).decider, Stored: catalogue.Stored{Runner: a.database()},
+		Decider: part[deliveryRulesArea](a.parts).decider, Stored: catalogue.Stored{Runner: a.database()}, Describer: proxy.Attempts{},
 	}
 	if eng, err := a.upstreamCatalogue(); err == nil {
 		out.Catalogue = eng

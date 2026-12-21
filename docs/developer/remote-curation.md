@@ -366,7 +366,7 @@ Built on 2026-11-23 (R-CUR-010 to R-CUR-013, Q-CUR-80 to Q-CUR-85). No migration
 | [fill.go](../../internal/proxy/fill.go), [enforce.go](../../internal/vuln/enforce/enforce.go) | `Miss.NoClient`: a fill without a client refused by the miss gate counts no refused download and writes no event (Q-CUR-22) |
 | [background.go](../../internal/limits/background.go) | `Engine.StartDownload`: step 9a of a person's download of one version, no request counted (Q-CUR-85) |
 | [access.go](../../internal/api/edge/access.go) | `Access.MayPopulateAct`: the populate check of an explicit act, without the session cookie's refusal (Q-CUR-27) |
-| [remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go), `api/openapi.yaml` (`# >>> T-24 downloads`) | the operations of R-CUR-010 and R-CUR-012 and who may call them (R-CUR-005); who reads a failure's upstream members (`upstreamReader`, `failureView`, Q-CUR-268); a package's range: `rangeSyntax` (the members, only for a package), `downloadRange` (ranked by the repository's format, canonical, not empty), `previewPackage` (the preview's count by the planner's `Picker`, paging on with a range and where pre-releases are left out, which it counts; what a pre-release is says the view adapter, `Order.Prerelease`) and the bulk's `bounds` (`boundsOf`) |
+| [remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go), `api/openapi.yaml` (`# >>> T-24 downloads`) | the operations of R-CUR-010 and R-CUR-012 and who may call them (R-CUR-005); who reads a failure's upstream members (`upstreamReader`, `failureView`, Q-CUR-268, Q-CUR-314) and its stages (`downloadstages.go`, R-CUR-036); a package's range: `rangeSyntax` (the members, only for a package), `downloadRange` (ranked by the repository's format, canonical, not empty), `previewPackage` (the preview's count by the planner's `Picker`, paging on with a range and where pre-releases are left out, which it counts; what a pre-release is says the view adapter, `Order.Prerelease`) and the bulk's `bounds` (`boundsOf`) |
 | [00129_remote_download_bulk_range.sql](../../internal/meta/postgres/migrations/00129_remote_download_bulk_range.sql) | the bulk's range: `from_version`, `to_version`, `to_inclusive` of `remote_download_bulks` (Q-CUR-193) |
 | [download_syncs_api.go](../../internal/api/v1/download_syncs_api.go), [00130_remote_download_syncs.sql](../../internal/meta/postgres/migrations/00130_remote_download_syncs.sql), [00324_remote_download_sync_revision.sql](../../internal/meta/postgres/migrations/00324_remote_download_sync_revision.sql) | the syncs' operations (`GET`/`POST download-syncs`, `PUT` with `parseSyncUpdate`, `run`, `pause`, `resume`, `DELETE`; `mayKeepInSync`, `syncError`) and the preview's `sync` (`syncPreview`, which leaves out the sync the request names, `firstRun`); the table of syncs with its `revision` and the origin `sync` (R-CUR-027) |
 | [mirror_host.go](../../internal/formathost/mirror_host.go) | `fillPath` asks the rules for a row of the origin `sync` (Q-CUR-243); `MirrorHost.Offline` in `background_download.go` for a sync's look |
@@ -428,16 +428,36 @@ flowchart LR
 | [background_download.go](../../internal/formathost/background_download.go), [wire_remote_downloads.go](../../internal/app/wire_remote_downloads.go) | the run's `job` on every failure, the timeout's `trace` and `job` |
 | [jobtrace.go](../../internal/observability/jobtrace.go), [wire_coordination.go](../../internal/app/wire_coordination.go), `jobs.insertJob` | a job's run as a span in its enqueue's trace ([observability.md](observability.md#tracing-and-request-ids)) |
 
-The API answers none of these members until DL-WHY-3 (`failureView`); the integration step reads the column.
-
 | Test | Tier | Run time | Data |
 |---|---|---|---|
 | `TestR_CUR_035_AnAttemptRecordsItsExchanges` (`internal/proxy`) | unit | about 10 ms | `httptest` answers of under 300 bytes; a request carrying a header, a cookie, a token, a body and a query each |
-| `TestR_CUR_035_TheEarlierAttemptsAreKeptAndBounded` (`internal/remotecuration/queue`) | unit | under 5 ms | the memory store, 17 failures of a few dozen bytes |
+| `TestR_CUR_035_TheEarlierAttemptsAreKeptAndBounded` (`internal/remotecuration/queue`) | unit | under 5 ms | the memory store, 18 failures of a few dozen bytes, a cancelled run |
 | `TestR_OPS_018_AJobsRunContinuesTheTraceOfItsEnqueue` (`internal/app`) | unit | under 5 ms | three log lines per run |
 | the steps "R-CUR-035 …" and "R-CUR-034 a document the format refuses is a client's failure …" of `TestR_CUR_011_AFailureInItsOwnWordsAndTheRetries` (area `npm`) | integration | about 0.05 s | no new stub: the corpus's documents, the mode `WrongName` |
 
 What a leg gains: the unit job about 20 ms, the `npm` shard about 0.05 s.
+
+### The details through the API (DL-WHY-3)
+
+Built on 2026-12-21 (R-CUR-036, R-CUR-035's stages; Q-CUR-321 to Q-CUR-324). A cancelled run keeps the row's failure (`settle`,
+Q-CUR-323).
+
+| Answer | `failure` holds |
+|---|---|
+| `GET downloads/{id}` (`downloadDetail`) | every member, `exchanges`, `earlier` and `stages` |
+| `GET downloads`, a row in any other answer (`downloadView`) | every member but those three |
+| a bulk (`bulkView`), the list's `limit` (`limitView`) | every member, `exchanges` and `earlier`, no `stages` |
+| a preview's `502`/`504` (`previewFailure`) | every member and `exchanges`, as a problem's extension |
+
+| Where | What |
+|---|---|
+| [remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go) | `failureView(f, upstream, whole)`: the excerpt, headers, target and each exchange's `answeredHost` only where `upstream` (`upstreamReader`; a preview's and the limit's: `downloadManager`); `side` falls back to the class's for a failure kept before DL-WHY-1; `previewFailure` describes an error of the kinds `UpstreamFailed` and `UpstreamTimeout` with the `Describer` (`proxy.Attempts`, wired in `remoteDownloadsAPI`) |
+| [downloadstages.go](../../internal/api/v1/downloadstages.go) | `downloadStages(row, upstream)`: the failed stage from the failure (`failedStage`: no file is the plan's, but a timeout with files begun; `gate`, `verify`/`parse`, `store` by step; every other step the transfer's), the facts from the row's counters, the failed stage's exchange by role |
+
+| Test | Tier | Run time | Data |
+|---|---|---|---|
+| `TestR_CUR_035_TheStagesOfAFailedDownload`, `TestR_CUR_036_TheDetailsGoToTheirReaders`, `TestR_CUR_036_APreviewThatCouldNotReadTheVersionsSaysWhy` (`internal/api/v1`) | unit | under 5 ms together | 16 rows; a failure of about 3 KiB for five readers |
+| the steps "R-CUR-035 …" and "R-CUR-034 a document the format refuses …" of `TestR_CUR_011_AFailureInItsOwnWordsAndTheRetries` (area `npm`) read the failure through `GET downloads/{id}` | integration | 0.11 s for the three steps (measured) | no new stub |
 
 ## R2b · Requests, examination, retention
 

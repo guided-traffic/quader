@@ -1,0 +1,269 @@
+package v1
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/api/edge"
+	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/errs"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
+	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/remotecuration"
+	"github.com/guided-traffic/quader/internal/remotecuration/queue"
+)
+
+// detailedFailure is a failure as DL-WHY keeps it (R-CUR-035), about 3 KiB as JSON: the upstream's words (an excerpt of 512 bytes, the
+// limit's headers, a refused target, the host a redirect ended at) beside what Quader measured (side, decision, bound, bytes, two
+// exchanges, the trace, the job and ten earlier attempts).
+func detailedFailure() *remotecuration.Failure {
+	at := time.Date(2026, 12, 21, 9, 0, 0, 0, time.UTC)
+	next := at.Add(4 * time.Minute)
+	f := &remotecuration.Failure{
+		Class: remotecuration.ClassUpstreamError, Side: remotecuration.SideUpstream, Step: remotecuration.StepStatus, Code: "upstream_error",
+		Retry:    &remotecuration.Retry{Decision: remotecuration.RetryAgain, Reason: remotecuration.RetryMayPass, At: &next},
+		Bound:    &remotecuration.FailureBound{Name: "layers", Limit: 10000, Value: 9000},
+		Received: 120, Expected: 300, File: "library/muse/blobs/sha256-0f1e", Address: "https://registry.internal.example/v2/library/muse/blobs/sha256-0f1e",
+		Target: "https://mirror.internal.example/blob", Status: 503, Excerpt: strings.Repeat("x", 512), RetryAfter: 30,
+		Headers: map[string]string{"RateLimit-Remaining": "0"}, Detail: "registry.internal.example answered 503 Service Unavailable; a later attempt may succeed.",
+		Attempt: 11, At: at, Trace: "4bf92f3577b34da6a3ce929d0e0e4736", Job: "0190c3e2-7a1b-7c3d-8e4f-5a6b7c8d9e09",
+		Exchanges: []remotecuration.FailureExchange{
+			{
+				Role: remotecuration.ExchangePlan, Method: "GET", Address: "https://registry.internal.example/v2/library/muse/manifests/latest",
+				Status: 200, ContentType: "application/vnd.oci.image.manifest.v1+json", Received: 900, Expected: 900, Ms: 14,
+			},
+			{
+				Role: remotecuration.ExchangeFile, Method: "GET", Address: "https://registry.internal.example/v2/library/muse/blobs/sha256-0f1e",
+				Status: 503, ContentType: "text/html", Received: 120, Expected: 300, Ms: 31, AnsweredHost: "cdn.internal.example",
+			},
+		},
+	}
+	for i := 10; i >= 1; i-- {
+		f.Earlier = append(f.Earlier, remotecuration.EarlierAttempt{
+			Attempt: i, At: at.Add(-time.Duration(11-i) * time.Minute), Class: remotecuration.ClassUpstreamError, Step: remotecuration.StepStatus,
+			Code: "upstream_error", Status: 503, Side: remotecuration.SideUpstream,
+		})
+	}
+	return f
+}
+
+// TestR_CUR_036_TheDetailsGoToTheirReaders: a row's GET answers its failure whole (the members of R-CUR-011 and R-CUR-035, and the
+// stages), the list without exchanges, earlier attempts and stages, a bulk and the limit with exchanges and earlier attempts but no
+// stages (remote-curation.md R-CUR-036). What Quader measured or decided goes to every reader; what the upstream wrote (the excerpt,
+// the limit's headers, the refused target, the host a redirect ended at) to a holder of manage, an instance administrator and the
+// row's starter, and a reader who only reads the configuration is no such reader (Q-CUR-314, H-4480). Unit, microseconds, a failure of
+// about 3 KiB.
+func TestR_CUR_036_TheDetailsGoToTheirReaders(t *testing.T) {
+	const me, other = "0190c3e2-7a1b-7c3d-8e4f-5a6b7c8d9e01", "0190c3e2-7a1b-7c3d-8e4f-5a6b7c8d9e02"
+	if b, _ := json.Marshal(detailedFailure()); len(b) < 2<<10 || len(b) > remotecuration.FailureMaxBytes {
+		t.Fatalf("the failure is %d bytes, want about 3 KiB", len(b))
+	}
+	target := downloadTarget{ID: 7, Key: qname.Repo{Project: "p", Key: "r"}, Format: "oci", Upstream: "https://registry.internal.example/"}
+	ctx := httpcaller.WithPrincipal(context.Background(), httpcaller.Principal{ID: me, Name: "mia"})
+	cases := []struct {
+		name string
+		// manage: the decider answers manage (a Maintainer, an Owner, the system role admin); config: the caller holds
+		// repositories:read-config.
+		manage, config bool
+		by             string
+		upstream       bool
+	}{
+		{"a member who reads the repository", false, false, other, false},
+		{"a member who reads its configuration", false, true, other, false},
+		{"an instance administrator", true, true, other, true},
+		{"a holder of manage", true, false, other, true},
+		{"the member who started the row", false, false, me, true},
+	}
+	for _, tc := range cases {
+		t.Run("R-CUR-036 "+tc.name, func(t *testing.T) {
+			s := New(Options{Access: holdsOnly{"repositories:read-config": tc.config}, RemoteDownloads: RemoteDownloadsServices{Decider: deliversOnly{}}})
+			if held, _ := s.holds(ctx, capabilityReadConfig); held != tc.config {
+				t.Fatalf("the caller holds read-config %v, want %v", held, tc.config)
+			}
+			acc, err := edge.Begin(ctx, rowRights{manage: tc.manage}, authz.Subject{Name: "mia"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			row := queue.Row{
+				ID: "row", Name: "library/muse", Version: "latest", StartedBy: tc.by, Origin: remotecuration.OriginPerson,
+				State: remotecuration.StateWaiting, Files: 2, Stored: 1, Bytes: 4096, Failure: detailedFailure(),
+			}
+
+			whole := asMap(t, s.downloadDetail(ctx, acc, target, row)["failure"])
+			checkFailure(t, "the row's GET", whole, tc.upstream)
+			checkMeasured(t, "the row's GET", whole)
+			checkAttempt(t, "the row's GET", whole, tc.upstream)
+			stages, _ := whole["stages"].([]downloadStage)
+			if len(stages) != 5 || stages[2].State != stageFailed || (stages[2].Exchange["answeredHost"] != nil) != tc.upstream {
+				t.Errorf("the row's stages %+v", stages)
+			}
+
+			listed := asMap(t, s.downloadView(ctx, acc, target, row)["failure"])
+			checkFailure(t, "the list", listed, tc.upstream)
+			checkMeasured(t, "the list", listed)
+			for _, k := range []string{"exchanges", "earlier", "stages"} {
+				if _, ok := listed[k]; ok {
+					t.Errorf("the list answers %s", k)
+				}
+			}
+
+			bulk := asMap(t, s.bulkView(ctx, acc, target, queue.Bulk{ID: "bulk", StartedBy: tc.by, Failure: detailedFailure()}, nil)["failure"])
+			checkFailure(t, "the bulk", bulk, tc.upstream)
+			checkAttempt(t, "the bulk", bulk, tc.upstream)
+			if _, ok := bulk["stages"]; ok {
+				t.Error("the bulk answers stages")
+			}
+
+			lim := asMap(t, limitView(target, queue.Limit{Failure: *detailedFailure()}, true, downloadManager(ctx, acc, target.Key), time.Now()))
+			limit := asMap(t, lim["failure"])
+			checkFailure(t, "the limit", limit, tc.manage)
+			checkAttempt(t, "the limit", limit, tc.manage)
+		})
+	}
+
+	t.Run("R-CUR-036 upstreamWithheld only where something was kept", func(t *testing.T) {
+		f := &remotecuration.Failure{
+			Class: remotecuration.ClassNetwork, Step: remotecuration.StepConnect, Code: "upstream_unreachable",
+			Exchanges: []remotecuration.FailureExchange{{Role: remotecuration.ExchangeFile, Method: "GET", Address: "https://a.example/x", Status: 200}},
+		}
+		if got := failureView(f, false, true); got["upstreamWithheld"] != false {
+			t.Errorf("nothing of the upstream's kept: upstreamWithheld %v", got["upstreamWithheld"])
+		}
+		f.Exchanges[0].AnsweredHost = "cdn.example"
+		if got := failureView(f, false, true); got["upstreamWithheld"] != true {
+			t.Errorf("an answered host kept: upstreamWithheld %v", got["upstreamWithheld"])
+		}
+		if got := failureView(f, false, false); got["upstreamWithheld"] != false {
+			t.Errorf("the list answers no exchange, so withholds none: upstreamWithheld %v", got["upstreamWithheld"])
+		}
+	})
+
+	t.Run("R-CUR-036 a failure kept before whose it is says the class's side", func(t *testing.T) {
+		got := failureView(&remotecuration.Failure{Class: remotecuration.ClassTLS, Step: remotecuration.StepTLS, Code: "tls_untrusted"}, false, false)
+		if got["side"] != remotecuration.SideConnection || got["retry"] != nil || got["bound"] != nil || got["trace"] != nil {
+			t.Errorf("side %v, retry %v, bound %v, trace %v", got["side"], got["retry"], got["bound"], got["trace"])
+		}
+	})
+}
+
+// checkMeasured asserts what Quader measured or decided, which every reader reads (R-CUR-036).
+func checkMeasured(t *testing.T, what string, f map[string]any) {
+	t.Helper()
+	for _, k := range []string{"side", "retry", "bound", "received", "expected", "trace", "job"} {
+		if f[k] == nil {
+			t.Errorf("%s: %s is null, every reader reads what Quader measured", what, k)
+		}
+	}
+	if r, _ := f["retry"].(map[string]any); r["decision"] != remotecuration.RetryAgain || r["reason"] != remotecuration.RetryMayPass || r["at"] == nil {
+		t.Errorf("%s: retry %v", what, f["retry"])
+	}
+}
+
+// checkAttempt asserts the attempt's exchanges and earlier attempts of a whole failure: every member to every reader, the answered host
+// to an upstream reader alone.
+func checkAttempt(t *testing.T, what string, f map[string]any, upstream bool) {
+	t.Helper()
+	xs, _ := f["exchanges"].([]map[string]any)
+	if len(xs) != 2 {
+		t.Fatalf("%s: exchanges %v", what, f["exchanges"])
+	}
+	for _, k := range []string{"role", "method", "address", "status", "contentType", "received", "expected", "ms"} {
+		if xs[1][k] == nil {
+			t.Errorf("%s: the file's exchange has no %s", what, k)
+		}
+	}
+	if (xs[1]["answeredHost"] != nil) != upstream {
+		t.Errorf("%s: answeredHost %v, want present %v", what, xs[1]["answeredHost"], upstream)
+	}
+	if e, _ := f["earlier"].([]map[string]any); len(e) != 10 || e[0]["attempt"] != 10 || e[0]["side"] != remotecuration.SideUpstream {
+		t.Errorf("%s: earlier %v", what, f["earlier"])
+	}
+}
+
+func asMap(t *testing.T, v any) map[string]any {
+	t.Helper()
+	m, ok := v.(map[string]any)
+	if !ok {
+		t.Fatalf("%T, want an object", v)
+	}
+	return m
+}
+
+// failingDescriber says every error as the attempt's failure of a 503 the upstream answered behind a redirect.
+type failingDescriber struct{}
+
+func (failingDescriber) Attempt(ctx context.Context) context.Context { return ctx }
+
+func (failingDescriber) Describe(_ context.Context, err error) remotecuration.Failure {
+	return remotecuration.Failure{
+		Class: remotecuration.ClassUpstreamError, Side: remotecuration.SideUpstream, Step: remotecuration.StepStatus, Code: errs.CodeUpstreamError,
+		Address: "https://registry.internal.example/library/muse/tags", Status: 503, Excerpt: "<html>503 on proxy-7.corp</html>", Detail: err.Error(),
+		Exchanges: []remotecuration.FailureExchange{{
+			Role: remotecuration.ExchangePlan, Method: "GET",
+			Address: "https://registry.internal.example/library/muse/tags", Status: 503, Received: 33, Ms: 20, AnsweredHost: "edge.internal.example",
+		}},
+		Earlier: []remotecuration.EarlierAttempt{{Attempt: 1, Class: remotecuration.ClassUpstreamError}},
+	}
+}
+
+// TestR_CUR_036_APreviewThatCouldNotReadTheVersionsSaysWhy: a download's or a sync's preview refused because the upstream's versions
+// could not be read answers its problem with the extension failure in a row's failure's form, without stages and earlier attempts;
+// a preview has no starter, so what the upstream wrote goes to a holder of manage alone (R-CUR-036, Q-CUR-322). A refusal that is not
+// the upstream's keeps its problem as it was. Unit, microseconds, a failure of a few hundred bytes.
+func TestR_CUR_036_APreviewThatCouldNotReadTheVersionsSaysWhy(t *testing.T) {
+	ctx := httpcaller.WithPrincipal(context.Background(), httpcaller.Principal{ID: "0190c3e2-7a1b-7c3d-8e4f-5a6b7c8d9e01", Name: "mia"})
+	target := downloadTarget{ID: 7, Key: qname.Repo{Project: "p", Key: "r"}, Format: "ollama"}
+	s := New(Options{RemoteDownloads: RemoteDownloadsServices{Describer: failingDescriber{}}})
+	unread := errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's answer could not be read for the catalogue.",
+		errs.WithExtension("other", 1))
+	for _, manage := range []bool{false, true} {
+		t.Run("R-CUR-036 manage "+map[bool]string{false: "no", true: "yes"}[manage], func(t *testing.T) {
+			acc, err := edge.Begin(ctx, rowRights{manage: manage}, authz.Subject{Name: "mia"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := s.previewFailure(ctx, acc, target, unread)
+			ee, ok := errs.As(got)
+			if !ok || ee.Code != errs.CodeUpstreamError || ee.Status() != 502 || ee.Extensions["other"] != 1 {
+				t.Fatalf("the problem %v", got)
+			}
+			f := asMap(t, ee.Extensions["failure"])
+			if f["class"] != remotecuration.ClassUpstreamError || f["status"] != 503 || f["address"] == nil || f["at"] == nil {
+				t.Errorf("the failure %v", f)
+			}
+			if _, ok := f["stages"]; ok {
+				t.Error("a preview's failure has stages")
+			}
+			if _, ok := f["earlier"]; ok {
+				t.Error("a preview's failure has earlier attempts")
+			}
+			xs, _ := f["exchanges"].([]map[string]any)
+			if len(xs) != 1 || (xs[0]["answeredHost"] != nil) != manage || (f["excerpt"] != nil) != manage || f["upstreamWithheld"] != !manage {
+				t.Errorf("manage %v: excerpt %v, exchanges %v, withheld %v", manage, f["excerpt"], xs, f["upstreamWithheld"])
+			}
+			if _, ok := unread.Extensions["failure"]; ok {
+				t.Error("the catalogue's error was changed in place")
+			}
+		})
+	}
+
+	t.Run("R-CUR-036 a refusal that is not the upstream's has no failure", func(t *testing.T) {
+		acc, err := edge.Begin(ctx, rowRights{manage: true}, authz.Subject{Name: "mia"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range []error{
+			errs.E(errs.NotFound, errs.CodeCatalogueNotFound, "The upstream does not list muse 1.0."),
+			errs.E(errs.RateLimited, errs.CodeCatalogueBudgetExhausted, "The budget is used up."),
+			errors.New("no shape"),
+		} {
+			if got := s.previewFailure(ctx, acc, target, e); !errors.Is(got, e) {
+				t.Errorf("%v became %v", e, got)
+			}
+		}
+	})
+}

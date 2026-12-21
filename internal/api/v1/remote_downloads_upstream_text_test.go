@@ -59,7 +59,7 @@ func TestR_CUR_012_WhatTheUpstreamWroteGoesToWhoManagesOrStartedIt(t *testing.T)
 	}
 
 	t.Run("R-CUR-012 a failure without the upstream's words withholds nothing", func(t *testing.T) {
-		got, _ := failureView(&remotecuration.Failure{Class: remotecuration.ClassNetwork, Step: remotecuration.StepConnect, Code: "upstream_unreachable"}, false).(map[string]any)
+		got := failureView(&remotecuration.Failure{Class: remotecuration.ClassNetwork, Step: remotecuration.StepConnect, Code: "upstream_unreachable"}, false, true)
 		if got["upstreamWithheld"] != false {
 			t.Errorf("upstreamWithheld %v, want false where no excerpt, header or target existed", got["upstreamWithheld"])
 		}

@@ -1279,8 +1279,8 @@ Below `/api/v1/projects/{projectKey}/repositories/{repoKey}` (tag `remote-curati
 | `GET download-bulks/{id}` | the bulk with its counters and the counts of its rows by state | `200` |
 | `POST download-bulks/{id}/cancel` | stops the expansion and cancels its waiting rows | `200` |
 
-- R-CUR-036 adds the attempt's details of R-CUR-035 to a row's failure (its stages to `GET downloads/{id}` alone); until it is built,
-  the members below are the failure's.
+- R-CUR-036 adds the attempt's details of R-CUR-035 to a row's failure (its exchanges, earlier attempts and stages to `GET downloads/{id}`
+  alone).
 - A row's representation: `{"id", "name", "version", "origin", "state", "outcome", "attempts", "maxAttempts", "nextAttemptAt",
   "startedBy": {"id", "name"} | null, "bulk", "request", "files", "stored", "present", "refused", "bytes", "failure", "createdAt",
   "startedAt", "finishedAt", "delivery"}` (`delivery` as in R-CUR-009, so an examined row says it is not delivered). `startedBy` names a
@@ -2766,11 +2766,12 @@ What R-UI-299 shows and R-CUR-036 answers is kept with the row
   code as its reason and its exchange, the rest not reached; where every file was already stored, `transfer`, `verify` and `store` are
   `skipped`.
 
-Status: built by DL-WHY-2 on 2026-12-21, but the stages: `exchanges` from the attempt's record (the plan's last answer and the failing
+Status: built by DL-WHY-2 and DL-WHY-3 on 2026-12-21: `exchanges` from the attempt's record (the plan's last answer and the failing
 file's; a client's fetch has its file's), `trace` and `job`, `earlier` carried by the settle and by a client failure's write, the 8 KiB
 bound ([Failure.Fit](../../internal/remotecuration/contracts.go)), the excerpt of a success the format refused, every URL's query in an
-excerpt cut. A client's fetch whose document the format refuses is recorded as its failure. The API answers none of the new members yet:
-the integration step reads the row's column. Not built: the stages and the members in `GET downloads/{id}` (DL-WHY-3, R-CUR-036).
+excerpt cut. A client's fetch whose document the format refuses is recorded as its failure. The stages are composed by
+[downloadstages.go](../../internal/api/v1/downloadstages.go) ([Q-CUR-324](#q-cur-324--a-failure-breaks-the-stage-of-its-step-and-a-failure-of-no-file-is-the-plans));
+a run cancelled while it runs keeps the row's failure ([Q-CUR-323](#q-cur-323--a-cancel-keeps-the-rows-failure-and-its-earlier-attempts)).
 
 Acceptance criteria:
 
@@ -2786,7 +2787,8 @@ Acceptance criteria:
 - Integration (area `npm`, the step "R-CUR-035 the attempt's details" of `TestR_CUR_011_AFailureInItsOwnWordsAndTheRetries`, about 0.3 s
   more, no new stub): the `503` row keeps the exchange, a trace ID of 32 hex digits (the first attempt's the `X-Request-Id` of the request
   that started it) and `earlier` after the second attempt; a client's document the format refuses is its row's `upstream_invalid` with
-  the exchange and the request's trace. With DL-WHY-3 the step reads them from the row's `GET` and sees `transfer` failed.
+  the exchange and the request's trace. The step reads them from the row's `GET` (DL-WHY-3): the stub answers the package's document
+  `503`, so the `plan` failed with the plan's exchange; the client's row skips the `plan` and its `verify` failed.
 
 ### R-CUR-036 · The details through the API, and who reads which
 Priority: **P1** · Covers: quader-only
@@ -2813,7 +2815,11 @@ Priority: **P1** · Covers: quader-only
 - `api/openapi.yaml`: `RemoteDownloadFailure` gains the members, the enums gain `upstream_invalid`, `configuration` and `parse`; the
   schemas `RemoteDownloadStage`, `RemoteDownloadExchange`, `RemoteDownloadAttempt`, `RemoteDownloadRetry` and `RemoteDownloadBound`.
 
-Status: Not built (package DL-WHY-3).
+Status: built by DL-WHY-3 on 2026-12-21: `failureView` of [remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go)
+answers every failure, `downloadDetail` the row's whole with its stages, `previewFailure` a preview's
+([Q-CUR-321](#q-cur-321--a-clients-earlier-attempts-are-answered-as-kept-with-their-times),
+[Q-CUR-322](#q-cur-322--a-previews-failure-draws-the-limits-line)). The preview's refusal is `502` (`504` for a timeout) with the
+extension `failure`.
 
 Acceptance criteria:
 
@@ -6762,6 +6768,71 @@ addresses have no bound of their own: a path of kilobytes keeps a failure above 
 | (c) Keep only the class and the code | Small | Loses why, for a path that is merely long |
 
 **Choice:** (a). **Applied in the spec:** R-CUR-035.
+
+### Q-CUR-321 · A client's earlier attempts are answered as kept, with their times
+
+Status: **Decided by the development agent on 2026-12-21** (package DL-WHY-3) — selected from the options below; it stands until the
+owner objects.
+
+Context: a client's row counts one attempt and its `occurrences` (Q-CUR-19), so every entry of its `earlier` names attempt 1
+(Q-CUR-319). The API could number them anew.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Answer them as kept: attempt 1 each, told apart by `at` (chosen)** | The API says what the row holds; a script reads the same number the row's `attempts` says; nothing to keep in step | Ten entries with the same number |
+| (b) Number them by their place, newest highest | Reads like a run's attempts | A number no row holds; the throttle (one write a minute) makes it no count of the client's failures |
+
+**Choice:** (a). The screen names a client's entries by their time. **Applied in the spec:** R-CUR-036, `RemoteDownloadFailure.earlier`
+of `api/openapi.yaml`.
+
+### Q-CUR-322 · A preview's failure draws the limit's line
+
+Status: **Decided by the development agent on 2026-12-21** (package DL-WHY-3) — selected from the options below; it stands until the
+owner objects.
+
+Context: R-CUR-036 gives a preview's refusal the extension `failure`, drawn by Q-CUR-268's line, which names a row's starter. A preview
+starts nothing, so it has no starter.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) No starter, as the queue's limit: what the upstream wrote goes to a holder of `manage` or the system role `admin` (chosen)** | The line as it stands for the one other failure without a starter; a reader with the populate right learns no internal upstream's words by previewing | A previewer who then starts the download reads them on the row |
+| (b) The previewer as a starter | The words one start away anyway | Opens H-4481's gap without a start: a preview fetches nothing to retry |
+
+**Choice:** (a). Only an error of the upstream's kinds (`502`, `504`) carries `failure`; a `404` of the catalogue, its budget and a
+refusal of the request keep their problem. **Applied in the spec:** R-CUR-036.
+
+### Q-CUR-323 · A cancel keeps the row's failure and its earlier attempts
+
+Status: **Decided by the development agent on 2026-12-21** (package DL-WHY-3) — selected from the options below; it stands until the
+owner objects.
+
+Context: a run cancelled while it ran wrote the row's failure `NULL` and lost its earlier attempts (R-CUR-035), while a waiting row's
+cancel kept its failure. A cancel is a person's act, recorded as `remote.download.cancelled` (R-CUR-019); it has no class.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The row keeps the failure it held, with its earlier attempts; the cancelled attempt itself is no entry (chosen)** | Both cancels alike; a **Retry** after it carries the attempts on; no class invented | The cancelled attempt is counted in `attempts` and listed nowhere |
+| (b) A failure of its own for the cancel, a class `cancelled` | Every attempt listed | A class that is no failure, filtered and counted with them |
+| (c) Keep `NULL` | Nothing to build | The attempts before are lost at a cancel |
+
+**Choice:** (a). A run that failed a file before the cancel carries that failure, with the row's before it. **Applied in the spec:**
+R-CUR-035.
+
+### Q-CUR-324 · A failure breaks the stage of its step, and a failure of no file is the plan's
+
+Status: **Decided by the development agent on 2026-12-21** (package DL-WHY-3) — selected from the options below; it stands until the
+owner objects.
+
+Context: Q-CUR-316 composes the stages from the step and the counters. A step of an exchange (`resolve` to `body`, `parse`) names no
+stage: the plan's documents and the files are fetched alike.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A failure without a file is the plan's (a run's timeout with files begun the transfer's); a file's failure is the stage of its step: `gate`, `verify` (also `parse`, a success whose content the format refused), `store`, every other step the transfer's (chosen)** | The run sets the file only from the first file on, so the rule is exact for every row, old ones included | A failure of the run's setup (the repository's read) shows as the plan's |
+| (b) A stage named in the failure when it is written | Exact also for the setup | A member more, and no stages for a row written before |
+
+**Choice:** (a). A done row that keeps a refusal says its counters: the gate failed only where it refused every file. **Applied in the
+spec:** R-CUR-035.
 
 ## What this does not cover
 

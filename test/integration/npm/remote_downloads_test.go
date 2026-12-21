@@ -13,8 +13,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/npmstub"
 	"github.com/guided-traffic/quader/test/npmstub/corpus"
@@ -96,7 +94,7 @@ func dispatchUntil(t *testing.T, r *renv, rep *testenv.Replica, id, what string,
 	return got
 }
 
-// failureDoc is what a row's failure keeps of an attempt (R-CUR-035), read from its column: the API answers it with DL-WHY-3.
+// failureDoc is what a row's failure keeps of an attempt (R-CUR-035), as GET downloads/{id} answers it (R-CUR-036).
 type failureDoc struct {
 	Class, Step, Trace, Job, Excerpt string
 	Attempt, Status                  int
@@ -110,18 +108,31 @@ type failureDoc struct {
 		Class   string
 		Status  int
 	}
+	Stages []struct{ Stage, State string }
 }
 
-// storedFailure reads a row's failure from its column.
-func storedFailure(r *renv, id string) failureDoc {
+// rowFailure reads a row's failure through the API as lead, who manages the repository and reads the upstream's words.
+func rowFailure(r *renv, rep *testenv.Replica, id string) failureDoc {
 	r.t.Helper()
-	var doc string
-	r.st.Query(`SELECT COALESCE(failure::text, '') FROM remote_download WHERE id = $1::uuid`, func(rows pgx.Rows) error { return rows.Scan(&doc) }, id)
+	b, err := json.Marshal(r.row(rep, id)["failure"])
+	if err != nil {
+		r.t.Fatal(err)
+	}
 	var f failureDoc
-	if err := json.Unmarshal([]byte(doc), &f); err != nil {
-		r.t.Fatalf("the row's failure %q: %v", doc, err)
+	if err := json.Unmarshal(b, &f); err != nil {
+		r.t.Fatalf("the row's failure %s: %v", b, err)
 	}
 	return f
+}
+
+// stageState is the state of a stage of a failure; "" for none.
+func (f failureDoc) stageState(stage string) string {
+	for _, s := range f.Stages {
+		if s.Stage == stage {
+			return s.State
+		}
+	}
+	return ""
 }
 
 func waitRow(t *testing.T, r *renv, rep *testenv.Replica, id, what string, ok func(map[string]any) bool) map[string]any {
@@ -410,7 +421,7 @@ func TestR_CUR_011_AFailureInItsOwnWordsAndTheRetries(t *testing.T) {
 	})
 	t.Run("R-CUR-035 the first attempt's run continues the trace of the request that started it", func(t *testing.T) {
 		r := r.at(t)
-		f := storedFailure(r, id)
+		f := rowFailure(r, rep, id)
 		if want := a.Header.Get("X-Request-Id"); f.Trace != want || f.Job == "" {
 			t.Errorf("the attempt's trace %q and job %q; the request that started it had %q", f.Trace, f.Job, want)
 		}
@@ -423,7 +434,7 @@ func TestR_CUR_011_AFailureInItsOwnWordsAndTheRetries(t *testing.T) {
 	})
 	t.Run("R-CUR-035 the attempt's details", func(t *testing.T) {
 		r := r.at(t)
-		f := storedFailure(r, id)
+		f := rowFailure(r, rep, id)
 		if len(f.Exchanges) == 0 {
 			t.Fatalf("no exchange: %+v", f)
 		}
@@ -437,6 +448,10 @@ func TestR_CUR_011_AFailureInItsOwnWordsAndTheRetries(t *testing.T) {
 		}
 		if len(f.Earlier) != 1 || f.Earlier[0].Attempt != 1 || f.Earlier[0].Class != "upstream_error" || f.Earlier[0].Status != http.StatusServiceUnavailable {
 			t.Errorf("earlier %+v, want the first attempt's 503", f.Earlier)
+		}
+		// The upstream is down for every request, so the plan's read of the package's document is what failed (R-CUR-035's stages).
+		if last.Role != "plan" || f.stageState("plan") != "failed" || f.stageState("transfer") != "not_reached" || f.stageState("store") != "not_reached" {
+			t.Errorf("the stages %+v and the exchange's role %q, want the plan failed with its exchange", f.Stages, last.Role)
 		}
 	})
 	t.Run("the third after the upstream is back ends done", func(t *testing.T) {
@@ -584,20 +599,21 @@ func TestR_CUR_011_AFailureInItsOwnWordsAndTheRetries(t *testing.T) {
 		if v.Status != http.StatusBadGateway {
 			t.Fatalf("the client's view of %s: %d %s", other, v.Status, v.Body)
 		}
-		var doc string
+		var rowID string
 		testenv.WaitFor(t, "the client's failure is recorded", 10*time.Second, func() bool {
-			r.st.Query(`SELECT failure::text FROM remote_download WHERE origin = 'client' AND name = $1`, func(rows pgx.Rows) error {
-				return rows.Scan(&doc)
-			}, other)
-			return doc != ""
+			l := r.st.Do(rep, http.MethodGet, downloadsPath+"/downloads?origin=client&name="+url.QueryEscape(other), r.tokL, nil)
+			if items, _ := l.JSON(t)["items"].([]any); len(items) == 1 {
+				rowID, _ = items[0].(map[string]any)["id"].(string)
+			}
+			return rowID != ""
 		})
-		var f failureDoc
-		if err := json.Unmarshal([]byte(doc), &f); err != nil {
-			t.Fatal(err)
-		}
+		f := rowFailure(r, rep, rowID)
 		if f.Class != "upstream_invalid" || f.Step != "parse" || f.Trace != v.Header.Get("X-Request-Id") || len(f.Exchanges) != 1 ||
 			f.Exchanges[0].Role != "file" || f.Exchanges[0].Status != http.StatusOK || f.Status != http.StatusOK || f.Excerpt == "" {
-			t.Errorf("the client's failure %s", doc)
+			t.Errorf("the client's failure %+v", f)
+		}
+		if f.stageState("plan") != "skipped" || f.stageState("verify") != "failed" {
+			t.Errorf("the client's stages %+v, want the plan skipped and the verification failed", f.Stages)
 		}
 	})
 }

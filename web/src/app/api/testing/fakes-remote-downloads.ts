@@ -56,8 +56,15 @@ export function downloadRow(over: Partial<RemoteDownload> = {}): RemoteDownload 
 export function downloadFailure(over: Partial<RemoteDownloadFailure> = {}): RemoteDownloadFailure {
   return {
     class: 'upstream_error',
+    side: 'upstream',
     step: 'status',
     code: 'upstream_error',
+    retry: null,
+    bound: null,
+    received: null,
+    expected: null,
+    trace: null,
+    job: null,
     file: 'left-pad/-/left-pad-1.3.0.tgz',
     address: 'https://registry.npmjs.org/left-pad/-/left-pad-1.3.0.tgz',
     target: null,

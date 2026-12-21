@@ -30978,7 +30978,9 @@ paths:
         sub-section in sync would do (R-CUR-027): what its first run would queue, whether the rules deliver the package at all, the
         repository's interval and the sync the subject has already. Needs what the start of the same download
         needs (R-CUR-005); a local or virtual repository answers `400 not_applicable`, a sub-section of an upstream that lists no levels
-        `400 catalogue_not_offered`, a bound the format does not rank `422 invalid_version` at its pointer.
+        `400 catalogue_not_offered`, a bound the format does not rank `422 invalid_version` at its pointer. Where the upstream could
+        not be read (`502`, `504`), the problem carries the extension `failure` in a row's failure's form, without stages and earlier
+        attempts; what the upstream wrote only for a holder of `manage` (R-CUR-036, Q-CUR-322).
       x-quader-permission:
         authenticated: true
       requestBody:
@@ -31024,6 +31026,14 @@ paths:
           $ref: "#/components/responses/Unprocessable"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "502":
+          description: |
+            The upstream could not be read (`upstream_error`, `catalogue_answer_too_large`, …; `504` for `upstream_timeout`): the problem
+            carries the extension `failure` (R-CUR-036).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/RemoteDownloadPreviewProblem"
         "500":
           $ref: "#/components/responses/Internal"
         "503":
@@ -57079,17 +57089,64 @@ components:
         code, the file, the address asked without its query (a signed address of a CDN carries a credential in it), the address the
         upstream named and Quader refused to ask, the upstream's status, the first 512 bytes of a non-success answer as text, the
         upstream's Retry-After and an English sentence for a script and an administrator. A screen writes its own sentence from the
-        code and these members, in its language (Q-CUR-169). What the upstream wrote (`excerpt`, `headers`, `target`) is answered only
-        to a holder of `manage` on the repository and to the person who started the row or the bulk; to another reader these three are
-        null and `upstreamWithheld` is true where one of them was kept. A limit's failure has no starter (Q-CUR-268).
-      required: [class, step, code, upstreamWithheld, detail, attempt, at]
+        code and these members, in its language (Q-CUR-169). Whose the failure is, the retry decision, the bound, the bytes, the trace
+        and the job say what Quader measured or decided (R-CUR-034, R-CUR-035). What the upstream wrote (`excerpt`, `headers`, `target`,
+        an exchange's `answeredHost`) is answered only to a holder of `manage` on the repository or of the system role `admin` and to
+        the person who started the row or the bulk; to another reader these are null and `upstreamWithheld` is true where one of them
+        was kept. A limit's and a preview's failure have no starter (Q-CUR-268, Q-CUR-314, R-CUR-036). `exchanges`, `earlier` and
+        `stages` are answered by `GET downloads/{id}`; the list leaves the three out, a bulk and the limit answer the first two, a
+        preview `exchanges` alone.
+      required: [class, side, step, code, retry, bound, received, expected, upstreamWithheld, detail, attempt, at, trace, job]
       properties:
         class:
           $ref: "#/components/schemas/RemoteDownloadFailureClass"
+        side:
+          $ref: "#/components/schemas/RemoteDownloadFailureSide"
         step:
-          type: string
-          enum: [plan, resolve, connect, tls, request, status, body, parse, verify, gate, store]
-          x-enum-varnames: [DownloadStepPlan, DownloadStepResolve, DownloadStepConnect, DownloadStepTls, DownloadStepRequest, DownloadStepStatus, DownloadStepBody, DownloadStepParse, DownloadStepVerify, DownloadStepGate, DownloadStepStore]
+          $ref: "#/components/schemas/RemoteDownloadFailureStep"
+        retry:
+          oneOf:
+            - $ref: "#/components/schemas/RemoteDownloadRetry"
+            - type: "null"
+        bound:
+          oneOf:
+            - $ref: "#/components/schemas/RemoteDownloadBound"
+            - type: "null"
+        received:
+          type: [integer, "null"]
+          format: int64
+          description: The bytes of the failing body read; null where none were counted.
+        expected:
+          type: [integer, "null"]
+          format: int64
+          description: The bytes the failing answer's `Content-Length` or the plan announced; null where unknown.
+        trace:
+          type: [string, "null"]
+          description: |
+            The trace ID of the attempt's run (a job's span, which continues the trace of its enqueue) or of the client's request: an
+            administrator finds every log line of the attempt by it (R-CUR-035, operations-and-observability.md Q-OPS-500).
+        job:
+          type: [string, "null"]
+          description: The ID of the job that ran the attempt; null for a client's fetch and a preview.
+        exchanges:
+          type: array
+          maxItems: 2
+          description: The plan's last answer and the failing file's, oldest first (R-CUR-035).
+          items:
+            $ref: "#/components/schemas/RemoteDownloadExchange"
+        earlier:
+          type: array
+          maxItems: 10
+          description: |
+            The attempts before this one, newest first, carried across a person's Retry; an attempt the upstream's rate limit held is
+            none. A client's row names each failure as the attempt 1 its row counts; their times tell them apart (Q-CUR-319, Q-CUR-321).
+          items:
+            $ref: "#/components/schemas/RemoteDownloadAttempt"
+        stages:
+          type: array
+          description: The run's five stages, composed from the failure and the row's counters (R-CUR-035, Q-CUR-316).
+          items:
+            $ref: "#/components/schemas/RemoteDownloadStage"
         code:
           type: string
           description: |
@@ -57137,6 +57194,154 @@ components:
         at:
           type: string
           format: date-time
+    RemoteDownloadFailureSide:
+      type: string
+      description: |
+        Whose a failure is (R-CUR-034): `upstream` (its answer is the cause), `connection` (no answer came: the name, the connection,
+        TLS, a body cut short), `quader` (Quader decided: a bound, a policy, a gate, the remote's configuration, the storage, the
+        circuit, an error of its own).
+      enum: [upstream, connection, quader]
+      x-enum-varnames: [DownloadSideUpstream, DownloadSideConnection, DownloadSideQuader]
+    RemoteDownloadFailureStep:
+      type: string
+      description: Where the attempt failed (R-CUR-011, R-CUR-034).
+      enum: [plan, resolve, connect, tls, request, status, body, parse, verify, gate, store]
+      x-enum-varnames: [DownloadStepPlan, DownloadStepResolve, DownloadStepConnect, DownloadStepTls, DownloadStepRequest, DownloadStepStatus, DownloadStepBody, DownloadStepParse, DownloadStepVerify, DownloadStepGate, DownloadStepStore]
+    RemoteDownloadRetry:
+      type: object
+      additionalProperties: false
+      description: |
+        What follows the failed attempt (R-CUR-034, Q-CUR-312): `retry` at `at` where another attempt can end otherwise (`may_pass`, or
+        `progress` for a timed-out attempt that stored something); `none` where every attempt would end the same (`repeats`) or the
+        attempts are spent (`attempts_spent`); `held` where the upstream's rate limit holds the queue until `at` (`limit_holds`). A
+        person's Retry starts the row again whatever it says.
+      required: [decision, reason, at]
+      properties:
+        decision:
+          type: string
+          enum: [retry, none, held]
+          x-enum-varnames: [DownloadRetryAgain, DownloadRetryNone, DownloadRetryHeld]
+        reason:
+          type: string
+          enum: [may_pass, progress, repeats, attempts_spent, limit_holds]
+          x-enum-varnames: [DownloadRetryMayPass, DownloadRetryProgress, DownloadRetryRepeats, DownloadRetryAttemptsSpent, DownloadRetryLimitHolds]
+        at:
+          type: [string, "null"]
+          format: date-time
+    RemoteDownloadBound:
+      type: object
+      additionalProperties: false
+      description: |
+        The bound of Quader's own that refused what the upstream sent (R-CUR-034): what is counted, the most Quader takes, what the
+        answer had.
+      required: [name, limit, value]
+      properties:
+        name:
+          type: string
+        limit:
+          type: integer
+          format: int64
+        value:
+          type: integer
+          format: int64
+    RemoteDownloadExchange:
+      type: object
+      additionalProperties: false
+      description: |
+        What an attempt measured of one answer of the upstream (R-CUR-035): never a header, a cookie, a token or a body. `address` has no
+        query; `answeredHost` is the host a redirect ended at, without path and query, answered only to who reads the upstream's words
+        (R-CUR-036) and null where the host asked answered.
+      required: [role, method, address, status, contentType, received, expected, ms, answeredHost]
+      properties:
+        role:
+          type: string
+          enum: [plan, file]
+          x-enum-varnames: [DownloadExchangePlan, DownloadExchangeFile]
+        method:
+          type: string
+        address:
+          type: string
+        status:
+          type: integer
+        contentType:
+          type: [string, "null"]
+          maxLength: 100
+        received:
+          type: integer
+          format: int64
+        expected:
+          type: [integer, "null"]
+          format: int64
+        ms:
+          type: integer
+          format: int64
+        answeredHost:
+          type: [string, "null"]
+    RemoteDownloadAttempt:
+      type: object
+      additionalProperties: false
+      description: An attempt before the failure's, as short as the list of attempts shows it (R-CUR-035).
+      required: [attempt, at, class, step, code, status, side]
+      properties:
+        attempt:
+          type: integer
+          minimum: 0
+        at:
+          type: string
+          format: date-time
+        class:
+          $ref: "#/components/schemas/RemoteDownloadFailureClass"
+        step:
+          $ref: "#/components/schemas/RemoteDownloadFailureStep"
+        code:
+          type: string
+        status:
+          type: [integer, "null"]
+        side:
+          $ref: "#/components/schemas/RemoteDownloadFailureSide"
+    RemoteDownloadStage:
+      type: object
+      additionalProperties: false
+      description: |
+        One of the run's stages (R-CUR-035, Q-CUR-316): `plan` (the documents that name the files), `gate` (the format's gate, the
+        vulnerability scanning's rule for a miss, the populate record), `transfer` (each file's request and answer), `verify` (digest,
+        size, media type, signature; a success whose content the format refused), `store`. The stages before the failed one passed,
+        the failed one carries the failure's code as `reason` and its exchange, the rest are not reached; a client's fetch skips `plan`
+        (`client_fetch`), and where every file was stored already `transfer` and `verify` are skipped (`already_stored`). `facts` are
+        what the stage learned, from the row's counters: the plan's `files`, the gate's `admitted` and `refused`, the transfer's
+        `bytes`, the storing's `stored` and `present` (stored already); the failed one adds the `file`, the bytes `received` and
+        `expected` and the bound's `bound`, `limit` and `value`.
+      required: [stage, state, reason, facts, exchange]
+      properties:
+        stage:
+          type: string
+          enum: [plan, gate, transfer, verify, store]
+          x-enum-varnames: [DownloadStagePlan, DownloadStageGate, DownloadStageTransfer, DownloadStageVerify, DownloadStageStore]
+        state:
+          type: string
+          enum: [passed, failed, skipped, not_reached]
+          x-enum-varnames: [DownloadStagePassed, DownloadStageFailed, DownloadStageSkipped, DownloadStageNotReached]
+        reason:
+          type: [string, "null"]
+        facts:
+          type: array
+          items:
+            $ref: "#/components/schemas/ConnectionTestFact"
+        exchange:
+          oneOf:
+            - $ref: "#/components/schemas/RemoteDownloadExchange"
+            - type: "null"
+    RemoteDownloadPreviewProblem:
+      description: |
+        The problem of a download's or a sync's preview that could not read the upstream (R-CUR-036): a problem with the extension
+        `failure`, the attempt's failure in a row's failure's form without stages and earlier attempts. A preview has no starter, so what
+        the upstream wrote is answered to a holder of `manage` or the system role `admin` only (Q-CUR-322).
+      allOf:
+        - $ref: "#/components/schemas/Problem"
+        - type: object
+          properties:
+            failure:
+              $ref: "#/components/schemas/RemoteDownloadFailure"
     RemoteDownloadLimit:
       type: object
       additionalProperties: false

@@ -16037,8 +16037,8 @@ to [Q-CUR-316](spec/remote-curation.md#q-cur-316--a-downloads-stages-are-the-run
 [Q-UI-2461](spec/api-and-ui.md#q-ui-2461--the-failures-cell-is-one-sentence-and-the-opened-row-shows-the-stages-the-attempts-and-the-trace),
 [Q-REPO-696](spec/repositories-and-proxy.md#q-repo-696--a-mirrors-failed-package-keeps-the-queues-failure-and-its-list-is-the-mirror-statuss-readers)
 and [Q-OPS-500](spec/operations-and-observability.md#q-ops-500--a-jobs-run-is-a-span-of-its-own-and-every-log-line-of-it-carries-its-trace-id).
-Built in part (DL-WHY-1 the classes and the retry decision, DL-WHY-2 what an attempt keeps and a job's trace, both 2026-12-21); the rest
-not built (plan [dl-why-plan.md](projektplan/plans/dl-why-plan.md)). `ContractVersion` is not raised.
+Built in part (DL-WHY-1 the classes and the retry decision, DL-WHY-2 what an attempt keeps and a job's trace, DL-WHY-3 the API with
+the stages, all 2026-12-21); the rest not built (plan [dl-why-plan.md](projektplan/plans/dl-why-plan.md)). `ContractVersion` is not raised.
 
 **Context.** A model whose manifest named more layers than Quader's bound failed on the tab Downloads as "upstream error ·
 `upstream_failed`", attempt 4 of 5. The formats and the engine raise 181 errors under two unspecific upstream codes for an upstream's failure, an answer
@@ -18570,10 +18570,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CUR
 
-183 questions on [spec/remote-curation.md](spec/remote-curation.md).
+187 questions on [spec/remote-curation.md](spec/remote-curation.md).
 
 <details>
-<summary>Q-CUR: 183 questions</summary>
+<summary>Q-CUR: 187 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18760,6 +18760,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-317](spec/remote-curation.md#q-cur-317--a-bounds-value-is-the-count-where-it-is-known-and-where-the-reader-stopped-where-it-is-not) | A bound's value is the count where it is known, and where the reader stopped where it is not | Decided by the development agent on 2026-12-21 | (a). | — |
 | [Q-CUR-319](spec/remote-curation.md#q-cur-319--the-earlier-attempts-are-the-counted-ones-and-a-clients-row-carries-its-own) | The earlier attempts are the counted ones, and a client's row carries its own | Decided by the development agent on 2026-12-21 | (a). | — |
 | [Q-CUR-320](spec/remote-curation.md#q-cur-320--a-failure-still-above-its-bound-has-its-free-texts-cut) | A failure still above its bound has its free texts cut | Decided by the development agent on 2026-12-21 | (a). | — |
+| [Q-CUR-321](spec/remote-curation.md#q-cur-321--a-clients-earlier-attempts-are-answered-as-kept-with-their-times) | A client's earlier attempts are answered as kept, with their times | Decided by the development agent on 2026-12-21 | (a). | — |
+| [Q-CUR-322](spec/remote-curation.md#q-cur-322--a-previews-failure-draws-the-limits-line) | A preview's failure draws the limit's line | Decided by the development agent on 2026-12-21 | (a). | — |
+| [Q-CUR-323](spec/remote-curation.md#q-cur-323--a-cancel-keeps-the-rows-failure-and-its-earlier-attempts) | A cancel keeps the row's failure and its earlier attempts | Decided by the development agent on 2026-12-21 | (a). | — |
+| [Q-CUR-324](spec/remote-curation.md#q-cur-324--a-failure-breaks-the-stage-of-its-step-and-a-failure-of-no-file-is-the-plans) | A failure breaks the stage of its step, and a failure of no file is the plan's | Decided by the development agent on 2026-12-21 | (a). | — |
 
 </details>
 
