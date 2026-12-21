@@ -80,6 +80,7 @@ var notShown = map[string]map[string]string{
 		"RefusedKeys":               "keys a repository cannot have; the format's own page names them with the reason",
 		"RefusedKeysReason":         "the reason of RefusedKeys",
 		"Bastion":                   "facts a Bastion reads in its handshake, an inner detail of bastion.md",
+		"UpstreamEvidence":          "the settings whose change drops a remote's documents; the format's own page says which",
 	},
 	"Descriptor": {
 		"ContractVersion":        "the contract version, equal for every format",
