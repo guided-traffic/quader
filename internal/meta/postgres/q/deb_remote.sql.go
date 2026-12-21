@@ -39,6 +39,7 @@ SELECT i.id AS item_id, i.path::text AS path, COALESCE(i.blob_sha256, ''::bytea)
   JOIN package_versions pv ON pv.package_id = p.id AND pv.trashed_at IS NULL
   JOIN items i ON i.version_id = pv.id AND i.trashed_at IS NULL AND i.kind = 'file'
   LEFT JOIN LATERAL (SELECT x.architecture, x.description FROM deb_remote_entries x
+                       JOIN deb_remote_indexes l ON l.repo_id = x.repo_id AND l.dir = x.dir AND l.path = x.index_path AND l.generation = x.generation
                       WHERE x.repo_id = p.repo_id AND x.path = i.path::text
                       ORDER BY x.dir, x.index_path LIMIT 1) e ON true
  WHERE p.repo_id = $1::bigint AND p.name = $2::text
@@ -167,6 +168,7 @@ INSERT INTO deb_remote_coordinates (item_id, repo_id, suite, component)
 SELECT DISTINCT i.id, i.repo_id, substr(e.dir, 7), split_part(e.index_path, '/binary-', 1)
   FROM items i
   JOIN deb_remote_entries e ON e.repo_id = i.repo_id AND e.path = i.path::text AND e.sha256 = i.blob_sha256
+  JOIN deb_remote_indexes x ON x.repo_id = e.repo_id AND x.dir = e.dir AND x.path = e.index_path AND x.generation = e.generation
  WHERE i.id = $1::bigint AND i.repo_id = $2::bigint AND i.trashed_at IS NULL
    AND e.dir LIKE 'dists/%' AND e.index_path LIKE '%/binary-%/Packages' AND e.architecture <> 'source'
 ON CONFLICT DO NOTHING
@@ -194,25 +196,59 @@ SELECT DISTINCT i.id, i.repo_id, substr(e.dir, 7), split_part(e.index_path, '/bi
   FROM deb_remote_entries e
   JOIN items i ON i.repo_id = e.repo_id AND i.path = e.path AND i.trashed_at IS NULL AND i.kind = 'file' AND i.blob_sha256 = e.sha256
  WHERE e.repo_id = $1::bigint AND e.dir = $2::text AND e.index_path = $3::text
-   AND e.dir LIKE 'dists/%' AND e.index_path LIKE '%/binary-%/Packages' AND e.architecture <> 'source'
+   AND e.generation = $4::bigint AND e.dir LIKE 'dists/%' AND e.index_path LIKE '%/binary-%/Packages' AND e.architecture <> 'source'
 ON CONFLICT DO NOTHING
 `
 
 type DebRecordParsedCoordinatesParams struct {
-	RepoID    int64
-	Dir       string
-	IndexPath string
+	RepoID     int64
+	Dir        string
+	IndexPath  string
+	Generation int64
 }
 
 // The same record for the files a remote cached before the index that lists them was parsed, written by the parse in the transaction
-// that replaces the index's rows (R-DEB-025, Q-DEB-13): a client may fetch a package file before the parse of its index ends. A record
-// stays when a later index drops the file; it goes with the file.
+// that swaps its generation in (R-DEB-025, Q-DEB-13, Q-DEB-175): a client may fetch a package file before the parse of its index ends. A
+// record stays when a later index drops the file; it goes with the file.
 func (q *Queries) DebRecordParsedCoordinates(ctx context.Context, arg DebRecordParsedCoordinatesParams) (int64, error) {
-	result, err := q.db.Exec(ctx, debRecordParsedCoordinates, arg.RepoID, arg.Dir, arg.IndexPath)
+	result, err := q.db.Exec(ctx, debRecordParsedCoordinates,
+		arg.RepoID,
+		arg.Dir,
+		arg.IndexPath,
+		arg.Generation,
+	)
 	if err != nil {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const debRemoteClaimIndex = `-- name: DebRemoteClaimIndex :one
+INSERT INTO deb_remote_indexes (repo_id, dir, path, sha256, entries, skipped, generation, last_generation)
+VALUES ($1::bigint, $2::text, $3::text, NULL, 0, 0, 0, 1)
+ON CONFLICT (repo_id, dir, path) DO UPDATE SET last_generation = deb_remote_indexes.last_generation + 1
+RETURNING last_generation::bigint AS next, generation::bigint AS live, COALESCE(sha256, ''::bytea)::bytea AS live_sha256
+`
+
+type DebRemoteClaimIndexParams struct {
+	RepoID int64
+	Dir    string
+	Path   string
+}
+
+type DebRemoteClaimIndexRow struct {
+	Next       int64
+	Live       int64
+	LiveSha256 []byte
+}
+
+// A parse numbers its new generation of an index path (R-DEB-023, Q-DEB-175): the index row is written when the path has none (no live
+// generation yet) and locked, and its last_generation is raised; the answer is the new number and the live generation with its digest.
+func (q *Queries) DebRemoteClaimIndex(ctx context.Context, arg DebRemoteClaimIndexParams) (DebRemoteClaimIndexRow, error) {
+	row := q.db.QueryRow(ctx, debRemoteClaimIndex, arg.RepoID, arg.Dir, arg.Path)
+	var i DebRemoteClaimIndexRow
+	err := row.Scan(&i.Next, &i.Live, &i.LiveSha256)
+	return i, err
 }
 
 const debRemoteClaimSignatureEvent = `-- name: DebRemoteClaimSignatureEvent :execrows
@@ -277,6 +313,7 @@ func (q *Queries) DebRemoteClearVerifiedBy(ctx context.Context, arg DebRemoteCle
 const debRemoteCovering = `-- name: DebRemoteCovering :many
 SELECT DISTINCT r.dir, r.document, r.sha256, r.release_date, COALESCE(r.verified_by, '')::text AS verified_by
   FROM deb_remote_entries e
+  JOIN deb_remote_indexes x ON x.repo_id = e.repo_id AND x.dir = e.dir AND x.path = e.index_path AND x.generation = e.generation
   JOIN deb_remote_releases r ON r.repo_id = e.repo_id AND r.dir = e.dir AND r.document <> 'absent'
  WHERE e.repo_id = $1::bigint AND e.path = $2::text AND e.sha256 = $3::bytea
  ORDER BY r.dir, r.document
@@ -338,36 +375,65 @@ func (q *Queries) DebRemoteDeleteAbsent(ctx context.Context, arg DebRemoteDelete
 	return err
 }
 
-const debRemoteDeleteDescriptions = `-- name: DebRemoteDeleteDescriptions :exec
+const debRemoteDeleteGenerationDescriptions = `-- name: DebRemoteDeleteGenerationDescriptions :execrows
 DELETE FROM deb_remote_descriptions
- WHERE repo_id = $1::bigint AND dir = $2::text AND index_path = $3::text
+ WHERE ctid = ANY (ARRAY(SELECT d.ctid FROM deb_remote_descriptions d
+                          WHERE d.repo_id = $1::bigint AND d.dir = $2::text
+                            AND d.index_path = $3::text AND d.generation = $4::bigint
+                          LIMIT $5::integer))
 `
 
-type DebRemoteDeleteDescriptionsParams struct {
-	RepoID int64
-	Dir    string
-	Path   string
+type DebRemoteDeleteGenerationDescriptionsParams struct {
+	RepoID     int64
+	Dir        string
+	Path       string
+	Generation int64
+	Batch      int32
 }
 
-// The long descriptions an index gave (R-DEB-036): replaced with its rows.
-func (q *Queries) DebRemoteDeleteDescriptions(ctx context.Context, arg DebRemoteDeleteDescriptionsParams) error {
-	_, err := q.db.Exec(ctx, debRemoteDeleteDescriptions, arg.RepoID, arg.Dir, arg.Path)
-	return err
+func (q *Queries) DebRemoteDeleteGenerationDescriptions(ctx context.Context, arg DebRemoteDeleteGenerationDescriptionsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, debRemoteDeleteGenerationDescriptions,
+		arg.RepoID,
+		arg.Dir,
+		arg.Path,
+		arg.Generation,
+		arg.Batch,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
-const debRemoteDeleteEntries = `-- name: DebRemoteDeleteEntries :exec
-DELETE FROM deb_remote_entries WHERE repo_id = $1::bigint AND dir = $2::text AND index_path = $3::text
+const debRemoteDeleteGenerationEntries = `-- name: DebRemoteDeleteGenerationEntries :execrows
+DELETE FROM deb_remote_entries
+ WHERE ctid = ANY (ARRAY(SELECT e.ctid FROM deb_remote_entries e
+                          WHERE e.repo_id = $1::bigint AND e.dir = $2::text
+                            AND e.index_path = $3::text AND e.generation = $4::bigint
+                          LIMIT $5::integer))
 `
 
-type DebRemoteDeleteEntriesParams struct {
-	RepoID int64
-	Dir    string
-	Path   string
+type DebRemoteDeleteGenerationEntriesParams struct {
+	RepoID     int64
+	Dir        string
+	Path       string
+	Generation int64
+	Batch      int32
 }
 
-func (q *Queries) DebRemoteDeleteEntries(ctx context.Context, arg DebRemoteDeleteEntriesParams) error {
-	_, err := q.db.Exec(ctx, debRemoteDeleteEntries, arg.RepoID, arg.Dir, arg.Path)
-	return err
+// At most batch rows of one generation of an index path, in a transaction of their own.
+func (q *Queries) DebRemoteDeleteGenerationEntries(ctx context.Context, arg DebRemoteDeleteGenerationEntriesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, debRemoteDeleteGenerationEntries,
+		arg.RepoID,
+		arg.Dir,
+		arg.Path,
+		arg.Generation,
+		arg.Batch,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const debRemoteDeleteIndex = `-- name: DebRemoteDeleteIndex :exec
@@ -450,7 +516,7 @@ func (q *Queries) DebRemoteDropIndexes(ctx context.Context, arg DebRemoteDropInd
 const debRemoteEntryDigest = `-- name: DebRemoteEntryDigest :many
 SELECT e.sha256, e.size, e.dir, e.index_path, e.package, e.version, e.architecture
   FROM deb_remote_entries e
-  JOIN deb_remote_indexes x ON x.repo_id = e.repo_id AND x.dir = e.dir AND x.path = e.index_path
+  JOIN deb_remote_indexes x ON x.repo_id = e.repo_id AND x.dir = e.dir AND x.path = e.index_path AND x.generation = e.generation
  WHERE e.repo_id = $1::bigint AND e.path = $2::text
  ORDER BY x.parsed_at DESC, x.dir, x.path
  LIMIT 1
@@ -471,7 +537,8 @@ type DebRemoteEntryDigestRow struct {
 	Architecture string
 }
 
-// What the newest parsed index lists for a path (R-DEB-022): the same ordering as the serve-facts kind deb_remote.
+// What the newest parsed index lists for a path (R-DEB-022): the same ordering as the serve-facts kind deb_remote. Every reader of the
+// rows takes those of an index's live generation only (Q-DEB-175).
 func (q *Queries) DebRemoteEntryDigest(ctx context.Context, arg DebRemoteEntryDigestParams) ([]DebRemoteEntryDigestRow, error) {
 	rows, err := q.db.Query(ctx, debRemoteEntryDigest, arg.RepoID, arg.Path)
 	if err != nil {
@@ -670,6 +737,97 @@ func (q *Queries) DebRemoteFloor(ctx context.Context, arg DebRemoteFloorParams) 
 	return i, err
 }
 
+const debRemoteForgetGeneration = `-- name: DebRemoteForgetGeneration :exec
+DELETE FROM deb_remote_index_generations
+ WHERE repo_id = $1::bigint AND dir = $2::text AND path = $3::text
+   AND generation = $4::bigint AND state = 'retired'
+`
+
+type DebRemoteForgetGenerationParams struct {
+	RepoID     int64
+	Dir        string
+	Path       string
+	Generation int64
+}
+
+// A retired generation whose rows are deleted goes.
+func (q *Queries) DebRemoteForgetGeneration(ctx context.Context, arg DebRemoteForgetGenerationParams) error {
+	_, err := q.db.Exec(ctx, debRemoteForgetGeneration,
+		arg.RepoID,
+		arg.Dir,
+		arg.Path,
+		arg.Generation,
+	)
+	return err
+}
+
+const debRemoteGenerationProgress = `-- name: DebRemoteGenerationProgress :execrows
+UPDATE deb_remote_index_generations
+   SET paragraphs = $1::bigint, entries = $2::integer, skipped = $3::integer,
+       description_bytes = $4::bigint, updated_at = now()
+ WHERE repo_id = $5::bigint AND dir = $6::text AND path = $7::text
+   AND generation = $8::bigint AND state = 'pending'
+`
+
+type DebRemoteGenerationProgressParams struct {
+	Paragraphs       int64
+	Entries          int32
+	Skipped          int32
+	DescriptionBytes int64
+	RepoID           int64
+	Dir              string
+	Path             string
+	Generation       int64
+}
+
+// A batch of a pending generation commits with its progress: the paragraphs its batches cover, the rows and the skipped paragraphs,
+// and the long descriptions' bytes kept. No row: the generation was retired, a newer parse supersedes it (Q-DEB-176).
+func (q *Queries) DebRemoteGenerationProgress(ctx context.Context, arg DebRemoteGenerationProgressParams) (int64, error) {
+	result, err := q.db.Exec(ctx, debRemoteGenerationProgress,
+		arg.Paragraphs,
+		arg.Entries,
+		arg.Skipped,
+		arg.DescriptionBytes,
+		arg.RepoID,
+		arg.Dir,
+		arg.Path,
+		arg.Generation,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const debRemoteGenerationsDue = `-- name: DebRemoteGenerationsDue :many
+SELECT DISTINCT repo_id FROM deb_remote_index_generations
+ WHERE (state = 'retired' AND updated_at < now() - make_interval(secs => $1::double precision))
+    OR (state = 'pending' AND updated_at < now() - make_interval(secs => $1::double precision))
+ ORDER BY repo_id
+`
+
+// Remote repositories with a retired generation whose rows are left (the parse that retired it did not delete them) or a pending one
+// whose parse wrote nothing for stale_seconds, for the periodic task: their housekeeping deletes the rows (Q-DEB-176).
+func (q *Queries) DebRemoteGenerationsDue(ctx context.Context, staleSeconds float64) ([]int64, error) {
+	rows, err := q.db.Query(ctx, debRemoteGenerationsDue, staleSeconds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var repo_id int64
+		if err := rows.Scan(&repo_id); err != nil {
+			return nil, err
+		}
+		items = append(items, repo_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const debRemoteHasFiles = `-- name: DebRemoteHasFiles :one
 SELECT EXISTS (SELECT 1 FROM deb_remote_files WHERE repo_id = $1::bigint AND dir = $2::text AND current)::boolean
 `
@@ -713,7 +871,7 @@ func (q *Queries) DebRemoteHousekeepingDue(ctx context.Context, before string) (
 
 const debRemoteIndexRows = `-- name: DebRemoteIndexRows :many
 SELECT path, sha256, entries, skipped FROM deb_remote_indexes
- WHERE repo_id = $1::bigint AND dir = $2::text
+ WHERE repo_id = $1::bigint AND dir = $2::text AND generation > 0
  ORDER BY path
 `
 
@@ -729,7 +887,7 @@ type DebRemoteIndexRowsRow struct {
 	Skipped int32
 }
 
-// The parsed indexes of a directory.
+// The parsed indexes of a directory: those with a live generation (Q-DEB-175).
 func (q *Queries) DebRemoteIndexRows(ctx context.Context, arg DebRemoteIndexRowsParams) ([]DebRemoteIndexRowsRow, error) {
 	rows, err := q.db.Query(ctx, debRemoteIndexRows, arg.RepoID, arg.Dir)
 	if err != nil {
@@ -757,7 +915,7 @@ func (q *Queries) DebRemoteIndexRows(ctx context.Context, arg DebRemoteIndexRows
 
 const debRemoteIndexSha = `-- name: DebRemoteIndexSha :one
 SELECT sha256 FROM deb_remote_indexes
- WHERE repo_id = $1::bigint AND dir = $2::text AND path = $3::text
+ WHERE repo_id = $1::bigint AND dir = $2::text AND path = $3::text AND generation > 0
 `
 
 type DebRemoteIndexShaParams struct {
@@ -766,6 +924,7 @@ type DebRemoteIndexShaParams struct {
 	Path   string
 }
 
+// The digest of the file the live generation of an index path was parsed from; no row while none is live.
 func (q *Queries) DebRemoteIndexSha(ctx context.Context, arg DebRemoteIndexShaParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, debRemoteIndexSha, arg.RepoID, arg.Dir, arg.Path)
 	var sha256 []byte
@@ -775,7 +934,7 @@ func (q *Queries) DebRemoteIndexSha(ctx context.Context, arg DebRemoteIndexShaPa
 
 const debRemoteIndexesOfDirs = `-- name: DebRemoteIndexesOfDirs :many
 SELECT dir, path, sha256 FROM deb_remote_indexes
- WHERE repo_id = $1::bigint AND dir = ANY($2::text[])
+ WHERE repo_id = $1::bigint AND dir = ANY($2::text[]) AND generation > 0
 `
 
 type DebRemoteIndexesOfDirsParams struct {
@@ -810,28 +969,30 @@ func (q *Queries) DebRemoteIndexesOfDirs(ctx context.Context, arg DebRemoteIndex
 }
 
 const debRemoteInsertDescriptions = `-- name: DebRemoteInsertDescriptions :exec
-INSERT INTO deb_remote_descriptions (repo_id, dir, index_path, md5, text)
-SELECT $1::bigint, $2::text, $3::text, d.m, d.t
-  FROM (SELECT unnest($4::text[]) AS m, unnest($5::text[]) AS t) AS d
-ON CONFLICT (repo_id, dir, index_path, md5) DO NOTHING
+INSERT INTO deb_remote_descriptions (repo_id, dir, index_path, generation, md5, text)
+SELECT $1::bigint, $2::text, $3::text, $4::bigint, d.m, d.t
+  FROM (SELECT unnest($5::text[]) AS m, unnest($6::text[]) AS t) AS d
+ON CONFLICT (repo_id, dir, index_path, generation, md5) DO NOTHING
 `
 
 type DebRemoteInsertDescriptionsParams struct {
-	RepoID    int64
-	Dir       string
-	IndexPath string
-	Md5s      []string
-	Texts     []string
+	RepoID     int64
+	Dir        string
+	IndexPath  string
+	Generation int64
+	Md5s       []string
+	Texts      []string
 }
 
 // The long descriptions of a parsed index (R-DEB-036, Q-CUR-269): an English translation's, or the continuation lines of a Packages
 // record's Description, each under the Description-md5 a row of a Packages index names it by. A description an index repeats is kept
-// once.
+// once in a generation.
 func (q *Queries) DebRemoteInsertDescriptions(ctx context.Context, arg DebRemoteInsertDescriptionsParams) error {
 	_, err := q.db.Exec(ctx, debRemoteInsertDescriptions,
 		arg.RepoID,
 		arg.Dir,
 		arg.IndexPath,
+		arg.Generation,
 		arg.Md5s,
 		arg.Texts,
 	)
@@ -839,19 +1000,20 @@ func (q *Queries) DebRemoteInsertDescriptions(ctx context.Context, arg DebRemote
 }
 
 const debRemoteInsertEntries = `-- name: DebRemoteInsertEntries :exec
-INSERT INTO deb_remote_entries (repo_id, dir, index_path, package, version, architecture, path, sha256, size, provides, description, description_md5, source)
-SELECT $1::bigint, $2::text, $3::text, e.pk, e.v, e.a, e.p, e.s, e.z, e.pr, e.d, NULLIF(e.m, ''), e.src
-  FROM (SELECT unnest($4::text[]) AS pk, unnest($5::text[]) AS v,
-               unnest($6::text[]) AS a, unnest($7::text[]) AS p,
-               unnest($8::bytea[]) AS s, unnest($9::bigint[]) AS z,
-               unnest($10::text[]) AS pr, unnest($11::text[]) AS d,
-               unnest($12::text[]) AS m, unnest($13::text[]) AS src) AS e
+INSERT INTO deb_remote_entries (repo_id, dir, index_path, generation, package, version, architecture, path, sha256, size, provides, description, description_md5, source)
+SELECT $1::bigint, $2::text, $3::text, $4::bigint, e.pk, e.v, e.a, e.p, e.s, e.z, e.pr, e.d, NULLIF(e.m, ''), e.src
+  FROM (SELECT unnest($5::text[]) AS pk, unnest($6::text[]) AS v,
+               unnest($7::text[]) AS a, unnest($8::text[]) AS p,
+               unnest($9::bytea[]) AS s, unnest($10::bigint[]) AS z,
+               unnest($11::text[]) AS pr, unnest($12::text[]) AS d,
+               unnest($13::text[]) AS m, unnest($14::text[]) AS src) AS e
 `
 
 type DebRemoteInsertEntriesParams struct {
 	RepoID          int64
 	Dir             string
 	IndexPath       string
+	Generation      int64
 	Packages        []string
 	Versions        []string
 	Architectures   []string
@@ -865,12 +1027,14 @@ type DebRemoteInsertEntriesParams struct {
 }
 
 // The Provides, the short description and the Description-md5 of a binary row are what the upstream catalogue searches (R-DEB-036), its
-// Source field what the vulnerability scanning matches it by (Q-DEB-149); a row of a Sources index carries them empty.
+// Source field what the vulnerability scanning matches it by (Q-DEB-149); a row of a Sources index carries them empty. The rows belong to
+// the generation a parse writes; a reader sees them once it is swapped in (Q-DEB-175).
 func (q *Queries) DebRemoteInsertEntries(ctx context.Context, arg DebRemoteInsertEntriesParams) error {
 	_, err := q.db.Exec(ctx, debRemoteInsertEntries,
 		arg.RepoID,
 		arg.Dir,
 		arg.IndexPath,
+		arg.Generation,
 		arg.Packages,
 		arg.Versions,
 		arg.Architectures,
@@ -912,8 +1076,9 @@ func (q *Queries) DebRemoteInsertFiles(ctx context.Context, arg DebRemoteInsertF
 }
 
 const debRemoteNameLocations = `-- name: DebRemoteNameLocations :many
-SELECT DISTINCT dir, index_path FROM deb_remote_entries
- WHERE repo_id = $1::bigint AND package = $2::text
+SELECT DISTINCT e.dir, e.index_path FROM deb_remote_entries e
+  JOIN deb_remote_indexes x ON x.repo_id = e.repo_id AND x.dir = e.dir AND x.path = e.index_path AND x.generation = e.generation
+ WHERE e.repo_id = $1::bigint AND e.package = $2::text
 `
 
 type DebRemoteNameLocationsParams struct {
@@ -1027,6 +1192,62 @@ func (q *Queries) DebRemoteParseStates(ctx context.Context, keys []string) ([]De
 	for rows.Next() {
 		var i DebRemoteParseStatesRow
 		if err := rows.Scan(&i.Key, &i.Runs, &i.Retries); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const debRemotePendingGeneration = `-- name: DebRemotePendingGeneration :many
+SELECT generation, sha256, file, paragraphs, job, (updated_at > now() - make_interval(secs => $1::double precision))::boolean AS alive
+  FROM deb_remote_index_generations
+ WHERE repo_id = $2::bigint AND dir = $3::text AND path = $4::text AND state = 'pending'
+`
+
+type DebRemotePendingGenerationParams struct {
+	AliveSeconds float64
+	RepoID       int64
+	Dir          string
+	Path         string
+}
+
+type DebRemotePendingGenerationRow struct {
+	Generation int64
+	Sha256     []byte
+	File       string
+	Paragraphs int64
+	Job        string
+	Alive      bool
+}
+
+// The generation a parse of the index path is writing, if any, and whether its last batch committed within the seconds given
+// (Q-DEB-176): a parse that wrote nothing for longer has stopped.
+func (q *Queries) DebRemotePendingGeneration(ctx context.Context, arg DebRemotePendingGenerationParams) ([]DebRemotePendingGenerationRow, error) {
+	rows, err := q.db.Query(ctx, debRemotePendingGeneration,
+		arg.AliveSeconds,
+		arg.RepoID,
+		arg.Dir,
+		arg.Path,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DebRemotePendingGenerationRow{}
+	for rows.Next() {
+		var i DebRemotePendingGenerationRow
+		if err := rows.Scan(
+			&i.Generation,
+			&i.Sha256,
+			&i.File,
+			&i.Paragraphs,
+			&i.Job,
+			&i.Alive,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1281,6 +1502,119 @@ func (q *Queries) DebRemoteRepositoryName(ctx context.Context, repoID int64) (st
 	return name, err
 }
 
+const debRemoteRetirePending = `-- name: DebRemoteRetirePending :execrows
+UPDATE deb_remote_index_generations SET state = 'retired', updated_at = now()
+ WHERE repo_id = $1::bigint AND dir = $2::text AND path = $3::text AND state = 'pending'
+   AND ($4::bigint = 0 OR generation = $4::bigint)
+`
+
+type DebRemoteRetirePendingParams struct {
+	RepoID     int64
+	Dir        string
+	Path       string
+	Generation int64
+}
+
+// The pending generation of an index path is retired: a newer parse supersedes it, or its own parse failed. Its rows stay invisible
+// and are deleted in batches (DebRemoteDeleteGenerationEntries). generation 0 retires whichever generation is pending.
+func (q *Queries) DebRemoteRetirePending(ctx context.Context, arg DebRemoteRetirePendingParams) (int64, error) {
+	result, err := q.db.Exec(ctx, debRemoteRetirePending,
+		arg.RepoID,
+		arg.Dir,
+		arg.Path,
+		arg.Generation,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const debRemoteRetiredGenerations = `-- name: DebRemoteRetiredGenerations :many
+WITH stale AS (
+  UPDATE deb_remote_index_generations SET state = 'retired', updated_at = now()
+   WHERE repo_id = $1::bigint AND state = 'pending' AND $2::double precision > 0
+     AND updated_at < now() - make_interval(secs => $2::double precision)
+     AND ($3::text = '' OR (dir = $4::text AND path = $3::text))
+  RETURNING dir, path, generation
+)
+SELECT dir, path, generation FROM deb_remote_index_generations
+ WHERE repo_id = $1::bigint AND state = 'retired'
+   AND ($3::text = '' OR (dir = $4::text AND path = $3::text))
+UNION
+SELECT dir, path, generation FROM stale
+ ORDER BY 3, 1, 2
+`
+
+type DebRemoteRetiredGenerationsParams struct {
+	RepoID       int64
+	StaleSeconds float64
+	Path         string
+	Dir          string
+}
+
+type DebRemoteRetiredGenerationsRow struct {
+	Dir        string
+	Path       string
+	Generation int64
+}
+
+// The retired generations of a remote, of one index path when path is not empty, oldest first: what the deletion of their rows works
+// through. With stale_seconds above 0 a pending generation whose last batch is older is retired first (Q-DEB-176): its parse stopped.
+func (q *Queries) DebRemoteRetiredGenerations(ctx context.Context, arg DebRemoteRetiredGenerationsParams) ([]DebRemoteRetiredGenerationsRow, error) {
+	rows, err := q.db.Query(ctx, debRemoteRetiredGenerations,
+		arg.RepoID,
+		arg.StaleSeconds,
+		arg.Path,
+		arg.Dir,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DebRemoteRetiredGenerationsRow{}
+	for rows.Next() {
+		var i DebRemoteRetiredGenerationsRow
+		if err := rows.Scan(&i.Dir, &i.Path, &i.Generation); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const debRemoteStartGeneration = `-- name: DebRemoteStartGeneration :exec
+INSERT INTO deb_remote_index_generations (repo_id, dir, path, generation, state, sha256, file, job)
+VALUES ($1::bigint, $2::text, $3::text, $4::bigint, 'pending',
+        $5::bytea, $6::text, $7::text)
+`
+
+type DebRemoteStartGenerationParams struct {
+	RepoID     int64
+	Dir        string
+	Path       string
+	Generation int64
+	Sha256     []byte
+	File       string
+	Job        string
+}
+
+func (q *Queries) DebRemoteStartGeneration(ctx context.Context, arg DebRemoteStartGenerationParams) error {
+	_, err := q.db.Exec(ctx, debRemoteStartGeneration,
+		arg.RepoID,
+		arg.Dir,
+		arg.Path,
+		arg.Generation,
+		arg.Sha256,
+		arg.File,
+		arg.Job,
+	)
+	return err
+}
+
 const debRemoteSupersedeFiles = `-- name: DebRemoteSupersedeFiles :exec
 UPDATE deb_remote_files SET current = false, superseded_at = now()
  WHERE repo_id = $1::bigint AND dir = $2::text AND current
@@ -1295,6 +1629,51 @@ type DebRemoteSupersedeFilesParams struct {
 func (q *Queries) DebRemoteSupersedeFiles(ctx context.Context, arg DebRemoteSupersedeFilesParams) error {
 	_, err := q.db.Exec(ctx, debRemoteSupersedeFiles, arg.RepoID, arg.Dir)
 	return err
+}
+
+const debRemoteSwapGeneration = `-- name: DebRemoteSwapGeneration :execrows
+WITH pending AS (
+  DELETE FROM deb_remote_index_generations
+   WHERE repo_id = $3::bigint AND dir = $4::text AND path = $5::text
+     AND generation = $6::bigint AND state = 'pending'
+  RETURNING repo_id, dir, path, generation, sha256
+), old AS (
+  INSERT INTO deb_remote_index_generations (repo_id, dir, path, generation, state, sha256, file)
+  SELECT i.repo_id, i.dir, i.path, i.generation, 'retired', i.sha256, ''
+    FROM deb_remote_indexes i JOIN pending p ON p.repo_id = i.repo_id AND p.dir = i.dir AND p.path = i.path
+   WHERE i.generation > 0
+)
+UPDATE deb_remote_indexes i
+   SET generation = p.generation, sha256 = p.sha256, entries = $1::integer, skipped = $2::integer,
+       parsed_at = now()
+  FROM pending p
+ WHERE i.repo_id = p.repo_id AND i.dir = p.dir AND i.path = p.path
+`
+
+type DebRemoteSwapGenerationParams struct {
+	Entries    int32
+	Skipped    int32
+	RepoID     int64
+	Dir        string
+	Path       string
+	Generation int64
+}
+
+// The swap (Q-DEB-175): the pending generation becomes the live one of its index path, the one it replaces is retired for the deletion of
+// its rows, and the pending row goes. No row: the generation was retired meanwhile, and nothing changes.
+func (q *Queries) DebRemoteSwapGeneration(ctx context.Context, arg DebRemoteSwapGenerationParams) (int64, error) {
+	result, err := q.db.Exec(ctx, debRemoteSwapGeneration,
+		arg.Entries,
+		arg.Skipped,
+		arg.RepoID,
+		arg.Dir,
+		arg.Path,
+		arg.Generation,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const debRemoteUnverified = `-- name: DebRemoteUnverified :many
@@ -1344,35 +1723,6 @@ type DebRemoteUpsertAbsentParams struct {
 // The upstream has no such suite (Q-DEB-41).
 func (q *Queries) DebRemoteUpsertAbsent(ctx context.Context, arg DebRemoteUpsertAbsentParams) error {
 	_, err := q.db.Exec(ctx, debRemoteUpsertAbsent, arg.RepoID, arg.Dir)
-	return err
-}
-
-const debRemoteUpsertIndex = `-- name: DebRemoteUpsertIndex :exec
-INSERT INTO deb_remote_indexes (repo_id, dir, path, sha256, entries, skipped, parsed_at)
-VALUES ($1::bigint, $2::text, $3::text, $4::bytea, $5::integer,
-        $6::integer, now())
-ON CONFLICT (repo_id, dir, path) DO UPDATE
-   SET sha256 = EXCLUDED.sha256, entries = EXCLUDED.entries, skipped = EXCLUDED.skipped, parsed_at = now()
-`
-
-type DebRemoteUpsertIndexParams struct {
-	RepoID  int64
-	Dir     string
-	Path    string
-	Sha256  []byte
-	Entries int32
-	Skipped int32
-}
-
-func (q *Queries) DebRemoteUpsertIndex(ctx context.Context, arg DebRemoteUpsertIndexParams) error {
-	_, err := q.db.Exec(ctx, debRemoteUpsertIndex,
-		arg.RepoID,
-		arg.Dir,
-		arg.Path,
-		arg.Sha256,
-		arg.Entries,
-		arg.Skipped,
-	)
 	return err
 }
 

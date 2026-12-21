@@ -110,53 +110,142 @@ SELECT path, sha256, size FROM deb_remote_files
 SELECT EXISTS (SELECT 1 FROM deb_remote_files WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = sqlc.arg(dir)::text AND current)::boolean;
 
 -- name: DebRemoteIndexRows :many
--- The parsed indexes of a directory.
+-- The parsed indexes of a directory: those with a live generation (Q-DEB-175).
 SELECT path, sha256, entries, skipped FROM deb_remote_indexes
- WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = sqlc.arg(dir)::text
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = sqlc.arg(dir)::text AND generation > 0
  ORDER BY path;
 
 -- name: DebRemoteIndexesOfDirs :many
 SELECT dir, path, sha256 FROM deb_remote_indexes
- WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = ANY(sqlc.arg(dirs)::text[]);
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = ANY(sqlc.arg(dirs)::text[]) AND generation > 0;
 
 -- name: DebRemoteIndexSha :one
+-- The digest of the file the live generation of an index path was parsed from; no row while none is live.
 SELECT sha256 FROM deb_remote_indexes
- WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = sqlc.arg(dir)::text AND path = sqlc.arg(path)::text;
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = sqlc.arg(dir)::text AND path = sqlc.arg(path)::text AND generation > 0;
 
--- name: DebRemoteUpsertIndex :exec
-INSERT INTO deb_remote_indexes (repo_id, dir, path, sha256, entries, skipped, parsed_at)
-VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(dir)::text, sqlc.arg(path)::text, sqlc.arg(sha256)::bytea, sqlc.arg(entries)::integer,
-        sqlc.arg(skipped)::integer, now())
-ON CONFLICT (repo_id, dir, path) DO UPDATE
-   SET sha256 = EXCLUDED.sha256, entries = EXCLUDED.entries, skipped = EXCLUDED.skipped, parsed_at = now();
+-- name: DebRemoteClaimIndex :one
+-- A parse numbers its new generation of an index path (R-DEB-023, Q-DEB-175): the index row is written when the path has none (no live
+-- generation yet) and locked, and its last_generation is raised; the answer is the new number and the live generation with its digest.
+INSERT INTO deb_remote_indexes (repo_id, dir, path, sha256, entries, skipped, generation, last_generation)
+VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(dir)::text, sqlc.arg(path)::text, NULL, 0, 0, 0, 1)
+ON CONFLICT (repo_id, dir, path) DO UPDATE SET last_generation = deb_remote_indexes.last_generation + 1
+RETURNING last_generation::bigint AS next, generation::bigint AS live, COALESCE(sha256, ''::bytea)::bytea AS live_sha256;
 
--- name: DebRemoteDeleteEntries :exec
-DELETE FROM deb_remote_entries WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = sqlc.arg(dir)::text AND index_path = sqlc.arg(path)::text;
+-- name: DebRemotePendingGeneration :many
+-- The generation a parse of the index path is writing, if any, and whether its last batch committed within the seconds given
+-- (Q-DEB-176): a parse that wrote nothing for longer has stopped.
+SELECT generation, sha256, file, paragraphs, job, (updated_at > now() - make_interval(secs => sqlc.arg(alive_seconds)::double precision))::boolean AS alive
+  FROM deb_remote_index_generations
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = sqlc.arg(dir)::text AND path = sqlc.arg(path)::text AND state = 'pending';
+
+-- name: DebRemoteRetirePending :execrows
+-- The pending generation of an index path is retired: a newer parse supersedes it, or its own parse failed. Its rows stay invisible
+-- and are deleted in batches (DebRemoteDeleteGenerationEntries). generation 0 retires whichever generation is pending.
+UPDATE deb_remote_index_generations SET state = 'retired', updated_at = now()
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = sqlc.arg(dir)::text AND path = sqlc.arg(path)::text AND state = 'pending'
+   AND (sqlc.arg(generation)::bigint = 0 OR generation = sqlc.arg(generation)::bigint);
+
+-- name: DebRemoteStartGeneration :exec
+INSERT INTO deb_remote_index_generations (repo_id, dir, path, generation, state, sha256, file, job)
+VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(dir)::text, sqlc.arg(path)::text, sqlc.arg(generation)::bigint, 'pending',
+        sqlc.arg(sha256)::bytea, sqlc.arg(file)::text, sqlc.arg(job)::text);
+
+-- name: DebRemoteGenerationProgress :execrows
+-- A batch of a pending generation commits with its progress: the paragraphs its batches cover, the rows and the skipped paragraphs,
+-- and the long descriptions' bytes kept. No row: the generation was retired, a newer parse supersedes it (Q-DEB-176).
+UPDATE deb_remote_index_generations
+   SET paragraphs = sqlc.arg(paragraphs)::bigint, entries = sqlc.arg(entries)::integer, skipped = sqlc.arg(skipped)::integer,
+       description_bytes = sqlc.arg(description_bytes)::bigint, updated_at = now()
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = sqlc.arg(dir)::text AND path = sqlc.arg(path)::text
+   AND generation = sqlc.arg(generation)::bigint AND state = 'pending';
+
+-- name: DebRemoteSwapGeneration :execrows
+-- The swap (Q-DEB-175): the pending generation becomes the live one of its index path, the one it replaces is retired for the deletion of
+-- its rows, and the pending row goes. No row: the generation was retired meanwhile, and nothing changes.
+WITH pending AS (
+  DELETE FROM deb_remote_index_generations
+   WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = sqlc.arg(dir)::text AND path = sqlc.arg(path)::text
+     AND generation = sqlc.arg(generation)::bigint AND state = 'pending'
+  RETURNING repo_id, dir, path, generation, sha256
+), old AS (
+  INSERT INTO deb_remote_index_generations (repo_id, dir, path, generation, state, sha256, file)
+  SELECT i.repo_id, i.dir, i.path, i.generation, 'retired', i.sha256, ''
+    FROM deb_remote_indexes i JOIN pending p ON p.repo_id = i.repo_id AND p.dir = i.dir AND p.path = i.path
+   WHERE i.generation > 0
+)
+UPDATE deb_remote_indexes i
+   SET generation = p.generation, sha256 = p.sha256, entries = sqlc.arg(entries)::integer, skipped = sqlc.arg(skipped)::integer,
+       parsed_at = now()
+  FROM pending p
+ WHERE i.repo_id = p.repo_id AND i.dir = p.dir AND i.path = p.path;
+
+-- name: DebRemoteRetiredGenerations :many
+-- The retired generations of a remote, of one index path when path is not empty, oldest first: what the deletion of their rows works
+-- through. With stale_seconds above 0 a pending generation whose last batch is older is retired first (Q-DEB-176): its parse stopped.
+WITH stale AS (
+  UPDATE deb_remote_index_generations SET state = 'retired', updated_at = now()
+   WHERE repo_id = sqlc.arg(repo_id)::bigint AND state = 'pending' AND sqlc.arg(stale_seconds)::double precision > 0
+     AND updated_at < now() - make_interval(secs => sqlc.arg(stale_seconds)::double precision)
+     AND (sqlc.arg(path)::text = '' OR (dir = sqlc.arg(dir)::text AND path = sqlc.arg(path)::text))
+  RETURNING dir, path, generation
+)
+SELECT dir, path, generation FROM deb_remote_index_generations
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND state = 'retired'
+   AND (sqlc.arg(path)::text = '' OR (dir = sqlc.arg(dir)::text AND path = sqlc.arg(path)::text))
+UNION
+SELECT dir, path, generation FROM stale
+ ORDER BY 3, 1, 2;
+
+-- name: DebRemoteDeleteGenerationEntries :execrows
+-- At most batch rows of one generation of an index path, in a transaction of their own.
+DELETE FROM deb_remote_entries
+ WHERE ctid = ANY (ARRAY(SELECT e.ctid FROM deb_remote_entries e
+                          WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.dir = sqlc.arg(dir)::text
+                            AND e.index_path = sqlc.arg(path)::text AND e.generation = sqlc.arg(generation)::bigint
+                          LIMIT sqlc.arg(batch)::integer));
+
+-- name: DebRemoteDeleteGenerationDescriptions :execrows
+DELETE FROM deb_remote_descriptions
+ WHERE ctid = ANY (ARRAY(SELECT d.ctid FROM deb_remote_descriptions d
+                          WHERE d.repo_id = sqlc.arg(repo_id)::bigint AND d.dir = sqlc.arg(dir)::text
+                            AND d.index_path = sqlc.arg(path)::text AND d.generation = sqlc.arg(generation)::bigint
+                          LIMIT sqlc.arg(batch)::integer));
+
+-- name: DebRemoteForgetGeneration :exec
+-- A retired generation whose rows are deleted goes.
+DELETE FROM deb_remote_index_generations
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = sqlc.arg(dir)::text AND path = sqlc.arg(path)::text
+   AND generation = sqlc.arg(generation)::bigint AND state = 'retired';
+
+-- name: DebRemoteGenerationsDue :many
+-- Remote repositories with a retired generation whose rows are left (the parse that retired it did not delete them) or a pending one
+-- whose parse wrote nothing for stale_seconds, for the periodic task: their housekeeping deletes the rows (Q-DEB-176).
+SELECT DISTINCT repo_id FROM deb_remote_index_generations
+ WHERE (state = 'retired' AND updated_at < now() - make_interval(secs => sqlc.arg(stale_seconds)::double precision))
+    OR (state = 'pending' AND updated_at < now() - make_interval(secs => sqlc.arg(stale_seconds)::double precision))
+ ORDER BY repo_id;
 
 -- name: DebRemoteInsertEntries :exec
 -- The Provides, the short description and the Description-md5 of a binary row are what the upstream catalogue searches (R-DEB-036), its
--- Source field what the vulnerability scanning matches it by (Q-DEB-149); a row of a Sources index carries them empty.
-INSERT INTO deb_remote_entries (repo_id, dir, index_path, package, version, architecture, path, sha256, size, provides, description, description_md5, source)
-SELECT sqlc.arg(repo_id)::bigint, sqlc.arg(dir)::text, sqlc.arg(index_path)::text, e.pk, e.v, e.a, e.p, e.s, e.z, e.pr, e.d, NULLIF(e.m, ''), e.src
+-- Source field what the vulnerability scanning matches it by (Q-DEB-149); a row of a Sources index carries them empty. The rows belong to
+-- the generation a parse writes; a reader sees them once it is swapped in (Q-DEB-175).
+INSERT INTO deb_remote_entries (repo_id, dir, index_path, generation, package, version, architecture, path, sha256, size, provides, description, description_md5, source)
+SELECT sqlc.arg(repo_id)::bigint, sqlc.arg(dir)::text, sqlc.arg(index_path)::text, sqlc.arg(generation)::bigint, e.pk, e.v, e.a, e.p, e.s, e.z, e.pr, e.d, NULLIF(e.m, ''), e.src
   FROM (SELECT unnest(sqlc.arg(packages)::text[]) AS pk, unnest(sqlc.arg(versions)::text[]) AS v,
                unnest(sqlc.arg(architectures)::text[]) AS a, unnest(sqlc.arg(paths)::text[]) AS p,
                unnest(sqlc.arg(sha256s)::bytea[]) AS s, unnest(sqlc.arg(sizes)::bigint[]) AS z,
                unnest(sqlc.arg(provides)::text[]) AS pr, unnest(sqlc.arg(descriptions)::text[]) AS d,
                unnest(sqlc.arg(description_md5s)::text[]) AS m, unnest(sqlc.arg(sources)::text[]) AS src) AS e;
 
--- name: DebRemoteDeleteDescriptions :exec
--- The long descriptions an index gave (R-DEB-036): replaced with its rows.
-DELETE FROM deb_remote_descriptions
- WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = sqlc.arg(dir)::text AND index_path = sqlc.arg(path)::text;
-
 -- name: DebRemoteInsertDescriptions :exec
 -- The long descriptions of a parsed index (R-DEB-036, Q-CUR-269): an English translation's, or the continuation lines of a Packages
 -- record's Description, each under the Description-md5 a row of a Packages index names it by. A description an index repeats is kept
--- once.
-INSERT INTO deb_remote_descriptions (repo_id, dir, index_path, md5, text)
-SELECT sqlc.arg(repo_id)::bigint, sqlc.arg(dir)::text, sqlc.arg(index_path)::text, d.m, d.t
+-- once in a generation.
+INSERT INTO deb_remote_descriptions (repo_id, dir, index_path, generation, md5, text)
+SELECT sqlc.arg(repo_id)::bigint, sqlc.arg(dir)::text, sqlc.arg(index_path)::text, sqlc.arg(generation)::bigint, d.m, d.t
   FROM (SELECT unnest(sqlc.arg(md5s)::text[]) AS m, unnest(sqlc.arg(texts)::text[]) AS t) AS d
-ON CONFLICT (repo_id, dir, index_path, md5) DO NOTHING;
+ON CONFLICT (repo_id, dir, index_path, generation, md5) DO NOTHING;
 
 -- name: DebRemoteDeleteIndex :exec
 DELETE FROM deb_remote_indexes WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = sqlc.arg(dir)::text AND path = sqlc.arg(path)::text;
@@ -201,18 +290,20 @@ DELETE FROM deb_remote_indexes i
  WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.dir = g.dir AND i.path = g.path;
 
 -- name: DebRemoteEntryDigest :many
--- What the newest parsed index lists for a path (R-DEB-022): the same ordering as the serve-facts kind deb_remote.
+-- What the newest parsed index lists for a path (R-DEB-022): the same ordering as the serve-facts kind deb_remote. Every reader of the
+-- rows takes those of an index's live generation only (Q-DEB-175).
 SELECT e.sha256, e.size, e.dir, e.index_path, e.package, e.version, e.architecture
   FROM deb_remote_entries e
-  JOIN deb_remote_indexes x ON x.repo_id = e.repo_id AND x.dir = e.dir AND x.path = e.index_path
+  JOIN deb_remote_indexes x ON x.repo_id = e.repo_id AND x.dir = e.dir AND x.path = e.index_path AND x.generation = e.generation
  WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.path = sqlc.arg(path)::text
  ORDER BY x.parsed_at DESC, x.dir, x.path
  LIMIT 1;
 
 -- name: DebRemoteNameLocations :many
 -- The indexes that list a package or source name.
-SELECT DISTINCT dir, index_path FROM deb_remote_entries
- WHERE repo_id = sqlc.arg(repo_id)::bigint AND package = sqlc.arg(name)::text;
+SELECT DISTINCT e.dir, e.index_path FROM deb_remote_entries e
+  JOIN deb_remote_indexes x ON x.repo_id = e.repo_id AND x.dir = e.dir AND x.path = e.index_path AND x.generation = e.generation
+ WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.package = sqlc.arg(name)::text;
 
 -- name: DebRemoteFilesOfDirs :many
 -- The current files of several directories, for the settled-ness of a scope: which indexes the releases list.
@@ -293,6 +384,7 @@ DELETE FROM deb_remote_releases WHERE repo_id = sqlc.arg(repo_id)::bigint;
 -- that cover the package, with their signer as the fill's verification recorded it.
 SELECT DISTINCT r.dir, r.document, r.sha256, r.release_date, COALESCE(r.verified_by, '')::text AS verified_by
   FROM deb_remote_entries e
+  JOIN deb_remote_indexes x ON x.repo_id = e.repo_id AND x.dir = e.dir AND x.path = e.index_path AND x.generation = e.generation
   JOIN deb_remote_releases r ON r.repo_id = e.repo_id AND r.dir = e.dir AND r.document <> 'absent'
  WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.path = sqlc.arg(path)::text AND e.sha256 = sqlc.arg(sha256)::bytea
  ORDER BY r.dir, r.document;
@@ -309,6 +401,7 @@ SELECT i.id AS item_id, i.path::text AS path, COALESCE(i.blob_sha256, ''::bytea)
   JOIN package_versions pv ON pv.package_id = p.id AND pv.trashed_at IS NULL
   JOIN items i ON i.version_id = pv.id AND i.trashed_at IS NULL AND i.kind = 'file'
   LEFT JOIN LATERAL (SELECT x.architecture, x.description FROM deb_remote_entries x
+                       JOIN deb_remote_indexes l ON l.repo_id = x.repo_id AND l.dir = x.dir AND l.path = x.index_path AND l.generation = x.generation
                       WHERE x.repo_id = p.repo_id AND x.path = i.path::text
                       ORDER BY x.dir, x.index_path LIMIT 1) e ON true
  WHERE p.repo_id = sqlc.arg(repo_id)::bigint AND p.name = sqlc.arg(package)::text
@@ -367,20 +460,21 @@ INSERT INTO deb_remote_coordinates (item_id, repo_id, suite, component)
 SELECT DISTINCT i.id, i.repo_id, substr(e.dir, 7), split_part(e.index_path, '/binary-', 1)
   FROM items i
   JOIN deb_remote_entries e ON e.repo_id = i.repo_id AND e.path = i.path::text AND e.sha256 = i.blob_sha256
+  JOIN deb_remote_indexes x ON x.repo_id = e.repo_id AND x.dir = e.dir AND x.path = e.index_path AND x.generation = e.generation
  WHERE i.id = sqlc.arg(item_id)::bigint AND i.repo_id = sqlc.arg(repo_id)::bigint AND i.trashed_at IS NULL
    AND e.dir LIKE 'dists/%' AND e.index_path LIKE '%/binary-%/Packages' AND e.architecture <> 'source'
 ON CONFLICT DO NOTHING;
 
 -- name: DebRecordParsedCoordinates :execrows
 -- The same record for the files a remote cached before the index that lists them was parsed, written by the parse in the transaction
--- that replaces the index's rows (R-DEB-025, Q-DEB-13): a client may fetch a package file before the parse of its index ends. A record
--- stays when a later index drops the file; it goes with the file.
+-- that swaps its generation in (R-DEB-025, Q-DEB-13, Q-DEB-175): a client may fetch a package file before the parse of its index ends. A
+-- record stays when a later index drops the file; it goes with the file.
 INSERT INTO deb_remote_coordinates (item_id, repo_id, suite, component)
 SELECT DISTINCT i.id, i.repo_id, substr(e.dir, 7), split_part(e.index_path, '/binary-', 1)
   FROM deb_remote_entries e
   JOIN items i ON i.repo_id = e.repo_id AND i.path = e.path AND i.trashed_at IS NULL AND i.kind = 'file' AND i.blob_sha256 = e.sha256
  WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.dir = sqlc.arg(dir)::text AND e.index_path = sqlc.arg(index_path)::text
-   AND e.dir LIKE 'dists/%' AND e.index_path LIKE '%/binary-%/Packages' AND e.architecture <> 'source'
+   AND e.generation = sqlc.arg(generation)::bigint AND e.dir LIKE 'dists/%' AND e.index_path LIKE '%/binary-%/Packages' AND e.architecture <> 'source'
 ON CONFLICT DO NOTHING;
 
 -- name: DebRemoteRepositoryName :one

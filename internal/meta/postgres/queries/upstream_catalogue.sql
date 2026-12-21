@@ -51,7 +51,7 @@ SELECT DISTINCT dir FROM deb_remote_releases
 
 -- name: CatalogueDebIndexes :many
 SELECT dir, path FROM deb_remote_indexes
- WHERE repo_id = sqlc.arg(repo_id)::bigint AND path LIKE '%/binary-%/Packages'
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND path LIKE '%/binary-%/Packages' AND generation > 0
  ORDER BY dir, path;
 
 -- name: CatalogueDebSearch :many
@@ -60,6 +60,7 @@ SELECT dir, path FROM deb_remote_indexes
 -- point a bracket of escapes. One row per name, in byte order after the cursor, with the versions its rows list.
 SELECT e.package, array_agg(DISTINCT e.version)::text[] AS versions, max(e.description)::text AS description
   FROM deb_remote_entries e
+  JOIN deb_remote_indexes x ON x.repo_id = e.repo_id AND x.dir = e.dir AND x.path = e.index_path AND x.generation = e.generation
  WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.architecture <> 'source'
    AND (sqlc.arg(dir)::text = '' OR e.dir = sqlc.arg(dir)::text)
    AND (sqlc.arg(index_path)::text = '' OR e.index_path = sqlc.arg(index_path)::text)
@@ -68,13 +69,16 @@ SELECT e.package, array_agg(DISTINCT e.version)::text[] AS versions, max(e.descr
          SELECT 1 FROM unnest(sqlc.arg(patterns)::text[]) AS w(p)
           WHERE NOT (e.package ~ w.p OR e.provides ~ w.p OR (NOT sqlc.arg(names_only)::boolean AND (e.description ~ w.p
                  OR EXISTS (SELECT 1 FROM deb_remote_descriptions d
+                              JOIN deb_remote_indexes dx ON dx.repo_id = d.repo_id AND dx.dir = d.dir AND dx.path = d.index_path
+                                                        AND dx.generation = d.generation
                              WHERE d.repo_id = e.repo_id AND d.dir = e.dir AND d.md5 = e.description_md5 AND d.text ~ w.p)))))
  GROUP BY e.package
  ORDER BY e.package
  LIMIT sqlc.arg(lim)::int;
 
 -- name: CatalogueDebRows :many
-SELECT dir, index_path, package, version, architecture, path, sha256, size, description
-  FROM deb_remote_entries
- WHERE repo_id = sqlc.arg(repo_id)::bigint AND package = sqlc.arg(name)::text AND architecture <> 'source'
- ORDER BY dir, index_path, version, architecture;
+SELECT e.dir, e.index_path, e.package, e.version, e.architecture, e.path, e.sha256, e.size, e.description
+  FROM deb_remote_entries e
+  JOIN deb_remote_indexes x ON x.repo_id = e.repo_id AND x.dir = e.dir AND x.path = e.index_path AND x.generation = e.generation
+ WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.package = sqlc.arg(name)::text AND e.architecture <> 'source'
+ ORDER BY e.dir, e.index_path, e.version, e.architecture;

@@ -10,6 +10,7 @@
 SELECT i.version_id::bigint AS version_id,
        COALESCE(substring(b.control FROM '(?:^|\n)[Ss][Oo][Uu][Rr][Cc][Ee]:[ \t]*([^\n]*)'),
                 (SELECT e.source FROM deb_remote_entries e
+                  JOIN deb_remote_indexes x ON x.repo_id = e.repo_id AND x.dir = e.dir AND x.path = e.index_path AND x.generation = e.generation
                   WHERE e.repo_id = i.repo_id AND e.path = i.path::text AND e.architecture <> 'source' AND e.source <> ''
                   ORDER BY e.dir, e.index_path LIMIT 1),
                 '')::text AS source,
@@ -56,6 +57,7 @@ SELECT p.name::text AS name
 SELECT e.version::text AS version, e.source::text AS source,
        (CASE WHEN e.dir LIKE 'dists/%' THEN substr(e.dir, 7) ELSE '' END)::text AS suite
   FROM deb_remote_entries e
+  JOIN deb_remote_indexes x ON x.repo_id = e.repo_id AND x.dir = e.dir AND x.path = e.index_path AND x.generation = e.generation
  WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.package = sqlc.arg(package)::text
    AND e.architecture <> 'source'
    AND (e.version = sqlc.arg(version)::text OR regexp_replace(e.version, '^[0-9]+:', '') = sqlc.arg(version)::text)

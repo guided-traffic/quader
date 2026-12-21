@@ -40,7 +40,7 @@ func (q *Queries) CatalogueDebDirs(ctx context.Context, repoID int64) ([]string,
 
 const catalogueDebIndexes = `-- name: CatalogueDebIndexes :many
 SELECT dir, path FROM deb_remote_indexes
- WHERE repo_id = $1::bigint AND path LIKE '%/binary-%/Packages'
+ WHERE repo_id = $1::bigint AND path LIKE '%/binary-%/Packages' AND generation > 0
  ORDER BY dir, path
 `
 
@@ -70,10 +70,11 @@ func (q *Queries) CatalogueDebIndexes(ctx context.Context, repoID int64) ([]Cata
 }
 
 const catalogueDebRows = `-- name: CatalogueDebRows :many
-SELECT dir, index_path, package, version, architecture, path, sha256, size, description
-  FROM deb_remote_entries
- WHERE repo_id = $1::bigint AND package = $2::text AND architecture <> 'source'
- ORDER BY dir, index_path, version, architecture
+SELECT e.dir, e.index_path, e.package, e.version, e.architecture, e.path, e.sha256, e.size, e.description
+  FROM deb_remote_entries e
+  JOIN deb_remote_indexes x ON x.repo_id = e.repo_id AND x.dir = e.dir AND x.path = e.index_path AND x.generation = e.generation
+ WHERE e.repo_id = $1::bigint AND e.package = $2::text AND e.architecture <> 'source'
+ ORDER BY e.dir, e.index_path, e.version, e.architecture
 `
 
 type CatalogueDebRowsParams struct {
@@ -126,6 +127,7 @@ func (q *Queries) CatalogueDebRows(ctx context.Context, arg CatalogueDebRowsPara
 const catalogueDebSearch = `-- name: CatalogueDebSearch :many
 SELECT e.package, array_agg(DISTINCT e.version)::text[] AS versions, max(e.description)::text AS description
   FROM deb_remote_entries e
+  JOIN deb_remote_indexes x ON x.repo_id = e.repo_id AND x.dir = e.dir AND x.path = e.index_path AND x.generation = e.generation
  WHERE e.repo_id = $1::bigint AND e.architecture <> 'source'
    AND ($2::text = '' OR e.dir = $2::text)
    AND ($3::text = '' OR e.index_path = $3::text)
@@ -134,6 +136,8 @@ SELECT e.package, array_agg(DISTINCT e.version)::text[] AS versions, max(e.descr
          SELECT 1 FROM unnest($5::text[]) AS w(p)
           WHERE NOT (e.package ~ w.p OR e.provides ~ w.p OR (NOT $6::boolean AND (e.description ~ w.p
                  OR EXISTS (SELECT 1 FROM deb_remote_descriptions d
+                              JOIN deb_remote_indexes dx ON dx.repo_id = d.repo_id AND dx.dir = d.dir AND dx.path = d.index_path
+                                                        AND dx.generation = d.generation
                              WHERE d.repo_id = e.repo_id AND d.dir = e.dir AND d.md5 = e.description_md5 AND d.text ~ w.p)))))
  GROUP BY e.package
  ORDER BY e.package

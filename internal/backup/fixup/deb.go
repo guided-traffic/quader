@@ -16,8 +16,8 @@ import (
 //
 // The purger (R-BAK-008, R-DEB-023, H-630): after a restore from a backup that left the remote caches out, it empties every Debian remote
 // repository's cache through the storage delete path and drops the repository's cache entries and the rows the remote derived from its
-// releases: deb_remote_releases, deb_remote_files, deb_remote_indexes and deb_remote_entries. Local and virtual repositories are not
-// touched.
+// releases: deb_remote_releases, deb_remote_files, deb_remote_indexes, deb_remote_entries and, with their index, deb_remote_descriptions
+// and deb_remote_index_generations. Local and virtual repositories are not touched.
 func init() {
 	Register(Fixup{
 		Name: "deb-index", Order: OrderFormats,

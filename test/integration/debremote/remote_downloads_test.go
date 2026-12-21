@@ -19,7 +19,7 @@ func TestR_CUR_010_ADownloadAheadOfAVersionStoresTheFilesTheParsedIndexesList(t 
 	path, digest := e.poolFile()
 	e.fetchIndexes(repo)
 	id := e.repoID(repo)
-	eventually(t, 10*time.Second, "the rows", func() bool { return e.rows("deb_remote_entries", repo) > 0 })
+	eventually(t, 10*time.Second, "the rows", func() bool { return e.liveRows(e.repoID(repo), "") > 0 })
 	pkg := e.st.Text(`SELECT package FROM deb_remote_entries WHERE repo_id = $1 AND path = $2 LIMIT 1`, id, path)
 	version := e.st.Text(`SELECT version FROM deb_remote_entries WHERE repo_id = $1 AND path = $2 LIMIT 1`, id, path)
 

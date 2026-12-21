@@ -939,6 +939,7 @@ SELECT DISTINCT i.version_id, substr(e.dir, 7)::text AS suite, split_part(e.inde
   FROM items i
   JOIN deb_binaries b ON b.item_id = i.id
   JOIN deb_remote_entries e ON e.repo_id = i.repo_id AND e.path = i.path::text
+  JOIN deb_remote_indexes x ON x.repo_id = e.repo_id AND x.dir = e.dir AND x.path = e.index_path AND x.generation = e.generation
  WHERE i.version_id = ANY($1::bigint[]) AND i.trashed_at IS NULL
    AND e.dir LIKE 'dists/%' AND e.index_path LIKE '%/%'
  ORDER BY 1, 2, 3

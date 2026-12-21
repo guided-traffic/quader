@@ -5,13 +5,14 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 )
 
-// Registrations of the tables the migrations 00060_deb, 00062_deb_remote, 00064_deb_remote_files and 00114_remote_curation
-// (deb_remote_descriptions, the long descriptions the search of R-DEB-036 reads) create, so that every table
+// Registrations of the tables the migrations 00060_deb, 00062_deb_remote, 00064_deb_remote_files, 00114_remote_curation
+// (deb_remote_descriptions, the long descriptions the search of R-DEB-036 reads) and 00334_deb_remote_index_generations create, so that
+// every table
 // carries its export class from its migration on (R-BAK-004).
 //
 // Every table is data (R-DEB-032): a restore brings back the suites with their sequence numbers, the stored files' rows and
 // coordinates, the generations that by-hash retention reads and the marks of withheld files; the signing keys are the custody's
-// (internal/repokeys). The five tables of a remote are its cache rows: a restore without remote caches deletes them with the cache (R-BAK-008,
+// (internal/repokeys). The tables of a remote are its cache rows: a restore without remote caches deletes them with the cache (R-BAK-008,
 // R-DEB-023, H-630); the purge that does so is PurgeRemoteCaches (restore_purge.go), and the descriptions go with their index by the
 // foreign key's cascade. The suites and components recorded of a cached file (migration 00192_deb_remote_coordinates, R-DEB-025) go
 // with the file's item by the same cascade.
@@ -30,6 +31,9 @@ func init() {
 	// does not export it, and after a restore the task describe, which a starting worker queues while a file is unread, reads
 	// the files again.
 	tables.Register("deb_contents", tables.Transient, tables.Options{})
+	// The generations of a remote's index paths that are not live (migration 00334, R-DEB-023, Q-DEB-175): restored with the rows they
+	// name, so the housekeeping finds and deletes those of a parse the backup caught halfway; they go with their index.
+	tables.Register("deb_remote_index_generations", tables.Data, tables.Options{})
 	// When a remote's failed verification last wrote its security event (migration 00185, R-DEB-020, Q-DEB-146) is a recent fact: after
 	// a restore the next failure writes the event again.
 	tables.Register("deb_remote_signature_events", tables.Transient, tables.Options{})

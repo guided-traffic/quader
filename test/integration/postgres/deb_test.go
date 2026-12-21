@@ -119,9 +119,9 @@ func TestDebMigrations(t *testing.T) {
 		wantState(t, admin, "23514", rel, repo, "dists/x", "Packages", hash(1), "2026-11-08T10:00:00Z")
 		wantState(t, admin, "23514", rel, repo, "dists/x", "InRelease", []byte{1}, "2026-11-08T10:00:00Z")
 
-		mustExec(t, admin, `INSERT INTO quader.deb_remote_indexes (repo_id, dir, path, sha256, entries) VALUES ($1, 'dists/bookworm', 'main/binary-amd64/Packages', $2, 1)`, repo, hash(3))
-		const ent = `INSERT INTO quader.deb_remote_entries (repo_id, dir, index_path, package, version, architecture, path, sha256, size)
-			VALUES ($1, 'dists/bookworm', $2, 'hello', '2.10-3', 'amd64', 'pool/main/h/hello/hello_2.10-3_amd64.deb', $3, $4)`
+		mustExec(t, admin, `INSERT INTO quader.deb_remote_indexes (repo_id, dir, path, sha256, entries, generation, last_generation) VALUES ($1, 'dists/bookworm', 'main/binary-amd64/Packages', $2, 1, 1, 1)`, repo, hash(3))
+		const ent = `INSERT INTO quader.deb_remote_entries (repo_id, dir, index_path, generation, package, version, architecture, path, sha256, size)
+			VALUES ($1, 'dists/bookworm', $2, 1, 'hello', '2.10-3', 'amd64', 'pool/main/h/hello/hello_2.10-3_amd64.deb', $3, $4)`
 		mustExec(t, admin, ent, repo, "main/binary-amd64/Packages", hash(4), 56000)
 		wantState(t, admin, "23503", ent, repo, "main/binary-arm64/Packages", hash(4), 56000)
 		wantState(t, admin, "23514", ent, repo, "main/binary-amd64/Packages", hash(4), -1)
@@ -133,7 +133,7 @@ func TestDebMigrations(t *testing.T) {
 		}
 	})
 
-	t.Run("the item lookup reads the withheld mark of a package file and the newest parsed digest of a remote path (R-DEB-022, R-DEB-032)", func(t *testing.T) {
+	t.Run("the item lookup reads the withheld mark of a package file and the newest parsed digest of a remote path (R-DEB-022, R-DEB-023, R-DEB-032)", func(t *testing.T) {
 		f := f.at(t)
 		qs := q.New(admin)
 		local := f.repo("deb-facts-local", "deb", "local")
@@ -165,14 +165,20 @@ func TestDebMigrations(t *testing.T) {
 			t.Errorf("no parsed index: kind %q, known %v", r.FactKind, r.FactDebRemoteKnown)
 		}
 		for i, idx := range []string{"main/binary-amd64/Packages", "updates/binary-amd64/Packages"} {
-			mustExec(t, admin, `INSERT INTO quader.deb_remote_indexes (repo_id, dir, path, sha256, entries, parsed_at) VALUES ($1, 'dists/bookworm', $2, $3, 1, now() - make_interval(mins => $4))`,
+			mustExec(t, admin, `INSERT INTO quader.deb_remote_indexes (repo_id, dir, path, sha256, entries, parsed_at, generation, last_generation) VALUES ($1, 'dists/bookworm', $2, $3, 1, now() - make_interval(mins => $4), 1, 1)`,
 				remote, idx, hash(byte(10+i)), 10-5*i)
-			mustExec(t, admin, `INSERT INTO quader.deb_remote_entries (repo_id, dir, index_path, package, version, architecture, path, sha256, size)
-				VALUES ($1, 'dists/bookworm', $2, 'hello', '2.10-3', 'amd64', $3, $4, $5)`, remote, idx, path, hash(byte(20+i)), 1000+i)
+			mustExec(t, admin, `INSERT INTO quader.deb_remote_entries (repo_id, dir, index_path, generation, package, version, architecture, path, sha256, size)
+				VALUES ($1, 'dists/bookworm', $2, 1, 'hello', '2.10-3', 'amd64', $3, $4, $5)`, remote, idx, path, hash(byte(20+i)), 1000+i)
 		}
 		r := lookup(remote, "deb_remote", path)
 		if !r.FactDebRemoteKnown || r.FactDebRemoteSize != 1001 || string(r.FactDebRemoteSha256) != string(hash(21)) {
 			t.Errorf("the newest parsed index decides: known %v, size %d, sha256 %x", r.FactDebRemoteKnown, r.FactDebRemoteSize, r.FactDebRemoteSha256)
+		}
+		// A row of a generation that is not its index's live one (a parse still writing it, Q-DEB-175) is not read.
+		mustExec(t, admin, `INSERT INTO quader.deb_remote_entries (repo_id, dir, index_path, generation, package, version, architecture, path, sha256, size)
+			VALUES ($1, 'dists/bookworm', 'updates/binary-amd64/Packages', 2, 'hello', '2.10-4', 'amd64', $2, $3, 2000)`, remote, path, hash(30))
+		if r := lookup(remote, "deb_remote", path); r.FactDebRemoteSize != 1001 {
+			t.Errorf("the lookup read a pending generation's row: size %d", r.FactDebRemoteSize)
 		}
 		if r := lookup(remote, "", path); r.FactKind != "" || r.FactDebRemoteKnown {
 			t.Errorf("a lookup without a kind read Debian rows: %q %v", r.FactKind, r.FactDebRemoteKnown)

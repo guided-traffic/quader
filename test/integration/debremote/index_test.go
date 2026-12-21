@@ -229,7 +229,7 @@ func TestR_DEB_021_TheFlatDirectoryAndTheFlatRootAreServed(t *testing.T) {
 		}
 		id := e.repoID(c.repo)
 		eventually(t, 10*time.Second, c.repo+": the parsed row of "+deb, func() bool {
-			return e.st.Number(`SELECT count(*) FROM deb_remote_entries WHERE repo_id = $1 AND path = $2`, id, deb) == 1
+			return e.st.Number(`SELECT count(*) FROM deb_remote_entries WHERE repo_id = $1 AND path = $2`, id, deb) == 1 && e.liveRows(id, "") > 0
 		})
 		if a := e.get(c.repo, deb); a.Status != http.StatusOK || sum(a.Body) != digest {
 			t.Errorf("%s: package of the flat repository = %d", c.repo, a.Status)

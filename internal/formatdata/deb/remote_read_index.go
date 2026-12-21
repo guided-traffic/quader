@@ -47,7 +47,7 @@ func (s *Store) ReadIndex(ctx context.Context, up discover.Upstream, r rows.Inde
 	}
 	refs = append(refs, rows.TranslationsInScope(files, r.Components)...)
 	for _, ref := range refs {
-		parsed, err := j.parseIndex(ctx, up, info, ParseArgs{RepoID: r.RepoID, Dir: r.Dir, Path: ref.Path})
+		parsed, err := j.parseIndex(ctx, up, info, ParseArgs{RepoID: r.RepoID, Dir: r.Dir, Path: ref.Path}, "")
 		if err != nil {
 			return res, err
 		}

@@ -108,10 +108,14 @@ func (j *RemoteJobs) reverify(ctx context.Context, up discover.Upstream, info re
 	return nil
 }
 
-// housekeep forgets the files of releases replaced longer ago than deb.by_hash_keep and removes the by-hash files no remembered
-// release names (R-DEB-021). A by-hash file younger than the keep period is left whatever the rows say: it may belong to a release
-// that a replica is about to record.
+// housekeep deletes the rows of index generations no parse finished or dropped (a parse that stopped with its replica, Q-DEB-176), forgets
+// the files of releases replaced longer ago than deb.by_hash_keep and removes the by-hash files no remembered release names (R-DEB-021).
+// A by-hash file younger than the keep period is left whatever the rows say: it may belong to a release that a replica is about to
+// record.
 func (j *RemoteJobs) housekeep(ctx context.Context, info repoInfo, repoID int64) error {
+	if err := j.Store.dropRetired(ctx, repoID, "", "", parseStalled, j.batchRows()); err != nil {
+		return err
+	}
 	before := j.now().Add(-j.ByHashKeep)
 	if err := j.Store.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		qs, err := queries(tx)

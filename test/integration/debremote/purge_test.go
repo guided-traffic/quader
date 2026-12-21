@@ -20,7 +20,7 @@ import (
 func TestR_BAK_008_ARestoreWithoutRemoteCachesDeletesTheRowsOfADebianRemote(t *testing.T) {
 	e := newEnv(t)
 	e.fetchIndexes(rKeyed)
-	eventually(t, 10*time.Second, "the rows", func() bool { return e.rows("deb_remote_entries", rKeyed) > 0 })
+	eventually(t, 10*time.Second, "the rows", func() bool { return e.liveRows(e.repoID(rKeyed), "") > 0 })
 	for _, table := range []string{"deb_remote_releases", "deb_remote_files", "deb_remote_indexes", "deb_remote_entries"} {
 		if e.rows(table, rKeyed) == 0 {
 			t.Fatalf("%s holds no row before the purge", table)

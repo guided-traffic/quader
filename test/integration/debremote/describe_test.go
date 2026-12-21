@@ -21,7 +21,7 @@ func TestR_DEB_037_ACachedPackageFileIsDescribedByItsControlParagraph(t *testing
 	e := newEnv(t)
 	repo := e.fresh(true)
 	e.fetchIndexes(repo)
-	eventually(t, 10*time.Second, "the rows", func() bool { return e.rows("deb_remote_entries", repo) > 0 })
+	eventually(t, 10*time.Second, "the rows", func() bool { return e.liveRows(e.repoID(repo), "") > 0 })
 	path := e.st.Text(`SELECT path FROM deb_remote_entries WHERE repo_id = $1 AND package = 'quader-hello' AND architecture = 'amd64'`, e.repoID(repo))
 	if path == "" {
 		t.Fatal("the stable index lists no quader-hello for amd64")

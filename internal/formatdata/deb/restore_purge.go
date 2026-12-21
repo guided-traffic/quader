@@ -68,7 +68,8 @@ func PurgeRemoteCaches(ctx context.Context, db meta.Runner, erase EraseFunc) err
 // formatID is the ID of the Debian format; the data port may not import the format.
 const formatID = "deb"
 
-// purgeRows deletes the rows of a remote's four cache tables. The entries go first, the tables that reference nothing after.
+// purgeRows deletes the rows of a remote's cache tables. The entries go first, the tables that reference nothing after; the
+// descriptions and the generations go with their index.
 func purgeRows(ctx context.Context, qs *q.Queries, repoID int64) error {
 	for _, del := range []func(context.Context, int64) error{
 		qs.DebRemotePurgeEntries, qs.DebRemotePurgeIndexes, qs.DebRemotePurgeFiles, qs.DebRemotePurgeReleases,

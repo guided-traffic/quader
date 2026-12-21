@@ -20,7 +20,6 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/bidi"
-	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/deb/control"
 	"github.com/guided-traffic/quader/internal/formats/deb/release"
@@ -42,6 +41,7 @@ const (
 	maxIndexParagraphs   = 1_000_000
 	maxIndexDownload     = 256 << 20
 	insertBatch          = 5000
+	parseRounds          = 5 // how often one run follows a release that changed while it parsed
 )
 
 // Background gives a job the upstream of one remote repository for one run: the egress, credential, share and throttling rules of a
@@ -66,6 +66,12 @@ type RemoteJobs struct {
 	Now func() time.Time
 	// MaxParagraphs bounds the paragraphs of one index; 0 is the bound of R-DEB-034, 1,000,000. A test lowers it.
 	MaxParagraphs int
+	// BatchRows is how many rows one transaction of a parse writes or deletes (Q-DEB-175); 0 is 5,000. A test lowers it.
+	BatchRows int
+	// AfterBatch is called after each committed batch of a parse; nil calls nothing. A test reads the rows between two batches.
+	AfterBatch func()
+	// gens replaces the store of the generations; nil is PostgreSQL's (pgGenerations). A unit test sets it.
+	gens generations
 	// CountParse counts a run of deb-remote-parse by its outcome, ParseParsed, ParseSkipped or ParseFailed
 	// (quader_deb_remote_parse_total, R-DEB-033); nil counts nothing.
 	CountParse func(outcome string)
@@ -174,9 +180,10 @@ func join(dir, name string) string {
 }
 
 // RunRemoteParseJob is the handler of the job deb-remote-parse (R-DEB-023, Q-DEB-36): it reads the hash the stored release names for
-// its index path when it starts, fetches the full index through the background path, and replaces the rows of the index path in one
-// transaction. A job with an empty path fetches the release documents of its directory first (and records an absent suite) and
-// enqueues the parse of the indexes of its scope that lack rows. It is registered with RegisterJobs.
+// its index path when it starts, fetches the full index through the background path, and writes it as a new generation of the index
+// path's rows in short batches that one short transaction swaps in (Q-DEB-175). A job with an empty path fetches the release documents
+// of its directory first (and records an absent suite) and enqueues the parse of the indexes of its scope that lack rows. It is
+// registered with RegisterJobs.
 func (j *RemoteJobs) RunParse(ctx context.Context, run *jobs.Run) error {
 	parsed, err := j.runParse(ctx, run)
 	if j.CountParse != nil {
@@ -212,7 +219,7 @@ func (j *RemoteJobs) runParse(ctx context.Context, run *jobs.Run) (parsed bool, 
 	if a.Path == "" {
 		return false, j.fetchScope(ctx, up, info, a)
 	}
-	return j.parseIndex(ctx, up, info, a)
+	return j.parseIndex(ctx, up, info, a, run.ID)
 }
 
 // fetchScope is the job of the shadowing check for a suite the remote has no release of: it fetches the release documents, records
@@ -323,24 +330,38 @@ func (j *RemoteJobs) verifyPair(ctx context.Context, up discover.Upstream, info 
 	return err
 }
 
-// parseIndex parses one index into rows; parsed says whether it replaced or removed them.
-func (j *RemoteJobs) parseIndex(ctx context.Context, up discover.Upstream, info repoInfo, a ParseArgs) (parsed bool, err error) {
+// parseIndex parses one index into rows; parsed says whether it replaced or removed them. job is the ID of the job deb-remote-parse it
+// runs in, "" for a mirror pass and a read of the index. A round that ends with the file of a release that was replaced meanwhile is
+// followed by one that reads the new release.
+func (j *RemoteJobs) parseIndex(ctx context.Context, up discover.Upstream, info repoInfo, a ParseArgs, job string) (parsed bool, err error) {
+	for range parseRounds {
+		did, again, err := j.parseRound(ctx, up, info, a, job)
+		parsed = parsed || did
+		if err != nil || !again {
+			return parsed, err
+		}
+	}
+	return parsed, errors.New("the release changed in every round of the parse; the next attempt reads it again")
+}
+
+// parseRound is one round of parseIndex; again asks for another (writeGeneration).
+func (j *RemoteJobs) parseRound(ctx context.Context, up discover.Upstream, info repoInfo, a ParseArgs, job string) (parsed, again bool, err error) {
 	rel, ok, err := j.usableRelease(ctx, up, info, a.RepoID, a.Dir)
 	if err != nil || !ok {
-		return false, err
+		return false, false, err
 	}
 	files, err := j.Store.Files(ctx, a.RepoID, a.Dir)
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 	indexes := rows.ParsedIndexes(files)
 	i := slices.IndexFunc(indexes, func(r rows.IndexRef) bool { return r.Path == a.Path })
 	if i < 0 {
 		// The release does not list the index any more: its rows go.
 		if err := j.dropIndex(ctx, a); err != nil {
-			return false, err
+			return false, false, err
 		}
-		return true, nil
+		return true, false, nil
 	}
 	ref := indexes[i]
 	var have []byte
@@ -352,22 +373,19 @@ func (j *RemoteJobs) parseIndex(ctx context.Context, up discover.Upstream, info 
 		}
 		return err
 	}); err != nil {
-		return false, err
+		return false, false, err
 	}
 	if sum32(have) == ref.SHA256 && len(have) == 32 {
-		return false, nil
+		return false, false, nil
 	}
 	body, err := j.fetchIndex(ctx, up, rel, a.Dir, ref)
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 	if sha256.Sum256(body) != ref.SHA256 {
-		return false, errors.New("the index the upstream served is not the file its release names; the next attempt reads the release again")
+		return false, false, errors.New("the index the upstream served is not the file its release names; the next attempt reads the release again")
 	}
-	if err := j.replaceRows(ctx, a, ref, body); err != nil {
-		return false, err
-	}
-	return true, nil
+	return j.writeGeneration(ctx, a, ref, body, job)
 }
 
 func (j *RemoteJobs) dropIndex(ctx context.Context, a ParseArgs) error {
@@ -430,7 +448,7 @@ var (
 	archRE    = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
 )
 
-// errTooMany is the failure of an index with more paragraphs than the bound; the earlier rows stay.
+// errTooMany is the failure of an index with more paragraphs than the bound; the live generation's rows stay.
 var errTooMany = jobs.Permanent(errors.New("too_many_entries: the index has more than 1,000,000 paragraphs"))
 
 // batch collects the rows of one insert.
@@ -462,134 +480,6 @@ func (b *batch) addFacts(pkg, version, arch, p string, sum [32]byte, size int64,
 	b.arg.Sha256s = append(b.arg.Sha256s, slices.Clone(sum[:]))
 	b.arg.Sizes = append(b.arg.Sizes, size)
 	b.n++
-}
-
-// replaceRows parses the index and replaces the rows of its path in one transaction. A bound that is crossed or a paragraph that does
-// not read fails the run and the transaction rolls back, so the earlier rows stay (R-DEB-023).
-func (j *RemoteJobs) replaceRows(ctx context.Context, a ParseArgs, ref rows.IndexRef, body []byte) error {
-	return j.Store.o.DB.InTx(ctx, func(tx meta.Tx) error {
-		qs, err := queries(tx)
-		if err != nil {
-			return err
-		}
-		if err := lockDir(ctx, tx, a.RepoID, a.Dir); err != nil {
-			return err
-		}
-		if err := qs.DebRemoteDeleteEntries(ctx, q.DebRemoteDeleteEntriesParams{RepoID: a.RepoID, Dir: a.Dir, Path: a.Path}); err != nil {
-			return err
-		}
-		if err := qs.DebRemoteDeleteDescriptions(ctx, q.DebRemoteDeleteDescriptionsParams{RepoID: a.RepoID, Dir: a.Dir, Path: a.Path}); err != nil {
-			return err
-		}
-		// The index row first: the entries reference it.
-		if err := qs.DebRemoteUpsertIndex(ctx, q.DebRemoteUpsertIndexParams{
-			RepoID: a.RepoID, Dir: a.Dir, Path: a.Path, Sha256: ref.SHA256[:], Entries: 0, Skipped: 0,
-		}); err != nil {
-			return err
-		}
-		r, err := decompress(ref.File, body)
-		if err != nil {
-			return jobs.Permanent(err)
-		}
-		entries, skipped := 0, 0
-		flush := func(b *batch) error {
-			if b.n == 0 {
-				return nil
-			}
-			b.arg.RepoID, b.arg.Dir, b.arg.IndexPath = a.RepoID, a.Dir, a.Path
-			err := qs.DebRemoteInsertEntries(ctx, b.arg)
-			*b = batch{}
-			return err
-		}
-		var b batch
-		// The long descriptions of the index (R-DEB-036, Q-CUR-269): an English translation's, or those a Packages record carries inline.
-		var d descriptions
-		flushDescriptions := func() error {
-			if d.pending() == 0 {
-				return nil
-			}
-			md5s, texts := d.taken()
-			return qs.DebRemoteInsertDescriptions(ctx, q.DebRemoteInsertDescriptionsParams{
-				RepoID: a.RepoID, Dir: a.Dir, IndexPath: a.Path, Md5s: md5s, Texts: texts,
-			})
-		}
-		sources, translation := rows.IsSources(a.Path), rows.IsTranslation(a.Path)
-		limit := maxIndexParagraphs
-		if j.MaxParagraphs > 0 {
-			limit = j.MaxParagraphs
-		}
-		cr := control.NewReader(r, false)
-		for paragraphs := 0; ; paragraphs++ {
-			if err := ctx.Err(); err != nil {
-				return err
-			}
-			p, err := cr.Next()
-			if errors.Is(err, io.EOF) {
-				break
-			}
-			if err != nil {
-				return jobs.Permanent(fmt.Errorf("the index does not read: %w", err))
-			}
-			if paragraphs >= limit {
-				return errTooMany
-			}
-			n := 0
-			switch {
-			case translation:
-				if translationEntry(p, &d) {
-					n = 1
-				}
-			case sources:
-				n = sourceEntries(p, &b)
-			default:
-				n = binaryEntryWith(p, &b, &d)
-			}
-			if n == 0 {
-				skipped++
-			}
-			entries += n
-			if b.n >= insertBatch {
-				if err := flush(&b); err != nil {
-					return err
-				}
-			}
-			if d.pending() >= insertBatch {
-				if err := flushDescriptions(); err != nil {
-					return err
-				}
-			}
-		}
-		if err := flush(&b); err != nil {
-			return err
-		}
-		if err := flushDescriptions(); err != nil {
-			return err
-		}
-		if d.full {
-			j.log().Warn("an index holds more long descriptions than the parse keeps; the rest are not searched",
-				"repository_id", a.RepoID, "dir", a.Dir, "index", a.Path, "bound_bytes", maxDescriptionsBytes)
-		}
-		// The files the remote cached before this parse get the record a fill writes when the rows exist (R-DEB-025, Q-DEB-13); the lock
-		// waits for the fills that run now, whose files the record then reads, and a later fill reads these rows.
-		if !sources && !translation {
-			if err := cluster.LockRepositoryKey(ctx, tx, cluster.LockDebRemoteCoordinates, a.RepoID, true); err != nil {
-				return err
-			}
-			recorded, err := qs.DebRecordParsedCoordinates(ctx, q.DebRecordParsedCoordinatesParams{RepoID: a.RepoID, Dir: a.Dir, IndexPath: a.Path})
-			if err != nil {
-				return err
-			}
-			if recorded > 0 {
-				if err := enqueueVulnRescan(ctx, tx, qs, a.RepoID); err != nil {
-					return err
-				}
-			}
-		}
-		return qs.DebRemoteUpsertIndex(ctx, q.DebRemoteUpsertIndexParams{
-			RepoID: a.RepoID, Dir: a.Dir, Path: a.Path, Sha256: ref.SHA256[:], Entries: int32(min(entries, 1<<31-1)), //nolint:gosec // bounded above
-			Skipped: int32(min(skipped, 1<<31-1)), //nolint:gosec // bounded above
-		})
-	})
 }
 
 // enqueueVulnRescan queues the vulnerability scanning's rescan of the repository after a parse recorded the suites of files it had

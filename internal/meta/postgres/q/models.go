@@ -1164,11 +1164,12 @@ type DebRemoteCoordinate struct {
 }
 
 type DebRemoteDescription struct {
-	RepoID    int64
-	Dir       string
-	IndexPath string
-	Md5       string
-	Text      string
+	RepoID     int64
+	Dir        string
+	IndexPath  string
+	Md5        string
+	Text       string
+	Generation int64
 }
 
 type DebRemoteEntry struct {
@@ -1185,6 +1186,7 @@ type DebRemoteEntry struct {
 	Description    string
 	DescriptionMd5 pgtype.Text
 	Source         string
+	Generation     int64
 }
 
 type DebRemoteFile struct {
@@ -1198,13 +1200,32 @@ type DebRemoteFile struct {
 }
 
 type DebRemoteIndex struct {
-	RepoID   int64
-	Dir      string
-	Path     string
-	Sha256   []byte
-	Entries  int32
-	Skipped  int32
-	ParsedAt pgtype.Timestamptz
+	RepoID         int64
+	Dir            string
+	Path           string
+	Sha256         []byte
+	Entries        int32
+	Skipped        int32
+	ParsedAt       pgtype.Timestamptz
+	Generation     int64
+	LastGeneration int64
+}
+
+type DebRemoteIndexGeneration struct {
+	RepoID           int64
+	Dir              string
+	Path             string
+	Generation       int64
+	State            string
+	Sha256           []byte
+	File             string
+	Job              string
+	Paragraphs       int64
+	Entries          int32
+	Skipped          int32
+	DescriptionBytes int64
+	StartedAt        pgtype.Timestamptz
+	UpdatedAt        pgtype.Timestamptz
 }
 
 type DebRemoteRelease struct {

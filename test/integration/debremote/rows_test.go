@@ -62,7 +62,7 @@ func TestR_DEB_023_TheRowsOfAnIndexAreParsedAfterAnUpdateAndReplacedWhenItChange
 	e.fetchIndexes(rFast)
 	id := e.repoID(rFast)
 	eventually(t, 10*time.Second, "the rows of main/binary-amd64", func() bool {
-		return e.st.Number(`SELECT count(*) FROM deb_remote_entries WHERE repo_id = $1 AND index_path = $2`, id, packages) == int64(want)
+		return e.liveRows(id, packages) == int64(want)
 	})
 	if n := e.st.Number(`SELECT entries FROM deb_remote_indexes WHERE repo_id = $1 AND path = $2`, id, packages); n != int64(want) {
 		t.Errorf("deb_remote_indexes says %d entries, want %d", n, want)
@@ -77,7 +77,7 @@ func TestR_DEB_023_TheRowsOfAnIndexAreParsedAfterAnUpdateAndReplacedWhenItChange
 		t.Fatalf("%d %s", a.Status, a.Body)
 	}
 	eventually(t, 10*time.Second, "the rows to follow the new release", func() bool {
-		return e.st.Number(`SELECT count(*) FROM deb_remote_entries WHERE repo_id = $1 AND index_path = $2`, id, packages) == int64(want+1)
+		return e.liveRows(id, packages) == int64(want+1)
 	})
 	// R-DEB-033: the runs of deb-remote-parse that replaced the rows are counted.
 	if m := e.r.Metrics(t); !strings.Contains(m, `quader_deb_remote_parse_total{outcome="parsed"}`) {
@@ -102,7 +102,7 @@ func TestR_DEB_023_AnIndexFetchedByItsHashIsParsed(t *testing.T) {
 	}
 	id := e.repoID(rFast)
 	eventually(t, 10*time.Second, "the rows of main/binary-amd64 after a fetch by hash", func() bool {
-		return e.st.Number(`SELECT count(*) FROM deb_remote_entries WHERE repo_id = $1 AND index_path = $2`, id, packages) == int64(want)
+		return e.liveRows(id, packages) == int64(want)
 	})
 }
 
@@ -122,7 +122,7 @@ func TestR_DEB_022_APackageFileIsVerifiedAgainstTheDigestOfTheParsedIndex(t *tes
 	path, digest := e.poolFile()
 	e.fetchIndexes(rKeyed)
 	id := e.repoID(rKeyed)
-	eventually(t, 10*time.Second, "the rows", func() bool { return e.rows("deb_remote_entries", rKeyed) > 0 })
+	eventually(t, 10*time.Second, "the rows", func() bool { return e.liveRows(e.repoID(rKeyed), "") > 0 })
 	if n := e.st.Number(`SELECT count(*) FROM deb_remote_entries WHERE repo_id = $1 AND path = $2`, id, path); n < 1 {
 		t.Fatalf("no parsed row lists %s", path)
 	}
@@ -144,7 +144,7 @@ func TestR_DEB_022_APackageFileThatIsNotTheListedOneIsRefusedAndNothingIsStored(
 	path, _ := e.poolFile()
 	repo := e.fresh(true)
 	e.fetchIndexes(repo)
-	eventually(t, 10*time.Second, "the rows", func() bool { return e.rows("deb_remote_entries", repo) > 0 })
+	eventually(t, 10*time.Second, "the rows", func() bool { return e.liveRows(e.repoID(repo), "") > 0 })
 	if err := e.stub.SetMode(debstub.Mode{WrongPackage: []string{"all"}}); err != nil {
 		t.Fatal(err)
 	}
@@ -237,8 +237,9 @@ func TestR_DEB_023_AnIndexOverTheBoundFailsItsRunAndTheEarlierRowsStay(t *testin
 	}
 	id := e.repoID(repo)
 	eventually(t, 60*time.Second, "the rows of the large index", func() bool {
-		return e.st.Number(`SELECT count(*) FROM deb_remote_entries WHERE repo_id = $1`, id) >= 70000
+		return e.liveRows(id, "") >= 70000
 	})
+	e.parsesSettled(id)
 	before := e.rows("deb_remote_entries", repo)
 
 	h := e.r.App.FormatHost()
