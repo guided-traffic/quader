@@ -3820,3 +3820,22 @@ marked [I].
 
 No e2e leg, no client image, no render: no screen changed. The integration cases run in the npm area alone: what a format does
 differently is its error shape, which the kit's check 17 holds for every format in process. With 25 formats the cost stays the same.
+
+## 120. What the check of a small file, the web's sentence and a background refetch's cause add (BLOB-WHY-2, 2026-12-21)
+
+A file no larger than the hold-back checked before its first byte, the answers built in one place, the cause of a background refetch
+(storage.md Q-STOR-232 amended, Q-STOR-849; repositories-and-proxy.md Q-REPO-702; api-and-ui.md Q-UI-2510). Measured on the development
+machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/blob` | `TestR_STOR_013_AFileNoLargerThanTheHoldBackIsCheckedBeforeItsFirstByte` (four cases: one copy swapped, both, the memory charged, an encrypted copy); two cases of `connections_test.go` and `download_test.go` follow the new behaviour | 0.02 s [V] | objects of 1 KiB in memory | none measurable |
+| Unit, `internal/errs` | `TestR_STOR_055_TheAnswersOfAFileWithoutAReadableCopyAreBuiltOnce` | under 0.01 s [V] | none | none measurable |
+| Unit, `internal/proxy` | `TestR_REPO_025_ABackgroundRefetchAndTheBackoffSayWhy` (the cause per damage, the backoff's request ID) | under 0.01 s [V] | none | none measurable |
+| Unit, `internal/api/v1` | a case of `TestR_CUR_036_TheDetailsGoToTheirReaders`: the cause kept for a reader without the addresses | under 0.01 s [V] | none | none measurable |
+| Unit, web (vitest) | a case of `problem-messages.spec.ts` (`blob_unreadable`), a describe of `timeline.spec.ts` (`reasonWord`) | 7 ms and 171 ms for the two files [V] | none | none measurable |
+| Integration, `test/integration/npm` | the local case of `TestR_STOR_055_ALocalFileWhoseEveryCopyIsDamagedSaysWhyWithTheRequestID` now answers on the first read; a case of `TestR_REPO_025_ARemoteFileWhoseEveryCopyIsDamagedIsFetchedAgain` (a copy of its length fetched again in the same request) | the cases 0.15 s and 0.07 s, the tests 4.53 s and 1.38 s with their stacks, the package 7.2 s with `-run` [V] | one tarball of 185 bytes per case | the job `integration`: under 1 s [I] |
+| Render | the state `import-unreadable` of the vulnerability settings' walk; the storage walk's rows changed in place | about 2 s per run of `make ui-renders` for the new state [I] | answers in the browser | the `ui-layout` part that holds the screen: about 2 s for the admin's and the auditor's walk each [I] |
+
+No e2e leg, no client image. The new integration case runs in the npm area alone: what every format does with a damaged copy is the
+blob store's and the kit's check 17. With 25 formats the cost stays the same.
