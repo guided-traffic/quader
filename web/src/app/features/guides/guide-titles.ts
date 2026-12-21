@@ -267,6 +267,17 @@ function guideTitles(): Readonly<Record<string, string>> {
     'conan.maintain': $localize`:@@guide.title.conan.maintain:Remove revisions`,
     'conan.lockfiles': $localize`:@@guide.title.conan.lockfiles:Lockfiles and revisions`,
     'conan.troubleshooting': $localize`:@@guide.title.conan.troubleshooting:Troubleshooting`,
+    // CRAN (formats/cran.md R-CRAN-023)
+    'cran.local.what': $localize`:@@guide.title.cran.local.what:What a local repository is`,
+    'cran.remote.what': $localize`:@@guide.title.cran.remote.what:What a remote repository is`,
+    'cran.virtual.what': $localize`:@@guide.title.cran.virtual.what:What a virtual repository is`,
+    'cran.configure': $localize`:@@guide.title.cran.configure:Name the repository CRAN`,
+    'cran.authenticate': $localize`:@@guide.title.cran.authenticate:The token in ~/.netrc, and in CI`,
+    'cran.install': $localize`:@@guide.title.cran.install:Install packages`,
+    'cran.publish': $localize`:@@guide.title.cran.publish:Upload source and binary packages`,
+    'cran.maintain': $localize`:@@guide.title.cran.maintain:Delete and restore versions`,
+    'cran.lockfiles': $localize`:@@guide.title.cran.lockfiles:renv's lockfile`,
+    'cran.troubleshooting': $localize`:@@guide.title.cran.troubleshooting:Troubleshooting`,
   };
 }
 

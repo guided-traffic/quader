@@ -1,0 +1,3 @@
+`install.packages("<package>")` installs the newest version with its dependencies. `remotes::install_version("<package>", "<version>")` installs an older one, which it finds through `Meta/archive.rds`. renv and pak name a version after `@`: `renv::install("<package>@<version>")`, `pak::pkg_install("<package>@<version>")`. A version's page names each command with its version.
+
+On Windows and macOS, R takes a binary where this repository has one for its R version and platform, else the source package. R 4.6 on Linux takes the binaries of `bin/linux/<build>/` when `R_PLATFORM_PKGTYPE` names that build. R keeps an index it read for an hour of the session: `available.packages(max_age = 0)` reads it again.

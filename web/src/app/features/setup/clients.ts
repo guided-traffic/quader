@@ -35,6 +35,7 @@ export interface ClientChoice {
  * (formats/composer.md R-COMPOSER-024). RubyGems offers Bundler, which installs a project's gems, and gem, which installs, pushes and
  * yanks (formats/rubygems.md R-GEMS-022, R-GEMS-023). Dart and Flutter offers dart pub and flutter pub, which differ in the command alone
  * (formats/pub.md R-PUB-025). Conan offers conan, which reads, uploads and removes through one remote (formats/conan.md R-CONAN-025).
+ * CRAN offers R, renv and pak, each of which uploads with curl (formats/cran.md R-CRAN-023).
  */
 export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]>> = {
   generic: [
@@ -130,8 +131,13 @@ export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]
   ],
   // conan reads, uploads and removes through one remote (formats/conan.md R-CONAN-023, R-CONAN-025).
   conan: [{ id: 'conan', label: 'Conan', tab: 'Conan' }],
-  // R, renv and pak come with their snippets (formats/cran.md R-CRAN-023, package CRAN-11).
-  cran: [],
+  // R (with remotes for a version), renv and pak each read the repository named CRAN; an upload is curl's, a publish snippet of each
+  // (formats/cran.md R-CRAN-023).
+  cran: [
+    { id: 'r', label: 'R', tab: 'R' },
+    { id: 'renv', label: 'renv', tab: 'renv' },
+    { id: 'pak', label: 'pak', tab: 'pak' },
+  ],
   // vsx comes with its snippets per editor (formats/vsx.md R-VSX-024, package VSX-9).
   vsx: [],
 };
@@ -546,6 +552,32 @@ export function snippetText(id: string, reader: SnippetReader = { anonymous: fal
       return text($localize`:@@setup.caption.conan-lockfile:Writes \`conan.lock\` with each recipe's revision, then installs exactly those revisions.`);
     case 'conan.publish.upload':
       return text($localize`:@@setup.caption.conan-upload:Uploads the recipe and its binaries that \`conan create\` built; replace the marked reference.`);
+    // R, renv and pak (formats/cran.md R-CRAN-023, Q-CRAN-35, Q-CRAN-90): the token in `~/.netrc` for all three, the repository named
+    // CRAN, renv's download method, pak's three options; an older version by remotes, renv and pak; the upload by curl.
+    case 'r.configure.netrc':
+    case 'renv.configure.netrc':
+    case 'pak.configure.netrc':
+      return text($localize`:@@setup.caption.cran-netrc:R 4.6, renv and pak read this host's token from \`~/.netrc\`, a file only you can read.`, null, true);
+    case 'r.configure.rprofile':
+      return text($localize`:@@setup.caption.cran-rprofile:Add to \`~/.Rprofile\`: R reads every package from this repository, named CRAN.`);
+    case 'renv.configure.rprofile':
+      return text($localize`:@@setup.caption.cran-renv-rprofile:Add to your project's \`.Rprofile\`, then run \`renv::init()\`; \`renv::snapshot()\` writes this address into \`renv.lock\`.`);
+    case 'renv.configure.renviron':
+      return text($localize`:@@setup.caption.cran-renviron:Add to \`~/.Renviron\`: renv then downloads with R's libcurl, which reads \`~/.netrc\`.`, null, true);
+    case 'pak.configure.rprofile':
+      return text($localize`:@@setup.caption.cran-pak-rprofile:Add to \`~/.Rprofile\`: pak reads from this repository alone and asks nothing of another host.`);
+    case 'r.install':
+    case 'r.install.remote':
+      return text($localize`:@@setup.caption.cran-remotes:remotes installs the newest version, or the version given as its second argument.`);
+    case 'renv.install':
+    case 'renv.install.remote':
+    case 'pak.install':
+    case 'pak.install.remote':
+      return text(null);
+    case 'r.publish.curl':
+    case 'renv.publish.curl':
+    case 'pak.publish.curl':
+      return text($localize`:@@setup.caption.cran-curl:Uploads the source package \`R CMD build\` wrote to \`src/contrib/\`, with the token from \`~/.netrc\`.`, null, true);
     // PyPI (formats/pypi.md R-PYPI-020, Q-PYPI-20): the index in each client's file, the token in its store, never in the file.
     case 'pip.configure.pipconf':
       return text($localize`:@@setup.caption.pip-conf:Save as \`pip.conf\` in pip's configuration folder; the guide below names it for each system.`);

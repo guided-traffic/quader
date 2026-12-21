@@ -74,6 +74,7 @@ func (f *Format) Descriptor() formats.Descriptor {
 			OwnershipDefault: catalog.OwnershipEnforce,
 		},
 		ContractVersion: formats.ContractVersion,
+		Clients:         clients(), // R, renv and pak read; an upload is curl's PUT (setup.go, R-CRAN-023)
 		Names:           names{},
 		PropertyPrefix:  "cran.",
 		// The contrib directory and the Built of a binary are the file's: one version has a source package and a binary per directory.

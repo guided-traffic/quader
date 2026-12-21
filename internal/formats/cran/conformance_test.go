@@ -47,7 +47,8 @@ func conformance() formattest.Fixture {
 	signed, signedPath := signedSample()
 	versions := []string{"0.9", "1.0-1", "1.0.2", "1.0.10", "1.1.0.9000", "2.0"}
 	fx := formattest.Fixture{
-		Host: hostOptions,
+		Host:        hostOptions,
+		OptionNames: optionNames(),
 		Rejects: []string{
 			"src/contrib//acmehello_1.0.0.tar.gz", "acmehello_1.0.0.tar.gz", "src/acmehello_1.0.0.tar.gz", "src/contrib/../x.tar.gz",
 			"src/contrib/Meta/current.rds", "src/contrib/Meta/x/archive.rds", "PACKAGES", "src/PACKAGES", "bin/windows/contrib/4/x.zip",
@@ -180,7 +181,6 @@ func conformance() formattest.Fixture {
 		Skip: map[formattest.Check]string{
 			formattest.CheckMerge: "the core merges no path: the handlers take each name of a directory from one member (R-CRAN-020, Q-CRAN-27)",
 			formattest.CheckWiki:  "no wiki content: a package's DESCRIPTION is shown as the version's facts (R-CRAN-024)",
-			formattest.CheckSetup: "no clients yet: the setup snippets and the guide of R, renv, remotes and pak are R-CRAN-023's (package CRAN-11)",
 		},
 	}
 	remoteConformance(&fx)

@@ -77,6 +77,28 @@ export const RENDERED_SNIPPET_IDS: Readonly<Record<string, readonly string[]>> =
     'pixi.install.remote',
     'pixi.publish.curl',
   ],
+  'cran:pak': [
+    'pak.configure.netrc',
+    'pak.configure.rprofile',
+    'pak.install',
+    'pak.install.remote',
+    'pak.publish.curl',
+  ],
+  'cran:r': [
+    'r.configure.netrc',
+    'r.configure.rprofile',
+    'r.install',
+    'r.install.remote',
+    'r.publish.curl',
+  ],
+  'cran:renv': [
+    'renv.configure.netrc',
+    'renv.configure.renviron',
+    'renv.configure.rprofile',
+    'renv.install',
+    'renv.install.remote',
+    'renv.publish.curl',
+  ],
   'deb:apt': [
     'apt.configure.list',
     'apt.configure.list-scoped',
