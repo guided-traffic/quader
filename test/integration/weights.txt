@@ -127,3 +127,4 @@ vulnimage 107
 vulnrestore 35
 vulnsync 140
 vsxlocal 8 # not from that run, which predates the package: 8.2 s of one local run, until weights.sh next reads CI
+vsxvirtual 9 # not from that run, which predates the package: 9.0 s of one local run, until weights.sh next reads CI

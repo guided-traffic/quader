@@ -22,13 +22,8 @@ import (
 //	its .sha256                            ─▶ the item's digest; no .sigzip and no key, as a local version carries no registry signature
 //	manifest, vsixmanifest, readme, …      ─▶ the member of the stored .vsix the manifest names, once the item's checks hold
 //
-// And what every class asks before it hands out a readme: the repository's wiki level (R-AUTHZ-034, Q-VSX-73, wikiReadable).
-
-// served reports a class whose reads this package answers; the class virtual is VSX-12's.
-func served(rq *formats.Request) bool {
-	c := rq.RepoRef().Class
-	return c == formats.Remote || c == formats.Local
-}
+// And what every class asks before it hands out a readme: the wiki level of the repository the version comes from (R-AUTHZ-034, Q-VSX-73,
+// wikiReadable), which in a virtual repository is the member's.
 
 // wikiReadable reports whether the caller may read the readme of an extension: the wiki part of the repository, which its own level
 // opens (R-AUTHZ-034). It is one question for every version of an extension.
@@ -38,7 +33,7 @@ func wikiReadable(ctx context.Context, rq *formats.Request, e extension) bool {
 
 // selection is an extension with those of its versions an answer names.
 type selection struct {
-	rows.Listed
+	listing
 	versions []rows.Version
 }
 
@@ -48,36 +43,55 @@ func listedKinds() []fileKind {
 }
 
 // listedDocuments are the stored paths of the documents of the kinds given that an answer may list: those a remote's URL map holds, those
-// the .vsix of a local version holds; never a readme of an extension whose wiki the caller may not read.
+// the .vsix of a local version holds, each asked of the repository the version comes from; never a readme of an extension whose wiki the
+// caller may not read there.
 func listedDocuments(ctx context.Context, rq *formats.Request, st Store, sel []selection, kinds []fileKind) (map[string]bool, error) {
-	local := rq.RepoRef().Class == formats.Local
 	out := map[string]bool{}
-	var paths []string
+	paths := map[int64][]string{}
+	sources := map[string]*formats.Request{"": rq}
 	for _, s := range sel {
 		e := folded(s.Listed)
-		wiki := !slices.Contains(kinds, fileReadme) || len(s.versions) == 0 || wikiReadable(ctx, rq, e)
+		wiki := map[string]bool{}
 		for _, v := range s.versions {
+			from := s.from[platformVersion(v)]
+			src, asked := sources[from]
+			if !asked {
+				var err error
+				if src, err = memberRequest(rq, from); err != nil {
+					return nil, err
+				}
+				sources[from] = src
+			}
+			if src == nil {
+				continue // the member left the repository since the merge
+			}
 			loc := location{ext: e, version: v.Version, platform: platform.Platform(v.Platform)}
 			for _, k := range kinds {
-				switch {
-				case k == fileReadme && !wiki:
-				case !local:
-					paths = append(paths, loc.as(k).stored())
-				case slices.Contains(v.Assets, k.upstreamFile()):
-					out[loc.as(k).stored()] = true
+				if k == fileReadme {
+					if _, asked := wiki[from]; !asked {
+						wiki[from] = wikiReadable(ctx, src, e)
+					}
+					if !wiki[from] {
+						continue
+					}
+				}
+				p := loc.as(k).stored()
+				if src.RepoRef().Class != formats.Local {
+					paths[src.RepoRef().ID] = append(paths[src.RepoRef().ID], p)
+				} else if slices.Contains(v.Assets, k.upstreamFile()) {
+					out[p] = true
 				}
 			}
 		}
 	}
-	if len(paths) == 0 {
-		return out, nil
-	}
-	mapped, err := st.Mapped(ctx, nil, rq.RepoRef().ID, paths)
-	if err != nil {
-		return nil, err
-	}
-	for _, p := range mapped {
-		out[p] = true
+	for repo, ps := range paths {
+		mapped, err := st.Mapped(ctx, nil, repo, ps)
+		if err != nil {
+			return nil, err
+		}
+		for _, p := range mapped {
+			out[p] = true
+		}
 	}
 	return out, nil
 }

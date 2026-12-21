@@ -281,6 +281,7 @@ function guideTitles(): Readonly<Record<string, string>> {
     // VS Code extensions (formats/vsx.md R-VSX-024)
     'vsx.local.what': $localize`:@@guide.title.vsx.local.what:What a local repository is`,
     'vsx.remote.what': $localize`:@@guide.title.vsx.remote.what:What a remote repository is`,
+    'vsx.virtual.what': $localize`:@@guide.title.vsx.virtual.what:What a virtual repository is`,
     'vsx.configure': $localize`:@@guide.title.vsx.configure:Point the editor at the repository`,
     'vsx.authenticate': $localize`:@@guide.title.vsx.authenticate:Credentials and the public level`,
     'vsx.install': $localize`:@@guide.title.vsx.install:Install extensions`,

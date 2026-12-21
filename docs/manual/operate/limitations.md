@@ -12,7 +12,7 @@ This page lists what a user meets; the open gaps with their causes end each page
 | npm's `adduser`, `search`, `token`, `access`, `org`, `team` and staged publishing: `404`, or `501` for a `POST` | A Quader token in `.npmrc`, as **Set up client** shows, or `npm login` |
 | npm 6's legacy audit (`501`) | npm 7 or later, pnpm, Yarn |
 | Uploading on the screen to a repository of a format without **Upload on the page** ([What works with which format](../reference/formats.md#repositories)) | The client's push or publish, or a `PUT` ([Managing repositories](../administer/repositories.md#file-operations)) |
-| VS Code extensions: virtual repositories, upload on the page | A local and a remote repository beside each other; `ovsx publish` ([VS Code extensions](../formats/vsx.md#what-works-today)) |
+| VS Code extensions: upload on the page | `ovsx publish` ([VS Code extensions](../formats/vsx.md#publish-an-extension)) |
 | Hex: **Set up client**, documentation, retirement, revert, remote and virtual repositories | The Mix and rebar3 settings of the format's page ([Hex](../formats/hex.md#what-works-today)) |
 | Mounting a container image layer from another repository while its malware or signature check is pending: the client uploads it again | — |
 | What the formats leave out | [Container images](../formats/container-images.md#not-available), [Debian](../formats/apt-packages.md#not-available), [Ansible](../formats/ansible-collections.md#not-available), [Hugging Face](../formats/hugging-face.md#limits) |

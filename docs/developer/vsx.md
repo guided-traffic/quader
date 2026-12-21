@@ -2,13 +2,14 @@
 
 Status: the rule leaves (package VSX-1 of [vsx-plan.md](../projektplan/plans/vsx-plan.md)), the readers of a `.vsix` and its signature
 (VSX-2), the format with the class remote (VSX-3), the gallery (VSX-4), Open VSX's read API (VSX-5), the signatures and advisories (VSX-6),
-the curation (VSX-7), the connection test, the catalogue and the mirror (VSX-8), the screens and the setup (VSX-9), and the class local
-(VSX-11) are built: every route declared, a remote's documents, pages of versions and fills with their checks, the query,
+the curation (VSX-7), the connection test, the catalogue and the mirror (VSX-8), the screens and the setup (VSX-9), the class local
+(VSX-11) and the class virtual (VSX-12) are built: every route declared, a remote's documents, pages of versions and fills with their checks, the query,
 `latest`, `item`, the assets and `unpkg`, the extension's documents, the REST queries and search, a version's files, the store's check of
 Open VSX's signature, OSV's `VSCode` records, the malware gate's answers, the minimum release age, the control manifest, the connection
 test's stages, the upstream search, the mirror, the setup, the extension's page and the e2e set `vsx`; a local's publish, removal,
-restore, copy, answers and search, and the wiki level of a readme. The class virtual (VSX-12) and the local's screens (VSX-13) come
-later. The requirements are in [spec/formats/vsx.md](../spec/formats/vsx.md).
+restore, copy, answers and search, the wiki level of a readme; a virtual's merge, search, control manifest and publish to its deploy
+target. The screens and the setup of a local and a virtual (VSX-13) come later. The requirements are in
+[spec/formats/vsx.md](../spec/formats/vsx.md).
 
 Three facts to have in your head first:
 
@@ -116,15 +117,46 @@ flowchart LR
 | [copy.go](../../internal/formats/vsx/copy.go) | `OnItemsCopied`: a copy from a local or a remote, held to what a publish is held to, without reading the `.vsix` |
 | [namespace.go](../../internal/formats/vsx/namespace.go) | `api/-/namespace/create`: a success without effect (Q-VSX-27) |
 | [local.go](../../internal/formats/vsx/local.go) | A local's file, `.sha256` and documents out of the stored `.vsix` (Q-VSX-87); `wikiReadable`, `listedDocuments`, `readmeMember`: the readme by the wiki level, for a remote too (Q-VSX-86) |
-| [localsearch.go](../../internal/formats/vsx/localsearch.go) | `orderHits`, `localHits`: the matches ordered, those the caller may not read left out, then counted and cut (Q-VSX-88); the gallery's search and `api/-/search` |
+| [localsearch.go](../../internal/formats/vsx/localsearch.go) | `localSearch`, `localHits`, `orderHits`, `page`: the matches found and ordered, those the caller may not read left out, then counted and cut (Q-VSX-88); the gallery's search and `api/-/search` |
 | [control.go](../../internal/formats/vsx/control.go) | `localControl`: the extensions whose every version carries an open malicious finding |
 | [formatdata/vsx/local.go](../../internal/formatdata/vsx/local.go) | The statements of a local's rows, the once-rule's look, the search, the audit event of a publish |
 
-- One renderer serves both classes: a handler asks `served(rq)` and `rq.RepoRef().Class` where the source differs, never where the shape
-  does.
+- One renderer serves every class: a handler renders a `listing` ([listing.go](../../internal/formats/vsx/listing.go)), whatever read it,
+  and asks `rq.RepoRef().Class` where the source differs, never where the shape does.
 - The once-rule runs twice: before the commit for the client's answer, under the name's lock for the truth. A publish that lost the race
   reads the winner: the same bytes are a repeat, other bytes `409`.
 - Who asks for a readme is asked `Host.WikiReadable` once per extension, never per version.
+
+## The class virtual
+
+```mermaid
+flowchart TB
+  q["a lookup, a document,<br/>a file but the .vsix"] --> m["Resolver.Metadata<br/>api/ns/ext"]
+  m -->|miss| p["a part per member: a local's rows (LocalDocument),<br/>a remote's pages and rows (readRemotePart)"]
+  p --> r["its rules, its release age;<br/>stored versions alone without fill"]
+  r --> f["firstPerPlatform:<br/>local, stored, remote; position"]
+  f --> l["listing: versions, from, refused, partial"]
+  m -->|hit| l
+  l --> a["rendered for the caller;<br/>a file from the member l names"]
+  v["the .vsix"] --> t["Resolver.Artifact: the same order"]
+  s["a search, a UUID"] --> n["Resolver.Plan: the members"] --> w["one window: local hits,<br/>then each remote's upstream"]
+  o["ovsx publish, size-limit"] --> d["writeTarget: the deploy target,<br/>405 without one"]
+```
+
+| File | Responsibility |
+|---|---|
+| [virtual.go](../../internal/formats/vsx/virtual.go) | `virtualAdapter`: `Merge` over the members' parts (R-VSX-031, Q-VSX-93); `fromMember`: a version's other files from the member the merge names (Q-VSX-94); `writeTarget` (R-VSX-032) |
+| [listing.go](../../internal/formats/vsx/listing.go) | `listing`: an extension as every answer reads it, of any class; `missing`: why a version is not listed (Q-VSX-95) |
+| [virtualsearch.go](../../internal/formats/vsx/virtualsearch.go) | The search as one window over the members, what may be asked of an upstream (Q-VSX-96), the UUIDs |
+| [virtualcontrol.go](../../internal/formats/vsx/virtualcontrol.go) | The control manifest: what no member serves (Q-VSX-97) |
+
+- **The merged document names no caller.** The cache shares it between the callers of the same members; a readme, a URL and an exposure
+  rule are decided when an answer reads it.
+- **The merge ranks as the engine walks**: local, stored, remote, then position. Change one order and a version's `.vsix` comes from
+  another member than its facts.
+- **An upstream never sees a claimed name**: the plan leaves the member out of a lookup, `KeepsAway` is asked for a search's text and for
+  each of its hits.
+- `readRemotePart` reads through the member's own request, so the member's rules, settings and credentials apply, not the virtual's.
 
 ## Curation: rules, release age, control manifest
 
@@ -256,5 +288,7 @@ taken whole (Q-VSX-36). Each refusal's detail names the bound or the member.
 | e2e | [test/e2e/vsx_test.go](../../test/e2e/vsx_test.go): code-server 4.151.0 in its pod against a remote of the stub in the cluster, with the setup's lines ([e2e.md](e2e.md#the-vs-code-extension-tests)) | the stub's three `.vsix` of about 1.2 KB |
 | Unit | `TestR_VSX_027_*`, `TestR_VSX_028_*`, `TestR_VSX_008_TheReadmeIsReadByWhoReadsTheWiki` ([checks_test.go](../../internal/formats/vsx/checks_test.go)): what a publish refuses, the once-rule per platform, what a row keeps, the readme's routes without the wiki; `TestR_VSX_030_TheOrderOfASearch` ([localsearch_test.go](../../internal/formats/vsx/localsearch_test.go)); the kit over the class local | `vsxtest.VSIXOf`, `.vsix` files of about 1 KB |
 | Integration | [test/integration/vsxlocal](../../test/integration/vsxlocal): `publish_test.go` (the requests of `ovsx publish`, the claim, the refusals, the page's upload), `delete_test.go` (unpublish, the trash, a copy and a move), `reads_test.go` (code-server's queries, the searches, Theia and `ovsx get`, the control manifest, the wiki level) | about twenty `.vsix` files of about 1 KB |
+| Unit | `TestR_VSX_031_*`, `TestR_VSX_033_*`, `TestR_VSX_009_AVirtualResolvesAUUIDThroughItsMembers` ([virtual_test.go](../../internal/formats/vsx/virtual_test.go), [control_test.go](../../internal/formats/vsx/control_test.go)): the facts of the newest, a partial merge, each member's rules, release age and wiki, one window of a search, the manifest over members and claims; `TestR_REPO_065_WhatAProbeOfVSXIsThroughAVirtualRepository`; kit check 5 | rows and answers in memory, a test engine in place of the resolver |
+| Integration | [test/integration/vsxvirtual](../../test/integration/vsxvirtual): `merge_test.go` (lookups, files and a search over a local and two remotes, a claimed name never asked of the stub, a foreign UUID, a failing remote), `publish_test.go` (ovsx's requests through the virtual, its refusals without a target, the shadowing check), `rules_test.go` (a block and a release age per member, the wiki level, the manifest) | the stub's two registries; `.vsix` files of a few hundred bytes |
 
-The class local has no e2e case: a local's gallery has the shape a remote's has.
+The classes local and virtual have no e2e case: their gallery has the shape a remote's has.

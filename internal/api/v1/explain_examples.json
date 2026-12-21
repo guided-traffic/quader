@@ -20,5 +20,6 @@
   "pypi": {"path": "simple/six/", "stored": "simple/six", "kind": "metadata", "package": "six", "version": ""},
   "rpm": {"path": "el10/x86_64/hello-1.0-1.el10.x86_64.rpm", "stored": "el10/x86_64/hello-1.0-1.el10.x86_64.rpm", "kind": "artifact", "package": "hello", "version": "1.0-1.el10"},
   "rubygems": {"path": "gems/rack-3.2.9.gem", "stored": "gems/rack-3.2.9.gem", "kind": "artifact", "package": "rack", "version": "3.2.9"},
-  "terraform": {"path": "v1/modules/acme/network/aws/versions", "stored": "modules/acme/network/aws/versions", "kind": "metadata", "package": "acme/network/aws", "version": ""}
+  "terraform": {"path": "v1/modules/acme/network/aws/versions", "stored": "modules/acme/network/aws/versions", "kind": "metadata", "package": "acme/network/aws", "version": ""},
+  "vsx": {"path": "api/acme/hello/1.0.0/file/acme.hello-1.0.0.vsix", "stored": "api/acme/hello/1.0.0/file/acme.hello-1.0.0.vsix", "kind": "artifact", "package": "acme.hello", "version": "1.0.0"}
 }

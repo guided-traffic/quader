@@ -3653,10 +3653,12 @@ const terraformCreate: Screen[] = [
   { id: 'new-conan-local', path: `/ui/projects/${mainProject}/repositories/new/conan`, kinds: ['power'], walk: createForm('Local') },
   // A new Conan remote (formats/conan.md R-CONAN-017): ConanCenter, the one preset, in the field, and its connection test.
   { id: 'new-conan-remote', path: `/ui/projects/${mainProject}/repositories/new/conan`, kinds: ['power'], walk: conanRemoteForm, de: true },
-  // A new VS Code extension remote (formats/vsx.md R-VSX-016, R-VSX-017): Open VSX, the one preset, in the field, the virtual
-  // class not offered yet, its connection test passed and failed at the registry's version, and the minimum release age in the advanced
-  // settings (R-VSX-022).
+  // A new VS Code extension remote (formats/vsx.md R-VSX-016, R-VSX-017): Open VSX, the one preset, in the field, its
+  // connection test passed and failed at the registry's version, and the minimum release age in the advanced settings (R-VSX-022).
   { id: 'new-vsx-remote', path: `/ui/projects/${mainProject}/repositories/new/vsx`, kinds: ['power'], walk: vsxRemoteForm, de: true },
+  // A VS Code extension virtual (formats/vsx.md R-VSX-031, R-VSX-032): its members and its deploy target, in the project of the seeded
+  // remotes, the members it offers.
+  { id: 'new-vsx-virtual', path: `/ui/projects/${otherProject}/repositories/new/vsx`, kinds: ['admin'], walk: createForm('Virtual'), de: true },
   // The settings of a VS Code extension remote (formats/vsx.md R-VSX-022): the minimum release age in the section of the format's settings.
   { id: 'repository-settings-vsx-remote', path: `/ui/projects/${otherProject}/repositories/open-vsx/settings`, kinds: ['admin'], walk: allSections, de: true },
   { id: 'repository-settings-vsx-mirror', path: `/ui/projects/${otherProject}/repositories/open-vsx/settings`, kinds: ['admin'], walk: vsxMirrorMode, de: true },

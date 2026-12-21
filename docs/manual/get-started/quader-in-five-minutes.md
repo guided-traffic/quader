@@ -65,7 +65,7 @@ flowchart TD
 | [Hex](../formats/hex.md) | Mix, rebar3 |
 | [Generic files](../formats/files.md) | curl, wget, the browser |
 
-Every format has local, remote and virtual repositories, but VS Code extensions, which have no virtual ones, and Hex, which has local ones only. [Known limitations](../operate/limitations.md) lists what is not built yet.
+Every format has local, remote and virtual repositories, but Hex, which has local ones only. [Known limitations](../operate/limitations.md) lists what is not built yet.
 
 ## Who sees what
 

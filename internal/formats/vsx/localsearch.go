@@ -73,28 +73,84 @@ func orderHits(hits []rows.Hit, text string, by hitOrder, order query.SortOrder)
 	})
 }
 
-// localHits are the IDs of the extensions a search finds that the caller may read and the view lists, in order, and how many there are:
-// the page at offset of size.
-func localHits(ctx context.Context, rq *formats.Request, st Store, s rows.Search, by hitOrder, order query.SortOrder, offset, size int) (page []extension, total int, err error) {
-	s.Text, s.Category, s.Tag = strings.TrimSpace(s.Text), strings.TrimSpace(s.Category), strings.TrimSpace(s.Tag)
-	hits, err := st.Search(ctx, rq.RepoRef().ID, s)
-	if err != nil {
-		return nil, 0, err
-	}
-	orderHits(hits, s.Text, by, order)
-	found := make([]extension, 0, len(hits))
+// extensionsOf are the extensions the hits name, in their order.
+func extensionsOf(hits []rows.Hit) []extension {
+	out := make([]extension, 0, len(hits))
 	for _, h := range hits {
 		ns, name, _ := strings.Cut(h.Folded, ".")
-		found = append(found, extension{ns: ns, name: name})
+		out = append(out, extension{ns: ns, name: name})
 	}
-	if found, err = readableExtensions(ctx, rq, found); err != nil {
-		return nil, 0, err
+	return out
+}
+
+// localHits are the extensions of a local repository a search finds that the caller may read and the view lists, in no order.
+func localHits(ctx context.Context, rq *formats.Request, st Store, s rows.Search) ([]rows.Hit, error) {
+	hits, err := st.Search(ctx, rq.RepoRef().ID, s)
+	if err != nil {
+		return nil, err
 	}
-	if found, err = listedInView(ctx, rq, st, found, s.Platform); err != nil {
-		return nil, 0, err
+	es, err := readableExtensions(ctx, rq, extensionsOf(hits))
+	if err != nil {
+		return nil, err
 	}
-	total = len(found)
-	return found[min(offset, total):min(offset+size, total)], total, nil
+	if es, err = listedInView(ctx, rq, st, es, s.Platform); err != nil {
+		return nil, err
+	}
+	kept := make(map[string]bool, len(es))
+	for _, e := range es {
+		kept[e.id()] = true
+	}
+	return slices.DeleteFunc(hits, func(h rows.Hit) bool { return !kept[h.Folded] }), nil
+}
+
+// localSearch is a search of rows: what it asks, and the order and the page of its hits.
+type localSearch struct {
+	rows.Search
+	by           hitOrder
+	order        query.SortOrder
+	offset, size int
+}
+
+// gallerySearch reads a gallery's filter that names no extension.
+func gallerySearch(flt query.Filter) localSearch {
+	size := min(max(flt.PageSize, 1), maxSearchSize)
+	s := localSearch{order: flt.SortOrder, offset: (max(flt.PageNumber, 1) - 1) * size, size: size}
+	value := func(t query.FilterType) string {
+		v, _ := flt.Value(t)
+		return strings.TrimSpace(v)
+	}
+	s.Text, s.Category, s.Tag = value(query.SearchText), value(query.Category), value(query.Tag)
+	switch flt.SortBy {
+	case query.LastUpdatedDate, query.PublishedDate:
+		s.by = byDate
+	case query.Title:
+		s.by = byDisplayName
+	case query.PublisherName:
+		s.by = byPublisher
+	}
+	return s
+}
+
+// restSearch reads the parameters of GET api/-/search that restSearchParams checked.
+func restSearch(params url.Values, tp string) localSearch {
+	s := localSearch{order: query.Descending}
+	s.size, _ = strconv.Atoi(params.Get("size")) // restSearchParams wrote both
+	s.offset, _ = strconv.Atoi(params.Get("offset"))
+	if params.Get("sortBy") == "timestamp" {
+		s.by = byDate
+	}
+	if params.Get("sortOrder") == "asc" {
+		s.order = query.Ascending
+	}
+	s.Text, s.Category, s.Platform = strings.TrimSpace(params.Get("query")), strings.TrimSpace(params.Get("category")), tp
+	return s
+}
+
+// page is the page of the hits in the search's order, and how many hits there are.
+func (s localSearch) page(hits []rows.Hit) ([]extension, int) {
+	orderHits(hits, s.Text, s.by, s.order)
+	total := len(hits)
+	return extensionsOf(hits[min(s.offset, total):min(s.offset+s.size, total)]), total
 }
 
 // listedInView keeps the extensions of which an endpoint's view lists a version (of the platform given), so that the count and the pages
@@ -124,47 +180,27 @@ func (f *Format) searchLocal(ctx context.Context, rq *formats.Request, flt query
 	if err != nil {
 		return galleryResult{}, err
 	}
-	var s rows.Search
-	s.Text, _ = flt.Value(query.SearchText)
-	s.Category, _ = flt.Value(query.Category)
-	s.Tag, _ = flt.Value(query.Tag)
-	by := byRelevance
-	switch flt.SortBy {
-	case query.LastUpdatedDate, query.PublishedDate:
-		by = byDate
-	case query.Title:
-		by = byDisplayName
-	case query.PublisherName:
-		by = byPublisher
+	s := gallerySearch(flt)
+	hits, err := localHits(ctx, rq, st, s.Search)
+	if err != nil {
+		return galleryResult{}, err
 	}
-	size := min(max(flt.PageSize, 1), maxSearchSize)
-	page, total, err := localHits(ctx, rq, st, s, by, flt.SortOrder, (max(flt.PageNumber, 1)-1)*size, size)
-	if err != nil || len(page) == 0 {
-		return result(nil, total), err
-	}
-	exts, err := f.answerOf(ctx, rq, st, page, flags, nil)
+	page, total := s.page(hits)
+	exts, _, err := f.answerOf(ctx, rq, st, page, flags, nil)
 	return result(exts, total), err
 }
 
 // answerLocalSearch answers GET api/-/search from the rows, with the parameters restSearchParams checked.
 func (f *Format) answerLocalSearch(ctx context.Context, rq *formats.Request, w http.ResponseWriter, st Store, params url.Values, tp string, all bool) error {
-	size, _ := strconv.Atoi(params.Get("size")) // restSearchParams wrote both
-	offset, _ := strconv.Atoi(params.Get("offset"))
-	by, order := byRelevance, query.Descending
-	if params.Get("sortBy") == "timestamp" {
-		by = byDate
-	}
-	if params.Get("sortOrder") == "asc" {
-		order = query.Ascending
-	}
-	s := rows.Search{Text: params.Get("query"), Category: params.Get("category"), Platform: tp}
-	page, total, err := localHits(ctx, rq, st, s, by, order, offset, size)
+	s := restSearch(params, tp)
+	hits, err := localHits(ctx, rq, st, s.Search)
 	if err != nil {
 		return err
 	}
-	hits, err := searchHits(ctx, rq, st, page, tp, all)
+	page, total := s.page(hits)
+	entries, _, err := searchHits(ctx, rq, st, page, tp, all)
 	if err != nil {
 		return err
 	}
-	return writeJSON(rq, w, restPage[restSearchEntry]{Offset: offset, TotalSize: total, Extensions: hits})
+	return writeJSON(rq, w, restPage[restSearchEntry]{Offset: s.offset, TotalSize: total, Extensions: entries})
 }

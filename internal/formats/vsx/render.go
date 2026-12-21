@@ -78,6 +78,8 @@ type galleryAnswer struct {
 type galleryResult struct {
 	Extensions     []galleryExtension `json:"extensions"`
 	ResultMetadata []resultMetadata   `json:"resultMetadata"`
+	// partial says that a member of a virtual repository could not be asked.
+	partial bool
 }
 
 type resultMetadata struct {

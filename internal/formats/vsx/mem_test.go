@@ -471,6 +471,16 @@ func localOptions() formattest.HostOptions {
 	return formattest.HostOptions{Data: newTwin(), Class: formats.Local, Resolver: proceedResolver{}}
 }
 
+// kitOptions are the kit's host of any class: a local's, with the members and the upstreams of the virtual repository's cases.
+func kitOptions() formattest.HostOptions {
+	o := localOptions()
+	o.Remote = kitMembers()
+	for _, m := range []formats.RepoRef{vLocal, vRemote, vMirror} {
+		o.Members = append(o.Members, vsxRepo(m))
+	}
+	return o
+}
+
 // remoteOptions are the kit's host of a remote over the kit's upstream, with a fresh twin.
 func remoteOptions() formattest.HostOptions {
 	return formattest.HostOptions{

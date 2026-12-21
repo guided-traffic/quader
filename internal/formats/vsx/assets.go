@@ -2,7 +2,6 @@ package vsx
 
 import (
 	"context"
-	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"io"
@@ -50,7 +49,7 @@ func (f *Format) handleAsset(ctx context.Context, rq *formats.Request, w http.Re
 	}
 	switch {
 	case asset == assetVSIX && member == "":
-		return serveVSIX(ctx, rq, w, l)
+		return f.serveVSIX(ctx, rq, w, l)
 	case asset == assetWebResources && member != "":
 		return f.serveMember(ctx, rq, w, l, member)
 	}
@@ -87,13 +86,16 @@ func assetVersion(rq *formats.Request) (location, error) {
 
 // serveVSIX answers the .vsix of a version and platform as the file route does (handleFile): the gates of R-VSX-021 first, the listing,
 // the .sha256 and the signature before the first byte is fetched, the bytes held to the digest; a HEAD is a probe.
-func serveVSIX(ctx context.Context, rq *formats.Request, w http.ResponseWriter, l location) error {
+func (f *Format) serveVSIX(ctx context.Context, rq *formats.Request, w http.ResponseWriter, l location) error {
 	p := formats.Path{Path: l.stored()}
 	if err := readable(ctx, rq, l, rules.KindArtifact); err != nil {
 		return err
 	}
-	if rq.RepoRef().Class == formats.Local {
+	switch rq.RepoRef().Class {
+	case formats.Local:
 		return serveHeld(ctx, rq, w, l)
+	case formats.Virtual:
+		return f.serveVirtualVSIX(ctx, rq, w, l)
 	}
 	var d formats.Digests
 	if _, cached, err := rq.Host.Remote().Cached(ctx, rq, p); err != nil {
@@ -115,8 +117,11 @@ func serveVSIX(ctx context.Context, rq *formats.Request, w http.ResponseWriter, 
 // serveVersionDocument answers a document of a version the upstream lists: the stored copy, or, where none is stored, the copy fetched
 // now from the address the version's page names, once the pages say the upstream lists it. A manifest the upstream does not list is read
 // from the .vsix. A local's is read out of its stored .vsix. The readme is the repository's wiki: a caller who may not read it is answered
-// as if the version had none (R-AUTHZ-034, Q-VSX-73).
+// as if the version had none (R-AUTHZ-034, Q-VSX-73). A virtual answers as the member whose version it lists.
 func (f *Format) serveVersionDocument(ctx context.Context, rq *formats.Request, w http.ResponseWriter, l location) error {
+	if rq.RepoRef().Class == formats.Virtual {
+		return f.fromMember(ctx, rq, w, l, rules.KindDocument, func(mrq *formats.Request) error { return f.serveVersionDocument(ctx, mrq, w, l) })
+	}
 	if err := readable(ctx, rq, l, rules.KindDocument); err != nil {
 		return err
 	}
@@ -205,11 +210,14 @@ func documentMedia(k fileKind, body []byte) string {
 
 // serveMember answers a member of the .vsix below extension/: the checks of a download of the .vsix decide it, as it is read from the
 // .vsix; a member that is not there, a folder and one above maxWebResourceBytes are not answered, and neither is the readme for a caller
-// who may not read the repository's wiki (Q-VSX-73).
+// who may not read the repository's wiki (Q-VSX-73). A virtual answers as the member whose version it lists.
 func (f *Format) serveMember(ctx context.Context, rq *formats.Request, w http.ResponseWriter, l location, member string) error {
 	what := "file " + short(member) + " in " + l.fileName()
 	if !strings.HasPrefix(member, memberPrefix) || strings.HasSuffix(member, "/") {
 		return notFound(what)
+	}
+	if rq.RepoRef().Class == formats.Virtual {
+		return f.fromMember(ctx, rq, w, l, rules.KindArtifact, func(mrq *formats.Request) error { return f.serveMember(ctx, mrq, w, l, member) })
 	}
 	if err := readable(ctx, rq, l, rules.KindArtifact); err != nil {
 		return err
@@ -235,12 +243,11 @@ func (f *Format) serveMember(ctx context.Context, rq *formats.Request, w http.Re
 	if body == nil {
 		return notFound(what)
 	}
-	sum := sha256.Sum256(body)
 	media := mime.TypeByExtension(path.Ext(member))
 	if media == "" {
 		media = "application/octet-stream"
 	}
-	return writeFile(rq, w, body, `"`+hex.EncodeToString(sum[:])+`"`, media)
+	return writeFile(rq, w, body, etagOf(body), media)
 }
 
 // readMember reads a member of a stored .vsix through the untrusted zip reader within the format's bounds and maxWebResourceBytes: nil

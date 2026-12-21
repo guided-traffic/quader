@@ -3,7 +3,7 @@
 Status: specified on 2026-12-20 for the second of the formats of the owner's order of that day (CRAN, editor extensions, Hex); the rule
 leaves of VSX-1 (R-VSX-003, R-VSX-007, R-VSX-009 in part), the readers of VSX-2, the class remote of VSX-3, the gallery of VSX-4,
 Open VSX's read API of VSX-5, the curation of VSX-7, the connection test, the catalogue and the mirror of VSX-8, the setup and the page of
-VSX-9, the e2e set of VSX-10 and the class local of VSX-11 are built (each requirement's status line says what of it). Every requirement names the package of [vsx-plan.md](../../projektplan/plans/vsx-plan.md) that builds it (`VSX-<n>`); no
+VSX-9, the e2e set of VSX-10, the class local of VSX-11 and the class virtual of VSX-12 are built (each requirement's status line says what of it). Every requirement names the package of [vsx-plan.md](../../projektplan/plans/vsx-plan.md) that builds it (`VSX-<n>`); no
 package changes the platform's contract, and the plan's table says what each shared mechanism already offers. Facts marked [V] were read
 in the code at `37bcc113f` (2026-12-20), those of the local and the virtual class (R-VSX-027 to R-VSX-034) at `ec7ff7d1b` the same day.
 
@@ -106,7 +106,8 @@ Priority: **P2** · Covers: PKG-AI-018
 Status: **Built in part** (VSX-3: the format `vsx` with the class remote and every fact of its descriptor, `remoteFacts` and `Descriptor`
 of [format.go](../../../internal/formats/vsx/format.go) and [remote.go](../../../internal/formats/vsx/remote.go), kit
 `TestR_VSX_001_Conformance`; VSX-6: the OSV ecosystem `VSCode` declared and matched, R-VSX-019; VSX-11: the class local and its facts,
-kit `TestR_VSX_001_Conformance` over both classes). Not built: the class virtual (VSX-12).
+VSX-12: the class virtual, `virtualFacts` of [virtual.go](../../../internal/formats/vsx/virtual.go); kit `TestR_VSX_001_Conformance` over the
+three classes). Not built: the setup of a local and a virtual (R-VSX-034, VSX-13).
 
 - **The format** `vsx` (Q-VSX-1), named **VS Code extensions** where a person reads it: repositories of the classes `remote`, `local` and
   `virtual` (the owner, 2026-12-20, Q-VSX-2; local and virtual built after the remote), served at `/api/vsx/<p>/<r>/`. The repository URL is
@@ -117,8 +118,8 @@ kit `TestR_VSX_001_Conformance` over both classes). Not built: the class virtual
   `minimumReleaseAge` of a remote (R-VSX-022); a `ScreenPublisher` on
   `api/-/publish` and no `RawDeployer` (Q-VSX-25); claims and pin rules (`PinsAndClaims`), no priority members; the namespace rule
   `namespace` with the separator `.`, as Ansible's (R-UI-220); the package document `api/<ns>/<ext>` (`PackageDocumentPath`, R-REPO-048);
-  an `ItemsCopier`, an `ItemsRestorer` and a `RemovalLocker` (R-VSX-029); wiki content, a version's readme (`Wiki`, Q-VSX-73). With the
-  virtual class (VSX-12): a `VirtualAdapter` (R-VSX-031).
+  an `ItemsCopier`, an `ItemsRestorer` and a `RemovalLocker` (R-VSX-029); wiki content, a version's readme (`Wiki`, Q-VSX-73); a
+  `VirtualAdapter` (R-VSX-031).
 - **The package and its versions**: a package is an extension `<id>`; a version is `<v>`; a version holds one `.vsix` per target platform
   (R-VSX-003).
 
@@ -129,12 +130,12 @@ Acceptance criteria:
 ### R-VSX-002 · The repository URL and the routes below it
 Priority: **P2** · Covers: PKG-AI-018
 
-Status: **Built in part** (VSX-3: every route of the remote declared in [routes.go](../../../internal/formats/vsx/routes.go); the
+Status: **Built** (VSX-3: every route of the remote declared in [routes.go](../../../internal/formats/vsx/routes.go); the
 `.vsix`, its `.sha256`, its `.sigzip` and a key answered (Q-VSX-46); VSX-4: the gallery's routes; VSX-5: Open VSX's read routes and
 VS Code's form of `latest` (Q-VSX-59); integration `vsxremote` (`routes_test.go`);
 VSX-7: `vscode/control` (R-VSX-023) and the asset route split into a download and a metadata route (Q-VSX-64); VSX-11: the last four of
-the table, `405` with `Allow` at a remote, and every read of the table at a local; integration `vsxlocal`). Not built: the class virtual
-(VSX-12).
+the table, `405` with `Allow` at a remote, and every read of the table at a local; integration `vsxlocal`; VSX-12: every route of the
+table at a virtual, `api/-/size-limit` of the kind Admin (Q-VSX-98); integration `vsxvirtual`).
 
 The routes are Open VSX's own paths below the repository URL (Q-VSX-3), so every tool that takes an Open VSX URL takes `<repo>` as it is:
 
@@ -152,13 +153,14 @@ The routes are Open VSX's own paths below the repository URL (Q-VSX-3), so every
 | `api/-/search`, `api/-/query`, `api/v2/-/query` | `GET` | Volatile or Metadata | Open VSX's search and query (R-VSX-010) |
 | `api/-/public-key/{id}` | `GET` | Metadata | The upstream's public key, as stored (R-VSX-015) |
 | `api/version` | `GET` | Computed | `{"version": "1.5.0"}`, in a local and in a virtual with a deploy target with `maxExtensionSize` (R-VSX-010, R-VSX-027) |
-| `api/-/size-limit` | `GET` | Computed | `{"maxSize": …}` of a local, of a virtual for its deploy target (R-VSX-027) |
+| `api/-/size-limit` | `GET` | Admin, the action `deploy` | `{"maxSize": …}` of a local, of a virtual for its deploy target (R-VSX-027, Q-VSX-98) |
 | `api/-/publish` | `POST` | Upload | A publish to a local; through a virtual to its deploy target (R-VSX-027, R-VSX-032) |
 | `api/{ns}/{ext}/delete` | `POST` | Delete | `ovsx unpublish` in a local; through a virtual in its deploy target (R-VSX-029) |
 | `api/-/namespace/create` | `POST` | Admin, the action `deploy` | `ovsx create-namespace`, answered without effect (R-VSX-029) |
 
-- Every other path below `<repo>/` is `404` in the shape of R-VSX-011. The last four routes serve the class local; a virtual hands the
-  three writes to its deploy target and answers `api/-/size-limit` for it (the dispatcher's `redirectClass` [V], R-VSX-032); a remote
+- Every other path below `<repo>/` is `404` in the shape of R-VSX-011. The last four routes serve the class local; a virtual acts on its
+  deploy target for each of them (R-VSX-032): it answers the size limit and the publish itself, and the dispatcher's `redirectClass` [V]
+  hands the target the other two; a remote
   answers all four `405` with `Allow`, as the dispatcher answers a route its class does not serve [V].
 - `HEAD` answers every `GET` route without its body.
 
@@ -852,7 +854,10 @@ Acceptance criteria:
 ### R-VSX-031 · A virtual repository is one gallery over its members
 Priority: **P2** · Covers: PKG-AI-018
 
-Status: **Not built** (package VSX-12).
+Status: **Built** (2026-12-21, package VSX-12): `virtualAdapter` of [virtual.go](../../../internal/formats/vsx/virtual.go), what every
+class's answers read of [listing.go](../../../internal/formats/vsx/listing.go), the search and the UUIDs of
+[virtualsearch.go](../../../internal/formats/vsx/virtualsearch.go); unit `TestR_VSX_031_*`, `TestR_VSX_009_AVirtualResolvesAUUIDThroughItsMembers`,
+kit `TestR_VSX_001_Conformance` (check 5), integration `vsxvirtual` (`merge_test.go`).
 
 An editor reads one gallery URL [V-doc]; a virtual repository over a local and a remote of Open VSX gives it the organization's
 extensions and the public ones at that URL. Its members are vsx repositories of every class, a nested virtual's included (R-REPO-017,
@@ -863,15 +868,24 @@ order), per extension (Q-VSX-30):
 |---|---|
 | The versions: the gallery's lookups and `latest`, the REST documents, `api/v2/-/query` | the union over the members of each version and target platform, each from the first member in tier and position that holds it (R-REPO-019 step 6, R-REPO-020); "the newest" over the union |
 | The extension's facts: display name, description, categories, tags, icon, links, the verified mark | the member whose version is the newest of the union, as Open VSX keeps them per version [V-doc] |
-| A `.vsix`, a version's documents, a web resource | the tier walk of R-REPO-019, which ends at the member whose version the answer listed, with `Quader-Resolved-From` |
+| A `.vsix` | the tier walk of R-REPO-019, which ends at the member whose version the answer listed, with `Quader-Resolved-From` |
+| A version's documents, its `.sha256` and `.sigzip`, a web resource | the member whose version the answer listed, as that member answers it, with `Quader-Resolved-From` (Q-VSX-94) |
+| A key of `api/-/public-key/<id>` | the first remote member that has it |
 | A foreign UUID (R-VSX-009) | the first remote member that resolves it |
 
+- **A remote member's part** is what the remote itself would list: its document and its pages of versions through its own engine, then its
+  rows, without what its rules and its release age hold back (Q-VSX-93). For a caller who may not fill the member, and where it cannot be
+  read, the part is the versions it stores.
+- **Where the merge does not list a version**: the refusal of the first member whose rules hold it back, `502` where a member could not be
+  asked, else `404` (Q-VSX-95).
 - **The gallery's query** asks the merged document of each extension it names (`Resolver.Metadata` per extension [V]), at most the 100
   criteria of Q-VSX-9; each is kept in the merged-metadata cache and dropped by a local member's publish (R-REPO-020's `rev_seq` check).
 - **A search** (Q-VSX-31): the local members' hits from their rows (R-VSX-030) first, then the remote members' through their upstreams,
   without a hit that a claim or a pin rule keeps away from the member that found it (`Resolver.KeepsAway` [V]); each ID once, from the
   member the virtual would serve it from. A page is the window of that list: the remote members are asked from the offset past the local
   members' hits; a remote hit left out leaves its page shorter; `TotalCount` is the sum of the members' counts (H-4449).
+  A text that a claim, a pin rule or a delivery rule keeps away from a remote member is not sent to its upstream, and a member the
+  caller may not fill is not searched (Q-VSX-96).
 - A remote member that cannot be read is left out and the merge is partial (R-REPO-020): `Cache-Status: quader; detail=partial`; a merge
   that lists no version is `502`, not `404`.
 - The gallery IDs are the same in every member and in the virtual (Q-VSX-11): an editor moved from a remote's URL to the virtual's keeps
@@ -888,11 +902,12 @@ Acceptance criteria:
 ### R-VSX-032 · A publish through the virtual goes to its deploy target
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package VSX-12).
+Status: **Built** (2026-12-21, package VSX-12): `writeTarget` of [virtual.go](../../../internal/formats/vsx/virtual.go), `handlePublish` and
+`handleSizeLimit` of [publish.go](../../../internal/formats/vsx/publish.go), the sentence of `405` in
+[errors.go](../../../internal/formats/vsx/errors.go); integration `vsxvirtual` (`publish_test.go`).
 
-- `api/-/publish`, `api/<ns>/<ext>/delete` and `api/-/namespace/create` through the virtual act on its deploy target (R-REPO-021; the
-  dispatcher hands a write to the target [V]) and need the action there (R-AUTHZ-009); `api/-/size-limit` and `api/version` answer for the
-  target. The `Location` and the document of a publish's answer are the virtual's own addresses, so ovsx stays at the URL it was given. A
+- `api/-/publish`, `api/<ns>/<ext>/delete` and `api/-/namespace/create` through the virtual act on its deploy target (R-REPO-021)
+  and need the action there (R-AUTHZ-009); `api/-/size-limit` (Q-VSX-98) and `api/version` answer for the target. The `Location` and the document of a publish's answer are the virtual's own addresses, so ovsx stays at the URL it was given. A
   virtual without a deploy target answers the three writes `405` `no_deploy_target` with `Allow: GET, HEAD` and "<p>/<r> has no deploy
   target; publish to a local repository.", which ovsx prints; its `api/version` then carries no `maxExtensionSize` and its
   `api/-/size-limit` answers the same `405`.
@@ -911,7 +926,8 @@ Acceptance criteria:
 ### R-VSX-033 · Curation across the members, and what the editors see
 Priority: **P2** · Covers: PKG-AI-021
 
-Status: **Not built** (package VSX-12).
+Status: **Built** (2026-12-21, package VSX-12): `readRemotePart` of [virtual.go](../../../internal/formats/vsx/virtual.go), `virtualControl` of
+[virtualcontrol.go](../../../internal/formats/vsx/virtualcontrol.go); unit `TestR_VSX_033_*`, integration `vsxvirtual` (`rules_test.go`).
 
 - **Delivery rules** are the remote members' (R-CUR-003): each member's rules decide its part of the merge and its assets; a refusal is
   "not found" of that member and the walk goes on; where nothing serves the request, the first member's refusal is the answer (R-REPO-019
@@ -922,9 +938,12 @@ Status: **Not built** (package VSX-12).
   answers and its pages show what the members let through.
 - **The control manifest** of the virtual (Q-VSX-32) lists what the virtual serves nothing of: an extension when every remote member the
   virtual would ask for it blocks it by a rule, no local member holds it and no claim or pin rule keeps it away from those members; a
-  publisher `<ns>` when every such remote member blocks `<ns>.*`, no local member holds an extension of `<ns>` and no claim covers names
-  below `<ns>.` (`KeepsAway` of that stem [V]); and an extension whose every version the virtual lists carries an open malicious finding.
-  A publisher blocked in a remote member whose namespace a local member also uses is not listed (H-4447).
+  publisher `<ns>` when every such remote member blocks `<ns>.*`, no local member holds an extension of `<ns>` and no claim or pin rule of
+  `<ns>.*` keeps its names away from them (Q-VSX-97); and an extension whose every version the virtual lists carries an open malicious
+  finding. A local member counts whether or not the caller reads it. A publisher blocked in a remote member whose namespace a local
+  member also uses is not listed (H-4447).
+- **A readme** is read by the wiki level of the member the version comes from (R-AUTHZ-034), whatever the virtual's own: a reader without
+  that member's wiki gets the version without one.
 - **What the editors see**: the gallery of R-VSX-007 to R-VSX-010 with the organization's extensions beside the public ones, through the
   setup of R-VSX-024 with the virtual's URL. An editor without a credential reads the virtual only when it and every member are `public`
   (R-REPO-019 step 1, R-VSX-006), so the organization's extensions are then readable by whoever reaches the endpoint; the setup says so
@@ -1152,7 +1171,7 @@ Status: **Built** for the e2e set (VSX-10: the client image [test/e2e/vsxclients
 e2e process `NewE2E` of [e2e.go](../../../test/vsxstub/e2e.go) and [cmd/vsxstub](../../../test/vsxstub/cmd/vsxstub/main.go),
 `TestR_VSX_026_VSXClients` and `TestR_VSX_026_VSXCases` of [vsx_test.go](../../../test/e2e/vsx_test.go), the job `e2e (vsx)` and the
 nightly's `format-vsx`; Q-VSX-79 to Q-VSX-81). The unit, kit and integration rows are each package's own cases (VSX-1 to VSX-9 the unit
-cases, the kit and `vsxremote`, VSX-11 `vsxlocal`). Not built: `vsxvirtual` (VSX-12).
+cases, the kit and `vsxremote`, VSX-11 `vsxlocal`, VSX-12 `vsxvirtual`).
 
 By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
 
@@ -1161,7 +1180,7 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 | Unit and kit | IDs, versions, platforms, the query's parser and renderer, the `.vsix` and `.sigzip` readers, the Ed25519 check, the hints, the snippets, the control manifest, the release age; the kit's checks | `.vsix` files of under 2 KB and keys generated in the test | about 4 |
 | Integration `vsxremote` | R-VSX-002, R-VSX-006 to R-VSX-023 | the counting stub `test/vsxstub`: three extensions of one or two versions, one for two platforms, signed with a key the stub generates | about 8 |
 | Integration `vsxlocal` | R-VSX-027 to R-VSX-030, with ovsx's and code-server's requests as logged | `.vsix` files of under 2 KB built in the test | about 4 |
-| Integration `vsxvirtual` | R-VSX-031 to R-VSX-033 | a local and a remote of the stub, two extensions each | about 4 |
+| Integration `vsxvirtual` | R-VSX-031 to R-VSX-033 | a local and two remotes of the stub, at most six extensions a case | about 9 |
 | e2e `e2e (vsx)` | two cases (Q-VSX-24) | the client image with code-server 4.151.0, 712 MB (Q-VSX-79); the stub as upstream, three `.vsix` of under 2 KB | go test 16.5 s [V]; the step 87 s [V]; the leg about 9 runner-minutes [I] |
 
 - **The e2e cases**, in the client pod with the stack's CA: (1) a `private` remote of the stub and `EXTENSIONS_GALLERY` with the token:
@@ -1190,7 +1209,7 @@ R-REPO-079's row, R-OPS-049's row, the guide `vsx` of R-CUR-029 (Q-ARCH-1443). M
 list and R-SIG-006's row of the scheme, R-VULN-003's list of ecosystems imported and R-VULN-038's list of formats without a runtime. Made
 by VSX-8: R-CUR-023's row, Q-CUR-166's hint `vsxSearch`, R-REPO-065's probe and stage rows, R-REPO-066's count, R-OPS-049's mirror
 cell. Made by VSX-9: Q-UI-2513 of [api-and-ui.md](../api-and-ui.md), the singular of a plural format name before a noun. Made by VSX-11:
-R-AUTH-033's row for `ovsx publish`, R-AUTHZ-034's row of the readme.
+R-AUTH-033's row for `ovsx publish`, R-AUTHZ-034's row of the readme. Made by VSX-12: R-AUTHZ-034's row for a virtual.
 
 ## Deferred
 
@@ -2586,6 +2605,98 @@ Context: a gallery's search answers a page and the number of all hits. Name patt
 **Choice:** (a). **Applied in the spec:** R-VSX-030. Built: [localsearch.go](../../../internal/formats/vsx/localsearch.go); unit
 `TestR_VSX_030_TheOrderOfASearch`.
 
+### Q-VSX-93 · A remote member's part of the merge is what the remote itself lists
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-12 — selected from the options below; it stands until
+the owner objects.
+
+Context: the engine hands the format each remote member's document `api/<ns>/<ext>`. It names one version whole and the others by address;
+the pages of versions are further documents.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The merge reads the member's pages through the member's own engine and its rows, as the remote answers itself, and applies the member's rules and release age there; what one caller may not see is left out when the merge is read (chosen) | One reading of a remote, whoever asks; the merge is one cache entry for every caller of the same members | A page is asked in the merge, on top of the document; a version that comes of age waits for the entry to expire (H-4648) |
+| (b) The merge parses each upstream document alone | No row read | The document lacks each version's platforms and dates, which the gallery and the release age need |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-031, R-VSX-033. Built: `readRemotePart` of
+[virtual.go](../../../internal/formats/vsx/virtual.go); unit `TestR_VSX_033_EachMembersRulesDecideItsOwnVersions`.
+
+### Q-VSX-94 · A version's other files come from the member the merge names
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-12 — selected from the options below; it stands until
+the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The `.vsix` by the engine's tiers; its `.sha256`, `.sigzip`, documents and web resources from the member whose version the merge lists, as that member answers them (chosen) | A readme meets its member's wiki level and a `.sha256` is of the bytes the virtual serves; a local's documents, which are members of its `.vsix`, need no path of their own | Each such request reads the merge, from its cache most of the time (H-4647) |
+| (b) The engine's tiers for every file | One way | A walk ends at the first member that has the file: a readme of one member beside the `.vsix` of another, and the wiki level of neither asked |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-031, R-VSX-033. Built: `fromMember` of
+[virtual.go](../../../internal/formats/vsx/virtual.go); unit `TestR_VSX_033_AReadmeIsShownByTheWikiOfItsMember`, integration `vsxvirtual`.
+
+### Q-VSX-95 · A version the merge does not list says why
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-12 — selected from the options below; it stands until
+the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The refusal of the first member whose rules hold the version back, `502` where a member could not be asked, else `404` (chosen) | R-REPO-019 step 7 for a single version: a block is told as a block, and an upstream that is down is not a version that does not exist | The merge keeps which member refused which version |
+| (b) `404` for each | Simple | A blocked version reads as one never published, and an editor drops an extension while its upstream is down |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-031. Built: `listing.missing` of
+[listing.go](../../../internal/formats/vsx/listing.go); unit `TestR_VSX_031_AMemberThatCannotBeReadLeavesTheMergePartial`, integration
+`vsxvirtual`.
+
+### Q-VSX-96 · What a search through a virtual asks of a remote's upstream
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-12 — selected from the options below; it stands until
+the owner objects.
+
+Context: Q-VSX-31 has the search ask the remote members past the local hits. A search sends the reader's words to the upstream.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The window's part of each remote member, one hit where the window ends before it, since only its answer says how many it has; no text that is the name of an extension kept away from the member; no member the caller may not fill (chosen) | An internal extension's name never reaches a public registry; a page asks for no more than it shows | One request for a count alone |
+| (b) Every remote member from its first hit, merged and cut | No extension twice on two pages | Page n costs n pages of each upstream |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-031. Built: `remoteHits` of
+[virtualsearch.go](../../../internal/formats/vsx/virtualsearch.go); unit `TestR_VSX_031_ASearchIsOneWindowOverTheMembers`.
+
+### Q-VSX-97 · The virtual's control manifest asks the plan of each blocked name
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-12 — selected from the options below; it stands until
+the owner objects.
+
+Context: Q-VSX-32 lists what every remote member "the virtual would ask" blocks. `KeepsAway`, which R-VSX-033 named, answers yes for a
+block of the member as for a claim, so it cannot tell the two apart.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The resolver's plan of each blocked ID, and for a publisher the plan of a name below it that nobody publishes; every local member's holdings read, whoever asks (chosen) | Patterns, pins and claims decide as they do for a request; the list is the same for each caller of the same members | A claim of one name below a publisher does not keep the publisher off the list; the virtual serves nothing of that name either, as no local member holds it |
+| (b) The claims read by the format | Every claim below a publisher counts | A second reading of the routing beside the engine's |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-033. Built: `addBlocked` of
+[virtualcontrol.go](../../../internal/formats/vsx/virtualcontrol.go); unit `TestR_VSX_033_TheManifestOfAVirtualNamesWhatItServesNothingOf`,
+integration `vsxvirtual` (`rules_test.go`).
+
+### Q-VSX-98 · The size limit is decided as the write it precedes
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-12 — selected from the options below; it stands until
+the owner objects.
+
+Context: a write to a virtual repository is decided on its deploy target by the kind of its route. `api/-/size-limit` was a computed read
+with the action `deploy`, which asked for `deploy` on the virtual itself: a developer with `deploy` on the target alone was refused, and a
+virtual without a target answered `403` in place of `405`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The kind Admin, a write without content (chosen) | The target's grant, the `405` without one and the refusal while Quader takes no writes come from the platform; ovsx learns each before it sends the file | The question counts as one write request of a publish |
+| (b) The action `read`, `deploy` asked by the handler | Counts as a read | A caller who may deploy and not read is refused the size limit and not the publish |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-002, R-VSX-027, R-VSX-032. Built: `writeRoutes` of
+[routes.go](../../../internal/formats/vsx/routes.go); integration `vsxvirtual` (`publish_test.go`).
+
 ## What this does not cover
 
 ### H-4430 · VS Code itself is not served
@@ -2677,7 +2788,7 @@ checks either (H-4432).
 ### H-4447 · A publisher blocked in a remote member stays installed where a local member uses its namespace
 
 Component: the virtual's control manifest (R-VSX-033, Q-VSX-32). Subject: a publisher `<ns>` that a remote member blocks by `<ns>.*` while
-a local member of the same virtual holds or claims names below `<ns>.`. **Dormant** until VSX-12, then **live** in such a virtual: the
+a local member of the same virtual holds or claims names below `<ns>.`. **Live** since VSX-12 in such a virtual: the
 manifest does not name the publisher, so VSCodium and code-server do not remove what they installed of it from the remote; its downloads
 and updates are refused.
 
@@ -2690,9 +2801,10 @@ reader, the identity's checks and, after the commit, the malware gate and OSV's 
 
 ### H-4449 · The virtual's search ranks no hits across its members
 
-Component: R-VSX-031 (Q-VSX-31). Subject: a search of an editor's extensions view through a virtual. **Dormant** until VSX-12, then
-**live**: the local members' hits stand before the remote's whatever their match; a remote hit that a claim keeps away or that a local
-member also holds is left out of its page, which is then shorter, and `TotalCount` counts it.
+Component: R-VSX-031 (Q-VSX-31). Subject: a search of an editor's extensions view through a virtual. **Live** since VSX-12: the
+local members' hits stand before the remote's whatever their match; a remote hit that a claim keeps away or that a local member also
+holds is left out of its page, which is then shorter, and `TotalCount` counts it. An extension that two remote members find is one hit of
+a page and may come again on a later one; `TotalCount` counts it twice.
 
 ### H-4511 · Open VSX's key comes from the upstream it vouches for
 
@@ -2810,3 +2922,16 @@ it once every version carries an open finding of a malicious package. An extensi
 publish does, is matched against no public advisory unless `matchPublicAdvisories` is `always`. No rule of the repository blocks a local
 extension, so an administrator who wants an editor to remove one has no way to put it on the list. Deleting it stops new installs and
 leaves the installed ones.
+
+### H-4647 · A stored version a member holds back keeps its `.vsix` and loses its documents in a virtual
+
+Component: a version's files through a virtual (R-VSX-031, Q-VSX-94). Subject: a version a remote member stored before its release age
+held it back. **Live** in a virtual over such a remote: the `.vsix` is served, as the remote itself serves it (R-VSX-022), while its
+`.sha256`, its documents and its web resources answer `404`, since the merge does not list the version. An editor asks for neither before
+the version is listed.
+
+### H-4648 · A version that comes of age appears in a virtual once its merge expires
+
+Component: the merge kept (R-VSX-033, Q-VSX-93). Subject: a version whose release age ends while the merged document is kept. **Live**: the
+remote lists it at once, the virtual when the entry expires: after the virtual's `mergedMetadataTtlSeconds`, two hours by default, or the
+member's metadata period, whichever ends first. A change of the setting or of a rule drops the entry at once.

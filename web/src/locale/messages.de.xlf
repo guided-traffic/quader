@@ -117708,5 +117708,14 @@
         <target>Erweiterungen, von denen eine .vsix abhängt oder die sie mitbringt</target>
       </segment>
     </unit>
+    <unit id="guide.title.vsx.virtual.what">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:284</note>
+      </notes>
+      <segment>
+        <source>What a virtual repository is</source>
+        <target>Was ein virtuelles Repository ist</target>
+      </segment>
+    </unit>
   </file>
 </xliff>

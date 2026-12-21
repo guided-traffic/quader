@@ -11461,6 +11461,7 @@ const (
 	VirtualFormatNameRpm         VirtualFormatName = "rpm"
 	VirtualFormatNameRubygems    VirtualFormatName = "rubygems"
 	VirtualFormatNameTerraform   VirtualFormatName = "terraform"
+	VirtualFormatNameVsx         VirtualFormatName = "vsx"
 )
 
 // Valid indicates whether the value is a known member of the VirtualFormatName enum.
@@ -11509,6 +11510,8 @@ func (e VirtualFormatName) Valid() bool {
 	case VirtualFormatNameRubygems:
 		return true
 	case VirtualFormatNameTerraform:
+		return true
+	case VirtualFormatNameVsx:
 		return true
 	default:
 		return false

@@ -369,17 +369,19 @@ func (f *Format) buildRoutes() []formats.Route {
 	return append(routes, f.writeRoutes()...)
 }
 
-// writeRoutes are the routes of a publisher (R-VSX-027, R-VSX-029), which a local repository serves.
+// writeRoutes are the routes of a publisher (R-VSX-027, R-VSX-029), which a local repository serves. A virtual repository serves the publish
+// and its size limit itself, as their answers carry its own address; the dispatcher hands its other writes to its deploy target (R-VSX-032).
+// The size limit is asked before a publish and changes nothing; its kind is a write's, so that a virtual decides it on its deploy target.
 func (f *Format) writeRoutes() []formats.Route {
-	local := []formats.Class{formats.Local}
+	local, target := []formats.Class{formats.Local}, []formats.Class{formats.Local, formats.Virtual}
 	return []formats.Route{
 		{
-			Name: routeSizeLimit, Method: http.MethodGet, Template: "/" + pathSizeLimit, Action: formats.ActionDeploy, Kind: formats.Computed,
-			Classes: local, Examples: []string{pathSizeLimit}, Match: matches(resSizeLimit), Handler: f.handleSizeLimit,
+			Name: routeSizeLimit, Method: http.MethodGet, Template: "/" + pathSizeLimit, Action: formats.ActionDeploy, Kind: formats.Admin,
+			Classes: target, Examples: []string{pathSizeLimit}, Match: matches(resSizeLimit), Handler: f.handleSizeLimit,
 		},
 		{
 			Name: routePublish, Method: http.MethodPost, Template: "/" + pathPublish, Action: formats.ActionDeploy, Kind: formats.Upload,
-			Classes: local, Examples: []string{pathPublish}, Match: matches(resPublish), Handler: f.handlePublish,
+			Classes: target, Examples: []string{pathPublish}, Match: matches(resPublish), Handler: f.handlePublish,
 		},
 		{
 			Name: routeDelete, Method: http.MethodPost, Template: "/api/{ns}/{ext}/" + segDelete, Action: formats.ActionDelete,

@@ -254,6 +254,7 @@ export interface DocPages {
     | 'create-a-repository'
     | 'fetch-a-file'
     | 'minimum-release-age'
+    | 'one-gallery-a-virtual-repository'
     | 'publish-an-extension'
     | 'read-it-with-ovsx-or-theia'
     | 'refusals'

@@ -50,6 +50,10 @@ type upload struct {
 // handleSizeLimit is GET api/-/size-limit?namespace=&extension=: the bound ovsx holds a .vsix to before it sends one, for a caller who may
 // deploy; where the query names an extension, who may deploy to it.
 func (f *Format) handleSizeLimit(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	rq, err := writeTarget(ctx, rq)
+	if err != nil {
+		return err
+	}
 	t := formats.Target{Path: pathPublish, Actions: []formats.Action{formats.ActionDeploy}}
 	q := rq.URL.Query()
 	if e, ok := extensionOf(q.Get("namespace"), q.Get("extension")); ok {
@@ -64,10 +68,14 @@ func (f *Format) handleSizeLimit(ctx context.Context, rq *formats.Request, w htt
 }
 
 // handlePublish is POST api/-/publish with the .vsix as the body, chunked or with a length (R-VSX-027): 201 with the version's URL and
-// document. A token in the query is not read.
+// document. A token in the query is not read. A virtual stores in its deploy target and answers with its own addresses (R-VSX-032).
 func (f *Format) handlePublish(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	st, err := portOf(rq.Host.FormatData(ID))
 	if err != nil {
+		return err
+	}
+	links := rq.Host.Links(rq)
+	if rq, err = writeTarget(ctx, rq); err != nil {
 		return err
 	}
 	if rq.ContentLength > maxVSIXBytes {
@@ -84,7 +92,7 @@ func (f *Format) handlePublish(ctx context.Context, rq *formats.Request, w http.
 	if err := f.store(ctx, rq, st, sp, p); err != nil {
 		return err
 	}
-	return answerPublished(ctx, rq, w, st, p)
+	return answerPublished(ctx, rq, w, st, links.Repository(), p)
 }
 
 // store runs the checks of every publish and commits the .vsix; nil for the same bytes stored before.
@@ -134,8 +142,8 @@ func deployTarget(l location) formats.Target {
 }
 
 // answerPublished answers a publish: 201, the version's URL and its document as R-VSX-010 renders it. A caller who may deploy and not
-// read learns of the version it published and of no other.
-func answerPublished(ctx context.Context, rq *formats.Request, w http.ResponseWriter, st Store, p published) error {
+// read learns of the version it published and of no other. repo is the address the client publishes to.
+func answerPublished(ctx context.Context, rq *formats.Request, w http.ResponseWriter, st Store, repo string, p published) error {
 	ls, err := st.Extensions(ctx, nil, rq.RepoRef().ID, []string{p.loc.ext.id()})
 	if err != nil {
 		return err
@@ -161,10 +169,11 @@ func answerPublished(ctx context.Context, rq *formats.Request, w http.ResponseWr
 			kept = ks
 		}
 	}
-	r, err := newRESTRenderer(ctx, rq, st, l, kept)
+	r, err := newRESTRenderer(ctx, rq, st, listing{Listed: l}, kept)
 	if err != nil {
 		return err
 	}
+	r.repo = repo
 	tp := ""
 	if p.loc.platform != platform.Universal {
 		tp = string(p.loc.platform)

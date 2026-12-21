@@ -2,10 +2,7 @@ package vsx
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"net/http"
-	"strconv"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -35,7 +32,7 @@ func (f *Format) handleFile(ctx context.Context, rq *formats.Request, w http.Res
 	if !ok {
 		return notFound("file " + short(rq.Params.Get(paramName)))
 	}
-	return serveVSIX(ctx, rq, w, l)
+	return f.serveVSIX(ctx, rq, w, l)
 }
 
 // handleFileDocument is GET and HEAD of another file of a version: a remote answers the .sha256 and the .sigzip as the upstream wrote
@@ -49,6 +46,14 @@ func (f *Format) handleFileDocument(ctx context.Context, rq *formats.Request, w 
 	if l.kind.versionDocument() {
 		return f.serveVersionDocument(ctx, rq, w, l)
 	}
+	if rq.RepoRef().Class == formats.Virtual {
+		return f.fromMember(ctx, rq, w, l, rules.KindDocument, func(mrq *formats.Request) error { return serveBeside(ctx, mrq, w, l) })
+	}
+	return serveBeside(ctx, rq, w, l)
+}
+
+// serveBeside answers the .sha256 or the .sigzip of a .vsix: the upstream's, or a local's digest, which has no .sigzip.
+func serveBeside(ctx context.Context, rq *formats.Request, w http.ResponseWriter, l location) error {
 	if err := readable(ctx, rq, l, rules.KindDocument); err != nil {
 		return err
 	}
@@ -65,16 +70,13 @@ func (f *Format) handleFileDocument(ctx context.Context, rq *formats.Request, w 
 	return serveDocument(ctx, rq, w, l.stored(), media, l.fileName())
 }
 
-// readable is what every file of a version asks before it is read: that the caller may read it, that the class serves it, that the
-// delivery rules and the endpoint's view deliver the version.
+// readable is what every file of a version asks before it is read: that the caller may read it, that the delivery rules and the
+// endpoint's view deliver the version.
 func readable(ctx context.Context, rq *formats.Request, l location, kind rules.RefusalKind) error {
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{
 		Package: l.ext.id(), Version: l.version, Path: l.stored(), Actions: []formats.Action{formats.ActionRead},
 	}); err != nil {
 		return err
-	}
-	if !served(rq) {
-		return notFound("file " + l.fileName())
 	}
 	if err := formats.Undelivered(rq, l.ext.id(), l.version, kind); err != nil {
 		return err
@@ -105,24 +107,7 @@ func serveDocument(ctx context.Context, rq *formats.Request, w http.ResponseWrit
 	if err != nil {
 		return err
 	}
-	sum := sha256.Sum256(body)
-	etag := `"` + hex.EncodeToString(sum[:]) + `"`
-	h := w.Header()
-	h.Set("ETag", etag)
-	h.Set("Cache-Control", fileCacheControl)
-	h.Set("X-Content-Type-Options", "nosniff")
-	if ifNoneMatch(rq.Header.Get("If-None-Match"), etag) {
-		w.WriteHeader(http.StatusNotModified)
-		return nil
-	}
-	h.Set("Content-Type", media)
-	h.Set("Content-Length", strconv.Itoa(len(body)))
-	w.WriteHeader(http.StatusOK)
-	if rq.Method == http.MethodHead {
-		return nil
-	}
-	_, err = w.Write(body)
-	return err
+	return writeFile(rq, w, body, etagOf(body), media)
 }
 
 // ifNoneMatch reports whether an If-None-Match names the ETag, weakly compared (RFC 9110 section 13.1.2), or is "*".
@@ -150,15 +135,18 @@ func (w immutableWriter) WriteHeader(code int) {
 func (w immutableWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 // handlePublicKey is GET and HEAD of api/-/public-key/<id>: on a remote the upstream's key as stored, which ovsx verify reads beside a
-// .sigzip (R-VSX-015); a local holds none. A key belongs to no extension.
+// .sigzip (R-VSX-015), through a virtual the first remote member's that has it; a local holds none. A key belongs to no extension.
 func (f *Format) handlePublicKey(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	id := rq.Params.Get(paramKey)
 	p := keyPath(id)
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{Path: p, Actions: []formats.Action{formats.ActionRead}}); err != nil {
 		return err
 	}
-	if rq.RepoRef().Class != formats.Remote {
+	switch rq.RepoRef().Class {
+	case formats.Local:
 		return notFound("key " + id)
+	case formats.Virtual:
+		return f.serveVirtualKey(ctx, rq, w, id)
 	}
 	return serveDocument(ctx, rq, w, p, mediaPEM, "key "+id)
 }

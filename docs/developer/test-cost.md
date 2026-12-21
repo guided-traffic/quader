@@ -4098,3 +4098,19 @@ machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
 
 No e2e case and no client image: a local's gallery has the shape a remote's has, which the set `vsx` shows with code-server (R-VSX-026),
 and ovsx's requests are sent as they were logged. With 25 formats the cost stays the format's own.
+
+## 133. What the class virtual of VS Code extensions adds (VSX-12, 2026-12-21)
+
+One gallery over local and remote members, with each member's rules, release age and wiki level, and a publish to the deploy target
+(formats/vsx.md R-VSX-031 to R-VSX-033, Q-VSX-93 to Q-VSX-98). Measured on the development machine (`darwin/arm64`, beside other
+sessions' runs) [V] unless marked [I]. The cost of `vsxlocal` is section 132's.
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/vsx` | five `TestR_VSX_031_*` and `TestR_VSX_033_*` of `virtual_test.go`, `TestR_VSX_033_TheManifestOfAVirtualNamesWhatItServesNothingOf`, `TestR_VSX_009_AVirtualResolvesAUUIDThroughItsMembers`, `TestR_REPO_065_WhatAProbeOfVSXIsThroughAVirtualRepository` | each at most 0.01 s [V] | rows and upstream answers in memory, no file | none measurable |
+| Kit, `internal/formats/vsx` | `TestR_VSX_001_Conformance` over the three classes: check 5 (the merge) runs for the format | 0.02 s of check 5 [V] | the kit's samples, under 10 KB | the job `unit tests`: under 1 s [I] |
+| Integration in process, new area `vsxvirtual` | `TestR_VSX_031_AVirtualRepositoryIsOneGalleryOverItsMembers`, `TestR_VSX_032_APublishThroughAVirtualGoesToItsDeployTarget`, `TestR_VSX_033_EachMemberKeepsItsRulesInTheVirtual`, one stack each | 9.0 s, the three stacks' start included; the cases themselves about 3 s [V] | the counting stub: two registries of at most four extensions; `.vsix` files of a few hundred bytes | the shard that runs `vsxvirtual`: about 9 s [I] |
+| Render, `new-vsx-virtual` (new) | the creation form with the members and the deploy target, as the administrator, in English and German | 8.7 s for both schemes and three widths in English, 9.5 s in German [V] | the seed's `vsx` repositories | no leg of a push but the format's own screens; the nightly's pass [I] |
+
+No e2e case: a virtual's gallery has the shape a remote's has, and ovsx's requests are sent as they were logged (R-VSX-026). With 25 formats
+the cost stays the format's own.

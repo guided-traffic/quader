@@ -1,11 +1,11 @@
-{{if eq .Client "ovsx"}}ovsx reads the token from `OVSX_PAT`. The token needs **deploy** on the repository:
+{{if eq .Client "ovsx"}}ovsx reads the token from `OVSX_PAT`. The token needs **deploy** on {{if eq .Class "virtual"}}the deploy target of this repository{{else}}the repository{{end}}:
 
 ```sh
 export OVSX_PAT="${{.TokenEnvVar}}"
 ovsx publish acme.hello-1.0.0.vsix --registryUrl {{trimslash .RegistryURL}}
 ```
 
-{{else}}An editor publishes nothing. Package the extension with vsce and publish the `.vsix` with ovsx, which reads the token from `OVSX_PAT`. The token needs **deploy** on the repository:
+{{else}}An editor publishes nothing. Package the extension with vsce and publish the `.vsix` with ovsx, which reads the token from `OVSX_PAT`. The token needs **deploy** on {{if eq .Class "virtual"}}the deploy target of this repository{{else}}the repository{{end}}:
 
 ```sh
 export OVSX_PAT="${{.TokenEnvVar}}"
@@ -16,5 +16,5 @@ npx ovsx publish acme.hello-1.0.0.vsix --registryUrl {{trimslash .RegistryURL}}
 
 - An extension built for several target platforms is published with one `.vsix` for each.
 - Add `--skip-duplicate` in a pipeline that may publish a version again.
-- `ovsx create-namespace` is not needed: the repository keeps no namespaces, and the command succeeds without effect. To reserve a publisher's name for your team, a manager of the repository claims `<publisher>.*` in its settings.
+- `ovsx create-namespace` is not needed: the repository keeps no namespaces, and the command succeeds without effect. To reserve a publisher's name for your team, a manager of the {{if eq .Class "virtual"}}deploy target{{else}}repository{{end}} claims `<publisher>.*` in its settings.
 - A `.vsix` may be up to 256 MiB.

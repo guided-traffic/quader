@@ -60,26 +60,39 @@ func (f *Format) handleQuery(ctx context.Context, rq *formats.Request, w http.Re
 		filters = []query.Filter{{PageNumber: 1, PageSize: query.DefaultPageSize}}
 	}
 	answer := galleryAnswer{Results: make([]galleryResult, 0, len(filters))}
+	partial := false
 	for _, flt := range filters {
 		res, err := f.answerFilter(ctx, rq, flt, q.Flags)
 		if err != nil {
 			return err
 		}
 		answer.Results = append(answer.Results, res)
+		partial = partial || res.partial
 	}
+	markPartial(w, partial)
 	return writeJSON(rq, w, answer)
+}
+
+// markPartial says that a member of a virtual repository could not be asked for the answer (R-REPO-020).
+func markPartial(w http.ResponseWriter, partial bool) {
+	if partial {
+		w.Header().Set("Cache-Status", "quader; detail=partial")
+	}
 }
 
 // answerFilter answers one filter: nothing for a Target other than VS Code's and for Featured.
 func (f *Format) answerFilter(ctx context.Context, rq *formats.Request, flt query.Filter, flags query.Flags) (galleryResult, error) {
-	if !served(rq) || !forVSCode(flt) || flt.Has(query.Featured) && !flt.Lookup() {
+	if !forVSCode(flt) || flt.Has(query.Featured) && !flt.Lookup() {
 		return result(nil, 0), nil
 	}
 	if flt.Lookup() {
 		return f.lookup(ctx, rq, flt, flags)
 	}
-	if rq.RepoRef().Class == formats.Local {
+	switch rq.RepoRef().Class {
+	case formats.Local:
 		return f.searchLocal(ctx, rq, flt, flags)
+	case formats.Virtual:
+		return f.searchVirtual(ctx, rq, flt, flags)
 	}
 	return f.search(ctx, rq, flt, flags)
 }
@@ -135,16 +148,18 @@ func (f *Format) lookup(ctx context.Context, rq *formats.Request, flt query.Filt
 			}
 		}
 	}
-	exts, err := f.answerOf(ctx, rq, st, order, flags, asked)
+	exts, partial, err := f.answerOf(ctx, rq, st, order, flags, asked)
 	if err != nil {
 		return galleryResult{}, err
 	}
-	return result(exts, len(exts)), nil
+	res := result(exts, len(exts))
+	res.partial = partial
+	return res, nil
 }
 
 // resolveUUIDs maps the UUIDs of ExtensionId criteria to their extensions (R-VSX-009): Quader's from the rows, every other through the
-// upstream's stored answer; a local asks no upstream (R-VSX-030). A UUID that resolves to nothing, or whose answer cannot be read, is
-// left out.
+// upstream's stored answer; a local asks no upstream (R-VSX-030), a virtual its members (virtualUUIDs). A UUID that resolves to nothing,
+// or whose answer cannot be read, is left out.
 func (f *Format) resolveUUIDs(ctx context.Context, rq *formats.Request, st Store, values []string) (map[string]extension, error) {
 	var uuids []string
 	seen := map[string]bool{}
@@ -153,6 +168,9 @@ func (f *Format) resolveUUIDs(ctx context.Context, rq *formats.Request, st Store
 			seen[u] = true
 			uuids = append(uuids, u)
 		}
+	}
+	if rq.RepoRef().Class == formats.Virtual && len(uuids) > 0 {
+		return f.virtualUUIDs(ctx, rq, st, uuids)
 	}
 	out, err := ownUUIDs(ctx, st, rq.RepoRef().ID, uuids)
 	if err != nil || rq.RepoRef().Class == formats.Local {
@@ -206,9 +224,22 @@ func (f *Format) search(ctx context.Context, rq *formats.Request, flt query.Filt
 	case err != nil:
 		return galleryResult{}, err
 	}
+	a, order, err := readSearch(res.Body)
+	if err != nil {
+		return galleryResult{}, err
+	}
+	exts, _, err := f.answerOf(ctx, rq, st, order, flags, nil)
+	if err != nil {
+		return galleryResult{}, err
+	}
+	return result(exts, max(a.TotalSize, len(exts))), nil
+}
+
+// readSearch reads the upstream's answer of a search and the extensions it names, each once, in its order.
+func readSearch(body []byte) (searchAnswer, []extension, error) {
 	var a searchAnswer
-	if err := json.Unmarshal(res.Body, &a); err != nil || a.TotalSize < 0 {
-		return galleryResult{}, notADocument("search", err)
+	if err := json.Unmarshal(body, &a); err != nil || a.TotalSize < 0 || a.Offset < 0 {
+		return searchAnswer{}, nil, notADocument("search", err)
 	}
 	var order []extension
 	seen := map[extension]bool{}
@@ -218,11 +249,7 @@ func (f *Format) search(ctx context.Context, rq *formats.Request, flt query.Filt
 			order = append(order, e)
 		}
 	}
-	exts, err := f.answerOf(ctx, rq, st, order, flags, nil)
-	if err != nil {
-		return galleryResult{}, err
-	}
-	return result(exts, max(a.TotalSize, len(exts))), nil
+	return a, order, nil
 }
 
 // searchParams are the parameters of the upstream's search for a filter, as Open VSX's adapter maps the gallery's: the page from 1 and
@@ -280,65 +307,26 @@ func (remoteAdapter) UpstreamQuery(ctx context.Context, rc formats.RemoteContext
 	return req, nil
 }
 
-// answerOf renders the extensions given, in order: those the caller may read and the view lists, each read through the engine first,
-// then from one read of the rows. An extension the upstream does not know, or whose documents cannot be read, is left out; where none
-// is answered and one failed, the failure is the answer.
-func (f *Format) answerOf(ctx context.Context, rq *formats.Request, st Store, order []extension, flags query.Flags, asked map[string]string) ([]galleryExtension, error) {
-	order, err := readableExtensions(ctx, rq, order)
-	if err != nil || len(order) == 0 {
-		return nil, err
-	}
-	found := make([]bool, len(order))
-	failed := atOnce(ctx, len(order), func(i int) error {
-		var err error
-		found[i], err = readExtension(ctx, rq, order[i])
-		return err
-	})
-	var ids []string
-	var firstErr error
-	for i, e := range order {
-		switch {
-		case failed[i] != nil:
-			firstErr = cmpErr(firstErr, failed[i])
-		case found[i]:
-			ids = append(ids, e.id())
-		}
-	}
-	if len(ids) == 0 {
-		return nil, firstErr
-	}
-	r, cs, err := f.chosen(ctx, rq, st, ids, flags, asked)
+// answerOf renders the extensions given, in order: those the caller may read and the view lists (readListings). Where none is answered
+// and one could not be read, the failure is the answer; partial says that a member of a virtual repository could not be asked.
+func (f *Format) answerOf(ctx context.Context, rq *formats.Request, st Store, order []extension, flags query.Flags, asked map[string]string) (out []galleryExtension, partial bool, err error) {
+	ls, err := readListings(ctx, rq, st, order)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	out := make([]galleryExtension, 0, len(cs))
+	r, cs, err := f.chosen(ctx, rq, st, ls.found, flags, asked)
+	if err != nil {
+		return nil, false, err
+	}
 	for _, c := range cs {
 		out = append(out, r.render(c))
 	}
-	if len(out) == 0 && firstErr != nil {
-		return nil, firstErr
-	}
-	return out, nil
+	return out, ls.partial, ls.orFailure(len(out))
 }
 
-func cmpErr(have, next error) error {
-	if have != nil {
-		return have
-	}
-	return next
-}
-
-// chosen reads the rows of the extensions given and chooses what the answer names of each, in the order given, with the renderer that
-// renders them: the URL map read once for the documents their versions list.
-func (f *Format) chosen(ctx context.Context, rq *formats.Request, st Store, ids []string, flags query.Flags, asked map[string]string) (renderer, []chosen, error) {
-	ls, err := st.Extensions(ctx, nil, rq.RepoRef().ID, ids)
-	if err != nil {
-		return renderer{}, nil, err
-	}
-	byID := make(map[string]rows.Listed, len(ls))
-	for _, l := range ls {
-		byID[l.Folded] = l
-	}
+// chosen chooses what the answer names of each extension, in the order given, with the renderer that renders them: the URL map read once
+// for the documents their versions list.
+func (f *Format) chosen(ctx context.Context, rq *formats.Request, st Store, ls []listing, flags query.Flags, asked map[string]string) (renderer, []chosen, error) {
 	view, aged := formats.DocumentView(rq), versionFilter(rq)
 	r := renderer{
 		flags: flags, repo: rq.Host.Links(rq).Repository(), asked: asked,
@@ -347,23 +335,19 @@ func (f *Format) chosen(ctx context.Context, rq *formats.Request, st Store, ids 
 		},
 	}
 	var cs []chosen
-	for _, id := range ids {
-		if l, ok := byID[id]; ok {
-			if c, ok := r.choose(l); ok {
-				cs = append(cs, c)
-			}
+	var sel []selection
+	for _, l := range ls {
+		if c, ok := r.choose(l.Listed); ok {
+			cs = append(cs, c)
+			sel = append(sel, selection{listing: l, versions: c.sel})
 		}
 	}
-	if flags.Has(query.IncludeFiles) {
-		sel := make([]selection, 0, len(cs))
-		for _, c := range cs {
-			sel = append(sel, selection{Listed: c.Listed, versions: c.sel})
-		}
-		if r.mapped, err = listedDocuments(ctx, rq, st, sel, listedKinds()); err != nil {
-			return renderer{}, nil, err
-		}
+	if !flags.Has(query.IncludeFiles) {
+		return r, cs, nil
 	}
-	return r, cs, nil
+	var err error
+	r.mapped, err = listedDocuments(ctx, rq, st, sel, listedKinds())
+	return r, cs, err
 }
 
 // readableExtensions keeps the extensions the caller may read and the view lists, in order: one decision for all of them, before the
@@ -430,6 +414,13 @@ func atOnce(ctx context.Context, n int, fn func(i int) error) []error {
 	return out
 }
 
+// markStatus hands on the Cache-Status of a virtual repository's merge.
+func markStatus(w http.ResponseWriter, l listing) {
+	if l.status != "" {
+		w.Header().Set("Cache-Status", l.status)
+	}
+}
+
 // handleGalleryLatest is GET vscode/gallery/<ns>/<ext>/latest: the extension with the newest delivered version of each platform, in the
 // shape of the query's answer for flags 950, as one object (R-VSX-008).
 func (f *Format) handleGalleryLatest(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
@@ -439,9 +430,6 @@ func (f *Format) handleGalleryLatest(ctx context.Context, rq *formats.Request, w
 	}
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: e.id(), Path: e.document(), Actions: []formats.Action{formats.ActionRead}}); err != nil {
 		return err
-	}
-	if !served(rq) {
-		return notFound("extension " + e.id())
 	}
 	if err := formats.Undelivered(rq, e.id(), "", rules.KindDocument); err != nil {
 		return err
@@ -453,19 +441,18 @@ func (f *Format) handleGalleryLatest(ctx context.Context, rq *formats.Request, w
 	if err != nil {
 		return err
 	}
-	if found, err := readExtension(ctx, rq, e); err != nil || !found {
-		if err == nil {
-			err = notFound("extension " + e.id())
-		}
+	l, err := readListed(ctx, rq, st, e)
+	if err != nil {
 		return err
 	}
-	r, cs, err := f.chosen(ctx, rq, st, []string{e.id()}, latestFlags, nil)
+	r, cs, err := f.chosen(ctx, rq, st, []listing{l}, latestFlags, nil)
 	if err != nil {
 		return err
 	}
 	if len(cs) == 0 {
-		return notFound("extension " + e.id())
+		return l.missing(rq, "", rules.KindDocument, "extension "+e.id())
 	}
+	markStatus(w, l)
 	return writeJSON(rq, w, r.render(cs[0]))
 }
 
@@ -496,14 +483,19 @@ func writeJSON(rq *formats.Request, w http.ResponseWriter, v any) error {
 	return writeAnswer(rq, w, v, "private, no-cache")
 }
 
+// etagOf is the ETag of a body: its digest.
+func etagOf(body []byte) string {
+	sum := sha256.Sum256(body)
+	return `"` + hex.EncodeToString(sum[:]) + `"`
+}
+
 // writeAnswer writes a JSON answer with its Cache-Control and the digest of its body as the ETag.
 func writeAnswer(rq *formats.Request, w http.ResponseWriter, v any, cacheControl string) error {
 	body, err := json.Marshal(v)
 	if err != nil {
 		return errs.E(errs.Internal, errs.CodeInternal, "", errs.WithCause(err))
 	}
-	sum := sha256.Sum256(body)
-	etag := `"` + hex.EncodeToString(sum[:]) + `"`
+	etag := etagOf(body)
 	h := w.Header()
 	h.Set("Cache-Control", cacheControl)
 	h.Set("ETag", etag)

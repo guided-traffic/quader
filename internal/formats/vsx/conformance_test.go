@@ -344,7 +344,7 @@ func conformance() formattest.Fixture {
 	}
 	other := vsxtest.Spec{Namespace: kitNamespace, Name: "other", Version: "0.1.0"}
 	return formattest.Fixture{
-		Host:        localOptions,
+		Host:        kitOptions,
 		OptionNames: optionNames(),
 		Rejects:     []string{"api", "api/kit", "api/kit/core/1.0.0/files/kit.core-1.0.0.vsix", "vscode/gallery", "vscode/unpkg/kit"},
 		Paths: []formattest.PathCase{
@@ -369,9 +369,6 @@ func conformance() formattest.Fixture {
 		},
 		Inspect:     formattest.InspectZip(universal.VSIXPath(), "extension.vsixmanifest"),
 		WikiSamples: []string{"The wiki of the kit's extension."},
-		Actions: map[string]formattest.RouteAction{
-			routeSizeLimit: {Own: formats.ActionDeploy, Why: "the bound is a publisher's question before it uploads (R-VSX-027): who may not deploy is refused before the .vsix is sent"},
-		},
 		Content: append(localContent(), []formattest.ContentCase{
 			{Name: "a query that is no JSON", Method: http.MethodPost, Path: "vscode/gallery/extensionquery", Body: []byte(`[]`), Remote: remote, Status: http.StatusBadRequest},
 			refuses("a member outside the extension's folder", "vscode/unpkg/kit/core/"+kitKept+"/extension.vsixmanifest"),
@@ -428,6 +425,7 @@ func conformance() formattest.Fixture {
 		Changes: localChanges(),
 		NoRevision: map[string]string{
 			routeNamespaceCreate: "a repository keeps no namespaces, so the command of Open VSX's client creates nothing (Q-VSX-27)",
+			routeSizeLimit:       "a question before an upload: it changes nothing (R-VSX-027)",
 		},
 		OtherPackage: &formattest.OtherPackage{Name: "kit.other", Seed: holdVSIX(other)},
 		View: &formattest.ViewFixture{
@@ -482,9 +480,7 @@ func conformance() formattest.Fixture {
 			Artifact: kitSpec(kitRefused, "").VSIXPath(), KeptArtifact: universal.VSIXPath(), Seed: storedUpstream(up),
 		},
 		Probes: []string{kitSpec(kitRefused, "linux-x64").VSIXPath()},
-		Skip: map[formattest.Check]string{
-			formattest.CheckMerge: "no virtual class yet: the merge of the gallery's and Open VSX's answers comes with VSX-12",
-		},
+		Merge:  virtualMerge(),
 	}
 }
 

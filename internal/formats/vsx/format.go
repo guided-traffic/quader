@@ -1,6 +1,6 @@
 // Package vsx is the format of VS Code extension registries (formats/vsx.md R-VSX-001 to R-VSX-034): a repository is an Open VSX
 // registry that VSCodium, code-server, Theia and the other editors of R-VSX-004 install extensions from, through the gallery API VS Code
-// speaks and through Open VSX's REST API. This package holds the classes local and remote; the class virtual comes with VSX-12.
+// speaks and through Open VSX's REST API. The classes are local, remote and virtual.
 //
 //	editor ─▶ POST <repo>vscode/gallery/extensionquery          ─▶ the gallery's answer, rendered from rows (gallery.go)
 //	       ─▶ GET  <repo>vscode/asset/<ns>/<ext>/<v>/<type>      ─▶ a file of the version (assets.go)
@@ -11,10 +11,12 @@
 // The leaves names, version, platform, query, vsix and sigzip hold Open VSX's rules and readers; rows holds the values that cross the data
 // port. This package holds the routes (routes.go) and the stored layout (paths.go), the errors (errors.go) and the Bastion's facts
 // (bastion.go), the class remote (remote.go) with its documents (documents.go), its checked files (fill.go) and its catalogue
-// (catalogue.go), the class local's publish (publish.go, checks.go), reads (local.go, localsearch.go), removal and restore (delete.go), copy
-// (copy.go) and namespaces (namespace.go), the commit of a stored .vsix (hooks.go), what a caller is shown (filter.go), the handlers (gallery.go, assets.go, restapi.go,
-// restquery.go, restsearch.go, control.go) and the shapes they render (render.go, restrender.go), the signatures (signatures.go), the settings (settings.go) and the data port (store.go) that internal/formatdata/vsx
-// implements.
+// (catalogue.go), the class local's publish (publish.go, checks.go), reads (local.go, localsearch.go), removal and restore (delete.go),
+// copy (copy.go) and namespaces (namespace.go), the commit of a stored .vsix (hooks.go), what a caller is shown (filter.go), the handlers
+// (gallery.go, assets.go, restapi.go, restquery.go, restsearch.go, control.go), the class virtual's merge, search and control manifest
+// (virtual.go, virtualsearch.go, virtualcontrol.go) with what every class's reads render from (listing.go), and the shapes they render
+// (render.go, restrender.go), the signatures (signatures.go), the settings (settings.go) and the data port (store.go) that
+// internal/formatdata/vsx implements.
 package vsx
 
 import (
@@ -60,8 +62,8 @@ func New() *Format {
 	return f
 }
 
-// Descriptor returns the catalog entry of R-VSX-001 for the classes local and remote (remoteFacts). A read route names no class, so it
-// serves every class the descriptor lists; the publisher's routes are a local's.
+// Descriptor returns the catalog entry of R-VSX-001: a local's facts, a remote's (remoteFacts) and a virtual's (virtualFacts). A read route
+// names no class, so it serves every class the descriptor lists; writeRoutes says which class serves a publisher's routes.
 func (f *Format) Descriptor() formats.Descriptor {
 	d := formats.Descriptor{
 		Facts: catalog.Facts{
@@ -93,6 +95,7 @@ func (f *Format) Descriptor() formats.Descriptor {
 		DataPort:     reflect.TypeFor[Store](),
 	}
 	remoteFacts(&d)
+	virtualFacts(&d)
 	return d
 }
 

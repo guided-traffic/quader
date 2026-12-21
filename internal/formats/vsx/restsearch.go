@@ -2,7 +2,6 @@ package vsx
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"net/url"
@@ -30,21 +29,22 @@ func searchSort(s string) bool {
 // through the caller's view, as the gallery's search renders them (R-VSX-007): each hit read through the engine, the caller's right
 // and the view decided once for all of them before the upstream is asked for any, a hit left out that the caller may not read, the view
 // hides or the upstream no longer has. allVersions are rendered from the rows where asked, the upstream is asked without them. A remote
-// that may not ask its upstream finds nothing (H-4440). A local searches its rows (localsearch.go).
+// that may not ask its upstream finds nothing (H-4440). A local searches its rows
+// (localsearch.go), a virtual its members (virtualsearch.go).
 func (f *Format) handleSearch(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	params, tp, all, err := restSearchParams(rq.URL.Query())
 	if err != nil {
 		return err
 	}
-	if !served(rq) {
-		return notFound("extension of the search")
-	}
 	st, err := portOf(rq.Host.FormatData(ID))
 	if err != nil {
 		return err
 	}
-	if rq.RepoRef().Class == formats.Local {
+	switch rq.RepoRef().Class {
+	case formats.Local:
 		return f.answerLocalSearch(ctx, rq, w, st, params, tp, all)
+	case formats.Virtual:
+		return f.answerVirtualSearch(ctx, rq, w, st, params, tp, all)
 	}
 	offset, _ := strconv.Atoi(params.Get("offset"))
 	empty := restPage[restSearchEntry]{Offset: offset, Extensions: []restSearchEntry{}}
@@ -55,19 +55,11 @@ func (f *Format) handleSearch(ctx context.Context, rq *formats.Request, w http.R
 	case err != nil:
 		return err
 	}
-	var a searchAnswer
-	if err := json.Unmarshal(res.Body, &a); err != nil || a.TotalSize < 0 || a.Offset < 0 {
-		return notADocument("search", err)
+	a, order, err := readSearch(res.Body)
+	if err != nil {
+		return err
 	}
-	var order []extension
-	seen := map[extension]bool{}
-	for _, h := range a.Extensions {
-		if e, ok := extensionOf(h.Namespace, h.Name); ok && !seen[e] {
-			seen[e] = true
-			order = append(order, e)
-		}
-	}
-	hits, err := searchHits(ctx, rq, st, order, tp, all)
+	hits, _, err := searchHits(ctx, rq, st, order, tp, all)
 	if err != nil {
 		return err
 	}
@@ -121,62 +113,31 @@ func restSearchParams(q url.Values) (params url.Values, tp string, all bool, err
 	return params, tp, all, nil
 }
 
-// searchHits renders the hits of a search in their order: those the caller may read and the view lists, each read through the engine,
-// then from one read of the rows. A hit the upstream no longer has, or whose documents cannot be read, is left out; where none is
-// rendered and one failed, the failure is the answer.
-func searchHits(ctx context.Context, rq *formats.Request, st Store, order []extension, tp string, all bool) ([]restSearchEntry, error) {
-	out := []restSearchEntry{}
-	order, err := readableExtensions(ctx, rq, order)
-	if err != nil || len(order) == 0 {
-		return out, err
-	}
-	found := make([]bool, len(order))
-	failed := atOnce(ctx, len(order), func(i int) error {
-		var err error
-		found[i], err = readExtension(ctx, rq, order[i])
-		return err
-	})
-	var ids []string
-	var firstErr error
-	for i, e := range order {
-		switch {
-		case failed[i] != nil:
-			firstErr = cmpErr(firstErr, failed[i])
-		case found[i]:
-			ids = append(ids, e.id())
-		}
-	}
-	if len(ids) == 0 {
-		return out, firstErr
-	}
-	ls, err := st.Extensions(ctx, nil, rq.RepoRef().ID, ids)
+// searchHits renders the hits of a search in their order: those the caller may read and the view lists (readListings). Where none is
+// rendered and one could not be read, the failure is the answer; partial says that a member of a virtual repository could not be asked.
+func searchHits(ctx context.Context, rq *formats.Request, st Store, order []extension, tp string, all bool) (out []restSearchEntry, partial bool, err error) {
+	ls, err := readListings(ctx, rq, st, order)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	byID := make(map[string]rows.Listed, len(ls))
-	kept := make(map[string][]rows.Version, len(ls))
 	var icons []selection
-	for _, l := range ls {
-		byID[l.Folded] = l
-		kept[l.Folded] = keptVersions(rq, l)
-		if vs := scope(kept[l.Folded], tp); len(vs) > 0 {
-			icons = append(icons, selection{Listed: l, versions: vs[:1]})
+	kept := make([][]rows.Version, len(ls.found))
+	for i, l := range ls.found {
+		kept[i] = keptVersions(rq, l.Listed)
+		if vs := scope(kept[i], tp); len(vs) > 0 {
+			icons = append(icons, selection{listing: l, versions: vs[:1]})
 		}
 	}
 	docs, err := listedDocuments(ctx, rq, st, icons, []fileKind{fileIcon})
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	r := restRenderer{repo: rq.Host.Links(rq).Repository(), mapped: docs}
-	for _, id := range ids {
-		if l, ok := byID[id]; ok {
-			if e, ok := r.searchEntry(l, kept[id], tp, all); ok {
-				out = append(out, e)
-			}
+	out = []restSearchEntry{}
+	for i, l := range ls.found {
+		if e, ok := r.searchEntry(l.Listed, kept[i], tp, all); ok {
+			out = append(out, e)
 		}
 	}
-	if len(out) == 0 && firstErr != nil {
-		return nil, firstErr
-	}
-	return out, nil
+	return out, ls.partial, ls.orFailure(len(out))
 }

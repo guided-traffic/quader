@@ -53,3 +53,32 @@ func TestR_REPO_065_WhatAProbeOfVSXIs(t *testing.T) {
 		}
 	}
 }
+
+// vsixResolver is the resolver of a virtual repository whose member serves every .vsix asked.
+type vsixResolver struct{ proceedResolver }
+
+func (vsixResolver) Artifact(_ context.Context, _ *formats.Request, _ formats.Path, _ formats.PathInfo, w http.ResponseWriter) error {
+	w.WriteHeader(http.StatusOK)
+	return nil
+}
+
+// TestR_REPO_065_WhatAProbeOfVSXIsThroughAVirtualRepository: a HEAD of a .vsix through a virtual repository is a probe told with the
+// request addressed to the virtual repository, which the core resolves to the member that serves it (R-VSX-031); a GET is none. In-memory
+// host, no data.
+func TestR_REPO_065_WhatAProbeOfVSXIsThroughAVirtualRepository(t *testing.T) {
+	up := &formattest.MemRemote{}
+	h := formattest.NewHost(New(), formattest.HostOptions{Data: newTwin(), Class: formats.Virtual, RepoKey: "vsx-all", Resolver: vsixResolver{}, Remote: up})
+	path := kitSpec(kitKept, "").VSIXPath()
+	for _, method := range []string{http.MethodGet, http.MethodHead} {
+		if r, err := h.Serve(context.Background(), method, path, nil, false); err != nil || r.Code != http.StatusOK {
+			t.Fatalf("%s: %v %v", method, err, r)
+		}
+	}
+	want := formats.Probe{Name: "kit.core", Version: kitKept, Files: []formats.Path{{Path: path}}}
+	if got := up.ProbesSeen(); len(got) != 1 || !reflect.DeepEqual(got[0], want) {
+		t.Fatalf("told %+v, want %+v", got, want)
+	}
+	if on := up.ProbedOnSeen(); on[0].Name.Key != "vsx-all" || on[0].Class != formats.Virtual {
+		t.Errorf("the probe was told on %+v, want the virtual repository", on[0])
+	}
+}

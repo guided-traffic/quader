@@ -86,3 +86,32 @@ func TestR_VSX_023_TheControlRouteAnswersTheManifestOfTheRemotesRules(t *testing
 		t.Errorf("Cache-Control %q", cc)
 	}
 }
+
+// TestR_VSX_033_TheManifestOfAVirtualNamesWhatItServesNothingOf: over a local member and two remotes, an extension and a publisher are named
+// where every remote the virtual would ask blocks them and no local member holds them; one a second remote delivers, one a claim keeps from
+// the remotes and a publisher whose namespace the local member uses are not (Q-VSX-32); an extension whose every listed version is of a
+// local member and malicious is named. Unit, a rule set per remote and two rows.
+func TestR_VSX_033_TheManifestOfAVirtualNamesWhatItServesNothingOf(t *testing.T) {
+	both := []rules.Rule{blockSection("badpub.*"), blockPackage("evil.tool"), blockPackage("claimed.tool"), blockSection("claimedpub.*"), blockSection("acme.*"), blockPackage("own.tool")}
+	claimed := func(member, term string) bool { return member != vLocal.Name.Key && strings.HasPrefix(term, "claimed") }
+	h, tw := vhost(t, vengine{away: claimed}, memberDocs(nil),
+		vsxRepo(vLocal), ruled(t, vRemote, 0, append(slices.Clone(both), blockPackage("half.tool"), blockSection("half.*"))...), ruled(t, vMirror, 0, both...))
+	publishInto(t, tw, vLocal, "acme", "base", "1.0.0", longAgo)
+	publishInto(t, tw, vLocal, "own", "tool", "1.0.0", longAgo)
+	read := func() controlManifest {
+		var m controlManifest
+		answer(t, h, "vscode/control", &m)
+		return m
+	}
+	m := read()
+	if !slices.Equal(m.Malicious, []string{"badpub", "evil.tool"}) {
+		t.Errorf("the manifest names %v", m.Malicious)
+	}
+	if l := m.LearnMoreLinks["evil.tool"]; !strings.HasSuffix(l, "/repositories/vsx-remote/upstream?name=evil.tool") {
+		t.Errorf("the link of a blocked extension is %q", l)
+	}
+	tw.malicious = []string{"acme.base"}
+	if m = read(); !slices.Equal(m.Malicious, []string{"acme.base", "badpub", "evil.tool"}) {
+		t.Errorf("with a malicious extension the manifest names %v", m.Malicious)
+	}
+}

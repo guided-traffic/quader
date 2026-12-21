@@ -33,7 +33,7 @@ The classes are explained in [Repositories](../use/repositories.md). **Upload** 
 | RPM (YUM/DNF) | local, remote, virtual | yes | yes |
 | RubyGems | local, remote, virtual | yes | – |
 | Terraform | local, remote, virtual | – | – |
-| VS Code extensions | local, remote | – | yes |
+| VS Code extensions | local, remote, virtual | – | yes |
 
 ## Remote repositories
 

@@ -37,13 +37,13 @@ const (
 )
 
 // handleVersion is GET api/version: the release of Open VSX whose API the repository answers as, which a client reads to know what it
-// may ask, and the largest .vsix a repository that takes a publish stores (R-VSX-027).
-func (f *Format) handleVersion(_ context.Context, rq *formats.Request, w http.ResponseWriter) error {
+// may ask, and the largest .vsix a repository that takes a publish stores (R-VSX-027), a virtual with a deploy target included.
+func (f *Format) handleVersion(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	a := struct {
 		Version          string `json:"version"`
 		MaxExtensionSize int64  `json:"maxExtensionSize,omitempty"`
 	}{Version: registryVersion}
-	if rq.RepoRef().Class == formats.Local {
+	if target, err := writeTarget(ctx, rq); err == nil && target.RepoRef().Class == formats.Local {
 		a.MaxExtensionSize = maxVSIXBytes
 	}
 	return writeJSON(rq, w, a)
@@ -68,9 +68,6 @@ func (f *Format) handleExtension(ctx context.Context, rq *formats.Request, w htt
 	}); err != nil {
 		return err
 	}
-	if !served(rq) {
-		return notFound("extension " + e.id())
-	}
 	if err := formats.Undelivered(rq, e.id(), exact, rules.KindDocument); err != nil {
 		return err
 	}
@@ -81,23 +78,21 @@ func (f *Format) handleExtension(ctx context.Context, rq *formats.Request, w htt
 	if err != nil {
 		return err
 	}
-	l, found, err := readListed(ctx, rq, st, e)
+	l, err := readListed(ctx, rq, st, e)
 	if err != nil {
 		return err
 	}
-	if !found {
-		return notFound("extension " + e.id())
-	}
-	kept := keptVersions(rq, l)
+	kept := keptVersions(rq, l.Listed)
 	v, ok := pick(scope(kept, tp), want)
 	if !ok {
-		return notFound("version " + short(cmp.Or(want, aliasLatest)) + " of " + e.id())
+		return l.missing(rq, exact, rules.KindDocument, "version "+short(cmp.Or(want, aliasLatest))+" of "+e.id())
 	}
 	r, err := newRESTRenderer(ctx, rq, st, l, []rows.Version{v})
 	if err != nil {
 		return err
 	}
-	return writeJSON(rq, w, r.object(l, kept, v, objectOptions{tp: tp, links: true, downloads: true}))
+	markStatus(w, l)
+	return writeJSON(rq, w, r.object(l.Listed, kept, v, objectOptions{tp: tp, links: true, downloads: true}))
 }
 
 // pick is the version a path names among versions ordered newest first: the first for none and latest, the first marked as a
@@ -120,19 +115,6 @@ func pick(vs []rows.Version, want string) (rows.Version, bool) {
 	return rows.Version{}, false
 }
 
-// readListed reads an extension through a remote's engine, then its rows; found is false where the upstream has no such extension, or a
-// local no live version of it.
-func readListed(ctx context.Context, rq *formats.Request, st Store, e extension) (rows.Listed, bool, error) {
-	if found, err := readExtension(ctx, rq, e); err != nil || !found {
-		return rows.Listed{}, false, err
-	}
-	ls, err := st.Extensions(ctx, nil, rq.RepoRef().ID, []string{e.id()})
-	if err != nil || len(ls) == 0 || rq.RepoRef().Class == formats.Local && len(ls[0].Versions) == 0 {
-		return rows.Listed{}, false, err
-	}
-	return ls[0], true, nil
-}
-
 // keptVersions are the versions of an extension an answer may name, newest first: those the delivery rules and the endpoint's view list
 // and the minimum release age keeps (versionFilter).
 func keptVersions(rq *formats.Request, l rows.Listed) []rows.Version {
@@ -147,8 +129,8 @@ func keptVersions(rq *formats.Request, l rows.Listed) []rows.Version {
 }
 
 // newRESTRenderer is the renderer of an answer that names the versions given of one extension, with the documents each may list.
-func newRESTRenderer(ctx context.Context, rq *formats.Request, st Store, l rows.Listed, vs []rows.Version) (restRenderer, error) {
-	docs, err := listedDocuments(ctx, rq, st, []selection{{Listed: l, versions: vs}}, listedKinds())
+func newRESTRenderer(ctx context.Context, rq *formats.Request, st Store, l listing, vs []rows.Version) (restRenderer, error) {
+	docs, err := listedDocuments(ctx, rq, st, []selection{{listing: l, versions: vs}}, listedKinds())
 	return restRenderer{repo: rq.Host.Links(rq).Repository(), mapped: docs}, err
 }
 
@@ -299,9 +281,6 @@ func (f *Format) answerQuery(ctx context.Context, rq *formats.Request, w http.Re
 	if err != nil {
 		return err
 	}
-	if !served(rq) {
-		return notFound("extension of the query")
-	}
 	st, err := portOf(rq.Host.FormatData(ID))
 	if err != nil {
 		return err
@@ -311,7 +290,7 @@ func (f *Format) answerQuery(ctx context.Context, rq *formats.Request, w http.Re
 	if err != nil {
 		return err
 	}
-	var l rows.Listed
+	var l listing
 	if ok {
 		if l, ok, err = queriedRows(ctx, rq, st, e); err != nil {
 			return err
@@ -320,7 +299,7 @@ func (f *Format) answerQuery(ctx context.Context, rq *formats.Request, w http.Re
 	if !ok {
 		return writeJSON(rq, w, empty)
 	}
-	kept := keptVersions(rq, l)
+	kept := keptVersions(rq, l.Listed)
 	selected := q.selected(kept)
 	page := selected[min(q.offset, len(selected)):min(q.offset+q.size, len(selected))]
 	r, err := newRESTRenderer(ctx, rq, st, l, page)
@@ -329,10 +308,11 @@ func (f *Format) answerQuery(ctx context.Context, rq *formats.Request, w http.Re
 	}
 	out := restPage[restObject]{Offset: q.offset, TotalSize: len(selected), Extensions: make([]restObject, 0, len(page))}
 	for _, v := range page {
-		out.Extensions = append(out.Extensions, r.object(l, kept, v, objectOptions{
+		out.Extensions = append(out.Extensions, r.object(l.Listed, kept, v, objectOptions{
 			tp: q.tp, links: !v2 || q.all == allLinks, downloads: true, self: v2, ownPlatform: true,
 		}))
 	}
+	markStatus(w, l)
 	return writeJSON(rq, w, out)
 }
 
@@ -364,18 +344,22 @@ func (f *Format) queried(ctx context.Context, rq *formats.Request, st Store, q r
 
 // queriedRows reads the rows of the extension a query names, after its gates: the caller's right to read it (none is an empty page),
 // the delivery rules' decision of the package (a refusal), the endpoint's view (hidden is an empty page).
-func queriedRows(ctx context.Context, rq *formats.Request, st Store, e extension) (rows.Listed, bool, error) {
+func queriedRows(ctx context.Context, rq *formats.Request, st Store, e extension) (listing, bool, error) {
 	allowed, err := rq.Host.PathsAllowed(ctx, rq, formats.ActionRead, []string{e.document()})
 	if err != nil || len(allowed) == 0 || !allowed[0] {
-		return rows.Listed{}, false, err
+		return listing{}, false, err
 	}
 	if err := formats.Undelivered(rq, e.id(), "", rules.KindDocument); err != nil {
-		return rows.Listed{}, false, err
+		return listing{}, false, err
 	}
 	if view := formats.DocumentView(rq); view != nil && !view.Package(e.id()) {
-		return rows.Listed{}, false, nil
+		return listing{}, false, nil
 	}
-	return readListed(ctx, rq, st, e)
+	l, err := readListed(ctx, rq, st, e)
+	if errs.KindOf(err) == errs.NotFound {
+		return listing{}, false, nil
+	}
+	return l, err == nil, err
 }
 
 // selected are the versions a query selects among the kept ones, newest first, in Open VSX's order: of the version and the platform

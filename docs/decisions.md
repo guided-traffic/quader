@@ -23951,10 +23951,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VSX
 
-83 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
+89 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
 
 <details>
-<summary>Q-VSX: 83 questions</summary>
+<summary>Q-VSX: 89 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24041,6 +24041,12 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VSX-86](spec/formats/vsx.md#q-vsx-86--what-the-wiki-level-holds-back-the-readme-on-every-route-asked-once-per-extension) | What the wiki level holds back: the readme on every route, asked once per extension | Decided by the development agent on 2026-12-21 in building package VSX-11 | (a) One question per extension (`Host.WikiReadable`); without it the readme is not listed, its routes are `404`, and a member is the readme when the manifest names it or it is `extension/readme` with any ending, in any case; a manifest that does not read holds the member back | — |
 | [Q-VSX-87](spec/formats/vsx.md#q-vsx-87--a-local-versions-documents-are-the-members-its-manifest-names) | A local version's documents are the members its manifest names | Decided by the development agent on 2026-12-21 in building package VSX-11 | (a) `Content.Details` and its like answer the member `extension.vsixmanifest` names for the type, the two manifests by their fixed names, read from the stored `.vsix` once its item's checks hold | — |
 | [Q-VSX-88](spec/formats/vsx.md#q-vsx-88--a-locals-search-counts-and-pages-what-the-caller-may-read) | A local's search counts and pages what the caller may read | Decided by the development agent on 2026-12-21 in building package VSX-11 | (a) The store finds the matches, the format orders them, leaves out what the caller may not read, then counts and cuts the page | — |
+| [Q-VSX-93](spec/formats/vsx.md#q-vsx-93--a-remote-members-part-of-the-merge-is-what-the-remote-itself-lists) | A remote member's part of the merge is what the remote itself lists | Decided by the development agent on 2026-12-21 in building package VSX-12 | (a) The merge reads the member's pages through the member's own engine and its rows, as the remote answers itself, and applies the member's rules and release age there; what one caller may not see is left out when the merge is read | — |
+| [Q-VSX-94](spec/formats/vsx.md#q-vsx-94--a-versions-other-files-come-from-the-member-the-merge-names) | A version's other files come from the member the merge names | Decided by the development agent on 2026-12-21 in building package VSX-12 | (a) The `.vsix` by the engine's tiers; its `.sha256`, `.sigzip`, documents and web resources from the member whose version the merge lists, as that member answers them | — |
+| [Q-VSX-95](spec/formats/vsx.md#q-vsx-95--a-version-the-merge-does-not-list-says-why) | A version the merge does not list says why | Decided by the development agent on 2026-12-21 in building package VSX-12 | (a) The refusal of the first member whose rules hold the version back, `502` where a member could not be asked, else `404` | — |
+| [Q-VSX-96](spec/formats/vsx.md#q-vsx-96--what-a-search-through-a-virtual-asks-of-a-remotes-upstream) | What a search through a virtual asks of a remote's upstream | Decided by the development agent on 2026-12-21 in building package VSX-12 | (a) The window's part of each remote member, one hit where the window ends before it, since only its answer says how many it has; no text that is the name of an extension kept away from the member; no member the caller may not fill | — |
+| [Q-VSX-97](spec/formats/vsx.md#q-vsx-97--the-virtuals-control-manifest-asks-the-plan-of-each-blocked-name) | The virtual's control manifest asks the plan of each blocked name | Decided by the development agent on 2026-12-21 in building package VSX-12 | (a) The resolver's plan of each blocked ID, and for a publisher the plan of a name below it that nobody publishes; every local member's holdings read, whoever asks | — |
+| [Q-VSX-98](spec/formats/vsx.md#q-vsx-98--the-size-limit-is-decided-as-the-write-it-precedes) | The size limit is decided as the write it precedes | Decided by the development agent on 2026-12-21 in building package VSX-12 | (a) The kind Admin, a write without content | — |
 
 </details>
 

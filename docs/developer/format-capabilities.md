@@ -32,7 +32,7 @@ The source of a column is the format's `Descriptor`, its `Facts`, the optional i
 | `rpm` | RPM (YUM/DNF) | local, remote, virtual | `/api/rpm/{project}/{key}/` | `rpm.` | DNF (dnf, yum) 4.7, 4.14, 4.20, 5.4; zypper 1.14 | yes | `enforce` | – | – |
 | `rubygems` | RubyGems | local, remote, virtual | `/api/rubygems/{project}/{key}/` | `gem.` | Bundler; RubyGems (gem) | – | `enforce` | – | – |
 | `terraform` | Terraform | local, remote, virtual | `/api/terraform/{project}/{key}/` | `terraform.` | Terraform; OpenTofu | – | `enforce` | namespace | – |
-| `vsx` | VS Code extensions | local, remote | `/api/vsx/{project}/{key}/` | `vsx.` | VSCodium 1; code-server 4; Kiro 1; Devin Desktop; Theia 1; ovsx 1 | yes | `enforce` | namespace | – |
+| `vsx` | VS Code extensions | local, remote, virtual | `/api/vsx/{project}/{key}/` | `vsx.` | VSCodium 1; code-server 4; Kiro 1; Devin Desktop; Theia 1; ovsx 1 | yes | `enforce` | namespace | – |
 
 Settings: `SettingsSchema`, the member of the repository document named after the format.
 

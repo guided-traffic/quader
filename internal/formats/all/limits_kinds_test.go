@@ -398,8 +398,9 @@ func TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T
 			"vsx.query.v2":                   formats.Metadata,
 			"vsx.publickey.get":              formats.Metadata,
 			"vsx.version.get":                formats.Computed,
-			// The most bytes a publish takes: a number of the configuration, asked by ovsx before it sends the file (R-VSX-027).
-			"vsx.publish.size-limit": formats.Computed,
+			// The most bytes a publish takes, asked by ovsx before it sends the file (R-VSX-027): a write's question, which a virtual
+			// repository answers for its deploy target (R-VSX-032).
+			"vsx.publish.size-limit": formats.Admin,
 			"vsx.extension.publish":  formats.Upload,
 			"vsx.extension.delete":   formats.Delete,
 			"vsx.namespace.create":   formats.Admin,
