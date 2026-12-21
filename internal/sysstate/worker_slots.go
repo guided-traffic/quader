@@ -120,12 +120,10 @@ func workerSlotFaults(in, most map[string]int) error {
 				Detail: "The slots are chosen for " + strings.Join(config.LongQueues(), ", ") + ".",
 			})
 		case m < 1:
-			fields = append(fields, errs.FieldError{Pointer: at, Code: "out_of_range", Detail: "No worker runs this queue, so there is nothing to choose."})
+			fields = append(fields, errs.InvalidValue(at, errs.ReasonNoWorker, "No worker runs this queue, so there is nothing to choose."))
 		case in[name] < 1 || in[name] > m:
-			fields = append(fields, errs.FieldError{
-				Pointer: at, Code: "out_of_range",
-				Detail: fmt.Sprintf("The number lies between 1 and %d, the most slots a worker is configured with.", m),
-			})
+			fields = append(fields, errs.Between(at, 1, int64(m), errs.UnitNumber).Saying(
+				fmt.Sprintf("The number lies between 1 and %d, the most slots a worker is configured with.", m)))
 		}
 	}
 	return fieldErrors(fields)

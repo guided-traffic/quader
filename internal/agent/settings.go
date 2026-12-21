@@ -402,7 +402,7 @@ func (s *Store) newKey(f *fields, next *stored, endpoint *url.URL, in SecretInpu
 		case v == "":
 			f.add("/apiKey/value", "invalid_secret", "must not be empty")
 		case len(v) > maxKey:
-			f.add("/apiKey/value", "out_of_range", "at most 8 KiB")
+			f.put(errs.AtMost("/apiKey/value", maxKey, errs.UnitBytes))
 		case strings.ContainsAny(v, "\r\n\x00"):
 			f.add("/apiKey/value", "invalid_secret", "must not contain line breaks or NUL: it travels in a request header")
 		default:
@@ -468,6 +468,11 @@ func (f *fields) add(ptr, code, detail string) {
 	*f = append(*f, errs.FieldError{Pointer: ptr, Code: code, Detail: detail})
 }
 
+// put collects a field error of a code the screens word from its members (R-API-009).
+func (f *fields) put(e errs.FieldError) {
+	*f = append(*f, e)
+}
+
 func (f fields) err() error {
 	if len(f) == 0 {
 		return nil
@@ -499,19 +504,19 @@ func checkEndpoint(f *fields, pointer, raw string) (*url.URL, error) {
 	u, err := url.Parse(raw)
 	switch {
 	case err != nil || !u.IsAbs() || u.Opaque != "":
-		f.add(pointer, "invalid_value", "is an absolute http:// or https:// URL")
+		f.put(errs.InvalidValue(pointer, errs.ReasonURL, "is an absolute http:// or https:// URL"))
 		return nil, nil //nolint:nilerr // the parse error is the field problem f holds, which the caller answers as a 400
 	case u.Scheme != "http" && u.Scheme != "https":
-		f.add(pointer, "invalid_value", "is an http:// or https:// URL")
+		f.put(errs.InvalidValue(pointer, errs.ReasonURL, "is an http:// or https:// URL"))
 		return nil, nil
 	case u.Hostname() == "":
-		f.add(pointer, "invalid_value", "names a host")
+		f.put(errs.InvalidValue(pointer, errs.ReasonURL, "names a host"))
 		return nil, nil
 	case u.User != nil:
-		f.add(pointer, "invalid_value", "carries no user information: give the key in its field")
+		f.put(errs.InvalidValue(pointer, errs.ReasonURLNoUserinfo, "carries no user information: give the key in its field"))
 		return nil, nil
 	case u.RawQuery != "" || u.Fragment != "":
-		f.add(pointer, "invalid_value", "has no query or fragment")
+		f.put(errs.InvalidValue(pointer, errs.ReasonURLNoUserinfo, "has no query or fragment"))
 		return nil, nil
 	case u.Scheme == "http" && !Loopback(u.Hostname()):
 		return nil, errs.E(errs.Invalid, errs.CodeAgentEndpointInsecure,
@@ -536,22 +541,22 @@ func checkModel(f *fields, model string) {
 	case len(model) > maxModel:
 		f.add("/model", "too_long", "is at most "+strconv.Itoa(maxModel)+" characters")
 	case strings.IndexFunc(model, func(r rune) bool { return r < 0x20 || r == 0x7f }) >= 0:
-		f.add("/model", "invalid_value", "holds no control characters")
+		f.put(errs.InvalidValue("/model", errs.ReasonPlainText, "holds no control characters"))
 	}
 }
 
 func checkLimits(f *fields, next stored) {
-	between := func(ptr string, v, lo, hi int64) {
+	between := func(ptr string, v, lo, hi int64, unit errs.Unit) {
 		if v < lo || v > hi {
-			f.add(ptr, "out_of_range", fmt.Sprintf("is %d to %d", lo, hi))
+			f.put(errs.Between(ptr, lo, hi, unit))
 		}
 	}
-	between("/limits/turnsPerDay", int64(next.turns), MinTurnsPerDay, MaxTurnsPerDay)
-	between("/limits/tokensPerDay", next.tokens, MinTokensPerDay, MaxTokensPerDay)
-	between("/limits/usageRetentionDays", int64(next.retention), MinUsageRetentionDays, MaxUsageRetentionDays)
-	between("/limits/anonymous/turnsPerHour", int64(next.anon.TurnsPerHour), MinAnonymousTurnsPerHour, MaxAnonymousTurnsPerHour)
-	between("/limits/anonymous/tokensPerDay", next.anon.TokensPerDay, MinTokensPerDay, MaxTokensPerDay)
-	between("/limits/anonymous/turnsAtOnce", int64(next.anon.TurnsAtOnce), MinAnonymousTurnsAtOnce, MaxAnonymousTurnsAtOnce)
+	between("/limits/turnsPerDay", int64(next.turns), MinTurnsPerDay, MaxTurnsPerDay, errs.UnitNumber)
+	between("/limits/tokensPerDay", next.tokens, MinTokensPerDay, MaxTokensPerDay, errs.UnitNumber)
+	between("/limits/usageRetentionDays", int64(next.retention), MinUsageRetentionDays, MaxUsageRetentionDays, errs.UnitDays)
+	between("/limits/anonymous/turnsPerHour", int64(next.anon.TurnsPerHour), MinAnonymousTurnsPerHour, MaxAnonymousTurnsPerHour, errs.UnitNumber)
+	between("/limits/anonymous/tokensPerDay", next.anon.TokensPerDay, MinTokensPerDay, MaxTokensPerDay, errs.UnitNumber)
+	between("/limits/anonymous/turnsAtOnce", int64(next.anon.TurnsAtOnce), MinAnonymousTurnsAtOnce, MaxAnonymousTurnsAtOnce, errs.UnitNumber)
 }
 
 // Connection is what a turn needs of the setting: the endpoint, the model, the key's value, the manual's search, who may use it and the

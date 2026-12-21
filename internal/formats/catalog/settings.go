@@ -10,21 +10,53 @@ import (
 	"reflect"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
+	"github.com/santhosh-tekuri/jsonschema/v6/kind"
+
+	"github.com/guided-traffic/quader/internal/errs"
 )
 
-// The codes of a [SettingViolation]: the repository model answers them as the
-// codes of its 422 field errors (R-REPO-008).
+// The codes of a [SettingViolation]: the repository model answers SettingNotApplicable as the code of its 422 field error, and
+// SettingInvalid by the field error its [SettingRule] names (R-REPO-008, R-API-009).
 const (
 	// SettingInvalid is a value the schema refuses: a wrong type, an unknown member,
 	// a value outside an enum or a range.
-	SettingInvalid = "invalid_value"
+	SettingInvalid = errs.FieldInvalid
 	// SettingNotApplicable is a member of the settings that the class of the
 	// repository does not use (the schema's x-quader-classes).
 	SettingNotApplicable = "not_applicable"
 )
+
+// The kinds of a [SettingRule].
+const (
+	RuleRequired      = "missing"        // a member the schema requires is missing (at the member's pointer)
+	RuleOneOf         = "one_of"         // a value outside the schema's enum or const; Allowed lists them
+	RuleRange         = "range"          // a number, a length or a count outside Min and Max, counted in Unit
+	RuleDuplicate     = "unique"         // an entry a list of unique items holds twice
+	RuleUnknownMember = "unknown_member" // a member the schema does not declare
+	RuleNumber        = "number"         // a value that is no number where the schema takes one
+	RuleURL           = "url"            // a value that is no URL where the schema's format asks for one
+	RuleSyntax        = "syntax"         // a value outside the schema's pattern, format or type
+)
+
+// The units of a RuleRange.
+const (
+	UnitNumber     = "number"
+	UnitCharacters = "characters"
+	UnitEntries    = "entries"
+)
+
+// SettingRule is what a SettingInvalid finding refuses, in terms the repository model answers with the field error a screen words
+// in its own language (R-API-009); the catalog is a leaf and builds no API error of its own.
+type SettingRule struct {
+	Kind     string
+	Allowed  []string
+	Min, Max *int64
+	Unit     string
+}
 
 // SettingViolation is one finding of [Entry.ValidateSettings].
 type SettingViolation struct {
@@ -33,6 +65,8 @@ type SettingViolation struct {
 	Pointer string
 	Code    string
 	Detail  string
+	// Rule is what a finding of SettingInvalid refuses.
+	Rule SettingRule
 }
 
 // settingsSchema is the compiled form of [Facts.SettingsSchema].
@@ -147,17 +181,17 @@ func (e Entry) ValidateSettings(class Class, raw json.RawMessage) []SettingViola
 	}
 	inst, err := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
 	if err != nil {
-		return []SettingViolation{{Code: SettingInvalid, Detail: "must be a JSON object"}}
+		return []SettingViolation{{Code: SettingInvalid, Detail: "must be a JSON object", Rule: SettingRule{Kind: RuleSyntax}}}
 	}
 	var out []SettingViolation
 	if err := e.settings.schema.Validate(inst); err != nil {
 		var verr *jsonschema.ValidationError
 		if !errors.As(err, &verr) {
-			return []SettingViolation{{Code: SettingInvalid, Detail: err.Error()}}
+			return []SettingViolation{{Code: SettingInvalid, Detail: err.Error(), Rule: SettingRule{Kind: RuleSyntax}}}
 		}
 		for _, u := range verr.BasicOutput().Errors {
 			if u.Error != nil {
-				out = append(out, SettingViolation{Pointer: u.InstanceLocation, Code: SettingInvalid, Detail: u.Error.String()})
+				out = append(out, violationOf(u.InstanceLocation, u.Error))
 			}
 		}
 	}
@@ -316,4 +350,85 @@ func jsonEqual(a, b json.RawMessage) bool {
 		return false
 	}
 	return reflect.DeepEqual(va, vb)
+}
+
+// violationOf is the finding of one error of the schema's validation at pointer: its rule from the error's kind, its detail the
+// validator's English sentence.
+func violationOf(pointer string, e *jsonschema.OutputError) SettingViolation {
+	v := SettingViolation{Pointer: pointer, Code: SettingInvalid, Detail: e.String(), Rule: SettingRule{Kind: RuleSyntax}}
+	switch k := e.Kind.(type) {
+	case *kind.Required:
+		if len(k.Missing) > 0 {
+			v.Pointer = pointer + "/" + escapeMember(k.Missing[0])
+		}
+		v.Rule = SettingRule{Kind: RuleRequired}
+	case *kind.AdditionalProperties:
+		if len(k.Properties) > 0 {
+			v.Pointer = pointer + "/" + escapeMember(k.Properties[0])
+		}
+		v.Rule = SettingRule{Kind: RuleUnknownMember}
+	case *kind.Enum:
+		v.Rule = SettingRule{Kind: RuleOneOf, Allowed: textsOf(k.Want...)}
+	case *kind.Const:
+		v.Rule = SettingRule{Kind: RuleOneOf, Allowed: textsOf(k.Want)}
+	case *kind.MinLength:
+		v.Rule = rangeRule(int64(k.Want), -1, UnitCharacters)
+	case *kind.MaxLength:
+		v.Rule = rangeRule(-1, int64(k.Want), UnitCharacters)
+	case *kind.MinItems:
+		v.Rule = rangeRule(int64(k.Want), -1, UnitEntries)
+	case *kind.MaxItems:
+		v.Rule = rangeRule(-1, int64(k.Want), UnitEntries)
+	case *kind.Minimum:
+		if k.Want.IsInt() && k.Want.Num().IsInt64() {
+			v.Rule = rangeRule(k.Want.Num().Int64(), -1, UnitNumber)
+		}
+	case *kind.Maximum:
+		if k.Want.IsInt() && k.Want.Num().IsInt64() {
+			v.Rule = rangeRule(-1, k.Want.Num().Int64(), UnitNumber)
+		}
+	case *kind.UniqueItems:
+		v.Pointer = pointer + "/" + strconv.Itoa(k.Duplicates[1])
+		v.Rule = SettingRule{Kind: RuleDuplicate}
+	case *kind.Type:
+		if slices.Contains(k.Want, "integer") || slices.Contains(k.Want, "number") {
+			v.Rule = SettingRule{Kind: RuleNumber}
+		}
+	case *kind.Format:
+		if k.Want == "uri" || k.Want == "url" {
+			v.Rule = SettingRule{Kind: RuleURL}
+		}
+	}
+	return v
+}
+
+// rangeRule is a RuleRange with the bound lo or hi; -1 leaves a bound out.
+func rangeRule(lo, hi int64, unit string) SettingRule {
+	r := SettingRule{Kind: RuleRange, Unit: unit}
+	if lo >= 0 {
+		r.Min = &lo
+	}
+	if hi >= 0 {
+		r.Max = &hi
+	}
+	return r
+}
+
+// textsOf is each value of an enum as the API names it: a string as it is, any other value as its JSON.
+func textsOf(values ...any) []string {
+	out := make([]string, 0, len(values))
+	for _, v := range values {
+		if s, ok := v.(string); ok {
+			out = append(out, s)
+			continue
+		}
+		b, _ := json.Marshal(v) //nolint:errcheck // a value the schema holds is JSON
+		out = append(out, string(b))
+	}
+	return out
+}
+
+// escapeMember escapes a member's name for a JSON pointer (RFC 6901).
+func escapeMember(name string) string {
+	return strings.NewReplacer("~", "~0", "/", "~1").Replace(name)
 }

@@ -86,7 +86,7 @@ func TestR_REPO_037_ADefinitionIsValidatedBeforeItIsStored(t *testing.T) {
 		{"a line break in the password", url, "", secret("a\nb"), nil, nil, nil, "/password/value invalid_secret"},
 		{"a reference outside the proxy's domain", url, "", ref("other.example/pw"), nil, nil, nil, "/password/secretRef invalid_secret"},
 		{"a malformed bypass pattern", url, "", passwordWrite{}, []string{"[bad"}, nil, nil, "/bypassHosts/0 invalid_pattern"},
-		{"an unknown scope", url, "", passwordWrite{}, nil, []string{"everything"}, nil, "/defaultScopes/0 invalid_value"},
+		{"an unknown scope", url, "", passwordWrite{}, nil, []string{"everything"}, nil, "/defaultScopes/0 not_one_of"},
 		{
 			"a kept sealed password with another host", "http://other.corp.example:3128", "",
 			passwordWrite{keep: true},

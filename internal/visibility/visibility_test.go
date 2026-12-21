@@ -40,7 +40,7 @@ func TestR_AUTHZ_033_PublicNotAllowedIsA409(t *testing.T) {
 	if !ok || e.Status() != 409 || e.Code != errs.CodePublicNotAllowed {
 		t.Fatalf("%v", PublicNotAllowed())
 	}
-	if f := InvalidLevel("/visibility/wiki"); f.Pointer != "/visibility/wiki" || f.Code != "invalid_value" {
+	if f := InvalidLevel("/visibility/wiki"); f.Pointer != "/visibility/wiki" || f.Code != errs.FieldNotOneOf {
 		t.Errorf("%+v", f)
 	}
 }

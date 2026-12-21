@@ -619,7 +619,7 @@ func dismissalEnd(v json.RawMessage) (time.Time, error) {
 	}
 	at, err := time.Parse(time.RFC3339, text)
 	if err != nil {
-		return time.Time{}, malformed("/dismissedUntil", "invalid_value", "The end of a dismissal is an RFC 3339 time.", nil)
+		return time.Time{}, refusedMember(errs.InvalidValue("/dismissedUntil", errs.ReasonTime, "The end of a dismissal is an RFC 3339 time."))
 	}
 	return at, nil
 }
@@ -771,9 +771,7 @@ func bulkRequest(in setStatusBody) (triage.Request, error) {
 	}
 	for i, id := range in.IDs {
 		if !uuidText.MatchString(id) {
-			return triage.Request{}, errs.E(errs.Invalid, errs.CodeValidation, "1 field is invalid.", errs.WithFields(errs.FieldError{
-				Pointer: "/ids/" + strconv.Itoa(i), Code: "invalid_value", Detail: "A finding id is a UUID.",
-			}))
+			return triage.Request{}, errs.E(errs.Invalid, errs.CodeValidation, "1 field is invalid.", errs.WithFields(errs.InvalidValue("/ids/"+strconv.Itoa(i), errs.ReasonUUID, "A finding id is a UUID.")))
 		}
 	}
 	req := triage.Request{Status: vuln.Status(in.Status)}

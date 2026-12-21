@@ -50,7 +50,7 @@ func patchBool(raw json.RawMessage, pointer string) (*bool, error) {
 func patchRequiredString(raw json.RawMessage, pointer string) (*string, error) {
 	if raw != nil && string(raw) == "null" {
 		return nil, errs.E(errs.Invalid, errs.CodeValidation, "The member cannot be removed.",
-			errs.WithFields(errs.FieldError{Pointer: pointer, Code: "required", Detail: "the member has no default"}))
+			errs.WithFields(errs.Required(pointer, "the member has no default")))
 	}
 	return patchString(raw, pointer)
 }

@@ -99,7 +99,7 @@ func (s *Server) PutWorkerSlots(w http.ResponseWriter, r *http.Request) {
 	}
 	if err == nil && in.Slots == nil {
 		err = errs.E(errs.Invalid, errs.CodeValidation, "The request is invalid.",
-			errs.WithFields(errs.FieldError{Pointer: "/slots", Code: "required", Detail: "The number of slots by queue is required; {} runs every maximum."}))
+			errs.WithFields(errs.Required("/slots", "The number of slots by queue is required; {} runs every maximum.")))
 	}
 	var load jobs.Load
 	if err == nil {

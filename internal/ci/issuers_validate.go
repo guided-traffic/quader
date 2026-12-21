@@ -273,7 +273,7 @@ func buildPolicy(in IssuerInput, lim issuerLimits, is *Issuer) []errs.FieldError
 	case in.AllowedAudiences == nil:
 		auds, err := defaultAudiences(lim.BaseURL)
 		if err != nil {
-			fe = append(fe, field("/allowedAudiences", "required", "Name the audiences: server.base_url is not set, so there are no defaults."))
+			fe = append(fe, errs.Required("/allowedAudiences", "Name the audiences: server.base_url is not set, so there are no defaults."))
 		}
 		is.AllowedAudiences = auds
 	case len(in.AllowedAudiences) == 0 || slices.Contains(in.AllowedAudiences, ""):

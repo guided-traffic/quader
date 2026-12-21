@@ -2,7 +2,6 @@ package repository
 
 import (
 	"encoding/json"
-	"fmt"
 	"net/netip"
 	"net/url"
 	"regexp"
@@ -89,7 +88,7 @@ func (p pendingSecret) at() string {
 func validateRemote(v *validation, info catalog.Entry, d *Document) {
 	in, err := decodeRemote(d.Remote)
 	if err != nil {
-		v.add("/remote", codeInvalidValue, "the section cannot be read")
+		v.put(errs.InvalidValue("/remote", errs.ReasonUnreadable, "the section cannot be read"))
 		return
 	}
 	r := &remoteResolver{v: v, info: info}
@@ -98,7 +97,7 @@ func validateRemote(v *validation, info catalog.Entry, d *Document) {
 	d.pending = r.pending
 	raw, err := json.Marshal(s)
 	if err != nil {
-		v.add("/remote", codeInvalidValue, "the section cannot be written")
+		v.put(errs.InvalidValue("/remote", errs.ReasonUnreadable, "the section cannot be written"))
 		return
 	}
 	d.Remote = raw
@@ -145,9 +144,9 @@ func ptrOr(p *int) int {
 	return 0
 }
 
-func (r *remoteResolver) rng(pointer string, n, lo, hi int) {
+func (r *remoteResolver) rng(pointer string, n, lo, hi int, unit errs.Unit) {
 	if n < lo || n > hi {
-		r.v.add(pointer, codeOutOfRange, fmt.Sprintf("must be between %d and %d", lo, hi))
+		r.v.put(errs.Between(pointer, int64(lo), int64(hi), unit))
 	}
 }
 
@@ -157,7 +156,7 @@ func (r *remoteResolver) oneOf(pointer, got string, allowed ...string) {
 			return
 		}
 	}
-	r.v.add(pointer, codeInvalidValue, "must be one of "+strings.Join(allowed, ", "))
+	r.v.put(errs.NotOneOf(pointer, allowed...))
 }
 
 func (r *remoteResolver) notApplicable(pointer, why string) {
@@ -180,8 +179,8 @@ func (r *remoteResolver) resolve(in remoteInput) RemoteSettings {
 	r.clientCertificate(&s, in)
 	r.headers(&s, in)
 	r.proxy(&s, in)
-	r.rng("/remote/connectTimeoutMs", s.ConnectTimeoutMs, 1000, 120000)
-	r.rng("/remote/readTimeoutMs", s.ReadTimeoutMs, 1000, 600000)
+	r.rng("/remote/connectTimeoutMs", s.ConnectTimeoutMs, 1000, 120000, errs.UnitMilliseconds)
+	r.rng("/remote/readTimeoutMs", s.ReadTimeoutMs, 1000, 600000, errs.UnitMilliseconds)
 	r.sourceNetwork(&s, in)
 	r.privateAddresses(&s, in)
 	r.sources(&s, in)
@@ -224,7 +223,7 @@ func (r *remoteResolver) url(s *RemoteSettings, in remoteInput) {
 		}
 	}
 	if len(hosts) > maxExtraHosts {
-		r.v.add("/remote/extraHosts", codeOutOfRange, "at most "+strconv.Itoa(maxExtraHosts)+" entries")
+		r.v.put(errs.AtMost("/remote/extraHosts", maxExtraHosts, errs.UnitEntries))
 	}
 	for i, h := range hosts {
 		hosts[i].Pattern = hostpattern.Normalize(h.Pattern)
@@ -282,10 +281,10 @@ func NormalizeUpstreamURL(raw string) (norm, why string) {
 func (r *remoteResolver) credentials(s *RemoteSettings, in remoteInput) {
 	r.oneOf("/remote/authMode", s.AuthMode, AuthNone, AuthBasic, AuthBearer)
 	if utf8.RuneCountInString(s.Username) > maxUsername {
-		r.v.add("/remote/username", codeOutOfRange, "at most "+strconv.Itoa(maxUsername)+" characters")
+		r.v.put(errs.AtMost("/remote/username", maxUsername, errs.UnitCharacters))
 	}
 	if strings.ContainsAny(s.Username, ":\r\n\x00") {
-		r.v.add("/remote/username", codeInvalidValue, "must not contain ':' or control characters (RFC 7617)")
+		r.v.put(errs.InvalidValue("/remote/username", errs.ReasonHeaderValue, "must not contain ':' or control characters (RFC 7617)"))
 	}
 	f := in.Password
 	if f == nil {
@@ -342,7 +341,7 @@ func (r *remoteResolver) sealValue(s *RemoteSettings, v observability.Secret) {
 	case val == "":
 		r.v.add(fieldRemotePassword+"/value", codeInvalidSecret, "must not be empty")
 	case len(val) > maxPasswordBytes:
-		r.v.add(fieldRemotePassword+"/value", codeOutOfRange, "at most 8 KiB")
+		r.v.put(errs.AtMost(fieldRemotePassword+"/value", maxPasswordBytes, errs.UnitBytes))
 	case strings.ContainsAny(val, "\r\n\x00"):
 		r.v.add(fieldRemotePassword+"/value", codeInvalidSecret, "must not contain line breaks or NUL: it travels in a request header")
 	default:
@@ -362,14 +361,14 @@ func (r *remoteResolver) proxy(s *RemoteSettings, in remoteInput) {
 	r.oneOf("/remote/outboundProxy/mode", s.OutboundProxy.Mode, ProxyDefault, ProxyDirect, ProxyNamed)
 	switch {
 	case s.OutboundProxy.Mode == ProxyNamed && (p.Name == nil || *p.Name == ""):
-		r.v.add("/remote/outboundProxy/name", codeInvalidValue, "the mode named takes the name of an outbound proxy")
+		r.v.put(errs.Required("/remote/outboundProxy/name", "the mode named takes the name of an outbound proxy"))
 	case s.OutboundProxy.Mode == ProxyNamed && !proxyName.MatchString(*p.Name):
 		r.v.add("/remote/outboundProxy/name", codeUnknownReference, "no outbound proxy is named "+quoteName(*p.Name))
 	case s.OutboundProxy.Mode == ProxyNamed:
 		name := *p.Name
 		s.OutboundProxy.Name = &name
 	case p.Name != nil:
-		r.v.add("/remote/outboundProxy/name", codeInvalidValue, "only the mode named takes a name")
+		r.v.put(errs.InvalidValue("/remote/outboundProxy/name", errs.ReasonNotForKind, "only the mode named takes a name"))
 	}
 }
 
@@ -420,11 +419,11 @@ func (r *remoteResolver) cache(s *RemoteSettings, in remoteInput) {
 		MaxStaleSeconds:               intOr(c.MaxStaleSeconds, 0),
 		UnusedRetentionHours:          intOr(c.UnusedRetentionHours, 0),
 	}
-	r.rng("/remote/cache/metadataTtlSeconds", s.Cache.MetadataTTLSeconds, 0, 2592000)
-	r.rng("/remote/cache/metadataRefreshTimeoutSeconds", s.Cache.MetadataRefreshTimeoutSeconds, 1, 600)
-	r.rng("/remote/cache/notFoundTtlSeconds", s.Cache.NotFoundTTLSeconds, 0, 86400)
-	r.rng("/remote/cache/maxStaleSeconds", s.Cache.MaxStaleSeconds, 0, 31536000)
-	r.rng("/remote/cache/unusedRetentionHours", s.Cache.UnusedRetentionHours, 0, 87600)
+	r.rng("/remote/cache/metadataTtlSeconds", s.Cache.MetadataTTLSeconds, 0, 2592000, errs.UnitSeconds)
+	r.rng("/remote/cache/metadataRefreshTimeoutSeconds", s.Cache.MetadataRefreshTimeoutSeconds, 1, 600, errs.UnitSeconds)
+	r.rng("/remote/cache/notFoundTtlSeconds", s.Cache.NotFoundTTLSeconds, 0, 86400, errs.UnitSeconds)
+	r.rng("/remote/cache/maxStaleSeconds", s.Cache.MaxStaleSeconds, 0, 31536000, errs.UnitSeconds)
+	r.rng("/remote/cache/unusedRetentionHours", s.Cache.UnusedRetentionHours, 0, 87600, errs.UnitHours)
 	if h := s.Cache.UnusedRetentionHours; h > 0 && h <= 87600 {
 		// The task remote-cache-cleanup removes cached content no client used for this period, files and metadata documents (storage.md
 		// R-STOR-045). What the upstream no longer has does not come back: a remote otherwise keeps it (D11).
@@ -482,12 +481,12 @@ func (r *remoteResolver) integrity(s *RemoteSettings, in remoteInput) {
 			"the "+string(r.info.ID)+" format always verifies the digest its package document announces, so \""+s.Integrity.ChecksumPolicy+"\" would change nothing")
 	}
 	if len(s.Integrity.AllowedContentTypes) > maxContentTypes {
-		r.v.add("/remote/integrity/allowedContentTypes", codeOutOfRange, "at most "+strconv.Itoa(maxContentTypes)+" entries")
+		r.v.put(errs.AtMost("/remote/integrity/allowedContentTypes", maxContentTypes, errs.UnitEntries))
 	}
 	for k, t := range s.Integrity.AllowedContentTypes {
 		if !mediaType.MatchString(t) {
-			r.v.add("/remote/integrity/allowedContentTypes/"+strconv.Itoa(k), codeInvalidValue,
-				"must be a lower-case media type such as text/html, without parameters")
+			r.v.put(errs.InvalidValue("/remote/integrity/allowedContentTypes/"+strconv.Itoa(k), errs.ReasonMediaType,
+				"must be a lower-case media type such as text/html, without parameters"))
 		}
 	}
 }
@@ -503,8 +502,8 @@ func (r *remoteResolver) availability(s *RemoteSettings, in remoteInput) {
 		CircuitOpenSeconds: intOr(a.CircuitOpenSeconds, 300),
 	}
 	r.oneOf("/remote/availability/mode", s.Availability.Mode, AvailabilityOnline, AvailabilityOffline)
-	r.rng("/remote/availability/failureThreshold", s.Availability.FailureThreshold, 1, 100)
-	r.rng("/remote/availability/circuitOpenSeconds", s.Availability.CircuitOpenSeconds, 0, 86400)
+	r.rng("/remote/availability/failureThreshold", s.Availability.FailureThreshold, 1, 100, errs.UnitNumber)
+	r.rng("/remote/availability/circuitOpenSeconds", s.Availability.CircuitOpenSeconds, 0, 86400, errs.UnitSeconds)
 }
 
 func (r *remoteResolver) limits(s *RemoteSettings, in remoteInput) {
@@ -526,8 +525,8 @@ func (r *remoteResolver) limits(s *RemoteSettings, in remoteInput) {
 		v       *int64
 	}{{"/remote/limits/maxArtifactBytes", s.Limits.MaxArtifactBytes}, {"/remote/limits/maxMetadataBytes", s.Limits.MaxMetadataBytes}} {
 		if b.v != nil && *b.v < 1 {
-			r.v.add(b.pointer, codeOutOfRange, "must be at least 1 byte, or null for the system value")
+			r.v.put(errs.AtLeast(b.pointer, 1, errs.UnitBytes))
 		}
 	}
-	r.rng("/remote/limits/maxConcurrentFetches", s.Limits.MaxConcurrentFetches, 1, 4096)
+	r.rng("/remote/limits/maxConcurrentFetches", s.Limits.MaxConcurrentFetches, 1, 4096, errs.UnitNumber)
 }

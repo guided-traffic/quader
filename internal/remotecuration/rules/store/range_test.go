@@ -107,8 +107,8 @@ func TestR_CUR_026_TheStoreChecksARangeAndWritesItCanonical(t *testing.T) {
 		code, ptr, ptrCode string
 	}{
 		{"a tag that is no version", ordered, allow(rc.Range{From: "latest"}), "", errs.CodeInvalidVersion, "/fromVersion", errs.CodeInvalidVersion},
-		{"a range of none", ordered, allow(rc.Range{From: "2.0.0", To: "1.0.0", ToInclusive: true}), "", errs.CodeValidation, "/toVersion", "out_of_range"},
-		{"below its own lower bound", ordered, allow(rc.Range{From: "2.0", To: "2.0.0"}), "", errs.CodeValidation, "/toVersion", "out_of_range"},
+		{"a range of none", ordered, allow(rc.Range{From: "2.0.0", To: "1.0.0", ToInclusive: true}), "", errs.CodeValidation, "/toVersion", errs.FieldInvalid},
+		{"below its own lower bound", ordered, allow(rc.Range{From: "2.0", To: "2.0.0"}), "", errs.CodeValidation, "/toVersion", errs.FieldInvalid},
 		{"on a block", ordered, Input{Kind: rc.KindPackage, Name: "a", Effect: rc.Block, Range: rc.Range{To: "1.0.0"}}, "", errs.CodeValidation, "/toVersion", errs.CodeNotApplicable},
 		{"on a version", ordered, Input{Kind: rc.KindVersion, Name: "a", Version: "1.0.0", Effect: rc.Allow, Range: rc.Range{From: "1.0.0"}}, "", errs.CodeValidation, "/fromVersion", errs.CodeNotApplicable},
 		{"a format without an order", Target{Format: "unordered"}, allow(rc.Range{From: "1.0.0"}), "", errs.CodeValidation, "/fromVersion", errs.CodeNotApplicable},

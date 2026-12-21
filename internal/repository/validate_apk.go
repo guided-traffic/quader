@@ -4,6 +4,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/apk/adb"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 )
@@ -53,12 +54,12 @@ func validateAPK(v *validation, info catalog.Entry, d *Document) {
 		// The test's stage Signature says that no key verifies the index (Q-API-601).
 		return
 	case keys == "":
-		v.add(apkKeysPointer, codeInvalidValue, "is required: an apk remote stores only indexes a key of the upstream verifies; paste the upstream's public keys as PEM")
+		v.put(errs.Required(apkKeysPointer, "is required: an apk remote stores only indexes a key of the upstream verifies; paste the upstream's public keys as PEM"))
 		return
 	}
 	parsed, err := adb.ParsePublicKeys([]byte(keys))
 	if err != nil {
-		v.add(apkKeysPointer, codeInvalidValue, err.Error())
+		v.put(errs.InvalidValue(apkKeysPointer, errs.ReasonPublicKey, err.Error()))
 		return
 	}
 	list := make([]apkListedKey, len(parsed))

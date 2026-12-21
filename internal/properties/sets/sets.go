@@ -451,8 +451,9 @@ func (s *Service) validate(in Set, create bool) error {
 	add := func(ptr, code, detail string) {
 		fields = append(fields, errs.FieldError{Pointer: ptr, Code: code, Detail: detail})
 	}
+	put := func(f errs.FieldError) { fields = append(fields, f) }
 	if create && !nameRE.MatchString(in.Name) {
-		add("/name", "invalid_value", "is 1 to 64 letters, digits, dots, hyphens and underscores")
+		put(errs.InvalidValue("/name", errs.ReasonName, "is 1 to 64 letters, digits, dots, hyphens and underscores"))
 	}
 	if utf8.RuneCountInString(in.Description) > MaxDescription {
 		add("/description", "too_long", "is at most "+strconv.Itoa(MaxDescription)+" characters")
@@ -471,7 +472,7 @@ func (s *Service) validate(in Set, create bool) error {
 		case why != "":
 			add(ptr+"/property", "invalid_key", "the key "+why)
 		case seen[d.Property]:
-			add(ptr+"/property", "duplicate", "the set defines "+strconv.Quote(d.Property)+" twice")
+			put(errs.Duplicate(ptr+"/property", "the set defines "+strconv.Quote(d.Property)+" twice"))
 		default:
 			if _, owner, ok := reserved.Owner(d.Property); ok {
 				add(ptr+"/property", errs.CodeReservedProperty, "the key is below a namespace "+owner+" writes; no client sets it")
@@ -481,32 +482,32 @@ func (s *Service) validate(in Set, create bool) error {
 		switch d.ValueType {
 		case TypeAny:
 			if len(d.Allowed) > 0 {
-				add(ptr+"/allowedValues", "invalid_value", "a property of type any takes no allowed values; choose single or multi")
+				put(errs.InvalidValue(ptr+"/allowedValues", errs.ReasonNotForKind, "a property of type any takes no allowed values; choose single or multi"))
 			}
 		case TypeSingle, TypeMulti:
 			if len(d.Allowed) == 0 {
-				add(ptr+"/allowedValues", "required", "a property of type "+d.ValueType+" offers at least one allowed value")
+				put(errs.Required(ptr+"/allowedValues", "a property of type "+d.ValueType+" offers at least one allowed value"))
 			}
 		default:
-			add(ptr+"/valueType", "invalid_value", "is any, single or multi")
+			put(errs.NotOneOf(ptr+"/valueType", TypeAny, TypeSingle, TypeMulti))
 		}
 		if len(d.Allowed) > MaxAllowedValues {
 			add(ptr+"/allowedValues", "too_many", "at most "+strconv.Itoa(MaxAllowedValues)+" allowed values")
 		}
 		vals := map[string]bool{}
 		for j, v := range d.Allowed {
-			if why := properties.CheckValue(v); why != "" {
-				add(ptr+"/allowedValues/"+strconv.Itoa(j), "invalid_value", "the value "+why)
+			if f, bad := properties.ValueField(ptr+"/allowedValues/"+strconv.Itoa(j), v); bad {
+				put(f)
 			} else if vals[v] {
-				add(ptr+"/allowedValues/"+strconv.Itoa(j), "duplicate", "the value "+strconv.Quote(v)+" is allowed twice")
+				put(errs.Duplicate(ptr+"/allowedValues/"+strconv.Itoa(j), "the value "+strconv.Quote(v)+" is allowed twice"))
 			}
 			vals[v] = true
 		}
 		if d.Default != nil {
-			if why := properties.CheckValue(*d.Default); why != "" {
-				add(ptr+"/defaultValue", "invalid_value", "the value "+why)
+			if f, bad := properties.ValueField(ptr+"/defaultValue", *d.Default); bad {
+				put(f)
 			} else if len(d.Allowed) > 0 && !vals[*d.Default] {
-				add(ptr+"/defaultValue", "invalid_value", "is one of the allowed values")
+				put(errs.NotOneOf(ptr+"/defaultValue", d.Allowed...))
 			}
 		}
 	}

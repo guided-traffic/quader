@@ -198,7 +198,12 @@ func (b newAnchorBody) members() map[string]json.RawMessage {
 }
 
 func anchorInvalid(pointer, code, detail string) error {
-	return errs.E(errs.Invalid, errs.CodeValidation, detail, errs.WithFields(errs.FieldError{Pointer: pointer, Code: code, Detail: detail}))
+	return anchorRefused(errs.FieldError{Pointer: pointer, Code: code, Detail: detail})
+}
+
+// anchorRefused is the 400 of one refused member of an anchor's or a block's body.
+func anchorRefused(f errs.FieldError) error {
+	return errs.E(errs.Invalid, errs.CodeValidation, f.Detail, errs.WithFields(f))
 }
 
 // anchorInput checks the shape of a create (the key's grammar, the title, the kind and that exactly the kind's member is set,
@@ -224,11 +229,11 @@ func anchorInput(b newAnchorBody, scope, projectID string) (signatures.AnchorInp
 	// The kind's own member first, then the others in a fixed order, so that the same body always answers the same pointer.
 	members := b.members()
 	if raw := members[member]; len(raw) == 0 || string(raw) == "null" {
-		return in, anchorInvalid("/"+member, "required", "An anchor of kind "+b.Kind+" needs its material in "+member+".")
+		return in, anchorRefused(errs.Required("/"+member, "An anchor of kind "+b.Kind+" needs its material in "+member+"."))
 	}
 	for _, name := range anchorMembers() {
 		if raw := members[name]; name != member && len(raw) > 0 && string(raw) != "null" {
-			return in, anchorInvalid("/"+name, "invalid_value", "An anchor of kind "+b.Kind+" carries no "+name+".")
+			return in, anchorRefused(errs.InvalidValue("/"+name, errs.ReasonNotForKind, "An anchor of kind "+b.Kind+" carries no "+name+"."))
 		}
 	}
 	mat, err := json.Marshal(map[string]json.RawMessage{member: members[member]})
@@ -315,9 +320,9 @@ func anchorPatch(cur signatures.AnchorRecord, body []byte) (signatures.AnchorPat
 		switch {
 		case !has:
 		case name != member:
-			return signatures.AnchorPatch{}, anchorInvalid("/"+name, "invalid_value", "An anchor of kind "+cur.Kind+" carries no "+name+".")
+			return signatures.AnchorPatch{}, anchorRefused(errs.InvalidValue("/"+name, errs.ReasonNotForKind, "An anchor of kind "+cur.Kind+" carries no "+name+"."))
 		case string(raw) == "null":
-			return signatures.AnchorPatch{}, anchorInvalid("/"+name, "required", "The material of an anchor cannot be removed; remove the anchor instead.")
+			return signatures.AnchorPatch{}, anchorRefused(errs.Required("/"+name, "The material of an anchor cannot be removed; remove the anchor instead."))
 		}
 	}
 	next, err := ApplyMergePatch(doc, body)
@@ -712,10 +717,10 @@ func blockInput(b gen.NewSignatureBlock) (signatures.BlockInput, error) {
 		return in, anchorInvalid("/issuer", "length", "issuer must be at most 512 characters of text.")
 	}
 	if b.Kind == gen.Identity && strings.TrimSpace(in.Issuer) == "" {
-		return in, anchorInvalid("/issuer", "required", "A block of an identity names its OIDC issuer.")
+		return in, anchorRefused(errs.Required("/issuer", "A block of an identity names its OIDC issuer."))
 	}
 	if b.Kind != gen.Identity && in.Issuer != "" {
-		return in, anchorInvalid("/issuer", "invalid_value", "Only a block of an identity names an issuer.")
+		return in, anchorRefused(errs.InvalidValue("/issuer", errs.ReasonNotForKind, "Only a block of an identity names an issuer."))
 	}
 	if !validReleaseReason(in.Reason) {
 		return in, anchorInvalid("/reason", "length", "reason must be 1 to 1000 characters of text.")

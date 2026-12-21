@@ -212,11 +212,7 @@ func downloadLinkViolations(vs []downloadlinks.Violation) error {
 	if len(vs) == 0 {
 		return nil
 	}
-	fields := make([]errs.FieldError, 0, len(vs))
-	for _, v := range vs {
-		fields = append(fields, errs.FieldError{Pointer: v.Pointer, Code: v.Code, Detail: v.Detail})
-	}
-	return errs.E(errs.Invalid, errs.CodeValidation, "The download link settings were not changed: a value is not allowed.", errs.WithFields(fields...))
+	return errs.E(errs.Invalid, errs.CodeValidation, "The download link settings were not changed: a value is not allowed.", errs.WithFields(vs...))
 }
 
 // TestDownloadLink implements POST /api/v1/download-links/test (R-STOR-074, Q-UI-952).
@@ -244,10 +240,10 @@ func testLinkProblem(err error) error {
 	switch {
 	case errors.As(err, &ae):
 		return errs.E(errs.Invalid, errs.CodeValidation, "The address cannot name signed links.",
-			errs.WithFields(errs.FieldError{Pointer: "/publicAddress", Code: downloadlinks.CodeInvalidValue, Detail: ae.Error()}))
+			errs.WithFields(errs.InvalidValue("/publicAddress", downloadlinks.AddressReason(ae.Err), ae.Error())))
 	case errors.Is(err, downloadlinks.ErrUnknownConnection):
 		return errs.E(errs.Invalid, errs.CodeValidation, "The installation has no such connection.",
-			errs.WithFields(errs.FieldError{Pointer: "/connection", Code: downloadlinks.CodeInvalidValue, Detail: "the installation has no connection of this name"}))
+			errs.WithFields(errs.InvalidValue("/connection", errs.ReasonUnknown, "the installation has no connection of this name")))
 	case errors.Is(err, downloadlinks.ErrConnectionUnavailable):
 		return errs.E(errs.Conflict, errs.CodeConnectionUnavailable, "No test link was made: "+err.Error()+".")
 	}

@@ -54,9 +54,9 @@ func TestR_SIG_015_TheChecksOnSaveAnswerAtTheMember(t *testing.T) {
 	for _, f := range fields(t, err) {
 		got[f.Pointer] = f.Code
 	}
-	for _, p := range []string{"/scope", "/key", "/title", "/kind"} {
-		if got[p] != anchors.CodeInvalidValue {
-			t.Errorf("%s: %q, want invalid_value (all: %v)", p, got[p], got)
+	for p, want := range map[string]string{"/scope": errs.FieldNotOneOf, "/key": errs.FieldInvalid, "/title": errs.FieldRequired, "/kind": errs.FieldNotOneOf} {
+		if got[p] != want {
+			t.Errorf("%s: %q, want %s (all: %v)", p, got[p], want, got)
 		}
 	}
 	secret := `{"publicKey":{"keys":[{"pem":"-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n"}]}}`
@@ -70,7 +70,7 @@ func TestR_SIG_015_TheChecksOnSaveAnswerAtTheMember(t *testing.T) {
 	_, err = s.CreateAnchor(ctx, audit.Actor{}, signatures.AnchorInput{
 		Scope: anchors.ScopeInstallation, Key: "k", Title: "K", Kind: anchors.KindPublicKey, Material: json.RawMessage(`{"other":{}}`),
 	})
-	if fe := fields(t, err); len(fe) != 1 || fe[0].Code != anchors.CodeInvalidValue {
+	if fe := fields(t, err); len(fe) != 1 || fe[0].Code != errs.FieldInvalid {
 		t.Fatalf("an unknown member answered %+v", fe)
 	}
 }

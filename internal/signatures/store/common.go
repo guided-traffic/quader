@@ -78,8 +78,8 @@ func (s *Store) changed(ctx context.Context, qs *q.Queries, tx meta.Tx) (int64, 
 // fieldErrors is a list of refusals of a request's members, answered as one Invalid error (validation_failed, R-SIG-015).
 type fieldErrors []errs.FieldError
 
-func (f *fieldErrors) add(pointer, code, detail string) {
-	*f = append(*f, errs.FieldError{Pointer: pointer, Code: code, Detail: detail})
+func (f *fieldErrors) add(e errs.FieldError) {
+	*f = append(*f, e)
 }
 
 func (f fieldErrors) err() error {
@@ -116,14 +116,24 @@ const (
 
 // checkAnchorTexts refuses a key, a title or a note out of its bounds.
 func checkAnchorTexts(fe *fieldErrors, key, title, note *string) {
-	if key != nil && (!anchorKey.MatchString(*key) || len(*key) > maxKey) {
-		fe.add("/key", anchors.CodeInvalidValue, "The key is 1 to 64 lower-case letters and digits in groups joined by single hyphens.")
+	switch {
+	case key == nil:
+	case *key == "":
+		fe.add(errs.Required("/key", "The key is 1 to 64 lower-case letters and digits in groups joined by single hyphens."))
+	case len(*key) > maxKey:
+		fe.add(errs.AtMost("/key", maxKey, errs.UnitCharacters))
+	case !anchorKey.MatchString(*key):
+		fe.add(errs.InvalidValue("/key", errs.ReasonKey, "The key is lower-case letters and digits in groups joined by single hyphens."))
 	}
-	if title != nil && (chars(*title) < 1 || chars(*title) > maxTitle || strings.TrimSpace(*title) == "") {
-		fe.add("/title", anchors.CodeInvalidValue, "The title is 1 to 128 characters.")
+	switch {
+	case title == nil:
+	case strings.TrimSpace(*title) == "":
+		fe.add(errs.Required("/title", "The title is 1 to 128 characters."))
+	case chars(*title) > maxTitle:
+		fe.add(errs.AtMost("/title", maxTitle, errs.UnitCharacters))
 	}
 	if note != nil && chars(*note) > maxNote {
-		fe.add("/note", anchors.CodeInvalidValue, "The note is at most 1000 characters.")
+		fe.add(errs.AtMost("/note", maxNote, errs.UnitCharacters))
 	}
 }
 
@@ -131,12 +141,14 @@ func checkAnchorTexts(fe *fieldErrors, key, title, note *string) {
 func decodeMaterial(raw json.RawMessage) (anchors.Material, *errs.FieldError) {
 	var m anchors.Material
 	if len(raw) > maxMaterial {
-		return m, &errs.FieldError{Pointer: "", Code: anchors.CodeInvalidValue, Detail: "The material is larger than 1 MiB."}
+		f := errs.AtMost("", maxMaterial, errs.UnitBytes)
+		return m, &f
 	}
 	dec := json.NewDecoder(strings.NewReader(string(raw)))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&m); err != nil {
-		return m, &errs.FieldError{Pointer: "", Code: anchors.CodeInvalidValue, Detail: "The material does not read: " + err.Error()}
+		f := errs.InvalidValue("", errs.ReasonSyntax, "The material does not read: "+err.Error())
+		return m, &f
 	}
 	return m, nil
 }
@@ -148,10 +160,10 @@ func (s *Store) validateMaterial(fe *fieldErrors, kind string, m anchors.Materia
 		return p
 	}
 	if inv, ok := anchors.AsInvalid(err); ok {
-		fe.add(inv.Pointer, inv.Code, inv.Reason)
+		fe.add(inv.Field)
 		return nil
 	}
-	fe.add("", anchors.CodeInvalidValue, err.Error())
+	fe.add(errs.InvalidValue("", errs.ReasonSyntax, err.Error()))
 	return nil
 }
 

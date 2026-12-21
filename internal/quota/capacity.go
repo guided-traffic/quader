@@ -205,9 +205,7 @@ func (s *Service) nextLevels(cur Levels, warn, limit *int) (Levels, error) {
 				"The level "+member+" is declared in the configuration ("+key+") and is changed there.")
 		}
 		if *p < 1 || *p > 100 {
-			fields = append(fields, errs.FieldError{
-				Pointer: "/capacity/" + member, Code: "out_of_range", Detail: "A level is a whole number of percent from 1 to 100.",
-			})
+			fields = append(fields, errs.Between("/capacity/"+member, 1, 100, errs.UnitPercent))
 			return nil
 		}
 		*dst = *p
@@ -220,10 +218,8 @@ func (s *Service) nextLevels(cur Levels, warn, limit *int) (Levels, error) {
 		return cur, err
 	}
 	if len(fields) == 0 && next.WarnPercent >= next.LimitPercent && (warn != nil || limit != nil) {
-		fields = append(fields, errs.FieldError{
-			Pointer: "/capacity/warnPercent", Code: "out_of_range",
-			Detail: "The warning level must be below the refusal level (" + strconv.Itoa(next.LimitPercent) + " %).",
-		})
+		fields = append(fields, errs.AtMost("/capacity/warnPercent", int64(next.LimitPercent-1), errs.UnitPercent).Saying(
+			"The warning level must be below the refusal level ("+strconv.Itoa(next.LimitPercent)+" %)."))
 	}
 	if len(fields) > 0 {
 		return cur, errs.E(errs.Invalid, errs.CodeValidation, "The request is invalid.", errs.WithFields(fields...))

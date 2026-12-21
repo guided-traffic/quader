@@ -10,7 +10,6 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/signatures"
-	"github.com/guided-traffic/quader/internal/signatures/anchors"
 	"github.com/guided-traffic/quader/internal/signatures/trust"
 )
 
@@ -56,23 +55,29 @@ func checkBlock(in signatures.BlockInput) error {
 	switch in.Kind {
 	case trust.BlockFingerprint, trust.BlockSerial, trust.BlockKeyID, trust.BlockIdentity:
 	default:
-		fe.add("/kind", anchors.CodeInvalidValue, "The kind is one of fingerprint, serial, keyid and identity.")
+		fe.add(errs.NotOneOf("/kind", trust.BlockFingerprint, trust.BlockSerial, trust.BlockKeyID, trust.BlockIdentity))
 	}
-	if chars(in.Value) < 1 || chars(in.Value) > maxBlockValue || strings.TrimSpace(in.Value) == "" {
-		fe.add("/value", anchors.CodeInvalidValue, "The value is 1 to 1024 characters.")
-	} else if in.Kind == trust.BlockIdentity {
+	switch {
+	case strings.TrimSpace(in.Value) == "":
+		fe.add(errs.Required("/value", "The value is 1 to 1024 characters."))
+	case chars(in.Value) > maxBlockValue:
+		fe.add(errs.AtMost("/value", maxBlockValue, errs.UnitCharacters))
+	case in.Kind == trust.BlockIdentity:
 		if _, err := regexp.Compile(`^(?:` + in.Value + `)$`); err != nil {
-			fe.add("/value", anchors.CodeInvalidValue, "The identity pattern does not compile as a regular expression: "+err.Error())
+			fe.add(errs.InvalidValue("/value", errs.ReasonRegexp, "The identity pattern does not compile as a regular expression: "+err.Error()))
 		}
 	}
 	switch {
 	case in.Issuer != "" && in.Kind != trust.BlockIdentity:
-		fe.add("/issuer", anchors.CodeInvalidValue, "Only a block of an identity names an issuer.")
+		fe.add(errs.InvalidValue("/issuer", errs.ReasonNotForKind, "Only a block of an identity names an issuer."))
 	case chars(in.Issuer) > maxIssuer:
-		fe.add("/issuer", anchors.CodeInvalidValue, "The issuer is at most 512 characters.")
+		fe.add(errs.AtMost("/issuer", maxIssuer, errs.UnitCharacters))
 	}
-	if chars(in.Reason) < 1 || chars(in.Reason) > maxReason || strings.TrimSpace(in.Reason) == "" {
-		fe.add("/reason", anchors.CodeInvalidValue, "The reason is 1 to 1000 characters.")
+	switch {
+	case strings.TrimSpace(in.Reason) == "":
+		fe.add(errs.Required("/reason", "The reason is 1 to 1000 characters."))
+	case chars(in.Reason) > maxReason:
+		fe.add(errs.AtMost("/reason", maxReason, errs.UnitCharacters))
 	}
 	return fe.err()
 }

@@ -26,6 +26,10 @@ func (v *validation) add(pointer, code, detail string) {
 	v.fields = append(v.fields, errs.FieldError{Pointer: pointer, Code: code, Detail: detail})
 }
 
+// put adds an entry a constructor of errs made (errs.NotOneOf, errs.AtMost, errs.InvalidValue …), which carries the parameters a
+// screen words it with (R-API-009).
+func (v *validation) put(f errs.FieldError) { v.fields = append(v.fields, f) }
+
 // validate checks a normalized document against the rules of R-REPO-008 in one
 // pass. create adds the key rules, which do not apply to an update because the
 // key cannot change. It returns the format entry (zero when the format is
@@ -84,15 +88,15 @@ func validate(cat *catalog.Registry, d *Document, create bool) (catalog.Entry, *
 
 func validateText(v *validation, d *Document) {
 	if utf8.RuneCountInString(d.Description) > MaxDescription {
-		v.add("/description", codeOutOfRange, "at most "+strconv.Itoa(MaxDescription)+" characters")
+		v.put(errs.AtMost("/description", MaxDescription, errs.UnitCharacters))
 	}
 	if utf8.RuneCountInString(d.AdminNotes) > MaxAdminNotes {
-		v.add("/adminNotes", codeOutOfRange, "at most "+strconv.Itoa(MaxAdminNotes)+" characters")
+		v.put(errs.AtMost("/adminNotes", MaxAdminNotes, errs.UnitCharacters))
 	}
 	switch d.HideExistence {
 	case HideInherit, HideTrue, HideFalse:
 	default:
-		v.add("/hideExistence", codeInvalidValue, `must be "inherit", "true" or "false"`)
+		v.put(errs.NotOneOf("/hideExistence", HideInherit, HideTrue, HideFalse))
 	}
 }
 
@@ -173,10 +177,56 @@ func validateFormatSettings(v *validation, info catalog.Entry, d *Document) {
 			v.add("/"+m.format, errs.CodeNotApplicable, fmt.Sprintf("the %s member holds the settings of %s repositories", m.format, m.format))
 		default:
 			for _, sv := range info.ValidateSettings(d.Class, raw) {
-				v.add("/"+m.format+sv.Pointer, sv.Code, sv.Detail)
+				v.put(settingField("/"+m.format+sv.Pointer, sv))
 			}
 		}
 	}
+}
+
+// settingField is the field error of a finding of a format's settings at pointer (R-API-009): the kind its rule names, with the
+// parameters a screen words it with; the schema's English sentence stays the detail.
+func settingField(pointer string, sv catalog.SettingViolation) errs.FieldError {
+	if sv.Code != catalog.SettingInvalid {
+		return errs.FieldError{Pointer: pointer, Code: sv.Code, Detail: sv.Detail}
+	}
+	r := sv.Rule
+	var f errs.FieldError
+	switch r.Kind {
+	case catalog.RuleRequired:
+		f = errs.Required(pointer, sv.Detail)
+	case catalog.RuleOneOf:
+		f = errs.NotOneOf(pointer, r.Allowed...)
+	case catalog.RuleRange:
+		unit := errs.UnitNumber
+		switch r.Unit {
+		case catalog.UnitCharacters:
+			unit = errs.UnitCharacters
+		case catalog.UnitEntries:
+			unit = errs.UnitEntries
+		}
+		switch {
+		case r.Min != nil && r.Max != nil:
+			f = errs.Between(pointer, *r.Min, *r.Max, unit)
+		case r.Max != nil:
+			f = errs.AtMost(pointer, *r.Max, unit)
+		case r.Min != nil:
+			f = errs.AtLeast(pointer, *r.Min, unit)
+		default:
+			f = errs.InvalidValue(pointer, errs.ReasonSyntax, sv.Detail)
+		}
+	case catalog.RuleDuplicate:
+		f = errs.Duplicate(pointer, sv.Detail)
+	case catalog.RuleUnknownMember:
+		return errs.FieldError{Pointer: pointer, Code: errs.CodeInvalidDocument, Detail: sv.Detail}
+	case catalog.RuleNumber:
+		f = errs.InvalidValue(pointer, errs.ReasonNumber, sv.Detail)
+	case catalog.RuleURL:
+		f = errs.InvalidValue(pointer, errs.ReasonURL, sv.Detail)
+	default:
+		f = errs.InvalidValue(pointer, errs.ReasonSyntax, sv.Detail)
+	}
+	f.Detail = sv.Detail
+	return f
 }
 
 // validByteLimit reports whether a JSON value is a non-negative integer that
@@ -199,7 +249,7 @@ func validateLocal(v *validation, info catalog.Entry, d *Document, na func(point
 		case !info.PackageNames:
 			na("/local/packageOwnership", own)
 		case *l.PackageOwnership != "enforce" && *l.PackageOwnership != "off":
-			v.add("/local/packageOwnership", codeInvalidValue, `must be "enforce" or "off"`)
+			v.put(errs.NotOneOf("/local/packageOwnership", "enforce", "off"))
 		}
 	}
 	switch {
@@ -297,25 +347,25 @@ func validateSignatures(v *validation, info catalog.Entry, d *Document, na func(
 		return
 	}
 	if len(m.Anchors) > gateset.MaxAnchors {
-		v.add("/signatures/anchors", codeInvalidValue, fmt.Sprintf("at most %d trust anchors can be accepted", gateset.MaxAnchors))
+		v.put(errs.AtMost("/signatures/anchors", gateset.MaxAnchors, errs.UnitEntries))
 		return
 	}
 	seen := map[string]bool{}
 	for i, ref := range m.Anchors {
 		at := fmt.Sprintf("/signatures/anchors/%d", i)
 		if _, _, ok := gateset.ParseRef(ref); !ok {
-			v.add(at, codeInvalidValue, "a trust anchor is named as <scope>/<key>, the scope one of shipped, configuration, installation and project")
+			v.put(errs.InvalidValue(at, errs.ReasonSyntax, "a trust anchor is named as <scope>/<key>, the scope one of shipped, configuration, installation and project"))
 			continue
 		}
 		if seen[ref] {
-			v.add(at, codeInvalidValue, "the trust anchor "+ref+" is named twice")
+			v.put(errs.Duplicate(at, "the trust anchor "+ref+" is named twice"))
 		}
 		seen[ref] = true
 	}
 }
 
 // checkSignatureAnchors refuses a reference of the member signatures.anchors that names no anchor of the repository's scope (R-SIG-061):
-// 422 invalid_value at its index. Only the references a write adds are checked: a reference to an anchor removed since it was stored
+// 422 invalid_value (reason unknown) at its index. Only the references a write adds are checked: a reference to an anchor removed since it was stored
 // stays and matches nothing (fail closed).
 func checkSignatureAnchors(ctx context.Context, qs *q.Queries, v *validation, project string, cur, nd *Document) error {
 	if nd.Signatures == nil || len(nd.Signatures.Anchors) == 0 {
@@ -346,7 +396,7 @@ func checkSignatureAnchors(ctx context.Context, qs *q.Queries, v *validation, pr
 			}
 		}
 		if !known[ref] {
-			v.add(fmt.Sprintf("/signatures/anchors/%d", i), codeInvalidValue, "no trust anchor "+ref+" exists in the repository's scope")
+			v.put(errs.InvalidValue(fmt.Sprintf("/signatures/anchors/%d", i), errs.ReasonUnknown, "no trust anchor "+ref+" exists in the repository's scope"))
 		}
 	}
 	return nil

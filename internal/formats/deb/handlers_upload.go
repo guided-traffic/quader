@@ -41,7 +41,7 @@ func parseCoordinates(q url.Values) ([]rows.Coordinate, error) {
 		comps = []string{"main"}
 	}
 	if len(dists)*len(comps) > maxCoordinates {
-		return nil, OutOfRange("/coordinates", "A file has at most 32 coordinates.")
+		return nil, OutOfRange("/coordinates", 32, "A file has at most 32 coordinates.")
 	}
 	var out []rows.Coordinate
 	for _, d := range dists {

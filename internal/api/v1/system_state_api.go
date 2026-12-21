@@ -86,7 +86,7 @@ func (s *Server) PutSystemBanner(w http.ResponseWriter, r *http.Request) {
 	}
 	if err == nil && in.Enabled == nil {
 		err = errs.E(errs.Invalid, errs.CodeValidation, "The request is invalid.",
-			errs.WithFields(errs.FieldError{Pointer: "/enabled", Code: "required", Detail: "The banner is switched on or off: enabled is required."}))
+			errs.WithFields(errs.Required("/enabled", "The banner is switched on or off: enabled is required.")))
 	}
 	var out sysstate.Banner
 	if err == nil {
@@ -197,7 +197,7 @@ func (s *Server) PutSystemTimeFormat(w http.ResponseWriter, r *http.Request) {
 	}
 	if err == nil && in.TimeFormat == nil {
 		err = errs.E(errs.Invalid, errs.CodeValidation, "The request is invalid.",
-			errs.WithFields(errs.FieldError{Pointer: "/timeFormat", Code: "required", Detail: "timeFormat is required."}))
+			errs.WithFields(errs.Required("/timeFormat", "timeFormat is required.")))
 	}
 	var out sysstate.TimeFormat
 	if err == nil {
@@ -245,7 +245,7 @@ func (s *Server) PutSystemTheme(w http.ResponseWriter, r *http.Request) {
 	}
 	if err == nil && in.Theme == nil {
 		err = errs.E(errs.Invalid, errs.CodeValidation, "The request is invalid.",
-			errs.WithFields(errs.FieldError{Pointer: "/theme", Code: "required", Detail: "theme is required."}))
+			errs.WithFields(errs.Required("/theme", "theme is required.")))
 	}
 	var out sysstate.Theme
 	if err == nil {

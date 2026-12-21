@@ -49,7 +49,7 @@ func TestR_NUGET_007_TheNuGetMemberOfADocument(t *testing.T) {
 	})
 	t.Run("a value outside the schema is refused at the member", func(t *testing.T) {
 		_, err := nugetValidate(t, `{"key":"nuget-local","class":"local","format":"nuget","nuget":{"deleteMode":"purge"}}`)
-		if got := fieldsOf(err)["/nuget/deleteMode"]; got != catalog.SettingInvalid {
+		if got := fieldsOf(err)["/nuget/deleteMode"]; got != errs.FieldNotOneOf {
 			t.Fatalf("fields = %v (%v)", fieldsOf(err), err)
 		}
 	})

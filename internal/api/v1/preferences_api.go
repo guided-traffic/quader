@@ -115,8 +115,8 @@ type prefsPatchBody struct {
 	Revision          json.RawMessage `json:"revision"`
 }
 
-func invalidValue(pointer, detail string) error {
-	return errs.E(errs.Invalid, errs.CodeValidation, "A value is invalid.", errs.WithFields(errs.FieldError{Pointer: pointer, Code: "invalid_value", Detail: detail}))
+func invalidValue(f errs.FieldError) error {
+	return errs.E(errs.Invalid, errs.CodeValidation, "A value is invalid.", errs.WithFields(f))
 }
 
 // apply merges the patch into cur and validates the result.
@@ -133,11 +133,11 @@ func (in prefsPatchBody) apply(cur prefs) (prefs, error) {
 				ok = ok || *v == a
 			}
 			if !ok {
-				return invalidValue(pointer, "one of "+allowedList(allowed)+" or null")
+				return invalidValue(errs.NotOneOf(pointer, allowed...).Saying("one of " + allowedList(allowed) + " or null"))
 			}
 		}
 		if len(*v) > 255 {
-			return invalidValue(pointer, "at most 255 characters")
+			return invalidValue(errs.AtMost(pointer, 255, errs.UnitCharacters))
 		}
 		*dst = *v
 		return nil

@@ -623,7 +623,7 @@ func scimMember(ctx context.Context, qs *q.Queries, id string) (SCIMRef, error) 
 		}
 	}
 	return SCIMRef{}, errs.E(errs.Invalid, errs.CodeValidation, "The member "+id+" is no user the SCIM endpoint knows.",
-		errs.WithFields(errs.FieldError{Pointer: "/members", Code: "invalid_value", Detail: id}))
+		errs.WithFields(errs.InvalidValue("/members", errs.ReasonUnknown, id)))
 }
 
 // SCIMDeleteGroup deletes a group of origin scim with its memberships and bindings; one a declared role binding names stays

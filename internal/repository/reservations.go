@@ -184,7 +184,7 @@ func resolveReservations(ctx context.Context, tx meta.Tx, v *validation, want wa
 			continue
 		}
 		if !had && len(refs) == 0 {
-			v.add(ptr+"/owners", codeOutOfRange, "a new reservation names at least one owner")
+			v.put(errs.Required(ptr+"/owners", "a new reservation names at least one owner"))
 			continue
 		}
 		if resolve == nil && len(refs) > 0 {
@@ -202,7 +202,7 @@ func resolveReservations(ctx context.Context, tx meta.Tx, v *validation, want wa
 				continue
 			}
 			if seen[ow.identity()] {
-				v.add(optr, codeDuplicateValue, "the owner is listed twice")
+				v.put(errs.Duplicate(optr, "the owner is listed twice"))
 				continue
 			}
 			seen[ow.identity()] = true

@@ -48,18 +48,18 @@ func validateHex(v *validation, info catalog.Entry, d *Document) {
 		keys, err := registry.RootKeysOf([]byte(root))
 		switch {
 		case err != nil:
-			v.add(hexRootKeysPointer, codeInvalidValue, plainKeyError(err))
+			v.put(errs.InvalidValue(hexRootKeysPointer, errs.ReasonPublicKey, plainKeyError(err)))
 		case len(keys.Keys) > hexMaxRootKeys:
-			v.add(hexRootKeysPointer, codeInvalidValue, "at most 16 root keys")
+			v.put(errs.AtMost(hexRootKeysPointer, hexMaxRootKeys, errs.UnitEntries))
 		}
 	}
 	if public != "" {
 		key, err := registry.ParseRSAPublicKey([]byte(public))
 		switch {
 		case err != nil:
-			v.add(hexPublicKeyPointer, codeInvalidValue, plainKeyError(err))
+			v.put(errs.InvalidValue(hexPublicKeyPointer, errs.ReasonPublicKey, plainKeyError(err)))
 		case key.N.BitLen() < hexMinRSABits:
-			v.add(hexPublicKeyPointer, codeInvalidValue, "an RSA key of 2048 bits or more")
+			v.put(errs.InvalidValue(hexPublicKeyPointer, errs.ReasonWeakKey, "an RSA key of 2048 bits or more"))
 		}
 	}
 }

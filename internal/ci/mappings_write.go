@@ -265,7 +265,7 @@ func projectCreate(project string, rights *claims.Rights, in MappingInput) (tier
 		return tierRef{}, errs.E(errs.Conflict, errs.CodeManagedByProduct, "The project upstream has no CI mappings (R-AUTHZ-041).")
 	}
 	if in.Issuer == "" {
-		return tierRef{}, mappingViolation([]errs.FieldError{field("/issuer", "required", "A project's mapping names its issuer.")})
+		return tierRef{}, mappingViolation([]errs.FieldError{errs.Required("/issuer", "A project's mapping names its issuer.")})
 	}
 	tr := projectTier(project)
 	tr.rights = rights

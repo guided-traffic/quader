@@ -5,11 +5,12 @@ import (
 	"crypto/ed25519"
 	"crypto/sha256"
 	"crypto/x509"
-	"fmt"
 	"net/url"
 	"regexp"
 
 	"github.com/sigstore/sigstore-go/pkg/root"
+
+	"github.com/guided-traffic/quader/internal/errs"
 )
 
 // checkSigstore checks a Sigstore identity anchor's material (R-SIG-015, Q-SIG-27): the issuer an HTTPS URL (any issuer, "", only in
@@ -48,13 +49,13 @@ func sigstoreIssuer(issuer string, c checking) error {
 	const ptr = "/sigstore/issuer"
 	if issuer == "" {
 		if c.atSave {
-			return refuse(ptr, "the issuer is needed: an HTTPS URL")
+			return refuseField(errs.Required(ptr, "the issuer is needed: an HTTPS URL"))
 		}
 		return nil
 	}
 	u, err := url.Parse(issuer)
 	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || len(issuer) > maxIdentityLength {
-		return refuse(ptr, "the issuer is an HTTPS URL")
+		return refuse(ptr, errs.ReasonHTTPS, "the issuer is an HTTPS URL")
 	}
 	return nil
 }
@@ -64,21 +65,21 @@ func sigstoreIssuer(issuer string, c checking) error {
 func sigstoreIdentity(m *SigstoreMaterial) (*regexp.Regexp, error) {
 	switch {
 	case m.Identity != "" && m.IdentityPattern != "":
-		return nil, refuse("/sigstore/identityPattern", "the identity is an exact value or a pattern, not both")
+		return nil, refuse("/sigstore/identityPattern", errs.ReasonOneOfTwo, "the identity is an exact value or a pattern, not both")
 	case m.Identity == "" && m.IdentityPattern == "":
-		return nil, refuse("/sigstore/identity", "the identity is needed: an exact value or a pattern")
+		return nil, refuseField(errs.Required("/sigstore/identity", "the identity is needed: an exact value or a pattern"))
 	case m.Identity != "":
 		if len(m.Identity) > maxIdentityLength {
-			return nil, refuse("/sigstore/identity", fmt.Sprintf("the identity is at most %d characters", maxIdentityLength))
+			return nil, refuseField(errs.AtMost("/sigstore/identity", maxIdentityLength, errs.UnitCharacters))
 		}
 		return nil, nil
 	}
 	if len(m.IdentityPattern) > maxPatternLength {
-		return nil, refuse("/sigstore/identityPattern", fmt.Sprintf("the pattern is at most %d characters", maxPatternLength))
+		return nil, refuseField(errs.AtMost("/sigstore/identityPattern", maxPatternLength, errs.UnitCharacters))
 	}
 	re, err := anchored(m.IdentityPattern)
 	if err != nil {
-		return nil, refuse("/sigstore/identityPattern", "the pattern is no RE2 pattern: "+err.Error())
+		return nil, refuse("/sigstore/identityPattern", errs.ReasonRegexp, "the pattern is no RE2 pattern: "+err.Error())
 	}
 	return re, nil
 }
@@ -90,28 +91,28 @@ func sigstoreTrustRoot(m *SigstoreMaterial) error {
 	switch m.TrustRoot {
 	case TrustRootPublic:
 		if len(m.TrustedRoot) != 0 {
-			return refuse(ptr, "a trusted root is given only with the trust root own")
+			return refuse(ptr, errs.ReasonNeedsOther, "a trusted root is given only with the trust root own")
 		}
 		return nil
 	case TrustRootOwn:
 	default:
-		return refuse("/sigstore/trustRoot", "the trust root is public or own")
+		return refuseField(errs.NotOneOf("/sigstore/trustRoot", "public", "own"))
 	}
 	if len(m.TrustedRoot) == 0 {
-		return refuse(ptr, "the trust root own needs a private Sigstore's trusted_root.json")
+		return refuseField(errs.Required(ptr, "the trust root own needs a private Sigstore's trusted_root.json"))
 	}
 	if len(m.TrustedRoot) > maxTrustedRootBytes {
-		return refuse(ptr, fmt.Sprintf("the trusted root is at most %d MiB", maxTrustedRootBytes>>20))
+		return refuseField(errs.AtMost(ptr, maxTrustedRootBytes, errs.UnitBytes))
 	}
 	tr, err := root.NewTrustedRootFromJSON(m.TrustedRoot)
 	if err != nil {
-		return refuse(ptr, "the trusted root does not parse as Sigstore's trusted_root.json: "+err.Error())
+		return refuse(ptr, errs.ReasonTrustedRoot, "the trusted root does not parse as Sigstore's trusted_root.json: "+err.Error())
 	}
 	if len(tr.FulcioCertificateAuthorities()) == 0 {
-		return refuse(ptr, "the trusted root holds no certificate authority")
+		return refuse(ptr, errs.ReasonTrustedRoot, "the trusted root holds no certificate authority")
 	}
 	if len(tr.RekorLogs()) == 0 && len(tr.TimestampingAuthorities()) == 0 {
-		return refuse(ptr, "the trusted root holds neither a transparency log nor a timestamp authority")
+		return refuse(ptr, errs.ReasonTrustedRoot, "the trusted root holds neither a transparency log nor a timestamp authority")
 	}
 	return logIDsMatch(tr)
 }
@@ -127,12 +128,12 @@ func logIDsMatch(tr *root.TrustedRoot) error {
 		for _, l := range logs {
 			der, err := x509.MarshalPKIXPublicKey(l.PublicKey)
 			if err != nil {
-				return refuse(ptr, "the key of the log "+l.BaseURL+" cannot be encoded: "+err.Error())
+				return refuse(ptr, errs.ReasonTrustedRoot, "the key of the log "+l.BaseURL+" cannot be encoded: "+err.Error())
 			}
 			if sum := sha256.Sum256(der); bytes.Equal(sum[:], l.ID) || noteKeyID(l, l.ID) {
 				continue
 			}
-			return refuse(ptr, "the log "+l.BaseURL+" has an ID that its public key does not make")
+			return refuse(ptr, errs.ReasonTrustedRoot, "the log "+l.BaseURL+" has an ID that its public key does not make")
 		}
 	}
 	return nil

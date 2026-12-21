@@ -414,7 +414,7 @@ func rangeSyntax(in downloadRequest, b *downloadBounds) error {
 				"A range of versions bounds a download of every version of one package; a version or a sub-section has none.")
 		}
 		if v := strings.TrimSpace(*f.v); v == "" || len(v) > maxVersionBound {
-			return rangeField(errs.Invalid, errs.CodeValidation, f.ptr, "out_of_range", "A bound of the range names a version of 1 to 256 bytes.")
+			return rangeRefused(errs.Invalid, errs.CodeValidation, errs.Between(f.ptr, 1, maxVersionBound, errs.UnitBytes))
 		}
 	}
 	if in.FromVersion != nil {
@@ -432,7 +432,12 @@ func rangeSyntax(in downloadRequest, b *downloadBounds) error {
 }
 
 func rangeField(kind errs.Kind, code, ptr, fieldCode, detail string) error {
-	return errs.E(kind, code, detail, errs.WithFields(errs.FieldError{Pointer: ptr, Code: fieldCode, Detail: detail}))
+	return rangeRefused(kind, code, errs.FieldError{Pointer: ptr, Code: fieldCode, Detail: detail})
+}
+
+// rangeRefused is the answer of one refused member of a range of versions.
+func rangeRefused(kind errs.Kind, code string, f errs.FieldError) error {
+	return errs.E(kind, code, f.Detail, errs.WithFields(f))
 }
 
 // versionOrder is the order a range of the format's versions is read by (Q-CUR-190): the registered format's view adapter, whose
@@ -484,8 +489,8 @@ func downloadRange(format string, b *downloadBounds) error {
 		if o.View.Compare(r.From, r.To) == 0 {
 			why = "equals fromVersion " + r.From + " and is excluded (toInclusive false)"
 		}
-		return rangeField(errs.Unprocessable, errs.CodeValidation, "/toVersion", "out_of_range",
-			"toVersion "+r.To+" "+why+": the range holds no version.")
+		return rangeRefused(errs.Unprocessable, errs.CodeValidation, errs.InvalidValue("/toVersion", errs.ReasonNoVersionInRange,
+			"toVersion "+r.To+" "+why+": the range holds no version."))
 	}
 	return nil
 }

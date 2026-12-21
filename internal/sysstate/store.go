@@ -305,9 +305,7 @@ func readState(ctx context.Context, qs *q.Queries) (State, error) {
 func (s *Store) SetTimeFormat(ctx context.Context, c Caller, format string) (TimeFormat, error) {
 	next := TimeFormat{TimeFormat: format}
 	if !ValidTimeFormat(format) {
-		return TimeFormat{}, fieldErrors([]errs.FieldError{{
-			Pointer: "/timeFormat", Code: "invalid_value", Detail: "The form is one of " + strings.Join(TimeFormats(), ", ") + ".",
-		}})
+		return TimeFormat{}, fieldErrors([]errs.FieldError{errs.NotOneOf("/timeFormat", TimeFormats()...)})
 	}
 	err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		qs, err := queries(tx)
@@ -392,7 +390,7 @@ func validateBanner(b Banner) error {
 	switch b.Severity {
 	case SeverityInfo, SeverityWarning, SeverityCritical:
 	default:
-		fields = append(fields, errs.FieldError{Pointer: "/severity", Code: "invalid_value", Detail: "The severity is info, warning or critical."})
+		fields = append(fields, errs.NotOneOf("/severity", SeverityInfo, SeverityWarning, SeverityCritical))
 	}
 	if utf8.RuneCountInString(b.Title) > MaxTitleRunes {
 		fields = append(fields, errs.FieldError{Pointer: "/title", Code: "too_long", Detail: fmt.Sprintf("The title has at most %d characters.", MaxTitleRunes)})
@@ -401,7 +399,7 @@ func validateBanner(b Banner) error {
 		fields = append(fields, errs.FieldError{Pointer: "/message", Code: "too_long", Detail: fmt.Sprintf("The message has at most %d characters.", MaxMessageRunes)})
 	}
 	if b.Enabled && b.Message == "" {
-		fields = append(fields, errs.FieldError{Pointer: "/message", Code: "required", Detail: "An enabled banner needs a message."})
+		fields = append(fields, errs.Required("/message", "An enabled banner needs a message."))
 	}
 	return fieldErrors(fields)
 }
@@ -475,13 +473,13 @@ func validateMaintenance(m Maintenance) error {
 	switch m.Mode {
 	case ModeNormal, ModeReadOnly:
 	default:
-		fields = append(fields, errs.FieldError{Pointer: "/mode", Code: "invalid_value", Detail: "The mode is normal or read_only."})
+		fields = append(fields, errs.NotOneOf("/mode", ModeNormal, ModeReadOnly))
 	}
 	if utf8.RuneCountInString(m.Message) > MaxMaintenanceMessageRunes {
 		fields = append(fields, errs.FieldError{Pointer: "/message", Code: "too_long", Detail: fmt.Sprintf("The message has at most %d characters.", MaxMaintenanceMessageRunes)})
 	}
 	if m.RetryAfterSeconds < 1 || m.RetryAfterSeconds > MaxRetryAfterSeconds {
-		fields = append(fields, errs.FieldError{Pointer: "/retryAfterSeconds", Code: "out_of_range", Detail: fmt.Sprintf("The retry hint is between 1 and %d seconds.", MaxRetryAfterSeconds)})
+		fields = append(fields, errs.Between("/retryAfterSeconds", 1, MaxRetryAfterSeconds, errs.UnitSeconds))
 	}
 	return fieldErrors(fields)
 }

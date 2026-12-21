@@ -39,7 +39,11 @@ func TestSettingsSchema(t *testing.T) {
 	pointers := func(vs []SettingViolation) []string {
 		var out []string
 		for _, v := range vs {
-			out = append(out, v.Pointer+" "+v.Code)
+			code := v.Code
+			if code == SettingInvalid {
+				code = v.Rule.Kind
+			}
+			out = append(out, v.Pointer+" "+code)
 		}
 		return out
 	}
@@ -58,7 +62,7 @@ func TestSettingsSchema(t *testing.T) {
 	t.Run("R-ARCH-008 R-REPO-008 every violation is reported with the pointer of its member", func(t *testing.T) {
 		vs := e.ValidateSettings(Virtual, []byte(`{"strategy": "c", "limit": 0, "unknown": 1}`))
 		got := strings.Join(pointers(vs), ", ")
-		for _, want := range []string{"/strategy invalid_value", "/limit invalid_value", " invalid_value"} {
+		for _, want := range []string{"/strategy one_of", "/limit range", "/unknown unknown_member"} {
 			if !strings.Contains(got, want) {
 				t.Errorf("violations %q lack %q", got, want)
 			}
@@ -71,7 +75,7 @@ func TestSettingsSchema(t *testing.T) {
 	})
 	t.Run("R-ARCH-008 a wrong type is a violation at the member", func(t *testing.T) {
 		vs := e.ValidateSettings(Local, []byte(`{"guard": "yes"}`))
-		if got := strings.Join(pointers(vs), ", "); got != "/guard invalid_value" {
+		if got := strings.Join(pointers(vs), ", "); got != "/guard syntax" {
 			t.Fatalf("violations: %q", got)
 		}
 	})

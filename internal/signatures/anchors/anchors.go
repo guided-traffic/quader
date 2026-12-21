@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/signatures"
 )
 
@@ -172,21 +173,18 @@ type ParsedSigstore struct {
 // Fingerprint is what an anchor shows of one piece of its material (R-SIG-015).
 type Fingerprint = signatures.Fingerprint
 
-// Invalid is a refusal of an anchor's material on save: the JSON pointer of the member, the code ("invalid_value" or "secret_material")
-// and the reason in plain words (R-SIG-015, answered 422).
+// Invalid is a refusal of an anchor's material on save: the field error of the member, of a field code of
+// R-API-009 or secret_material (R-SIG-015, answered 422).
 type Invalid struct {
-	Pointer string
-	Code    string
-	Reason  string
+	Field errs.FieldError
 }
 
-func (e *Invalid) Error() string { return fmt.Sprintf("%s: %s (%s)", e.Pointer, e.Reason, e.Code) }
+func (e *Invalid) Error() string {
+	return fmt.Sprintf("%s: %s (%s)", e.Field.Pointer, e.Field.Detail, e.Field.Code)
+}
 
-// The codes of [Invalid].
-const (
-	CodeInvalidValue   = "invalid_value"
-	CodeSecretMaterial = "secret_material"
-)
+// CodeSecretMaterial is the code of material that holds secret key material.
+const CodeSecretMaterial = "secret_material"
 
 // AsInvalid reports whether err is an [Invalid].
 func AsInvalid(err error) (*Invalid, bool) {

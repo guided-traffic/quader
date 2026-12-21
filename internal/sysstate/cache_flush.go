@@ -77,8 +77,8 @@ func NewCacheFlush(o CacheFlushOptions) (*CacheFlush, error) {
 func (f *CacheFlush) Flush(ctx context.Context, c Caller, req FlushRequest) (FlushResult, error) {
 	if !req.InProcess && !req.Negative {
 		return FlushResult{}, fieldErrors([]errs.FieldError{
-			{Pointer: "/inProcess", Code: "invalid_value", Detail: "inProcess or negative must be true."},
-			{Pointer: "/negative", Code: "invalid_value", Detail: "inProcess or negative must be true."},
+			errs.InvalidValue("/inProcess", errs.ReasonOneOfTwo, "inProcess or negative must be true."),
+			errs.InvalidValue("/negative", errs.ReasonOneOfTwo, "inProcess or negative must be true."),
 		})
 	}
 	var out FlushResult

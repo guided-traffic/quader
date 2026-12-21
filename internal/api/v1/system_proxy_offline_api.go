@@ -68,7 +68,7 @@ func (s *Server) PutProxyOffline(w http.ResponseWriter, r *http.Request, _ gen.P
 	}
 	if err == nil && in.Enabled == nil {
 		err = errs.E(errs.Invalid, errs.CodeValidation, "The request is invalid.",
-			errs.WithFields(errs.FieldError{Pointer: "/enabled", Code: "required", Detail: "The switch is turned on or off: enabled is required."}))
+			errs.WithFields(errs.Required("/enabled", "The switch is turned on or off: enabled is required.")))
 	}
 	var st offline.State
 	if err == nil {

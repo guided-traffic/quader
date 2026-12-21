@@ -178,10 +178,8 @@ func validateName(name string) error {
 	if nameRE.MatchString(name) {
 		return nil
 	}
-	return errs.E(errs.Invalid, errs.CodeValidation, "The client certificate breaks one or more rules.", errs.WithFields(errs.FieldError{
-		Pointer: "/name", Code: "invalid_value",
-		Detail: "is 1 to 64 lower-case letters, digits, dots, hyphens and underscores, starting with a letter or digit",
-	}))
+	return errs.E(errs.Invalid, errs.CodeValidation, "The client certificate breaks one or more rules.", errs.WithFields(errs.InvalidValue("/name", errs.ReasonName,
+		"is 1 to 64 lower-case letters, digits, dots, hyphens and underscores, starting with a letter or digit")))
 }
 
 // checkHosts returns the host patterns of a new certificate in lower case, once each, in the order given: at least one and at most
@@ -190,10 +188,8 @@ func checkHosts(in []string) ([]string, error) {
 	var fields []errs.FieldError
 	switch {
 	case len(in) == 0:
-		fields = append(fields, errs.FieldError{
-			Pointer: "/hosts", Code: "required",
-			Detail: "names at least one host the certificate may be presented to, such as registry.partner.example or *.partner.example",
-		})
+		fields = append(fields, errs.Required("/hosts",
+			"names at least one host the certificate may be presented to, such as registry.partner.example or *.partner.example"))
 	case len(in) > MaxHosts:
 		fields = append(fields, errs.FieldError{Pointer: "/hosts", Code: "too_many", Detail: "at most " + strconv.Itoa(MaxHosts) + " patterns"})
 	}

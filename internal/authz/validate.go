@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -213,10 +214,7 @@ func problemError(ps []ProblemField) error {
 	if len(ps) == 0 {
 		return nil
 	}
-	fields := make([]errs.FieldError, len(ps))
-	for i, p := range ps {
-		fields[i] = errs.FieldError{Pointer: p.Pointer, Code: p.Code, Detail: p.Detail, Repository: p.Repository}
-	}
+	fields := slices.Clone(ps)
 	detail := ps[0].Detail
 	if len(ps) > 1 {
 		detail = fmt.Sprintf("%d fields are invalid.", len(ps))

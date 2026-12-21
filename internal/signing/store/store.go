@@ -696,7 +696,7 @@ func invalid(pointer string, err error) error {
 		return err
 	}
 	return errs.E(errs.Invalid, errs.CodeValidation, "The signing identity's material fails a check of R-SIG-045 ("+r.Check+").",
-		errs.WithFields(errs.FieldError{Pointer: pointer, Code: signing.CodeInvalidValue, Detail: r.Detail + " (" + r.Check + ")"}))
+		errs.WithFields(errs.InvalidValue(pointer, signing.ReasonOf(r.Check), r.Detail+" ("+r.Check+")")))
 }
 
 // mapUnique answers the certificate of a stored identity as 409 signing_identity_exists.

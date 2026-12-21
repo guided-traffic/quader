@@ -7,6 +7,7 @@ import (
 	"path"
 	"strings"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 )
 
@@ -37,13 +38,13 @@ func validateAnsible(v *validation, info catalog.Entry, d *Document) {
 	u, err := url.Parse(member.AuthURL)
 	switch {
 	case err != nil || u.Host == "" || u.Hostname() == "":
-		v.add(ansibleAuthPointer, codeInvalidValue, "must be an absolute URL with a host")
+		v.put(errs.InvalidValue(ansibleAuthPointer, errs.ReasonURL, "must be an absolute URL with a host"))
 		return
 	case u.User != nil || u.Fragment != "" || u.RawQuery != "" || u.ForceQuery:
-		v.add(ansibleAuthPointer, codeInvalidValue, "must carry no user information, query or fragment: the credential belongs in the repository's secret")
+		v.put(errs.InvalidValue(ansibleAuthPointer, errs.ReasonURLNoUserinfo, "must carry no user information, query or fragment: the credential belongs in the repository's secret"))
 		return
 	case u.Scheme != "https" && (u.Scheme != "http" || !loopbackHost(u.Hostname())):
-		v.add(ansibleAuthPointer, codeInvalidValue, "must be an https URL (http only for a loopback address): the refresh token is sent to it")
+		v.put(errs.InvalidValue(ansibleAuthPointer, errs.ReasonHTTPS, "must be an https URL (http only for a loopback address): the refresh token is sent to it"))
 		return
 	}
 	var remote struct {
@@ -56,7 +57,7 @@ func validateAnsible(v *validation, info catalog.Entry, d *Document) {
 	}
 	_ = json.Unmarshal(d.Remote, &remote) //nolint:errcheck // the remote section was checked before; one that does not read has no authMode
 	if remote.AuthMode != AuthBearer {
-		v.add(ansibleAuthPointer, codeInvalidValue, "needs remote.authMode bearer: the stored secret is the refresh token that is exchanged at this endpoint")
+		v.put(errs.InvalidValue(ansibleAuthPointer, errs.ReasonNeedsOther, "needs remote.authMode bearer: the stored secret is the refresh token that is exchanged at this endpoint"))
 		return
 	}
 	host := strings.ToLower(u.Hostname())
@@ -68,7 +69,7 @@ func validateAnsible(v *validation, info catalog.Entry, d *Document) {
 			return
 		}
 	}
-	v.add(ansibleAuthPointer, codeInvalidValue, "its host must be the upstream's or an extraHosts entry with sendCredentials: the refresh token goes there")
+	v.put(errs.InvalidValue(ansibleAuthPointer, errs.ReasonCredentialHost, "its host must be the upstream's or an extraHosts entry with sendCredentials: the refresh token goes there"))
 }
 
 // loopbackHost reports whether host is localhost or a loopback address.

@@ -160,9 +160,7 @@ func (s *Service) suggestKeys(ctx context.Context, tx meta.Tx, project string, d
 			return err
 		}
 		if key == nil {
-			_ = fail.add(i, errs.E(errs.Invalid, errs.CodeValidation, "1 field is invalid.", errs.WithFields(errs.FieldError{
-				Pointer: "/key", Code: "required", Detail: "the ten suggested keys are taken in the project: name a key",
-			})))
+			_ = fail.add(i, errs.E(errs.Invalid, errs.CodeValidation, "1 field is invalid.", errs.WithFields(errs.Required("/key", "the ten suggested keys are taken in the project: name a key"))))
 			continue
 		}
 		docs[i].Key = *key

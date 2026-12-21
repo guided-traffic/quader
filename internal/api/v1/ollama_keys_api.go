@@ -25,7 +25,7 @@ func publicKeyRefusal(err error) error {
 		detail = "an ssh-ed25519 key; Ollama makes no other"
 	}
 	return errs.E(errs.Invalid, errs.CodeValidation, "1 field is invalid.",
-		errs.WithFields(errs.FieldError{Pointer: "/publicKey", Code: "invalid_value", Detail: detail}))
+		errs.WithFields(errs.InvalidValue("/publicKey", errs.ReasonPublicKey, detail)))
 }
 
 // keyTTL turns the lifetime members of a registration into the service's form.

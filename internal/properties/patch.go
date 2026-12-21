@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/errs"
 )
@@ -75,13 +76,13 @@ func ParsePatch(body []byte, reserved Reserved) (Change, error) {
 		values, isNull, why := patchValues(raw)
 		switch {
 		case why != "":
-			fields = append(fields, errs.FieldError{Pointer: ptr, Code: "invalid_value", Detail: why})
+			fields = append(fields, errs.InvalidValue(ptr, errs.ReasonSyntax, why))
 		case isNull || len(values) == 0:
 			ch.Remove = append(ch.Remove, key)
 		default:
 			for i, v := range values {
-				if w := CheckValue(v); w != "" {
-					fields = append(fields, errs.FieldError{Pointer: ptr + "/" + strconv.Itoa(i), Code: "invalid_value", Detail: "the value " + w})
+				if f, bad := ValueField(ptr+"/"+strconv.Itoa(i), v); bad {
+					fields = append(fields, f)
 					continue
 				}
 				ch.Set.add(key, v)
@@ -171,4 +172,18 @@ func ParseKeys(values []string) ([]string, error) {
 	}
 	sort.Strings(out)
 	return out, nil
+}
+
+// ValueField is the field error of a value [CheckValue] refuses, and whether there is one: a value too long is out_of_range in
+// characters, any other is invalid_value with the reason plain_text (R-API-009).
+func ValueField(pointer, v string) (errs.FieldError, bool) {
+	why := CheckValue(v)
+	switch {
+	case why == "":
+		return errs.FieldError{}, false
+	case utf8.RuneCountInString(v) > MaxValueLength:
+		return errs.AtMost(pointer, MaxValueLength, errs.UnitCharacters), true
+	default:
+		return errs.InvalidValue(pointer, errs.ReasonPlainText, "the value "+why), true
+	}
 }

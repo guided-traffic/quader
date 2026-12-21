@@ -9,6 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"github.com/guided-traffic/quader/internal/errs"
 )
 
 // The bounds of an identity's chain (R-SIG-045, R-SIG-013's bound): at most 8 certificates with the leaf, each of at most 16 KiB.
@@ -19,7 +21,8 @@ const (
 	maxPEM = 192 << 10
 )
 
-// The checks of R-SIG-045, as a refusal names them (the API's errors[].reason, the event signing.identity.refused's reason).
+// The checks of R-SIG-045, as a refusal names them (the event signing.identity.refused's reason; the API's errors[].reason is the
+// check's errs.Reason, ReasonOf).
 const (
 	CheckMalformed       = "malformed"
 	CheckBounds          = "chain_bounds"
@@ -45,6 +48,38 @@ func (r *Refusal) Error() string { return r.Detail }
 
 func refuse(check, format string, args ...any) error {
 	return &Refusal{Check: check, Detail: fmt.Sprintf(format, args...)}
+}
+
+// ReasonOf is the reason of a field error that refuses material for check (R-API-009): one per check, ReasonSyntax for a check of
+// no such list (the watcher's own unreadable).
+func ReasonOf(check string) errs.Reason {
+	switch check {
+	case CheckMalformed:
+		return errs.ReasonSigningMalformed
+	case CheckBounds:
+		return errs.ReasonSigningChainBounds
+	case CheckKeyType:
+		return errs.ReasonSigningKeyType
+	case CheckPair:
+		return errs.ReasonSigningKeyMismatch
+	case CheckLeafCA:
+		return errs.ReasonSigningLeafIsCA
+	case CheckKeyUsage:
+		return errs.ReasonSigningKeyUsage
+	case CheckCodeSigning:
+		return errs.ReasonSigningCodeSigning
+	case CheckAlternativeName:
+		return errs.ReasonSigningAlternativeName
+	case CheckValidity:
+		return errs.ReasonSigningValidity
+	case CheckRemaining:
+		return errs.ReasonSigningRemaining
+	case CheckRoot:
+		return errs.ReasonSigningChainRoot
+	case CheckChainBuild:
+		return errs.ReasonSigningChainBuild
+	}
+	return errs.ReasonSyntax
 }
 
 // RefusalOf answers the refusal in err, or nil.

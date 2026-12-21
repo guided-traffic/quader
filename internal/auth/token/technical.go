@@ -71,13 +71,11 @@ type TechnicalCreate struct {
 func validTechnical(name, description string) error {
 	var fields []errs.FieldError
 	if !technicalName.MatchString(name) {
-		fields = append(fields, errs.FieldError{
-			Pointer: "/name", Code: "invalid_value",
-			Detail: "the name of the system that uses the token, ^[a-z0-9][a-z0-9-]{0,62}$, for example nightly-mirror",
-		})
+		fields = append(fields, errs.InvalidValue("/name", errs.ReasonKey,
+			"the name of the system that uses the token, ^[a-z0-9][a-z0-9-]{0,62}$, for example nightly-mirror"))
 	}
 	if utf8.RuneCountInString(description) > 1024 {
-		fields = append(fields, errs.FieldError{Pointer: "/description", Code: "invalid_value", Detail: "at most 1024 characters"})
+		fields = append(fields, errs.AtMost("/description", 1024, errs.UnitCharacters))
 	}
 	if len(fields) == 0 {
 		return nil

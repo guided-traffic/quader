@@ -245,7 +245,7 @@ func TestR_CUR_010_ADownloadAheadOfOneVersionAndOfAPackage(t *testing.T) {
 			code    string
 		}{
 			{map[string]any{"level": "package", "name": q.Name, "fromVersion": "latest"}, "/fromVersion", "invalid_version"},
-			{map[string]any{"level": "package", "name": q.Name, "fromVersion": v(3), "toVersion": v(1)}, "/toVersion", "out_of_range"},
+			{map[string]any{"level": "package", "name": q.Name, "fromVersion": v(3), "toVersion": v(1)}, "/toVersion", "invalid_value"},
 			{map[string]any{"level": "version", "name": q.Name, "version": v(1), "toVersion": v(1)}, "/toVersion", "validation_failed"},
 		} {
 			a := r.st.Do(rep, http.MethodPost, downloadsPath+"/downloads/preview", r.tokL, tc.body)

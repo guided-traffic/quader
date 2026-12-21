@@ -38,7 +38,7 @@ func TestR_REPO_036_CustomHeaders(t *testing.T) {
 			many = append(many, `{"name":"X-H`+string(rune('a'+i%26))+strings.Repeat("x", i)+`","value":"v"}`)
 		}
 		_, v = validateRemoteDoc(t, `{"headers":[`+strings.Join(many, ",")+`]}`)
-		if got := fieldsOf(v.err())["/remote/headers"]; got != codeOutOfRange {
+		if got := fieldsOf(v.err())["/remote/headers"]; got != errs.FieldOutOfRange {
 			t.Errorf("33 headers: code = %q", got)
 		}
 	})

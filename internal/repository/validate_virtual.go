@@ -50,7 +50,7 @@ func validateVirtual(v *validation, cat *catalog.Registry, d *Document) {
 		vs.Pinning.Rules = nil
 	}
 	if ttl := *vs.MergedMetadataTTLSeconds; ttl < 0 || ttl > MaxMergedMetadataTTLSeconds {
-		v.add("/virtual/mergedMetadataTtlSeconds", codeOutOfRange, "0 to "+strconv.Itoa(MaxMergedMetadataTTLSeconds))
+		v.put(errs.Between("/virtual/mergedMetadataTtlSeconds", 0, MaxMergedMetadataTTLSeconds, errs.UnitSeconds))
 	}
 
 	isMember := map[string]bool{}
@@ -90,14 +90,14 @@ func validateVirtual(v *validation, cat *catalog.Registry, d *Document) {
 
 	rules := vs.Pinning.Rules
 	if len(rules) > MaxPinRules {
-		v.add("/virtual/pinning/rules", codeOutOfRange, "at most "+strconv.Itoa(MaxPinRules)+" pin rules")
+		v.put(errs.AtMost("/virtual/pinning/rules", MaxPinRules, errs.UnitEntries))
 		return
 	}
 	usedBy := map[string]int{}
 	for i, r := range rules {
 		base := "/virtual/pinning/rules/" + strconv.Itoa(i)
 		if n := len(r.Packages); n < 1 || n > MaxPinPatterns {
-			v.add(base+"/packages", codeOutOfRange, "1 to "+strconv.Itoa(MaxPinPatterns)+" patterns per rule")
+			v.put(errs.Between(base+"/packages", 1, MaxPinPatterns, errs.UnitEntries))
 		}
 		for j, raw := range r.Packages {
 			pat, err := parseFolded(cat, d.Format, raw)

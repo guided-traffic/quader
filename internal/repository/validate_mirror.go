@@ -111,7 +111,7 @@ func (r *remoteResolver) delivery(s *RemoteSettings, in remoteInput) {
 		}
 		return
 	}
-	r.rng("/remote/delivery/examinedRetentionDays", s.Delivery.ExaminedRetentionDays, 1, maxExaminedRetentionDays)
+	r.rng("/remote/delivery/examinedRetentionDays", s.Delivery.ExaminedRetentionDays, 1, maxExaminedRetentionDays, errs.UnitDays)
 }
 
 // deliveryDefaults are the defaults of remote.delivery for the format: a format without package names examines nothing on a request,
@@ -139,22 +139,22 @@ func (r *remoteResolver) syncs(s *RemoteSettings, in remoteInput) {
 		r.notApplicable("/remote/syncs", "the "+string(r.info.ID)+" format has no package names, so a sync has no package to keep")
 		return
 	}
-	r.rng("/remote/syncs/intervalSeconds", s.Syncs.IntervalSeconds, minSyncInterval, maxSyncInterval)
+	r.rng("/remote/syncs/intervalSeconds", s.Syncs.IntervalSeconds, minSyncInterval, maxSyncInterval, errs.UnitSeconds)
 	if b := s.Syncs.MaxBytes; b != nil && (*b < minMirrorMaxBytes || *b > maxMirrorMaxBytes) {
-		r.v.add("/remote/syncs/maxBytes", codeOutOfRange, "must be at least 1 MiB (1048576), at most 2^62, or null for no bound of their own")
+		r.v.put(errs.Between("/remote/syncs/maxBytes", minMirrorMaxBytes, maxMirrorMaxBytes, errs.UnitBytes))
 	}
 }
 
 func (r *remoteResolver) mirrorRanges(m MirrorSettings) {
-	r.rng("/remote/mirror/intervalSeconds", m.IntervalSeconds, minMirrorInterval, maxMirrorInterval)
+	r.rng("/remote/mirror/intervalSeconds", m.IntervalSeconds, minMirrorInterval, maxMirrorInterval, errs.UnitSeconds)
 	if f := m.FullPassIntervalSeconds; f != 0 {
-		r.rng("/remote/mirror/fullPassIntervalSeconds", f, minFullPassInterval, maxFullPassInterval)
+		r.rng("/remote/mirror/fullPassIntervalSeconds", f, minFullPassInterval, maxFullPassInterval, errs.UnitSeconds)
 	}
 	r.oneOf("/remote/mirror/discovery", m.Discovery, DiscoveryAuto, DiscoveryFeed, DiscoveryListing, DiscoveryNames)
-	r.rng("/remote/mirror/concurrency", m.Concurrency, 1, maxMirrorConcurrency)
-	r.rng("/remote/mirror/maxVersionsPerPackage", m.MaxVersionsPerPackage, 0, maxVersionsPerPackage)
+	r.rng("/remote/mirror/concurrency", m.Concurrency, 1, maxMirrorConcurrency, errs.UnitNumber)
+	r.rng("/remote/mirror/maxVersionsPerPackage", m.MaxVersionsPerPackage, 0, maxVersionsPerPackage, errs.UnitNumber)
 	if b := m.MaxBytes; b != nil && (*b < minMirrorMaxBytes || *b > maxMirrorMaxBytes) {
-		r.v.add("/remote/mirror/maxBytes", codeOutOfRange, "must be at least 1 MiB (1048576), at most 2^62, or null for no bound of its own")
+		r.v.put(errs.Between("/remote/mirror/maxBytes", minMirrorMaxBytes, maxMirrorMaxBytes, errs.UnitBytes))
 	}
 }
 

@@ -22,11 +22,11 @@ func TestR_SIG_015_TheMaterialMatchesTheKind(t *testing.T) {
 		t.Fatalf("valid: %v", err)
 	}
 	_, err := Validate("x509", Material{PublicKey: pk}, now)
-	wantInvalid(t, err, CodeInvalidValue, "/kind")
+	wantInvalid(t, err, refused, "/kind")
 	_, err = Validate(KindPublicKey, Material{PublicKey: pk, OpenPGP: &OpenPGPMaterial{Keys: "x"}}, now)
-	wantInvalid(t, err, CodeInvalidValue, "/openpgp")
+	wantInvalid(t, err, refused, "/openpgp")
 	_, err = Validate(KindCA, Material{}, now)
-	wantInvalid(t, err, CodeInvalidValue, "/ca")
+	wantInvalid(t, err, refused, "/ca")
 }
 
 // TestR_SIG_015_CAAnchor holds the checks of a CA anchor (R-SIG-015, Q-SIG-30): a valid and an invalid sample per check.
@@ -82,7 +82,7 @@ func TestR_SIG_015_CAAnchor(t *testing.T) {
 			m := tc.m
 			p, err := Validate(KindCA, Material{CA: &m}, now)
 			if tc.pointer != "" {
-				wantInvalid(t, err, CodeInvalidValue, tc.pointer)
+				wantInvalid(t, err, refused, tc.pointer)
 				return
 			}
 			if err != nil {
@@ -147,11 +147,11 @@ func TestR_SIG_015_OpenPGPAnchor(t *testing.T) {
 	}{
 		{"one certificate", one, ""},
 		{"two certificates", one + two, ""},
-		{"no certificate", "", CodeInvalidValue},
-		{"no armor", "mQINBF...", CodeInvalidValue},
-		{"33 certificates", thirtyThree.String(), CodeInvalidValue},
-		{"more than 256 KiB", one + strings.Repeat("\n", maxOpenPGPBytes), CodeInvalidValue},
-		{"not yet valid at save", future, CodeInvalidValue},
+		{"no certificate", "", refused},
+		{"no armor", "mQINBF...", refused},
+		{"33 certificates", thirtyThree.String(), refused},
+		{"more than 256 KiB", one + strings.Repeat("\n", maxOpenPGPBytes), refused},
+		{"not yet valid at save", future, refused},
 		{"a secret key", secret, CodeSecretMaterial},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -236,7 +236,7 @@ func TestR_SIG_015_PublicKeyAnchor(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			p, err := Validate(KindPublicKey, Material{PublicKey: &PublicKeyMaterial{Keys: tc.keys}}, now)
 			if tc.pointer != "" {
-				wantInvalid(t, err, CodeInvalidValue, tc.pointer)
+				wantInvalid(t, err, refused, tc.pointer)
 				return
 			}
 			if err != nil {
@@ -342,7 +342,7 @@ func TestR_SIG_015_SigstoreAnchor(t *testing.T) {
 			m := tc.m
 			p, err := Validate(KindSigstore, Material{Sigstore: &m}, now)
 			if tc.pointer != "" {
-				wantInvalid(t, err, CodeInvalidValue, tc.pointer)
+				wantInvalid(t, err, refused, tc.pointer)
 				return
 			}
 			if err != nil {

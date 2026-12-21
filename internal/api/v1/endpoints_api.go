@@ -579,7 +579,7 @@ func (s *Server) CheckExposure(w http.ResponseWriter, r *http.Request, endpoint 
 	if err == nil {
 		var fields []errs.FieldError
 		if in.Repository == "" {
-			fields = append(fields, errs.FieldError{Pointer: "/repository", Code: "required", Detail: "names the repository to check"})
+			fields = append(fields, errs.Required("/repository", "names the repository to check"))
 		}
 		if len(in.Versions) > maxCheckItems {
 			fields = append(fields, errs.FieldError{Pointer: "/versions", Code: "max_items", Detail: fmt.Sprintf("at most %d", maxCheckItems)})

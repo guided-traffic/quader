@@ -160,7 +160,7 @@ func TestR_AUTHZ_018_AReservationRefusesAndAdmits(t *testing.T) {
 		}{
 			"an unknown owner":                           {"npm-internal", reserved("@new/*", "user:ghost"), "/claims/0/reservation/owners/0", errs.CodeUnknownPrincipal},
 			"anonymous as an owner":                      {"npm-internal", reserved("@new/*", "anonymous"), "/claims/0/reservation/owners/0", errs.CodePrincipalNotAllowed},
-			"a new reservation without owners":           {"npm-internal", reserved("@new/*"), "/claims/0/reservation/owners", "out_of_range"},
+			"a new reservation without owners":           {"npm-internal", reserved("@new/*"), "/claims/0/reservation/owners", "required"},
 			"a repository that does not check ownership": {"npm-loose", reserved("@new/*", "group:team-web"), "/claims/0/reservation", errs.CodeNotApplicable},
 		} {
 			_, err := reserve(tc.repo, tc.entry)

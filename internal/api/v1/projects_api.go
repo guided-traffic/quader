@@ -454,7 +454,7 @@ func derefStr(p *string) string {
 }
 
 func required(pointer string) errs.FieldError {
-	return errs.FieldError{Pointer: pointer, Code: "required", Detail: "The member is required."}
+	return errs.Required(pointer, "The member is required.")
 }
 
 // CreateProject implements POST /api/v1/projects.

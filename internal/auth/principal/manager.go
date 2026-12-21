@@ -334,7 +334,7 @@ func checkPublicLinks(email string, ids []PendingIdentity) error {
 func checkDisplayName(s string) error {
 	if bidi.Contains(s) {
 		return errs.E(errs.Invalid, errs.CodeValidation, "The display name holds a bidirectional control, which shows it in another order than its characters have.",
-			errs.WithFields(errs.FieldError{Pointer: "/displayName", Code: "invalid_value", Detail: "no bidirectional control"}))
+			errs.WithFields(errs.InvalidValue("/displayName", errs.ReasonPlainText, "no bidirectional control")))
 	}
 	return nil
 }

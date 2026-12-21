@@ -133,14 +133,14 @@ func TestMirrorSettingsSchema(t *testing.T) {
 	for doc, pointer := range map[string]string{
 		`{"platforms":["linux"]}`:                                  "/platforms/0",
 		`{"platforms":["Linux/amd64"]}`:                            "/platforms/0",
-		`{"mirror":{"platforms":["linux/amd64"]}}`:                 "/mirror",
+		`{"mirror":{"platforms":["linux/amd64"]}}`:                 "/mirror/platforms",
 		`{"mirror":{"tags":[]}}`:                                   "/mirror/tags",
 		`{"mirror":{"tags":["a b"]}}`:                              "/mirror/tags/0",
-		`{"mirror":{"tags":["a","a"]}}`:                            "/mirror/tags",
+		`{"mirror":{"tags":["a","a"]}}`:                            "/mirror/tags/1",
 		`{"mirror":{"excludeTags":["a/b"]}}`:                       "/mirror/excludeTags/0",
 		`{"mirror":{"tags":[1]}}`:                                  "/mirror/tags/0",
-		`{"mirror":{"unknown":true}}`:                              "/mirror",
-		`{"other":1}`:                                              "",
+		`{"mirror":{"unknown":true}}`:                              "/mirror/unknown",
+		`{"other":1}`:                                              "/other",
 		`{"mirror":{"tags":["` + strings.Repeat("a", 129) + `"]}}`: "/mirror/tags/0",
 	} {
 		v := e.ValidateSettings(formats.Remote, []byte(doc))

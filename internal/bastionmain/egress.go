@@ -5,6 +5,8 @@ import (
 	"net/netip"
 	"slices"
 	"strconv"
+
+	"github.com/guided-traffic/quader/internal/errs"
 )
 
 // The addresses a Bastion connects from (R-BAS-017, R-BAS-093, the owner's Q-BAS-334; api-and-ui.md R-UI-243): a member of each
@@ -34,7 +36,8 @@ func ParseEgress(pointer string, in []string) ([]netip.Prefix, error) {
 			return nil, invalid(at, "invalid_network", err.Error())
 		}
 		if slices.Contains(out, p) {
-			return nil, invalid(at, "duplicate", fmt.Sprintf("%s is listed twice.", p))
+			f := errs.Duplicate(at, fmt.Sprintf("%s is listed twice.", p))
+			return nil, errs.E(errs.Invalid, errs.CodeValidation, f.Detail, errs.WithFields(f))
 		}
 		out = append(out, p)
 	}

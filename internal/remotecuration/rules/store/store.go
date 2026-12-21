@@ -155,18 +155,17 @@ func (s *Store) NamesNoPackage(format, pointer string) error {
 // canonical is Canonical with the pointers of a range below rangeAt (the switch's /range).
 func (s *Store) canonical(t Target, in Input, rangeAt string) (rules.Rule, error) {
 	var fields []errs.FieldError
-	add := func(ptr, code, detail string) {
-		fields = append(fields, errs.FieldError{Pointer: ptr, Code: code, Detail: detail})
-	}
+	put := func(f errs.FieldError) { fields = append(fields, f) }
+	add := func(ptr, code, detail string) { put(errs.FieldError{Pointer: ptr, Code: code, Detail: detail}) }
 	r := rules.Rule{Kind: in.Kind, Effect: in.Effect}
 	if in.Range.Set() {
-		r.Range = s.canonicalRange(t.Format, in, rangeAt, add)
+		r.Range = s.canonicalRange(t.Format, in, rangeAt, put)
 	}
 	if in.Effect != rc.Allow && in.Effect != rc.Block {
-		add("/effect", "invalid_value", `must be "allow" or "block"`)
+		put(errs.NotOneOf("/effect", rc.Allow, rc.Block))
 	}
 	if utf8.RuneCountInString(in.Note) > rules.MaxNoteLength {
-		add("/note", "out_of_range", "at most 1000 characters")
+		put(errs.AtMost("/note", rules.MaxNoteLength, errs.UnitCharacters))
 	}
 	paths := s.byPath(t.Format)
 	switch in.Kind {
@@ -216,7 +215,7 @@ func (s *Store) canonical(t Target, in Input, rangeAt string) (rules.Rule, error
 			r.Version = v
 		}
 	default:
-		add("/kind", "invalid_value", `must be "section", "package" or "version"`)
+		put(errs.NotOneOf("/kind", rc.KindSection, rc.KindPackage, rc.KindVersion))
 	}
 	if len(fields) == 0 {
 		return r, nil

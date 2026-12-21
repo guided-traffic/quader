@@ -52,7 +52,7 @@ func TestR_SIG_061_TheGateMemberIsValidated(t *testing.T) {
 		t.Errorf("Debian with the gate off: %v", err)
 	}
 	err = gateValidate(t, `{"key":"npm-x","class":"local","format":"npm","signatures":{"onlyVerified":true,"anchors":["release-key","installation/a","installation/a"]}}`)
-	if f := fieldsOf(err); f["/signatures/anchors/0"] != codeInvalidValue || f["/signatures/anchors/2"] != codeInvalidValue || f["/signatures/anchors/1"] != "" {
+	if f := fieldsOf(err); f["/signatures/anchors/0"] != errs.FieldInvalid || f["/signatures/anchors/2"] != errs.FieldDuplicate || f["/signatures/anchors/1"] != "" {
 		t.Errorf("references: %v", f)
 	}
 	refs := make([]string, 33)
@@ -60,7 +60,7 @@ func TestR_SIG_061_TheGateMemberIsValidated(t *testing.T) {
 		refs[i] = fmt.Sprintf("%q", fmt.Sprintf("installation/a%d", i))
 	}
 	err = gateValidate(t, `{"key":"npm-x","class":"local","format":"npm","signatures":{"onlyVerified":true,"anchors":[`+strings.Join(refs, ",")+`]}}`)
-	if f := fieldsOf(err); f["/signatures/anchors"] != codeInvalidValue {
+	if f := fieldsOf(err); f["/signatures/anchors"] != errs.FieldOutOfRange {
 		t.Errorf("33 references: %v", f)
 	}
 	var s Settings

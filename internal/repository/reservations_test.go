@@ -36,7 +36,7 @@ func TestR_REPO_023_AReservationIsAManualClaimWithOwners(t *testing.T) {
 		if _, ok := w.reserve["@partner/*"]; ok {
 			t.Fatal("a claim without a reservation carries one")
 		}
-		if len(v.fields) != 1 || v.fields[0].Pointer != "/claims/2/reservation/owners" || v.fields[0].Code != codeOutOfRange {
+		if len(v.fields) != 1 || v.fields[0].Pointer != "/claims/2/reservation/owners" || v.fields[0].Code != errs.FieldOutOfRange {
 			t.Fatalf("fields %+v", v.fields)
 		}
 		if w.index["@partner/*"] != 1 {

@@ -117,7 +117,7 @@ func anchorScopeRank(scope string) int {
 }
 
 // CreateAnchor validates and stores an anchor of scope installation or project (R-SIG-015, R-SIG-019): a refused member is Invalid
-// (validation_failed) with the member's pointer and the code invalid_value or secret_material; a taken key Conflict (anchor_exists); a
+// (validation_failed) with the member's pointer and a field code of R-API-009 or secret_material; a taken key Conflict (anchor_exists); a
 // project anchor while the switch is off Forbidden (project_anchors_disabled). It records signature.anchor.created, raises the anchor
 // epoch and wakes the trust job.
 func (s *Store) CreateAnchor(ctx context.Context, actor audit.Actor, in signatures.AnchorInput) (signatures.AnchorRecord, error) {
@@ -125,15 +125,15 @@ func (s *Store) CreateAnchor(ctx context.Context, actor audit.Actor, in signatur
 	project := in.ProjectID
 	switch {
 	case in.Scope == anchors.ScopeInstallation && project != "":
-		fe.add("/scope", anchors.CodeInvalidValue, "An anchor of the installation names no project.")
+		fe.add(errs.InvalidValue("/scope", errs.ReasonNotForKind, "An anchor of the installation names no project."))
 	case in.Scope == anchors.ScopeProject && !uuidText.MatchString(project):
-		fe.add("/scope", anchors.CodeInvalidValue, "A project anchor names its project.")
+		fe.add(errs.InvalidValue("/scope", errs.ReasonNeedsOther, "A project anchor names its project."))
 	case in.Scope != anchors.ScopeInstallation && in.Scope != anchors.ScopeProject:
-		fe.add("/scope", anchors.CodeInvalidValue, "Only anchors of the installation and of a project are created through the API.")
+		fe.add(errs.NotOneOf("/scope", anchors.ScopeInstallation, anchors.ScopeProject).Saying("Only anchors of the installation and of a project are created through the API."))
 	}
 	checkAnchorTexts(&fe, &in.Key, &in.Title, &in.Note)
 	if !anchors.KindValid(in.Kind) {
-		fe.add("/kind", anchors.CodeInvalidValue, "The kind is one of ca, openpgp, public-key and sigstore.")
+		fe.add(errs.NotOneOf("/kind", anchors.KindCA, anchors.KindOpenPGP, anchors.KindPublicKey, anchors.KindSigstore))
 	}
 	var material json.RawMessage
 	if len(fe) == 0 {

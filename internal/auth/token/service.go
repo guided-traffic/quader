@@ -275,7 +275,7 @@ func checkDescription(r CreateRequest) error {
 	}
 	if bidi.Contains(r.Description) {
 		return errs.E(errs.Invalid, errs.CodeValidation, "The description holds a bidirectional control, which shows it in another order than its characters have.",
-			errs.WithFields(errs.FieldError{Pointer: "/description", Code: "invalid_value", Detail: "no bidirectional control"}))
+			errs.WithFields(errs.InvalidValue("/description", errs.ReasonPlainText, "no bidirectional control")))
 	}
 	return nil
 }
@@ -377,10 +377,8 @@ func checkDelegated(sc scope.Scope, selfRotatable bool) error {
 			"The scope is invalid: a token of a project service account carries no system item and has admin false.")
 	}
 	if selfRotatable {
-		return errs.E(errs.Invalid, errs.CodeValidation, "1 field is invalid.", errs.WithFields(errs.FieldError{
-			Pointer: "/selfRotatable", Code: "invalid_value",
-			Detail: "a token an Owner of the project issues is not self-rotatable: it lives at most as long as it was issued for",
-		}))
+		return errs.E(errs.Invalid, errs.CodeValidation, "1 field is invalid.", errs.WithFields(errs.InvalidValue("/selfRotatable", errs.ReasonFixedValue,
+			"a token an Owner of the project issues is not self-rotatable: it lives at most as long as it was issued for")))
 	}
 	return nil
 }

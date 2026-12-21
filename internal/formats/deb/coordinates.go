@@ -19,7 +19,7 @@ const (
 func CoordinateList(pairs [][2]string) ([]rows.Coordinate, error) {
 	if len(pairs) == 0 {
 		return nil, errs.E(errs.Invalid, errs.CodeValidation, "A file is listed in at least one suite; delete the file instead.",
-			errs.WithFields(errs.FieldError{Pointer: "/coordinates", Code: "invalid_value", Detail: "must name at least one coordinate"}))
+			errs.WithFields(errs.Required("/coordinates", "must name at least one coordinate")))
 	}
 	var out []rows.Coordinate
 	var suites, comps []string
@@ -44,11 +44,11 @@ func CoordinateList(pairs [][2]string) ([]rows.Coordinate, error) {
 	}
 	switch {
 	case len(out) > maxCoordinates:
-		return nil, OutOfRange("/coordinates", "A file has at most 32 coordinates.")
+		return nil, OutOfRange("/coordinates", 32, "A file has at most 32 coordinates.")
 	case len(suites) > maxRequestSuites:
-		return nil, OutOfRange("/coordinates", "A request names at most 64 suites.")
+		return nil, OutOfRange("/coordinates", 64, "A request names at most 64 suites.")
 	case len(comps) > maxRequestComponents:
-		return nil, OutOfRange("/coordinates", "A request names at most 32 components.")
+		return nil, OutOfRange("/coordinates", 32, "A request names at most 32 components.")
 	}
 	return out, nil
 }

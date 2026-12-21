@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 )
 
@@ -44,7 +45,7 @@ func TestR_ANS_019_TheTokenEndpointOfARealmIsHeldToWhatTheEngineEnforcesAgain(t 
 			t.Errorf("%s: refused %v (%+v), want %v", tc.name, got, v.fields, tc.bad)
 		}
 		for _, f := range v.fields {
-			if f.Pointer != "/ansible/authUrl" || f.Code != codeInvalidValue {
+			if f.Pointer != "/ansible/authUrl" || f.Code != errs.FieldInvalid {
 				t.Errorf("%s: %+v", tc.name, f)
 			}
 		}

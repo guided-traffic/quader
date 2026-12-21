@@ -60,7 +60,7 @@ func CheckRegistryPresets(cat *catalog.Registry, in []RegistryPreset) ([]Registr
 	}
 	for _, format := range sortedKeys(perFormat) {
 		if perFormat[format] > MaxRegistryPresetsPerFormat {
-			v.add("/presets", codeOutOfRange, fmt.Sprintf("at most %d presets of the format %s", MaxRegistryPresetsPerFormat, format))
+			v.put(errs.AtMost("/presets", MaxRegistryPresetsPerFormat, errs.UnitEntries))
 		}
 	}
 	if err := v.err(); err != nil {
@@ -80,10 +80,12 @@ func checkRegistryPreset(cat *catalog.Registry, v *validation, at string, p Regi
 		v.add(at+"/format", errs.CodeUnsupportedClass, "the "+p.Format+" format has no remote repositories")
 	}
 	p.DisplayName = strings.TrimSpace(p.DisplayName)
-	if n := utf8.RuneCountInString(p.DisplayName); n == 0 || n > maxPresetName {
-		v.add(at+"/displayName", codeInvalidValue, fmt.Sprintf("1 to %d characters", maxPresetName))
+	if n := utf8.RuneCountInString(p.DisplayName); n == 0 {
+		v.put(errs.Required(at+"/displayName", "the name the preset is offered by"))
+	} else if n > maxPresetName {
+		v.put(errs.AtMost(at+"/displayName", maxPresetName, errs.UnitCharacters))
 	} else if bidi.Contains(p.DisplayName) {
-		v.add(at+"/displayName", codeInvalidValue, "no bidirectional control, which would show the label in another order than its characters have")
+		v.put(errs.InvalidValue(at+"/displayName", errs.ReasonPlainText, "no bidirectional control, which would show the label in another order than its characters have"))
 	}
 	if norm, why := NormalizeUpstreamURL(strings.TrimSpace(p.URL)); why != "" {
 		v.add(at+"/url", codeInvalidUpstreamURL, why)
@@ -91,7 +93,7 @@ func checkRegistryPreset(cat *catalog.Registry, v *validation, at string, p Regi
 		p.URL = norm
 		if known {
 			if wk, ok := info.PresetFor(norm); ok {
-				v.add(at+"/url", codeInvalidValue, "is the address of the well-known registry "+wk.DisplayName+", which has its button already")
+				v.put(errs.InvalidValue(at+"/url", errs.ReasonWellKnown, "is the address of the well-known registry "+wk.DisplayName+", which has its button already"))
 			}
 		}
 	}
@@ -100,10 +102,10 @@ func checkRegistryPreset(cat *catalog.Registry, v *validation, at string, p Regi
 			continue
 		}
 		if p.DisplayName != "" && strings.EqualFold(o.DisplayName, p.DisplayName) {
-			v.add(at+"/displayName", codeInvalidValue, "another preset of the format has this name")
+			v.put(errs.Duplicate(at+"/displayName", "another preset of the format has this name"))
 		}
 		if p.URL != "" && o.URL == p.URL {
-			v.add(at+"/url", codeInvalidValue, "another preset of the format has this address")
+			v.put(errs.Duplicate(at+"/url", "another preset of the format has this address"))
 		}
 	}
 	p.ExtraHosts = checkPresetHosts(v, at+"/extraHosts", p.ExtraHosts)
@@ -114,7 +116,7 @@ func checkRegistryPreset(cat *catalog.Registry, v *validation, at string, p Regi
 func checkPresetHosts(v *validation, at string, in []ExtraHost) []ExtraHost {
 	out := make([]ExtraHost, 0, len(in))
 	if len(in) > maxExtraHosts {
-		v.add(at, codeOutOfRange, "at most "+strconv.Itoa(maxExtraHosts)+" entries")
+		v.put(errs.AtMost(at, maxExtraHosts, errs.UnitEntries))
 	}
 	seen := map[string]bool{}
 	for i, h := range in {
@@ -122,7 +124,7 @@ func checkPresetHosts(v *validation, at string, in []ExtraHost) []ExtraHost {
 		if why := hostpattern.Check(h.Pattern); why != "" {
 			v.add(at+"/"+strconv.Itoa(i)+"/pattern", codeInvalidPattern, why)
 		} else if seen[h.Pattern] {
-			v.add(at+"/"+strconv.Itoa(i)+"/pattern", codeInvalidValue, "the host is named twice")
+			v.put(errs.Duplicate(at+"/"+strconv.Itoa(i)+"/pattern", "the host is named twice"))
 		}
 		seen[h.Pattern] = true
 		out = append(out, h)

@@ -60,9 +60,7 @@ func (s *Service) Project(ctx context.Context, projectID string) (ProjectQuota, 
 // the 412 of a stale ETag. The change is audited in its transaction as storage.quota.changed.
 func (s *Service) SetProject(ctx context.Context, actor audit.Actor, projectID, projectKey string, before, bytes, version int64) error {
 	if bytes < MinBytes {
-		return errs.E(errs.Invalid, errs.CodeValidation, "The quota is too small.", errs.WithFields(errs.FieldError{
-			Pointer: "/quotaBytes", Code: "invalid_value", Detail: "must be at least 1048576 bytes (1 MiB)",
-		}))
+		return errs.E(errs.Invalid, errs.CodeValidation, "The quota is too small.", errs.WithFields(errs.AtLeast("/quotaBytes", MinBytes, errs.UnitBytes)))
 	}
 	return s.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		qs, err := queries(tx)

@@ -181,30 +181,33 @@ const (
 func (s *MappingService) delegationFields(in DelegationInput) []errs.FieldError {
 	var fe []errs.FieldError
 	if ref, err := authz.ParseRef(in.Delegate); err != nil || (ref.Kind != principal.KindUser && ref.Kind != principal.KindGroup) {
-		fe = append(fe, field("/delegate", "invalid_value", "The delegate is a user or a group: user:<name> or group:<name>."))
+		fe = append(fe, errs.InvalidValue("/delegate", errs.ReasonPrincipal, "The delegate is a user or a group: user:<name> or group:<name>."))
 	}
 	if len(in.AllowedRepositoryIDs)+len(in.AllowedTenantIDs) == 0 {
-		fe = append(fe, field("/allowedRepositoryIds", "required", "A delegation names at least one repository or tenant ID of the issuer's CI system."))
+		fe = append(fe, errs.Required("/allowedRepositoryIds", "A delegation names at least one repository or tenant ID of the issuer's CI system."))
 	}
 	for _, l := range []struct {
 		ptr  string
 		list []string
 	}{{"/allowedRepositoryIds", in.AllowedRepositoryIDs}, {"/allowedTenantIds", in.AllowedTenantIDs}} {
 		if len(l.list) > maxDelegationIDs {
-			fe = append(fe, field(l.ptr, "out_of_range", fmt.Sprintf("A delegation names at most %d IDs of each kind.", maxDelegationIDs)))
+			fe = append(fe, errs.AtMost(l.ptr, maxDelegationIDs, errs.UnitEntries))
 			continue
 		}
 		for i, id := range l.list {
-			if n := utf8.RuneCountInString(id); n < 1 || n > maxDelegationIDLength || slices.Index(l.list, id) != i {
-				fe = append(fe, field(fmt.Sprintf("%s/%d", l.ptr, i), "invalid_value", fmt.Sprintf("An ID has 1 to %d characters and stands once.", maxDelegationIDLength)))
+			at := fmt.Sprintf("%s/%d", l.ptr, i)
+			if n := utf8.RuneCountInString(id); n < 1 || n > maxDelegationIDLength {
+				fe = append(fe, errs.Between(at, 1, maxDelegationIDLength, errs.UnitCharacters))
+			} else if slices.Index(l.list, id) != i {
+				fe = append(fe, errs.Duplicate(at, "An ID stands once."))
 			}
 		}
 	}
 	switch n := len(in.AllowedRepositories); {
 	case n == 0:
-		fe = append(fe, field("/allowedRepositories", "required", "A delegation names the repositories its mappings may grant on."))
+		fe = append(fe, errs.Required("/allowedRepositories", "A delegation names the repositories its mappings may grant on."))
 	case n > maxDelegationSelectors:
-		fe = append(fe, field("/allowedRepositories", "out_of_range", fmt.Sprintf("A delegation names at most %d selectors.", maxDelegationSelectors)))
+		fe = append(fe, errs.AtMost("/allowedRepositories", maxDelegationSelectors, errs.UnitEntries))
 	}
 	for i, sel := range in.AllowedRepositories {
 		if _, err := qname.ParseSelector(sel, qname.Context{}); err != nil {
@@ -212,7 +215,7 @@ func (s *MappingService) delegationFields(in DelegationInput) []errs.FieldError 
 		}
 	}
 	if len(in.AllowedActions) == 0 {
-		fe = append(fe, field("/allowedActions", "required", "A delegation names the actions its mappings may grant."))
+		fe = append(fe, errs.Required("/allowedActions", "A delegation names the actions its mappings may grant."))
 	}
 	for i, a := range in.AllowedActions {
 		if !a.Valid() {
@@ -224,7 +227,7 @@ func (s *MappingService) delegationFields(in DelegationInput) []errs.FieldError 
 		limit := int64(s.o.Config.Token.MaxTTL.Seconds())
 		floor := max(int64(s.o.Config.Token.MinTTL.Seconds()), 1)
 		if *in.MaxTTLSeconds < floor || *in.MaxTTLSeconds > limit {
-			fe = append(fe, field("/maxTtlSeconds", "out_of_range",
+			fe = append(fe, errs.Between("/maxTtlSeconds", floor, limit, errs.UnitSeconds).Saying(
 				fmt.Sprintf("maxTtlSeconds is between ci.token.min_ttl (%d seconds) and ci.token.max_ttl (%d seconds).", floor, limit)))
 		}
 	}

@@ -98,7 +98,7 @@ func (s *MappingService) GetProvisioningIn(ctx context.Context, project, issuer,
 // PutProvisioningIn creates the project's choice where the issuer's tier of the project has no mapping of the name and replaces
 // it where it has a choice of the name, under the rules of PutProvisioning (If-Match, 428, 412). A mapping of the name that is
 // no choice is 409: the two share the tier's names and are addressed apart. What the choice administers is its project:
-// in.Options.Provisioning, when the body names one, must be exactly that (422 invalid_value otherwise), and the service sets it.
+// in.Options.Provisioning, when the body names one, must be exactly that (422 invalid_value, reason own_project, otherwise), and the service sets it.
 // The caller is an Owner of the project, which the handler checked: the choice acts with its writer's role (Q-CI-141).
 func (s *MappingService) PutProvisioningIn(ctx context.Context, caller Actor, project, issuer, name string, ifMatch bool, expected int64, in MappingInput) (res MappingResult, created bool, err error) {
 	if _, err := projectCreate(project, nil, MappingInput{Issuer: issuer}); err != nil {
@@ -115,7 +115,7 @@ func (s *MappingService) PutProvisioningIn(ctx context.Context, caller Actor, pr
 		fields = append(fields, field("/issuer", "immutable", "A provisioning choice belongs to the issuer of the path."))
 	}
 	if p := in.Options.Provisioning; p != nil && (p.All || len(p.Projects) != 1 || p.Projects[0] != project) {
-		fields = append(fields, field("/provisioning", "invalid_value", fmt.Sprintf("A project's provisioning choice administers its own project: {\"projects\": [%q]}, or leave provisioning out.", project)))
+		fields = append(fields, errs.InvalidValue("/provisioning", errs.ReasonOwnProject, fmt.Sprintf("A project's provisioning choice administers its own project: {\"projects\": [%q]}, or leave provisioning out.", project)))
 	}
 	if err := mappingViolation(uniqueFields(fields)); err != nil {
 		return MappingResult{}, false, err

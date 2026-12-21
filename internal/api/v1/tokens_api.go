@@ -378,7 +378,7 @@ func (s *Server) accountOwner(ctx context.Context, in gen.TokenScopeAccount) (*a
 		a = repositoryAccount(*in.Project, *in.Repository, in.Name)
 	case in.Repository != nil:
 		return nil, errs.E(errs.Invalid, errs.CodeValidation, "An account of a repository names its project.",
-			errs.WithFields(errs.FieldError{Pointer: "/account/project", Code: "required", Detail: "the project of the repository"}))
+			errs.WithFields(errs.Required("/account/project", "the project of the repository")))
 	case in.Project != nil:
 		a = projectAccount(*in.Project, in.Name)
 	}
@@ -915,7 +915,7 @@ func (s *Server) rotateOverlap(w http.ResponseWriter, r *http.Request) (overlap 
 	n := int64(*in.OverlapSeconds)
 	if n < 0 || n > 86400 {
 		return 0, body, errs.E(errs.Invalid, errs.CodeValidation, "overlapSeconds must be between 0 and 86400.",
-			errs.WithFields(errs.FieldError{Pointer: "/overlapSeconds", Code: "out_of_range", Detail: "0 to 86400"}))
+			errs.WithFields(errs.Between("/overlapSeconds", 0, 86400, errs.UnitSeconds)))
 	}
 	return n, body, nil
 }

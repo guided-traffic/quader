@@ -114,7 +114,7 @@ func mappingInputOf(raw []byte) (ci.MappingInput, error) {
 	}
 	if len(body.Match) == 0 || string(body.Match) == "null" {
 		return ci.MappingInput{}, errs.E(errs.Invalid, errs.CodeValidation, "The member match is required.",
-			errs.WithFields(errs.FieldError{Pointer: "/match", Code: "required", Detail: "A mapping has a condition (R-CI-010)."}))
+			errs.WithFields(errs.Required("/match", "A mapping has a condition (R-CI-010).")))
 	}
 	node, err := claims.ParseCondition(body.Match)
 	if err != nil {
@@ -322,7 +322,7 @@ func tierParam(t *gen.CiTier) (string, error) {
 	id, ok := strings.CutPrefix(*t, ci.DelegationTier(""))
 	if !ok || id == "" {
 		return "", errs.E(errs.Invalid, errs.CodeValidation, "The tier is system or delegation:<id>; a project's mappings are under /api/v1/projects/{projectKey}/ci.",
-			errs.WithFields(errs.FieldError{Pointer: "/tier", Code: "invalid_value", Detail: "tier is system or delegation:<id>."}))
+			errs.WithFields(errs.InvalidValue("/tier", errs.ReasonSyntax, "tier is system or delegation:<id>.")))
 	}
 	return id, nil
 }
@@ -556,12 +556,12 @@ func (s *Server) decodeEvaluate(w http.ResponseWriter, r *http.Request) (ci.Eval
 	}
 	if len(body.Claims) == 0 || string(body.Claims) == "null" {
 		return ci.EvaluateRequest{}, errs.E(errs.Invalid, errs.CodeValidation, "The member claims is required.",
-			errs.WithFields(errs.FieldError{Pointer: "/claims", Code: "required", Detail: "The dry run takes a claim set, never a token."}))
+			errs.WithFields(errs.Required("/claims", "The dry run takes a claim set, never a token.")))
 	}
 	cl, err := jws.DecodeObject(body.Claims)
 	if err != nil {
 		return ci.EvaluateRequest{}, errs.E(errs.Invalid, errs.CodeValidation, "The claims are not a JSON object.",
-			errs.WithFields(errs.FieldError{Pointer: "/claims", Code: "invalid_value", Detail: "The claim set is a JSON object without duplicate member names."}))
+			errs.WithFields(errs.InvalidValue("/claims", errs.ReasonJSONObject, "The claim set is a JSON object without duplicate member names.")))
 	}
 	return ci.EvaluateRequest{Claims: cl, Scope: derefStr(body.Scope), Now: body.Now}, nil
 }

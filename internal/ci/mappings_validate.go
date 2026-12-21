@@ -16,7 +16,7 @@ import (
 
 // namedMappingCodes are the rules the specification names by their code (R-CI-010 to R-CI-014, R-CI-019,
 // Q-CI-26): such a violation is also the problem's `code`, and the first of them decides it. Any other
-// violation (invalid_name, out_of_range, immutable, invalid_pattern, invalid_value, …) answers
+// violation (invalid_name, out_of_range, immutable, invalid_pattern, …) answers
 // validation_failed (Q-CI-30). A function, not a package variable (R-ARCH-032).
 func namedMappingCodes() []string {
 	return []string{
@@ -72,7 +72,7 @@ func (s *MappingService) shapeFields(in MappingInput) []errs.FieldError {
 		fe = append(fe, field("/name", "invalid_name", "The name matches ^[a-z0-9][a-z0-9._-]{1,63}$."))
 	}
 	if in.Priority < 1 || in.Priority > maxMappingPriority {
-		fe = append(fe, field("/priority", "out_of_range", fmt.Sprintf("The priority is between 1 and %d.", maxMappingPriority)))
+		fe = append(fe, errs.Between("/priority", 1, maxMappingPriority, errs.UnitNumber))
 	}
 	if utf8.RuneCountInString(in.Description) > maxDescription {
 		fe = append(fe, field("/description", "invalid_description", "The description has at most 1024 characters."))
@@ -84,7 +84,7 @@ func (s *MappingService) shapeFields(in MappingInput) []errs.FieldError {
 		limit := int64(s.o.Config.Token.MaxTTL.Seconds())
 		floor := max(int64(s.o.Config.Token.MinTTL.Seconds()), 1)
 		if *in.MaxTTLSeconds < floor || *in.MaxTTLSeconds > limit {
-			fe = append(fe, field("/maxTtlSeconds", "out_of_range",
+			fe = append(fe, errs.Between("/maxTtlSeconds", floor, limit, errs.UnitSeconds).Saying(
 				fmt.Sprintf("maxTtlSeconds is between ci.token.min_ttl (%d seconds) and ci.token.max_ttl (%d seconds).", floor, limit)))
 		}
 	}

@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
 	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/items"
 )
 
@@ -72,7 +73,7 @@ func TestR_STOR_014_TheSettings(t *testing.T) {
 	for _, v := range Validate(next, []string{"default", "secondary"}, rule) {
 		got[v.Pointer] = v.Code
 	}
-	want := map[string]string{"/linkLifeSeconds": CodeInvalidValue, "/publicAddresses/other": CodeInvalidValue, "/publicAddresses/secondary": CodeInvalidValue}
+	want := map[string]string{"/linkLifeSeconds": errs.FieldOutOfRange, "/publicAddresses/other": errs.FieldInvalid, "/publicAddresses/secondary": errs.FieldInvalid}
 	if len(got) != len(want) {
 		t.Fatalf("violations %v", got)
 	}

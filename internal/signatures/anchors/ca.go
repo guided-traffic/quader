@@ -11,6 +11,8 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+
+	"github.com/guided-traffic/quader/internal/errs"
 )
 
 // minRSABits is the least RSA modulus of a certificate or a key of an anchor (R-SIG-015).
@@ -63,14 +65,14 @@ func caUse(use string) (string, error) {
 	case UseTimestamping:
 		return UseTimestamping, nil
 	}
-	return "", refuse("/ca/use", "the use is codeSigning or timestamping")
+	return "", refuseField(errs.NotOneOf("/ca/use", "codeSigning", "timestamping"))
 }
 
 // caCertificates reads the PEM certificates: only CERTIFICATE blocks, nothing else but white space around them, 1 to 16 of them.
 func caCertificates(text string) ([]*x509.Certificate, error) {
 	const ptr = "/ca/certificates"
 	if len(text) > maxCABytes {
-		return nil, refuse(ptr, fmt.Sprintf("the certificates are at most %d KiB", maxCABytes>>10))
+		return nil, refuseField(errs.AtMost(ptr, maxCABytes, errs.UnitBytes))
 	}
 	var certs []*x509.Certificate
 	rest := []byte(text)
@@ -80,26 +82,26 @@ func caCertificates(text string) ([]*x509.Certificate, error) {
 			break
 		}
 		if len(bytes.TrimSpace(beforeBlock(rest))) != 0 {
-			return nil, refuse(ptr, "the certificates hold text that is no PEM block")
+			return nil, refuse(ptr, errs.ReasonCertificate, "the certificates hold text that is no PEM block")
 		}
 		if block.Type != "CERTIFICATE" {
-			return nil, refuse(ptr, fmt.Sprintf("a block of type %q is no certificate", block.Type))
+			return nil, refuse(ptr, errs.ReasonCertificate, fmt.Sprintf("a block of type %q is no certificate", block.Type))
 		}
 		if len(certs) == maxCACertificates {
-			return nil, refuse(ptr, fmt.Sprintf("an anchor holds at most %d certificates", maxCACertificates))
+			return nil, refuseField(errs.AtMost(ptr, maxCACertificates, errs.UnitEntries))
 		}
 		cert, err := x509.ParseCertificate(block.Bytes)
 		if err != nil {
-			return nil, refuse(ptr, fmt.Sprintf("certificate %d does not parse: %v", len(certs)+1, err))
+			return nil, refuse(ptr, errs.ReasonCertificate, fmt.Sprintf("certificate %d does not parse: %v", len(certs)+1, err))
 		}
 		certs = append(certs, cert)
 		rest = next
 	}
 	if len(bytes.TrimSpace(rest)) != 0 {
-		return nil, refuse(ptr, "the certificates hold text that is no PEM block")
+		return nil, refuse(ptr, errs.ReasonCertificate, "the certificates hold text that is no PEM block")
 	}
 	if len(certs) == 0 {
-		return nil, refuse(ptr, "at least one PEM certificate is needed")
+		return nil, refuseField(errs.Required(ptr, "at least one PEM certificate is needed"))
 	}
 	return certs, nil
 }
@@ -118,20 +120,20 @@ func checkCertificate(cert *x509.Certificate, i int, use string, c checking) err
 	const ptr = "/ca/certificates"
 	name := fmt.Sprintf("certificate %d (%s)", i+1, cert.Subject.CommonName)
 	if reason := keyReason(cert.PublicKey); reason != "" {
-		return refuse(ptr, name+" "+reason)
+		return refuse(ptr, errs.ReasonCertificate, name+" "+reason)
 	}
 	if cert.BasicConstraintsValid && cert.IsCA {
 		if cert.KeyUsage != 0 && cert.KeyUsage&x509.KeyUsageCertSign == 0 {
-			return refuse(ptr, name+" is a CA certificate that may not sign certificates")
+			return refuse(ptr, errs.ReasonCertificate, name+" is a CA certificate that may not sign certificates")
 		}
 	} else if cert.KeyUsage != 0 && cert.KeyUsage&x509.KeyUsageDigitalSignature == 0 {
-		return refuse(ptr, name+" is an end-entity certificate that may not make signatures")
+		return refuse(ptr, errs.ReasonCertificate, name+" is an end-entity certificate that may not make signatures")
 	}
 	if !allowsUse(cert, use) {
-		return refuse(ptr, fmt.Sprintf("%s does not allow the use %s", name, use))
+		return refuse(ptr, errs.ReasonCertificate, fmt.Sprintf("%s does not allow the use %s", name, use))
 	}
 	if c.atSave && c.now.After(cert.NotAfter) {
-		return refuse(ptr, fmt.Sprintf("%s expired on %s", name, cert.NotAfter.UTC().Format("2006-01-02")))
+		return refuse(ptr, errs.ReasonExpired, fmt.Sprintf("%s expired on %s", name, cert.NotAfter.UTC().Format("2006-01-02")))
 	}
 	return nil
 }
@@ -184,10 +186,10 @@ func caSubject(subject map[string]string) (map[string]string, error) {
 	out := make(map[string]string, len(subject))
 	for k, v := range subject {
 		if !subjectAttribute(k) {
-			return nil, refuse("/ca/subject", fmt.Sprintf("the attribute %q cannot restrict the subject; O, OU, CN and C can", k))
+			return nil, refuseField(errs.NotOneOf("/ca/subject", "O", "OU", "CN", "C").Saying(fmt.Sprintf("the attribute %q cannot restrict the subject; O, OU, CN and C can", k)))
 		}
 		if strings.TrimSpace(v) == "" || len(v) > maxSubjectValue {
-			return nil, refuse("/ca/subject/"+k, fmt.Sprintf("the value is 1 to %d characters", maxSubjectValue))
+			return nil, refuseField(errs.Between("/ca/subject/"+k, 1, maxSubjectValue, errs.UnitCharacters))
 		}
 		out[k] = v
 	}
@@ -197,17 +199,17 @@ func caSubject(subject map[string]string) (map[string]string, error) {
 // sanPatterns compiles the patterns of the alternative names, anchored, at most 16 of at most 512 characters each.
 func sanPatterns(patterns []string) ([]*regexp.Regexp, error) {
 	if len(patterns) > maxSANPatterns {
-		return nil, refuse("/ca/subjectAltNames", fmt.Sprintf("at most %d patterns", maxSANPatterns))
+		return nil, refuseField(errs.AtMost("/ca/subjectAltNames", maxSANPatterns, errs.UnitEntries))
 	}
 	var out []*regexp.Regexp
 	for i, p := range patterns {
 		ptr := fmt.Sprintf("/ca/subjectAltNames/%d", i)
 		if p == "" || len(p) > maxPatternLength {
-			return nil, refuse(ptr, fmt.Sprintf("a pattern is 1 to %d characters", maxPatternLength))
+			return nil, refuseField(errs.Between(ptr, 1, maxPatternLength, errs.UnitCharacters))
 		}
 		re, err := anchored(p)
 		if err != nil {
-			return nil, refuse(ptr, "the pattern is no RE2 pattern: "+err.Error())
+			return nil, refuse(ptr, errs.ReasonRegexp, "the pattern is no RE2 pattern: "+err.Error())
 		}
 		out = append(out, re)
 	}

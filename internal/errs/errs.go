@@ -106,6 +106,14 @@ type FieldError struct {
 	// refuses a path pattern for that reason (authorization.md Q-AUTHZ-343); absent on every other entry. The screens say the
 	// refusal in their own language with it.
 	Repository string `json:"repository,omitempty"`
+	// Allowed are the values the member takes, on an entry of not_one_of ([NotOneOf]); absent on every other entry.
+	Allowed []string `json:"allowed,omitempty"`
+	// Min and Max are the bounds of an entry of out_of_range ([Between], [AtMost], [AtLeast]), in Unit; either may be absent.
+	Min  *int64 `json:"min,omitempty"`
+	Max  *int64 `json:"max,omitempty"`
+	Unit string `json:"unit,omitempty"`
+	// Reason is the rule an entry of invalid_value names, a key of [Reasons] ([InvalidValue]); absent on every other entry.
+	Reason string `json:"reason,omitempty"`
 }
 
 // Error is the one error type that is rendered to clients.

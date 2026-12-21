@@ -128,7 +128,7 @@ type Result struct {
 func (r Request) Validate(requireStatus bool, now time.Time) error {
 	if r.Status == "" {
 		if requireStatus {
-			return invalid("/status", "required", "The status is required.")
+			return refused(errs.Required("/status", "The status is required."))
 		}
 	} else if err := vuln.CheckTransition(vuln.StatusConfirmed, r.Status); err != nil {
 		// From a confirmed finding the rules refuse only a status that is no status and resolved, which is quader's to set.
@@ -138,7 +138,7 @@ func (r Request) Validate(requireStatus bool, now time.Time) error {
 		return invalid("/comment", "too_long", "The comment is at most 4,000 characters.")
 	}
 	if r.HasReason && r.DismissalReason != "" && !vuln.DismissalReason(r.DismissalReason).Valid() {
-		return invalid("/dismissalReason", "invalid_value", "The dismissal reason is not_exploitable, false_positive, risk_accepted, mitigated or test_only.")
+		return refused(errs.NotOneOf("/dismissalReason", vuln.DismissalReasons()...))
 	}
 	if r.DismissedUntil != nil {
 		switch {
@@ -166,11 +166,16 @@ func (r Request) ValidateBulk(now time.Time) error {
 	}
 	switch {
 	case r.Status == vuln.StatusDismissed && r.DismissalReason == "":
-		return invalid("/dismissalReason", "required", "A dismissal needs a dismissal reason.")
+		return refused(errs.Required("/dismissalReason", "A dismissal needs a dismissal reason."))
 	case r.Status != vuln.StatusDismissed && r.DismissalReason != "":
 		return invalid("/dismissalReason", "not_allowed", "A dismissal reason goes with the status dismissed only.")
 	}
 	return nil
+}
+
+// refused is the answer of one refused member that a constructor of errs made.
+func refused(f errs.FieldError) error {
+	return errs.E(errs.Invalid, errs.CodeValidation, "1 field is invalid.", errs.WithFields(f))
 }
 
 func invalid(pointer, code, detail string) error {
@@ -265,7 +270,7 @@ func target(l store.Locked, req Request) (outcome, error) {
 		o.until = req.DismissedUntil
 	}
 	if o.reason == "" {
-		return o, invalid("/dismissalReason", "required", "A dismissal needs a dismissal reason.")
+		return o, refused(errs.Required("/dismissalReason", "A dismissal needs a dismissal reason."))
 	}
 	return o, nil
 }

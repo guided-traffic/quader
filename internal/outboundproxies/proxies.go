@@ -115,6 +115,9 @@ func (f *fields) add(ptr, code, detail string) {
 	*f = append(*f, errs.FieldError{Pointer: ptr, Code: code, Detail: detail})
 }
 
+// put adds an entry a constructor of errs made, with the parameters a screen words it with (R-API-009).
+func (f *fields) put(e errs.FieldError) { *f = append(*f, e) }
+
 func (f fields) err() error {
 	if len(f) == 0 {
 		return nil
@@ -153,7 +156,7 @@ func ParseURL(raw string) (*url.URL, string) {
 // validateName checks a new definition's name.
 func validateName(f *fields, name string) {
 	if !nameRE.MatchString(name) {
-		f.add("/name", "invalid_value", "is 1 to 64 lower-case letters, digits, dots, hyphens and underscores, starting with a letter or digit")
+		f.put(errs.InvalidValue("/name", errs.ReasonName, "is 1 to 64 lower-case letters, digits, dots, hyphens and underscores, starting with a letter or digit"))
 	}
 }
 
@@ -162,13 +165,13 @@ func resolve(name, rawURL, username string, pw passwordWrite, bypass, defaults [
 	var f fields
 	u, why := ParseURL(rawURL)
 	if why != "" {
-		f.add("/proxyUrl", "invalid_value", "the proxy URL "+why)
+		f.put(errs.InvalidValue("/proxyUrl", errs.ReasonProxyURL, "the proxy URL "+why))
 	}
 	switch {
 	case len(username) > maxUsername:
 		f.add("/username", "too_long", "is at most "+strconv.Itoa(maxUsername)+" characters")
 	case strings.ContainsAny(username, ":\r\n\x00"):
-		f.add("/username", "invalid_value", "holds no colon, line break or NUL: it travels in a Basic Proxy-Authorization header")
+		f.put(errs.InvalidValue("/username", errs.ReasonHeaderValue, "holds no colon, line break or NUL: it travels in a Basic Proxy-Authorization header"))
 	}
 	checkPassword(&f, pw, u, cur)
 	out := definition{name: name, url: u, username: username, password: pw}
@@ -191,7 +194,7 @@ func checkPassword(f *fields, pw passwordWrite, u *url.URL, cur *Proxy) {
 		case v == "":
 			f.add("/password/value", "invalid_secret", "must not be empty")
 		case len(v) > maxPassword:
-			f.add("/password/value", "out_of_range", "at most 8 KiB")
+			f.put(errs.AtMost("/password/value", maxPassword, errs.UnitBytes))
 		case strings.ContainsAny(v, "\r\n\x00"):
 			f.add("/password/value", "invalid_secret", "must not contain line breaks or NUL: it travels in a request header")
 		}
@@ -239,7 +242,7 @@ func checkDefaults(f *fields, in []string) []string {
 	out := []string{}
 	for i, s := range in {
 		if !slices.Contains(scopes(), s) {
-			f.add("/defaultScopes/"+strconv.Itoa(i), "invalid_value", "is repositories or system")
+			f.put(errs.NotOneOf("/defaultScopes/"+strconv.Itoa(i), scopes()...))
 		}
 	}
 	for _, s := range scopes() {

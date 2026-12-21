@@ -78,14 +78,14 @@ func TestFormatSettingsMember(t *testing.T) {
 		if e, ok := errs.As(err); !ok || e.Status() != 422 {
 			t.Fatalf("err = %v", err)
 		}
-		if got := fieldsOf(err)["/npm/latestStrategy"]; got != catalog.SettingInvalid {
+		if f := fieldsOf(err)["/npm/latestStrategy"]; f != errs.FieldNotOneOf {
 			t.Fatalf("fields = %v", fieldsOf(err))
 		}
 	})
 	t.Run("R-REPO-008 an unknown setting and a wrong type are refused, every one reported", func(t *testing.T) {
 		_, err := settingsValidate(t, `{"key":"npm-l","class":"local","format":"npm","npm":{"latestGuard":"yes","guard":true}}`)
 		got := fieldsOf(err)
-		if got["/npm/latestGuard"] != catalog.SettingInvalid || got["/npm"] != catalog.SettingInvalid {
+		if got["/npm/latestGuard"] != errs.FieldInvalid || got["/npm/guard"] != errs.CodeInvalidDocument {
 			t.Fatalf("fields = %v", got)
 		}
 	})

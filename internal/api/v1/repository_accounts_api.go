@@ -117,11 +117,11 @@ func patchActions(raw json.RawMessage) ([]string, error) {
 	var acts []string
 	if err := json.Unmarshal(raw, &acts); err != nil || acts == nil {
 		return nil, errs.E(errs.Unprocessable, errs.CodeValidation, "1 field is invalid.",
-			errs.WithFields(errs.FieldError{Pointer: "/actions", Code: "invalid_value", Detail: "a list of at least one repository action"}))
+			errs.WithFields(errs.InvalidValue("/actions", errs.ReasonSyntax, "a list of at least one repository action")))
 	}
 	if len(acts) == 0 {
 		return nil, errs.E(errs.Unprocessable, errs.CodeValidation, "1 field is invalid.",
-			errs.WithFields(errs.FieldError{Pointer: "/actions", Code: "invalid_value", Detail: "a service account of a repository holds at least one action on it"}))
+			errs.WithFields(errs.Required("/actions", "a service account of a repository holds at least one action on it")))
 	}
 	return acts, nil
 }

@@ -54,7 +54,7 @@ func (s *Service) resolveVirtual(ctx context.Context, tx meta.Tx, qs *q.Queries,
 		return nil, err
 	}
 	if len(vs.Members) > s.maxMembers {
-		v.add("/virtual/members", codeOutOfRange, "at most "+strconv.Itoa(s.maxMembers)+" members (repositories.max_virtual_members)")
+		v.put(errs.AtMost("/virtual/members", int64(s.maxMembers), errs.UnitEntries))
 	}
 	var listed []string
 	if cur != nil && cur.Virtual != nil {

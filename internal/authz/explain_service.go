@@ -138,7 +138,7 @@ func (e *Engine) validateExplain(eq ExplainQuery) error {
 	var ps []ProblemField
 	switch {
 	case len(eq.Actions) == 0:
-		ps = append(ps, field("/actions", "required", "name at least one action"))
+		ps = append(ps, errs.Required("/actions", "name at least one action"))
 	case len(eq.Actions) > MaxExplainActions:
 		ps = append(ps, field("/actions", "too_many", fmt.Sprintf("at most %d actions", MaxExplainActions)))
 	}
@@ -147,7 +147,7 @@ func (e *Engine) validateExplain(eq ExplainQuery) error {
 		case !a.Valid():
 			ps = append(ps, field(fmt.Sprintf("/actions/%d", i), errs.CodeInvalidAction, fmt.Sprintf("%q is not one of the six actions", a)))
 		case slices.Contains(eq.Actions[:i], a):
-			ps = append(ps, field(fmt.Sprintf("/actions/%d", i), "duplicate", fmt.Sprintf("%s is named twice", a)))
+			ps = append(ps, errs.Duplicate(fmt.Sprintf("/actions/%d", i), fmt.Sprintf("%s is named twice", a)))
 		}
 	}
 	if eq.Endpoint != "" {

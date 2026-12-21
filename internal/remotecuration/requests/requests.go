@@ -279,7 +279,7 @@ func (s *Service) Check(ctx context.Context, t Target, c Caller, in AskInput) (S
 	}
 	if utf8.RuneCountInString(in.Note) > MaxNote {
 		return Subject{}, errs.E(errs.Invalid, errs.CodeValidation, "The note has at most 500 characters.",
-			errs.WithFields(errs.FieldError{Pointer: "/note", Code: "out_of_range", Detail: "at most 500 characters"}))
+			errs.WithFields(errs.AtMost("/note", MaxNote, errs.UnitCharacters)))
 	}
 	name, version, err := s.canonical(t.Repo.Format, in.Name, in.Version)
 	if err != nil {
@@ -570,7 +570,7 @@ func (s *Service) AllowTx(ctx context.Context, tx meta.Tx, t Target, c Caller, i
 	var out Allowed
 	if utf8.RuneCountInString(in.Note) > rules.MaxNoteLength {
 		return out, errs.E(errs.Invalid, errs.CodeValidation, "The note has at most 1,000 characters.",
-			errs.WithFields(errs.FieldError{Pointer: "/note", Code: "out_of_range", Detail: "at most 1000 characters"}))
+			errs.WithFields(errs.AtMost("/note", rules.MaxNoteLength, errs.UnitCharacters)))
 	}
 	qs, err := queries(tx)
 	if err != nil {
@@ -696,7 +696,7 @@ func (s *Service) allowDownloads(ctx context.Context, tx meta.Tx, qs *q.Queries,
 func CheckReason(reason string) error {
 	if strings.TrimSpace(reason) == "" || utf8.RuneCountInString(reason) > MaxReason {
 		return errs.E(errs.Invalid, errs.CodeValidation, "A decline gives a reason of 1 to 1,000 characters.",
-			errs.WithFields(errs.FieldError{Pointer: "/reason", Code: "out_of_range", Detail: "1 to 1000 characters"}))
+			errs.WithFields(errs.Between("/reason", 1, MaxReason, errs.UnitCharacters)))
 	}
 	return nil
 }

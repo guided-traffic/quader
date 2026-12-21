@@ -60,7 +60,7 @@ func validateDeb(v *validation, info catalog.Entry, d *Document) {
 	if keys != "" {
 		certs, err := openpgp.ParseCertificates([]byte(keys), time.Now(), openpgp.Limits{})
 		if err != nil {
-			v.add(debKeysPointer, codeInvalidValue, err.Error())
+			v.put(errs.InvalidValue(debKeysPointer, errs.ReasonPublicKey, err.Error()))
 			return
 		}
 		m[debKeyList] = debKeyListOf(certs)

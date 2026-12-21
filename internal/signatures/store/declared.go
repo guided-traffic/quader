@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/signatures/anchors"
@@ -177,7 +178,7 @@ func (s *Store) checkDeclarations(list []Declaration) ([]json.RawMessage, error)
 		var fe fieldErrors
 		checkAnchorTexts(&fe, &d.Key, &d.Title, &d.Note)
 		if !anchors.KindValid(d.Kind) {
-			fe.add("/kind", anchors.CodeInvalidValue, "the kind is one of ca, openpgp, public-key and sigstore")
+			fe.add(errs.NotOneOf("/kind", anchors.KindCA, anchors.KindOpenPGP, anchors.KindPublicKey, anchors.KindSigstore))
 		} else if len(fe) == 0 {
 			s.validateMaterial(&fe, d.Kind, d.Material)
 		}

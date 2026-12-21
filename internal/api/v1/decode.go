@@ -112,6 +112,11 @@ func jsonKind(t reflect.Type) string {
 
 // malformed builds the 400 of an unreadable body. pointer is empty for the
 // document as a whole.
+// refusedMember is the 400 of a body that is well-formed JSON but holds one member a field code of R-API-009 refuses.
+func refusedMember(f errs.FieldError) *errs.Error {
+	return errs.E(errs.Invalid, errs.CodeInvalid, "The request body is malformed at "+f.Pointer+".", errs.WithBadRequest(), errs.WithFields(f))
+}
+
 func malformed(pointer, code, detail string, cause error) *errs.Error {
 	opts := []errs.Option{errs.WithBadRequest(), errs.WithFields(errs.FieldError{Pointer: pointer, Code: code, Detail: detail})}
 	if cause != nil {
@@ -202,7 +207,7 @@ func scanDocument(dec *json.Decoder) error {
 			key, _ := tok.(string)
 			path = append(path, pathToken{key: key})
 			if frames[n-1].seen[key] {
-				return malformed(path.pointer(), "duplicate", "the member appears twice", nil)
+				return malformed(path.pointer(), errs.FieldDuplicate, "the member appears twice", nil)
 			}
 			frames[n-1].seen[key] = true
 			frames[n-1].inValue = true

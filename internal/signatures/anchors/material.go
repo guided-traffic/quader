@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"regexp"
 	"time"
+
+	"github.com/guided-traffic/quader/internal/errs"
 )
 
 // The bounds of the material (R-SIG-015).
@@ -54,7 +56,7 @@ func parse(kind string, m Material) (*Parsed, error) {
 // kind's own checks.
 func check(kind string, m Material, c checking) (*Parsed, error) {
 	if !KindValid(kind) {
-		return nil, refuse("/kind", "the kind is none of ca, openpgp, public-key and sigstore")
+		return nil, refuseField(errs.NotOneOf("/kind", KindCA, KindOpenPGP, KindPublicKey, KindSigstore))
 	}
 	if err := scanSecrets(m); err != nil {
 		return nil, err
@@ -84,11 +86,11 @@ func onlyMember(kind string, m Material) error {
 	}
 	for _, k := range []string{KindCA, KindOpenPGP, KindPublicKey, KindSigstore} {
 		if k != kind && set[k] {
-			return refuse("/"+memberOf(k), "only the member of the kind "+kind+" may be set")
+			return refuse("/"+memberOf(k), errs.ReasonNotForKind, "only the member of the kind "+kind+" may be set")
 		}
 	}
 	if !set[kind] {
-		return refuse("/"+memberOf(kind), "the material of the kind "+kind+" is missing")
+		return refuseField(errs.Required("/"+memberOf(kind), "the material of the kind "+kind+" is missing"))
 	}
 	return nil
 }
@@ -136,18 +138,25 @@ func fields(m Material) []field {
 func scanSecrets(m Material) error {
 	for _, f := range fields(m) {
 		if privateBlock.MatchString(f.text) {
-			return &Invalid{
-				Pointer: f.pointer, Code: CodeSecretMaterial,
-				Reason: "the material holds a private key; an anchor holds public material only",
-			}
+			return secretMaterial(f.pointer, "the material holds a private key; an anchor holds public material only")
 		}
 	}
 	return nil
 }
 
-// refuse is a refusal of the code invalid_value.
-func refuse(pointer, reason string) *Invalid {
-	return &Invalid{Pointer: pointer, Code: CodeInvalidValue, Reason: reason}
+// refuse is a refusal of the code invalid_value with its reason and the detail in plain words.
+func refuse(pointer string, reason errs.Reason, detail string) *Invalid {
+	return refuseField(errs.InvalidValue(pointer, reason, detail))
+}
+
+// refuseField is a refusal of any field code (R-API-009).
+func refuseField(f errs.FieldError) *Invalid {
+	return &Invalid{Field: f}
+}
+
+// secretMaterial is the refusal of material that holds secret key material.
+func secretMaterial(pointer, detail string) *Invalid {
+	return &Invalid{Field: errs.FieldError{Pointer: pointer, Code: CodeSecretMaterial, Detail: detail}}
 }
 
 // anchored compiles an RE2 pattern so that it matches the whole value.

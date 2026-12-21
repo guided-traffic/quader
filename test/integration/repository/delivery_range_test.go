@@ -87,7 +87,7 @@ func TestR_CUR_026_ARangeIsWrittenThroughTheSwitchAndThePut(t *testing.T) {
 			ptr, code  string
 		}{
 			{"latest", "/switch", switchBody("lodash", "", true, "range", map[string]any{"fromVersion": "latest"}), "/range/fromVersion", "invalid_version"},
-			{"none", "/switch", switchBody("lodash", "", true, "range", map[string]any{"fromVersion": "5.0.0", "toVersion": "4.0.0"}), "/range/toVersion", "out_of_range"},
+			{"none", "/switch", switchBody("lodash", "", true, "range", map[string]any{"fromVersion": "5.0.0", "toVersion": "4.0.0"}), "/range/toVersion", "invalid_value"},
 			{"off", "/switch", switchBody("lodash", "", false, "range", map[string]any{"fromVersion": "4.0.0"}), "/range", "not_applicable"},
 			{"version", "", map[string]any{"kind": "version", "name": "lodash", "version": "4.0.0", "effect": "allow", "fromVersion": "4.0.0"}, "/fromVersion", "not_applicable"},
 			{"block", "", map[string]any{"kind": "package", "name": "lodash", "effect": "block", "toVersion": "4.0.0"}, "/toVersion", "not_applicable"},

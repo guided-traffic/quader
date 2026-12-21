@@ -32,7 +32,7 @@ func (s *Service) CheckBatchSize(member string, n int) error {
 			fmt.Sprintf("The batch names %d entries; repositories.batch_limit allows %d.", n, s.batchLimit))
 	case n == 0:
 		return errs.E(errs.Invalid, errs.CodeValidation, "The batch names no entry.",
-			errs.WithFields(errs.FieldError{Pointer: "/" + member, Code: codeOutOfRange, Detail: "at least one entry"}))
+			errs.WithFields(errs.Required("/"+member, "at least one entry")))
 	}
 	return nil
 }
@@ -149,11 +149,11 @@ func (s *Service) BatchUpdateTx(ctx context.Context, tx meta.Tx, c Caller, proje
 			err = managedByProduct("A batch changes no repository of the project upstream: change one at a time with a merge patch.")
 		case seen[u.Key]:
 			err = errs.E(errs.Invalid, errs.CodeValidation, "The batch names the key twice.",
-				errs.WithFields(errs.FieldError{Pointer: "/key", Code: "duplicate", Detail: "the batch names the key twice"}))
+				errs.WithFields(errs.Duplicate("/key", "the batch names the key twice")))
 		case !u.Pre.Any && u.Pre.Version < 1:
 			err = errs.E(errs.PreconditionRequired, errs.CodePreconditionRequired,
 				"Every entry of a batch-update needs ifMatch: the config_version you loaded, or * to overwrite deliberately.",
-				errs.WithFields(errs.FieldError{Pointer: "/ifMatch", Code: "required", Detail: "the entry needs ifMatch"}))
+				errs.WithFields(errs.Required("/ifMatch", "the entry needs ifMatch")))
 		default:
 			ec := confirm.of(c, u.Key)
 			err = inEntry(ctx, tx, func() error {

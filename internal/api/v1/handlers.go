@@ -472,7 +472,7 @@ func bindError(w http.ResponseWriter, r *http.Request, err error) {
 	var format *gen.InvalidParamFormatError
 	switch {
 	case errors.As(err, &required):
-		opts = append(opts, errs.WithBadRequest(), errs.WithFields(errs.FieldError{Pointer: required.ParamName, Code: "required", Detail: "The parameter is required."}))
+		opts = append(opts, errs.WithBadRequest(), errs.WithFields(errs.Required(required.ParamName, "The parameter is required.")))
 	case errors.As(err, &format):
 		opts = append(opts, errs.WithBadRequest(), errs.WithFields(errs.FieldError{Pointer: format.ParamName, Code: "format", Detail: "The parameter cannot be read."}))
 	}

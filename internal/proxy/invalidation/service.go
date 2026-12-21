@@ -72,7 +72,7 @@ func (s *Service) Invalidate(ctx context.Context, c repository.Caller, repo repo
 	}
 	if !ValidScope(scope) {
 		return 0, errs.E(errs.Invalid, errs.CodeValidation, `The scope must be "metadata", "negative" or "all".`,
-			errs.WithFields(errs.FieldError{Pointer: "/scope", Code: "invalid_value", Detail: "must be metadata, negative or all"}))
+			errs.WithFields(errs.NotOneOf("/scope", ScopeMetadata, ScopeNegative, ScopeAll)))
 	}
 	if err := CheckPrefix(prefix); err != nil {
 		return 0, err

@@ -3,6 +3,7 @@ package authz
 import (
 	"time"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/managed"
 	"github.com/guided-traffic/quader/internal/qname"
 )
@@ -113,15 +114,10 @@ type Report struct {
 	VirtualOnly bool
 }
 
-// ProblemField is one validation error with the code of R-AUTHZ-021.
-type ProblemField struct {
-	Pointer string
-	Code    string
-	Detail  string
-	// Repository names the repository whose packages have no path on the refusal of a path pattern (Q-AUTHZ-343), "" on any
-	// other problem: the screens say the refusal in their own language with it.
-	Repository string
-}
+// ProblemField is one validation error with the code of R-AUTHZ-021: a field error of R-API-009. Its Repository names the
+// repository whose packages have no path on the refusal of a path pattern (Q-AUTHZ-343), "" on any other problem: the screens say
+// the refusal in their own language with it.
+type ProblemField = errs.FieldError
 
 // Binding is a role bound to a principal (R-AUTHZ-022).
 type Binding struct {

@@ -17371,10 +17371,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-415 questions on [spec/architecture.md](spec/architecture.md).
+416 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 415 questions</summary>
+<summary>Q-ARCH: 416 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17787,6 +17787,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1488](spec/architecture.md#q-arch-1488--the-contract-gains-the-guide-hex) | The contract gains the guide `hex` | Decided by the development agent on 2026-12-21 in building package HEX-8 | (a) The guide `hex`: the name in the heading of the package's page on hex.pm | [ADR-898](#adr-898--the-name-guides-gain-hex) |
 | [Q-ARCH-1492](spec/architecture.md#q-arch-1492--a-formats-own-stage-of-the-upstream-test-is-handed-the-settings-and-the-search-hint-hexnames-is-added) | A format's own stage of the upstream test is handed the settings, and the search hint `hexNames` is added | Decided by the development agent on 2026-12-21 in building package HEX-9 | (a) A field `Settings` of `ProbeRun`: the format's settings as the test's body carries them; the hint `hexNames` before `noSearch` | [ADR-902](#adr-902--a-formats-own-stage-of-the-upstream-test-is-handed-the-settings-and-hexs-search-hint) |
 | [Q-ARCH-1498](spec/architecture.md#q-arch-1498--the-contract-carries-the-settings-a-remotes-documents-are-checked-with-and-the-removal-of-replaced-files) | The contract carries the settings a remote's documents are checked with, and the removal of replaced files | Decided by the development agent on 2026-12-21 in building package HEX-REPLACE | (a) A list in the facts, a flag on the removed documents, a removal function on the fill's event | [ADR-905](#adr-905--a-format-declares-the-settings-its-remotes-documents-are-checked-with-and-a-fill-may-remove-files-the-upstream-replaced) |
+| [Q-ARCH-1499](spec/architecture.md#q-arch-1499--a-refused-field-names-its-kind-and-its-figures-and-the-screen-words-it) | A refused field names its kind and its figures, and the screen words it | Decided by the development agent on 2026-12-21 | (a). | ADR-906 |
 | [Q-ARCH-1500](spec/architecture.md#q-arch-1500--a-format-declares-a-constant-answer-on-its-route) | A format declares a constant answer on its route | Decided by the development agent on 2026-12-21 in building package ANON-ROUTE | (a) A field `Constant` of the route, a content type and a body the core answers after the match, before the decision and any lookup | [ADR-550](#adr-550--the-format-contract-gains-a-route-an-anonymous-caller-may-reach-and-the-hosts-authorization-code-login), [ADR-907](#adr-907--a-format-route-may-declare-a-constant-answer-given-before-the-repository-is-looked-up) |
 | [Q-ARCH-1502](spec/architecture.md#q-arch-1502--the-contract-gains-the-hosts-trusted-publishing-lifted-from-npms-port) | The contract gains the host's trusted publishing, lifted from npm's port | Decided by the development agent on 2026-12-21 in building package VSX-TRUST | (a) The port moves into `formats` with a repository field and a token with its lifetime; `Host.TrustedPublishing()` serves the audience to a format's routes; npm's handlers take the same port, its behaviour unchanged | [ADR-909](#adr-909--ovsxs-trusted-publishing-runs-through-the-ci-exchange-npms-port-lifted-into-the-format-contract) |
 | [Q-ARCH-1503](spec/architecture.md#q-arch-1503--a-formats-code-asks-its-data-port-for-a-signature-and-never-holds-an-opened-key) | A format's code asks its data port for a signature and never holds an opened key | Decided by the development agent on 2026-12-21 | (a) A port method per format that signs (Hex's `SignRegistry` beside RPM's `SignRepoMD`, Terraform's `Sign`, Ollama's `SignTokenRequest`); where the format's own writer takes a `crypto.Signer` and signs several files with one set of keys (apk's merge and cut), the port hands out `repokeys.Opaque` signers | [ADR-910](#adr-910--a-formats-code-asks-its-data-port-for-a-signature-and-never-holds-an-opened-key) |

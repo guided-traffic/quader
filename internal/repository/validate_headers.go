@@ -56,7 +56,7 @@ func (r *remoteResolver) clientCertificate(s *RemoteSettings, in remoteInput) {
 func (r *remoteResolver) headers(s *RemoteSettings, in remoteInput) {
 	s.Headers = []Header{}
 	if len(in.Headers) > MaxHeaders {
-		r.v.add(fieldRemoteHeaders, codeOutOfRange, "at most "+strconv.Itoa(MaxHeaders)+" headers")
+		r.v.put(errs.AtMost(fieldRemoteHeaders, MaxHeaders, errs.UnitEntries))
 		return
 	}
 	seen := map[string]bool{}

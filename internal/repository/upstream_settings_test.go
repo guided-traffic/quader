@@ -93,7 +93,7 @@ func TestR_APK_017_TheUnsavedTestCarriesTheFormatsMember(t *testing.T) {
 	}
 
 	err := test(`{"format":"apk","remote":{"url":"https://mirror.example.com/alpine/"},"settings":{"upstreamKeys":"not a key"}}`)
-	if got := fieldsOf(err)["/settings/upstreamKeys"]; got != codeInvalidValue {
+	if got := fieldsOf(err)["/settings/upstreamKeys"]; got != errs.FieldInvalid {
 		t.Errorf("a key that does not parse: %v", err)
 	}
 	err = test(`{"format":"npmlike","remote":{"url":"https://registry.example.com/"},"settings":{"x":1}}`)

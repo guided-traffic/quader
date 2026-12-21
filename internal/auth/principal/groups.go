@@ -243,7 +243,7 @@ type GroupPatch struct {
 func (m *Manager) UpdateGroup(ctx context.Context, c Caller, name string, p GroupPatch) (Group, error) {
 	if p.SyncDetached != nil && *p.SyncDetached {
 		return Group{}, errs.E(errs.Invalid, errs.CodeValidation, "A group is detached from group synchronization by a restore only; it can be attached again.",
-			errs.WithFields(errs.FieldError{Pointer: "/syncDetached", Code: "invalid_value", Detail: "only false is accepted"}))
+			errs.WithFields(errs.InvalidValue("/syncDetached", errs.ReasonFixedValue, "only false is accepted")))
 	}
 	final := name
 	err := m.db.InTx(ctx, func(tx meta.Tx) error {

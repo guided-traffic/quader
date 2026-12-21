@@ -29,9 +29,6 @@ const (
 	maxEmail        = 254
 )
 
-// CodeInvalidValue is the code of a refused member of a request (R-SIG-047, R-SIG-055).
-const CodeInvalidValue = "invalid_value"
-
 // Subject is the distinguished name a key request asks for: common name, organization, organizational unit, locality, state or
 // province, country.
 type Subject struct {
@@ -64,19 +61,17 @@ func (r KeyRequest) Normalized(baseURL string) (KeyRequest, error) {
 		s.CN = DefaultCommonName
 	}
 	var fe []errs.FieldError
-	bad := func(pointer, detail string) {
-		fe = append(fe, errs.FieldError{Pointer: pointer, Code: CodeInvalidValue, Detail: detail})
-	}
+	bad := func(f errs.FieldError) { fe = append(fe, f) }
 	for _, f := range []struct{ name, v string }{{"CN", s.CN}, {"O", s.O}, {"OU", s.OU}, {"L", s.L}, {"ST", s.ST}} {
 		if utf8.RuneCountInString(f.v) > maxSubjectField {
-			bad("/subject/"+f.name, "At most 64 characters.")
+			bad(errs.AtMost("/subject/"+f.name, maxSubjectField, errs.UnitCharacters))
 		}
 	}
 	if !known {
-		bad("/keyType", "A key request makes an ECDSA P-256 key (the default), an ECDSA P-384 key or an RSA key of 3072 bits.")
+		bad(errs.NotOneOf("/keyType", RequestKeyTypes()...))
 	}
 	if s.C != "" && !countryCode.MatchString(s.C) {
-		bad("/subject/C", "The country is two capital letters (ISO 3166), such as DE.")
+		bad(errs.InvalidValue("/subject/C", errs.ReasonCountry, "The country is two capital letters (ISO 3166), such as DE."))
 	}
 	for _, u := range r.URIs {
 		if u = strings.TrimSpace(u); u != "" {
@@ -92,25 +87,25 @@ func (r KeyRequest) Normalized(baseURL string) (KeyRequest, error) {
 		out.URIs = []string{strings.TrimRight(baseURL, "/")}
 	}
 	if len(out.URIs) > maxNames {
-		bad("/uris", "At most 8 URIs.")
+		bad(errs.AtMost("/uris", maxNames, errs.UnitEntries))
 	}
 	if len(out.Emails) > maxNames {
-		bad("/emails", "At most 8 e-mail addresses.")
+		bad(errs.AtMost("/emails", maxNames, errs.UnitEntries))
 	}
 	for i, u := range out.URIs {
 		p, err := url.Parse(u)
 		if err != nil || !p.IsAbs() || p.Host == "" || len(u) > maxURI || p.User != nil {
-			bad("/uris/"+strconv.Itoa(i), "An absolute URI with a host and without a user, at most 512 characters, such as https://quader.example.com.")
+			bad(errs.InvalidValue("/uris/"+strconv.Itoa(i), errs.ReasonURI, "An absolute URI with a host and without a user, at most 512 characters, such as https://quader.example.com."))
 		}
 	}
 	for i, e := range out.Emails {
 		a, err := mail.ParseAddress(e)
 		if err != nil || a.Address != e || len(e) > maxEmail {
-			bad("/emails/"+strconv.Itoa(i), "An e-mail address such as signing@example.com, at most 254 characters.")
+			bad(errs.InvalidValue("/emails/"+strconv.Itoa(i), errs.ReasonEmail, "An e-mail address such as signing@example.com, at most 254 characters."))
 		}
 	}
 	if len(out.URIs) == 0 && len(out.Emails) == 0 {
-		bad("/uris", "At least one URI or e-mail address: a verifier matches the identity against the certificate's alternative names.")
+		bad(errs.Required("/uris", "At least one URI or e-mail address: a verifier matches the identity against the certificate's alternative names."))
 	}
 	if len(fe) > 0 {
 		return KeyRequest{}, errs.E(errs.Invalid, errs.CodeValidation, strconv.Itoa(len(fe))+" member(s) of the key request are invalid.", errs.WithFields(fe...))

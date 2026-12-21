@@ -77,17 +77,17 @@ type storageSettingsRequest struct {
 func (in storageSettingsRequest) trash() (items.TrashSettings, error) {
 	var fields []errs.FieldError
 	if in.Trash == nil {
-		fields = append(fields, errs.FieldError{Pointer: "/trash", Code: "required", Detail: "trash is required."})
+		fields = append(fields, errs.Required("/trash", "trash is required."))
 	} else {
 		if in.Trash.Enabled == nil {
-			fields = append(fields, errs.FieldError{Pointer: "/trash/enabled", Code: "required", Detail: "enabled is required."})
+			fields = append(fields, errs.Required("/trash/enabled", "enabled is required."))
 		}
 		if in.Trash.RetentionDays == nil {
-			fields = append(fields, errs.FieldError{Pointer: "/trash/retentionDays", Code: "required", Detail: "retentionDays is required."})
+			fields = append(fields, errs.Required("/trash/retentionDays", "retentionDays is required."))
 		}
 	}
 	if in.Capacity == nil {
-		fields = append(fields, errs.FieldError{Pointer: "/capacity", Code: "required", Detail: "capacity is required."})
+		fields = append(fields, errs.Required("/capacity", "capacity is required."))
 	}
 	if len(fields) > 0 {
 		return items.TrashSettings{}, errs.E(errs.Invalid, errs.CodeValidation, "The request is invalid.", errs.WithFields(fields...))

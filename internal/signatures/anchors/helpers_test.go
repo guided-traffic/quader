@@ -11,10 +11,13 @@ import (
 	"crypto/x509/pkix"
 	"encoding/pem"
 	"math/big"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/guided-traffic/quader/internal/errs"
 )
 
 // now is the time of saving in every test: a fixed instant, so that no test depends on the date; certificates are made around it.
@@ -123,14 +126,23 @@ func privPEM(t *testing.T, k crypto.Signer) string {
 	return string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}))
 }
 
-// wantInvalid checks that err is an *Invalid with the code and pointer.
+// refused stands for any field code of R-API-009 in [wantInvalid]: the test is of the refusal and its member, the field's shape
+// is the errs package's.
+const refused = "refused"
+
+// wantInvalid checks that err is an *Invalid with the code (or any field code, for refused) and pointer.
 func wantInvalid(t *testing.T, err error, code, pointer string) {
 	t.Helper()
 	inv, ok := AsInvalid(err)
 	if !ok {
 		t.Fatalf("err = %v, want a refusal %s at %s", err, code, pointer)
 	}
-	if inv.Code != code || inv.Pointer != pointer || strings.TrimSpace(inv.Reason) == "" {
-		t.Fatalf("refusal %s at %s (%q), want %s at %s", inv.Code, inv.Pointer, inv.Reason, code, pointer)
+	f := inv.Field
+	codeOK := f.Code == code || (code == refused && slices.Contains(errs.FieldCodes(), f.Code))
+	if !codeOK || f.Pointer != pointer || strings.TrimSpace(f.Detail) == "" {
+		t.Fatalf("refusal %s at %s (%q), want %s at %s", f.Code, f.Pointer, f.Detail, code, pointer)
+	}
+	if f.Code == errs.FieldInvalid && f.Reason == "" {
+		t.Fatalf("refusal invalid_value at %s carries no reason", f.Pointer)
 	}
 }

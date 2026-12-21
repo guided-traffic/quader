@@ -13,22 +13,22 @@ import (
 // format's canonical form, each a version the format ranks, compared in the format's order (the catalog's VersionOrder, the view
 // adapter's), never a range syntax. The refusals are the bulk's of R-CUR-010 (Q-CUR-192), so that the two ranges read alike: a bound the
 // format does not rank answers 422 invalid_version at its pointer, a range that holds no version 422 validation_failed at toVersion with
-// the field code out_of_range, a range on any other rule 422 not_applicable.
+// the field code invalid_value with the reason no_version_in_range, a range on any other rule 422 not_applicable.
 
 // canonicalRange checks the range of in and returns it in the format's canonical form; a finding is added at its pointer below at.
-func (s *Store) canonicalRange(format string, in Input, at string, add func(ptr, code, detail string)) rc.Range {
+func (s *Store) canonicalRange(format string, in Input, at string, add func(errs.FieldError)) rc.Range {
 	fromAt, toAt := at+"/fromVersion", at+"/toVersion"
 	first := fromAt
 	if in.Range.From == "" {
 		first = toAt
 	}
 	if in.Kind != rc.KindPackage || in.Effect != rc.Allow {
-		add(first, errs.CodeNotApplicable, "a range of versions is part of a package's allow; a block, a section and a version have none")
+		add(errs.FieldError{Pointer: first, Code: errs.CodeNotApplicable, Detail: "a range of versions is part of a package's allow; a block, a section and a version have none"})
 		return rc.Range{}
 	}
 	view, ok := s.o.Catalog.VersionOrderOf(format)
 	if !ok {
-		add(first, errs.CodeNotApplicable, "the format "+format+" has no order of versions to bound an allow by")
+		add(errs.FieldError{Pointer: first, Code: errs.CodeNotApplicable, Detail: "the format " + format + " has no order of versions to bound an allow by"})
 		return rc.Range{}
 	}
 	o := rc.Order{View: view, Canon: canonOf{s, format}}
@@ -45,8 +45,8 @@ func (s *Store) canonicalRange(format string, in Input, at string, add func(ptr,
 		}
 		c, ranked := o.Rank(v)
 		if !ranked || len(c) > rules.MaxVersionLength || hasControl(c) {
-			add(b.ptr, errs.CodeInvalidVersion, b.name+" "+strconv.Quote(v)+" is no version the format "+format+
-				" orders: a range is bounded by versions, not by a tag such as latest or by a range expression")
+			add(errs.FieldError{Pointer: b.ptr, Code: errs.CodeInvalidVersion, Detail: b.name + " " + strconv.Quote(v) + " is no version the format " + format +
+				" orders: a range is bounded by versions, not by a tag such as latest or by a range expression"})
 			bad = true
 			continue
 		}
@@ -61,7 +61,7 @@ func (s *Store) canonicalRange(format string, in Input, at string, add func(ptr,
 		if view.Compare(out.From, out.To) == 0 {
 			why = "equals fromVersion " + out.From + " and is excluded (toInclusive false)"
 		}
-		add(toAt, "out_of_range", "toVersion "+out.To+" "+why+": the range holds no version")
+		add(errs.InvalidValue(toAt, errs.ReasonNoVersionInRange, "toVersion "+out.To+" "+why+": the range holds no version"))
 		return rc.Range{}
 	}
 	return out

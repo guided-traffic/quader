@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/guided-traffic/quader/internal/errs"
 )
 
 // keyIDPrefix opens npm's keyid: "SHA256:" and the base64 of a SHA-256 (R-SIG-015).
@@ -18,10 +20,10 @@ const keyIDPrefix = "SHA256:"
 // keys in keys.json for that).
 func checkPublicKeys(m *PublicKeyMaterial) (*Parsed, error) {
 	if len(m.Keys) == 0 {
-		return nil, refuse("/publicKey/keys", "at least one key is needed")
+		return nil, refuseField(errs.Required("/publicKey/keys", "at least one key is needed"))
 	}
 	if len(m.Keys) > maxPublicKeys {
-		return nil, refuse("/publicKey/keys", fmt.Sprintf("an anchor holds at most %d keys", maxPublicKeys))
+		return nil, refuseField(errs.AtMost("/publicKey/keys", maxPublicKeys, errs.UnitEntries))
 	}
 	out := &Parsed{}
 	for i, e := range m.Keys {
@@ -39,24 +41,24 @@ func checkPublicKeys(m *PublicKeyMaterial) (*Parsed, error) {
 func publicKey(i int, e PublicKeyEntry) (ParsedKey, error) {
 	ptr := fmt.Sprintf("/publicKey/keys/%d", i)
 	if len(e.PEM) > maxPublicKeyPEM {
-		return ParsedKey{}, refuse(ptr+"/pem", fmt.Sprintf("a key is at most %d KiB", maxPublicKeyPEM>>10))
+		return ParsedKey{}, refuseField(errs.AtMost(ptr+"/pem", maxPublicKeyPEM, errs.UnitBytes))
 	}
 	block, rest := pem.Decode([]byte(e.PEM))
 	if block == nil || len(bytes.TrimSpace(beforeBlock([]byte(e.PEM)))) != 0 || len(bytes.TrimSpace(rest)) != 0 {
-		return ParsedKey{}, refuse(ptr+"/pem", "the key is one PEM block of type PUBLIC KEY")
+		return ParsedKey{}, refuse(ptr+"/pem", errs.ReasonPublicKey, "the key is one PEM block of type PUBLIC KEY")
 	}
 	if block.Type != "PUBLIC KEY" {
-		return ParsedKey{}, refuse(ptr+"/pem", fmt.Sprintf("a block of type %q is no PKIX public key", block.Type))
+		return ParsedKey{}, refuse(ptr+"/pem", errs.ReasonPublicKey, fmt.Sprintf("a block of type %q is no PKIX public key", block.Type))
 	}
 	pub, err := x509.ParsePKIXPublicKey(block.Bytes)
 	if err != nil {
-		return ParsedKey{}, refuse(ptr+"/pem", "the key does not parse: "+err.Error())
+		return ParsedKey{}, refuse(ptr+"/pem", errs.ReasonPublicKey, "the key does not parse: "+err.Error())
 	}
 	if reason := keyReason(pub); reason != "" {
-		return ParsedKey{}, refuse(ptr+"/pem", "the key "+strings.TrimPrefix(reason, "has a key "))
+		return ParsedKey{}, refuse(ptr+"/pem", errs.ReasonPublicKey, "the key "+strings.TrimPrefix(reason, "has a key "))
 	}
 	if e.KeyID != "" && !keyIDValid(e.KeyID) {
-		return ParsedKey{}, refuse(ptr+"/keyid", "a keyid is SHA256: and the base64 of 32 bytes")
+		return ParsedKey{}, refuse(ptr+"/keyid", errs.ReasonSyntax, "a keyid is SHA256: and the base64 of 32 bytes")
 	}
 	return ParsedKey{Key: pub, KeyID: e.KeyID, Expires: expiresOf(e.Expires), SHA256: sha256Hex(block.Bytes)}, nil
 }

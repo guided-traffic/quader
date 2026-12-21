@@ -291,6 +291,219 @@ func (e DeliverySettingsMode) Valid() bool {
 	}
 }
 
+// Defines values for FieldReason.
+const (
+	FieldReasonCertificate              FieldReason = "certificate"
+	FieldReasonCountry                  FieldReason = "country"
+	FieldReasonCredentialHost           FieldReason = "credential_host"
+	FieldReasonCron                     FieldReason = "cron"
+	FieldReasonDuration                 FieldReason = "duration"
+	FieldReasonEmail                    FieldReason = "email"
+	FieldReasonExpired                  FieldReason = "expired"
+	FieldReasonFixedValue               FieldReason = "fixed_value"
+	FieldReasonHeaderValue              FieldReason = "header_value"
+	FieldReasonHost                     FieldReason = "host"
+	FieldReasonHttpsOrigin              FieldReason = "https_origin"
+	FieldReasonHttpsRequired            FieldReason = "https_required"
+	FieldReasonJsonObject               FieldReason = "json_object"
+	FieldReasonKey                      FieldReason = "key"
+	FieldReasonMediaType                FieldReason = "media_type"
+	FieldReasonName                     FieldReason = "name"
+	FieldReasonNeedsOther               FieldReason = "needs_other"
+	FieldReasonNoVersionInRange         FieldReason = "no_version_in_range"
+	FieldReasonNoWorker                 FieldReason = "no_worker"
+	FieldReasonNotForKind               FieldReason = "not_for_kind"
+	FieldReasonNumber                   FieldReason = "number"
+	FieldReasonOneOfTwo                 FieldReason = "one_of_two"
+	FieldReasonOwnProject               FieldReason = "own_project"
+	FieldReasonPath                     FieldReason = "path"
+	FieldReasonPattern                  FieldReason = "pattern"
+	FieldReasonPlainText                FieldReason = "plain_text"
+	FieldReasonPrincipal                FieldReason = "principal"
+	FieldReasonProxyUrl                 FieldReason = "proxy_url"
+	FieldReasonPublicKey                FieldReason = "public_key"
+	FieldReasonQuaderHost               FieldReason = "quader_host"
+	FieldReasonRegexp                   FieldReason = "regexp"
+	FieldReasonSigningAlternativeName   FieldReason = "signing_alternative_name"
+	FieldReasonSigningChainBounds       FieldReason = "signing_chain_bounds"
+	FieldReasonSigningChainBuild        FieldReason = "signing_chain_build"
+	FieldReasonSigningChainRoot         FieldReason = "signing_chain_root"
+	FieldReasonSigningCodeSigning       FieldReason = "signing_code_signing"
+	FieldReasonSigningKeyMismatch       FieldReason = "signing_key_mismatch"
+	FieldReasonSigningKeyType           FieldReason = "signing_key_type"
+	FieldReasonSigningKeyUsage          FieldReason = "signing_key_usage"
+	FieldReasonSigningLeafIsCa          FieldReason = "signing_leaf_is_ca"
+	FieldReasonSigningMalformed         FieldReason = "signing_malformed"
+	FieldReasonSigningRemainingValidity FieldReason = "signing_remaining_validity"
+	FieldReasonSigningValidity          FieldReason = "signing_validity"
+	FieldReasonSyntax                   FieldReason = "syntax"
+	FieldReasonTime                     FieldReason = "time"
+	FieldReasonTrustedRoot              FieldReason = "trusted_root"
+	FieldReasonUnknown                  FieldReason = "unknown"
+	FieldReasonUnreadable               FieldReason = "unreadable"
+	FieldReasonUri                      FieldReason = "uri"
+	FieldReasonUrl                      FieldReason = "url"
+	FieldReasonUrlNoUserinfo            FieldReason = "url_no_userinfo"
+	FieldReasonUuid                     FieldReason = "uuid"
+	FieldReasonWeakKey                  FieldReason = "weak_key"
+	FieldReasonWellKnown                FieldReason = "well_known"
+)
+
+// Valid indicates whether the value is a known member of the FieldReason enum.
+func (e FieldReason) Valid() bool {
+	switch e {
+	case FieldReasonCertificate:
+		return true
+	case FieldReasonCountry:
+		return true
+	case FieldReasonCredentialHost:
+		return true
+	case FieldReasonCron:
+		return true
+	case FieldReasonDuration:
+		return true
+	case FieldReasonEmail:
+		return true
+	case FieldReasonExpired:
+		return true
+	case FieldReasonFixedValue:
+		return true
+	case FieldReasonHeaderValue:
+		return true
+	case FieldReasonHost:
+		return true
+	case FieldReasonHttpsOrigin:
+		return true
+	case FieldReasonHttpsRequired:
+		return true
+	case FieldReasonJsonObject:
+		return true
+	case FieldReasonKey:
+		return true
+	case FieldReasonMediaType:
+		return true
+	case FieldReasonName:
+		return true
+	case FieldReasonNeedsOther:
+		return true
+	case FieldReasonNoVersionInRange:
+		return true
+	case FieldReasonNoWorker:
+		return true
+	case FieldReasonNotForKind:
+		return true
+	case FieldReasonNumber:
+		return true
+	case FieldReasonOneOfTwo:
+		return true
+	case FieldReasonOwnProject:
+		return true
+	case FieldReasonPath:
+		return true
+	case FieldReasonPattern:
+		return true
+	case FieldReasonPlainText:
+		return true
+	case FieldReasonPrincipal:
+		return true
+	case FieldReasonProxyUrl:
+		return true
+	case FieldReasonPublicKey:
+		return true
+	case FieldReasonQuaderHost:
+		return true
+	case FieldReasonRegexp:
+		return true
+	case FieldReasonSigningAlternativeName:
+		return true
+	case FieldReasonSigningChainBounds:
+		return true
+	case FieldReasonSigningChainBuild:
+		return true
+	case FieldReasonSigningChainRoot:
+		return true
+	case FieldReasonSigningCodeSigning:
+		return true
+	case FieldReasonSigningKeyMismatch:
+		return true
+	case FieldReasonSigningKeyType:
+		return true
+	case FieldReasonSigningKeyUsage:
+		return true
+	case FieldReasonSigningLeafIsCa:
+		return true
+	case FieldReasonSigningMalformed:
+		return true
+	case FieldReasonSigningRemainingValidity:
+		return true
+	case FieldReasonSigningValidity:
+		return true
+	case FieldReasonSyntax:
+		return true
+	case FieldReasonTime:
+		return true
+	case FieldReasonTrustedRoot:
+		return true
+	case FieldReasonUnknown:
+		return true
+	case FieldReasonUnreadable:
+		return true
+	case FieldReasonUri:
+		return true
+	case FieldReasonUrl:
+		return true
+	case FieldReasonUrlNoUserinfo:
+		return true
+	case FieldReasonUuid:
+		return true
+	case FieldReasonWeakKey:
+		return true
+	case FieldReasonWellKnown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FieldUnit.
+const (
+	FieldUnitBytes        FieldUnit = "bytes"
+	FieldUnitCharacters   FieldUnit = "characters"
+	FieldUnitDays         FieldUnit = "days"
+	FieldUnitEntries      FieldUnit = "entries"
+	FieldUnitHours        FieldUnit = "hours"
+	FieldUnitMilliseconds FieldUnit = "milliseconds"
+	FieldUnitNumber       FieldUnit = "number"
+	FieldUnitPercent      FieldUnit = "percent"
+	FieldUnitSeconds      FieldUnit = "seconds"
+)
+
+// Valid indicates whether the value is a known member of the FieldUnit enum.
+func (e FieldUnit) Valid() bool {
+	switch e {
+	case FieldUnitBytes:
+		return true
+	case FieldUnitCharacters:
+		return true
+	case FieldUnitDays:
+		return true
+	case FieldUnitEntries:
+		return true
+	case FieldUnitHours:
+		return true
+	case FieldUnitMilliseconds:
+		return true
+	case FieldUnitNumber:
+		return true
+	case FieldUnitPercent:
+		return true
+	case FieldUnitSeconds:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FormatDescriptorClasses.
 const (
 	FormatDescriptorClassesLocal   FormatDescriptorClasses = "local"
@@ -1836,18 +2049,41 @@ type EffectiveMember struct {
 
 // FieldError defines model for FieldError.
 type FieldError struct {
+	// Allowed On an entry of `not_one_of`, the values the member takes (R-API-009, Q-ARCH-1499). Absent on every other entry.
+	Allowed *[]string `json:"allowed,omitempty"`
+
 	// Cap On an entry of `limit_above_maximum`: the most the figure may be, in its own unit (R-LIM-016, Q-API-352).
 	Cap    *int64 `json:"cap,omitempty"`
 	Code   string `json:"code"`
 	Detail string `json:"detail"`
 
+	// Max On an entry of `out_of_range`, the most the figure may be, counted in `unit`; absent when there is no upper bound.
+	Max *int64 `json:"max,omitempty"`
+
+	// Min On an entry of `out_of_range`, the least the figure may be, counted in `unit`; absent when there is no lower bound.
+	Min *int64 `json:"min,omitempty"`
+
 	// Pointer RFC 6901 JSON pointer into the request body.
 	Pointer string `json:"pointer"`
+
+	// Reason The rule an entry of `invalid_value` names (R-API-009, Q-ARCH-1499): one key per rule in the code, which the screens word in
+	// their reader's language; the entry's English `detail` says it for a client and a script.
+	Reason *FieldReason `json:"reason,omitempty"`
 
 	// Repository On an entry of `invalid_pattern` that refuses a path pattern because the packages of a repository it covers have no path
 	// (R-AUTHZ-005, Q-AUTHZ-343): that repository, `<projectKey>/<repoKey>`. Absent on every other entry.
 	Repository *string `json:"repository,omitempty"`
+
+	// Unit What the bounds of an entry of `out_of_range` count (R-API-009, Q-ARCH-1499); `number` is a plain figure.
+	Unit *FieldUnit `json:"unit,omitempty"`
 }
+
+// FieldReason The rule an entry of `invalid_value` names (R-API-009, Q-ARCH-1499): one key per rule in the code, which the screens word in
+// their reader's language; the entry's English `detail` says it for a client and a script.
+type FieldReason string
+
+// FieldUnit What the bounds of an entry of `out_of_range` count (R-API-009, Q-ARCH-1499); `number` is a plain figure.
+type FieldUnit string
 
 // FormatClient defines model for FormatClient.
 type FormatClient struct {

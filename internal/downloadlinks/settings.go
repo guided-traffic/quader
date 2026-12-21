@@ -10,6 +10,7 @@ package downloadlinks
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"net"
@@ -17,6 +18,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/guided-traffic/quader/internal/errs"
 )
 
 // The ranges and defaults of the settings (R-STOR-014, Q-STOR-290).
@@ -99,15 +102,19 @@ func (s Settings) Apply(p Patch) Settings {
 	return out
 }
 
-// Violation is a value a write may not store: the JSON pointer of the member, a code (invalid_value) and why.
-type Violation struct {
-	Pointer, Code, Detail string
-}
+// Violation is a value a write may not store: the field error at the member's JSON pointer (R-API-009).
+type Violation = errs.FieldError
 
-// The codes of a violation and of a connection's reasons.
-const (
-	CodeInvalidValue = "invalid_value"
-)
+// ErrQuaderHost is the refusal of a public address whose host is a host of Quader or lies below one (R-STOR-072).
+var ErrQuaderHost = errors.New("a host of Quader")
+
+// AddressReason is the reason of a field error that refuses a public address for err of CheckAddress (R-API-009).
+func AddressReason(err error) errs.Reason {
+	if errors.Is(err, ErrQuaderHost) {
+		return errs.ReasonQuaderHost
+	}
+	return errs.ReasonHTTPSOrigin
+}
 
 // Validate checks the values a write would store (R-STOR-014): the ranges of minSize and linkLifeSeconds, and each public
 // address against the rules of R-STOR-074, for a connection this replica configures. The answer is the violations in member order;
@@ -115,19 +122,19 @@ const (
 func Validate(s Settings, connections []string, rule HostRule) []Violation {
 	var out []Violation
 	if s.MinSize < 0 || s.MinSize > MaxMinSize {
-		out = append(out, Violation{"/minSize", CodeInvalidValue, fmt.Sprintf("must be 0 to %d bytes", MaxMinSize)})
+		out = append(out, errs.Between("/minSize", 0, MaxMinSize, errs.UnitBytes))
 	}
 	if s.LinkLifeSeconds < MinLinkLifeSeconds || s.LinkLifeSeconds > MaxLinkLifeSeconds {
-		out = append(out, Violation{"/linkLifeSeconds", CodeInvalidValue, fmt.Sprintf("must be %d to %d seconds", MinLinkLifeSeconds, MaxLinkLifeSeconds)})
+		out = append(out, errs.Between("/linkLifeSeconds", MinLinkLifeSeconds, MaxLinkLifeSeconds, errs.UnitSeconds))
 	}
 	for _, conn := range slices.Sorted(maps.Keys(s.PublicAddresses)) {
 		ptr := "/publicAddresses/" + escapePointer(conn)
 		if !slices.Contains(connections, conn) {
-			out = append(out, Violation{ptr, CodeInvalidValue, "the installation has no connection " + conn})
+			out = append(out, errs.InvalidValue(ptr, errs.ReasonUnknown, "the installation has no connection "+conn))
 			continue
 		}
 		if err := CheckAddress(s.PublicAddresses[conn], rule); err != nil {
-			out = append(out, Violation{ptr, CodeInvalidValue, err.Error()})
+			out = append(out, errs.InvalidValue(ptr, AddressReason(err), err.Error()))
 		}
 	}
 	return out
@@ -166,7 +173,7 @@ func CheckAddress(addr string, rule HostRule) error {
 		return err
 	}
 	if q, refused := rule.Refuses(host); refused {
-		return fmt.Errorf("the host %s is a host of Quader or lies below %s: a client that keeps its credential for that host would send it to the store, which refuses such a link (R-STOR-072)", host, q)
+		return fmt.Errorf("%w: the host %s is a host of Quader or lies below %s: a client that keeps its credential for that host would send it to the store, which refuses such a link (R-STOR-072)", ErrQuaderHost, host, q)
 	}
 	return nil
 }

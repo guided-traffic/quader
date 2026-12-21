@@ -67,19 +67,19 @@ func (s *Settings) UnmarshalJSON(b []byte) error {
 }
 
 // Validate checks the values and returns one error per violation; a pointer is relative to the member
-// ("/matchPublicAdvisories"), the caller prefixes "/vulnerabilities". The codes are invalid_value, as every enumerated
-// setting of the repository document.
+// ("/matchPublicAdvisories"), the caller prefixes "/vulnerabilities". The code is not_one_of with the allowed values, as every
+// enumerated setting of the repository document.
 func (s Settings) Validate() []errs.FieldError {
 	var out []errs.FieldError
 	switch s.MatchPublicAdvisories {
 	case MatchAuto, MatchAlways, MatchNever:
 	default:
-		out = append(out, errs.FieldError{Pointer: "/matchPublicAdvisories", Code: "invalid_value", Detail: `must be "auto", "always" or "never"`})
+		out = append(out, errs.NotOneOf("/matchPublicAdvisories", MatchAuto, MatchAlways, MatchNever))
 	}
 	switch s.OnMissingData {
 	case MissingAllow, MissingBlock:
 	default:
-		out = append(out, errs.FieldError{Pointer: "/onMissingData", Code: "invalid_value", Detail: `must be "allow" or "block"`})
+		out = append(out, errs.NotOneOf("/onMissingData", MissingAllow, MissingBlock))
 	}
 	return out
 }

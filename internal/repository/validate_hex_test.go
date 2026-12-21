@@ -21,7 +21,7 @@ func TestR_HEX_016_ARemotesKeysAreRequiredAndRead(t *testing.T) {
 		if member == "" || member == blank {
 			return errs.CodeHexUpstreamKeyRequired
 		}
-		return codeInvalidValue
+		return errs.FieldInvalid
 	}
 	check := func(class Class, member string, probe bool) []string {
 		d := &Document{Class: class, Format: hexFormat, probeOnly: probe}

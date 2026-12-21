@@ -13725,7 +13725,39 @@ export interface components {
              *     (R-AUTHZ-005, Q-AUTHZ-343): that repository, `<projectKey>/<repoKey>`. Absent on every other entry.
              */
             repository?: string;
+            /** @description On an entry of `not_one_of`, the values the member takes (R-API-009, Q-ARCH-1499). Absent on every other entry. */
+            allowed?: string[];
+            /**
+             * Format: int64
+             * @description On an entry of `out_of_range`, the least the figure may be, counted in `unit`; absent when there is no lower bound.
+             */
+            min?: number;
+            /**
+             * Format: int64
+             * @description On an entry of `out_of_range`, the most the figure may be, counted in `unit`; absent when there is no upper bound.
+             */
+            max?: number;
+            unit?: components["schemas"]["FieldUnit"];
+            reason?: components["schemas"]["FieldReason"];
         };
+        /**
+         * @description The codes of a field error that a screen words in its reader's language from the entry's own members (R-API-009,
+         *     Q-ARCH-1499): `required` (no member), `not_one_of` (`allowed`), `out_of_range` (`min`, `max`, `unit`), `duplicate` (no
+         *     member) and `invalid_value` (`reason`). Any other code of a field error is named in the operation that answers it.
+         * @enum {string}
+         */
+        FieldCode: "required" | "not_one_of" | "out_of_range" | "duplicate" | "invalid_value";
+        /**
+         * @description What the bounds of an entry of `out_of_range` count (R-API-009, Q-ARCH-1499); `number` is a plain figure.
+         * @enum {string}
+         */
+        FieldUnit: "number" | "characters" | "bytes" | "entries" | "milliseconds" | "seconds" | "hours" | "days" | "percent";
+        /**
+         * @description The rule an entry of `invalid_value` names (R-API-009, Q-ARCH-1499): one key per rule in the code, which the screens word in
+         *     their reader's language; the entry's English `detail` says it for a client and a script.
+         * @enum {string}
+         */
+        FieldReason: "url" | "url_no_userinfo" | "proxy_url" | "https_required" | "duration" | "time" | "uuid" | "name" | "key" | "plain_text" | "header_value" | "regexp" | "public_key" | "certificate" | "json_object" | "cron" | "host" | "pattern" | "principal" | "media_type" | "number" | "path" | "syntax" | "unknown" | "not_for_kind" | "needs_other" | "one_of_two" | "weak_key" | "own_project" | "fixed_value" | "well_known" | "credential_host" | "unreadable" | "no_version_in_range" | "country" | "uri" | "email" | "https_origin" | "quader_host" | "trusted_root" | "expired" | "no_worker" | "signing_malformed" | "signing_chain_bounds" | "signing_key_type" | "signing_key_mismatch" | "signing_leaf_is_ca" | "signing_key_usage" | "signing_code_signing" | "signing_alternative_name" | "signing_validity" | "signing_remaining_validity" | "signing_chain_root" | "signing_chain_build";
         ProblemType: {
             code: string;
             title: string;

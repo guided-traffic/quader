@@ -268,7 +268,7 @@ func TestRemoteRanges(t *testing.T) {
 	t.Run("R-REPO-008 one pass reports every violation", func(t *testing.T) {
 		_, v := validateRemoteDoc(t, `{"connectTimeoutMs":1,"readTimeoutMs":1,"authMode":"digest","cacheFillAction":"write"}`)
 		got := fieldsOf(v.err())
-		if len(got) != 4 || got["/remote/authMode"] != "invalid_value" || got["/remote/cacheFillAction"] != "invalid_value" {
+		if len(got) != 4 || got["/remote/authMode"] != errs.FieldNotOneOf || got["/remote/cacheFillAction"] != errs.FieldNotOneOf {
 			t.Fatalf("fields = %v", got)
 		}
 	})
@@ -457,9 +457,9 @@ func TestRemoteNotApplicable(t *testing.T) {
 			t.Fatalf("outboundProxy = %+v", got)
 		}
 		for remote, want := range map[string]string{
-			`{"outboundProxy":{"mode":"named"}}`:                      codeInvalidValue,
+			`{"outboundProxy":{"mode":"named"}}`:                      errs.FieldRequired,
 			`{"outboundProxy":{"mode":"named","name":"Corp Egress"}}`: codeUnknownReference,
-			`{"outboundProxy":{"mode":"default","name":"corp"}}`:      codeInvalidValue,
+			`{"outboundProxy":{"mode":"default","name":"corp"}}`:      errs.FieldInvalid,
 		} {
 			_, v := validateRemoteDoc(t, remote)
 			if got := fieldsOf(v.err())["/remote/outboundProxy/name"]; got != want {

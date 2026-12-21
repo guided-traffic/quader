@@ -138,10 +138,10 @@ func unitBody(s IndexUnitState, members *repository.Repository) indexUnitJSON {
 func waitForError(err error) error {
 	if errors.Is(err, indexbuild.ErrWaitForTooMany) {
 		return errs.E(errs.Invalid, errs.CodeValidation, "waitFor names too many units.",
-			errs.WithFields(errs.FieldError{Pointer: "/waitFor", Code: "out_of_range", Detail: "at most 64 units"}))
+			errs.WithFields(errs.AtMost("/waitFor", indexbuild.MaxWaitFor, errs.UnitEntries)))
 	}
 	return errs.E(errs.Invalid, errs.CodeValidation, "waitFor is a list of <unit>:<changeSeq>.",
-		errs.WithFields(errs.FieldError{Pointer: "/waitFor", Code: "invalid_value", Detail: "must be <unit>:<changeSeq>, separated by commas"}))
+		errs.WithFields(errs.InvalidValue("/waitFor", errs.ReasonSyntax, "must be <unit>:<changeSeq>, separated by commas")))
 }
 
 // indexStateOf resolves the repository of an index state read and its format's service (R-API-090): 400 not_applicable for a format that
@@ -188,7 +188,7 @@ func (s *Server) GetIndexState(w http.ResponseWriter, r *http.Request, projectKe
 	if err == nil && repo.Class == repository.Virtual && len(targets) > 0 {
 		// A virtual repository has no change number of its own to wait for: its index follows the members (R-DEB-026).
 		err = errs.E(errs.Invalid, errs.CodeValidation, "A virtual repository has no change number to wait for.",
-			errs.WithFields(errs.FieldError{Pointer: "/waitFor", Code: "invalid_value", Detail: "not supported for a virtual repository"}))
+			errs.WithFields(errs.InvalidValue("/waitFor", errs.ReasonNotForKind, "not supported for a virtual repository")))
 	}
 	if err == nil {
 		deadline := indexWaitEnd(r.Context(), time.Now(), svc.MaxWait())

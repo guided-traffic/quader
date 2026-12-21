@@ -92,7 +92,7 @@ func LevelRestricted(level, pointer string) error {
 
 // InvalidLevel is the 422 field error of a member that names no level.
 func InvalidLevel(pointer string) errs.FieldError {
-	return errs.FieldError{Pointer: pointer, Code: "invalid_value", Detail: "The level is one of private, internal and public."}
+	return errs.NotOneOf(pointer, Private, Internal, Public).Saying("The level is one of private, internal and public.")
 }
 
 // Queries binds the generated queries to the PostgreSQL transaction behind tx.

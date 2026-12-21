@@ -115,9 +115,7 @@ func (s *Server) SetProjectStorageQuota(w http.ResponseWriter, r *http.Request, 
 		err = DecodeJSON(w, r, &in, s.bodyLimit())
 	}
 	if err == nil && in.QuotaBytes == nil {
-		err = errs.E(errs.Invalid, errs.CodeValidation, "The quota is missing.", errs.WithFields(errs.FieldError{
-			Pointer: "/quotaBytes", Code: "required", Detail: "is required",
-		}))
+		err = errs.E(errs.Invalid, errs.CodeValidation, "The quota is missing.", errs.WithFields(errs.Required("/quotaBytes", "is required")))
 	}
 	if err == nil {
 		err = qs.SetProject(ctx, limitsActor(r), p.ID, projectKey, cur.Bytes, *in.QuotaBytes, cur.Version)

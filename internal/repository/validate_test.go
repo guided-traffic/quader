@@ -203,7 +203,7 @@ func TestDocumentMembers(t *testing.T) {
 		_, _, err := decodeValidate(t, `{"key":"x1","class":"local","format":"generic","description":"`+strings.Repeat("d", 2001)+
 			`","adminNotes":"`+strings.Repeat("n", 8001)+`","hideExistence":"maybe"}`, true)
 		got := fieldsOf(err)
-		if got["/description"] != "out_of_range" || got["/adminNotes"] != "out_of_range" || got["/hideExistence"] != "invalid_value" {
+		if got["/description"] != errs.FieldOutOfRange || got["/adminNotes"] != errs.FieldOutOfRange || got["/hideExistence"] != errs.FieldNotOneOf {
 			t.Fatalf("fields = %v", got)
 		}
 		if _, _, err := decodeValidate(t, `{"key":"x1","class":"local","format":"generic","description":"`+strings.Repeat("d", 2000)+`"}`, true); err != nil {
@@ -292,7 +292,7 @@ func TestGenericSettings(t *testing.T) {
 			t.Fatal(err)
 		}
 		_, _, err = decodeValidate(t, `{"key":"x1","class":"local","format":"pkgfmt","local":{"packageOwnership":"sometimes"}}`, true)
-		if fieldsOf(err)["/local/packageOwnership"] != "invalid_value" {
+		if fieldsOf(err)["/local/packageOwnership"] != errs.FieldNotOneOf {
 			t.Fatalf("err = %v", err)
 		}
 		_, _, err = decodeValidate(t, `{"key":"x1","class":"remote","format":"pkgfmt","local":{"packageOwnership":"off"}}`, true)

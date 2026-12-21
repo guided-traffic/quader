@@ -272,20 +272,20 @@ const (
 	maxSuiteComponents = 32
 )
 
-func outOfRange(pointer, detail string) error {
-	return errs.E(errs.Invalid, errs.CodeValidation, detail, errs.WithFields(errs.FieldError{Pointer: pointer, Code: "out_of_range", Detail: detail}))
+func outOfRange(pointer string, most int64, detail string) error {
+	return errs.E(errs.Invalid, errs.CodeValidation, detail, errs.WithFields(errs.AtMost(pointer, most, errs.UnitEntries).Saying(detail)))
 }
 
 func checkBounds(ctx context.Context, qs *q.Queries, repoID int64, fileCoordinates int, touched []string) error {
 	if fileCoordinates > maxFileCoordinates {
-		return outOfRange("/coordinates", "A file has at most 32 coordinates.")
+		return outOfRange("/coordinates", maxFileCoordinates, "A file has at most 32 coordinates.")
 	}
 	n, err := qs.DebSuiteCount(ctx, repoID)
 	if err != nil {
 		return err
 	}
 	if n > maxRepoSuites {
-		return outOfRange("/coordinates", "A repository has at most 64 suites.")
+		return outOfRange("/coordinates", maxRepoSuites, "A repository has at most 64 suites.")
 	}
 	for _, suite := range touched {
 		c, err := qs.DebComponentCount(ctx, q.DebComponentCountParams{RepoID: repoID, Suite: suite})
@@ -293,7 +293,7 @@ func checkBounds(ctx context.Context, qs *q.Queries, repoID int64, fileCoordinat
 			return err
 		}
 		if c > maxSuiteComponents {
-			return outOfRange("/coordinates", "A suite has at most 32 components.")
+			return outOfRange("/coordinates", maxSuiteComponents, "A suite has at most 32 components.")
 		}
 	}
 	return nil

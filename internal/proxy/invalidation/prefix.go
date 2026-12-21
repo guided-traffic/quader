@@ -35,7 +35,7 @@ func CheckPrefix(p string) error {
 	}
 	bad := func(why string) error {
 		return errs.E(errs.Invalid, errs.CodeValidation, "The path prefix "+why+".",
-			errs.WithFields(errs.FieldError{Pointer: "/path", Code: "invalid_value", Detail: why}))
+			errs.WithFields(errs.InvalidValue("/path", errs.ReasonPath, why)))
 	}
 	switch {
 	case len(p) > MaxPrefixBytes:

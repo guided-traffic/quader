@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"strconv"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
@@ -84,10 +83,7 @@ func (s *Store) SetUntaggedRetention(ctx context.Context, actor audit.Actor, sou
 			"The retention of untagged images is declared in the configuration (oci.untagged_manifest_retention) and is changed there.")
 	}
 	if days < 1 || days > MaxUntaggedRetentionDays {
-		return UntaggedRetention{}, errs.E(errs.Invalid, errs.CodeValidation, "The request is invalid.", errs.WithFields(errs.FieldError{
-			Pointer: "/untaggedManifestRetentionDays", Code: "out_of_range",
-			Detail: "The retention is a whole number of days from 1 to " + strconv.Itoa(MaxUntaggedRetentionDays) + ".",
-		}))
+		return UntaggedRetention{}, errs.E(errs.Invalid, errs.CodeValidation, "The request is invalid.", errs.WithFields(errs.Between("/untaggedManifestRetentionDays", 1, MaxUntaggedRetentionDays, errs.UnitDays)))
 	}
 	next := UntaggedRetention{Days: days}
 	err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {

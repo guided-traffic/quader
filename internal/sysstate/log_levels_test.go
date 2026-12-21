@@ -18,17 +18,17 @@ func TestR_OPS_012_AnOverrideIsRefusedAtItsPointer(t *testing.T) {
 		want []errs.FieldError
 	}{
 		{"an unknown component and a wrong level", LogLevelInput{Levels: map[string]string{"proxy": "loud", "prxy": "debug"}, Duration: "15m"}, []errs.FieldError{
-			{Pointer: "/levels/proxy", Code: "invalid_value"}, {Pointer: "/levels/prxy", Code: "unknown_component"},
+			{Pointer: "/levels/proxy", Code: errs.FieldNotOneOf}, {Pointer: "/levels/prxy", Code: "unknown_component"},
 		}},
-		{"no component", LogLevelInput{Levels: map[string]string{}, Duration: "15m"}, []errs.FieldError{{Pointer: "/levels", Code: "required"}}},
+		{"no component", LogLevelInput{Levels: map[string]string{}, Duration: "15m"}, []errs.FieldError{{Pointer: "/levels", Code: errs.FieldRequired}}},
 		{"no component and a duration out of range", LogLevelInput{Duration: "30s"}, []errs.FieldError{
-			{Pointer: "/levels", Code: "required"}, {Pointer: "/duration", Code: "out_of_range"},
+			{Pointer: "/levels", Code: errs.FieldRequired}, {Pointer: "/duration", Code: errs.FieldOutOfRange},
 		}},
 		{"a duration past log.override_max_duration", LogLevelInput{Levels: map[string]string{"proxy": "debug"}, Duration: "2h"}, []errs.FieldError{
-			{Pointer: "/duration", Code: "out_of_range"},
+			{Pointer: "/duration", Code: errs.FieldOutOfRange},
 		}},
 		{"a duration that is no duration", LogLevelInput{Levels: map[string]string{"proxy": "debug"}, Duration: "15 minutes"}, []errs.FieldError{
-			{Pointer: "/duration", Code: "invalid_value"},
+			{Pointer: "/duration", Code: errs.FieldInvalid},
 		}},
 		{"a component with a slash", LogLevelInput{Levels: map[string]string{"a/b": "debug"}, Duration: "1m"}, []errs.FieldError{
 			{Pointer: "/levels/a~1b", Code: "unknown_component"},

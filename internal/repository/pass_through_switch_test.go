@@ -2,6 +2,7 @@ package repository
 
 import (
 	"encoding/json"
+	"reflect"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -44,7 +45,7 @@ func TestR_REPO_044_PassThroughIsRefusedUnderTheInstallationsSwitch(t *testing.T
 		Pointer: "/remote/cache/storeArtifacts", Code: errs.CodeNotApplicable,
 		Detail: "the installation lets only checked artifacts be downloaded, and an artifact that is passed through is never stored to be checked",
 	}
-	if len(v.fields) != 1 || v.fields[0] != want {
+	if len(v.fields) != 1 || !reflect.DeepEqual(v.fields[0], want) {
 		t.Errorf("the refusal under the switch = %v, want %v", v.fields, want)
 	}
 }

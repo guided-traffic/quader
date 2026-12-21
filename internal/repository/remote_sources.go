@@ -12,6 +12,8 @@ import (
 	"unicode"
 
 	"golang.org/x/crypto/ssh"
+
+	"github.com/guided-traffic/quader/internal/errs"
 )
 
 // RemoteSources is remote.sources (formats/terraform.md R-TF-017, Q-TF-105 to Q-TF-107): the access of a remote to the sources its
@@ -91,7 +93,7 @@ func (r *remoteResolver) sources(s *RemoteSettings, in remoteInput) {
 			out.SSH.KnownHosts = r.knownHosts(stringOr(x.KnownHosts, ""))
 			out.SSH.PrivateKey = r.sourceSecret(FieldSourcesSSHKey, x.PrivateKey, checkSSHKey)
 			if out.SSH.PrivateKey != nil && out.SSH.KnownHosts == "" {
-				r.v.add("/remote/sources/ssh/knownHosts", codeInvalidValue, "an SSH key needs the host keys of the hosts it is used for")
+				r.v.put(errs.Required("/remote/sources/ssh/knownHosts", "an SSH key needs the host keys of the hosts it is used for"))
 			}
 		}
 		if x := in.Sources.S3; x != nil {
@@ -99,9 +101,9 @@ func (r *remoteResolver) sources(s *RemoteSettings, in remoteInput) {
 			out.S3.SecretAccessKey = r.sourceSecret(FieldSourcesS3Secret, x.SecretAccessKey, checkS3Secret)
 			switch {
 			case len(out.S3.AccessKeyID) > maxAccessKeyIDLength || strings.IndexFunc(out.S3.AccessKeyID, notPrintable) >= 0:
-				r.v.add("/remote/sources/s3/accessKeyId", codeInvalidValue, "at most 128 printable characters without spaces")
+				r.v.put(errs.InvalidValue("/remote/sources/s3/accessKeyId", errs.ReasonSyntax, "at most 128 printable characters without spaces"))
 			case out.S3.AccessKeyID == "" && out.S3.SecretAccessKey != nil:
-				r.v.add("/remote/sources/s3/accessKeyId", codeInvalidValue, "a secret access key needs its access key ID")
+				r.v.put(errs.Required("/remote/sources/s3/accessKeyId", "a secret access key needs its access key ID"))
 			case out.S3.AccessKeyID != "" && out.S3.SecretAccessKey == nil:
 				r.v.add(FieldSourcesS3Secret, codeInvalidSecret, "an access key ID needs its secret access key")
 			}
@@ -215,7 +217,7 @@ func checkServiceAccountKey(v string) string {
 func (r *remoteResolver) knownHosts(raw string) string {
 	const at = "/remote/sources/ssh/knownHosts"
 	if len(raw) > maxKnownHostsBytes {
-		r.v.add(at, codeOutOfRange, "at most 64 KiB")
+		r.v.put(errs.AtMost(at, maxKnownHostsBytes, errs.UnitBytes))
 		return ""
 	}
 	var lines []string
@@ -225,13 +227,13 @@ func (r *remoteResolver) knownHosts(raw string) string {
 			continue
 		}
 		if why := checkKnownHost(line); why != "" {
-			r.v.add(at, codeInvalidValue, "line "+strconv.Itoa(i+1)+" "+why)
+			r.v.put(errs.InvalidValue(at, errs.ReasonSyntax, "line "+strconv.Itoa(i+1)+" "+why))
 			continue
 		}
 		lines = append(lines, line)
 	}
 	if len(lines) > maxKnownHostsEntries {
-		r.v.add(at, codeOutOfRange, "at most "+strconv.Itoa(maxKnownHostsEntries)+" entries")
+		r.v.put(errs.AtMost(at, maxKnownHostsEntries, errs.UnitEntries))
 	}
 	return strings.Join(lines, "\n")
 }

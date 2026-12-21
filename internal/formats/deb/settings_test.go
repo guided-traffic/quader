@@ -29,7 +29,11 @@ func violations(t *testing.T, class catalog.Class, doc string) []violation {
 	t.Helper()
 	var out []violation
 	for _, v := range entry(t).ValidateSettings(class, json.RawMessage(doc)) {
-		out = append(out, violation{v.Pointer, v.Code})
+		code := v.Code
+		if code == catalog.SettingInvalid {
+			code = v.Rule.Kind // what the schema refuses, which the repository model answers as its field code
+		}
+		out = append(out, violation{v.Pointer, code})
 	}
 	return out
 }
@@ -45,27 +49,27 @@ func TestSettingsSchema(t *testing.T) {
 	}{
 		{"defaults of a local repository", formats.Local, `{"architectures":["amd64","arm64"],"compression":[],"origin":"quader","label":"deb-local"}`, nil},
 		{"xz", formats.Local, `{"compression":["xz"]}`, nil},
-		{"bzip2 is not offered", formats.Local, `{"compression":["bz2"]}`, []violation{{"/compression/0", "invalid_value"}}},
-		{"all is not an architecture setting", formats.Local, `{"architectures":["all"]}`, []violation{{"/architectures/0", "invalid_value"}}},
-		{"no architecture", formats.Local, `{"architectures":[]}`, []violation{{"/architectures", "invalid_value"}}},
-		{"more than 32 architectures", formats.Local, `{"architectures":[` + archNames(33) + `]}`, []violation{{"/architectures", "invalid_value"}}},
-		{"an origin with a colon", formats.Local, `{"origin":"a:b"}`, []violation{{"/origin", "invalid_value"}}},
-		{"an origin longer than 64", formats.Local, `{"origin":"` + strings.Repeat("a", 65) + `"}`, []violation{{"/origin", "invalid_value"}}},
+		{"bzip2 is not offered", formats.Local, `{"compression":["bz2"]}`, []violation{{"/compression/0", catalog.RuleOneOf}}},
+		{"all is not an architecture setting", formats.Local, `{"architectures":["all"]}`, []violation{{"/architectures/0", catalog.RuleSyntax}}},
+		{"no architecture", formats.Local, `{"architectures":[]}`, []violation{{"/architectures", catalog.RuleRange}}},
+		{"more than 32 architectures", formats.Local, `{"architectures":[` + archNames(33) + `]}`, []violation{{"/architectures", catalog.RuleRange}}},
+		{"an origin with a colon", formats.Local, `{"origin":"a:b"}`, []violation{{"/origin", catalog.RuleSyntax}}},
+		{"an origin longer than 64", formats.Local, `{"origin":"` + strings.Repeat("a", 65) + `"}`, []violation{{"/origin", catalog.RuleSyntax}}},
 		{"suites of a virtual repository", formats.Virtual, `{"suites":["stable","testing"],"components":["main","contrib"]}`, nil},
 		{"suites of a local repository", formats.Local, `{"suites":["stable"]}`, []violation{{"/suites", "not_applicable"}}},
-		{"an upper-case suite", formats.Virtual, `{"suites":["Stable"]}`, []violation{{"/suites/0", "invalid_value"}}},
+		{"an upper-case suite", formats.Virtual, `{"suites":["Stable"]}`, []violation{{"/suites/0", catalog.RuleSyntax}}},
 		{"keys of a local repository", formats.Local, `{"upstreamKeys":"x"}`, []violation{{"/upstreamKeys", "not_applicable"}}},
 		{"keys of a remote", formats.Remote, `{"upstreamKeys":"-----BEGIN PGP PUBLIC KEY BLOCK-----"}`, nil},
 		{"null keys of a remote", formats.Remote, `{"upstreamKeys":null}`, nil},
-		{"keys above 256 KiB", formats.Remote, `{"upstreamKeys":"` + big + `"}`, []violation{{"/upstreamKeys", "invalid_value"}}},
+		{"keys above 256 KiB", formats.Remote, `{"upstreamKeys":"` + big + `"}`, []violation{{"/upstreamKeys", catalog.RuleRange}}},
 		{
 			"mirror settings of a remote", formats.Remote,
 			`{"mirror":{"suites":["bookworm","bookworm-updates"],"components":["main"],"architectures":["amd64"],"translations":["en","pt_BR"],"sources":true}}`, nil,
 		},
-		{"all in the mirror architectures", formats.Remote, `{"mirror":{"architectures":["all"]}}`, []violation{{"/mirror/architectures/0", "invalid_value"}}},
+		{"all in the mirror architectures", formats.Remote, `{"mirror":{"architectures":["all"]}}`, []violation{{"/mirror/architectures/0", catalog.RuleSyntax}}},
 		{"a mirror of a local repository", formats.Local, `{"mirror":{}}`, []violation{{"/mirror", "not_applicable"}}},
-		{"an unknown member", formats.Local, `{"nope":1}`, []violation{{"", "invalid_value"}}},
-		{"an unknown mirror member", formats.Remote, `{"mirror":{"nope":1}}`, []violation{{"/mirror", "invalid_value"}}},
+		{"an unknown member", formats.Local, `{"nope":1}`, []violation{{"/nope", catalog.RuleUnknownMember}}},
+		{"an unknown mirror member", formats.Remote, `{"mirror":{"nope":1}}`, []violation{{"/mirror/nope", catalog.RuleUnknownMember}}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

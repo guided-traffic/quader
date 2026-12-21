@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/cluster"
@@ -75,9 +74,7 @@ func (s *Store) SetTheme(ctx context.Context, c Caller, theme string) (Theme, er
 			"The installation's theme is declared in the configuration (ui.default_theme, the Helm value config.ui.default_theme) and is changed there.")
 	}
 	if !ValidTheme(theme) {
-		return Theme{}, fieldErrors([]errs.FieldError{{
-			Pointer: "/theme", Code: "invalid_value", Detail: "The theme is one of " + strings.Join(Themes(), ", ") + ".",
-		}})
+		return Theme{}, fieldErrors([]errs.FieldError{errs.NotOneOf("/theme", Themes()...)})
 	}
 	err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		qs, err := queries(tx)

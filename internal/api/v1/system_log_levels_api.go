@@ -66,7 +66,7 @@ func (s *Server) PutLogLevelOverride(w http.ResponseWriter, r *http.Request) {
 	}
 	if err == nil && in.Duration == nil {
 		err = errs.E(errs.Invalid, errs.CodeValidation, "The request is invalid.",
-			errs.WithFields(errs.FieldError{Pointer: "/duration", Code: "required", Detail: `The duration is required, written like "15m".`}))
+			errs.WithFields(errs.Required("/duration", `The duration is required, written like "15m".`)))
 	}
 	var out sysstate.LogLevelOverride
 	if err == nil {

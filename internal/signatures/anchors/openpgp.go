@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/openpgp"
 )
 
@@ -15,10 +16,10 @@ import (
 func checkOpenPGP(m *OpenPGPMaterial, c checking) (*Parsed, error) {
 	const ptr = "/openpgp/keys"
 	if strings.TrimSpace(m.Keys) == "" {
-		return nil, refuse(ptr, "at least one armored certificate is needed")
+		return nil, refuseField(errs.Required(ptr, "at least one armored certificate is needed"))
 	}
 	if len(m.Keys) > maxOpenPGPBytes {
-		return nil, refuse(ptr, fmt.Sprintf("the keys are at most %d KiB", maxOpenPGPBytes>>10))
+		return nil, refuseField(errs.AtMost(ptr, maxOpenPGPBytes, errs.UnitBytes))
 	}
 	lim := openpgp.Limits{MaxCertificateBytes: maxOpenPGPBytes, MaxCertificates: maxOpenPGPCerts}
 	var (
@@ -49,9 +50,9 @@ func checkOpenPGP(m *OpenPGPMaterial, c checking) (*Parsed, error) {
 func openPGPRefusal(err error) *Invalid {
 	reason := strings.TrimPrefix(err.Error(), openpgp.ErrInvalid.Error()+": ")
 	if errors.Is(err, openpgp.ErrInvalid) && strings.Contains(reason, "secret key material") {
-		return &Invalid{Pointer: "/openpgp/keys", Code: CodeSecretMaterial, Reason: "the keys hold secret key material; an anchor holds public material only"}
+		return secretMaterial("/openpgp/keys", "the keys hold secret key material; an anchor holds public material only")
 	}
-	return refuse("/openpgp/keys", reason)
+	return refuse("/openpgp/keys", errs.ReasonPublicKey, reason)
 }
 
 // The OpenPGP public-key algorithms of RFC 9580 an anchor's keys may use (R-SIG-015): a key that signs is RSA, ECDSA or EdDSA; a subkey
@@ -78,7 +79,7 @@ func openPGPCertificate(cert openpgp.Certificate) (OpenPGPCertificate, error) {
 	armored := openpgp.ArmorCertificates(cert)
 	keys, err := publicKeyPackets(armored)
 	if err != nil || len(keys) == 0 || keys[0].fingerprint != cert.Fingerprint {
-		return OpenPGPCertificate{}, refuse(ptr, fmt.Sprintf("certificate %s cannot be read again", cert.Fingerprint))
+		return OpenPGPCertificate{}, refuse(ptr, errs.ReasonPublicKey, fmt.Sprintf("certificate %s cannot be read again", cert.Fingerprint))
 	}
 	out := OpenPGPCertificate{
 		Armored: armored, Fingerprint: cert.Fingerprint, UserID: cert.UserID, Created: cert.Created,
@@ -87,7 +88,7 @@ func openPGPCertificate(cert openpgp.Certificate) (OpenPGPCertificate, error) {
 	for i, k := range keys {
 		allowed := signAlgorithm(k.algorithm) || (i > 0 && encryptAlgorithm(k.algorithm))
 		if !allowed {
-			return OpenPGPCertificate{}, refuse(ptr, fmt.Sprintf("certificate %s has a key of algorithm %d; RSA, ECDSA and EdDSA keys can sign",
+			return OpenPGPCertificate{}, refuse(ptr, errs.ReasonPublicKey, fmt.Sprintf("certificate %s has a key of algorithm %d; RSA, ECDSA and EdDSA keys can sign",
 				cert.Fingerprint, k.algorithm))
 		}
 		out.KeyIDs = append(out.KeyIDs, k.keyID)

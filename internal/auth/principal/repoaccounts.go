@@ -60,7 +60,7 @@ func NormalizeActions(in []string) ([]string, error) {
 	out := make([]string, 0, len(all))
 	for _, a := range in {
 		if !slices.Contains(all, a) {
-			return nil, actionsInvalid("an action is one of read, annotate, deploy, overwrite, delete and manage, not " + a)
+			return nil, actionsInvalid(errs.NotOneOf("/actions", all...).Saying("an action is one of read, annotate, deploy, overwrite, delete and manage, not " + a))
 		}
 	}
 	for _, a := range all {
@@ -69,14 +69,13 @@ func NormalizeActions(in []string) ([]string, error) {
 		}
 	}
 	if len(out) == 0 {
-		return nil, actionsInvalid("a service account of a repository holds at least one action on it")
+		return nil, actionsInvalid(errs.Required("/actions", "a service account of a repository holds at least one action on it"))
 	}
 	return out, nil
 }
 
-func actionsInvalid(detail string) error {
-	return errs.E(errs.Unprocessable, errs.CodeValidation, "1 field is invalid.",
-		errs.WithFields(errs.FieldError{Pointer: "/actions", Code: "invalid_value", Detail: detail}))
+func actionsInvalid(f errs.FieldError) error {
+	return errs.E(errs.Unprocessable, errs.CodeValidation, "1 field is invalid.", errs.WithFields(f))
 }
 
 // CreateRepositoryServiceAccountTx creates the account in.Name of the repository with the actions (R-AUTH-046) in the caller's

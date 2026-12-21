@@ -59,9 +59,7 @@ func (s *Server) PutOciSettings(w http.ResponseWriter, r *http.Request) {
 		err = DecodeJSON(w, r, &in, s.bodyLimit())
 	}
 	if err == nil && in.UntaggedManifestRetentionDays == nil {
-		err = errs.E(errs.Invalid, errs.CodeValidation, "The request is invalid.", errs.WithFields(errs.FieldError{
-			Pointer: "/untaggedManifestRetentionDays", Code: "required", Detail: "untaggedManifestRetentionDays is required.",
-		}))
+		err = errs.E(errs.Invalid, errs.CodeValidation, "The request is invalid.", errs.WithFields(errs.Required("/untaggedManifestRetentionDays", "untaggedManifestRetentionDays is required.")))
 	}
 	var u ocidata.UntaggedRetention
 	if err == nil {

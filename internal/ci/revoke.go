@@ -303,7 +303,7 @@ func (r *TokenRevoker) RevokeMatching(ctx context.Context, actor Actor, f Revoke
 func checkRevokeFilter(f RevokeFilter) error {
 	var fields []errs.FieldError
 	if f.Issuer == "" {
-		fields = append(fields, errs.FieldError{Pointer: "/issuer", Code: "required", Detail: "issuer is required"})
+		fields = append(fields, errs.Required("/issuer", "issuer is required"))
 	}
 	if f.RepositoryID == "" && f.RunID == "" && f.JobID == "" && f.Mapping == "" {
 		fields = append(fields, errs.FieldError{Pointer: "", Code: "filter_required", Detail: "name at least one of repositoryId, runId, jobId, mapping"})

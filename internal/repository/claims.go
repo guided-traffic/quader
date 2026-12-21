@@ -55,8 +55,7 @@ const (
 const EventClaimsChanged = "repository.claims_changed"
 
 const (
-	codeClaimOverlaps  = "claim_overlaps"
-	codeDuplicateValue = "invalid_value"
+	codeClaimOverlaps = "claim_overlaps"
 )
 
 type claimKind uint8
@@ -449,12 +448,12 @@ func parseClaimInput(cat *catalog.Registry, format string, in ClaimInput, v *val
 			scope = ScopeMembers
 		case ScopeMembers, ScopeGlobal:
 		default:
-			v.add(ptr+"/scope", codeInvalidValue, `must be "members" or "global"`)
+			v.put(errs.NotOneOf(ptr+"/scope", ScopeMembers, ScopeGlobal))
 			continue
 		}
 		p := pat.String()
 		if _, dup := w.scope[p]; dup {
-			v.add(ptr+"/pattern", codeDuplicateValue, "the pattern is listed twice")
+			v.put(errs.Duplicate(ptr+"/pattern", "the pattern is listed twice"))
 			continue
 		}
 		w.scope[p] = scope
@@ -462,7 +461,7 @@ func parseClaimInput(cat *catalog.Registry, format string, in ClaimInput, v *val
 		w.index[p] = i
 		if e.Reservation != nil {
 			if len(e.Reservation.Owners) > MaxReservationOwners {
-				v.add(ptr+"/reservation/owners", codeOutOfRange, "a reservation holds at most "+strconv.Itoa(MaxReservationOwners)+" owners")
+				v.put(errs.AtMost(ptr+"/reservation/owners", MaxReservationOwners, errs.UnitEntries))
 				continue
 			}
 			w.reserve[p] = e.Reservation.Owners
@@ -685,9 +684,9 @@ func validateClaimWrite(v *validation, want wantClaims, auto map[string]bool) {
 	for i, p := range want.removeAuto {
 		switch {
 		case !auto[p]:
-			v.add("/removeAuto/"+strconv.Itoa(i), codeInvalidValue, "the repository has no automatic claim with this pattern")
+			v.put(errs.InvalidValue("/removeAuto/"+strconv.Itoa(i), errs.ReasonUnknown, "the repository has no automatic claim with this pattern"))
 		case want.scope[p] != "":
-			v.add("/removeAuto/"+strconv.Itoa(i), codeInvalidValue, "the pattern is also listed under claims")
+			v.put(errs.Duplicate("/removeAuto/"+strconv.Itoa(i), "the pattern is also listed under claims"))
 		}
 	}
 	remaining := len(want.scope)
@@ -697,7 +696,7 @@ func validateClaimWrite(v *validation, want wantClaims, auto map[string]bool) {
 		}
 	}
 	if remaining > MaxClaims {
-		v.add("/claims", codeOutOfRange, "a repository holds at most "+strconv.Itoa(MaxClaims)+" claims, automatic ones included")
+		v.put(errs.AtMost("/claims", MaxClaims, errs.UnitEntries))
 	}
 }
 

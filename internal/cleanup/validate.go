@@ -139,7 +139,7 @@ func validate(in Input, t Target, formats Formats, now time.Time, minInterval ti
 	switch in.Lifetime {
 	case Permanent:
 		if in.Schedule == "" {
-			add(fieldErr("/schedule", "required", "A permanent rule runs on a schedule: five fields in UTC, for example \"30 2 * * *\"."))
+			add(errs.Required("/schedule", "A permanent rule runs on a schedule: five fields in UTC, for example \"30 2 * * *\"."))
 		} else if f, ok := checkSchedule(in.Schedule, now, minInterval); !ok {
 			add(f)
 		}
@@ -223,7 +223,7 @@ func checkExecute(in Input) []errs.FieldError {
 		case in.Lifetime != Once:
 			fe = append(fe, fieldErr("/execute/mode", "not_applicable", "A permanent rule marks again on every run; its marks are executed by the button or days after marking (afterDays)."))
 		case in.Execute.At == nil:
-			fe = append(fe, fieldErr("/execute/at", "required", "The time the marks are executed is required."))
+			fe = append(fe, errs.Required("/execute/at", "The time the marks are executed is required."))
 		case in.RunAt != nil && !in.Execute.At.After(*in.RunAt):
 			fe = append(fe, fieldErr("/execute/at", "invalid", "The marks are executed after the rule ran: execute.at lies after runAt."))
 		}
@@ -272,7 +272,7 @@ func scopeOf(in Input, t Target, formats Formats) (scoped, error) {
 		return out, nil
 	}
 	if len(in.Spec.Formats) == 0 {
-		add(fieldErr("/spec/formats", "required", "An instance-wide rule names the formats it reaches, at least one."))
+		add(errs.Required("/spec/formats", "An instance-wide rule names the formats it reaches, at least one."))
 	}
 	if len(in.Spec.Formats) > maxFormats {
 		add(fieldErr("/spec/formats", "invalid", fmt.Sprintf("At most %d formats.", maxFormats)))
@@ -286,7 +286,7 @@ func scopeOf(in Input, t Target, formats Formats) (scoped, error) {
 	}
 	rs := in.Spec.Repositories
 	if rs == nil || len(rs.Include) == 0 {
-		add(fieldErr("/spec/repositories/include", "required", "An instance-wide rule names the repositories it reaches: at least one selector such as web/npm-ci, */npm-ci-* or @any-local."))
+		add(errs.Required("/spec/repositories/include", "An instance-wide rule names the repositories it reaches: at least one selector such as web/npm-ci, */npm-ci-* or @any-local."))
 		return out, nil
 	}
 	if len(rs.Include) > maxSelectors || len(rs.Exclude) > maxSelectors {
@@ -324,7 +324,7 @@ func checkConditions(s Spec, fmts []string, formats Formats, modules bool) []err
 	add := func(f errs.FieldError) { fe = append(fe, f) }
 	c := s.Conditions
 	if !c.any() {
-		add(fieldErr("/spec/conditions", "required", "A rule selects by at least one condition (not downloaded for, older than, keep the newest, "+
+		add(errs.Required("/spec/conditions", "A rule selects by at least one condition (not downloaded for, older than, keep the newest, "+
 			"not in the current major, older patch of an older minor, pre-releases only), so that it never selects a whole repository by accident."))
 	}
 	for _, d := range []struct {

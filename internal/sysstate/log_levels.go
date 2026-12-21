@@ -78,9 +78,9 @@ func readLogLevels(ctx context.Context, qs *q.Queries) (LogLevelOverride, bool, 
 func (s *Store) SetLogLevelOverride(ctx context.Context, c Caller, in LogLevelInput) (LogLevelOverride, error) {
 	d, err := time.ParseDuration(strings.TrimSpace(in.Duration))
 	if err != nil {
-		return LogLevelOverride{}, fieldErrors([]errs.FieldError{{
-			Pointer: "/duration", Code: "invalid_value", Detail: `The duration is written like "15m" or "1h30m".`,
-		}})
+		return LogLevelOverride{}, fieldErrors([]errs.FieldError{
+			errs.InvalidValue("/duration", errs.ReasonDuration, `The duration is written like "15m" or "1h30m".`),
+		})
 	}
 	if err := overrideFaults(in.Levels, d, s.o.LogOverrideMax); err != nil {
 		return LogLevelOverride{}, err
@@ -151,16 +151,17 @@ func overrideFaults(levels map[string]string, d, max time.Duration) error {
 	for _, f := range faults {
 		switch {
 		case f.Component != "":
-			code := "invalid_value"
+			at := "/levels/" + pointerToken(f.Component)
 			if !observability.RegisteredComponent(f.Component) {
-				code = "unknown_component"
+				fields = append(fields, errs.FieldError{Pointer: at, Code: "unknown_component", Detail: f.Detail})
+				continue
 			}
-			fields = append(fields, errs.FieldError{Pointer: "/levels/" + pointerToken(f.Component), Code: code, Detail: f.Detail})
+			fields = append(fields, errs.NotOneOf(at, observability.Levels()...).Saying(f.Detail))
 		case len(levels) == 0:
-			fields = append(fields, errs.FieldError{Pointer: "/levels", Code: "required", Detail: f.Detail})
+			fields = append(fields, errs.Required("/levels", f.Detail))
 			levels = map[string]string{"": ""} // the duration's fault below is told from this one
 		default:
-			fields = append(fields, errs.FieldError{Pointer: "/duration", Code: "out_of_range", Detail: f.Detail})
+			fields = append(fields, errs.Between("/duration", int64(time.Minute/time.Second), int64(max/time.Second), errs.UnitSeconds).Saying(f.Detail))
 		}
 	}
 	return fieldErrors(fields)

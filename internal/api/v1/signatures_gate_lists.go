@@ -209,20 +209,20 @@ func impactChange(b gen.SignatureImpactRequest) (sgate.Change, error) {
 			n++
 		}
 	}
-	invalid := func(pointer, detail string) error {
+	invalid := func(pointer string, reason errs.Reason, detail string) error {
 		return errs.E(errs.Invalid, errs.CodeValidation, "The request names no valid change: "+detail+".",
-			errs.WithFields(errs.FieldError{Pointer: pointer, Code: "invalid_value", Detail: detail}))
+			errs.WithFields(errs.InvalidValue(pointer, reason, detail)))
 	}
 	switch {
 	case n != 1:
-		return sgate.Change{}, invalid("", "exactly one of anchor, block and projectAnchors")
+		return sgate.Change{}, invalid("", errs.ReasonSyntax, "exactly one of anchor, block and projectAnchors")
 	case b.Anchor != nil:
 		if b.Change == nil {
-			return sgate.Change{}, invalid("/change", "remove, disable or narrow with anchor")
+			return sgate.Change{}, invalid("/change", errs.ReasonNeedsOther, "remove, disable or narrow with anchor")
 		}
 		return sgate.Change{Anchor: *b.Anchor, AnchorChange: string(*b.Change)}, nil
 	case b.Change != nil:
-		return sgate.Change{}, invalid("/change", "only with anchor")
+		return sgate.Change{}, invalid("/change", errs.ReasonNeedsOther, "only with anchor")
 	case b.Block != nil:
 		blk := &sgate.Block{Kind: string(b.Block.Kind), Value: b.Block.Value}
 		if b.Block.Issuer != nil {
@@ -230,7 +230,7 @@ func impactChange(b gen.SignatureImpactRequest) (sgate.Change, error) {
 		}
 		return sgate.Change{Block: blk}, nil
 	case *b.ProjectAnchors:
-		return sgate.Change{}, invalid("/projectAnchors", "only false: switching project anchors on widens and refuses nothing")
+		return sgate.Change{}, invalid("/projectAnchors", errs.ReasonFixedValue, "only false: switching project anchors on widens and refuses nothing")
 	}
 	return sgate.Change{ProjectAnchorsOff: true}, nil
 }

@@ -342,7 +342,7 @@ func validateSyntax(in ExposureRuleInput, prefix string) []ProblemField {
 		add("/description", "max_length", fmt.Sprintf("at most %d characters", maxExposureDescription))
 	}
 	if in.Repository == "" {
-		add("/repository", "required", "names the repository the rule exposes")
+		ps = append(ps, errs.Required(prefix+"/repository", "names the repository the rule exposes"))
 	}
 	checkList := func(ptr string, list []string, compile func(string) error) {
 		if len(list) > maxPatternCount {

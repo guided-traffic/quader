@@ -295,7 +295,7 @@ func (s *Server) SetUpstreamRepositoryState(w http.ResponseWriter, r *http.Reque
 		err = DecodeJSON(w, r, &in, s.bodyLimit())
 	}
 	if err == nil && in.State != gen.UpstreamRepositoryStateRequestStateOn && in.State != gen.UpstreamRepositoryStateRequestStateOff {
-		err = errs.E(errs.Invalid, errs.CodeValidation, "state is on or off.", errs.WithFields(errs.FieldError{Pointer: "/state", Code: "invalid_value", Detail: "on or off"}))
+		err = errs.E(errs.Invalid, errs.CodeValidation, "state is on or off.", errs.WithFields(errs.NotOneOf("/state", gen.UpstreamRepositoryStateRequestStateOn, gen.UpstreamRepositoryStateRequestStateOff)))
 	}
 	var it repository.UpstreamItem
 	if err == nil {
@@ -348,7 +348,7 @@ func (s *Server) SetUpstreamRepositoryClients(w http.ResponseWriter, r *http.Req
 			level = string(*in.Level)
 		default:
 			err = errs.E(errs.Invalid, errs.CodeValidation, "The level is one of private, internal and public.",
-				errs.WithFields(errs.FieldError{Pointer: "/level", Code: "invalid_value", Detail: "private, internal or public"}))
+				errs.WithFields(errs.NotOneOf("/level", gen.VisibilityLevelPrivate, gen.VisibilityLevelInternal, gen.VisibilityLevelPublic)))
 		}
 	}
 	var c repository.Caller
@@ -377,7 +377,7 @@ func (s *Server) upstreamLevel(w http.ResponseWriter, r *http.Request) (string, 
 		return string(in.Level), nil
 	}
 	return "", errs.E(errs.Invalid, errs.CodeValidation, "The level is one of private, internal and public.",
-		errs.WithFields(errs.FieldError{Pointer: "/level", Code: "invalid_value", Detail: "private, internal or public"}))
+		errs.WithFields(errs.NotOneOf("/level", gen.VisibilityLevelPrivate, gen.VisibilityLevelInternal, gen.VisibilityLevelPublic)))
 }
 
 // SwitchOnAllUpstreamRepositories implements POST /api/v1/upstream-repositories/switch-on-all.
@@ -399,7 +399,7 @@ func (s *Server) SetAllUpstreamRepositoriesVisibility(w http.ResponseWriter, r *
 				level = string(in.Level)
 			default:
 				err = errs.E(errs.Invalid, errs.CodeValidation, "The level is one of private, internal and public.",
-					errs.WithFields(errs.FieldError{Pointer: "/level", Code: "invalid_value", Detail: "private, internal or public"}))
+					errs.WithFields(errs.NotOneOf("/level", gen.VisibilityLevelPrivate, gen.VisibilityLevelInternal, gen.VisibilityLevelPublic)))
 			}
 		}
 	}

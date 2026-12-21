@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 )
 
@@ -22,15 +23,15 @@ func TestR_APK_016_ARemotesKeysAreRequiredCheckedAndListed(t *testing.T) {
 	key := testPEMKey(t)
 	keys, _ := json.Marshal(key)
 	entry := catalog.Entry{ID: apkFormat}
-	for name, member := range map[string]string{
-		"no member":     "",
-		"no keys":       `{"upstreamKeys":""}`,
-		"no key":        `{"upstreamKeys":"not a key"}`,
-		"a private key": `{"upstreamKeys":"-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n"}`,
+	for name, c := range map[string]struct{ member, code string }{
+		"no member":     {"", errs.FieldRequired},
+		"no keys":       {`{"upstreamKeys":""}`, errs.FieldRequired},
+		"no key":        {`{"upstreamKeys":"not a key"}`, errs.FieldInvalid},
+		"a private key": {`{"upstreamKeys":"-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n"}`, errs.FieldInvalid},
 	} {
 		v := &validation{}
-		validateAPK(v, entry, apkDoc(Remote, member))
-		if len(v.fields) != 1 || v.fields[0].Pointer != apkKeysPointer || v.fields[0].Code != codeInvalidValue {
+		validateAPK(v, entry, apkDoc(Remote, c.member))
+		if len(v.fields) != 1 || v.fields[0].Pointer != apkKeysPointer || v.fields[0].Code != c.code {
 			t.Errorf("%s: %+v", name, v.fields)
 		}
 	}

@@ -19,9 +19,9 @@ func TestR_ARCH_016_AChoiceOfSlotsIsRefusedAtItsPointer(t *testing.T) {
 	}{
 		{"every number within its maximum", map[string]int{"downloads": 1, "mirror": 2}, "", ""},
 		{"no choice at all", nil, "", ""},
-		{"nought", map[string]int{"downloads": 0}, "/slots/downloads", "out_of_range"},
-		{"above the maximum", map[string]int{"mirror": 3}, "/slots/mirror", "out_of_range"},
-		{"a queue no worker runs", map[string]int{"contents": 1}, "/slots/contents", "out_of_range"},
+		{"nought", map[string]int{"downloads": 0}, "/slots/downloads", errs.FieldOutOfRange},
+		{"above the maximum", map[string]int{"mirror": 3}, "/slots/mirror", errs.FieldOutOfRange},
+		{"a queue no worker runs", map[string]int{"contents": 1}, "/slots/contents", errs.FieldInvalid},
 		{"a short queue", map[string]int{"default": 2}, "/slots/default", "unknown_queue"},
 	} {
 		err := workerSlotFaults(tc.in, most)

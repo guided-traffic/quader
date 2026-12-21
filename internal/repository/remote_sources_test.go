@@ -98,7 +98,7 @@ func TestR_TF_017_TheSourcesOfARemote(t *testing.T) {
 		{"pinned host keys without a key", "tflike", `{"ssh":{"knownHosts":` + strconv.Quote(k.knownHost) + `}}`, nil},
 		{
 			"an SSH key without host keys", "tflike", `{"ssh":{"privateKey":` + value(k.ssh) + `}}`,
-			map[string]string{"/remote/sources/ssh/knownHosts": codeInvalidValue},
+			map[string]string{"/remote/sources/ssh/knownHosts": errs.FieldRequired},
 		},
 		{
 			"an SSH key with a passphrase", "tflike", `{"ssh":{"privateKey":` + value(k.sshLocked) + `,"knownHosts":` + strconv.Quote(k.knownHost) + `}}`,
@@ -110,19 +110,19 @@ func TestR_TF_017_TheSourcesOfARemote(t *testing.T) {
 		},
 		{
 			"a hashed host", "tflike", `{"ssh":{"knownHosts":"|1|c2FsdA==|aGFzaA== ` + hostKey + `"}}`,
-			map[string]string{"/remote/sources/ssh/knownHosts": codeInvalidValue},
+			map[string]string{"/remote/sources/ssh/knownHosts": errs.FieldInvalid},
 		},
 		{
 			"a wildcard host", "tflike", `{"ssh":{"knownHosts":"*.example.org ` + hostKey + `"}}`,
-			map[string]string{"/remote/sources/ssh/knownHosts": codeInvalidValue},
+			map[string]string{"/remote/sources/ssh/knownHosts": errs.FieldInvalid},
 		},
 		{
 			"a certificate authority", "tflike", `{"ssh":{"knownHosts":"@cert-authority git.example.org ` + hostKey + `"}}`,
-			map[string]string{"/remote/sources/ssh/knownHosts": codeInvalidValue},
+			map[string]string{"/remote/sources/ssh/knownHosts": errs.FieldInvalid},
 		},
 		{
 			"a secret access key without its ID", "tflike", `{"s3":{"secretAccessKey":` + value("c2VjcmV0") + `}}`,
-			map[string]string{"/remote/sources/s3/accessKeyId": codeInvalidValue},
+			map[string]string{"/remote/sources/s3/accessKeyId": errs.FieldRequired},
 		},
 		{
 			"an access key ID without its secret", "tflike", `{"s3":{"accessKeyId":"AKID` + `EXAMPLE"}}`,

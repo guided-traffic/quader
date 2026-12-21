@@ -147,10 +147,10 @@ func pickFields(p Pick) []errs.FieldError {
 		text("/tenant/id", p.Tenant.ID, true)
 		text("/tenant/name", p.Tenant.Name, true)
 		if p.Branch != "" || p.Environment != "" {
-			fe = append(fe, field("/repository", "required", "A branch or an environment is picked in a repository."))
+			fe = append(fe, errs.Required("/repository", "A branch or an environment is picked in a repository."))
 		}
 	default:
-		fe = append(fe, field("/tenant", "required", "A pick names a tenant or a repository."))
+		fe = append(fe, errs.Required("/tenant", "A pick names a tenant or a repository."))
 	}
 	text("/branch", p.Branch, false)
 	text("/environment", p.Environment, false)

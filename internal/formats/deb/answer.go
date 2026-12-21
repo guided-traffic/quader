@@ -11,9 +11,9 @@ import (
 )
 
 // OutOfRange is the answer of a bound of R-DEB-009 crossed (64 suites, 32 components, 32 coordinates): 422 validation_failed with the
-// field error out_of_range at pointer.
-func OutOfRange(pointer, detail string) error {
-	return errs.E(errs.Invalid, errs.CodeValidation, detail, errs.WithFields(errs.FieldError{Pointer: pointer, Code: "out_of_range", Detail: detail}))
+// field error out_of_range at pointer, at most most entries.
+func OutOfRange(pointer string, most int64, detail string) error {
+	return errs.E(errs.Invalid, errs.CodeValidation, detail, errs.WithFields(errs.AtMost(pointer, most, errs.UnitEntries).Saying(detail)))
 }
 
 type answerCoordinate struct {

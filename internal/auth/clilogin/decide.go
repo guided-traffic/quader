@@ -195,11 +195,11 @@ func chosenTTL(offered time.Duration, asked *int64) (int64, error) {
 	switch v := *asked; {
 	case v < 60:
 		return 0, errs.E(errs.Invalid, errs.CodeInvalidTTL, "ttlSeconds must be at least 60.",
-			errs.WithFields(errs.FieldError{Pointer: "/ttlSeconds", Code: "invalid_value", Detail: "at least 60"}))
+			errs.WithFields(errs.AtLeast("/ttlSeconds", 60, errs.UnitSeconds)))
 	case v > most:
 		return 0, errs.E(errs.Invalid, errs.CodeTTLExceedsMaximum, "The lifetime exceeds the "+strconv.FormatInt(most, 10)+
 			" seconds a command-line login's token gets; choose a shorter one.",
-			errs.WithFields(errs.FieldError{Pointer: "/ttlSeconds", Code: "invalid_value", Detail: "at most " + strconv.FormatInt(most, 10)}))
+			errs.WithFields(errs.AtMost("/ttlSeconds", most, errs.UnitSeconds)))
 	default:
 		return v, nil
 	}

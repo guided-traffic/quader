@@ -57,9 +57,7 @@ type StorageSettings struct {
 // ValidateTrash checks a trash member a client sent (Q-STOR-749): retentionDays is 0 to 365. The answer is a 422 that names the field.
 func ValidateTrash(t TrashSettings) error {
 	if t.RetentionDays < 0 || t.RetentionDays > MaxTrashRetentionDays {
-		return errs.E(errs.Invalid, errs.CodeValidation, "The request is invalid.", errs.WithFields(errs.FieldError{
-			Pointer: "/trash/retentionDays", Code: "out_of_range", Detail: "The retention is a whole number of days from 0 to 365.",
-		}))
+		return errs.E(errs.Invalid, errs.CodeValidation, "The request is invalid.", errs.WithFields(errs.Between("/trash/retentionDays", 0, MaxTrashRetentionDays, errs.UnitDays)))
 	}
 	return nil
 }

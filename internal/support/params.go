@@ -105,26 +105,30 @@ func (r Request) Resolve(maxCPUSeconds int) (Include, error) {
 		SlowQueries: or(in.SlowQueries, false), Jobs: or(in.Jobs, true),
 	}
 	var fields []errs.FieldError
-	add := func(pointer, code, detail string) {
-		fields = append(fields, errs.FieldError{Pointer: pointer, Code: code, Detail: detail})
-	}
-	if n := utf8.RuneCountInString(strings.TrimSpace(r.Name)); n == 0 || utf8.RuneCountInString(r.Name) > maxNameLen {
-		add("/name", "invalid_value", "The name is required and has at most "+strconv.Itoa(maxNameLen)+" characters.")
+	add := func(f errs.FieldError) { fields = append(fields, f) }
+	switch {
+	case strings.TrimSpace(r.Name) == "":
+		add(errs.Required("/name", "The name is required and has at most "+strconv.Itoa(maxNameLen)+" characters."))
+	case utf8.RuneCountInString(r.Name) > maxNameLen:
+		add(errs.AtMost("/name", maxNameLen, errs.UnitCharacters))
 	}
 	if utf8.RuneCountInString(r.Description) > maxDescriptionLen {
-		add("/description", "invalid_value", "The description has at most "+strconv.Itoa(maxDescriptionLen)+" characters.")
+		add(errs.AtMost("/description", maxDescriptionLen, errs.UnitCharacters))
 	}
 	if out.GoroutineDumps < 0 || out.GoroutineDumps > maxGoroutineDumps {
-		add("/include/goroutineDumps", "out_of_range", "Between 0 and "+strconv.Itoa(maxGoroutineDumps)+" goroutine dumps.")
+		add(errs.Between("/include/goroutineDumps", 0, maxGoroutineDumps, errs.UnitNumber))
 	}
-	if d, err := time.ParseDuration(out.GoroutineDumpInterval); err != nil || d < 0 || d > maxDumpInterval {
-		add("/include/goroutineDumpInterval", "invalid_value", `A duration from "0s" to "10s", written like "2s".`)
-	} else {
+	switch d, err := time.ParseDuration(out.GoroutineDumpInterval); {
+	case err != nil:
+		add(errs.InvalidValue("/include/goroutineDumpInterval", errs.ReasonDuration, `A duration from "0s" to "10s", written like "2s".`))
+	case d < 0 || d > maxDumpInterval:
+		add(errs.Between("/include/goroutineDumpInterval", 0, int64(maxDumpInterval/time.Second), errs.UnitSeconds))
+	default:
 		out.GoroutineDumpInterval = d.String()
 	}
 	if out.CPUProfileSeconds < 0 || out.CPUProfileSeconds > maxCPUSeconds {
-		add("/include/cpuProfileSeconds", "out_of_range",
-			"Between 0 and "+strconv.Itoa(maxCPUSeconds)+" seconds, the installation's support.max_cpu_profile_seconds.")
+		add(errs.Between("/include/cpuProfileSeconds", 0, int64(maxCPUSeconds), errs.UnitSeconds).Saying(
+			"Between 0 and " + strconv.Itoa(maxCPUSeconds) + " seconds, the installation's support.max_cpu_profile_seconds."))
 	}
 	if len(fields) > 0 {
 		return Include{}, errs.E(errs.Invalid, errs.CodeValidation, "The request is invalid.", errs.WithFields(fields...))

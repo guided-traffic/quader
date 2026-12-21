@@ -65,7 +65,7 @@ func TestR_DEB_020_ValidateDebChecksTheKeysAndListsThem(t *testing.T) {
 
 	v = &validation{}
 	validateDeb(v, debEntry(), debDoc(Remote, map[string]any{"upstreamKeys": "not a key"}, ""))
-	if len(v.fields) != 1 || v.fields[0].Pointer != "/deb/upstreamKeys" || v.fields[0].Code != codeInvalidValue {
+	if len(v.fields) != 1 || v.fields[0].Pointer != "/deb/upstreamKeys" || v.fields[0].Code != errs.FieldInvalid {
 		t.Errorf("a block that is no key: %+v", v.fields)
 	}
 }

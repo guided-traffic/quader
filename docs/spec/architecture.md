@@ -18569,6 +18569,28 @@ Hex's search finds a package by a part of its name in the upstream's signed list
 **Choice:** (a). An addition: `ContractVersion` stays 29. **Applied in the spec:** R-ARCH-008's contract block;
 [remote-curation.md](remote-curation.md) Q-CUR-166's table, R-CUR-023; [formats/hex.md](formats/hex.md) R-HEX-018.
 
+### Q-ARCH-1499 · A refused field names its kind and its figures, and the screen words it
+
+Status: **Decided by the development agent on 2026-12-21** (package SETTING-WORDS) — selected from the options below; it stands until the
+owner objects. Built: [fields.go](../../internal/errs/fields.go) (`Required`, `NotOneOf`, `Between`, `AtMost`, `AtLeast`, `Duplicate`,
+`InvalidValue`, the closed lists `Units` and `Reasons`); the enums `FieldCode`, `FieldUnit`, `FieldReason` of `api/openapi.yaml`
+([ADR-906](../decisions.md#adr-906--a-refused-field-names-its-kind-and-its-figures-and-the-screen-words-it)). Tests:
+`TestR_API_009_AFieldErrorCarriesWhatAScreenWordsIt`, `TestR_API_009_TheReasonsAndUnitsAreListedOnce`,
+`TestR_API_009_EveryFieldRefusalIsMadeByItsConstructor` (the census), `TestR_API_009_TheFieldWordsOfTheAPIAreTheCodes`.
+
+Context: about 300 sites answered `invalid_value`, `required`, `out_of_range` or `duplicate` with an English `detail` only, which the
+screen had to show as it was ([Q-UI-2557](api-and-ui.md#q-ui-2557--a-refused-field-says-in-the-pages-language-what-to-do)).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Five codes with members: `not_one_of` with `allowed`, `out_of_range` with `min`, `max`, `unit`, `invalid_value` with a `reason` of a closed list; made only by constructors, held by a census over the code (chosen)** | The screen words every refusal; a new one the web cannot word does not compile or fails the census | A reason per rule to keep in the list, the enum and the web's words |
+| (b) A localised `detail` | No new members | The server does not know the page's language |
+| (c) One code per setting and rule | Exact words | Hundreds of codes |
+
+**Choice:** (a). A format's settings schema answers through `catalog.SettingRule`, which the repository model turns into these entries;
+an unknown member is `invalid_document`. Codes of their own (`invalid_pattern`, `too_long`, …) stay as they are.
+**Applied in the spec:** R-API-009.
+
 ### Q-ARCH-1475 · An internal error may show a sentence its caller wrote for the client
 
 Status: **Decided by the development agent on 2026-12-21** (package BLOB-WHY) — selected from the options below; it stands until the

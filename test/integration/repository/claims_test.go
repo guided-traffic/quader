@@ -174,7 +174,7 @@ func TestClaims(t *testing.T) {
 		f := fieldPointers(t, err)
 		want := map[string]string{
 			"/claims/0/pattern": "invalid_pattern", "/claims/1/pattern": "invalid_pattern",
-			"/claims/2/scope": "invalid_value", "/claims/4/pattern": "invalid_value",
+			"/claims/2/scope": "not_one_of", "/claims/4/pattern": "duplicate",
 		}
 		for p, c := range want {
 			if f[p] != c {

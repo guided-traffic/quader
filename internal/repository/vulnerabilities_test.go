@@ -75,7 +75,7 @@ func TestR_VULN_002_TheMemberOnLocalAndRemoteRepositoriesOfAScannedFormat(t *tes
 	t.Run("a value that is not one of the choices answers 422 at the member's field", func(t *testing.T) {
 		_, err := vulnValidate(t, `{"key":"npm-x","class":"local","format":"npm","vulnerabilities":{"onMissingData":"maybe","matchPublicAdvisories":"sometimes"}}`)
 		f := fieldsOf(err)
-		if f["/vulnerabilities/onMissingData"] != "invalid_value" || f["/vulnerabilities/matchPublicAdvisories"] != "invalid_value" {
+		if f["/vulnerabilities/onMissingData"] != errs.FieldNotOneOf || f["/vulnerabilities/matchPublicAdvisories"] != errs.FieldNotOneOf {
 			t.Fatalf("fields = %v (%v)", f, err)
 		}
 	})

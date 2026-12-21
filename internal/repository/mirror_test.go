@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -148,7 +149,7 @@ func TestMirrorSettings(t *testing.T) {
 			_, v := validateMirrorDoc(t, "mirrorable", "", full)
 			want := "out_of_range"
 			if strings.Contains(remote, "crawl") || strings.Contains(remote, "replica") {
-				want = "invalid_value"
+				want = errs.FieldNotOneOf
 			}
 			if got := fieldCodes(v)[pointer]; got != want {
 				t.Errorf("%s: %s = %q, want %q (%v)", remote, pointer, got, want, fieldCodes(v))

@@ -110,7 +110,7 @@ func (s *Server) newIdentities(list []gen.NewIdentity) ([]principal.PendingIdent
 		subject := derefString(ni.Subject)
 		if ni.Subject != nil && (subject == "" || len(subject) > maxSubject) {
 			return nil, errs.E(errs.Invalid, errs.CodeValidation, "A subject has 1 to 255 characters.",
-				errs.WithFields(errs.FieldError{Pointer: at + "/subject", Code: "invalid_value", Detail: "the identity's sub, 1 to 255 characters, or null for a pending link"}))
+				errs.WithFields(errs.Between(at+"/subject", 1, maxSubject, errs.UnitCharacters).Saying("the identity's sub, 1 to 255 characters, or null for a pending link")))
 		}
 		link, err := s.identityLink(out, at, ni.Provider)
 		if err != nil {
@@ -132,7 +132,7 @@ func (s *Server) identityLink(sofar []principal.PendingIdentity, at, provider st
 	for _, l := range sofar {
 		if l.Provider == provider {
 			return principal.PendingIdentity{}, errs.E(errs.Invalid, errs.CodeValidation, "A user has one identity per provider.",
-				errs.WithFields(errs.FieldError{Pointer: at + "/provider", Code: "duplicate", Detail: "the provider is listed twice"}))
+				errs.WithFields(errs.Duplicate(at+"/provider", "the provider is listed twice")))
 		}
 	}
 	return principal.PendingIdentity{Provider: provider, Issuer: p.Issuer, PublicIssuer: p.Defaulted().PublicIssuer}, nil

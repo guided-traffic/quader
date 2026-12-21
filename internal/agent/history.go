@@ -85,7 +85,7 @@ func CheckHistory(msgs []Message) error {
 
 func badMessage(pointer, detail string) error {
 	return errs.E(errs.Invalid, errs.CodeInvalid, "The conversation is not one a turn takes.", errs.WithBadRequest(),
-		errs.WithFields(errs.FieldError{Pointer: pointer, Code: "invalid_value", Detail: detail}))
+		errs.WithFields(errs.InvalidValue(pointer, errs.ReasonSyntax, detail)))
 }
 
 // withView is the history as the model reads it in this turn: the view's block before the text of the last user message (R-AGENT-002,
