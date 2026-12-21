@@ -4,8 +4,8 @@
 > class and its uploads, with chain 61; CRAN-5, the local's reads, with chain 62; CRAN-6, the screen's upload, the removal, the copy and the
 > signature, with chain 63; CRAN-7, the remote with its presets, probe and catalogue, and CRAN-10, a version's facts, dependencies,
 > advisories and exposure, with chain 64; CRAN-9, the virtual, and CRAN-8, the connection test's stages, the shadowing check over the
-> source index and the mirror, with chain 65; CRAN-11 and CRAN-12 to be built after Conan and after the open
-> security gaps of the following week (the owner's order of 2026-12-20, "CRAN, Editor-Erweiterungen und Hex so einplanen"). Specified
+> source index and the mirror, with chain 65; CRAN-11, the client setup and the package and version pages, with chain 67; CRAN-12 to
+> be built after Conan and after the open security gaps of the following week (the owner's order of 2026-12-20, "CRAN, Editor-Erweiterungen und Hex so einplanen"). Specified
 > in this change:
 > [formats/cran.md](../../spec/formats/cran.md) (R-CRAN-001 to R-CRAN-028, Q-CRAN-1 to Q-CRAN-37, H-4410 to H-4427) and on the owning
 > pages the presets' rows of R-REPO-062 with their probe ([repositories-and-proxy.md](../../spec/repositories-and-proxy.md)), R-SIG-002's
@@ -101,7 +101,6 @@ change):
 
 | ID | Content | Requirements | Files | Tests: tier, data, seconds [I] | Builder-days [I] | Depends on |
 |---|---|---|---|---|---|---|
-| CRAN-11 | The screens and the setup: the snippets for three classes and a public repository, the guide with its CI lines and renv's download method, `guide-titles.ts`, the client in the web's list, the three creation flows with the presets, the local's upload with the macOS build, the package and version pages (versions with **Current** and **Archived**, binaries by platform, dependencies, install), the renders, the render selection and the manual's shot | R-CRAN-023, R-CRAN-024 | `internal/formats/cran/setup.go`, `internal/formats/cran/guide/`, `web/src/app/features/setup/clients.ts`, `web/src/app/features/guides/guide-titles.ts`, `web/src/app/shared/per-format.ts`, `web/src/app/features/repositories/` (creation), `web/src/app/views/packages/` (the package blocks), `web/e2e/renders/selection.ts`, `docs/manual/` | unit `TestR_CRAN_023_Snippets`, 0.2 s; web unit under 1 s; renders `cran-*` and `setup-cran-*`, about 10 tests | 3 | CRAN-8 (landed), CRAN-10 (landed) |
 | CRAN-12 | The e2e set `cran`: the client image (`test/e2e/cranclients`: `r-base` by digest, renv and remotes from CRAN's source tarballs and pak from its own binary repository, each by its SHA-256, the forwarder), the stub in the cluster, the three cases, the leg's word in `FORMATS`, `workflow_job_owner`, `pin_owner`, `e2e-cran`, the nightly's `format-cran`, the lanes' minutes, test-cost.md's section | R-CRAN-022, R-CRAN-028 | `test/e2e/cran_test.go`, `test/e2e/cranclients/`, `deploy/dev/{cranstub,cran-clients}.yaml`, `deploy/dev/e2e.sh`, `.github/scripts/{e2e-legs,client-images}.sh`, `tools/versions.env`, `.github/workflows/release.yml`, `.github/workflows/performance.yml`, `internal/tools/ciworkflows/`, `docs/developer/test-cost.md` | e2e, three cases, two source packages of a few hundred bytes built by the test; the step about 70 s, the leg about 10 runner-minutes | 2 | CRAN-9 (landed), CRAN-8 (landed) |
 
 CRAN: 30 builder-days [I]. At most four builders, and no two at once in the same file:
