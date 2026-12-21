@@ -93,7 +93,7 @@ An upload is in the next index on every server at once.
 
 **Set up client** gives the lines for R, renv and pak; an install runs as `Rscript -e '…'`.
 
-![Set up client of a virtual CRAN repository: the token in ~/.netrc, the repository named CRAN in ~/.Rprofile](../shots/setup-cran.light.png)
+![Set up client of a virtual CRAN repository: the token in ~/.netrc, the repository named CRAN in ~/.Rprofile](../shots/setup-cran.light.webp)
 
 | Tab | Configured in | Install a version |
 |---|---|---|
@@ -212,7 +212,7 @@ An [exposure rule](../operate/endpoints.md#exposure-rules) narrows by names, ver
 
 **New CRAN repository** asks the class and the key. A remote asks the upstream, a virtual its **Members** and its **Deploy target**.
 
-![New CRAN repository with the class Local, and the key](../shots/new-cran.light.png)
+![New CRAN repository with the class Local, and the key](../shots/new-cran.light.webp)
 
 ## Refusals
 

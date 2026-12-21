@@ -183,7 +183,7 @@ pipelines:
 
 ## Other CI systems
 
-![New issuer of another CI system: Forgejo, Codeberg chosen, where it runs codeberg.org, which fills the issuer URL](../shots/ci-issuer-recipe.light.png)
+![New issuer of another CI system: Forgejo, Codeberg chosen, where it runs codeberg.org, which fills the issuer URL](../shots/ci-issuer-recipe.light.webp)
 
 An administrator creates the issuer as **Other CI system** with the recipe, or as `kind: generic` with `recipe:` in the Helm values.
 Each recipe was checked against the example token of the system's documentation, not yet against a recorded one.

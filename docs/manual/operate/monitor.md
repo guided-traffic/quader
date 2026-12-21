@@ -102,7 +102,7 @@ lines carry the same `trace_id`.
 **Who:** holders of `settings:read` (roles `admin`, `security-admin`, `auditor`); **Run now** needs `settings:write`
 **Where:** **Admin area › System › System status**
 
-![System status: the scanner pods of each kind with their node, state, tool and the advisory database they hold](../shots/system-status.light.png)
+![System status: the scanner pods of each kind with their node, state, tool and the advisory database they hold](../shots/system-status.light.webp)
 
 The tabs **Status**, **Jobs** and [Backups](backup-and-restore.md#the-backups-tab) refresh every 15 seconds; **Pause automatic refresh**
 stops that, **Refresh now** reloads.

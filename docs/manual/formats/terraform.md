@@ -10,7 +10,7 @@ Publish and install modules and providers with Terraform and OpenTofu, cache pub
 
 **Set up client** shows both clients' snippets for the repository.
 
-![Set up client of a Terraform repository bound to a host: the host as its address, the client, the token and the step Configure with the host's token variable](../shots/setup-terraform.light.png)
+![Set up client of a Terraform repository bound to a host: the host as its address, the client, the token and the step Configure with the host's token variable](../shots/setup-terraform.light.webp)
 
 ## Configure the client
 
@@ -78,9 +78,9 @@ Installing needs read, publishing deploy. A module version's page shows its arch
 
 Only `.tf` files directly in a folder are read, 4 MiB a version; a skipped file is named.
 
-![The tab Inputs of a module version](../shots/terraform-inputs.light.png)
+![The tab Inputs of a module version](../shots/terraform-inputs.light.webp)
 
-![A submodule's README with its path //modules/vpc](../shots/terraform-submodule.light.png)
+![A submodule's README with its path //modules/vpc](../shots/terraform-submodule.light.webp)
 
 The version's **Details** list a provider's platforms with their file and the key ID of Quader's signature; a file's `zh:` and `h1:` hashes open from the button beside it.
 
@@ -95,7 +95,7 @@ tar -czf dist/terraform-provider-inventory_0.3.0_docs.tar.gz docs   # example
 
 Without `docs/`, the legacy `website/docs/` is read.
 
-![The tab Documentation of a provider version: the overview, a guide, resources by subcategory, a data source and a function](../shots/terraform-provider-docs.light.png)
+![The tab Documentation of a provider version: the overview, a guide, resources by subcategory, a data source and a function](../shots/terraform-provider-docs.light.webp)
 
 | What happens | Answer |
 |---|---|
@@ -154,7 +154,7 @@ A virtual repository has no key of its own: `init` prints the key ID of the memb
 
 Every local repository has its own key: RSA, generated when the repository is created. Quader signs each provider version's `SHA256SUMS` with it; an uploaded signature of the publisher is kept and judged on the **Signatures** tab. The **Details** tab lists the keys with their state, each key's fingerprint and key ID behind its button, and offers the public key, also at `<repository address>signing-key.asc`.
 
-![The key rotation of a Terraform repository: the next key beside the primary key, three provider versions left to sign](../shots/terraform-key-rotation.light.png)
+![The key rotation of a Terraform repository: the next key beside the primary key, three provider versions left to sign](../shots/terraform-key-rotation.light.webp)
 
 **Who:** whoever has manage on the repository; the section **Key rotation** below the keys is folded and shown to no one else
 

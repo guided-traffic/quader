@@ -18,7 +18,7 @@ repository, so the go command checks modules through Quader or not at all, never
 repository, `GONOSUMDB` names the prefixes of the modules it or its local members hold (up to five), so the go command checks them
 against `go.sum` alone. The guide below the snippets says what is left out and why.
 
-![Set up client of a local Go repository: the token in ~/.netrc, GOPROXY, GOSUMDB at the repository, GONOSUMDB with the repository's module prefix, go get and the publish by git archive and curl](../shots/setup-go.light.png)
+![Set up client of a local Go repository: the token in ~/.netrc, GOPROXY, GOSUMDB at the repository, GONOSUMDB with the repository's module prefix, go get and the publish by git archive and curl](../shots/setup-go.light.webp)
 
 ```sh
 # example: the repository web/go-modules

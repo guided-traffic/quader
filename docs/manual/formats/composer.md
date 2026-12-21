@@ -20,7 +20,7 @@ At the first install of a private repository Composer asks for a user and a pass
 Composer offers to keep them in its global `auth.json`.
 A public repository asks nothing to read; its upload still needs the token.
 
-![Set up client of a virtual Composer repository: composer repo add and the disabled packagist.org, composer require, and composer archive with curl's upload from standard input](../shots/setup-composer.light.png)
+![Set up client of a virtual Composer repository: composer repo add and the disabled packagist.org, composer require, and composer archive with curl's upload from standard input](../shots/setup-composer.light.webp)
 
 ```sh
 # example: the repository platform/php

@@ -15,7 +15,7 @@ is counted and shown and nothing is refused; your page then says "Limits are cou
 
 User menu › **Settings** › **Usage**. The period buttons at the top change the tables **By repository** and **By credential**.
 
-![The Usage page: the period buttons and your limits at the instance, each figure with a bar of what you used](../shots/usage-page.light.png)
+![The Usage page: the period buttons and your limits at the instance, each figure with a bar of what you used](../shots/usage-page.light.webp)
 
 | Part | Shows |
 |---|---|

@@ -133,7 +133,7 @@ A change reaches every replica within about 2 seconds, also without Valkey; a re
 
 Changing a rule needs a recent sign-in.
 
-![An endpoint's page: its read-only Helm configuration and its exposure rules](../shots/endpoint-detail.light.png)
+![An endpoint's page: its read-only Helm configuration and its exposure rules](../shots/endpoint-detail.light.webp)
 
 An endpoint's page shows its Helm configuration and its rules; a row's copy button copies the repository's client address on this
 endpoint. A name no longer configured but holding rules is marked **Not configured**.

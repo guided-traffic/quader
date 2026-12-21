@@ -15,7 +15,7 @@ root's [wire_docs.go](../../internal/app/wire_docs.go) and the session path rule
 |---|---|---|
 | `/docs/`, `/docs/<section>/`, `/docs/<section>/<page>` | a caller with a credential; an anonymous one while the endpoint shows public content (R-AUTH-037) | the binary's own pages, the same for every reader |
 | the same, any other caller | everyone | the sign-in page (`401`): the header, a title and a link to `/ui/`; no navigation, no page title; for the cookie of an ended session the title says the session has ended |
-| `/docs/_/<file>` | everyone | the site's stylesheet, script, fonts and their notices, and the screenshots' pictures (`shots/<id>.<scheme>-<hash>.png`): the binary's own files, no secret; served with `nosniff` and no Content-Security-Policy ([H-2472](#h-2472--the-files-below-docs_-carry-no-content-security-policy)) |
+| `/docs/_/<file>` | everyone | the site's stylesheet, script, fonts and their notices, and the screenshots' pictures (`shots/<id>.<scheme>-<hash>.webp`): the binary's own files, no secret; served with `nosniff` and no Content-Security-Policy ([H-2472](#h-2472--the-files-below-docs_-carry-no-content-security-policy)) |
 | `/docs/_/search-<hash>.json` | as the pages; any other caller gets `401` without a body | the search index: the pages' text, so it stands behind their gate and is cached `private` |
 
 The text is the binary's own, rendered from `docs/manual` at the first request; no request, setting or database row changes it, and no

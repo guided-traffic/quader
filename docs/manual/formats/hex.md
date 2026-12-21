@@ -31,7 +31,7 @@ such as `1.2.0` or `1.0.0-rc.1`.
 
 **New Hex repository** asks the key. Quader gives the repository its own RSA key; it signs every registry file the repository serves.
 
-![New Hex repository with the classes Local and Remote, and the key](../shots/new-hex.light.png)
+![New Hex repository with the classes Local and Remote, and the key](../shots/new-hex.light.webp)
 
 The key stands in the repository's settings with its fingerprint. A client trusts this key and no other: a new key means every client
 is set up again.

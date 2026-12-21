@@ -211,7 +211,7 @@ Each change is audited with the actor `admin-cli` and holds on every replica wit
    `curl -sk 'https://localhost:8081/readyz?verbose=1'`. `degraded` names checks that fail without making it unready, `failing` those that do.
 4. **Admin area › System › System status** shows **All roles ready** and every replica by role with its version and state:
 
-![System status: the scanner replicas, each with its node, version and readiness](../shots/system-status.light.png)
+![System status: the scanner replicas, each with its node, version and readiness](../shots/system-status.light.webp)
 
 ## Remove an installation
 

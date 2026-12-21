@@ -48,12 +48,12 @@ func TestReplicaOfTheHarness(t *testing.T) {
 			t.Fatalf("the shared asset store holds %d files, want none (Q-ARCH-582, Q-ARCH-1083)", n)
 		}
 		// A test that names the documentation's files gets them served and published (directory docs, R-API-054).
-		docs := fstest.MapFS{"shots/probe-ABCDEFGH.png": &fstest.MapFile{Data: []byte("picture")}}
+		docs := fstest.MapFS{"shots/probe-ABCDEFGH.webp": &fstest.MapFile{Data: []byte("picture")}}
 		d := s.Start(t, ReplicaOptions{Name: "web-docs", Docs: docs})
-		if a := s.Do(d, "GET", "/docs/_/shots/probe-ABCDEFGH.png", "", nil); a.Status != 200 || string(a.Body) != "picture" {
+		if a := s.Do(d, "GET", "/docs/_/shots/probe-ABCDEFGH.webp", "", nil); a.Status != 200 || string(a.Body) != "picture" {
 			t.Fatalf("GET the named picture: %d %.300s", a.Status, a.Body)
 		}
-		if n := s.Number(`SELECT count(*) FROM ui_assets WHERE locale = 'docs' AND path = 'shots/probe-ABCDEFGH.png'`); n != 1 {
+		if n := s.Number(`SELECT count(*) FROM ui_assets WHERE locale = 'docs' AND path = 'shots/probe-ABCDEFGH.webp'`); n != 1 {
 			t.Fatalf("the shared asset store holds the named picture %d times, want once", n)
 		}
 	})

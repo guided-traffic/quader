@@ -2,7 +2,7 @@
 
 Give a team a project of its own: its members and their roles, its repositories, policies, service accounts and CI mappings.
 
-![The Members of a project: each account with its source and role, Filter members and Add member above the list](../shots/project-members.light.png)
+![The Members of a project: each account with its source and role, Filter members and Add member above the list](../shots/project-members.light.webp)
 
 ## What a project is
 

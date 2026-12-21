@@ -16,7 +16,7 @@ A chart is a package, its SemVer version a version; a version is its archive, an
 
 **Set up client** has a tab for **Helm** and for the **Helm push plugin (helm cm-push)**. The token never stands on a command line: `helm repo add --password-stdin` reads it from standard input, and curl reads it from its configuration on standard input. The guide below the snippets says where Helm keeps it. The push plugin uploads no provenance file: a signed chart goes up with curl, as the guide shows.
 
-![Set up client of a local Helm repository: the client Helm and helm repo add with the token on standard input](../shots/setup-helm.light.png)
+![Set up client of a local Helm repository: the client Helm and helm repo add with the token on standard input](../shots/setup-helm.light.webp)
 
 ```sh
 # example: the repository web/charts

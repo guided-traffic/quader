@@ -14786,9 +14786,9 @@ stale unnoticed.
   become rules of its one `<style>`, its ids carry its own prefix, its title and description are `accTitle` and `accDescr`
   (`role="img"`). The site inlines it in a frame with a zoom button; its `<style>` carries the nonce of the response's CSP.
 - **Screenshots** ([Q-UI-1674](#q-ui-1674--screenshots-come-from-the-render-seed-are-committed-in-both-schemes-and-a-fingerprint-finds-a-stale-one)).
-  `![alt](../shots/<id>.light.png)` as a paragraph of its own. `make docs-shots` takes each shot of
+  `![alt](../shots/<id>.light.webp)` as a paragraph of its own. `make docs-shots` takes each shot of
   [docs-shots.ts](../../web/e2e/renders/docs-shots.ts), a region of a screen of the renders in a state of its walk, as one kind of user, at
-  1,024 px, from the render seed, into `docs/manual/shots/<id>.light.png`, `<id>.dark.png` and `<id>.aria` (the region's accessibility
+  1,024 px, from the render seed, into `docs/manual/shots/<id>.light.webp`, `<id>.dark.webp` and `<id>.aria` (the region's accessibility
   snapshot, times and digests masked: a time in any form a reader can choose, and a day with its clock time, is one `<time>`, so the
   snapshot does not change with the hour or the day it is taken). The site shows the picture of the reader's scheme under a hashed name below `/docs/_/`, which the
   replicas publish to the UI's shared asset store (R-HA-020); a click shows it large.
@@ -14798,10 +14798,11 @@ stale unnoticed.
   shows its state at 1,024 px fails too ([Q-UI-2128](#q-ui-2128--a-docs-shot-that-no-render-compares-fails-its-screen)). A change of
   colour alone is not caught. A shot whose numbers are masked compares without its findings' exploit probabilities: findings of one
   severity stand in the order their scans wrote them, another on each machine, and only some of the renders' advisories have one.
-- **Bounded.** A picture is at most 120 KiB, all of them together at most 6 MiB, without the one `setup-<id>` shot a page of the section
-  Formats may show, so that every format has room for its own (4.3 MiB on 2026-12-09, a setup pair about 90 KiB); `make docs-shots`
-  recompresses every picture losslessly with the pinned oxipng (level 4) before the bounds count it; both pictures and the fingerprint
-  exist and are of one size; no drawing or shot is kept that no page shows; the drawings were made with the `mermaid` of `web/package.json`.
+- **Bounded.** A picture is lossless WebP ([Q-UI-2548](#q-ui-2548--the-manuals-pictures-are-lossless-webp-encoded-by-playwrights-libwebp))
+  of at most 64 KiB, all of them together at most 6 MiB, without the one `setup-<id>` shot a page of the section Formats may show, so that
+  every format has room for its own (3,128 KiB on 2026-12-21, a setup pair about 55 KiB); any other file among them is refused; both
+  pictures and the fingerprint exist and are of one size; no drawing or shot is kept that no page shows; the drawings were made with the
+  `mermaid` of `web/package.json`.
 - **Page rules** ([Q-UI-1678](#q-ui-1678--length-and-illustration-rules-are-held-by-the-docs-test)). A page's summary is one sentence of
   at most 25 words that does not start "This page"; no sentence of more than 40 words outside tables and code; at least one table,
   diagram or screenshot; at most 800 words for a concept page, which carries a diagram, 1,200 for a task page, which carries a
@@ -39122,15 +39123,47 @@ content; the review renders of rule 11 stay uncommitted.
 
 | Option | For | Against |
 |---|---|---|
-| **(a) `make docs-shots` from the seed, PNG committed, the region's accessibility snapshot checked in the renders of `ui-layout`** | No new tool; a reviewable diff; independent of the operating system | A change of colour alone is not caught; PNG is larger than WebP |
+| **(a) `make docs-shots` from the seed, the pictures committed, the region's accessibility snapshot checked in the renders of `ui-layout`** | No new tool; a reviewable diff; independent of the operating system | A change of colour alone is not caught |
 | (b) Taken at release in `build.yml` | Never committed | The release grows a stack and a fragile step |
 | (c) Taken in `ui-layout` and fetched by the release | Always fresh | Couples the release to a job that gates nothing (Q-ARCH-457) |
 | (d) A pixel comparison (`toHaveScreenshot`) | Catches colour too | Text is drawn differently on macOS and the Linux runners |
-| (e) WebP with a pinned `cwebp` | 2.8 times smaller (measured on a render) | A new tool; later, if the 6 MiB bound binds |
 
 **Choice:** (a). A shot is a region of a screen the renders already show, so its check costs the renders no picture: the snapshot of the
 region at 1,024 px, milliseconds. The picture shows the region from its top, at most 560 px high, with the window grown so the region
 stands whole in it.
+
+The format: PNG, recompressed losslessly, until the 6 MiB bound was reached (6,078 of 6,144 KiB on 2026-12-21); since then lossless WebP,
+3,128 KiB with every pixel unchanged ([Q-UI-2548](#q-ui-2548--the-manuals-pictures-are-lossless-webp-encoded-by-playwrights-libwebp)).
+
+### Q-UI-2548 · The manual's pictures are lossless WebP, encoded by Playwright's libwebp
+
+Status: **Decided by the development agent on 2026-12-21** (package DOCS-WEBP) — selected from the options below; it stands until the
+owner objects. R-UI-276. As PNG the pictures filled the 6 MiB of Q-UI-1674. Measured on all 206 of them:
+
+| Option | Counted by the bound, KiB | With the setup shots, KiB | For | Against |
+|---|---:|---:|---|---|
+| PNG, recompressed with the pinned oxipng (until now) | 6,078 | 8,199 | Every pixel kept | The bound is full |
+| Chromium's own WebP, lossless | 6,829 | 9,329 | No tool | Larger than the PNGs |
+| Chromium's own WebP, quality 90 | 4,781 | 6,470 | No tool | Coloured text pales and gets a fringe, seen at 200 % |
+| **(a) Lossless WebP by the libwebp Playwright carries as WebAssembly (chosen)** | 3,128 | 4,333 | Every pixel kept; nothing to install or pin; the same bytes on macOS and Linux | The function is in no documentation of Playwright's |
+| (b) Lossless WebP by a pinned `cwebp`, its slowest level | 2,976 | 4,137 | Every pixel kept, 4.5 % smaller than (a) | A tool with four digests to pin and fetch |
+
+On five typical shots in both schemes, in KiB of both pictures together:
+
+| Shot | PNG | Chromium, lossless | Quality 95 | Quality 90 | **(a)** | (b) |
+|---|---:|---:|---:|---:|---:|---:|
+| `new-generic-remote` | 162 | 130 | 131 | 112 | **67** | 63 |
+| `pypi-files` | 146 | 88 | 154 | 129 | **46** | 44 |
+| `setup-vsx` | 157 | 150 | 177 | 144 | **78** | 74 |
+| `search-open` | 129 | 111 | 98 | 83 | **65** | 62 |
+| `admin-dashboard` | 54 | 68 | 41 | 34 | **27** | 26 |
+
+**Choice:** (a). A screen is flat areas and repeated letters, which lossless coding stores in fewer bytes than a high lossy quality, so
+sharpness costs nothing. `make docs-shots` encodes each capture so ([webp.ts](../../web/e2e/renders/webp.ts)), and
+[illustrations.go](../../internal/manual/illustrations.go) takes no other format: a PNG or a lossy picture under `shots/` stops the docs
+test. A fixture of [docs-shots-mask.spec.ts](../../web/e2e/renders/docs-shots-mask.spec.ts) fails when a new Playwright no longer
+carries the function; (b) is then the way on. The bound of one picture fell from 120 to 64 KiB (the largest has 40). **Applied in the
+spec:** R-UI-276.
 
 ### Q-UI-1678 · Length and illustration rules are held by the docs test
 

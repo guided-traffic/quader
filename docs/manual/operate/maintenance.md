@@ -8,7 +8,7 @@ connections.
 **Who:** holders of `settings:read` read it; saving needs `settings:write`
 **Where:** **Admin area › Settings › General**
 
-![The section Maintenance mode of the general settings, opened, with the switch off](../shots/general-maintenance.light.png)
+![The section Maintenance mode of the general settings, opened, with the switch off](../shots/general-maintenance.light.webp)
 
 Each section has its own **Save changes**, and each change is audited. Banner and time format reach every screen within a minute; every
 replica enforces the mode within a poll of the change log.

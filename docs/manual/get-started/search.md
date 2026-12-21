@@ -2,7 +2,7 @@
 
 Find the repositories, packages, files and projects you may read from the field in the top bar.
 
-![The opened search field before you type: places and the repositories and projects you visit most](../shots/search-open.light.png)
+![The opened search field before you type: places and the repositories and projects you visit most](../shots/search-open.light.webp)
 
 ## Open the field
 
@@ -46,7 +46,7 @@ found by a similar spelling says **Similar name**. Under each name stand its fol
 version; the terminal sign at the row's end shows its download address and commands. A file of a disabled repository is marked
 **Disabled** and offers neither, since nobody can download it until the repository is enabled again.
 
-![The tab Files for setup: the closest names first, the match bold, each with its folder, size, where it is and its malware scan](../shots/search-files.light.png)
+![The tab Files for setup: the closest names first, the match bold, each with its folder, size, where it is and its malware scan](../shots/search-files.light.webp)
 
 **Filters** narrows by **Path** (`*` within a folder, `**` across folders), **Property** (`key=value`, which also finds files on its own,
 [Properties](../use/properties.md#find-files-by-a-property)), project, repository, format and dates; each filter is a chip

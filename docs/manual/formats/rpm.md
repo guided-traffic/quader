@@ -19,7 +19,7 @@ repository's folders, the one published last in the field; any other can be type
 snippet fetches the repository's key once into `/etc/pki/rpm-gpg/` (zypper's makes the folder first: openSUSE has none), writes the `.repo` file readable by root alone, and adds the token
 from `QUADER_TOKEN` without a command line ever showing it.
 
-![Set up client of a local RPM repository: the folder el10/aarch64 chosen, the key fetched into a file and the .repo file that names the folder](../shots/setup-rpm.light.png)
+![Set up client of a local RPM repository: the folder el10/aarch64 chosen, the key fetched into a file and the .repo file that names the folder](../shots/setup-rpm.light.webp)
 
 ```ini
 # example: the repository platform/rpm-internal, folder el10/x86_64

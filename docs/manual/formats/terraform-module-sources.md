@@ -33,7 +33,7 @@ The remote's own token goes only to the registry's host and to further hosts tha
 
 ## Give the remote its keys
 
-![Access to module sources in the Upstream details of a new Terraform remote: the SSH key, the host keys, the S3 key and the service account key](../shots/terraform-module-sources.light.png)
+![Access to module sources in the Upstream details of a new Terraform remote: the SSH key, the host keys, the S3 key and the service account key](../shots/terraform-module-sources.light.webp)
 
 1. **New repository** › **One repository** › **Terraform** › **Remote**, or the settings of a remote; open **Upstream details**.
 2. Fill in **Access to module sources**:

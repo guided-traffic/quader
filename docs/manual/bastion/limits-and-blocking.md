@@ -2,7 +2,7 @@
 
 Set what a Bastion lets each client address do and draw from the main installation, and what a refused client is told.
 
-![The section Limits of a Bastion's card: a warning, the preset, the mode, the maximum throughput and the replicas' figures now](../shots/bastion-limits.light.png)
+![The section Limits of a Bastion's card: a warning, the preset, the mode, the maximum throughput and the replicas' figures now](../shots/bastion-limits.light.webp)
 
 ## Two stages
 

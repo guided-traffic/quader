@@ -23,11 +23,10 @@ func drawing(code string) []byte {
 		`-title"><title id="d-` + h + `-title">Which rule &amp; why</title><style>#d-` + h + `{fill:var(--docs-diagram-text, #3a383f)}</style><g/></svg>` + "\n")
 }
 
-// png is a picture of w×h pixels whose file has size bytes: the header the site reads, then padding.
-func png(w, h, size int) []byte {
-	b := []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR")
-	b = binary.BigEndian.AppendUint32(b, uint32(w))
-	b = binary.BigEndian.AppendUint32(b, uint32(h))
+// webp is a lossless picture of w×h pixels whose file has size bytes: the header the site reads, then padding.
+func webp(w, h, size int) []byte {
+	b := []byte("RIFF\x00\x00\x00\x00WEBPVP8L\x00\x00\x00\x00\x2f")
+	b = binary.LittleEndian.AppendUint32(b, uint32(w-1)|uint32(h-1)<<14)
 	return append(b, bytes.Repeat([]byte{0}, max(0, size-len(b)))...)
 }
 
@@ -35,11 +34,11 @@ func png(w, h, size int) []byte {
 func illustrated() fstest.MapFS {
 	f := small()
 	h := DiagramHash([]byte(flow))
-	f["use/start.md"] = page("Start", "## Decide\n\n```mermaid\n"+flow+"```\n\n![The tab with a package opened](../shots/tab-package.light.png)\n\nText.\n")
+	f["use/start.md"] = page("Start", "## Decide\n\n```mermaid\n"+flow+"```\n\n![The tab with a package opened](../shots/tab-package.light.webp)\n\nText.\n")
 	f[DiagramDir+"/"+h+".svg"] = &fstest.MapFile{Data: drawing(flow)}
 	f[ManifestFile] = &fstest.MapFile{Data: []byte(`{"mermaid":"12.3.0","diagrams":{"` + h + `":"use/start.md"}}`)}
-	f["shots/tab-package.light.png"] = &fstest.MapFile{Data: png(760, 500, 2000)}
-	f["shots/tab-package.dark.png"] = &fstest.MapFile{Data: png(760, 500, 2100)}
+	f["shots/tab-package.light.webp"] = &fstest.MapFile{Data: webp(760, 500, 2000)}
+	f["shots/tab-package.dark.webp"] = &fstest.MapFile{Data: webp(760, 500, 2100)}
 	f["shots/tab-package.aria"] = &fstest.MapFile{Data: []byte("- tabpanel\n")}
 	return f
 }
@@ -55,8 +54,8 @@ func TestR_UI_276_IllustrationsAreShown(t *testing.T) {
 	}
 	p, _ := m.Page("use/start")
 	h := DiagramHash([]byte(flow))
-	light := ShotName("tab-package", SchemeLight, f["shots/tab-package.light.png"].Data)
-	dark := ShotName("tab-package", SchemeDark, f["shots/tab-package.dark.png"].Data)
+	light := ShotName("tab-package", SchemeLight, f["shots/tab-package.light.webp"].Data)
+	dark := ShotName("tab-package", SchemeDark, f["shots/tab-package.dark.webp"].Data)
 	for _, want := range []string{
 		`<figure class="diagram">` + "\n" + `<div class="diagram-frame"><svg id="d-` + h + `"`,
 		`<style nonce="` + NonceSlot + `">#d-` + h,
@@ -85,7 +84,7 @@ func TestR_UI_276_IllustrationsAreShown(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := fs.ReadFile(tree, light)
-	if err != nil || !bytes.Equal(got, f["shots/tab-package.light.png"].Data) {
+	if err != nil || !bytes.Equal(got, f["shots/tab-package.light.webp"].Data) {
 		t.Fatalf("the light picture under %s: %v", light, err)
 	}
 	// The tree walks as the shared asset store's publish walks it (docserver.HashedFiles): the build's files and the pictures.
@@ -110,7 +109,7 @@ func TestR_UI_276_IllustrationsAreShown(t *testing.T) {
 
 // TestR_UI_276_IllustrationDefectsAreRefused: a drawing that is missing, foreign, without a title or of a nested block, a drawing
 // or a screenshot no page shows, an image that is no screenshot, a screenshot without its dark picture, its fingerprint or its
-// alternative text, one that shares its paragraph or exceeds its bound, and a page that writes a slot of the server's each stop Load.
+// alternative text, one that shares its paragraph, exceeds its bound or is no lossless WebP, a PNG in the folder or on a page, and a page that writes a slot of the server's each stop Load.
 func TestR_UI_276_IllustrationDefectsAreRefused(t *testing.T) {
 	h := DiagramHash([]byte(flow))
 	cases := map[string]struct {
@@ -138,21 +137,30 @@ func TestR_UI_276_IllustrationDefectsAreRefused(t *testing.T) {
 			f["use/tokens.md"] = page("Tokens", "## Create a token\n\n![logo](logo.png)\n")
 		}, "a page shows screenshots only"},
 		"a screenshot inside a sentence": {func(f fstest.MapFS) {
-			f["use/start.md"] = page("Start", "## Decide\n\n```mermaid\n"+flow+"```\n\nSee ![the tab](../shots/tab-package.light.png) here.\n")
+			f["use/start.md"] = page("Start", "## Decide\n\n```mermaid\n"+flow+"```\n\nSee ![the tab](../shots/tab-package.light.webp) here.\n")
 		}, "not a paragraph of its own"},
 		"a screenshot without text": {func(f fstest.MapFS) {
-			f["use/start.md"] = page("Start", "## Decide\n\n```mermaid\n"+flow+"```\n\n![](../shots/tab-package.light.png)\n")
+			f["use/start.md"] = page("Start", "## Decide\n\n```mermaid\n"+flow+"```\n\n![](../shots/tab-package.light.webp)\n")
 		}, "no alternative text"},
-		"a screenshot without its dark picture": {func(f fstest.MapFS) { delete(f, "shots/tab-package.dark.png") }, "no dark picture"},
+		"a screenshot without its dark picture": {func(f fstest.MapFS) { delete(f, "shots/tab-package.dark.webp") }, "no dark picture"},
 		"a screenshot without its fingerprint":  {func(f fstest.MapFS) { delete(f, "shots/tab-package.aria") }, "no fingerprint"},
 		"pictures of two sizes": {func(f fstest.MapFS) {
-			f["shots/tab-package.dark.png"] = &fstest.MapFile{Data: png(760, 501, 2000)}
+			f["shots/tab-package.dark.webp"] = &fstest.MapFile{Data: webp(760, 501, 2000)}
 		}, "differ in size"},
 		"a picture over its bound": {func(f fstest.MapFS) {
-			f["shots/tab-package.dark.png"] = &fstest.MapFile{Data: png(760, 500, maxShotBytes+1)}
-		}, "exceeds 120 KiB"},
+			f["shots/tab-package.dark.webp"] = &fstest.MapFile{Data: webp(760, 500, maxShotBytes+1)}
+		}, "exceeds 64 KiB"},
+		"a lossy picture": {func(f fstest.MapFS) {
+			f["shots/tab-package.dark.webp"] = &fstest.MapFile{Data: bytes.Replace(webp(760, 500, 2000), []byte("VP8L"), []byte("VP8 "), 1)}
+		}, "is no lossless WebP"},
+		"a PNG in the folder": {func(f fstest.MapFS) {
+			f["shots/tab-package.light.png"] = &fstest.MapFile{Data: []byte("\x89PNG\r\n\x1a\n")}
+		}, "tab-package.light.png: not a screenshot's picture"},
+		"a page that shows a PNG": {func(f fstest.MapFS) {
+			f["use/tokens.md"] = page("Tokens", "## Create a token\n\n![The tab](../shots/tab-package.light.png)\n")
+		}, "a page shows screenshots only, as ../shots/<id>.light.webp"},
 		"a screenshot no page shows": {func(f fstest.MapFS) {
-			f["shots/other.light.png"] = &fstest.MapFile{Data: png(1, 1, 100)}
+			f["shots/other.light.webp"] = &fstest.MapFile{Data: webp(1, 1, 100)}
 		}, "no page shows the screenshot other"},
 		"a stray file": {func(f fstest.MapFS) { f["shots/notes.txt"] = &fstest.MapFile{Data: []byte("x")} }, "not a screenshot's picture"},
 		"a slot of the server's": {func(f fstest.MapFS) {
@@ -177,9 +185,9 @@ func TestR_UI_276_TheShotsTogetherStayWithinTheirBound(t *testing.T) {
 	body := "## Decide\n\n```mermaid\n" + flow + "```\n\n"
 	for i := range 60 {
 		id := "s" + string(rune('a'+i/26)) + string(rune('a'+i%26))
-		body += "![Shot](../shots/" + id + ".light.png)\n\n"
-		for _, s := range []string{".light.png", ".dark.png"} {
-			f["shots/"+id+s] = &fstest.MapFile{Data: png(10, 10, 110<<10)}
+		body += "![Shot](../shots/" + id + ".light.webp)\n\n"
+		for _, s := range []string{".light.webp", ".dark.webp"} {
+			f["shots/"+id+s] = &fstest.MapFile{Data: webp(10, 10, 60<<10)}
 		}
 		f["shots/"+id+".aria"] = &fstest.MapFile{Data: []byte("x")}
 	}
@@ -195,9 +203,9 @@ func TestR_UI_276_AFormatsSetupShotIsOutsideTheBound(t *testing.T) {
 	shots := func(f fstest.MapFS, ids ...string) string {
 		body := ""
 		for _, id := range ids {
-			body += "![Shot](../shots/" + id + ".light.png)\n\n"
-			for _, s := range []string{".light.png", ".dark.png"} {
-				f["shots/"+id+s] = &fstest.MapFile{Data: png(10, 10, 110<<10)}
+			body += "![Shot](../shots/" + id + ".light.webp)\n\n"
+			for _, s := range []string{".light.webp", ".dark.webp"} {
+				f["shots/"+id+s] = &fstest.MapFile{Data: webp(10, 10, 60<<10)}
 			}
 			f["shots/"+id+".aria"] = &fstest.MapFile{Data: []byte("x")}
 		}
@@ -207,14 +215,14 @@ func TestR_UI_276_AFormatsSetupShotIsOutsideTheBound(t *testing.T) {
 		f := illustrated()
 		f["nav.yaml"] = &fstest.MapFile{Data: []byte(smallNav + "  - id: formats\n    title: Formats\n    icon: inventory_2\n    summary: The formats.\n    pages:\n      - { id: npm, kind: task }\n")}
 		var ids []string
-		for i := range 27 {
+		for i := range 51 {
 			ids = append(ids, "s"+string(rune('a'+i/26))+string(rune('a'+i%26)))
 		}
 		f["use/tokens.md"] = page("Tokens", "## Create a token\n\n"+shots(f, ids...))
 		f["formats/npm.md"] = page("npm", "## Set up\n\n"+shots(f, setups...))
 		return f
 	}
-	// The 27 shared shots take 5,944 KiB with the tab's, the setup shot 220 KiB more: over 6 MiB if it counted.
+	// The 51 shared shots take 6,124 KiB with the tab's, the setup shot 120 KiB more: over 6 MiB if it counted.
 	if _, err := Load(build("setup-npm"), "/docs/"); err != nil {
 		t.Fatalf("a format's setup shot counted: %v", err)
 	}

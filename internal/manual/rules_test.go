@@ -24,7 +24,7 @@ func TestR_UI_276_TheManualKeepsThePageRules(t *testing.T) {
 func TestR_UI_276_PageRules(t *testing.T) {
 	long := strings.Repeat("word ", 41) + "end."
 	table := "| A | B |\n|---|---|\n| x | y |\n"
-	shotPara := "![The tab](../shots/tab-package.light.png)\n\n"
+	shotPara := "![The tab](../shots/tab-package.light.webp)\n\n"
 	diagram := "```mermaid\n" + flow + "```\n\n"
 	cases := map[string]struct {
 		kind, summary, body, want string

@@ -2,7 +2,7 @@
 
 Choose how many long downloads, mirror passes and index runs each worker does at once, and see how busy the workers are.
 
-![The section Workers: the long-running work by its kind with what runs and waits, and two workers with their download speed](../shots/system-workers.light.png)
+![The section Workers: the long-running work by its kind with what runs and waits, and two workers with their download speed](../shots/system-workers.light.webp)
 
 ## See what the workers do
 

@@ -2,7 +2,7 @@
 
 Delete old versions by rules, once or on a schedule, at once or after a scheduled deletion that someone keeps or confirms.
 
-![A repository's tab Cleanup: its rules, the versions they scheduled for deletion with Keep, and their runs](../shots/cleanup-tab.light.png)
+![A repository's tab Cleanup: its rules, the versions they scheduled for deletion with Keep, and their runs](../shots/cleanup-tab.light.webp)
 
 **Who:** holders of `manage` see a repository's rules; `manage` and `delete` write and run them. Instance-wide rules are the role `admin`'s.
 **Where:** a repository's tab **Cleanup**; instance-wide rules under **Admin area › Settings › Cleanup rules**.
@@ -22,7 +22,7 @@ Delete old versions by rules, once or on a schedule, at once or after a schedule
 instead of versions. A generic repository whose
 **Module layout** is the Maven 2 layout ([Generic files](../formats/files.md#settings)) has versions in its own rules.
 
-![The editor of a new rule for an npm repository](../shots/cleanup-editor.light.png)
+![The editor of a new rule for an npm repository](../shots/cleanup-editor.light.webp)
 
 **Preview** shows how many versions the rule would hit, their size and the first of them, without changing anything, and how many it would
 keep and why. A rule that deletes asks with these numbers before it is saved.

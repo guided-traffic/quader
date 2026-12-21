@@ -14,7 +14,7 @@ Install and upload apk packages for Alpine Linux and OpenWrt, cache their distri
 root, installs every key file `-/keys/` lists into `/etc/apk/keys/` (not for a remote), adds the repository's line and runs
 `apk update`. Nothing turns verification off.
 
-![Set up client of a local apk repository on Alpine: the token in /root/.netrc, the keys, the line of the host's release](../shots/setup-apk.light.png)
+![Set up client of a local apk repository on Alpine: the token in /root/.netrc, the keys, the line of the host's release](../shots/setup-apk.light.webp)
 
 ```sh
 # example: the repository platform/alpine-local on Alpine

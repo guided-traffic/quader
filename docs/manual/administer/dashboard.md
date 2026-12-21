@@ -2,7 +2,7 @@
 
 Read the installation's state at a glance: its roles and their load, its dependencies, and how much content and how many principals exist.
 
-![The admin dashboard: the instance bar with its state, version and replicas, and the card of a role with its load](../shots/admin-dashboard.light.png)
+![The admin dashboard: the instance bar with its state, version and replicas, and the card of a role with its load](../shots/admin-dashboard.light.webp)
 
 The dashboard reads itself again every 15 seconds; **Pause automatic refresh** stops that. Projects and repositories are not in the admin
 area: they are under **Your work**, for administrators too.

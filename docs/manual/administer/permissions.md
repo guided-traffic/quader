@@ -2,7 +2,7 @@
 
 Decide who reads, publishes and administers: project roles and permission policies for content, visibility levels for readers, system roles for administration.
 
-![The editor of a project's permission policy: its sections, what each action allows, and the first principal](../shots/policy-editor.light.png)
+![The editor of a project's permission policy: its sections, what each action allows, and the first principal](../shots/policy-editor.light.webp)
 
 ## The model
 
@@ -162,7 +162,7 @@ Open **Admin area › Access › Explain access**, or **Explain access** on a pr
 page or the [claim tester](../use/ci-pipelines.md#test-a-mapping-with-the-dry-run). Asked about a repository alone, it lists who
 has access.
 
-![The checks of an answer in order, the one that decided marked](../shots/explain-access.light.png)
+![The checks of an answer in order, the one that decided marked](../shots/explain-access.light.webp)
 
 For yourself: **Why?** under a package's **Owners**, **Check access** at a token.
 

@@ -10,7 +10,7 @@ Store the client certificates your upstreams ask for (mutual TLS) and choose one
 The list shows each certificate's name, the end of its validity, marked **expires in N days** from 14 days before and **expired**
 after, and how many remote repositories name it.
 
-![The list of client certificates: legacy-partner expired, build-cache-mtls expires in 9 days, partner-mtls is valid and named by two repositories](../shots/client-certificates.light.png)
+![The list of client certificates: legacy-partner expired, build-cache-mtls expires in 9 days, partner-mtls is valid and named by two repositories](../shots/client-certificates.light.webp)
 
 **New client certificate** opens the form:
 
@@ -45,7 +45,7 @@ remote repository names cannot be deleted: the refusal names the repositories. E
 | **Client certificate** | **None** | Presented when the upstream asks for one, to the upstream and the hosts that receive its credential, and only to the certificate's hosts; on a redirect to another origin only with the repository's `forwardAuthOnRedirect`. The field offers the certificates whose hosts match the upstream URL's host, each with its hosts; a stored one that matches none stays chosen, marked *not for* the host, with a warning, and the save refuses it |
 | **Custom headers** | none | Up to 32 headers sent with every request where the credential goes. **Sensitive** stores the value encrypted and never shows it again |
 
-![Upstream details of a remote repository: the client certificate partner-mtls with its three hosts and two custom headers, X-Tenant and the sensitive, stored X-Api-Key](../shots/remote-client-certificate.light.png)
+![Upstream details of a remote repository: the client certificate partner-mtls with its three hosts and two custom headers, X-Tenant and the sensitive, stored X-Api-Key](../shots/remote-client-certificate.light.webp)
 
 Quader refuses headers it sets itself or that would change the request's framing: `Host`, `Content-Length`, `Transfer-Encoding`,
 `Connection`, `Upgrade`, `TE`, `Trailer`, `Keep-Alive`, `Proxy-Authorization`, `Proxy-Connection` and `Cookie`. `Authorization` is

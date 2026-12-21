@@ -2,7 +2,7 @@
 
 Connect an OpenID Connect provider, turn its claims into users and groups, keep a local administrator, and manage users, groups and service accounts.
 
-![A user's page in the admin area: name and e-mail from the identity provider, External user, its ID and origin, then its sections](../shots/admin-user.light.png)
+![A user's page in the admin area: name and e-mail from the identity provider, External user, its ID and origin, then its sections](../shots/admin-user.light.webp)
 
 ## Where the settings live
 
@@ -203,7 +203,7 @@ opens without a sign-in and offers **Continue without signing in**.
 is a member of, what a policy grants it and what is **Public**. A user is external when its own **External user** is ticked or it
 is in a group with **Members are external**. Tick it on the provider's partners group: they are external from their first sign-in.
 
-![A group's page with Members are external ticked](../shots/admin-group-external.light.png)
+![A group's page with Members are external ticked](../shots/admin-group-external.light.webp)
 
 ## Users, groups and service accounts
 

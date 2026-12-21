@@ -1,15 +1,16 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Locator, Page, expect } from '@playwright/test';
 import { locale, root, theme } from './paths';
 import { settle } from './settle';
 import { Kind } from './seed';
+import { recompress } from './webp';
 
 /**
  * The screenshots of the documentation (R-UI-276, Q-UI-1674): each is the region of a screen of screens.ts, in a state of its walk,
  * as one kind of user, at 1,024 px, taken from the render seed by `make docs-shots` (docs-shots.spec.ts) into docs/manual/shots as
- * `<id>.light.png`, `<id>.dark.png` and `<id>.aria`, the region's accessibility snapshot with its times and digests masked. A page
- * shows it as `![alt](../shots/<id>.light.png)`. The renders of `make ui-renders` compare the snapshot of the same region in the same
+ * `<id>.light.webp`, `<id>.dark.webp` and `<id>.aria`, the region's accessibility snapshot with its times and digests masked. A page
+ * shows it as `![alt](../shots/<id>.light.webp)`. The renders of `make ui-renders` compare the snapshot of the same region in the same
  * state with the committed one (staleDocsShots), so a change of a screen's text or structure fails its leg of the job ui-layout until
  * the shot is taken again. A change of colour alone is not caught.
  */
@@ -59,7 +60,7 @@ const PROJECT_REPOSITORY_BUTTONS: readonly [RegExp, string] = [
 /** How long the check waits for a shot's region to show; the screens refresh themselves (R-UI-213), so no reload is needed. */
 export const REGION_TIMEOUT = 90_000;
 
-/** The default bound of a shot's height: a picture stays a part of a screen, and within the docs' 120 KiB. */
+/** The default bound of a shot's height: a picture stays a part of a screen, and within the docs' 64 KiB. */
 export const MAX_SHOT_HEIGHT = 560;
 
 /** The width of every shot: the narrowest window with the pinned sidebar, as the reader of the documentation mostly has it. */
@@ -353,9 +354,10 @@ export const docsShots: readonly DocsShot[] = [
 
 /**
  * The picture of a region: the window grows by what the app's panel hides (the panel scrolls inside the shell, R-UI-215), so the
- * region stands whole in it, and the picture is the region's box from its top, at most `height` px high.
+ * region stands whole in it, and the picture is the region's box from its top, at most `height` px high, written into the shots as
+ * lossless WebP (Q-UI-2548), the one format internal/manual takes.
  */
-export async function shootRegion(page: Page, region: Locator, path: string, height: number): Promise<void> {
+export async function shootRegion(page: Page, region: Locator, shot: DocsShot, scheme: 'light' | 'dark'): Promise<void> {
   const view = page.viewportSize() ?? { width: SHOT_WIDTH, height: 768 };
   const hidden = await page.evaluate(() => {
     const main = document.querySelector('main');
@@ -364,13 +366,14 @@ export async function shootRegion(page: Page, region: Locator, path: string, hei
   if (hidden > 0) await page.setViewportSize({ width: view.width, height: Math.min(view.height + hidden, 16_000) });
   await page.evaluate(() => document.querySelector('main')?.scrollTo(0, 0));
   const box = await region.boundingBox();
-  if (!box) throw new Error(`the region of ${path} has no box`);
-  await page.screenshot({
-    path,
+  if (!box) throw new Error(`the region of the docs shot ${shot.id} has no box`);
+  const capture = await page.screenshot({
+    type: 'webp',
     animations: 'disabled',
     caret: 'hide',
-    clip: { x: Math.floor(box.x), y: Math.floor(box.y), width: Math.ceil(box.width), height: Math.ceil(Math.min(box.height, height)) },
+    clip: { x: Math.floor(box.x), y: Math.floor(box.y), width: Math.ceil(box.width), height: Math.ceil(Math.min(box.height, shot.height ?? MAX_SHOT_HEIGHT)) },
   });
+  writeFileSync(join(shotDir, `${shot.id}.${scheme}.webp`), recompress(capture));
   await page.setViewportSize(view);
 }
 

@@ -60,7 +60,7 @@ Formats with settings of their own, under **Advanced settings**: [npm](../format
 
 ## Members of a virtual repository
 
-![The members of a virtual npm repository: the repositories available, the members in their resolution order and the deployment target](../shots/virtual-members.light.png)
+![The members of a virtual npm repository: the repositories available, the members in their resolution order and the deployment target](../shots/virtual-members.light.webp)
 
 A virtual repository asks its members, repositories of its project and format, in order; the first answer wins. A virtual
 member's members stand in its place, under its rules.

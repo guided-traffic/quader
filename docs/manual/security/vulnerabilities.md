@@ -22,7 +22,7 @@ may read; auditors see every project's on the [Security dashboard](security-dash
 
 Select **Vulnerabilities** in a project's side bar.
 
-![A project's Vulnerabilities report: the severity bar, the counts and the trend of the open findings](../shots/vulnerabilities-report.light.png)
+![A project's Vulnerabilities report: the severity bar, the counts and the trend of the open findings](../shots/vulnerabilities-report.light.webp)
 
 | Part | What it shows |
 |---|---|
@@ -101,7 +101,7 @@ before pinning an old one.
 
 ## A version's tab Vulnerabilities
 
-![A version's tab Vulnerabilities: the card with the grade, the severity bar and the facts, then the open findings](../shots/vulnerabilities-version.light.png)
+![A version's tab Vulnerabilities: the card with the grade, the severity bar and the facts, then the open findings](../shots/vulnerabilities-version.light.webp)
 
 One card per repository you may read that holds it: grade and rule, severity bar, the operating system or the data's
 synchronisation, each declared runtime's end of life (endoflife.date). **Findings in** opens the report for the version. Below stand

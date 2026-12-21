@@ -9,7 +9,7 @@ Cache the files of an HTTP server in a generic remote, and serve repositories of
 A generic remote fetches a file from the HTTP folder its **Upstream URL** names the first time someone asks for it, stores it, and serves
 it from then on without asking the server again.
 
-![A new generic remote: GitHub releases pressed, the test of the folder refused with 404 and the field to try a file below it](../shots/new-generic-remote.light.png)
+![A new generic remote: GitHub releases pressed, the test of the folder refused with 404 and the field to try a file below it](../shots/new-generic-remote.light.webp)
 
 1. **New repository** › **One repository** › **Generic** › **Remote**. **GitHub releases** (`https://github.com/`) is in the field; type another server's
    folder, such as `https://downloads.example.com/tools/` *(example)*.

@@ -2,7 +2,7 @@
 
 Give a pipeline rights in Quader: a mapping names the jobs by their ID token's claims and grants them repositories and actions.
 
-![The card Condition of a project's mapping: its Builder with all of these, one leaf per claim, such as project_id equals 4711](../shots/ci-mapping-editor.light.png)
+![The card Condition of a project's mapping: its Builder with all of these, one leaf per claim, such as project_id equals 4711](../shots/ci-mapping-editor.light.webp)
 
 ## How it works
 
@@ -79,7 +79,7 @@ The claims a pin and a write rule read, which the condition builder suggests:
 Connected accounts**: choose group, repository, branch and environment; an empty step means every one. The pick replaces the
 condition. Jenkins, CircleCI, Buildkite, Azure DevOps and Kubernetes have no picker.
 
-![A Bitbucket issuer's mapping that publishes: its condition pins repositoryUuid and branchName, and the note says the branch is not confirmed as protected](../shots/ci-mapping-unconfirmed.light.png)
+![A Bitbucket issuer's mapping that publishes: its condition pins repositoryUuid and branchName, and the note says the branch is not confirmed as protected](../shots/ci-mapping-unconfirmed.light.webp)
 
 Where the column **Protected** is empty, a writing mapping pins with `equals` in its top-level `all`, and the mapping list shows a note:
 

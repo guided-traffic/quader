@@ -2,7 +2,7 @@
 
 Choose what a remote repository delivers of its upstream, ask for a package that is missing, and read why a client was refused.
 
-![The tab Upstream of an npm remote with a package opened: its versions with their state, the rule that decided it and the cache](../shots/remote-upstream-package.light.png)
+![The tab Upstream of an npm remote with a package opened: its versions with their state, the rule that decided it and the cache](../shots/remote-upstream-package.light.webp)
 
 ## What a remote repository delivers
 
@@ -86,7 +86,7 @@ Where only allowed packages are delivered, other readers see those and a count; 
 
 Terraform, Go, Maven, PyPI, Ollama, ghcr.io and GitLab answer no search, so the field is **Look up**:
 
-![A Terraform remote's tab Upstream: the links to the registry's searches and the guide under the field, open](../shots/remote-upstream-name-guide.light.png)
+![A Terraform remote's tab Upstream: the links to the registry's searches and the guide under the field, open](../shots/remote-upstream-name-guide.light.webp)
 
 | Part | What it does |
 |---|---|

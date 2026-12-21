@@ -22,7 +22,7 @@ No setting of the npm repository names a trusted publisher: a mapping of your pr
 | Grants | `read` and `deploy` of the package in the local repository it lands in, and `read` of the repository the job publishes through | `npm-internal` with `@acme/*`, `npm-all` |
 | Maximum lifetime | A ceiling below the exchange's own 15 minutes (`npm.trusted_publishing.token_ttl`) | `1800` seconds |
 
-![The card Condition of a project's mapping: its Builder with all of these, one leaf per claim, such as project_id equals 4711](../shots/ci-mapping-editor.light.png)
+![The card Condition of a project's mapping: its Builder with all of these, one leaf per claim, such as project_id equals 4711](../shots/ci-mapping-editor.light.webp)
 
 The issuer accepts the audience `npm:<host name of Quader's base URL>` without a change: it is one of its default audiences. The
 exchange is on unless an operator set `npm.trusted_publishing.enabled` to `false`

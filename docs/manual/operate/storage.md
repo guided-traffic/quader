@@ -12,7 +12,7 @@ connection: [Maintenance](maintenance.md#object-store-connections). **Trash**: [
 **Who:** `settings:read` (admin, security-admin, auditor) reads; `settings:write` (admin) runs the page's acts
 **Where:** **Admin area › Settings › Storage**
 
-![Storage: the summary tiles for connections, availability, encryption, integrity, problems and the stored bytes](../shots/storage-summary.light.png)
+![Storage: the summary tiles for connections, availability, encryption, integrity, problems and the stored bytes](../shots/storage-summary.light.webp)
 
 | Tile | States, best first |
 |---|---|

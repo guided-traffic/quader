@@ -31,7 +31,7 @@ flowchart LR
 | [docs/manual/nav.yaml](../manual/nav.yaml) | The tree: sections in order, each with its Material icon, its one-line summary and its pages with their kind |
 | [docs/manual/embed.go](../manual/embed.go) | `manual.Files`: `nav.yaml`, `*/*.md`, `_diagrams/` and `shots/`; a package of its own because `go:embed` cannot reach a parent directory |
 | `docs/manual/_diagrams/` | The drawn diagrams, `<hash>.svg`, and `manifest.json` (Mermaid's version); written by `make docs-diagrams` |
-| `docs/manual/shots/` | The screenshots, `<id>.light.png`, `<id>.dark.png`, `<id>.aria`; written by `make docs-shots` |
+| `docs/manual/shots/` | The screenshots, `<id>.light.webp`, `<id>.dark.webp`, `<id>.aria`; written by `make docs-shots` |
 | [internal/manual/manual.go](../../internal/manual/manual.go) | `Load`: the tree against the files, the pages' titles and summaries, the reading order |
 | [internal/manual/render.go](../../internal/manual/render.go) | goldmark with GFM; heading slugs (`readme.HeadingSlug`, GitHub's), links to `/docs/<section>/<page>#<slug>`, alerts, the availability box, code blocks, inline code with a `<wbr>` at its separators (`breakAtSeparators`), tables in their container; refuses every defect |
 | [internal/manual/site.go](../../internal/manual/site.go), [layout.html](../../internal/manual/layout.html) | `NewSite`: every document (home, section indexes, pages, 404, sign-in) laid out once, with the slots the server fills per request; `NewPublicSite`: the same without **Open Quader** and the sign-in page, with the legal pages and their footer; `ContentSecurityPolicy`, the documents' CSP for both servers |
@@ -48,6 +48,7 @@ flowchart LR
 | [web/src/docs/](../../web/src/docs/) | Project `docs` of `angular.json`: `docs.scss` (the tokens of the app, the spinner, the diagram tokens `--docs-diagram-*`), `main.ts` with `scheme.ts`, `nav.ts`, `search.ts`, `toc.ts`, `copy.ts`, `zoom.ts` (the lightbox); `docs.spec.ts`, `search.spec.ts` |
 | [web/scripts/docs-diagrams.mjs](../../web/scripts/docs-diagrams.mjs) | `make docs-diagrams`: every Mermaid block drawn in the pinned Chromium and `mermaid`, colours rewritten to the diagram tokens |
 | [web/e2e/renders/docs-shots.ts](../../web/e2e/renders/docs-shots.ts), [docs-shots.spec.ts](../../web/e2e/renders/docs-shots.spec.ts) | The list of screenshots, `make docs-shots`, and `staleDocsShots`, which the renders call |
+| [web/e2e/renders/webp.ts](../../web/e2e/renders/webp.ts) | The pictures' encoder: a capture's pixels as lossless WebP, by the libwebp of the pinned Playwright |
 | [web/src/app/core/help-topics.ts](../../web/src/app/core/help-topics.ts) | `docHref(page, anchor)` (typed by the generated file), `HELP_TOPICS`, `helpFor` |
 
 ## The page
@@ -122,7 +123,7 @@ flowchart LR
   accTitle: How an illustration reaches the page
   accDescr: A Mermaid block is drawn by make docs-diagrams and a screenshot taken by make docs-shots; both are committed under docs/manual; the docs test holds them to their pages and the renders of ui-layout to their screens.
   B["mermaid block"] -->|make docs-diagrams| S["_diagrams/hash.svg"]
-  R["screen of the renders"] -->|make docs-shots| P["shots/id.light.png, .dark.png, .aria"]
+  R["screen of the renders"] -->|make docs-shots| P["shots/id.light.webp, .dark.webp, .aria"]
   S --> T["go test ./internal/manual"]
   P --> T
   P -->|".aria"| L["ui-layout legs"]
@@ -130,12 +131,17 @@ flowchart LR
 
 **A screenshot.** Add an entry to `docsShots` of [docs-shots.ts](../../web/e2e/renders/docs-shots.ts): the screen of `screens.ts`, its
 kind of user and walk state, and the region (one element); `height` bounds the picture (560 px by default). Write
-`![what the picture shows](../shots/<id>.light.png)` as a paragraph of its own, run `make docs-shots GREP=<id>` (the profile, the
-seed, about 3 s a shot) and commit the three files. A picture is at most 120 KiB, all together at most 6 MiB. After the run, also a
-failed one, `make docs-shots` recompresses every picture of `docs/manual/shots` losslessly with the pinned oxipng (`-o 4 --strip safe`,
-`DOCS_SHOTS_OXIPNG` of the [Makefile](../../Makefile)): 31 % smaller than Chromium writes them, about 0.3 s a picture on one core, 3 s
-for all 112 on 20; a picture already compressed comes out the same bytes, on macOS and Linux alike, so only a retaken shot changes in
-git. The renders compare only the `.aria`, never the bytes. A change of a screen that
+`![what the picture shows](../shots/<id>.light.webp)` as a paragraph of its own, run `make docs-shots GREP=<id>` (the profile, the
+seed, about 3 s a shot) and commit the three files. A picture is at most 64 KiB, all together at most 6 MiB, the formats' setup shots
+not counted.
+
+The pictures are lossless WebP and nothing else
+([Q-UI-2548](../spec/api-and-ui.md#q-ui-2548--the-manuals-pictures-are-lossless-webp-encoded-by-playwrights-libwebp)): `make docs-shots`
+encodes each capture's pixels with the libwebp that the pinned Playwright carries ([webp.ts](../../web/e2e/renders/webp.ts)), the same
+bytes on macOS and Linux. The docs test refuses any other file under `shots/`, a PNG among them, and names it. A PNG another branch
+still brings is taken again with `make docs-shots GREP=<id>`, and its page names the `.webp`.
+
+The renders compare only the `.aria`, never the bytes. A change of a screen that
 moves its region's text or structure fails the leg of `ui-layout` that renders it ("docs shot `<id>` is stale", with the first line
 that differs): take the shot again in the same change. A rendering of the shot's screen and kind that never shows its state at
 1,024 px fails as well (Q-UI-2128), so a walk names the screen as it opens `''`. A change of `_tokens.scss` takes them all again
@@ -194,7 +200,8 @@ mode or category, or an operation with a tag the document does not list stops th
 | `TestR_API_054_TheSiteLoads` | unit, the embedded docs, ~0.1 s | every page of `nav.yaml` loads and lays out; home, indexes, 404, sign-in |
 | `TestR_API_054_NavCoversEveryFileOnce`, `…_LinksAndAnchorsResolve`, `…_DefectsAreRefused` | unit, `fstest.MapFS`, ms | the tree against the files; links and slugs; every refused defect |
 | `TestR_UI_050_PageLayout` | unit, ms | one `h1`, breadcrumbs, `aria-current`, TOC twice, neighbours, availability box, alerts, code, tables, `<details>`, no style attribute |
-| `TestR_UI_276_IllustrationsAreShown`, `…_IllustrationDefectsAreRefused`, `…_TheShotsTogetherStayWithinTheirBound`, `…_TheManualsDrawingsAreCurrent` | unit, `fstest.MapFS` and the embedded docs, ms | drawings inlined with the nonce slot, pictures under hashed names, 17 defects, the bounds, Mermaid's pin |
+| `TestR_UI_276_IllustrationsAreShown`, `…_IllustrationDefectsAreRefused`, `…_TheShotsTogetherStayWithinTheirBound`, `…_TheManualsDrawingsAreCurrent` | unit, `fstest.MapFS` and the embedded docs, ms | drawings inlined with the nonce slot, pictures under hashed names, 20 defects (a lossy picture, a PNG in the folder or on a page among them), the bounds, Mermaid's pin |
+| `R-UI-276 a docs picture is a lossless WebP …` of [docs-shots-mask.spec.ts](../../web/e2e/renders/docs-shots-mask.spec.ts) | `make ui-layout-test`, Chromium, ~0.1 s | the encoder of `make docs-shots` writes a lossless WebP with the capture's pixels, smaller than Chromium's |
 | `TestR_UI_276_PageRules`, `…_TheManualKeepsThePageRules` | unit, ms | each rule on a page of its own; every rewritten page |
 | `TestR_UI_276_TheDiagramsCarryTheResponsesNonce` | handler in process, ms | each diagram's `<style>` gets the response's nonce; a picture served as immutable and published to the store |
 | `TestR_API_054_DocsGate`, `…_ETagAndCSP`, `…_VersionFollowsItsGate`, `…_UnknownPageIsTheLayout404`, `…_TheSiteIsRenderedByTheFirstRequest`, `TestR_HA_020_TheDocsFilesOfTheOtherRelease` | handler in process behind the client chain, ms | gate, headers, version variant, 404 and 503, lazy render, the shared store |

@@ -13,7 +13,7 @@ A project is a package, its PEP 440 version a version; a version holds its wheel
 
 **Set up client** has a tab for **pip and Twine**, **uv** and **Poetry**. The token never stands on a command line: pip reads it from `~/.netrc`, uv from `UV_INDEX_QUADER_PASSWORD`, Poetry from your keyring or its `auth.toml`, Twine from `TWINE_PASSWORD`. The guide below the snippets says where each client keeps its settings.
 
-![Set up client of a local PyPI repository: pip.conf, the token in ~/.netrc, the install, and Twine's upload](../shots/setup-pypi.light.png)
+![Set up client of a local PyPI repository: pip.conf, the token in ~/.netrc, the install, and Twine's upload](../shots/setup-pypi.light.webp)
 
 ```sh
 # example: the repository web/pypi-local
@@ -36,7 +36,7 @@ A remote's **Test connection** says when the address is a website and not an ind
 | **Files** | each wheel by the Python and the platform its tags name, an sdist as **Source**; its size and upload time; its attestation's badge; the tags, the SHA-256 and the SHA-1 behind the fingerprint button |
 | **Signatures** | each attestation with **Published from**, the CI job its publisher names ([Signatures](../security/signatures.md)) |
 
-![Files of a PyPI version: seven wheels for Linux, macOS and Windows and the source distribution, one wheel and the sdist with the badge of their attestation](../shots/pypi-files.light.png)
+![Files of a PyPI version: seven wheels for Linux, macOS and Windows and the source distribution, one wheel and the sdist with the badge of their attestation](../shots/pypi-files.light.webp)
 
 A yanked version carries **Yanked** and its reason: pip and uv install it only when a project pins exactly that version. **Yank version** in the version's menu sets or changes the reason.
 

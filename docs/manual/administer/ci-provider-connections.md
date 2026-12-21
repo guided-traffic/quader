@@ -2,7 +2,7 @@
 
 Let users connect their accounts at GitHub, GitLab, Bitbucket and Forgejo, so they pick a pipeline in the mapping editor instead of typing its IDs.
 
-![Provider connections: each connection with its address, how users connect, the callback URL to register and its connected accounts](../shots/ci-provider-connections.light.png)
+![Provider connections: each connection with its address, how users connect, the callback URL to register and its connected accounts](../shots/ci-provider-connections.light.webp)
 
 ## Who does what
 

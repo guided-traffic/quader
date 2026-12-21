@@ -9,7 +9,7 @@ A signature says who signed an artifact, not that it is safe: the [malware scan]
 
 A signed version carries a badge beside its number and in its page's head; a signed file in its facts.
 
-![A version's tab Signatures: where the artifact came from, each signature with its kind, signer, time and trust anchor](../shots/signatures-version.light.png)
+![A version's tab Signatures: where the artifact came from, each signature with its kind, signer, time and trust anchor](../shots/signatures-version.light.webp)
 
 | Badge | Means |
 |---|---|

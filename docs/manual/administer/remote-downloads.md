@@ -74,7 +74,7 @@ settings.
 
 ## The tab Downloads
 
-![The tab Downloads of an npm remote: its bulk downloads, one finding versions, one failed with its cause, one queued with its rows by state](../shots/remote-downloads.light.png)
+![The tab Downloads of an npm remote: its bulk downloads, one finding versions, one failed with its cause, one queued with its rows by state](../shots/remote-downloads.light.webp)
 
 | Part | What it shows |
 |---|---|

@@ -7,7 +7,7 @@ Find who did what in Quader, filter and export the events, and choose what is re
 **Who:** holders of `audit:read` (roles `admin`, `security-admin`, `auditor`)
 **Where:** **Security audit › Audit log**, or **Admin area › System › Audit log**: the same screen
 
-![The audit log: the search beside Filters, the strip of the counts, rows with target, time, actor, action and outcome](../shots/audit-log.light.png)
+![The audit log: the search beside Filters, the strip of the counts, rows with target, time, actor, action and outcome](../shots/audit-log.light.webp)
 
 The log is newest first. Each row starts with its **Target**, the project, repository, package and version or the user, group or policy
 the event was about; every part of it opens its page in a new tab, so the log stays open. **Details** under the outcome opens the event

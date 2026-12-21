@@ -26,7 +26,7 @@ per target platform (`universal`, `linux-x64`, `darwin-arm64`, …).
 one its upstream, with **Open VSX** filled in. Its files come from `openvsx.eclipsecontent.org`, which gets no credential. Or an
 administrator switches on `upstream/open-vsx` in [Upstream registries](../administer/upstream-registries.md).
 
-![New VS Code extension repository with the class Remote and Open VSX as its upstream](../shots/new-vsx.light.png)
+![New VS Code extension repository with the class Remote and Open VSX as its upstream](../shots/new-vsx.light.webp)
 
 The details hold **Minimum release age** under **Advanced settings** ([below](#minimum-release-age)).
 
@@ -134,7 +134,7 @@ repository: a token as `Authorization: Bearer`, or none where the repository is 
 
 All but code-server send no token: they read only a **Public** repository. VS Code reads only Microsoft's Marketplace.
 
-![Set up client of a VS Code extension repository, the tab VSCodium](../shots/setup-vsx.light.png)
+![Set up client of a VS Code extension repository, the tab VSCodium](../shots/setup-vsx.light.webp)
 
 ```sh
 # example: code-server and the repository platform/open-vsx

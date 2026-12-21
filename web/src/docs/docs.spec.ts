@@ -114,8 +114,8 @@ describe('the lightbox of the illustrations', () => {
       <figure class="diagram"><div class="diagram-frame"><svg id="d-1"><title>Which rule decides</title></svg></div>
         <button class="zoom" type="button" aria-label="Enlarge: Which rule decides">zoom_in</button></figure>
       <figure class="shot"><button class="zoom shot-open" type="button" aria-label="Enlarge: The tab">
-        <img class="shot-light" src="/docs/_/shots/a.light-ABCDEFGH.png" alt="The tab" loading="lazy">
-        <img class="shot-dark" src="/docs/_/shots/a.dark-ABCDEFGH.png" alt="The tab" loading="lazy"></button></figure>`;
+        <img class="shot-light" src="/docs/_/shots/a.light-ABCDEFGH.webp" alt="The tab" loading="lazy">
+        <img class="shot-dark" src="/docs/_/shots/a.dark-ABCDEFGH.webp" alt="The tab" loading="lazy"></button></figure>`;
     return doc;
   }
 

@@ -2,7 +2,7 @@
 
 Ask about Quader and your projects, and let the assistant open a page or fill in a form that you check and save.
 
-![The assistant's panel beside the form of a new npm repository: a question, the form filled in, and the answer](../shots/assistant-panel.light.png)
+![The assistant's panel beside the form of a new npm repository: a question, the form filled in, and the answer](../shots/assistant-panel.light.webp)
 
 **Who:** the users and visitors an administrator lets in ([Assistant](../administer/assistant.md))
 **Where:** **Assistant** in the top bar opens the panel beside the page; without it, the assistant is off or not for you

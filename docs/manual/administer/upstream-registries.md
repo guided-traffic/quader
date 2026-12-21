@@ -2,7 +2,7 @@
 
 Switch on the public registries Quader offers every project, choose who reads each, and give one an address or an account of your own.
 
-![Admin area, Upstream registries: Switch all on, Set visibility of all, and the registries by format, each with its switch and its level](../shots/upstream-registries.light.png)
+![Admin area, Upstream registries: Switch all on, Set visibility of all, and the registries by format, each with its switch and its level](../shots/upstream-registries.light.webp)
 
 ## The project Upstream
 

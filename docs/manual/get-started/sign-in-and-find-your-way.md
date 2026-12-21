@@ -7,7 +7,7 @@ Sign in through your organization's identity provider, find your way around the 
 Open your installation's address, for example `https://quader.example.com/`. Without a session, and where nothing is public, Quader
 shows the sign-in screen with only what your administrators configured.
 
-![The sign-in screen: the local administrator's form, a provider button and Continue without signing in](../shots/sign-in.light.png)
+![The sign-in screen: the local administrator's form, a provider button and Continue without signing in](../shots/sign-in.light.webp)
 
 | What you see | What it does |
 |---|---|
@@ -52,7 +52,7 @@ browsers stay signed in: **Settings › Sessions › End all other sessions** en
 
 ## The screen
 
-![A project's screen: the top bar, the project's side bar and a repository's page](../shots/shell-project.light.png)
+![A project's screen: the top bar, the project's side bar and a repository's page](../shots/shell-project.light.webp)
 
 | Part | What it holds |
 |---|---|
@@ -79,7 +79,7 @@ User menu › **Settings** opens your user settings, a page per entry of their s
 
 **Settings › Preferences**, then **Save preferences**. They follow your account to every browser.
 
-![Settings, Preferences: the mode, the theme with the installation's default named, the language and the time format](../shots/preferences.light.png)
+![Settings, Preferences: the mode, the theme with the installation's default named, the language and the time format](../shots/preferences.light.webp)
 
 | Preference | Choices |
 |---|---|

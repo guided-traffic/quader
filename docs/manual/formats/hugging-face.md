@@ -14,7 +14,7 @@ A model or a dataset is a package, each commit of it a version; a dataset's name
 
 **New Hugging Face repository** offers remote, local and virtual. A remote offers the Hub with `https://huggingface.co/` in the field; **Test connection** checks it before the repository is saved.
 
-![The upstream of a new Hugging Face repository: the preset Hugging Face, the optional Hub access token and the Upstream details with the largest file](../shots/new-huggingface.light.png)
+![The upstream of a new Hugging Face repository: the preset Hugging Face, the optional Hub access token and the Upstream details with the largest file](../shots/new-huggingface.light.webp)
 
 | Field | Where | Value |
 |---|---|---|
@@ -96,7 +96,7 @@ tickets = load_dataset("acme/tickets")
 tickets.push_to_hub("acme/tickets")
 ```
 
-![A dataset's commit: the dataset card with the licence, the tasks and the rows on the facts line](../shots/huggingface-dataset.light.png)
+![A dataset's commit: the dataset card with the licence, the tasks and the rows on the facts line](../shots/huggingface-dataset.light.webp)
 
 A dataset's pages say **Dataset card** where a model's say **Model card**, with **Tasks** and **Rows** on the facts line. A remote also holds the Hub's Parquet conversion, `refs/convert/parquet`, named **parquet conversion**. `hf datasets parquet` asks the Hub itself, with your token: use `hf download` instead.
 

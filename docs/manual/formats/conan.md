@@ -28,7 +28,7 @@ A package is the recipe's name. Its version is the rest of the reference: `1.3.1
 Under **Client**, **Set up client** has **Conan**. The remote's URL is `<base URL>/api/conan/<project>/<repository>`. Conan 1 is not
 served.
 
-![Set up client of a virtual Conan repository: conan remote add first, ConanCenter disabled, and the login from the token's variable](../shots/setup-conan.light.png)
+![Set up client of a virtual Conan repository: conan remote add first, ConanCenter disabled, and the login from the token's variable](../shots/setup-conan.light.webp)
 
 ```sh
 # example: the virtual repository platform/cpp

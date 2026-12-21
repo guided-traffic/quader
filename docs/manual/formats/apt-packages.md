@@ -2,7 +2,7 @@
 
 Install, upload and sign Debian packages for apt on Debian and Ubuntu, and set up the repositories and keys they use.
 
-![Set up client of a Debian repository: the step Configure with the key, the source and the credential file](../shots/setup-deb.light.png)
+![Set up client of a Debian repository: the step Configure with the key, the source and the credential file](../shots/setup-deb.light.webp)
 
 ## Configure APT
 
@@ -128,7 +128,7 @@ gpg --no-default-keyring --keyring /usr/share/keyrings/example-archive-keyring.g
 
 A new block replaces the stored keys; **Remove the keys** removes them.
 
-![Settings of a Debian remote: Upstream keys, each key named by its user ID and created date, Remove the keys and the fold Replace the keys](../shots/deb-remote-keys.light.png)
+![Settings of a Debian remote: Upstream keys, each key named by its user ID and created date, Remove the keys and the fold Replace the keys](../shots/deb-remote-keys.light.webp)
 
 Compare each key's fingerprint, behind its button, with the archive's. When the archive adds a signing key, replace the keys with its new keyring first: a release no key verifies answers `502`. The cache periods are 600 seconds for metadata and 300 for "not found".
 

@@ -2,7 +2,7 @@
 
 Point a remote repository at its upstream, test the connection, tune its cache, mirror the upstream and choose what it delivers.
 
-![The upstream of a new OCI remote: the well-known registries, the installation's own, and GitLab chosen with an account](../shots/remote-upstream-test.light.png)
+![The upstream of a new OCI remote: the well-known registries, the installation's own, and GitLab chosen with an account](../shots/remote-upstream-test.light.webp)
 
 A remote repository serves its cache and fetches the rest from its upstream when a client first asks; background work prefills it.
 

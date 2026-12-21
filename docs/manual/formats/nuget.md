@@ -2,7 +2,7 @@
 
 Restore, push and maintain NuGet packages with the .NET CLI, nuget.exe, Visual Studio, PowerShell and Chocolatey, and set up the repositories they use.
 
-![Set up client of a NuGet repository: the client, the token and the step Configure with its nuget.config](../shots/setup-nuget.light.png)
+![Set up client of a NuGet repository: the client, the token and the step Configure with its nuget.config](../shots/setup-nuget.light.webp)
 
 ## Configure the client
 

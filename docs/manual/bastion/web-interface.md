@@ -2,7 +2,7 @@
 
 Show anonymous visitors a read-only web interface of your public projects, packages and their security facts at the Bastion's address.
 
-![A package on a Bastion's web interface, as an anonymous visitor reads it: its newest version, grade and malware scan](../shots/bastion-package.light.png)
+![A package on a Bastion's web interface, as an anonymous visitor reads it: its newest version, grade and malware scan](../shots/bastion-package.light.webp)
 
 Nobody signs in, nothing on the pages changes anything, and no page view reaches the main installation. The main installation builds
 the public content as a **public catalogue**, and each replica serves its pages from its own copy.

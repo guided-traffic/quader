@@ -2,7 +2,7 @@
 
 Let large downloads go straight from the object store by short-lived signed links, and know what that costs and what your clients' network needs.
 
-![Admin area, Settings, Storage: the section Download links with its state, the connections that can serve links and the switch](../shots/download-links.light.png)
+![Admin area, Settings, Storage: the section Download links with its state, the connections that can serve links and the switch](../shots/download-links.light.webp)
 
 ## What the switch does
 

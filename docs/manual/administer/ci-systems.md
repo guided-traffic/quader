@@ -2,7 +2,7 @@
 
 Make a CI system available to pipelines: trust its issuer, offer it to projects, follow the tokens it gets and revoke them.
 
-![New GitHub issuer: CI system GitHub Actions, where it runs github.com, and Test connection passed, with what its first stages found](../shots/ci-issuer-new.light.png)
+![New GitHub issuer: CI system GitHub Actions, where it runs github.com, and Test connection passed, with what its first stages found](../shots/ci-issuer-new.light.webp)
 
 ## How the exchange works
 
@@ -89,7 +89,7 @@ Every field with its default: [`ci.issuers`](../reference/configuration.md#ci).
 **CI identity** opens on **Pipelines**: one table per issuer, **Every job** first, a row per pinned repository, group or condition.
 **Repositories** turns it around and marks what every CI token reads.
 
-![CI identity, Pipelines: one table per issuer, a pipeline opened with each grant, its actions and its repositories](../shots/ci-view.light.png)
+![CI identity, Pipelines: one table per issuer, a pipeline opened with each grant, its actions and its repositories](../shots/ci-view.light.webp)
 
 Open a row for each grant and its repositories. The menu at a row's or a grant's end edits, disables or deletes; a mapping changed
 meanwhile is refused.
@@ -98,7 +98,7 @@ meanwhile is refused.
 
 **Who:** `available_to_projects` in the Helm values, or holders of `ci:write` with **Available to projects** in the issuer's settings
 
-![CI identity: each issuer with its kind, issuer URL, audiences, whether projects may use it, its mappings, keys and source](../shots/ci-issuers.light.png)
+![CI identity: each issuer with its kind, issuer URL, audiences, whether projects may use it, its mappings, keys and source](../shots/ci-issuers.light.webp)
 
 Off by default: a new issuer serves the tier `system` alone. **Projects** in the issuer list shows each issuer's state.
 
@@ -116,7 +116,7 @@ Making it available again restores the mappings, not the ended tokens: the jobs 
 On the issuer's tab **Delegations**, **New delegation** names the delegate, the CI repositories by ID (or **Pick from …**), the
 repositories it may grant on, the actions and the lifetime.
 
-![Delegations: each delegate with its CI repositories, repositories, actions, lifetime and number of mappings](../shots/ci-delegations.light.png)
+![Delegations: each delegate with its CI repositories, repositories, actions, lifetime and number of mappings](../shots/ci-delegations.light.webp)
 
 The delegate writes its mappings under **Your work › CI mappings**, inside these bounds. A narrowing that would leave a mapping
 outside names it; deleting the delegation deletes its mappings and revokes their tokens.

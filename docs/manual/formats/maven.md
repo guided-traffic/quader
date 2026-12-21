@@ -37,7 +37,7 @@ What sbt's snippets write, by class:
 | `resolvers += "quader" at "<repo>"` in `build.sbt` | yes, beside Maven Central | no |
 | `publishTo := Some("quader" at "<repo>")` in `build.sbt` | yes | a virtual: yes, the deploy goes to its deployment target |
 
-![Set up client of a local Maven repository: the client Maven, the token read from QUADER_TOKEN, and settings.xml with the server quader](../shots/setup-maven.light.png)
+![Set up client of a local Maven repository: the client Maven, the token read from QUADER_TOKEN, and settings.xml with the server quader](../shots/setup-maven.light.webp)
 
 ```xml
 <!-- example: the repository web/maven-local, ~/.m2/settings.xml -->

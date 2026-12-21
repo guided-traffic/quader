@@ -16,7 +16,7 @@ repository holds one spelling of a name, ignoring case. A version is published o
 
 Under **Client**, **Set up client** has **Dart** and **Flutter**, which share their settings and tokens.
 
-![Set up client of a virtual pub repository: its address, the token, PUB_HOSTED_URL, and dart pub token add with the variable's name](../shots/setup-pub.light.png)
+![Set up client of a virtual pub repository: its address, the token, PUB_HOSTED_URL, and dart pub token add with the variable's name](../shots/setup-pub.light.webp)
 
 ```sh
 # example: the repository platform/dart

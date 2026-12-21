@@ -313,6 +313,7 @@ test('a committed docs shot brings its screen as its kind of user', () => {
   const sel = select({ reasons: r.reasons, screens, shots, budgetMinutes: 60 });
   assert.deepEqual([...sel.en], ['users as admin']);
   assert.deepEqual([...sel.shots], ['users-list']);
+  assert.deepEqual(shotsOf(derive({ 'docs/manual/shots/users-list.dark.webp': [null, 'RIFF'] })), ['users-list']);
 });
 
 test("the apps' dependencies and the render run's scripts reach every screen", () => {

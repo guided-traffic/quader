@@ -15,15 +15,15 @@ func TestR_UI_276_TheDiagramsCarryTheResponsesNonce(t *testing.T) {
 	code := "flowchart LR\n  accTitle: A\n  accDescr: B\n  A --> B\n"
 	hash := manual.DiagramHash([]byte(code))
 	svg := `<svg id="d-` + hash + `" role="img"><title id="d-` + hash + `-title">A</title><style>#d-` + hash + `{}</style></svg>`
-	png := append([]byte("\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR\x00\x00\x00\x02\x00\x00\x00\x02"), make([]byte, 40)...)
+	picture := append([]byte("RIFF\x00\x00\x00\x00WEBPVP8L\x00\x00\x00\x00\x2f\x01\x40\x00\x00"), make([]byte, 40)...)
 	sources := fstest.MapFS{
 		"nav.yaml": {Data: []byte(nav)},
 		"use/start.md": {Data: []byte("# Start\n\nWhat the page is for.\n\n## Install\n\n```mermaid\n" + code + "```\n\n" +
-			"![The tab](../shots/tab.light.png)\n")},
+			"![The tab](../shots/tab.light.webp)\n")},
 		manual.DiagramDir + "/" + hash + ".svg": {Data: []byte(svg)},
 		manual.ManifestFile:                     {Data: []byte(`{"mermaid":"12.3.0","diagrams":{"` + hash + `":"use/start.md"}}`)},
-		"shots/tab.light.png":                   {Data: png},
-		"shots/tab.dark.png":                    {Data: png},
+		"shots/tab.light.webp":                  {Data: picture},
+		"shots/tab.dark.webp":                   {Data: picture},
 		"shots/tab.aria":                        {Data: []byte("- x\n")},
 	}
 	m, err := manual.Load(sources, MountPath)
@@ -53,8 +53,8 @@ func TestR_UI_276_TheDiagramsCarryTheResponsesNonce(t *testing.T) {
 	if len(seen) != 2 {
 		t.Error("two responses share a nonce")
 	}
-	name := manual.ShotName("tab", manual.SchemeLight, png)
-	if w := get(h, "/docs/_/"+name); w.Code != 200 || w.Header().Get("Content-Type") != "image/png" ||
+	name := manual.ShotName("tab", manual.SchemeLight, picture)
+	if w := get(h, "/docs/_/"+name); w.Code != 200 || w.Header().Get("Content-Type") != "image/webp" ||
 		w.Header().Get("Cache-Control") != "public, max-age=31536000, immutable" {
 		t.Errorf("%s: %d %q %q", name, w.Code, w.Header().Get("Content-Type"), w.Header().Get("Cache-Control"))
 	}
@@ -64,7 +64,7 @@ func TestR_UI_276_TheDiagramsCarryTheResponsesNonce(t *testing.T) {
 	}
 	found := false
 	for _, f := range files {
-		found = found || (f.Path == name && f.Locale == StoreDir && f.Size == int64(len(png)))
+		found = found || (f.Path == name && f.Locale == StoreDir && f.Size == int64(len(picture)))
 	}
 	if !found {
 		t.Errorf("the shared store does not publish %s: %+v", name, files)

@@ -2,7 +2,7 @@
 
 Find a repository, read what it holds and how your client reaches it, and see what each class lets you do.
 
-![A repository of container images: each image with its latest tag, vulnerabilities and malware scan, Pull at its row, Set up client at the top](../shots/repository-images.light.png)
+![A repository of container images: each image with its latest tag, vulnerabilities and malware scan, Pull at its row, Set up client at the top](../shots/repository-images.light.webp)
 
 ## Repository classes
 

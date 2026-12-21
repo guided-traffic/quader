@@ -86,7 +86,7 @@ not exceed `auth.tokens.pat.max_ttl` or `auth.tokens.sat.max_ttl`, and until one
 ([Tokens](../administer/tokens.md)). Its read-only section **Status** shows what only the Helm configuration changes: the identity providers, the
 local administrator, sessions and clients.
 
-![Admin area, Settings, Authentication: the runtime settings and the read-only status that comes from the Helm configuration](../shots/auth-settings.light.png)
+![Admin area, Settings, Authentication: the runtime settings and the read-only status that comes from the Helm configuration](../shots/auth-settings.light.webp)
 
 **Admin area › Settings › General** holds the default and the restricted visibility levels ([Permissions](../administer/permissions.md)),
 the time format and the theme. An endpoint's listener, hosts and credentials are configuration, its exposure rules data
@@ -104,7 +104,7 @@ it is Warm. Three places set it:
 | **Admin area › Settings › General › Theme** | **Default theme**, **Save changes** | Every open window follows within a minute |
 | Terraform | `resource "quader_default_theme" "this" { theme = "cold" }` *(example)* | The same as the admin area; a change there lasts until the next apply |
 
-![Admin area, Settings, General: the section Theme with the default theme Warm](../shots/general-theme.light.png)
+![Admin area, Settings, General: the section Theme with the default theme Warm](../shots/general-theme.light.webp)
 
 ## Imprint and privacy notice
 

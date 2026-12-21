@@ -5,7 +5,7 @@ Browse, upload, download and delete files of any kind in a generic repository, i
 A remote caches the files of an HTTP server and a virtual repository serves repositories of every format: see
 [Generic remote and virtual repositories](files-remote-and-virtual.md).
 
-![Set up client of a generic repository: the client, the token and the step Configure with the function quader_curl](../shots/setup-generic.light.png)
+![Set up client of a generic repository: the client, the token and the step Configure with the function quader_curl](../shots/setup-generic.light.webp)
 
 ## Browse
 
@@ -119,7 +119,7 @@ repository. It makes a link that opens the file to anyone who holds it, without 
 `https://quader.example.com/files/-/qdr_lnk_…/<name>` (example).
 The link's random part is the secret, so it also works for a private repository, and at each Bastion that distributes the repository.
 
-![The dialog Share by link of a file: a new link at the Bastion's and the installation's address, and the file's links](../shots/file-share-link.light.png)
+![The dialog Share by link of a file: a new link at the Bastion's and the installation's address, and the file's links](../shots/file-share-link.light.webp)
 
 | What | How |
 |---|---|

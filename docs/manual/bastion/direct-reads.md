@@ -2,7 +2,7 @@
 
 Let a Bastion read large files from the object store itself, sparing the main installation's bandwidth, and know what that hands it.
 
-![The row Direct reads from the object store on a Bastion's card, switched on, with the connections it cannot read and why](../shots/bastion-handover.light.png)
+![The row Direct reads from the object store on a Bastion's card, switched on, with the connections it cannot read and why](../shots/bastion-handover.light.webp)
 
 With **Direct reads from the object store** on, the main installation answers the Bastion's request for a large file with a short-lived
 link into the object store instead of the bytes. It still decides whether the caller may read, applies the malware, signature and

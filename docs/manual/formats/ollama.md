@@ -18,7 +18,7 @@ A model for Ollama's MLX runner has a file for each tensor, often more than a th
 
 A model named without a host (`llama3.2:3b`) comes from the Ollama library past Quader; through a virtual repository with a remote of the library it is `<host>/library/llama3.2:3b`, as that repository's guide says.
 
-![Set up client of an Ollama repository bound to a host: the server's key, the pull and the push](../shots/setup-ollama.light.png)
+![Set up client of an Ollama repository bound to a host: the server's key, the pull and the push](../shots/setup-ollama.light.webp)
 
 Ollama sends no token: it signs each request with the key of the Ollama server. Register that server's public key once under **User settings › Ollama keys**; a private repository and every push need it, a public repository needs none to pull. The key is the server process's, not the key of the person who types `ollama`:
 

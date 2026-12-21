@@ -2,7 +2,7 @@
 
 Connect the web interface's assistant to a model you run or rent, choose who may use it, and see what each user used.
 
-![Assistant settings: whether the assistant is on, the endpoint, the model, whether a key is stored, Test connection, who may use it and the advanced settings](../shots/assistant-settings.light.png)
+![Assistant settings: whether the assistant is on, the endpoint, the model, whether a key is stored, Test connection, who may use it and the advanced settings](../shots/assistant-settings.light.webp)
 
 ## The settings page
 
@@ -71,7 +71,7 @@ Visitors read what any visitor may read, public content only, and share their ow
 **Who:** holders of `usage:read` (administrators, security administrators, auditors)
 **Where:** **Admin area › Settings › Assistant**, the link **What each user used** (the page **Assistant usage**)
 
-![The assistant's usage: the period, the sums, and one row per user with questions, tokens in, tokens out and tool calls](../shots/assistant-usage.light.png)
+![The assistant's usage: the period, the sums, and one row per user with questions, tokens in, tokens out and tool calls](../shots/assistant-usage.light.webp)
 
 | Column | Meaning |
 |---|---|

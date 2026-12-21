@@ -2,7 +2,7 @@
 
 See what every caller downloads, set how much each may take at the instance, a project and a repository, and lift a block.
 
-![Admin area, Download limits, tab Rules: the rules of the instance in the order Quader tries them, each with its caller and profile](../shots/download-limits-rules.light.png)
+![Admin area, Download limits, tab Rules: the rules of the instance in the order Quader tries them, each with its caller and profile](../shots/download-limits-rules.light.webp)
 
 ## The model
 

@@ -53,7 +53,7 @@ What each code tells a client: [Error codes](../reference/error-codes.md#403-for
 
 ## The dashboard
 
-![The security dashboard: the line naming what the counts cover, the severity bar, the counts and the trend](../shots/security-dashboard.light.png)
+![The security dashboard: the line naming what the counts cover, the severity bar, the counts and the trend](../shots/security-dashboard.light.webp)
 
 It is a project's [Vulnerabilities report](vulnerabilities.md#the-report) over every project, with these differences:
 

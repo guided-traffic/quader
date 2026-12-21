@@ -2,7 +2,7 @@
 
 Oversee the tokens of the installation: list and revoke them, give service accounts technical tokens, set lifetimes and bind tokens to endpoints.
 
-![The Tokens screen of the admin area at 1,024 px: each token with its owner, scope, expiry, last use and Revoke](../shots/admin-tokens.light.png)
+![The Tokens screen of the admin area at 1,024 px: each token with its owner, scope, expiry, last use and Revoke](../shots/admin-tokens.light.webp)
 
 ## Token types
 

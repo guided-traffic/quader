@@ -2,7 +2,7 @@
 
 Choose the pipeline whose CI token administers the installation's configuration, so no person's token is stored in the CI system.
 
-![Provisioning pipelines: a GitHub pipeline of all configuration with its environment, a disabled one of five projects, and a GitLab pipeline of two projects without an environment](../shots/ci-provisioning.light.png)
+![Provisioning pipelines: a GitHub pipeline of all configuration with its environment, a disabled one of five projects, and a GitLab pipeline of two projects without an environment](../shots/ci-provisioning.light.webp)
 
 ## Choose the pipeline
 

@@ -18,7 +18,7 @@ the variable `BUNDLE_<HOST>` (`.` written `__`, `-` written `___`); it never wri
 token only from the source's address, which it keeps in plain text in `~/.gemrc`: use Bundler where you can. A public repository asks no
 token to read; its push still does.
 
-![Set up client of a virtual RubyGems repository: the Gemfile's source, Bundler's mirror of rubygems.org and the token by host](../shots/setup-rubygems.light.png)
+![Set up client of a virtual RubyGems repository: the Gemfile's source, Bundler's mirror of rubygems.org and the token by host](../shots/setup-rubygems.light.webp)
 
 ```ruby
 # example: the repository platform/gems, Gemfile

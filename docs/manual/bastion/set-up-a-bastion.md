@@ -2,7 +2,7 @@
 
 Register a Bastion on the main installation, give it a token, install its chart and check that it serves.
 
-![A Bastion's card under Admin area, Bastions: connected on two addresses, its web interface switched on and its limits](../shots/bastion-card.light.png)
+![A Bastion's card under Admin area, Bastions: connected on two addresses, its web interface switched on and its limits](../shots/bastion-card.light.webp)
 
 | Where | What you need |
 |---|---|

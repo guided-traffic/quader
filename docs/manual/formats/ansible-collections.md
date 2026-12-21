@@ -2,7 +2,7 @@
 
 Install collections and roles, publish and sign collections with ansible-galaxy, read their documentation, and set up the repositories they use.
 
-![Set up client of a virtual Ansible repository: the step Configure with its ansible.cfg and the token variable](../shots/setup-ansible.light.png)
+![Set up client of a virtual Ansible repository: the step Configure with its ansible.cfg and the token variable](../shots/setup-ansible.light.webp)
 
 ## Configure ansible-galaxy
 

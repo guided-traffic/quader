@@ -41,7 +41,7 @@ first: `quader admin scim token generate` prints one, and the migration stores i
 
 Open **Admin area › Settings › Authentication** and the section **SCIM provisioning**.
 
-![The section SCIM provisioning with the base URL and its Copy, and the issued token with Issue new token](../shots/scim-settings.light.png)
+![The section SCIM provisioning with the base URL and its Copy, and the issued token with Issue new token](../shots/scim-settings.light.webp)
 
 1. Copy the **Base URL**, `https://quader.example.com/api/v1/scim/v2`.
 2. Without `existingSecret`, select **Issue token** and copy the value: it is shown once. A token of the Secret reads **Token of the

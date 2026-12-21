@@ -2,7 +2,7 @@
 
 Let a tool such as npm, docker or curl act as you without your password, with only the repositories and actions it needs.
 
-![Personal tokens: a token with its scope, expiry and last use, Rotate and Revoke, Create token at the top](../shots/tokens-list.light.png)
+![Personal tokens: a token with its scope, expiry and last use, Rotate and Revoke, Create token at the top](../shots/tokens-list.light.webp)
 
 ## What a token is
 

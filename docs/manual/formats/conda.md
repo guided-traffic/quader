@@ -20,7 +20,7 @@ upstream. While one is on, the setup sends that name there (`custom_channels`; f
 `[mirrors]`), so `-c conda-forge` and an environment file's `channels:` reach Quader without edits. While a preset is off, as on a new
 installation, the setup names it nowhere and the client reads that channel from conda.anaconda.org, as it would without Quader.
 
-![Set up client of a virtual Conda repository: the token in ~/.netrc, the repository as the one channel, no preset of the project upstream switched on](../shots/setup-conda.light.png)
+![Set up client of a virtual Conda repository: the token in ~/.netrc, the repository as the one channel, no preset of the project upstream switched on](../shots/setup-conda.light.webp)
 
 ```yaml
 # example: the repository platform/conda, ~/.condarc

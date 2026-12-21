@@ -1141,7 +1141,7 @@ export function reasons({ tree, changes, screens, shots }) {
     } else if (DOCS_SITE.some((r) => r.test(p))) {
       push(`${p}, the manual's site`, 'both', { screens: new Set(screens.filter((s) => appOfScreen.get(s.id) === 'docs').map((s) => s.id)), shots: new Set(), sample: false });
     } else if (/^docs\/manual\/shots\//.test(p)) {
-      const id = /^docs\/manual\/shots\/(.+?)\.(aria|light\.png|dark\.png)$/.exec(p)?.[1];
+      const id = /^docs\/manual\/shots\/([^./]+)\./.exec(p)?.[1];
       if (id && shots.some((s) => s.id === id)) push(`the committed docs shot ${id}`, 'both', { screens: new Set(), shots: new Set([id]), sample: false });
     } else if (harnessFile(p)) {
       touchedDecls(harness, c).forEach((k) => harnessTouched.add(k));

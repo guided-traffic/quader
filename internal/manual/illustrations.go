@@ -25,8 +25,8 @@ import (
 //
 //   - a diagram is a ```mermaid block at the top level of a page; `make docs-diagrams` (web/scripts/docs-diagrams.mjs) draws it to
 //     _diagrams/<DiagramHash>.svg, in the site's diagram tokens, and the site inlines that SVG;
-//   - a screenshot is an image paragraph `![alt](../shots/<id>.light.png)`; `make docs-shots` takes it from the render seed as
-//     shots/<id>.light.png, shots/<id>.dark.png and shots/<id>.aria (its region's accessibility snapshot, which the renders compare to
+//   - a screenshot is an image paragraph `![alt](../shots/<id>.light.webp)`; `make docs-shots` takes it from the render seed as
+//     shots/<id>.light.webp, shots/<id>.dark.webp and shots/<id>.aria (its region's accessibility snapshot, which the renders compare to
 //     find a stale shot), and the site serves both pictures under hashed names below AssetDir and shows the one of the reader's scheme.
 
 // DiagramDir holds the drawn diagrams and their manifest.
@@ -38,10 +38,14 @@ const ManifestFile = DiagramDir + "/manifest.json"
 // ShotDir holds the screenshots.
 const ShotDir = "shots"
 
+// shotExt is the one format of a screenshot's pictures, lossless WebP (Q-UI-2548): the pages name it, the site serves it, and any
+// other file of ShotDir stops Load. web/e2e/renders/docs-shots.ts writes it.
+const shotExt = ".webp"
+
 // The bounds of the screenshots (R-UI-276): a picture is a cropped region, and all of them together are what the image carries.
 // A format's page shows its setup-<id> shot outside the bound of all, so that every new format has room for one.
 const (
-	maxShotBytes  = 120 << 10
+	maxShotBytes  = 64 << 10
 	maxShotsBytes = 6 << 20
 )
 
@@ -53,9 +57,9 @@ const (
 
 var (
 	// shotRef is the destination of a screenshot in a page, relative to its section's directory.
-	shotRef = regexp.MustCompile(`^\.\./shots/([a-z0-9]+(?:-[a-z0-9]+)*)\.light\.png$`)
-	// shotFile is a file of ShotDir.
-	shotFile = regexp.MustCompile(`^([a-z0-9]+(?:-[a-z0-9]+)*)\.(light\.png|dark\.png|aria)$`)
+	shotRef = regexp.MustCompile(`^\.\./shots/([a-z0-9]+(?:-[a-z0-9]+)*)\.light` + regexp.QuoteMeta(shotExt) + `$`)
+	// shotFile is a file of ShotDir: its screenshot, and its scheme if it is a picture.
+	shotFile = regexp.MustCompile(`^([a-z0-9]+(?:-[a-z0-9]+)*)\.(?:(light|dark)` + regexp.QuoteMeta(shotExt) + `|aria)$`)
 	// svgTitle is the title the drawing gives a diagram.
 	svgTitle = regexp.MustCompile(`<title id="d-[0-9a-f]{12}-title">([^<]+)</title>`)
 )
@@ -129,35 +133,37 @@ type shot struct {
 // characters of the base32 of its SHA-256, so that the name changes with the picture and is served as immutable (R-HA-020).
 func ShotName(id, scheme string, data []byte) string {
 	sum := sha256.Sum256(data)
-	return ShotDir + "/" + id + "." + scheme + "-" + base32.StdEncoding.EncodeToString(sum[:5]) + ".png"
+	return ShotDir + "/" + id + "." + scheme + "-" + base32.StdEncoding.EncodeToString(sum[:5]) + shotExt
 }
 
-// pngSize reads the width and height of a PNG from its header.
-func pngSize(data []byte) (int, int, bool) {
-	if len(data) < 24 || !bytes.HasPrefix(data, []byte("\x89PNG\r\n\x1a\n")) || string(data[12:16]) != "IHDR" {
+// webpSize reads the width and height of a lossless WebP from its header: the RIFF container whose first chunk is VP8L, then the
+// signature 0x2f and 14 bits each of the width and the height less one. A lossy picture, or one with an extended header, is none.
+func webpSize(data []byte) (int, int, bool) {
+	if len(data) < 25 || string(data[:4]) != "RIFF" || string(data[8:16]) != "WEBPVP8L" || data[20] != 0x2f {
 		return 0, 0, false
 	}
-	return int(binary.BigEndian.Uint32(data[16:20])), int(binary.BigEndian.Uint32(data[20:24])), true
+	bits := binary.LittleEndian.Uint32(data[21:25])
+	return int(bits&0x3fff) + 1, int(bits>>14&0x3fff) + 1, true
 }
 
 // loadShot checks a screenshot a page names: both pictures, within the bound, of one size, and its fingerprint.
 func loadShot(fsys fs.FS, id, alt string) (*shot, error) {
-	light, err := fs.ReadFile(fsys, ShotDir+"/"+id+".light.png")
+	light, err := fs.ReadFile(fsys, ShotDir+"/"+id+"."+SchemeLight+shotExt)
 	if err != nil {
 		return nil, fmt.Errorf("the screenshot %s has no light picture: run make docs-shots GREP=%s", id, id)
 	}
-	dark, err := fs.ReadFile(fsys, ShotDir+"/"+id+".dark.png")
+	dark, err := fs.ReadFile(fsys, ShotDir+"/"+id+"."+SchemeDark+shotExt)
 	if err != nil {
 		return nil, fmt.Errorf("the screenshot %s has no dark picture: run make docs-shots GREP=%s", id, id)
 	}
 	if _, err := fs.Stat(fsys, ShotDir+"/"+id+".aria"); err != nil {
 		return nil, fmt.Errorf("the screenshot %s has no fingerprint %s.aria: run make docs-shots GREP=%s", id, id, id)
 	}
-	w, h, ok := pngSize(light)
-	w2, h2, ok2 := pngSize(dark)
+	w, h, ok := webpSize(light)
+	w2, h2, ok2 := webpSize(dark)
 	switch {
 	case !ok || !ok2:
-		return nil, fmt.Errorf("a picture of the screenshot %s is no PNG", id)
+		return nil, fmt.Errorf("a picture of the screenshot %s is no lossless WebP: run make docs-shots GREP=%s", id, id)
 	case w != w2 || h != h2:
 		return nil, fmt.Errorf("the pictures of the screenshot %s differ in size (%d×%d, %d×%d)", id, w, h, w2, h2)
 	case len(light) > maxShotBytes || len(dark) > maxShotBytes:
@@ -193,13 +199,13 @@ func checkIllustrationFiles(fsys fs.FS, diagrams, shots map[string]bool, setupSh
 	for _, f := range files {
 		m := shotFile.FindStringSubmatch(f.Name())
 		if m == nil {
-			problems = append(problems, fmt.Errorf("%s/%s: not a screenshot's picture or fingerprint", ShotDir, f.Name()))
+			problems = append(problems, fmt.Errorf("%s/%s: not a screenshot's picture (<id>.light%s, <id>.dark%s) or fingerprint: make docs-shots writes them", ShotDir, f.Name(), shotExt, shotExt))
 			continue
 		}
 		if !shots[m[1]] {
 			problems = append(problems, fmt.Errorf("%s/%s: no page shows the screenshot %s", ShotDir, f.Name(), m[1]))
 		}
-		if strings.HasSuffix(f.Name(), ".png") && !setup[m[1]] {
+		if m[2] != "" && !setup[m[1]] {
 			if info, err := f.Info(); err == nil {
 				total += int(info.Size())
 			}
@@ -215,11 +221,11 @@ func checkIllustrationFiles(fsys fs.FS, diagrams, shots map[string]bool, setupSh
 // under their hashed names (ShotName), which the replicas also publish to the UI's shared asset store.
 func SiteAssets(build, sources fs.FS) (fs.FS, error) {
 	t := &assetTree{build: build, shots: map[string][]byte{}}
-	pngs, err := fs.Glob(sources, ShotDir+"/*.png")
+	pictures, err := fs.Glob(sources, ShotDir+"/*"+shotExt)
 	if err != nil {
 		return nil, err
 	}
-	for _, f := range pngs {
+	for _, f := range pictures {
 		m := shotFile.FindStringSubmatch(path.Base(f))
 		if m == nil {
 			continue
@@ -228,7 +234,7 @@ func SiteAssets(build, sources fs.FS) (fs.FS, error) {
 		if err != nil {
 			return nil, err
 		}
-		t.shots[path.Base(ShotName(m[1], strings.TrimSuffix(m[2], ".png"), data))] = data
+		t.shots[path.Base(ShotName(m[1], m[2], data))] = data
 	}
 	return t, nil
 }
@@ -362,7 +368,7 @@ func (r *siteRenderer) illustrate(fsys fs.FS, ps *pageSource) []error {
 		alt := strings.TrimSpace(plainText(img, ps.src))
 		switch {
 		case m == nil:
-			problems = append(problems, fmt.Errorf("%s: the image %s; a page shows screenshots only, as ../shots/<id>.light.png", key, dest))
+			problems = append(problems, fmt.Errorf("%s: the image %s; a page shows screenshots only, as ../shots/<id>.light%s", key, dest, shotExt))
 			continue
 		case !alone || para.ChildCount() != 1:
 			problems = append(problems, fmt.Errorf("%s: the screenshot %s is not a paragraph of its own", key, m[1]))
@@ -376,8 +382,8 @@ func (r *siteRenderer) illustrate(fsys fs.FS, ps *pageSource) []error {
 			problems = append(problems, fmt.Errorf("%s: %w", key, err))
 			continue
 		}
-		light, _ := fs.ReadFile(fsys, ShotDir+"/"+s.id+".light.png")
-		dark, _ := fs.ReadFile(fsys, ShotDir+"/"+s.id+".dark.png")
+		light, _ := fs.ReadFile(fsys, ShotDir+"/"+s.id+"."+SchemeLight+shotExt)
+		dark, _ := fs.ReadFile(fsys, ShotDir+"/"+s.id+"."+SchemeDark+shotExt)
 		r.shots[s.id] = true
 		if ps.page.Section.ID == "formats" && strings.HasPrefix(s.id, "setup-") {
 			if other := r.setupShots[key]; other != "" && other != s.id {

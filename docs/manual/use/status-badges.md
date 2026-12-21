@@ -2,7 +2,7 @@
 
 Put a public package's vulnerabilities, malware scan and signature on another page, such as a project's README on GitHub, always current.
 
-![The panel Badge of a NuGet package: the three badges, and the Markdown of each with its copy button](../shots/package-badge.light.png)
+![The panel Badge of a NuGet package: the three badges, and the Markdown of each with its copy button](../shots/package-badge.light.webp)
 
 ## Copy a badge
 

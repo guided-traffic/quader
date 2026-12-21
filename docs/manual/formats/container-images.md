@@ -2,7 +2,7 @@
 
 Push and pull container images and other OCI content with Docker, Podman and Kubernetes, and set up the repositories that hold them.
 
-![Set up client of an OCI repository: the client, the token and the step Configure with the login](../shots/setup-oci.light.png)
+![Set up client of an OCI repository: the client, the token and the step Configure with the login](../shots/setup-oci.light.webp)
 
 ## Image references
 
@@ -100,7 +100,7 @@ Every manifest and layer is stored only when its digest matches, else `502`.
 
 An OCI repository stores models as it stores images: Docker Model Runner's models, ModelPack (`modctl`, `docker model package --format cncf`), KitOps ModelKits and ORAS artifacts. A model is no image: it gets no image scan and grades **N/A · Not an image**; its files are still checked for malware.
 
-![A Docker model's version page: its parameters, quantization, format and architecture beside the size, its files named by their roles](../shots/oci-model-version.light.png)
+![A Docker model's version page: its parameters, quantization, format and architecture beside the size, its files named by their roles](../shots/oci-model-version.light.webp)
 
 | Where | What a model shows |
 |---|---|

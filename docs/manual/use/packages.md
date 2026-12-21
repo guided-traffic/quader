@@ -7,7 +7,7 @@ Find a package across a project's repositories, open a version's documentation, 
 **Packages** in a project's side bar lists every package of the project's repositories you may read, once however many repositories
 hold it, counted only from the versions you may see. Generic files have no package names: they are on the repository's page.
 
-![The Packages list with a row's Install panel open: the repository, the client tabs and the command](../shots/packages-install.light.png)
+![The Packages list with a row's Install panel open: the repository, the client tabs and the command](../shots/packages-install.light.webp)
 
 | Control | What it does |
 |---|---|
@@ -54,7 +54,7 @@ group, account and CI mapping with the right, and why. A namespace's page names 
 
 `…/<name>@<version>` points at exactly this version.
 
-![An npm version's page: the head with its facts and links, the tabs, the README](../shots/package-version.light.png)
+![An npm version's page: the head with its facts and links, the tabs, the README](../shots/package-version.light.webp)
 
 The head holds the version switch and **Install** or **Pull**; where no client can install it, a sentence says why. Under the name
 stand the facts (grade, published, size, last download, licences) and the declared links, which open in a new tab. The head also says

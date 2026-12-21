@@ -18,7 +18,7 @@ repository key, `.` written `-`, so the key `cargo.all` is the registry `cargo-a
 snippet writes: `cargo login` reads it from standard input and keeps it with the credential provider `cargo:token`. A public repository
 asks no login to read; its publish still does.
 
-![Set up client of a virtual Cargo repository: config.toml with the registry, its credential provider and the replacement of crates-io, then cargo login on standard input](../shots/setup-cargo.light.png)
+![Set up client of a virtual Cargo repository: config.toml with the registry, its credential provider and the replacement of crates-io, then cargo login on standard input](../shots/setup-cargo.light.webp)
 
 ```toml
 # example: the repository platform/crates, ~/.cargo/config.toml

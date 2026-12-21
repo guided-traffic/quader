@@ -2,7 +2,7 @@
 
 Restore a deleted file, folder, version or image from its repository's trash can, or remove it for good.
 
-![A repository's trash can: one row per deletion with who deleted it, its size and the days it is kept](../shots/trash-can.light.png)
+![A repository's trash can: one row per deletion with who deleted it, its size and the days it is kept](../shots/trash-can.light.webp)
 
 **Who:** whoever may publish into the repository restores; whoever may delete or manage it removes for good. Every repository's trash
 can is the administrators'.

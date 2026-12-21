@@ -2,7 +2,7 @@
 
 Install, publish and maintain npm packages with npm, pnpm and Yarn, and set up the repositories they use.
 
-![Set up client of a virtual npm repository: the client, the token and the step Configure with its .npmrc](../shots/setup-npm.light.png)
+![Set up client of a virtual npm repository: the client, the token and the step Configure with its .npmrc](../shots/setup-npm.light.webp)
 
 ## Configure the client
 
@@ -106,7 +106,7 @@ Through a Bastion the snippet adds `replace-registry-host=always`, so one lockfi
 
 A remote starts at **npm public registry** (`https://registry.npmjs.org/`), with a metadata period of 7,200 seconds and a remembered "not found" of 1,800 seconds. It always compares a tarball with the integrity its package document announces and refuses a mismatch (`502 upstream_integrity_mismatch`). The format's own settings are in **npm settings**:
 
-![The npm settings of a virtual repository: the latest and dist-tag strategies and the security audit](../shots/settings-npm.light.png)
+![The npm settings of a virtual repository: the latest and dist-tag strategies and the security audit](../shots/settings-npm.light.webp)
 
 | Class | Setting | Default | What it does |
 |---|---|---|---|
