@@ -3742,3 +3742,15 @@ hex.pm's name rules, Elixir's `Version` and `Version.Requirement` (formats/hex.m
 No Elixir runs in a test: `testdata/elixir.exs` wrote the verdicts once in the pinned image. No integration case, no e2e leg and no
 render. With 25 formats the cost stays Hex's own.
 
+
+## 110. What the leaf of the Hex package tarball adds (HEX-5, 2026-12-21)
+
+The tarball's members, both checksums, the fields of `metadata.config` and the README of `contents.tar.gz` (formats/hex.md R-HEX-005).
+Measured on the development machine (`darwin/arm64`, at a load average of about 29 from other sessions) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/hex/tarball` | `TestR_HEX_005_*` (seven), the seeds of `FuzzR_HEX_005_Read` | each under 0.01 s; the package 0.11 s, with race and coverage 1.4 s [V] | hex.pm's `jason-1.4.4.tar`, 26 KB; the other tarballs built in the test, a few hundred bytes each, the ratio's 1 MiB of zeros packed into about 1 KiB | the job `unit tests`: under 2 s [I] |
+
+The `erlterm` test gained one assertion (`ErrTooDeep`), no case. No integration case, no e2e leg and no render. With 25 formats the
+cost stays Hex's own.

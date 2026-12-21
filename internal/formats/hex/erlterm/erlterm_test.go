@@ -176,7 +176,8 @@ func TestR_HEX_005_ParseRefusesPastItsBounds(t *testing.T) {
 		"an unquoted atom of 256 characters": []byte(strings.Repeat("a", 256) + "."),
 	}
 	for name, data := range cases {
-		if forms, err := Parse(data, lim); !errors.Is(err, ErrTooLarge) {
+		forms, err := Parse(data, lim)
+		if !errors.Is(err, ErrTooLarge) || errors.Is(err, ErrTooDeep) != (name == "nested past 32 levels") {
 			t.Errorf("%s: %#v, %v", name, forms, err)
 		}
 	}

@@ -27,6 +27,8 @@ var (
 	// ErrTooLarge is returned for a file past Limits.MaxBytes, a term nested past Limits.MaxDepth or an atom past 255
 	// characters.
 	ErrTooLarge = errors.New("metadata.config is larger than the reader reads")
+	// ErrTooDeep is under ErrTooLarge for a term nested past Limits.MaxDepth, so that a caller can name the bound.
+	ErrTooDeep = fmt.Errorf("%w: a term is nested too deep", ErrTooLarge)
 	// ErrSyntax is returned for a file that is not the terms hex_core reads: a token its lexer does not know, a form that is no
 	// term, a form without its dot, no form at all.
 	ErrSyntax = errors.New("metadata.config is not the Erlang terms Hex reads")

@@ -501,8 +501,9 @@ Normative rules:
      stream, its DESCRIPTION, `Built` and sums held to its members, R-CRAN-004).
      The Hex leaves are leaves by list entry: `formats/hex/etf` and `formats/hex/erlterm` (the external term format of the API's bodies
      and `metadata.config` read as hex_core reads it, [formats/hex.md](formats/hex.md) R-HEX-005, R-HEX-008), `formats/hex/registry`
-     (the registry's messages, the signature with one RSA key, root keys, key lists and the freshness header, R-HEX-004, R-HEX-016) and
-     `formats/hex/hexver` (hex.pm's names, Elixir's versions and requirements, R-HEX-003).
+     (the registry's messages, the signature with one RSA key, root keys, key lists and the freshness header, R-HEX-004, R-HEX-016),
+     `formats/hex/hexver` (hex.pm's names, Elixir's versions and requirements, R-HEX-003) and `formats/hex/tarball` (the package tarball
+     read in a stream: its members, both checksums, its metadata and its README, R-HEX-005).
      The vsx rule libraries and readers are leaves by list entry: `formats/vsx/names`, `formats/vsx/version`, `formats/vsx/platform` and
      `formats/vsx/query` (extension IDs and the gallery's UUIDs, versions, target platforms and the gallery query with its bounds,
      [formats/vsx.md](formats/vsx.md) R-VSX-003, R-VSX-007, R-VSX-009), and `formats/vsx/vsix` and `formats/vsx/sigzip` (the two members

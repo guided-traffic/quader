@@ -1,7 +1,7 @@
 # The Hex format
 
-Status: the leaves of the term formats, the registry and the names, versions and requirements are built (packages HEX-2, HEX-3 and
-HEX-4 of [hex-plan.md](../projektplan/plans/hex-plan.md)); the format itself, its classes and the tarball come with HEX-1 and HEX-5 to
+Status: the leaves of the term formats, the registry, the names, versions and requirements and the package tarball are built (packages
+HEX-2 to HEX-5 of [hex-plan.md](../projektplan/plans/hex-plan.md)); the format itself and its classes come with HEX-1 and HEX-6 to
 HEX-13. The requirements are in [spec/formats/hex.md](../spec/formats/hex.md).
 
 Two facts to have in your head first:
@@ -93,6 +93,32 @@ by function.
 | Why two name rules? | hex.pm still serves 17 packages of an older rule; a remote must read them, a publish must not make new ones |
 | Does `Match` decide what Mix resolves? | No: it is Elixir's `Version.match?`; Hex 2.8.0's solver admits a pre-release a range covers and prefers releases (H-4600) |
 
+## The package tarball
+
+`tarball.Read` takes a tarball once, as a stream, and never writes a byte of it anywhere. Both tars go through `untrusted`'s reader; the
+members may come in any order.
+
+```mermaid
+flowchart LR
+  in["tarball<br/>16 MiB"] --> src["source<br/>counted, outer SHA-256"] --> outer["outer tar<br/>4 members, once each"]
+  outer --> v["VERSION = 3"] & c["CHECKSUM"] & m["metadata.config<br/>erlterm, 128 KiB"]
+  outer --> ct["contents.tar.gz<br/>10,000 entries, 128 MiB, 100:1"] --> rd["README<br/>64 KiB"]
+  v & m & ct --> inner["inner SHA-256"] --> c
+```
+
+| File | Responsibility |
+|---|---|
+| [tarball.go](../../internal/formats/hex/tarball/tarball.go) | `Read`, the limits, the members and their bounds, both checksums, `FormatChecksum` |
+| [contents.go](../../internal/formats/hex/tarball/contents.go) | The walk of `contents.tar.gz`: the client's path rule, the README, its bounds marked (Q-HEX-54, Q-HEX-55) |
+| [metadata.go](../../internal/formats/hex/tarball/metadata.go) | The fields of `metadata.config` after hex_core's `normalize_metadata/1`; `Metadata.Check` against the path and `hexver` |
+
+| Question | Answer |
+|---|---|
+| What if `contents.tar.gz` comes before `metadata.config`? | Its compressed bytes are held, at most the tarball's 16 MiB, and hashed once the other two are there |
+| Which errors carry a bound? | Every `413`: the tarball's bytes, a member's, the unpacked bytes, the entries, the ratio, the levels of `metadata.config` (`errs.BoundOf`) |
+| Does `Read` check the name and the version? | No: `Metadata.Check` does, against the path; a new package's name is the publish's to hold to `hexver.CheckNewName` |
+| What does it refuse that the client takes? | A hard link and a device in `contents.tar.gz` (H-4601), more than 10,000 entries, a ratio past 100:1 |
+
 ## Tests
 
 | Tier | Where | Data |
@@ -100,6 +126,7 @@ by function.
 | Unit, `etf` | `TestR_HEX_008_*` (six) and `FuzzR_HEX_008_Decode` in [etf_test.go](../../internal/formats/hex/etf/etf_test.go): every shape against OTP 29.2's bytes, the retire body, Latin-1 atoms, the refused kinds, the bounds | [testdata](../../internal/formats/hex/etf/testdata/README.md): `term_to_binary/1` of 14 terms, of the Latin-1 atoms of older releases and of 10 refused terms, 2.7 KB |
 | Unit, `erlterm` | `TestR_HEX_005_*` (five) and `FuzzR_HEX_005_Parse` in [erlterm_test.go](../../internal/formats/hex/erlterm/erlterm_test.go): 37 cases against hex_core 0.22.0's verdict and terms, jason's and hex_core's metadata, the bounds | [testdata](../../internal/formats/hex/erlterm/testdata/README.md): two `metadata.config` from real tarballs, one hex_core wrote, 34 written for the test; each under 2 KB |
 | Unit, `hexver` | `TestR_HEX_003_*` (six) and `FuzzR_HEX_003_ParseRequirement` in [hexver_test.go](../../internal/formats/hex/hexver/hexver_test.go): Elixir's verdicts, hex.pm's release and requirement rules, the names at their bounds, reserved and older | [testdata](../../internal/formats/hex/hexver/testdata/README.md): 305 cases ported from Elixir 1.20.5's `version_test.exs` and beyond, with Elixir's recorded verdict, 19 KB |
+| Unit, `tarball` | `TestR_HEX_005_*` (seven) and `FuzzR_HEX_005_Read` in [tarball_test.go](../../internal/formats/hex/tarball/tarball_test.go): jason 1.4.4 with both checksums, its metadata and README; both requirement forms; the members in any order; 18 refusals; 7 bounds marked; the README's choice and cut; `Check` | [testdata](../../internal/formats/hex/tarball/testdata/README.md): hex.pm's `jason-1.4.4.tar`, 26 KB; the other tarballs built in the test, a few hundred bytes, the ratio's 1 MiB of zeros packed into about 1 KiB |
 | Unit, `registry` | `TestR_HEX_004_*` (five), `TestR_HEX_016_*` (four) and `FuzzR_HEX_004_Decode` in [registry_test.go](../../internal/formats/hex/registry/registry_test.go) and [hexpm_test.go](../../internal/formats/hex/registry/hexpm_test.go): hex.pm's files read, written again and verified both ways; hex_core's encoding and its signed repository; unknown fields; the refusals and bounds; root keys made in the test | [testdata](../../internal/formats/hex/registry/testdata/README.md): hex.pm's `packages/jason`, key lists, freshness header and RSA key, 4.2 KB; hex_core 0.22.0's payloads and a signed repository, 6.7 KB |
 
 No test runs Erlang or Elixir: the scripts in each `testdata` wrote the answers once in the pinned image. The format has no kit, integration or e2e

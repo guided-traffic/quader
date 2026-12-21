@@ -379,6 +379,11 @@ func layerTable() []layerRule {
 		// order, and Version.Requirement with its match. A leaf so that the format, its tarball's reader, its remote and its exposure
 		// read a name, a version and a requirement one way (formats/hex.md R-HEX-003).
 		{"internal/formats/hex/hexver", layerLeaf},
+		// The Hex tarball's reader imports only errs, internal/formats/untrusted (the bounds of both tars and the gzip ratio), the Hex
+		// leaves etf, erlterm and hexver, and the standard library: the four members, both checksums, the fields of metadata.config and
+		// the README of contents.tar.gz, read in a stream and writing nothing. A leaf so that a publish, the remote and the malware
+		// gate read a tarball one way (formats/hex.md R-HEX-005).
+		{"internal/formats/hex/tarball", layerLeaf},
 		// The VS Code extension rule libraries import only errs, internal/formats/versionkey (version alone, for the sort key), the
 		// standard library and each other: extension IDs, their fold and the gallery's UUIDs (names), SemVer 2.0 as Open VSX holds it
 		// (version), the target platforms (platform) and the gallery query's body with its bounds (query). Leaves so that the format

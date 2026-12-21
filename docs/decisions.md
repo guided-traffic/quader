@@ -19752,10 +19752,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HEX
 
-50 questions on [spec/formats/hex.md](spec/formats/hex.md).
+52 questions on [spec/formats/hex.md](spec/formats/hex.md).
 
 <details>
-<summary>Q-HEX: 50 questions</summary>
+<summary>Q-HEX: 52 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19809,6 +19809,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HEX-51](spec/formats/hex.md#q-hex-51--a-requirement-is-what-hexs-client-reads-no--and--at-most-255-bytes) | A requirement is what Hex's client reads: no `!=` and `!`, at most 255 bytes | Decided by the development agent on 2026-12-21 in building package HEX-3 | (a) Elixir's grammar without `!=` and `!`, at most 255 bytes | — |
 | [Q-HEX-52](spec/formats/hex.md#q-hex-52--a-publish-refuses-hexpms-reserved-names) | A publish refuses hex.pm's reserved names | Decided by the development agent on 2026-12-21 in building package HEX-3 | (a) hex.pm's list whole | — |
 | [Q-HEX-53](spec/formats/hex.md#q-hex-53--a-route-and-a-remote-read-hexpms-older-names) | A route and a remote read hex.pm's older names | Decided by the development agent on 2026-12-21 in building package HEX-3 | (a) A route and a remote read `[a-z][a-zA-Z0-9_]*` of 2 to 63 bytes; a publish the rule of Q-HEX-52 | — |
+| [Q-HEX-54](spec/formats/hex.md#q-hex-54--contentstargz-held-to-the-clients-extraction-checksum-of-either-case) | `contents.tar.gz` held to the client's extraction; `CHECKSUM` of either case | Decided by the development agent on 2026-12-21 in building package HEX-5 | (a) The client's path and link rules, a hard link and a device refused, 10,000 entries and 100:1 over the stream; `CHECKSUM` of either case | — |
+| [Q-HEX-55](spec/formats/hex.md#q-hex-55--the-readme-is-the-roots-readme-markdown-first-cut-at-64-kib) | The README is the root's `README`, Markdown first, cut at 64 KiB | Decided by the development agent on 2026-12-21 in building package HEX-5 | (a) A file at the root named `README`, case aside, alone or with an extension: `.md`, then `.markdown`, none, `.txt`, any other; the first of a rank; at most 64 KiB, cut on a character and marked | — |
 
 </details>
 

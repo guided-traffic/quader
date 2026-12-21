@@ -223,30 +223,41 @@ Acceptance criteria:
 ### R-HEX-005 · The package tarball
 Priority: **P2** · Covers: PKG-HEX-004
 
-Status: **Partly built** (HEX-2: the term reader, [erlterm](../../../internal/formats/hex/erlterm/erlterm.go), unit
-`TestR_HEX_005_*`; the tarball, its checksums and the fields read from `metadata.config` are package HEX-5's).
+Status: **Partly built** (HEX-2: the term reader, [erlterm](../../../internal/formats/hex/erlterm/erlterm.go); HEX-5: the tarball, its
+checksums, its metadata and its README, [tarball](../../../internal/formats/hex/tarball/tarball.go); both unit `TestR_HEX_005_*`; the
+`422` and `413` of a publish and the tarball stored with its checksums are package HEX-6's, the remote's tarball HEX-8's).
 
 - **The tarball** (the specifications' `package_tarball.md`) is an uncompressed tar of `VERSION` (`3`), `CHECKSUM`, `metadata.config`
   and `contents.tar.gz`. Quader reads it as untrusted input in a stream (R-ARCH-028): at most 16 MiB, `contents.tar.gz` at most 128 MiB
-  decompressed (hex_core's limits [V-doc]), no other member, no member twice, `VERSION` `3` only (Q-HEX-14).
+  decompressed (hex_core's limits [V-doc]), no other member, no member twice, no member that is no file, `VERSION` `3` only (Q-HEX-14).
+  The members may come in any order.
 - **The inner checksum** is the SHA-256 of `VERSION`, `metadata.config` and `contents.tar.gz` concatenated; `CHECKSUM` must hold it in
-  upper-case hexadecimal. **The outer checksum** is the SHA-256 of the whole tarball. Both are stored with the release and written into
-  `Package` (R-HEX-004); a tarball is stored as it came and never rebuilt.
+  hexadecimal, 64 digits of either case, as hex_core decodes it (Q-HEX-54); Hex writes upper case. **The outer checksum** is the SHA-256
+  of the whole tarball. Both are stored with the release and written into `Package` (R-HEX-004); a tarball is stored as it came and
+  never rebuilt.
 - **`metadata.config`** is a file of Erlang terms read by the bounded reader of the leaf `internal/formats/hex/erlterm` (Q-HEX-14): at
   most 128 KiB, at most 32 levels deep, `{<<"key">>, Value}.` forms of binaries (`/utf8` segments too), strings, atoms, integers,
   lists, tuples and maps, read as hex_core's lexer and `erl_parse` read them (Q-HEX-40); a key twice, an integer outside int64 and a
   segment type other than `utf8` are refused, an atom is read as its text (Q-HEX-41, H-4522). Read: `name`,
   `version`, `app`, `description`, `licenses`, `links`, `build_tools`, `elixir`, `files`, `requirements` (both forms Hex has written: a
-  list of property lists with `name`, and `{Name, PropertyList}` pairs), `extra`. The name and version must be those of the tarball's path
-  and of R-HEX-003; every requirement names a valid name and a requirement of R-HEX-003.
-- `contents.tar.gz` is read only by the malware gate (R-HEX-024) and the screens' README (R-HEX-023); no path of it is ever written to a
-  disk.
+  list of property lists with `name`, and `{Name, PropertyList}` pairs), `extra`; `links` and a requirement's properties as a list of
+  pairs or a map; `build_tools`, when the file names none, guessed from the files at the root as hex_core guesses them (`mix.exs`,
+  `rebar.config`, `rebar`, `Makefile`, `Makefile.win`). A field of another type than Hex writes is refused. The name and version must be
+  those of the tarball's path and of R-HEX-003 (a name of the older rule too, Q-HEX-53); every requirement names a valid name, once, and a
+  requirement of R-HEX-003.
+- **`contents.tar.gz`** is walked in a stream within bounds and nothing of it is written to a disk: at most 10,000 entries, at most 100:1
+  over the whole stream, an entry the client's extraction refuses (a path or a link that leaves the directory) refused, a hard link and
+  a device refused (Q-HEX-54). The walk finds the README (Q-HEX-55); beyond it `contents.tar.gz` is read only by the malware gate
+  (R-HEX-024).
+- Every bound crossed is a `413` marked with the bound it crossed (the tarball's bytes, a member's bytes, the unpacked bytes, the
+  entries, the ratio, the levels of `metadata.config`); every other fault is a `422`.
 
 Acceptance criteria:
 
 - Unit (`hex/tarball`, `hex/erlterm`): hex.pm's `jason-1.4.4.tar` (26,112 bytes, a fixture) gives its metadata and both checksums as
-  `mix.lock` records them; a `CHECKSUM` that does not match, a fifth member, a member twice, `VERSION` `2`, a `contents.tar.gz` past its
-  bound (a declared size, no data), a term nested past 32 levels and a `metadata.config` past 128 KiB are refused; both requirement forms.
+  `mix.lock` records them, and its README; a `CHECKSUM` that does not match, a fifth member, a member twice, `VERSION` `2`, a
+  `contents.tar.gz` past its bound (a declared size, no data) or its ratio, an entry that leaves the directory, a term nested past 32
+  levels and a `metadata.config` past its bound are refused, each bound marked; both requirement forms; the members in any order.
 
 ### R-HEX-006 · The repository's signing key and its public key
 Priority: **P2** · Covers: PKG-HEX-007, PKG-HEX-009
@@ -1467,6 +1478,40 @@ Context: 17 of hex.pm's 23,947 names were published under an older rule and fail
 
 **Choice:** (a). **Applied in the spec:** R-HEX-003.
 
+### Q-HEX-54 · `contents.tar.gz` held to the client's extraction; `CHECKSUM` of either case
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-5 — selected from the options below; it stands until
+the owner objects. Built: [contents.go](../../../internal/formats/hex/tarball/contents.go), [tarball.go](../../../internal/formats/hex/tarball/tarball.go).
+
+Context: hex_core 0.22.0 (commit `e15d3a2e3ad6`) unpacks `contents.tar.gz` with its `hex_erl_tar`: it strips a leading `/`, refuses a
+path or a symbolic link that leaves the directory (`unsafe_path`, `unsafe_symlink`), ignores a hard link and makes a device an empty
+file; it bounds the declared bytes (128 MiB) and has no bound of entries or ratio. Its writer writes files, directories and symbolic
+links. It decodes `CHECKSUM` with `binary:decode_hex/1`, which takes either case [V-doc `src/hex_tarball.erl`, `src/hex_erl_tar.erl`].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The client's path and link rules, a hard link and a device refused, 10,000 entries and 100:1 over the stream; `CHECKSUM` of either case (chosen) | What a client would refuse never lands; a bomb ends early; a tarball hex_core reads is not refused for its case | A hard link or a device the client takes is refused (H-4601) |
+| (b) The client's rules alone | Every tarball the client unpacks is taken | No bound of entries or ratio; a device lands |
+| (c) Upper-case `CHECKSUM` only, as the specification writes it | Strict | Refuses a tarball every client reads |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-005.
+
+### Q-HEX-55 · The README is the root's `README`, Markdown first, cut at 64 KiB
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-5 — selected from the options below; it stands until
+the owner objects. Built: [contents.go](../../../internal/formats/hex/tarball/contents.go) (`readmeRank`).
+
+Context: Hex has no README field; Hex 2.8.0 packs `README*` and `readme*` of the root by default (`Hex.Package.default_files/0`, tag
+`v2.8.0`, commit `a0e90d9519ae`, `lib/hex/package.ex` [V-doc]), and the release's page shows it (R-HEX-023). jason 1.4.4 packs
+`README.md` of 5,244 bytes [V-live 2026-12-21].
+
+| Option | For | Against |
+|---|---|---|
+| (a) A file at the root named `README`, case aside, alone or with an extension: `.md`, then `.markdown`, none, `.txt`, any other; the first of a rank; at most 64 KiB, cut on a character and marked (chosen) | Found in the walk the bounds already make; a page's size bounded | A README under a directory is not shown |
+| (b) The README the files of `metadata.config` name | The package's own list | `files` names directories too; a second walk |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-005.
+
 ## What this does not cover
 
 ### H-4450 · A Mix setup without `--no-oauth-exchange` sends the token to hex.pm
@@ -1569,3 +1614,9 @@ Component: R-HEX-003, R-HEX-025. Subject: an endpoint with a `range` (HEX-11). *
 Elixir's `Version.match?/3` with Hex's `allow_pre: false`, so `~> 1.0` exposes no `1.1.0-rc.1`; Hex 2.8.0's solver admits a pre-release a
 range covers and only prefers releases [V-doc hex_solver 0.3.2], so a client whose dependency has no release in the range resolves to a
 pre-release the endpoint hides, and fails.
+
+### H-4601 · A tarball with a hard link or a device is refused, which the client unpacks
+
+Component: R-HEX-005. Subject: a tarball through a remote (HEX-8). **Dormant** until HEX-8: Quader refuses a hard link and a device in
+`contents.tar.gz` (Q-HEX-54), hex_core ignores the first and makes the second an empty file, so a release of hex.pm with one would answer
+`422` through a remote. Hex's writer writes neither; how many of hex.pm's tarballs hold one is not measured.

@@ -80,7 +80,7 @@ func (p *parser) term(depth int) (etf.Term, error) {
 		return p.binary()
 	case t.is("["), t.is("{"), t.is("#"):
 		if depth > p.lim.MaxDepth {
-			return nil, fmt.Errorf("%w: nested deeper than %d at %d", ErrTooLarge, p.lim.MaxDepth, t.pos)
+			return nil, fmt.Errorf("%w: deeper than %d at %d", ErrTooDeep, p.lim.MaxDepth, t.pos)
 		}
 		return p.container(depth)
 	}
