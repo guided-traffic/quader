@@ -2,7 +2,8 @@
 
 Status: specified on 2026-12-20, the owner's order of that day ("CRAN, Editor-Erweiterungen und Hex so einplanen"; Hex built after
 Conan, after the open security gaps of the following week, after CRAN and the editor extensions). Built: the leaves of the term formats
-(HEX-2, 2026-12-21: R-HEX-005's term reader, R-HEX-008's encoder and decoder); the rest is not built. Every
+(HEX-2, 2026-12-21: R-HEX-005's term reader, R-HEX-008's encoder and decoder) and the leaf of the registry (HEX-4, 2026-12-21:
+R-HEX-004's messages and signature, R-HEX-016's verification); the rest is not built. Every
 requirement names the package of [hex-plan.md](../../projektplan/plans/hex-plan.md) that builds it (`HEX-<n>`); one package changes the
 platform (HEX-1: a remote repository of a format that declares it gets a signing key, R-HEX-006), and the plan's table says why. Facts
 marked [V] were read in the code at `d489f5349` (2026-12-20).
@@ -178,7 +179,8 @@ Acceptance criteria:
 ### R-HEX-004 · The registry resources
 Priority: **P2** · Covers: PKG-HEX-003
 
-Status: **Not built** (package HEX-4 the encoding, HEX-6 the answers).
+Status: **Partly built** (HEX-4: the messages, the signature with one key and the verification, [registry](../../../internal/formats/hex/registry/registry.go),
+unit `TestR_HEX_004_*`; the answers, their headers and the bound of what Quader renders are package HEX-6's).
 
 - **Encoding** (the specifications' `registry-v2.md` and `registry/*.proto`): each of `names`, `versions` and `packages/<name>` is a
   `Signed` message (`payload` = 1, `signature` = 2) whose payload is a `Names`, `Versions` or `Package` message, gzip-compressed.
@@ -197,7 +199,9 @@ Status: **Not built** (package HEX-4 the encoding, HEX-6 the answers).
 - **Bounds** (hex_core's defaults, which a client applies [V-doc]): a decoded resource Quader renders stays below 16 MiB; a package with
   more releases than fit answers `500` with an error in the log, never a cut resource (Q-HEX-16).
 - The leaf `internal/formats/hex/registry` encodes and decodes the five messages with `protowire`, keeps the fields it does not know when
-  it decodes (a remote's upstream adds fields), and signs and verifies.
+  it decodes (a remote's upstream adds fields) and writes them again after the known ones, and signs and verifies (Q-HEX-44, Q-HEX-47).
+  A file is read in bounds before its signature is checked: 16 MiB decompressed, at most 16 `signatures` entries, at most 2,000,000
+  fields (Q-HEX-46).
 
 Acceptance criteria:
 
@@ -445,7 +449,9 @@ Acceptance criteria:
 ### R-HEX-016 · Remote: what is read from the upstream and how it is checked
 Priority: **P2** · Covers: PKG-HEX-008, PKG-HEX-016
 
-Status: **Not built** (package HEX-8; HEX-4 the verification).
+Status: **Partly built** (HEX-4: the verification, [keylists.go](../../../internal/formats/hex/registry/keylists.go) and
+[freshness.go](../../../internal/formats/hex/registry/freshness.go), unit `TestR_HEX_016_*`; reading the upstream, keeping its key lists,
+the checks of `name` and `repository` and the rows are package HEX-8's).
 
 - **The upstream** is a Hex repository URL (`https://repo.hex.pm/` by the preset, R-HEX-018). The remote reads `packages/<name>` when a
   client asks it and the stored rows are older than the metadata period (R-REPO-025), and a tarball when a client asks one the remote
@@ -453,7 +459,8 @@ Status: **Not built** (package HEX-8; HEX-4 the verification).
 - **Verification before anything is stored** (Q-HEX-21): with the hex.pm preset, `signatures` through hex.pm's three root keys (ECDSA
   P-384, threshold 2, the lowest key list version 3; carried by the preset as `hex.upstreamRootKeys`), the key lists `keys/intermediate`
   and `keys/signing` (read and cached as the specifications' `registry-signing-keys.md` says, each list's own expiry kept) and the
-  `x-hex-freshness` header, whose `expires` must not have passed; for another upstream, `signature` through `hex.upstreamPublicKey`, the
+  `x-hex-freshness` header, whose `expires` must not have passed (each check as hex_core 0.22.0's `hex_registry.erl` makes it, Q-HEX-45);
+  for another upstream, `signature` through `hex.upstreamPublicKey`, the
   RSA key the repository is set up with (required when the upstream is not hex.pm, PKG-HEX-008). Then `name` and `repository` are held to
   the name asked and to `hex.upstreamRepositoryName` (`hexpm` by default). A resource that fails any check is `502` and stores nothing;
   the remote keeps serving what it held (R-REPO-026).
@@ -467,6 +474,9 @@ Status: **Not built** (package HEX-8; HEX-4 the verification).
 
 Acceptance criteria:
 
+- Unit (`hex/registry`): hex.pm's `packages/jason` verified through hex.pm's root keys, key lists and freshness header at the time it was
+  fetched; a repository hex_core 0.22.0 signed verified; with root keys made in the test, a threshold met and missed, a key list's version
+  below the lowest, a rollback, a conflict, a root key revoked that must stay so, an expired key list and an expired freshness.
 - Integration (`hexremote`, the stub of R-HEX-027 with test root keys): a package read, verified, rendered under the remote's key; a
   resource signed by an unknown key, one with an expired freshness header, one whose `repository` is another and one whose name is
   another are `502` and store nothing; a release the stub drops stays listed while its tarball is held; an upstream with `hex.upstreamPublicKey`
@@ -1310,6 +1320,76 @@ OTP 26 every Latin-1 atom as `ATOM_EXT` [V-run, `etf/testdata/accepted.txt`].
 
 **Choice:** (a). **Applied in the spec:** R-HEX-008.
 
+### Q-HEX-44 · Registry messages are read on `protowire`: unknown fields kept, a field twice refused
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-4 — selected from the options below; it stands until
+the owner objects. Built: [wire.go](../../../internal/formats/hex/registry/wire.go), [messages.go](../../../internal/formats/hex/registry/messages.go).
+
+Context: the messages are proto2 (hex_core 0.22.0's `proto/hex_pb_*.proto`, commit `e15d3a2e3ad6`); hex.pm added `published_at` and the
+advisories to `Package` after clients that do not know them [V-doc]. The repository decodes protobuf without generated code
+([profile_labels.go](../../../internal/support/profile_labels.go) [V]); `protowire` is in `go.mod` [V].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Hand-written readers on `protowire`: a field the reader does not know kept as its bytes and written after the known ones; a singular field twice, a wire type the field does not have, a group and a missing required field refused (chosen) | No `protoc` and no generated files in the build; nothing an upstream adds is lost; no file reads two ways | Unknown fields move behind the known ones when a message is written again |
+| (b) Generated code with `protoc-gen-go` | Unknown fields kept by the runtime | A code generator and its pin in the build for five messages; proto2's last value of a field twice taken silently |
+| (c) Hand-written readers that take the last of a field written twice, as protobuf does | Every file a generated parser reads | A file whose `name` or `repository` is written twice shows Quader one value and a check another |
+
+Verified: hex.pm's `packages/jason`, `names` and `versions` are read and written again byte for byte [V-run 2026-12-21].
+
+**Choice:** (a). **Applied in the spec:** R-HEX-004.
+
+### Q-HEX-45 · Key lists checked as hex_core 0.22.0 checks them; the caller keeps them
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-4 — selected from the options below; it stands until
+the owner objects. Built: [keylists.go](../../../internal/formats/hex/registry/keylists.go), [freshness.go](../../../internal/formats/hex/registry/freshness.go).
+
+Context: the specifications' `registry-signing-keys.md` gives a client's checks as procedures; hex_core 0.22.0's `hex_registry.erl`
+implements them as functions of the fetched files, the stored files, the root keys and the time (`update_key_lists/3`,
+`unpack_key_lists/2`, `check_freshness/4`) [V-doc]. A leaf does no I/O and keeps no state (R-ARCH-002).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The same functions: fetched and stored files and the time given; the remote of HEX-8 fetches, stores and retries (chosen) | One reading of the specification with the client's; each check testable at a fixed time | The caller must hand in its stored lists, or it has no rollback check (H-4533) |
+| (b) A verifier that fetches and caches the lists itself | One call for the remote | I/O and state in a leaf; the stub and the tests would need a server |
+
+Verified: hex.pm's lists and a repository hex_core signed pass the unit tests; hex_core passed the lists and files the leaf signed
+[V-run 2026-12-21, [testdata](../../../internal/formats/hex/registry/testdata/README.md)].
+
+**Choice:** (a). **Applied in the spec:** R-HEX-016.
+
+### Q-HEX-46 · A registry file's bounds: 16 MiB, 16 signatures, 2,000,000 fields
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-4 — selected from the options below; it stands until
+the owner objects. Built: [registry.go](../../../internal/formats/hex/registry/registry.go).
+
+Context: a file is decompressed and its `Signed` decoded before any signature is checked. hex_core bounds the decompressed file at
+16 MiB and a key list at 64 KiB, and counts `signatures` entries before it decodes them (more than 16: not signed) [V-doc]. A message of
+tiny fields builds many values from few bytes. hex.pm's `versions`, its largest file, held 1,818,843 bytes and 250,196 fields of 23,944
+packages on 2026-12-21 [V-live].
+
+| Option | For | Against |
+|---|---|---|
+| (a) hex_core's bounds and at most 2,000,000 fields per message, nested ones counted (chosen) | What a client accepts; the values a file builds are bounded, eight times hex.pm's largest | A repository eight times hex.pm's size is refused |
+| (b) hex_core's bounds alone | The client's verdict exactly | 16 MiB of two-byte fields builds about eight million values |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-004.
+
+### Q-HEX-47 · The leaf also writes a repository with root keys
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-4 — selected from the options below; it stands until
+the owner objects. Built: [build.go](../../../internal/formats/hex/registry/build.go).
+
+Context: Quader's repositories sign with one RSA key (Q-HEX-3). The stub of an upstream like hex.pm (Q-HEX-39) and the unit tests need
+key lists, files signed by signing keys and freshness headers.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The builders in the leaf beside the verifier (chosen) | The prefixes, the key IDs and the header written once, where they are read; the stub imports them | Code the product does not call |
+| (b) The builders in `test/hexstub` | Only the product's code in the leaf | A second implementation of the encoding that could agree with a wrong verifier |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-016, R-HEX-027.
+
 ## What this does not cover
 
 ### H-4450 · A Mix setup without `--no-oauth-exchange` sends the token to hex.pm
@@ -1392,3 +1472,16 @@ Component: R-HEX-009. Subject: Mix users. **Live**: the empty `installs/hex-1.x.
 
 Component: R-HEX-005 (Q-HEX-41). Subject: a tarball made by hand. **Dormant**: Hex's writer writes no atom but `true`, `false` and
 `undefined`; a file with another atom that the client's runtime lacks is taken by Quader, and the client fails to unpack it.
+
+### H-4532 · A registry key of a family other than ECDSA is skipped
+
+Component: R-HEX-016 (Q-HEX-45). Subject: a remote of hex.pm. **Dormant**: every key of hex.pm's lists is ECDSA P-384 [V-live
+2026-12-21], and the specifications name no other family. A list that adds keys of a stronger family is verified with its ECDSA keys,
+as a client released before the family is (registry-signing-keys.md, "Algorithm families"), until the leaf implements it.
+
+### H-4533 · Without stored key lists an older list passes until it expires
+
+Component: R-HEX-016 (Q-HEX-45). Subject: a remote whose stored lists are lost or never kept. **Dormant** until HEX-8 decides where the
+remote keeps them: `UpdateKeyLists` rejects a rollback only against the stored lists and `RootKeys.MinVersion` it is given, so whoever
+controls the connection to the upstream could hand a remote without them a list that revokes nothing, until that list expires (the
+specification's limit for a client without state).

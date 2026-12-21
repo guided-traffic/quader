@@ -1,8 +1,8 @@
 # The Hex format
 
-Status: the leaves of the term formats are built (package HEX-2 of [hex-plan.md](../projektplan/plans/hex-plan.md)); the format itself,
-its classes, the registry and the tarball come with HEX-1 and HEX-3 to HEX-13. The requirements are in
-[spec/formats/hex.md](../spec/formats/hex.md).
+Status: the leaves of the term formats and of the registry are built (packages HEX-2 and HEX-4 of
+[hex-plan.md](../projektplan/plans/hex-plan.md)); the format itself, its classes and the tarball come with HEX-1, HEX-3 and HEX-5 to
+HEX-13. The requirements are in [spec/formats/hex.md](../spec/formats/hex.md).
 
 Two facts to have in your head first:
 
@@ -10,6 +10,8 @@ Two facts to have in your head first:
   `metadata.config` is terms as text. Both are untrusted, and neither is ever handed to an Erlang runtime: Quader has none.
 - **The text is read as hex_core reads it, not as Erlang does** (Q-HEX-40). The clients' lexer `safe_erl_term` knows no float, comment or
   `\x` escape; a file Quader takes, a client takes, but for an atom its runtime lacks (H-4522).
+- **A registry file is signed one of two ways.** Quader's own repositories sign with one RSA key (`signature`); hex.pm signs with
+  root keys, key lists and a freshness header (`signatures`), and a remote of it checks those before it stores anything (Q-HEX-3, Q-HEX-21).
 
 ## The leaves
 
@@ -39,12 +41,46 @@ model.
 | What does `erlterm` take that the client does not? | An atom the client's runtime lacks: Quader reads it as text (H-4522) |
 | Why may `Encode`'s map order differ from Erlang's? | For atom keys and maps over 32 keys Erlang writes an order of its internals; no reader depends on it, and Hex's bodies key by binaries |
 
+## The registry
+
+```mermaid
+flowchart LR
+  f["a registry file<br/>gzip(Signed)"] --> u["Unpack / Gunzip<br/>16 MiB, 16 signatures"] --> s[("Signed")]
+  s -- "Quader's repositories" --> v1["VerifyRSA<br/>SHA-512, PKCS#1 v1.5"]
+  s -- "hex.pm" --> v2["KeyLists.Verify<br/>the signing keys, the resource's prefix"]
+  kl["keys/intermediate, keys/signing"] --> ul["UpdateKeyLists / LoadKeyLists<br/>root keys, threshold, versions, expiry"] --> v2
+  v2 --> fr["KeyLists.CheckFreshness<br/>x-hex-freshness"]
+  v1 & v2 --> p["DecodePackage / DecodeNames / DecodeVersions<br/>unknown fields kept"]
+```
+
+`registry` imports `errs`, `untrusted`, `protowire` and the standard library. Every check is a function of the files, the stored lists and
+the time; the remote (HEX-8) fetches, keeps the lists, retries once after an update and checks `name` and `repository` (Q-HEX-45).
+
+| File | Responsibility |
+|---|---|
+| [registry.go](../../internal/formats/hex/registry/registry.go) | The limits, the errors, the bounded `Gunzip` (Q-HEX-46) |
+| [wire.go](../../internal/formats/hex/registry/wire.go) | The field reader: a field twice, a wrong wire type, a group refused; unknown fields kept as their bytes (Q-HEX-44) |
+| [messages.go](../../internal/formats/hex/registry/messages.go) | `Names`, `Versions`, `Package` and their parts, written in hex_core's field order |
+| [signed.go](../../internal/formats/hex/registry/signed.go) | `Signed`, `Build` and `VerifyRSA` with one RSA key, the public key's PEM forms |
+| [keys.go](../../internal/formats/hex/registry/keys.go) | The key list messages, ECDSA P-256 and P-384 in their one encoding, the signature entries, the trusted root keys |
+| [keylists.go](../../internal/formats/hex/registry/keylists.go) | `UpdateKeyLists`, `LoadKeyLists`, `Verify`, `Open`: hex_core's `update_key_lists/3` and `unpack_key_lists/2` |
+| [freshness.go](../../internal/formats/hex/registry/freshness.go) | The `x-hex-freshness` header read as hex_core reads it, `CheckFreshness` |
+| [build.go](../../internal/formats/hex/registry/build.go) | Key lists, files signed by signing keys and the freshness header, for the stub and the tests (Q-HEX-47) |
+| [hexpm.go](../../internal/formats/hex/registry/hexpm.go) | hex.pm's three root keys, threshold 2, lowest key list version 3 |
+
+| Question | Answer |
+|---|---|
+| Why is a file written again not always the same bytes? | Unknown fields move behind the known ones, an optional field set to its default is dropped, a packed field is written as the `.proto` declares it; hex.pm's files come out byte for byte |
+| Why constant-time comparisons of public keys? | No secret is compared; one rule for every comparison of a key (R-AUTH-023's check) |
+| What does the leaf not check? | The upstream's `name` and `repository`, the names and versions as strings, and where the lists are kept (HEX-8; H-4533) |
+
 ## Tests
 
 | Tier | Where | Data |
 |---|---|---|
 | Unit, `etf` | `TestR_HEX_008_*` (six) and `FuzzR_HEX_008_Decode` in [etf_test.go](../../internal/formats/hex/etf/etf_test.go): every shape against OTP 29.2's bytes, the retire body, Latin-1 atoms, the refused kinds, the bounds | [testdata](../../internal/formats/hex/etf/testdata/README.md): `term_to_binary/1` of 14 terms, of the Latin-1 atoms of older releases and of 10 refused terms, 2.7 KB |
 | Unit, `erlterm` | `TestR_HEX_005_*` (five) and `FuzzR_HEX_005_Parse` in [erlterm_test.go](../../internal/formats/hex/erlterm/erlterm_test.go): 37 cases against hex_core 0.22.0's verdict and terms, jason's and hex_core's metadata, the bounds | [testdata](../../internal/formats/hex/erlterm/testdata/README.md): two `metadata.config` from real tarballs, one hex_core wrote, 34 written for the test; each under 2 KB |
+| Unit, `registry` | `TestR_HEX_004_*` (five), `TestR_HEX_016_*` (four) and `FuzzR_HEX_004_Decode` in [registry_test.go](../../internal/formats/hex/registry/registry_test.go) and [hexpm_test.go](../../internal/formats/hex/registry/hexpm_test.go): hex.pm's files read, written again and verified both ways; hex_core's encoding and its signed repository; unknown fields; the refusals and bounds; root keys made in the test | [testdata](../../internal/formats/hex/registry/testdata/README.md): hex.pm's `packages/jason`, key lists, freshness header and RSA key, 4.2 KB; hex_core 0.22.0's payloads and a signed repository, 6.7 KB |
 
 No test runs Erlang: the escripts in each `testdata` wrote the answers once in the pinned image. The format has no kit, integration or e2e
 case yet (HEX-6, HEX-13).

@@ -370,6 +370,11 @@ func layerTable() []layerRule {
 		// The values that cross the CRAN data port; the format (edge) and internal/formatdata/cran (domain) import it and neither imports
 		// the other.
 		{"internal/formats/cran/rows", layerLeaf},
+		// The Hex registry imports only errs, internal/formats/untrusted (the gzip bound), protowire and the standard library: the
+		// messages of registry v2 with their unknown fields kept, the one RSA key's signature, and the root keys, key lists and
+		// freshness header of an upstream like hex.pm. A leaf so that the format's renderer, its remote and the stub of an upstream
+		// sign and verify one way (formats/hex.md R-HEX-004, R-HEX-016).
+		{"internal/formats/hex/registry", layerLeaf},
 		{"internal/auth/scope", layerLeaf},
 		// The CI federation's pure parts (R-CI-004, R-CI-010 to R-CI-014): reason names, the claim engine
 		// and the subject-token validation import only the standard library and each other, so that the

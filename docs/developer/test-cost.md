@@ -3502,3 +3502,15 @@ machine (`darwin/arm64`, at a load average of about 15 from other sessions) [V] 
 | Render | `new-cran-local` (the creation form), in English and German; the docs shot `new-cran` is taken locally | 6 pictures a language [I] | none of its own | a push that changes CRAN's own code and the nightly: about 2 s a language [I] |
 
 No e2e leg is added (CRAN-12 is the format's). With 25 formats the cost stays CRAN's own: every case is in the format's package or area.
+
+## 99. What the leaf of Hex's registry adds (HEX-4, 2026-12-21)
+
+The registry's messages, the signature with one RSA key and the verification through root keys (formats/hex.md R-HEX-004, R-HEX-016).
+Measured on the development machine (`darwin/arm64`, at a load average of about 30 from other sessions) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/hex/registry` | `TestR_HEX_004_*` (five), `TestR_HEX_016_*` (four), the seeds of `FuzzR_HEX_004_Decode` | 0.13 s the case that makes two 2,048-bit RSA keys, every other case at most 0.04 s; the package 0.4 s, with race and coverage 2.1 s [V] | hex.pm's `packages/jason` (2,275 bytes), its key lists, freshness header and RSA key, 4.2 KB; hex_core 0.22.0's payloads and signed repository, 6.7 KB; ECDSA keys made in the test; a 1 MiB file of zeros gzipped to about 1 KB for the byte bound | the job `unit tests`: about 2 s [I] |
+
+No Erlang and no network in a test: hex.pm's files were fetched once and hex_core's escript ran once in the pinned image. No integration
+case, no e2e leg and no render. With 25 formats the cost stays Hex's own.

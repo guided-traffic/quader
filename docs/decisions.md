@@ -19508,10 +19508,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HEX
 
-42 questions on [spec/formats/hex.md](spec/formats/hex.md).
+46 questions on [spec/formats/hex.md](spec/formats/hex.md).
 
 <details>
-<summary>Q-HEX: 42 questions</summary>
+<summary>Q-HEX: 46 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19557,6 +19557,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HEX-40](spec/formats/hex.md#q-hex-40--metadataconfig-is-read-as-hex_cores-lexer-reads-it-not-as-erlangs) | `metadata.config` is read as hex_core's lexer reads it, not as Erlang's | Decided by the development agent on 2026-12-21 in building package HEX-2 | (a) hex_core's lexer and parser, held to hex_core 0.22.0's verdicts on every case | — |
 | [Q-HEX-41](spec/formats/hex.md#q-hex-41--the-term-reader-refuses-a-key-twice-an-integer-outside-int64-and-a-segment-type-other-than-utf8-atoms-are-text) | The term reader refuses a key twice, an integer outside int64 and a segment type other than `utf8`; atoms are text | Decided by the development agent on 2026-12-21 in building package HEX-2 | (a) Refuse a key twice, a key that is no binary, an integer outside int64 and a type other than `utf8`; read an atom as its text | — |
 | [Q-HEX-42](spec/formats/hex.md#q-hex-42--the-term-decoder-reads-what-hexs-clients-write-tuples-charlists-latin-1-atoms-atoms-of-255-characters) | The term decoder reads what Hex's clients write: tuples, charlists, Latin-1 atoms, atoms of 255 characters | Decided by the development agent on 2026-12-21 in building package HEX-2 | (a) Erlang's forms of the same terms: tuples, charlists, integers within int64, Latin-1 atoms, the atom bound in characters | — |
+| [Q-HEX-44](spec/formats/hex.md#q-hex-44--registry-messages-are-read-on-protowire-unknown-fields-kept-a-field-twice-refused) | Registry messages are read on `protowire`: unknown fields kept, a field twice refused | Decided by the development agent on 2026-12-21 in building package HEX-4 | (a) Hand-written readers on `protowire`: a field the reader does not know kept as its bytes and written after the known ones; a singular field twice, a wire type the field does not have, a group and a missing required field refused | — |
+| [Q-HEX-45](spec/formats/hex.md#q-hex-45--key-lists-checked-as-hex_core-0220-checks-them-the-caller-keeps-them) | Key lists checked as hex_core 0.22.0 checks them; the caller keeps them | Decided by the development agent on 2026-12-21 in building package HEX-4 | (a) The same functions: fetched and stored files and the time given; the remote of HEX-8 fetches, stores and retries | — |
+| [Q-HEX-46](spec/formats/hex.md#q-hex-46--a-registry-files-bounds-16-mib-16-signatures-2000000-fields) | A registry file's bounds: 16 MiB, 16 signatures, 2,000,000 fields | Decided by the development agent on 2026-12-21 in building package HEX-4 | (a) hex_core's bounds and at most 2,000,000 fields per message, nested ones counted | — |
+| [Q-HEX-47](spec/formats/hex.md#q-hex-47--the-leaf-also-writes-a-repository-with-root-keys) | The leaf also writes a repository with root keys | Decided by the development agent on 2026-12-21 in building package HEX-4 | (a) The builders in the leaf beside the verifier | — |
 
 </details>
 

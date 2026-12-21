@@ -499,6 +499,9 @@ Normative rules:
      R 4.6.2 reads it and written only as it reads back, names, versions and dependencies after `package_version`, and R's serialization,
      [formats/cran.md](formats/cran.md) R-CRAN-003 to R-CRAN-005, R-CRAN-018), and `formats/cran/pkgfile` (a package file read in a
      stream, its DESCRIPTION, `Built` and sums held to its members, R-CRAN-004).
+     The Hex leaves are leaves by list entry: `formats/hex/etf` and `formats/hex/erlterm` (the external term format of the API's bodies
+     and `metadata.config` read as hex_core reads it, [formats/hex.md](formats/hex.md) R-HEX-005, R-HEX-008), and `formats/hex/registry`
+     (the registry's messages, the signature with one RSA key, root keys, key lists and the freshness header, R-HEX-004, R-HEX-016).
 
   No lower layer imports a higher one. Format packages reach storage only through the host interface
   (R-ARCH-009), so the diagram has no arrow from `formats` to `blob`.
