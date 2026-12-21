@@ -141,16 +141,35 @@ func TestR_REPO_053_APauseStopsThePassAndAResumeContinuesIt(t *testing.T) {
 	}
 }
 
-// R-REPO-053, Q-REPO-148: switching the mode to pullThrough during a pass ends it with stopped and clears it; the stored content
-// stays.
+// R-REPO-053, Q-REPO-148, Q-REPO-700: switching the mode to pullThrough during a pass ends it with stopped and clears it; a
+// dispatch that runs before the pass sees the switch leaves the running pass to its job; the stored content stays.
 func TestR_REPO_053_ASwitchToPullThroughClearsThePass(t *testing.T) {
 	w := newWorld(30)
-	w.setGate(slowGate(150 * time.Millisecond))
+	block, release := blockAt(pathOf("pkg-003"))
+	held := make(chan struct{})
+	var once sync.Once
+	w.setGate(func(ctx context.Context, p string) error {
+		if p == pathOf("pkg-003") {
+			once.Do(func() { close(held) })
+		}
+		return block(ctx, p)
+	})
 	e := newEnv(t, w, "mirror", nil, nil)
 	rep := e.start("rep-a", "all")
 	e.dispatch(rep)
-	e.waitFills(3, 60*time.Second)
+	select {
+	case <-held:
+	case <-time.After(60 * time.Second):
+		t.Fatal("the pass did not reach pkg-003 within 60s")
+	}
+	// The pass holds inside pkg-003, past its check of the snapshot, while the switch lands and a dispatch runs: the scheduler's
+	// dispatch of every minute meets a pass so whenever it runs while a package is filled.
 	e.setDocument(rep, remoteDoc("pullThrough", nil, nil))
+	e.dispatchAfter(rep)
+	if e.text(`SELECT COALESCE(pass_job_id::text, '') FROM mirror_state WHERE repo_id = $1`) == "" || len(e.pending()) == 0 {
+		t.Fatal("the dispatch cleared a pass whose job runs")
+	}
+	release()
 	e.waitOutcome("stopped", 30*time.Second)
 	if n := e.st.Number(`SELECT count(*) FROM mirror_state WHERE repo_id = $1 AND pass_started_at IS NULL AND pass_job_id IS NULL`, e.repoN); n != 1 {
 		t.Fatal("a mode change did not clear the pass")

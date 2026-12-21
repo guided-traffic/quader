@@ -171,7 +171,7 @@ PostgreSQL through `mirror.Store`.
 ### How a pass runs
 
 1. **The dispatch** (every minute, exclusive, on the queue `dispatch`, Q-ARCH-1106; it fails with the cause when `Host.Ready` errs, Q-ARCH-320): lists the snapshot, ensures a `mirror_state` row for every remote in mode mirror,
-   clears the pass and the pending names of every remote repository of the snapshot that left the mode (Q-REPO-162; an empty snapshot clears nothing), reads the rows that are due
+   clears the pass and the pending names of every remote repository of the snapshot that left the mode and whose pass no live job runs (Q-REPO-162, Q-REPO-700; an empty snapshot clears nothing), reads the rows that are due
    (`next_pass_at` passed or null, or a request, and no `rate_limited_until` ahead, nor an `until` of the repository's
    `remote_download_limits` row) and enqueues `mirror-pass` under `PassKey` for
    each that is in service, not paused, bounded (`repository.UnboundedMirror`, the save's bound rule of R-REPO-052, Q-CUR-43) and has a

@@ -5828,7 +5828,8 @@ Priority: **MVP** · Covers: quader-only
      (Q-REPO-155).
 - **Stops.** A pass checks the repository snapshot before each package: a repository deleted, disabled, paused or no longer
   in mode `mirror` ends the pass with the outcome `stopped`; a pause keeps the pass in progress for the resume, a mode change
-  or a deletion clears it (Q-REPO-155, Q-REPO-162); a disabled repository is a pause. Offline mode and the global offline switch
+  or a deletion clears it (Q-REPO-155, Q-REPO-162); a disabled repository is a pause. The dispatch clears what a mode change
+  left only once no job runs the pass, so a running pass always ends itself with `stopped` (Q-REPO-700). Offline mode and the global offline switch
   (R-REPO-030, R-REPO-031) end the attempt with `offline`, without counting a failure; the pass stays and the next attempt is
   due after `min(intervalSeconds, 300 s)` (Q-REPO-161). The snapshot is also read before each page of discovery, so that a
   pause or offline mode that arrives during a long discovery takes effect at once. A stored document that does not load is a pause
@@ -5919,7 +5920,8 @@ Acceptance criteria (integration):
 - The stub answers every discovery request with a server error (503 without `Retry-After`): the failure count grows to 3
   and `next_pass_at` lies 60 s, 120 s and 240 s (±20 %) after each failure; after the stub recovers, the next pass completes and the count is 0.
 - Pausing the mirror during a pass ends it with `stopped` before its next package; resuming continues it from the pending
-  names; switching the mode to `pullThrough` clears it.
+  names; switching the mode to `pullThrough` ends it with `stopped` and clears it, also when a dispatch runs between the switch
+  and the pass's next package.
 
 ### R-REPO-054 · Upstream throttling of a mirror
 Priority: **MVP** · Covers: quader-only
@@ -8931,7 +8933,8 @@ R-REPO-058 says what a restore does to the state; Q-REPO-148 says a mode change 
 | (b) Only a running pass clears itself | Nothing in the dispatch | Simpler | A failed pass of a repository switched to pull-through would keep a stale pass until the mode is turned on again |
 | (c) A restore hook in the framework | Generic | One mechanism for the vulnerability scanning too | No such mechanism exists (the restore is tested as the state it leaves, Q-VULN-58) |
 
-**Choice:** (a). The fence is cleared with the pass, so a write of a pass that still runs matches no row.
+**Choice:** (a). The fence is cleared with the pass; a pass whose job is still queued or running is left to that job, which ends
+it with `stopped` (Q-REPO-700).
 
 **Rationale:** a mode change is the owner's decision and must be final. The development agent would revisit (c) when the restore job of phase 7 offers hooks.
 
@@ -14845,6 +14848,25 @@ attempt are counted only in the pass's totals.
 | (c) Count the attempt's files in the pending row | Whole stages | Three more columns written on every package's attempt, for a detail |
 
 **Choice:** (a). **Applied in the spec:** R-REPO-086.
+
+### Q-REPO-700 · The dispatch leaves a running pass of a repository that left the mode to its job
+
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the owner objects.
+
+Context: a pass checks the snapshot before each package (R-REPO-053 stops); the dispatch of every minute clears the pass of a
+repository that left mode `mirror` (Q-REPO-162). A switch that lands while a package is filled is seen by the dispatch first
+whenever the package takes longer than the next dispatch: the dispatch cleared the fence, the pass's own end matched no row, and
+neither the `stopped` summary of Q-REPO-155 nor the event `mirror.pass_completed` was written (CI run 50729855919).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The dispatch clears only a pass whose job is no longer `queued`, `running` or `cancelling`; a running pass ends itself (chosen)** | The pass's own end writes the summary and the event; a pass whose job died is still cleared by the next dispatch | The status shows the pass in progress until its current package ends |
+| (b) The dispatch writes a `stopped` summary when it clears | The status changes at once | The summary's shape in SQL beside `end.go`; no event; the job still ends as `fence_lost` |
+| (c) Keep the race | Nothing changes | A mode change leaves no trace of the pass it stopped, depending on the time of the minute |
+
+**Choice:** (a). The two statements of `ClearInactive` ([mirror.sql](../../internal/meta/postgres/queries/mirror.sql)) skip a pass whose
+fence names a live job. **Applied in the spec:** R-REPO-053 (stops), Q-REPO-162; [../security/mirror.md](../security/mirror.md). Test:
+`TestR_REPO_053_ASwitchToPullThroughClearsThePass`.
 
 ## What this does not cover
 

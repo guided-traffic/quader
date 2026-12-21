@@ -26,18 +26,23 @@ SELECT m.repo_id
 
 -- name: MirrorClearInactivePasses :execrows
 -- A repository that is in the snapshot and not in mode mirror any more keeps its last complete pass and loses the pass in
--- progress and its fence, so that a late write of a pass that still runs matches no row (R-REPO-053 stops, Q-REPO-148). The
--- caller names the repositories that left: an empty snapshot clears nothing.
-UPDATE mirror_state
+-- progress and its fence (R-REPO-053 stops, Q-REPO-148). A pass whose job is still queued or running is left to that job: it
+-- sees the mode change before its next package and ends the pass itself with stopped (Q-REPO-700). The caller names the
+-- repositories that left: an empty snapshot clears nothing.
+UPDATE mirror_state s
    SET pass_started_at = NULL, pass_kind = NULL, pass_method = NULL, pass_job_id = NULL, pass_holder = NULL, pass_cursor = NULL,
        pass_discovery_done = false, pass_names = 0, pass_packages_done = 0, pass_packages_failed = 0, pass_items_stored = 0,
        pass_bytes_stored = 0, pass_discovery_complete = true, pass_discovery_note = NULL, updated_at = now()
- WHERE repo_id = ANY(sqlc.arg(left_ids)::bigint[]) AND pass_started_at IS NOT NULL;
+ WHERE s.repo_id = ANY(sqlc.arg(left_ids)::bigint[]) AND s.pass_started_at IS NOT NULL
+   AND NOT EXISTS (SELECT 1 FROM job j WHERE j.id = s.pass_job_id AND j.state IN ('queued', 'running', 'cancelling'));
 
 -- name: MirrorDeleteInactivePending :execrows
 -- The pending names of a repository that is not in mode mirror any more: the first pass after it is turned on again
--- rediscovers them.
-DELETE FROM mirror_pending WHERE repo_id = ANY(sqlc.arg(left_ids)::bigint[]);
+-- rediscovers them. The names of a pass whose job is still queued or running stay for that job's own end (Q-REPO-700).
+DELETE FROM mirror_pending p
+ WHERE p.repo_id = ANY(sqlc.arg(left_ids)::bigint[])
+   AND NOT EXISTS (SELECT 1 FROM mirror_state s JOIN job j ON j.id = s.pass_job_id
+                    WHERE s.repo_id = p.repo_id AND j.state IN ('queued', 'running', 'cancelling'));
 
 -- name: MirrorDeleteAllPending :execrows
 -- A restore: the pending names are transient (R-REPO-058).

@@ -85,7 +85,7 @@ func (s *PGStore) Due(ctx context.Context, ids []int64, now time.Time) (out []in
 	return out, err
 }
 
-// ClearInactive clears the passes of the repositories that left the mode.
+// ClearInactive clears the passes of the repositories that left the mode whose jobs have ended (Q-REPO-700).
 func (s *PGStore) ClearInactive(ctx context.Context, left []int64) error {
 	if len(left) == 0 {
 		return nil

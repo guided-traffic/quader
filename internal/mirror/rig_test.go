@@ -162,6 +162,7 @@ func (s *memStore) Due(_ context.Context, ids []int64, now time.Time) ([]int64, 
 	return out, nil
 }
 
+// ClearInactive clears every pass of left: the rig runs a pass to its end before a test dispatches, so no pass's job is alive then.
 func (s *memStore) ClearInactive(_ context.Context, left []int64) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

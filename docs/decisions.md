@@ -21077,10 +21077,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-351 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+352 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 351 questions</summary>
+<summary>Q-REPO: 352 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21435,6 +21435,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-697](spec/repositories-and-proxy.md#q-repo-697--a-mirrors-package-whose-failure-every-attempt-repeats-is-not-retried-in-the-pass) | A mirror's package whose failure every attempt repeats is not retried in the pass | Decided by the development agent on 2026-12-21 | (a). | — |
 | [Q-REPO-698](spec/repositories-and-proxy.md#q-repo-698--a-mirrors-failure-is-ordered-by-a-column-of-its-time-and-stays-until-the-package-is-filled) | A mirror's failure is ordered by a column of its time, and stays until the package is filled | Decided by the development agent on 2026-12-21 | (a). | — |
 | [Q-REPO-699](spec/repositories-and-proxy.md#q-repo-699--a-mirrors-failure-is-answered-without-stages) | A mirror's failure is answered without stages | Decided by the development agent on 2026-12-21 | (a). | — |
+| [Q-REPO-700](spec/repositories-and-proxy.md#q-repo-700--the-dispatch-leaves-a-running-pass-of-a-repository-that-left-the-mode-to-its-job) | The dispatch leaves a running pass of a repository that left the mode to its job | Decided by the development agent on 2026-12-21 | (a). | — |
 
 </details>
 

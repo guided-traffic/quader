@@ -170,7 +170,8 @@ type Store interface {
 	// Due returns the ids among repoIDs that are due at now.
 	Due(ctx context.Context, repoIDs []int64, now time.Time) ([]int64, error)
 	// ClearInactive clears the pass in progress, its fence and the pending names of the repositories in left, the ones of the
-	// snapshot that are not in mode mirror any more.
+	// snapshot that are not in mode mirror any more, unless the pass's job is still queued or running: that job ends the pass
+	// itself with stopped (Q-REPO-700).
 	ClearInactive(ctx context.Context, left []int64) error
 
 	// State reads the row; false when there is none.

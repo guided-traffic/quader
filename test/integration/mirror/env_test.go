@@ -269,6 +269,22 @@ func (e *env) dispatch(rep *testenv.Replica) {
 	}
 }
 
+// dispatchAfter waits for the dispatches already queued or running to end, then enqueues one and waits for a dispatch enqueued
+// after that point to succeed: one that read the snapshot after everything the test changed before the call.
+func (e *env) dispatchAfter(rep *testenv.Replica) {
+	e.t.Helper()
+	idle := func() bool {
+		return e.st.Number(`SELECT count(*) FROM job WHERE kind = $1 AND state IN ('queued', 'running')`, mirror.KindDispatch) == 0
+	}
+	succeeded := func() int64 {
+		return e.st.Number(`SELECT count(*) FROM job WHERE kind = $1 AND state = 'succeeded'`, mirror.KindDispatch)
+	}
+	testenv.WaitFor(e.t, "the earlier dispatches to end", 30*time.Second, idle)
+	before := succeeded()
+	e.dispatch(rep)
+	testenv.WaitFor(e.t, "a dispatch after the change", 30*time.Second, func() bool { return idle() && succeeded() > before })
+}
+
 // makeDue makes the next pass due now.
 func (e *env) makeDue() {
 	e.t.Helper()

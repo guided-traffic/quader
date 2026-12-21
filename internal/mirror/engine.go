@@ -136,10 +136,10 @@ type DispatchResult struct {
 }
 
 // Dispatch is the task mirror-dispatch (R-REPO-053): it ensures a mirror_state row for every remote repository in mode
-// mirror of the snapshot, clears the pass of a remote repository of the snapshot that left the mode (a snapshot that lists
-// nothing clears nothing), and enqueues a mirror-pass under PassKey
-// for every repository that is due: not paused, next_pass_at passed or a pass requested, no rate-limit wait pending. The
-// exclusive dedup key keeps one pass per repository, whichever process dispatches.
+// mirror of the snapshot, clears the pass of a remote repository of the snapshot that left the mode once no job runs it (a
+// snapshot that lists nothing clears nothing, a running pass ends itself with stopped, Q-REPO-700), and enqueues a mirror-pass
+// under PassKey for every repository that is due: not paused, next_pass_at passed or a pass requested, no rate-limit wait
+// pending. The exclusive dedup key keeps one pass per repository, whichever process dispatches.
 func (e *Engine) Dispatch(ctx context.Context) (DispatchResult, error) {
 	if err := e.o.Host.Ready(ctx); err != nil {
 		// The host cannot serve passes: the dispatch fails with the cause, visibly, instead of enqueuing nothing (Q-ARCH-312).

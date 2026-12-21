@@ -36,8 +36,8 @@ Q-ARCH-287).
   the column would never match the holder's own row (Q-ARCH-313).
 - **A released or lease-less attempt writes nothing.** When the job's context ends the attempt returns the cause at once; the pending
   names and the counters are the state the next job continues from (R-REPO-053 drain and restart, crash and failover).
-- **The dispatch clears what a mode change left**, fence included, so that a pass that still runs for a repository that left the
-  mode matches no row either (Q-REPO-162).
+- **The dispatch clears what a mode change left**, fence included, once no job runs the pass (Q-REPO-162); a pass whose job is
+  alive ends itself with `stopped` before its next package (Q-REPO-700).
 
 ## What a pass takes from an upstream
 
