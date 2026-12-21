@@ -32,9 +32,9 @@ STALE row and every CLOSE row of class security or data carries the `file:line` 
 
 | Group | Pages | Headings | Triage file |
 |---|---|---|---|
-| G1 | Access edges: the bastion, CI federation, Terraform, delegated administration, SCIM | 222 | pending |
+| G1 | Access edges: the bastion, CI federation, Terraform, delegated administration, SCIM | 222 | [G1.md](gaps-triage/G1.md): 172 ACCEPT, 30 CLOSE (24 S, 6 M; ten candidate packages, about 20.5 builder-days [I]), 10 DORMANT, 8 DUP, 2 STALE, no OWNER |
 | G2 | Supply chain: malware and vulnerability scanning, signatures, curation | 205 | pending |
-| G3 | Platform core: data, secrets, storage, transport, identity, authorization | 201 | pending |
+| G3 | Platform core: data, secrets, storage, transport, identity, authorization | 201 | [G3.md](gaps-triage/G3.md): 145 ACCEPT, 21 CLOSE (20 S, 1 M; six candidate packages, about 11.5 builder-days [I]), 25 DORMANT, 6 DUP, 2 STALE, 2 OWNER (H-46, H-22: parked hardenings) |
 | G4 | Platform features and surfaces: API and UI, endpoints, downloads, links, uploads, search, usage, the agent, repositories and proxy, operations, HA | 260 | pending |
 | G5 | Formats built before 2026-12-17 (Ansible, Debian, generic, Go, Helm, Hugging Face, Maven, npm, NuGet, OCI, Ollama, pub, PyPI, Terraform registry) and their security pages | 285 | pending |
 | G6 | Formats of 2026-12-17 onward (Alpine, Cargo, Composer, Conan, Conda, CRAN, Hex, RPM, RubyGems, VS Code extensions) | 237 | pending |
