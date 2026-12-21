@@ -6,7 +6,8 @@
 > VSX-8, the connection test, the upstream's search and lookup and the mirror by IDs and patterns, with chain 69; VSX-9, the editors'
 > setup, the guide and the extension's page, with chain 70; VSX-10, the end-to-end set with code-server, with chain 71; VSX-11,
 > the class local with its publish, removal, copy, answers and search and the repository's own wiki level, and VSX-12,
-> the class virtual with its merge, search and control manifest and a publish to its deploy target, with chain 72. It is the second
+> the class virtual with its merge, search and control manifest and a publish to its deploy target, with chain 72; VSX-13, the screens and
+> the setup of a local and a virtual with the page's upload, with chain 73: the format is built whole. It is the second
 > format of the owner's order of 2026-12-20 ("CRAN, Editor-Erweiterungen und Hex so einplanen"), built after Conan and after the next
 > week's open security gaps; the local and the virtual
 > class follow the remote by the owner's word of the same day ("Ja, lokal und virtuell nach VSX-10 einplanen"). Specified:
@@ -234,14 +235,14 @@ connection** with its stages (Registry, Extension API). Access is the members an
 Theia and Devin Desktop need the level Public. The release age (7 days in the field), the mirror, the periods and the delivery rules stay
 in the details. An extension's page shows its display name and icon, the namespace with Open VSX's verified mark as the upstream's claim,
 **Versions** by version and date with **Pre-release** marked, **Platforms**, **Extension pack** and **Dependencies** with each one's
-decision, **Signature** ("Signed by the upstream registry, verified", **Not signed**, **Key unavailable**), **Install** per editor and the
+decision, **Signature** ("Signed by the upstream registry, verified", **No signature**, **Key unavailable**), **Install** per editor and the
 readme; the `.vsix`'s SHA-256, the extension's UUID and the key's ID stand in the details with a copy action (R-UI-283). "Block this
 publisher" and "Block this extension" stand on the page for whoever may write the rules. Rendered before landing in both schemes, wide and
 narrow, with an extension of twelve versions, four platforms, a pre-release, a pack of three with one blocked, an unsigned version and a
 deprecated extension, and the creation flow (hard rule 11). The local's plain path is the key; the virtual's the key, **Members** and
 **Deploy target**; claims, pins and reservations stay in the details. **Upload extension** stands on a local and on a virtual with a
 deploy target; the setup's tab **ovsx publish** sets `OVSX_PAT` from the environment, and the virtual's level line says that the editors
-without a credential need it and every member Public. A local version shows **Not signed** and who uploaded it; a virtual's version its
+without a credential need it and every member Public. A local version shows **No signature** and who uploaded it; a virtual's version its
 member where the caller may read it (R-VSX-034, VSX-13).
 
 ## Questions for the owner
@@ -261,5 +262,5 @@ member where the caller may read it (R-VSX-034, VSX-13).
    Open VSX's own form: pure Ed25519 over the whole `.vsix`, a key at `api/-/public-key/<id>` [V-doc]. The installation's signing identity
    cannot make it (ECDSA or RSA only, R-SIG-045), so it would need a key per local repository with its rotation, a new scheme and the
    worker's signing, about 2 builder-days [I]; no editor checks it (H-4432), only `ovsx verify` and a remote of another Quader would.
-   **Recommendation: no for now** (Q-VSX-29): every `.vsix` gets the receipt attestation of stage 2, a local version shows **Not signed**
+   **Recommendation: no for now** (Q-VSX-29): every `.vsix` gets the receipt attestation of stage 2, a local version shows **No signature**
    and who uploaded it, and `ovsx verify` says plainly that there is nothing to verify (H-4446).

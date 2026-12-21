@@ -3,7 +3,9 @@
 > **State (2026-12-21):** specified; HEX-2, the leaves of the term formats, landed with chain 60, HEX-4, the registry's leaf, with chain 62;
 > HEX-1, HEX-3 and HEX-5 landed with chain 67; HEX-6, the class local with the publish, the deploy and the signed registry, with chain 70;
 > HEX-7 (documentation, retirement, revert and copies), HEX-8 (the remote of hex.pm), HEX-9 (its connection test, search and mirror) and
-> HEX-11 (advisories, dependents, release lines and exposure) with chain 72; HEX-10, the class virtual, is built; next is HEX-12;
+> HEX-11 (advisories, dependents, release lines and exposure) with chain 72; HEX-10 (the class virtual), HEX-REPLACE (a remote takes a
+> release its upstream replaced, and a change of its keys drops what the old ones checked), ANON-ROUTE (Mix's daily version check
+> answered without a credential) and HEX-CACHE (a registry document signed once for each content) with chain 73; next is HEX-12;
 > planned by the owner's order of 2026-12-20 ("CRAN, Editor-Erweiterungen und Hex so einplanen"), built after Conan, after the open
 > security gaps of the following week, and after CRAN and the editor extensions. Specified in this change: [formats/hex.md](../../spec/formats/hex.md) (R-HEX-001 to R-HEX-027, Q-HEX-1 to
 > Q-HEX-39, H-4450 to H-4465) and on the owning pages the preset's row of R-REPO-062 with the sentence on its probe

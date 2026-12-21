@@ -6,7 +6,8 @@
 > advisories and exposure, with chain 64; CRAN-9, the virtual, and CRAN-8, the connection test's stages, the shadowing check over the
 > source index and the mirror, with chain 65; CRAN-11, the client setup and the package and version pages, with chain 67; CRAN-FIX (an
 > offline remote with nothing stored is not served to the shadowing check, Q-ARCH-1470) with chain 68; CRAN-12, the setup's repository
-> without its trailing slash and the e2e set `cran`, with chain 69; the owner's order of 2026-12-20,
+> without its trailing slash and the e2e set `cran`, with chain 69; LIST-JUMP (a remote's version is marked Current only when the
+> upstream's index lists it) with chain 73; the owner's order of 2026-12-20,
 > "CRAN, Editor-Erweiterungen und Hex so einplanen". Specified
 > in this change:
 > [formats/cran.md](../../spec/formats/cran.md) (R-CRAN-001 to R-CRAN-028, Q-CRAN-1 to Q-CRAN-37, H-4410 to H-4427) and on the owning
