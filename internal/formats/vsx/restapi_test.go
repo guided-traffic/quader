@@ -141,8 +141,10 @@ func TestR_VSX_010_TheParametersOfAQueryAreOpenVSXs(t *testing.T) {
 	}{
 		{query: "extensionId=Kit.Core", v2: true, want: restQuery{all: allLinks, size: querySize}},
 		{query: "extensionId=kit.core", want: restQuery{all: allFalse, size: querySize}},
-		{query: "namespaceName=kit&extensionName=core&includeAllVersions=true&size=5&offset=10&targetPlatform=linux-x64", v2: true,
-			want: restQuery{all: allTrue, size: 5, offset: 10, tp: "linux-x64"}},
+		{
+			query: "namespaceName=kit&extensionName=core&includeAllVersions=true&size=5&offset=10&targetPlatform=linux-x64", v2: true,
+			want: restQuery{all: allTrue, size: 5, offset: 10, tp: "linux-x64"},
+		},
 		{query: "extensionId=kit.core&extensionVersion=1.2.0&includeAllVersions=true", v2: true, want: restQuery{all: allLinks, size: querySize, version: "1.2.0"}},
 		{query: "extensionId=kit.core&includeAllVersions=true", want: restQuery{all: allTrue, size: querySize}},
 		{query: "extensionId=kit.core&size=1000", want: restQuery{all: allFalse, size: queryPage}},

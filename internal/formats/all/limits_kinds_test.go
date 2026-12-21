@@ -378,6 +378,7 @@ func TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T
 		"vsx": {
 			"vsx.gallery.query":              formats.Metadata,
 			"vsx.gallery.latest":             formats.Metadata,
+			"vsx.gallery.latest.vscode":      formats.Metadata,
 			"vsx.gallery.item":               formats.Computed,
 			"vsx.gallery.asset":              formats.Download,
 			"vsx.gallery.unpkg":              formats.Download,

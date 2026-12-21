@@ -17,8 +17,14 @@ import (
 // searchSize is the size of a search's page where none is asked, Open VSX's own.
 const searchSize = 18
 
-// The sorts of Open VSX's search.
-var searchSorts = map[string]bool{"relevance": true, "timestamp": true, "rating": true, "downloadCount": true}
+// searchSort reports a sort Open VSX's search takes.
+func searchSort(s string) bool {
+	switch s {
+	case "relevance", "timestamp", "rating", "downloadCount":
+		return true
+	}
+	return false
+}
 
 // handleSearch is GET api/-/search: Open VSX's search, passed to the upstream (R-VSX-010, R-VSX-012) and its hits rendered from the rows
 // through the caller's view, as the gallery's search renders them (R-VSX-007): each hit read through the engine, the caller's right
@@ -87,7 +93,7 @@ func restSearchParams(q url.Values) (params url.Values, tp string, all bool, err
 		"sortBy": {"relevance"}, "sortOrder": {"desc"},
 	}
 	if s := q.Get("sortBy"); s != "" {
-		if !searchSorts[s] {
+		if !searchSort(s) {
 			return nil, "", false, invalidQuery("sortBy parameter must be 'relevance', 'timestamp', 'rating' or 'downloadCount'.")
 		}
 		params.Set("sortBy", s)
