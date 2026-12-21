@@ -317,6 +317,8 @@ export const docsShots: readonly DocsShot[] = [
     state: 'scanners-current',
     region: 'main [data-testid="scanner-replicas"]',
   },
+  // The section Workers (docs/manual/administer/background-work.md): two workers, one busy, and the numbers an administrator chooses.
+  { id: 'system-workers', screen: 'admin-system-workers', kind: 'admin', state: '', region: 'main quader-worker-load', height: 900 },
   // The log searched for a person over a month: the search's chip, the strip of her steady days, the rows with their targets (R-UI-037).
   // The seed (audit-search.ts, month) leaves out the Saturdays and Sundays of the walk's calendar, so the month's total is 120, 126 or
   // 132 events by the weekday the walk runs on: the strip's total is masked; its busiest day (six events on every working day) is not.

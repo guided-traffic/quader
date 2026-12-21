@@ -6742,9 +6742,18 @@
         <target>Vorübergehende Log-Level geändert</target>
       </segment>
     </unit>
-    <unit id="audit.action.system.maintenance_mode_changed">
+    <unit id="audit.action.system.worker_slots_changed">
       <notes>
         <note category="location">src/app/features/audit/audit-labels.ts:555</note>
+      </notes>
+      <segment>
+        <source>Work at once on each worker changed</source>
+        <target>Gleichzeitige Arbeit je Worker geändert</target>
+      </segment>
+    </unit>
+    <unit id="audit.action.system.maintenance_mode_changed">
+      <notes>
+        <note category="location">src/app/features/audit/audit-labels.ts:557</note>
       </notes>
       <segment>
         <source>Maintenance mode changed</source>
@@ -6753,7 +6762,7 @@
     </unit>
     <unit id="audit.action.system.restore.journal_replayed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:557</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:559</note>
       </notes>
       <segment>
         <source>Revocation journal replayed after a restore</source>
@@ -6762,7 +6771,7 @@
     </unit>
     <unit id="audit.action.system.restored">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:559</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:561</note>
       </notes>
       <segment>
         <source>Installation restored</source>
@@ -6771,7 +6780,7 @@
     </unit>
     <unit id="audit.action.system.storage.blob_damaged">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:561</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:563</note>
       </notes>
       <segment>
         <source>Stored content found damaged</source>
@@ -6780,7 +6789,7 @@
     </unit>
     <unit id="audit.action.system.storage.connection_added">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:563</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:565</note>
       </notes>
       <segment>
         <source>Object-store connection seen for the first time</source>
@@ -6789,7 +6798,7 @@
     </unit>
     <unit id="audit.action.system.storage.connection_drained">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:565</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:567</note>
       </notes>
       <segment>
         <source>Object-store connection drained</source>
@@ -6798,7 +6807,7 @@
     </unit>
     <unit id="audit.action.system.storage.connection_forgotten">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:567</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:569</note>
       </notes>
       <segment>
         <source>Object-store connection forgotten</source>
@@ -6807,7 +6816,7 @@
     </unit>
     <unit id="audit.action.system.storage.key_generation_added">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:569</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:571</note>
       </notes>
       <segment>
         <source>New generation of a storage key drawn</source>
@@ -6816,7 +6825,7 @@
     </unit>
     <unit id="audit.action.system.storage.keys_destroyed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:571</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:573</note>
       </notes>
       <segment>
         <source>Storage keys of a retired connection destroyed</source>
@@ -6825,7 +6834,7 @@
     </unit>
     <unit id="audit.action.system.storage.keys_exported">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:573</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:575</note>
       </notes>
       <segment>
         <source>Storage keys exported</source>
@@ -6834,7 +6843,7 @@
     </unit>
     <unit id="audit.action.system.storage.keys_imported">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:575</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:577</note>
       </notes>
       <segment>
         <source>Storage keys imported</source>
@@ -6843,7 +6852,7 @@
     </unit>
     <unit id="audit.action.system.storage.versions_restored">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:577</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:579</note>
       </notes>
       <segment>
         <source>Deleted storage objects restored</source>
@@ -6852,7 +6861,7 @@
     </unit>
     <unit id="audit.action.system.support_bundle_created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:579</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:581</note>
       </notes>
       <segment>
         <source>Support bundle created</source>
@@ -6861,7 +6870,7 @@
     </unit>
     <unit id="audit.action.system.support_bundle_downloaded">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:581</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:583</note>
       </notes>
       <segment>
         <source>Support bundle downloaded</source>
@@ -6870,7 +6879,7 @@
     </unit>
     <unit id="audit.action.system.support_bundle_deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:583</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:585</note>
       </notes>
       <segment>
         <source>Support bundle deleted</source>
@@ -6879,7 +6888,7 @@
     </unit>
     <unit id="audit.action.system.task_triggered">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:585</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:587</note>
       </notes>
       <segment>
         <source>Maintenance task started</source>
@@ -6888,7 +6897,7 @@
     </unit>
     <unit id="audit.action.token.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:587</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:589</note>
       </notes>
       <segment>
         <source>Token created</source>
@@ -6897,7 +6906,7 @@
     </unit>
     <unit id="audit.action.token.expiring">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:589</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:591</note>
       </notes>
       <segment>
         <source>Token about to expire</source>
@@ -6906,7 +6915,7 @@
     </unit>
     <unit id="audit.action.token.rejected">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:591</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:593</note>
       </notes>
       <segment>
         <source>Token rejected</source>
@@ -6915,7 +6924,7 @@
     </unit>
     <unit id="audit.action.token.revoked">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:593</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:595</note>
       </notes>
       <segment>
         <source>Token revoked</source>
@@ -6924,7 +6933,7 @@
     </unit>
     <unit id="audit.action.token.rotated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:595</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:597</note>
       </notes>
       <segment>
         <source>Token rotated</source>
@@ -6933,7 +6942,7 @@
     </unit>
     <unit id="audit.action.user.avatar.removed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:597</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:599</note>
       </notes>
       <segment>
         <source>Avatar removed</source>
@@ -6942,7 +6951,7 @@
     </unit>
     <unit id="audit.action.user.avatar.set">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:599</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:601</note>
       </notes>
       <segment>
         <source>Avatar uploaded</source>
@@ -6951,7 +6960,7 @@
     </unit>
     <unit id="audit.action.user.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:601</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:603</note>
       </notes>
       <segment>
         <source>User created</source>
@@ -6960,7 +6969,7 @@
     </unit>
     <unit id="audit.action.user.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:603</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:605</note>
       </notes>
       <segment>
         <source>User deleted</source>
@@ -6969,7 +6978,7 @@
     </unit>
     <unit id="audit.action.user.external_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:605</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:607</note>
       </notes>
       <segment>
         <source>User&apos;s external flag changed</source>
@@ -6978,7 +6987,7 @@
     </unit>
     <unit id="audit.action.user.disabled">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:607</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:609</note>
       </notes>
       <segment>
         <source>User disabled</source>
@@ -6987,7 +6996,7 @@
     </unit>
     <unit id="audit.action.user.dormancy_warning">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:609</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:611</note>
       </notes>
       <segment>
         <source>User close to dormancy</source>
@@ -6996,7 +7005,7 @@
     </unit>
     <unit id="audit.action.user.enabled">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:611</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:613</note>
       </notes>
       <segment>
         <source>User enabled</source>
@@ -7005,7 +7014,7 @@
     </unit>
     <unit id="audit.action.user.groups.claim_missing">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:613</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:615</note>
       </notes>
       <segment>
         <source>Group claim missing at sign-in</source>
@@ -7014,7 +7023,7 @@
     </unit>
     <unit id="audit.action.user.groups.claim_returned">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:615</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:617</note>
       </notes>
       <segment>
         <source>Group claim back at sign-in</source>
@@ -7023,7 +7032,7 @@
     </unit>
     <unit id="audit.action.user.groups.result_skipped">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:617</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:619</note>
       </notes>
       <segment>
         <source>Invalid group name skipped at sign-in</source>
@@ -7032,7 +7041,7 @@
     </unit>
     <unit id="audit.action.user.groups.synced">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:619</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:621</note>
       </notes>
       <segment>
         <source>Group memberships synchronised</source>
@@ -7041,7 +7050,7 @@
     </unit>
     <unit id="audit.action.user.rename_conflict">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:621</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:623</note>
       </notes>
       <segment>
         <source>User rename conflict</source>
@@ -7050,7 +7059,7 @@
     </unit>
     <unit id="audit.action.user.renamed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:623</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:625</note>
       </notes>
       <segment>
         <source>User renamed</source>
@@ -7059,7 +7068,7 @@
     </unit>
     <unit id="audit.action.user.updated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:625</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:627</note>
       </notes>
       <segment>
         <source>User changed</source>
@@ -7068,7 +7077,7 @@
     </unit>
     <unit id="audit.action.vulnerability.advisory.kind_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:627</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:629</note>
       </notes>
       <segment>
         <source>Advisory kind changed</source>
@@ -7077,7 +7086,7 @@
     </unit>
     <unit id="audit.action.vulnerability.claimed_name_match">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:629</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:631</note>
       </notes>
       <segment>
         <source>Advisory matches a claimed package name</source>
@@ -7086,7 +7095,7 @@
     </unit>
     <unit id="audit.action.vulnerability.download_blocked">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:631</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:633</note>
       </notes>
       <segment>
         <source>Download blocked by a finding</source>
@@ -7095,7 +7104,7 @@
     </unit>
     <unit id="audit.action.vulnerability.finding.reopened">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:633</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:635</note>
       </notes>
       <segment>
         <source>Finding reopened</source>
@@ -7104,7 +7113,7 @@
     </unit>
     <unit id="audit.action.vulnerability.finding.status_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:635</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:637</note>
       </notes>
       <segment>
         <source>Finding status changed</source>
@@ -7113,7 +7122,7 @@
     </unit>
     <unit id="audit.action.vulnerability.source.failed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:637</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:639</note>
       </notes>
       <segment>
         <source>Advisory sync failed</source>
@@ -7122,7 +7131,7 @@
     </unit>
     <unit id="audit.action.vulnerability.source.imported">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:639</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:641</note>
       </notes>
       <segment>
         <source>Advisory data imported</source>
@@ -7131,7 +7140,7 @@
     </unit>
     <unit id="audit.category.auth">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:671</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:673</note>
       </notes>
       <segment>
         <source>Authentication</source>
@@ -7140,7 +7149,7 @@
     </unit>
     <unit id="audit.category.token">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:673</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:675</note>
       </notes>
       <segment>
         <source>Tokens</source>
@@ -7149,7 +7158,7 @@
     </unit>
     <unit id="audit.category.identity">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:675</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:677</note>
       </notes>
       <segment>
         <source>Identities</source>
@@ -7158,7 +7167,7 @@
     </unit>
     <unit id="audit.category.authz">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:677</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:679</note>
       </notes>
       <segment>
         <source>Authorization</source>
@@ -7167,7 +7176,7 @@
     </unit>
     <unit id="audit.category.repository">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:679</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:681</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -7176,7 +7185,7 @@
     </unit>
     <unit id="audit.category.content">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:681</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:683</note>
       </notes>
       <segment>
         <source>Content</source>
@@ -7185,7 +7194,7 @@
     </unit>
     <unit id="audit.category.system">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:683</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:685</note>
       </notes>
       <segment>
         <source>System</source>
@@ -7194,7 +7203,7 @@
     </unit>
     <unit id="audit.category.config">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:685</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:687</note>
       </notes>
       <segment>
         <source>Configuration</source>
@@ -7203,7 +7212,7 @@
     </unit>
     <unit id="audit.category.webhook">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:687</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:689</note>
       </notes>
       <segment>
         <source>Webhooks</source>
@@ -7212,7 +7221,7 @@
     </unit>
     <unit id="audit.outcome.success">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:696</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:698</note>
       </notes>
       <segment>
         <source>Success</source>
@@ -7221,7 +7230,7 @@
     </unit>
     <unit id="audit.outcome.failure">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:698</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:700</note>
       </notes>
       <segment>
         <source>Failure</source>
@@ -7230,7 +7239,7 @@
     </unit>
     <unit id="audit.outcome.denied">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:700</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:702</note>
       </notes>
       <segment>
         <source>Denied</source>
@@ -7239,7 +7248,7 @@
     </unit>
     <unit id="audit.outcome.warning">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:702</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:704</note>
       </notes>
       <segment>
         <source>Warning</source>
@@ -84068,7 +84077,7 @@
     <unit id="jobs.cancelling">
       <notes>
         <note category="location">src/app/features/system/jobs-page.ts:218</note>
-        <note category="location">src/app/features/system/system-status.ts:277</note>
+        <note category="location">src/app/features/system/system-status.ts:278</note>
       </notes>
       <segment>
         <source>Job <ph id="0" equiv="kind" disp="job.kind"/> is being cancelled.</source>
@@ -84665,7 +84674,7 @@
     </unit>
     <unit id="system.valkey.heading">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:391,392</note>
+        <note category="location">src/app/features/system/system-status.html:393,394</note>
       </notes>
       <segment>
         <source>Valkey</source>
@@ -84674,7 +84683,7 @@
     </unit>
     <unit id="system.valkey.summary.ok">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:395,398</note>
+        <note category="location">src/app/features/system/system-status.html:397,400</note>
       </notes>
       <segment>
         <source>Available on every replica</source>
@@ -84683,7 +84692,7 @@
     </unit>
     <unit id="system.valkey.summary.degraded">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:401,402</note>
+        <note category="location">src/app/features/system/system-status.html:403,404</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {Degraded on <ph id="0" equiv="INTERPOLATION"/> of 1 replica} other {Degraded on <ph id="1" equiv="INTERPOLATION"/> of <ph id="2" equiv="INTERPOLATION_1"/> replicas}}</source>
@@ -84692,7 +84701,7 @@
     </unit>
     <unit id="system.valkey.disagree">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:411,414</note>
+        <note category="location">src/app/features/system/system-status.html:413,416</note>
       </notes>
       <segment>
         <source>Replicas disagree about the primary</source>
@@ -84701,7 +84710,7 @@
     </unit>
     <unit id="system.valkey.sentinels">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:418,422</note>
+        <note category="location">src/app/features/system/system-status.html:420,424</note>
       </notes>
       <segment>
         <source>Sentinels unreachable: no failover can happen while this lasts.</source>
@@ -84710,7 +84719,7 @@
     </unit>
     <unit id="system.valkey.mode">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:424,425</note>
+        <note category="location">src/app/features/system/system-status.html:426,427</note>
       </notes>
       <segment>
         <source>Mode</source>
@@ -84719,7 +84728,7 @@
     </unit>
     <unit id="system.valkey.primary-name">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:427,428</note>
+        <note category="location">src/app/features/system/system-status.html:429,430</note>
       </notes>
       <segment>
         <source>Primary name</source>
@@ -84728,7 +84737,7 @@
     </unit>
     <unit id="system.valkey.sentinels-configured">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:429,430</note>
+        <note category="location">src/app/features/system/system-status.html:431,432</note>
       </notes>
       <segment>
         <source>Configured Sentinels</source>
@@ -84737,7 +84746,7 @@
     </unit>
     <unit id="system.valkey.tls">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:432,433</note>
+        <note category="location">src/app/features/system/system-status.html:434,435</note>
       </notes>
       <segment>
         <source>TLS verification</source>
@@ -84746,7 +84755,7 @@
     </unit>
     <unit id="system.valkey.last-change">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:435,437</note>
+        <note category="location">src/app/features/system/system-status.html:437,439</note>
       </notes>
       <segment>
         <source>Last primary change</source>
@@ -84755,7 +84764,7 @@
     </unit>
     <unit id="system.valkey.server-version">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:441,442</note>
+        <note category="location">src/app/features/system/system-status.html:443,444</note>
       </notes>
       <segment>
         <source>Server version</source>
@@ -84764,7 +84773,7 @@
     </unit>
     <unit id="system.keys.heading">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:450,451</note>
+        <note category="location">src/app/features/system/system-status.html:452,453</note>
       </notes>
       <segment>
         <source>Stored-secret keys</source>
@@ -84773,8 +84782,8 @@
     </unit>
     <unit id="system.keys.active">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:455,456</note>
-        <note category="location">src/app/features/system/system-status.ts:113</note>
+        <note category="location">src/app/features/system/system-status.html:457,458</note>
+        <note category="location">src/app/features/system/system-status.ts:114</note>
       </notes>
       <segment>
         <source>Active key ID</source>
@@ -84783,7 +84792,7 @@
     </unit>
     <unit id="system.keys.answered-by">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:457,459</note>
+        <note category="location">src/app/features/system/system-status.html:459,461</note>
       </notes>
       <segment>
         <source>(answered by <ph id="0" equiv="INTERPOLATION" disp="{{ e.answeredBy }}"/>)</source>
@@ -84792,7 +84801,7 @@
     </unit>
     <unit id="system.keys.compatible">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:463,465</note>
+        <note category="location">src/app/features/system/system-status.html:465,467</note>
       </notes>
       <segment>
         <source>Key rings are compatible.</source>
@@ -84801,7 +84810,7 @@
     </unit>
     <unit id="system.keys.incompatible">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:467,471</note>
+        <note category="location">src/app/features/system/system-status.html:469,473</note>
       </notes>
       <segment>
         <source>Key rings are not compatible: a value sealed by one replica cannot be opened by another.</source>
@@ -84810,7 +84819,7 @@
     </unit>
     <unit id="system.keys.canary.ok">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:482,483</note>
+        <note category="location">src/app/features/system/system-status.html:484,485</note>
       </notes>
       <segment>
         <source>OK</source>
@@ -84819,7 +84828,7 @@
     </unit>
     <unit id="system.keys.canary.failed">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:488,490</note>
+        <note category="location">src/app/features/system/system-status.html:490,492</note>
       </notes>
       <segment>
         <source>Failed</source>
@@ -84828,7 +84837,7 @@
     </unit>
     <unit id="system.keys.canary.absent">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:494,496</note>
+        <note category="location">src/app/features/system/system-status.html:496,498</note>
       </notes>
       <segment>
         <source>Absent</source>
@@ -84837,7 +84846,7 @@
     </unit>
     <unit id="system.keys.status.active">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:504,506</note>
+        <note category="location">src/app/features/system/system-status.html:506,508</note>
       </notes>
       <segment>
         <source>Active</source>
@@ -84846,7 +84855,7 @@
     </unit>
     <unit id="system.keys.status.pending">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:510,512</note>
+        <note category="location">src/app/features/system/system-status.html:512,514</note>
       </notes>
       <segment>
         <source>Re-encryption pending</source>
@@ -84855,7 +84864,7 @@
     </unit>
     <unit id="system.keys.status.unused">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:515,517</note>
+        <note category="location">src/app/features/system/system-status.html:517,519</note>
       </notes>
       <segment>
         <source>No values left under this key: its key file can be removed.</source>
@@ -84864,7 +84873,7 @@
     </unit>
     <unit id="system.keys.replicas.heading">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:524,525</note>
+        <note category="location">src/app/features/system/system-status.html:526,527</note>
       </notes>
       <segment>
         <source>Key IDs per replica</source>
@@ -84873,7 +84882,7 @@
     </unit>
     <unit id="system.keys.replicas.missing">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:540</note>
+        <note category="location">src/app/features/system/system-status.html:542</note>
       </notes>
       <segment>
         <source>Lacks</source>
@@ -84882,7 +84891,7 @@
     </unit>
     <unit id="system.keys.replicas.complete">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:545,547</note>
+        <note category="location">src/app/features/system/system-status.html:547,549</note>
       </notes>
       <segment>
         <source>Complete</source>
@@ -84891,7 +84900,7 @@
     </unit>
     <unit id="system.keys.step.incompatible">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:558,562</note>
+        <note category="location">src/app/features/system/system-status.html:560,564</note>
       </notes>
       <segment>
         <source>Next step: give every replica the key files it lacks. Re-encryption stays disabled until all rings hold the same key IDs.</source>
@@ -84900,7 +84909,7 @@
     </unit>
     <unit id="system.keys.step.reencrypt">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:567,571</note>
+        <note category="location">src/app/features/system/system-status.html:569,573</note>
       </notes>
       <segment>
         <source>Next step: re-encrypt the values that are still sealed under an old key ID.</source>
@@ -84909,7 +84918,7 @@
     </unit>
     <unit id="system.keys.step.remove">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:575,578</note>
+        <note category="location">src/app/features/system/system-status.html:577,580</note>
       </notes>
       <segment>
         <source>Next step: no values are left under an old key ID, so its key file can be removed from every replica.</source>
@@ -84918,7 +84927,7 @@
     </unit>
     <unit id="system.keys.last">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:584,585</note>
+        <note category="location">src/app/features/system/system-status.html:586,587</note>
       </notes>
       <segment>
         <source>Last re-encryption</source>
@@ -84927,7 +84936,7 @@
     </unit>
     <unit id="system.keys.reencrypt">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:607,609</note>
+        <note category="location">src/app/features/system/system-status.html:609,611</note>
       </notes>
       <segment>
         <source> Re-encrypt now </source>
@@ -84936,7 +84945,7 @@
     </unit>
     <unit id="system.keys.reencrypt-reason">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:612,616</note>
+        <note category="location">src/app/features/system/system-status.html:614,618</note>
       </notes>
       <segment>
         <source> Disabled while the key rings are not compatible. </source>
@@ -84945,7 +84954,7 @@
     </unit>
     <unit id="system.keys.loading">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:617,621</note>
+        <note category="location">src/app/features/system/system-status.html:619,623</note>
       </notes>
       <segment>
         <source>Loading the key rings.</source>
@@ -84954,7 +84963,7 @@
     </unit>
     <unit id="system.jobs.heading">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:624,625</note>
+        <note category="location">src/app/features/system/system-status.html:626,627</note>
       </notes>
       <segment>
         <source>Recent jobs</source>
@@ -84963,7 +84972,7 @@
     </unit>
     <unit id="jobs.empty-recent">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:629,631</note>
+        <note category="location">src/app/features/system/system-status.html:631,633</note>
       </notes>
       <segment>
         <source>No job has run yet.</source>
@@ -84972,7 +84981,7 @@
     </unit>
     <unit id="system.jobs.loading">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:638,641</note>
+        <note category="location">src/app/features/system/system-status.html:640,643</note>
       </notes>
       <segment>
         <source>Loading the recent jobs.</source>
@@ -84981,7 +84990,7 @@
     </unit>
     <unit id="system.install.revision-of">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:86</note>
+        <note category="location">src/app/features/system/system-status.ts:87</note>
       </notes>
       <segment>
         <source>Revision of Quader <ph id="0" equiv="version" disp="version"/></source>
@@ -84990,8 +84999,8 @@
     </unit>
     <unit id="system.col.name">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:91</note>
-        <note category="location">src/app/features/system/system-status.ts:111</note>
+        <note category="location">src/app/features/system/system-status.ts:92</note>
+        <note category="location">src/app/features/system/system-status.ts:112</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -85000,7 +85009,7 @@
     </unit>
     <unit id="system.col.node">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:92</note>
+        <note category="location">src/app/features/system/system-status.ts:93</note>
       </notes>
       <segment>
         <source>Node</source>
@@ -85009,7 +85018,7 @@
     </unit>
     <unit id="system.col.version">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:93</note>
+        <note category="location">src/app/features/system/system-status.ts:94</note>
       </notes>
       <segment>
         <source>Version</source>
@@ -85018,8 +85027,8 @@
     </unit>
     <unit id="system.col.state">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:94</note>
-        <note category="location">src/app/features/system/system-status.ts:115</note>
+        <note category="location">src/app/features/system/system-status.ts:95</note>
+        <note category="location">src/app/features/system/system-status.ts:116</note>
       </notes>
       <segment>
         <source>State</source>
@@ -85028,7 +85037,7 @@
     </unit>
     <unit id="system.col.heartbeat">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:95</note>
+        <note category="location">src/app/features/system/system-status.ts:96</note>
       </notes>
       <segment>
         <source>Heartbeat</source>
@@ -85037,7 +85046,7 @@
     </unit>
     <unit id="system.col.valkey">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:96</note>
+        <note category="location">src/app/features/system/system-status.ts:97</note>
       </notes>
       <segment>
         <source>Valkey</source>
@@ -85046,7 +85055,7 @@
     </unit>
     <unit id="system.keys.caption">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:99</note>
+        <note category="location">src/app/features/system/system-status.ts:100</note>
       </notes>
       <segment>
         <source>Key IDs and sealed values</source>
@@ -85055,7 +85064,7 @@
     </unit>
     <unit id="system.keys.col.id">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:103</note>
+        <note category="location">src/app/features/system/system-status.ts:104</note>
       </notes>
       <segment>
         <source>Key ID</source>
@@ -85064,7 +85073,7 @@
     </unit>
     <unit id="system.keys.col.sealed">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:104</note>
+        <note category="location">src/app/features/system/system-status.ts:105</note>
       </notes>
       <segment>
         <source>Sealed values</source>
@@ -85073,7 +85082,7 @@
     </unit>
     <unit id="system.keys.col.canary-by">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:105</note>
+        <note category="location">src/app/features/system/system-status.ts:106</note>
       </notes>
       <segment>
         <source>Canary (reported by <ph id="0" equiv="replica" disp="by"/>)</source>
@@ -85082,7 +85091,7 @@
     </unit>
     <unit id="system.keys.col.status">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:106</note>
+        <note category="location">src/app/features/system/system-status.ts:107</note>
       </notes>
       <segment>
         <source>Status</source>
@@ -85091,7 +85100,7 @@
     </unit>
     <unit id="system.keys.replicas.caption">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:109</note>
+        <note category="location">src/app/features/system/system-status.ts:110</note>
       </notes>
       <segment>
         <source>Key rings of the live replicas</source>
@@ -85100,7 +85109,7 @@
     </unit>
     <unit id="system.keys.replicas.role">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:112</note>
+        <note category="location">src/app/features/system/system-status.ts:113</note>
       </notes>
       <segment>
         <source>Role</source>
@@ -85109,7 +85118,7 @@
     </unit>
     <unit id="system.keys.replicas.ring">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:114</note>
+        <note category="location">src/app/features/system/system-status.ts:115</note>
       </notes>
       <segment>
         <source>Key IDs held</source>
@@ -85118,7 +85127,7 @@
     </unit>
     <unit id="system.replicas.caption">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:119</note>
+        <note category="location">src/app/features/system/system-status.ts:120</note>
       </notes>
       <segment>
         <source>Replicas of the role <ph id="0" equiv="role" disp="role"/></source>
@@ -85127,7 +85136,7 @@
     </unit>
     <unit id="system.replicas.caption-pool">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:120</note>
+        <note category="location">src/app/features/system/system-status.ts:121</note>
       </notes>
       <segment>
         <source>Replicas of the pool <ph id="0" equiv="pool" disp="pool"/> of the role <ph id="1" equiv="role" disp="role"/></source>
@@ -85136,7 +85145,7 @@
     </unit>
     <unit id="system.reencrypt.started">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:254</note>
+        <note category="location">src/app/features/system/system-status.ts:255</note>
       </notes>
       <segment>
         <source>Re-encryption started.</source>
@@ -85145,7 +85154,7 @@
     </unit>
     <unit id="system.reencrypt.failed">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:257</note>
+        <note category="location">src/app/features/system/system-status.ts:258</note>
       </notes>
       <segment>
         <source>Re-encryption could not be started.</source>
@@ -85154,7 +85163,7 @@
     </unit>
     <unit id="jobs.cancel.failed">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:279</note>
+        <note category="location">src/app/features/system/system-status.ts:280</note>
       </notes>
       <segment>
         <source>The job could not be cancelled.</source>
@@ -85163,7 +85172,7 @@
     </unit>
     <unit id="system.jobs.caption">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:285</note>
+        <note category="location">src/app/features/system/system-status.ts:286</note>
       </notes>
       <segment>
         <source>Recent jobs</source>
@@ -85172,7 +85181,7 @@
     </unit>
     <unit id="system.reencrypt.progress">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:286</note>
+        <note category="location">src/app/features/system/system-status.ts:287</note>
       </notes>
       <segment>
         <source>Re-encryption</source>
@@ -85181,7 +85190,7 @@
     </unit>
     <unit id="system.check.objectStore">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:292</note>
+        <note category="location">src/app/features/system/system-status.ts:293</note>
       </notes>
       <segment>
         <source>Object store: blob requests on this replica fail with a retryable 503; everything else keeps working.</source>
@@ -85190,7 +85199,7 @@
     </unit>
     <unit id="system.check.valkey">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:294</note>
+        <note category="location">src/app/features/system/system-status.ts:295</note>
       </notes>
       <segment>
         <source>Valkey: no request fails, but remote fetches are collapsed per replica only, the negative cache is per replica, rate limits fall back to per-replica shares, and changes arrive through the change-log poll.</source>
@@ -85199,7 +85208,7 @@
     </unit>
     <unit id="system.check.vulnScannerTrivy">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:296</note>
+        <note category="location">src/app/features/system/system-status.ts:297</note>
       </notes>
       <segment>
         <source>Image scanning: the Trivy scanner of this replica cannot analyse images (its analyser is missing or does not run, its certificate did not load, or its working directory is not writable), so new images get no vulnerability results until it works again.</source>
@@ -85208,7 +85217,7 @@
     </unit>
     <unit id="system.check.vulnScannerGrype">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:298</note>
+        <note category="location">src/app/features/system/system-status.ts:299</note>
       </notes>
       <segment>
         <source>Image scanning: the Grype scanner of this replica cannot analyse images (its analyser is missing or does not run, its certificate did not load, or its working directory is not writable), so new images get no vulnerability results until it works again.</source>
@@ -85217,7 +85226,7 @@
     </unit>
     <unit id="system.check.malwareScannerClamav">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:300</note>
+        <note category="location">src/app/features/system/system-status.ts:301</note>
       </notes>
       <segment>
         <source>Malware scan: this worker has no ClamAV scanner to call (malware.scanner.url is empty), so new artifacts stay unchecked.</source>
@@ -85226,7 +85235,7 @@
     </unit>
     <unit id="system.check.malwareUpdaterFreshclam">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:302</note>
+        <note category="location">src/app/features/system/system-status.ts:303</note>
       </notes>
       <segment>
         <source>Malware signatures: this worker has no updater to fetch them from (malware.updater.url is empty), so no signature database is imported.</source>
@@ -85375,6 +85384,330 @@
       <segment>
         <source>Task <ph id="0" equiv="name" disp="task.name"/> queued. A worker replica runs it.</source>
         <target>Aufgabe <ph id="0" equiv="name" disp="task.name"/> eingereiht. Ein Worker-Replikat führt sie aus.</target>
+      </segment>
+    </unit>
+    <unit id="system.workers.downloads">
+      <notes>
+        <note category="location">src/app/features/system/worker-load-model.ts:13</note>
+      </notes>
+      <segment>
+        <source>Downloads</source>
+        <target>Downloads</target>
+      </segment>
+    </unit>
+    <unit id="system.workers.downloads.what">
+      <notes>
+        <note category="location">src/app/features/system/worker-load-model.ts:14</note>
+      </notes>
+      <segment>
+        <source>Files fetched before a client asks for them, and the index of a remote</source>
+        <target>Dateien, die geholt werden, bevor ein Client sie anfragt, und der Index eines Remotes</target>
+      </segment>
+    </unit>
+    <unit id="system.workers.mirror">
+      <notes>
+        <note category="location">src/app/features/system/worker-load-model.ts:18</note>
+      </notes>
+      <segment>
+        <source>Mirror passes</source>
+        <target>Mirror-Durchläufe</target>
+      </segment>
+    </unit>
+    <unit id="system.workers.mirror.what">
+      <notes>
+        <note category="location">src/app/features/system/worker-load-model.ts:19</note>
+      </notes>
+      <segment>
+        <source>Bringing a mirrored remote up to date</source>
+        <target>Ein gespiegeltes Remote auf den neuesten Stand bringen</target>
+      </segment>
+    </unit>
+    <unit id="system.workers.index">
+      <notes>
+        <note category="location">src/app/features/system/worker-load-model.ts:23</note>
+      </notes>
+      <segment>
+        <source>Indexes</source>
+        <target>Indexe</target>
+      </segment>
+    </unit>
+    <unit id="system.workers.index.what">
+      <notes>
+        <note category="location">src/app/features/system/worker-load-model.ts:24</note>
+      </notes>
+      <segment>
+        <source>Reading and writing the package lists of a repository</source>
+        <target>Die Paketlisten eines Repositorys lesen und schreiben</target>
+      </segment>
+    </unit>
+    <unit id="system.workers.contents">
+      <notes>
+        <note category="location">src/app/features/system/worker-load-model.ts:28</note>
+      </notes>
+      <segment>
+        <source>Package contents</source>
+        <target>Paketinhalte</target>
+      </segment>
+    </unit>
+    <unit id="system.workers.contents.what">
+      <notes>
+        <note category="location">src/app/features/system/worker-load-model.ts:29</note>
+      </notes>
+      <segment>
+        <source>Reading the file list and the changelog of a stored package</source>
+        <target>Dateiliste und Changelog eines gespeicherten Pakets lesen</target>
+      </segment>
+    </unit>
+    <unit id="system.workers.tip.running">
+      <notes>
+        <note category="location">src/app/features/system/worker-load-model.ts:42</note>
+      </notes>
+      <segment>
+        <source>Running now on all workers together: <ph id="0" equiv="count" disp="text"/></source>
+        <target>Laufen jetzt auf allen Workern zusammen: <ph id="0" equiv="count" disp="text"/></target>
+      </segment>
+    </unit>
+    <unit id="system.workers.tip.waiting">
+      <notes>
+        <note category="location">src/app/features/system/worker-load-model.ts:50</note>
+      </notes>
+      <segment>
+        <source>Waiting until a worker is free: <ph id="0" equiv="count" disp="text"/>. Not counted: work that is planned for later, and downloads that wait for their remote.</source>
+        <target>Warten, bis ein Worker frei ist: <ph id="0" equiv="count" disp="text"/>. Nicht mitgezählt: Arbeit, die für später geplant ist, und Downloads, die auf ihr Remote warten.</target>
+      </segment>
+    </unit>
+    <unit id="system.workers.tip.speed">
+      <notes>
+        <note category="location">src/app/features/system/worker-load-model.ts:59</note>
+      </notes>
+      <segment>
+        <source>What this worker downloads from upstreams, all its downloads together, over the last 10 seconds: <ph id="0" equiv="speed" disp="text"/>. The lists and indexes it reads are not counted.</source>
+        <target>Was dieser Worker aus Upstreams herunterlädt, alle seine Downloads zusammen, über die letzten 10 Sekunden: <ph id="0" equiv="speed" disp="text"/>. Die Listen und Indexe, die er liest, sind nicht mitgezählt.</target>
+      </segment>
+    </unit>
+    <unit id="system.workers.busy">
+      <notes>
+        <note category="location">src/app/features/system/worker-load-model.ts:68</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="busy" disp="busy"/> of <ph id="1" equiv="slots" disp="slots"/></source>
+        <target><ph id="0" equiv="busy" disp="busy"/> von <ph id="1" equiv="slots" disp="slots"/></target>
+      </segment>
+    </unit>
+    <unit id="system.workers.tip.above">
+      <notes>
+        <note category="location">src/app/features/system/worker-load-model.ts:71</note>
+      </notes>
+      <segment>
+        <source>Running now: <ph id="0" equiv="busy" disp="busy"/>. Only <ph id="1" equiv="slots" disp="slots"/> may run at once since the number was lowered, so nothing new starts until fewer run.</source>
+        <target>Laufen jetzt: <ph id="0" equiv="busy" disp="busy"/>. Seit die Zahl gesenkt wurde, dürfen nur <ph id="1" equiv="slots" disp="slots"/> gleichzeitig laufen; Neues beginnt erst, wenn weniger laufen.</target>
+      </segment>
+    </unit>
+    <unit id="system.workers.tip.busy">
+      <notes>
+        <note category="location">src/app/features/system/worker-load-model.ts:72</note>
+      </notes>
+      <segment>
+        <source>Running now: <ph id="0" equiv="busy" disp="busy"/>. This worker does at most <ph id="1" equiv="slots" disp="slots"/> at once.</source>
+        <target>Laufen jetzt: <ph id="0" equiv="busy" disp="busy"/>. Dieser Worker erledigt höchstens <ph id="1" equiv="slots" disp="slots"/> gleichzeitig.</target>
+      </segment>
+    </unit>
+    <unit id="system.workers.heading">
+      <notes>
+        <note category="location">src/app/features/system/worker-load.ts:34,35</note>
+      </notes>
+      <segment>
+        <source>Workers</source>
+        <target>Worker</target>
+      </segment>
+    </unit>
+    <unit id="system.workers.lead">
+      <notes>
+        <note category="location">src/app/features/system/worker-load.ts:36,38</note>
+      </notes>
+      <segment>
+        <source> Workers do the work that takes long: each does several pieces of it at once, so that one large download does not hold up the others. </source>
+        <target> Worker erledigen die Arbeit, die lange dauert: jeder mehrere Stücke gleichzeitig, damit ein großer Download die anderen nicht aufhält. </target>
+      </segment>
+    </unit>
+    <unit id="system.workers.none-runs">
+      <notes>
+        <note category="location">src/app/features/system/worker-load.ts:57,58</note>
+      </notes>
+      <segment>
+        <source>No worker does this work.</source>
+        <target>Kein Worker macht das.</target>
+      </segment>
+    </unit>
+    <unit id="system.workers.chosen">
+      <notes>
+        <note category="location">src/app/features/system/worker-load.ts:72,73</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="INTERPOLATION" disp="{{ q.slots }}"/> of at most <ph id="1" equiv="INTERPOLATION_1" disp="{{ q.maximum }}"/></source>
+        <target><ph id="0" equiv="INTERPOLATION" disp="{{ q.slots }}"/> von höchstens <ph id="1" equiv="INTERPOLATION_1" disp="{{ q.maximum }}"/></target>
+      </segment>
+    </unit>
+    <unit id="system.workers.note">
+      <notes>
+        <note category="location">src/app/features/system/worker-load.ts:80,82</note>
+      </notes>
+      <segment>
+        <source> Workers take a new number over within seconds. A lower one ends nothing: what already runs finishes, and nothing new starts above the number. The most a worker can do at once is set in the Helm chart (worker.slots). </source>
+        <target> Die Worker übernehmen eine neue Zahl innerhalb von Sekunden. Eine kleinere bricht nichts ab: Was läuft, wird fertig, und über der Zahl beginnt nichts Neues. Wie viel ein Worker höchstens gleichzeitig erledigen kann, steht im Helm-Chart (worker.slots). </target>
+      </segment>
+    </unit>
+    <unit id="system.workers.save">
+      <notes>
+        <note category="location">src/app/features/system/worker-load.ts:85,86</note>
+      </notes>
+      <segment>
+        <source>Save changes</source>
+        <target>Änderungen speichern</target>
+      </segment>
+    </unit>
+    <unit id="system.workers.save-for">
+      <notes>
+        <note category="location">src/app/features/system/worker-load.ts:86,88</note>
+      </notes>
+      <segment>
+        <source> (work at once on each worker)</source>
+        <target> (gleichzeitige Arbeit je Worker)</target>
+      </segment>
+    </unit>
+    <unit id="system.workers.empty">
+      <notes>
+        <note category="location">src/app/features/system/worker-load.ts:92,94</note>
+      </notes>
+      <segment>
+        <source>No worker is running, so nothing of this is done.</source>
+        <target>Kein Worker läuft, daher wird nichts davon erledigt.</target>
+      </segment>
+    </unit>
+    <unit id="system.workers.worker">
+      <notes>
+        <note category="location">src/app/features/system/worker-load.ts:98</note>
+      </notes>
+      <segment>
+        <source>Worker <ph id="0" equiv="INTERPOLATION" disp="{{ n + 1 }}"/></source>
+        <target>Worker <ph id="0" equiv="INTERPOLATION" disp="{{ n + 1 }}"/></target>
+      </segment>
+    </unit>
+    <unit id="system.workers.loading">
+      <notes>
+        <note category="location">src/app/features/system/worker-load.ts:115,117</note>
+      </notes>
+      <segment>
+        <source>Loading the workers.</source>
+        <target>Die Worker werden geladen.</target>
+      </segment>
+    </unit>
+    <unit id="system.workers.work.caption">
+      <notes>
+        <note category="location">src/app/features/system/worker-load.ts:128</note>
+      </notes>
+      <segment>
+        <source>Long-running work by kind</source>
+        <target>Lange Arbeit nach ihrer Art</target>
+      </segment>
+    </unit>
+    <unit id="system.workers.caption">
+      <notes>
+        <note category="location">src/app/features/system/worker-load.ts:129</note>
+      </notes>
+      <segment>
+        <source>The workers and what each one does now</source>
+        <target>Die Worker und was jeder gerade tut</target>
+      </segment>
+    </unit>
+    <unit id="system.workers.col.work">
+      <notes>
+        <note category="location">src/app/features/system/worker-load.ts:131</note>
+      </notes>
+      <segment>
+        <source>Work</source>
+        <target>Arbeit</target>
+      </segment>
+    </unit>
+    <unit id="system.workers.col.running">
+      <notes>
+        <note category="location">src/app/features/system/worker-load.ts:132</note>
+      </notes>
+      <segment>
+        <source>Running</source>
+        <target>Laufend</target>
+      </segment>
+    </unit>
+    <unit id="system.workers.col.waiting">
+      <notes>
+        <note category="location">src/app/features/system/worker-load.ts:133</note>
+      </notes>
+      <segment>
+        <source>Waiting</source>
+        <target>Wartend</target>
+      </segment>
+    </unit>
+    <unit id="system.workers.col.slots">
+      <notes>
+        <note category="location">src/app/features/system/worker-load.ts:134</note>
+      </notes>
+      <segment>
+        <source>At once on each worker</source>
+        <target>Gleichzeitig je Worker</target>
+      </segment>
+    </unit>
+    <unit id="system.workers.col.worker">
+      <notes>
+        <note category="location">src/app/features/system/worker-load.ts:137</note>
+      </notes>
+      <segment>
+        <source>Worker</source>
+        <target>Worker</target>
+      </segment>
+    </unit>
+    <unit id="system.workers.col.speed">
+      <notes>
+        <note category="location">src/app/features/system/worker-load.ts:138</note>
+      </notes>
+      <segment>
+        <source>Download speed</source>
+        <target>Download-Geschwindigkeit</target>
+      </segment>
+    </unit>
+    <unit id="system.workers.field">
+      <notes>
+        <note category="location">src/app/features/system/worker-load.ts:210</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="work" disp="name"/> at once</source>
+        <target><ph id="0" equiv="work" disp="name"/> gleichzeitig</target>
+      </segment>
+    </unit>
+    <unit id="system.workers.at-most">
+      <notes>
+        <note category="location">src/app/features/system/worker-load.ts:214</note>
+      </notes>
+      <segment>
+        <source>At most <ph id="0" equiv="maximum" disp="maximum"/></source>
+        <target>Höchstens <ph id="0" equiv="maximum" disp="maximum"/></target>
+      </segment>
+    </unit>
+    <unit id="system.workers.range">
+      <notes>
+        <note category="location">src/app/features/system/worker-load.ts:230</note>
+      </notes>
+      <segment>
+        <source>Enter a whole number from 1 to <ph id="0" equiv="maximum" disp="q.maximum"/>.</source>
+        <target>Geben Sie eine ganze Zahl von 1 bis <ph id="0" equiv="maximum" disp="q.maximum"/> ein.</target>
+      </segment>
+    </unit>
+    <unit id="system.workers.saved">
+      <notes>
+        <note category="location">src/app/features/system/worker-load.ts:243</note>
+      </notes>
+      <segment>
+        <source>The numbers are saved. The workers take them over within seconds.</source>
+        <target>Die Zahlen sind gespeichert. Die Worker übernehmen sie innerhalb von Sekunden.</target>
       </segment>
     </unit>
     <unit id="tokens-admin.heading">

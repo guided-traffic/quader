@@ -67,7 +67,7 @@ different nodes: check **Not drain-safe** on [System status](monitor.md#system-s
 |---|---|---|
 | `api` | the UI or the management API is slow, or answers `503 server_busy` | `api.replicaCount`, `api.resources.limits.memory` |
 | `packages` | package clients see `503 server_busy` or latency grows | `packages.replicaCount`, `packages.resources.limits.memory` |
-| `worker` | `quader_jobs_queued` keeps growing | `worker.replicaCount`, `config.jobs.workers` (concurrent jobs per queue) |
+| `worker` | `quader_jobs_queued` keeps growing | `worker.replicaCount`, [`worker.slots`](../administer/background-work.md#set-the-maximum) |
 
 A pod admits as many concurrent requests as its memory limit allows, so the chart requires one. With `highAvailability.enforce: true`
 every role needs at least two replicas. Scale with `helm upgrade`, not `kubectl scale`: the migration Job then checks the connections

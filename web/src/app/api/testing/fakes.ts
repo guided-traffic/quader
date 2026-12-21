@@ -44,6 +44,9 @@ import {
   SystemApi,
   SystemInfo,
   SystemOverview,
+  WorkerLoad,
+  WorkerQueue,
+  WorkerSlots,
 } from '../system-api';
 // >>> M1 ui-b
 import { provideAccessFakes } from './access-fakes';
@@ -498,6 +501,28 @@ export function sampleInfo(over: Partial<SystemInfo> = {}): SystemInfo {
   };
 }
 
+/** Two workers, the first with three downloads and a mirror pass, the second at rest; twelve downloads wait. */
+export function sampleWorkerLoad(): WorkerLoad {
+  const slots = (downloads: number, mirror: number): WorkerLoad['workers'][number]['queues'] => [
+    { queue: 'downloads', maximum: 4, slots: 3, busy: downloads },
+    { queue: 'mirror', maximum: 2, slots: 2, busy: mirror },
+    { queue: 'index', maximum: 2, slots: 2, busy: 0 },
+    { queue: 'contents', maximum: 4, slots: 4, busy: 0 },
+  ];
+  return {
+    queues: [
+      { queue: 'downloads', maximum: 4, slots: 3, busy: 3, waiting: 12 },
+      { queue: 'mirror', maximum: 2, slots: 2, busy: 1, waiting: 0 },
+      { queue: 'index', maximum: 2, slots: 2, busy: 0, waiting: 0 },
+      { queue: 'contents', maximum: 4, slots: 4, busy: 0, waiting: 0 },
+    ],
+    workers: [
+      { name: 'quader-worker-0', node: 'node-a', pool: null, state: 'ready', bytesPerSecond: 48_234_496, downloads: 4, queues: slots(3, 1) },
+      { name: 'quader-worker-1', node: 'node-b', pool: null, state: 'ready', bytesPerSecond: 0, downloads: 0, queues: slots(0, 0) },
+    ],
+  };
+}
+
 @Injectable()
 export class FakeSystemApi extends SystemApi {
   infoResult: SystemInfo = sampleInfo();
@@ -517,6 +542,29 @@ export class FakeSystemApi extends SystemApi {
     this.scannersReads++;
     if (this.scannersResult instanceof ApiError) throw this.scannersResult;
     return structuredClone(this.scannersResult);
+  }
+
+  /** The load of the workers (R-OPS-003); a chosen number is put in force as the API does, the maximum as no choice. */
+  workersResult: WorkerLoad | ApiError = sampleWorkerLoad();
+  workersReads = 0;
+  slotWrites: WorkerSlots[] = [];
+
+  override async workers(): Promise<WorkerLoad> {
+    this.workersReads++;
+    if (this.workersResult instanceof ApiError) throw this.workersResult;
+    return structuredClone(this.workersResult);
+  }
+
+  override async setWorkerSlots(input: WorkerSlots): Promise<WorkerSlots> {
+    this.slotWrites.push(structuredClone(input));
+    if (this.writeError) throw this.writeError;
+    if (this.workersResult instanceof ApiError) throw this.workersResult;
+    const chosen = (q: WorkerQueue['queue'], maximum: number): number => Math.min(input.slots[q] ?? maximum, maximum);
+    this.workersResult = {
+      queues: this.workersResult.queues.map((q) => ({ ...q, slots: chosen(q.queue, q.maximum) })),
+      workers: this.workersResult.workers.map((w) => ({ ...w, queues: w.queues.map((q) => ({ ...q, slots: chosen(q.queue, q.maximum) })) })),
+    };
+    return structuredClone(input);
   }
 
   overviewResult: SystemOverview | ApiError = sampleOverview();

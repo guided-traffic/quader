@@ -15,6 +15,7 @@ import { JobProgress } from '../../shared/job-progress';
 import { FailureToasts } from '../../shared/failure-dialog';
 import { JobTable } from './job-table';
 import { TasksCard } from './tasks-card';
+import { WorkerLoadSection } from './worker-load';
 // <<< M1 ui-a
 import {
   alarms,
@@ -67,7 +68,7 @@ export const PRIMARY_DISAGREEMENT_GRACE_MS = 30_000;
  */
 @Component({
   selector: 'quader-system-status',
-  imports: [Busy, Loading, DataTable, TimePipe, ErrorNotice, HashDetails, IdList, JobProgress, JobTable, NoValue, ScannerReplicas, TasksCard, TechnicalDetails],
+  imports: [Busy, Loading, DataTable, TimePipe, ErrorNotice, HashDetails, IdList, JobProgress, JobTable, NoValue, ScannerReplicas, TasksCard, TechnicalDetails, WorkerLoadSection],
   templateUrl: './system-status.html',
   styleUrl: './system-status.scss',
 })

@@ -21,6 +21,10 @@ export type ThemeSettingInput = Schema<'ThemeSettingInput'>;
 export type ScannerList = Schema<'ScannerList'>;
 export type ScannerKind = Schema<'ScannerKind'>;
 export type ScannerReplica = Schema<'ScannerReplica'>;
+/** What the workers run now and how much of it at once (R-OPS-003). */
+export type WorkerLoad = Schema<'WorkerLoad'>;
+export type WorkerQueue = Schema<'WorkerQueue'>;
+export type WorkerSlots = Schema<'WorkerSlots'>;
 
 /**
  * Replica registry and installation facts: `GET /api/v1/system/info` and `/system/replicas`; the counts and the stored
@@ -32,6 +36,10 @@ export abstract class SystemApi {
   abstract replicas(): Promise<readonly Replica[]>;
   /** `GET /api/v1/system/scanners` (R-OPS-048, Q-OPS-223): the kinds of scanner and every scanner replica that reported itself. */
   abstract scanners(): Promise<ScannerList>;
+  /** `GET /api/v1/system/workers` (R-OPS-003): the live workers, their speed and their busy slots, and what waits. */
+  abstract workers(): Promise<WorkerLoad>;
+  /** `PUT /api/v1/system/workers/slots` (R-ARCH-016): the whole choice; the answer leaves out a queue that runs its maximum. */
+  abstract setWorkerSlots(input: WorkerSlots): Promise<WorkerSlots>;
   abstract overview(): Promise<SystemOverview>;
   /** `GET /api/v1/system/banner` (R-OPS-025): public, because the sign-in page shows it. */
   abstract banner(): Promise<Banner>;
@@ -65,6 +73,14 @@ export class HttpSystemApi extends SystemApi {
 
   async scanners(): Promise<ScannerList> {
     return (await this.client.get('/api/v1/system/scanners')).body;
+  }
+
+  async workers(): Promise<WorkerLoad> {
+    return (await this.client.get('/api/v1/system/workers')).body;
+  }
+
+  async setWorkerSlots(input: WorkerSlots): Promise<WorkerSlots> {
+    return (await this.client.putJson<WorkerSlots>('/api/v1/system/workers/slots', input)).body;
   }
 
   async overview(): Promise<SystemOverview> {

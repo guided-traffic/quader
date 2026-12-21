@@ -4050,3 +4050,35 @@ Measured, not a test: a file of 640 MiB and 1 KiB in parts of 16 MiB, a stub on 
 left 31 parts, 520,093,696 of 671,089,664 bytes; the next replica fetched 150,995,968 bytes and stored the file whole, 77.5 % not fetched
 again [V]. Recording a part took 2.0 to 7.3 ms, 3.0 ms in the median of 39 [V]; a file of 30 GiB records 1,920 parts, about 6 s in all [I].
 No e2e leg and no client image; every format gets the behaviour from the shared engine, so with 25 formats the cost stays the same.
+
+## 124. What the slots of the long queues and the section Workers add (WORKER-SLOTS, 2026-12-21)
+
+An administrator chooses how many jobs of the queues `downloads`, `mirror`, `index` and `contents` a worker runs at once, up to the
+chart's `worker.slots`; the workers divide a remote's background share; System status shows each worker's speed and busy slots
+(architecture.md R-ARCH-016, repositories-and-proxy.md R-REPO-055, operations-and-observability.md R-OPS-003, api-and-ui.md R-UI-038;
+Q-HA-583 to Q-HA-586, Q-ARCH-1485, Q-OPS-503, Q-OPS-504, Q-OPS-507, Q-UI-2527 to Q-UI-2529). Measured on the development machine
+(`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/jobs` | `TestR_ARCH_016_AWorkerFollowsTheChosenSlotsLive`, `TestR_ARCH_016_ALongQueuesMaximumIsWhatTheReplicaClaims`, `TestR_REPO_055_TheWorkersDivideARemotesBackgroundShare` | under 0.01 s each [V] | none | the job `unit tests`: about 0.1 s for all rows of this tier [I] |
+| Unit, `internal/proxy` | `TestR_REPO_055_FourWorkerSlotsNeverFetchMoreThanARemotesShare`, `…_AShareDividedAmongWorkersIsReadWhileAFetchWaits`, `…_AClientWaitsNoLongerWithFourBusySlotsThanWithOne` | 0.03 s, 0.02 s, under 0.01 s [V] | none: slots only, no body | as above |
+| Unit, `internal/sysstate`, `internal/api/v1`, `internal/fills`, `internal/remotecuration/queue` | a refused choice at its pointer; the load's answer; the replica's speed; the running rows within the share | under 0.01 s each [V] | none | as above |
+| Chart | `TestR_ARCH_016_WorkerSlots`, four subtests | 0.9 s, the package 33 s [V] | rendered manifests | the chart's job: about 1 s [I] |
+| Integration, `test/integration/mirror` | `TestR_ARCH_016_AnAdministratorChoosesTheSlotsOfRunningWorkers`: two downloads at once, a lower number reaching the running worker, the share over two workers | 8.2 s with its installation, the three cases 3.8 s [V] | one stub npm registry, 12 tarballs of some hundred bytes | the area's leg: about 8 s [I] |
+| Web unit | `worker-load.spec.ts`, six cases | about 0.4 s [V] | fixtures in memory | the job `web`: under a second [I] |
+| Renders | `admin-system-workers` (admin; four states, both schemes, three widths) in English and German; the docs shot `system-workers` | 21.0 s in English, 19.5 s in German, the shot 3.1 s [V] | the walk's answers in the browser | the renders' legs: that, spread over the parts |
+
+Measured once, not a test: the memory one slot holds at its peak, the live heap above the idle process [V]. The chart's rule
+([Q-HA-584](../spec/ha-and-helm.md#q-ha-584--the-chart-refuses-more-slots-than-a-workers-memory-holds)) counts with the last column.
+
+| Queue | What was run | Peak | Counted |
+|---|---|---|---|
+| `index` | RPM: `primary.xml.zst` of Fedora 43 Everything, 16 MB, 77,664 packages | 45.3 MiB | 46 MiB |
+| `index` | Debian: `Packages.xz` of trixie main amd64, 9.2 MiB, 68,829 packages; its `Translation-en.xz` | 21.8 MiB; 22.1 MiB | |
+| `downloads` | four at once of 48 MiB each: a body goes to the spool | 1 MiB a download | 46 MiB: a run may read a remote's index first |
+| `mirror` | a pass of 2,000 npm packages, eight fetches at once | 31 MiB, the engine's caches included | 32 MiB |
+| `contents` | a `.deb` of 12,000 files and a 200 MB data archive: `xz -9` (a dictionary of 64 MiB, the most the reader admits); `xz -6` | 69.3 MiB; 21.0 MiB | 70 MiB |
+
+With the defaults 64 + 4 × 46 + 2 × 32 + 2 × 46 + 4 × 70 = 684 MiB of the 870 MiB a worker of 1 GiB may use. With 25 formats the cost stays the
+same: the slots, the share and the screen are the same for every format and are tested once, without a format's client.

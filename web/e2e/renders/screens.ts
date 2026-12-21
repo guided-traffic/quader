@@ -76,6 +76,7 @@ import { markedFile, markedTechnical, markedFolder, markedList, markedNewest, ma
 import { malwareWaiting, scanFailedCard, scanStatesList, scanStatesPackage, stateCards } from './scan-states';
 import { imageScannerDatabases } from './scanners';
 import { threeRoles } from './role-replicas';
+import { workerLoad } from './worker-load';
 import { gradeDetailsWaiting, vulnScanningSettings } from './vuln-scanning';
 import { attestedFiles, signedFile, signedImage, signedVersions } from './signatures';
 import { issuedFile, issuedImage, issuedVersion, pendingReceiptFile } from './receipts';
@@ -8254,6 +8255,8 @@ export const screens: readonly Screen[] = [
   { id: 'admin-system-job-progress', path: '/ui/admin/system', kinds: admins, walk: runningJob, de: true },
   // The owner's page (R-UI-277): three roles of several replicas each, their tables and the scanner kinds' on shared column lines.
   { id: 'admin-system-roles', path: '/ui/admin/system', kinds: admins, walk: threeRoles },
+  // The workers with what each one does, and the choice of how much at once (R-ARCH-016, Q-UI-2527).
+  { id: 'admin-system-workers', path: '/ui/admin/system', kinds: admins, walk: workerLoad, de: true },
   // The auditor reads the replicas and the scanner replicas (settings:read, R-OPS-048).
   { id: 'admin-system-read', path: '/ui/admin/system', kinds: ['auditor'] },
   { id: 'admin-system-jobs', path: '/ui/admin/system/jobs', kinds: admins, de: true },

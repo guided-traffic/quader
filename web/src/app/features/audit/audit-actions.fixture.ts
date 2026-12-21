@@ -287,6 +287,7 @@ export const REGISTERED_AUDIT_ACTIONS: readonly string[] = [
   'system.task_triggered',
   'system.theme_changed',
   'system.time_format_changed',
+  'system.worker_slots_changed',
   'technicaltoken.created',
   'technicaltoken.deleted',
   'technicaltoken.updated',

@@ -103,6 +103,7 @@ sections:
       - { id: cleanup-rules, kind: task }
       - { id: storage-quotas, kind: concept }
       - { id: dashboard, kind: task }
+      - { id: background-work, kind: task }
 
   - id: bastion
     title: Bastion

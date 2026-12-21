@@ -1,0 +1,71 @@
+- region "Workers":
+  - heading "Workers" [level=2]
+  - paragraph: "Workers do the work that takes long: each does several pieces of it at once, so that one large download does not hold up the others."
+  - table "Long-running work by kind":
+    - caption: Long-running work by kind
+    - rowgroup:
+      - row "Work Running Waiting At once on each worker":
+        - columnheader "Work"
+        - columnheader "Running"
+        - columnheader "Waiting"
+        - columnheader "At once on each worker"
+    - rowgroup:
+      - row "Downloads Files fetched before a client asks for them, and the index of a remote Running · 3 Waiting · 1,212 At once on each worker Downloads at once At most 4":
+        - rowheader "Downloads Files fetched before a client asks for them, and the index of a remote"
+        - cell "Running · 3"
+        - cell "Waiting · 1,212"
+        - cell "At once on each worker Downloads at once At most 4":
+          - text: At once on each worker Downloads at once
+          - spinbutton "Downloads at once": "3"
+          - paragraph: At most 4
+      - row "Mirror passes Bringing a mirrored remote up to date Running · 1 Waiting · 0 At once on each worker Mirror passes at once At most 2":
+        - rowheader "Mirror passes Bringing a mirrored remote up to date"
+        - cell "Running · 1"
+        - cell "Waiting · 0"
+        - cell "At once on each worker Mirror passes at once At most 2":
+          - text: At once on each worker Mirror passes at once
+          - spinbutton "Mirror passes at once": "2"
+          - paragraph: At most 2
+      - row "Indexes Reading and writing the package lists of a repository Running · 0 Waiting · 0 At once on each worker Indexes at once At most 2":
+        - rowheader "Indexes Reading and writing the package lists of a repository"
+        - cell "Running · 0"
+        - cell "Waiting · 0"
+        - cell "At once on each worker Indexes at once At most 2":
+          - text: At once on each worker Indexes at once
+          - spinbutton "Indexes at once": "2"
+          - paragraph: At most 2
+      - row "Package contents Reading the file list and the changelog of a stored package Running · 0 Waiting · 0 At once on each worker Package contents at once At most 4":
+        - rowheader "Package contents Reading the file list and the changelog of a stored package"
+        - cell "Running · 0"
+        - cell "Waiting · 0"
+        - cell "At once on each worker Package contents at once At most 4":
+          - text: At once on each worker Package contents at once
+          - spinbutton "Package contents at once": "4"
+          - paragraph: At most 4
+  - paragraph: "Workers take a new number over within seconds. A lower one ends nothing: what already runs finishes, and nothing new starts above the number. The most a worker can do at once is set in the Helm chart (worker.slots)."
+  - button "Save changes (work at once on each worker)" [disabled]
+  - table "The workers and what each one does <time>":
+    - caption: The workers and what each one does <time>
+    - rowgroup:
+      - row "Worker Download speed Downloads Mirror passes Indexes Package contents":
+        - columnheader "Worker"
+        - columnheader "Download speed"
+        - columnheader "Downloads"
+        - columnheader "Mirror passes"
+        - columnheader "Indexes"
+        - columnheader "Package contents"
+    - rowgroup:
+      - row "Worker 1 quader-worker-7f9c6d5b8-x2v4q Download speed · 122.8 MiB/s Downloads · 3 of 3 Mirror passes · 1 of 2 Indexes · 0 of 2 Package contents · 0 of 4":
+        - rowheader "Worker 1 quader-worker-7f9c6d5b8-x2v4q"
+        - cell "Download speed · 122.8 MiB/s"
+        - cell "Downloads · 3 of 3"
+        - cell "Mirror passes · 1 of 2"
+        - cell "Indexes · 0 of 2"
+        - cell "Package contents · 0 of 4"
+      - row "Worker 2 quader-worker-7f9c6d5b8-h5j7k Download speed · 0 B/s Downloads · 0 of 3 Mirror passes · 0 of 2 Indexes · 0 of 2 Package contents · 0 of 4":
+        - rowheader "Worker 2 quader-worker-7f9c6d5b8-h5j7k"
+        - cell "Download speed · 0 B/s"
+        - cell "Downloads · 0 of 3"
+        - cell "Mirror passes · 0 of 2"
+        - cell "Indexes · 0 of 2"
+        - cell "Package contents · 0 of 4"

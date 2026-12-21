@@ -1,0 +1,85 @@
+# Background work
+
+Choose how many long downloads, mirror passes and index runs each worker does at once, and see how busy the workers are.
+
+![The section Workers: the long-running work by its kind with what runs and waits, and two workers with their download speed](../shots/system-workers.light.png)
+
+## See what the workers do
+
+**Who:** holders of `settings:read` (admin, security-admin, auditor)
+**Where:** **Admin area › System › System status**, section **Workers**
+
+| Work | What it is |
+|---|---|
+| **Downloads** | Files fetched before a client asks for them (a remote repository's tab **Downloads**), and the index of a remote |
+| **Mirror passes** | Bringing a mirrored remote up to date |
+| **Indexes** | Reading and writing the package lists of a repository |
+| **Package contents** | Reading the file list and the changelog of a stored package |
+
+| Figure | What it says |
+|---|---|
+| **Running** | What all workers do of this kind now |
+| **Waiting** | What a free place would start at once; not a download that waits for its remote repository |
+| **Download speed** | What the worker reads from upstreams, all its downloads together, over the last 10 seconds; without lists and indexes |
+| **3 of 4** | The worker runs three of the four it may run at once |
+
+The section reads itself again every 3 seconds while a worker works. A worker's name in Kubernetes stands under its number.
+
+## Choose how many run at once
+
+**Who:** holders of `settings:write` (admin)
+**Where:** the column **At once on each worker**
+
+Enter a number from 1 to the maximum under the field and select **Save changes**. The default is the maximum.
+
+| When | What happens |
+|---|---|
+| You save | Every worker takes the number over within seconds, without a restart |
+| The number is lower than what runs | Nothing is ended: what runs finishes, and nothing new starts above the number. Until then a worker shows **3 of 1** |
+| A worker allows less than the number | It runs its own maximum |
+
+| Raise it when | Lower it when |
+|---|---|
+| **Waiting** stays high while the workers are at their number | The downloads take too much of your internet connection |
+| One large download holds up the others | The workers or PostgreSQL are at their limits |
+
+- A higher number never asks one upstream for more at a time: that is the remote repository's `limits.maxConcurrentFetches`. Downloads of
+  one remote may still wait while others go on.
+- What a client asks for goes before background work, whatever the number.
+- A change is the audit event `system.worker_slots_changed`; the API is `GET /api/v1/system/workers` and `PUT /api/v1/system/workers/slots`.
+
+## Set the maximum
+
+**Who:** whoever installs the Helm chart
+
+```yaml
+worker:
+  slots:
+    downloads: 4                     # default
+    mirror: 2                        # default: mirror passes
+    index: 2                         # default: indexes
+    contents: 4                      # default: package contents
+  resources:
+    limits:
+      memory: 1Gi                    # default
+```
+
+Every place needs memory while it is used, so the chart refuses a maximum that does not fit the worker's limit:
+
+| Part | MiB |
+|---|---|
+| The worker itself | 64 |
+| Each of `downloads` and `index` | 46 |
+| Each of `mirror` | 32 |
+| Each of `contents` | 70 |
+| The sum is at most | `config.runtime.memory_limit_ratio` (0.85) × `worker.resources.limits.memory` |
+
+The defaults need 684 MiB and fit from a limit of 805 MiB. Raise the limit with the numbers, or add workers (`worker.replicaCount`).
+Where image scanning runs in the worker, leave room for `config.vulnerabilities.images.memory_limit` too: the chart does not count it.
+
+## Watch it with metrics
+
+| Question | Query |
+|---|---|
+| How busy are the workers? | `sum by (queue) (quader_jobs_slots_busy) / sum by (queue) (quader_jobs_slots)` |
+| How fast does each worker download? | `sum by (pod) (rate(quader_remote_upstream_download_bytes_total[5m]))`, bytes per second |

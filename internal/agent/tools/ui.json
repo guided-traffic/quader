@@ -1961,6 +1961,12 @@
    ]
   },
   {
+   "id": "putWorkerSlots",
+   "sources": [
+    "web/src/app/features/system/worker-load.ts"
+   ]
+  },
+  {
    "id": "quickSetupRepositories",
    "sources": [
     "web/src/app/features/repositories/repository-set-create.html"

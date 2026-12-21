@@ -61,7 +61,7 @@ function revealRule(): { readonly touched: () => void; readonly reveal: Signal<b
           ><label class="field-label help-anchor" [for]="id">{{ label() }}</label><quader-help [text]="help()" [about]="label()"
         /></span>
       } @else {
-        <label class="field-label" [for]="id">{{ label() }}</label>
+        <label class="field-label" [class.visually-hidden]="labelHidden()" [for]="id">{{ label() }}</label>
       }
       @if (type() === 'textarea') {
         <textarea
@@ -136,6 +136,8 @@ function revealRule(): { readonly touched: () => void; readonly reveal: Signal<b
 })
 export class TextField {
   readonly label = input.required<string>();
+  /** In a table whose column and row already name the field (Q-UI-2527): the label is there for a screen reader only. */
+  readonly labelHidden = input(false);
   /**
    * The width of the expected input (Q-UI-335): a count `number`, a period `duration`, a byte count, a date or a long ID `bytes`,
    * a key, a name or a login `name`, a URL, a description, a pattern or a list `full`. Every place names it, so a field is never

@@ -60,7 +60,7 @@ metrics:
 |---|---|
 | Readiness | `quader_ready`, `quader_build_info{role}` |
 | Requests | `quader_http_requests_total`, `quader_http_request_duration_seconds`, `quader_http_requests_shed_total{reason}` |
-| Jobs | `quader_jobs_queued`, `quader_jobs_oldest_queued_age_seconds` |
+| Jobs | `quader_jobs_queued`, `quader_jobs_oldest_queued_age_seconds`, `quader_jobs_slots_busy{queue}` |
 | PostgreSQL | `quader_db_pool_acquire_duration_seconds`, `quader_db_retries_total{kind}` |
 | Change log | `quader_cluster_poll_last_success_timestamp_seconds` |
 | Valkey | `quader_valkey_available`, `quader_valkey_circuit_open` |
@@ -113,12 +113,13 @@ stops that, **Refresh now** reloads.
 | **Installation**, **Database** | Version, **Base URL** and its source, the replica that answered; the server and schema version |
 | **Replicas by role** | Each replica's node, version, state (ready, starting, draining, unready, lost) with failing checks, heartbeat and Valkey state |
 | **scanner** | Each pod of `vuln-scanner-grype` (or `vuln-scanner-trivy`) and `malware-scanner-clamav` with its tool and version; an image scanner pod also with its advisory database (**Database in use**, **Older database**) |
+| **Workers** | [Background work](../administer/background-work.md) |
 | **Valkey**, **Stored-secret keys** | Mode, primary, Sentinels, disagreement between replicas; the active key ID, compatible key rings and **Re-encrypt now** |
 | Scheduled tasks, **Recent jobs** | Each task's schedule (UTC), next and last run, **Run now**; the last ten jobs |
 
 A replica that stops shows **draining** and then disappears; one lost without a drain stays **lost** until the task
-`replica-registry-prune` removes it a day later ([Runbook](runbook.md#without-an-alert)). Quader holds no Kubernetes permissions, so the
-screen cannot see disruption budgets or free nodes.
+`replica-registry-prune` removes it a day later ([Runbook](runbook.md#without-an-alert)). Without Kubernetes permissions,
+the screen sees no disruption budgets or free nodes.
 
 ### Jobs
 
@@ -145,9 +146,8 @@ backup). The button's number counts the running ones.
 | **Running** | Package and version, progress bar, bytes against size, speed, time running and left, repository, and what caused it (**Client** and who, a queue row, **Mirror pass**, **Vulnerability database**) |
 | **Finished** | Size, duration, average speed, and **Failed** with its class, **Cancelled** or **Interrupted** |
 
-**Continues at** marks a cut download that goes on. Point at a figure for its meaning. **Hide all** hides finished rows on this device
-only. Every replica writes its running downloads every
-`proxy.upstream_downloads.publish_interval`; the upstream's address, headers and the client's address are never kept.
+**Continues at** marks a cut download that goes on. Point at a figure for its meaning. **Hide all** hides finished rows on this device.
+Every replica writes its running downloads every `proxy.upstream_downloads.publish_interval`; the upstream's address, headers and the client's address are never kept.
 
 ## Alerts
 
