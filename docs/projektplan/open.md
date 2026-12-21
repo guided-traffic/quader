@@ -35,8 +35,8 @@ order: Conan to CONAN-11, DL-WHY, then CRAN, editor extensions, Hex.
    settings); CRAN-11, VSX-6,
    -7, -8; HEX-1, -3, -5.
 5. **For the owner, one at a time:** the editor
-   extensions' questions 3 (an eligible account for one VS Code run; recommended: VS Code not offered until such a run) and 4 (no
-   registry signature on a local repository for now); VSX-2's streaming Ed25519 check, ported from Go's own onto `filippo.io/edwards25519`
+   extensions' question 4 (no registry signature on a local repository for now; question 3 answered on 2026-12-21: VS Code is not
+   offered until a run with an eligible account shows it works); VSX-2's streaming Ed25519 check, ported from Go's own onto `filippo.io/edwards25519`
    and tested against the standard library (Q-VSX-39; to know, not to decide); Hex's organisation repositories (recommended: later);
    whether to ask support@nuget.org about H-4475; the Conda upload's success sentence shows the build string `h1234567_0` (recommended: it
    stays); Conan's version page names its tab **Revisions** and deletes an unfinished upload through its folder

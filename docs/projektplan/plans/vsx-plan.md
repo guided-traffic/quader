@@ -253,7 +253,7 @@ member where the caller may read it (R-VSX-034, VSX-13).
 2. **A minimum release age of 7 days for this format now?** Answered on 2026-12-20, of the options (a) a setting of the remote, 7 days in
    the field, in the details, (b) 0 in the field, (c) a condition of the delivery rules for every format: "Option A" (Q-VSX-19). VSX-7
    builds it; in a virtual each remote member applies its own setting and a local's versions are never held back (Q-VSX-33).
-3. **Is there an account to run VS Code once against Quader?** VS Code takes a gallery other than Microsoft's only for a signed-in GitHub
+3. **Answered by the owner on 2026-12-21: "Option A", VS Code is not offered until such a run.** Is there an account to run VS Code once against Quader? VS Code takes a gallery other than Microsoft's only for a signed-in GitHub
    account of the plans its `product.json` lists (GitHub Enterprise and GitHub's business and enterprise seats) or an Entra work account.
    One run with such an account would show what VS Code sends and whether it can be offered (about 1.5 builder-days for the gallery
    manifest and the setup [I]). **Recommendation: not offered until such a run; if you or a customer has such an account, a run of an hour
