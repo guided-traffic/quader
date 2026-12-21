@@ -6,7 +6,7 @@ Keep the Elixir and Erlang packages you build in a repository Mix and rebar3 res
 |---|---|---|
 | Local | the packages you publish | `mix hex.publish` or a deploy by path; Mix's and rebar3's repository `hexpm` to resolve |
 | Remote | hex.pm's packages, or another Hex repository's; what a client fetched stays | Mix's and rebar3's repository `hexpm` |
-| Virtual | not offered yet | |
+| Virtual | several of these behind one address; publishes go to its deployment target | Mix's and rebar3's repository `hexpm` |
 
 A package is the `name` of its `mix.exs`, such as `acme_billing`: lower-case letters, digits and `_`. Its version is a SemVer version,
 such as `1.2.0` or `1.0.0-rc.1`.
@@ -24,14 +24,15 @@ such as `1.2.0` or `1.0.0-rc.1`.
 | `mix hex.publish --revert`, delete, restore, copy and move | works |
 | a remote of hex.pm or of another Hex repository: packages, tarballs, documentation tarballs | works |
 | the remote's **Test connection**, its search on the tab **Upstream**, its mirror | works |
+| a virtual repository over local and remote ones, publishes through it | works |
 | advisories, dependencies, cleanup rules by release line, customer endpoints | works |
-| **Set up client**, the package's and the release's pages, virtual repositories | not yet |
+| **Set up client**, the package's and the release's pages | not yet |
 
 ## Create a repository
 
 **New Hex repository** asks the key. Quader gives the repository its own RSA key; it signs every registry file the repository serves.
 
-![New Hex repository with the classes Local and Remote, and the key](../shots/new-hex.light.webp)
+![New Hex repository with the classes Local, Remote and Virtual, and the key](../shots/new-hex.light.webp)
 
 The key stands in the repository's settings with its fingerprint. A client trusts this key and no other: a new key means every client
 is set up again.
@@ -111,6 +112,25 @@ A [mirror](../administer/remote-repositories.md#mirror) stores the tarballs of e
 | empty | every package of the upstream; for hex.pm only with a storage limit: about 24,000 packages with 190,000 releases (December 2026) |
 
 Documentation is not mirrored; it is fetched when somebody asks for it.
+
+## One address for everything
+
+Mix takes one repository as its `hexpm`. A **Virtual** repository joins your own packages and hex.pm's behind it: choose the **Members**
+and, for publishes, a local one as **Deployment target**. Set clients up with the virtual's URL and its own `public_key`.
+
+| What | How a virtual answers |
+|---|---|
+| a package several members have | every version of all of them; a version two members have comes from the local one |
+| a name your local repository [claims](../administer/repositories.md#protection-against-dependency-confusion) | from that repository alone, never from hex.pm |
+| a tarball, documentation | from the member its version comes from |
+| a member a token may not read | left out |
+| a remote whose upstream is down | what it stores is still listed |
+| a version a member's rules block | from another member that has it, or not at all |
+| `names`, `versions`, `mix hex.info` | what the members store |
+| publish, documentation, retire, revert | on the deployment target; without one `405`, which names the setting |
+
+The first publish of a name a remote member serves needs **manage** on the
+deployment target.
 
 ## Publish a package
 

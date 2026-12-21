@@ -1,11 +1,11 @@
 # The Hex format
 
 Status: the leaves of the term formats, the registry, the names, versions and requirements and the package tarball (packages HEX-2 to
-HEX-5 of [hex-plan.md](../projektplan/plans/hex-plan.md)), the format with the class local (HEX-6, HEX-7) and the class remote (HEX-8; its
-connection test, search and mirror HEX-9) are built: every route, the publish and the deploy by path, the registry
+HEX-5 of [hex-plan.md](../projektplan/plans/hex-plan.md)), the format with the classes local (HEX-6, HEX-7), remote (HEX-8; its
+connection test, search and mirror HEX-9) and virtual (HEX-10) are built: every route, the publish and the deploy by path, the registry
 rendered from rows and signed with the repository's key, `public_key`, the installs file, documentation, retirement, revert, the package's
-information, copies; advisories, dependents, release lines and exposure (HEX-11) for both classes. The virtual (HEX-10), the screens and
-the setup (HEX-12) and the clients' cases (HEX-13) come later. The requirements are in [spec/formats/hex.md](../spec/formats/hex.md).
+information, copies; advisories, dependents, release lines and exposure (HEX-11) for every class. The screens and the setup (HEX-12) and
+the clients' cases (HEX-13) come later. The requirements are in [spec/formats/hex.md](../spec/formats/hex.md).
 
 Two facts to have in your head first:
 
@@ -224,6 +224,40 @@ flowchart LR
 | How often does a pass ask for `names`? | Once per attempt, then after 600 s; the search asks with an `ETag` after `proxy.catalogue.cache_ttl` |
 | Does the bound of `erlterm`'s quoted text ever end a read? | No: a character is visited at most twice, where the bound allows four a byte, so it carries no key of `errs`; a test shows it |
 
+## The class virtual
+
+One file, [virtual.go](../../internal/formats/hex/virtual.go). The core merges nothing (`Strategy` is `FirstMatch` for every path, `Merge` and
+`LocalDocument` are never asked): the handlers read the members' rows at each request (Q-HEX-100).
+
+```mermaid
+flowchart LR
+  rq["packages/&lt;name&gt;"] --> pl["virtualMembers<br/>Resolver.Plan: claims, pins, patterns,<br/>the caller's read, MayFill"]
+  pl --> rd["read, per member<br/>local: PackageReleases<br/>remote: remoteListing"]
+  rd --> dv["delivers<br/>the member's rules"] --> ch["choose<br/>rank, then position"]
+  wh["Withheld<br/>found infected"] --> ch
+  ch --> sh["shown<br/>the caller, on the virtual<br/>and on the member"] --> sg["advise, writeSigned<br/>the virtual's key"]
+  tb["tarballs/, docs/"] --> mo["memberOf<br/>what is held, then upstreams"] --> mf["memberFile<br/>the member's own handler"]
+  wr["a write"] --> wt["writeTarget"] --> loc["the local's handler<br/>on the deploy target"]
+```
+
+| Function | What |
+|---|---|
+| `virtualPackage` | A name's releases, each with its member; `heldOnly` asks no upstream |
+| `offer`, `rank`, `choose` | The choice of R-REPO-019: a local's, a stored, a listed release, then the member's position (Q-HEX-101) |
+| `shown` | The caller's permission and the endpoint's rules, after the choice: what they hide comes from no other member |
+| `virtualListed`, `nameGate` | `names` and `versions`: every member's held releases, a name from the members its `packages/<name>` would ask |
+| `virtualDetails` | `api/packages/…`: the held releases, each described by its member (Q-HEX-103) |
+| `handleVirtualFile` | A tarball and a documentation by the member's handler; `Quader-Resolved-From`, and none on an endpoint with rules |
+| `writeTarget` | Every write's request: the deploy target's, or `405 no_deploy_target` |
+
+| Question | Answer |
+|---|---|
+| Why is an infected release an offer at all? | It takes its version, so that no later member's bytes stand in for it, as the member's `403` ends the core's walk |
+| What does a failed remote do? | `read` falls back to what it stores and keeps the failure: `Cache-Status: quader; detail=partial`, and the answer when nobody serves what was asked |
+| Why does a tarball ask the held releases first? | Any held one ranks before any listed one, so no upstream is asked for a stored file |
+| Why does the information answer `404` for a rule's refusal? | Mix asks it before a publish and reads `404` as a new package |
+| Who signs? | The virtual's own key, which its creation makes, as a local's does |
+
 ## What screens, scanners and endpoints know
 
 ```mermaid
@@ -270,6 +304,8 @@ flowchart LR
 | Stub | [hexstub](../../test/hexstub/stub.go): a Hex repository on TLS that counts its requests, signed with keys made for the run; a fault breaks one check | releases of about 5 KB |
 | Integration | `TestR_HEX_016_And_R_HEX_017_ARemoteReadsAHexRepository` in [hexremote](../../test/integration/hexremote/remote_test.go): one read per period, a tarball once, a held release, a changed tarball, a `HEAD`, eight broken checks, an upstream with one key, the purge of a restore | five packages; about 8 s |
 | Integration | three cases of the same test in [catalogue_test.go](../../test/integration/hexremote/catalogue_test.go): the connection test over the stub, a mirror pass of two patterns, a search and a lookup | the same packages; about 1.5 s |
+| Unit, the virtual | `TestR_HEX_019_*` (three), `TestR_HEX_020_*` and `TestR_REPO_065_WhatAProbeOfHexIsThroughAVirtualRepository` in [virtual_test.go](../../internal/formats/hex/virtual_test.go): each member's part in the choice, a remote that fails, the lists, every write without a deploy target; its `exposedVirtual` is the kit's case of an endpoint | a local and two remotes in memory, tarballs of a few hundred bytes; 0.2 s |
+| Integration | `TestR_HEX_019_And_R_HEX_020_OneRegistryOverALocalAndARemote` in [hexvirtual](../../test/integration/hexvirtual/virtual_test.go): each release and its bytes from its member under the virtual's key, a claimed name, a member and a name the caller may not read, an infected release, a remote that is down, every write on the deploy target | four releases of the stub and five tarballs; about 3 s beside the installation |
 | Integration | `TestR_HEX_006_To_R_HEX_012_ALocalRepository` in [hexlocal](../../test/integration/hexlocal/repository_test.go): Mix's request, every refusal, the deploy, the credentials, the key of each repository, the trash, a reader of one name | the same; about 6 s |
 | Integration | [docs_test.go](../../test/integration/hexlocal/docs_test.go) (`TestR_HEX_013_*`): documentation published, served, replaced, deleted and gone with its release; [retire_test.go](../../test/integration/hexlocal/retire_test.go) (`TestR_HEX_014_R_HEX_015_*`): a retirement in the next `Package`, the platform's yank, revert and restore, the information, copy and move with documentation | the same tarballs and a documentation of two pages under 2 KB; about 0.4 s and 0.9 s beside the repositories they create |
 | Integration | [scan_test.go](../../test/integration/hexlocal/scan_test.go) (`TestR_HEX_024_R_HEX_025_*`): a finding and the registry's advisories on a replica with Quader's data and none on one without, the version's facts, the search, dependents, an endpoint's requirement with and without pre-releases | eight tarballs of about 5 KB, two advisories; the subtests 0.4 s, a second replica |

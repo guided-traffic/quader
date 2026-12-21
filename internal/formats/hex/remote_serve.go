@@ -16,10 +16,13 @@ import (
 // (Q-HEX-24) through the handlers of render.go.
 
 // byClass answers a route with the handler of the repository's class.
-func byClass(local, remote formats.HandlerFunc) formats.HandlerFunc {
+func byClass(local, remote, virtual formats.HandlerFunc) formats.HandlerFunc {
 	return func(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-		if rq.RepoRef().Class == formats.Remote {
+		switch rq.RepoRef().Class {
+		case formats.Remote:
 			return remote(ctx, rq, w)
+		case formats.Virtual:
+			return virtual(ctx, rq, w)
 		}
 		return local(ctx, rq, w)
 	}

@@ -13,8 +13,8 @@ import { expectStatus, patient, tarEntry, tarGz } from './seed';
  *   acme_core 0.9.0, 1.0.0-rc.1        the shared helpers: a release and a pre-release
  */
 
-/** The repositories, in the other project: the local one the seed publishes to, and an empty local one. */
-export const hexRepos = { local: 'hex-local', empty: 'hex-trials' } as const;
+/** The repositories, in the other project: the local one the seed publishes to, an empty local one, and a remote for the virtual's form. */
+export const hexRepos = { local: 'hex-local', empty: 'hex-trials', remote: 'hex-pm' } as const;
 
 /** A package as the screens open it. */
 export const hexPackage = { format: 'hex', name: 'acme_billing', repo: hexRepos.local, version: '1.2.0', retired: '1.1.0' } as const;

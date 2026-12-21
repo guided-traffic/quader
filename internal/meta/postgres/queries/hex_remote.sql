@@ -47,9 +47,10 @@ ON CONFLICT (repo_id, name, version) DO UPDATE
 
 -- name: HexUpstreamReleases :many
 -- The releases a remote lists of a package: those of the upstream's Package and those whose tarball it holds, in Elixir's order. A
--- release whose tarball the malware gate found infected is left out, as of a local (R-HEX-012).
+-- release whose tarball the malware gate found infected is left out, as of a local (R-HEX-012). held says that the remote stores the
+-- release's tarball, which ranks it before a listed one in a virtual repository (R-REPO-019 step 6).
 SELECT r.version, r.inner_checksum, r.outer_checksum, r.requirements, r.retired_reason, r.retired_msg, r.unknown, r.published_at,
-       r.changed_at
+       r.changed_at, (i.id IS NOT NULL)::boolean AS held
 FROM hex_releases r
 LEFT JOIN items i ON i.id = r.item_id AND i.repo_id = r.repo_id
 WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.name = sqlc.arg(name)::text

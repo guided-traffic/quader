@@ -44,15 +44,27 @@ WHERE r.repo_id = sqlc.arg(repo_id)::bigint
 ORDER BY r.name, r.precedence;
 
 -- name: HexPackageReleases :many
--- The releases a repository serves of one package, for its Package (R-HEX-004): in Elixir's order, oldest first.
+-- The releases a repository serves of one package, for its Package (R-HEX-004): in Elixir's order, oldest first. It holds the tarball of
+-- each (held).
 SELECT r.version, r.inner_checksum, r.outer_checksum, r.requirements, r.retired_reason, r.retired_msg, r.unknown, r.published_at,
-       r.changed_at
+       r.changed_at, (i.id IS NOT NULL)::boolean AS held
 FROM hex_releases r
 JOIN items i ON i.id = r.item_id AND i.repo_id = r.repo_id AND i.trashed_at IS NULL
 WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.name = sqlc.arg(name)::text
   AND NOT EXISTS (SELECT 1 FROM malware_scan ms WHERE ms.sha256 = i.blob_sha256 AND ms.state = 'infected'
                     AND NOT EXISTS (SELECT 1 FROM malware_release mr WHERE mr.sha256 = ms.sha256))
 ORDER BY r.precedence;
+
+-- name: HexWithheld :many
+-- The releases of packages whose tarballs repositories hold and the malware gate found infected and not released, which HexListed,
+-- HexPackageReleases and HexUpstreamReleases leave out: a virtual repository serves such a version from no other member (R-HEX-019).
+SELECT r.repo_id, r.name, r.version
+FROM hex_releases r
+JOIN items i ON i.id = r.item_id AND i.repo_id = r.repo_id AND i.trashed_at IS NULL
+JOIN malware_scan ms ON ms.sha256 = i.blob_sha256 AND ms.state = 'infected'
+WHERE r.repo_id = ANY(sqlc.arg(repo_ids)::bigint[]) AND r.name = ANY(sqlc.arg(names)::text[])
+  AND NOT EXISTS (SELECT 1 FROM malware_release mr WHERE mr.sha256 = ms.sha256)
+ORDER BY r.repo_id, r.name, r.precedence;
 
 -- name: HexPackageDetails :many
 -- The releases HexPackageReleases names with what the package's information shows of them (R-HEX-015): the metadata and whether the

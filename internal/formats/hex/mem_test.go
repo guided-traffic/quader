@@ -42,6 +42,8 @@ type twinRow struct {
 	unknown   []byte
 	docs      int64
 	versionID int64
+	// infected is the malware gate's verdict: the registry resources of its repository leave the release out.
+	infected bool
 }
 
 // detail is the release as the package's information and the screens read it.
@@ -140,7 +142,7 @@ func (t *twin) Listed(_ context.Context, repoID int64) ([]rows.Listed, error) {
 	defer t.mu.Unlock()
 	var out []rows.Listed
 	for _, r := range t.sorted(repoID) {
-		if r.ItemID != 0 {
+		if r.ItemID != 0 && !r.infected {
 			out = append(out, rows.Listed{Name: r.Name, Version: r.Version, Retired: r.retired != nil, ChangedAt: r.at})
 		}
 	}
@@ -153,10 +155,10 @@ func (t *twin) served(repoID int64, name string, all bool) []rows.Served {
 	defer t.mu.Unlock()
 	var out []rows.Served
 	for _, r := range t.sorted(repoID) {
-		if r.Name == name && (all || r.ItemID != 0) {
+		if r.Name == name && (all || r.ItemID != 0) && !r.infected {
 			out = append(out, rows.Served{
 				Version: r.Version, InnerChecksum: r.InnerChecksum, OuterChecksum: r.OuterChecksum, Requirements: r.Requirements,
-				Retired: r.retired, Unknown: r.unknown, PublishedAt: r.at, ChangedAt: r.at,
+				Retired: r.retired, Unknown: r.unknown, PublishedAt: r.at, ChangedAt: r.at, Held: r.ItemID != 0,
 			})
 		}
 	}
@@ -169,6 +171,18 @@ func (t *twin) PackageReleases(_ context.Context, repoID int64, name string) ([]
 
 func (t *twin) UpstreamReleases(_ context.Context, repoID int64, name string) ([]rows.Served, error) {
 	return t.served(repoID, name, true), nil
+}
+
+func (t *twin) Withheld(_ context.Context, repoIDs []int64, names []string) ([]rows.Withheld, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []rows.Withheld
+	for _, r := range t.releases {
+		if r.infected && r.ItemID != 0 && slices.Contains(repoIDs, r.RepoID) && slices.Contains(names, r.Name) {
+			out = append(out, rows.Withheld{RepoID: r.RepoID, Name: r.Name, Version: r.Version})
+		}
+	}
+	return out, nil
 }
 
 func (t *twin) UpstreamPackage(_ context.Context, repoID int64, name string) (rows.UpstreamPackage, bool, error) {
@@ -253,7 +267,7 @@ func (t *twin) PackageDetails(_ context.Context, repoID int64, name string) ([]r
 	defer t.mu.Unlock()
 	var out []rows.Detail
 	for _, r := range t.sorted(repoID) {
-		if r.Name == name && r.ItemID != 0 {
+		if r.Name == name && r.ItemID != 0 && !r.infected {
 			out = append(out, r.detail())
 		}
 	}

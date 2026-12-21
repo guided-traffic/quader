@@ -209,7 +209,7 @@ func (q *Queries) HexPackageDetails(ctx context.Context, arg HexPackageDetailsPa
 
 const hexPackageReleases = `-- name: HexPackageReleases :many
 SELECT r.version, r.inner_checksum, r.outer_checksum, r.requirements, r.retired_reason, r.retired_msg, r.unknown, r.published_at,
-       r.changed_at
+       r.changed_at, (i.id IS NOT NULL)::boolean AS held
 FROM hex_releases r
 JOIN items i ON i.id = r.item_id AND i.repo_id = r.repo_id AND i.trashed_at IS NULL
 WHERE r.repo_id = $1::bigint AND r.name = $2::text
@@ -233,9 +233,11 @@ type HexPackageReleasesRow struct {
 	Unknown       []byte
 	PublishedAt   pgtype.Timestamptz
 	ChangedAt     pgtype.Timestamptz
+	Held          bool
 }
 
-// The releases a repository serves of one package, for its Package (R-HEX-004): in Elixir's order, oldest first.
+// The releases a repository serves of one package, for its Package (R-HEX-004): in Elixir's order, oldest first. It holds the tarball of
+// each (held).
 func (q *Queries) HexPackageReleases(ctx context.Context, arg HexPackageReleasesParams) ([]HexPackageReleasesRow, error) {
 	rows, err := q.db.Query(ctx, hexPackageReleases, arg.RepoID, arg.Name)
 	if err != nil {
@@ -255,6 +257,7 @@ func (q *Queries) HexPackageReleases(ctx context.Context, arg HexPackageReleases
 			&i.Unknown,
 			&i.PublishedAt,
 			&i.ChangedAt,
+			&i.Held,
 		); err != nil {
 			return nil, err
 		}
@@ -463,6 +466,49 @@ func (q *Queries) HexStoredVersions(ctx context.Context, arg HexStoredVersionsPa
 			return nil, err
 		}
 		items = append(items, version)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const hexWithheld = `-- name: HexWithheld :many
+SELECT r.repo_id, r.name, r.version
+FROM hex_releases r
+JOIN items i ON i.id = r.item_id AND i.repo_id = r.repo_id AND i.trashed_at IS NULL
+JOIN malware_scan ms ON ms.sha256 = i.blob_sha256 AND ms.state = 'infected'
+WHERE r.repo_id = ANY($1::bigint[]) AND r.name = ANY($2::text[])
+  AND NOT EXISTS (SELECT 1 FROM malware_release mr WHERE mr.sha256 = ms.sha256)
+ORDER BY r.repo_id, r.name, r.precedence
+`
+
+type HexWithheldParams struct {
+	RepoIds []int64
+	Names   []string
+}
+
+type HexWithheldRow struct {
+	RepoID  int64
+	Name    string
+	Version string
+}
+
+// The releases of packages whose tarballs repositories hold and the malware gate found infected and not released, which HexListed,
+// HexPackageReleases and HexUpstreamReleases leave out: a virtual repository serves such a version from no other member (R-HEX-019).
+func (q *Queries) HexWithheld(ctx context.Context, arg HexWithheldParams) ([]HexWithheldRow, error) {
+	rows, err := q.db.Query(ctx, hexWithheld, arg.RepoIds, arg.Names)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []HexWithheldRow{}
+	for rows.Next() {
+		var i HexWithheldRow
+		if err := rows.Scan(&i.RepoID, &i.Name, &i.Version); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

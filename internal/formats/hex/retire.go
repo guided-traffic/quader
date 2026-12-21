@@ -94,6 +94,10 @@ func (f *Format) Yank(ctx context.Context, rq *formats.Request, c formats.YankCh
 // of the same path, `mix hex.retire --unretire` (R-HEX-014): 204, also when the release already is in that state. A retired release
 // takes the new retirement, as hex.pm's does.
 func (f *Format) handleRetire(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	rq, err := writeTarget(ctx, rq)
+	if err != nil {
+		return err
+	}
 	l := parsePath(rq.Path.Path)
 	var r *rows.Retirement
 	if rq.Route.Name == routeRetire {

@@ -4199,3 +4199,18 @@ Q-VSX-101 to Q-VSX-104). Measured on the development machine (`darwin/arm64`, be
 
 No integration test: no server path changed. No e2e case: ovsx's publish is `vsxlocal`'s and `vsxvirtual`'s (sections 132 and 133). With 25
 formats the cost stays the format's own.
+
+## 139. What the virtual class of Hex adds (HEX-10, 2026-12-21)
+
+The class virtual of the format `hex`: a member chosen for each release, the lists, the tarballs and every write to the deploy target
+([formats/hex.md](../spec/formats/hex.md) R-HEX-019, R-HEX-020). Measured on the development machine (`darwin/arm64`, beside other
+sessions' runs, load average about 35) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/hex` | `TestR_HEX_019_*` (three), `TestR_HEX_020_WithoutADeployTargetEveryWriteNamesTheSetting`, `TestR_REPO_065_WhatAProbeOfHexIsThroughAVirtualRepository`; the kit's case of an endpoint over a virtual | 0.2 s together | a local and two remotes in memory; tarballs of a few hundred bytes | the job `unit tests`: under 0.5 s [I] |
+| Integration in process, new area `hexvirtual` | `TestR_HEX_019_And_R_HEX_020_OneRegistryOverALocalAndARemote`: eight subtests over one local, one remote and one virtual repository | the subtests 2.5 s together, 8.6 s with the start and three keys of 4,096 bits; the package 9.9 s | the stub's four releases and five tarballs, each about 5 KB or less | the shard that draws it: about 10 s (`weights.txt` 10) |
+| Render, `new-hex-virtual` (new) | the creation form with the members and the deployment target, in English and German | 10.2 s for both schemes and three widths in English, 8.4 s in German [V] | the seed's Hex repositories, now with an empty remote | no leg of a push but the format's own screens; the nightly's pass [I] |
+
+No e2e case: a virtual's `Package` has the shape a local's has, and the clients' case over a virtual is HEX-13's. With 25 formats nothing
+grows: the area and the screen are Hex's own.

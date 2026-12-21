@@ -15,20 +15,27 @@ import (
 // Package of one name, public_key and the installs file (R-HEX-006, R-HEX-009, R-HEX-012, R-AUTHZ-016). all is true for a caller who
 // reads every release of the repository, whose answer readable need not filter by grant. A caller whose read depends on the package
 // passes with all false, and readable decides the releases. A caller who reads no release of it gets the refusal the read of the path
-// gets (the challenge for the anonymous caller, 404 for another).
+// gets (the challenge for the anonymous caller, 404 for another). A virtual repository holds no release: the read of its path decides, and
+// each release is decided on the member it comes from (shown, virtual.go).
 func readAccess(ctx context.Context, rq *formats.Request) (all bool, err error) {
-	scope, err := rq.Host.Resolver().ReadScope(ctx, rq, []qname.Repo{rq.Repo.Name})
-	if err != nil {
-		return false, err
-	}
-	switch scope.Shape(rq.Repo.Name) {
-	case formats.ReadAll:
-		return true, nil
-	case formats.ReadRows:
-		return false, nil
+	virtual := rq.RepoRef().Class == formats.Virtual
+	if !virtual {
+		scope, err := rq.Host.Resolver().ReadScope(ctx, rq, []qname.Repo{rq.Repo.Name})
+		if err != nil {
+			return false, err
+		}
+		switch scope.Shape(rq.Repo.Name) {
+		case formats.ReadAll:
+			return true, nil
+		case formats.ReadRows:
+			return false, nil
+		}
 	}
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{Path: rq.Path.Path, Actions: []formats.Action{formats.ActionRead}}); err != nil {
 		return false, err
+	}
+	if virtual {
+		return false, nil
 	}
 	return false, notServed("package the caller may read")
 }

@@ -9,6 +9,7 @@
 //	mix hex.publish docs ─▶ POST <repo>/api/packages/<name>/releases/<v>/docs ─▶ the documentation, an item beside the tarball (R-HEX-013)
 //	mix hex.retire   ─▶ POST <repo>/api/packages/<name>/releases/<v>/retire   ─▶ the release's retirement, the next Package's (R-HEX-014)
 //	mix hex.info     ─▶ GET <repo>/api/packages/<name>                ─▶ the package's information as a term (R-HEX-015)
+//	a virtual        ─▶ packages/<name> merged by version from its members, signed with its own key; a write to its deploy target (R-HEX-019)
 //	a remote         ─▶ packages/<name> of the upstream, verified, kept as rows and signed anew; its tarballs fetched once (R-HEX-016)
 //	mix (daily)      ─▶ GET <repo>/installs/hex-1.x.csv                ─▶ an empty list (R-HEX-009)
 //
@@ -17,7 +18,7 @@
 // the routes, the publish and the deploy, the rendering of the registry (render.go), the documentation (docs.go), the retirement
 // (retire.go), the revert (revert.go), the package's information and the caller (info.go), the storage hook (hooks.go), the copy
 // (copy.go) and the errors in the API's term format (errors.go). The class remote is remote.go, verify.go, fill.go, remote_serve.go and
-// catalogue.go; the class virtual comes with package HEX-10.
+// catalogue.go; the class virtual is virtual.go.
 package hex
 
 import (
@@ -53,8 +54,8 @@ func New() *Format {
 	return f
 }
 
-// Descriptor returns the catalog entry of R-HEX-001 for the classes local and remote (remoteFacts, remote.go). The class virtual comes
-// with package HEX-10, the clients with HEX-12.
+// Descriptor returns the catalog entry of R-HEX-001: the class local here, remote in remoteFacts (remote.go), virtual in virtualFacts
+// (virtual.go). The clients come with package HEX-12.
 func (f *Format) Descriptor() formats.Descriptor {
 	d := formats.Descriptor{
 		Facts: catalog.Facts{
@@ -83,6 +84,7 @@ func (f *Format) Descriptor() formats.Descriptor {
 		SigningKeys: &formats.SigningKeys{Kind: formats.KeyKindRSA, Rotation: formats.RotationAnnounce, Remotes: true},
 	}
 	remoteFacts(&d)
+	virtualFacts(&d)
 	return d
 }
 

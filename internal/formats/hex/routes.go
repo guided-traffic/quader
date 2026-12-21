@@ -54,7 +54,8 @@ func matchKind(kind pathKind) func(string) (formats.Params, bool) {
 
 func (f *Format) buildRoutes() []formats.Route {
 	const read, deploy, del = formats.ActionRead, formats.ActionDeploy, formats.ActionDelete
-	local := []formats.Class{formats.Local}
+	// A write to a virtual repository goes to its deploy target (R-HEX-020, writeTarget).
+	writable := []formats.Class{formats.Local, formats.Virtual}
 	tarballs := []string{TarballPath(examplePackage, "0.1.1"), TarballPath("jason", "1.4.4"), TarballPath(exampleOldPackage, "0.2.0-rc.1")}
 	release := "api/packages/" + examplePackage + "/releases/0.1.1"
 	routes := []formats.Route{
@@ -69,16 +70,17 @@ func (f *Format) buildRoutes() []formats.Route {
 		{
 			Name: routePackage, Method: http.MethodGet, Template: "/packages/{name}", Action: read, Kind: formats.Metadata,
 			Examples: []string{PackagePath(examplePackage), PackagePath(exampleOldPackage)}, Match: matchKind(kindPackage),
-			PackageParam: paramName, Handler: byClass(f.handlePackage, f.handleRemotePackage),
+			PackageParam: paramName, Handler: byClass(f.handlePackage, f.handleRemotePackage, f.handleVirtualPackage),
 		},
 		{
 			Name: routeTarball, Method: http.MethodGet, Template: "/tarballs/{file}", Action: read, Kind: formats.Download,
-			Examples: tarballs, Match: matchKind(kindTarball), PackageParam: paramName, Handler: byClass(f.handleTarball, f.handleRemoteFile),
+			Examples: tarballs, Match: matchKind(kindTarball), PackageParam: paramName,
+			Handler: byClass(f.handleTarball, f.handleRemoteFile, f.handleVirtualFile),
 		},
 		{
 			Name: routeDocs, Method: http.MethodGet, Template: "/docs/{file}", Action: read, Kind: formats.Download,
 			Examples: []string{DocsPath(examplePackage, "0.1.1")}, Match: matchKind(kindDocs), PackageParam: paramName,
-			Handler: byClass(f.handleDocs, f.handleRemoteFile),
+			Handler: byClass(f.handleDocs, f.handleRemoteFile, f.handleVirtualFile),
 		},
 		{
 			Name: routePublicKey, Method: http.MethodGet, Template: "/" + pathPublicKey, Action: read, Kind: formats.Computed,
@@ -90,32 +92,32 @@ func (f *Format) buildRoutes() []formats.Route {
 		},
 		{
 			Name: routePublish, Method: http.MethodPost, Template: "/api/packages/{name}/releases", Action: deploy, Kind: formats.Upload,
-			Classes: local, Examples: []string{"api/packages/" + examplePackage + "/releases"}, Match: matchKind(kindAPIReleases),
+			Classes: writable, Examples: []string{"api/packages/" + examplePackage + "/releases"}, Match: matchKind(kindAPIReleases),
 			PackageParam: paramName, Handler: f.handlePublish,
 		},
 		{
 			Name: routeRevert, Method: http.MethodDelete, Template: "/api/packages/{name}/releases/{version}", Action: del,
-			Kind: formats.Delete, Classes: local, Examples: []string{release}, Match: matchKind(kindAPIRelease), PackageParam: paramName,
+			Kind: formats.Delete, Classes: writable, Examples: []string{release}, Match: matchKind(kindAPIRelease), PackageParam: paramName,
 			Handler: f.handleRevert,
 		},
 		{
 			Name: routeRetire, Method: http.MethodPost, Template: "/api/packages/{name}/releases/{version}/retire", Action: deploy,
-			Kind: formats.Admin, Classes: local, Examples: []string{release + "/retire"}, Match: matchKind(kindAPIRetire),
+			Kind: formats.Admin, Classes: writable, Examples: []string{release + "/retire"}, Match: matchKind(kindAPIRetire),
 			PackageParam: paramName, Handler: f.handleRetire,
 		},
 		{
 			Name: routeUnretire, Method: http.MethodDelete, Template: "/api/packages/{name}/releases/{version}/retire", Action: deploy,
-			Kind: formats.Admin, Classes: local, Examples: []string{release + "/retire"}, Match: matchKind(kindAPIRetire),
+			Kind: formats.Admin, Classes: writable, Examples: []string{release + "/retire"}, Match: matchKind(kindAPIRetire),
 			PackageParam: paramName, Handler: f.handleRetire,
 		},
 		{
 			Name: routeDocsPublish, Method: http.MethodPost, Template: "/api/packages/{name}/releases/{version}/docs", Action: deploy,
-			Kind: formats.Upload, Classes: local, Examples: []string{release + "/docs"}, Match: matchKind(kindAPIReleaseDocs),
+			Kind: formats.Upload, Classes: writable, Examples: []string{release + "/docs"}, Match: matchKind(kindAPIReleaseDocs),
 			PackageParam: paramName, Handler: f.handleDocsPublish,
 		},
 		{
 			Name: routeDocsDelete, Method: http.MethodDelete, Template: "/api/packages/{name}/releases/{version}/docs", Action: del,
-			Kind: formats.Delete, Classes: local, Examples: []string{release + "/docs"}, Match: matchKind(kindAPIReleaseDocs),
+			Kind: formats.Delete, Classes: writable, Examples: []string{release + "/docs"}, Match: matchKind(kindAPIReleaseDocs),
 			PackageParam: paramName, Handler: f.handleDocsDelete,
 		},
 		{

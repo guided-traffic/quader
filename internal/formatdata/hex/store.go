@@ -183,6 +183,23 @@ func (s *Store) PackageReleases(ctx context.Context, repoID int64, name string) 
 	return out, err
 }
 
+// Withheld implements the port.
+func (s *Store) Withheld(ctx context.Context, repoIDs []int64, names []string) ([]rows.Withheld, error) {
+	if len(repoIDs) == 0 || len(names) == 0 {
+		return nil, nil
+	}
+	var out []rows.Withheld
+	err := s.run(ctx, nil, func(qs *q.Queries) error {
+		rs, err := qs.HexWithheld(ctx, q.HexWithheldParams{RepoIds: repoIDs, Names: names})
+		out = make([]rows.Withheld, 0, len(rs))
+		for _, r := range rs {
+			out = append(out, rows.Withheld(r))
+		}
+		return err
+	})
+	return out, err
+}
+
 // PackageDetails implements the port.
 func (s *Store) PackageDetails(ctx context.Context, repoID int64, name string) ([]rows.Detail, error) {
 	var out []rows.Detail
@@ -279,7 +296,7 @@ func (s *Store) CallerEmail(ctx context.Context, principalID string) (string, er
 func served(name string, r q.HexPackageReleasesRow) (rows.Served, error) {
 	sv := rows.Served{
 		Version: r.Version, InnerChecksum: sum32(r.InnerChecksum), OuterChecksum: sum32(r.OuterChecksum),
-		PublishedAt: r.PublishedAt.Time, ChangedAt: r.ChangedAt.Time, Unknown: r.Unknown,
+		PublishedAt: r.PublishedAt.Time, ChangedAt: r.ChangedAt.Time, Unknown: r.Unknown, Held: r.Held,
 	}
 	if err := json.Unmarshal(r.Requirements, &sv.Requirements); err != nil {
 		return rows.Served{}, fmt.Errorf("hex: the requirements of %s %s: %w", name, r.Version, err)

@@ -12,6 +12,10 @@ import (
 // for a release the repository does not serve. The documentation follows its tarball in OnItemsRemoved; the caller needs delete on both
 // paths, asked whether or not there is documentation, so that the answer tells nothing of a file the caller cannot see.
 func (f *Format) handleRevert(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	rq, err := writeTarget(ctx, rq)
+	if err != nil {
+		return err
+	}
 	l := parsePath(rq.Path.Path)
 	target := formats.Target{Package: l.name, Version: l.version, Path: TarballPath(l.name, l.version), Actions: []formats.Action{formats.ActionDelete}}
 	for _, t := range []formats.Target{target, docsTarget(l.name, l.version, formats.ActionDelete)} {

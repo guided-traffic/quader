@@ -65,6 +65,15 @@ type Served struct {
 	PublishedAt, ChangedAt time.Time
 	// Unknown are the fields of the upstream's release Quader does not know, as they came (Q-HEX-44); empty for a local's.
 	Unknown []byte
+	// Held says that the repository stores the release's tarball: every release of a local, of a remote those it fetched.
+	Held bool
+}
+
+// Withheld is a release whose tarball a repository stores and does not serve, because the malware gate found it infected and nobody
+// released it (Q-HEX-59).
+type Withheld struct {
+	RepoID        int64
+	Name, Version string
 }
 
 // Requirement is one dependency of a release, as Package's Dependency carries it (Q-HEX-7: without a repository).

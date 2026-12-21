@@ -3724,9 +3724,12 @@ const terraformCreate: Screen[] = [
   // A CRAN local's creation form (formats/cran.md R-CRAN-024): the three classes, the key. The manual's shot of the format
   // (docs/manual/formats/cran.md).
   { id: 'new-cran-local', path: `/ui/projects/${mainProject}/repositories/new/cran`, kinds: ['power'], walk: createForm('Local'), de: true },
-  // A Hex local's creation form (formats/hex.md R-HEX-001, R-HEX-023): the classes local and remote, the key. The manual's shot of the
+  // A Hex local's creation form (formats/hex.md R-HEX-001, R-HEX-023): the three classes, the key. The manual's shot of the
   // format (docs/manual/formats/hex.md).
   { id: 'new-hex-local', path: `/ui/projects/${mainProject}/repositories/new/hex`, kinds: ['power'], walk: createForm('Local'), de: true },
+  // A Hex virtual (formats/hex.md R-HEX-019, R-HEX-020): its members and its deploy target, in the project of the seeded Hex repositories,
+  // so the members offered are its local repositories and the remote of hex.pm.
+  { id: 'new-hex-virtual', path: `/ui/projects/${otherProject}/repositories/new/hex`, kinds: ['admin'], walk: createForm('Virtual'), de: true },
   // A new Hex remote (formats/hex.md R-HEX-016, R-HEX-018): hex.pm, the one preset, in the field with its root keys in the advanced settings,
   // and an upstream of the user's own, whose public key is asked for.
   {

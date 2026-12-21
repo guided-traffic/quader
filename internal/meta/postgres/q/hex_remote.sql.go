@@ -287,7 +287,7 @@ func (q *Queries) HexPutUpstreamReleases(ctx context.Context, arg HexPutUpstream
 
 const hexUpstreamReleases = `-- name: HexUpstreamReleases :many
 SELECT r.version, r.inner_checksum, r.outer_checksum, r.requirements, r.retired_reason, r.retired_msg, r.unknown, r.published_at,
-       r.changed_at
+       r.changed_at, (i.id IS NOT NULL)::boolean AS held
 FROM hex_releases r
 LEFT JOIN items i ON i.id = r.item_id AND i.repo_id = r.repo_id
 WHERE r.repo_id = $1::bigint AND r.name = $2::text
@@ -312,10 +312,12 @@ type HexUpstreamReleasesRow struct {
 	Unknown       []byte
 	PublishedAt   pgtype.Timestamptz
 	ChangedAt     pgtype.Timestamptz
+	Held          bool
 }
 
 // The releases a remote lists of a package: those of the upstream's Package and those whose tarball it holds, in Elixir's order. A
-// release whose tarball the malware gate found infected is left out, as of a local (R-HEX-012).
+// release whose tarball the malware gate found infected is left out, as of a local (R-HEX-012). held says that the remote stores the
+// release's tarball, which ranks it before a listed one in a virtual repository (R-REPO-019 step 6).
 func (q *Queries) HexUpstreamReleases(ctx context.Context, arg HexUpstreamReleasesParams) ([]HexUpstreamReleasesRow, error) {
 	rows, err := q.db.Query(ctx, hexUpstreamReleases, arg.RepoID, arg.Name)
 	if err != nil {
@@ -335,6 +337,7 @@ func (q *Queries) HexUpstreamReleases(ctx context.Context, arg HexUpstreamReleas
 			&i.Unknown,
 			&i.PublishedAt,
 			&i.ChangedAt,
+			&i.Held,
 		); err != nil {
 			return nil, err
 		}

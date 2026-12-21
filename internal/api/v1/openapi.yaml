@@ -43366,7 +43366,7 @@ components:
     VirtualFormatName:
       type: string
       description: The formats whose classes contain `virtual`. The create form offers these for a virtual repository.
-      enum: [ansible, apk, cargo, composer, conan, conda, cran, deb, generic, go, helm, huggingface, maven, npm, nuget, oci, ollama, pub, pypi, rpm, rubygems, terraform, vsx]
+      enum: [ansible, apk, cargo, composer, conan, conda, cran, deb, generic, go, helm, hex, huggingface, maven, npm, nuget, oci, ollama, pub, pypi, rpm, rubygems, terraform, vsx]
     # <<< WP2.1 formats
     VisibilityLevel:
       type: string

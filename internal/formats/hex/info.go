@@ -117,6 +117,9 @@ func (f *Format) details(ctx context.Context, rq *formats.Request, name string) 
 	if err != nil {
 		return nil, err
 	}
+	if rq.RepoRef().Class == formats.Virtual {
+		return f.virtualDetails(ctx, rq, st, name)
+	}
 	ds, err := st.PackageDetails(ctx, rq.RepoRef().ID, name)
 	if err != nil {
 		return nil, err

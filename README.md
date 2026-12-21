@@ -67,7 +67,7 @@ works with which format: [the manual's table](docs/manual/reference/formats.md).
 | Conan | `conan` | ✅ local · remote · virtual |
 | CRAN | R | 🚧 local · remote · virtual (being built) |
 | VS Code compatible extension galleries | VSCodium, code-server, Kiro, Theia, Devin Desktop (formerly Windsurf), `ovsx` | 🚧 local · remote · virtual (being built) |
-| Hex | `mix` | ⏭️ next |
+| Hex | `mix`, `rebar3` | 🚧 local · remote · virtual (being built) |
 | Ivy layouts | Gradle (`ivy { }`), Ivy | 🗓️ later |
 | Eclipse P2 | Eclipse | 🗓️ later |
 | Model-serving containers (NVIDIA NIM) | – | 🗓️ later |

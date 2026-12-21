@@ -74,6 +74,9 @@ func (f *Format) handleVersions(ctx context.Context, rq *formats.Request, w http
 
 // listed are the releases of names and versions the caller may read and the request may see, by name and in Elixir's order.
 func (f *Format) listed(ctx context.Context, rq *formats.Request) ([]rows.Listed, error) {
+	if rq.RepoRef().Class == formats.Virtual {
+		return f.virtualListed(ctx, rq)
+	}
 	all, err := readAccess(ctx, rq)
 	if err != nil {
 		return nil, err

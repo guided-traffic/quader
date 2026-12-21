@@ -47,12 +47,16 @@ func (f *Format) handleDocs(ctx context.Context, rq *formats.Request, w http.Res
 // documentation's address, and in Location the page Mix sends its user to ("Docs will soon be available at …", Q-HEX-63).
 func (f *Format) handleDocsPublish(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	l := parsePath(rq.Path.Path)
-	if err := f.publishDocs(ctx, rq, l.name, l.version); err != nil {
+	to, err := writeTarget(ctx, rq)
+	if err != nil {
+		return err
+	}
+	if err := f.publishDocs(ctx, to, l.name, l.version); err != nil {
 		return err
 	}
 	links := rq.Host.Links(rq)
 	address := links.Path(DocsPath(l.name, l.version))
-	page := releasePage(links, rq.Repo.Name.Project, l.name, l.version)
+	page := releasePage(links, to.Repo.Name.Project, l.name, l.version)
 	if page == "" {
 		page = address
 	}
@@ -132,6 +136,10 @@ func docsTooLarge(limit, n int64) error {
 // handleDocsDelete is DELETE api/packages/<name>/releases/<version>/docs, `mix hex.publish docs --revert <version>` (R-HEX-013): the
 // documentation goes to the trash and the release stays; 204, and 404 for a release without documentation.
 func (f *Format) handleDocsDelete(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	rq, err := writeTarget(ctx, rq)
+	if err != nil {
+		return err
+	}
 	l := parsePath(rq.Path.Path)
 	target := docsTarget(l.name, l.version, formats.ActionDelete)
 	if err := rq.Host.Authorize(ctx, rq, target); err != nil {

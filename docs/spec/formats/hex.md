@@ -5,8 +5,8 @@ Conan, after the open security gaps of the following week, after CRAN and the ed
 (HEX-2, 2026-12-21: R-HEX-005's term reader, R-HEX-008's encoder and decoder), the leaf of the registry (HEX-4, 2026-12-21:
 R-HEX-004's messages and signature, R-HEX-016's verification), the platform's keys for a remote (HEX-1, 2026-12-21: R-HEX-006 in
 part), the class local (HEX-6 and HEX-7, 2026-12-21: R-HEX-007 to R-HEX-015), the class remote (HEX-8, 2026-12-21: R-HEX-016, R-HEX-017; HEX-9,
-2026-12-21: R-HEX-018) and what the scanners, the cleanup and an endpoint know of both (HEX-11, 2026-12-21: R-HEX-024 to R-HEX-026); the
-rest is not built. Every requirement names the package of [hex-plan.md](../../projektplan/plans/hex-plan.md) that builds it (`HEX-<n>`); one package changes the
+2026-12-21: R-HEX-018), what the scanners, the cleanup and an endpoint know of both (HEX-11, 2026-12-21: R-HEX-024 to R-HEX-026) and the
+class virtual (HEX-10, 2026-12-21: R-HEX-019, R-HEX-020); the rest is not built. Every requirement names the package of [hex-plan.md](../../projektplan/plans/hex-plan.md) that builds it (`HEX-<n>`); one package changes the
 platform (HEX-1: a remote repository of a format that declares it gets a signing key, R-HEX-006), and the plan's table says why. Facts
 marked [V] were read in the code at `d489f5349` (2026-12-20).
 
@@ -108,7 +108,8 @@ Priority: **P2** · Covers: PKG-HEX-001
 Status: **Built in part** (2026-12-21, package HEX-6): the format `hex` with the class local, its descriptor with every fact known
 before a remote exists, [format.go](../../../internal/formats/hex/format.go), and `Yanker`, `ItemsCopier` and `ItemsRestorer` (package HEX-7);
 package HEX-8: the class remote and its facts, [remote.go](../../../internal/formats/hex/remote.go); package HEX-11: the OSV ecosystem,
-`VersionLiner`, `DependencyRanges` and `Exposure`; kit `TestR_HEX_001_Conformance` of both classes. The virtual comes with HEX-10.
+`VersionLiner`, `DependencyRanges` and `Exposure`; package HEX-10: the class virtual, [virtual.go](../../../internal/formats/hex/virtual.go);
+kit `TestR_HEX_001_Conformance` of the three classes. The preset's connection test comes with HEX-9, the setup with HEX-12.
 
 - **The format** `hex` (Q-HEX-1): repositories of the classes `local`, `remote` and `virtual`, served at `/api/hex/<p>/<r>/`, for Mix
   with the Hex client and for rebar3 (Q-HEX-30). Every class is a Hex repository a client configures as its `hexpm` (Q-HEX-6).
@@ -127,9 +128,9 @@ Acceptance criteria:
 ### R-HEX-002 · The repository URL, the client's repository name and the routes
 Priority: **P2** · Covers: PKG-HEX-002
 
-Status: **Built in part** (2026-12-21, packages HEX-6 to HEX-8): every route declared, [routes.go](../../../internal/formats/hex/routes.go), and answered by the
+Status: **Built** (2026-12-21, packages HEX-6 to HEX-8, HEX-10): every route declared, [routes.go](../../../internal/formats/hex/routes.go), and answered by the
 class local; integration `TestR_HEX_006_To_R_HEX_012_ALocalRepository` ([repository_test.go](../../../test/integration/hexlocal/repository_test.go)); the reads on a
-remote, [remote_serve.go](../../../internal/formats/hex/remote_serve.go), whose writes answer `405`. The virtual comes with HEX-10. The API's reads are `Volatile`, not `Computed` (Q-HEX-58).
+remote, [remote_serve.go](../../../internal/formats/hex/remote_serve.go), whose writes answer `405`; a virtual (R-HEX-019, R-HEX-020). The API's reads are `Volatile`, not `Computed` (Q-HEX-58).
 
 | Method and path below `<repo>/` | Kind | Classes | Answer |
 |---|---|---|---|
@@ -398,7 +399,7 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-HEX-014
 
 Status: **Built in part** (2026-12-21, package HEX-6): the `RawDeployer` and the `ScreenPublisher`'s declaration, [deploy.go](../../../internal/formats/hex/deploy.go),
-integration `hexlocal`. The screen's upload dialog comes with HEX-12, a virtual's deploy target with HEX-10.
+integration `hexlocal`; through a virtual (HEX-10), integration `hexvirtual`. The screen's upload dialog comes with HEX-12.
 
 - **`PUT /files/<p>/<r>/tarballs/<name>-<version>.tar`** (the format's `RawDeployer`) is the publish of R-HEX-010 with the files API's
   answer; any other path, `installs/` and `docs/` included, answers `422` with the path the tarball belongs at.
@@ -472,8 +473,8 @@ Priority: **P2** · Covers: quader-only
 
 Status: **Built** (2026-12-21, package HEX-7) for the class local: [revert.go](../../../internal/formats/hex/revert.go), [retire.go](../../../internal/formats/hex/retire.go),
 [copy.go](../../../internal/formats/hex/copy.go), migration `00339_hex_retirement_message.sql`; unit `TestR_HEX_014_*`, kit, integration
-`TestR_HEX_014_R_HEX_015_RetirementRevertInformationAndCopy` ([retire_test.go](../../../test/integration/hexlocal/retire_test.go)); a remote's retirement (HEX-8), integration `hexremote`. A virtual's operations come with
-HEX-10.
+`TestR_HEX_014_R_HEX_015_RetirementRevertInformationAndCopy` ([retire_test.go](../../../test/integration/hexlocal/retire_test.go)); a remote's retirement (HEX-8), integration `hexremote`;
+a virtual's operations (HEX-10), integration `hexvirtual`.
 
 - **Revert** (Q-HEX-18): `DELETE <api>/packages/<name>/releases/<version>` by a holder of `delete` moves the release and its
   documentation to the trash (R-STOR-022), as the screen's delete does; `204`, `404` for a release the repository does not serve. A
@@ -511,8 +512,9 @@ Acceptance criteria:
 ### R-HEX-015 · The package's information and the caller
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (2026-12-21, package HEX-7) for the class local: [info.go](../../../internal/formats/hex/info.go); unit `TestR_HEX_015_*`, kit, integration
-`TestR_HEX_014_R_HEX_015_RetirementRevertInformationAndCopy`.
+Status: **Built** (2026-12-21, packages HEX-7, HEX-8 and HEX-10) for every class: [info.go](../../../internal/formats/hex/info.go); unit `TestR_HEX_015_*`, kit, integration
+`TestR_HEX_014_R_HEX_015_RetirementRevertInformationAndCopy`. A virtual's is of what its members hold
+([Q-HEX-103](#q-hex-103--the-packages-information-of-a-virtual-is-of-what-its-members-hold)).
 
 - **`GET <api>/packages/<name>`** and **`GET <api>/repos/hexpm/packages/<name>`**: `404` for a name the caller may not read or the
   repository does not hold, else `200` with what `mix hex.info` prints [V-doc]:
@@ -667,31 +669,74 @@ Acceptance criteria:
 ### R-HEX-019 · Virtual: one registry over the members
 Priority: **P2** · Covers: PKG-HEX-017
 
-Status: **Not built** (package HEX-10).
+Status: **Built** (2026-12-21, package HEX-10): [virtual.go](../../../internal/formats/hex/virtual.go) with the statement `HexWithheld` of
+[hex.sql](../../../internal/meta/postgres/queries/hex.sql); unit `TestR_HEX_019_*` and
+`TestR_REPO_065_WhatAProbeOfHexIsThroughAVirtualRepository` ([virtual_test.go](../../../internal/formats/hex/virtual_test.go)), kit check 35,
+integration `TestR_HEX_019_And_R_HEX_020_OneRegistryOverALocalAndARemote`
+([virtual_test.go](../../../test/integration/hexvirtual/virtual_test.go)).
 
-- **`packages/<name>`** (Q-HEX-28): the union by version of the members the caller may read in the virtual's order (R-REPO-019), the
-  first member that holds a version wins it; a name a local member claims (R-REPO-023) comes from the claiming members alone. The virtual
-  renders the union as R-HEX-012 does and signs it with its own key (R-HEX-006).
-- **A tarball** comes from the member that won its version, so its outer checksum is the one the virtual's `Package` names.
-- **`names` and `versions`**: the union over the members, by the same rules.
+```mermaid
+flowchart LR
+  c["Mix, rebar3"] -->|"packages/&lt;name&gt;"| p["the members of the name:<br/>claims, pins, patterns,<br/>the caller's read"]
+  p --> l["a local: its releases"]
+  p --> r["a remote: its upstream's Package,<br/>verified, less what its rules hold back"]
+  l --> u["each version<br/>from its first member"]
+  r --> u
+  u -->|"signed with the virtual's key"| c
+  c -->|"tarballs/, docs/"| w["the member that release comes from,<br/>and no other"]
+```
+
+- **`packages/<name>`** (Q-HEX-28): the union by version of the members the caller may read. A name a local member claims (R-REPO-023)
+  comes from the claiming members alone. A remote contributes what its upstream lists, read and verified as its own reader does
+  (R-HEX-016). The virtual renders the union at each request and signs it with its own key
+  ([Q-HEX-100](#q-hex-100--a-virtual-merges-in-the-formats-handlers-from-rows-at-each-request), R-HEX-006).
+- **The member of a version** ([Q-HEX-101](#q-hex-101--the-member-of-a-version-is-the-one-the-resolution-of-its-tarball-picks)) is the first by R-REPO-019's tiers: a
+  local, a remote that stores the tarball, a remote that lists it; within a tier by the virtual's order.
+
+  | What stands in the way | Effect on the version |
+  |---|---|
+  | a delivery rule of the member (R-CUR-004) | the next member that has it serves it |
+  | the malware gate found the member's tarball infected | nobody serves it |
+  | the caller may not read the member | the member takes no part |
+  | the caller may not read the package or an endpoint hides the version | the version is absent, not taken from another member |
+
+- **A tarball and a documentation** come from that member and no other, so the tarball's outer checksum is the one the virtual's
+  `Package` names, and a documentation is its release's: a release without one is `404` though another member has some. A stored file asks
+  no upstream. `Quader-Resolved-From` names the member, but not on an endpoint with exposure rules (R-EP-018).
+- **A remote that cannot be reached** or whose files fail their check is left out with what it stores still listed, and the answer
+  carries `Cache-Status: quader; detail=partial` (R-REPO-020). A package or a release nobody else has then answers the failure, not `404`.
+  A caller who may not fill a remote (R-AUTHZ-008) sees of it what it stores.
+- **`names`, `versions`** and the package's information (R-HEX-015): the same choice over what the members hold, without a request upstream
+  (Q-HEX-24, [Q-HEX-103](#q-hex-103--the-packages-information-of-a-virtual-is-of-what-its-members-hold)).
+- Fields of a `Package` Quader does not know come from the first remote that contributes a release
+  ([Q-HEX-102](#q-hex-102--the-unknown-fields-of-a-merged-package-are-the-first-contributing-remotes)). The advisories are Quader's own
+  over the releases served (R-HEX-024).
 - One client uses one virtual: its `hexpm` (R-HEX-022).
 
 Acceptance criteria:
 
+- Unit (`hex`): each row of the table above, a remote that fails, the lists and the information without a request upstream.
 - Integration (`hexvirtual`): a local and a remote holding `1.0.0` of one name with other bytes: the virtual serves the local's; a
-  version the remote alone holds is listed; a claimed name hides the remote's versions; the resource verifies with the virtual's key.
+  version the remote alone holds is listed; a claimed name hides the remote's versions; the resource verifies with the virtual's key; a
+  caller who may not read the local gets the remote's.
 
 ### R-HEX-020 · Virtual: publishes go to the deploy target
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package HEX-10).
+Status: **Built** (2026-12-21, package HEX-10): `writeTarget` of [virtual.go](../../../internal/formats/hex/virtual.go); unit `TestR_HEX_020_*`,
+integration `hexvirtual`; the creation form's class **Virtual** with **Members** and **Deployment target**, render `new-hex-virtual`.
 
 Every `POST`, `DELETE` and deploy of R-HEX-010, R-HEX-011, R-HEX-013 and R-HEX-014 to a virtual goes to its deploy target (R-REPO-021,
-Q-HEX-29); without one it answers `405` with a sentence that names the setting. The answer's `html_url` names the target's version page.
+Q-HEX-29) and is decided there as a write to it is, the shadowing check of a name's first publish (R-REPO-048) included. Without one it
+answers `405` `no_deploy_target` with a sentence that names the setting, **Default deployment target** (`virtual.deployTarget`). The answer's `html_url`
+names the target's version page, its `url` the address below the virtual the client asked at. A release a remote member alone has is `404`
+to a retirement, a revert and a documentation: they act on the target.
 
 Acceptance criteria:
 
-- Integration (`hexvirtual`): a publish through the virtual lands in the target and is served by the virtual at once.
+- Integration (`hexvirtual`): a publish through the virtual lands in the target and is served by the virtual at once; a first publish of a
+  name the remote serves is `403` without `manage`; a deploy by path, a documentation, a retirement and a revert act on the target.
+- Unit (`hex`): every write without a deploy target is `405` with the setting's name.
 
 ## Clients and screens
 
@@ -761,7 +806,7 @@ Acceptance criteria:
 ### R-HEX-023 · The screens of a Hex repository
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package HEX-12).
+Status: **Built in part**: the creation form of each class (HEX-6, HEX-8, HEX-10), renders `new-hex-*`; the rest is package HEX-12's.
 
 - **New Hex repository** offers local, remote and virtual (R-UI-067). The remote's plain path is the key, **Upstream URL**
   (`https://repo.hex.pm/` in the field; **hex.pm** as the one-click choice), **Authentication** at None and **Test connection** with its
@@ -785,12 +830,12 @@ Acceptance criteria:
 ### R-HEX-024 · Advisories, dependencies, cleanup, quotas, malware; no runtime
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (2026-12-21, package HEX-11) for the classes local and remote: [advisories.go](../../../internal/formats/hex/advisories.go),
+Status: **Built** (2026-12-21, packages HEX-11 and HEX-10) for every class: [advisories.go](../../../internal/formats/hex/advisories.go),
 [dependencies.go](../../../internal/formats/hex/dependencies.go), [cleanup.go](../../../internal/formats/hex/cleanup.go),
 [view.go](../../../internal/formats/hex/view.go), [facts.go](../../../internal/formatdata/hex/facts.go) and the source `EEF-` of
 [source.go](../../../internal/vuln/advisory/source.go); unit `TestR_HEX_024_*`, kit, integration
 `TestR_HEX_024_R_HEX_025_AdvisoriesFactsDependentsAndAnEndpoint` ([scan_test.go](../../../test/integration/hexlocal/scan_test.go)) and, over a remote,
-`hexremote` ([remote_test.go](../../../test/integration/hexremote/remote_test.go)). The virtual comes with HEX-10; the blocks of the release's page are HEX-12's.
+`hexremote` ([remote_test.go](../../../test/integration/hexremote/remote_test.go)). The blocks of the release's page are HEX-12's.
 
 ```mermaid
 flowchart LR
@@ -844,9 +889,9 @@ Acceptance criteria:
 ### R-HEX-025 · Endpoint exposure and permissions by package
 Priority: **P2** · Covers: PKG-HEX-018
 
-Status: **Built** (2026-12-21, package HEX-11) for the classes local and remote: [exposure.go](../../../internal/formats/hex/exposure.go),
+Status: **Built** (2026-12-21, packages HEX-11 and HEX-10) for every class: [exposure.go](../../../internal/formats/hex/exposure.go),
 [auth.go](../../../internal/formats/hex/auth.go); unit `TestR_HEX_025_ARemoteServesWhatTheRuleAndThePermissionAdmit`, kit, integration `TestR_HEX_024_R_HEX_025_AdvisoriesFactsDependentsAndAnEndpoint` (the endpoint)
-and `TestR_HEX_006_To_R_HEX_012_ALocalRepository` (the permission).
+and `TestR_HEX_006_To_R_HEX_012_ALocalRepository` (the permission); over a virtual, kit check 35 and integration `hexvirtual`.
 
 - **Exposure** (R-EP-018, Q-HEX-37): `packages` globs over the name; `versions` globs over the version and `range`, a requirement of
   R-HEX-003 of at most 255 bytes, read by the order alone
@@ -893,7 +938,7 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 | Unit and kit | names, versions and requirements (Elixir's tables), the term reader and the term format, the registry's messages, signatures and key lists, the tarball and its checksums, the renderers, the merge, the snippets, the adapter, the Mix fingerprint; the kit's checks | strings and tarballs of a few hundred bytes built in the test; hex.pm's `packages/jason` (2,275 bytes) and `jason-1.4.4.tar` (26,112 bytes) as fixtures | about 6 |
 | Integration `hexlocal` | R-HEX-002 to R-HEX-015, R-HEX-024, R-HEX-025 | tarballs of one module, under 6 KB, built in the test; four advisories of the scanning's test source | about 10 |
 | Integration `hexremote` | R-HEX-016 to R-HEX-018 | the stub `test/hexstub`: three packages of one release each, signed with test root keys of its own and an RSA key | about 6 |
-| Integration `hexvirtual` | R-HEX-019, R-HEX-020 | the same | about 4 |
+| Integration `hexvirtual` | R-HEX-019, R-HEX-020 | the stub with four releases, five tarballs beside them, about 5 KB each | about 10, most of it the installation's start |
 | e2e `e2e (hex)` | two cases, one per client (R-HEX-021) | the client image; two packages of one module; the stub as upstream | the step about 60 s; the leg about 9 runner-minutes |
 
 - **The e2e cases** (Q-HEX-38), in the client pod with the stack's CA in `HEX_CACERTS_PATH`, over the virtual repository (a local as
@@ -2114,6 +2159,63 @@ is the operator's list of exact names. A page of a pass holds at most 10,000 nam
 **Choice:** (a). A documentation is not planned: a Package does not say which release has one, so a pass would ask for each and get `404`
 for many. A retired release is planned, as Mix still installs it. **Applied in the spec:** R-HEX-018.
 
+### Q-HEX-100 · A virtual merges in the format's handlers, from rows at each request
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-10 — selected from the options below; it stands until the owner objects.
+
+Context: the core can merge a path itself (`Strategy` with `Merge`, R-REPO-020) and caches the merged document by the members' revisions;
+CRAN's, Conda's and deb's virtuals merge in their own handlers. A remote's reader fetches two key lists before the `Package` (R-HEX-016).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The handlers merge the members' rows per request (chosen) | The remote's own reader with every check of it; a verdict, a retirement and a permission hold at once; the tarball's handler asks the same choice, so the checksum and the bytes agree | A request reads each member's rows of the name; no merged document is cached |
+| (b) The core merges encoded `Package`s | The merged document is cached | The core fetches one document per member and no key lists; permissions and exposure cut the merged document again; the signature is made per request anyway (H-4603) |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-019.
+
+### Q-HEX-101 · The member of a version is the one the resolution of its tarball picks
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-10 — selected from the options below; it stands until the owner objects.
+
+Context: Q-HEX-28 says "the first member that holds a version". The raw path `/files/<p>/<virtual>/tarballs/…` is resolved by the core in
+R-REPO-019's tiers. A `mix.lock` names one checksum, so every path must give one member's bytes.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The tiers local, stored in a remote, listed by a remote, each in member order; rules before the choice, the caller's permission on the package after it (chosen) | `packages/<name>`, the tarball and the raw path agree; a permission or an exposure rule never lets another member's bytes in for a version | The order of two remotes does not decide alone ([H-4662](#h-4662--a-version-two-remotes-hold-with-other-bytes-may-change-its-member)) |
+| (b) Member order alone | One rule to explain | A remote placed first wins over the local's release; the raw path serves other bytes than the checksum names |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-019, H-4662.
+
+### Q-HEX-102 · The unknown fields of a merged `Package` are the first contributing remote's
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-10 — selected from the options below; it stands until the owner objects.
+
+Context: a remote passes a `Package`'s fields Quader does not know (Q-HEX-44). A release's unknown fields travel with the release. The
+package's own could come from several remotes, and protobuf reads a repeated singular field as its last value.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The first remote in the resolution order that contributes a served release (chosen) | One upstream's statement, whole | A second upstream's is dropped |
+| (b) Every remote's, one after the other | Nothing is dropped | Two values of one field contradict each other |
+| (c) None | Simple | A field a newer client needs is lost through a virtual alone |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-019.
+
+### Q-HEX-103 · The package's information of a virtual is of what its members hold
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-10 — selected from the options below; it stands until the owner objects.
+
+Context: `mix hex.info` and `mix hex.publish` read `api/packages/<name>`; the publish takes a `404` as a package that does not exist yet. A
+remote answers it of the releases it holds, whose metadata its tarballs brought (R-HEX-015).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Of the releases the members hold, no request upstream, a member's rule told as `404` (chosen) | As each member answers it; a publish through the virtual waits for no upstream; every release shown has its metadata | A package a remote only lists is `404` to `mix hex.info` until its first download |
+| (b) Of what the upstreams list too | The same releases as `packages/<name>` | Releases without description, licenses and links; a publish hears an upstream's failure |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-015, R-HEX-019.
+
 ## What this does not cover
 
 ### H-4450 · A Mix setup without `--no-oauth-exchange` sends the token to hex.pm
@@ -2260,3 +2362,11 @@ the search. Only names and dates are shown; what is fetched is checked for its f
 
 Component: R-HEX-018 (Q-HEX-90). Subject: a remote that read the upstream before. **Live, rare**: the test passes with a signed and
 unexpired key list whose version is below the one the remote holds; the remote's next fetch refuses it (R-HEX-016).
+
+### H-4662 · A version two remotes hold with other bytes may change its member
+
+Component: R-HEX-019 (Q-HEX-101). Subject: a virtual over two remotes whose upstreams published one version of one name with different
+tarballs. **Live, rare**: while neither remote stores the version, the first in the order serves it; once the second stores it (a client
+asked that remote directly), the second does. A `mix.lock` written before then names a checksum the virtual no longer serves, and Mix
+refuses the tarball. Two remotes of the same upstream have the same bytes, and a local's release always wins. A delivery rule on one of
+the remotes, or a pin of the name to one member (R-REPO-023), makes the choice permanent.

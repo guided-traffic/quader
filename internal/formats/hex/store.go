@@ -22,6 +22,9 @@ type Store interface {
 	Listed(ctx context.Context, repoID int64) ([]rows.Listed, error)
 	// PackageReleases lists the releases the repository serves of a package in Elixir's order: its Package (R-HEX-004).
 	PackageReleases(ctx context.Context, repoID int64, name string) ([]rows.Served, error)
+	// Withheld lists the releases of the packages whose tarballs the repositories store and the malware gate withholds, which Listed,
+	// PackageReleases and UpstreamReleases leave out: a virtual repository takes none of them from another member (R-HEX-019).
+	Withheld(ctx context.Context, repoIDs []int64, names []string) ([]rows.Withheld, error)
 	// PackageDetails lists the releases PackageReleases names with what the package's information shows of them (R-HEX-015).
 	PackageDetails(ctx context.Context, repoID int64, name string) ([]rows.Detail, error)
 	// SetDocs names in tx the documentation of a release, the item given (R-HEX-013); found is false for no such release.

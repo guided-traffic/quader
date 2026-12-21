@@ -412,6 +412,7 @@ export const repositories: readonly RepoSeed[] = [
   // The Elixir packages of the platform team (formats/hex.md R-HEX-010, hex.ts), and an empty local one for its empty state.
   { project: otherProject, key: hexRepos.local, format: 'hex', class: 'local', description: 'Elixir packages of the platform team.' },
   { project: otherProject, key: hexRepos.empty, format: 'hex', class: 'local', description: 'Trials of the payments team.' },
+  { project: otherProject, key: hexRepos.remote, format: 'hex', class: 'remote', description: 'hex.pm, cached.', downloadOnProbe: false },
   { project: otherProject, key: pubRepos.remote, format: 'pub', class: 'remote', description: 'pub.dev, cached.', downloadOnProbe: false },
   { project: otherProject, key: pubRepos.virtual, format: 'pub', class: 'virtual', members: [pubRepos.local, pubRepos.remote], description: 'Dart and Flutter packages of the platform team and pub.dev in one place.', visibility: { artifacts: 'internal', wiki: 'internal' } },
   // A remote of a stub of an Open VSX registry on this machine (vsx.ts, formats/vsx.md R-VSX-015): the two versions the seed fetched, one

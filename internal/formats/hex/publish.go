@@ -32,15 +32,20 @@ type outcome struct {
 
 // handlePublish is POST api/packages/<name>/releases with the tarball as the body, as `mix hex.publish` and rebar3_hex send it
 // (R-HEX-010, Q-HEX-11): 201 with {"version", "html_url", "url"} for a stored release and for the same tarball again alike (Q-HEX-12).
-// The query (replace, owner) changes nothing: a published version is never replaced, and Quader's members decide who publishes.
+// The query (replace, owner) changes nothing: a published version is never replaced, and Quader's members decide who publishes. Through a
+// virtual repository the release is its deploy target's, whose page html_url names; url is the address the client asked at (R-HEX-020).
 func (f *Format) handlePublish(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-	o, err := f.publish(ctx, rq, parsePath(rq.Path.Path).name, formats.Digests{})
+	to, err := writeTarget(ctx, rq)
+	if err != nil {
+		return err
+	}
+	o, err := f.publish(ctx, to, parsePath(rq.Path.Path).name, formats.Digests{})
 	if err != nil {
 		return err
 	}
 	links := rq.Host.Links(rq)
 	m := etf.Map{{Key: "version", Value: o.version}, {Key: "url", Value: releaseURL(links, o.name, o.version)}}
-	if page := releasePage(links, rq.Repo.Name.Project, o.name, o.version); page != "" {
+	if page := releasePage(links, to.Repo.Name.Project, o.name, o.version); page != "" {
 		m = append(m, etf.Pair{Key: "html_url", Value: page})
 	}
 	return writeTerm(w, http.StatusCreated, m)

@@ -274,6 +274,7 @@ export interface DocPages {
     | 'look-at-a-package'
     | 'not-served'
     | 'on-a-customer-endpoint'
+    | 'one-address-for-everything'
     | 'packages-from-hexpm'
     | 'point-mix-at-the-repository'
     | 'publish-a-package'

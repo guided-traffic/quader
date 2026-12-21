@@ -21,7 +21,7 @@ The source of a column is the format's `Descriptor`, its `Facts`, the optional i
 | `generic` | Generic | local, remote, virtual | `/files/{project}/{key}/` | – | curl; wget; PowerShell (Invoke-WebRequest) | yes | – | – | – |
 | `go` | Go | local, remote, virtual | `/api/go/{project}/{key}/` | `go.` | Go (go command) 1 | yes | `enforce` | – | – |
 | `helm` | Helm | local, remote, virtual | `/api/helm/{project}/{key}/` | `helm.` | Helm 4; Helm push plugin (helm cm-push) 0.11 | – | `enforce` | – | – |
-| `hex` | Hex | local, remote | `/api/hex/{project}/{key}/` | `hex.` | – | yes | `enforce` | – | – |
+| `hex` | Hex | local, remote, virtual | `/api/hex/{project}/{key}/` | `hex.` | – | yes | `enforce` | – | – |
 | `huggingface` | Hugging Face | local, remote, virtual | `/api/huggingface/{project}/{key}/` | `huggingface.` | hf and huggingface\_hub; datasets; llama.cpp | yes | – | – | – |
 | `maven` | Maven | local, remote, virtual | `/api/maven/{project}/{key}/` | `maven.` | Maven (mvn) 3; Gradle 9; sbt 1 | yes | `enforce` | – | – |
 | `npm` | npm | local, remote, virtual | `/api/npm/{project}/{key}/` | `npm.` | npm; pnpm; Yarn Berry (2 and later); Yarn Classic (1.x) | yes | `enforce` | scope | – |

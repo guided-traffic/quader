@@ -20049,10 +20049,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HEX
 
-79 questions on [spec/formats/hex.md](spec/formats/hex.md).
+83 questions on [spec/formats/hex.md](spec/formats/hex.md).
 
 <details>
-<summary>Q-HEX: 79 questions</summary>
+<summary>Q-HEX: 83 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20135,6 +20135,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HEX-90](spec/formats/hex.md#q-hex-90--the-connection-test-has-two-stages-of-its-own-the-keys-and-the-package-list) | The connection test has two stages of its own, the keys and the package list | Decided by the development agent on 2026-12-21 in building package HEX-9 | (a) Two stages: `keys` reads the upstream's key lists, `names` checks the file as a fill does | [ADR-902](#adr-902--a-formats-own-stage-of-the-upstream-test-is-handed-the-settings-and-hexs-search-hint) |
 | [Q-HEX-91](spec/formats/hex.md#q-hex-91--the-search-runs-in-quader-over-the-upstreams-names-kept-for-the-catalogues-period) | The search runs in Quader over the upstream's `names`, kept for the catalogue's period | Decided by the development agent on 2026-12-21 in building package HEX-9 | (a) `names`, verified, kept as names and times for `proxy.catalogue.cache_ttl` (300 s), then asked with its `ETag` | — |
 | [Q-HEX-92](spec/formats/hex.md#q-hex-92--a-mirror-lists-by-the-upstreams-names-stored-as-every-registry-file-and-stores-tarballs-only) | A mirror lists by the upstream's `names`, stored as every registry file, and stores tarballs only | Decided by the development agent on 2026-12-21 in building package HEX-9 | (a) Methods `listing` and `names`; the upstream's file read through the remote, which stores it, once per attempt and after its period of 600 s | — |
+| [Q-HEX-100](spec/formats/hex.md#q-hex-100--a-virtual-merges-in-the-formats-handlers-from-rows-at-each-request) | A virtual merges in the format's handlers, from rows at each request | Decided by the development agent on 2026-12-21 in building package HEX-10 | (a) The handlers merge the members' rows per request | — |
+| [Q-HEX-101](spec/formats/hex.md#q-hex-101--the-member-of-a-version-is-the-one-the-resolution-of-its-tarball-picks) | The member of a version is the one the resolution of its tarball picks | Decided by the development agent on 2026-12-21 in building package HEX-10 | (a) The tiers local, stored in a remote, listed by a remote, each in member order; rules before the choice, the caller's permission on the package after it | — |
+| [Q-HEX-102](spec/formats/hex.md#q-hex-102--the-unknown-fields-of-a-merged-package-are-the-first-contributing-remotes) | The unknown fields of a merged `Package` are the first contributing remote's | Decided by the development agent on 2026-12-21 in building package HEX-10 | (a) The first remote in the resolution order that contributes a served release | — |
+| [Q-HEX-103](spec/formats/hex.md#q-hex-103--the-packages-information-of-a-virtual-is-of-what-its-members-hold) | The package's information of a virtual is of what its members hold | Decided by the development agent on 2026-12-21 in building package HEX-10 | (a) Of the releases the members hold, no request upstream, a member's rule told as `404` | — |
 
 </details>
 
