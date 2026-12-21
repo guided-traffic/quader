@@ -73,6 +73,7 @@ export const HELP_TOPICS: readonly (readonly [route: string, page: DocPage])[] =
   ['/guides/cran', 'formats/cran'],
   ['/guides/go', 'formats/go-modules'],
   ['/guides/helm', 'formats/helm-charts'],
+  ['/guides/hex', 'formats/hex'],
   ['/guides/huggingface', 'formats/hugging-face'],
   ['/guides/maven', 'formats/maven'],
   ['/guides/ollama', 'formats/ollama'],

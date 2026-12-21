@@ -30,6 +30,7 @@ import { composerRepos, seedComposer } from './composer';
 import { condaRepos, seedConda } from './conda';
 import { cranAdvisoryPackage, cranRepos, cranVirtualMembers, seedCran } from './cran';
 import { rubygemsRepos, seedRubygems } from './rubygems';
+import { hexRepos, seedHex } from './hex';
 import { pubRepos, seedPub } from './pub';
 import { seedVsx, vsxRepos, vsxStubUrl } from './vsx';
 import { conanCenterRepos, cranCloudRepos } from './upstream';
@@ -58,7 +59,7 @@ export type Kind = keyof typeof kinds | 'anonymous';
 export interface RepoSeed {
   readonly project: string;
   readonly key: string;
-  readonly format: 'npm' | 'nuget' | 'generic' | 'oci' | 'deb' | 'ansible' | 'terraform' | 'huggingface' | 'ollama' | 'pypi' | 'helm' | 'go' | 'maven' | 'rpm' | 'cargo' | 'apk' | 'conda' | 'composer' | 'rubygems' | 'pub' | 'conan' | 'cran' | 'vsx';
+  readonly format: 'npm' | 'nuget' | 'generic' | 'oci' | 'deb' | 'ansible' | 'terraform' | 'huggingface' | 'ollama' | 'pypi' | 'helm' | 'go' | 'maven' | 'rpm' | 'cargo' | 'apk' | 'conda' | 'composer' | 'rubygems' | 'pub' | 'conan' | 'cran' | 'vsx' | 'hex';
   readonly class: 'local' | 'remote' | 'virtual';
   readonly description?: string;
   /** The members of a virtual repository, the first local one its deploy target. */
@@ -406,6 +407,9 @@ export const repositories: readonly RepoSeed[] = [
   // (R-PUB-019), at Internal: its setup with the token.
   { project: otherProject, key: pubRepos.local, format: 'pub', class: 'local', description: 'Dart and Flutter packages of the platform team.', visibility: { artifacts: 'public', wiki: 'public' } },
   { project: otherProject, key: pubRepos.empty, format: 'pub', class: 'local', description: 'Trials of the mobile team.' },
+  // The Elixir packages of the platform team (formats/hex.md R-HEX-010, hex.ts), and an empty local one for its empty state.
+  { project: otherProject, key: hexRepos.local, format: 'hex', class: 'local', description: 'Elixir packages of the platform team.' },
+  { project: otherProject, key: hexRepos.empty, format: 'hex', class: 'local', description: 'Trials of the payments team.' },
   { project: otherProject, key: pubRepos.remote, format: 'pub', class: 'remote', description: 'pub.dev, cached.', downloadOnProbe: false },
   { project: otherProject, key: pubRepos.virtual, format: 'pub', class: 'virtual', members: [pubRepos.local, pubRepos.remote], description: 'Dart and Flutter packages of the platform team and pub.dev in one place.', visibility: { artifacts: 'internal', wiki: 'internal' } },
   // A remote of a stub of an Open VSX registry on this machine (vsx.ts, formats/vsx.md R-VSX-015): the two versions the seed fetched, one
@@ -1133,6 +1137,7 @@ export async function seedContent(ctx: APIRequestContext, edge: string, token: s
   await seedCran(ctx, otherProject, token);
   await seedRubygems(ctx, otherProject, token);
   await seedPub(ctx, otherProject, token);
+  await seedHex(ctx, otherProject, token);
   await seedVsx(ctx, otherProject, token);
   await seedConan(ctx, otherProject, token);
   await seedConanRecipes(ctx, mainProject, token);

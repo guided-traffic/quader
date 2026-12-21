@@ -142,6 +142,7 @@ import { cargoCrate, cargoRepos } from './cargo';
 import { gemFile, rubygemsGem, rubygemsRails, rubygemsRepos, rubygemsTeamGem, rubygemsUpload } from './rubygems';
 import { composerAbandoned, composerPackage, composerRepos, composerUploadArchive } from './composer';
 import { conanCachedPackage, conanChannel, conanDeprecated, conanLocalPackage, conanNativeRepos, conanRecipe, conanRepos, conanRevisionsWalk, conanTrash, conanUnchecked } from './conan';
+import { hexRepos } from './hex';
 import { pubArchive, pubDiscontinued, pubLongName, pubPackage, pubPath, pubRepos, pubUpload } from './pub';
 import { vsxExtension, vsxFile, vsxRepos } from './vsx';
 import { condaPackage, condaRepos, condaUnverified, condaUpload, condaUploadBytes } from './conda';
@@ -3604,6 +3605,9 @@ const terraformCreate: Screen[] = [
   // A CRAN local's creation form (formats/cran.md R-CRAN-024): the three classes, the key. The manual's shot of the format
   // (docs/manual/formats/cran.md).
   { id: 'new-cran-local', path: `/ui/projects/${mainProject}/repositories/new/cran`, kinds: ['power'], walk: createForm('Local'), de: true },
+  // A Hex local's creation form (formats/hex.md R-HEX-001, R-HEX-023): the class local alone, the key. The manual's shot of the format
+  // (docs/manual/formats/hex.md).
+  { id: 'new-hex-local', path: `/ui/projects/${mainProject}/repositories/new/hex`, kinds: ['power'], walk: createForm('Local'), de: true },
   // A CRAN virtual (formats/cran.md R-CRAN-020, R-CRAN-021): its members and its deploy target, in the project of the seeded local and the
   // remote of the CRAN cloud mirror, the two members it offers.
   { id: 'new-cran-virtual', path: `/ui/projects/${otherProject}/repositories/new/cran`, kinds: ['admin'], walk: createForm('Virtual'), de: true },
@@ -6544,6 +6548,10 @@ export const screens: readonly Screen[] = [
   // with an archive chosen, refused and published, the deploy answered by the walk (R-PUB-011).
   { id: 'repository-pub-local', path: `${O}/repositories/${pubRepos.local}`, kinds: ['plain', 'power'], de: true },
   { id: 'repository-pub-empty', path: `${O}/repositories/${pubRepos.empty}`, kinds: ['plain', 'power'], de: true },
+  // A Hex local repository's packages, published by path (formats/hex.md R-HEX-011), and an empty one; the format's own screens come with
+  // package HEX-12 (formats/hex.md R-HEX-023).
+  { id: 'repository-hex-local', path: `${O}/repositories/${hexRepos.local}`, kinds: ['plain', 'power'], de: true },
+  { id: 'repository-hex-empty', path: `${O}/repositories/${hexRepos.empty}`, kinds: ['plain', 'power'], de: true },
   { id: 'repository-pub-virtual', path: `${O}/repositories/${pubRepos.virtual}`, kinds: ['power'], de: true },
   { id: 'repository-pub-upload', path: `${O}/repositories/${pubRepos.local}`, kinds: ['power'], walk: pubUploadWalk, de: true },
   // The virtual repository's, whose publish goes to its deploy target.

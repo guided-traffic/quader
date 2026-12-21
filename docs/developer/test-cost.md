@@ -3884,3 +3884,18 @@ formats without a leg. With 25 formats the cost stays a constant of the format's
 one image that no other leg loads, and one job in the nightly's lane that ended first. Every case runs in a `HOME` of its own, so no case
 reads another's cache. Not measured: the leg on an amd64 runner, the client image for `linux/amd64` and its minutes in CI; they come with
 its first runs.
+
+## 123. What the local class of Hex adds (HEX-6, 2026-12-21)
+
+The format `hex` with the class local: the publish, the deploy by path, the registry rendered from rows and signed per caller (formats/hex.md
+R-HEX-001 to R-HEX-012, R-HEX-026). Measured on the development machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/hex` | `TestR_HEX_010_*`, `TestR_HEX_005_*`, `TestR_HEX_012_*`: the publish's answers and refusals, the bound before the spool, the signed registry | 0.01 s together [V]; the package 0.6 s with one RSA key generated [V] | tarballs of one module, about 5 KB, built by `hextest` | the job `unit`: under 1 s [I] |
+| Kit | `TestR_HEX_001_Conformance`, `FuzzR_ARCH_028_Match` over the in-memory port | 0.26 s [V] | the same | in the 1 s above |
+| Integration `hexlocal` (new area) | `TestR_HEX_006_To_R_HEX_012_ALocalRepository`: about fifty requests on one replica, two repositories with their own 4,096-bit keys | 5.0 s, the package 8.1 s with the stack's start [V] | tarballs of one module, about 5 KB each, built in the test | the shard that draws it: about 8 s (`weights.txt` 6) |
+| Unit, cross-cutting | one row each in the format tables of `internal/formats/all`, `internal/api/v1`, `bastion/maintest` and `ciworkflows` | none measurable [V] | none | none |
+| Renders | `new-hex-local`, `repository-hex-local`, `repository-hex-empty` in the budget of `hex` | rendered only when Hex's code or a screen named for it changes, and in the nightly | five releases of about 5 KB in the seed | none on another format's push |
+
+No e2e leg: Mix's and rebar3's cases come with HEX-13. With 25 formats the cost stays constant: one integration area of 8 s that runs once.

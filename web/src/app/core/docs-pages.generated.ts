@@ -261,6 +261,13 @@ export interface DocPages {
     | 'signature-advisories-and-malware'
     | 'what-a-remote-checks'
     | 'what-works-today';
+  'formats/hex':
+    | 'create-a-repository'
+    | 'delete-and-restore'
+    | 'not-served'
+    | 'point-mix-at-the-repository'
+    | 'publish-a-package'
+    | 'what-works-today';
   'formats/files':
     | 'browse'
     | 'copy-and-move'

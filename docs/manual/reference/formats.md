@@ -22,6 +22,7 @@ The classes are explained in [Repositories](../use/repositories.md). **Upload** 
 | Generic | local, remote, virtual | yes | yes |
 | Go | local, remote, virtual | yes | yes |
 | Helm | local, remote, virtual | yes | – |
+| Hex | local | – | – |
 | Hugging Face | local, remote, virtual | yes | yes |
 | Maven | local, remote, virtual | yes | yes |
 | npm | local, remote, virtual | yes | yes |
@@ -82,6 +83,7 @@ The actions of a package's page ([Packages](../use/packages.md)), and whether a 
 | Generic | – | – | – | – | – |
 | Go | yes | – | – | yes | yes |
 | Helm | yes | a version | – | yes | yes |
+| Hex | – | – | – | – | – |
 | Hugging Face | – | – | – | – | – |
 | Maven | yes | – | – | yes | yes |
 | npm | yes | a version | – | yes | yes |
@@ -112,6 +114,7 @@ The actions of a package's page ([Packages](../use/packages.md)), and whether a 
 | Generic | – | yes | – | yes | – |
 | Go | by name and version | – | – | yes | yes |
 | Helm | – | yes | – | – | yes |
+| Hex | – | – | yes | – | – |
 | Hugging Face | – | – | – | – | yes |
 | Maven | by name and version | yes | – | yes | – |
 | npm | by name and version | yes | – | yes | yes |

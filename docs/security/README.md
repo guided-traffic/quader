@@ -6,7 +6,7 @@ the remote and virtual engines, file transfer, malware scanning, limits, backup)
 [all.go](../../internal/formats/all/all.go); a mechanism that covers only some formats (exposure rules, advisories, signatures, signed
 indexes) names them on its page. A format with a protocol surface of its own has pages here: npm, NuGet,
 OCI, Debian, Ansible Galaxy, the ClamAV definitions, Terraform, Hugging Face and Ollama. PyPI, Helm, Go, Maven, apk, Conda, RPM, Cargo,
-Composer, RubyGems, pub, Conan and CRAN have none: their notes are the section *Security notes* of their page under
+Composer, RubyGems, pub, Conan, CRAN and Hex have none: their notes are the section *Security notes* of their page under
 [docs/spec/formats/](../spec/formats/).
 
 This directory describes Quader's security architecture, with one page per perspective. It is deliberately not one document that

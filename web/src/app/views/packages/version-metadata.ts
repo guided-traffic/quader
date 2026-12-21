@@ -631,6 +631,8 @@ const CASE_FOLDED: Readonly<Record<FormatName, boolean>> = {
   cran: false,
   // An extension's ID is the same in any case: Open VSX compares IDs folded, and the server folds them (formats/vsx.md R-VSX-003).
   vsx: true,
+  // A Hex name is in lower case by Hex's rule (formats/hex.md R-HEX-003): nothing is folded.
+  hex: false,
 };
 
 /**

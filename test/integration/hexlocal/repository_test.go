@@ -1,0 +1,213 @@
+//go:build integration
+
+package hexlocal
+
+import (
+	"bytes"
+	"net/http"
+	"net/url"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/guided-traffic/quader/internal/formats/hex/etf"
+	"github.com/guided-traffic/quader/internal/formats/hex/hextest"
+	"github.com/guided-traffic/quader/internal/formats/hex/registry"
+)
+
+// TestR_HEX_006_To_R_HEX_012_ALocalRepository: the publish as Mix 2.8.0 sends it answers 201 with its term, lists the release with both
+// checksums and keeps a row; the same bytes again 201, other bytes 422 with replace=true too, a one-letter name 422 with its field, a
+// reader 403 (R-HEX-008, R-HEX-010); a deploy by path lists the release, one to packages/x or to the installs file 422 hex_wrong_path
+// (R-HEX-011); the
+// token without a scheme, Bearer and Basic read the same caller, an empty Authorization and no credential are anonymous and hear the
+// challenge for a name that exists and one that does not (R-HEX-007); each registry resource verifies with the repository's public_key
+// and not with another repository's, answers 304 to its ETag (R-HEX-006, R-HEX-012); three releases with one in the trash list two, and a
+// caller whose permission excludes the name gets 404 and names without it (R-HEX-012); the installs file is an empty 200 to a reader
+// (R-HEX-009, Q-HEX-56); a tarball answers with its ETag and 304 (R-HEX-004); paths that are no route answer 404 and the reindex 405
+// (R-HEX-002). One installation, about fifty requests
+// of tarballs of about 5 KB.
+func TestR_HEX_006_To_R_HEX_012_ALocalRepository(t *testing.T) {
+	e := newEnv(t)
+	tiny := hextest.Spec{Name: "acme_tiny", Version: "0.1.0", Requirements: []string{"acme_base ~> 1.0 optional"}}
+	tb := hextest.Build(tiny)
+
+	t.Run("the publish as Mix sends it and each refusal", func(t *testing.T) {
+		e := e.at(t)
+		a := e.publish(e.alice, "acme_tiny", tb, "")
+		m := term(t, a)
+		if a.Status != http.StatusCreated {
+			t.Fatalf("the publish: %d %v", a.Status, m)
+		}
+		if v, _ := m.Binary("version"); v != "0.1.0" {
+			t.Fatalf("version %q", v)
+		}
+		if u, _ := m.Binary("url"); !strings.HasSuffix(u, base+"api/packages/acme_tiny/releases/0.1.0") {
+			t.Fatalf("url %q", u)
+		}
+		if u, _ := m.Binary("html_url"); !strings.Contains(u, "acme_tiny") {
+			t.Fatalf("html_url %q", u)
+		}
+		if n := e.releases("name = 'acme_tiny' AND version = '0.1.0' AND requirements::text LIKE '%acme_base%'"); n != 1 {
+			t.Fatalf("the release row: %d", n)
+		}
+		// The same bytes again change nothing; other bytes of the version are refused, also with replace=true (Q-HEX-12).
+		if a := e.publish(e.alice, "acme_tiny", tb, ""); a.Status != http.StatusCreated {
+			t.Fatalf("the same bytes again: %d %v", a.Status, term(t, a))
+		}
+		changed := tiny
+		changed.Note = "other bytes"
+		for _, q := range []string{"replace=false", "replace=true"} {
+			a := e.publish(e.alice, "acme_tiny", hextest.Build(changed), q)
+			m := term(t, a)
+			if msg, _ := m.Binary("message"); a.Status != http.StatusUnprocessableEntity || !strings.Contains(msg, "never replaced") {
+				t.Fatalf("other bytes with %s: %d %v", q, a.Status, m)
+			}
+		}
+		one := hextest.Build(hextest.Spec{Name: "a", Version: "1.0.0"})
+		a = e.publish(e.alice, "a", one, "")
+		m = term(t, a)
+		fields, _ := m.Get("errors")
+		fm, _ := fields.(etf.Map)
+		if s, _ := fm.Binary("name"); a.Status != http.StatusUnprocessableEntity || s == "" {
+			t.Fatalf("a name of one letter: %d %v", a.Status, m)
+		}
+		a = e.publish(e.carol, "acme_tiny", hextest.Build(hextest.Spec{Name: "acme_tiny", Version: "0.2.0"}), "")
+		if st, _ := term(t, a).Get("status"); a.Status != http.StatusForbidden || st != int64(http.StatusForbidden) {
+			t.Fatalf("a reader's publish: %d", a.Status)
+		}
+		if n := e.releases("true"); n != 1 {
+			t.Fatalf("the refusals left %d rows, want 1", n)
+		}
+	})
+
+	t.Run("a deploy by path", func(t *testing.T) {
+		e := e.at(t)
+		next := hextest.Build(hextest.Spec{Name: "acme_tiny", Version: "0.2.0"})
+		if a := e.send(http.MethodPut, files+"tarballs/acme_tiny-0.2.0.tar", basic(e.alice), next); a.Status != http.StatusCreated {
+			t.Fatalf("the deploy: %d %s", a.Status, a.Body)
+		}
+		for _, p := range []string{"packages/x", "installs/hex-1.x.csv"} {
+			a := e.send(http.MethodPut, files+p, basic(e.alice), next)
+			if a.Status != http.StatusUnprocessableEntity || !strings.Contains(string(a.Body), `"code":"hex_wrong_path"`) {
+				t.Fatalf("a deploy to %s: %d %s", p, a.Status, a.Body)
+			}
+		}
+	})
+
+	t.Run("credentials and the challenge", func(t *testing.T) {
+		e := e.at(t)
+		var first []byte
+		for _, auth := range []string{e.carol, "Bearer " + e.carol, basic(e.carol)} {
+			a := e.send(http.MethodGet, base+"packages/acme_tiny", auth, nil)
+			if a.Status != http.StatusOK || (first != nil && !bytes.Equal(a.Body, first)) {
+				t.Fatalf("%s: %d, the same bytes %v", strings.SplitN(auth, " ", 2)[0], a.Status, first == nil || bytes.Equal(a.Body, first))
+			}
+			first = a.Body
+		}
+		for _, p := range []string{"packages/acme_tiny", "packages/acme_none", "names"} {
+			for _, auth := range []string{"", " "} {
+				a := e.send(http.MethodGet, base+p, auth, nil)
+				if a.Status != http.StatusUnauthorized || a.Header.Get("WWW-Authenticate") != `Basic realm="quader"` {
+					t.Fatalf("an anonymous GET of %s with %q: %d, challenge %q", p, auth, a.Status, a.Header.Get("WWW-Authenticate"))
+				}
+			}
+		}
+	})
+
+	t.Run("the registry is signed with the repository's own key", func(t *testing.T) {
+		e := e.at(t)
+		pub, foreign := e.publicKey(repo), e.publicKey(other)
+		a := e.get(repo, e.carol, "packages/acme_tiny")
+		if _, err := registry.OpenRSA(a.Body, foreign, registry.DefaultLimits()); err == nil {
+			t.Fatal("hex-local's packages/acme_tiny verifies with hex-other's key")
+		}
+		pkg, err := registry.DecodePackage(open(t, a, pub), registry.DefaultLimits())
+		if err != nil {
+			t.Fatal(err)
+		}
+		var versions []string
+		for _, r := range pkg.Releases {
+			versions = append(versions, r.Version)
+			if len(r.OuterChecksum) != 32 || len(r.InnerChecksum) != 32 {
+				t.Fatalf("%s: checksums of %d and %d bytes", r.Version, len(r.OuterChecksum), len(r.InnerChecksum))
+			}
+		}
+		if pkg.Name != "acme_tiny" || pkg.Repository != "hexpm" || !slices.Equal(versions, []string{"0.1.0", "0.2.0"}) {
+			t.Fatalf("packages/acme_tiny: %s of %s with %v", pkg.Name, pkg.Repository, versions)
+		}
+		if c := e.send(http.MethodGet, base+"packages/acme_tiny", e.carol, nil, "If-None-Match", a.Header.Get("ETag")); c.Status != http.StatusNotModified {
+			t.Fatalf("the conditional read: %d", c.Status)
+		}
+		if names, err := registry.DecodeNames(open(t, e.get(repo, e.carol, "names"), pub), registry.DefaultLimits()); err != nil ||
+			len(names.Packages) != 1 || names.Packages[0].Name != "acme_tiny" {
+			t.Fatalf("names: %+v %v", names, err)
+		}
+	})
+
+	t.Run("three releases, one in the trash, and a caller who reads one name", func(t *testing.T) {
+		e := e.at(t)
+		for _, v := range []string{"1.0.0", "1.1.0", "1.2.0"} {
+			if a := e.publish(e.alice, "acme_trash", hextest.Build(hextest.Spec{Name: "acme_trash", Version: v}), ""); a.Status != http.StatusCreated {
+				t.Fatalf("publish %s: %d %v", v, a.Status, term(t, a))
+			}
+		}
+		items := "/api/v1/projects/" + project + "/repositories/" + repo + "/items?path=" + url.QueryEscape("tarballs/acme_trash-1.1.0.tar")
+		if a := e.st.Do(e.r, http.MethodDelete, items, e.alice, nil); a.Status >= 300 {
+			t.Fatalf("the delete: %d %s", a.Status, a.Body)
+		}
+		pub := e.publicKey(repo)
+		pkg, err := registry.DecodePackage(open(t, e.get(repo, e.carol, "packages/acme_trash"), pub), registry.DefaultLimits())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(pkg.Releases) != 2 || pkg.Releases[0].Version != "1.0.0" || pkg.Releases[1].Version != "1.2.0" {
+			t.Fatalf("packages/acme_trash lists %+v", pkg.Releases)
+		}
+		vs, err := registry.DecodeVersions(open(t, e.get(repo, e.carol, "versions"), pub), registry.DefaultLimits())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range vs.Packages {
+			if p.Name == "acme_trash" && !slices.Equal(p.Versions, []string{"1.0.0", "1.2.0"}) {
+				t.Fatalf("versions names %v of acme_trash", p.Versions)
+			}
+		}
+		// A version in the trash counts as held: its bytes again are refused while it lies there (Q-HEX-12).
+		if a := e.publish(e.alice, "acme_trash", hextest.Build(hextest.Spec{Name: "acme_trash", Version: "1.1.0"}), ""); a.Status != http.StatusUnprocessableEntity {
+			t.Fatalf("a publish of the trashed version: %d %v", a.Status, term(t, a))
+		}
+		if a := e.get(repo, e.dave, "packages/acme_trash"); a.Status != http.StatusNotFound {
+			t.Fatalf("a caller who reads acme_tiny alone, packages/acme_trash: %d", a.Status)
+		}
+		names, err := registry.DecodeNames(open(t, e.get(repo, e.dave, "names"), pub), registry.DefaultLimits())
+		if err != nil || len(names.Packages) != 1 || names.Packages[0].Name != "acme_tiny" {
+			t.Fatalf("dave's names: %+v %v", names, err)
+		}
+	})
+
+	t.Run("the installs file and the paths that are no route", func(t *testing.T) {
+		e := e.at(t)
+		a := e.get(repo, e.carol, "installs/hex-1.x.csv")
+		if a.Status != http.StatusOK || len(a.Body) != 0 || !strings.HasPrefix(a.Header.Get("Content-Type"), "text/csv") {
+			t.Fatalf("the installs file: %d %q %s", a.Status, a.Body, a.Header.Get("Content-Type"))
+		}
+		// A path that is no route declares no scheme, so the token is sent as Bearer: without a scheme it is no credential there, and the
+		// caller hears the challenge (the dispatcher's rule for every format of the bare token, R-AUTH-001).
+		for _, p := range []string{"tarballs/acme_tiny-0.1.0.tgz", "keys/intermediate", "repos/acme/packages/x", "api/oauth/token"} {
+			if a := e.send(http.MethodGet, base+p, "Bearer "+e.carol, nil); a.Status != http.StatusNotFound {
+				t.Fatalf("%s: %d", p, a.Status)
+			}
+		}
+		a = e.get(repo, e.carol, "tarballs/acme_tiny-0.1.0.tar")
+		if a.Status != http.StatusOK || !bytes.Equal(a.Body, tb) || a.Header.Get("ETag") == "" {
+			t.Fatalf("the tarball: %d, ETag %q", a.Status, a.Header.Get("ETag"))
+		}
+		// rebar3 keeps a tarball by its ETag (R-HEX-004).
+		if c := e.send(http.MethodGet, base+"tarballs/acme_tiny-0.1.0.tar", e.carol, nil, "If-None-Match", a.Header.Get("ETag")); c.Status != http.StatusNotModified {
+			t.Fatalf("the tarball's conditional read: %d", c.Status)
+		}
+		if a := e.st.Do(e.r, http.MethodPost, "/api/v1/projects/"+project+"/repositories/"+repo+"/reindex", e.admin, nil); a.Status != http.StatusMethodNotAllowed {
+			t.Fatalf("the reindex: %d %s", a.Status, a.Body)
+		}
+	})
+}

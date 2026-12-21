@@ -59,6 +59,9 @@ func TestR_API_079_EveryFormatWithPackageScreensCountsTheFetchesOfItsVersionsByI
 		// Any package file: each is the whole version for its contrib directory; an index, which an install reads of every package, is
 		// none (formats/cran.md R-CRAN-001).
 		"cran": formats.FetchAnyFile,
+		// The tarball; packages/<name>, which a resolution reads of many packages, names, versions and the documentation tarball are
+		// none (formats/hex.md R-HEX-001).
+		"hex": formats.FetchLeadFile,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -141,6 +144,8 @@ func TestR_REPO_065_EveryFormatDeclaresItsProbes(t *testing.T) {
 		// A HEAD of a remote's .vsix names that file of its version and platform; a document is no probe (formats/vsx.md R-VSX-012).
 		// The gallery's probes come with its answers (R-VSX-017, package VSX-8).
 		"vsx": {"HEAD vsx.file.get file", "HEAD vsx.file.platform.get file"},
+		// No class remote yet; a HEAD of a remote's tarball comes with package HEX-8 (formats/hex.md R-HEX-017).
+		"hex": nil,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -249,6 +254,8 @@ func TestR_OPS_053_EveryRemoteFormatDeclaresWhatOneDownloadIs(t *testing.T) {
 		"cran": formats.DownloadUnitVersion,
 		// A version is one .vsix of each target platform it is built for (formats/vsx.md R-VSX-001).
 		"vsx": formats.DownloadUnitVersion,
+		// No class remote yet; R-OPS-049's row comes with package HEX-8 (formats/hex.md R-HEX-017).
+		"hex": formats.DownloadUnitUndeclared,
 	}
 	for _, f := range formats.List() {
 		d := f.Descriptor()
@@ -321,6 +328,9 @@ func TestR_STOR_071_EveryFormatDeclaresWhetherItsClientsCheck(t *testing.T) {
 		// No editor compares a .vsix with a digest; VSCodium and code-server switch VS Code's own signature check off (formats/vsx.md
 		// R-VSX-015).
 		"vsx": nil,
+		// Mix and rebar3 check a tarball against the outer checksum of the signed packages/<name>; whether each keeps that check across a
+		// redirect to another origin was not read, so the tarball's route declares nothing (formats/hex.md R-HEX-005, Q-HEX-57).
+		"hex": nil,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

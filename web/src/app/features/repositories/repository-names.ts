@@ -49,6 +49,8 @@ const EXAMPLES: Readonly<Record<FormatName, string | null>> = {
   // An R name takes letters, digits and dots (formats/cran.md R-CRAN-003).
   cran: 'acme*',
   vsx: 'acme.*',
+  // A Hex name takes lower-case letters, digits and underscores (formats/hex.md R-HEX-003).
+  hex: 'acme_*',
 };
 
 /** The sentence of a refused owner or reservation, in the screen's language (R-UI-214); else the field's message. */

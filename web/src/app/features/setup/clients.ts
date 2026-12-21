@@ -140,6 +140,8 @@ export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]
   ],
   // vsx comes with its snippets per editor (formats/vsx.md R-VSX-024, package VSX-9).
   vsx: [],
+  // Mix and rebar3 come with their snippets (formats/hex.md R-HEX-022, package HEX-12).
+  hex: [],
 };
 
 export function clientsOf(format: string): readonly ClientChoice[] {

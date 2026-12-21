@@ -817,6 +817,7 @@ quader/
 │   │   ├── go/                  # Go modules below the module proxy protocol (formats/go.md); modpath/ version/ gomodfile/ modzip/ x/mod's rules, rows/ the data port's row types (leaf layer)
 │   │   ├── helm/                # Helm chart repositories: ChartMuseum's upload API, the archives (formats/helm.md); names/ version/ chart/ index/ Helm's rules, rows/ the data port's row types (leaf layer)
 │   │   ├── huggingface/         # the Hugging Face Hub's read API for remote repositories of models (formats/huggingface.md)
+│   │   ├── hex/                 # Hex repositories for Mix and rebar3: the registry rendered from rows and signed with the repository's key, the publish, the deploy by path, every route declared (formats/hex.md R-HEX-002); etf/ erlterm/ registry/ hexver/ tarball/ leaves; rows/ the data port's row types (leaf by rule)
 │   │   ├── maven/               # Maven repositories in the Maven 2 layout: one PUT per file, releases and snapshot builds, checksum files (formats/maven.md); pom/ metadata/ jar/ Maven's rules, rows/ the data port's row types (leaf layer)
 │   │   ├── maven2/              # the Maven 2 layout's rules that the formats maven and generic share: version/ Maven Resolver's order and ranges, layout/ the paths (leaf layer, ADR-523)
 │   │   ├── npm/
@@ -862,6 +863,7 @@ quader/
 │   │   ├── go/                  # gomod_versions, a row per module version with its two h1: hashes, its facts and the tombstone of a deleted one (formats/go.md R-GO-007)
 │   │   ├── helm/                # helm_versions, a row per chart version and the tombstone of a deleted one, and helm_index_revisions (formats/helm.md R-HELM-006, R-HELM-010)
 │   │   ├── huggingface/         # the rows of a remote's commits for the view, the replica's cache of listings, the purge (formats/huggingface.md Q-HF-18)
+│   │   ├── hex/                 # hex_releases, a row per release with both checksums, its requirements, metadata, README and retirement; hex_packages and hex_key_lists, what a remote reads of its upstream (formats/hex.md R-HEX-012)
 │   │   ├── indexjob/            # the frame of every format's index job: key, reindex, the raise of the units, their states, the publication (repositories-and-proxy.md R-REPO-081, Q-REPO-657)
 │   │   ├── maven/               # maven_files, a row per deployed file and the tombstone of a removed one, and maven_builds, a row per snapshot build (formats/maven.md R-MVN-006, R-MVN-008)
 │   │   ├── npm/

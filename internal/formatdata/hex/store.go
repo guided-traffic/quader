@@ -1,0 +1,304 @@
+// Package hex is the data port of the Hex format (Q-ARCH-193, formats/hex.md R-HEX-006, R-HEX-010 to R-HEX-012): the statements on
+// hex_releases (internal/meta/postgres/queries/hex.sql, migration 00332) behind the Store interface that internal/formats/hex declares,
+// the repository's signing key read from the platform's custody, and the event package.published of a publish. The format runs no SQL;
+// this package holds it, and the composition root binds one value per replica. The values that cross it are those of
+// internal/formats/hex/rows, a leaf.
+package hex
+
+import (
+	"context"
+	"crypto"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+
+	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/backup/tables"
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/hex/rows"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/repokeys"
+)
+
+// The tables are data (R-BAK-004): a restore brings back the releases with their items, and a remote's packages and key lists with its
+// cache.
+//
+// A table registered twice panics at start-up, so the registration lives here and nowhere else. This package is linked by the
+// composition root and by cmd/quader/registry.go, which `quader migrate` needs to check the migrated schema against the registry.
+func init() {
+	tables.Register("hex_releases", tables.Data, tables.Options{})
+	tables.Register("hex_packages", tables.Data, tables.Options{})
+	tables.Register("hex_key_lists", tables.Data, tables.Options{})
+}
+
+// KeyCustody is what the data port reads of the platform's custody (internal/repokeys, R-REPO-080): the keys of a repository for its
+// public_key and the key that signs its registry resources (R-HEX-006).
+type KeyCustody interface {
+	List(ctx context.Context, repoID int64) (repokeys.Listing, error)
+	Signers(ctx context.Context, repoID int64) ([]repokeys.SigningKey, error)
+}
+
+// Options configure [New].
+type Options struct {
+	// DB reads outside a transaction.
+	DB meta.Runner
+	// Recorder records package.published in the transaction of a publish; nil records none.
+	Recorder audit.Recorder
+	// Source describes the request of an event; Actor its principal.
+	Source func(ctx context.Context) audit.Source
+	Actor  func(ctx context.Context) audit.Actor
+	// Keys is the custody of the repositories' signing keys (R-HEX-006).
+	Keys KeyCustody
+}
+
+// Store implements the data port of the format.
+type Store struct{ o Options }
+
+// New creates the store.
+func New(o Options) (*Store, error) {
+	if o.DB == nil {
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "hex: the data port needs a database")
+	}
+	return &Store{o: o}, nil
+}
+
+var errForeignTx = errors.New("hex: the transaction is not one of internal/meta/postgres")
+
+func txQueries(tx meta.Tx) (*q.Queries, error) {
+	ptx, ok := postgres.Unwrap(tx)
+	if !ok {
+		return nil, errForeignTx
+	}
+	return q.New(ptx), nil
+}
+
+// run runs fn in tx when there is one and in a short transaction of its own otherwise.
+func (s *Store) run(ctx context.Context, tx meta.Tx, fn func(qs *q.Queries) error) error {
+	in := func(tx meta.Tx) error {
+		qs, err := txQueries(tx)
+		if err != nil {
+			return err
+		}
+		return fn(qs)
+	}
+	if tx != nil {
+		return in(tx)
+	}
+	return s.o.DB.InTx(ctx, in)
+}
+
+func sum32(b []byte) (out [32]byte) {
+	copy(out[:], b)
+	return out
+}
+
+// Release implements the port.
+func (s *Store) Release(ctx context.Context, tx meta.Tx, repoID int64, name, version string) (rows.Held, bool, error) {
+	var out rows.Held
+	var found bool
+	err := s.run(ctx, tx, func(qs *q.Queries) error {
+		out, found = rows.Held{}, false
+		rs, err := qs.HexRelease(ctx, q.HexReleaseParams{RepoID: repoID, Name: name, Version: version})
+		if err != nil || len(rs) == 0 {
+			return err
+		}
+		r := rs[0]
+		out = rows.Held{
+			Version: r.Version, InnerChecksum: sum32(r.InnerChecksum), OuterChecksum: sum32(r.OuterChecksum), Stored: r.Held,
+			Trashed: r.Trashed,
+		}
+		found = true
+		return nil
+	})
+	return out, found, err
+}
+
+// PutRelease implements the port.
+func (s *Store) PutRelease(ctx context.Context, tx meta.Tx, r rows.Release) error {
+	reqs := r.Requirements
+	if reqs == nil {
+		reqs = []rows.Requirement{}
+	}
+	rj, err := json.Marshal(reqs)
+	if err != nil {
+		return err
+	}
+	mj, err := json.Marshal(r.Meta)
+	if err != nil {
+		return err
+	}
+	readme := r.Readme.Text
+	if readme == nil {
+		readme = []byte{}
+	}
+	arg := q.HexPutReleaseParams{
+		RepoID: r.RepoID, Name: r.Name, Version: r.Version, Precedence: r.Precedence, ItemID: r.ItemID,
+		InnerChecksum: r.InnerChecksum[:], OuterChecksum: r.OuterChecksum[:], Requirements: rj, Meta: mj, ReadmeName: r.Readme.Name,
+		Readme: readme, ReadmeCut: r.Readme.Cut,
+	}
+	return s.run(ctx, tx, func(qs *q.Queries) error { return qs.HexPutRelease(ctx, arg) })
+}
+
+// DropRelease implements the port.
+func (s *Store) DropRelease(ctx context.Context, tx meta.Tx, repoID int64, name, version string, itemID int64) error {
+	arg := q.HexDropReleaseParams{RepoID: repoID, Name: name, Version: version, ItemID: itemID}
+	return s.run(ctx, tx, func(qs *q.Queries) error { return qs.HexDropRelease(ctx, arg) })
+}
+
+// Listed implements the port.
+func (s *Store) Listed(ctx context.Context, repoID int64) ([]rows.Listed, error) {
+	var out []rows.Listed
+	err := s.run(ctx, nil, func(qs *q.Queries) error {
+		rs, err := qs.HexListed(ctx, repoID)
+		out = make([]rows.Listed, 0, len(rs))
+		for _, r := range rs {
+			out = append(out, rows.Listed{Name: r.Name, Version: r.Version, Retired: r.Retired, ChangedAt: r.ChangedAt.Time})
+		}
+		return err
+	})
+	return out, err
+}
+
+// PackageReleases implements the port.
+func (s *Store) PackageReleases(ctx context.Context, repoID int64, name string) ([]rows.Served, error) {
+	var out []rows.Served
+	err := s.run(ctx, nil, func(qs *q.Queries) error {
+		rs, err := qs.HexPackageReleases(ctx, q.HexPackageReleasesParams{RepoID: repoID, Name: name})
+		if err != nil {
+			return err
+		}
+		out = make([]rows.Served, 0, len(rs))
+		for _, r := range rs {
+			sv := rows.Served{
+				Version: r.Version, InnerChecksum: sum32(r.InnerChecksum), OuterChecksum: sum32(r.OuterChecksum),
+				PublishedAt: r.PublishedAt.Time, ChangedAt: r.ChangedAt.Time,
+			}
+			if err := json.Unmarshal(r.Requirements, &sv.Requirements); err != nil {
+				return fmt.Errorf("hex: the requirements of %s %s: %w", name, r.Version, err)
+			}
+			if r.RetiredReason.Valid {
+				sv.Retired = &rows.Retirement{Reason: int32(r.RetiredReason.Int16), Message: r.RetiredMsg}
+			}
+			out = append(out, sv)
+		}
+		return nil
+	})
+	return out, err
+}
+
+// StoredVersions implements the port.
+func (s *Store) StoredVersions(ctx context.Context, repoID int64, name string, limit int) ([]string, error) {
+	var out []string
+	err := s.run(ctx, nil, func(qs *q.Queries) error {
+		var err error
+		out, err = qs.HexStoredVersions(ctx, q.HexStoredVersionsParams{RepoID: repoID, Name: name, MaxRows: int64(limit)})
+		return err
+	})
+	return out, err
+}
+
+// errNoCustody is the failure of a port the composition root gave no custody.
+func errNoCustody() error {
+	return errs.E(errs.Internal, errs.CodeInternal, "hex: the data port reads the signing keys from a custody it was not given")
+}
+
+// PublicKey implements the port: the PEM of the primary key's SubjectPublicKeyInfo, nil when the repository has none.
+func (s *Store) PublicKey(ctx context.Context, repoID int64) ([]byte, error) {
+	if s.o.Keys == nil {
+		return nil, errNoCustody()
+	}
+	l, err := s.o.Keys.List(ctx, repoID)
+	if err != nil {
+		return nil, err
+	}
+	if i := slices.IndexFunc(l.Keys, func(k repokeys.Key) bool { return k.State == repokeys.StatePrimary }); i >= 0 {
+		return []byte(l.Keys[i].PublicKey), nil
+	}
+	return nil, nil
+}
+
+// Signer implements the port: the primary key, opened; nil when the repository has none. Rotation announce signs with the primary alone
+// (Q-HEX-5), which is what the custody's Signers returns. The secret is cleared once parsed.
+func (s *Store) Signer(ctx context.Context, repoID int64) (crypto.Signer, error) {
+	if s.o.Keys == nil {
+		return nil, errNoCustody()
+	}
+	keys, err := s.o.Keys.Signers(ctx, repoID)
+	if err != nil || len(keys) == 0 {
+		return nil, err
+	}
+	for _, k := range keys[1:] {
+		clear(k.Secret)
+	}
+	priv, err := repokeys.ParseRSASecret(keys[0].Secret)
+	clear(keys[0].Secret)
+	if err != nil {
+		return nil, fmt.Errorf("hex: the signing key cannot be read back: %w", err)
+	}
+	return priv, nil
+}
+
+// KeysChanged is the format's part of a change of a repository's keys, the custody's hook (repokeys.Format.Changed): nothing, as every
+// registry resource is rendered and signed per request with the key in force (R-HEX-012).
+func (s *Store) KeysChanged(context.Context, meta.Tx, int64) error { return nil }
+
+// RecordPublished writes package.published of a stored release, with the guards of a first version (audit.PublishGuards: the auto
+// claim's outcome, an undetermined shadowing check), and repository.remote_package_shadowed when the release shadows a remote member's
+// package on the strength of manage (R-REPO-048), in the transaction of the publish.
+func (s *Store) RecordPublished(ctx context.Context, tx meta.Tx, in rows.Published) error {
+	if s.o.Recorder == nil {
+		return nil
+	}
+	details := audit.Published{
+		Package: in.Name, Version: in.Version, Files: []audit.PublishedFile{audit.File(in.Path, in.SHA256, in.Size)}, Format: "hex",
+	}
+	details.Guards(in.Claim, in.ShadowUndetermined)
+	raw, err := details.Data()
+	if err != nil {
+		return err
+	}
+	if err := s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventPackagePublished, in.RepoKey, in.Name, in.Actor, raw)); err != nil {
+		return err
+	}
+	if len(in.Shadowed) == 0 {
+		return nil
+	}
+	exposure := make([]map[string]string, len(in.Shadowed))
+	for i, p := range in.Shadowed {
+		exposure[i] = map[string]string{"virtual": p.Virtual, "remote": p.Remote}
+	}
+	if raw, err = json.Marshal(map[string]any{"package": in.Name, "exposure": exposure}); err != nil {
+		return err
+	}
+	return s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventRepositoryRemotePackageShadowed, in.RepoKey, in.Name, in.Actor, raw))
+}
+
+func (s *Store) event(ctx context.Context, typ, repoKey, name, actorID string, details []byte) audit.Event {
+	ev := audit.Event{
+		Type: typ, Outcome: audit.Success,
+		Subject:    audit.Subject{Kind: "package", Name: repoKey + "/" + name},
+		Repository: repoKey, Path: name, Details: details,
+	}
+	if s.o.Source != nil {
+		ev.Source = s.o.Source(ctx)
+	}
+	ev.Actor = s.actorOf(ctx, actorID)
+	return ev
+}
+
+// actorOf describes the actor of an event by the principal's id: the actor of the request when it is that principal, else a user with
+// that id.
+func (s *Store) actorOf(ctx context.Context, id string) audit.Actor {
+	if s.o.Actor != nil {
+		if a := s.o.Actor(ctx); a.Kind != "" && a.ID == id {
+			return a
+		}
+	}
+	if id == "" {
+		return audit.Actor{Kind: "system", Name: "hex"}
+	}
+	return audit.Actor{Kind: "user", ID: id}
+}

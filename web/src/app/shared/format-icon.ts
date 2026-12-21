@@ -61,6 +61,7 @@ function custom(letter: string, pending: boolean): FormatIcon {
  * | `conan` | custom, pending | no permission recorded for Conan's logo |
  * | `cran` | custom, pending | no permission recorded for the R Foundation's R logo |
  * | `vsx` | custom, pending | no permission recorded for the Eclipse Foundation's Open VSX logo or Microsoft's VS Code logo |
+ * | `hex` | custom, pending | no permission recorded for Hex's logo |
  * | `generic` | custom | plain files have no brand |
  */
 const FORMAT_ICONS: Readonly<Record<FormatName, FormatIcon>> = {
@@ -87,6 +88,7 @@ const FORMAT_ICONS: Readonly<Record<FormatName, FormatIcon>> = {
   conan: custom('C', true),
   cran: custom('R', true),
   vsx: custom('V', true),
+  hex: custom('H', true),
   generic: custom('', false),
 };
 

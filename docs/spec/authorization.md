@@ -482,6 +482,7 @@ This requirement is the one place that says what is wiki; a format page marks it
 | Conan | none: a recipe carries no README apart from its files; its description, license and topics are facts of the version ([formats/conan.md](formats/conan.md) R-CONAN-027) | — |
 | CRAN | none: a package's `Title` and `Description` are facts of the version, read from its DESCRIPTION ([formats/cran.md](formats/cran.md) R-CRAN-025) | — |
 | VS Code extensions | none yet: a remote serves no readme, changelog or license of a version apart from its `.vsix`; the gallery's assets of them (package VSX-4) and the extension's page (VSX-9) bring them and their row ([formats/vsx.md](formats/vsx.md) R-VSX-008) | — |
+| Hex | none yet: the README kept from `contents.tar.gz` and the documentation tarballs come with packages HEX-7 and HEX-12 and their row ([formats/hex.md](formats/hex.md) R-HEX-013, R-HEX-023) | — |
 | Debian | none ([formats/debian.md](formats/debian.md): there is no README) | — |
 | Ollama | none: a model has no README Quader reads; its licence and template are layers of the artifact | — |
 | ClamAV | none: a definition file has no documentation | — |

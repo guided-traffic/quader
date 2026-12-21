@@ -29,6 +29,7 @@ import (
 	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
 	gomoddata "github.com/guided-traffic/quader/internal/formatdata/go"
 	helmdata "github.com/guided-traffic/quader/internal/formatdata/helm"
+	hexdata "github.com/guided-traffic/quader/internal/formatdata/hex"
 	hfdata "github.com/guided-traffic/quader/internal/formatdata/huggingface"
 	"github.com/guided-traffic/quader/internal/formatdata/indexjob"
 	mavendata "github.com/guided-traffic/quader/internal/formatdata/maven"
@@ -56,6 +57,7 @@ import (
 	debformat "github.com/guided-traffic/quader/internal/formats/deb"
 	gomodformat "github.com/guided-traffic/quader/internal/formats/go"
 	helmformat "github.com/guided-traffic/quader/internal/formats/helm"
+	hexformat "github.com/guided-traffic/quader/internal/formats/hex"
 	hfformat "github.com/guided-traffic/quader/internal/formats/huggingface"
 	mavenformat "github.com/guided-traffic/quader/internal/formats/maven"
 	npmformat "github.com/guided-traffic/quader/internal/formats/npm"
@@ -364,6 +366,9 @@ var _ conanformat.Store = (*conandata.Store)(nil)
 // The same for the CRAN data port.
 var _ cranformat.Store = (*crandata.Store)(nil)
 
+// The same for the Hex data port.
+var _ hexformat.Store = (*hexdata.Store)(nil)
+
 // The same for the VS Code extension data port.
 var _ vsxformat.Store = (*vsxdata.Store)(nil)
 
@@ -581,7 +586,7 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	if err != nil {
 		return nil, nil, fmt.Errorf("formats: conda data port: %w", err)
 	}
-	rpm, err := rpmPort(db, rec, queue, custody, cfg.RPM)
+	keyed, err := keyedPorts(db, rec, queue, custody, cfg.RPM)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -589,13 +594,31 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 		npmformat.ID: st, nugetformat.ID: nuget, ociformat.ID: oci, debformat.ID: deb, ansibleformat.ID: ansible, clamavformat.ID: clamav,
 		terraformformat.ID: terraform, hfformat.ID: hf, ollamaformat.ID: ollama, pypiformat.ID: pypi, helmformat.ID: helm,
 		gomodformat.ID: gomod, apkformat.ID: apk, condaformat.ID: conda,
-		rpmformat.ID: rpm,
 	}
 	maps.Copy(ports, recorded)
+	maps.Copy(ports, keyed)
 	if err := bindRepoKeys(ports); err != nil {
 		return nil, nil, err
 	}
 	return ports, custody, nil
+}
+
+// keyedPorts are the data ports that read the repository's signing keys from the custody: RPM's, and Hex's, whose primary key signs every
+// registry resource the format renders (formats/hex.md R-HEX-006) and whose publish is recorded as package.published in its transaction
+// (R-HEX-010).
+func keyedPorts(db meta.Runner, rec audit.Recorder, queue nugetdata.Jobs, custody *repokeys.Custody, cfg config.RPM) (map[formats.ID]any, error) {
+	rpm, err := rpmPort(db, rec, queue, custody, cfg)
+	if err != nil {
+		return nil, err
+	}
+	hex, err := hexdata.New(hexdata.Options{
+		DB: db, Recorder: rec, Source: caller.SourceFrom, Keys: custody,
+		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
+	})
+	if err != nil {
+		return nil, fmt.Errorf("formats: hex data port: %w", err)
+	}
+	return map[formats.ID]any{rpmformat.ID: rpm, hexformat.ID: hex}, nil
 }
 
 // recordedPorts are the data ports that need the database and the audit recorder, the blob store for what a remote stored, and the

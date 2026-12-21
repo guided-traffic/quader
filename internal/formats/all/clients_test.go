@@ -46,6 +46,8 @@ func TestR_API_053_EveryFormatNamesItsClients(t *testing.T) {
 		"cran": {"r", "renv", "pak"},
 		// the editors come with their snippets (formats/vsx.md R-VSX-004, package VSX-9)
 		"vsx": nil,
+		// Mix and rebar3 come with their snippets (formats/hex.md R-HEX-022, package HEX-12)
+		"hex": nil,
 	}
 	seen := map[formats.ID]bool{}
 	for _, d := range formats.Descriptors() {

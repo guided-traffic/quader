@@ -1367,6 +1367,41 @@ type HelmVersion struct {
 	ChartFiles     json.RawMessage
 }
 
+type HexKeyList struct {
+	RepoID int64
+	List   string
+	Body   []byte
+	ReadAt pgtype.Timestamptz
+}
+
+type HexPackage struct {
+	RepoID  int64
+	Name    string
+	ReadAt  pgtype.Timestamptz
+	Unknown []byte
+}
+
+type HexRelease struct {
+	RepoID        int64
+	Name          string
+	Version       string
+	Precedence    []byte
+	ItemID        pgtype.Int8
+	DocsItemID    pgtype.Int8
+	InnerChecksum []byte
+	OuterChecksum []byte
+	Requirements  json.RawMessage
+	Meta          json.RawMessage
+	ReadmeName    string
+	Readme        []byte
+	ReadmeCut     bool
+	RetiredReason pgtype.Int2
+	RetiredMsg    string
+	Unknown       []byte
+	PublishedAt   pgtype.Timestamptz
+	ChangedAt     pgtype.Timestamptz
+}
+
 type HuggingfaceCommit struct {
 	VersionID   int64
 	RepoID      int64

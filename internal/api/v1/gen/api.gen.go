@@ -3867,6 +3867,7 @@ const (
 	FormatNameGeneric     FormatName = "generic"
 	FormatNameGo          FormatName = "go"
 	FormatNameHelm        FormatName = "helm"
+	FormatNameHex         FormatName = "hex"
 	FormatNameHuggingface FormatName = "huggingface"
 	FormatNameMaven       FormatName = "maven"
 	FormatNameNpm         FormatName = "npm"
@@ -3907,6 +3908,8 @@ func (e FormatName) Valid() bool {
 	case FormatNameGo:
 		return true
 	case FormatNameHelm:
+		return true
+	case FormatNameHex:
 		return true
 	case FormatNameHuggingface:
 		return true
@@ -4679,6 +4682,7 @@ const (
 	LocalFormatNameGeneric     LocalFormatName = "generic"
 	LocalFormatNameGo          LocalFormatName = "go"
 	LocalFormatNameHelm        LocalFormatName = "helm"
+	LocalFormatNameHex         LocalFormatName = "hex"
 	LocalFormatNameHuggingface LocalFormatName = "huggingface"
 	LocalFormatNameMaven       LocalFormatName = "maven"
 	LocalFormatNameNpm         LocalFormatName = "npm"
@@ -4716,6 +4720,8 @@ func (e LocalFormatName) Valid() bool {
 	case LocalFormatNameGo:
 		return true
 	case LocalFormatNameHelm:
+		return true
+	case LocalFormatNameHex:
 		return true
 	case LocalFormatNameHuggingface:
 		return true
@@ -6720,6 +6726,7 @@ const (
 	HexContentsNameBytes     RemoteDownloadBoundKey = "hex_contents_name_bytes"
 	HexContentsRatio         RemoteDownloadBoundKey = "hex_contents_ratio"
 	HexMetadataLevels        RemoteDownloadBoundKey = "hex_metadata_levels"
+	HexRegistryBytes         RemoteDownloadBoundKey = "hex_registry_bytes"
 	HexTarballBytes          RemoteDownloadBoundKey = "hex_tarball_bytes"
 	HexTarballDeclaredBytes  RemoteDownloadBoundKey = "hex_tarball_declared_bytes"
 	HexTarballMemberBytes    RemoteDownloadBoundKey = "hex_tarball_member_bytes"
@@ -6781,6 +6788,8 @@ func (e RemoteDownloadBoundKey) Valid() bool {
 	case HexContentsRatio:
 		return true
 	case HexMetadataLevels:
+		return true
+	case HexRegistryBytes:
 		return true
 	case HexTarballBytes:
 		return true

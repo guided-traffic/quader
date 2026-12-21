@@ -2239,6 +2239,7 @@ format ([Q-API-340](#q-api-340--the-format-contract-declares-what-a-fetch-of-a-v
   | `FetchAnyFile` | CRAN | the source package and every binary linked to the version, each the whole version for its directory ([formats/cran.md](formats/cran.md) R-CRAN-001, R-CRAN-012) | the indexes, `Meta/archive.rds` |
   | `FetchAnyFile` | RubyGems | the `.gem` of every platform linked to the version ([formats/rubygems.md](formats/rubygems.md) R-GEMS-001, Q-GEMS-37) | `versions`, `info`, `names`, the specs files, the `.rz`, the attestations kept beside a `.gem` |
   | none yet | VS Code extensions | (no package view until package VSX-9, which declares the rule; until then each `.vsix` counts on its own item, R-STOR-015) | the extension's document, the pages of its versions, a `.sha256`, a `.sigzip`, a key ([formats/vsx.md](formats/vsx.md) R-VSX-001) |
+  | `FetchLeadFile` | Hex | the tarball `tarballs/<name>-<version>.tar` ([formats/hex.md](formats/hex.md) R-HEX-001) | `names`, `versions`, `packages/<name>`, `public_key`, the documentation tarball |
   | none | generic | (no package screens: each file has its own statistics, R-STOR-015) | |
 
 - One pull is one download: a client that resolves a tag with a `HEAD` and pulls the index by its digest (containerd, Docker with the

@@ -999,6 +999,13 @@ A `q` without three ASCII letters or digits in a row has no trigram and reads no
 ([H-4378](../security/vulnerability-scanning.md#h-4378--a-search-text-without-three-ascii-letters-or-digits-in-a-row-or-matched-by-more-than-1000-advisory-records-tests-each-finding-of-the-scope)).
 `TestR_VULN_028_TheSearchesOfTheDashboardAtScale` bounds the rows each `q` reads.
 
+## Hex's tables (00332)
+
+[00332_hex](../../internal/meta/postgres/migrations/00332_hex.sql) adds the tables of the Hex format (formats/hex.md R-HEX-012):
+`hex_releases`, a row per release keyed by repository, name and version, its tarball and documentation items `ON DELETE SET NULL`;
+`hex_packages` and `hex_key_lists`, which a remote fills (HEX-8). All three cascade from `repositories` and are emptied by
+`upstream_repository_purge`. The format's page describes them ([hex.md](hex.md#the-tables)).
+
 ## CRAN's tables (00327)
 
 [00327_cran](../../internal/meta/postgres/migrations/00327_cran.sql) adds the tables of the CRAN format (formats/cran.md R-CRAN-008):

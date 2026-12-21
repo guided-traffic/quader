@@ -41,6 +41,7 @@ func TestR_STOR_029_EveryFormatAnswersAQuotaRefusalInItsOwnShape(t *testing.T) {
 		"cran": 507,
 		// {"error": …}; ovsx prints the error, the editors their own words for the status (formats/vsx.md R-VSX-011)
 		"vsx": 507,
+		"hex": 507, // the API's term {"status","message"}, which Mix prints; one line of text elsewhere (formats/hex.md R-HEX-008)
 	}
 	refusal := quota.Exceeded(quota.ScopeRepository, "web-frontend/npm-local", 10<<30, 10<<30, -1)
 	seen := map[formats.ID]bool{}

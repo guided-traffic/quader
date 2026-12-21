@@ -21,6 +21,7 @@ The source of a column is the format's `Descriptor`, its `Facts`, the optional i
 | `generic` | Generic | local, remote, virtual | `/files/{project}/{key}/` | – | curl; wget; PowerShell (Invoke-WebRequest) | yes | – | – | – |
 | `go` | Go | local, remote, virtual | `/api/go/{project}/{key}/` | `go.` | Go (go command) 1 | yes | `enforce` | – | – |
 | `helm` | Helm | local, remote, virtual | `/api/helm/{project}/{key}/` | `helm.` | Helm 4; Helm push plugin (helm cm-push) 0.11 | – | `enforce` | – | – |
+| `hex` | Hex | local | `/api/hex/{project}/{key}/` | `hex.` | – | – | `enforce` | – | – |
 | `huggingface` | Hugging Face | local, remote, virtual | `/api/huggingface/{project}/{key}/` | `huggingface.` | hf and huggingface\_hub; datasets; llama.cpp | yes | – | – | – |
 | `maven` | Maven | local, remote, virtual | `/api/maven/{project}/{key}/` | `maven.` | Maven (mvn) 3; Gradle 9; sbt 1 | yes | `enforce` | – | – |
 | `npm` | npm | local, remote, virtual | `/api/npm/{project}/{key}/` | `npm.` | npm; pnpm; Yarn Berry (2 and later); Yarn Classic (1.x) | yes | `enforce` | scope | – |
@@ -52,6 +53,7 @@ Settings: `SettingsSchema`, the member of the repository document named after th
 | `generic` | GitHub releases | – | – | – | – | – | – | – | – | – |
 | `go` | Go module mirror | `golang.org/x/mod/@v/list` | – | yes | – | – | yes | – | – | – |
 | `helm` | Prometheus Community | `index.yaml` | – | yes | – | – | yes | yes | – | – |
+| `hex` | – | – | – | – | – | – | – | – | – | – |
 | `huggingface` | Hugging Face | – | – | – | – | – | yes | yes | – | yes |
 | `maven` | Maven Central, Google Maven, Gradle Plugin Portal | `org/apache/maven/apache-maven/maven-metadata.xml` | – | yes | – | – | yes | – | – | – |
 | `npm` | npm public registry | `-/ping` | – | yes | – | – | yes | yes | scope | yes |
@@ -96,6 +98,7 @@ Probe: what the connection test asks below the upstream's address; a dash asks t
 | `generic` | – | – | – | yes | – | by policy | – |
 | `go` | yes | yes | yes | yes | – | by policy; the format's own hashes count | read before it is stored; streams to the first client |
 | `helm` | yes | yes | yes | yes | – | always verified | – |
+| `hex` | – | – | – | – | – | – | – |
 | `huggingface` | – | yes | yes | yes | – | always verified; `require` refused | read before it is stored; a large one is staged |
 | `maven` | yes | yes | yes | yes | – | always verified; `require` refused | read before it is stored; held back until then |
 | `npm` | yes | yes | yes | yes | – | always verified | – |
@@ -127,6 +130,7 @@ Names for a mirror: `discover.Lister`; which of the methods feed, listing and na
 | `generic` | – |
 | `go` | the status of the package document |
 | `helm` | the rows of the remote's indexes |
+| `hex` | – |
 | `huggingface` | the status of the package document |
 | `maven` | the status of the package document |
 | `npm` | the status of the package document |
@@ -156,6 +160,7 @@ Names for a mirror: `discover.Lister`; which of the methods feed, listing and na
 | `generic` | – | – | – | – | – | – | – | – |
 | `go` | yes | – | yes | – | yes | – | yes | – |
 | `helm` | yes | version | yes | – | yes | – | yes | – |
+| `hex` | – | – | – | – | – | – | – | – |
 | `huggingface` | – | – | – | – | – | yes | – | – |
 | `maven` | yes | – | – | – | yes | – | yes | – |
 | `npm` | yes | version | yes | – | yes | yes | yes | yes |
@@ -178,6 +183,7 @@ Version line: major and minor for the cleanup conditions over them. Dependency r
 | `apk` | a copy of an apk package comes with the indexes of its directories (formats/alpine.md Q-APK-27) |
 | `clamav` | its one repository is a system repository that Quader writes |
 | `conda` | a copy of a conda file needs its record and its name's shard in the target channel, which are not written by a copy yet (formats/conda.md Q-CONDA-38) |
+| `hex` | a copy of a Hex release needs its release row and its documentation in the target repository, which come with package HEX-7 (formats/hex.md R-HEX-014) |
 | `huggingface` | A model's or a dataset's file exists only in a commit its client made; a copy brings no commit, branch or tag. |
 | `rpm` | a copy of an RPM package comes with the index builds of its roots (formats/rpm.md R-RPM-012, package RPM-5) |
 
@@ -200,6 +206,7 @@ Version line: major and minor for the cleanup conditions over them. Dependency r
 | `generic` | yes | – | its own protocol | yes | – |
 | `go` | yes | yes | yes | – | – |
 | `helm` | yes | yes | yes | – | – |
+| `hex` | – | yes | yes | – | – |
 | `huggingface` | yes | yes | – | – | – |
 | `maven` | yes | yes | yes | yes | yes |
 | `npm` | yes | yes | yes | – | – |
@@ -231,6 +238,7 @@ Upload on its page: the set `UPLOAD_FORMATS` of the UI, and the generic format's
 | `generic` | the repository or paths | – | – | yes | – | yes | – | – | – | – |
 | `go` | packages, versions, paths of the whole repository | – | yes | yes | – | – | – | yes | yes | – |
 | `helm` | – | – | yes | – | – | – | – | yes | yes | – |
+| `hex` | – | – | – | yes | – | – | – | yes | yes | – |
 | `huggingface` | – | – | yes | yes | – | – | – | – | yes | – |
 | `maven` | packages, versions | – | – | yes | – | – | – | yes | yes | – |
 | `npm` | packages, versions, tags | – | yes | yes | – | – | – | yes | yes | – |
@@ -287,6 +295,7 @@ Exposure rules: a dash refuses a rule on the format, and an endpoint with `expos
 | `generic` | signature file (publisher) | every file, but one named like a signature of the file beside it | – | – |
 | `go` | – | every module zip | – | – |
 | `helm` | provenance file (publisher) | every chart archive | – | – |
+| `hex` | – | – | rsa, announce | – |
 | `huggingface` | – | – | – | – |
 | `maven` | signature file (publisher) | every file of a version, but its .asc | – | – |
 | `npm` | registry signature (registry), provenance attestation (provenance), publish attestation (registry) | every tarball | – | yes |
@@ -310,6 +319,7 @@ Exposure rules: a dash refuses a rule on the format, and an endpoint with `expos
 | `conda` | no channel in use publishes signatures of its files: CEP-27's attestations are named by a record and served beside a file, and conda and mamba check none (formats/conda.md R-CONDA-024, Q-CONDA-20) |
 | `pub` | neither pub.dev nor dart pub signs a package: the client checks the archive against the listing's archive\_sha256, which is no signature (formats/pub.md R-PUB-023, Q-PUB-31) |
 | `go` | Go has no signature of a module: the go command checks a module's h1: hashes against go.sum and the checksum database, a log its operator signs (formats/go.md Q-GO-18). |
+| `hex` | a Hex package carries no signature: the registry resources are signed by the repository's own key (formats/hex.md R-HEX-006, R-HEX-026) |
 | `huggingface` | The Hugging Face Hub publishes no signatures of models, and neither huggingface\_hub nor llama.cpp checks one. |
 | `ollama` | Ollama has no signature of a model and checks none; a manifest names its config and layers by their SHA-256. |
 
@@ -332,6 +342,7 @@ Exposure rules: a dash refuses a rule on the format, and an endpoint with `expos
 | `generic` | – |
 | `go` | Go |
 | `helm` | – |
+| `hex` | – |
 | `huggingface` | – |
 | `maven` | Maven |
 | `npm` | npm |

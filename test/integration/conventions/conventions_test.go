@@ -90,6 +90,9 @@ var (
 		// The extensions a VS Code extension remote stored, their versions cascading from them, and the check of each stored file
 		// (formats/vsx.md R-VSX-013, migration 00328).
 		"vsx_extensions", "vsx_files",
+		// The releases of a Hex repository, and the packages and key lists a Hex remote reads of its upstream (formats/hex.md R-HEX-012,
+		// R-HEX-016, migration 00332).
+		"hex_key_lists", "hex_packages", "hex_releases",
 	}
 	kept = []string{
 		// The architecture directories of a local or virtual apk repository, which no remote has (formats/alpine.md R-APK-009).

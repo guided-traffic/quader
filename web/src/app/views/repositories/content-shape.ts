@@ -137,6 +137,9 @@ export function notScannedText(format: string | null | undefined): string {
     case 'vsx':
       // OSV's VSCode ecosystem comes with package VSX-6 (formats/vsx.md R-VSX-019): until then the sentence below stands.
       break;
+    case 'hex':
+      // OSV's Hex ecosystem comes with package HEX-11 (formats/hex.md R-HEX-024): until then the sentence below stands.
+      break;
     default:
       unnamedFormat(f);
   }

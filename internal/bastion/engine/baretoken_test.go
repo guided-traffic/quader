@@ -9,8 +9,8 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 )
 
-// TestR_BAS_019_ABareTokenIsReadOnThePathsOfTheFormatsThatDeclareIt: "Authorization: <token>" without a scheme, as Cargo and RubyGems
-// send it (R-CARGO-009, R-GEMS-008, ADR-740), is the token on /api/cargo/… and /api/rubygems/… only, with the method bare_token, checked
+// TestR_BAS_019_ABareTokenIsReadOnThePathsOfTheFormatsThatDeclareIt: "Authorization: <token>" without a scheme, as Cargo, RubyGems
+// and Hex send it (R-CARGO-009, R-GEMS-008, R-HEX-007, ADR-740), is the token on /api/cargo/…, /api/rubygems/… and /api/hex/… only, with the method bare_token, checked
 // by its syntax and checksum before any request and keyed apart from the same token under Bearer; on another format's path, below
 // /files/ and below /v2/ it is refused without a request, as the main installation refuses it without a lookup. Every format whose
 // routes declare the bare token is one the Bastion names, and every one it names that is registered declares it.

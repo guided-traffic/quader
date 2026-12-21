@@ -19818,13 +19818,13 @@ export interface components {
          *     fails on any difference.
          * @enum {string}
          */
-        FormatName: "ansible" | "apk" | "cargo" | "clamav" | "composer" | "conan" | "conda" | "cran" | "deb" | "generic" | "go" | "helm" | "huggingface" | "maven" | "npm" | "nuget" | "oci" | "ollama" | "pub" | "pypi" | "rpm" | "rubygems" | "terraform" | "vsx";
+        FormatName: "ansible" | "apk" | "cargo" | "clamav" | "composer" | "conan" | "conda" | "cran" | "deb" | "generic" | "go" | "helm" | "hex" | "huggingface" | "maven" | "npm" | "nuget" | "oci" | "ollama" | "pub" | "pypi" | "rpm" | "rubygems" | "terraform" | "vsx";
         /**
          * @description The formats whose classes contain `local`, without a system-only format (`systemOnly`, R-CLAMAV-001), of which no repository
          *     is created. The create form offers these for a local repository.
          * @enum {string}
          */
-        LocalFormatName: "ansible" | "apk" | "cargo" | "composer" | "conan" | "conda" | "cran" | "deb" | "generic" | "go" | "helm" | "huggingface" | "maven" | "npm" | "nuget" | "oci" | "ollama" | "pub" | "pypi" | "rpm" | "rubygems" | "terraform";
+        LocalFormatName: "ansible" | "apk" | "cargo" | "composer" | "conan" | "conda" | "cran" | "deb" | "generic" | "go" | "helm" | "hex" | "huggingface" | "maven" | "npm" | "nuget" | "oci" | "ollama" | "pub" | "pypi" | "rpm" | "rubygems" | "terraform";
         /**
          * @description The formats whose classes contain `remote`. The create form offers these for a remote repository.
          * @enum {string}
@@ -29581,7 +29581,7 @@ export interface components {
          *     its name.
          * @enum {string}
          */
-        RemoteDownloadBoundKey: "model_layers" | "model_list_children" | "model_manifest_bytes" | "image_manifest_bytes" | "image_manifest_descriptors" | "upstream_document_bytes" | "tag_list_entries" | "token_bytes" | "mirror_index_manifests" | "release_document_bytes" | "gomod_bytes" | "module_zip_bytes" | "provenance_bytes" | "path_name_bytes" | "path_redirects" | "role_document_bytes" | "sha256sums_lines" | "sha256sums_signature_bytes" | "helm_index_bytes" | "helm_index_versions" | "json_document_bytes" | "checksum_or_key_bytes" | "vsix_member_bytes" | "sigzip_member_bytes" | "extension_page_items" | "cran_document_bytes" | "cran_index_inflated_bytes" | "cran_index_entries" | "cran_index_field_names" | "cran_index_cells" | "rds_inflated_bytes" | "rds_items" | "rds_levels" | "tested_file_bytes" | "hex_tarball_bytes" | "hex_tarball_declared_bytes" | "hex_tarball_member_bytes" | "hex_metadata_levels" | "hex_contents_bytes" | "hex_contents_entries" | "hex_contents_name_bytes" | "hex_contents_ratio";
+        RemoteDownloadBoundKey: "model_layers" | "model_list_children" | "model_manifest_bytes" | "image_manifest_bytes" | "image_manifest_descriptors" | "upstream_document_bytes" | "tag_list_entries" | "token_bytes" | "mirror_index_manifests" | "release_document_bytes" | "gomod_bytes" | "module_zip_bytes" | "provenance_bytes" | "path_name_bytes" | "path_redirects" | "role_document_bytes" | "sha256sums_lines" | "sha256sums_signature_bytes" | "helm_index_bytes" | "helm_index_versions" | "json_document_bytes" | "checksum_or_key_bytes" | "vsix_member_bytes" | "sigzip_member_bytes" | "extension_page_items" | "cran_document_bytes" | "cran_index_inflated_bytes" | "cran_index_entries" | "cran_index_field_names" | "cran_index_cells" | "rds_inflated_bytes" | "rds_items" | "rds_levels" | "tested_file_bytes" | "hex_tarball_bytes" | "hex_tarball_declared_bytes" | "hex_tarball_member_bytes" | "hex_metadata_levels" | "hex_contents_bytes" | "hex_contents_entries" | "hex_contents_name_bytes" | "hex_contents_ratio" | "hex_registry_bytes";
         /**
          * @description What an attempt measured of one answer of the upstream (R-CUR-035): never a header, a cookie, a token or a body. `address` has no
          *     query and is null to a reader the failure's `addressWithheld` names (Q-CUR-325); `answeredHost` is the host a redirect ended at,

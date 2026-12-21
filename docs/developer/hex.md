@@ -1,8 +1,10 @@
 # The Hex format
 
-Status: the leaves of the term formats, the registry, the names, versions and requirements and the package tarball are built (packages
-HEX-2 to HEX-5 of [hex-plan.md](../projektplan/plans/hex-plan.md)); the format itself and its classes come with HEX-1 and HEX-6 to
-HEX-13. The requirements are in [spec/formats/hex.md](../spec/formats/hex.md).
+Status: the leaves of the term formats, the registry, the names, versions and requirements and the package tarball (packages HEX-2 to
+HEX-5 of [hex-plan.md](../projektplan/plans/hex-plan.md)) and the format with the class local (HEX-6) are built: every route declared, the
+publish and the deploy by path, the registry rendered from rows and signed with the repository's key, `public_key` and the installs file.
+Documentation, retirement and revert (HEX-7), the remote (HEX-8), the virtual (HEX-10), advisories and exposure (HEX-11), the screens and
+the setup (HEX-12) and the clients' cases (HEX-13) come later. The requirements are in [spec/formats/hex.md](../spec/formats/hex.md).
 
 Two facts to have in your head first:
 
@@ -119,6 +121,43 @@ flowchart LR
 | Does `Read` check the name and the version? | No: `Metadata.Check` does, against the path; a new package's name is the publish's to hold to `hexver.CheckNewName` |
 | What does it refuse that the client takes? | A hard link and a device in `contents.tar.gz` (H-4601), more than 10,000 entries, a ratio past 100:1 |
 
+## The class local
+
+```mermaid
+flowchart LR
+  c["POST …/api/packages/acme_tiny/releases<br/>PUT /files/…/tarballs/acme_tiny-0.1.0.tar"] --> sp["spool<br/>16 MiB, 413 first"]
+  sp --> r["tarball.Read + checkRelease<br/>422 with its field"]
+  r --> a["Authorize deploy<br/>on name, version, path"]
+  a --> o["ownership, shadowing"] --> cm["Commit CreateOnly<br/>same bytes 201, other 422"]
+  cm --> h["OnCommit: version row,<br/>hex_releases row, audit"]
+  g["GET names, versions, packages/&lt;name&gt;"] --> rows[("hex_releases<br/>joined to live items")] --> sig["registry.Build<br/>the primary RSA key"] --> e["ETag, 304"]
+```
+
+| File | Responsibility |
+|---|---|
+| [format.go](../../internal/formats/hex/format.go), [routes.go](../../internal/formats/hex/routes.go), [paths.go](../../internal/formats/hex/paths.go) | The descriptor, every route of R-HEX-002 with its kind and the scheme `bare`, the path grammar and `Classify` |
+| [publish.go](../../internal/formats/hex/publish.go), [deploy.go](../../internal/formats/hex/deploy.go) | The publish as Mix sends it and the `RawDeployer`: the bound before the spool, the read, the checks, the commit (R-HEX-010, R-HEX-011) |
+| [hooks.go](../../internal/formats/hex/hooks.go) | `OnCommit` writes the version and the release row under the package's lock; a removal drops the row only when it is for good, a trash keeps it (Q-HEX-12) |
+| [render.go](../../internal/formats/hex/render.go), [auth.go](../../internal/formats/hex/auth.go) | `names`, `versions`, `packages/<name>` from the rows the caller may read, signed per request; `public_key` |
+| [errors.go](../../internal/formats/hex/errors.go) | The term body below `api/`, one line of text elsewhere, the challenge (R-HEX-008) |
+| [installs.go](../../internal/formats/hex/installs.go) | The empty installs file under the read rule (Q-HEX-56) |
+| [docs.go](../../internal/formats/hex/docs.go), [retire.go](../../internal/formats/hex/retire.go), [revert.go](../../internal/formats/hex/revert.go), [info.go](../../internal/formats/hex/info.go) | Declared routes that answer `404` until HEX-7 |
+| [rows/rows.go](../../internal/formats/hex/rows/rows.go), [store.go](../../internal/formats/hex/store.go) | The data port's values and interface |
+| [formatdata/hex/store.go](../../internal/formatdata/hex/store.go) | The port over `hex_releases` and the key custody: `PublicKey` and `Signer` read the primary key, `RecordPublished` the audit |
+
+### The tables
+
+[00332_hex](../../internal/meta/postgres/migrations/00332_hex.sql) adds `hex_releases`, a row per release (both checksums, the
+requirements and metadata as JSON, the README, the retirement, `precedence` for Elixir's order), keyed by repository, name and version, its
+tarball an item it points at (`ON DELETE SET NULL`); `hex_packages` and `hex_key_lists`, what a remote will read of its upstream (HEX-8).
+A trashed release keeps its row: the queries join live items, so it leaves the registry and still holds its version.
+
+| Question | Answer |
+|---|---|
+| Why is the registry not cached? | Each caller sees what its permissions show (Q-HEX-16); each read signs with the 4,096-bit key anew (H-4603) |
+| Why does a token without a scheme fail on a path that is no route? | The dispatcher asks the matched route for its scheme; no route, no scheme (R-HEX-007) |
+| Why `ScreenPublisher` with no screen? | The contract asks a `RawDeployer` to declare it; the screen's dialog is HEX-12's |
+
 ## Tests
 
 | Tier | Where | Data |
@@ -129,5 +168,9 @@ flowchart LR
 | Unit, `tarball` | `TestR_HEX_005_*` (seven) and `FuzzR_HEX_005_Read` in [tarball_test.go](../../internal/formats/hex/tarball/tarball_test.go): jason 1.4.4 with both checksums, its metadata and README; both requirement forms; the members in any order; 18 refusals; 7 bounds marked; the README's choice and cut; `Check` | [testdata](../../internal/formats/hex/tarball/testdata/README.md): hex.pm's `jason-1.4.4.tar`, 26 KB; the other tarballs built in the test, a few hundred bytes, the ratio's 1 MiB of zeros packed into about 1 KiB |
 | Unit, `registry` | `TestR_HEX_004_*` (five), `TestR_HEX_016_*` (four) and `FuzzR_HEX_004_Decode` in [registry_test.go](../../internal/formats/hex/registry/registry_test.go) and [hexpm_test.go](../../internal/formats/hex/registry/hexpm_test.go): hex.pm's files read, written again and verified both ways; hex_core's encoding and its signed repository; unknown fields; the refusals and bounds; root keys made in the test | [testdata](../../internal/formats/hex/registry/testdata/README.md): hex.pm's `packages/jason`, key lists, freshness header and RSA key, 4.2 KB; hex_core 0.22.0's payloads and a signed repository, 6.7 KB |
 
-No test runs Erlang or Elixir: the scripts in each `testdata` wrote the answers once in the pinned image. The format has no kit, integration or e2e
-case yet (HEX-6, HEX-13).
+| Unit, `hex` | `TestR_HEX_010_*`, `TestR_HEX_005_*`, `TestR_HEX_012_*` in [publish_test.go](../../internal/formats/hex/publish_test.go): the publish's answers and refusals with their fields, the bound before the spool, the registry verified and rendered twice to the same bytes | tarballs of [hextest](../../internal/formats/hex/hextest/hextest.go), about 5 KB |
+| Kit | `TestR_HEX_001_Conformance` and `FuzzR_ARCH_028_Match` in [conformance_test.go](../../internal/formats/hex/conformance_test.go), over an in-memory twin of the port ([mem_test.go](../../internal/formats/hex/mem_test.go)) | the same |
+| Integration | `TestR_HEX_006_To_R_HEX_012_ALocalRepository` in [hexlocal](../../test/integration/hexlocal/repository_test.go): Mix's request, every refusal, the deploy, the credentials, the key of each repository, the trash, a reader of one name | the same; about 6 s |
+
+No test runs Erlang or Elixir: the scripts in each `testdata` wrote the answers once in the pinned image. The clients' e2e cases come with
+HEX-13.

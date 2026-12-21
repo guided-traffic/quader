@@ -36,6 +36,8 @@ const LEADS_WITH_DOCUMENTATION: Readonly<Record<FormatName, boolean>> = {
   cran: false,
   // An extension's README comes with the extension's page (formats/vsx.md R-VSX-025, package VSX-9).
   vsx: false,
+  // A release's README comes with the format's screens (formats/hex.md R-HEX-023, package HEX-12).
+  hex: false,
 };
 
 /** Whether the packages of `format` lead with their documentation (R-UI-218): the routes and the links ask it without a shape. */

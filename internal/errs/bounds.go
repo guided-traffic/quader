@@ -72,6 +72,8 @@ var (
 	BoundHexContentsEntries      = BoundKey{"hex_contents_entries", "entries of a Hex package's contents.tar.gz"}
 	BoundHexContentsNameBytes    = BoundKey{"hex_contents_name_bytes", "bytes of the entry names of a Hex package's contents.tar.gz"}
 	BoundHexContentsRatio        = BoundKey{"hex_contents_ratio", "times its packed size that a Hex package's contents.tar.gz unpacks to"}
+	// Hex (R-HEX-004): a registry resource Quader renders, which a client decodes up to hex_core's 16 MiB.
+	BoundHexRegistryBytes = BoundKey{"hex_registry_bytes", "decoded bytes of a Hex registry resource Quader renders"}
 )
 
 // BoundKeys lists every key, in the order of the enum `RemoteDownloadBoundKey` of api/openapi.yaml.
@@ -93,6 +95,7 @@ func BoundKeys() []BoundKey {
 		BoundRDSInflatedBytes, BoundRDSItems, BoundRDSLevels, BoundTestedFileBytes,
 		BoundHexTarballBytes, BoundHexTarballDeclaredBytes, BoundHexTarballMemberBytes, BoundHexMetadataLevels,
 		BoundHexContentsBytes, BoundHexContentsEntries, BoundHexContentsNameBytes, BoundHexContentsRatio,
+		BoundHexRegistryBytes,
 	}
 }
 

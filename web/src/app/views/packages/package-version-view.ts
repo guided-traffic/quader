@@ -258,6 +258,8 @@ const LINKED_DEPENDENCIES: Readonly<Record<FormatName, boolean>> = {
   cran: true,
   // An extension's dependencies and pack name extensions, which come with the extension's page (formats/vsx.md R-VSX-025, package VSX-9).
   vsx: false,
+  // A release's requirements come with the format's screens (formats/hex.md R-HEX-023, package HEX-12).
+  hex: false,
 };
 /** The formats whose versions may be Helm charts, which show the same chart blocks (Q-UI-2030). */
 const CHART_FORMATS: ReadonlySet<string> = new Set(['oci', 'helm']);
@@ -795,6 +797,9 @@ export class PackageVersionView {
       case 'vsx':
         // An extension's dependencies and pack come with the extension's page (formats/vsx.md R-VSX-025, package VSX-9).
         return [];
+      case 'hex':
+        // A release's requirements come with the format's screens (formats/hex.md R-HEX-023, package HEX-12).
+        return [];
       case 'apk':
         return apkDependencies(m);
       case 'go':
@@ -856,8 +861,10 @@ export class PackageVersionView {
         return conanFacts(d.metadata);
       case 'cran':
         return cranFacts(d.metadata);
-      // An extension's facts come with the extension's page (formats/vsx.md R-VSX-025, package VSX-9).
+      // An extension's facts come with the extension's page (formats/vsx.md R-VSX-025, package VSX-9); a Hex release's with the format's
+      // screens (formats/hex.md R-HEX-023, package HEX-12).
       case 'vsx':
+      case 'hex':
       case 'generic':
       case 'clamav':
       case 'huggingface':

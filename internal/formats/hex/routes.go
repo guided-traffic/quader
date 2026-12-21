@@ -1,0 +1,136 @@
+package hex
+
+import (
+	"net/http"
+
+	"github.com/guided-traffic/quader/internal/formats"
+)
+
+// The names of the routes: "hex.<resource>.<operation>" (R-HEX-002).
+const (
+	routeNames        = "hex.names.get"
+	routeVersions     = "hex.versions.get"
+	routePackage      = "hex.package.get"
+	routeTarball      = "hex.tarball.get"
+	routeDocs         = "hex.docs.get"
+	routePublicKey    = "hex.public_key.get"
+	routeInstalls     = "hex.installs.get"
+	routePublish      = "hex.release.publish"
+	routeRevert       = "hex.release.revert"
+	routeRetire       = "hex.release.retire"
+	routeUnretire     = "hex.release.unretire"
+	routeDocsPublish  = "hex.docs.publish"
+	routeDocsDelete   = "hex.docs.delete"
+	routePackageInfo  = "hex.package.info"
+	routeUsersMe      = "hex.users.me"
+	paramName         = "name"
+	paramVersion      = "version"
+	examplePackage    = "acme_tiny"
+	exampleOldPackage = "addressBook"
+)
+
+// matchKind matches the paths of a kind; a path that names a package names it as the route's package, and a release's version beside it.
+func matchKind(kind pathKind) func(string) (formats.Params, bool) {
+	return func(escaped string) (formats.Params, bool) {
+		p, ok := decoded(escaped)
+		if !ok {
+			return nil, false
+		}
+		l := parsePath(p)
+		if l.kind != kind {
+			return nil, false
+		}
+		ps := formats.Params{}
+		if l.name != "" {
+			ps[paramName] = l.name
+		}
+		if l.version != "" {
+			ps[paramVersion] = l.version
+		}
+		return ps, true
+	}
+}
+
+func (f *Format) buildRoutes() []formats.Route {
+	const read, deploy, del = formats.ActionRead, formats.ActionDeploy, formats.ActionDelete
+	local := []formats.Class{formats.Local}
+	tarballs := []string{TarballPath(examplePackage, "0.1.1"), TarballPath("jason", "1.4.4"), TarballPath(exampleOldPackage, "0.2.0-rc.1")}
+	release := "api/packages/" + examplePackage + "/releases/0.1.1"
+	routes := []formats.Route{
+		{
+			Name: routeNames, Method: http.MethodGet, Template: "/" + pathNames, Action: read, Kind: formats.Metadata,
+			Examples: []string{pathNames}, Handler: f.handleNames,
+		},
+		{
+			Name: routeVersions, Method: http.MethodGet, Template: "/" + pathVersions, Action: read, Kind: formats.Metadata,
+			Examples: []string{pathVersions}, Handler: f.handleVersions,
+		},
+		{
+			Name: routePackage, Method: http.MethodGet, Template: "/packages/{name}", Action: read, Kind: formats.Metadata,
+			Examples: []string{PackagePath(examplePackage), PackagePath(exampleOldPackage)}, Match: matchKind(kindPackage),
+			PackageParam: paramName, Handler: f.handlePackage,
+		},
+		{
+			Name: routeTarball, Method: http.MethodGet, Template: "/tarballs/{file}", Action: read, Kind: formats.Download,
+			Examples: tarballs, Match: matchKind(kindTarball), PackageParam: paramName, Handler: f.handleTarball,
+		},
+		{
+			Name: routeDocs, Method: http.MethodGet, Template: "/docs/{file}", Action: read, Kind: formats.Download,
+			Examples: []string{DocsPath(examplePackage, "0.1.1")}, Match: matchKind(kindDocs), PackageParam: paramName,
+			Handler: f.handleDocs,
+		},
+		{
+			Name: routePublicKey, Method: http.MethodGet, Template: "/" + pathPublicKey, Action: read, Kind: formats.Computed,
+			Examples: []string{pathPublicKey}, Handler: f.handlePublicKey,
+		},
+		{
+			Name: routeInstalls, Method: http.MethodGet, Template: "/" + pathInstalls, Action: read, Kind: formats.Computed,
+			Examples: []string{pathInstalls}, Handler: f.handleInstalls,
+		},
+		{
+			Name: routePublish, Method: http.MethodPost, Template: "/api/packages/{name}/releases", Action: deploy, Kind: formats.Upload,
+			Classes: local, Examples: []string{"api/packages/" + examplePackage + "/releases"}, Match: matchKind(kindAPIReleases),
+			PackageParam: paramName, Handler: f.handlePublish,
+		},
+		{
+			Name: routeRevert, Method: http.MethodDelete, Template: "/api/packages/{name}/releases/{version}", Action: del,
+			Kind: formats.Delete, Classes: local, Examples: []string{release}, Match: matchKind(kindAPIRelease), PackageParam: paramName,
+			Handler: f.handleRevert,
+		},
+		{
+			Name: routeRetire, Method: http.MethodPost, Template: "/api/packages/{name}/releases/{version}/retire", Action: deploy,
+			Kind: formats.Admin, Classes: local, Examples: []string{release + "/retire"}, Match: matchKind(kindAPIRetire),
+			PackageParam: paramName, Handler: f.handleRetire,
+		},
+		{
+			Name: routeUnretire, Method: http.MethodDelete, Template: "/api/packages/{name}/releases/{version}/retire", Action: deploy,
+			Kind: formats.Admin, Classes: local, Examples: []string{release + "/retire"}, Match: matchKind(kindAPIRetire),
+			PackageParam: paramName, Handler: f.handleRetire,
+		},
+		{
+			Name: routeDocsPublish, Method: http.MethodPost, Template: "/api/packages/{name}/releases/{version}/docs", Action: deploy,
+			Kind: formats.Upload, Classes: local, Examples: []string{release + "/docs"}, Match: matchKind(kindAPIReleaseDocs),
+			PackageParam: paramName, Handler: f.handleDocsPublish,
+		},
+		{
+			Name: routeDocsDelete, Method: http.MethodDelete, Template: "/api/packages/{name}/releases/{version}/docs", Action: del,
+			Kind: formats.Delete, Classes: local, Examples: []string{release + "/docs"}, Match: matchKind(kindAPIReleaseDocs),
+			PackageParam: paramName, Handler: f.handleDocsDelete,
+		},
+		{
+			// The package's information is the caller's view of the package, never a document to keep (R-HEX-015, R-HEX-026).
+			Name: routePackageInfo, Method: http.MethodGet, Template: "/api/packages/{name}", Action: read, Kind: formats.Volatile,
+			Examples: []string{"api/packages/" + examplePackage, "api/repos/" + repoName + "/packages/" + examplePackage},
+			Match:    matchKind(kindAPIPackage), PackageParam: paramName, Handler: f.handlePackageInfo,
+		},
+		{
+			Name: routeUsersMe, Method: http.MethodGet, Template: "/" + pathUsersMe, Action: read, Kind: formats.Volatile,
+			Examples: []string{pathUsersMe}, Handler: f.handleUsersMe,
+		},
+	}
+	// Mix and rebar3 send the token verbatim, without a scheme, on every request (R-HEX-007, Q-HEX-8).
+	for i := range routes {
+		routes[i].AuthScheme = formats.AuthSchemeBare
+	}
+	return routes
+}

@@ -19,6 +19,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/generic"
 	gomod "github.com/guided-traffic/quader/internal/formats/go"
 	"github.com/guided-traffic/quader/internal/formats/helm"
+	"github.com/guided-traffic/quader/internal/formats/hex"
 	"github.com/guided-traffic/quader/internal/formats/huggingface"
 	"github.com/guided-traffic/quader/internal/formats/maven"
 	"github.com/guided-traffic/quader/internal/formats/npm"
@@ -58,4 +59,5 @@ func init() {
 	formats.Register(conan.New())
 	formats.Register(cran.New())
 	formats.Register(vsx.New())
+	formats.Register(hex.New())
 }

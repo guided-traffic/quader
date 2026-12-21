@@ -379,10 +379,12 @@ func Formats() iface.HandshakeFormats {
 	conan.ReplayHeaders, conan.ErrorShape = []string{"X-Conan-Server-Capabilities"}, iface.ErrorShapeText
 	cran := plain("cran")
 	cran.ErrorShape = iface.ErrorShapeText
+	hex := plain("hex")
+	hex.ErrorShape = iface.ErrorShapeText
 	vsx := plain("vsx")
 	vsx.ErrorShape = iface.ErrorShapeNPM
 	vsx.ReadWithBody = []iface.BodyRoute{{Method: http.MethodPost, Path: "/api/vsx/{project}/{repo}/vscode/gallery/extensionquery"}}
-	return iface.HandshakeFormats{ansible, plain("apk"), cargo, clamav, composer, conan, plain("conda"), cran, plain("deb"), gomod, helm, hf, maven, npm, nuget, oci, ollama, pub, pypi, rpm, rubygems, terraform, vsx}
+	return iface.HandshakeFormats{ansible, plain("apk"), cargo, clamav, composer, conan, plain("conda"), cran, plain("deb"), gomod, helm, hex, hf, maven, npm, nuget, oci, ollama, pub, pypi, rpm, rubygems, terraform, vsx}
 }
 
 // SetDelay makes every request wait before it is answered.

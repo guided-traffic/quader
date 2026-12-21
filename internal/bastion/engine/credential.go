@@ -57,11 +57,11 @@ func (c credential) keeps() bool { return !c.signed && !c.grant && !c.xet }
 // TestR_BAS_019_ATokenInTheHubsSpellingIsReadOnTheRoutesThatDeclareIt.
 const hubSpellingFormat = "huggingface"
 
-// bareTokenFormats names the formats whose routes read a token without a scheme, as Cargo and RubyGems send it
+// bareTokenFormats names the formats whose routes read a token without a scheme, as Cargo, RubyGems and Hex send it
 // (formats.Route.AuthScheme, ADR-693, ADR-740); the Bastion links no format's code (R-BAS-001), so they are named here, in a function
 // because R-ARCH-032 keeps package-level slices out of the Bastion, and held to the routes' declarations by
 // TestR_BAS_019_ABareTokenIsReadOnThePathsOfTheFormatsThatDeclareIt.
-func bareTokenFormats() []string { return []string{"cargo", "rubygems"} }
+func bareTokenFormats() []string { return []string{"cargo", "rubygems", "hex"} }
 
 // hintLength is the length of the public prefix of a token in logs: the prefix and four characters.
 const hintLength = 12

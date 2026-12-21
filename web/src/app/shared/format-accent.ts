@@ -26,6 +26,7 @@ const OWN_ACCENT: Readonly<Record<FormatName, boolean>> = {
   conan: false,
   cran: false,
   vsx: false,
+  hex: false,
 };
 
 /**

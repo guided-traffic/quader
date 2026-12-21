@@ -384,6 +384,9 @@ func layerTable() []layerRule {
 		// the README of contents.tar.gz, read in a stream and writing nothing. A leaf so that a publish, the remote and the malware
 		// gate read a tarball one way (formats/hex.md R-HEX-005).
 		{"internal/formats/hex/tarball", layerLeaf},
+		// The values that cross the Hex data port; the format (edge) and internal/formatdata/hex (domain) import it and neither imports
+		// the other.
+		{"internal/formats/hex/rows", layerLeaf},
 		// The VS Code extension rule libraries import only errs, internal/formats/versionkey (version alone, for the sort key), the
 		// standard library and each other: extension IDs, their fold and the gallery's UUIDs (names), SemVer 2.0 as Open VSX holds it
 		// (version), the target platforms (platform) and the gallery query's body with its bounds (query). Leaves so that the format

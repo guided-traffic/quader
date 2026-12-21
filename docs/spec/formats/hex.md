@@ -104,7 +104,9 @@ stand-in repository that signed its registry with an RSA key of its own, served 
 ### R-HEX-001 · The Hex format and its descriptor
 Priority: **P2** · Covers: PKG-HEX-001
 
-Status: **Not built** (packages HEX-6, HEX-8, HEX-10).
+Status: **Built in part** (2026-12-21, package HEX-6): the format `hex` with the class local, its descriptor with every fact known
+before a remote exists, [format.go](../../../internal/formats/hex/format.go); kit `TestR_HEX_001_Conformance`. The remote's facts come with HEX-8, the virtual
+with HEX-10, `Yanker`, `VersionLiner`, `DependencyRanges` and `Exposure` with HEX-7 and HEX-11.
 
 - **The format** `hex` (Q-HEX-1): repositories of the classes `local`, `remote` and `virtual`, served at `/api/hex/<p>/<r>/`, for Mix
   with the Hex client and for rebar3 (Q-HEX-30). Every class is a Hex repository a client configures as its `hexpm` (Q-HEX-6).
@@ -123,7 +125,10 @@ Acceptance criteria:
 ### R-HEX-002 · The repository URL, the client's repository name and the routes
 Priority: **P2** · Covers: PKG-HEX-002
 
-Status: **Not built** (package HEX-6 declares every route; HEX-7, HEX-8 and HEX-10 answer them per class).
+Status: **Built in part** (2026-12-21, package HEX-6): every route declared, [routes.go](../../../internal/formats/hex/routes.go); the local's registry, tarballs,
+`public_key`, installs file and publish answered; documentation, retirement, revert and the package's information answer `404` until
+HEX-7; integration `TestR_HEX_006_To_R_HEX_012_ALocalRepository` ([repository_test.go](../../../test/integration/hexlocal/repository_test.go)). The API's two reads
+are `Volatile`, not `Computed` (Q-HEX-58).
 
 | Method and path below `<repo>/` | Kind | Classes | Answer |
 |---|---|---|---|
@@ -138,8 +143,8 @@ Status: **Not built** (package HEX-6 declares every route; HEX-7, HEX-8 and HEX-
 | `DELETE` `api/packages/<name>/releases/<version>` | Delete | local, virtual | A revert (R-HEX-014) |
 | `POST`, `DELETE` `api/packages/<name>/releases/<version>/retire` | Admin | local, virtual | Retire, unretire (R-HEX-014) |
 | `POST`, `DELETE` `api/packages/<name>/releases/<version>/docs` | Upload; Delete | local, virtual | The documentation of a release (R-HEX-013) |
-| `GET` `api/packages/<name>`, `GET` `api/repos/hexpm/packages/<name>` | Computed | all | The package's information (R-HEX-015) |
-| `GET` `api/users/me` | Computed | all | The caller (R-HEX-015) |
+| `GET` `api/packages/<name>`, `GET` `api/repos/hexpm/packages/<name>` | Volatile | all | The package's information (R-HEX-015) |
+| `GET` `api/users/me` | Volatile | all | The caller (R-HEX-015) |
 
 - **The client's name for the repository is `hexpm`** (Q-HEX-6): the setup replaces the client's default repository with the Quader
   repository (R-HEX-022), so a dependency without `repo:` resolves through Quader, and a client uses one Quader repository; a virtual
@@ -190,8 +195,9 @@ Acceptance criteria:
 ### R-HEX-004 · The registry resources
 Priority: **P2** · Covers: PKG-HEX-003
 
-Status: **Partly built** (HEX-4: the messages, the signature with one key and the verification, [registry](../../../internal/formats/hex/registry/registry.go),
-unit `TestR_HEX_004_*`; the answers, their headers and the bound of what Quader renders are package HEX-6's).
+Status: **Built** (HEX-4: the messages, the signature with one key and the verification, [registry](../../../internal/formats/hex/registry/registry.go),
+unit `TestR_HEX_004_*`; 2026-12-21, package HEX-6: the answers, their headers and the bound of what Quader renders, [render.go](../../../internal/formats/hex/render.go),
+unit `TestR_HEX_012_*`, integration `hexlocal`).
 
 - **Encoding** (the specifications' `registry-v2.md` and `registry/*.proto`): each of `names`, `versions` and `packages/<name>` is a
   `Signed` message (`payload` = 1, `signature` = 2) whose payload is a `Names`, `Versions` or `Package` message, gzip-compressed.
@@ -226,7 +232,8 @@ Priority: **P2** · Covers: PKG-HEX-004
 
 Status: **Partly built** (HEX-2: the term reader, [erlterm](../../../internal/formats/hex/erlterm/erlterm.go); HEX-5: the tarball, its
 checksums, its metadata and its README, [tarball](../../../internal/formats/hex/tarball/tarball.go); both unit `TestR_HEX_005_*`; the
-`422` and `413` of a publish and the tarball stored with its checksums are package HEX-6's, the remote's tarball HEX-8's).
+`422` and `413` of a publish and the tarball stored with its checksums built 2026-12-21 by package HEX-6, unit `TestR_HEX_005_*` and
+`TestR_HEX_010_*` of [publish_test.go](../../../internal/formats/hex/publish_test.go); the remote's tarball is HEX-8's).
 
 - **The tarball** (the specifications' `package_tarball.md`) is an uncompressed tar of `VERSION` (`3`), `CHECKSUM`, `metadata.config`
   and `contents.tar.gz`. Quader reads it as untrusted input in a stream (R-ARCH-028): at most 16 MiB, `contents.tar.gz` at most 128 MiB
@@ -265,8 +272,10 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-HEX-007, PKG-HEX-009
 
 Status: **Built in part** (2026-12-21, package HEX-1): a remote of a format that declares `SigningKeys.Remotes` gets its key at its creation,
-listed and rotated as a local's ([remote_test.go](../../../internal/repokeys/remote_test.go), ADR-835). Hex's declaration and its use of
-the key come with HEX-6 and HEX-8.
+listed and rotated as a local's ([remote_test.go](../../../internal/repokeys/remote_test.go), ADR-835). 2026-12-21, package HEX-6: Hex's
+declaration of the kind `rsa` and the rotation `announce`, the local's resources signed with the primary key and `public_key`
+([render.go](../../../internal/formats/hex/render.go), the data port's `PublicKey` and `Signer`), integration `hexlocal`: a resource verifies with its
+repository's key and not with another's. The remote's key comes with HEX-8 (`SigningKeys.Remotes`).
 
 - **Every Hex repository of every class has its own RSA key** in the platform's custody (R-REPO-080; the kind `rsa`: generated with
   4,096 bits in the transaction that creates the repository, importable as a PEM key of 2,048 to 8,192 bits, the private part a sealed
@@ -292,7 +301,9 @@ Acceptance criteria:
 ### R-HEX-007 · Credentials and anonymous callers
 Priority: **P2** · Covers: PKG-HEX-013
 
-Status: **Not built** (package HEX-6).
+Status: **Built** (2026-12-21, package HEX-6): the scheme `bare` on every route and `hex` in `bareTokenFormats`; unit
+`TestR_BAS_019_*` (`bastion/engine`), integration `hexlocal`. A path that is no route declares no scheme, so a token without one is no
+credential there and an anonymous caller of a private repository hears the challenge, as on Cargo's and RubyGems' paths (R-AUTH-001).
 
 - **The token as Hex sends it** (Q-HEX-8): every route declares the scheme `bare` (`formats.AuthSchemeBare` [V]), so `Authorization:
   <token>` is read as a Quader token besides `Bearer` and Basic; the Bastion's `bareTokenFormats` names `hex` ([credential.go](../../../internal/bastion/engine/credential.go) [V]).
@@ -313,8 +324,9 @@ Acceptance criteria:
 ### R-HEX-008 · Errors and the API's term format
 Priority: **P2** · Covers: quader-only
 
-Status: **Partly built** (HEX-2: the encoder and decoder, [etf](../../../internal/formats/hex/etf/etf.go), unit `TestR_HEX_008_*`; the
-answers, the sentences and the integration case are package HEX-6's).
+Status: **Built** (HEX-2: the encoder and decoder, [etf](../../../internal/formats/hex/etf/etf.go), unit `TestR_HEX_008_*`; 2026-12-21,
+package HEX-6: the answers and the sentences, [errors.go](../../../internal/formats/hex/errors.go), unit `TestR_HEX_010_*`, integration `hexlocal`). A
+`403 read_only` of the Bastion stays one line of text (R-HEX-026).
 
 - **Below `<repo>/api/`** every answer, error or not, is `Content-Type: application/vnd.hex+erlang`: an Erlang external term (version
   131) of a map with binary keys, encoded by the leaf `internal/formats/hex/etf` (Q-HEX-13). An error is `{"status": <code>, "message":
@@ -338,23 +350,25 @@ Acceptance criteria:
 ### R-HEX-009 · The installs file
 Priority: **P2** · Covers: PKG-HEX-005
 
-Status: **Not built** (package HEX-6).
+Status: **Built** (2026-12-21, package HEX-6): [installs.go](../../../internal/formats/hex/installs.go), kit, integration `hexlocal`.
 
-`<repo>/installs/hex-1.x.csv` answers `200`, `text/csv`, an empty body, to every caller of every repository, whatever its visibility and
-whether it exists (Q-HEX-19): Mix reads it without a credential once a day, and an empty list is "no newer Hex version" [V-doc]. Quader
-stores no such file and fetches none from an upstream; a deploy of it is refused (R-HEX-011).
+`<repo>/installs/hex-1.x.csv` answers `200`, `text/csv`, an empty body with its `ETag`, to every caller who may read the repository
+(Q-HEX-19, Q-HEX-56): Mix reads it without a credential once a day, and an empty list is "no newer Hex version" [V-doc]. An anonymous
+caller of a private repository, and of a key that does not exist, is challenged as on every route (R-HEX-007), so that the file tells
+nobody which repositories exist (H-4602). Quader stores no such file and fetches none from an upstream; a deploy of it is refused
+(R-HEX-011).
 
 Acceptance criteria:
 
-- Integration (`hexlocal`): an anonymous caller gets the empty `200` from a private repository and from a key that does not exist, with
-  the same headers.
+- Integration (`hexlocal`): a reader gets the empty `200` of `text/csv`.
 
 ## The local class
 
 ### R-HEX-010 · Publishing with `mix hex.publish`
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package HEX-6).
+Status: **Built** (2026-12-21, package HEX-6): [publish.go](../../../internal/formats/hex/publish.go), [hooks.go](../../../internal/formats/hex/hooks.go); unit `TestR_HEX_010_*`, kit,
+integration `hexlocal`. `deploy` is checked on the release once the body is read (the coarse check before it, Q-HEX-60).
 
 - **`POST <api>/packages/<name>/releases`** (Q-HEX-11) by a holder of `deploy` on the name (R-AUTHZ-005): the body is spooled within
   R-HEX-005's bound (`Expect: 100-continue` answered after the coarse check), read as R-HEX-005 says, and committed through the ingestion
@@ -380,7 +394,8 @@ Acceptance criteria:
 ### R-HEX-011 · Deploying a tarball by its path or on the screen
 Priority: **P2** · Covers: PKG-HEX-014
 
-Status: **Not built** (package HEX-6).
+Status: **Built in part** (2026-12-21, package HEX-6): the `RawDeployer` and the `ScreenPublisher`'s declaration, [deploy.go](../../../internal/formats/hex/deploy.go),
+integration `hexlocal`. The screen's upload dialog comes with HEX-12, a virtual's deploy target with HEX-10.
 
 - **`PUT /files/<p>/<r>/tarballs/<name>-<version>.tar`** (the format's `RawDeployer`) is the publish of R-HEX-010 with the files API's
   answer; any other path, `installs/` and `docs/` included, answers `422` with the path the tarball belongs at.
@@ -394,7 +409,9 @@ Acceptance criteria:
 ### R-HEX-012 · The registry rendered from rows
 Priority: **P2** · Covers: PKG-HEX-015
 
-Status: **Not built** (package HEX-6).
+Status: **Built** (2026-12-21, package HEX-6): the table `hex_releases` (migration `00332_hex.sql`), the data port
+[store.go](../../../internal/formatdata/hex/store.go), [render.go](../../../internal/formats/hex/render.go); unit `TestR_HEX_012_*`, kit, integration `hexlocal`.
+"Held by the malware gate" is a tarball found infected and not released (Q-HEX-59).
 
 - **Rows**: a release row per version (the name, the version, both checksums, the metadata R-HEX-005 reads, the dependencies, the
   retirement, the documentation's presence, the time of creation) in the format's tables; the tarball and the documentation are items of
@@ -712,7 +729,8 @@ Acceptance criteria:
 ### R-HEX-026 · Signatures and the Bastion
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (packages HEX-6 and HEX-11).
+Status: **Built in part** (2026-12-21, package HEX-6): the signature declaration ([signatures.go](../../../internal/formats/hex/signatures.go)) and the Bastion facts
+([bastion.go](../../../internal/formats/hex/bastion.go)), kit. A tarball's route declares no client digest (Q-HEX-57). The rest comes with HEX-11.
 
 - **Signatures** (R-SIG-022): a Hex package carries none; the registry is signed by the repository (R-HEX-006), which R-SIG-002's row
   states (made with this page). `Attests` "every tarball and documentation": Quader's receipt attestation of each (R-SIG-044's row).
@@ -1514,6 +1532,84 @@ Context: Hex has no README field; Hex 2.8.0 packs `README*` and `readme*` of the
 
 **Choice:** (a). **Applied in the spec:** R-HEX-005.
 
+### Q-HEX-56 · The installs file follows the repository's read rule
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-6 — selected from the options below; it stands until
+the owner objects. It narrows Q-HEX-19. Built: [installs.go](../../../internal/formats/hex/installs.go).
+
+Context: Q-HEX-19 answers every caller of every repository, also of a key that does not exist. The dispatcher resolves the repository
+before a route runs: an anonymous caller of a key that does not exist hears the challenge there, and a route that answered anonymous
+callers of a private repository would tell the two apart.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The read rule of every route (chosen) | Tells nobody which private repositories exist; no change to the dispatcher | Mix's daily check fails on a repository an anonymous caller cannot read (H-4602) |
+| (b) The route answers anonymous callers | No failed check on an existing repository | A `200` for a private key and a `401` for an absent one name the private repositories |
+| (c) A dispatcher rule that answers the path before it resolves a repository | Q-HEX-19 as written, nothing revealed | A new contract field and a dispatcher path for one file |
+
+**Choice:** (a), until (c) is worth a contract change. **Applied in the spec:** R-HEX-009.
+
+### Q-HEX-57 · A tarball's route declares no client digest
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-6 — selected from the options below; it stands until
+the owner objects. Built: [routes.go](../../../internal/formats/hex/routes.go).
+
+Context: a route that declares that every client checks a digest may hand a download to a signed link of the object store (R-STOR-070).
+Mix and rebar3 check a tarball against the outer checksum of the signed `packages/<name>` [V-doc]; whether both follow a redirect to
+another origin, and keep the check there, was not read.
+
+| Option | For | Against |
+|---|---|---|
+| (a) No declaration until a client's run shows the redirect and the check (chosen) | No download handed to a link a client might not check | Each tarball passes through the replica |
+| (b) Declare it on the docs' word | Downloads off the replica | A declaration without evidence, which R-STOR-071 forbids |
+
+**Choice:** (a); package HEX-13's clients can bring the evidence. **Applied in the spec:** R-HEX-026, R-STOR-071's row.
+
+### Q-HEX-58 · The API's reads are Volatile
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-6 — selected from the options below; it stands until
+the owner objects. Built: [routes.go](../../../internal/formats/hex/routes.go).
+
+Context: R-HEX-002's table called `api/packages/<name>` and `api/users/me` Computed; R-HEX-026 says every `api/` route is Volatile.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Volatile, as R-HEX-026 says (chosen) | They answer for the request and its caller, as every `api/` route; nothing caches them | — |
+| (b) Computed | — | A Bastion would serve a caller's answer from its rules |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-002.
+
+### Q-HEX-59 · A release the malware gate holds is one found infected and not released
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-6 — selected from the options below; it stands until
+the owner objects. Built: the queries `HexListed` and `HexPackageReleases` of
+[hex.sql](../../../internal/meta/postgres/queries/hex.sql).
+
+Context: R-HEX-012 leaves out a release the gate holds. A scan that has not ended yet is no verdict; the gate decides that download when
+it is asked (R-MAL-013).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Infected and not released (chosen) | A release appears as it is published; the tarball's download is the gate's | A client may resolve a release whose download the gate still holds |
+| (b) Every release without a clean verdict | A client never resolves what it cannot fetch | A publish is invisible until its scan ends; the registry depends on the scanner |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-012.
+
+### Q-HEX-60 · A publish checks `deploy` on the release once its body is read
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-6 — selected from the options below; it stands until
+the owner objects. Built: [publish.go](../../../internal/formats/hex/publish.go).
+
+Context: the release's name and version are in the tarball; a grant may name a package or a path. The dispatcher's coarse check runs
+before the body is read (R-HEX-010).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The coarse check before the body, the full check on the release's name, version and path after it (chosen) | A grant by package or path decides on what is published | A caller with `deploy` on another package sends its body before the refusal |
+| (b) The full check on the path's name before the body | No body sent for a refused name | The path's version is unknown; a path pattern cannot be judged |
+
+**Choice:** (a). A deploy by path names the release in its path and is checked before its body. **Applied in the spec:** R-HEX-010.
+
 ## What this does not cover
 
 ### H-4450 · A Mix setup without `--no-oauth-exchange` sends the token to hex.pm
@@ -1622,3 +1718,15 @@ pre-release the endpoint hides, and fails.
 Component: R-HEX-005. Subject: a tarball through a remote (HEX-8). **Dormant** until HEX-8: Quader refuses a hard link and a device in
 `contents.tar.gz` (Q-HEX-54), hex_core ignores the first and makes the second an empty file, so a release of hex.pm with one would answer
 `422` through a remote. Hex's writer writes neither; how many of hex.pm's tarballs hold one is not measured.
+
+### H-4602 · Mix's daily check fails on a repository an anonymous caller cannot read
+
+Component: R-HEX-009. Subject: every Mix of a private or an internal repository. **Live**: Mix reads `installs/hex-1.x.csv` without a
+credential once a day and hears the challenge (Q-HEX-56); Q-HEX-19 records that it then prints "Failed to check for new Hex version".
+Nothing else fails. A dispatcher rule that answers the path before it resolves a repository would end it.
+
+### H-4603 · Every registry read is signed anew
+
+Component: R-HEX-012. Subject: a caller who may read the repository. **Live**: `names`, `versions` and `packages/<name>` are rendered
+and signed with the 4,096-bit key at each request, also for one that ends in `304`; a reader can make a replica sign as often as the
+limits of R-LIM-036 let it read documents. No answer is cached.

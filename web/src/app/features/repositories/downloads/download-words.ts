@@ -330,6 +330,7 @@ const boundWordsTable = (): Readonly<Record<RemoteDownloadBoundKey, string>> => 
   hex_contents_entries: $localize`:@@downloads.bound.hex-contents-entries:entries of a Hex package's contents.tar.gz`,
   hex_contents_name_bytes: $localize`:@@downloads.bound.hex-contents-name-bytes:bytes of the entry names of a Hex package's contents.tar.gz`,
   hex_contents_ratio: $localize`:@@downloads.bound.hex-contents-ratio:times its packed size that a Hex package's contents.tar.gz unpacks to`,
+  hex_registry_bytes: $localize`:@@downloads.bound.hex-registry-bytes:decoded bytes of a Hex registry resource Quader renders`,
 });
 
 /** The words of a bound's key; null for a key the screen does not know (a bound added after it was built). */

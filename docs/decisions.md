@@ -19889,10 +19889,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HEX
 
-52 questions on [spec/formats/hex.md](spec/formats/hex.md).
+57 questions on [spec/formats/hex.md](spec/formats/hex.md).
 
 <details>
-<summary>Q-HEX: 52 questions</summary>
+<summary>Q-HEX: 57 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19948,6 +19948,11 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HEX-53](spec/formats/hex.md#q-hex-53--a-route-and-a-remote-read-hexpms-older-names) | A route and a remote read hex.pm's older names | Decided by the development agent on 2026-12-21 in building package HEX-3 | (a) A route and a remote read `[a-z][a-zA-Z0-9_]*` of 2 to 63 bytes; a publish the rule of Q-HEX-52 | — |
 | [Q-HEX-54](spec/formats/hex.md#q-hex-54--contentstargz-held-to-the-clients-extraction-checksum-of-either-case) | `contents.tar.gz` held to the client's extraction; `CHECKSUM` of either case | Decided by the development agent on 2026-12-21 in building package HEX-5 | (a) The client's path and link rules, a hard link and a device refused, 10,000 entries and 100:1 over the stream; `CHECKSUM` of either case | — |
 | [Q-HEX-55](spec/formats/hex.md#q-hex-55--the-readme-is-the-roots-readme-markdown-first-cut-at-64-kib) | The README is the root's `README`, Markdown first, cut at 64 KiB | Decided by the development agent on 2026-12-21 in building package HEX-5 | (a) A file at the root named `README`, case aside, alone or with an extension: `.md`, then `.markdown`, none, `.txt`, any other; the first of a rank; at most 64 KiB, cut on a character and marked | — |
+| [Q-HEX-56](spec/formats/hex.md#q-hex-56--the-installs-file-follows-the-repositorys-read-rule) | The installs file follows the repository's read rule | Decided by the development agent on 2026-12-21 in building package HEX-6 | (a), until (c) is worth a contract change. | — |
+| [Q-HEX-57](spec/formats/hex.md#q-hex-57--a-tarballs-route-declares-no-client-digest) | A tarball's route declares no client digest | Decided by the development agent on 2026-12-21 in building package HEX-6 | (a); package HEX-13's clients can bring the evidence. | — |
+| [Q-HEX-58](spec/formats/hex.md#q-hex-58--the-apis-reads-are-volatile) | The API's reads are Volatile | Decided by the development agent on 2026-12-21 in building package HEX-6 | (a) Volatile, as R-HEX-026 says | — |
+| [Q-HEX-59](spec/formats/hex.md#q-hex-59--a-release-the-malware-gate-holds-is-one-found-infected-and-not-released) | A release the malware gate holds is one found infected and not released | Decided by the development agent on 2026-12-21 in building package HEX-6 | (a) Infected and not released | — |
+| [Q-HEX-60](spec/formats/hex.md#q-hex-60--a-publish-checks-deploy-on-the-release-once-its-body-is-read) | A publish checks `deploy` on the release once its body is read | Decided by the development agent on 2026-12-21 in building package HEX-6 | (a) The coarse check before the body, the full check on the release's name, version and path after it | — |
 
 </details>
 

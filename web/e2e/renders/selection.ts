@@ -13,7 +13,7 @@ import type { Screen } from './screens';
  */
 
 /** The formats the render set knows, by their IDs: every format internal/formats/all registers (a workflow test holds the list). */
-export const FORMATS = ['ansible', 'apk', 'cargo', 'clamav', 'composer', 'conan', 'conda', 'cran', 'deb', 'generic', 'go', 'helm', 'huggingface', 'maven', 'npm', 'nuget', 'oci', 'ollama', 'pub', 'pypi', 'rpm', 'rubygems', 'terraform', 'vsx'] as const;
+export const FORMATS = ['ansible', 'apk', 'cargo', 'clamav', 'composer', 'conan', 'conda', 'cran', 'deb', 'generic', 'go', 'helm', 'hex', 'huggingface', 'maven', 'npm', 'nuget', 'oci', 'ollama', 'pub', 'pypi', 'rpm', 'rubygems', 'terraform', 'vsx'] as const;
 export type Format = (typeof FORMATS)[number];
 
 /** The most pairs of screen and kind of user a format's budget may name: its push cost is this constant, whatever its screens are. */
@@ -70,6 +70,9 @@ export const BUDGET: Readonly<Record<Format, readonly string[]>> = {
   // The remote's form with its preset, a remote's settings and a stored .vsix's signatures; the extension's page and the other screens
   // come with the format's view (formats/vsx.md R-VSX-025, package VSX-9).
   vsx: ['new-vsx-remote', 'repository-settings-vsx-remote', 'files-vsx-signatures'],
+  // The local's form and its repository page, empty and with releases; the screens of a package and a release come with the format's
+  // view (formats/hex.md R-HEX-023, package HEX-12).
+  hex: ['new-hex-local', 'repository-hex-local', 'repository-hex-empty'],
   conda: [
     'new-conda-local',
     'new-conda-remote',

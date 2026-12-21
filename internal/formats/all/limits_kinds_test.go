@@ -399,6 +399,26 @@ func TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T
 			"vsx.publickey.get":              formats.Metadata,
 			"vsx.version.get":                formats.Computed,
 		},
+		// A tarball and a documentation tarball never change under their path (Q-HEX-12); the registry's resources are rendered from rows
+		// per caller, the public key and the installs file computed; the API's reads answer for the request (formats/hex.md R-HEX-002,
+		// R-HEX-026).
+		"hex": {
+			"hex.names.get":        formats.Metadata,
+			"hex.versions.get":     formats.Metadata,
+			"hex.package.get":      formats.Metadata,
+			"hex.tarball.get":      formats.Download,
+			"hex.docs.get":         formats.Download,
+			"hex.public_key.get":   formats.Computed,
+			"hex.installs.get":     formats.Computed,
+			"hex.release.publish":  formats.Upload,
+			"hex.release.revert":   formats.Delete,
+			"hex.release.retire":   formats.Admin,
+			"hex.release.unretire": formats.Admin,
+			"hex.docs.publish":     formats.Upload,
+			"hex.docs.delete":      formats.Delete,
+			"hex.package.info":     formats.Volatile,
+			"hex.users.me":         formats.Volatile,
+		},
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

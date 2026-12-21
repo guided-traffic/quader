@@ -56,6 +56,8 @@ func TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed(t *testing.T) {
 		"cran": nil,
 		// engines.vscode names the editor a version runs in, not a runtime with an end of life (formats/vsx.md R-VSX-019)
 		"vsx": nil,
+		// elixir in metadata.config constrains the consumer's Elixir, as pub's SDK constraint does (formats/hex.md R-HEX-024, Q-HEX-35)
+		"hex": nil,
 	}
 	declared := func(id formats.ID) []string {
 		return append(slices.Clone(runtimes.ProductsOf(string(id))), runtimes.FactProductsOf(string(id))...)

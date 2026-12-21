@@ -19,6 +19,7 @@ import (
 	_ "github.com/guided-traffic/quader/internal/formatdata/deb"
 	_ "github.com/guided-traffic/quader/internal/formatdata/go"
 	_ "github.com/guided-traffic/quader/internal/formatdata/helm"
+	_ "github.com/guided-traffic/quader/internal/formatdata/hex"
 	_ "github.com/guided-traffic/quader/internal/formatdata/huggingface"
 	_ "github.com/guided-traffic/quader/internal/formatdata/maven"
 	_ "github.com/guided-traffic/quader/internal/formatdata/nuget"
