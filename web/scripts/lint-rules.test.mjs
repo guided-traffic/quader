@@ -7,6 +7,7 @@ import { ESLint } from 'eslint';
 import { numberFieldsWithoutWidth } from './field-width-rule.mjs';
 import { linksToRemovedRoutes } from './removed-routes-rule.mjs';
 import { bareIconsInCells } from './status-rule.mjs';
+import { bareNumbers } from './bare-number-rule.mjs';
 import { principalSyntaxHints } from './principal-syntax-rule.mjs';
 import { wordActionsSideBySide } from './row-actions-rule.mjs';
 import { offTheLine } from './line-rule.mjs';
@@ -167,6 +168,32 @@ test('R-UI-145 an icon directly in a table cell fails the check, an icon inside 
   ];
   for (const t of good) assert.deepEqual(bareIconsInCells(t), [], t);
   assert.equal(bareIconsInCells('<table>\n<tr>\n<td><span class="material-icons">x</span></td>')[0].line, 3);
+});
+
+test('R-UI-300 a pill or a figure that prints a bare number fails the check, one with its sentence or its word passes', () => {
+  const bad = [
+    '<h2>Members <span class="badge">{{ members().length }}</span></h2>',
+    '<span class="heading-count">{{ count() }}</span>',
+    '<button>Queued <span class="badge">{{ count(n) }}</span></button>',
+    '<span class="card-size">{{ size(r.storedBytes) }}</span>',
+    '<span class="count">{{ o.counts.packages | number }}</span>',
+    '<span class="muted time">{{ c.maxMs }}&nbsp;ms</span>',
+    '<span class="filter-count">{{ activeCount() }}</span>',
+    '<span class="badge">+{{ moreCount }}</span>\n</li>',
+  ];
+  for (const t of bad) assert.equal(bareNumbers(t).length, 1, t);
+  const good = [
+    '<quader-count [count]="membersCount()" />',
+    '<quader-figure class="card-size" [figure]="cacheSize(r)" />',
+    '<span class="badge" tabindex="0" [quaderTooltip]="tip">{{ count() }}</span>',
+    '<span class="vuln-count">{{ n }}</span> findings',
+    '<span class="count">{{ n }}</span>&ngsp;<ng-container i18n="@@x">open</ng-container>',
+    '<span class="badge">{{ stateText(s) }}</span>',
+    '<span class="badge">Beta</span>',
+    '<!-- bare-number: the button names it -->\n<span class="downloads-count" aria-hidden="true">{{ countText(count()) }}</span>',
+  ];
+  for (const t of good) assert.deepEqual(bareNumbers(t), [], t);
+  assert.equal(bareNumbers('<ul>\n<li>\n<span class="badge">{{ items.length }}</span></li>')[0].line, 3);
 });
 
 test('R-UI-152 a hint or a placeholder that asks for user:, group: or sa: fails the check, one that says to type a name passes', () => {
