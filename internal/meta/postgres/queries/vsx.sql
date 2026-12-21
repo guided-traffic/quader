@@ -83,3 +83,24 @@ SELECT e.blob_sha256, b.size
   FROM remote_cache_entries e
   JOIN blobs b ON b.sha256 = e.blob_sha256
  WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.path = sqlc.arg(path)::text AND e.variant = '' AND e.kind = 'metadata';
+
+-- name: VsxExtensionsOf :many
+-- The extensions of the folded IDs given.
+SELECT folded, namespace, name, display_name, facts
+  FROM vsx_extensions
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND folded = ANY (sqlc.arg(folded)::text[]);
+
+-- name: VsxVersionsOf :many
+-- Every version and platform of the extensions of the folded IDs given.
+SELECT folded, version, platform, sort_key, COALESCE((extract(epoch FROM published_at) * 1000000)::bigint, 0)::bigint AS published_at_us,
+       pre_release, engine, dependencies, pack, web, signature_listed, sha256_listed, key_id, page
+  FROM vsx_versions
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND folded = ANY (sqlc.arg(folded)::text[]);
+
+-- name: VsxFolded :many
+-- The folded ID of every extension of a repository.
+SELECT folded FROM vsx_extensions WHERE repo_id = sqlc.arg(repo_id)::bigint;
+
+-- name: VsxMapped :many
+-- Those of the stored paths given whose upstream address a document recorded in the URL map (repositories-and-proxy.md R-REPO-043).
+SELECT path FROM remote_url_map WHERE repo_id = sqlc.arg(repo_id)::bigint AND path = ANY (sqlc.arg(paths)::text[]);

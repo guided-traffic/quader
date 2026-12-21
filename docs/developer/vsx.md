@@ -1,9 +1,9 @@
 # The VS Code extension format
 
 Status: the rule leaves (package VSX-1 of [vsx-plan.md](../projektplan/plans/vsx-plan.md)), the readers of a `.vsix` and its signature
-(VSX-2) and the format with the class remote (VSX-3) are built: every route declared, a remote's documents, pages of versions and fills
-with their checks. The gallery (VSX-4), Open VSX's documents (VSX-5), the rules (VSX-7), the screens and the setup (VSX-9) and the classes
-local and virtual (VSX-11, VSX-12) come later. The requirements are in [spec/formats/vsx.md](../spec/formats/vsx.md).
+(VSX-2), the format with the class remote (VSX-3) and the gallery (VSX-4) are built: every route declared, a remote's documents, pages
+of versions and fills with their checks, the query, `latest`, `item`, the assets and `unpkg`. Open VSX's documents (VSX-5), the rules
+(VSX-7), the screens and the setup (VSX-9) and the classes local and virtual (VSX-11, VSX-12) come later. The requirements are in [spec/formats/vsx.md](../spec/formats/vsx.md).
 
 Three facts to have in your head first:
 
@@ -62,7 +62,11 @@ flowchart LR
 | [paths.go](../../internal/formats/vsx/paths.go) | The stored layout: Open VSX's paths with the ID folded, a page as `api/v2/-/query/<ns>/<ext>/<offset>`, a key below `api/-/public-key/` |
 | [routes.go](../../internal/formats/vsx/routes.go) | Every route of R-VSX-002 with its kind and examples; the match through the format's own parser; `refusing` answers a refused name, version or platform `400` before the handler (Q-VSX-47) |
 | [restapi.go](../../internal/formats/vsx/restapi.go) | The `.vsix` (`handleFile`, a `HEAD` a probe), its `.sha256` and `.sigzip` (`handleFileDocument`) and a key, as stored (Q-VSX-46); the documents, search and queries `404` until VSX-5 |
-| [gallery.go](../../internal/formats/vsx/gallery.go), [assets.go](../../internal/formats/vsx/assets.go), [control.go](../../internal/formats/vsx/control.go) | The handlers of VSX-4 and VSX-7, `404` "This repository does not answer this request yet." until then |
+| [gallery.go](../../internal/formats/vsx/gallery.go) | `handleQuery`: one result per filter, the lookups (Q-VSX-50) and the search through the upstream's `api/-/search` (Q-VSX-54), each extension read through the engine at most 8 at once; `latest`; `item`'s `302` to the package page; the answers' `ETag` (R-VSX-007, R-VSX-008) |
+| [render.go](../../internal/formats/vsx/render.go) | The answer's shape from the rows: the flags' versions, files (only those the URL map holds, Q-VSX-52), properties, Quader's URLs and IDs |
+| [ids.go](../../internal/formats/vsx/ids.go) | The `ExtensionId` criterion: Quader's UUIDs from the rows' IDs, a foreign one through the stored answer `api/v2/-/query/-/uuid/<uuid>` (Q-VSX-51) |
+| [assets.go](../../internal/formats/vsx/assets.go) | `vscode/asset`: the `.vsix` as `handleFile` serves it, a version's documents (Q-VSX-52), a web resource; `vscode/unpkg`: a member of the stored `.vsix` read in ranged blocks, filled first (Q-VSX-53) |
+| [control.go](../../internal/formats/vsx/control.go) | The control manifest of VSX-7, `404` "This repository does not answer this request yet." until then |
 | [fill.go](../../internal/formats/vsx/fill.go) | `prepareVSIX` (the version listed, its `.sha256` as the digest the engine holds the bytes to, the `.sigzip` and the key stored first); `InspectFill`: `vsix.Read` and `Against`, then `checkSignature` over the spool (Q-VSX-43); `Inspect` of a stored `.vsix` |
 | [hooks.go](../../internal/formats/vsx/hooks.go) | `OnCommit`: the version's row per platform with the file and its signature's result (R-VSX-013) |
 | [signatures.go](../../internal/formats/vsx/signatures.go) | The declaration (`openvsx-ed25519`, role `registry`, `Attests` every `.vsix`), `Detect` of the `.sigzip` beside its `.vsix`, `AttestationSubjects` (Q-VSX-45) |
@@ -76,9 +80,32 @@ flowchart LR
 | [wire_vsx_remote.go](../../internal/app/wire_vsx_remote.go), [fixup/vsx.go](../../internal/backup/fixup/vsx.go) | The blob reader the data port reads a stored `.sigzip` and key with; the purge of a remote's cache after a restore |
 | [vsxtest/vsxtest.go](../../internal/formats/vsx/vsxtest/vsxtest.go), [test/vsxstub](../../test/vsxstub/stub.go) | A `.vsix` of a few hundred bytes with its `.sha256`, `.sigzip` and key; the counting upstream on `test/stubkit` that answers as open-vsx.org, its files behind a `302` to a content host |
 
-A version the upstream drops stays served from what is stored: a page names only the versions it lists (`Partial`), and the 404 of the
-extension's document names the extension as gone. The release age, the delivery rules' effect on the rendered answers and the foreign
-UUIDs are VSX-7's and VSX-4's.
+A version the upstream drops stays served from what is stored: a first page that holds every version speaks for every version, a longer
+list's page names only the versions it lists (`Partial`), and the 404 of the extension's document names the extension as gone. The
+release age and the delivery rules' effect on the rendered answers are VSX-7's.
+
+## The gallery
+
+```mermaid
+flowchart LR
+  q["POST extensionquery"] --> f{"filter"}
+  f -- "ExtensionName, ExtensionId" --> l["lookup: names, UUIDs<br/>invalid left out"]
+  l --> u["UUID not Quader's?<br/>stored answer of extensionUuid"]
+  f -- "SearchText, Tag, Category" --> s["upstream api/-/search<br/>Volatile, ≤100 hits"]
+  u --> r["read each extension:<br/>document + page (engine, fresh = no request)"]
+  s --> r
+  r --> v["exposure, delivered"] --> x["render from rows:<br/>flags, Quader's URLs and UUIDs"]
+```
+
+An answer is rendered per request and stored nowhere; a fresh extension costs no upstream request, so an update check of known
+extensions asks the upstream nothing. A version's file is listed only where the URL map holds its upstream address. The assets of a
+version answer from what the remote stores: the `.vsix` through the engine, its documents as Metadata documents, a web resource from the
+stored `.vsix`.
+
+To see an editor against a stack: `code-server` 4.151.0 (image `codercom/code-server:4.151.0`) with
+`EXTENSIONS_GALLERY='{"serviceUrl":"<repo>/vscode/gallery","itemUrl":"<repo>/vscode/item","resourceUrlTemplate":"<repo>/vscode/unpkg/{publisher}/{name}/{version}/{path}"}'`,
+then `code-server --install-extension <id>[@<version>]`; the extensions view searches. VS Code also reads
+`<repo>/vscode/gallery/vscode/<ns>/<ext>/latest` first, which answers `404`, and goes on with its query.
 
 ## The gallery query's bounds
 
@@ -101,8 +128,9 @@ taken whole (Q-VSX-36). Each refusal's detail names the bound or the member.
 | Unit | `TestR_VSX_003_*` in `names`, `version`, `platform`: the ID rule and its fold, semver.org's valid and invalid strings held to Open VSX's own pattern, SemVer's precedence chains and the sort key, the platform list | tables in the tests |
 | Unit | `TestR_VSX_009_*` in `names`: RFC 9562's example of version 5, the namespace's derivation, the UUIDs of two spellings | vectors computed with Python's `uuid.uuid5` |
 | Unit | `TestR_VSX_007_*` in `query`: the bodies code-server 4.151.0 and VSCodium 1.143.17232 sent for an install and a pinned install, a search and an update check as VS Code's source builds them, each refusal, each bound at its value and one past it | [testdata](../../internal/formats/vsx/query/testdata) of 235 bytes each; bounds of declared counts |
-
+| Unit | `TestR_VSX_007_*`, `TestR_VSX_008_*`, `TestR_VSX_009_*` in `internal/formats/vsx` ([gallery_test.go](../../internal/formats/vsx/gallery_test.go)): the flags' versions and members, the filters, the lookups that leave out, the search's parameters, a foreign UUID, `latest`, `item`, a member of the stored `.vsix`, against the in-memory twin | `vsxtest` extensions of a few hundred bytes |
 | Unit and kit | `TestR_VSX_001_Conformance` (the kit's checks for the class remote), `TestR_VSX_002_*`, `TestR_VSX_011_*`, `TestR_VSX_012_*`, `TestR_VSX_013_*`, `TestR_VSX_014_*`, `TestR_VSX_015_*`, `TestR_VSX_022_*`, `TestR_REPO_065_WhatAProbeOfVSXIs` in `internal/formats/vsx`, against the in-memory twin of the data port | `.vsix` files of a few hundred bytes and keys from `vsxtest`; one real extension document and page of open-vsx.org in [testdata](../../internal/formats/vsx/testdata) |
 | Integration | `test/integration/vsxremote`: the routes and refusals, Bearer and anonymous reads, a fetch through the redirect with the upstream's counts, the side files, absence, a dropped version, `429`, each refused fill | the counting stub `test/vsxstub`, no request to open-vsx.org |
+| Integration | `test/integration/vsxremote` (`gallery_test.go`, `ids_test.go`): the bodies code-server sends, an update check of fresh rows without an upstream request, a search, each asset, a web resource filled first, `latest` and `item`; a foreign UUID asked once and kept | the stub's search and `extensionUuid` answers; four versions of a few hundred bytes |
 
 The format has no e2e leg yet (R-VSX-026, VSX-10).

@@ -98,6 +98,8 @@ func (remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteConte
 			"size": {strconv.Itoa(pageSize)}, "offset": {strconv.Itoa(offset)},
 		}
 	case isStoredFile(p) || isKey(p):
+	case isUUIDQuery(p):
+		target, accept, query = pathQueryV2, mediaJSON, uuidQuery(p)
 	default:
 		return nil, notUpstreamPath()
 	}
@@ -125,7 +127,7 @@ func isStoredFile(p formats.Path) bool {
 }
 
 // isJSON tells the documents that are JSON answers of the upstream.
-func isJSON(p formats.Path) bool { return isDocument(p) || isPage(p) }
+func isJSON(p formats.Path) bool { return isDocument(p) || isPage(p) || isUUIDQuery(p) }
 
 // isSmall tells the documents that are a line or a block: a .sha256 and a key.
 func isSmall(p formats.Path) bool {
@@ -180,11 +182,13 @@ func (remoteAdapter) ExpectsType(p formats.Path, mediaType string) bool {
 	if !ok {
 		return false
 	}
-	switch l.kind {
-	case fileSHA256:
+	switch {
+	case l.kind == fileSHA256:
 		return t == "text/plain"
-	case fileSigzip:
+	case l.kind == fileSigzip:
 		return t == "application/zip" || t == "application/x-zip-compressed"
+	case l.kind.versionDocument():
+		return documentType(l.kind, t)
 	}
 	return t == "application/zip" || t == "application/x-zip-compressed" || t == "application/vsix" ||
 		t == "application/vnd.microsoft.visualstudio.extension"
@@ -196,12 +200,14 @@ type docFill struct {
 	row rows.Extension
 }
 
-// pageFill is a page's fill data: the extension, the page's path, and what the page says of the extension and of each version.
+// pageFill is a page's fill data: the extension, the page's path, and what the page says of the extension and of each version; whole
+// when the page is the first and lists every version the upstream offers.
 type pageFill struct {
 	ext      extension
 	path     string
 	row      rows.Extension
 	versions []rows.Version
+	whole    bool
 }
 
 // PrepareFill reads a fetched document before it is stored: a JSON document that is none of its path's is 502 and the copy stored before
@@ -249,7 +255,10 @@ func preparePage(e extension, offset int, path string, doc []byte) (formats.Prep
 	if err != nil {
 		return formats.Prepared{}, err
 	}
-	fill := &pageFill{ext: e, path: path, row: rows.Extension{Folded: e.id(), Namespace: e.ns, Name: e.name}}
+	fill := &pageFill{
+		ext: e, path: path, row: rows.Extension{Folded: e.id(), Namespace: e.ns, Name: e.name},
+		whole: offset == 0 && len(pg.Extensions) >= pg.TotalSize,
+	}
 	var maps []formats.URLMapping
 	for i, o := range pg.Extensions {
 		if i == 0 {
@@ -257,8 +266,8 @@ func preparePage(e extension, offset int, path string, doc []byte) (formats.Prep
 		}
 		fill.versions = append(fill.versions, o.versionRow(path))
 		l := o.location(e)
-		for kind, file := range map[fileKind]string{fileVSIX: "download", fileSHA256: "sha256", fileSigzip: "signature"} {
-			if u := o.Files[file]; u != "" {
+		for _, kind := range fileKinds() {
+			if u := o.Files[kind.upstreamFile()]; u != "" {
 				maps = append(maps, formats.URLMapping{Path: formats.Path{Path: l.as(kind).stored()}, Upstream: u})
 			}
 		}
@@ -309,8 +318,8 @@ func (remoteAdapter) Rewrite(_ context.Context, _ formats.RemoteContext, _ forma
 	return doc, nil
 }
 
-// ListedVersions implements [formats.VersionLister] (R-REPO-079): a page of versions names the versions it lists, and nothing of the
-// others.
+// ListedVersions implements [formats.VersionLister] (R-REPO-079): a page of versions names the versions it lists; the one page of an
+// extension of at most 100 versions and platforms speaks for every version, any other page for none but its own.
 func (remoteAdapter) ListedVersions(_ formats.Path, _ string, data any) (formats.VersionListing, bool) {
 	fill, ok := data.(*pageFill)
 	if !ok || len(fill.versions) == 0 {
@@ -322,7 +331,7 @@ func (remoteAdapter) ListedVersions(_ formats.Path, _ string, data any) (formats
 			vs = append(vs, v.Version)
 		}
 	}
-	return formats.VersionListing{Packages: []formats.ListedPackage{{Name: fill.ext.id(), Versions: vs}}, Partial: true}, true
+	return formats.VersionListing{Packages: []formats.ListedPackage{{Name: fill.ext.id(), Versions: vs}}, Partial: !fill.whole}, true
 }
 
 // DeletedVersions implements [formats.VersionLister]: the upstream's 404 of an extension's document is the extension's deletion.

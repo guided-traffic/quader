@@ -29,6 +29,15 @@ type Store interface {
 	// StoredDocument reads the upstream's document a remote stores at path, whole and verified against its digest; found is false when
 	// none is stored or it is larger than limit.
 	StoredDocument(ctx context.Context, tx formats.Tx, repoID int64, path string, limit int64) (doc []byte, found bool, err error)
+	// Extensions reads the extensions of the folded IDs given, each with every version and platform its rows hold, in no order; an ID
+	// the repository holds no row of is left out (R-VSX-007, R-VSX-013).
+	Extensions(ctx context.Context, tx formats.Tx, repoID int64, folded []string) ([]rows.Listed, error)
+	// Folded lists the folded ID of every extension the repository holds a row of: the gallery's own identifiers are derived from them
+	// (R-VSX-009).
+	Folded(ctx context.Context, tx formats.Tx, repoID int64) ([]string, error)
+	// Mapped returns those of the stored paths given whose upstream address a page recorded (R-REPO-043): the documents of a version
+	// its upstream lists (R-VSX-008).
+	Mapped(ctx context.Context, tx formats.Tx, repoID int64, paths []string) ([]string, error)
 }
 
 // portOf is the bound data port, which the composition root binds (internal/app/wire_formats.go).

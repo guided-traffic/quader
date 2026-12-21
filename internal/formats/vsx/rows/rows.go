@@ -15,6 +15,13 @@ type Extension struct {
 	Facts       []byte
 }
 
+// Listed is an extension with every version and platform the repository's rows hold of it, as the gallery's answers are rendered from
+// them (R-VSX-007).
+type Listed struct {
+	Extension
+	Versions []Version
+}
+
 // Version is one version of an extension for one target platform, as the upstream's document lists it (R-VSX-013): its time is the
 // upstream's timestamp, zero where the document names none.
 type Version struct {

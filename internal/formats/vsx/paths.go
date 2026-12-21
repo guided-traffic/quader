@@ -17,6 +17,9 @@ import (
 //	api/v2/-/query/<ns>/<ext>/<offset>             a page of its versions, api/v2/-/query?namespaceName=…&includeAllVersions=true
 //	api/<ns>/<ext>/[<tp>/]<v>/file/<ns>.<ext>-<v>[@<tp>].vsix     the .vsix of a version and a platform (content)
 //	                                               … .sha256 and .sigzip beside it (documents)
+//	                                               … .manifest, .vsixmanifest, .readme, .changelog, .license, .icon: the version's
+//	                                               documents the gallery serves as assets (R-VSX-008), asked at the address the page
+//	                                               named, as the upstream names them by files of their own (README.md, icon.png)
 //	api/-/public-key/<id>                          a key that signs .vsix files (a document)
 
 // The literal segments of the layout and of the routes.
@@ -85,7 +88,20 @@ const (
 	fileVSIX fileKind = iota
 	fileSHA256
 	fileSigzip
+	// The version's documents the gallery's assets answer (R-VSX-008): its package.json, its extension.vsixmanifest, its README, its
+	// CHANGELOG, its licence and its icon, each as the upstream serves it.
+	fileManifest
+	fileVSIXManifest
+	fileReadme
+	fileChangelog
+	fileLicense
+	fileIcon
 )
+
+// fileKinds are every kind of a version's file the layout stores.
+func fileKinds() []fileKind {
+	return []fileKind{fileVSIX, fileSHA256, fileSigzip, fileManifest, fileVSIXManifest, fileReadme, fileChangelog, fileLicense, fileIcon}
+}
 
 func (k fileKind) suffix() string {
 	switch k {
@@ -93,9 +109,37 @@ func (k fileKind) suffix() string {
 		return extSHA256
 	case fileSigzip:
 		return extSigzip
+	case fileVSIX:
+		return extVSIX
 	}
-	return extVSIX
+	return "." + k.upstreamFile()
 }
+
+// upstreamFile is the member of an upstream object's files that names the file of the kind [V-live: open-vsx.org].
+func (k fileKind) upstreamFile() string {
+	switch k {
+	case fileSHA256:
+		return "sha256"
+	case fileSigzip:
+		return "signature"
+	case fileManifest:
+		return "manifest"
+	case fileVSIXManifest:
+		return "vsixmanifest"
+	case fileReadme:
+		return "readme"
+	case fileChangelog:
+		return "changelog"
+	case fileLicense:
+		return "license"
+	case fileIcon:
+		return "icon"
+	}
+	return "download"
+}
+
+// versionDocument reports a kind that is one of the version's documents, not its .vsix or a file beside it.
+func (k fileKind) versionDocument() bool { return k >= fileManifest }
 
 // location is a file of one version and platform of an extension.
 type location struct {
@@ -154,7 +198,7 @@ func parseStored(p string) (location, bool) {
 		return location{}, false
 	}
 	name := parts[len(parts)-1]
-	for _, k := range []fileKind{fileVSIX, fileSHA256, fileSigzip} {
+	for _, k := range fileKinds() {
 		if name == l.as(k).fileName() {
 			l.kind = k
 			return l, true

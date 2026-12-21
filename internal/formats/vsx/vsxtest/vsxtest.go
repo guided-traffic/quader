@@ -56,6 +56,17 @@ func (s Spec) VSIXPath() string { return s.Dir() + s.FileName(".vsix") }
 
 // VSIX is the .vsix of the spec: its manifest, [Content_Types].xml, its package.json and one script, deflated, as vsce writes them.
 func VSIX(s Spec) []byte {
+	pkg := string(PackageJSON(s))
+	return zipOf(
+		member{"extension.vsixmanifest", string(VSIXManifest(s))},
+		member{"[Content_Types].xml", `<?xml version="1.0" encoding="utf-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>`},
+		member{"extension/package.json", pkg},
+		member{"extension/extension.js", "exports.activate = () => {};\n"},
+	)
+}
+
+// VSIXManifest is the spec's extension.vsixmanifest, as its .vsix holds it and Open VSX serves it as the version's vsixmanifest.
+func VSIXManifest(s Spec) []byte {
 	platform := ""
 	if !s.universal() {
 		platform = ` TargetPlatform="` + s.Platform + `"`
@@ -80,14 +91,13 @@ func VSIX(s Spec) []byte {
 	<Installation><InstallationTarget Id="Microsoft.VisualStudio.Code"/></Installation>
 	<Assets><Asset Type="Microsoft.VisualStudio.Code.Manifest" Path="extension/package.json" Addressable="true" /></Assets>
 </PackageManifest>`
-	pkg := `{"name":"` + s.Name + `","version":"` + s.Version + `","publisher":"` + s.Namespace +
-		`","engines":{"vscode":"^1.90.0"},"extensionDependencies":[],"extensionPack":[]}`
-	return zipOf(
-		member{"extension.vsixmanifest", manifest},
-		member{"[Content_Types].xml", `<?xml version="1.0" encoding="utf-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>`},
-		member{"extension/package.json", pkg},
-		member{"extension/extension.js", "exports.activate = () => {};\n"},
-	)
+	return []byte(manifest)
+}
+
+// PackageJSON is the spec's package.json, as its .vsix holds it and Open VSX serves it as the version's manifest.
+func PackageJSON(s Spec) []byte {
+	return []byte(`{"name":"` + s.Name + `","version":"` + s.Version + `","publisher":"` + s.Namespace +
+		`","engines":{"vscode":"^1.90.0"},"extensionDependencies":[],"extensionPack":[]}`)
 }
 
 // SHA256 is the .sha256 Open VSX serves beside a file: the hex digest alone.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -21,6 +22,8 @@ type twin struct {
 	versions   map[string]rows.Version
 	files      map[string]rows.File
 	documents  map[string][]byte
+	// mapped are the stored paths the URL map holds a row of (R-REPO-043): the kit's host keeps no URL map, so a test notes them.
+	mapped map[string]bool
 }
 
 var _ Store = (*twin)(nil)
@@ -28,7 +31,7 @@ var _ Store = (*twin)(nil)
 func newTwin() *twin {
 	return &twin{
 		extensions: map[string]rows.Extension{}, versions: map[string]rows.Version{}, files: map[string]rows.File{},
-		documents: map[string][]byte{},
+		documents: map[string][]byte{}, mapped: map[string]bool{},
 	}
 }
 
@@ -113,6 +116,60 @@ func (t *twin) StoredDocument(_ context.Context, _ formats.Tx, repoID int64, pat
 		return nil, false, nil
 	}
 	return slices.Clone(doc), true, nil
+}
+
+func (t *twin) Extensions(_ context.Context, _ formats.Tx, repoID int64, folded []string) ([]rows.Listed, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []rows.Listed
+	for _, f := range folded {
+		e, ok := t.extensions[repoKey(repoID, f)]
+		if !ok {
+			continue
+		}
+		l := rows.Listed{Extension: e}
+		prefix := repoKey(repoID, f) + " "
+		for k, v := range t.versions {
+			if strings.HasPrefix(k, prefix) {
+				l.Versions = append(l.Versions, v)
+			}
+		}
+		out = append(out, l)
+	}
+	return out, nil
+}
+
+func (t *twin) Folded(_ context.Context, _ formats.Tx, repoID int64) ([]string, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []string
+	prefix := repoKey(repoID) + " "
+	for k, e := range t.extensions {
+		if strings.HasPrefix(k, prefix) {
+			out = append(out, e.Folded)
+		}
+	}
+	slices.Sort(out)
+	return out, nil
+}
+
+func (t *twin) Mapped(_ context.Context, _ formats.Tx, repoID int64, paths []string) ([]string, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []string
+	for _, p := range paths {
+		if t.mapped[repoKey(repoID, p)] {
+			out = append(out, p)
+		}
+	}
+	return out, nil
+}
+
+// mapPath notes a URL map row of a stored path.
+func (t *twin) mapPath(repoID int64, path string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.mapped[repoKey(repoID, path)] = true
 }
 
 // storeDocument stores a document as the engine stores what it fetched.

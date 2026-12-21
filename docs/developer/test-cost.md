@@ -3585,3 +3585,16 @@ machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
 
 No e2e leg and no client image: the editors' gallery is VSX-4's, and the e2e set is VSX-10's. `.github/scripts/e2e-legs.sh` lists `vsx` as
 a format without a leg, so a change below `internal/formats/vsx/` starts no format's leg. With 25 formats the cost stays the format's own.
+
+## 105. What the gallery of VS Code extensions adds (VSX-4, 2026-12-21)
+
+The gallery's query, `latest`, `item`, the assets, `unpkg` and the identifiers (formats/vsx.md R-VSX-007 to R-VSX-009). Measured on the
+development machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/vsx` | seven `TestR_VSX_007_*`, `TestR_VSX_008_*`, `TestR_VSX_009_*` against the in-memory twin; the kit gains eight content cases and the held-version fixture | each under 0.01 s, the kit 0.23 s to 0.29 s; the package 0.6 s, with race and coverage 8.0 s (6.6 s before) [V] | `.vsix` files of a few hundred bytes from `vsxtest`; JSON pages built in the test | the job `unit tests`: about 1.4 s [I] |
+| Integration, `test/integration/vsxremote` | `TestR_VSX_007_And_R_VSX_008_*` (six cases), `TestR_VSX_009_*` | 2.6 s and 0.6 s, the package 10.2 s [V] | the counting stub: four versions of two extensions and one more in its own stack, a README of 8 bytes and an icon of 16; no request to open-vsx.org | the job `integration`: about 3.3 s [I] |
+
+The editor ran once and is no test: code-server 4.151.0 installed, pinned and searched an extension against a stack of its own (the
+gallery's section of [vsx.md](vsx.md)). No e2e leg, no client image, no render. With 25 formats the cost stays the format's own.

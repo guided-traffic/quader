@@ -40,6 +40,7 @@ func TestR_VSX_012_TheUpstreamIsAskedAtOpenVSXsPaths(t *testing.T) {
 		{e.page(200), "https://open-vsx.example/registry/api/v2/-/query?extensionName=vscode-yaml&includeAllVersions=true&namespaceName=redhat&offset=200&size=100", mediaJSON},
 		{"api/redhat/vscode-yaml/linux-x64/1.15.0/file/redhat.vscode-yaml-1.15.0@linux-x64.vsix", "https://open-vsx.example/registry/api/redhat/vscode-yaml/linux-x64/1.15.0/file/redhat.vscode-yaml-1.15.0@linux-x64.vsix", ""},
 		{kitKey.Path(), "https://open-vsx.example/registry/" + kitKey.Path(), ""},
+		{uuidPath(exKey), "https://open-vsx.example/registry/api/v2/-/query?extensionUuid=" + exKey + "&size=1", mediaJSON},
 	} {
 		req, err := New().Remote().UpstreamRequest(context.Background(), rc, formats.Path{Path: c.path}, "")
 		if err != nil {
@@ -57,7 +58,7 @@ func TestR_VSX_012_TheUpstreamIsAskedAtOpenVSXsPaths(t *testing.T) {
 }
 
 // TestR_VSX_012_APageOfOpenVSXBecomesRowsAndAddresses reads open-vsx.org's own answer of the version list [V-live, 2026-12-21]: each
-// version's row, and the addresses of its .vsix, .sha256 and .sigzip as rows of the URL map. Unit, a fixture of 4.5 KB.
+// version's row, and the addresses of its files and documents as rows of the URL map. Unit, a fixture of 4.5 KB.
 func TestR_VSX_012_APageOfOpenVSXBecomesRowsAndAddresses(t *testing.T) {
 	e := extension{ns: "markrobbins", name: "keybindfocus"}
 	prep, err := prepare(t, e.page(0), readFixture(t, "open-vsx-versions.json"))
@@ -76,12 +77,20 @@ func TestR_VSX_012_APageOfOpenVSXBecomesRowsAndAddresses(t *testing.T) {
 	if fill.row.DisplayName != "Keybindings Focus" || !bytes.Contains(fill.row.Facts, []byte(`"license":"MIT"`)) {
 		t.Errorf("extension row %+v", fill.row)
 	}
-	want := "https://open-vsx.org/api/markrobbins/keybindfocus/1.0.1/file/markrobbins.keybindfocus-1.0.1.vsix"
-	found := false
-	for _, m := range prep.Mappings {
-		found = found || m.Path.Path == "api/markrobbins/keybindfocus/1.0.1/file/markrobbins.keybindfocus-1.0.1.vsix" && m.Upstream == want
+	// Every file a version lists is a row: the .vsix, the .sha256, the .sigzip and the documents the gallery's assets answer (R-VSX-008),
+	// eight of each of the two versions, at the names the upstream gives them.
+	want := map[string]string{
+		"api/markrobbins/keybindfocus/1.0.1/file/markrobbins.keybindfocus-1.0.1.vsix":   "https://open-vsx.org/api/markrobbins/keybindfocus/1.0.1/file/markrobbins.keybindfocus-1.0.1.vsix",
+		"api/markrobbins/keybindfocus/1.0.1/file/markrobbins.keybindfocus-1.0.1.readme": "https://open-vsx.org/api/markrobbins/keybindfocus/1.0.1/file/readme.md",
+		"api/markrobbins/keybindfocus/1.0.1/file/markrobbins.keybindfocus-1.0.1.icon":   "https://open-vsx.org/api/markrobbins/keybindfocus/1.0.1/file/icon.jpg",
 	}
-	if len(prep.Mappings) != 6 || !found {
+	found := 0
+	for _, m := range prep.Mappings {
+		if want[m.Path.Path] == m.Upstream {
+			found++
+		}
+	}
+	if len(prep.Mappings) != 16 || found != len(want) {
 		t.Errorf("mappings %+v", prep.Mappings)
 	}
 	doc, err := prepare(t, e.document(), readFixture(t, "open-vsx-extension.json"))

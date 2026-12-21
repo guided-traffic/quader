@@ -266,7 +266,10 @@ Priority: **P2** · Covers: PKG-AI-018
 
 Status: **Built in part** (VSX-1: the parser [query](../../../internal/formats/vsx/query/query.go) with its bounds,
 `400 vsx_invalid_query` and `413 vsx_query_too_large`, unit `TestR_VSX_007_*` over the bodies code-server 4.151.0 and VSCodium 1.143.17232
-sent). Not built: the lookups, the search, the flags, the answer and the filters of every answer (packages VSX-4 and VSX-7).
+sent; VSX-4: the lookups, the search, the flags and the answer with each caller's exposure, `handleQuery` of
+[gallery.go](../../../internal/formats/vsx/gallery.go) and the renderer of [render.go](../../../internal/formats/vsx/render.go), unit
+`TestR_VSX_007_*` against the in-memory twin, integration `vsxremote` (`gallery_test.go`); code-server 4.151.0 installed, pinned and
+searched through it once [V-run]). Not built: the delivery rules and the release age in every answer (package VSX-7).
 
 `POST <gallery>/extensionquery` with a JSON body `{"filters": [{"criteria": [{"filterType", "value"}], "pageNumber", "pageSize",
 "sortBy", "sortOrder"}], "flags"}`:
@@ -275,13 +278,18 @@ sent). Not built: the lookups, the search, the flags, the answer and the filters
   size of at most 1,024, a value of at most 511 characters; past a bound `413 vsx_query_too_large` (R-ARCH-028). A body that is no such JSON
   is `400 vsx_invalid_query`. An unknown filter type is kept and narrows nothing; an absent or zero page number is the first page, an absent
   or zero page size 20, as Open VSX's adapter takes them (Q-VSX-37).
-- **Lookups** (Q-VSX-10): `ExtensionName` (7) and `ExtensionId` (4) are answered from the rows of R-VSX-013, after the remote has read
-  each named extension's document (R-VSX-012); an extension the upstream does not know is left out of the answer, as Open VSX leaves it
-  out. `Target` (8) other than `Microsoft.VisualStudio.Code` answers no extension; `ExcludeWithFlags` (12) excludes nothing (Quader holds
-  no unpublished version).
+- **Lookups** (Q-VSX-10, Q-VSX-50): `ExtensionName` (7) and `ExtensionId` (4) are answered from the rows of R-VSX-013, after the remote
+  has read each named extension's document and page (R-VSX-012), which a fresh row answers without an upstream request. Every lookup
+  criterion of a filter adds its extension, in the order asked, each once; the filter's page does not cut a lookup, and each filter has
+  one result. A name that is no valid ID, a value of `ExtensionId` that is no UUID and an extension the upstream does not know are left
+  out of the answer, as Open VSX leaves them out; none refuses the query, so one bad entry of an update check does not hide the others.
+  `Target` (8) other than `Microsoft.VisualStudio.Code` answers no extension; `ExcludeWithFlags` (12) excludes nothing (Quader holds no
+  unpublished version).
 - **A search** (`SearchText` 10, `Category` 5, `Tag` 1, a query without a lookup criterion) is passed to the upstream's `api/-/search`
   (R-VSX-012) with the text, the category, the page and the sort mapped to the upstream's `sortBy` (`relevance`, `timestamp`, `rating`, `downloadCount` [V-doc]), and its
-  hits are rendered in the gallery's shape; `Featured` (9) answers no extension. A search is Volatile: never cached, never stored.
+  hits are rendered in the gallery's shape; `Featured` (9) answers no extension. A search is Volatile: never cached, never stored. A page
+  holds at most 100 hits, Open VSX's largest; `TotalCount` is the upstream's `totalSize`; each hit is read and rendered as a lookup is
+  (Q-VSX-54). An upstream that cannot be reached answers an empty page (H-4440).
 - **The flags** decide what each extension carries: every version or the newest alone (`IncludeLatestVersionOnly`), the newest stable
   and the newest pre-release (`IncludeLatestPrereleaseAndStableVersionOnly`), files, version properties, the asset URI, categories and
   tags. Statistics (install count, rating) are never carried (Q-VSX-22).
@@ -289,26 +297,33 @@ sent). Not built: the lookups, the search, the flags, the answer and the filters
   "TotalCount", "count"}]}]}]}`, `Content-Type: application/json`: per extension `extensionId` and `publisher.publisherId` (R-VSX-009),
   `extensionName`, `displayName`, `shortDescription`, `publisher.publisherName` and `displayName`, `publishedDate`, `lastUpdated`,
   `releaseDate`, `categories`, `tags`, `flags`; per version `version`, `targetPlatform`, `lastUpdated`, `assetUri` and `fallbackAssetUri`
-  (both `<gallery>`'s asset route of R-VSX-008), `files` (`assetType`, `source`) and `properties` (`Microsoft.VisualStudio.Code.Engine`,
-  `ExtensionDependencies`, `ExtensionPack`, `PreRelease`, `WebExtension`, `LocalizedLanguages`, `Microsoft.VisualStudio.Services.Links.Source`,
-  `Branding.Color`, `Branding.Theme`), the members Open VSX's adapter writes [V-live]. Every URL is Quader's, built from the response base
-  URL (R-EP-003, R-EP-018).
+  (both `<gallery>`'s asset route of R-VSX-008), `files` (`assetType`, `source`: the manifest and the `.vsix` always, the `.vsixmanifest`,
+  the details, the changelog, the license and the icon where the upstream lists them, Q-VSX-52) and `properties`
+  (`Microsoft.VisualStudio.Code.Engine`, `ExtensionDependencies`, `ExtensionPack`, `PreRelease`, `WebExtension`,
+  `Microsoft.VisualStudio.Services.Links.Source`), the members of Open VSX's adapter [V-live] that the rows hold; `LocalizedLanguages` and
+  the branding are not carried, the rows hold neither. A version of another platform than `universal` names it in its files' URLs
+  (`?targetPlatform=`). Every URL is Quader's, built from the response base URL (R-EP-003, R-EP-018).
 - **Delivery rules, the release age and exposure** filter every answer (R-VSX-021, R-VSX-022): a version that is not delivered is not
   listed, an extension with no delivered version is left out.
 
 Acceptance criteria:
 
 - Unit `vsx/query`: the parser over the bodies of code-server's and VSCodium's runs (flags `950`, `439`), the search of the extensions view
-  and an update check as VS Code's source builds them, each bound; the renderer over rows; under 1 s.
-- Integration `vsxremote` (`gallery_test.go`): the install query and the pinned query as code-server sends them, a search through the
-  stub's search, an unknown extension left out.
+  and an update check as VS Code's source builds them, each bound; unit `vsx`: the renderer over rows, each flag, a lookup that leaves out
+  what names nothing, the search's parameters; under 1 s.
+- Integration `vsxremote` (`gallery_test.go`): the install query and the pinned query as code-server sends them, an update check of fresh
+  rows without an upstream request, a search through the stub's search, an unknown extension left out.
 
 ### R-VSX-008 · The gallery's other routes: latest, item, assets and web resources
 Priority: **P2** · Covers: PKG-AI-018
 
-Status: **Not built** (package VSX-4).
+Status: **Built in part** (VSX-4: `latest` and `item` of [gallery.go](../../../internal/formats/vsx/gallery.go), the assets and `unpkg`
+of [assets.go](../../../internal/formats/vsx/assets.go), unit `TestR_VSX_008_*`, integration `vsxremote` (`gallery_test.go`)). Not built:
+the release age and the delivery rules (VSX-7), the malware gate and the vulnerability block (VSX-6) of every asset.
 
 - `vscode/gallery/{ns}/{ext}/latest` answers one extension with its newest delivered version, in the shape of R-VSX-007 with flags `950`.
+  VS Code 1.151 builds `<gallery>/vscode/{publisher}/{name}/latest` from `serviceUrl` and reads it before its query; that path is no route,
+  answers `404`, and the editor goes on with its query [V-run].
 - `vscode/item?itemName=<id>` answers `302` to the extension's page in Quader's UI (R-VSX-025), so an editor's "Marketplace" link stays in
   Quader (Q-VSX-12).
 - `vscode/asset/{ns}/{ext}/{v}/{assetType}` with an optional `targetPlatform` (default `universal`) answers:
@@ -316,16 +331,19 @@ Status: **Not built** (package VSX-4).
   | Asset type | Answer |
   |---|---|
   | `Microsoft.VisualStudio.Services.VSIXPackage` | The `.vsix` (Download), filled from the upstream on the first request (R-VSX-014); `redirect` and `install` are ignored |
-  | `Microsoft.VisualStudio.Code.Manifest` | The version's `package.json`, read from the stored `.vsix` or fetched as the upstream's `manifest` file (Metadata) |
-  | `Microsoft.VisualStudio.Services.Content.Details`, `.Content.Changelog`, `.Content.License`, `.Icons.Default`, `.VsixManifest` | The upstream's `readme`, `changelog`, `license`, `icon` and `vsixmanifest` files, fetched once and kept (Metadata) |
+  | `Microsoft.VisualStudio.Code.Manifest` | The upstream's `manifest` file, fetched once and kept (Metadata); where the upstream lists none, the member `extension/package.json` of the stored `.vsix` |
+  | `Microsoft.VisualStudio.Services.Content.Details`, `.Content.Changelog`, `.Content.License`, `.Icons.Default`, `.VsixManifest` | The upstream's `readme`, `changelog`, `license`, `icon` and `vsixmanifest` files, fetched once and kept (Metadata); `404` where the upstream lists none (Q-VSX-52) |
+  | `Microsoft.VisualStudio.Code.WebResources/{path...}` | The member `{path}` of the stored `.vsix`, as `unpkg` answers it |
 
   `Microsoft.VisualStudio.Services.VsixSignature` and `.PublicKey` are not listed in the gallery's answers and answer `404` there
   (Q-VSX-13); Open VSX's REST answers carry them (R-VSX-010).
-- `vscode/unpkg/{ns}/{ext}/{v}/{path...}` answers the member `extension/<path>` of the stored `.vsix`, read through the untrusted zip
-  reader within the bounds of R-VSX-014, with the type of its extension; a member that is not there is `404`; a version not yet stored is
-  filled first.
-- Every asset passes the gates of a download: delivery rules, release age, the malware gate, the vulnerability block (R-VSX-019 to
-  R-VSX-022).
+- `vscode/unpkg/{ns}/{ext}/{v}/{path...}` answers the member `{path}` of the stored `.vsix`, which begins with `extension/` as the paths of
+  VS Code's web extensions do (Q-VSX-53), read through the untrusted zip reader, at most 16 MiB, with the type of its extension; a member
+  that is not there or lies outside `extension/` is `404`; a version not yet stored is filled first, and a member is read only from a
+  `.vsix` whose stored check holds.
+- The `.vsix` passes the gates of a download: delivery rules, release age, the malware gate, the vulnerability block (R-VSX-019 to
+  R-VSX-022). A version's documents and the members of `unpkg` are written by the format: counted, not admitted or paced as a download
+  (H-4540).
 
 Acceptance criteria:
 
@@ -334,22 +352,25 @@ Acceptance criteria:
 ### R-VSX-009 · The gallery's identifiers
 Priority: **P2** · Covers: PKG-AI-018
 
-Status: **Built in part** (VSX-1: `ExtensionUUID` and `PublisherUUID` of [names](../../../internal/formats/vsx/names/names.go), unit
-`TestR_VSX_009_TheGallerysIdentifiersAreUUIDsOfTheFoldedNames`). Not built: the identifiers in the answers and a foreign UUID resolved and
-kept (package VSX-4).
+Status: **Built** (VSX-1: `ExtensionUUID` and `PublisherUUID` of [names](../../../internal/formats/vsx/names/names.go), unit
+`TestR_VSX_009_TheGallerysIdentifiersAreUUIDsOfTheFoldedNames`; VSX-4: the identifiers in the answers and a foreign UUID resolved and
+kept, [ids.go](../../../internal/formats/vsx/ids.go), unit `TestR_VSX_009_*`, integration `vsxremote` (`ids_test.go`)).
 
 - An extension's `extensionId` is the UUID of version 5 of the UTF-8 bytes of its folded `<id>` in the namespace UUID
   `a306056c-5d9e-5f24-bba8-0bdd4adf9583`, and a publisher's `publisherId` the same of its folded `<ns>` (Q-VSX-11, Q-VSX-35): the same in every repository and every installation, kept by nobody, so an editor
   moved between Quader repositories keeps its IDs.
-- An `ExtensionId` (4) query naming a UUID Quader did not issue (an extension installed from open-vsx.org carries Open VSX's) is resolved
-  once through the upstream's `api/v2/-/query?extensionUuid=<uuid>` [V-live] and the pair is kept in a row of the repository, so the update
-  check of an editor that moved from Open VSX to Quader finds its extensions; an answer that names nothing leaves the UUID out and is kept
-  as absent for the negative period (R-REPO-028).
+- An `ExtensionId` (4) value that is Quader's UUID of an extension the repository holds a row of is answered from the rows without an
+  upstream request. Any other UUID (an extension installed from open-vsx.org carries Open VSX's) is resolved through the upstream's
+  `api/v2/-/query?extensionUuid=<uuid>&size=1` [V-live]; its answer is kept as the remote's document `api/v2/-/query/-/uuid/<uuid>` for
+  the metadata period, as every document (Q-VSX-51), so the update check of an editor that moved from Open VSX to Quader finds its
+  extensions. An answer that names nothing leaves the UUID out and is kept the same way; the upstream's `404` for the negative period
+  (R-REPO-028). The answer names the extension by the UUID asked, which VS Code compares with the one it holds. Quader's UUID of an
+  extension the repository has not read yet is asked as a foreign one (H-4539).
 
 Acceptance criteria:
 
 - Unit `vsx/names`: the UUIDs of two IDs that differ in case are equal; integration `vsxremote` (`ids_test.go`): a foreign UUID resolved
-  through the stub once, then from the row.
+  through the stub once, then from the kept answer.
 
 ### R-VSX-010 · Open VSX's read API
 Priority: **P2** · Covers: PKG-AI-018
@@ -437,13 +458,14 @@ Priority: **P2** · Covers: quader-only
 Status: **Built in part** (VSX-3: the rows `vsx_extensions`, `vsx_versions` and `vsx_files` of
 [00328_vsx.sql](../../../internal/meta/postgres/migrations/00328_vsx.sql), written by `OnFill` and `OnCommit`
 ([hooks.go](../../../internal/formats/vsx/hooks.go)) through [formatdata/vsx](../../../internal/formatdata/vsx/store.go); unit
-`TestR_VSX_013_*` against the in-memory twin, integration `vsxremote` against PostgreSQL. Not built: the foreign UUIDs (VSX-4, H-4521)
-and every rendered answer (VSX-4, VSX-5)).
+`TestR_VSX_013_*` against the in-memory twin, integration `vsxremote` against PostgreSQL; VSX-4: the gallery's answers rendered from the
+rows, `render.go`. Not built: the REST answers (VSX-5)).
 
 - The remote writes rows from the upstream's documents (R-ARCH-012): per extension its ID, display name, namespace, the upstream's facts
   of R-VSX-025; per version and target platform its timestamp (the upstream's `timestamp`, never Quader's clock), the pre-release flag, the
   engine, the dependencies and the pack, the web-extension flag, whether the upstream lists a signature, and once stored the `.vsix`'s
-  item and its check (R-VSX-014, R-VSX-015); the foreign UUIDs of R-VSX-009.
+  item and its check (R-VSX-014, R-VSX-015). A foreign UUID of R-VSX-009 is no row: the upstream's answer is kept as the remote's
+  document (Q-VSX-51).
 - Every answer of R-VSX-007 to R-VSX-010 is rendered from the rows per request, filtered by the caller's delivery, exposure and the release
   age; a rendered answer is never stored.
 - A local repository's rows are the same, written by the commit of a publish (R-VSX-027): the timestamp is the commit's, the signature is
@@ -1776,6 +1798,90 @@ the value 7 and serves every version.
 **Choice:** (a). **Applied in the spec:** R-VSX-022. Built: [settings.schema.json](../../../internal/formats/vsx/settings.schema.json);
 unit `TestR_VSX_022_TheMinimumReleaseAgeIsAValueInTheField`.
 
+### Q-VSX-50 · A lookup answers what its criteria name and leaves out what names nothing
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-4 — selected from the options below; it stands until
+the owner objects.
+
+Context: VS Code's update check puts every installed extension into one filter, those with a UUID as `ExtensionId`, the others as
+`ExtensionName`, with a page size of their count [V-doc]. VSX-1 parses a value of any text; R-VSX-003 refuses an ID outside Open VSX's
+rule `400` on a path. Open VSX's adapter leaves out what it does not find.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Every criterion adds its extension, each once, the page does not cut a lookup; a name that is no valid ID, a value that is no UUID and an unknown extension are left out (chosen) | One bad entry does not hide the updates of the others; the editor's page size is what it asked | A typo in a query is not reported |
+| (b) A value outside the rule refuses the query `400` | The same rule as a path | One extension installed from elsewhere under an odd name stops every update check |
+| (c) The filter's page cuts the lookups too | Paging as for a search | An update check of more extensions than its page size would lose some |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-007. Built: `lookup` of [gallery.go](../../../internal/formats/vsx/gallery.go); unit
+`TestR_VSX_007_ALookupLeavesOutWhatNamesNoExtension`.
+
+### Q-VSX-51 · A foreign UUID's answer is kept as the remote's document
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-4 — selected from the options below; it stands until
+the owner objects.
+
+Context: R-VSX-009 keeps the pair of a foreign UUID and its extension "in a row"; the plan gave VSX-4 no migration. The remote engine
+keeps every document it reads with its period, its negative entry and its stale serving (R-VSX-012).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The upstream's answer for `extensionUuid=<uuid>` stored as the document `api/v2/-/query/-/uuid/<uuid>` of the remote, read again after the metadata period (chosen) | No table and no migration; the period, the offline serving and the deletion of a remote's cache are the engine's | A lookup reads the document, not an index; the pair can change at the upstream within a period |
+| (b) A table `vsx_foreign_uuids` written at the first answer | A join | A migration, a second cache with its own expiry and its own cleanup |
+| (c) Asked every time | Nothing kept | One upstream request per installed extension per update check |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-009, R-VSX-013. Built: `foreignUUID` of [ids.go](../../../internal/formats/vsx/ids.go),
+the path in `UpstreamRequest` of [remote.go](../../../internal/formats/vsx/remote.go); integration `vsxremote` (`ids_test.go`).
+
+### Q-VSX-52 · A version's documents are the remote's documents, listed where the upstream lists them
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-4 — selected from the options below; it stands until
+the owner objects.
+
+Context: Open VSX's version object lists `manifest`, `vsixmanifest`, `readme`, `changelog`, `license` and `icon` among its `files`
+[V-live]; an editor reads the details, the changelog and the icon on opening an extension.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Each a document of the remote at `<ns>.<ext>-<v>[@<tp>].<kind>`, fetched from the address the version lists, kept with its period; listed in an answer only where the version lists it; the manifest from `extension/package.json` of the stored `.vsix` where none is listed (chosen) | Fetched once; no answer names a file that is not there; the manifest is always there, as VS Code needs it | A document is fetched on its first read, not with the `.vsix` |
+| (b) Every document read from the stored `.vsix` | One source | The `.vsix` is filled to show a README; the icon's and the readme's paths inside it vary |
+| (c) Passed through without storing | Nothing kept | One upstream request per view |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-007, R-VSX-008. Built: the file kinds of [paths.go](../../../internal/formats/vsx/paths.go),
+`serveVersionDocument` of [assets.go](../../../internal/formats/vsx/assets.go), `Mapped` of the store.
+
+### Q-VSX-53 · A web resource is read from the stored `.vsix`
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-4 — selected from the options below; it stands until
+the owner objects.
+
+Context: VS Code for the Web reads a web extension's files through `resourceUrlTemplate` with paths below `extension/` [V-doc]; Open VSX
+serves them from the `.vsix`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The member at the path asked, which begins with `extension/`, read from the stored `.vsix` through the untrusted zip reader, at most 16 MiB; a version not stored is filled first (chosen) | The bytes are those the fill checked; no second copy | The zip's directory is read at each request (H-4541) |
+| (b) The members unpacked at the fill and stored as items | One read per file | A copy of every web extension; many small items |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-008. Built: `serveMember` and `readMember` of
+[assets.go](../../../internal/formats/vsx/assets.go); unit `TestR_VSX_008_AMemberIsReadFromTheStoredVSIX`.
+
+### Q-VSX-54 · A search's page is at most 100 hits, each read as a lookup
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-4 — selected from the options below; it stands until
+the owner objects.
+
+Context: the extensions view asks for 50 hits [V-run]; Open VSX's search takes at most 100 [V-doc]. A hit of the upstream's search names
+its newest version, not the versions and platforms the rows hold.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The page size within 1 to 100; each hit read as a lookup (document and page, at most 8 at once) and rendered from the rows; `TotalCount` the upstream's `totalSize` (chosen) | A hit renders as an install will see it, with Quader's IDs, exposure and delivery | A first search of 50 unknown extensions asks the upstream about 100 times |
+| (b) Hits rendered from the search's answer alone | One upstream request | Another shape than the lookups; no platforms; exposure and delivery decided on less |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-007. Built: `search` and `searchParams` of [gallery.go](../../../internal/formats/vsx/gallery.go);
+unit `TestR_VSX_007_ASearchIsPassedToTheUpstreamsSearch`.
+
 ## What this does not cover
 
 ### H-4430 · VS Code itself is not served
@@ -1909,7 +2015,23 @@ and not an extra host. **Live** for every remote: the remote fetches from that h
 signature, the bytes are held to what the upstream's API host served, so a host that serves other bytes is refused; an upstream that
 serves both is H-4511.
 
-### H-4521 · The foreign UUIDs are not stored
+### H-4539 · Quader's UUID of an extension a repository has not read is asked upstream
 
-Component: R-VSX-013, R-VSX-009. Subject: the gallery UUIDs of an extension that an editor installed from another gallery. **Dormant**
-until package VSX-4 answers the gallery, which resolves them and adds their table.
+Component: the IDs (R-VSX-009). Subject: an editor that installed an extension from one Quader repository and checks for updates against
+another that never read it. **Live** there: the UUID is no row, so it is asked the upstream as a foreign one, which knows no Quader UUID;
+the empty answer is kept for the metadata period and the UUID left out. VS Code then asks by name for the extensions its UUIDs did not
+find [V-doc] (`extensionGalleryService.ts` of 1.151.1), so the update is found; an editor that does not would miss it.
+
+### H-4540 · A version's documents and web resources are not admitted as downloads
+
+Component: the assets and `unpkg` (R-VSX-008, R-LIM-036). Subject: the manifest, the `.vsixmanifest`, the details, the changelog, the
+license, the icon and the members of a stored `.vsix`, on routes of the kind Download. **Live** for every remote: their bytes are written
+by the format, counted and neither admitted nor paced by the download limits, and the malware gate does not see them; a member is read
+only from a `.vsix` whose check holds, within 16 MiB, and a document only at a path the upstream's version lists. The route's split into
+a Download for the `.vsix` and a Metadata route for the rest would close it; routes.go declares one asset route.
+
+### H-4541 · A web resource reads the stored `.vsix`'s directory each time
+
+Component: `unpkg` (R-VSX-008, Q-VSX-53). Subject: a web extension's files, read by VS Code for the Web one request each. **Live**: each
+request opens the stored `.vsix`, reads its zip directory in ranged reads of 256 KiB and then the member; nothing of the directory is kept
+between requests, so a web extension of many files reads its directory as often.

@@ -16,7 +16,8 @@ per target platform (`universal`, `linux-x64`, `darwin-arm64`, …).
 |---|---|
 | a remote repository of Open VSX; **Test connection** reaches its `api/version` | works |
 | a version's `.vsix`, `.sha256` and `.sigzip` at Open VSX's file paths, and the registry's public key | works |
-| the editors' gallery: VSCodium, code-server, Kiro, Devin Desktop, Theia, `ovsx get` | not yet; answers `404` |
+| the editors' gallery: install, a pinned version, updates, search, an extension's details and icon | works; tried with code-server 4.151.0 |
+| Open VSX's documents and search below `api/` (`ovsx get`, Theia) | not yet; answers `404` |
 | **Set up client**, the extension's page, local and virtual repositories | not yet |
 
 ## Create a repository
@@ -44,6 +45,21 @@ A file of a target platform has it in the path and in the name:
 `…/api/<namespace>/<name>/linux-x64/<version>/file/<namespace>.<name>-<version>@linux-x64.vsix`. A read needs **read** on the
 repository: a token as `Authorization: Bearer`, or none where the repository is public.
 
+## Point an editor at the gallery
+
+The gallery is `<repository URL>/vscode/gallery`. **Set up client** does not show it yet; code-server takes it from its environment:
+
+```sh
+# example: the repository platform/open-vsx, readable without a token
+R=https://quader.example.com/api/vsx/platform/open-vsx
+export EXTENSIONS_GALLERY="{\"serviceUrl\":\"$R/vscode/gallery\",\"itemUrl\":\"$R/vscode/item\",\"resourceUrlTemplate\":\"$R/vscode/unpkg/{publisher}/{name}/{version}/{path}\"}"
+code-server --install-extension redhat.vscode-yaml          # the newest version
+code-server --install-extension redhat.vscode-yaml@1.18.0   # a pinned one
+```
+
+The extensions view searches through the gallery; a search asks Open VSX each time, so it finds nothing while Open VSX cannot be
+reached. Installs and update checks of extensions the repository has read before are answered from Quader.
+
 ## What a remote checks
 
 The first request for a `.vsix` fetches it from Open VSX. Before it is stored:
@@ -59,7 +75,8 @@ whose key Open VSX does not serve, as **Key unavailable**.
 
 | What | How a remote answers |
 |---|---|
-| A `.vsix`, `.sha256`, `.sigzip` | fetched once, then served from Quader |
+| A `.vsix`, `.sha256`, `.sigzip`, an extension's README, changelog, license and icon | fetched once, then served from Quader |
+| A search of the extensions view | asked of Open VSX each time, never kept |
 | Open VSX drops a version | a fetched `.vsix` stays served |
 | Open VSX cannot be reached | what was fetched before is served |
 

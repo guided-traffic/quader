@@ -2,20 +2,393 @@ package vsx
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"io"
+	"mime"
 	"net/http"
+	"path"
+	"strconv"
+	"strings"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/formats/vsx/platform"
+	"github.com/guided-traffic/quader/internal/formats/vsx/vsix"
+	"github.com/guided-traffic/quader/internal/remotecuration/rules"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
-// The gallery's files of a version (R-VSX-008): an asset by its type, and a file inside the .vsix for the editors' web resources. VSX-4
-// answers them; they answer 404 until then.
+// The gallery's files of a version (R-VSX-008): an asset by its type, and a member of the .vsix for the editors' web resources. The
+// targetPlatform of the query names the platform, universal where it is absent; redirect and install are ignored.
+//
+//	VSIXPackage                       ─▶ the .vsix, as api/…/file/<…>.vsix answers it (Download, filled on the first request)
+//	Manifest, VsixManifest, Content.Details, Content.Changelog, Content.License, Icons.Default
+//	                                  ─▶ the version's document the upstream lists (its manifest, vsixmanifest, readme, changelog,
+//	                                     license, icon), fetched once from the address its page names and kept (Q-VSX-52); a manifest
+//	                                     the upstream does not list is read from the .vsix
+//	WebResources/<member>, unpkg/<member>
+//	                                  ─▶ the member of the stored .vsix below extension/, read through the untrusted zip reader after
+//	                                     the checks of a download of the .vsix; a .vsix not yet stored is filled first (Q-VSX-53)
+//
+// VsixSignature and PublicKey are not answered here (Q-VSX-13): Open VSX's REST answers carry them (R-VSX-010).
 
-// handleAsset is GET vscode/asset/<ns>/<ext>/<v>/<type>[/<path>] (VSX-4).
-func (f *Format) handleAsset(context.Context, *formats.Request, http.ResponseWriter) error {
-	return notServedYet()
+// maxWebResourceBytes bounds a member of a .vsix the gallery answers: the largest a browser loads as one script of an extension.
+const maxWebResourceBytes = 16 << 20
+
+// memberPrefix is the folder of a .vsix that holds the extension; the members outside it are the package's own.
+const memberPrefix = "extension/"
+
+// handleAsset is GET vscode/asset/<ns>/<ext>/<v>/<type>[/<path>].
+func (f *Format) handleAsset(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	asset, member := rq.Params.Get(paramAsset), rq.Params.Get(paramPath)
+	l, err := assetVersion(rq)
+	if err != nil {
+		return err
+	}
+	switch {
+	case asset == assetVSIX && member == "":
+		return serveVSIX(ctx, rq, w, l)
+	case asset == assetWebResources && member != "":
+		return f.serveMember(ctx, rq, w, l, member)
+	}
+	kind, ok := assetKind(asset)
+	if !ok || member != "" {
+		return notFound("asset " + short(asset) + " of " + l.ext.id() + " " + l.version)
+	}
+	return f.serveVersionDocument(ctx, rq, w, l.as(kind))
 }
 
-// handleUnpkg is GET vscode/unpkg/<ns>/<ext>/<v>/<path> (VSX-4).
-func (f *Format) handleUnpkg(context.Context, *formats.Request, http.ResponseWriter) error {
-	return notServedYet()
+// handleUnpkg is GET vscode/unpkg/<ns>/<ext>/<v>/<member>: a member of the .vsix below extension/, as WebResources answers it.
+func (f *Format) handleUnpkg(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	l, err := assetVersion(rq)
+	if err != nil {
+		return err
+	}
+	return f.serveMember(ctx, rq, w, l, rq.Params.Get(paramPath))
+}
+
+// assetVersion is the .vsix of the version a gallery route names, of the platform its targetPlatform names: universal where it is
+// absent. An alias in the version's place names no file.
+func assetVersion(rq *formats.Request) (location, error) {
+	l, ok := versionVSIX(rq.Params)
+	if !ok {
+		return location{}, notFound("version " + short(rq.Params.Get(paramVersion)) + " of " + short(rq.Params.Get(paramID)))
+	}
+	tp, err := platform.ParseParam(rq.URL.Query().Get("targetPlatform"))
+	if err != nil {
+		return location{}, err
+	}
+	l.platform = tp
+	return l, nil
+}
+
+// serveVSIX answers the .vsix of a version and platform as the file route does (handleFile): the gates of R-VSX-021 first, the listing,
+// the .sha256 and the signature before the first byte is fetched, the bytes held to the digest; a HEAD is a probe.
+func serveVSIX(ctx context.Context, rq *formats.Request, w http.ResponseWriter, l location) error {
+	p := formats.Path{Path: l.stored()}
+	if err := readable(ctx, rq, l, rules.KindArtifact); err != nil {
+		return err
+	}
+	var d formats.Digests
+	if _, cached, err := rq.Host.Remote().Cached(ctx, rq, p); err != nil {
+		return err
+	} else if !cached && !rq.CacheView {
+		if d, err = prepareVSIX(ctx, rq.Host, rq, l); err != nil {
+			return err
+		}
+	}
+	if err := rq.Host.Remote().Artifact(ctx, rq, p, d, immutableWriter{w}); err != nil {
+		return err
+	}
+	if rq.Method == http.MethodHead {
+		rq.Host.Remote().Probed(ctx, rq, formats.Probe{Name: l.ext.id(), Version: l.version, Files: []formats.Path{p}})
+	}
+	return nil
+}
+
+// serveVersionDocument answers a document of a version the upstream lists: the stored copy, or, where none is stored, the copy fetched
+// now from the address the version's page names, once the pages say the upstream lists it. A manifest the upstream does not list is read
+// from the .vsix.
+func (f *Format) serveVersionDocument(ctx context.Context, rq *formats.Request, w http.ResponseWriter, l location) error {
+	if err := readable(ctx, rq, l, rules.KindDocument); err != nil {
+		return err
+	}
+	p := formats.Path{Path: l.stored()}
+	state, err := rq.Host.Remote().EntryState(ctx, rq, p)
+	if err != nil {
+		return err
+	}
+	if !state.Stored {
+		o, err := listedObject(ctx, rq.Host, rq, l)
+		if err != nil {
+			return err
+		}
+		if !delivered(rq, o.versionRow("")) {
+			return notFound("version " + l.version + " of " + l.ext.id())
+		}
+		if o.Files[l.kind.upstreamFile()] == "" {
+			if l.kind == fileManifest {
+				return f.serveMember(ctx, rq, w, l.as(fileVSIX), vsix.PackageMember)
+			}
+			return notFound(l.kind.upstreamFile() + " of " + l.ext.id() + " " + l.version)
+		}
+	}
+	doc, err := rq.Host.Remote().Metadata(ctx, rq, p, "")
+	if e, ok := errs.As(err); ok && e.Kind == errs.NotFound {
+		return notFound(l.kind.upstreamFile() + " of " + l.ext.id() + " " + l.version)
+	}
+	if err != nil {
+		return err
+	}
+	if doc.Status.Header != "" {
+		w.Header().Set("Cache-Status", doc.Status.Header)
+	}
+	if doc.Status.Negative {
+		return notFound(l.kind.upstreamFile() + " of " + l.ext.id() + " " + l.version)
+	}
+	body, err := doc.Bytes(ctx)
+	if err != nil {
+		return err
+	}
+	return writeFile(rq, w, body, `"`+hex.EncodeToString(doc.Digest[:])+`"`, documentMedia(l.kind, body))
+}
+
+// documentType reports a media type the upstream may serve a version's document as, besides the bytes a store serves anything as
+// (ExpectsType): a web page in its place is none.
+func documentType(k fileKind, t string) bool {
+	switch k {
+	case fileManifest:
+		return t == mediaJSON || t == "text/json" || t == "text/plain"
+	case fileVSIXManifest:
+		return t == "application/xml" || t == "text/xml" || t == "text/plain"
+	case fileIcon:
+		return strings.HasPrefix(t, "image/")
+	}
+	return t == "text/plain" || t == "text/markdown" || t == "text/x-markdown"
+}
+
+// documentMedia is the type a version's document is answered with, whatever the upstream sent: an icon by its bytes, PNG, JPEG, GIF or
+// WebP and bytes otherwise, so that no document is answered as a page a browser would run.
+func documentMedia(k fileKind, body []byte) string {
+	switch k {
+	case fileManifest:
+		return mediaJSON
+	case fileVSIXManifest:
+		return "application/xml"
+	case fileReadme, fileChangelog:
+		return "text/markdown; charset=utf-8"
+	case fileLicense:
+		return mediaText
+	}
+	switch t := http.DetectContentType(body); t {
+	case "image/png", "image/jpeg", "image/gif", "image/webp":
+		return t
+	}
+	return "application/octet-stream"
+}
+
+// serveMember answers a member of the .vsix below extension/: the checks of a download of the .vsix decide it, as it is read from the
+// .vsix; a member that is not there, a folder and one above maxWebResourceBytes are not answered.
+func (f *Format) serveMember(ctx context.Context, rq *formats.Request, w http.ResponseWriter, l location, member string) error {
+	what := "file " + short(member) + " in " + l.fileName()
+	if !strings.HasPrefix(member, memberPrefix) || strings.HasSuffix(member, "/") {
+		return notFound(what)
+	}
+	if err := readable(ctx, rq, l, rules.KindArtifact); err != nil {
+		return err
+	}
+	it, err := storedVSIX(ctx, rq, l)
+	if err != nil {
+		return err
+	}
+	if err := rq.Host.Items().Check(ctx, rq, it); err != nil {
+		return err
+	}
+	body, err := f.readMember(ctx, rq, it, member)
+	if err != nil {
+		return err
+	}
+	if body == nil {
+		return notFound(what)
+	}
+	sum := sha256.Sum256(body)
+	media := mime.TypeByExtension(path.Ext(member))
+	if media == "" {
+		media = "application/octet-stream"
+	}
+	return writeFile(rq, w, body, `"`+hex.EncodeToString(sum[:])+`"`, media)
+}
+
+// readMember reads a member of a stored .vsix through the untrusted zip reader within the format's bounds and maxWebResourceBytes: nil
+// for a member the archive does not hold. The work memory is charged to the replica's memory guard first.
+func (f *Format) readMember(ctx context.Context, rq *formats.Request, it formats.Item, member string) ([]byte, error) {
+	release, err := workmem.Charge(ctx, min(it.Size, maxBlocks*readBlock)+maxWebResourceBytes)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	ra := &blockReader{ctx: ctx, size: it.Size, blocks: map[int64][]byte{}, open: func(ctx context.Context, off, n int64) (io.ReadCloser, error) {
+		return rq.Host.Items().OpenRange(ctx, it, off, n)
+	}}
+	z, err := untrusted.NewZip(ctx, ra, it.Size, f.limits())
+	if err != nil {
+		return nil, err
+	}
+	for _, e := range z.Entries() {
+		if e.Name == member && !e.Dir {
+			return z.ReadEntry(e, maxWebResourceBytes)
+		}
+	}
+	return nil, nil
+}
+
+// storedVSIX is the stored .vsix of a version and platform, filled first where none is: the listing, the .sha256 and the signature as
+// the file route reads them, then the fetch of a GET whose bytes go to the store alone. The cache view fills nothing.
+func storedVSIX(ctx context.Context, rq *formats.Request, l location) (formats.Item, error) {
+	p := formats.Path{Path: l.stored()}
+	it, found, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), p)
+	if err != nil || found && !it.Folder {
+		return it, err
+	}
+	if rq.CacheView {
+		return formats.Item{}, notFound("file " + l.fileName())
+	}
+	d, err := prepareVSIX(ctx, rq.Host, rq, l)
+	if err != nil {
+		return formats.Item{}, err
+	}
+	hr := rq.Clone(ctx)
+	hr.Method = http.MethodGet
+	for _, name := range []string{"Range", "If-Range", "If-None-Match", "If-Match", "If-Modified-Since", "If-Unmodified-Since"} {
+		hr.Header.Del(name)
+	}
+	frq := *rq
+	frq.Request = hr
+	var sink discard
+	if err := fillOnly(ctx, &frq, p, d, &sink); err != nil {
+		return formats.Item{}, err
+	}
+	if sink.status != 0 && sink.status != http.StatusOK {
+		return formats.Item{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The .vsix of "+l.ext.id()+" "+l.version+" could not be stored.")
+	}
+	it, found, err = rq.Host.Items().Stat(ctx, rq.RepoRef(), p)
+	if err == nil && (!found || it.Folder) {
+		err = errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The .vsix of "+l.ext.id()+" "+l.version+" could not be stored.")
+	}
+	return it, err
+}
+
+// fillOnly has the engine fetch and store an artifact into a writer that keeps nothing: a fill that fails after its first bytes went out
+// ends the stream (http.ErrAbortHandler), which is this request's error here, not a cut answer.
+func fillOnly(ctx context.Context, rq *formats.Request, p formats.Path, d formats.Digests, w http.ResponseWriter) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			if e, ok := r.(error); ok && errors.Is(e, http.ErrAbortHandler) {
+				err = errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's .vsix could not be stored.")
+				return
+			}
+			panic(r)
+		}
+	}()
+	return rq.Host.Remote().Artifact(ctx, rq, p, d, w)
+}
+
+// discard is the answer of a fetch the format makes for the store alone.
+type discard struct {
+	header http.Header
+	status int
+}
+
+func (d *discard) Header() http.Header {
+	if d.header == nil {
+		d.header = http.Header{}
+	}
+	return d.header
+}
+
+func (d *discard) WriteHeader(code int) {
+	if d.status == 0 {
+		d.status = code
+	}
+}
+
+func (d *discard) Write(b []byte) (int, error) { return len(b), nil }
+
+// writeFile answers a file the format read whole: its ETag and the answers of If-None-Match, immutable as a version's files are.
+func writeFile(rq *formats.Request, w http.ResponseWriter, body []byte, etag, media string) error {
+	h := w.Header()
+	h.Set("ETag", etag)
+	h.Set("Cache-Control", fileCacheControl)
+	h.Set("X-Content-Type-Options", "nosniff")
+	if ifNoneMatch(rq.Header.Get("If-None-Match"), etag) {
+		w.WriteHeader(http.StatusNotModified)
+		return nil
+	}
+	h.Set("Content-Type", media)
+	h.Set("Content-Length", strconv.Itoa(len(body)))
+	w.WriteHeader(http.StatusOK)
+	if rq.Method == http.MethodHead {
+		return nil
+	}
+	_, err := w.Write(body)
+	return err
+}
+
+// The blocks a member's read keeps of a stored .vsix: the zip reader reads the directory and every local header in small pieces, each of
+// which would otherwise be a ranged read of the object store.
+const (
+	readBlock = 256 << 10
+	maxBlocks = 32
+)
+
+// blockReader reads a stored .vsix by ranged reads of readBlock bytes, at most maxBlocks of them kept.
+type blockReader struct {
+	ctx    context.Context
+	size   int64
+	blocks map[int64][]byte
+	open   func(ctx context.Context, off, n int64) (io.ReadCloser, error)
+}
+
+func (b *blockReader) ReadAt(p []byte, off int64) (int, error) {
+	if off < 0 {
+		return 0, errors.New("vsx: a negative offset")
+	}
+	n := 0
+	for n < len(p) && off+int64(n) < b.size {
+		at := off + int64(n)
+		blk, err := b.block(at / readBlock)
+		if err != nil {
+			return n, err
+		}
+		n += copy(p[n:], blk[at%readBlock:])
+	}
+	if n < len(p) {
+		return n, io.EOF
+	}
+	return n, nil
+}
+
+func (b *blockReader) block(i int64) ([]byte, error) {
+	if blk, ok := b.blocks[i]; ok {
+		return blk, nil
+	}
+	if len(b.blocks) >= maxBlocks {
+		clear(b.blocks)
+	}
+	from := i * readBlock
+	n := min(readBlock, b.size-from)
+	rc, err := b.open(b.ctx, from, n)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rc.Close() }()
+	blk := make([]byte, n)
+	if _, err := io.ReadFull(rc, blk); err != nil {
+		return nil, err
+	}
+	b.blocks[i] = blk
+	return blk, nil
 }

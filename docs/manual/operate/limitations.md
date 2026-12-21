@@ -13,7 +13,7 @@ This page lists what a user meets; the open gaps with their causes end each page
 | npm 6's legacy audit (`501`) | npm 7 or later, pnpm, Yarn |
 | Uploading on the screen to a repository of a format without **Upload on the page** ([What works with which format](../reference/formats.md#repositories)) | The client's push or publish, or a `PUT` ([Managing repositories](../administer/repositories.md#file-operations)) |
 | Remote and virtual CRAN repositories | A local CRAN repository and its packages ([CRAN](../formats/cran.md#what-works-today)) |
-| VS Code extensions: the editors' gallery, Open VSX's documents and search, **Set up client**, the minimum release age, local and virtual repositories | A `.vsix` by its path ([VS Code extensions](../formats/vsx.md#what-works-today)) |
+| VS Code extensions: Open VSX's documents and search below `api/`, **Set up client**, the minimum release age, local and virtual repositories | The editors' gallery, or a `.vsix` by its path ([VS Code extensions](../formats/vsx.md#what-works-today)) |
 | Mounting a container image layer from another repository while its malware or signature check is pending: the client uploads it again | — |
 | What the formats leave out | [Container images](../formats/container-images.md#not-available), [Debian](../formats/apt-packages.md#not-available), [Ansible](../formats/ansible-collections.md#not-available), [Hugging Face](../formats/hugging-face.md#limits) |
 

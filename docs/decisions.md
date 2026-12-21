@@ -16162,6 +16162,31 @@ a catalogue without a search that names none).
 
 **Spec:** [formats/vsx.md](spec/formats/vsx.md) R-VSX-018; [remote-curation.md](spec/remote-curation.md) R-CUR-029.
 
+### ADR-866 · A VSX remote's gallery keeps what it reads from the upstream as the remote's documents
+
+**Status:** Decided by the development agent on 2026-12-21, building package VSX-4
+([Q-VSX-51](spec/formats/vsx.md#q-vsx-51--a-foreign-uuids-answer-is-kept-as-the-remotes-document),
+[Q-VSX-52](spec/formats/vsx.md#q-vsx-52--a-versions-documents-are-the-remotes-documents-listed-where-the-upstream-lists-them)); it
+stands until the owner objects.
+
+**Context.** The gallery answers from the rows of R-VSX-013. Two things it needs are no row: the extension behind a UUID that Open VSX
+issued, and a version's README, changelog, license, icon and manifests. The spec had a table for the first; the plan gave VSX-4 no
+migration.
+
+**Decision.** Both are documents of the remote engine: the answer of `api/v2/-/query?extensionUuid=<uuid>` at
+`api/v2/-/query/-/uuid/<uuid>`, each version document at `<dir>/<ns>.<ext>-<v>[@<tp>].<kind>`, fetched from the address the version's
+page lists (its URL-map row). Their period, negative entry, stale serving and cleanup are the engine's. The gallery renders every answer
+per request and stores none. A page that holds every version of an extension now speaks for every version (`ListedVersions` not
+partial), so a stored version the upstream dropped carries that fact (R-REPO-079).
+
+**Consequences.** No table and no migration for the gallery. A lookup of a foreign UUID reads one document, not an index. The documents
+are fetched on their first read; an answer lists one only where the upstream's version lists it.
+
+**Alternatives considered.** A table of foreign UUIDs (a second cache with its own expiry and cleanup); the documents read from the stored
+`.vsix` (fills a `.vsix` to show a README; paths inside it vary); passing them through (one upstream request per view).
+
+**Spec:** [formats/vsx.md](spec/formats/vsx.md) R-VSX-007, R-VSX-008, R-VSX-009, R-VSX-013, Q-VSX-51, Q-VSX-52.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -23523,10 +23548,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VSX
 
-48 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
+53 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
 
 <details>
-<summary>Q-VSX: 48 questions</summary>
+<summary>Q-VSX: 53 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23578,6 +23603,11 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VSX-47](spec/formats/vsx.md#q-vsx-47--a-path-with-a-part-open-vsx-refuses-routes-and-answers-400) | A path with a part Open VSX refuses routes and answers `400` | Decided by the development agent on 2026-12-21 in building package VSX-3 | (a) The match takes a refused part and marks it; every handler refuses the marked path `400 vsx_invalid_name`, `vsx_invalid_version` or `vsx_invalid_platform` before it reads; a segment of `api/-/` is never a namespace | — |
 | [Q-VSX-48](spec/formats/vsx.md#q-vsx-48--the-redirect-to-the-content-host-follows-the-platforms-rule-for-every-remote) | The redirect to the content host follows the platform's rule for every remote | Decided by the development agent on 2026-12-21 in building package VSX-3 | (a) The platform's rule: any host, the credential only where R-REPO-039 sends it | — |
 | [Q-VSX-49](spec/formats/vsx.md#q-vsx-49--the-minimum-release-age-is-a-field-before-it-applies) | The minimum release age is a field before it applies | Decided by the development agent on 2026-12-21 in building package VSX-3 | (a) The field with its default, in the details; its description says it is kept and not applied yet | — |
+| [Q-VSX-50](spec/formats/vsx.md#q-vsx-50--a-lookup-answers-what-its-criteria-name-and-leaves-out-what-names-nothing) | A lookup answers what its criteria name and leaves out what names nothing | Decided by the development agent on 2026-12-21 in building package VSX-4 | (a) Every criterion adds its extension, each once, the page does not cut a lookup; a name that is no valid ID, a value that is no UUID and an unknown extension are left out | — |
+| [Q-VSX-51](spec/formats/vsx.md#q-vsx-51--a-foreign-uuids-answer-is-kept-as-the-remotes-document) | A foreign UUID's answer is kept as the remote's document | Decided by the development agent on 2026-12-21 in building package VSX-4 | (a) The upstream's answer for `extensionUuid=<uuid>` stored as the document `api/v2/-/query/-/uuid/<uuid>` of the remote, read again after the metadata period | [ADR-866](#adr-866--a-vsx-remotes-gallery-keeps-what-it-reads-from-the-upstream-as-the-remotes-documents) |
+| [Q-VSX-52](spec/formats/vsx.md#q-vsx-52--a-versions-documents-are-the-remotes-documents-listed-where-the-upstream-lists-them) | A version's documents are the remote's documents, listed where the upstream lists them | Decided by the development agent on 2026-12-21 in building package VSX-4 | (a) Each a document of the remote at `<ns>.<ext>-<v>[@<tp>].<kind>`, fetched from the address the version lists, kept with its period; listed in an answer only where the version lists it; the manifest from `extension/package.json` of the stored `.vsix` where none is listed | [ADR-866](#adr-866--a-vsx-remotes-gallery-keeps-what-it-reads-from-the-upstream-as-the-remotes-documents) |
+| [Q-VSX-53](spec/formats/vsx.md#q-vsx-53--a-web-resource-is-read-from-the-stored-vsix) | A web resource is read from the stored `.vsix` | Decided by the development agent on 2026-12-21 in building package VSX-4 | (a) The member at the path asked, which begins with `extension/`, read from the stored `.vsix` through the untrusted zip reader, at most 16 MiB; a version not stored is filled first | — |
+| [Q-VSX-54](spec/formats/vsx.md#q-vsx-54--a-searchs-page-is-at-most-100-hits-each-read-as-a-lookup) | A search's page is at most 100 hits, each read as a lookup | Decided by the development agent on 2026-12-21 in building package VSX-4 | (a) The page size within 1 to 100; each hit read as a lookup (document and page, at most 8 at once) and rendered from the rows; `TotalCount` the upstream's `totalSize` | — |
 
 </details>
 

@@ -65,6 +65,9 @@ func kitRemote(versions ...string) *formattest.MemRemote {
 		file := vsxtest.VSIX(s)
 		m.Artifacts[s.VSIXPath()] = file
 		m.Docs[s.Dir()+s.FileName(".sha256")] = vsxtest.SHA256(file)
+		if l, ok := parseStored(s.VSIXPath()); ok {
+			m.Docs[l.as(fileManifest).stored()] = vsxtest.PackageJSON(s)
+		}
 		if k := signer(s); k != nil {
 			m.Docs[s.Dir()+s.FileName(".sigzip")] = k.Sigzip(file)
 		}
@@ -116,12 +119,44 @@ func storedUpstream(m *formattest.MemRemote) func(h *formattest.Host) error {
 	}
 }
 
+// heldRefused writes what a remote holds of the refused version once its .vsix was stored and the upstream stopped listing it: the page
+// that listed it, the .vsix's row, then the page without it, which keeps its row beside the stored file (R-REPO-079).
+func heldRefused(h *formattest.Host) error {
+	tw, ok := h.FormatData(ID).(*twin)
+	if !ok {
+		return errors.New("the host's data port is no twin")
+	}
+	if err := filledVSIX(kitSpec(kitRefused, ""))(h); err != nil {
+		return err
+	}
+	e := extension{ns: kitNamespace, name: kitName}
+	for _, m := range []*formattest.MemRemote{kitRemote(kitKept, kitRefused), kitRemote(kitKept)} {
+		prep, err := preparePage(e, 0, e.page(0), m.Docs[e.page(0)])
+		if err != nil {
+			return err
+		}
+		fill, ok := prep.Data.(*pageFill)
+		if !ok {
+			return errors.New("no page's fill")
+		}
+		if err := tw.MirrorPage(context.Background(), nil, h.Ref().ID, fill.row, fill.path, fill.versions); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // filledDocument stores a document as the engine stores what it fetched.
 func filledDocument(path string, doc []byte) func(h *formattest.Host) error {
 	return func(h *formattest.Host) error {
 		_, err := h.Fill(context.Background(), formats.Path{Path: path}, mediaZip, doc, nil)
 		return err
 	}
+}
+
+// assetPath is the gallery's asset route of a version and an asset type.
+func assetPath(s vsxtest.Spec, asset string) string {
+	return "vscode/asset/" + s.Namespace + "/" + s.Name + "/" + s.Version + "/" + asset
 }
 
 // conformance is the fixture of the kit over the class remote, the only class of the format until VSX-11 and VSX-12.
@@ -161,11 +196,15 @@ func conformance() formattest.Fixture {
 		},
 		Inspect: formattest.InspectZip(universal.VSIXPath(), "extension.vsixmanifest"),
 		Content: []formattest.ContentCase{
-			{Name: "the gallery's query", Method: http.MethodPost, Path: "vscode/gallery/extensionquery", Body: []byte(`{}`), Remote: remote, Status: http.StatusNotFound},
-			refuses("the gallery's latest", "vscode/gallery/kit/core/latest"),
-			refuses("the gallery's item", "vscode/item"),
-			refuses("the gallery's .vsix asset", "vscode/asset/kit/core/"+kitKept+"/"+assetVSIX),
-			refuses("a web resource", "vscode/unpkg/kit/core/"+kitKept+"/extension/package.json"),
+			{Name: "a query that is no JSON", Method: http.MethodPost, Path: "vscode/gallery/extensionquery", Body: []byte(`[]`), Remote: remote, Status: http.StatusBadRequest},
+			refuses("a member outside the extension's folder", "vscode/unpkg/kit/core/"+kitKept+"/extension.vsixmanifest"),
+			{Name: "the gallery's latest", Path: "vscode/gallery/kit/core/latest", Remote: remote, Seed: storedUpstream(up)},
+			refuses("the gallery's latest of an extension the upstream does not have", "vscode/gallery/kit/absent/latest"),
+			{Name: "the gallery's item", Path: "vscode/item?itemName=Kit.Core", Remote: remote, Status: http.StatusFound},
+			{Name: "the gallery's .vsix asset", Path: assetPath(universal, assetVSIX), Remote: remote, Seed: filledVSIX(universal)},
+			{Name: "the gallery's .vsix asset of a platform", Path: assetPath(universal, assetVSIX) + "?targetPlatform=linux-x64", Remote: remote, Seed: filledVSIX(linux)},
+			refuses("an asset the upstream does not list", assetPath(universal, assetChangelog)),
+			refuses("the signature asset, which the gallery does not answer", assetPath(universal, "Microsoft.VisualStudio.Services.VsixSignature")),
 			refuses("the control document", "vscode/control"),
 			refuses("an extension's document", e.document()),
 			refuses("a version's document", e.document()+"/"+kitKept),
@@ -190,11 +229,10 @@ func conformance() formattest.Fixture {
 			refuses("the registry's version", "api/version"),
 		},
 		NoContent: map[string]string{
-			routeQuery:            "the gallery's query answers from the rows with VSX-4",
-			routeGalleryLatest:    "the gallery's latest answers from the rows with VSX-4",
-			routeItem:             "the gallery's item answers with VSX-4",
-			routeAsset:            "the gallery's assets answer with VSX-4",
-			routeUnpkg:            "a file inside a .vsix answers with VSX-4",
+			routeQuery: "a POST, which checks 7 and 12 do not send; the integration area vsxremote holds the answers of the query as " +
+				"code-server sends it (gallery_test.go)",
+			routeUnpkg: "a member of the stored .vsix is written by the format after the checks of a download of the .vsix (Items.Check), " +
+				"counted and neither admitted nor paced (R-LIM-036, H-4540); the integration area vsxremote holds its answers",
 			routeControl:          "the control document answers with VSX-7",
 			routeExtension:        "the extension's document answers from the rows with VSX-5",
 			routeExtensionVersion: "the extension's document answers from the rows with VSX-5",
@@ -242,7 +280,11 @@ func conformance() formattest.Fixture {
 		Delivery: &formattest.DeliveryFixture{
 			Remote: func() *formattest.MemRemote { return kitRemote(kitKept, kitRefused) }, Upstream: kitUpstream,
 			Package: "kit.core", Refused: kitRefused, Kept: kitKept,
-			NoLists:  "the extension's documents and queries answer from the rows with VSX-4 and VSX-5; until then a remote answers the .vsix alone",
+			Documents: []string{"vscode/gallery/kit/core/latest"},
+			Held: &formattest.HeldFixture{
+				Dropped: func() *formattest.MemRemote { return kitRemote(kitKept) },
+				Hold:    heldRefused, Lists: []string{"vscode/gallery/kit/core/latest"},
+			},
 			Artifact: kitSpec(kitRefused, "").VSIXPath(), KeptArtifact: universal.VSIXPath(), Seed: storedUpstream(up),
 		},
 		Probes: []string{kitSpec(kitRefused, "linux-x64").VSIXPath()},

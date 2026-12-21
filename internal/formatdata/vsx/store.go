@@ -185,6 +185,74 @@ func (s *Store) ListedVersion(ctx context.Context, tx meta.Tx, repoID int64, fol
 	return v, true, nil
 }
 
+// Extensions implements the port: two statements, whatever the number of IDs.
+func (s *Store) Extensions(ctx context.Context, tx meta.Tx, repoID int64, folded []string) ([]rows.Listed, error) {
+	if len(folded) == 0 {
+		return nil, nil
+	}
+	var (
+		es []q.VsxExtensionsOfRow
+		vs []q.VsxVersionsOfRow
+	)
+	err := s.run(ctx, tx, func(qs *q.Queries) (err error) {
+		if es, err = qs.VsxExtensionsOf(ctx, q.VsxExtensionsOfParams{RepoID: repoID, Folded: folded}); err != nil {
+			return err
+		}
+		vs, err = qs.VsxVersionsOf(ctx, q.VsxVersionsOfParams{RepoID: repoID, Folded: folded})
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	at := make(map[string]int, len(es))
+	out := make([]rows.Listed, 0, len(es))
+	for _, e := range es {
+		at[e.Folded] = len(out)
+		out = append(out, rows.Listed{Extension: rows.Extension{
+			Folded: e.Folded, Namespace: e.Namespace, Name: e.Name, DisplayName: e.DisplayName, Facts: e.Facts,
+		}})
+	}
+	for _, r := range vs {
+		i, ok := at[r.Folded]
+		if !ok {
+			continue
+		}
+		v := rows.Version{
+			Version: r.Version, Platform: r.Platform, SortKey: r.SortKey, PreRelease: r.PreRelease, Engine: r.Engine,
+			Dependencies: slices.Clip(r.Dependencies), Pack: slices.Clip(r.Pack), Web: r.Web, SignatureListed: r.SignatureListed,
+			SHA256Listed: r.Sha256Listed, KeyID: r.KeyID, Page: r.Page,
+		}
+		if r.PublishedAtUs != 0 {
+			v.PublishedAt = time.UnixMicro(r.PublishedAtUs).UTC()
+		}
+		out[i].Versions = append(out[i].Versions, v)
+	}
+	return out, nil
+}
+
+// Folded implements the port.
+func (s *Store) Folded(ctx context.Context, tx meta.Tx, repoID int64) ([]string, error) {
+	var out []string
+	err := s.run(ctx, tx, func(qs *q.Queries) (err error) {
+		out, err = qs.VsxFolded(ctx, repoID)
+		return err
+	})
+	return out, err
+}
+
+// Mapped implements the port.
+func (s *Store) Mapped(ctx context.Context, tx meta.Tx, repoID int64, paths []string) ([]string, error) {
+	if len(paths) == 0 {
+		return nil, nil
+	}
+	var out []string
+	err := s.run(ctx, tx, func(qs *q.Queries) (err error) {
+		out, err = qs.VsxMapped(ctx, q.VsxMappedParams{RepoID: repoID, Paths: paths})
+		return err
+	})
+	return out, err
+}
+
 // PutFile implements the port.
 func (s *Store) PutFile(ctx context.Context, tx meta.Tx, repoID int64, folded string, f rows.File) error {
 	return s.run(ctx, tx, func(qs *q.Queries) error {

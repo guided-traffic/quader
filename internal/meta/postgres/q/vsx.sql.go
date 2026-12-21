@@ -75,6 +75,77 @@ func (q *Queries) VsxEnsureExtension(ctx context.Context, arg VsxEnsureExtension
 	return err
 }
 
+const vsxExtensionsOf = `-- name: VsxExtensionsOf :many
+SELECT folded, namespace, name, display_name, facts
+  FROM vsx_extensions
+ WHERE repo_id = $1::bigint AND folded = ANY ($2::text[])
+`
+
+type VsxExtensionsOfParams struct {
+	RepoID int64
+	Folded []string
+}
+
+type VsxExtensionsOfRow struct {
+	Folded      string
+	Namespace   string
+	Name        string
+	DisplayName string
+	Facts       json.RawMessage
+}
+
+// The extensions of the folded IDs given.
+func (q *Queries) VsxExtensionsOf(ctx context.Context, arg VsxExtensionsOfParams) ([]VsxExtensionsOfRow, error) {
+	rows, err := q.db.Query(ctx, vsxExtensionsOf, arg.RepoID, arg.Folded)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []VsxExtensionsOfRow{}
+	for rows.Next() {
+		var i VsxExtensionsOfRow
+		if err := rows.Scan(
+			&i.Folded,
+			&i.Namespace,
+			&i.Name,
+			&i.DisplayName,
+			&i.Facts,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const vsxFolded = `-- name: VsxFolded :many
+SELECT folded FROM vsx_extensions WHERE repo_id = $1::bigint
+`
+
+// The folded ID of every extension of a repository.
+func (q *Queries) VsxFolded(ctx context.Context, repoID int64) ([]string, error) {
+	rows, err := q.db.Query(ctx, vsxFolded, repoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var folded string
+		if err := rows.Scan(&folded); err != nil {
+			return nil, err
+		}
+		items = append(items, folded)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const vsxHoldUnlisted = `-- name: VsxHoldUnlisted :exec
 UPDATE vsx_versions v
    SET page = ''
@@ -153,6 +224,36 @@ func (q *Queries) VsxListedVersion(ctx context.Context, arg VsxListedVersionPara
 		&i.Page,
 	)
 	return i, err
+}
+
+const vsxMapped = `-- name: VsxMapped :many
+SELECT path FROM remote_url_map WHERE repo_id = $1::bigint AND path = ANY ($2::text[])
+`
+
+type VsxMappedParams struct {
+	RepoID int64
+	Paths  []string
+}
+
+// Those of the stored paths given whose upstream address a document recorded in the URL map (repositories-and-proxy.md R-REPO-043).
+func (q *Queries) VsxMapped(ctx context.Context, arg VsxMappedParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, vsxMapped, arg.RepoID, arg.Paths)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var path string
+		if err := rows.Scan(&path); err != nil {
+			return nil, err
+		}
+		items = append(items, path)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const vsxMirrorExtension = `-- name: VsxMirrorExtension :exec
@@ -331,4 +432,69 @@ func (q *Queries) VsxStoredDocument(ctx context.Context, arg VsxStoredDocumentPa
 	var i VsxStoredDocumentRow
 	err := row.Scan(&i.BlobSha256, &i.Size)
 	return i, err
+}
+
+const vsxVersionsOf = `-- name: VsxVersionsOf :many
+SELECT folded, version, platform, sort_key, COALESCE((extract(epoch FROM published_at) * 1000000)::bigint, 0)::bigint AS published_at_us,
+       pre_release, engine, dependencies, pack, web, signature_listed, sha256_listed, key_id, page
+  FROM vsx_versions
+ WHERE repo_id = $1::bigint AND folded = ANY ($2::text[])
+`
+
+type VsxVersionsOfParams struct {
+	RepoID int64
+	Folded []string
+}
+
+type VsxVersionsOfRow struct {
+	Folded          string
+	Version         string
+	Platform        string
+	SortKey         []byte
+	PublishedAtUs   int64
+	PreRelease      bool
+	Engine          string
+	Dependencies    []string
+	Pack            []string
+	Web             bool
+	SignatureListed bool
+	Sha256Listed    bool
+	KeyID           string
+	Page            string
+}
+
+// Every version and platform of the extensions of the folded IDs given.
+func (q *Queries) VsxVersionsOf(ctx context.Context, arg VsxVersionsOfParams) ([]VsxVersionsOfRow, error) {
+	rows, err := q.db.Query(ctx, vsxVersionsOf, arg.RepoID, arg.Folded)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []VsxVersionsOfRow{}
+	for rows.Next() {
+		var i VsxVersionsOfRow
+		if err := rows.Scan(
+			&i.Folded,
+			&i.Version,
+			&i.Platform,
+			&i.SortKey,
+			&i.PublishedAtUs,
+			&i.PreRelease,
+			&i.Engine,
+			&i.Dependencies,
+			&i.Pack,
+			&i.Web,
+			&i.SignatureListed,
+			&i.Sha256Listed,
+			&i.KeyID,
+			&i.Page,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
