@@ -92,7 +92,7 @@ func TestR_REPO_025_ALostItemIsAMissAndItsAnswerIs503(t *testing.T) {
 		if !IsLost(err) || !items.ContentLost(err) || err.Status() != 503 || err.RetryAfter != lostRetry {
 			t.Fatalf("%v: lost %v, status %d", err, IsLost(err), err.Status())
 		}
-		if IsLost(lostContent(context.Background(), "missing", "x is offline", nil)) || IsLost(unrepairedError(time.Minute)) {
+		if IsLost(lostContent(context.Background(), "missing", "x is offline", nil)) || IsLost(unrepairedError(context.Background(), time.Minute)) {
 			t.Fatal("another 503 counts as the cache tier's")
 		}
 	})
@@ -113,7 +113,7 @@ func TestR_REPO_025_ALostItemIsAMissAndItsAnswerIs503(t *testing.T) {
 		if _, ok := e.backedOff(Request{Remote: Remote{id: 7}, Path: "left-pad/-/left-pad-1.0.1.tgz"}); ok {
 			t.Fatal("the backoff of one item holds another")
 		}
-		ee := unrepairedError(left)
+		ee := unrepairedError(context.Background(), left)
 		if ee.Status() != 503 || ee.Code != errs.CodeContentUnavailable || ee.RetryAfter != left || !errors.Is(ee, errUnrepaired) {
 			t.Fatalf("%v", ee)
 		}

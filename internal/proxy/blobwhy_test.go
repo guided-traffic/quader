@@ -2,8 +2,11 @@ package proxy
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"go.opentelemetry.io/otel/trace"
 
@@ -82,6 +85,47 @@ func TestR_REPO_025_ALostItemsAnswerSaysWhyWhoseAndTheRequestID(t *testing.T) {
 		f.clientFailure(ctx, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream answered with an error."))
 		if strings.Contains(rec.got[1].Detail, "fetched this file again") {
 			t.Fatalf("an ordinary miss: %q", rec.got[1].Detail)
+		}
+	})
+}
+
+// TestR_REPO_025_ABackgroundRefetchAndTheBackoffSayWhy: a background fetch of a mirror's pass or the download queue that should restore
+// a stored copy Quader could not read names that cause in its failure, as a client's does, and the backoff's answer ends with the
+// request ID as every other answer of a lost item; a request that reads the backoff a flight's leader built answers its own ID
+// (repositories-and-proxy.md Q-REPO-702).
+func TestR_REPO_025_ABackgroundRefetchAndTheBackoffSayWhy(t *testing.T) {
+	ctx := tracedContext()
+	const ref = "(request ID 4bf92f3577b34da6a3ce929d0e0e4736)"
+	up := errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream answered with an error; a later attempt may succeed.")
+
+	t.Run("R-REPO-086 a pass's failed refetch of a damaged file begins with the damage; one of a file never stored does not", func(t *testing.T) {
+		f := Describe(ctx, fmt.Errorf("mirror: %w", refetching("corrupt", up)))
+		if !strings.HasPrefix(f.Detail, "Quader fetched this file again because every stored copy of it is damaged. ") || f.Code != errs.CodeUpstreamError {
+			t.Fatalf("%+v", f)
+		}
+		if f := Describe(ctx, refetching("missing", up)); !strings.HasPrefix(f.Detail, "Quader fetched this file again because no stored copy of it was there. ") {
+			t.Fatalf("missing: %q", f.Detail)
+		}
+		if f := Describe(ctx, refetching("", up)); strings.Contains(f.Detail, "fetched this file again") {
+			t.Fatalf("an ordinary miss: %q", f.Detail)
+		}
+		if !errors.Is(refetching("corrupt", up), up) {
+			t.Fatal("the cause is not the failure's")
+		}
+	})
+
+	t.Run("R-REPO-025 the backoff's answer names the request ID; a flight's backoff is answered with the reader's own", func(t *testing.T) {
+		e := unrepairedError(ctx, 42*time.Second)
+		if e.Status() != 503 || e.RetryAfter != 42*time.Second || !strings.HasSuffix(e.Detail, "it is fetched again later "+ref+".") {
+			t.Fatalf("%d %s %q", e.Status(), e.RetryAfter, e.Detail)
+		}
+		leader := unrepairedError(context.Background(), 42*time.Second)
+		own, _ := errs.As(ownUnrepaired(ctx, leader))
+		if own == nil || !strings.HasSuffix(own.Detail, ref+".") || own.RetryAfter != 42*time.Second || !errors.Is(own, errUnrepaired) {
+			t.Fatalf("%v", own)
+		}
+		if got := ownUnrepaired(ctx, up); !errors.Is(got, up) {
+			t.Fatalf("another failure became %v", got)
 		}
 	})
 }

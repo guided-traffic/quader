@@ -191,6 +191,22 @@ func TestR_CUR_036_TheDetailsGoToTheirReaders(t *testing.T) {
 		}
 	})
 
+	t.Run("R-REPO-025 a refetch's cause still begins the sentence composed for a reader without the addresses", func(t *testing.T) {
+		cause := remotecuration.RefetchCause("corrupt")
+		f := &remotecuration.Failure{
+			Class: remotecuration.ClassUpstreamError, Code: "upstream_error", Status: 503, Address: "https://a.example/x",
+			Detail: cause + " https://a.example/x answered with an error of its own (status 503).",
+		}
+		got, _ := failureView(f, failureReader{remote: "https://a.example/", name: "Docker Hub"}, false)["detail"].(string)
+		if !strings.HasPrefix(got, cause+" Docker Hub answered") || strings.Contains(got, "a.example") {
+			t.Errorf("detail %q, want the cause, then the sentence without the host", got)
+		}
+		f.Detail = "https://a.example/x answered with an error of its own (status 503)."
+		if got, _ := failureView(f, failureReader{remote: "https://a.example/"}, false)["detail"].(string); strings.HasPrefix(got, "Quader fetched") {
+			t.Errorf("detail %q names a cause the failure did not have", got)
+		}
+	})
+
 	t.Run("R-CUR-036 upstreamWithheld only where something was kept", func(t *testing.T) {
 		f := &remotecuration.Failure{
 			Class: remotecuration.ClassNetwork, Step: remotecuration.StepConnect, Code: "upstream_unreachable",

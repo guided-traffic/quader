@@ -49,11 +49,22 @@ var (
 // pass), and that a virtual repository answers when no member serves the item (Q-REPO-205).
 func IsLost(err error) bool { return errors.Is(err, errLost) }
 
-// unrepairedError is the answer while the backoff of an unrepaired item lasts: 503 content_unavailable with the backoff's rest.
-func unrepairedError(left time.Duration) *errs.Error {
+// unrepairedError is the answer while the backoff of an unrepaired item lasts: 503 content_unavailable with the backoff's rest, whose
+// sentence ends with the request ID of ctx as every answer of a lost item does (Q-STOR-847, Q-REPO-702).
+func unrepairedError(ctx context.Context, left time.Duration) *errs.Error {
 	return errs.E(errs.Unavailable, errs.CodeContentUnavailable,
-		"The stored copy of this file cannot be read from Quader's storage, and the last fetch from the upstream could not restore it; it is fetched again later.",
+		"The stored copy of this file cannot be read from Quader's storage, and the last fetch from the upstream could not restore it; "+
+			"it is fetched again later"+items.RequestRef(ctx)+".",
 		errs.WithRetryAfter(max(left, time.Second)), errs.WithCause(errUnrepaired))
+}
+
+// ownUnrepaired is err for the request of ctx: the answer of an unrepaired item that a flight's leader built names the leader's
+// request ID, so a request that reads the flight's result answers its own, with the same Retry-After. Any other error stays.
+func ownUnrepaired(ctx context.Context, err error) error {
+	if ee, ok := errs.As(err); ok && errors.Is(err, errUnrepaired) {
+		return unrepairedError(ctx, ee.RetryAfter)
+	}
+	return err
 }
 
 // unrepairedKey is the key of an item in the backoff.
@@ -232,7 +243,7 @@ func (e *Engine) refillArtifact(ctx context.Context, rq Request, w http.Response
 		return err // the block of the vulnerability scanning answers as for any miss (R-VULN-015)
 	}
 	if left, ok := e.backedOff(rq); ok {
-		return unrepairedError(left) // the last fill could not restore it (Q-REPO-205)
+		return unrepairedError(ctx, left) // the last fill could not restore it (Q-REPO-205)
 	}
 	if err := e.documentFirst(ctx, rq); err != nil {
 		if errs.KindOf(err) == errs.NotFound {
@@ -261,7 +272,7 @@ func (e *Engine) refillArtifact(ctx context.Context, rq Request, w http.Response
 			return withStatus(res.err, fwd) // the store that lost the object cannot take it either: its own 503 (R-STOR-036)
 		}
 		if errors.Is(res.err, errUnrepaired) {
-			return withStatus(res.err, fwd)
+			return withStatus(ownUnrepaired(ctx, res.err), fwd)
 		}
 		return withStatus(refetchFailed(ctx, damage, res.err), fwd)
 	case res.negative:
@@ -284,7 +295,7 @@ func (e *Engine) refillArtifact(ctx context.Context, rq Request, w http.Response
 		// The fill kept the recorded digest: the upstream serves other bytes now (R-REPO-041). This replica does not fetch
 		// it again for the backoff (Q-REPO-205).
 		e.noteUnrepaired(rq)
-		return withStatus(unrepairedError(unrepairedBackoff), cs)
+		return withStatus(unrepairedError(ctx, unrepairedBackoff), cs)
 	}
 	return e.serveItem(ctx, rq, w, cs, again, false)
 }

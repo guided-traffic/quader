@@ -885,11 +885,12 @@ func failureView(f *remotecuration.Failure, rd failureReader, whole bool) map[st
 
 // withheldDetail is Quader's sentence for a caller who does not read the addresses (Q-CUR-325): the sentence as kept where it names
 // none of the failure's addresses, its exchanges' and the remote's, nor their hosts; else the sentence composed again with the preset's
-// name or "the upstream" in the host's place and without the engine's words, which can name a host as well.
+// name or "the upstream" in the host's place and without the engine's words, which can name a host as well; a refetch's cause, which
+// names no address, still begins it (Q-REPO-702).
 func withheldDetail(f *remotecuration.Failure, rd failureReader) string {
 	for _, a := range addressesOf(f, rd.remote) {
 		if strings.Contains(f.Detail, a) {
-			return f.Sentence(rd.name, "")
+			return strings.TrimSpace(f.RefetchCause() + " " + f.Sentence(rd.name, ""))
 		}
 	}
 	return f.Detail

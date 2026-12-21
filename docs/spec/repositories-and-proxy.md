@@ -3518,7 +3518,9 @@ sequenceDiagram
   item and never `500`. Its sentence names the damage (every stored copy damaged, or none there just now), why the remote did not
   fetch it, for a failed fetch whose failure it was (the upstream's, the connection's or Quader's), and the request ID; the download
   queue's client failure names the damaged or missing copy as the cause of the fetch ([Q-REPO-701](#q-repo-701--a-lost-items-answer-names-the-damage-and-whose-the-failed-fetch-was),
-  [storage.md](storage.md) Q-STOR-847). A document the upstream answers 404 or 410 is marked gone as on any refresh (R-REPO-029), and its
+  [storage.md](storage.md) Q-STOR-847). A mirror's pass and a row of the download queue that fill it again name that cause in their
+  failure as well, and the answer of the backoff after an unrepaired fill ends with the request ID
+  ([Q-REPO-702](#q-repo-702--a-background-refetch-names-its-cause-and-the-backoffs-answer-the-request-id)). A document the upstream answers 404 or 410 is marked gone as on any refresh (R-REPO-029), and its
   lost object stays the 503. A document whose object turns out to be lost when its bytes are read, or when it is opened as a
   stream (Q-REPO-649), is filled again once and
   served when the upstream's copy has the digest the request read, else answered `503` with `Retry-After: 1`; a stream that breaks
@@ -6148,7 +6150,8 @@ text in `mirror_pending.last_error` that no API answered.
 
 - **The failure of a package** is kept in the failure form of the download queue ([remote-curation.md](remote-curation.md) R-CUR-011,
   R-CUR-034, R-CUR-035, without `earlier`: the pending row counts the attempts), written by the pass's `failPackage` through the same
-  description of the engine's error. The column `mirror_pending.failure` (jsonb, at most 8 KiB) replaces `last_error`; migration
+  description of the engine's error; a fill of a lost item begins it with that cause
+  ([Q-REPO-702](#q-repo-702--a-background-refetch-names-its-cause-and-the-backoffs-answer-the-request-id)). The column `mirror_pending.failure` (jsonb, at most 8 KiB) replaces `last_error`; migration
   `<n>_mirror_pending_failure.sql`, the next free number at landing. The table stays transient: the failure goes when the name is taken,
   when the pending row is removed, and at a restore ([Q-REPO-696](#q-repo-696--a-mirrors-failed-package-keeps-the-queues-failure-and-its-list-is-the-mirror-statuss-readers)).
 - `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/mirror/failures?cursor=&limit=`: the pending names with a failure, the
@@ -14920,6 +14923,28 @@ queue's failure named only the upstream's answer, not why the file was fetched.
 the upstream's address). A request that may not fetch (the cache view, `only-if-cached`, offline, a negative entry) keeps its own
 reason after the damage. A local repository does not fetch (R-STOR-012). **Applied in the spec:** R-REPO-025 ("Lost content");
 [storage.md](storage.md) Q-STOR-847.
+
+### Q-REPO-702 · A background refetch names its cause, and the backoff's answer the request ID
+
+Status: **Decided by the development agent on 2026-12-21** (package BLOB-WHY-2) — selected from the options below; it stands until the
+owner objects. Built: `refetchError`, `refetching` and `Describe` of [failure.go](../../internal/proxy/failure.go), `Fill` of
+[fill.go](../../internal/proxy/fill.go), `refetchOr` of [metadata.go](../../internal/proxy/metadata.go), `unrepairedError` and
+`ownUnrepaired` of [lost.go](../../internal/proxy/lost.go), `RefetchCause` of [sentence.go](../../internal/remotecuration/sentence.go),
+`withheldDetail` of [remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go); unit
+`TestR_REPO_025_ABackgroundRefetchAndTheBackoffSayWhy` and a subtest of `TestR_CUR_036_TheDetailsGoToTheirReaders`.
+
+Context: Q-REPO-701 began a client's failed refetch with its cause. A mirror's pass and a row of the download queue fill a lost item
+again too (Q-REPO-202), but their failure (R-REPO-086, [remote-curation.md](remote-curation.md) R-CUR-034) named only the upstream's
+answer, and the backoff's `503` of an unrepaired item (Q-REPO-205) had no request ID.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The engine marks the error of a background fill of a lost item with its cause, and `Describe` begins the failure with "Quader fetched this file again because every stored copy of it is damaged." (or "… no stored copy of it was there."); the backoff's sentence ends with the request ID, a flight's follower answering its own (chosen) | The mirror's failure list and the queue say why the upstream was asked, in the sentence a client's failure has | A wrapper in the error chain; every reader still finds the failure through it |
+| (b) A field `cause` in the failure form | Machine-readable | A field of the API and the UI for one sentence |
+
+**Choice:** (a). The failure's class, side and code stay the fetch's own. The cause names no address, so a reader whose sentence is
+composed again without the addresses (Q-CUR-325) reads it too, client's or background's. **Applied in the spec:** R-REPO-025 ("Lost
+content"), R-REPO-086.
 
 ## What this does not cover
 

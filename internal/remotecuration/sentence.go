@@ -126,3 +126,23 @@ func orUpstream(host string) string {
 	}
 	return host
 }
+
+// RefetchCause is the sentence a failed fetch begins with when it should restore a stored copy Quader could not read (damage, its
+// blob's content state): the damaged or missing copy is why the upstream was asked (Q-REPO-701, Q-REPO-702).
+func RefetchCause(damage string) string {
+	if damage == "corrupt" {
+		return "Quader fetched this file again because every stored copy of it is damaged."
+	}
+	return "Quader fetched this file again because no stored copy of it was there."
+}
+
+// RefetchCause is the cause the failure's detail begins with, or "": a sentence composed again for a reader without the addresses
+// begins with it as well (Q-REPO-702), since it names no address.
+func (f Failure) RefetchCause() string {
+	for _, damage := range []string{"corrupt", "missing"} {
+		if c := RefetchCause(damage); strings.HasPrefix(f.Detail, c) {
+			return c
+		}
+	}
+	return ""
+}

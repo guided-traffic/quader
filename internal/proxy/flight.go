@@ -508,7 +508,7 @@ func (e *Engine) waitOnce(ctx context.Context, f kv.FlightKey, rq Request, st *r
 		// The holder's fill of an item this request found lost committed, and the item is lost still: the upstream serves
 		// other bytes for it, or the format kept the stored document. Fetching it here would end the same (Q-REPO-205).
 		e.noteUnrepaired(rq)
-		return flightResult{err: unrepairedError(unrepairedBackoff)}, true, ""
+		return flightResult{err: unrepairedError(ctx, unrepairedBackoff)}, true, ""
 	}
 	return res, ok, ""
 }

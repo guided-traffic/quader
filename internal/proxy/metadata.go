@@ -189,16 +189,21 @@ func (e *Engine) beforeFetch(ctx context.Context, rq Request, held heldCopy) (do
 		return nil, true, e.denyFill(ctx, rq)
 	}
 	if left, ok := e.backedOff(rq); held.lost && ok {
-		return nil, true, unrepairedError(left) // the last fill could not restore it
+		return nil, true, unrepairedError(ctx, left) // the last fill could not restore it
 	}
 	return nil, false, nil
 }
 
 // refetchOr is the answer of a flight that failed: for a client's request of a lost document, the refetch's failure in Quader's
-// words (refetchFailed, Q-REPO-701); otherwise the failure.
+// words (refetchFailed, Q-REPO-701); for a background request's, the failure marked with its cause (refetching, Q-REPO-702); otherwise
+// the failure. The backoff's answer is the request's own (ownUnrepaired).
 func (e *Engine) refetchOr(ctx context.Context, rq Request, held heldCopy, err error) error {
-	if !held.lost || rq.background() {
+	err = ownUnrepaired(ctx, err)
+	switch {
+	case !held.lost:
 		return err
+	case rq.background():
+		return refetching(held.en.ContentStatus, err)
 	}
 	return refetchFailed(ctx, held.en.ContentStatus, err)
 }
@@ -629,7 +634,7 @@ func (f *fetcher) fillDocument(ctx context.Context, resp *http.Response, sp *ite
 		// (R-NPM-024). Nothing can serve it until the upstream's copy is as new (Q-REPO-202); fetching it again before then
 		// would end the same, on this replica (the backoff) and on the others (the flight is released stored, Q-REPO-205).
 		e.noteUnrepaired(rq)
-		return flightResult{err: unrepairedError(unrepairedBackoff), status: resp.StatusCode, unrepaired: true}
+		return flightResult{err: unrepairedError(ctx, unrepairedBackoff), status: resp.StatusCode, unrepaired: true}
 	}
 	if b, rerr := io.ReadAll(sp.Reader()); rerr == nil && en.Digest == [32]byte(sp.SHA256) {
 		e.keepBytes(en.Digest, b)

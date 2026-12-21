@@ -203,9 +203,13 @@ func withExchange(e *errs.Error, x Exchange) *errs.Error {
 // time and the retry decision.
 //
 // The failure keeps what the attempt saw (R-CUR-035): the exchanges of ctx's [AttemptLog] and the trace ID of ctx, the job's run's
-// span or the client's request.
+// span or the client's request. A background fetch that should restore a stored copy Quader could not read begins its sentence with
+// that cause, as a client's does (refetchError, Q-REPO-702).
 func Describe(ctx context.Context, err error) remotecuration.Failure {
 	f := describe(ctx, err)
+	if re := (*refetchError)(nil); errors.As(err, &re) {
+		f.Detail = strings.TrimSpace(remotecuration.RefetchCause(re.damage) + " " + f.Detail) // why the upstream was asked (Q-REPO-702)
+	}
 	f.Exchanges = AttemptLogOf(ctx).Exchanges()
 	f.Trace = observability.RequestID(ctx)
 	return f
@@ -551,16 +555,27 @@ func (f *fetcher) clientFailure(ctx context.Context, err error) {
 	}
 	fl := Describe(ctx, err)
 	if f.st != nil && f.st.damage != "" {
-		fl.Detail = refetchCause(f.st.damage) + " " + fl.Detail
+		fl.Detail = remotecuration.RefetchCause(f.st.damage) + " " + fl.Detail
 	}
 	rec.ClientFailure(context.WithoutCancel(ctx), f.rq.Remote.ID(), f.rq.Package, f.rq.Version, f.rq.Path, fl)
 }
 
-// refetchCause is the sentence a failed fetch of a client begins with when the fetch should restore a stored copy Quader could not
-// read (damage, its blob's content state).
-func refetchCause(damage string) string {
-	if damage == "corrupt" {
-		return "Quader fetched this file again because every stored copy of it is damaged."
+// refetchError is the failure of a background request's fetch that should restore a stored copy Quader could not read (damage, its
+// blob's content state): a mirror's pass or a row of the download queue, which [Describe] begins with that cause as a client's failure
+// begins with it (Q-REPO-702). It is err for every other reader.
+type refetchError struct {
+	damage string
+	err    error
+}
+
+func (e *refetchError) Error() string { return e.err.Error() }
+func (e *refetchError) Unwrap() error { return e.err }
+
+// refetching marks err as the failure of a fetch that should restore a lost item (damage, its blob's content state, not empty); any
+// other err stays.
+func refetching(damage string, err error) error {
+	if damage == "" || err == nil {
+		return err
 	}
-	return "Quader fetched this file again because no stored copy of it was there."
+	return &refetchError{damage: damage, err: err}
 }

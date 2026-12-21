@@ -29,7 +29,7 @@ func (e *Engine) Fill(ctx context.Context, rq Request) (FillOutcome, error) {
 		return FillOutcome{}, err
 	}
 	rem := rq.Remote
-	_, state, err := e.lookupHit(ctx, rq, true)
+	it, state, err := e.lookupHit(ctx, rq, true)
 	if err != nil {
 		return FillOutcome{}, err
 	}
@@ -45,6 +45,10 @@ func (e *Engine) Fill(ctx context.Context, rq Request) (FillOutcome, error) {
 	}
 	// hitDamaged is a miss: the pass fills the item again, and its commit writes the object again (R-STOR-027, Q-REPO-202).
 	lost := state == hitDamaged
+	damage := "" // the content state of a lost item: the cause of the fetch, which its failure names (Q-REPO-702)
+	if lost {
+		damage = it.ContentStatus
+	}
 	if e.offline(rem) {
 		return FillOutcome{}, offlineMiss(rem)
 	}
@@ -68,11 +72,11 @@ func (e *Engine) Fill(ctx context.Context, rq Request) (FillOutcome, error) {
 		return FillOutcome{}, err
 	}
 	if left, ok := e.backedOff(rq); lost && ok {
-		return FillOutcome{}, unrepairedError(left) // the last fill could not restore it (Q-REPO-205)
+		return FillOutcome{}, unrepairedError(ctx, left) // the last fill could not restore it (Q-REPO-205)
 	}
 	// An artifact named by its package's document: the document first, and no derived address (Q-REPO-552).
 	if err := e.documentFirst(ctx, rq); err != nil {
-		return FillOutcome{}, err
+		return FillOutcome{}, refetching(damage, err)
 	}
 	// The slot comes first: a background request that may not run yet holds neither the flight nor a client's wait (Q-REPO-179).
 	rq, sctx, release, err := e.holdBackground(ctx, rq)
@@ -100,7 +104,7 @@ func (e *Engine) Fill(ctx context.Context, rq Request) (FillOutcome, error) {
 	case res.own != nil:
 		return FillOutcome{}, res.own
 	case res.err != nil:
-		return FillOutcome{}, res.err
+		return FillOutcome{}, refetching(damage, res.err)
 	case res.negative:
 		return FillOutcome{}, errs.UpstreamMissing()
 	case res.linked:
@@ -147,7 +151,7 @@ func (e *Engine) filled(ctx context.Context, rq Request, collapsed, lost bool) (
 		return FillOutcome{}, errs.NotFoundBecause("the item the fill stored does not exist")
 	case !it.Readable():
 		e.noteUnrepaired(rq)
-		return FillOutcome{}, unrepairedError(unrepairedBackoff)
+		return FillOutcome{}, unrepairedError(ctx, unrepairedBackoff)
 	case collapsed:
 		return FillOutcome{Present: true}, nil // a client's refill restored it
 	}
