@@ -4842,6 +4842,10 @@ worker:
     mirror: 2                           # 32 MiB each: a pass over 2,000 packages with 8 fetches at a time
     index: 2                            # 46 MiB each: the parse of the same index; Debian's largest (68,829 packages) needs 22 MiB
     contents: 4                         # 70 MiB each: a .deb whose xz dictionary has the 64 MiB the reader admits; a usual one needs 21 MiB
+  # Refuse slots that need more memory at their peak than the worker's limit holds (Q-HA-584). false renders them: a worker whose long
+  # jobs all peak at once is then killed by Kubernetes with every run it holds, and the notes name each worker its limit is too small
+  # for. A pool inherits it and may set its own.
+  slotsMemoryCheck: true
   pools: []                             # example: [{name: vuln, queues: [vuln], replicaCount: 2}]; the main worker claims every queue no pool lists
 
 # ── Trivy: the init container trivy of vuln-scanner-trivy, which copies the analyser into the pod (R-HA-070) ────
@@ -15084,13 +15088,25 @@ slot of `contents` (an xz dictionary of the 64 MiB the reader admits; 21 MiB for
 
 | Option | For | Against |
 |---|---|---|
-| **(a) The chart refuses to render when 64 MiB + Σ slots × measured MiB exceed `runtime.memory_limit_ratio` × the limit, per Deployment and only for the queues it claims (chosen)** | Both numbers stand in the values, so the error comes before the rollout and names both ways out; the chart's other memory rules refuse too | An operator whose upstreams are small has to lower the slots or raise the limit all the same |
+| **(a) The chart refuses to render when 64 MiB + Σ slots × measured MiB exceed `runtime.memory_limit_ratio` × the limit, per Deployment and only for the queues it claims (chosen)** | Both numbers stand in the values, so the error comes before the rollout and names every way out; the chart's other memory rules refuse too | It counts the worst case: an operator whose upstreams are small lowers the slots, raises the limit or switches the check off |
 | (b) The worker warns at its start | Works without the chart | A warning in the log of a pod that is killed an hour later; nobody reads it in time |
 | (c) The worker lowers its slots by itself | Never above the limit | The number on the screen is not the number in the chart, for a reason nobody sees |
 
 **Choice:** (a), `quader.validateWorkerMemory`. The defaults need 684 of 870 MiB. What the check does not count: the detection of the image
 scanning, a process of its own in the same pod (`config.vulnerabilities.images.memory_limit`), and an index larger than Fedora's, which the
-parsers admit up to 256 MiB compressed. **Applied in the spec:** R-HA-031, R-HA-036.
+parsers admit up to 256 MiB compressed.
+
+**The switch** (the owner, 2026-12-21: "Diese Sicherheitseinstellung die den schlechtesten Fall vorweg nimmt, finde ich super. Aber sie muss
+abschaltbar sein, über ein Helm Flag kann es abgeschaltet werden. Default ist natütlich ein"): `worker.slotsMemoryCheck`, `true` by default.
+
+| | On (default) | Off |
+|---|---|---|
+| Slots the limit cannot hold | The render is refused; the message names the limit that fits, `worker.slots` and the switch | The chart renders; `NOTES.txt` names each such worker with its need, its limit and the value that switched the check off |
+| What is lost | Nothing | A worker whose long jobs all peak at once is killed by Kubernetes with every run it holds |
+
+A pool inherits the value as every key of its role (Q-HA-84) and may set its own, `worker.pools[].slotsMemoryCheck`. It switches this check
+alone: the memory checks of `api` and `packages` (Q-HA-70, Q-ARCH-1074, Q-HA-508) have no switch. **Applied in the spec:** R-HA-031, R-HA-036.
+Tested by `TestR_ARCH_016_WorkerSlots`.
 
 ### Q-HA-585 · The workers divide a remote's background share by the jobs they run of it
 

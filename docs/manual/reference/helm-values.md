@@ -133,7 +133,7 @@ The package protocols and the raw file transfer, tokens only; no login secret mo
 </details>
 
 <details>
-<summary>worker Deployment: quader serve --role worker · 45 values</summary>
+<summary>worker Deployment: quader serve --role worker · 46 values</summary>
 
 | Value | Default and description |
 |---|---|
@@ -181,6 +181,7 @@ The package protocols and the raw file transfer, tokens only; no login secret mo
 | `worker.slots.mirror` | `2`; 32 MiB each: a pass over 2,000 packages with 8 fetches at a time |
 | `worker.slots.index` | `2`; 46 MiB each: the parse of the same index; Debian's largest (68,829 packages) needs 22 MiB |
 | `worker.slots.contents` | `4`; 70 MiB each: a .deb whose xz dictionary has the 64 MiB the reader admits; a usual one needs 21 MiB |
+| `worker.slotsMemoryCheck` | `true`; Refuse slots that need more memory at their peak than the worker's limit holds. false renders them: a worker whose long jobs all peak at once is then killed by Kubernetes with every run it holds, and the notes name each worker its limit is too small for. A pool inherits it and may set its own. |
 | `worker.pools` | `[]`; example: \[{name: vuln, queues: \[vuln\], replicaCount: 2}\]; the main worker claims every queue no pool lists |
 
 </details>

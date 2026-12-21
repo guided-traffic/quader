@@ -4,6 +4,7 @@ package chart_test
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"gopkg.in/yaml.v3"
@@ -45,7 +46,8 @@ func TestR_ARCH_016_WorkerSlots(t *testing.T) {
 	t.Run("more slots than the memory limit holds are refused", func(t *testing.T) {
 		t.Parallel()
 		renderFails(t, required(), []string{"worker.slots.downloads=9"},
-			"worker.resources.limits.memory (1Gi) holds 870 MiB", "need up to 914 MiB", "downloads 9 × 46", "raise the limit to at least 1076Mi")
+			"worker.resources.limits.memory (1Gi) holds 870 MiB", "need up to 914 MiB", "downloads 9 × 46",
+			"raise the limit to at least 1076Mi, lower worker.slots, or switch this check off with worker.slotsMemoryCheck: false")
 		render(t, required(), "worker.slots.downloads=9", "worker.resources.limits.memory=1076Mi")
 	})
 	t.Run("a Deployment counts the queues it claims, and the slots its pool sets", func(t *testing.T) {
@@ -53,5 +55,40 @@ func TestR_ARCH_016_WorkerSlots(t *testing.T) {
 		pool := []string{"worker.pools[0].name=load", "worker.pools[0].queues={downloads}", "worker.pools[0].extraEnv[0].name=QUADER_JOBS_WORKERS_DOWNLOADS"}
 		render(t, required(), append(pool, "worker.pools[0].extraEnv[0].value=16", "worker.slots.contents=6")...)
 		renderFails(t, required(), append(pool, "worker.pools[0].extraEnv[0].value=20"), "worker.pools[load].resources.limits.memory", "downloads 20 × 46")
+	})
+	t.Run("the check switched off renders, and the notes name each worker its limit is too small for", func(t *testing.T) {
+		t.Parallel()
+		const warning = "the memory check of these workers is off"
+		small := []string{"worker.slots.downloads=9", "worker.slotsMemoryCheck=false"}
+		render(t, required(), small...)
+		has := func(notes string, want ...string) {
+			t.Helper()
+			for _, w := range append(want, warning) {
+				if !strings.Contains(notes, w) {
+					t.Errorf("NOTES lacks %q:\n%s", w, notes)
+				}
+			}
+		}
+		has(notesOf(t, required(), small...), "quader-worker   needs 914 MiB, its limit 1Gi holds 870 MiB; 1076Mi would fit   (worker.slotsMemoryCheck: false)")
+		for _, sets := range [][]string{nil, {"worker.slotsMemoryCheck=false"}} { // on, and off where the limit holds the slots
+			if notes := notesOf(t, required(), sets...); strings.Contains(notes, warning) {
+				t.Errorf("%v: NOTES warns:\n%s", sets, notes)
+			}
+		}
+
+		pool := []string{
+			"worker.pools[0].name=load", "worker.pools[0].queues={downloads}",
+			"worker.pools[0].extraEnv[0].name=QUADER_JOBS_WORKERS_DOWNLOADS", "worker.pools[0].extraEnv[0].value=20",
+		}
+		line := "quader-worker-load   needs 984 MiB, its limit 1Gi holds 870 MiB; 1158Mi would fit"
+		has(notesOf(t, required(), append(pool, "worker.slotsMemoryCheck=false")...), line+"   (worker.slotsMemoryCheck: false)")
+		has(notesOf(t, required(), append(pool, "worker.pools[0].slotsMemoryCheck=false")...), line+"   (worker.pools[load].slotsMemoryCheck: false)")
+		renderFails(t, required(), append(pool, "worker.slotsMemoryCheck=false", "worker.pools[0].slotsMemoryCheck=true"),
+			"worker.pools[load].resources.limits.memory", "switch this check off with worker.pools[load].slotsMemoryCheck: false")
+	})
+	t.Run("the check of a serving role's memory has no switch", func(t *testing.T) {
+		t.Parallel()
+		renderFails(t, required(), []string{"worker.slotsMemoryCheck=false", "packages.resources.limits.memory=256Mi"}, "packages.resources.limits.memory (256Mi)")
+		renderFails(t, required(), []string{"packages.slotsMemoryCheck=false"}, "slotsMemoryCheck")
 	})
 }

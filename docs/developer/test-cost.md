@@ -4051,7 +4051,7 @@ left 31 parts, 520,093,696 of 671,089,664 bytes; the next replica fetched 150,99
 again [V]. Recording a part took 2.0 to 7.3 ms, 3.0 ms in the median of 39 [V]; a file of 30 GiB records 1,920 parts, about 6 s in all [I].
 No e2e leg and no client image; every format gets the behaviour from the shared engine, so with 25 formats the cost stays the same.
 
-## 124. What the slots of the long queues and the section Workers add (WORKER-SLOTS, 2026-12-21)
+## 131. What the slots of the long queues and the section Workers add (WORKER-SLOTS, 2026-12-21)
 
 An administrator chooses how many jobs of the queues `downloads`, `mirror`, `index` and `contents` a worker runs at once, up to the
 chart's `worker.slots`; the workers divide a remote's background share; System status shows each worker's speed and busy slots
@@ -4064,7 +4064,7 @@ Q-HA-583 to Q-HA-586, Q-ARCH-1485, Q-OPS-503, Q-OPS-504, Q-OPS-507, Q-UI-2527 to
 | Unit, `internal/jobs` | `TestR_ARCH_016_AWorkerFollowsTheChosenSlotsLive`, `TestR_ARCH_016_ALongQueuesMaximumIsWhatTheReplicaClaims`, `TestR_REPO_055_TheWorkersDivideARemotesBackgroundShare` | under 0.01 s each [V] | none | the job `unit tests`: about 0.1 s for all rows of this tier [I] |
 | Unit, `internal/proxy` | `TestR_REPO_055_FourWorkerSlotsNeverFetchMoreThanARemotesShare`, `…_AShareDividedAmongWorkersIsReadWhileAFetchWaits`, `…_AClientWaitsNoLongerWithFourBusySlotsThanWithOne` | 0.03 s, 0.02 s, under 0.01 s [V] | none: slots only, no body | as above |
 | Unit, `internal/sysstate`, `internal/api/v1`, `internal/fills`, `internal/remotecuration/queue` | a refused choice at its pointer; the load's answer; the replica's speed; the running rows within the share | under 0.01 s each [V] | none | as above |
-| Chart | `TestR_ARCH_016_WorkerSlots`, four subtests | 0.9 s, the package 33 s [V] | rendered manifests | the chart's job: about 1 s [I] |
+| Chart | `TestR_ARCH_016_WorkerSlots`, six subtests; the memory check switched off with the notes, and a pool's own switch, are two of them | 1.3 s, the package 22 s [V] | rendered manifests | the chart's job: about 1 s [I] |
 | Integration, `test/integration/mirror` | `TestR_ARCH_016_AnAdministratorChoosesTheSlotsOfRunningWorkers`: two downloads at once, a lower number reaching the running worker, the share over two workers | 8.2 s with its installation, the three cases 3.8 s [V] | one stub npm registry, 12 tarballs of some hundred bytes | the area's leg: about 8 s [I] |
 | Web unit | `worker-load.spec.ts`, six cases | about 0.4 s [V] | fixtures in memory | the job `web`: under a second [I] |
 | Renders | `admin-system-workers` (admin; four states, both schemes, three widths) in English and German; the docs shot `system-workers` | 21.0 s in English, 19.5 s in German, the shot 3.1 s [V] | the walk's answers in the browser | the renders' legs: that, spread over the parts |

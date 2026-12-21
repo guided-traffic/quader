@@ -149,22 +149,24 @@ than 64 requests cannot serve a handful of clients at once.
 {{- if ge (add $reserved $own) $lowWater -}}
 {{- fail (printf "quader: %s.resources.limits.memory (%v) puts the heap gate's low-water mark at %d bytes, 0.7 × config.runtime.memory_limit_ratio (%v) × the limit, and the full caches (%d bytes of cache budgets) plus the replica's own %d bytes reach it: once the gate closes it never opens again and the replica answers every request 503 while it stays ready (R-ARCH-005); raise the limit to at least %d bytes or lower config.cache.rendition_bytes, config.proxy.metadata_cache_bytes, merged_metadata_cache_bytes and query_cache_bytes" $u.key $mem $lowWater $ratio $reserved $own (add1 (ceil (divf (add $reserved $own) (mulf 0.7 $ratio)) | int64))) -}}
 {{- end -}}
-{{- else if dig "limits" "memory" "" ($r.resources | default dict) -}}
+{{- else -}}
 {{- include "quader.validateWorkerMemory" (dict "unit" $u "ratio" $ratio) -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}
 
 {{/*
-The memory of the long queues (Q-HA-584): what a worker holds when every slot of the long queues it claims is at its measured peak
-fits the Go limit, config.runtime.memory_limit_ratio × limits.memory. A worker that needs more is killed with every run it holds, so the
-chart refuses it and does not leave it to a warning in the log. A slot count a pool sets in extraEnv is the one counted. The MiB per
-slot are measured (values.yaml, worker.slots; docs/developer/test-cost.md); 64 MiB is what a replica holds idle (Q-ARCH-1073).
-Argument: dict "unit" (an entry of quader.units) "ratio".
+The memory of the long queues (Q-HA-584): what a worker holds when every slot of the long queues it claims is at its measured peak,
+against the Go limit, config.runtime.memory_limit_ratio × limits.memory. A slot count a pool sets in extraEnv is the one counted. The MiB
+per slot are measured (values.yaml, worker.slots; docs/developer/test-cost.md); 64 MiB is what a replica holds idle (Q-ARCH-1073).
+Argument: dict "unit" (an entry of quader.units) "ratio". Returns YAML: need and have in MiB, least (the smallest limit that fits, in
+MiB), parts (the slots in words) and short, true where the limit is below the need; {} for a worker without a memory limit or without a
+long queue.
 */}}
-{{- define "quader.validateWorkerMemory" -}}
+{{- define "quader.workerMemory" -}}
 {{- $u := .unit -}}
 {{- $r := $u.r -}}
+{{- $limit := dig "limits" "memory" "" ($r.resources | default dict) -}}
 {{- $need := 64 -}}
 {{- $parts := list -}}
 {{- $perSlot := dict "downloads" 46 "mirror" 32 "index" 46 "contents" 70 -}}
@@ -181,9 +183,26 @@ Argument: dict "unit" (an entry of quader.units) "ratio".
 {{- $parts = append $parts (printf "%s %d × %d" $q $n (index $perSlot $q | int)) -}}
 {{- end -}}
 {{- end -}}
-{{- $have := divf (mulf .ratio (include "quader.quantityBytes" $r.resources.limits.memory | float64)) 1048576 | int64 -}}
-{{- if and $parts (gt (int64 $need) $have) -}}
-{{- fail (printf "quader: %s.resources.limits.memory (%v) holds %d MiB of heap (config.runtime.memory_limit_ratio %v), and the slots of its long queues need up to %d MiB: 64 for the replica and %s MiB (Q-HA-584); lower worker.slots or raise the limit to at least %dMi" $u.key $r.resources.limits.memory $have .ratio $need (join ", " $parts) (ceil (divf $need .ratio) | int64)) -}}
+{{- if and $limit $parts -}}
+{{- $have := divf (mulf .ratio (include "quader.quantityBytes" $limit | float64)) 1048576 | int64 -}}
+{{- dict "need" $need "have" $have "least" (ceil (divf $need .ratio) | int64) "parts" (join ", " $parts) "short" (gt (int64 $need) $have) | toYaml -}}
+{{- else -}}
+{}
+{{- end -}}
+{{- end -}}
+
+{{/*
+A worker that needs more memory than its limit is killed with every run it holds, so the chart refuses it and does not leave it to a
+warning in the log. slotsMemoryCheck: false, of the worker or of a pool, switches this refusal off, and nothing else; the notes then
+name the worker (quader.notes). Argument: as quader.workerMemory.
+*/}}
+{{- define "quader.validateWorkerMemory" -}}
+{{- $u := .unit -}}
+{{- if dig "slotsMemoryCheck" true $u.r -}}
+{{- $m := include "quader.workerMemory" . | fromYaml -}}
+{{- if $m.short -}}
+{{- fail (printf "quader: %s.resources.limits.memory (%v) holds %d MiB of heap (config.runtime.memory_limit_ratio %v), and the slots of its long queues need up to %d MiB: 64 for the replica and %s MiB (Q-HA-584); raise the limit to at least %dMi, lower worker.slots, or switch this check off with %s.slotsMemoryCheck: false" $u.key $u.r.resources.limits.memory (int64 $m.have) .ratio (int64 $m.need) $m.parts (int64 $m.least) $u.key) -}}
+{{- end -}}
 {{- end -}}
 {{- end -}}
 

@@ -1396,6 +1396,10 @@
             }
           }
         },
+        "slotsMemoryCheck": {
+          "type": "boolean",
+          "description": "Refuse to render when the slots of the long queues need more memory than the worker's limit holds"
+        },
         "slots": {
           "type": "object",
           "description": "The most jobs of each long queue one worker replica runs at a time (config jobs.workers.<queue>)",
@@ -1681,6 +1685,10 @@
                 "type": "string",
                 "pattern": "^[a-z][a-z0-9-]{0,19}$",
                 "description": "The pool's name; the Deployment is <fullname>-<role>-<name> and its pods carry quader/pool: <name> (R-HA-062); a name may not start with ep-"
+              },
+              "slotsMemoryCheck": {
+                "type": "boolean",
+                "description": "Refuse to render when the slots of the long queues need more memory than the worker's limit holds"
               },
               "queues": {
                 "type": "array",

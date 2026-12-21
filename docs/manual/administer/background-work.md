@@ -59,6 +59,7 @@ worker:
     mirror: 2                        # default: mirror passes
     index: 2                         # default: indexes
     contents: 4                      # default: package contents
+  slotsMemoryCheck: true             # default: refuse a maximum the memory cannot hold
   resources:
     limits:
       memory: 1Gi                    # default
@@ -76,6 +77,12 @@ Every place needs memory while it is used, so the chart refuses a maximum that d
 
 The defaults need 684 MiB and fit from a limit of 805 MiB. Raise the limit with the numbers, or add workers (`worker.replicaCount`).
 Where image scanning runs in the worker, leave room for `config.vulnerabilities.images.memory_limit` too: the chart does not count it.
+
+The check assumes that every job is at its peak at once. `worker.slotsMemoryCheck: false` switches it off; a pool of `worker.pools` may
+set its own. The chart then installs, and `helm status` names each worker whose limit is too small.
+
+> [!WARNING]
+> With the check off, a worker whose long jobs all peak at once is killed by Kubernetes with everything it runs.
 
 ## Watch it with metrics
 

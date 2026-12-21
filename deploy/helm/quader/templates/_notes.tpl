@@ -71,6 +71,30 @@ The default endpoint answers 421 for a host it does not list. Clients that reach
 The migration hook's ConfigMap and ServiceAccount are not part of the release, so helm uninstall leaves them (the Job removes itself after migrations.ttlSecondsAfterFinished). Remove them with: kubectl -n {{ .Release.Namespace }} delete configmap,serviceaccount,job -l app.kubernetes.io/instance={{ .Release.Name }},app.kubernetes.io/component=migrate
 Uninstall touches neither the database, nor the buckets, nor Valkey, nor the Secrets; removing that data is separate, manual and irreversible (R-HA-048).
 {{- end }}
+{{- /* The workers whose memory check is off and whose limit is below what their slots need at the peak (Q-HA-584). */ -}}
+{{- $ratio := dig "runtime" "memory_limit_ratio" 0.85 .Values.config | float64 -}}
+{{- $short := list -}}
+{{- range $u := include "quader.units" . | fromYamlArray -}}
+{{- if and (eq $u.role "worker") (not (dig "slotsMemoryCheck" true $u.r)) -}}
+{{- $m := include "quader.workerMemory" (dict "unit" $u "ratio" $ratio) | fromYaml -}}
+{{- if $m.short -}}
+{{- $by := "worker.slotsMemoryCheck" -}}
+{{- range $p := $.Values.worker.pools -}}
+{{- if and (eq $p.name $u.pool) (hasKey $p "slotsMemoryCheck") -}}
+{{- $by = printf "%s.slotsMemoryCheck" $u.key -}}
+{{- end -}}
+{{- end -}}
+{{- $short = append $short (printf "%s-%s   needs %d MiB, its limit %v holds %d MiB; %dMi would fit   (%s: false)" $fullname $u.name (int64 $m.need) $u.r.resources.limits.memory (int64 $m.have) (int64 $m.least) $by) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- if $short }}
+
+Warning: the memory check of these workers is off, and their limit is below what their long jobs need when all of them peak at once. Kubernetes then kills the worker with every job it runs (Q-HA-584).
+{{- range $short }}
+  {{ . }}
+{{- end }}
+{{- end }}
 {{- if not .Values.backup.enabled }}
 
 Quader's own backup is off (backup.enabled: false, the default), so no backup CronJob runs. Turn it on with backup.enabled: true and a bucket of its own in config.backup.target.bucket (R-HA-060).
