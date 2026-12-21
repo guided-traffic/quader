@@ -131,8 +131,11 @@ func seriesSum(text, prefix string) float64 {
 	return sum
 }
 
+// A Release pair older than the floor is refused also while the object store takes no fills and the engine serves what it fetched
+// without storing it (Q-DEB-173, H-2467): rFast's Release was never fetched, so its fetch during the outage is the engine's unstored
+// document, which the record of the pair refuses by its Date.
 func TestR_DEB_019_AnOlderReleaseDoesNotReplaceAVerifiedOneButReplacesAnUnverifiedOne(t *testing.T) {
-	e := newEnv(t)
+	e := newEnvWith(t, envOptions{storeProxy: true})
 	first := map[string][]byte{}
 	for _, repo := range []string{rFast, rPlain} {
 		a := e.get(repo, suitePath+"InRelease")
@@ -150,6 +153,20 @@ func TestR_DEB_019_AnOlderReleaseDoesNotReplaceAVerifiedOneButReplacesAnUnverifi
 	}
 	if !strings.Contains(e.r.Metrics(t), "quader_deb_release_rollbacks_total") {
 		t.Error("the rollback was not counted")
+	}
+	// The object store away: rFast's Release and Release.gpg, never fetched, are fetched and served without being stored; the pair
+	// verifies, but its Date is older than the floor the InRelease set, so it is refused and nothing is recorded (Q-DEB-173, H-2467).
+	e.store.SetDown(true)
+	a := e.get(rFast, suitePath+"Release")
+	e.store.SetDown(false)
+	if a.Status != http.StatusBadGateway || a.Code(t) != "deb_release_invalid" {
+		t.Errorf("the older Release during the outage: %d %s", a.Status, a.Body)
+	}
+	if !strings.Contains(e.r.Logs.String(), "a refreshed document is served and not stored") {
+		t.Error("the Release was not served unstored: the test did not meet the outage")
+	}
+	if n := e.st.Number(`SELECT count(*) FROM deb_remote_releases WHERE repo_id = $1 AND document = 'Release'`, e.repoID(rFast)); n != 0 {
+		t.Errorf("%d Release records", n)
 	}
 }
 

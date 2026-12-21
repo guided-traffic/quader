@@ -62,6 +62,14 @@ type denv struct {
 	keyA, keyB string
 	// used counts the scratch repositories handed out.
 	used map[bool]int
+	// store is the proxy in front of the replica's object store, nil unless the options asked for it.
+	store *testenv.StoreProxy
+}
+
+// envOptions change the installation of newEnvWith.
+type envOptions struct {
+	// storeProxy puts the replica's object store behind a proxy the test can take away (R-STOR-036).
+	storeProxy bool
 }
 
 // at is the denv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
@@ -77,6 +85,11 @@ func (e *denv) at(t *testing.T) *denv {
 
 // newEnv starts the stub, the installation and one replica in the role all.
 func newEnv(t *testing.T) *denv {
+	t.Helper()
+	return newEnvWith(t, envOptions{})
+}
+
+func newEnvWith(t *testing.T, o envOptions) *denv {
 	t.Helper()
 	stub, err := debstub.New(debstub.Config{})
 	if err != nil {
@@ -117,7 +130,12 @@ func newEnv(t *testing.T) *denv {
 	admin := e.st.User("rita")
 	e.st.Bind("admin", admin)
 	e.admin = e.st.Token(admin, scope.Scope{Inherit: true, Admin: true})
-	e.r = e.st.Start(t, testenv.ReplicaOptions{Name: "all-1", Role: "all"})
+	var env []string
+	if o.storeProxy {
+		e.store = testenv.NewStoreProxy(t)
+		env = e.store.Env(t, e.st)
+	}
+	e.r = e.st.Start(t, testenv.ReplicaOptions{Name: "all-1", Role: "all", Env: env})
 	return e
 }
 
@@ -196,6 +214,13 @@ func sum(b []byte) string { h := sha256.Sum256(b); return hex.EncodeToString(h[:
 func eventually(t *testing.T, within time.Duration, what string, ok func() bool) {
 	t.Helper()
 	testenv.WaitFor(t, what, within, ok)
+}
+
+// liveRows counts the rows a reader sees of an index path of a remote, those of its live generation (Q-DEB-175); path "" is every index.
+func (e *denv) liveRows(id int64, path string) int64 {
+	e.t.Helper()
+	return e.st.Number(`SELECT count(*) FROM deb_remote_entries en JOIN deb_remote_indexes x ON x.repo_id = en.repo_id AND x.dir = en.dir
+		AND x.path = en.index_path AND x.generation = en.generation WHERE en.repo_id = $1 AND $2 IN ('', en.index_path)`, id, path)
 }
 
 // repoID is the database id of a repository of the default project.

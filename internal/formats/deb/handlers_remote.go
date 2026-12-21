@@ -218,7 +218,10 @@ func (f *Format) absentOnMissing(ctx context.Context, rq *formats.Request, st Re
 }
 
 // verifyPair verifies a Release against its Release.gpg with the keys of the remote (R-DEB-019, R-DEB-020) and records the Release
-// verified. A pair that does not verify is 502 deb_upstream_signature_invalid.
+// verified. A pair that does not verify is 502 deb_upstream_signature_invalid. The record's decision is the answer's: a Release older
+// than the directory's floor is 502 deb_release_invalid and counted as a rollback, also when the engine serves the pair without storing
+// it while the object store is unavailable (Q-DEB-173), and one whose signer left the keys while it was verified is
+// deb_upstream_signature_invalid (Q-DEB-133).
 func (f *Format) verifyPair(ctx context.Context, rq *formats.Request, st RemoteStore, dir string, rel docView, relBody, sigBody []byte, set Settings) error {
 	certs, err := certsOf(set)
 	if err != nil {
@@ -251,8 +254,18 @@ func (f *Format) verifyPair(ctx context.Context, rq *formats.Request, st RemoteS
 			return nil
 		}
 	}
-	_, err = st.RecordVerified(ctx, parsed.Record(repoID, dir, rows.DocRelease, rel.sum, signer, true))
-	return err
+	dec, err := st.RecordVerified(ctx, parsed.Record(repoID, dir, rows.DocRelease, rel.sum, signer, true))
+	switch {
+	case err != nil:
+		return err
+	case dec.RolledBack:
+		f.replicaOf(rq.Host).met.rollback(rq.RepoRef().Name.String())
+		return invalidRelease("its Date is older than the newest release verified for this directory.", nil)
+	case !dec.Stored:
+		return errs.E(errs.UpstreamFailed, errs.CodeDebUpstreamSignatureInvalid,
+			"The key that verified the upstream's release was removed from deb.upstreamKeys while it was verified.")
+	}
+	return nil
 }
 
 // ensureRelease makes sure the directory has a stored release it may name files from: it fetches InRelease, else Release with its

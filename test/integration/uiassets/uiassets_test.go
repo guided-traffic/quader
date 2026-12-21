@@ -10,14 +10,10 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
-	"io"
-	"net"
-	"net/url"
 	"os"
 	"regexp"
 	"slices"
 	"strings"
-	"sync"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -362,19 +358,11 @@ func TestR_HA_020_SharedUIAssetsWithoutTheObjectStore(t *testing.T) {
 	a, c := newBuild("A", nil), newBuild("C", nil)
 	st.Start(t, testenv.ReplicaOptions{Name: "ui-a", Role: "api", UI: a.tree})
 
-	s3 := testenv.S3Config(t)
-	u, err := url.Parse(s3.Endpoint)
-	if err != nil {
-		t.Fatal(err)
-	}
-	proxy := newTCPProxy(t, u.Host)
-	rc := st.Start(t, testenv.ReplicaOptions{
-		Name: "ui-c", Role: "web", UI: c.tree,
-		Env: []string{"QUADER_STORAGE_CONNECTIONS=" + testenv.ConnectionsJSONAt(t, t.TempDir(), st.ObjectPrefix(), "https://"+proxy.addr()), "QUADER_STORAGE_OBJECT_STORE_CIRCUIT_BREAKER_OPEN_DURATION=1s"},
-	})
+	proxy := testenv.NewStoreProxy(t)
+	rc := st.Start(t, testenv.ReplicaOptions{Name: "ui-c", Role: "web", UI: c.tree, Env: proxy.Env(t, st)})
 	wantFile(t, st, rc, "en", "main-AAAAAAAA.js", a.file(t, "en", "main-AAAAAAAA.js"))
 
-	proxy.setDown(true)
+	proxy.SetDown(true)
 	t.Run("R-HA-020 the object store away: the own build serves, the other release's file is 503 with Retry-After, an unknown name 404", func(t *testing.T) {
 		st := st.For(t)
 		wantFile(t, st, rc, "en", "main-CCCCCCCC.js", c.file(t, "en", "main-CCCCCCCC.js"))
@@ -392,7 +380,7 @@ func TestR_HA_020_SharedUIAssetsWithoutTheObjectStore(t *testing.T) {
 		wantStatus(t, st, rc, "/ui/en/polyfills-ZZZZZZZZ.js", 404)
 	})
 
-	proxy.setDown(false)
+	proxy.SetDown(false)
 	t.Run("R-HA-020 the object store back: the other release's file serves again", func(t *testing.T) {
 		st := st.For(t)
 		testenv.WaitFor(t, "the polyfills of A on C", 90*time.Second, func() bool {
@@ -400,73 +388,4 @@ func TestR_HA_020_SharedUIAssetsWithoutTheObjectStore(t *testing.T) {
 			return res.Status == 200 && bytes.Equal(res.Body, a.file(t, "en", "polyfills-AAAAAAAA.js"))
 		})
 	})
-}
-
-// tcpProxy forwards TCP to the object store and can be taken away: while down it refuses new connections and cuts the open
-// ones. TLS passes through it, so the replica checks the store's certificate as before (the address is the same host).
-type tcpProxy struct {
-	ln     net.Listener
-	target string
-	mu     sync.Mutex
-	down   bool
-	conns  map[net.Conn]struct{}
-}
-
-func newTCPProxy(t *testing.T, target string) *tcpProxy {
-	t.Helper()
-	host, _, err := net.SplitHostPort(target)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ln, err := net.Listen("tcp", net.JoinHostPort(host, "0"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	p := &tcpProxy{ln: ln, target: target, conns: map[net.Conn]struct{}{}}
-	t.Cleanup(func() { _ = ln.Close(); p.setDown(true) })
-	go func() {
-		for {
-			c, err := ln.Accept()
-			if err != nil {
-				return
-			}
-			go p.serve(c)
-		}
-	}()
-	return p
-}
-
-func (p *tcpProxy) addr() string { return p.ln.Addr().String() }
-
-func (p *tcpProxy) setDown(down bool) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.down = down
-	if down {
-		for c := range p.conns {
-			_ = c.Close()
-		}
-		clear(p.conns)
-	}
-}
-
-func (p *tcpProxy) serve(c net.Conn) {
-	p.mu.Lock()
-	if p.down {
-		p.mu.Unlock()
-		_ = c.Close()
-		return
-	}
-	up, err := net.DialTimeout("tcp", p.target, 2*time.Second)
-	if err != nil {
-		p.mu.Unlock()
-		_ = c.Close()
-		return
-	}
-	p.conns[c], p.conns[up] = struct{}{}, struct{}{}
-	p.mu.Unlock()
-	go func() { _, _ = io.Copy(up, c); _ = up.Close(); _ = c.Close() }()
-	_, _ = io.Copy(c, up)
-	_ = c.Close()
-	_ = up.Close()
 }
