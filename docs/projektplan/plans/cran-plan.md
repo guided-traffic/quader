@@ -1,12 +1,12 @@
 # CRAN · R packages in the local, remote and virtual class
 
-> **State (2026-12-21):** specified; CRAN-1 to CRAN-3, the leaves of R's rules, landed with chain 60; CRAN-4, the format with its local
-> class and its uploads, with chain 61; CRAN-5, the local's reads, with chain 62; CRAN-6, the screen's upload, the removal, the copy and the
+> **State (2026-12-21):** built whole once CRAN-12, the e2e set `cran`, lands; CRAN-1 to CRAN-3, the leaves of R's rules, landed
+> with chain 60; CRAN-4, the format with its local class and its uploads, with chain 61; CRAN-5, the local's reads, with chain 62; CRAN-6, the screen's upload, the removal, the copy and the
 > signature, with chain 63; CRAN-7, the remote with its presets, probe and catalogue, and CRAN-10, a version's facts, dependencies,
 > advisories and exposure, with chain 64; CRAN-9, the virtual, and CRAN-8, the connection test's stages, the shadowing check over the
 > source index and the mirror, with chain 65; CRAN-11, the client setup and the package and version pages, with chain 67; CRAN-FIX (an
-> offline remote with nothing stored is not served to the shadowing check, Q-ARCH-1470) with chain 68; CRAN-12 to
-> be built after Conan and after the open security gaps of the following week (the owner's order of 2026-12-20, "CRAN, Editor-Erweiterungen und Hex so einplanen"). Specified
+> offline remote with nothing stored is not served to the shadowing check, Q-ARCH-1470) with chain 68; the owner's order of 2026-12-20,
+> "CRAN, Editor-Erweiterungen und Hex so einplanen". Specified
 > in this change:
 > [formats/cran.md](../../spec/formats/cran.md) (R-CRAN-001 to R-CRAN-028, Q-CRAN-1 to Q-CRAN-37, H-4410 to H-4427) and on the owning
 > pages the presets' rows of R-REPO-062 with their probe ([repositories-and-proxy.md](../../spec/repositories-and-proxy.md)), R-SIG-002's
@@ -100,9 +100,8 @@ change):
 
 ## Packages
 
-| ID | Content | Requirements | Files | Tests: tier, data, seconds [I] | Builder-days [I] | Depends on |
-|---|---|---|---|---|---|---|
-| CRAN-12 | The e2e set `cran`: the client image (`test/e2e/cranclients`: `r-base` by digest, renv and remotes from CRAN's source tarballs and pak from its own binary repository, each by its SHA-256, the forwarder), the stub in the cluster, the three cases, the leg's word in `FORMATS`, `workflow_job_owner`, `pin_owner`, `e2e-cran`, the nightly's `format-cran`, the lanes' minutes, test-cost.md's section | R-CRAN-022, R-CRAN-028 | `test/e2e/cran_test.go`, `test/e2e/cranclients/`, `deploy/dev/{cranstub,cran-clients}.yaml`, `deploy/dev/e2e.sh`, `.github/scripts/{e2e-legs,client-images}.sh`, `tools/versions.env`, `.github/workflows/release.yml`, `.github/workflows/performance.yml`, `internal/tools/ciworkflows/`, `docs/developer/test-cost.md` | e2e, three cases, two source packages of a few hundred bytes built by the test; the step about 70 s, the leg about 10 runner-minutes | 2 | CRAN-9 (landed), CRAN-8 (landed) |
+Every package is built once CRAN-12 lands (CRAN-1 to CRAN-12); what each built is in [formats/cran.md](../../spec/formats/cran.md)
+and the git history.
 
 **Follow-up.** A remote's version is marked Current only when it equals the stored index's current entry, otherwise no mark: H-4590's
 tip is false for a remote, since through the remote R installs the upstream's current version.
