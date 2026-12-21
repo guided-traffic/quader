@@ -33,8 +33,10 @@ async function open() {
     const chooser = root.querySelector<HTMLInputElement>('input[type="file"]')!;
     Object.defineProperty(chooser, 'files', { value: [file], configurable: true });
     chooser.dispatchEvent(new Event('change'));
-    // The read of the DESCRIPTION runs on the browser's streams: settle until it answered.
-    for (let i = 0; i < 20 && root.querySelector('quader-loading'); i++) {
+    // The read of the DESCRIPTION runs on the browser's streams: settle until it answered. The spinner stands only once a change
+    // detection ran, and the read can take a second in a loaded suite.
+    await settle(fixture);
+    for (let i = 0; i < 200 && root.querySelector('quader-loading'); i++) {
       await new Promise((r) => setTimeout(r, 5));
       await settle(fixture);
     }
