@@ -5,8 +5,8 @@
     - /url: /ui/projects/web-frontend/repositories/new?kind=one
   - group "Class":
     - text: Class
-    - radio "Local Holds content that is deployed to Quader. The format VS Code extensions does not implement the class Local." [disabled]
-    - text: Local Holds content that is deployed to Quader. The format VS Code extensions does not implement the class Local.
+    - radio "Local Holds content that is deployed to Quader."
+    - text: Local Holds content that is deployed to Quader.
     - radio "Remote Caches content from an upstream registry." [checked]
     - text: Remote Caches content from an upstream registry.
     - radio "Virtual Presents several repositories under one address. The format VS Code extensions does not implement the class Virtual." [disabled]
@@ -26,6 +26,7 @@
     - text: Internal Everyone signed in, service accounts and your organization's own CI jobs included; external users only as members or through a policy.
     - radio "Public Anyone, also without signing in. The project is internal, so this repository cannot be public." [disabled]
     - text: Public Anyone, also without signing in. The project is internal, so this repository cannot be public.
+  - paragraph: The wiki starts at the same level; its own level is in the repository's settings.
   - region "Upstream":
     - heading "Upstream" [level=2]
     - paragraph: The registry this repository fetches from.
