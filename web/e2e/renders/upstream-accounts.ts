@@ -118,6 +118,7 @@ function waitingRow(i: number): Schema<'RemoteDownload'> {
     startedAt: null,
     finishedAt: null,
     delivery: 'delivered',
+    progress: null,
   };
 }
 

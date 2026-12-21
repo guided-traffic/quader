@@ -279,7 +279,9 @@
           <span class="secondary"><ng-container i18n="@@downloads.occurrences">{{ r.occurrences }}&nbsp;times</ng-container></span>
         }
       </td>
-      <td class="keep">
+      <!-- The status (R-CUR-018, Q-UI-2521): the state's badge, its present in one sentence, and the attempt. A running row says that it
+           runs; an earlier attempt's failure stays in its details. -->
+      <td class="status-cell">
         @switch (r.state) {
           @case ('done') {
             @if (r.outcome === 'completed' || !r.outcome) {
@@ -301,6 +303,20 @@
             <span class="badge"><span class="material-icons" aria-hidden="true">hourglass_empty</span>{{ stateText(r.state) }}</span>
           }
         }
+        @let st = statusOf(r);
+        @if (st.failure; as f) {
+          <!-- One sentence: what went wrong, whose it was and what helps (R-UI-299, Q-UI-2461); the class and the code are details. -->
+          <span class="status-line failure-line"><quader-value-text [text]="sentence(f)" /></span>
+        } @else if (st.text; as t) {
+          <span class="status-line" [class.limit-line]="!!limitLine(r)">{{ t }}</span>
+        }
+        @if (attemptText(r); as a) {
+          <!-- The attempt and the next one's time break only between them; "Not retried" and why is a sentence and wraps (Q-UI-2506). -->
+          <span class="attempt-line secondary" [class.sentence]="r.state === 'failed'"
+            ><span class="unit">{{ a }}</span
+            >@if (r.state === 'waiting' && r.nextAttemptAt; as next) {&ngsp;·&ngsp;<span class="unit"><ng-container i18n="@@downloads.next-attempt">next</ng-container>&ngsp;<quader-time-ago [at]="next" absolute="title" /></span>}</span
+          >
+        }
       </td>
       <!-- The malware scan of the stored version the row names, in one word, its details on demand (R-UI-255, Q-API-467). -->
       @if (malware()) {
@@ -312,42 +328,36 @@
           }
         </td>
       }
-      <!-- The progress, the attempt and a done row's outcome: the first of them on the row's line, the others under it. The state's
-           badge stands alone in its cell, so the cell's first line is the badge's (R-UI-172). -->
-      <td class="keep">
-        @let p = progressText(r);
-        @let a = attemptText(r);
-        @let o = outcomeText(r.outcome);
-        @let w = limitLine(r);
-        @if (p) {
-          <span>{{ p }}</span>
-        }
-        @if (w) {
-          <span class="limit-line" [class.secondary]="!!p">{{ w }}</span>
-        }
-        @if (a) {
-          <!-- The attempt and the next one's time break only between them; "Not retried" and why is a sentence and wraps (Q-UI-2506). -->
-          <span class="attempt-line" [class.secondary]="!!p" [class.sentence]="r.state === 'failed'"
-            ><span class="unit">{{ a }}</span
-            >@if (r.state === 'waiting' && r.nextAttemptAt; as next) {&ngsp;·&ngsp;<span class="unit"><ng-container i18n="@@downloads.next-attempt">next</ng-container>&ngsp;<quader-time-ago [at]="next" absolute="title" /></span>}</span
-          >
-        }
-        @if (o) {
-          <span [class.secondary]="!!p || !!a">{{ o }}</span>
-        }
-        @if (r.refused > 0) {
-          <span class="secondary"><ng-container i18n="@@downloads.progress.refused">{{ count(r.refused) }} refused by a gate</ng-container></span>
-        }
-        @if (!p && !a && !o && !w) {
-          <quader-no-value />
-        }
-      </td>
-      <td class="failure-cell">
-        @if (r.failure; as f) {
-          <!-- One sentence: what went wrong, whose it was and what helps (R-UI-299, Q-UI-2461); the class and the code are details. -->
-          <span class="failure-line"><quader-value-text [text]="sentence(f)" /></span>
+      <!-- The progress: a running row's bar of its bytes against the whole, indeterminate while the whole is not known, with its figures,
+           each saying what it is (Q-UI-2522, Q-UI-2523, R-UI-300); another row's files and bytes, and the files a gate refused. -->
+      <td class="progress-cell">
+        @if (r.state === 'running') {
+          @if (r.progress; as p) {
+            <!-- The figures first: the cell's first line stands on the row's first line, and the bar under it (R-UI-175). -->
+            <quader-transfer-figures class="row-figures" [figures]="runningFigures(p)" />
+            <quader-progress-bar class="row-bar" [value]="p.bytes" [max]="p.total" [label]="barLabel(r)" [valueText]="barText(p)" [tip]="barText(p)" />
+          } @else {
+            <quader-progress-bar class="row-bar" [value]="0" [label]="barLabel(r)" [valueText]="startingText" [tip]="startingText" />
+          }
         } @else {
-          <quader-no-value />
+          @let files = filesText(r);
+          @let stored = storedFigure(r);
+          @if (files || stored) {
+            <span class="files-line dot-separated">
+              @if (files) {
+                <span>{{ files }}</span>
+              }
+              @if (stored; as b) {
+                <span class="figure" tabindex="0" [quaderTooltip]="b.tip" [quaderTooltipPin]="true">{{ b.text }}</span>
+              }
+            </span>
+          }
+          @if (r.refused > 0) {
+            <span class="secondary"><ng-container i18n="@@downloads.progress.refused">{{ count(r.refused) }} refused by a gate</ng-container></span>
+          }
+          @if (!files && !stored && r.refused === 0) {
+            <quader-no-value />
+          }
         }
       </td>
       @if (hasActions()) {

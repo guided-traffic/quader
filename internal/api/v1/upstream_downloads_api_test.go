@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/fills"
 	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/remotecuration"
+	"github.com/guided-traffic/quader/internal/remotecuration/queue"
 )
 
 // fakeUpstreamDownloads is the in-memory store of the downloads from upstreams: the view a read gets.
@@ -21,6 +22,10 @@ type fakeUpstreamDownloads struct{ v fills.View }
 
 func (f fakeUpstreamDownloads) ReadUpstreamDownloads(context.Context) (fills.View, error) {
 	return f.v, nil
+}
+
+func (f fakeUpstreamDownloads) ReadRunningDownloads(context.Context) (fills.View, error) {
+	return fills.View{Now: f.v.Now, Live: f.v.Live}, nil
 }
 
 const (
@@ -283,4 +288,39 @@ func upstreamDownloadSetup(t *testing.T, c sigCaller, v fills.View, opts ...func
 			f(o)
 		}
 	}, authn)
+}
+
+// countingRunning counts the reads of the running downloads.
+type countingRunning struct {
+	fakeUpstreamDownloads
+	reads *int
+}
+
+func (c countingRunning) ReadRunningDownloads(ctx context.Context) (fills.View, error) {
+	*c.reads++
+	return c.fakeUpstreamDownloads.ReadRunningDownloads(ctx)
+}
+
+// R-CUR-012, Q-CUR-337: a running row of the queue carries the progress of its run as the top bar's list merges it (bytes, the total, the
+// speed, the time with the age of the write); a row whose run is not published has none, and a page without a running row reads nothing.
+func TestR_CUR_012_ARunningRowCarriesItsRunsProgress(t *testing.T) {
+	reads := 0
+	s := &Server{o: Options{UpstreamDownloads: countingRunning{fakeUpstreamDownloads{upstreamDownloadView()}, &reads}, UpstreamDownloadInterval: 2 * time.Second}}
+	other := "01937d4d-1a2b-7c3d-9e4f-5a6b7c8d9e10"
+	got := s.runningProgress(context.Background(), []queue.Row{
+		{ID: udRow, State: remotecuration.StateRunning}, {ID: other, State: remotecuration.StateRunning},
+	})
+	p, ok := got[udRow]
+	if !ok || p.Bytes != 16384 || p.Total == nil || *p.Total != 65536 || p.BytesPerSecond == nil || *p.BytesPerSecond != 8192 || p.ElapsedSeconds != 10 {
+		t.Fatalf("progress = %+v, %v", p, ok)
+	}
+	if _, ok := got[other]; ok || len(got) != 1 {
+		t.Errorf("a run not published has a progress: %+v", got)
+	}
+	if reads != 1 {
+		t.Errorf("reads = %d", reads)
+	}
+	if got := s.runningProgress(context.Background(), []queue.Row{{ID: udRow, State: remotecuration.StateWaiting}}); got != nil || reads != 1 {
+		t.Errorf("a page without a running row read %d times: %+v", reads, got)
+	}
 }

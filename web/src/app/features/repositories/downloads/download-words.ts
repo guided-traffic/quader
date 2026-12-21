@@ -700,6 +700,63 @@ export function failureSideText(side: RemoteDownloadFailureSide): string {
 }
 
 /**
+ * What a row's column **Status** says under its state's badge (R-CUR-018, R-UI-299, Q-UI-2521): its present in one sentence. A row
+ * that runs says so, never an earlier attempt's failure, which stays in its details; a row that waits for another attempt and a failed
+ * row say the last failure's sentence (`failure`, worded by `failureSentence`); a row that waits for its turn, a done row and a cancelled
+ * row say that. `limit` is the line of an upstream's limit that holds the queue, which a waiting row says in its place.
+ */
+export function rowStatus(
+  r: Pick<RemoteDownload, 'state' | 'failure' | 'attempts' | 'outcome' | 'index'>,
+  limit: string | null = null,
+): { readonly failure: RemoteDownloadFailure | null; readonly text: string | null } {
+  switch (r.state) {
+    case 'running':
+      return { failure: null, text: $localize`:@@downloads.status.running:Download in progress…` };
+    case 'waiting':
+      if (limit !== null) return { failure: null, text: limit };
+      if (r.failure && r.attempts > 0) return { failure: r.failure, text: null };
+      return { failure: null, text: $localize`:@@downloads.status.waiting:Waits for its turn.` };
+    case 'failed':
+      return r.failure ? { failure: r.failure, text: null } : { failure: null, text: $localize`:@@downloads.status.failed:The download failed.` };
+    case 'done': {
+      const outcome = downloadOutcomeText(r.outcome);
+      if (outcome !== '') return { failure: null, text: outcome };
+      return {
+        failure: null,
+        text: r.index ? $localize`:@@downloads.status.index-read:The index is read.` : $localize`:@@downloads.status.done:Downloaded and stored.`,
+      };
+    }
+    case 'cancelled':
+      return { failure: null, text: $localize`:@@downloads.status.cancelled:The download was cancelled.` };
+  }
+}
+
+/**
+ * The attempt under a row's status (R-UI-299, Q-UI-2521): a running row's only where it is a retry ("Attempt 2 of 5"); a waiting row's
+ * once it made one, with the next one's time beside it in the template; a failed row's "Not retried" and why, and a client's failed fetch,
+ * which Quader does not retry, none; a done or cancelled row none.
+ */
+export function rowAttemptText(r: Pick<RemoteDownload, 'state' | 'failure' | 'attempts' | 'maxAttempts' | 'origin'>): string | null {
+  switch (r.state) {
+    case 'running':
+      return r.attempts > 1 ? attemptOf(r) : null;
+    case 'waiting':
+      return r.attempts > 0 ? attemptOf(r) : null;
+    case 'failed': {
+      const none = r.failure ? notRetriedText(r.failure) : null;
+      if (none !== null || r.origin === 'client') return none;
+      return r.attempts > 0 ? attemptOf(r) : null;
+    }
+    default:
+      return null;
+  }
+}
+
+function attemptOf(r: Pick<RemoteDownload, 'attempts' | 'maxAttempts'>): string {
+  return $localize`:@@downloads.attempt:Attempt ${formatCount(r.attempts)}:attempt: of ${formatCount(r.maxAttempts)}:max:`;
+}
+
+/**
  * What follows a failed attempt, in words (R-UI-299, Q-CUR-312): "Not retried: every attempt would end the same", "Not retried: the
  * attempts are spent"; null where another attempt follows or the failure carries no decision (a client's fetch, which the client's
  * next fetch repeats).

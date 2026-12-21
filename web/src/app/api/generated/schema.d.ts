@@ -29722,7 +29722,16 @@ export interface components {
             bytes: number;
             /** @description A client's failures of the same file, aggregated (origin client). */
             occurrences: number;
+            /**
+             * @description The failure of the row's last attempt that failed, with the attempts before it (R-CUR-035). A row that waits or runs again keeps
+             *     it: of a running row it is an earlier attempt's, never the present one's (remote-curation.md Q-CUR-339).
+             */
             failure: components["schemas"]["RemoteDownloadFailure"] | null;
+            /**
+             * @description The progress of a running row's run, as its replica published it last (Q-CUR-337); null for a row that does not run and
+             *     for a run not published yet.
+             */
+            progress: components["schemas"]["RemoteDownloadProgress"] | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -29739,6 +29748,32 @@ export interface components {
              *     of a version not stored, and while the scanning is off.
              */
             malware?: components["schemas"]["MalwareSummary"];
+        };
+        /**
+         * @description The progress of a running row's run (remote-curation.md Q-CUR-337): the running download of the run as the top bar's list answers
+         *     it (operations-and-observability.md R-OPS-049, R-OPS-050).
+         */
+        RemoteDownloadProgress: {
+            /**
+             * Format: int64
+             * @description The bytes read from the upstream so far.
+             */
+            bytes: number;
+            /**
+             * Format: int64
+             * @description The sizes the run named for its files, once every file has one; null while one is not known.
+             */
+            total: number | null;
+            /**
+             * Format: int64
+             * @description The bytes of the last 10 s over those 10 s; null in the first second.
+             */
+            bytesPerSecond: number | null;
+            /**
+             * Format: double
+             * @description The time since the run began.
+             */
+            elapsedSeconds: number;
         };
         RemoteDownloadCounts: {
             /** Format: int64 */

@@ -57630,7 +57630,7 @@ components:
       additionalProperties: false
       description: A row of a remote repository's download queue (R-CUR-011, R-CUR-012).
       required: [id, name, version, origin, state, outcome, attempts, maxAttempts, nextAttemptAt, startedBy, bulk, request, files, stored,
-        present, refused, bytes, occurrences, failure, createdAt, startedAt, finishedAt, delivery, index]
+        present, refused, bytes, occurrences, failure, createdAt, startedAt, finishedAt, delivery, index, progress]
       properties:
         id:
           type: string
@@ -57690,8 +57690,18 @@ components:
           type: integer
           description: A client's failures of the same file, aggregated (origin client).
         failure:
+          description: |
+            The failure of the row's last attempt that failed, with the attempts before it (R-CUR-035). A row that waits or runs again keeps
+            it: of a running row it is an earlier attempt's, never the present one's (remote-curation.md Q-CUR-339).
           oneOf:
             - $ref: "#/components/schemas/RemoteDownloadFailure"
+            - type: "null"
+        progress:
+          description: |
+            The progress of a running row's run, as its replica published it last (Q-CUR-337); null for a row that does not run and
+            for a run not published yet.
+          oneOf:
+            - $ref: "#/components/schemas/RemoteDownloadProgress"
             - type: "null"
         createdAt:
           type: string
@@ -57712,6 +57722,30 @@ components:
           description: |
             The malware state of the version the row names, once the repository holds it (R-MAL-039); absent for a row of no version or
             of a version not stored, and while the scanning is off.
+    RemoteDownloadProgress:
+      type: object
+      additionalProperties: false
+      description: |
+        The progress of a running row's run (remote-curation.md Q-CUR-337): the running download of the run as the top bar's list answers
+        it (operations-and-observability.md R-OPS-049, R-OPS-050).
+      required: [bytes, total, bytesPerSecond, elapsedSeconds]
+      properties:
+        bytes:
+          type: integer
+          format: int64
+          description: The bytes read from the upstream so far.
+        total:
+          type: [integer, "null"]
+          format: int64
+          description: The sizes the run named for its files, once every file has one; null while one is not known.
+        bytesPerSecond:
+          type: [integer, "null"]
+          format: int64
+          description: The bytes of the last 10 s over those 10 s; null in the first second.
+        elapsedSeconds:
+          type: number
+          format: double
+          description: The time since the run began.
     RemoteDownloadCounts:
       type: object
       additionalProperties: false

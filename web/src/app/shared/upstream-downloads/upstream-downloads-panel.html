@@ -79,14 +79,9 @@
                     }
                   </span>
                 </div>
-                @if (d.total !== null) {
-                  <progress class="dl-progress" [value]="d.bytes" [max]="d.total" [attr.aria-label]="progressLabel(d)"></progress>
-                }
-                <p class="dl-facts dot-separated">
-                  @for (f of runningFigures(d); track $index) {
-                    <span>{{ f }}</span>
-                  }
-                </p>
+                <!-- One bar for the whole download, indeterminate while its size is not known (Q-UI-2522); each figure says what it is (R-UI-300). -->
+                <quader-progress-bar [value]="d.bytes" [max]="d.total" [label]="progressLabel(d)" [valueText]="barText(d)" [tip]="barText(d)" />
+                <p class="dl-facts"><quader-transfer-figures [figures]="runningFigures(d)" /></p>
                 <ng-container *ngTemplateOutlet="where; context: { $implicit: d }" />
               </li>
             }
@@ -148,11 +143,7 @@
                   <!-- Why it failed, in the queue's words (R-UI-299); the details are the row's on the tab Downloads. -->
                   <p class="dl-why" data-testid="upstream-downloads-why"><quader-value-text [text]="why" /></p>
                 }
-                <p class="dl-facts dot-separated">
-                  @for (f of finishedFigures(d); track $index) {
-                    <span>{{ f }}</span>
-                  }
-                </p>
+                <p class="dl-facts"><quader-transfer-figures [figures]="finishedFigures(d)" /></p>
                 <ng-container *ngTemplateOutlet="where; context: { $implicit: d }" />
               </li>
             }

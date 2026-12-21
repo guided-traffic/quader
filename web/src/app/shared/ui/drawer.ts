@@ -112,8 +112,9 @@ export class QuaderDrawer {
     const pane = ref.overlayRef.overlayElement;
     ref.overlayRef.addPanelClass('closing');
     ref.overlayRef.backdropElement?.classList.add('closing');
-    // The motion runs where the browser animates; a test's DOM and a reduced-motion setting have none to wait for.
-    const motions = typeof pane.getAnimations === 'function' ? pane.getAnimations({ subtree: true }) : [];
+    // The motion runs where the browser animates; a test's DOM and a reduced-motion setting have none to wait for. A motion that never
+    // ends (the stripe of a progress bar without a whole, Q-UI-2522) is no slide to wait for: its `finished` never settles.
+    const motions = typeof pane.getAnimations === 'function' ? pane.getAnimations({ subtree: true }).filter(ends) : [];
     await Promise.all(motions.map((m) => m.finished.catch(() => undefined)));
     this.closing = false;
     if (this.open()) {
@@ -130,4 +131,9 @@ export class QuaderDrawer {
     this.ref?.close();
     this.ref = null;
   }
+}
+
+/** Whether an animation comes to an end: one that repeats without end never settles its `finished`. */
+export function ends(m: Pick<Animation, 'effect'>): boolean {
+  return m.effect?.getComputedTiming().endTime !== Infinity;
 }

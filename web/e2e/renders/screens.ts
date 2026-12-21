@@ -187,6 +187,7 @@ import { auditRows } from './audit-rows';
 import { auditSearch, auditSearchChips } from './audit-search';
 import { debDownloadsWalk, downloadsWalk, genericDownloadsWalk, syncEditWalk } from './downloads';
 import { downloadsFailedWalk } from './downloads-failed';
+import { downloadsRunningWalk } from './downloads-running';
 import { downloadPreviewFailedExpected, downloadPreviewFailedWalk, mirrorFailureItems, upstreamUnknownHostWalk, upstreamVersionFailedWalk } from './downloads-why';
 import { cachedDeb, cachedNpm, goneNpm } from './cached';
 import { debMemberDates } from './deb-member-dates';
@@ -246,7 +247,7 @@ import {
   valkeyDegraded,
   valkeyModes,
 } from './server-texts';
-import { downloadsButtonWalk, downloadsExpected, downloadsPanelFailedWalk, downloadsPanelWalk } from './upstream-downloads';
+import { downloadsButtonWalk, downloadsExpected, downloadsPanelFailedWalk, downloadsPanelRunningWalk, downloadsPanelWalk } from './upstream-downloads';
 import { failureExpected, failureNotices, failureStates } from './failures';
 import { loginLoadsWalk } from './login-loads';
 import { authSettingsKeysWalk, authSettingsLockedWalk, loginKeyWalk, registerKeyWalk } from './security-keys';
@@ -6334,6 +6335,10 @@ export const screens: readonly Screen[] = [
   // The tab Downloads of an Ollama remote with failed downloads, each saying why (R-UI-299, downloads-failed.ts): as an administrator,
   // who reads what the upstream wrote as a Maintainer does, and as a Reader, who reads the withheld line (R-CUR-036).
   { id: 'remote-downloads-failed', path: `${O}/repositories/${ollamaRepos.remote}/downloads`, kinds: ['admin', 'plain'], walk: downloadsFailedWalk, de: true },
+  // The tab Downloads of an Ollama remote while models download (R-CUR-018, the owner's report of 2026-12-21, downloads-running.ts): the
+  // column Status says each row's present, a running retry never its earlier failure; Progress shows the bar with and without a whole
+  // size, and each figure's tooltip says what it is (R-UI-300).
+  { id: 'remote-downloads-running', path: `${O}/repositories/${ollamaRepos.remote}/downloads`, kinds: ['admin'], walk: downloadsRunningWalk, de: true },
   // A failed download says why beyond the tab Downloads (R-UI-299): the tab Upstream's version row with Details, followed to its row;
   // the preview whose versions the upstream did not answer, its failure as stages.
   { id: 'upstream-version-failed', path: `${O}/repositories/${ollamaRepos.remote}/upstream`, kinds: ['power'], walk: upstreamVersionFailedWalk, expected: upstreamExpected, de: true },
@@ -7982,6 +7987,9 @@ export const screens: readonly Screen[] = [
   { id: 'topbar-downloads-panel', path: '/ui/projects', kinds: auditors, walk: downloadsPanelWalk, expected: downloadsExpected, de: true },
   // The panel's failed downloads, each saying why in a sentence (R-UI-299).
   { id: 'upstream-downloads-panel-failed', path: '/ui/projects', kinds: ['admin'], walk: downloadsPanelFailedWalk, de: true },
+  // The owner's model running in the panel (2026-12-21): its bar with the time left, a bar without a whole size, and the tooltips that
+  // say what each value is (R-UI-300).
+  { id: 'upstream-downloads-panel-running', path: '/ui/projects', kinds: ['admin'], walk: downloadsPanelRunningWalk, de: true },
   { id: 'topbar-downloads-none', path: '/ui/projects', kinds: ['plain', 'power'] },
   // The admin area's side bar without Projects and Repositories (Q-UI-1040), in the drawer at 390 px.
   { id: 'sidebar-admin', path: '/ui/admin/dashboard', kinds: admins, de: true, walk: adminSidebarShown },

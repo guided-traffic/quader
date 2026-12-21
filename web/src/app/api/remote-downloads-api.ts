@@ -5,6 +5,8 @@ import { seg } from './query';
 
 /** A row of a remote repository's download queue (remote-curation.md R-CUR-011, R-CUR-012). */
 export type RemoteDownload = Schema<'RemoteDownload'>;
+/** The progress of a running row's run, as its replica published it last (remote-curation.md Q-CUR-337). */
+export type RemoteDownloadProgress = Schema<'RemoteDownloadProgress'>;
 /** A row's state: `waiting`, `running`, `done`, `failed`, `cancelled`. */
 export type RemoteDownloadState = RemoteDownload['state'];
 /** Who or what put a row into the queue: `person`, `request`, `allow`, `bulk`, `sync`, `probe`, `client`. */

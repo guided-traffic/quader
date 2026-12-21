@@ -1,6 +1,6 @@
 import german from '../../../../locale/messages.de.xlf' with { loader: 'text' };
 import { clearTranslations, loadTranslations } from '@angular/localize';
-import { downloadFailure } from '../../../api/testing/fakes-remote-downloads';
+import { downloadFailure, downloadRow } from '../../../api/testing/fakes-remote-downloads';
 import { RemoteDownloadFailure } from '../../../api/remote-downloads-api';
 import { DOWNLOAD_FAILURE_CLASSES } from '../../../api/remote-downloads-api';
 import {
@@ -18,6 +18,8 @@ import {
   notRetriedText,
   problemFailure,
   requestStageRows,
+  rowAttemptText,
+  rowStatus,
   stageReportLines,
   syncIntervalSentence,
   versionRangeText,
@@ -848,5 +850,52 @@ describe('The interval of a sync in words', () => {
     expect(syncIntervalSentence(5_400)).toBe(
       'Quader downloads what is new every 90\u00a0minutes, the interval of this repository.',
     );
+  });
+});
+
+// Q-UI-2521: the column Status says each row's present in one sentence under its badge, and the attempt where it is news. Unit tier,
+// milliseconds.
+describe("A row's status", () => {
+  const failure = downloadFailure({ class: 'upstream_error', code: 'upstream_failed', status: 503, attempt: 1 });
+  const status = (over: Parameters<typeof downloadRow>[0], limit: string | null = null): string => {
+    const st = rowStatus(downloadRow(over), limit);
+    return st.failure ? plainText(failureSentence(st.failure)) : st.text!;
+  };
+
+  it('R-UI-299 R-CUR-018 a running row says that it runs, never the failure an earlier attempt left, and its attempt only as a retry', () => {
+    expect(status({ state: 'running', attempts: 1 })).toBe('Download in progress…');
+    // The owner's row of 2026-12-21: a run after a Retry still carries the failure of the attempt before.
+    expect(status({ state: 'running', attempts: 1, failure })).toBe('Download in progress…');
+    expect(rowStatus(downloadRow({ state: 'running', attempts: 1, failure })).failure).toBeNull();
+    expect(rowAttemptText(downloadRow({ state: 'running', attempts: 1, failure }))).toBeNull();
+    expect(status({ state: 'running', attempts: 2, failure })).toBe('Download in progress…');
+    expect(rowAttemptText(downloadRow({ state: 'running', attempts: 2, failure }))).toBe('Attempt 2 of 5');
+  });
+
+  it('R-UI-299 R-CUR-011 a waiting row says why it waits: its turn, the limit that holds the queue, or the last failure before its next attempt', () => {
+    expect(status({ state: 'waiting' })).toBe('Waits for its turn.');
+    expect(rowAttemptText(downloadRow({ state: 'waiting' }))).toBeNull();
+    expect(status({ state: 'waiting' }, 'Rate limit until 08:12')).toBe('Rate limit until 08:12');
+    expect(status({ state: 'waiting', attempts: 1, failure, nextAttemptAt: '2099-01-01T00:00:00Z' })).toBe(
+      plainText(failureSentence(failure)),
+    );
+    expect(rowAttemptText(downloadRow({ state: 'waiting', attempts: 1, failure }))).toBe('Attempt 1 of 5');
+    // A Retry resets the attempts: the row waits for its turn, and its failure stays in its details.
+    expect(status({ state: 'waiting', attempts: 0, failure })).toBe('Waits for its turn.');
+  });
+
+  it('R-UI-299 a failed row says its failure, and what follows; a done and a cancelled row say what they are', () => {
+    expect(status({ state: 'failed', attempts: 5, failure })).toBe(plainText(failureSentence(failure)));
+    expect(rowAttemptText(downloadRow({ state: 'failed', attempts: 5, failure }))).toBe('Attempt 5 of 5');
+    expect(
+      rowAttemptText(downloadRow({ state: 'failed', attempts: 1, failure: { ...failure, retry: { decision: 'none', reason: 'repeats', at: null } } })),
+    ).toBe('Not retried: every attempt would end the same');
+    expect(rowAttemptText(downloadRow({ state: 'failed', origin: 'client', attempts: 1, failure }))).toBeNull();
+    expect(status({ state: 'failed' })).toBe('The download failed.');
+    expect(status({ state: 'done', outcome: 'completed' })).toBe('Downloaded and stored.');
+    expect(status({ state: 'done', outcome: 'completed', index: true })).toBe('The index is read.');
+    expect(status({ state: 'done', outcome: 'bounded' })).toBe('Stopped at a bound');
+    expect(status({ state: 'cancelled', failure })).toBe('The download was cancelled.');
+    expect(rowAttemptText(downloadRow({ state: 'done', attempts: 1 }))).toBeNull();
   });
 });

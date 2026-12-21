@@ -125,19 +125,8 @@ func (s *Store) ReadUpstreamDownloads(ctx context.Context) (View, error) {
 			return err
 		}
 		v.Now = time.UnixMicro(nowUs).UTC()
-		live, err := qs.UpstreamDownloadLiveList(ctx)
-		if err != nil {
+		if v.Live, err = readLive(ctx, qs); err != nil {
 			return err
-		}
-		for _, r := range live {
-			l := Live{
-				InstanceUID: r.InstanceUid, Replica: r.ReplicaName, WrittenAt: time.UnixMicro(r.WrittenUs).UTC(),
-				Age: max(time.Duration(r.AgeUs)*time.Microsecond, 0), Omitted: int(r.Omitted),
-			}
-			if err := json.Unmarshal([]byte(r.Downloads), &l.Downloads); err != nil {
-				l.Downloads = nil // a row this release cannot read counts its omitted downloads only
-			}
-			v.Live = append(v.Live, l)
 		}
 		docs, err := qs.UpstreamDownloadFinishedList(ctx)
 		if err != nil {
@@ -163,6 +152,44 @@ func (s *Store) ReadUpstreamDownloads(ctx context.Context) (View, error) {
 		return s.names(ctx, qs, &v)
 	})
 	return v, err
+}
+
+// ReadRunningDownloads reads only what runs (remote-curation.md Q-CUR-337): PostgreSQL's clock and every live row with its age, for the
+// progress of a queue's running rows. A queue row's run fills on one replica, whose live row carries the bytes of its parts that ended
+// too, so the finished rows are not read; nor are the names, which the queue's list has of its own.
+func (s *Store) ReadRunningDownloads(ctx context.Context) (View, error) {
+	var v View
+	err := s.db.Read(ctx, func(db q.DBTX) error {
+		qs := q.New(db)
+		nowUs, err := qs.UpstreamDownloadNow(ctx)
+		if err != nil {
+			return err
+		}
+		v.Now = time.UnixMicro(nowUs).UTC()
+		v.Live, err = readLive(ctx, qs)
+		return err
+	})
+	return v, err
+}
+
+// readLive reads every live row with its age; a row whose downloads this release cannot read counts its omitted downloads only.
+func readLive(ctx context.Context, qs *q.Queries) ([]Live, error) {
+	rows, err := qs.UpstreamDownloadLiveList(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Live, 0, len(rows))
+	for _, r := range rows {
+		l := Live{
+			InstanceUID: r.InstanceUid, Replica: r.ReplicaName, WrittenAt: time.UnixMicro(r.WrittenUs).UTC(),
+			Age: max(time.Duration(r.AgeUs)*time.Microsecond, 0), Omitted: int(r.Omitted),
+		}
+		if err := json.Unmarshal([]byte(r.Downloads), &l.Downloads); err != nil {
+			l.Downloads = nil
+		}
+		out = append(out, l)
+	}
+	return out, nil
 }
 
 // names resolves the repositories and principals of a view by id.

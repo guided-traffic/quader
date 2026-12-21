@@ -18,6 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/fills"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/httpserver"
@@ -751,6 +752,7 @@ func (s *Server) downloadView(ctx context.Context, acc *edge.Access, t downloadT
 		"files": r.Files, "stored": r.Stored, "present": r.Present, "refused": r.Refused, "bytes": r.Bytes, "occurrences": r.Occurrences,
 		"failure":   s.failureFor(ctx, acc, t, r.Failure, r.StartedBy, false),
 		"createdAt": r.CreatedAt.UTC(), "startedAt": nullTime(r.StartedAt), "finishedAt": nullTime(r.FinishedAt),
+		"progress": nil,
 	}
 	out["index"] = r.Probe != nil && r.Probe.Index
 	if r.Probe != nil && r.Probe.Index {
@@ -1076,11 +1078,15 @@ func (s *Server) ListRemoteDownloads(w http.ResponseWriter, r *http.Request, pro
 		httpserver.Problem(w, r, errs.Wrap(err, "api.listRemoteDownloads"))
 		return
 	}
+	progress := s.runningProgress(ctx, rows)
 	items := make([]map[string]any, 0, len(rows))
 	for i, row := range rows {
 		item := s.downloadView(ctx, acc, t, row)
 		if states[i] != nil {
 			item["malware"] = states[i]
+		}
+		if p, ok := progress[row.ID]; ok {
+			item["progress"] = p
 		}
 		items = append(items, item)
 	}
@@ -1158,6 +1164,41 @@ func (s *Server) GetRemoteDownload(w http.ResponseWriter, r *http.Request, proje
 func (s *Server) downloadDetail(ctx context.Context, acc *edge.Access, t downloadTarget, row queue.Row) map[string]any {
 	out := s.downloadView(ctx, acc, t, row)
 	out["failure"] = s.rowFailure(ctx, acc, t, row)
+	if p, ok := s.runningProgress(ctx, []queue.Row{row})[row.ID]; ok {
+		out["progress"] = p
+	}
+	return out
+}
+
+// runningProgress is the progress of the running rows among rows (R-CUR-012, Q-CUR-337), by the row's ID: the running download of the
+// row's run as its replica published it last (R-OPS-050), merged as the top bar's list merges it. Rows of which none runs read nothing. A
+// run not published yet (its first interval) has none; a failed read is logged and leaves every row without one, since the queue
+// stands without its progress.
+func (s *Server) runningProgress(ctx context.Context, rows []queue.Row) map[string]gen.RemoteDownloadProgress {
+	running := func(r queue.Row) bool { return r.State == remotecuration.StateRunning }
+	if s.o.UpstreamDownloads == nil || !slices.ContainsFunc(rows, running) {
+		return nil
+	}
+	v, err := s.o.UpstreamDownloads.ReadRunningDownloads(ctx)
+	if err != nil {
+		httpserver.Logger(ctx).Warn("the progress of the running downloads could not be read", "error", err)
+		return nil
+	}
+	out := map[string]gen.RemoteDownloadProgress{}
+	begun := map[string]time.Time{}
+	for _, u := range fills.Merge(v, s.o.UpstreamDownloadInterval).Running {
+		if u.QueueRow == "" {
+			continue
+		}
+		// Two runs of one row overlap only while a released one ends: the newest is the row's.
+		if at, ok := begun[u.QueueRow]; ok && !u.StartedAt.After(at) {
+			continue
+		}
+		begun[u.QueueRow] = u.StartedAt
+		out[u.QueueRow] = gen.RemoteDownloadProgress{
+			Bytes: u.Bytes, Total: u.Total, BytesPerSecond: u.Speed, ElapsedSeconds: u.Elapsed.Seconds(),
+		}
+	}
 	return out
 }
 

@@ -222,6 +222,36 @@ func TestR_REPO_065_TheContentOfAProbedVersion(t *testing.T) {
 	}
 }
 
+// TestR_REPO_065_TheContentOfAProbedTagNamesItsSizes: the probe of a tag names its manifest, config and layers without their sizes; the
+// content read below the manifest gives each its size, the manifest the length read, so that a queue row's run knows its total before its
+// files begin (remote-curation.md Q-CUR-338). Milliseconds; bytes.
+func TestR_REPO_065_TheContentOfAProbedTagNamesItsSizes(t *testing.T) {
+	img, imgD := imageManifest("one", "base", "top")
+	u := newFake(t, "https://registry.example.com/", `{}`)
+	u.artifacts[ManifestPath("img", imgD)] = img
+	want := map[string]int64{
+		ManifestPath("img", imgD): int64(len(img)), BlobPath("img", digestOfString("config-one")): 100,
+		BlobPath("img", digestOfString("layer-base")): 1000, BlobPath("img", digestOfString("layer-top")): 1000,
+	}
+	p := formats.Probe{Name: "img", Version: "1"}
+	for path := range want {
+		p.Files = append(p.Files, formats.Path{Path: path})
+	}
+	sort.Slice(p.Files, func(i, j int) bool { return p.Files[i].Path < p.Files[j].Path })
+	items, err := adapter().ProbeContent(context.Background(), u, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != len(want) {
+		t.Fatalf("%d items", len(items))
+	}
+	for _, it := range items {
+		if it.Size != want[it.Path] {
+			t.Errorf("%s has the size %d, want %d", it.Path, it.Size, want[it.Path])
+		}
+	}
+}
+
 func keysOf(m map[string]bool) string {
 	out := make([]string, 0, len(m))
 	for k := range m {

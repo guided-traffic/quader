@@ -240,6 +240,52 @@ describe('The tab Downloads of a remote repository', () => {
     await expectAccessible(root);
   });
 
+  it('R-UI-299 R-CUR-018 R-UI-300 one column Status says a running retry runs, never its earlier failure, and Progress shows its bar with figures that say what they are', async () => {
+    const earlier = downloadFailure({ attempt: 1 });
+    const { root } = await open({
+      rows: (f) => {
+        f.rows = [
+          downloadRow({
+            id: 'r-model', name: 'library/muse-glimmer-1.5', version: '30b-mlx-bf16', state: 'running', attempts: 2, failure: earlier,
+            progress: { bytes: 12 * 1024 ** 3, total: 30 * 1024 ** 3, bytesPerSecond: 22 * 1024 ** 2, elapsedSeconds: 547 },
+          }),
+          downloadRow({ id: 'r-open', name: 'open-size', version: '1.0.0', state: 'running', attempts: 1, progress: { bytes: 4 * 1024 ** 2, total: null, bytesPerSecond: null, elapsedSeconds: 2 } }),
+          downloadRow({ id: 'r-new', name: 'just-begun', version: '1.0.0', state: 'running', attempts: 1 }),
+        ];
+      },
+    });
+    const heads = [...root.querySelectorAll('[data-testid="download-rows"] thead th')].map((th) => text(th));
+    expect(heads).toContain('Status');
+    expect(heads).not.toContain('Failure');
+    expect(heads).not.toContain('State');
+    const model = rowOf(root, 'muse-glimmer');
+    const status = text(model.querySelector('.status-cell')!);
+    expect(status).toContain('Running');
+    expect(status).toContain('Download in progress…');
+    expect(status).toContain('Attempt 2 of 5');
+    expect(status).not.toContain(plainText(failureSentence(earlier)));
+    const bar = model.querySelector('progress')!;
+    expect(bar.getAttribute('aria-label')).toBe('Progress of library/muse-glimmer-1.5 30b-mlx-bf16');
+    expect(bar.getAttribute('aria-valuetext')).toBe('40% of 30.0\u00a0GiB');
+    const figures = [...model.querySelectorAll('.progress-cell .figure')];
+    expect(figures.map((f) => text(f))).toEqual(['12.0 GiB of 30.0 GiB', '22.0 MiB/s', '9 min 7 s', 'about 13 min 58 s left']);
+    const tip = (el: Element): string => text(document.getElementById(el.getAttribute('aria-describedby')!)!);
+    expect(figures.map(tip)).toEqual([
+      'Downloaded so far: 12.0 GiB of 30.0 GiB',
+      'Current speed: 22.0 MiB/s',
+      'Running for 9 min 7 s',
+      'About 13 min 58 s left at the current speed',
+    ]);
+    // Without a total the bar is indeterminate and the bytes stand alone; before the first figures the bar says that they follow.
+    const unknown = rowOf(root, 'open-size').querySelector('progress')!;
+    expect(unknown.hasAttribute('value')).toBe(false);
+    expect([...rowOf(root, 'open-size').querySelectorAll('.progress-cell .figure')].map((f) => text(f))).toEqual(['4.0 MiB', '–', '2 s']);
+    const begun = rowOf(root, 'just-begun').querySelector('progress')!;
+    expect(begun.hasAttribute('value')).toBe(false);
+    expect(begun.getAttribute('aria-valuetext')).toBe('Started; the first figures follow in a moment.');
+    await expectAccessible(root);
+  });
+
   it("R-UI-299 R-CUR-034 Quader's own bound is Quader's refusal, and a failure no attempt can change says that it is not retried and why", async () => {
     const { root } = await open({
       rows: (fake) => {
@@ -472,7 +518,7 @@ describe('The tab Downloads of a remote repository', () => {
   it('R-CUR-018 the counts of a row and of a bulk are grouped as the language of the build does, in English and in German', async () => {
     const big = (fake: FakeRemoteDownloadsApi) => {
       fake.rows = [
-        downloadRow({ id: 'r-big', name: 'fonts', version: '1.0.0', origin: 'bulk', bulk: 'b-big', state: 'running', attempts: 1, files: 12_500, stored: 1_240, present: 0, refused: 1_001, bytes: 0 }),
+        downloadRow({ id: 'r-big', name: 'fonts', version: '1.0.0', origin: 'bulk', bulk: 'b-big', state: 'done', outcome: 'completed', attempts: 1, files: 12_500, stored: 1_240, present: 0, refused: 1_001, bytes: 0 }),
       ];
       fake.bulks = [downloadBulk({ id: 'b-big', subject: 'fonts', versionsFound: 3_000, versionsQueued: 1_240, rows: { running: 1_240 } })];
     };

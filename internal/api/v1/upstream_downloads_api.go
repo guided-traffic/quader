@@ -17,9 +17,11 @@ import (
 )
 
 // UpstreamDownloadReader reads the downloads from upstreams as PostgreSQL holds them (operations-and-observability.md R-OPS-052): every
-// live row with its age, the newest finished downloads, and the names they need. *fills.Store implements it.
+// live row with its age, the newest finished downloads, and the names they need; ReadRunningDownloads the live rows alone, for the
+// progress of a queue's running rows (remote-curation.md Q-CUR-337). *fills.Store implements it.
 type UpstreamDownloadReader interface {
 	ReadUpstreamDownloads(ctx context.Context) (fills.View, error)
+	ReadRunningDownloads(ctx context.Context) (fills.View, error)
 }
 
 // ListUpstreamDownloads implements GET /api/v1/system/upstream-downloads (R-OPS-052); content:metadata-read is enforced before it runs. A

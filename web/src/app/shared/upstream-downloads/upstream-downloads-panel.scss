@@ -121,34 +121,6 @@
   vertical-align: top;
 }
 
-// The bar across the row, in the accent; a thin track on the border's tone.
-.dl-progress {
-  display: block;
-  inline-size: 100%;
-  block-size: 0.5rem;
-  border: 0;
-  border-radius: var(--quader-radius-full);
-  background: var(--quader-border);
-  overflow: hidden;
-  appearance: none;
-  accent-color: var(--quader-tab-indicator);
-
-  &::-webkit-progress-bar {
-    border-radius: var(--quader-radius-full);
-    background: var(--quader-border);
-  }
-
-  &::-webkit-progress-value {
-    border-radius: var(--quader-radius-full);
-    background: var(--quader-tab-indicator);
-  }
-
-  &::-moz-progress-bar {
-    border-radius: var(--quader-radius-full);
-    background: var(--quader-tab-indicator);
-  }
-}
-
 // Why a download failed, one sentence in the text's colour under the name: what the row is for when it failed (R-UI-299).
 .dl-why {
   margin: 0;

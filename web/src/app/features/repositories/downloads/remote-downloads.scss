@@ -127,6 +127,42 @@
   overflow-wrap: anywhere;
 }
 
+// The status (Q-UI-2521): the state's badge on the row's line, its sentence under it, which wraps in the column's room, and the attempt.
+.status-cell {
+  overflow-wrap: anywhere;
+}
+
+.status-line {
+  display: block;
+  margin-block-start: var(--quader-space-1);
+}
+
+// The progress (Q-UI-2522): a running row's bar on the middle of the row's first line (R-UI-175), its figures under it, each whole and
+// wrapping between them; another row's files and bytes.
+.progress-cell {
+  // A bar alone (a run before its first figures) stands on the middle of the row's first line; under the figures it keeps 4 px.
+  .row-bar {
+    margin-block: calc((var(--quader-text-size) * var(--quader-text-line) - 0.5rem) / 2);
+  }
+
+  .row-figures + .row-bar {
+    margin-block: 0.25rem 0;
+  }
+
+  .row-figures {
+    display: flex;
+  }
+}
+
+.files-line {
+  display: flex;
+}
+
+.figure:focus-visible {
+  outline: var(--quader-focus-ring);
+  outline-offset: 1px;
+}
+
 tr.expansion > td {
   padding: 0;
   border-block-end: 0;
@@ -201,17 +237,12 @@ quader-technical-details.technical {
   font-size: var(--quader-text-muted-size);
 }
 
-// The attempt's line wraps in the column that keeps its other lines whole (R-UI-299): "Attempt 2 of 5 · next in 4 minutes" between its
-// two parts, "Not retried" and why between its words. The column is then as wide as its widest whole line, so a German row needs no more
-// room than its other columns' words take, and the list stays a table at 1,440 px as the English one does (Q-UI-2506).
-td.keep .attempt-line {
-  white-space: normal;
-}
-
-td.keep .attempt-line .unit {
+// The attempt's line wraps between its parts (R-UI-299): "Attempt 2 of 5 · next in 4 minutes" between its two parts, "Not retried" and
+// why between its words, so a German row needs no more room than an English one and the list stays a table at 1,440 px (Q-UI-2506).
+.attempt-line .unit {
   white-space: nowrap;
 }
 
-td.keep .attempt-line.sentence .unit {
+.attempt-line.sentence .unit {
   white-space: normal;
 }

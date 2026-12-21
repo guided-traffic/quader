@@ -618,3 +618,63 @@ export async function* downloadsPanelFailedWalk(page: Page): AsyncGenerator<stri
   await page.unroute(listUrl);
   await page.unroute(summaryUrl);
 }
+
+/**
+ * The owner's model running (their report of 2026-12-21): its second attempt at 12.5 of 30.1 GiB with a bar and the time left, and a
+ * model whose whole size is not known yet with a bar that runs without one (Q-UI-2522); then the bar's tooltip and the bytes' tooltip
+ * opened by the keyboard's focus, each saying what its value is (R-UI-300).
+ */
+export async function* downloadsPanelRunningWalk(page: Page): AsyncGenerator<string> {
+  await expect(button(page)).toBeVisible();
+  await page.evaluate((key) => localStorage.removeItem(key), HIDDEN_KEY);
+  const ollama = { project: 'models', key: 'ollama-remote', format: 'ollama' } as const;
+  const rows = [
+    running({
+      id: '0193d1a0-0000-7000-8000-0000000000e1',
+      repository: ollama,
+      name: 'library/muse-glimmer-1.5',
+      version: '30b-mlx-bf16',
+      path: 'library/muse-glimmer-1.5/manifests/30b-mlx-bf16',
+      parts: 9,
+      bytes: 13_421_772_800,
+      total: 32_319_628_902,
+      bytesPerSecond: 23_592_960,
+      elapsedSeconds: 547,
+      origin: 'queue',
+      queueOrigin: 'person',
+      queueRow: '0193a1b2-0000-7000-8000-000000000e01',
+      by: { id: '0193a1b2-0000-7000-8000-0000000000aa', name: 'priya' },
+      replica: 'quader-worker-6f9c7d4b5-2xk4p',
+    }),
+    running({
+      id: '0193d1a0-0000-7000-8000-0000000000e2',
+      repository: ollama,
+      name: 'library/llava',
+      version: '13b',
+      path: 'library/llava/manifests/13b',
+      parts: 4,
+      bytes: 2_469_606_195,
+      bytesPerSecond: 16_043_212,
+      elapsedSeconds: 154,
+      origin: 'queue',
+      queueOrigin: 'probe',
+      queueRow: '0193a1b2-0000-7000-8000-000000000e02',
+      replica: 'quader-worker-6f9c7d4b5-2xk4p',
+    }),
+  ];
+  await answer(page, { running: rows, runningCount: rows.length, finished: [], listStatus: 200 });
+  await reload(page);
+  await openPanel(page);
+  const runningRows = drawer(page).locator('[data-testid="upstream-downloads-running"] li.dl-row');
+  await expect(runningRows).toHaveCount(2);
+  yield '';
+  await runningRows.first().locator('quader-progress-bar progress').focus();
+  await expect(page.locator('quader-tooltip')).toBeVisible();
+  yield 'bar-tip';
+  await runningRows.first().locator('.dl-facts .figure').first().focus();
+  await expect(page.locator('quader-tooltip')).toHaveCount(1);
+  yield 'bytes-tip';
+  await closePanel(page);
+  await page.unroute(listUrl);
+  await page.unroute(summaryUrl);
+}

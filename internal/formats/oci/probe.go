@@ -31,7 +31,7 @@ func probes() []formats.ProbeRoute {
 // its manifests of the repository's platforms. A manifest the registry does not read is no probe.
 func (f *Format) probeTag(ctx context.Context, rq *formats.Request, name, tag string, digest [32]byte, body []byte) {
 	ref := "sha256:" + hex.EncodeToString(digest[:])
-	b := &itemBuilder{name: name, version: tag, seen: map[string]bool{}}
+	b := &itemBuilder{name: name, version: tag, at: map[string]int{}}
 	b.add(ManifestPath(name, ref), int64(len(body)))
 	fm, err := f.readFetched(name, body)
 	if err != nil {
@@ -75,11 +75,12 @@ func probePaths(items []discover.Item) []formats.Path {
 // ProbeContent implements [formats.RemoteAdapter] (R-REPO-065, Q-OCI-224): the files of the probe, and below every manifest among
 // them what it names, read through u (u.Artifact stores the manifest it reads): an index's blob entries and its manifests of the
 // platforms of oci.platforms with their attestations, an image's config and layers; a manifest the registry refuses (one that names a
-// foreign layer, R-OCI-056) names nothing. An index of more than 1,000 children is refused as a
-// mirror's plan refuses it; the content is cut at formats.ProbeFilesListed files.
+// foreign layer, R-OCI-056) names nothing. Each item carries its size, a manifest's the length read and every other the one its
+// descriptor names (remote-curation.md Q-CUR-338). An index of more than 1,000 children is refused as a mirror's plan refuses it; the
+// content is cut at formats.ProbeFilesListed files.
 func (a remoteAdapter) ProbeContent(ctx context.Context, u discover.Upstream, p formats.Probe) ([]discover.Item, error) {
 	platforms := mirrorMemberOf(u.Settings()).Platforms
-	b := &itemBuilder{name: p.Name, version: p.Version, seen: map[string]bool{}}
+	b := &itemBuilder{name: p.Name, version: p.Version, at: map[string]int{}}
 	for _, f := range p.Files {
 		b.add(f.Path, 0)
 	}
@@ -99,6 +100,7 @@ func (a remoteAdapter) ProbeContent(ctx context.Context, u discover.Upstream, p 
 		if !found || body == nil {
 			continue // gone upstream, or too large to read: what it names cannot be found
 		}
+		b.add(path, int64(len(body)))
 		fm, err := a.f.readFetched(name, body)
 		if err != nil {
 			continue

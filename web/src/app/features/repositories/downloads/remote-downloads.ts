@@ -16,6 +16,7 @@ import {
   RemoteDownloadCounts,
   RemoteDownloadFailureClass,
   RemoteDownloadFilters,
+  RemoteDownloadProgress,
   RemoteDownloadState,
   RemoteDownloadsApi,
   downloadActive,
@@ -41,15 +42,19 @@ import {
 } from '../../../shared/upstream-downloads/limit-words';
 import { formatSize } from '../../packages/format-size';
 import {
-  downloadOutcomeText,
   downloadStateText,
   downloadSubject,
   failureClassText,
   failureSentence,
-  notRetriedText,
   queueOriginText,
+  rowAttemptText,
+  rowStatus,
   versionRangeText,
 } from './download-words';
+import { Figure, barText, runningFigures } from '../../../shared/upstream-downloads/download-words';
+import { TransferFigures } from '../../../shared/upstream-downloads/transfer-figures';
+import { ProgressBar } from '../../../shared/ui/progress-bar';
+import { Tooltip } from '../../../shared/ui/tooltip';
 import { FailureToasts } from '../../../shared/failure-dialog';
 import { DOWNLOADS_REFRESH_MS } from './downloads-refresh';
 import { DownloadSyncs } from './download-syncs';
@@ -72,8 +77,9 @@ type FilterState = (typeof FILTER_STATES)[number];
 /**
  * The tab **Downloads** of a remote repository (remote-curation.md R-CUR-018, `…/repositories/{key}/downloads`): the repository's
  * download queue (R-CUR-011, R-CUR-012), with the downloads it keeps in sync above its bulks (R-CUR-027, `DownloadSyncs`). The counts by state are the filter, with **Failure** by class; the filters and a bulk live
- * in the address (`state`, `failure`, `bulk`, `name`). A row names its subject, its origin, its state with the attempt, its progress and its
- * failure in one line, and opens in place to the whole failure: the step, the code, the address without its query, the upstream's
+ * in the address (`state`, `failure`, `bulk`, `name`). A row names its subject, its origin, its status (the state's badge, its present in
+ * one sentence and the attempt, Q-UI-2521) and its progress (a running row's bar with its bytes, speed and time, each saying what it is,
+ * Q-UI-2522, Q-UI-2523), and opens in place to its whole failure: the step, the code, the address without its query, the upstream's
  * status, the excerpt of its answer and Quader's sentence. A row offers **Retry** or **Cancel** to whoever may (R-CUR-005); a
  * holder of `manage` retries every failed row that matches. Above the rows, the repository's bulk downloads, newest first, each with
  * its state, its counters and, where its expansion failed, the cause in words, so that a bulk that failed before it queued a row is
@@ -82,13 +88,31 @@ type FilterState = (typeof FILTER_STATES)[number];
  * five seconds while a row waits or runs or a bulk expands, every 30 s otherwise, only while the window is seen and until **Pause
  * automatic refresh** (the form of the page System status, Q-UI-651; `live()` of R-UI-213, Q-UI-1102).
  *
- * A failure says in its cell, in one sentence, what went wrong, whose it was and what helps; the state says what follows, "Not
- * retried" with why (R-UI-299, Q-UI-2461). An opened failed row reads the row whole (`GET downloads/{id}`, R-CUR-036) and shows its
+ * A failure says in the status, in one sentence, what went wrong, whose it was and what helps, and the attempt under it what follows,
+ * "Not retried" with why (R-UI-299, Q-UI-2461); a running row says that it runs, never an earlier attempt's failure. An opened failed row reads the row whole (`GET downloads/{id}`, R-CUR-036) and shows its
  * stages, its attempts and its facts with the trace ID and **Copy report** (`DownloadFailure`), and reads them again with the list.
  */
 @Component({
   selector: 'quader-remote-downloads',
-  imports: [Busy, Loading, DataTable, DownloadFailure, DownloadLimitNotice, DownloadSyncs, ErrorNotice, MalwareMark, NoValue, RouterLink, TechnicalDetails, TimeAgo, ValueTextView, VersionText],
+  imports: [
+    Busy,
+    Loading,
+    DataTable,
+    DownloadFailure,
+    DownloadLimitNotice,
+    DownloadSyncs,
+    ErrorNotice,
+    MalwareMark,
+    NoValue,
+    ProgressBar,
+    RouterLink,
+    TechnicalDetails,
+    TimeAgo,
+    Tooltip,
+    TransferFigures,
+    ValueTextView,
+    VersionText,
+  ],
   templateUrl: './remote-downloads.html',
   styleUrls: ['./download-lists.scss', './remote-downloads.scss'],
 })
@@ -285,7 +309,6 @@ export class RemoteDownloads {
   protected readonly classes = DOWNLOAD_FAILURE_CLASSES;
   protected readonly classText = failureClassText;
   protected readonly stateText = downloadStateText;
-  protected readonly outcomeText = downloadOutcomeText;
   protected readonly subject = downloadSubject;
   /** A failure in the screen's language, written from its code (Q-CUR-169); the server's English sentence folds under it. */
   protected readonly sentence = failureSentence;
@@ -297,9 +320,10 @@ export class RemoteDownloads {
   protected readonly stateGroupLabel = $localize`:@@downloads.filter.state:State`;
 
   /**
-   * Subject, origin, state, progress and failure: the subject and the failure wrap and share the room the others leave by what they
-   * hold, the rest never breaks (Q-UI-563). With the failure preferring the room, a long package name broke into seven lines beside
-   * an empty failure (2026-11-24). The action column is there only while a row offers one.
+   * Subject, origin, status, progress: the subject and the status wrap and share the room the others leave by what they hold, the origin
+   * never breaks (Q-UI-563). With a sentence preferring the room, a long package name broke into seven lines beside an empty failure
+   * (2026-11-24). The status is the state's badge with its sentence, one column (the owner, 2026-12-21, Q-UI-2521); a running row's
+   * progress is its bar with its figures, which wrap between them. The action column is there only while a row offers one.
    */
   protected readonly hasActions = computed(() => this.rows().some((r) => this.action(r) !== null));
   protected readonly columns = computed<readonly TableColumn[]>(() => [
@@ -310,10 +334,9 @@ export class RemoteDownloads {
       width: '12rem',
     },
     { id: 'origin', label: $localize`:@@downloads.col.origin:Origin` },
-    { id: 'state', label: $localize`:@@downloads.col.state:State` },
+    { id: 'status', label: $localize`:@@downloads.col.status:Status`, width: '13rem' },
     ...(this.malware() ? [malwareColumn('version')] : []),
-    { id: 'progress', label: $localize`:@@downloads.col.progress:Progress` },
-    { id: 'failure', label: $localize`:@@downloads.col.failure:Failure`, width: '11rem' },
+    { id: 'progress', label: $localize`:@@downloads.col.progress:Progress`, width: '11rem' },
     ...(this.hasActions() ? [{ id: 'actions', label: $localize`:@@downloads.col.actions:Actions`, hideLabel: true }] : []),
   ]);
 
@@ -607,26 +630,40 @@ export class RemoteDownloads {
     return limitBulkText(l);
   }
 
-  /**
-   * The attempt of a row: "Attempt 2 of 5", for a row that has made one; a failed row says that no attempt follows and why (R-UI-299),
-   * and a client's failed fetch, which Quader does not retry, says no attempt.
-   */
-  protected attemptText(r: RemoteDownload): string | null {
-    if (r.state === 'failed') {
-      const none = r.failure ? notRetriedText(r.failure) : null;
-      if (none !== null || r.origin === 'client') return none;
-    }
-    if (r.attempts <= 0) return null;
-    return $localize`:@@downloads.attempt:Attempt ${formatCount(r.attempts)}:attempt: of ${formatCount(r.maxAttempts)}:max:`;
+  /** The row's status under its badge (Q-UI-2521): its present in one sentence, a waiting row's limit in its place. */
+  protected statusOf(r: RemoteDownload): ReturnType<typeof rowStatus> {
+    return rowStatus(r, this.limitLine(r));
   }
 
-  /** The files a row stored or found stored, of the files it named, and the bytes; nothing before it named any. */
-  protected progressText(r: RemoteDownload): string | null {
+  /** The attempt under the status: a running retry's, a waiting row's with its next, a failed row's "Not retried" and why. */
+  protected readonly attemptText = rowAttemptText;
+
+  /** The files a row stored or found stored, of the files it named; nothing before it named any. */
+  protected filesText(r: RemoteDownload): string | null {
     if (r.files <= 0) return null;
     const done = formatCount(r.stored + r.present);
-    const files = $localize`:@@downloads.progress.files:Files: ${done}:done: of ${formatCount(r.files)}:files:`;
-    return r.bytes > 0 ? `${files} · ${formatSize(r.bytes)}` : files;
+    return $localize`:@@downloads.progress.files:Files: ${done}:done: of ${formatCount(r.files)}:files:`;
   }
+
+  /** The bytes a row stored, with its tooltip (R-UI-300); nothing before it stored any. */
+  protected storedFigure(r: RemoteDownload): Figure | null {
+    if (r.bytes <= 0) return null;
+    const size = formatSize(r.bytes);
+    return { text: size, tip: $localize`:@@downloads.progress.stored-tip:Stored: ${size}:bytes:` };
+  }
+
+  /** The progress of a running row's run (Q-CUR-337): its figures, each with its tooltip; none before its first publication. */
+  protected readonly runningFigures = (p: RemoteDownloadProgress): readonly Figure[] => runningFigures(p);
+  protected readonly barText = barText;
+
+  /** The bar's name: what progresses. */
+  protected barLabel(r: RemoteDownload): string {
+    const subject = downloadSubject(r);
+    return $localize`:@@upstream-downloads.progress:Progress of ${subject}:subject:`;
+  }
+
+  /** A running row's bar before its run published its first figures: it has begun, and they follow. */
+  protected readonly startingText = $localize`:@@downloads.progress.starting:Started; the first figures follow in a moment.`;
 
   /**
    * The row's one action (R-UI-163): **Retry** for a failed or cancelled row, **Cancel** for one that waits or runs, to the person

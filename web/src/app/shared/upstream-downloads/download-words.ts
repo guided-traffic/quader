@@ -2,6 +2,7 @@ import { UpstreamDownload, UpstreamDownloadFinished, UpstreamDownloadOutcome } f
 import { failureSentence, queueOriginText } from '../../features/repositories/downloads/download-words';
 import { ValueText } from '../value-list';
 import { formatSize } from '../../features/packages/format-size';
+import { buildLocale } from '../format-count';
 import { elapsedText } from '../duration-text';
 import { fileWords } from '../blob-name';
 
@@ -60,19 +61,96 @@ export function speedText(bytesPerSecond: number | null): string {
   return bytesPerSecond === null ? '–' : `${formatSize(bytesPerSecond)}/s`;
 }
 
-/** A running download's figures: "128.4 MiB of 286.9 MiB · 12.3 MiB/s · 42 s", without a total "128.4 MiB · 12.3 MiB/s · 42 s". */
-export function runningFigures(d: { readonly bytes: number; readonly total: number | null; readonly bytesPerSecond: number | null; readonly elapsedSeconds: number }): readonly string[] {
-  const size =
-    d.total === null
-      ? formatSize(d.bytes)
-      : $localize`:@@upstream-downloads.of:${formatSize(d.bytes)}:bytes: of ${formatSize(d.total)}:total:`;
-  return [size, speedText(d.bytesPerSecond), elapsedText(d.elapsedSeconds)];
+/**
+ * A number of a transfer as it stands (`text`) with what it is in a short sentence with its value (`tip`), its tooltip and its
+ * accessible description (api-and-ui.md R-UI-300, Q-UI-2523).
+ */
+export interface Figure {
+  readonly text: string;
+  readonly tip: string;
 }
 
-/** A finished download's figures: "286.9 MiB · 1 min 12 s · 4.0 MiB/s"; no average below one second ("2.2 MiB · < 1 s"). */
-export function finishedFigures(d: Pick<UpstreamDownloadFinished, 'bytes' | 'durationSeconds' | 'bytesPerSecond'>): readonly string[] {
-  const parts = [formatSize(d.bytes), elapsedText(d.durationSeconds)];
-  if (d.durationSeconds >= 1 && d.bytesPerSecond !== null) parts.push(speedText(d.bytesPerSecond));
+/** What a running transfer reports: the bytes so far, the whole where it is known, the speed and the time since it began. */
+export interface TransferProgress {
+  readonly bytes: number;
+  readonly total: number | null;
+  readonly bytesPerSecond: number | null;
+  readonly elapsedSeconds: number;
+}
+
+/** The share of the whole in the reader's language ("42%", German "42 %"), never 100 before the last byte. */
+export function shareText(bytes: number, total: number, locale: string = buildLocale()): string {
+  const ratio = total > 0 ? Math.min(Math.max(bytes / total, 0), 1) : 0;
+  const shown = ratio < 1 ? Math.min(Math.floor(ratio * 100), 99) / 100 : 1;
+  return new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(shown);
+}
+
+/** The time left at the current speed, in seconds; null without a whole, without a speed, or with nothing left. */
+export function secondsLeft(p: TransferProgress): number | null {
+  if (p.total === null || p.bytesPerSecond === null || p.bytesPerSecond <= 0 || p.bytes >= p.total) return null;
+  return (p.total - p.bytes) / p.bytesPerSecond;
+}
+
+/**
+ * A running transfer's figures (R-UI-211, R-CUR-018): the bytes ("128.4 MiB of 286.9 MiB", without a whole "128.4 MiB"), the speed, the
+ * time since it began, and where the whole and the speed are known the time left ("about 2 min left"); each with its tooltip.
+ */
+export function runningFigures(p: TransferProgress): readonly Figure[] {
+  const bytes = formatSize(p.bytes);
+  const out: Figure[] = [];
+  if (p.total === null) {
+    out.push({ text: bytes, tip: $localize`:@@transfer.tip.bytes-so-far:Downloaded so far: ${bytes}:bytes:. The whole size is not known yet.` });
+  } else {
+    const total = formatSize(p.total);
+    out.push({
+      text: $localize`:@@upstream-downloads.of:${bytes}:bytes: of ${total}:total:`,
+      tip: $localize`:@@transfer.tip.bytes-of:Downloaded so far: ${bytes}:bytes: of ${total}:total:`,
+    });
+  }
+  const speed = speedText(p.bytesPerSecond);
+  out.push({
+    text: speed,
+    tip:
+      p.bytesPerSecond === null
+        ? $localize`:@@transfer.tip.speed-none:Current speed: not measured yet`
+        : $localize`:@@transfer.tip.speed:Current speed: ${speed}:speed:`,
+  });
+  const elapsed = elapsedText(p.elapsedSeconds);
+  out.push({ text: elapsed, tip: $localize`:@@transfer.tip.elapsed:Running for ${elapsed}:time:` });
+  const left = secondsLeft(p);
+  if (left !== null) {
+    const time = elapsedText(Math.max(left, 1));
+    out.push({
+      text: $localize`:@@transfer.left:about ${time}:time: left`,
+      tip: $localize`:@@transfer.tip.left:About ${time}:time: left at the current speed`,
+    });
+  }
+  return out;
+}
+
+/** The bar's value in words and its tooltip (Q-UI-2522): "42% of 286.9 MiB"; without a whole the bytes so far. */
+export function barText(p: Pick<TransferProgress, 'bytes' | 'total'>): string {
+  if (p.total === null || p.total <= 0) {
+    return $localize`:@@transfer.bar.unknown:${formatSize(p.bytes)}:bytes: so far; the whole size is not known yet`;
+  }
+  return $localize`:@@transfer.bar.share:${shareText(p.bytes, p.total)}:share: of ${formatSize(p.total)}:total:`;
+}
+
+/**
+ * A finished download's figures, each with its tooltip: "286.9 MiB · 1 min 12 s · 4.0 MiB/s", the size, the duration and the average;
+ * no average below one second ("2.2 MiB · < 1 s").
+ */
+export function finishedFigures(d: Pick<UpstreamDownloadFinished, 'bytes' | 'durationSeconds' | 'bytesPerSecond'>): readonly Figure[] {
+  const size = formatSize(d.bytes);
+  const took = elapsedText(d.durationSeconds);
+  const parts: Figure[] = [
+    { text: size, tip: $localize`:@@transfer.tip.downloaded:Downloaded: ${size}:bytes:` },
+    { text: took, tip: $localize`:@@transfer.tip.took:Took ${took}:time:` },
+  ];
+  if (d.durationSeconds >= 1 && d.bytesPerSecond !== null) {
+    const speed = speedText(d.bytesPerSecond);
+    parts.push({ text: speed, tip: $localize`:@@transfer.tip.average:Average speed: ${speed}:speed:` });
+  }
   return parts;
 }
 

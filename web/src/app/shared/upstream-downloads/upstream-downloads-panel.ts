@@ -17,7 +17,9 @@ import { FormatIconView } from '../format-icon';
 import { valueOf, readAgainWhileFailed } from '../paged-resource';
 import { QuaderDrawer } from '../ui/drawer';
 import { TimeAgo } from '../ui/time-ago';
-import { failureSentenceOf, finishedFigures, originText, outcomeBadge, runningFigures, subjectOf, subjectTitle } from './download-words';
+import { barText, failureSentenceOf, finishedFigures, originText, outcomeBadge, runningFigures, subjectOf, subjectTitle } from './download-words';
+import { TransferFigures } from './transfer-figures';
+import { ProgressBar } from '../ui/progress-bar';
 import { ValueTextView } from '../value-list';
 import { limitQueueText } from './limit-words';
 import { Loading } from '../ui/loading';
@@ -34,7 +36,8 @@ const DEFAULT_POLL_SECONDS = 2;
  * The downloads from upstreams (api-and-ui.md R-UI-211, R-UI-212; operations-and-observability.md R-OPS-049 to R-OPS-052) in Quader's
  * drawer from the right, one row per download, the unit a person asked for (an image, a version's package, a queue row's run), never
  * its files: a filter for both sections, the download queues an upstream's rate limit holds (remote-curation.md R-CUR-011,
- * Q-UI-1101), the running downloads with their progress, speed and time, the last 100 finished with their duration and average,
+ * Q-UI-1101), the running downloads with their bar, bytes, speed and time, each figure with a tooltip that says what it is (R-UI-300), the
+ * last 100 finished with their duration and average,
  * **Hide all** for this device, and a link to the manual. While it is open and the window
  * is seen it reads the whole list every `pollSeconds`; closing it stops the refresh. It announces nothing (the button's name carries
  * the count). A row has no actions: a queued one links its repository's tab Downloads. A failed one says why in one sentence of the
@@ -42,7 +45,7 @@ const DEFAULT_POLL_SECONDS = 2;
  */
 @Component({
   selector: 'quader-upstream-downloads-panel',
-  imports: [Loading, NgTemplateOutlet, QuaderDrawer, RouterLink, FormatIconView, TimeAgo, VersionText, HashDetails, ValueTextView],
+  imports: [Loading, NgTemplateOutlet, ProgressBar, QuaderDrawer, RouterLink, FormatIconView, TimeAgo, TransferFigures, VersionText, HashDetails, ValueTextView],
   templateUrl: './upstream-downloads-panel.html',
   styleUrl: './upstream-downloads-panel.scss',
 })
@@ -206,6 +209,7 @@ export class UpstreamDownloadsPanel {
   protected readonly originText = originText;
   protected readonly runningFigures = runningFigures;
   protected readonly finishedFigures = finishedFigures;
+  protected readonly barText = barText;
   protected readonly outcomeBadge = outcomeBadge;
   protected readonly failureSentence = failureSentenceOf;
 

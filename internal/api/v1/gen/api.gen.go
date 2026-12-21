@@ -25373,7 +25373,10 @@ type RemoteDownload struct {
 	CreatedAt time.Time           `json:"createdAt"`
 
 	// Delivery Whether the delivery rules deliver the version (R-CUR-009); a row that fetches what they do not deliver stores it for examination.
-	Delivery   RemoteDownloadDelivery `json:"delivery"`
+	Delivery RemoteDownloadDelivery `json:"delivery"`
+
+	// Failure The failure of the row's last attempt that failed, with the attempts before it (R-CUR-035). A row that waits or runs again keeps
+	// it: of a running row it is an earlier attempt's, never the present one's (remote-curation.md Q-CUR-339).
 	Failure    *RemoteDownloadFailure `json:"failure"`
 	Files      int                    `json:"files"`
 	FinishedAt *time.Time             `json:"finishedAt"`
@@ -25398,14 +25401,18 @@ type RemoteDownload struct {
 	Origin      RemoteDownloadOrigin `json:"origin"`
 
 	// Outcome The outcome of a done row: completed, bounded, refused, skipped; null for a row that is not done.
-	Outcome   *string                `json:"outcome"`
-	Present   int                    `json:"present"`
-	Refused   int                    `json:"refused"`
-	Request   *openapi_types.UUID    `json:"request"`
-	StartedAt *time.Time             `json:"startedAt"`
-	StartedBy *RemoteDownloadStarter `json:"startedBy"`
-	State     RemoteDownloadState    `json:"state"`
-	Stored    int                    `json:"stored"`
+	Outcome *string `json:"outcome"`
+	Present int     `json:"present"`
+
+	// Progress The progress of a running row's run, as its replica published it last (Q-CUR-337); null for a row that does not run and
+	// for a run not published yet.
+	Progress  *RemoteDownloadProgress `json:"progress"`
+	Refused   int                     `json:"refused"`
+	Request   *openapi_types.UUID     `json:"request"`
+	StartedAt *time.Time              `json:"startedAt"`
+	StartedBy *RemoteDownloadStarter  `json:"startedBy"`
+	State     RemoteDownloadState     `json:"state"`
+	Stored    int                     `json:"stored"`
 
 	// Version The version; empty for a file of no version (an OCI blob) and for a read of the index.
 	Version string `json:"version"`
@@ -25778,6 +25785,22 @@ type RemoteDownloadPreviewProblem struct {
 	// Type The relative URI `/api/v1/problems/<code>`; `about:blank` on a problem a Bastion answers or one rendered for a forward
 	// of a Bastion (bastion.md R-BAS-099).
 	Type string `json:"type"`
+}
+
+// RemoteDownloadProgress The progress of a running row's run (remote-curation.md Q-CUR-337): the running download of the run as the top bar's list answers
+// it (operations-and-observability.md R-OPS-049, R-OPS-050).
+type RemoteDownloadProgress struct {
+	// Bytes The bytes read from the upstream so far.
+	Bytes int64 `json:"bytes"`
+
+	// BytesPerSecond The bytes of the last 10 s over those 10 s; null in the first second.
+	BytesPerSecond *int64 `json:"bytesPerSecond"`
+
+	// ElapsedSeconds The time since the run began.
+	ElapsedSeconds float64 `json:"elapsedSeconds"`
+
+	// Total The sizes the run named for its files, once every file has one; null while one is not known.
+	Total *int64 `json:"total"`
 }
 
 // RemoteDownloadRequest A download ahead of a client (R-CUR-010): `version` with `name` and `version`; `package` with `name`; `section` with `section`,

@@ -62,6 +62,7 @@ export function row(over: Partial<Row>): Row {
     startedAt: null,
     finishedAt: null,
     delivery: 'delivered',
+    progress: null,
     ...over,
   };
 }
@@ -225,7 +226,10 @@ export function listed(r: Row): Row {
 /** The rows of a queue while a cache is built: newest first within running and waiting first, as the API orders them. */
 export function queueRows(): Row[] {
   return [
-    row({ id: '0193a1b2-0000-7000-8000-000000000001', name: '@acme/design-tokens', version: '5.4.2', origin: 'bulk', bulk: BULK, state: 'running', attempts: 1, files: 1, stored: 0, startedAt: at(-1) }),
+    row({
+      id: '0193a1b2-0000-7000-8000-000000000001', name: '@acme/design-tokens', version: '5.4.2', origin: 'bulk', bulk: BULK, state: 'running', attempts: 1,
+      files: 1, stored: 0, startedAt: at(-1), progress: { bytes: 1_153_434, total: 2_936_012, bytesPerSecond: 524_288, elapsedSeconds: 2.2 },
+    }),
     row({
       id: '0193a1b2-0000-7000-8000-000000000002',
       name: '@customer-portal/release-candidates-for-the-frontend-design-system-components',
@@ -239,6 +243,8 @@ export function queueRows(): Row[] {
       present: 0,
       bytes: 48_211_456,
       startedAt: at(-2),
+      // The retry of a tarball whose registry announces no length: its bar runs without a whole.
+      progress: { bytes: 7_340_032, total: null, bytesPerSecond: 1_887_436, elapsedSeconds: 4.1 },
     }),
     row({
       id: '0193a1b2-0000-7000-8000-000000000003',

@@ -254,7 +254,10 @@ function failedRows(): Row[] {
         at: at(-4),
       }),
     }),
-    row({ id: id(7), name: 'library/gemma3', version: '4b', origin: 'person', startedBy: priya, state: 'running', attempts: 1, files: 4, stored: 1, bytes: 1_843_200_000, startedAt: at(-1) }),
+    row({
+      id: id(7), name: 'library/gemma3', version: '4b', origin: 'person', startedBy: priya, state: 'running', attempts: 1, startedAt: at(-1),
+      progress: { bytes: 1_843_200_000, total: 3_338_665_984, bytesPerSecond: 31_457_280, elapsedSeconds: 61 },
+    }),
     row({ id: id(8), name: 'library/mistral', version: '7b', origin: 'person', startedBy: priya, state: 'done', outcome: 'completed', attempts: 1, files: 4, stored: 4, bytes: 4_113_301_504, finishedAt: at(-30) }),
   ];
 }

@@ -48,6 +48,7 @@ export function downloadRow(over: Partial<RemoteDownload> = {}): RemoteDownload 
     finishedAt: null,
     delivery: 'delivered',
     index: false,
+    progress: null,
     ...over,
   };
 }

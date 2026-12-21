@@ -21,7 +21,7 @@ th.wrap-name > a {
   overflow-wrap: anywhere;
 }
 
-// Origin, state and progress never break (Q-UI-563): the failure is the column that wraps.
+// Origin and a bulk's state and versions never break (Q-UI-563): a row's status and a bulk's failure are the columns that wrap.
 td.keep {
   white-space: nowrap;
 }

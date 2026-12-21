@@ -89,7 +89,7 @@ func (a remoteAdapter) tagItems(ctx context.Context, u discover.Upstream, name s
 			return nil, "", err
 		}
 	}
-	b := &itemBuilder{name: name, version: ct.Tag, prerelease: tagorder.Prerelease(ct.Tag), pinned: ct.Pinned, seen: map[string]bool{}, read: map[string]bool{}}
+	b := &itemBuilder{name: name, version: ct.Tag, prerelease: tagorder.Prerelease(ct.Tag), pinned: ct.Pinned, at: map[string]int{}, read: map[string]bool{}}
 	m := fm.m
 	if m.Type == manifest.TypeImage {
 		b.image(m)
@@ -170,16 +170,22 @@ type itemBuilder struct {
 	version    string
 	prerelease bool
 	pinned     bool
-	seen       map[string]bool
-	read       map[string]bool
-	items      []discover.Item
+	// at is the index of each path's item.
+	at    map[string]int
+	read  map[string]bool
+	items []discover.Item
 }
 
+// add adds a path once; a size learned later (a probe's file named again by the manifest read below it) fills an item that had none, so
+// a queue row's run knows its total before its files begin (remote-curation.md Q-CUR-338).
 func (b *itemBuilder) add(path string, size int64) {
-	if b.seen[path] {
+	if i, ok := b.at[path]; ok {
+		if b.items[i].Size == 0 {
+			b.items[i].Size = max(size, 0)
+		}
 		return
 	}
-	b.seen[path] = true
+	b.at[path] = len(b.items)
 	b.items = append(b.items, discover.Item{Version: b.version, Path: path, Size: max(size, 0), Prerelease: b.prerelease, Pinned: b.pinned})
 }
 

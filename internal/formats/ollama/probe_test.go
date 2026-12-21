@@ -116,6 +116,31 @@ func TestR_REPO_065_WhatAProbeOfOllamaIs(t *testing.T) {
 			t.Errorf("content %v, want %v", paths, want)
 		}
 	})
+	// Q-CUR-338: every file carries its size, a manifest's and a child's the length read, a config's and a layer's the manifest's, so
+	// that a queue row's run knows its total before its files begin.
+	t.Run("the content names every file's size", func(t *testing.T) {
+		size := map[string]int64{
+			ManifestPath(name, digest(body)): int64(len(body)), ManifestPath(name, digest(list)): int64(len(list)),
+			BlobPath(name, digest(body)): int64(len(body)), BlobPath(name, cfg.digest()): int64(len(cfg.data)),
+			BlobPath(name, layers[0].digest()): int64(len(layers[0].data)), BlobPath(name, layers[1].digest()): int64(len(layers[1].data)),
+		}
+		for _, tag := range []string{"3b", "multi"} {
+			serve(http.MethodGet, "v2/team/llama/manifests/"+tag)
+			got := seen()
+			if len(got) != 1 {
+				t.Fatalf("%s: %d probes", tag, len(got))
+			}
+			items, err := New().Remote().ProbeContent(ctx, probeUpstream{mem: mem}, got[0])
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, it := range items {
+				if it.Size != size[it.Path] {
+					t.Errorf("%s: %s has the size %d, want %d", tag, it.Path, it.Size, size[it.Path])
+				}
+			}
+		}
+	})
 }
 
 // remoteMemberResolver plans one remote member, which the caller may fill, for every path of a virtual repository.

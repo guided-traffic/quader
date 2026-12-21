@@ -78,12 +78,20 @@ const five = (which: 'running' | 'finished'): [HTMLElement, HTMLElement, HTMLEle
 };
 const heading = (which: 'running' | 'finished'): string => text(section(which).querySelector('h3')!);
 /** The parts of a row's first line of figures, as the dots between them separate them on the screen. */
-const figures = (row: HTMLElement): string[] => [...row.querySelector('.dl-facts')!.children].map((c) => text(c));
+const figures = (row: HTMLElement): string[] => [...row.querySelectorAll('.dl-facts .figure')].map((c) => text(c));
+/** What a figure or a bar says it is: its accessible description, the text of its tooltip (R-UI-300). */
+const described = (el: Element): string =>
+  (el.getAttribute('aria-describedby') ?? '')
+    .split(' ')
+    .filter((id) => id !== '')
+    .map((id) => text(document.getElementById(id)!))
+    .join(' ');
+const tips = (row: HTMLElement): string[] => [...row.querySelectorAll('.dl-facts .figure')].map((c) => described(c));
 const buttonIn = (root: ParentNode, label: string): HTMLButtonElement | undefined =>
   [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => text(b) === label);
 
 describe('The Downloads panel: what runs', () => {
-  it('R-UI-211 R-UI-283 a running download with a total shows its bar and "of", one without a total its bytes alone, an image by digest "by digest" with its digest behind the button', async () => {
+  it('R-UI-211 R-UI-283 R-UI-300 a running download with a total shows its bar and "of", one without a total an indeterminate bar and its bytes alone, each figure says what it is, an image by digest "by digest" with its digest behind the button', async () => {
     const { root } = await open();
     expect(root.querySelector('button.downloads-button')!.getAttribute('aria-expanded')).toBe('true');
     expect(drawer()!.getAttribute('role') ?? drawer()!.querySelector('[role="dialog"]')?.getAttribute('role')).toBeTruthy();
@@ -92,15 +100,27 @@ describe('The Downloads panel: what runs', () => {
     const bar = npm.querySelector('progress')!;
     expect(bar.getAttribute('aria-label')).toBe('Progress of left-pad 1.3.0');
     expect(bar.max).toBe(300_000_000);
-    expect(figures(npm)).toEqual(['143.1 MiB of 286.1 MiB', '12.3 MiB/s', '42 s']);
-    expect(deb.querySelector('progress')).toBeNull();
+    expect(bar.getAttribute('aria-valuetext')).toBe('50% of 286.1\u00a0MiB');
+    expect(described(bar)).toBe('50% of 286.1 MiB');
+    expect(figures(npm)).toEqual(['143.1 MiB of 286.1 MiB', '12.3 MiB/s', '42 s', 'about 12 s left']);
+    expect(tips(npm)).toEqual([
+      'Downloaded so far: 143.1 MiB of 286.1 MiB',
+      'Current speed: 12.3 MiB/s',
+      'Running for 42 s',
+      'About 12 s left at the current speed',
+    ]);
+    // Without a total: the bar runs without a value, and nothing says a time left.
+    const open2 = deb.querySelector('progress')!;
+    expect(open2.hasAttribute('value')).toBe(false);
+    expect(described(open2)).toBe('4.0 MiB so far; the whole size is not known yet');
     expect(figures(deb)).toEqual(['4.0 MiB', '–', '2 s']);
+    expect(tips(deb)).toEqual(['Downloaded so far: 4.0 MiB. The whole size is not known yet.', 'Current speed: not measured yet', 'Running for 2 s']);
     // The button's glyph is the icon font's word, hidden from assistive technology.
     expect(text(blob.querySelector('.dl-subject')!).replace('fingerprint', '').trim()).toBe('library/ubuntu by digest');
     expect(blob.querySelector('.dl-subject')!.getAttribute('title')).toBe('library/ubuntu by digest');
     expect(blob.querySelector('quader-hash-details button')!.getAttribute('aria-label')).toBe('Checksums of library/ubuntu');
     expect(blob.textContent).not.toContain('sha256:');
-    expect(blob.querySelector('progress')).toBeNull();
+    expect(blob.querySelector('progress')!.hasAttribute('value')).toBe(false);
     expect(drawer()!.textContent).not.toContain('_blobs');
     await expectAccessible(drawer()!);
   });
@@ -253,6 +273,7 @@ describe('The Downloads panel: what finished, and Hide all', () => {
     const [ok, net, int, can, irr] = five('finished');
     expect(ok.querySelector('.badge')).toBeNull();
     expect(figures(ok)).toEqual(['286.1 MiB', '1 min 12 s', '4.0 MiB/s']);
+    expect(tips(ok)).toEqual(['Downloaded: 286.1 MiB', 'Took 1 min 12 s', 'Average speed: 4.0 MiB/s']);
     expect(text(net.querySelector('.badge.bad')!)).toBe('errorFailed');
     expect(text(net.querySelector('[data-testid="upstream-downloads-why"]')!)).toBe(
       "Quader could not reach the upstream. Check the upstream's address in the repository's settings; an administrator checks the network and the proxy.",
