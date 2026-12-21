@@ -1737,8 +1737,9 @@ type Descriptor struct {
 	// states it to journal a move's removal as a deletion's (Q-STOR-807).
 	RemovalJournal string
 	// SigningKeys declares that the local and virtual repositories sign an index they build with keys of the platform's custody
-	// (internal/repokeys, repositories-and-proxy.md R-REPO-080, ADR-692); nil for a format that signs no index. Register refuses an
-	// unknown kind or rotation and a declaration without a local or virtual class.
+	// (internal/repokeys, repositories-and-proxy.md R-REPO-080, ADR-692), and the remote ones too where Remotes says so (ADR-835); nil
+	// for a format that signs no index. Register refuses an unknown kind or rotation, Remotes without the class remote, and a
+	// declaration none of whose repositories would hold a key.
 	SigningKeys *SigningKeys
 }
 
@@ -1747,6 +1748,8 @@ type SigningKeys struct {
 	Kind     KeyKind     // how the keys are generated, imported, named and served: KeyKindOpenPGP ("openpgp"), KeyKindRSA ("rsa")
 	Rotation KeyRotation // RotationCoSign ("co-sign": the index is signed by the primary and the next key, Debian) or RotationAnnounce
 	//                      ("announce": the next key is served beside the primary and signs nothing, RPM)
+	Remotes  bool        // the remote repositories have keys as the local ones, since a remote signs what it renders (Hex, ADR-835);
+	//                      false: a remote passes its upstream's signatures through, and the custody answers not_applicable for it
 }
 
 type KeyKind string     // a kind of the custody: KeyKindOpenPGP, KeyKindRSA

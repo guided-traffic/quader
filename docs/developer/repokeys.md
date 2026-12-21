@@ -10,7 +10,7 @@ the states, the sealing, the journal and its replay, the re-seal walk and the cr
 
 ```mermaid
 flowchart TB
-  D["formats.Descriptor.SigningKeys<br/>{kind, rotation}"] --> W[app.bindRepoKeys]
+  D["formats.Descriptor.SigningKeys<br/>{kind, rotation, remotes}"] --> W[app.bindRepoKeys]
   P["format's data port<br/>KeysChanged, RepositoryCreated"] --> W
   W -->|repokeys.Bind| B[(bindings per format)]
   W -->|RegisterCreateHook once per format| H[create hook → Last().OnCreated]
@@ -31,7 +31,7 @@ flowchart TB
 | [kind.go](../../internal/repokeys/kind.go) | `Kind` (generate, import, fingerprint form, public block), `Owner` (the repository a key is made for, which names its key file), `Material`, `ErrRefused`, the kind registry `KindOf` |
 | [openpgp.go](../../internal/repokeys/openpgp.go) | the kind `openpgp` over [internal/openpgp](../../internal/openpgp): Ed25519 generation, Debian's import rules (R-DEB-015) |
 | [rsa.go](../../internal/repokeys/rsa.go) | the kind `rsa` (R-APK-010, Q-REPO-658): 4,096-bit generation, the import of PKCS#1 and PKCS#8 (PBES2 with PBKDF2 and AES-CBC, one derivation at a time), the SHA-256 fingerprint, `RSAKeyID`, `RSAKeyName` (`<repository key>-<8 hex>.rsa.pub`), `ParseRSASecret` for the build |
-| [format.go](../../internal/repokeys/format.go) | `Format` (kind, rotation, the port's `Changed` and `Created`), `Bind`, `Declared`; a repository has keys when its format is bound and it is local or virtual |
+| [format.go](../../internal/repokeys/format.go) | `Format` (kind, rotation, `Remotes`, the port's `Changed` and `Created`), `Bind`, `Declared`; a repository has keys when its format is bound and it is local or virtual, or remote where the format declares `Remotes` (ADR-835) |
 | [keyset.go](../../internal/repokeys/keyset.go) | `Rotation` (`co-sign`, `announce`), `Key`, `SigningKey`, and the pure state rules: what signs and what is served per model, the plans of create, promote, retire, reinstate and of the replay's two entries |
 | [custody.go](../../internal/repokeys/custody.go) | `Custody`: `OnCreated`, `List`, `PublicBlock`, `Signers`, `CreateNext`, `Promote`, `Retire`, `Reinstate`; each change locks the repository row, reads the keys `FOR UPDATE`, writes, calls `Format.Changed`, records the audit event and the journal entry in one transaction; `New` keeps the custody composed last for `Last()` |
 | [store.go](../../internal/repokeys/store.go) | `rowStore`, the seam over the sqlc statements of [repo_keys.sql](../../internal/meta/postgres/queries/repo_keys.sql) that the unit tests replace |
@@ -46,8 +46,9 @@ flowchart TB
 
 ## How to give a format signing keys
 
-1. Declare `SigningKeys: &formats.SigningKeys{Kind: formats.KeyKindOpenPGP, Rotation: …}` in the format's `Descriptor` and update the
-   contract (`go test ./internal/formats -run TestR_ARCH_025 -update-contract`).
+1. Declare `SigningKeys: &formats.SigningKeys{Kind: formats.KeyKindOpenPGP, Rotation: …}` in the format's `Descriptor`, with
+   `Remotes: true` only where a remote signs what it renders itself (Hex, Q-HEX-4): a remote that passes its upstream's signed index
+   through has no keys. Update the contract (`go test ./internal/formats -run TestR_ARCH_025 -update-contract`).
 2. Give the data port `KeysChanged(ctx, tx, repoID)` (raise the index's change sequence, enqueue a build without delay) and, if the
    format needs a step after a new repository's first key, `RepositoryCreated(ctx, tx, repoID, class)`. Pass the custody to the port
    (`Signers` for the build, `PublicBlock` for `signing-key.asc`); `bindRepoKeys` refuses a declaring format whose port lacks `KeysChanged`.
@@ -63,7 +64,8 @@ A new kind (OpenWrt's ECDSA keys next) implements `Kind`, registers itself in `i
 | Tier | Where | What | Time, data |
 |---|---|---|---|
 | unit | [custody_test.go](../../internal/repokeys/custody_test.go) | both rotation models over a fake kind and an in-memory row store: the first key, co-sign and announce signers and block, promotion, retirement, a known fingerprint, the replay, the row binding of a sealed key | 0.4 s, no I/O |
+| unit | [remote_test.go](../../internal/repokeys/remote_test.go), [signing_keys_test.go](../../internal/formats/signing_keys_test.go) | a remote of a test format that declares `Remotes` gets its key and rotates it, any other remote stays `not_applicable`; `Register` takes `Remotes` only with the class remote | milliseconds, no I/O |
 | unit | [rsa_test.go](../../internal/repokeys/rsa_test.go) | the kind `rsa`: a generated key verifies, the import's forms and refusals, the key id against apk's | 0.8 s, generated keys of 1,024, 2,048 and 4,096 bits |
 | unit | [signing_keys_test.go](../../internal/api/v1/signing_keys_test.go) | the handlers over a fake custody | under 1 s |
 | integration | [repokeys](../../test/integration/repokeys), [postgres](../../test/integration/postgres/repo_keys_test.go) | Debian's cases through the production composition root; the migration's constraints and the re-seal walk | about 15 s and 2 s |
-| web unit | `repository-signing-keys.spec.ts` | the panel, co-sign and announce, the key file address | under 2 s |
+| web unit | `repository-signing-keys.spec.ts`; `repository-detail.spec.ts` | the panel, co-sign and announce, the key file address; the panel on a remote of a format that declares `remotes` | under 2 s; 0.4 s |

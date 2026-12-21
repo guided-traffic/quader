@@ -3386,7 +3386,8 @@ the paths `/signing-keys` of [openapi.yaml](../../api/openapi.yaml). Tests: `Tes
 | `DELETE …/signing-keys/{fingerprint}` (`retireSigningKey`) | `204`: the next key retired before a promotion, or the retirement of a key the journal replay withheld confirmed; the private key is erased; the primary answers `409 signing_key_state` | `manage` |
 | `POST …/signing-keys/{fingerprint}/reinstate` (`reinstateSigningKey`) | `200`: a withheld key back to `primary` when the repository has none, else to `next` when it has none, else `409 signing_key_state` | `manage` |
 
-- A remote, and a repository of a format that declares no keys, answer `400 not_applicable`.
+- A remote of a format that does not declare keys for its remotes (`signingKeys.remotes` of the format catalog, Q-HEX-4), and a
+  repository of a format that declares no keys, answer `400 not_applicable`.
 - The public block a client fetches stays the format's route (`signing-key.asc` of Debian and RPM, `-/keys/<key name>` of Alpine), since a
   client reaches it with the format's credentials.
 
@@ -15727,7 +15728,8 @@ Priority: **P2** · Covers: quader-only
 
 Built (2026-12-17, package RPM-1): [repository-signing-keys.ts](../../web/src/app/features/repositories/repository-signing-keys.ts),
 shown by [repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts) for a local or virtual repository whose format
-has `signingKeys` in the catalog; the days of the rotation in the promotion (2026-12-19, package SPEC-FOLLOW, Q-UI-2406). Tests:
+has `signingKeys` in the catalog, and for a remote one where `signingKeys.remotes` is true (2026-12-21, package HEX-1, Q-HEX-4; no format
+declares it before Hex, so the remote's panel is held by a web unit case of `repository-detail.spec.ts` alone); the days of the rotation in the promotion (2026-12-19, package SPEC-FOLLOW, Q-UI-2406). Tests:
 `repository-signing-keys.spec.ts` (web unit, a co-sign and an announce list, the key file's address, apk's key files and key id, the days
 of the rotation). Rendered for Debian, apk (`repository-settings-apk-keys`, Q-UI-2365) and RPM (`repository-settings-rpm-keys`, the
 command and the promotion's confirmation). One panel, **Signing keys**, in the

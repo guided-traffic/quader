@@ -42427,10 +42427,10 @@ components:
             $ref: "#/components/schemas/FormatSignatureKind"
         signingKeys:
           description: |
-            The signing keys the format's local and virtual repositories sign their index with (R-REPO-080): their `kind` and the
+            The signing keys the format's local and virtual repositories sign their index with (R-REPO-080): their `kind`, the
             `rotation` of a next key (`co-sign`: the primary and the next key sign every index; `announce`: the next key is served
-            beside the primary and signs nothing until it is promoted). The repository page shows the keys' panel for such a
-            repository. `null` for a format that signs no index.
+            beside the primary and signs nothing until it is promoted) and whether its remote repositories have keys too
+            (`remotes`). The repository page shows the keys' panel for such a repository. `null` for a format that signs no index.
           oneOf:
             - $ref: "#/components/schemas/FormatSigningKeys"
             - type: "null"
@@ -42480,7 +42480,7 @@ components:
     FormatSigningKeys:
       type: object
       description: What a format declares of its repositories' signing keys (R-REPO-080).
-      required: [kind, rotation]
+      required: [kind, rotation, remotes]
       properties:
         kind:
           type: string
@@ -42488,6 +42488,12 @@ components:
         rotation:
           type: string
           enum: [co-sign, announce]
+        remotes:
+          type: boolean
+          description: |
+            Whether the format's remote repositories have keys as its local ones do, because a remote signs what it renders itself
+            (formats/hex.md R-HEX-006). `false`: a remote passes its upstream's signatures through, has no keys, and the key
+            operations answer `400 not_applicable` for it.
     FormatNamespaces:
       type: object
       description: |

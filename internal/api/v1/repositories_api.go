@@ -522,7 +522,8 @@ func (s *Server) ListFormats(w http.ResponseWriter, r *http.Request) {
 		// names in its details (R-SIG-009); empty for a format without signatures.
 		SignatureKinds []gen.FormatSignatureKind `json:"signatureKinds"`
 		// SigningKeys is Descriptor.SigningKeys: the kind and the rotation of the keys the format's local and virtual repositories sign
-		// their index with (R-REPO-080), so the repository page shows the keys' panel; null for a format that signs no index.
+		// their index with (R-REPO-080), and whether its remotes have keys too (Q-HEX-4), so the repository page shows the keys' panel;
+		// null for a format that signs no index.
 		SigningKeys *gen.FormatSigningKeys `json:"signingKeys"`
 		// IndexState says whether the format builds its index in units whose state GET …/index reads (R-API-090): the composition
 		// root offers its read (Options.IndexStates), so the repository page shows the index panel.
@@ -573,7 +574,9 @@ func (s *Server) ListFormats(w http.ResponseWriter, r *http.Request) {
 		x.Reindex = s.o.Reindexers[string(d.ID)] != nil
 		x.UpstreamSignatures = s.o.UpstreamSignatures[string(d.ID)] != nil
 		if sk := d.SigningKeys; sk != nil {
-			x.SigningKeys = &gen.FormatSigningKeys{Kind: gen.FormatSigningKeysKind(sk.Kind), Rotation: gen.FormatSigningKeysRotation(sk.Rotation)}
+			x.SigningKeys = &gen.FormatSigningKeys{
+				Kind: gen.FormatSigningKeysKind(sk.Kind), Rotation: gen.FormatSigningKeysRotation(sk.Rotation), Remotes: sk.Remotes,
+			}
 		}
 		if n := d.Namespaces; n != nil {
 			x.Namespaces = &gen.FormatNamespaces{Kind: gen.FormatNamespacesKind(n.Kind), Separator: n.Separator, Marker: n.Marker, Nested: n.Nested}

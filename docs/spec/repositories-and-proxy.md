@@ -6503,9 +6503,14 @@ declared by Alpine (`{kind: rsa, rotation: co-sign}`, [formats/alpine.md](format
 it makes a key for (`Owner`), which an RSA key's file name starts with. Tests: `TestR_APK_010_*` of
 [rsa_test.go](../../internal/repokeys/rsa_test.go) (about 1 s with a key of 4096 bits).
 
+Built (2026-12-21, package HEX-1): keys for a remote of a format that declares them (`SigningKeys.Remotes`,
+[formats/hex.md](formats/hex.md) Q-HEX-4, [ADR-835](../decisions.md#adr-835--a-remote-of-a-format-that-declares-it-has-signing-keys)); no
+format declares it before Hex. Tests: `TestR_HEX_006_*` of [remote_test.go](../../internal/repokeys/remote_test.go) and
+[signing_keys_test.go](../../internal/formats/signing_keys_test.go) (unit, milliseconds).
+
 ```mermaid
 stateDiagram-v2
-  [*] --> primary: create hook (local, virtual)
+  [*] --> primary: create hook (local, virtual; remote where declared)
   [*] --> next: create the next key (generate, import)
   next --> primary: promote
   primary --> retired: promote (the old primary)
@@ -6521,7 +6526,9 @@ stateDiagram-v2
 - **A format declares** that its local and virtual repositories sign their index: `Descriptor.SigningKeys` with the key **kind** and the
   **rotation model** (Q-RPM-12 of [formats/rpm.md](formats/rpm.md)). Debian declares `{kind: openpgp, rotation: co-sign}`, RPM `{kind:
   openpgp, rotation: announce}`, Alpine `{kind: rsa, rotation: co-sign}`. A repository of such a format gets its primary key in the transaction that creates it (one create hook
-  of the platform for every declaring format, where Debian registered its own, Q-REPO-273), and a remote has none.
+  of the platform for every declaring format, where Debian registered its own, Q-REPO-273). A remote passes its upstream's signatures
+  through and has none, unless its format also declares **`remotes`**: a remote that signs what it renders itself (Hex,
+  [Q-HEX-4](formats/hex.md#q-hex-4--a-remote-of-a-format-that-declares-it-gets-a-signing-key)) gets its key as a local does.
 - **One custody** (`internal/repokeys`, the table `repo_signing_keys`, which replaces `deb_signing_keys` and takes its keys as
   retired, [Q-REPO-641](#q-repo-641--the-migration-takes-debians-keys-as-retired)): each key with its repository,
   kind, fingerprint, algorithm, size, creation time, `bound_since`, state (`primary`, `next`, `withheld`, `retired`), origin (`generated`,
@@ -6547,7 +6554,7 @@ stateDiagram-v2
 - **Errors** ([Q-REPO-640](#q-repo-640--the-custodys-errors-422-for-a-refused-import-409-for-a-state-or-a-known-key)): 422
   `signing_key_unsupported` (an import the kind refuses), 409 `signing_key_state` (an operation the key's state does not allow, a
   promotion without a next key included), 409 `signing_key_known` (an import of a fingerprint the table holds in any state, of any
-  repository), 400 `not_applicable` (a remote, or a format that declares no keys).
+  repository), 400 `not_applicable` (a remote of a format that does not declare `remotes`, or a format that declares no keys).
 
 Acceptance criteria:
 

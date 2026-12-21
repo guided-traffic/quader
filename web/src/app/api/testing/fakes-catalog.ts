@@ -553,7 +553,7 @@ export const DEB_FORMAT: FormatDescriptor = {
   wiki: false,
   systemOnly: false,
   signatureKinds: [{ name: 'release signature', role: 'registry' }],
-  signingKeys: { kind: 'openpgp', rotation: 'co-sign' },
+  signingKeys: { kind: 'openpgp', rotation: 'co-sign', remotes: false },
   indexState: true,
   pathPatterns: false,
   // Debian's advisories are not matched yet (internal/api/v1/registry_format_test.go).
@@ -621,7 +621,7 @@ export const RPM_FORMAT: FormatDescriptor = {
     },
   },
   signatureKinds: [],
-  signingKeys: { kind: 'openpgp', rotation: 'announce' },
+  signingKeys: { kind: 'openpgp', rotation: 'announce', remotes: false },
 };
 
 /** The settings of the Ansible Galaxy format (internal/formats/ansible/settings.schema.json): two members, both for remote repositories. */

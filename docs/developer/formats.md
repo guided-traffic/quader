@@ -41,7 +41,7 @@ only writer is `Member` (Q-ARCH-252, [Q-AUTHZ-165](../spec/authorization.md)).
   (`tiers.filesRoute`, [Q-GENERIC-46](../spec/formats/generic.md#q-generic-46--a-remote-member-of-the-files-protocol-is-filled-by-its-formats-route)).
 - **The contract is frozen** ([ADR-141](../decisions.md#adr-141--the-format-contract-is-frozen-at-version-1)): every change of its
   exported surface, an addition included, is an ADR, and [testdata/contract.txt](../../internal/formats/testdata/contract.txt) is
-  regenerated in the same change ([Changing the contract](#changing-the-contract)). `formats.ContractVersion` is 28; its comment in
+  regenerated in the same change ([Changing the contract](#changing-the-contract)). `formats.ContractVersion` is 29; its comment in
   [formats.go](../../internal/formats/formats.go) names each version with its ADR.
 - **Unbound seams fail closed.** `Claim` and `AutoClaim` refuse until the composition root binds the ownership rule and the namespace auto
   claim ([Q-ARCH-215](../spec/architecture.md#decisions)); it binds both ([wire_formats.go](../../internal/app/wire_formats.go)), so a format with package

@@ -16274,6 +16274,47 @@ update at once.
 
 **Spec:** [formats/vsx.md](spec/formats/vsx.md) R-VSX-013, R-VSX-022, Q-VSX-19, Q-VSX-61.
 
+### ADR-835 · A remote of a format that declares it has signing keys
+
+**Status:** Decided by the development agent on 2026-12-21 (package HEX-1), building
+[Q-HEX-4](spec/formats/hex.md#q-hex-4--a-remote-of-a-format-that-declares-it-gets-a-signing-key). An addition: `ContractVersion` stays 29.
+
+**Context.** The custody of [R-REPO-080](spec/repositories-and-proxy.md#r-repo-080--signing-keys-of-a-repository-whose-format-signs-its-index)
+gave keys to local and virtual repositories alone, since an RPM, Debian or apk remote passes its upstream's signed index through. A Hex
+remote renders the registry resources it serves from rows and signs them itself
+([Q-HEX-2](spec/formats/hex.md#q-hex-2--every-class-serves-a-registry-quader-renders-and-signs-a-remote-never-passes-hexpms-files)), so it
+needs a key of its own.
+
+**Decision.**
+
+- `formats.SigningKeys.Remotes bool`: the format's remote repositories have keys as its local ones do. `Register` refuses it of a format
+  without the class remote, and with it a format whose only class is remote may declare keys.
+- The custody (`repokeys.Format.Remotes`, bound by `bindRepoKeys`) gives such a remote its primary key in the transaction that creates
+  it, and lists, serves, signs with, rotates and replays its keys as a local's. A remote of any other format stays `400 not_applicable`
+  and gets no key.
+- The format catalog answers `signingKeys.remotes`; the keys panel stands on such a remote's page.
+- `internal/formats/testdata/contract.txt` records the field. No format declares it until Hex's descriptor (HEX-6).
+
+```mermaid
+flowchart LR
+  D["SigningKeys{kind, rotation, remotes}"] --> B[bindRepoKeys]
+  B --> C["custody: keyed = local, virtual,<br/>remote where remotes"]
+  C -->|create hook| K[(repo_signing_keys)]
+  D --> A["GET /api/v1/formats<br/>signingKeys.remotes"] --> P[keys panel]
+```
+
+**Consequences.** One custody, one panel and one rotation for every class of a format that signs what it renders. The field defaults to
+`false`, so no existing format, refusal or screen changes, and no format has to consider it: an optional field that defaults to "no" does
+not raise the contract's version (R-ARCH-025). A client of such a remote trusts the remote's key, not its upstream's: what the remote
+stores is decided by the format's checks of the upstream (Hex: R-HEX-016).
+
+**Alternatives considered.** The format keeps a remote's key in a setting of its own (a private key outside the custody, with sealing,
+audit and rotation written twice). Keys for every remote of every declaring format (Debian's, RPM's and apk's remotes would carry keys
+that sign nothing). Raising `ContractVersion` for the field (every format would move to a version for a declaration none of them makes).
+
+**Spec:** [formats/hex.md](spec/formats/hex.md) R-HEX-006, Q-HEX-4; [repositories-and-proxy.md](spec/repositories-and-proxy.md)
+R-REPO-080; [architecture.md](spec/architecture.md) R-ARCH-008; [api-and-ui.md](spec/api-and-ui.md) R-API-089, R-UI-290.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -19760,9 +19801,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
 | [Q-HEX-1](spec/formats/hex.md#q-hex-1--a-format-of-its-own-hex-at-apihex) | A format of its own `hex` at `/api/hex/` | Decided by the development agent on 2026-12-20 | (a) ID `hex`, directories `internal/formats/hex` and `internal/formatdata/hex` | — |
-| [Q-HEX-2](spec/formats/hex.md#q-hex-2--every-class-serves-a-registry-quader-renders-and-signs-a-remote-never-passes-hexpms-files) | Every class serves a registry Quader renders and signs; a remote never passes hex.pm's files | Decided by the development agent on 2026-12-20 | (a) Each class renders `Package`, `names` and `versions` from its rows and signs them with its own key | — |
+| [Q-HEX-2](spec/formats/hex.md#q-hex-2--every-class-serves-a-registry-quader-renders-and-signs-a-remote-never-passes-hexpms-files) | Every class serves a registry Quader renders and signs; a remote never passes hex.pm's files | Decided by the development agent on 2026-12-20 | (a) Each class renders `Package`, `names` and `versions` from its rows and signs them with its own key | [ADR-835](#adr-835--a-remote-of-a-format-that-declares-it-has-signing-keys) |
 | [Q-HEX-3](spec/formats/hex.md#q-hex-3--a-single-rsa-public-key-per-repository-not-root-keys) | A single RSA public key per repository, not root keys | Decided by the development agent on 2026-12-20 | (a) One RSA key, `signature` only | — |
-| [Q-HEX-4](spec/formats/hex.md#q-hex-4--a-remote-of-a-format-that-declares-it-gets-a-signing-key) | A remote of a format that declares it gets a signing key | Decided by the development agent on 2026-12-20 | (a) `formats.SigningKeys.Remotes`: a declaring format's remotes get a key as locals do; the custody, the API and the screen honour it; ADR-835 | ADR-835 |
+| [Q-HEX-4](spec/formats/hex.md#q-hex-4--a-remote-of-a-format-that-declares-it-gets-a-signing-key) | A remote of a format that declares it gets a signing key | Decided by the development agent on 2026-12-20 | (a) `formats.SigningKeys.Remotes`: a declaring format's remotes get a key as locals do; the custody, the API and the screen honour it; ADR-835 | [ADR-835](#adr-835--a-remote-of-a-format-that-declares-it-has-signing-keys) |
 | [Q-HEX-5](spec/formats/hex.md#q-hex-5--rotation-announce-the-clients-switch-at-the-promotion) | Rotation `announce`; the clients switch at the promotion | Decided by the development agent on 2026-12-20 | (a) `announce`: the next key shown and served by the API beside the primary, resources signed by the primary until the promotion | — |
 | [Q-HEX-6](spec/formats/hex.md#q-hex-6--every-resource-names-the-repository-hexpm) | Every resource names the repository `hexpm` | Decided by the development agent on 2026-12-20 | (a) `hexpm` for every repository; the setup replaces the client's `hexpm` | — |
 | [Q-HEX-7](spec/formats/hex.md#q-hex-7--a-dependencys-repository-is-not-written) | A dependency's repository is not written | Decided by the development agent on 2026-12-20 | (a) Never written: every dependency resolves in the same Quader repository | — |

@@ -292,12 +292,17 @@ func signatureKinds(f formatFacts) string {
 	return list(out)
 }
 
-// signs is how Quader signs the format's indexes.
+// signs is how Quader signs the format's indexes, and whether its remotes have keys too (ADR-835).
 func signs(f formatFacts) string {
-	if f.d.SigningKeys == nil {
+	sk := f.d.SigningKeys
+	if sk == nil {
 		return no
 	}
-	return string(f.d.SigningKeys.Kind) + ", " + string(f.d.SigningKeys.Rotation)
+	out := string(sk.Kind) + ", " + string(sk.Rotation)
+	if sk.Remotes {
+		out += ", remotes too"
+	}
+	return out
 }
 
 // clients are the client programs the format's setup covers.

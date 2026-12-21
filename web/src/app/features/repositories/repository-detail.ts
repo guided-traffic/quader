@@ -466,13 +466,14 @@ export class RepositoryDetail implements HasUnsavedChanges {
   /** The table of the index state, read again when a build the page saw running ended. */
   private readonly indexTable = viewChild(RepositoryIndexState);
   /**
-   * The signing keys: a local or virtual repository of a format that declares keys (R-UI-290, R-REPO-080), in the settings or, for a
-   * holder of `manage`, the consumer view; the format, whose protocol path names the key file, or `null` for a repository without keys.
+   * The signing keys: a local or virtual repository of a format that declares keys, and a remote one of a format that declares them for
+   * its remotes too (R-UI-290, R-REPO-080, Q-HEX-4), in the settings or, for a holder of `manage`, the consumer view; the format, whose
+   * protocol path names the key file, or `null` for a repository without keys.
    */
   protected readonly keysFormat = computed(() => {
     const repo = this.stored() ?? this.consumer();
     const format = (valueOf(this.formats) ?? []).find((f) => f.name === repo?.format);
-    return format?.signingKeys && repo?.class !== 'remote' ? format : null;
+    return format?.signingKeys && (repo?.class !== 'remote' || format.signingKeys.remotes) ? format : null;
   });
   /**
    * The import tasks: a local or virtual Ansible Galaxy repository (R-ANS-009, R-ANS-026), in the settings and, since the API lets every

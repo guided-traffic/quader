@@ -315,7 +315,7 @@ describe('Signing keys panel', () => {
     const retired = signingKey('ef'.repeat(32), 'retired', { kind: 'rsa', algorithm: 1, bits: 4096, keyName: 'alpine-local-99999999.rsa.pub', keyId: '9'.repeat(32), boundSince: null });
     const apk = (keys: SigningKey[]) =>
       renderScreen(RepositorySigningKeys, {
-        inputs: { key: 'web/alpine-local', canManage: true, format: { ...DEB_FORMAT, name: 'apk', protocolBasePath: DEB_FORMAT.protocolBasePath.replace('deb', 'apk'), signingKeys: { kind: 'rsa', rotation: 'co-sign' } } },
+        inputs: { key: 'web/alpine-local', canManage: true, format: { ...DEB_FORMAT, name: 'apk', protocolBasePath: DEB_FORMAT.protocolBasePath.replace('deb', 'apk'), signingKeys: { kind: 'rsa', rotation: 'co-sign', remotes: false } } },
         setup: (get) => {
           const fake = get(SigningKeysApi) as FakeSigningKeysApi;
           fake.keys = keys;

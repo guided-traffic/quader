@@ -19337,10 +19337,10 @@ export interface components {
              */
             signatureKinds: components["schemas"]["FormatSignatureKind"][];
             /**
-             * @description The signing keys the format's local and virtual repositories sign their index with (R-REPO-080): their `kind` and the
+             * @description The signing keys the format's local and virtual repositories sign their index with (R-REPO-080): their `kind`, the
              *     `rotation` of a next key (`co-sign`: the primary and the next key sign every index; `announce`: the next key is served
-             *     beside the primary and signs nothing until it is promoted). The repository page shows the keys' panel for such a
-             *     repository. `null` for a format that signs no index.
+             *     beside the primary and signs nothing until it is promoted) and whether its remote repositories have keys too
+             *     (`remotes`). The repository page shows the keys' panel for such a repository. `null` for a format that signs no index.
              */
             signingKeys: components["schemas"]["FormatSigningKeys"] | null;
             /**
@@ -19391,6 +19391,12 @@ export interface components {
             kind: "openpgp" | "rsa";
             /** @enum {string} */
             rotation: "co-sign" | "announce";
+            /**
+             * @description Whether the format's remote repositories have keys as its local ones do, because a remote signs what it renders itself
+             *     (formats/hex.md R-HEX-006). `false`: a remote passes its upstream's signatures through, has no keys, and the key
+             *     operations answer `400 not_applicable` for it.
+             */
+            remotes: boolean;
         };
         /**
          * @description The rule of a format's namespaces (R-UI-220): a namespace is a prefix of a package name that ends before `separator`, starts

@@ -42,7 +42,7 @@ flowchart LR
 | Fetch `signing-key.asc` | `read` on the repository, decided on the file with no package ([R-DEB-004](../spec/formats/debian.md)) | nothing; the primary and the next certificate as one block, the SHA-256 as its ETag | none |
 | Fetch RPM's `repomd.xml.key` of a root | `read` on the repository | nothing; the same bytes as `signing-key.asc` | none |
 | Fetch Alpine's `-/keys/` and a key file | `read` on the repository | nothing; the list names the primary's and the next key's file, a file is one PEM public key, the SHA-256 as its ETag | none |
-| Create the first key | the creation of the repository (`repositories:write-config` or project Owner) | the custody's hook generates the primary key in the creating transaction, so a local or virtual repository of a declaring format never exists without one | `repository.signing_key.created` |
+| Create the first key | the creation of the repository (`repositories:write-config` or project Owner) | the custody's hook generates the primary key in the creating transaction, so a repository with keys (local, virtual, a declaring format's remote) never exists without one | `repository.signing_key.created` |
 | Create the next key (generate or import) | `manage` | a `next` key; the format's index is marked changed | `repository.signing_key.created` |
 | Promote | `manage` | the next key becomes primary; the old primary is retired and its private key erased | `repository.signing_key.promoted` (journaled) |
 | Retire the next key | `manage` | the next key is retired, its private key erased | `repository.signing_key.retired` (journaled) |
@@ -51,7 +51,9 @@ flowchart LR
 
 The permissions are declared in [api/openapi.yaml](../../api/openapi.yaml) and enforced before the handler runs; a reader or developer of
 the project is refused with 403 on every change (integration test `TestR_API_089_ReadAndManagePermissions`). Only a local or virtual
-repository of a format that declares keys has them; any other repository answers 400 `not_applicable`. The primary key cannot be retired
+repository of a format that declares keys has them, and a remote one where the format declares `remotes` (no format before Hex, Q-HEX-4):
+such a remote signs what it stored after its format's checks of the upstream, so its key vouches for those checks, not for the upstream's
+signature. Any other repository answers 400 `not_applicable`. The primary key cannot be retired
 directly (409 `signing_key_state`), so a manager cannot leave a repository without a signing key by one call; the only road to that state is the replay
 of a restore (below).
 
@@ -143,7 +145,7 @@ entry is a claim checked against the restored database:
 | promoted | a primary that is neither A nor B, or B withheld or retired | nothing | subject unknown |
 | retired (A) | A primary or next | A withheld | applied |
 | retired | A withheld or retired | nothing | already in effect |
-| retired or promoted | no such key, a key of another repository, a remote, a repository of a format that declares no keys | nothing | subject unknown |
+| retired or promoted | no such key, a key of another repository, a remote without keys, a repository of a format that declares no keys | nothing | subject unknown |
 
 A repository without a primary key publishes nothing new (the build fails with `no_signing_key`) while the generation published before
 stays served. An administrator then confirms the retirement (`DELETE …/signing-keys/{fingerprint}`, which erases the private key) or

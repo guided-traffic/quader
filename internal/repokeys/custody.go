@@ -79,8 +79,8 @@ func (c *Custody) ring() (*secrets.KeyRing, error) {
 	return c.o.Ring, nil
 }
 
-// lookup reads the repository of an operation: 404 for an unknown id, 400 not_applicable for one that has no keys (a remote, a
-// format that declares none).
+// lookup reads the repository of an operation: 404 for an unknown id, 400 not_applicable for one that has no keys (a remote of a format
+// that does not declare Remotes, a format that declares none).
 func lookup(ctx context.Context, rs rowStore, repoID int64, lock bool) (repoRef, Format, error) {
 	repo, ok, err := rs.repo(ctx, repoID, lock)
 	if err != nil {
@@ -92,21 +92,28 @@ func lookup(ctx context.Context, rs rowStore, repoID int64, lock bool) (repoRef,
 	f, keyed := repo.keyed()
 	if !keyed {
 		return repoRef{}, Format{}, errs.E(errs.Invalid, errs.CodeNotApplicable, "Only a local or virtual repository of a format that "+
-			"signs its index has signing keys; "+repo.Ref+" is a "+repo.Class+" "+repo.Format+" repository (R-REPO-080).")
+			"signs its index has signing keys, and a remote one only where its format signs what a remote serves; "+repo.Ref+" is a "+
+			repo.Class+" "+repo.Format+" repository (R-REPO-080).")
 	}
 	return repo, f, nil
 }
 
 // OnCreated is the creation hook of every format that declares keys (Q-REPO-273): in the transaction that creates a local or virtual
-// repository it generates the primary key, then runs the format's own hook. ref is "<project>/<key>", the user ID's suffix; a remote
-// gets nothing.
+// repository, or a remote one of a format that declares Remotes, it generates the primary key, then runs the format's own hook. ref is
+// "<project>/<key>", the user ID's suffix; any other remote gets nothing.
 func (c *Custody) OnCreated(ctx context.Context, tx meta.Tx, repoID int64, ref, class string) error {
-	if class != "local" && class != "virtual" {
-		return nil
-	}
 	rs, err := c.rowsOf(tx)
 	if err != nil {
 		return err
+	}
+	if class == "remote" {
+		repo, ok, err := rs.repo(ctx, repoID, false)
+		if err != nil {
+			return err
+		}
+		if f, declared := Declared(repo.Format); !ok || !declared || !f.hasKeys(class) {
+			return nil
+		}
 	}
 	repo, f, err := lookup(ctx, rs, repoID, false)
 	if err != nil {

@@ -658,6 +658,25 @@ describe('Repository edit form', () => {
       expect((reader.get(SigningKeysApi) as FakeSigningKeysApi).calls).toEqual([]);
     });
 
+    it('R-HEX-006 R-UI-290 a remote of a format that declares keys for its remotes shows its keys and rotates them as a local does', async () => {
+      // No format declares remotes yet (Hex will, HEX-6): the test gives Debian's descriptor the declaration.
+      const r = await renderScreen(RepositoryDetail, {
+        inputs: { project: 'web', key: 'deb-remote' },
+        setup: (get) => {
+          const fake = get(RepositoriesApi) as FakeRepositoriesApi;
+          withDeb('remote')(fake);
+          fake.formatsResult = [GENERIC_FORMAT, { ...DEB_FORMAT, signingKeys: { kind: 'rsa', rotation: 'announce', remotes: true } }];
+        },
+      });
+      expect(tabNames(r)).toContain('Signing keys');
+      await openTab(r, 'Signing keys');
+      // The key is named by its creation; its fingerprint stands behind its button (R-UI-283).
+      expect(text(r.root)).toContain('01.11.2026 09:00:00');
+      expect(text(r.root)).toContain('Generate a next key');
+      expect((r.get(SigningKeysApi) as FakeSigningKeysApi).calls).toContain('list');
+      await expectAccessible(r.root);
+    });
+
     const KEYS = [
       { fingerprint: 'AAAA000000000000000000000000000000001111', userId: 'Debian Archive Automatic Signing Key (12/bookworm) <ftpmaster@debian.org>', created: '2023-01-21T21:30:12Z' },
       { fingerprint: 'BBBB000000000000000000000000000000002222', userId: '', created: '2025-04-26T10:56:43Z' },

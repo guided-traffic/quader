@@ -2,8 +2,9 @@
 
 Status: specified on 2026-12-20, the owner's order of that day ("CRAN, Editor-Erweiterungen und Hex so einplanen"; Hex built after
 Conan, after the open security gaps of the following week, after CRAN and the editor extensions). Built: the leaves of the term formats
-(HEX-2, 2026-12-21: R-HEX-005's term reader, R-HEX-008's encoder and decoder) and the leaf of the registry (HEX-4, 2026-12-21:
-R-HEX-004's messages and signature, R-HEX-016's verification); the rest is not built. Every
+(HEX-2, 2026-12-21: R-HEX-005's term reader, R-HEX-008's encoder and decoder), the leaf of the registry (HEX-4, 2026-12-21:
+R-HEX-004's messages and signature, R-HEX-016's verification) and the platform's keys for a remote (HEX-1, 2026-12-21: R-HEX-006 in
+part); the rest is not built. Every
 requirement names the package of [hex-plan.md](../../projektplan/plans/hex-plan.md) that builds it (`HEX-<n>`); one package changes the
 platform (HEX-1: a remote repository of a format that declares it gets a signing key, R-HEX-006), and the plan's table says why. Facts
 marked [V] were read in the code at `d489f5349` (2026-12-20).
@@ -262,17 +263,17 @@ Acceptance criteria:
 ### R-HEX-006 · The repository's signing key and its public key
 Priority: **P2** · Covers: PKG-HEX-007, PKG-HEX-009
 
-Status: **Not built** (package HEX-1 the platform's keys for a remote, HEX-6 the use).
+Status: **Built in part** (2026-12-21, package HEX-1): a remote of a format that declares `SigningKeys.Remotes` gets its key at its creation,
+listed and rotated as a local's ([remote_test.go](../../../internal/repokeys/remote_test.go), ADR-835). Hex's declaration and its use of
+the key come with HEX-6 and HEX-8.
 
 - **Every Hex repository of every class has its own RSA key** in the platform's custody (R-REPO-080; the kind `rsa`: generated with
   4,096 bits in the transaction that creates the repository, importable as a PEM key of 2,048 to 8,192 bits, the private part a sealed
   secret of R-ARCH-021) and signs every registry resource it serves with its primary key (Q-HEX-2, Q-HEX-3). The client is told to trust
   that key and no other: a remote's upstream key decides only what the remote stores (R-HEX-016).
-- **A remote gets a key too** (Q-HEX-4): today the custody gives a key to a local and a virtual repository alone and refuses a remote
-  (`repokeys.lookup`, `OnCreated` and `repoRef.keyed` [V]; `formats.SigningKeys` "every repository of a declaring format but a remote"
-  [V]; the screens show the keys of a local and a virtual alone, `repository-detail.ts` [V]). HEX-1 adds to `formats.SigningKeys` the
-  declaration that the format's remotes sign too (`Remotes bool`), and the custody, the API's `FormatSigningKeys` and the screen honour
-  it; R-REPO-080's text and ADR-835 are written with it. No other format declares it.
+- **A remote gets a key too** (Q-HEX-4): `formats.SigningKeys.Remotes` declares that the format's remotes have keys; the custody
+  (`repoRef.keyed`, `lookup`, `OnCreated`), the API's `FormatSigningKeys.remotes` and the keys panel honour it (R-REPO-080, ADR-835). No
+  other format declares it, and their remotes answer `not_applicable` as before.
 - **Rotation `announce`** (Q-HEX-5): a next key is generated or imported beside the primary and shown with its fingerprint; resources are
   signed by the primary alone (a Hex client holds one key); the promotion switches the signing key at once, and every client must be set up
   with the new key (H-4451). The key screen says so before the promotion.

@@ -872,6 +872,7 @@ formats.SignatureVerdicts: method CheckAttestations(context.Context, *Request, R
 formats.SignatureVerdicts: method PublicProvenance(context.Context, RepoRef, []string) (map[string]string, error)
 formats.SignatureVerdicts: method Refuse(context.Context, *Request, RepoRef, string, [32]byte) error
 formats.SigningKeys: field Kind KeyKind
+formats.SigningKeys: field Remotes bool
 formats.SigningKeys: field Rotation KeyRotation
 formats.SourceAccess: field AWS AWSKey
 formats.SourceAccess: field Basic *url.Userinfo

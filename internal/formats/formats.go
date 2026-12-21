@@ -314,7 +314,8 @@ type Descriptor struct {
 	RemovalJournal string
 	// SigningKeys declares that the format's local and virtual repositories sign an index they build with keys of the platform's
 	// custody (repositories-and-proxy.md R-REPO-080, ADR-692): the kind of the keys and the rotation model. nil for a format that
-	// signs no index. Every repository of a declaring format but a remote gets its primary key in the transaction that creates it.
+	// signs no index. Every local and virtual repository of a declaring format gets its primary key in the transaction that creates it,
+	// and a remote too where SigningKeys.Remotes says so.
 	SigningKeys *SigningKeys
 }
 
@@ -324,6 +325,10 @@ type SigningKeys struct {
 	Kind KeyKind
 	// Rotation is how the format uses a next key (RotationCoSign, RotationAnnounce).
 	Rotation KeyRotation
+	// Remotes declares that the format's remote repositories have keys as its local ones do, because a remote signs what it renders
+	// itself (formats/hex.md R-HEX-006, Q-HEX-4, ADR-835). false, the default: a remote passes its upstream's signatures through and
+	// has no keys, and the custody answers not_applicable for it.
+	Remotes bool
 }
 
 // KeyKind names a kind of signing key of the platform's custody (R-REPO-080).
@@ -347,8 +352,8 @@ const (
 	RotationAnnounce KeyRotation = "announce"
 )
 
-// validateSigningKeys refuses a declaration of an unknown kind or rotation, and one of a format that has neither a local nor a virtual
-// class, whose repositories would never hold a key.
+// validateSigningKeys refuses a declaration of an unknown kind or rotation, one of a format none of whose repositories would hold a key
+// (neither a local nor a virtual class, nor a remote one it declares Remotes for), and Remotes of a format without the class remote.
 func validateSigningKeys(id ID, d Descriptor) error {
 	sk := d.SigningKeys
 	if sk == nil {
@@ -359,7 +364,9 @@ func validateSigningKeys(id ID, d Descriptor) error {
 		return fmt.Errorf("%q declares the signing key kind %q, which the custody does not know", id, sk.Kind)
 	case sk.Rotation != RotationCoSign && sk.Rotation != RotationAnnounce:
 		return fmt.Errorf("%q declares the key rotation %q, which is neither %q nor %q", id, sk.Rotation, RotationCoSign, RotationAnnounce)
-	case !d.Supports(Local) && !d.Supports(Virtual):
+	case sk.Remotes && !d.Supports(Remote):
+		return fmt.Errorf("%q declares signing keys for its remote repositories but has no remote class", id)
+	case !d.Supports(Local) && !d.Supports(Virtual) && !sk.Remotes:
 		return fmt.Errorf("%q declares signing keys but has neither a local nor a virtual class", id)
 	}
 	return nil

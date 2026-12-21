@@ -30,8 +30,9 @@ var repoKeyHooks struct {
 	done map[formats.ID]bool
 }
 
-// bindRepoKeys binds every format that declares signing keys to the custody (R-REPO-080): its kind and rotation, its data port's hooks,
-// and the creation hook that gives a new local or virtual repository its first key in the transaction that creates it. A declaring
+// bindRepoKeys binds every format that declares signing keys to the custody (R-REPO-080): its kind and rotation, whether its remotes
+// have keys (Q-HEX-4), its data port's hooks, and the creation hook that gives a new repository with keys its first key in the
+// transaction that creates it. A declaring
 // format whose port lacks KeysChanged stops the start-up. The restore composes the ports too, so the journal's replay finds the bindings.
 func bindRepoKeys(ports map[formats.ID]any) error {
 	for _, d := range formats.Descriptors() {
@@ -47,7 +48,7 @@ func bindRepoKeys(ports map[formats.ID]any) error {
 		if !ok {
 			return fmt.Errorf("formats: %q declares signing keys, and its data port has no KeysChanged", d.ID)
 		}
-		f := repokeys.Format{Kind: kind, Rotation: repokeys.Rotation(sk.Rotation), Changed: port.KeysChanged}
+		f := repokeys.Format{Kind: kind, Rotation: repokeys.Rotation(sk.Rotation), Remotes: sk.Remotes, Changed: port.KeysChanged}
 		if c, ok := ports[d.ID].(keyedCreatePort); ok {
 			f.Created = c.RepositoryCreated
 		}
