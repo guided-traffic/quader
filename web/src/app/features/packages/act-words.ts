@@ -40,10 +40,15 @@ export function deprecationActs(format: string): ActWords {
   }
 }
 
-/** The yank's acts: pub retracts a version (formats/pub.md R-PUB-012), every other format yanks it. */
+/** The yank's acts: pub retracts a version (formats/pub.md R-PUB-012), Hex retires it (formats/hex.md R-HEX-014), every other format yanks it. */
 export function yankActs(format: string): ActWords {
   const change = $localize`:@@pkg.acts.change-yank:Change reason`;
-  return format === 'pub'
-    ? { set: $localize`:@@pkg.acts.retract-version:Retract version`, change, undo: $localize`:@@pkg.acts.undo-retraction:Undo retraction` }
-    : { set: $localize`:@@pkg.acts.yank-version:Yank version`, change, undo: $localize`:@@pkg.acts.undo-yank:Undo yank` };
+  switch (format) {
+    case 'pub':
+      return { set: $localize`:@@pkg.acts.retract-version:Retract version`, change, undo: $localize`:@@pkg.acts.undo-retraction:Undo retraction` };
+    case 'hex':
+      return { set: $localize`:@@pkg.acts.retire-version:Retire version`, change, undo: $localize`:@@pkg.acts.undo-retirement:Undo retirement` };
+    default:
+      return { set: $localize`:@@pkg.acts.yank-version:Yank version`, change, undo: $localize`:@@pkg.acts.undo-yank:Undo yank` };
+  }
 }

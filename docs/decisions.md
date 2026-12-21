@@ -20001,10 +20001,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HEX
 
-57 questions on [spec/formats/hex.md](spec/formats/hex.md).
+65 questions on [spec/formats/hex.md](spec/formats/hex.md).
 
 <details>
-<summary>Q-HEX: 57 questions</summary>
+<summary>Q-HEX: 65 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20065,6 +20065,14 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HEX-58](spec/formats/hex.md#q-hex-58--the-apis-reads-are-volatile) | The API's reads are Volatile | Decided by the development agent on 2026-12-21 in building package HEX-6 | (a) Volatile, as R-HEX-026 says | — |
 | [Q-HEX-59](spec/formats/hex.md#q-hex-59--a-release-the-malware-gate-holds-is-one-found-infected-and-not-released) | A release the malware gate holds is one found infected and not released | Decided by the development agent on 2026-12-21 in building package HEX-6 | (a) Infected and not released | — |
 | [Q-HEX-60](spec/formats/hex.md#q-hex-60--a-publish-checks-deploy-on-the-release-once-its-body-is-read) | A publish checks `deploy` on the release once its body is read | Decided by the development agent on 2026-12-21 in building package HEX-6 | (a) The coarse check before the body, the full check on the release's name, version and path after it | — |
+| [Q-HEX-61](spec/formats/hex.md#q-hex-61--documentation-is-replaced-with-deploy-alone-and-asked-for-again-at-each-use) | Documentation is replaced with `deploy` alone and asked for again at each use | Decided by the development agent on 2026-12-21 in building package HEX-7 | (a) A publish replaces exactly the documentation it found, with `deploy` (`Commit.MayReplace`); served with `private, no-cache` and its `ETag` | — |
+| [Q-HEX-62](spec/formats/hex.md#q-hex-62--a-retirement-and-the-platforms-yank-are-one-state-with-one-text) | A retirement and the platform's yank are one state with one text | Decided by the development agent on 2026-12-21 in building package HEX-7 | (a) `other` is the message alone, any other reason `<reason>: <message>`, read back the same way; the row keeps the whole text, clients get 140 characters | — |
+| [Q-HEX-63](spec/formats/hex.md#q-hex-63--a-documentations-publish-names-the-releases-page-in-location) | A documentation's publish names the release's page in `Location` | Decided by the development agent on 2026-12-21 in building package HEX-7 | (a) The release's page in the web interface, the tarball's address where there is no web interface; `url` in the body is the tarball | — |
+| [Q-HEX-64](spec/formats/hex.md#q-hex-64--one-releases-information-is-served-too) | One release's information is served too | Decided by the development agent on 2026-12-21 in building package HEX-7 | (a) The route with what Mix prints, `retirement` always there and `nil` for none | — |
+| [Q-HEX-65](spec/formats/hex.md#q-hex-65--a-retirement-without-a-message-is-taken-and-retiring-twice-sets-the-newer-one) | A retirement without a message is taken, and retiring twice sets the newer one | Decided by the development agent on 2026-12-21 in building package HEX-7 | (a) hex.pm's rule; unretiring a release that is not retired answers `204` | — |
+| [Q-HEX-66](spec/formats/hex.md#q-hex-66--documentation-is-read-by-who-reads-the-package) | Documentation is read by who reads the package | Decided by the development agent on 2026-12-21 in building package HEX-7 | (a) The tarball is a file of the release: read with the artifacts, `Wiki` stays unset | — |
+| [Q-HEX-67](spec/formats/hex.md#q-hex-67--documentation-follows-its-release-and-is-never-served-without-it) | Documentation follows its release and is never served without it | Decided by the development agent on 2026-12-21 in building package HEX-7 | (a) A removal of the tarball takes the documentation into the same removal; a restore of documentation whose release the repository does not serve answers `409` | — |
+| [Q-HEX-68](spec/formats/hex.md#q-hex-68--usersme-names-a-caller-as-the-platform-does) | `users/me` names a caller as the platform does | Decided by the development agent on 2026-12-21 in building package HEX-7 | (a) `sa:<name>` and `ci:<name>` beside a user's plain name, as R-AUTH-033 writes them; the address of the account the token belongs to, `nil` where Quader knows none | — |
 
 </details>
 

@@ -2962,8 +2962,8 @@ A **yanked** version is neither (PEP 592, [Q-UI-2016](#q-ui-2016--a-yanked-versi
 ([yank-dialog.ts](../../web/src/app/features/packages/yank-dialog.ts)); PyPI's versions are yanked since PY-3 of
 [pypi-plan.md](../projektplan/plans/pypi-plan.md)): it is found and shown, its files stay downloadable, and a client installs it only for an exact pin and prints its reason. It is a state of its own,
 held per version with a reason of at most 512 characters by a format that yanks (`Yanker`, [architecture.md](architecture.md)
-Q-ARCH-1178): PyPI's ([formats/pypi.md](formats/pypi.md) R-PYPI-012), Cargo's, RubyGems' and pub's, whose retraction is the yank
-([formats/pub.md](formats/pub.md) R-PUB-012). A Go version retracted
+Q-ARCH-1178): PyPI's ([formats/pypi.md](formats/pypi.md) R-PYPI-012), Cargo's, RubyGems', pub's, whose retraction is the yank
+([formats/pub.md](formats/pub.md) R-PUB-012), and Hex's, whose retirement is ([formats/hex.md](formats/hex.md) R-HEX-014). A Go version retracted
 by the `go.mod` of its module's newest version is shown yanked with the retraction's rationale as its reason; the format has no `Yanker`,
 because a retraction lives in `go.mod` alone ([formats/go.md](formats/go.md) Q-GO-29).
 
@@ -2985,7 +2985,8 @@ because a retraction lives in `go.mod` alone ([formats/go.md](formats/go.md) Q-G
   menu of the version's head offers **Yank version** with a small dialog for the reason, and on a yanked version **Change reason** and
   **Undo yank** (without a dialog), below the deprecation's acts. pub's word is **Retracted** in the mark, the banner, the menu and the
   dialog ([Q-UI-2424](#q-ui-2424--a-mark-and-its-act-say-the-word-of-the-formats-own-client)), and Go's in the mark and the banner
-  ([Q-UI-2455](#q-ui-2455--a-go-modules-retracted-version-is-retracted)). On a pub version that a virtual repository
+  ([Q-UI-2455](#q-ui-2455--a-go-modules-retracted-version-is-retracted)); Hex's is **Retired** in all four, since Mix installs a
+  retired release and warns of it ([Q-HEX-62](formats/hex.md#q-hex-62--a-retirement-and-the-platforms-yank-are-one-state-with-one-text)). On a pub version that a virtual repository
   shows and the reader may not retract, one sentence names the repository it is changed in
   ([Q-UI-2425](#q-ui-2425--a-version-of-a-virtual-repository-says-where-it-is-retracted)).
 

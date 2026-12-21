@@ -4114,3 +4114,20 @@ sessions' runs) [V] unless marked [I]. The cost of `vsxlocal` is section 132's.
 
 No e2e case: a virtual's gallery has the shape a remote's has, and ovsx's requests are sent as they were logged (R-VSX-026). With 25 formats
 the cost stays the format's own.
+
+## 134. What documentation, retirement and copies of Hex add (HEX-7, 2026-12-21)
+
+Documentation tarballs, `mix hex.retire`, the revert, the package's information and copies of a local Hex repository
+([formats/hex.md](../spec/formats/hex.md) R-HEX-013 to R-HEX-015). Measured on the development machine (`darwin/arm64`, beside other
+sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/hex` | four cases of [api_test.go](../../internal/formats/hex/api_test.go): the information's terms, a retirement's body at its bounds, the yank's text both ways, a refused documentation; the kit now runs its yank, copy and documentation cases | each at most 0.01 s; the package 0.7 s with the kit | terms of under 200 bytes, one body of 64 KiB, tarballs of about 5 KB | the job `unit tests`: well under 1 s [I] |
+| Unit, `internal/formats/hex/tarball`, `internal/formats/untrusted` | `TestR_HEX_013_TheDocumentationsBoundsAreMarked`, `TestR_ARCH_028_AnEmptySourceIsNoArchive` | under 0.01 s each | gzipped tars built in the test, the ratio's zeros packed into about 1 KiB | none measurable |
+| Web unit | a case each of `deprecation-mark.spec.ts`, `yank-dialog.spec.ts` and `package-version.spec.ts`: Hex's words | none is slow enough for the reporter to print it (300 ms) [V] | one version in the fake API | the job `web`: well under 1 s [I] |
+| Integration, area `hexlocal` | `TestR_HEX_013_ADocumentationIsPublishedServedReplacedAndDeleted` (three subtests), `TestR_HEX_014_R_HEX_015_RetirementRevertInformationAndCopy` (four) | the subtests 0.35 s and 0.87 s together; with their repositories, whose keys of 4,096 bits are generated, 6.0 s and 3.4 s | two releases of one module (about 5 KB each), documentation of two pages under 2 KB | the shard that runs `hexlocal`: about 9 s [I: the two measured] |
+| Renders | `package-version-hex-retired`: a retired release, its menu, dialog and files, in English and German | 5.4 s in English [V] | the seed's retirement and one documentation of one page | the renders' legs when Hex's code changed: about 11 s [I: twice the measured] |
+
+No e2e case: the clients' are package HEX-13's. With 25 formats nothing grows: each case is Hex's own; what is the same for every format (a
+yank's operation, a copy's transaction) stays in the kit.

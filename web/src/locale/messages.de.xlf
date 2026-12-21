@@ -117717,5 +117717,176 @@
         <target>Was ein virtuelles Repository ist</target>
       </segment>
     </unit>
+    <unit id="pkg.acts.retire-version">
+      <notes>
+        <note category="location">src/app/features/packages/act-words.ts:50</note>
+      </notes>
+      <segment>
+        <source>Retire version</source>
+        <target>Version zurückziehen</target>
+      </segment>
+    </unit>
+    <unit id="pkg.acts.undo-retirement">
+      <notes>
+        <note category="location">src/app/features/packages/act-words.ts:50</note>
+      </notes>
+      <segment>
+        <source>Undo retirement</source>
+        <target>Zurückziehen aufheben</target>
+      </segment>
+    </unit>
+    <unit id="pkg.yank.title-change-retired">
+      <notes>
+        <note category="location">src/app/features/packages/yank-dialog.ts:42,43</note>
+      </notes>
+      <segment>
+        <source>Change the reason of the retirement of <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ data.name }}"/> <ph id="2" equiv="INTERPOLATION_1" disp="{{ data.version }}"/></pc></source>
+        <target>Grund für das Zurückziehen von <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ data.name }}"/> <ph id="2" equiv="INTERPOLATION_1" disp="{{ data.version }}"/></pc> ändern</target>
+      </segment>
+    </unit>
+    <unit id="pkg.yank.title-retire">
+      <notes>
+        <note category="location">src/app/features/packages/yank-dialog.ts:44,45</note>
+      </notes>
+      <segment>
+        <source>Retire <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ data.name }}"/> <ph id="2" equiv="INTERPOLATION_1" disp="{{ data.version }}"/></pc></source>
+        <target><pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ data.name }}"/> <ph id="2" equiv="INTERPOLATION_1" disp="{{ data.version }}"/></pc> zurückziehen</target>
+      </segment>
+    </unit>
+    <unit id="pkg.yank.effect-hex">
+      <notes>
+        <note category="location">src/app/features/packages/yank-dialog.ts:115</note>
+      </notes>
+      <segment>
+        <source>The version stays listed and is still installed. Mix warns of it with the reason, and mix hex.audit fails on it.</source>
+        <target>Die Version bleibt sichtbar und wird weiterhin installiert. Mix warnt mit dem Grund vor ihr, und mix hex.audit schlägt fehl.</target>
+      </segment>
+    </unit>
+    <unit id="pkg.yank.reason-hint-hex">
+      <notes>
+        <note category="location">src/app/features/packages/yank-dialog.ts:120</note>
+      </notes>
+      <segment>
+        <source>Plain text; Mix shows the first 140 characters. Start with invalid:, security:, deprecated: or renamed: to give Hex&apos;s reason.</source>
+        <target>Reiner Text; Mix zeigt die ersten 140 Zeichen. Beginnen Sie mit invalid:, security:, deprecated: oder renamed:, um den Grund von Hex anzugeben.</target>
+      </segment>
+    </unit>
+    <unit id="pkg.yank.confirm-retire">
+      <notes>
+        <note category="location">src/app/features/packages/yank-dialog.ts:146</note>
+      </notes>
+      <segment>
+        <source>Retire</source>
+        <target>Zurückziehen</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.hex-version-exists">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:304</note>
+      </notes>
+      <segment>
+        <source>The target holds this release with another tarball, or in its trash.</source>
+        <target>Das Ziel enthält dieses Release mit einem anderen Tarball oder in seinem Papierkorb.</target>
+      </segment>
+    </unit>
+    <unit id="downloads.bound.hex-docs-bytes">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:333</note>
+      </notes>
+      <segment>
+        <source>bytes of a Hex release&apos;s documentation</source>
+        <target>Bytes in der Dokumentation eines Hex-Releases</target>
+      </segment>
+    </unit>
+    <unit id="downloads.bound.hex-docs-unpacked-bytes">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:334</note>
+      </notes>
+      <segment>
+        <source>unpacked bytes of a Hex release&apos;s documentation</source>
+        <target>entpackte Bytes in der Dokumentation eines Hex-Releases</target>
+      </segment>
+    </unit>
+    <unit id="downloads.bound.hex-docs-entries">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:335</note>
+      </notes>
+      <segment>
+        <source>entries of a Hex release&apos;s documentation</source>
+        <target>Einträge in der Dokumentation eines Hex-Releases</target>
+      </segment>
+    </unit>
+    <unit id="downloads.bound.hex-docs-name-bytes">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:336</note>
+      </notes>
+      <segment>
+        <source>bytes of the entry names of a Hex release&apos;s documentation</source>
+        <target>Bytes der Eintragsnamen in der Dokumentation eines Hex-Releases</target>
+      </segment>
+    </unit>
+    <unit id="downloads.bound.hex-docs-ratio">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:337</note>
+      </notes>
+      <segment>
+        <source>times its packed size that a Hex release&apos;s documentation unpacks to</source>
+        <target>Mal die gepackte Größe, auf die die Dokumentation eines Hex-Releases entpackt</target>
+      </segment>
+    </unit>
+    <unit id="downloads.bound.hex-term-bytes">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:338</note>
+      </notes>
+      <segment>
+        <source>bytes of the term in a request to Hex&apos;s API</source>
+        <target>Bytes im Term einer Anfrage an die Hex-API</target>
+      </segment>
+    </unit>
+    <unit id="mark.retired-title">
+      <notes>
+        <note category="location">src/app/shared/ui/deprecation-mark.ts:94</note>
+      </notes>
+      <segment>
+        <source>Still installed; Mix warns of it.</source>
+        <target>Wird weiterhin installiert; Mix warnt vor ihr.</target>
+      </segment>
+    </unit>
+    <unit id="mark.retired">
+      <notes>
+        <note category="location">src/app/shared/ui/deprecation-mark.ts:130</note>
+      </notes>
+      <segment>
+        <source>Retired</source>
+        <target>Zurückgezogen</target>
+      </segment>
+    </unit>
+    <unit id="pkg.retired-upstream">
+      <notes>
+        <note category="location">src/app/views/packages/package-version-view.html:456,457</note>
+      </notes>
+      <segment>
+        <source>Retired upstream.</source>
+        <target>Upstream zurückgezogen.</target>
+      </segment>
+    </unit>
+    <unit id="pkg.retired">
+      <notes>
+        <note category="location">src/app/views/packages/package-version-view.html:458,459</note>
+      </notes>
+      <segment>
+        <source>Retired.</source>
+        <target>Zurückgezogen.</target>
+      </segment>
+    </unit>
+    <unit id="pkg.retired-detail">
+      <notes>
+        <note category="location">src/app/views/packages/package-version-view.html:472,474</note>
+      </notes>
+      <segment>
+        <source>Mix still installs this version and warns of it; mix hex.audit fails on it.</source>
+        <target>Mix installiert diese Version weiterhin und warnt vor ihr; mix hex.audit schlägt fehl.</target>
+      </segment>
+    </unit>
   </file>
 </xliff>

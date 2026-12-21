@@ -42,6 +42,33 @@ func readsAll(ctx context.Context, rq *formats.Request) (bool, error) {
 	return scope.Shape(rq.Repo.Name) == formats.ReadAll, nil
 }
 
+// visible are the releases of one package, each with its version, that the caller may read and the request may see, in their order; 404
+// when there is none.
+func visible[T any](ctx context.Context, rq *formats.Request, name string, rs []T, version func(T) string) ([]T, error) {
+	all, err := readsAll(ctx, rq)
+	if err != nil {
+		return nil, err
+	}
+	keys := make([]release, len(rs))
+	for i, r := range rs {
+		keys[i] = release{name: name, version: version(r)}
+	}
+	ok, err := readable(ctx, rq, keys, all)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]T, 0, len(rs))
+	for i, r := range rs {
+		if ok[i] {
+			out = append(out, r)
+		}
+	}
+	if len(out) == 0 {
+		return nil, notServed("release of " + short(name) + " the caller may read")
+	}
+	return out, nil
+}
+
 // release names a release of a resource: its package and version.
 type release struct{ name, version string }
 

@@ -24,7 +24,7 @@ export interface YankDialogData {
 }
 
 /**
- * **Yank** a version (pub: **Retract**, Q-UI-2424), or change the reason of its yank (R-API-085, Q-UI-2016): a small dialog opened from the menu of the version's head.
+ * **Yank** a version (pub: **Retract**, Hex: **Retire**, Q-UI-2424), or change the reason of its yank (R-API-085, Q-UI-2016): a small dialog opened from the menu of the version's head.
  * A yanked version stays found and downloadable; installers take it only when a project asks for exactly it, and print the reason. A
  * refusal of the server is shown in the dialog whole (R-UI-216). The dialog closes with the yank the version holds then.
  */
@@ -38,6 +38,10 @@ export interface YankDialogData {
         <ng-container i18n="@@pkg.yank.title-change-retracted">Change the reason of the retraction of <span translate="no">{{ data.name }} {{ data.version }}</span></ng-container>
       } @else if (pub) {
         <ng-container i18n="@@pkg.yank.title-retract">Retract <span translate="no">{{ data.name }} {{ data.version }}</span></ng-container>
+      } @else if (hex && data.current) {
+        <ng-container i18n="@@pkg.yank.title-change-retired">Change the reason of the retirement of <span translate="no">{{ data.name }} {{ data.version }}</span></ng-container>
+      } @else if (hex) {
+        <ng-container i18n="@@pkg.yank.title-retire">Retire <span translate="no">{{ data.name }} {{ data.version }}</span></ng-container>
       } @else if (data.current) {
         <ng-container i18n="@@pkg.yank.title-change">Change the reason of the yank of <span translate="no">{{ data.name }} {{ data.version }}</span></ng-container>
       } @else {
@@ -102,13 +106,19 @@ export class YankDialog {
 
   /** pub's word for a yank is a retraction, whose reason its protocol does not carry (formats/pub.md R-PUB-012). */
   protected readonly pub = this.data.format === 'pub';
+  /** Hex's word for a yank is a retirement: a reason of five and a message, which the reason's text holds both (formats/hex.md Q-HEX-62). */
+  protected readonly hex = this.data.format === 'hex';
   /** What the yank does for the format's clients. */
   protected readonly effect = this.pub
     ? $localize`:@@pkg.yank.effect-pub:The version stays listed and downloadable. dart pub keeps it where a pubspec.lock names it; a new resolution avoids it.`
-    : $localize`:@@pkg.yank.effect:The version stays listed and downloadable. Installers take it only when a project asks for exactly this version, and show the reason.`;
+    : this.hex
+      ? $localize`:@@pkg.yank.effect-hex:The version stays listed and is still installed. Mix warns of it with the reason, and mix hex.audit fails on it.`
+      : $localize`:@@pkg.yank.effect:The version stays listed and downloadable. Installers take it only when a project asks for exactly this version, and show the reason.`;
   protected readonly reasonHint = this.pub
     ? $localize`:@@pkg.yank.reason-hint-quader:Plain text, shown on Quader's pages, at most 512\u00a0characters.`
-    : $localize`:@@pkg.yank.reason-hint:Plain text, at most 512\u00a0characters.`;
+    : this.hex
+      ? $localize`:@@pkg.yank.reason-hint-hex:Plain text; Mix shows the first 140\u00a0characters. Start with invalid:, security:, deprecated: or renamed: to give Hex's reason.`
+      : $localize`:@@pkg.yank.reason-hint:Plain text, at most 512\u00a0characters.`;
 
   protected readonly repository = signal(this.data.repositories[0] ?? '');
   protected readonly reason = signal(this.data.current?.reason ?? '');
@@ -132,7 +142,9 @@ export class YankDialog {
     ? $localize`:@@pkg.yank.save:Save the reason`
     : this.pub
       ? $localize`:@@pkg.yank.confirm-retract:Retract`
-      : $localize`:@@pkg.yank.confirm:Yank`;
+      : this.hex
+        ? $localize`:@@pkg.yank.confirm-retire:Retire`
+        : $localize`:@@pkg.yank.confirm:Yank`;
 
   protected async save(): Promise<void> {
     if (this.busy() || !this.complete()) return;

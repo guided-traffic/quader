@@ -6,13 +6,16 @@
 //	                    GET <repo>/tarballs/<name>-<version>.tar       ─▶ the stored tarball (R-HEX-005)
 //	mix hex.publish  ─▶ POST <repo>/api/packages/<name>/releases       ─▶ the tarball read, stored, its release row written (R-HEX-010)
 //	curl -T x.tar    ─▶ PUT /files/<p>/<r>/tarballs/<name>-<v>.tar      ─▶ the same publish (RawDeployer, R-HEX-011)
+//	mix hex.publish docs ─▶ POST <repo>/api/packages/<name>/releases/<v>/docs ─▶ the documentation, an item beside the tarball (R-HEX-013)
+//	mix hex.retire   ─▶ POST <repo>/api/packages/<name>/releases/<v>/retire   ─▶ the release's retirement, the next Package's (R-HEX-014)
+//	mix hex.info     ─▶ GET <repo>/api/packages/<name>                ─▶ the package's information as a term (R-HEX-015)
 //	mix (daily)      ─▶ GET <repo>/installs/hex-1.x.csv                ─▶ an empty list (R-HEX-009)
 //
 // The leaves erlterm, etf, hexver, registry and tarball read Hex's terms, names, versions, registry messages and tarballs; rows holds the
 // values of the data port (store.go) that internal/formatdata/hex implements. This package holds the grammar of the paths (paths.go),
-// the routes, the publish and the deploy, the rendering of the registry (render.go), the storage hook (hooks.go) and the errors in the
-// API's term format (errors.go). The documentation, the retirement, the revert and the package's information (docs.go, retire.go,
-// revert.go, info.go) are package HEX-7's; the classes remote and virtual HEX-8's and HEX-10's.
+// the routes, the publish and the deploy, the rendering of the registry (render.go), the documentation (docs.go), the retirement
+// (retire.go), the revert (revert.go), the package's information and the caller (info.go), the storage hook (hooks.go), the copy
+// (copy.go) and the errors in the API's term format (errors.go). The class remote is package HEX-8's, virtual HEX-10's.
 package hex
 
 import (
@@ -76,9 +79,6 @@ func (f *Format) Descriptor() formats.Descriptor {
 		// Every resource is signed with the repository's own RSA key; a client holds one key, so the next key is announced and the
 		// promotion switches at once (R-HEX-006, Q-HEX-3, Q-HEX-5). Remotes join with the class remote (HEX-8, Q-HEX-4).
 		SigningKeys: &formats.SigningKeys{Kind: formats.KeyKindRSA, Rotation: formats.RotationAnnounce},
-		// A copy writes the release row and the documentation in the target, which come with package HEX-7 (R-HEX-014).
-		NoCopy: "a copy of a Hex release needs its release row and its documentation in the target repository, which come with " +
-			"package HEX-7 (formats/hex.md R-HEX-014)",
 	}
 }
 
@@ -91,8 +91,8 @@ func (f *Format) Match(method, escapedPath string) (*formats.Route, formats.Para
 	return formats.MatchRoutes(f.routes, method, escapedPath)
 }
 
-// Classify says how a path behaves (R-HEX-002): a tarball and a documentation tarball are content of their release, which never
-// changes (Q-HEX-12); packages/<name> is the package's document; names and versions are documents of many names, each caller's filtered
+// Classify says how a path behaves (R-HEX-002): a tarball and a documentation tarball are content of their release, the tarball never
+// changed (Q-HEX-12), the documentation only by its next publish (Q-HEX-61); packages/<name> is the package's document; names and versions are documents of many names, each caller's filtered
 // to what it reads; public_key and the installs file are computed; every path below api/ is a request, not a stored thing.
 func (f *Format) Classify(p formats.Path) formats.PathInfo {
 	if p.Folder {

@@ -4,7 +4,7 @@ Status: specified on 2026-12-20, the owner's order of that day ("CRAN, Editor-Er
 Conan, after the open security gaps of the following week, after CRAN and the editor extensions). Built: the leaves of the term formats
 (HEX-2, 2026-12-21: R-HEX-005's term reader, R-HEX-008's encoder and decoder), the leaf of the registry (HEX-4, 2026-12-21:
 R-HEX-004's messages and signature, R-HEX-016's verification) and the platform's keys for a remote (HEX-1, 2026-12-21: R-HEX-006 in
-part); the rest is not built. Every
+part) and the class local (HEX-6 and HEX-7, 2026-12-21: R-HEX-007 to R-HEX-015); the rest is not built. Every
 requirement names the package of [hex-plan.md](../../projektplan/plans/hex-plan.md) that builds it (`HEX-<n>`); one package changes the
 platform (HEX-1: a remote repository of a format that declares it gets a signing key, R-HEX-006), and the plan's table says why. Facts
 marked [V] were read in the code at `d489f5349` (2026-12-20).
@@ -105,8 +105,9 @@ stand-in repository that signed its registry with an RSA key of its own, served 
 Priority: **P2** · Covers: PKG-HEX-001
 
 Status: **Built in part** (2026-12-21, package HEX-6): the format `hex` with the class local, its descriptor with every fact known
-before a remote exists, [format.go](../../../internal/formats/hex/format.go); kit `TestR_HEX_001_Conformance`. The remote's facts come with HEX-8, the virtual
-with HEX-10, `Yanker`, `VersionLiner`, `DependencyRanges` and `Exposure` with HEX-7 and HEX-11.
+before a remote exists, [format.go](../../../internal/formats/hex/format.go), and `Yanker`, `ItemsCopier` and `ItemsRestorer` (package HEX-7); kit
+`TestR_HEX_001_Conformance`. The remote's facts come with HEX-8, the virtual with HEX-10, `VersionLiner`, `DependencyRanges` and `Exposure`
+with HEX-11.
 
 - **The format** `hex` (Q-HEX-1): repositories of the classes `local`, `remote` and `virtual`, served at `/api/hex/<p>/<r>/`, for Mix
   with the Hex client and for rebar3 (Q-HEX-30). Every class is a Hex repository a client configures as its `hexpm` (Q-HEX-6).
@@ -125,10 +126,9 @@ Acceptance criteria:
 ### R-HEX-002 · The repository URL, the client's repository name and the routes
 Priority: **P2** · Covers: PKG-HEX-002
 
-Status: **Built in part** (2026-12-21, package HEX-6): every route declared, [routes.go](../../../internal/formats/hex/routes.go); the local's registry, tarballs,
-`public_key`, installs file and publish answered; documentation, retirement, revert and the package's information answer `404` until
-HEX-7; integration `TestR_HEX_006_To_R_HEX_012_ALocalRepository` ([repository_test.go](../../../test/integration/hexlocal/repository_test.go)). The API's two reads
-are `Volatile`, not `Computed` (Q-HEX-58).
+Status: **Built in part** (2026-12-21, packages HEX-6 and HEX-7): every route declared, [routes.go](../../../internal/formats/hex/routes.go), and answered by the
+class local; integration `TestR_HEX_006_To_R_HEX_012_ALocalRepository` ([repository_test.go](../../../test/integration/hexlocal/repository_test.go)). The remote
+comes with HEX-8, the virtual with HEX-10. The API's reads are `Volatile`, not `Computed` (Q-HEX-58).
 
 | Method and path below `<repo>/` | Kind | Classes | Answer |
 |---|---|---|---|
@@ -140,6 +140,7 @@ are `Volatile`, not `Computed` (Q-HEX-58).
 | `GET`, `HEAD` `public_key` | Computed | all | The repository's primary public key, PEM (R-HEX-006) |
 | `GET`, `HEAD` `installs/hex-1.x.csv` | Computed | all | An empty `200` (R-HEX-009) |
 | `POST` `api/packages/<name>/releases` | Upload | local, virtual | A publish (R-HEX-010) |
+| `GET` `api/packages/<name>/releases/<version>` | Volatile | all | One release's information (R-HEX-015, Q-HEX-64) |
 | `DELETE` `api/packages/<name>/releases/<version>` | Delete | local, virtual | A revert (R-HEX-014) |
 | `POST`, `DELETE` `api/packages/<name>/releases/<version>/retire` | Admin | local, virtual | Retire, unretire (R-HEX-014) |
 | `POST`, `DELETE` `api/packages/<name>/releases/<version>/docs` | Upload; Delete | local, virtual | The documentation of a release (R-HEX-013) |
@@ -430,15 +431,34 @@ Acceptance criteria:
 ### R-HEX-013 · Documentation tarballs
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package HEX-7).
+Status: **Built** (2026-12-21, package HEX-7) for the class local: [docs.go](../../../internal/formats/hex/docs.go), the reader
+[tarball/docs.go](../../../internal/formats/hex/tarball/docs.go); unit `TestR_HEX_013_*`, kit, integration
+`TestR_HEX_013_ADocumentationIsPublishedServedReplacedAndDeleted` ([docs_test.go](../../../test/integration/hexlocal/docs_test.go)). The page's download comes with HEX-12, a remote's documentation with
+HEX-8.
 
-- **`POST <api>/packages/<name>/releases/<version>/docs`** (Q-HEX-17) by a holder of `deploy`: a gzipped tar of at most 16 MiB, 128 MiB
-  decompressed, read as untrusted input (R-ARCH-028) to check it is one; stored at `docs/<name>-<version>.tar.gz` beside the release.
-  `201` with `{"url"}`. A release that does not exist answers `404`. A second documentation replaces the first (documentation is not the
-  release: Mix republishes it with `mix hex.publish docs`).
-- **`DELETE …/docs`** by a holder of `delete` removes it to the trash.
-- **`GET <repo>/docs/<name>-<version>.tar.gz`** serves it for `mix hex.docs fetch`; the screens offer its download. Quader does not
-  render documentation (H-4458).
+- **`POST <api>/packages/<name>/releases/<version>/docs`** (Q-HEX-17) by a holder of `deploy` on the release: a gzipped tar, stored at
+  `docs/<name>-<version>.tar.gz` as an item of the release's version. `201` with `{"url"}`, the tarball's address, and in `Location` the
+  release's page (Q-HEX-63). A release the repository does not serve answers `404` before the body is read.
+- **Untrusted input** (R-ARCH-028): read as the client unpacks it, with `contents.tar.gz`'s rules for paths, links and devices (Q-HEX-54);
+  nothing of it is unpacked anywhere. `422` with the field `docs` for a body that is no gzipped tar; `413` past a bound, which names its
+  key (`errs.WithBound`):
+
+  | Bound | Value | Key |
+  |---|---|---|
+  | The tarball | 16 MiB | `hex_docs_bytes` |
+  | Unpacked | 128 MiB | `hex_docs_unpacked_bytes` |
+  | Entries | 10,000 | `hex_docs_entries` |
+  | The entries' names together | 16 MiB | `hex_docs_name_bytes` |
+  | Unpacked to packed | 100:1 | `hex_docs_ratio` |
+
+- **A second documentation replaces the first** with `deploy` alone (Q-HEX-61): documentation is not the release, and `mix hex.publish
+  docs` sends it again. A publish that finds another one stored meanwhile answers `409`.
+- **`DELETE …/docs`** (`mix hex.publish docs --revert <version>`) by a holder of `delete` moves it to the trash; the release stays; `204`,
+  `404` without documentation.
+- **`GET <repo>/docs/<name>-<version>.tar.gz`** serves it for `mix hex.docs fetch`: `application/gzip`, its SHA-256 as the strong `ETag`,
+  `Cache-Control: private, no-cache`, since a publish replaces it. Whoever reads the package reads it (Q-HEX-66). Quader does not render
+  documentation (H-4458).
+- **It follows its release** into the trash, back out of it, out of the repository and into a copy (R-HEX-014, Q-HEX-67).
 
 Acceptance criteria:
 
@@ -447,20 +467,38 @@ Acceptance criteria:
 ### R-HEX-014 · Revert, retirement, removal and copies
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package HEX-7).
+Status: **Built** (2026-12-21, package HEX-7) for the class local: [revert.go](../../../internal/formats/hex/revert.go), [retire.go](../../../internal/formats/hex/retire.go),
+[copy.go](../../../internal/formats/hex/copy.go), migration `00339_hex_retirement_message.sql`; unit `TestR_HEX_014_*`, kit, integration
+`TestR_HEX_014_R_HEX_015_RetirementRevertInformationAndCopy` ([retire_test.go](../../../test/integration/hexlocal/retire_test.go)). A remote's retirement comes with HEX-8, a virtual's
+operations with HEX-10.
 
 - **Revert** (Q-HEX-18): `DELETE <api>/packages/<name>/releases/<version>` by a holder of `delete` moves the release and its
-  documentation to the trash (R-STOR-022), as the screen's delete does; `204`. A restore brings both back. hex.pm's time limits on a
-  revert are not Quader's.
-- **Retirement**: `POST …/retire` with `{"reason", "message"}` by a holder of `deploy` runs the format's `Yanker` (R-API-085): the
-  reason one of `other`, `invalid`, `security`, `deprecated`, `renamed` (Hex's `RetirementReason`), the message 3 to 140 characters
-  (hex.pm's rule [V-doc]) and the platform's yank reason; `DELETE …/retire` unretires; `204`. The platform's yank of a version is a
-  retirement with the reason `other` and its reason as the message, of which `Package` carries the first 140 characters. A retired
-  release is written with `retired` in `Package`; Mix warns of it and `mix hex.audit` fails on it [V-doc].
+  documentation to the trash (R-STOR-022), as the screen's delete does; `204`, `404` for a release the repository does not serve. A
+  restore brings both back. hex.pm's time limits on a revert are not Quader's.
+- **Retirement**: `POST …/retire` with the term `{"reason", "message"}` by a holder of `deploy` runs the format's `Yanker` (R-API-085);
+  `DELETE …/retire` unretires; `204`, also when nothing changes. The reason is one of `other`, `invalid`, `security`, `deprecated`,
+  `renamed`, the message 3 to 140 characters or left out (hex.pm's rule [V-doc], Q-HEX-65). A retired release may be retired again with
+  another reason. Refusals: `422` with the field `reason` or `message`; `400` for a body that is no term or no map; `413` past 64 KiB
+  (`hex_term_bytes`).
+- **One text for the platform** (Q-HEX-62): the platform's yank and Hex's retirement are the same state.
+
+  | Hex's retirement | The platform's yank reason |
+  |---|---|
+  | `other` with a message | the message |
+  | another reason with a message | `security: The token leaks.` *(example)* |
+  | another reason without a message | `security` |
+
+  A yank whose reason starts with one of the four words and `: ` sets that reason, any other text `other`. The platform's reason holds
+  up to 512 characters; `Package` and the API's answers carry its first 140. The mark, the banner, the menu and the dialog say **Retired**
+  and what Mix does.
+- **What clients see**: a retired release is written with `retired` in the next `Package`; Mix warns of it and `mix hex.audit` fails on
+  it [V-doc]. Its tarball stays served.
 - **A remote's retirement is its upstream's** (R-HEX-016); the operations answer `409 not_applicable` on a remote; a virtual's go to its
   deploy target (R-HEX-020).
-- **Copy and move** between Hex repositories copy the tarball, the documentation and the release row (the target renders it); a
-  version the target holds with other bytes is refused as R-HEX-010 says.
+- **Copy and move** between Hex repositories take the whole version: the tarball, the documentation and the release row with its
+  retirement; the target renders and signs it with its own key. A version the target holds with other bytes, or in its trash, is refused
+  as R-HEX-010 says; the same tarball again changes nothing, and its documentation joins the held release. The first release of a name in
+  the target is claimed as a publish claims it.
 
 Acceptance criteria:
 
@@ -470,15 +508,28 @@ Acceptance criteria:
 ### R-HEX-015 · The package's information and the caller
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package HEX-7).
+Status: **Built** (2026-12-21, package HEX-7) for the class local: [info.go](../../../internal/formats/hex/info.go); unit `TestR_HEX_015_*`, kit, integration
+`TestR_HEX_014_R_HEX_015_RetirementRevertInformationAndCopy`.
 
 - **`GET <api>/packages/<name>`** and **`GET <api>/repos/hexpm/packages/<name>`**: `404` for a name the caller may not read or the
-  repository does not hold, else `200` with what `mix hex.info` prints [V-doc]: `name`, `repository` (`hexpm`), `html_url`,
-  `meta` (`description`, `licenses`, `links`), `releases` (each `version`, `url`, `inserted_at`, `has_docs`), `retirements` (version →
-  `{reason, message}`), `configs` (`mix.exs`: `{:<name>, "~> <newest version>"}`, `rebar.config`: `{<name>, "<newest version>"}`),
-  `downloads` (`{}`: Quader counts downloads on its own pages, not here).
+  repository does not hold, else `200` with what `mix hex.info` prints [V-doc]:
+
+  | Member | Value |
+  |---|---|
+  | `name`, `repository`, `url`, `html_url` | the name, `hexpm`, the API's address, the package's page |
+  | `meta` | `description`, `licenses`, `links` of the newest release that is no pre-release, else of the newest |
+  | `releases` | the releases the caller may read, newest first: `version`, `url`, `inserted_at`, `has_docs` |
+  | `retirements` | version → `{reason, message}` |
+  | `configs` | `mix.exs`: `{:<name>, "~> <version>"}`, `rebar.config`: `{<name>, "<version>"}`, of the release `meta` is of; with an OTP application of another name `{:<app>, "~> <version>", hex: :<name>}` and `{<app>, "<version>", {pkg, <name>}}` |
+  | `downloads` | `{}`: Quader counts downloads on its own pages, not here |
+
+- **`GET <api>/packages/<name>/releases/<version>`** (Q-HEX-64), what `mix hex.info <name> <version>` prints: `version`, `checksum` (the
+  outer one), `inserted_at`, `updated_at`, `has_docs`, `retirement` (always there, `nil` for none), `url`, `html_url`, `requirements`,
+  `configs`, `meta` (`app`, `build_tools`, `elixir`).
 - **`GET <api>/users/me`**: `{"username", "email", "organizations": []}` of the caller; anonymous `401`. An empty organization list keeps
-  Mix from asking whom to publish for [V-doc].
+  Mix from asking whom to publish for [V-doc]. A service account is `sa:<name>`, a CI identity `ci:<name>`, both without an address
+  (Q-HEX-68).
+- Every answer is the caller's own: `Cache-Control: no-store`.
 
 Acceptance criteria:
 
@@ -734,8 +785,8 @@ Status: **Built in part** (2026-12-21, package HEX-6): the signature declaration
 
 - **Signatures** (R-SIG-022): a Hex package carries none; the registry is signed by the repository (R-HEX-006), which R-SIG-002's row
   states (made with this page). `Attests` "every tarball and documentation": Quader's receipt attestation of each (R-SIG-044's row).
-- **The Bastion** (bastion.md) serves a Hex repository by its rules alone: tarballs and documentation are Downloads, immutable, with
-  `Content-Length` and a strong `ETag` of their SHA-256; `names`, `versions` and `packages/<name>` are documents with their `ETag` and
+- **The Bastion** (bastion.md) serves a Hex repository by its rules alone: tarballs and documentation are Downloads with
+  `Content-Length` and a strong `ETag` of their SHA-256, a tarball immutable, documentation asked for again at each use (Q-HEX-61); `names`, `versions` and `packages/<name>` are documents with their `ETag` and
   `304`; `public_key` and `installs/hex-1.x.csv` are Computed; every `api/` route is `Volatile`, a publish refused `403 read_only` in the
   shape `text` without the body being read (Q-HEX-36, H-4456).
 
@@ -1610,6 +1661,130 @@ before the body is read (R-HEX-010).
 
 **Choice:** (a). A deploy by path names the release in its path and is checked before its body. **Applied in the spec:** R-HEX-010.
 
+### Q-HEX-61 · Documentation is replaced with `deploy` alone and asked for again at each use
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-7 — selected from the options below; it stands until
+the owner objects. Built: [docs.go](../../../internal/formats/hex/docs.go).
+
+Context: `mix hex.publish docs` sends the documentation of a published release again. The item store takes `delete` for a write over a
+stored file; a tarball is immutable to every cache (Q-HEX-12).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A publish replaces exactly the documentation it found, with `deploy` (`Commit.MayReplace`); served with `private, no-cache` and its `ETag` (chosen) | A publisher's token corrects its documentation; two publishes at once cannot overwrite each other unseen (`409`) | A client asks again before it uses its copy: one `304` |
+| (b) `delete` for a replacement | The store's rule as it is | A CI token with `deploy` could publish documentation once, and Mix's second run fails |
+| (c) Documentation once, as the tarball | Immutable everywhere | Not what Mix and hex.pm do; a wrong page would need a new release |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-013, R-HEX-026.
+
+### Q-HEX-62 · A retirement and the platform's yank are one state with one text
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-7 — selected from the options below; it stands until
+the owner objects. Built: [retire.go](../../../internal/formats/hex/retire.go).
+
+Context: Hex's retirement is a reason of five and a message of at most 140 characters; the platform's yank (R-API-085) is one text of at most
+512 characters that the screen shows and edits. Both write the same release.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `other` is the message alone, any other reason `<reason>: <message>`, read back the same way; the row keeps the whole text, clients get 140 characters (chosen) | The screen shows why without a field of its own, and an edit there keeps or sets Hex's reason | A message of `other` that starts with `security: ` reads as the reason `security` once it is edited on the screen |
+| (b) The screen's yank is always `other` | No text to parse | An edit of the message on the screen loses `security`, which `mix hex.audit` prints |
+| (c) A reason field in the platform's yank | Exact | A field in the API and the dialog for one format |
+| (d) Refuse a platform's reason over 140 characters | Nothing cut | The same dialog refuses what it takes for every other format |
+
+**Choice:** (a). The screens say Mix's word, **Retired** and **Retire version**, and what Mix does with it, as Q-UI-2424 has it: a retired
+release still installs, so the sentence of a yank would be wrong. Migration `00339` widens the column from 140 characters to 2,048 bytes, which holds 512 characters. **Applied in the spec:** R-HEX-014.
+
+### Q-HEX-63 · A documentation's publish names the release's page in `Location`
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-7 — selected from the options below; it stands until
+the owner objects. Built: [docs.go](../../../internal/formats/hex/docs.go).
+
+Context: After `POST …/docs` Mix 2.8.0 prints "Docs will soon be available at" and, for an API that is not hex.pm's, the answer's
+`location` header [V-doc `hex.publish.ex`].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The release's page in the web interface, the tarball's address where there is no web interface; `url` in the body is the tarball (chosen) | The user opens what the line names | `Location` names a page about the resource, not the resource |
+| (b) The tarball's address | The resource itself | Mix sends its user to a file a browser downloads |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-013.
+
+### Q-HEX-64 · One release's information is served too
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-7 — selected from the options below; it stands until
+the owner objects. Built: [info.go](../../../internal/formats/hex/info.go).
+
+Context: `mix hex.info <name> <version>` reads `GET api/packages/<name>/releases/<version>` [V-doc `hex.info.ex`], and every `url` a publish and
+the package's information name is that address. The plan listed the package's read alone.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The route with what Mix prints, `retirement` always there and `nil` for none (chosen) | No `url` Quader hands out leads to a `404`; Mix, which reads a map without `retirement` as retired, prints it right | One route more |
+| (b) Leave it out | The plan as it was | `mix hex.info acme_tiny 0.1.0` says there is no such release while `mix deps.get` fetches it |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-002, R-HEX-015.
+
+### Q-HEX-65 · A retirement without a message is taken, and retiring twice sets the newer one
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-7 — selected from the options below; it stands until
+the owner objects. Built: [retire.go](../../../internal/formats/hex/retire.go).
+
+Context: hex.pm takes an empty message, refuses one or two characters and more than 140, and overwrites an earlier retirement [V-doc
+`release_retirement.ex`]; Mix itself always sends `--message`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) hex.pm's rule; unretiring a release that is not retired answers `204` (chosen) | A script written for hex.pm works; a retry of the same call changes and records nothing | A release may be retired with no word of why |
+| (b) A message always | Always a why | Refuses what hex.pm takes; the platform's yank has an optional reason too |
+
+**Choice:** (a). A member the map holds besides is passed over. **Applied in the spec:** R-HEX-014.
+
+### Q-HEX-66 · Documentation is read by who reads the package
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-7 — selected from the options below; it stands until
+the owner objects. Built: [docs.go](../../../internal/formats/hex/docs.go).
+
+Context: A repository may have a lower level for its wiki than for its artifacts (R-AUTHZ-034), a format's choice (`Facts.Wiki`). A wiki route
+is a `Metadata` or `Computed` read; the documentation tarball is a stored file, served as a `Download`, also at `/files/`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The tarball is a file of the release: read with the artifacts, `Wiki` stays unset (chosen) | One rule on every way to the file: `docs/`, `/files/`, the page's files, a copy, the Bastion | A Hex repository offers no wiki level of its own (H-4640) |
+| (b) The tarball is wiki content | A repository can keep documentation from those who may install | Every way to a stored file would ask a second right; the format has no README on a page yet, the other half of the level |
+
+**Choice:** (a). Package HEX-12 puts the README on the page and decides the level with it, as VSX-11 does for its format (H-4608). **Applied in the spec:** R-HEX-013, R-AUTHZ-034's row.
+
+### Q-HEX-67 · Documentation follows its release and is never served without it
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-7 — selected from the options below; it stands until
+the owner objects. Built: [hooks.go](../../../internal/formats/hex/hooks.go).
+
+Context: The documentation is an item of its own in the trash can. Its release may be gone when somebody restores it alone.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A removal of the tarball takes the documentation into the same removal; a restore of documentation whose release the repository does not serve answers `409` (chosen) | A revert and a delete on the screen are one act and one restore; no file stands beside a release that is not there | Who wants the documentation alone back restores the release first |
+| (b) The documentation stays when the tarball goes | Less to do | `docs/` serves documentation of a release the registry does not list, and the next publish of the version inherits it |
+
+**Choice:** (a). The caller of a revert needs `delete` on both paths, asked whether or not there is documentation, so that the answer tells nothing of a file they cannot see. **Applied in the spec:** R-HEX-013, R-HEX-014.
+
+### Q-HEX-68 · `users/me` names a caller as the platform does
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-7 — selected from the options below; it stands until
+the owner objects. Built: [info.go](../../../internal/formats/hex/info.go).
+
+Context: `mix hex.publish` prints the username and, without organizations, publishes for the caller [V-doc]. A service account and a CI identity
+may have a user's name.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `sa:<name>` and `ci:<name>` beside a user's plain name, as R-AUTH-033 writes them; the address of the account the token belongs to, `nil` where Quader knows none (chosen) | The caller sees which identity publishes; nobody's address but their own is answered | — |
+| (b) The plain name for all | Shorter | A service account `alice` looks like the user |
+| (c) No address | Nothing personal in the answer | A client that prints it shows an empty line; the caller asks about themselves |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-015.
+
 ## What this does not cover
 
 ### H-4450 · A Mix setup without `--no-oauth-exchange` sends the token to hex.pm
@@ -1653,7 +1828,8 @@ Component: R-HEX-015. Subject: `mix hex.owner`, `mix hex.user key`, `mix hex.org
 
 ### H-4458 · Documentation is stored, not rendered
 
-Component: R-HEX-013. Subject: browsing a package's documentation in Quader. **Live**.
+Component: R-HEX-013. Subject: browsing a package's documentation in Quader. **Live**: `mix hex.docs fetch` and a download of the file are
+the ways to it.
 
 ### H-4459 · Publishing with a Workload Identity is not served
 
@@ -1730,3 +1906,9 @@ Nothing else fails. A dispatcher rule that answers the path before it resolves a
 Component: R-HEX-012. Subject: a caller who may read the repository. **Live**: `names`, `versions` and `packages/<name>` are rendered
 and signed with the 4,096-bit key at each request, also for one that ends in `304`; a reader can make a replica sign as often as the
 limits of R-LIM-036 let it read documents. No answer is cached.
+
+### H-4640 · A Hex repository offers no wiki level of its own
+
+Component: the facts' `Wiki` (R-HEX-013, Q-HEX-66). Subject: a release's documentation tarball. **Live** for every repository: whoever may
+install a package may read its documentation; a repository cannot keep the one from a caller who has the other. HEX-12 decides it with the
+README on the release's page.

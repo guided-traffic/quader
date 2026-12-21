@@ -1,4 +1,4 @@
-// Package hextest builds Hex package tarballs for the format's tests (formats/hex.md R-HEX-027): a tarball of one module as
+// Package hextest builds Hex package tarballs and their documentation for the format's tests (formats/hex.md R-HEX-027): a tarball of one module as
 // `mix hex.build` lays it out (VERSION, CHECKSUM, metadata.config and contents.tar.gz, in hex_core's order, CHECKSUM in upper case), a
 // few hundred bytes. It is test support: no product code imports it.
 package hextest
@@ -81,6 +81,9 @@ func Tarball(metadata string, contents []byte) []byte {
 	_ = tw.Close() // a bytes.Buffer does not fail
 	return buf.Bytes()
 }
+
+// Docs is a documentation tarball of the files given, each its name and its text, as `mix hex.publish docs` packs doc/.
+func Docs(files ...[2]string) []byte { return gzipTar(files...) }
 
 func gzipTar(files ...[2]string) []byte {
 	var buf bytes.Buffer

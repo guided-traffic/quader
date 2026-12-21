@@ -267,10 +267,13 @@ export interface DocPages {
     | 'who-reads-the-readme';
   'formats/hex':
     | 'create-a-repository'
-    | 'delete-and-restore'
+    | 'delete-restore-copy-and-move'
+    | 'documentation'
+    | 'look-at-a-package'
     | 'not-served'
     | 'point-mix-at-the-repository'
     | 'publish-a-package'
+    | 'retire-a-release'
     | 'what-works-today';
   'formats/files':
     | 'browse'

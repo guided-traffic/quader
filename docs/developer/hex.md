@@ -1,10 +1,10 @@
 # The Hex format
 
 Status: the leaves of the term formats, the registry, the names, versions and requirements and the package tarball (packages HEX-2 to
-HEX-5 of [hex-plan.md](../projektplan/plans/hex-plan.md)) and the format with the class local (HEX-6) are built: every route declared, the
-publish and the deploy by path, the registry rendered from rows and signed with the repository's key, `public_key` and the installs file.
-Documentation, retirement and revert (HEX-7), the remote (HEX-8), the virtual (HEX-10), advisories and exposure (HEX-11), the screens and
-the setup (HEX-12) and the clients' cases (HEX-13) come later. The requirements are in [spec/formats/hex.md](../spec/formats/hex.md).
+HEX-5 of [hex-plan.md](../projektplan/plans/hex-plan.md)) and the format with the class local (HEX-6, HEX-7) are built: every route, the
+publish and the deploy by path, the registry rendered from rows and signed with the repository's key, `public_key`, the installs file,
+documentation, retirement, revert, the package's information, copies. The remote (HEX-8), the virtual (HEX-10), advisories and exposure
+(HEX-11), the screens and the setup (HEX-12) and the clients' cases (HEX-13) come later. The requirements are in [spec/formats/hex.md](../spec/formats/hex.md).
 
 Two facts to have in your head first:
 
@@ -111,7 +111,8 @@ flowchart LR
 | File | Responsibility |
 |---|---|
 | [tarball.go](../../internal/formats/hex/tarball/tarball.go) | `Read`, the limits, the members and their bounds, both checksums, `FormatChecksum` |
-| [contents.go](../../internal/formats/hex/tarball/contents.go) | The walk of `contents.tar.gz`: the client's path rule, the README, its bounds marked (Q-HEX-54, Q-HEX-55) |
+| [contents.go](../../internal/formats/hex/tarball/contents.go) | The walk of `contents.tar.gz`: the client's path rule, the README, its bounds marked (Q-HEX-54, Q-HEX-55); the rules an archive's entry is held to |
+| [docs.go](../../internal/formats/hex/tarball/docs.go) | `CheckDocs`: a documentation tarball by the same rules, its bounds under keys of their own (R-HEX-013) |
 | [metadata.go](../../internal/formats/hex/tarball/metadata.go) | The fields of `metadata.config` after hex_core's `normalize_metadata/1`; `Metadata.Check` against the path and `hexver` |
 
 | Question | Answer |
@@ -137,13 +138,41 @@ flowchart LR
 |---|---|
 | [format.go](../../internal/formats/hex/format.go), [routes.go](../../internal/formats/hex/routes.go), [paths.go](../../internal/formats/hex/paths.go) | The descriptor, every route of R-HEX-002 with its kind and the scheme `bare`, the path grammar and `Classify` |
 | [publish.go](../../internal/formats/hex/publish.go), [deploy.go](../../internal/formats/hex/deploy.go) | The publish as Mix sends it and the `RawDeployer`: the bound before the spool, the read, the checks, the commit (R-HEX-010, R-HEX-011) |
-| [hooks.go](../../internal/formats/hex/hooks.go) | `OnCommit` writes the version and the release row under the package's lock; a removal drops the row only when it is for good, a trash keeps it (Q-HEX-12) |
+| [hooks.go](../../internal/formats/hex/hooks.go) | `OnCommit` writes the version and the release row, or joins a documentation to its release, under the package's lock; a removal drops the row only when it is for good, a trash keeps it (Q-HEX-12), and takes the documentation along (`Cascade`); a restore joins it again (Q-HEX-67) |
 | [render.go](../../internal/formats/hex/render.go), [auth.go](../../internal/formats/hex/auth.go) | `names`, `versions`, `packages/<name>` from the rows the caller may read, signed per request; `public_key` |
 | [errors.go](../../internal/formats/hex/errors.go) | The term body below `api/`, one line of text elsewhere, the challenge (R-HEX-008) |
 | [installs.go](../../internal/formats/hex/installs.go) | The empty installs file under the read rule (Q-HEX-56) |
-| [docs.go](../../internal/formats/hex/docs.go), [retire.go](../../internal/formats/hex/retire.go), [revert.go](../../internal/formats/hex/revert.go), [info.go](../../internal/formats/hex/info.go) | Declared routes that answer `404` until HEX-7 |
+| [docs.go](../../internal/formats/hex/docs.go) | A release's documentation: publish over the one found (`MayReplace`, Q-HEX-61), serve, delete (R-HEX-013) |
+| [retire.go](../../internal/formats/hex/retire.go) | `mix hex.retire` and the platform's yank in one function; `yankText` and `retirementOf` turn the one into the other (Q-HEX-62) |
+| [revert.go](../../internal/formats/hex/revert.go) | `mix hex.publish --revert`: the tarball to the trash, the documentation after it (Q-HEX-18) |
+| [info.go](../../internal/formats/hex/info.go) | What `mix hex.info` prints of a package and a release, and `users/me` (R-HEX-015) |
+| [copy.go](../../internal/formats/hex/copy.go) | `OnItemsCopied`: a copy decides what a publish decides, writes the source's row with its retirement and joins the documentation (R-HEX-014) |
 | [rows/rows.go](../../internal/formats/hex/rows/rows.go), [store.go](../../internal/formats/hex/store.go) | The data port's values and interface |
 | [formatdata/hex/store.go](../../internal/formatdata/hex/store.go) | The port over `hex_releases` and the key custody: `PublicKey` and `Signer` read the primary key, `RecordPublished` the audit |
+
+### A release after its publish
+
+```mermaid
+stateDiagram-v2
+  [*] --> served: publish, copy
+  served --> served: documentation published, replaced, deleted
+  served --> retired: retire, yank
+  retired --> served: unretire, undo the yank
+  served --> trash: revert, delete (documentation too)
+  retired --> trash: revert, delete
+  trash --> served: restore (its retirement kept)
+  trash --> [*]: purge, the version is free again
+```
+
+| Question | Answer |
+|---|---|
+| Who writes what? | `deploy`: publish, documentation over documentation, retire, unretire. `delete`: revert, the documentation's delete; a revert asks for it on both paths |
+| Why may documentation be replaced with `deploy` when a tarball may not? | `Commit.MayReplace` names the SHA-256 found before the publish; another one stored meanwhile is a `409` (Q-HEX-61) |
+| Why does a removal of a tarball take the package's row first? | A publish writes its file and then takes the row; `LockRemoval` keeps every writer in that order |
+| Where do the screens get "Retired"? | `yankedWord`, `yankActs`, the yank's dialog and the page's banner, by format (Q-UI-2424) |
+| Why does the yank's reason parse `security: `? | The screen edits one text, Hex has a reason and a message; the row keeps both (Q-HEX-62) |
+| Where is the 140-character cut? | In what a client gets, `clientMessage`; the row holds the platform's 512 (00339) |
+| Why does `retirement` of a release's information always stand there? | Mix reads a map without it as retired (Q-HEX-64) |
 
 ### The tables
 
@@ -169,8 +198,10 @@ A trashed release keeps its row: the queries join live items, so it leaves the r
 | Unit, `registry` | `TestR_HEX_004_*` (five), `TestR_HEX_016_*` (four) and `FuzzR_HEX_004_Decode` in [registry_test.go](../../internal/formats/hex/registry/registry_test.go) and [hexpm_test.go](../../internal/formats/hex/registry/hexpm_test.go): hex.pm's files read, written again and verified both ways; hex_core's encoding and its signed repository; unknown fields; the refusals and bounds; root keys made in the test | [testdata](../../internal/formats/hex/registry/testdata/README.md): hex.pm's `packages/jason`, key lists, freshness header and RSA key, 4.2 KB; hex_core 0.22.0's payloads and a signed repository, 6.7 KB |
 
 | Unit, `hex` | `TestR_HEX_010_*`, `TestR_HEX_005_*`, `TestR_HEX_012_*` in [publish_test.go](../../internal/formats/hex/publish_test.go): the publish's answers and refusals with their fields, the bound before the spool, the registry verified and rendered twice to the same bytes | tarballs of [hextest](../../internal/formats/hex/hextest/hextest.go), about 5 KB |
+| Unit, `hex` | `TestR_HEX_013_*`, `TestR_HEX_014_*` (two), `TestR_HEX_015_*` in [api_test.go](../../internal/formats/hex/api_test.go): the information's terms, a retirement's body at its bounds, the yank's text both ways, the refusals of a documentation; `TestR_HEX_013_*` in [tarball_test.go](../../internal/formats/hex/tarball/tarball_test.go): its five bounds with their keys | terms and gzipped tars of a few hundred bytes; 64 KiB of one byte, zeros packed into about 1 KiB |
 | Kit | `TestR_HEX_001_Conformance` and `FuzzR_ARCH_028_Match` in [conformance_test.go](../../internal/formats/hex/conformance_test.go), over an in-memory twin of the port ([mem_test.go](../../internal/formats/hex/mem_test.go)) | the same |
 | Integration | `TestR_HEX_006_To_R_HEX_012_ALocalRepository` in [hexlocal](../../test/integration/hexlocal/repository_test.go): Mix's request, every refusal, the deploy, the credentials, the key of each repository, the trash, a reader of one name | the same; about 6 s |
+| Integration | [docs_test.go](../../test/integration/hexlocal/docs_test.go) (`TestR_HEX_013_*`): documentation published, served, replaced, deleted and gone with its release; [retire_test.go](../../test/integration/hexlocal/retire_test.go) (`TestR_HEX_014_R_HEX_015_*`): a retirement in the next `Package`, the platform's yank, revert and restore, the information, copy and move with documentation | the same tarballs and a documentation of two pages under 2 KB; about 0.4 s and 0.9 s beside the repositories they create |
 
 No test runs Erlang or Elixir: the scripts in each `testdata` wrote the answers once in the pinned image. The clients' e2e cases come with
 HEX-13.

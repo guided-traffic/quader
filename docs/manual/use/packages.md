@@ -91,12 +91,12 @@ repository, the reason and its tab **Upstream**.
 
 A deprecated version still installs; every list marks it **Deprecated** (Composer: **Abandoned**, pub: **Discontinued**), its tooltip the publisher's
 message. A NuGet version can also be **Unlisted**: hidden from search, installed when asked for exactly. A version of a format that
-yanks is **Yanked** (pub and Go: **Retracted**): still found and downloaded, installed only when asked for exactly; the mark and the version's banner show the reason.
+yanks is **Yanked** (pub and Go: **Retracted**): still found and downloaded, installed only when asked for exactly (Hex: **Retired**, still installed); the mark and banner show the reason.
 
 **Who:** the deploy permission on the package, and its ownership where it has owners
 
 On a version of a local repository, the head's menu offers **Deprecate version** (npm, NuGet, Helm), **Deprecate collection** (Ansible),
-**Mark as abandoned** (Composer) or **Mark as discontinued** (pub). A format that yanks has **Yank version** (pub: **Retract version**)
+**Mark as abandoned** (Composer) or **Mark as discontinued** (pub). A format that yanks has **Yank version** (pub: **Retract version**, Hex: **Retire version**)
 with an optional reason. Both can be changed and undone.
 
 | Format | You enter | Clients |

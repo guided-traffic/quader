@@ -66,6 +66,20 @@ describe('The dialog of a yank (R-API-085)', () => {
     expect(d.fake.yankCalls).toEqual(['set web/npm-local acme_net@1.4.0']);
   });
 
+  it("R-HEX-014 Hex's yank is a retirement: the dialog says what Mix does and how the reason carries Hex's word", async () => {
+    const d = await open({ format: 'hex', name: 'acme_billing' });
+    expect(text(d.root.querySelector('h2')!)).toBe('Retire acme_billing 1.4.0');
+    expect(text(d.root)).toContain('mix hex.audit fails on it');
+    expect(text(d.root)).toContain('Start with invalid:, security:, deprecated: or renamed:');
+    expect(text(d.confirm())).toBe('Retire');
+    await d.reason('security: Leaks the token.');
+    d.confirm().click();
+    await settle(d.fixture);
+    expect(d.fake.yankCalls).toEqual(['set web/npm-local acme_billing@1.4.0 security: Leaks the token.']);
+    const change = await open({ format: 'hex', name: 'acme_billing', current: { reason: 'security' } });
+    expect(text(change.root.querySelector('h2')!)).toBe('Change the reason of the retirement of acme_billing 1.4.0');
+  });
+
   it('R-API-085 a reason is optional; a reason over 512 characters is refused before it is sent', async () => {
     const d = await open();
     expect(d.confirm().disabled).toBe(false);

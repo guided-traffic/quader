@@ -301,6 +301,7 @@ export function copyRefusals(): Record<CopyCode, string> {
     helm_provenance_exists: $localize`:@@copy.refusal.helm-provenance:The target holds a provenance file for this chart version already.`,
     helm_provenance_unavailable: $localize`:@@copy.refusal.helm-provenance-unavailable:The upstream could not be asked for this chart's provenance file; copy it again once it answers.`,
     helm_version_exists: $localize`:@@copy.refusal.helm-version-exists:The target holds this chart version, or held it with other content.`,
+    hex_version_exists: $localize`:@@copy.refusal.hex-version-exists:The target holds this release with another tarball, or in its trash.`,
     maven_file_exists: $localize`:@@copy.refusal.maven-file-exists:The target holds this file with other content, or held it.`,
     npm_invalid_name: $localize`:@@copy.refusal.npm-invalid-name:The target takes no new package of this name.`,
     npm_version_exists: $localize`:@@copy.refusal.npm-version-exists:The target holds this version with another tarball.`,

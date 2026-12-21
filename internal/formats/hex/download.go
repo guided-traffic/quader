@@ -29,19 +29,22 @@ func (f *Format) handleTarball(ctx context.Context, rq *formats.Request, w http.
 	if !found || it.Folder {
 		return notServed("tarball at " + short(rq.Path.Path))
 	}
-	return rq.Host.Items().Serve(ctx, rq, fileWriter{ResponseWriter: w}, it, formats.ServeStored)
+	return rq.Host.Items().Serve(ctx, rq, fileWriter{ResponseWriter: w, media: MediaTarball, cache: immutableCacheControl}, it, formats.ServeStored)
 }
 
-// fileWriter gives a tarball its media type and its caching on an answer with a body.
-type fileWriter struct{ http.ResponseWriter }
+// fileWriter gives a stored file its media type and its caching on an answer with a body.
+type fileWriter struct {
+	http.ResponseWriter
+	media, cache string
+}
 
 func (w fileWriter) WriteHeader(code int) {
 	switch code {
 	case http.StatusOK, http.StatusPartialContent:
-		w.Header().Set("Content-Type", MediaTarball)
-		w.Header().Set("Cache-Control", immutableCacheControl)
+		w.Header().Set("Content-Type", w.media)
+		w.Header().Set("Cache-Control", w.cache)
 	case http.StatusNotModified:
-		w.Header().Set("Cache-Control", immutableCacheControl)
+		w.Header().Set("Cache-Control", w.cache)
 	}
 	w.ResponseWriter.WriteHeader(code)
 }

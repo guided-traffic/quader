@@ -450,6 +450,13 @@
             } @else if (!goModule()?.retractedBy) {
               <strong i18n="@@pkg.retracted">Retracted.</strong>&ngsp;
             }
+          } @else if (format() === 'hex') {
+            <!-- Hex's word (formats/hex.md R-HEX-014). -->
+            @if (yankedUpstream()) {
+              <strong i18n="@@pkg.retired-upstream">Retired upstream.</strong>&ngsp;
+            } @else {
+              <strong i18n="@@pkg.retired">Retired.</strong>&ngsp;
+            }
           } @else if (yankedUpstream()) {
             <strong i18n="@@pkg.yanked-upstream">Yanked upstream.</strong>&ngsp;
           } @else {
@@ -461,6 +468,8 @@
             >
           } @else if (pub()) {
             <span i18n="@@pkg.retracted-detail">dart pub keeps this version where a pubspec.lock names it; a new resolution avoids it.</span>
+          } @else if (format() === 'hex') {
+            <span i18n="@@pkg.retired-detail">Mix still installs this version and warns of it; mix hex.audit fails on it.</span>
           } @else {
             <span i18n="@@pkg.yanked-detail">Installers take this version only when a project asks for exactly it.</span>
           }

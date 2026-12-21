@@ -14,8 +14,11 @@ import (
 	"sync"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/auth/principal"
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/hex/etf"
 	"github.com/guided-traffic/quader/internal/formats/hex/hextest"
 	"github.com/guided-traffic/quader/internal/formats/hex/rows"
 )
@@ -32,15 +35,19 @@ var testKey = sync.OnceValue(func() *rsa.PrivateKey {
 // twinRow is a release the twin holds.
 type twinRow struct {
 	rows.Release
-	at time.Time
+	at      time.Time
+	docs    int64
+	retired *rows.Retirement
 }
 
 // twin is the in-memory twin of the data port: the releases by repository, name and version in the order of their publishes, and the
-// published events. It knows nothing of the items' state: a row is served until its tarball is removed for good.
+// published and retirement events. It knows nothing of the items' state: a row is served until its tarball is removed for good, and
+// has the documentation it was given.
 type twin struct {
 	mu        sync.Mutex
 	releases  []twinRow
 	published []rows.Published
+	retired   []rows.RetireChange
 }
 
 var _ Store = (*twin)(nil)
@@ -61,7 +68,7 @@ func (t *twin) Release(_ context.Context, _ formats.Tx, repoID int64, name, vers
 		return rows.Held{}, false, nil
 	}
 	r := t.releases[i]
-	return rows.Held{Version: r.Version, InnerChecksum: r.InnerChecksum, OuterChecksum: r.OuterChecksum, Stored: true}, true, nil
+	return rows.Held{Version: r.Version, InnerChecksum: r.InnerChecksum, OuterChecksum: r.OuterChecksum, Stored: true, Retired: r.retired}, true, nil
 }
 
 func (t *twin) PutRelease(_ context.Context, _ formats.Tx, r rows.Release) error {
@@ -105,7 +112,7 @@ func (t *twin) Listed(_ context.Context, repoID int64) ([]rows.Listed, error) {
 	defer t.mu.Unlock()
 	var out []rows.Listed
 	for _, r := range t.sorted(repoID) {
-		out = append(out, rows.Listed{Name: r.Name, Version: r.Version, ChangedAt: r.at})
+		out = append(out, rows.Listed{Name: r.Name, Version: r.Version, ChangedAt: r.at, Retired: r.retired != nil})
 	}
 	return out, nil
 }
@@ -118,12 +125,80 @@ func (t *twin) PackageReleases(_ context.Context, repoID int64, name string) ([]
 		if r.Name == name {
 			out = append(out, rows.Served{
 				Version: r.Version, InnerChecksum: r.InnerChecksum, OuterChecksum: r.OuterChecksum, Requirements: r.Requirements,
-				PublishedAt: r.at, ChangedAt: r.at,
+				PublishedAt: r.at, ChangedAt: r.at, Retired: r.retired,
 			})
 		}
 	}
 	return out, nil
 }
+
+func (t *twin) PackageDetails(_ context.Context, repoID int64, name string) ([]rows.Detail, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []rows.Detail
+	for _, r := range t.sorted(repoID) {
+		if r.Name == name {
+			out = append(out, rows.Detail{
+				Version: r.Version, OuterChecksum: r.OuterChecksum, Requirements: r.Requirements, Meta: r.Meta, Retired: r.retired,
+				HasDocs: r.docs != 0, PublishedAt: r.at, ChangedAt: r.at,
+			})
+		}
+	}
+	return out, nil
+}
+
+func (t *twin) SetDocs(_ context.Context, _ formats.Tx, repoID int64, name, version string, itemID int64) (bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	i := t.find(repoID, name, version)
+	if i >= 0 {
+		t.releases[i].docs = itemID
+	}
+	return i >= 0, nil
+}
+
+func (t *twin) SetRetirement(_ context.Context, _ formats.Tx, c rows.RetireChange) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if i := t.find(c.RepoID, c.Name, c.Version); i >= 0 {
+		t.releases[i].retired = c.Retired
+		t.retired = append(t.retired, c)
+	}
+	return nil
+}
+
+func (t *twin) Retirements(_ context.Context, keys []rows.VersionKey) (map[int64]rows.Retirement, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	out := map[int64]rows.Retirement{}
+	for _, k := range keys {
+		if i := t.find(k.RepoID, k.Name, k.Version); i >= 0 && t.releases[i].retired != nil {
+			out[k.ID] = *t.releases[i].retired
+		}
+	}
+	return out, nil
+}
+
+func (t *twin) CopyRelease(ctx context.Context, tx formats.Tx, from, to int64, name, version string, itemID int64) (bool, error) {
+	t.mu.Lock()
+	i := t.find(from, name, version)
+	if i < 0 {
+		t.mu.Unlock()
+		return false, nil
+	}
+	r := t.releases[i]
+	t.mu.Unlock()
+	r.RepoID, r.ItemID = to, itemID
+	if err := t.PutRelease(ctx, tx, r.Release); err != nil {
+		return false, err
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.releases[t.find(to, name, version)].retired = r.retired
+	return true, nil
+}
+
+func (t *twin) CallerEmail(context.Context, string) (string, error) { return "alice@example.com", nil }
 
 func (t *twin) StoredVersions(_ context.Context, repoID int64, name string, limit int) ([]string, error) {
 	t.mu.Lock()
@@ -161,9 +236,11 @@ func (proceedResolver) ShadowCheck(context.Context, *formats.Request, string) (f
 	return formats.ShadowOutcome{Proceed: true}, nil
 }
 
-// hostOptions is a fresh host over the twin and a resolver that lets every publish through.
+// hostOptions is a fresh host over the twin and a resolver that lets every publish through, for alice.
 func hostOptions() formattest.HostOptions {
-	return formattest.HostOptions{Data: newTwin(), Resolver: proceedResolver{}}
+	return formattest.HostOptions{
+		Data: newTwin(), Resolver: proceedResolver{}, Subject: authz.Subject{Kind: principal.KindUser, ID: "p-alice", Name: "alice"},
+	}
 }
 
 // post sends the publish of a tarball under the path's name.
@@ -173,6 +250,38 @@ func post(h *formattest.Host, name string, body []byte) (*formattest.Response, e
 			r.ContentLength = int64(len(body))
 			r.Header.Set("Content-Type", "application/octet-stream")
 		})
+}
+
+// call sends a request below api/ with a body, nil for none.
+func call(h *formattest.Host, method, p string, body []byte) (*formattest.Response, error) {
+	return h.Serve(context.Background(), method, p, bytes.NewReader(body), false,
+		func(r *http.Request) { r.ContentLength = int64(len(body)) })
+}
+
+// done is a seed step or a change: a request below api/ that must answer the status.
+func done(status int, method, p string, body []byte) func(h *formattest.Host) error {
+	return func(h *formattest.Host) error {
+		r, err := call(h, method, p, body)
+		if err == nil && r.Code != status {
+			err = fmt.Errorf("%s %s: %d %s", method, p, r.Code, r.Body.String())
+		}
+		return err
+	}
+}
+
+// retireBody is the term `mix hex.retire` sends.
+func retireBody(reason, message string) []byte {
+	b, err := etf.Encode(etf.Map{{Key: "reason", Value: reason}, {Key: "message", Value: message}})
+	if err != nil {
+		panic(err)
+	}
+	return b
+}
+
+// seedDocs is a seed step: the publish of a release's documentation of one page holding the text.
+func seedDocs(name, version, text string) func(h *formattest.Host) error {
+	return done(http.StatusCreated, http.MethodPost, "api/packages/"+name+"/releases/"+version+"/docs",
+		hextest.Docs([2]string{"index.html", text}))
 }
 
 // get sends GET of a path of the layout.

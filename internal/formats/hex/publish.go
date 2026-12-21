@@ -4,7 +4,6 @@ import (
 	"context"
 	"io"
 	"net/http"
-	"net/url"
 	"strconv"
 	"time"
 
@@ -40,24 +39,11 @@ func (f *Format) handlePublish(ctx context.Context, rq *formats.Request, w http.
 		return err
 	}
 	links := rq.Host.Links(rq)
-	m := etf.Map{
-		{Key: "version", Value: o.version},
-		{Key: "url", Value: links.Path("api/packages/" + o.name + "/releases/" + o.version)},
-	}
-	if page := links.Page("projects/" + url.PathEscape(rq.Repo.Name.Project) + "/packages/" + string(ID) + "/" +
-		url.PathEscape(o.name) + "@" + url.PathEscape(o.version)); page != "" {
+	m := etf.Map{{Key: "version", Value: o.version}, {Key: "url", Value: releaseURL(links, o.name, o.version)}}
+	if page := releasePage(links, rq.Repo.Name.Project, o.name, o.version); page != "" {
 		m = append(m, etf.Pair{Key: "html_url", Value: page})
 	}
-	body, err := etf.Encode(m)
-	if err != nil {
-		return err
-	}
-	h := w.Header()
-	h.Set("Content-Type", etf.ContentType)
-	h.Set("Content-Length", strconv.Itoa(len(body)))
-	w.WriteHeader(http.StatusCreated)
-	_, err = w.Write(body)
-	return err
+	return writeTerm(w, http.StatusCreated, m)
 }
 
 // publish checks and stores a tarball (R-HEX-010, R-HEX-011): deploy on the path's release before the body is read for a deploy, whose
@@ -89,7 +75,7 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, name string, 
 	if rq.ContentLength > lim.Bytes {
 		return outcome{}, tooLarge(lim.Bytes, rq.ContentLength)
 	}
-	sp, err := rq.Host.Ingest().Spool(ctx, rq, &bounded{r: rq.Body, max: lim.Bytes},
+	sp, err := rq.Host.Ingest().Spool(ctx, rq, &bounded{r: rq.Body, max: lim.Bytes, over: tooLarge},
 		formats.IngestOptions{Expect: declared, MediaType: MediaTarball, Length: rq.ContentLength})
 	if err != nil {
 		return outcome{}, ioError(err)
@@ -204,12 +190,13 @@ func admit(ctx context.Context, st Store, tx formats.Tx, repoID int64, name, ver
 	return false, versionExists(name, version)
 }
 
-// bounded is a request's body held to the tarball's bound (R-HEX-005): the byte past it ends the read with the 413 of the bound, so
-// that the spool never holds more than a tarball may be.
+// bounded is a request's body held to the bound of a tarball (R-HEX-005) or a documentation (R-HEX-013): the byte past it ends the read
+// with over, the 413 of the bound, so that the spool never holds more than the file may be.
 type bounded struct {
-	r   io.Reader
-	n   int64
-	max int64
+	r    io.Reader
+	n    int64
+	max  int64
+	over func(limit, n int64) error
 }
 
 func (b *bounded) Read(p []byte) (int, error) {
@@ -219,7 +206,7 @@ func (b *bounded) Read(p []byte) (int, error) {
 	n, err := b.r.Read(p)
 	b.n += int64(n)
 	if b.n > b.max {
-		return 0, tooLarge(b.max, b.n)
+		return 0, b.over(b.max, b.n)
 	}
 	return n, err
 }

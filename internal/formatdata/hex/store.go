@@ -1,6 +1,7 @@
-// Package hex is the data port of the Hex format (Q-ARCH-193, formats/hex.md R-HEX-006, R-HEX-010 to R-HEX-012): the statements on
+// Package hex is the data port of the Hex format (Q-ARCH-193, formats/hex.md R-HEX-006, R-HEX-010 to R-HEX-015): the statements on
 // hex_releases (internal/meta/postgres/queries/hex.sql, migration 00332) behind the Store interface that internal/formats/hex declares,
-// the repository's signing key read from the platform's custody, and the event package.published of a publish. The format runs no SQL;
+// the repository's signing key read from the platform's custody, and the events package.published of a publish and
+// package.metadata_changed of a retirement. The format runs no SQL;
 // this package holds it, and the composition root binds one value per replica. The values that cross it are those of
 // internal/formats/hex/rows, a leaf.
 package hex
@@ -95,6 +96,14 @@ func sum32(b []byte) (out [32]byte) {
 	return out
 }
 
+// retirement is a release's retirement from its columns, nil for a release that is not retired.
+func retirement(retired bool, reason int16, msg string) *rows.Retirement {
+	if !retired {
+		return nil
+	}
+	return &rows.Retirement{Reason: int32(reason), Message: msg}
+}
+
 // Release implements the port.
 func (s *Store) Release(ctx context.Context, tx meta.Tx, repoID int64, name, version string) (rows.Held, bool, error) {
 	var out rows.Held
@@ -108,7 +117,7 @@ func (s *Store) Release(ctx context.Context, tx meta.Tx, repoID int64, name, ver
 		r := rs[0]
 		out = rows.Held{
 			Version: r.Version, InnerChecksum: sum32(r.InnerChecksum), OuterChecksum: sum32(r.OuterChecksum), Stored: r.Held,
-			Trashed: r.Trashed,
+			Trashed: r.Trashed, Retired: retirement(r.RetiredReason.Valid, r.RetiredReason.Int16, r.RetiredMsg),
 		}
 		found = true
 		return nil
@@ -174,17 +183,123 @@ func (s *Store) PackageReleases(ctx context.Context, repoID int64, name string) 
 		for _, r := range rs {
 			sv := rows.Served{
 				Version: r.Version, InnerChecksum: sum32(r.InnerChecksum), OuterChecksum: sum32(r.OuterChecksum),
-				PublishedAt: r.PublishedAt.Time, ChangedAt: r.ChangedAt.Time,
+				Retired: retirement(r.RetiredReason.Valid, r.RetiredReason.Int16, r.RetiredMsg), PublishedAt: r.PublishedAt.Time, ChangedAt: r.ChangedAt.Time,
 			}
 			if err := json.Unmarshal(r.Requirements, &sv.Requirements); err != nil {
 				return fmt.Errorf("hex: the requirements of %s %s: %w", name, r.Version, err)
 			}
-			if r.RetiredReason.Valid {
-				sv.Retired = &rows.Retirement{Reason: int32(r.RetiredReason.Int16), Message: r.RetiredMsg}
-			}
 			out = append(out, sv)
 		}
 		return nil
+	})
+	return out, err
+}
+
+// PackageDetails implements the port.
+func (s *Store) PackageDetails(ctx context.Context, repoID int64, name string) ([]rows.Detail, error) {
+	var out []rows.Detail
+	err := s.run(ctx, nil, func(qs *q.Queries) error {
+		rs, err := qs.HexPackageDetails(ctx, q.HexPackageDetailsParams{RepoID: repoID, Name: name})
+		if err != nil {
+			return err
+		}
+		out = make([]rows.Detail, 0, len(rs))
+		for _, r := range rs {
+			d := rows.Detail{
+				Version: r.Version, OuterChecksum: sum32(r.OuterChecksum), Retired: retirement(r.RetiredReason.Valid, r.RetiredReason.Int16, r.RetiredMsg),
+				HasDocs: r.HasDocs, PublishedAt: r.PublishedAt.Time, ChangedAt: r.ChangedAt.Time,
+			}
+			if err := json.Unmarshal(r.Requirements, &d.Requirements); err != nil {
+				return fmt.Errorf("hex: the requirements of %s %s: %w", name, r.Version, err)
+			}
+			if err := json.Unmarshal(r.Meta, &d.Meta); err != nil {
+				return fmt.Errorf("hex: the metadata of %s %s: %w", name, r.Version, err)
+			}
+			out = append(out, d)
+		}
+		return nil
+	})
+	return out, err
+}
+
+// SetDocs implements the port.
+func (s *Store) SetDocs(ctx context.Context, tx meta.Tx, repoID int64, name, version string, itemID int64) (bool, error) {
+	var n int64
+	err := s.run(ctx, tx, func(qs *q.Queries) (err error) {
+		n, err = qs.HexSetDocs(ctx, q.HexSetDocsParams{RepoID: repoID, Name: name, Version: version, DocsItemID: itemID})
+		return err
+	})
+	return n > 0, err
+}
+
+// SetRetirement implements the port: the row's reason and message, and package.metadata_changed with the change yank (with the reason
+// as the platform's yank reads it) or unyank, in tx, which holds the package's lock.
+func (s *Store) SetRetirement(ctx context.Context, tx meta.Tx, c rows.RetireChange) error {
+	arg := q.HexSetRetirementParams{RepoID: c.RepoID, Name: c.Name, Version: c.Version}
+	details := map[string]any{"package": c.Name, "version": c.Version, "change": audit.ChangeUnyank}
+	if c.Retired != nil {
+		arg.RetiredReason.Int16, arg.RetiredReason.Valid = int16(c.Retired.Reason), true //nolint:gosec // G115: Hex's reason is 0 to 4
+		arg.RetiredMsg = c.Retired.Message
+		details["change"] = audit.ChangeYank
+		if c.Text != "" {
+			details["reason"] = c.Text
+		}
+	}
+	qs, err := txQueries(tx)
+	if err != nil {
+		return err
+	}
+	if n, err := qs.HexSetRetirement(ctx, arg); err != nil || n == 0 || s.o.Recorder == nil {
+		return err
+	}
+	raw, err := json.Marshal(details)
+	if err != nil {
+		return err
+	}
+	return s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventPackageMetadataChanged, c.RepoKey, c.Name, c.Actor, raw))
+}
+
+// Retirements implements the port.
+func (s *Store) Retirements(ctx context.Context, keys []rows.VersionKey) (map[int64]rows.Retirement, error) {
+	ids := make([]int64, len(keys))
+	for i, k := range keys {
+		ids[i] = k.ID
+	}
+	out := map[int64]rows.Retirement{}
+	err := s.run(ctx, nil, func(qs *q.Queries) error {
+		rs, err := qs.HexRetirements(ctx, ids)
+		for _, r := range rs {
+			out[r.ID] = rows.Retirement{Reason: int32(r.RetiredReason), Message: r.RetiredMsg}
+		}
+		return err
+	})
+	return out, err
+}
+
+// CopyRelease implements the port.
+func (s *Store) CopyRelease(ctx context.Context, tx meta.Tx, fromRepoID, toRepoID int64, name, version string, itemID int64) (bool, error) {
+	var n int64
+	err := s.run(ctx, tx, func(qs *q.Queries) (err error) {
+		n, err = qs.HexCopyRelease(ctx, q.HexCopyReleaseParams{
+			FromRepoID: fromRepoID, ToRepoID: toRepoID, Name: name, Version: version, ItemID: itemID,
+		})
+		return err
+	})
+	return n > 0, err
+}
+
+// CallerEmail implements the port.
+func (s *Store) CallerEmail(ctx context.Context, principalID string) (string, error) {
+	if principalID == "" {
+		return "", nil
+	}
+	var out string
+	err := s.run(ctx, nil, func(qs *q.Queries) error {
+		rs, err := qs.HexCallerEmail(ctx, principalID)
+		if len(rs) > 0 {
+			out = rs[0]
+		}
+		return err
 	})
 	return out, err
 }
@@ -254,6 +369,7 @@ func (s *Store) RecordPublished(ctx context.Context, tx meta.Tx, in rows.Publish
 	}
 	details := audit.Published{
 		Package: in.Name, Version: in.Version, Files: []audit.PublishedFile{audit.File(in.Path, in.SHA256, in.Size)}, Format: "hex",
+		CopiedFrom: in.CopiedFrom,
 	}
 	details.Guards(in.Claim, in.ShadowUndetermined)
 	raw, err := details.Data()

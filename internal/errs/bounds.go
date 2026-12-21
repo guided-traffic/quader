@@ -75,6 +75,13 @@ var (
 	BoundHexContentsEntries      = BoundKey{"hex_contents_entries", "entries of a Hex package's contents.tar.gz"}
 	BoundHexContentsNameBytes    = BoundKey{"hex_contents_name_bytes", "bytes of the entry names of a Hex package's contents.tar.gz"}
 	BoundHexContentsRatio        = BoundKey{"hex_contents_ratio", "times its packed size that a Hex package's contents.tar.gz unpacks to"}
+	// Hex (R-HEX-013): a release's documentation, and the term a request's body carries (R-HEX-008).
+	BoundHexDocsBytes         = BoundKey{"hex_docs_bytes", "bytes of a Hex release's documentation"}
+	BoundHexDocsUnpackedBytes = BoundKey{"hex_docs_unpacked_bytes", "unpacked bytes of a Hex release's documentation"}
+	BoundHexDocsEntries       = BoundKey{"hex_docs_entries", "entries of a Hex release's documentation"}
+	BoundHexDocsNameBytes     = BoundKey{"hex_docs_name_bytes", "bytes of the entry names of a Hex release's documentation"}
+	BoundHexDocsRatio         = BoundKey{"hex_docs_ratio", "times its packed size that a Hex release's documentation unpacks to"}
+	BoundHexTermBytes         = BoundKey{"hex_term_bytes", "bytes of the term in a request to Hex's API"}
 	// Hex (R-HEX-004): a registry resource Quader renders, which a client decodes up to hex_core's 16 MiB.
 	BoundHexRegistryBytes = BoundKey{"hex_registry_bytes", "decoded bytes of a Hex registry resource Quader renders"}
 )
@@ -98,6 +105,7 @@ func BoundKeys() []BoundKey {
 		BoundRDSInflatedBytes, BoundRDSItems, BoundRDSLevels, BoundTestedFileBytes,
 		BoundHexTarballBytes, BoundHexTarballDeclaredBytes, BoundHexTarballMemberBytes, BoundHexMetadataLevels,
 		BoundHexContentsBytes, BoundHexContentsEntries, BoundHexContentsNameBytes, BoundHexContentsRatio,
+		BoundHexDocsBytes, BoundHexDocsUnpackedBytes, BoundHexDocsEntries, BoundHexDocsNameBytes, BoundHexDocsRatio, BoundHexTermBytes,
 		BoundHexRegistryBytes,
 	}
 }

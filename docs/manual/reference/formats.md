@@ -83,7 +83,7 @@ The actions of a package's page ([Packages](../use/packages.md)), and whether a 
 | Generic | – | – | – | – | – |
 | Go | yes | – | – | yes | yes |
 | Helm | yes | a version | – | yes | yes |
-| Hex | – | – | – | – | – |
+| Hex | yes | – | yes | – | – |
 | Hugging Face | – | – | – | – | – |
 | Maven | yes | – | – | yes | yes |
 | npm | yes | a version | – | yes | yes |

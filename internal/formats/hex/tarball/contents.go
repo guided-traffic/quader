@@ -47,7 +47,7 @@ func (rd *reader) readContents() error {
 		if err != nil {
 			return rd.contentsErr(member, in, err, names > maxNames-untrusted.MaxNameBytes)
 		}
-		if err := entryName(e); err != nil {
+		if err := rd.contents().entry(e); err != nil {
 			return err
 		}
 		names += int64(len(e.Name))
@@ -91,21 +91,8 @@ func (m *memberReader) Read(p []byte) (int, error) {
 	return n, err
 }
 
-// entryName refuses a name the client's extraction refuses: hex_erl_tar strips a leading "/" and refuses a path that leaves the
-// directory it unpacks into (make_safe_path/2 and filelib:safe_relative_path/2). A link is held to its directory by
-// untrusted.ContainedSymlinks, as safe_link_name/2 holds it.
-func entryName(e untrusted.Entry) error {
-	name := path.Clean(strings.TrimLeft(e.Name, "/"))
-	if name == ".." || strings.HasPrefix(name, "../") || strings.ContainsRune(e.Name, 0) {
-		return refuse(ErrContents, fmt.Sprintf("The entry %q of contents.tar.gz leaves the directory the client unpacks into.",
-			short(e.Name)))
-	}
-	return nil
-}
-
-// contentsErr is the error of the walk of contents.tar.gz: what the outer tar or the source failed with as outerErr names it, a bound
-// marked (the entries, the unpacked bytes, the names when names is true, else the ratio), any other refusal with ErrContents as its
-// cause.
+// contentsErr is the error of the walk of contents.tar.gz: what the outer tar or the source failed with as outerErr names it, else the
+// archive's own refusal.
 func (rd *reader) contentsErr(member *memberReader, in *untrusted.TarReader, err error, names bool) error {
 	if rd.src.err != nil {
 		return rd.src.err
@@ -113,28 +100,63 @@ func (rd *reader) contentsErr(member *memberReader, in *untrusted.TarReader, err
 	if member.err != nil {
 		return rd.outerErr(member.err)
 	}
+	return rd.contents().refusal(in, err, names)
+}
+
+// contents is contents.tar.gz as an archive of the client's.
+func (rd *reader) contents() archive {
+	return archive{
+		name: MemberContents, cause: ErrContents, entries: rd.lim.ContentsEntries, bytes: rd.lim.ContentsBytes, ratio: rd.lim.Ratio,
+		overEntries: errs.BoundHexContentsEntries, overBytes: errs.BoundHexContentsBytes, overNames: errs.BoundHexContentsNameBytes,
+		overRatio: errs.BoundHexContentsRatio,
+	}
+}
+
+// archive is a tar.gz the client unpacks: its name in a sentence, the cause of its refusals, its bounds and the key of each.
+type archive struct {
+	name    string
+	cause   error
+	entries int
+	bytes   int64
+	ratio   int
+
+	overEntries, overBytes, overNames, overRatio errs.BoundKey
+}
+
+// entry refuses a name the client's extraction refuses: hex_erl_tar strips a leading "/" and refuses a path that leaves the directory
+// it unpacks into (make_safe_path/2 and filelib:safe_relative_path/2). A link is held to its directory by untrusted.ContainedSymlinks,
+// as safe_link_name/2 holds it.
+func (a archive) entry(e untrusted.Entry) error {
+	name := path.Clean(strings.TrimLeft(e.Name, "/"))
+	if name == ".." || strings.HasPrefix(name, "../") || strings.ContainsRune(e.Name, 0) {
+		return refuse(a.cause, fmt.Sprintf("The entry %q of %s leaves the directory the client unpacks into.", short(e.Name), a.name))
+	}
+	return nil
+}
+
+// refusal is the error of the archive's walk: a bound marked (the entries, the unpacked bytes, the names when names is true, else the
+// ratio), any other refusal with the archive's cause.
+func (a archive) refusal(in *untrusted.TarReader, err error, names bool) error {
 	e, ok := errs.As(err)
 	if !ok {
 		return err
 	}
 	if e.Kind == errs.TooLarge {
 		switch {
-		case in.Entries() > rd.lim.ContentsEntries:
-			return bound(fmt.Sprintf("contents.tar.gz holds more than %d entries.", rd.lim.ContentsEntries),
-				errs.BoundHexContentsEntries, int64(rd.lim.ContentsEntries), int64(in.Entries()), err)
-		case in.Declared() > rd.lim.ContentsBytes:
-			return bound(fmt.Sprintf("contents.tar.gz unpacks to more than %d bytes.", rd.lim.ContentsBytes),
-				errs.BoundHexContentsBytes, rd.lim.ContentsBytes, in.Declared(), err)
+		case in.Entries() > a.entries:
+			return bound(fmt.Sprintf("%s holds more than %d entries.", a.name, a.entries), a.overEntries, int64(a.entries),
+				int64(in.Entries()), err)
+		case in.Declared() > a.bytes:
+			return bound(fmt.Sprintf("%s unpacks to more than %d bytes.", a.name, a.bytes), a.overBytes, a.bytes, in.Declared(), err)
 		case names:
-			return bound(fmt.Sprintf("The names of contents.tar.gz's entries are more than %d bytes.", maxNames),
-				errs.BoundHexContentsNameBytes, maxNames, maxNames+1, err)
+			return bound(fmt.Sprintf("The names of %s's entries are more than %d bytes.", a.name, maxNames), a.overNames, maxNames,
+				maxNames+1, err)
 		}
 		// Every other bound of the walk is the ratio: of the stream so far, of an entry read into memory, of the zeros after the end.
-		return bound(fmt.Sprintf("contents.tar.gz compresses by more than %d:1.", rd.lim.Ratio),
-			errs.BoundHexContentsRatio, int64(rd.lim.Ratio), int64(rd.lim.Ratio)+1, err)
+		return bound(fmt.Sprintf("%s compresses by more than %d:1.", a.name, a.ratio), a.overRatio, int64(a.ratio), int64(a.ratio)+1, err)
 	}
 	if e.Kind == errs.Unprocessable {
-		return refuse(fmt.Errorf("%w: %w", ErrContents, err), "contents.tar.gz is not one the client unpacks: "+e.Detail)
+		return refuse(fmt.Errorf("%w: %w", a.cause, err), a.name+" is not one the client unpacks: "+e.Detail)
 	}
 	return err
 }

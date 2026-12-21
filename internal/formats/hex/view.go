@@ -5,6 +5,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/hex/hexver"
+	"github.com/guided-traffic/quader/internal/formats/hex/rows"
 	"github.com/guided-traffic/quader/internal/formats/versionkey"
 )
 
@@ -86,11 +87,30 @@ func (viewAdapter) Find(context.Context, formats.DataPorts, formats.ViewFind, in
 	return nil, nil
 }
 
-// Describe adds nothing to the generic rows until the view data of package HEX-11.
-func (viewAdapter) Describe(_ context.Context, _ formats.DataPorts, vs []formats.ViewVersion, _ formats.ViewFields, _ func(string) bool) (map[formats.VersionID]formats.ViewData, error) {
+// Describe adds a version's retirement to the generic rows, as the platform's yank (R-API-085, R-HEX-014); the rest is the view data of
+// package HEX-11.
+func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []formats.ViewVersion, _ formats.ViewFields, _ func(string) bool) (map[formats.VersionID]formats.ViewData, error) {
 	out := make(map[formats.VersionID]formats.ViewData, len(vs))
+	keys := make([]rows.VersionKey, 0, len(vs))
 	for _, v := range vs {
 		out[v.ID] = formats.ViewData{}
+		if v.Repo.Class != formats.Virtual {
+			keys = append(keys, rows.VersionKey{ID: int64(v.ID), RepoID: v.Repo.ID, Name: v.Package, Version: v.Version})
+		}
+	}
+	if len(keys) == 0 {
+		return out, nil
+	}
+	st, err := hostPort(ports)
+	if err != nil {
+		return nil, err
+	}
+	retired, err := st.Retirements(ctx, keys)
+	if err != nil {
+		return nil, err
+	}
+	for id, r := range retired {
+		out[formats.VersionID(id)] = formats.ViewData{Yanked: &formats.Yank{Reason: yankText(r)}}
 	}
 	return out, nil
 }

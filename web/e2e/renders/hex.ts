@@ -8,7 +8,8 @@ import { expectStatus, patient, tarEntry, tarGz } from './seed';
  * metadata.config and contents.tar.gz, the module, mix.exs and a README, about 5 KB, the same bytes on every run; the same tarball again is
  * no change.
  *
- *   acme_billing 1.0.0, 1.1.0, 1.2.0   the platform team's billing client: three releases, four requirements, one optional
+ *   acme_billing 1.0.0, 1.1.0, 1.2.0   the platform team's billing client: three releases, four requirements, one optional; 1.1.0 is
+ *                                      retired with Hex's reason security and has documentation (R-HEX-013, R-HEX-014)
  *   acme_core 0.9.0, 1.0.0-rc.1        the shared helpers: a release and a pre-release
  */
 
@@ -16,7 +17,10 @@ import { expectStatus, patient, tarEntry, tarGz } from './seed';
 export const hexRepos = { local: 'hex-local', empty: 'hex-trials' } as const;
 
 /** A package as the screens open it. */
-export const hexPackage = { format: 'hex', name: 'acme_billing', repo: hexRepos.local, version: '1.2.0' } as const;
+export const hexPackage = { format: 'hex', name: 'acme_billing', repo: hexRepos.local, version: '1.2.0', retired: '1.1.0' } as const;
+
+/** The reason of the retirement as the screen holds it: Hex's reason and its message, long enough to wrap the banner at 390 px. */
+const RETIREMENT = 'security: Payment references were written to the log with the customer’s IBAN; 1.2.0 has the fix.';
 
 interface HexRelease {
   readonly name: string;
@@ -87,11 +91,23 @@ export function hexTarball(r: HexRelease): Buffer {
   ]);
 }
 
-/** Publishes each release by its path under /files/; a second run's same bytes answer 200. */
+/**
+ * Publishes each release by its path under /files/, whose same bytes a second run answers 200, then retires acme_billing 1.1.0 and
+ * publishes its documentation as `mix hex.publish docs` does; a second run changes nothing.
+ */
 export async function seedHex(ctx: APIRequestContext, project: string, token: string): Promise<void> {
   for (const r of RELEASES) {
     const path = `/files/${project}/${hexRepos.local}/tarballs/${r.name}-${r.version}.tar`;
     const res = await patient(() => ctx.put(path, { data: hexTarball(r), headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/octet-stream' } }));
     await expectStatus(res, [200, 201], `publish ${r.name} ${r.version}`);
   }
+  const headers = { Authorization: `Bearer ${token}` };
+  const release = `${hexPackage.name} ${hexPackage.retired}`;
+  const yank = `/api/v1/projects/${project}/repositories/${hexRepos.local}/packages/${hexPackage.name}/yank`;
+  const retirement = { version: hexPackage.retired, reason: RETIREMENT };
+  await expectStatus(await patient(() => ctx.put(yank, { data: retirement, headers })), [200], `retire ${release}`);
+  const docs = `/api/hex/${project}/${hexRepos.local}/api/packages/${hexPackage.name}/releases/${hexPackage.retired}/docs`;
+  const pages = tarGz([['index.html', Buffer.from('<!doctype html><title>acme_billing</title><h1>acme_billing</h1>')]]);
+  const published = await patient(() => ctx.post(docs, { data: pages, headers: { ...headers, 'Content-Type': 'application/octet-stream' } }));
+  await expectStatus(published, [201], `publish the documentation of ${release}`);
 }

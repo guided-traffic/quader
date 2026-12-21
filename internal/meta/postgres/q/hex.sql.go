@@ -12,6 +12,71 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const hexCallerEmail = `-- name: HexCallerEmail :many
+SELECT COALESCE(u.email, '')::text AS email FROM app_user u WHERE u.principal_id = $1::text::uuid
+`
+
+// The e-mail address of the user a request comes from, for api/users/me (R-HEX-015); no row for a service account or a CI identity.
+func (q *Queries) HexCallerEmail(ctx context.Context, principalID string) ([]string, error) {
+	rows, err := q.db.Query(ctx, hexCallerEmail, principalID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var email string
+		if err := rows.Scan(&email); err != nil {
+			return nil, err
+		}
+		items = append(items, email)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const hexCopyRelease = `-- name: HexCopyRelease :execrows
+INSERT INTO hex_releases (repo_id, name, version, precedence, item_id, inner_checksum, outer_checksum, requirements, meta, readme_name,
+                          readme, readme_cut, retired_reason, retired_msg)
+SELECT $1::bigint, s.name, s.version, s.precedence, $2::bigint, s.inner_checksum, s.outer_checksum,
+       s.requirements, s.meta, s.readme_name, s.readme, s.readme_cut, s.retired_reason, s.retired_msg
+FROM hex_releases s
+WHERE s.repo_id = $3::bigint AND s.name = $4::text AND s.version = $5::text
+ON CONFLICT (repo_id, name, version) DO UPDATE
+   SET precedence = EXCLUDED.precedence, item_id = EXCLUDED.item_id, docs_item_id = NULL, inner_checksum = EXCLUDED.inner_checksum,
+       outer_checksum = EXCLUDED.outer_checksum, requirements = EXCLUDED.requirements, meta = EXCLUDED.meta,
+       readme_name = EXCLUDED.readme_name, readme = EXCLUDED.readme, readme_cut = EXCLUDED.readme_cut,
+       retired_reason = EXCLUDED.retired_reason, retired_msg = EXCLUDED.retired_msg, unknown = '', published_at = now(),
+       changed_at = now()
+`
+
+type HexCopyReleaseParams struct {
+	ToRepoID   int64
+	ItemID     int64
+	FromRepoID int64
+	Name       string
+	Version    string
+}
+
+// Records a release a copy stored in the target repository (R-HEX-014): the source's row with its checksums, requirements, metadata,
+// README and retirement, under the target and the copied tarball, published now. A row of the version without a held tarball is
+// replaced, as a publish replaces it; the copier has admitted the release under the package's row lock.
+func (q *Queries) HexCopyRelease(ctx context.Context, arg HexCopyReleaseParams) (int64, error) {
+	result, err := q.db.Exec(ctx, hexCopyRelease,
+		arg.ToRepoID,
+		arg.ItemID,
+		arg.FromRepoID,
+		arg.Name,
+		arg.Version,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const hexDropRelease = `-- name: HexDropRelease :exec
 DELETE FROM hex_releases
  WHERE repo_id = $1::bigint AND name = $2::text AND version = $3::text
@@ -68,6 +133,67 @@ func (q *Queries) HexListed(ctx context.Context, repoID int64) ([]HexListedRow, 
 			&i.Version,
 			&i.Retired,
 			&i.ChangedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const hexPackageDetails = `-- name: HexPackageDetails :many
+SELECT r.version, r.outer_checksum, r.requirements, r.meta, r.retired_reason, r.retired_msg, r.published_at, r.changed_at,
+       (d.id IS NOT NULL)::boolean AS has_docs
+FROM hex_releases r
+JOIN items i ON i.id = r.item_id AND i.repo_id = r.repo_id AND i.trashed_at IS NULL
+LEFT JOIN items d ON d.id = r.docs_item_id AND d.repo_id = r.repo_id AND d.trashed_at IS NULL
+WHERE r.repo_id = $1::bigint AND r.name = $2::text
+  AND NOT EXISTS (SELECT 1 FROM malware_scan ms WHERE ms.sha256 = i.blob_sha256 AND ms.state = 'infected'
+                    AND NOT EXISTS (SELECT 1 FROM malware_release mr WHERE mr.sha256 = ms.sha256))
+ORDER BY r.precedence
+`
+
+type HexPackageDetailsParams struct {
+	RepoID int64
+	Name   string
+}
+
+type HexPackageDetailsRow struct {
+	Version       string
+	OuterChecksum []byte
+	Requirements  json.RawMessage
+	Meta          json.RawMessage
+	RetiredReason pgtype.Int2
+	RetiredMsg    string
+	PublishedAt   pgtype.Timestamptz
+	ChangedAt     pgtype.Timestamptz
+	HasDocs       bool
+}
+
+// The releases HexPackageReleases names with what the package's information shows of them (R-HEX-015): the metadata and whether the
+// documentation is stored, which it is not while it lies in the trash. In Elixir's order, oldest first.
+func (q *Queries) HexPackageDetails(ctx context.Context, arg HexPackageDetailsParams) ([]HexPackageDetailsRow, error) {
+	rows, err := q.db.Query(ctx, hexPackageDetails, arg.RepoID, arg.Name)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []HexPackageDetailsRow{}
+	for rows.Next() {
+		var i HexPackageDetailsRow
+		if err := rows.Scan(
+			&i.Version,
+			&i.OuterChecksum,
+			&i.Requirements,
+			&i.Meta,
+			&i.RetiredReason,
+			&i.RetiredMsg,
+			&i.PublishedAt,
+			&i.ChangedAt,
+			&i.HasDocs,
 		); err != nil {
 			return nil, err
 		}
@@ -185,7 +311,7 @@ func (q *Queries) HexPutRelease(ctx context.Context, arg HexPutReleaseParams) er
 
 const hexRelease = `-- name: HexRelease :many
 
-SELECT r.name, r.version, r.item_id, r.inner_checksum, r.outer_checksum,
+SELECT r.name, r.version, r.item_id, r.inner_checksum, r.outer_checksum, r.retired_reason, r.retired_msg,
        (i.id IS NOT NULL)::boolean AS held, COALESCE(i.trashed_at IS NOT NULL, false)::boolean AS trashed
 FROM hex_releases r
 LEFT JOIN items i ON i.id = r.item_id AND i.repo_id = r.repo_id
@@ -204,12 +330,15 @@ type HexReleaseRow struct {
 	ItemID        pgtype.Int8
 	InnerChecksum []byte
 	OuterChecksum []byte
+	RetiredReason pgtype.Int2
+	RetiredMsg    string
 	Held          bool
 	Trashed       bool
 }
 
-// The statements of the Hex data port (internal/formatdata/hex; formats/hex.md R-HEX-010 to R-HEX-012): the release a publish writes, the
-// release a version holds once, and the releases the registry renders. A release is served while its tarball is a live item of the
+// The statements of the Hex data port (internal/formatdata/hex; formats/hex.md R-HEX-010 to R-HEX-015): the release a publish writes, the
+// release a version holds once, the releases the registry and the package's information render, the documentation, the retirement and the
+// copy of a release. A release is served while its tarball is a live item of the
 // repository that the malware gate has not found infected (R-HEX-012); its row stays while the tarball is in the trash, so that its
 // version stays held (Q-HEX-12). Names and versions are as Hex writes them; a checksum travels as bytea.
 // The row of a release and the state of its tarball: held is false for a row without a live or trashed tarball of the repository (a
@@ -229,6 +358,8 @@ func (q *Queries) HexRelease(ctx context.Context, arg HexReleaseParams) ([]HexRe
 			&i.ItemID,
 			&i.InnerChecksum,
 			&i.OuterChecksum,
+			&i.RetiredReason,
+			&i.RetiredMsg,
 			&i.Held,
 			&i.Trashed,
 		); err != nil {
@@ -240,6 +371,95 @@ func (q *Queries) HexRelease(ctx context.Context, arg HexReleaseParams) ([]HexRe
 		return nil, err
 	}
 	return items, nil
+}
+
+const hexRetirements = `-- name: HexRetirements :many
+SELECT pv.id, r.retired_reason::smallint AS retired_reason, r.retired_msg
+FROM package_versions pv
+JOIN packages p ON p.id = pv.package_id
+JOIN hex_releases r ON r.repo_id = p.repo_id AND r.name = p.name AND r.version = pv.version
+WHERE pv.id = ANY($1::bigint[]) AND r.retired_reason IS NOT NULL
+`
+
+type HexRetirementsRow struct {
+	ID            int64
+	RetiredReason int16
+	RetiredMsg    string
+}
+
+// The retirements of package versions by their ids, for the package screens (R-API-085): a version that is not retired has no row.
+func (q *Queries) HexRetirements(ctx context.Context, ids []int64) ([]HexRetirementsRow, error) {
+	rows, err := q.db.Query(ctx, hexRetirements, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []HexRetirementsRow{}
+	for rows.Next() {
+		var i HexRetirementsRow
+		if err := rows.Scan(&i.ID, &i.RetiredReason, &i.RetiredMsg); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const hexSetDocs = `-- name: HexSetDocs :execrows
+UPDATE hex_releases SET docs_item_id = $1::bigint
+ WHERE repo_id = $2::bigint AND name = $3::text AND version = $4::text
+`
+
+type HexSetDocsParams struct {
+	DocsItemID int64
+	RepoID     int64
+	Name       string
+	Version    string
+}
+
+// Names the documentation of a release (R-HEX-013): the item a publish, a copy or a restore stored. No release, no row.
+func (q *Queries) HexSetDocs(ctx context.Context, arg HexSetDocsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, hexSetDocs,
+		arg.DocsItemID,
+		arg.RepoID,
+		arg.Name,
+		arg.Version,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const hexSetRetirement = `-- name: HexSetRetirement :execrows
+UPDATE hex_releases SET retired_reason = $1::smallint, retired_msg = $2::text, changed_at = now()
+ WHERE repo_id = $3::bigint AND name = $4::text AND version = $5::text
+`
+
+type HexSetRetirementParams struct {
+	RetiredReason pgtype.Int2
+	RetiredMsg    string
+	RepoID        int64
+	Name          string
+	Version       string
+}
+
+// Retires a release with Hex's reason and the message, changes them, or unretires it with a NULL reason and no message (R-HEX-014).
+func (q *Queries) HexSetRetirement(ctx context.Context, arg HexSetRetirementParams) (int64, error) {
+	result, err := q.db.Exec(ctx, hexSetRetirement,
+		arg.RetiredReason,
+		arg.RetiredMsg,
+		arg.RepoID,
+		arg.Name,
+		arg.Version,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const hexStoredVersions = `-- name: HexStoredVersions :many

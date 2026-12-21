@@ -571,14 +571,14 @@ describe('The page of a version (R-UI-111)', () => {
 
   describe('Yanking (R-API-085)', () => {
     /** The page of @team-a/ui 1.4.0 where npm stands for a format whose versions are yanked (`yanks`), or for one whose are not. */
-    async function yanking(yanks = true, setup?: (fake: FakePackagesApi) => void) {
+    async function yanking(yanks = true, setup?: (fake: FakePackagesApi) => void, format = 'npm') {
       const r = await renderScreen(
         PackageVersionPage,
         inProject({
-          inputs: { format: 'npm', name: '@team-a/ui', version: '1.4.0' },
+          inputs: { format, name: '@team-a/ui', version: '1.4.0' },
           setup: (get) => {
             // Copy to… stands in the same menu where the format copies (R-STOR-119); these cases look at the yank alone.
-            (get(RepositoriesApi) as FakeRepositoriesApi).formatsResult = [{ ...PACKAGE_FORMAT, yanks, copies: false }];
+            (get(RepositoriesApi) as FakeRepositoriesApi).formatsResult = [{ ...PACKAGE_FORMAT, name: format, yanks, copies: false }];
             setup?.(get(PackagesApi) as FakePackagesApi);
           },
         }),
@@ -600,6 +600,17 @@ describe('The page of a version (R-UI-111)', () => {
       expect(banner.querySelector('b')).toBeNull();
       expect(await menu(r)).toEqual(['Deprecate version', '—', 'Change reason', 'Undo yank']);
       await expectAccessible(r.root);
+    });
+
+    it("R-HEX-014 a retired Hex release says what Mix does with it, and its menu speaks Hex's words", async () => {
+      const r = await yanking(true, (fake) => {
+        for (const p of fake.packages) if (p.name === '@team-a/ui') p.format = 'hex';
+        for (const v of fake.versionList) if (v.name === '@team-a/ui') Object.assign(v, { format: 'hex', yanked: { reason: 'security: Leaks the token.' } });
+      }, 'hex');
+      expect(text(r.root.querySelector('[data-testid="yank-banner"] .deprecation-text')!)).toBe(
+        'Retired. Mix still installs this version and warns of it; mix hex.audit fails on it. Reason: security: Leaks the token.',
+      );
+      expect(await menu(r)).toEqual(['Change reason', 'Undo retirement']);
     });
 
     it('R-API-085 Yank version opens the dialog, and the banner shows the yank without a reload; Undo yank clears it at once', async () => {

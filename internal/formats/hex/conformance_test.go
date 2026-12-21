@@ -10,9 +10,9 @@ import (
 )
 
 // conformance is the fixture of the kit over the local class (R-HEX-001, R-HEX-002): a publish goes through the API's route into the
-// in-memory twin of the data port and is read back through the registry and the tarball's route. The documentation, the retirement, the
-// revert and the package's information answer 404 until package HEX-7, and the checks of the remote and the virtual class are skipped
-// until their packages join.
+// in-memory twin of the data port and is read back through the registry, the tarball's route and the package's information; the
+// documentation, the retirement, the revert and the copy run beside it. The checks of the remote and the virtual class are skipped until
+// their packages join.
 func conformance() formattest.Fixture {
 	do := func(fn func(h *formattest.Host) error) func(context.Context, *formattest.Host) error {
 		return func(_ context.Context, h *formattest.Host) error { return fn(h) }
@@ -39,8 +39,8 @@ func conformance() formattest.Fixture {
 	}
 	held := seed(seedRelease("acme_tiny", "0.1.0"), seedRelease("acme_tiny", "0.1.1"))
 	versions := []string{"0.1.0", "0.2.0-rc.1", "0.2.0-rc.10", "0.2.0", "1.0.0", "10.0.0"}
-	notBuilt := "the documentation, the retirement, the revert and the package's information are served with package HEX-7 " +
-		"(formats/hex.md R-HEX-013 to R-HEX-015): until then the route answers 404"
+	const release = "api/packages/acme_tiny/releases/0.1.0"
+	documented := seed(held, seedDocs("acme_tiny", "0.1.0", "<h1>one</h1>"))
 	return formattest.Fixture{
 		Host: hostOptions,
 		Rejects: []string{
@@ -75,9 +75,13 @@ func conformance() formattest.Fixture {
 			{Name: "the versions", Path: "versions", Seed: held},
 			{Name: "the public key", Path: "public_key", Seed: held},
 			{Name: "the installs file", Path: "installs/hex-1.x.csv", Seed: held},
-			{Name: "documentation", Path: "docs/acme_tiny-0.1.0.tar.gz", Seed: held, Status: http.StatusNotFound},
-			{Name: "the package's information", Path: "api/packages/acme_tiny", Seed: held, Status: http.StatusNotFound},
-			{Name: "the caller", Path: "api/users/me", Seed: held, Status: http.StatusNotFound},
+			{Name: "documentation", Path: "docs/acme_tiny-0.1.0.tar.gz", Seed: documented},
+			{Name: "documentation, HEAD", Method: http.MethodHead, Path: "docs/acme_tiny-0.1.0.tar.gz", Seed: documented},
+			{Name: "a release without documentation", Path: "docs/acme_tiny-0.1.1.tar.gz", Seed: documented, Status: http.StatusNotFound},
+			{Name: "the package's information", Path: "api/packages/acme_tiny", Seed: held},
+			{Name: "a release's information", Path: release, Seed: held},
+			{Name: "the information of a package the repository does not hold", Path: "api/packages/acme_other", Seed: held, Status: http.StatusNotFound},
+			{Name: "the caller", Path: "api/users/me", Seed: held},
 		},
 		Changes: []formattest.ChangeCase{
 			{Name: "a first release (OnCommit)", Package: "acme_tiny", Do: do(seedRelease("acme_tiny", "0.1.0"))},
@@ -99,13 +103,20 @@ func conformance() formattest.Fixture {
 					return h.Restore(ctx, nil, TarballPath("acme_tiny", "0.1.0"))
 				},
 			},
+			{Name: "documentation published", Package: "acme_tiny", Seed: held, Do: do(seedDocs("acme_tiny", "0.1.0", "<h1>one</h1>"))},
+			{Name: "documentation replaced", Package: "acme_tiny", Seed: documented, Do: do(seedDocs("acme_tiny", "0.1.0", "<h1>two</h1>"))},
+			{Name: "documentation deleted", Package: "acme_tiny", Seed: documented, Do: do(done(http.StatusNoContent, http.MethodDelete, release+"/docs", nil))},
+			{Name: "a release retired", Package: "acme_tiny", Seed: held, Do: do(done(http.StatusNoContent, http.MethodPost, release+"/retire", retireBody("security", "a broken build")))},
+			{
+				Name: "a release unretired", Package: "acme_tiny",
+				Seed: seed(held, done(http.StatusNoContent, http.MethodPost, release+"/retire", retireBody("other", ""))),
+				Do:   do(done(http.StatusNoContent, http.MethodDelete, release+"/retire", nil)),
+			},
+			{Name: "a release reverted", Package: "acme_tiny", Seed: documented, Do: do(done(http.StatusNoContent, http.MethodDelete, release, nil))},
 		},
-		NoContent: map[string]string{
-			routeDocs: notBuilt, routePackageInfo: notBuilt, routeUsersMe: notBuilt,
-		},
-		NoRevision: map[string]string{
-			routeRevert: notBuilt, routeRetire: notBuilt, routeUnretire: notBuilt, routeDocsPublish: notBuilt, routeDocsDelete: notBuilt,
-		},
+		Yank: &formattest.YankFixture{Package: "acme_tiny", Version: "0.1.0", Absent: "9.0.0", Seed: held},
+		// The copy takes a release with its documentation (R-HEX-014).
+		Copy: &formattest.CopyFixture{Package: "acme_tiny", Version: "0.1.0", Seed: documented},
 		// A tarball is a plain tar; the crafted tar.gz inputs are refused as no tarball, the entries of contents.tar.gz within its bounds.
 		Inspect: formattest.InspectTarGz(TarballPath("acme_tiny", "0.1.0"), "metadata.config"),
 		View: &formattest.ViewFixture{

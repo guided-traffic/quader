@@ -143,7 +143,7 @@ import { cargoCrate, cargoRepos } from './cargo';
 import { gemFile, rubygemsGem, rubygemsRails, rubygemsRepos, rubygemsTeamGem, rubygemsUpload } from './rubygems';
 import { composerAbandoned, composerPackage, composerRepos, composerUploadArchive } from './composer';
 import { conanCachedPackage, conanChannel, conanDeprecated, conanLocalPackage, conanNativeRepos, conanRecipe, conanRepos, conanRevisionsWalk, conanTrash, conanUnchecked } from './conan';
-import { hexRepos } from './hex';
+import { hexPackage, hexRepos } from './hex';
 import { pubArchive, pubDiscontinued, pubLongName, pubPackage, pubPath, pubRepos, pubUpload } from './pub';
 import { vsxDeprecated, vsxExtension, vsxFile, vsxRepos } from './vsx';
 import { condaPackage, condaRepos, condaUnverified, condaUpload, condaUploadBytes } from './conda';
@@ -975,6 +975,23 @@ async function* pubActs(page: Page): AsyncGenerator<string> {
   await expect(page.locator('[data-testid="changed-in"]')).toBeVisible();
   yield 'elsewhere';
   await page.unroute(rights);
+}
+
+/**
+ * A retired Hex release for one who may publish (formats/hex.md R-HEX-014, Q-HEX-62): its banner in Mix's words above its files, the
+ * documentation among them (R-HEX-013), the head's menu, and the dialog with Hex's reason before the message, closed without a write.
+ */
+async function* hexRetired(page: Page): AsyncGenerator<string> {
+  await expect(page.locator('main [data-testid="yank-banner"]')).toBeVisible();
+  await expect(page.locator('main').getByText(`docs/${hexPackage.name}-${hexPackage.retired}.tar.gz`).first()).toBeVisible();
+  yield '';
+  await page.locator('main [data-testid="version-acts"]').click();
+  await expect(page.locator('.cdk-overlay-container .menu')).toBeVisible();
+  yield 'acts';
+  await page.locator('.cdk-overlay-container [data-testid="version-change-yank"]').click();
+  await expect(page.locator('.quader-dialog textarea')).toHaveValue(/^security: /);
+  yield 'dialog';
+  await page.keyboard.press('Escape');
 }
 
 /** The screen as it opens, without its other tabs, which another screen of the same view renders. */
@@ -6989,6 +7006,9 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-pub-discontinued', path: ver(O, pubDiscontinued, pubDiscontinued.version), kinds: ['plain'], walk: asOpened, de: true },
   { id: 'package-version-pub-long', path: ver(O, pubLongName, pubLongName.version), kinds: ['plain'], walk: asOpened, de: true },
   { id: 'package-pub-versions', path: table(O, pubPackage), kinds: ['plain'], de: true, tables: versionList },
+  // A Hex release retired for its security, for one who may publish: the banner, the menu and the dialog in Mix's words, its two files
+  // (formats/hex.md R-HEX-013, R-HEX-014); the release's own facts come with package HEX-12 (R-HEX-023).
+  { id: 'package-version-hex-retired', path: ver(O, hexPackage, hexPackage.retired), kinds: ['power'], walk: hexRetired, de: true },
   // A VS Code extension's version a remote stored with Open VSX's signature (formats/vsx.md R-VSX-015, vsx.ts): Origin confirmed by registry
   // and the sentence of a signature that matches its content by the key the remote stored, no trust anchor knowing it; the key's ID and
   // fingerprint in the technical details; the version whose key the registry no longer serves, No key.

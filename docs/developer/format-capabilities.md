@@ -160,7 +160,7 @@ Names for a mirror: `discover.Lister`; which of the methods feed, listing and na
 | `generic` | – | – | – | – | – | – | – | – |
 | `go` | yes | – | yes | – | yes | – | yes | – |
 | `helm` | yes | version | yes | – | yes | – | yes | – |
-| `hex` | – | – | – | – | – | – | – | – |
+| `hex` | yes | – | – | yes | – | – | – | – |
 | `huggingface` | – | – | – | – | – | yes | – | – |
 | `maven` | yes | – | – | – | yes | – | yes | – |
 | `npm` | yes | version | yes | – | yes | yes | yes | yes |
@@ -183,7 +183,6 @@ Version line: major and minor for the cleanup conditions over them. Dependency r
 | `apk` | a copy of an apk package comes with the indexes of its directories (formats/alpine.md Q-APK-27) |
 | `clamav` | its one repository is a system repository that Quader writes |
 | `conda` | a copy of a conda file needs its record and its name's shard in the target channel, which are not written by a copy yet (formats/conda.md Q-CONDA-38) |
-| `hex` | a copy of a Hex release needs its release row and its documentation in the target repository, which come with package HEX-7 (formats/hex.md R-HEX-014) |
 | `huggingface` | A model's or a dataset's file exists only in a commit its client made; a copy brings no commit, branch or tag. |
 | `rpm` | a copy of an RPM package comes with the index builds of its roots (formats/rpm.md R-RPM-012, package RPM-5) |
 

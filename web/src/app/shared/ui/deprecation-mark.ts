@@ -22,7 +22,7 @@ export interface UpstreamGoneLike {
  * named: the table of a package's versions, the switch in a version's head, a repository's and the product's package lists, the search's
  * hits and suggestions, and the tab Upstream of a remote. **Deprecated** is a warning badge; its title is the publisher's message, plain
  * text; its word is the format's version page's (`deprecatedWord`), so that a list and a page never disagree. **Yanked** (PEP 592: found
- * and served, installed only when pinned exactly; pub's and Go's word is **Retracted**, `yankedWord`) is a warning badge of its own word, the reason as
+ * and served, installed only when pinned exactly; pub's and Go's word is **Retracted**, Hex's **Retired**, `yankedWord`) is a warning badge of its own word, the reason as
  * its title. **Unlisted** (NuGet:
  * hidden from search, still restored by its number) is a plain badge of its own word and never a deprecation.
  * **No longer upstream** (R-REPO-079, Q-UI-2196) is a plain badge: a remote learned that its upstream no longer offers the version; its
@@ -87,9 +87,14 @@ export class DeprecationMark {
   protected readonly yankTitle = computed(() => {
     const y = this.yanked();
     if (typeof y === 'object' && y?.reason) return y.reason;
-    return this.format() === 'pub'
-      ? $localize`:@@mark.retracted-title:Kept where a lock file names it; a new resolution avoids it.`
-      : $localize`:@@mark.yanked-title:Installed only when a project asks for exactly this version.`;
+    switch (this.format()) {
+      case 'pub':
+        return $localize`:@@mark.retracted-title:Kept where a lock file names it; a new resolution avoids it.`;
+      case 'hex':
+        return $localize`:@@mark.retired-title:Still installed; Mix warns of it.`;
+      default:
+        return $localize`:@@mark.yanked-title:Installed only when a project asks for exactly this version.`;
+    }
   });
   protected readonly unlistedTitle = $localize`:@@mark.unlisted-title:Hidden from search; still downloaded when a project asks for exactly this version.`;
   /** When Quader learned it, in the reader's form of a date (R-UI-250), and that the stored copy stays served (Q-REPO-494). */
@@ -115,9 +120,17 @@ export function deprecatedWord(format: string | null | undefined): string {
   }
 }
 
-/** The word of a yank, on the page as in a list (Q-UI-2424, Q-UI-2455): pub's and Go's, whose clients retract, is **Retracted**, every other's **Yanked**. */
+/** The word of a yank, on the page as in a list (Q-UI-2424, Q-UI-2455): pub's and Go's, whose clients retract, is **Retracted**, Hex's **Retired**, every other's **Yanked**. */
 export function yankedWord(format: string | null | undefined): string {
-  return format === 'pub' || format === 'go' ? $localize`:@@mark.retracted:Retracted` : $localize`:@@mark.yanked:Yanked`;
+  switch (format) {
+    case 'pub':
+    case 'go':
+      return $localize`:@@mark.retracted:Retracted`;
+    case 'hex':
+      return $localize`:@@mark.retired:Retired`;
+    default:
+      return $localize`:@@mark.yanked:Yanked`;
+  }
 }
 
 /** The sentence of a version its upstream no longer offers (R-REPO-079): when Quader learned it, and that the stored copy stays served. */

@@ -22,6 +22,19 @@ type Store interface {
 	Listed(ctx context.Context, repoID int64) ([]rows.Listed, error)
 	// PackageReleases lists the releases the repository serves of a package in Elixir's order: its Package (R-HEX-004).
 	PackageReleases(ctx context.Context, repoID int64, name string) ([]rows.Served, error)
+	// PackageDetails lists the releases PackageReleases names with what the package's information shows of them (R-HEX-015).
+	PackageDetails(ctx context.Context, repoID int64, name string) ([]rows.Detail, error)
+	// SetDocs names in tx the documentation of a release, the item given (R-HEX-013); found is false for no such release.
+	SetDocs(ctx context.Context, tx formats.Tx, repoID int64, name, version string, itemID int64) (found bool, err error)
+	// SetRetirement retires, changes the retirement of or unretires a release in tx and records package.metadata_changed (R-HEX-014).
+	SetRetirement(ctx context.Context, tx formats.Tx, c rows.RetireChange) error
+	// Retirements reads the retirements of versions for the package screens, by the version's id; a version not retired has none.
+	Retirements(ctx context.Context, keys []rows.VersionKey) (map[int64]rows.Retirement, error)
+	// CopyRelease records in tx the source repository's release in the target, with the copied tarball's item (R-HEX-014); found is
+	// false when the source holds no row of it.
+	CopyRelease(ctx context.Context, tx formats.Tx, fromRepoID, toRepoID int64, name, version string, itemID int64) (found bool, err error)
+	// CallerEmail is the e-mail address of the user with the principal id, "" for a principal without one (R-HEX-015).
+	CallerEmail(ctx context.Context, principalID string) (string, error)
 	// StoredVersions lists at most limit versions of a package whose tarball is live, the newest publish first.
 	StoredVersions(ctx context.Context, repoID int64, name string, limit int) ([]string, error)
 	// RecordPublished records package.published of a publish in tx.

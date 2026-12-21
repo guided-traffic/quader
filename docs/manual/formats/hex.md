@@ -18,8 +18,9 @@ such as `1.2.0` or `1.0.0-rc.1`.
 | the registry Mix and rebar3 read (`names`, `versions`, `packages/<name>`), signed with the repository's own key | works |
 | `mix deps.get` with Hex 2.8.0, `rebar3 compile` with rebar3 3.28.1 | set up as documented; not tested against Quader yet |
 | a reader who may read some packages only: the others are not in the registry | works |
-| delete and restore | works |
-| documentation, `mix hex.retire`, `mix hex.publish --revert`, `mix hex.info` | not yet |
+| `mix hex.publish docs` and `mix hex.docs fetch` | works; Quader does not show the pages |
+| `mix hex.retire`, `mix hex.info` | works |
+| `mix hex.publish --revert`, delete, restore, copy and move | works |
 | **Set up client**, the package's and the release's pages, advisories, remote and virtual repositories | not yet |
 
 ## Create a repository
@@ -88,16 +89,57 @@ curl --fail-with-body -H "Authorization: Bearer $HEX_REPOS_KEY" -T acme_billing-
 - The same tarball again changes nothing. A version in the trash counts as published until it is deleted for good.
 - Mix shows a refusal under "Validation error(s)" with Quader's sentence.
 
-## Delete and restore
+## Documentation
 
-Deleting a release's tarball moves the release to the trash; the registry leaves it out. A restore brings it back. Deleting it for good
-frees the version for other bytes.
+Documentation belongs to a published release. A publish needs **deploy**, a delete **delete**.
+
+```sh
+# example: the repository platform/hex
+export HEX_API_URL=https://quader.example.com/api/hex/platform/hex/api HEX_API_KEY="$HEX_REPOS_KEY"
+mix hex.publish docs                    # needs ExDoc in the project
+mix hex.docs fetch acme_billing 1.2.0   # unpacks it on your machine
+mix hex.publish docs --revert 1.2.0     # deletes it, the release stays
+```
+
+- Publishing documentation again replaces it. The release itself never changes.
+- `413`: larger than 16 MiB, 128 MiB unpacked or 10,000 files. `404`: the release is not in the repository.
+- Whoever may read a package may read its documentation.
+
+## Retire a release
+
+A retired release still installs. Mix warns of it, and `mix hex.audit` fails on it. It needs **deploy** on the package.
+
+```sh
+# example: the repository platform/hex, with HEX_API_URL and HEX_API_KEY as above
+mix hex.retire acme_billing 1.2.0 security --message "Leaks the token in its log"
+mix hex.retire acme_billing 1.2.0 --unretire
+```
+
+The reason is `other`, `invalid`, `security`, `deprecated` or `renamed`, the message 3 to 140 characters.
+
+On the version's page the same act is **Retire version** in the menu, and the version carries **Retired**. Start the reason there with
+`security: ` or another of the words to give Hex's reason; any other text counts as `other`. Mix gets its first 140 characters.
+
+## Look at a package
+
+`mix hex.info acme_billing` prints its description, releases and the line for `mix.exs`; `mix hex.info acme_billing 1.2.0` one release
+with its requirements. Both show what your token may read.
+
+## Delete, restore, copy and move
+
+| Act | What Mix sees next |
+|---|---|
+| `mix hex.publish --revert 1.2.0`, or delete the version | the release leaves the registry; it is in the trash with its documentation, at any time after its publish |
+| restore from the trash | the release and its documentation are back |
+| delete for good | the version may be published again, with any bytes |
+| copy or move a version into another Hex repository | the release there, with its documentation and retirement, signed with that repository's key |
+
+A version in the trash blocks its publish and copy until it is restored or deleted for good.
 
 ## Not served
 
 | Request | Why |
 |---|---|
 | hex.pm's accounts: `mix hex.owner`, `mix hex.user`, `mix hex.organization`, `mix hex.package search` | Quader's members decide who publishes |
-| `mix hex.docs`, `mix hex.retire`, `mix hex.publish --revert`, `mix hex.info` | they come later; until then Quader answers `404` |
 | a dependency with `repo:` or `organization:` | it names a repository the setup does not configure |
 | Gleam | it reads hex.pm's address and key from its own build |

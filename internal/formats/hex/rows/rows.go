@@ -1,4 +1,4 @@
-// Package rows holds the values that cross the Hex format's data port (formats/hex.md R-HEX-010 to R-HEX-012): the format
+// Package rows holds the values that cross the Hex format's data port (formats/hex.md R-HEX-010 to R-HEX-015): the format
 // (internal/formats/hex) and its data port (internal/formatdata/hex) both import it, and it imports nothing of either. It is a leaf.
 package rows
 
@@ -32,6 +32,23 @@ type Held struct {
 	Stored bool
 	// Trashed is true for a tarball in the trash.
 	Trashed bool
+	// Retired is the release's retirement, nil for none (R-HEX-014).
+	Retired *Retirement
+}
+
+// Live says that the repository serves the release's tarball: it holds it and it is not in the trash.
+func (h Held) Live() bool { return h.Stored && !h.Trashed }
+
+// Detail is a release as the package's information shows it (R-HEX-015): the releases of Served, with their metadata.
+type Detail struct {
+	Version       string
+	OuterChecksum [32]byte
+	Requirements  []Requirement
+	Meta          Meta
+	Retired       *Retirement
+	// HasDocs says that the release's documentation is stored and not in the trash (R-HEX-013).
+	HasDocs                bool
+	PublishedAt, ChangedAt time.Time
 }
 
 // Served is a release as a package's Package renders it (R-HEX-004): the releases the repository serves, in Elixir's order.
@@ -85,6 +102,25 @@ type Retirement struct {
 	Message string
 }
 
+// RetireChange is one change of a release's retirement (R-HEX-014), with what its audit event names.
+type RetireChange struct {
+	RepoID        int64
+	RepoKey       string
+	Actor         string
+	Name, Version string
+	// Retired is the retirement to hold, nil to unretire; Text is it as the platform's yank reads it (api-and-ui.md R-API-085), the
+	// event's reason.
+	Retired *Retirement
+	Text    string
+}
+
+// VersionKey names a version of the package screens: its row's id, its repository, package and version.
+type VersionKey struct {
+	ID            int64
+	RepoID        int64
+	Name, Version string
+}
+
 // Listed is a live release as names and versions list it (R-HEX-012).
 type Listed struct {
 	Name, Version string
@@ -93,7 +129,7 @@ type Listed struct {
 	ChangedAt time.Time
 }
 
-// Published is the event package.published of a publish or a deploy that stored a release (R-HEX-010, R-HEX-011): the tarball, the
+// Published is the event package.published of a publish, a deploy or a copy that stored a release (R-HEX-010, R-HEX-011, R-HEX-014): the tarball, the
 // auto claim's outcome and the shadowing check's for the package's first release.
 type Published struct {
 	RepoKey       string
@@ -109,6 +145,8 @@ type Published struct {
 	// found.
 	ShadowUndetermined bool
 	Shadowed           []ShadowPair
+	// CopiedFrom is the source repository ("<project>/<key>") of a release a copy stored, "" for a publish.
+	CopiedFrom string
 }
 
 // ShadowPair is a virtual repository and a remote member of it that serves the name of a package's first release (R-REPO-048).

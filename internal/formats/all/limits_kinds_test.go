@@ -423,6 +423,7 @@ func TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T
 			"hex.docs.publish":     formats.Upload,
 			"hex.docs.delete":      formats.Delete,
 			"hex.package.info":     formats.Volatile,
+			"hex.release.info":     formats.Volatile,
 			"hex.users.me":         formats.Volatile,
 		},
 	}

@@ -109,10 +109,6 @@ func (f *Format) handlePackage(ctx context.Context, rq *formats.Request, w http.
 	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
 		return err
 	}
-	all, err := readsAll(ctx, rq)
-	if err != nil {
-		return err
-	}
 	st, err := hostPort(rq.Host)
 	if err != nil {
 		return err
@@ -121,22 +117,13 @@ func (f *Format) handlePackage(ctx context.Context, rq *formats.Request, w http.
 	if err != nil {
 		return err
 	}
-	rs := make([]release, len(served))
-	for i, s := range served {
-		rs[i] = release{name: name, version: s.Version}
-	}
-	ok, err := readable(ctx, rq, rs, all)
+	served, err = visible(ctx, rq, name, served, func(s rows.Served) string { return s.Version })
 	if err != nil {
 		return err
 	}
 	msg := registry.Package{Name: name, Repository: repoName}
-	for i, s := range served {
-		if ok[i] {
-			msg.Releases = append(msg.Releases, releaseOf(s))
-		}
-	}
-	if len(msg.Releases) == 0 {
-		return notServed("release of " + short(name) + " the caller may read")
+	for _, s := range served {
+		msg.Releases = append(msg.Releases, releaseOf(s))
 	}
 	return f.writeSigned(ctx, rq, w, PackagePath(name), msg.Marshal())
 }
@@ -152,7 +139,7 @@ func releaseOf(s rows.Served) registry.Release {
 		})
 	}
 	if s.Retired != nil {
-		r.Retired = &registry.RetirementStatus{Reason: registry.RetirementReason(s.Retired.Reason), Message: s.Retired.Message}
+		r.Retired = &registry.RetirementStatus{Reason: registry.RetirementReason(s.Retired.Reason), Message: clientMessage(s.Retired.Message)}
 	}
 	return r
 }

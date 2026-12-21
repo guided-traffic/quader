@@ -36572,6 +36572,7 @@ components:
             - helm_provenance_exists
             - helm_provenance_unavailable
             - helm_version_exists
+            - hex_version_exists
             - maven_file_exists
             - npm_invalid_name
             - npm_version_exists
@@ -57763,6 +57764,12 @@ components:
           - hex_contents_entries
           - hex_contents_name_bytes
           - hex_contents_ratio
+          - hex_docs_bytes
+          - hex_docs_unpacked_bytes
+          - hex_docs_entries
+          - hex_docs_name_bytes
+          - hex_docs_ratio
+          - hex_term_bytes
           - hex_registry_bytes
     RemoteDownloadExchange:
       type: object

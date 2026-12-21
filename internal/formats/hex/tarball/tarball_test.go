@@ -453,3 +453,35 @@ func FuzzR_HEX_005_Read(f *testing.F) {
 		}
 	})
 }
+
+// TestR_HEX_013_TheDocumentationsBoundsAreMarked: a documentation past its bytes, its unpacked bytes (declared, no data), its entries
+// and its ratio is 413 with its own bound; one of two files is read. No data beyond 1 MiB of zeros.
+func TestR_HEX_013_TheDocumentationsBoundsAreMarked(t *testing.T) {
+	page := file{name: "index.html", data: []byte("<h1>docs</h1>")}
+	docs := gzipTar(t, page, file{name: "api.html", data: []byte("<h1>api</h1>")})
+	if n, err := CheckDocs(context.Background(), bytes.NewReader(docs), DefaultLimits()); err != nil || n != 2 {
+		t.Fatalf("%d files, %v", n, err)
+	}
+	small := func(edit func(*Limits)) Limits {
+		lim := DefaultLimits()
+		edit(&lim)
+		return lim
+	}
+	cases := []struct {
+		name  string
+		data  []byte
+		lim   Limits
+		bound errs.BoundKey
+	}{
+		{"past its bytes", docs, small(func(l *Limits) { l.Bytes = 64 }), errs.BoundHexDocsBytes},
+		{"past 128 MiB declared", gzipTar(t, file{name: "big", size: 129 << 20}), DefaultLimits(), errs.BoundHexDocsUnpackedBytes},
+		{"past its entries", docs, small(func(l *Limits) { l.ContentsEntries = 1 }), errs.BoundHexDocsEntries},
+		{"past the ratio", gzipTar(t, file{name: "zeros", data: make([]byte, 1<<20)}), DefaultLimits(), errs.BoundHexDocsRatio},
+	}
+	for _, c := range cases {
+		_, err := CheckDocs(context.Background(), bytes.NewReader(c.data), c.lim)
+		if b, ok := errs.BoundOf(err); !ok || b.Key != c.bound || b.Value <= b.Limit {
+			t.Errorf("%s: got %v (bound %+v), want the bound %s", c.name, err, b, c.bound)
+		}
+	}
+}

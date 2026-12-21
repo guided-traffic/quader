@@ -8,6 +8,7 @@
 // metadata.config is read by the term reader of internal/formats/hex/erlterm and never evaluated. contents.tar.gz is walked within
 // bounds and nothing of it is written anywhere; an entry the client's extraction refuses is refused here (Q-HEX-54). Every bound is
 // errs.TooLarge marked with errs.WithBound; every other refusal is errs.Unprocessable with one of the errors below as its cause.
+// CheckDocs (docs.go) reads a release's documentation tarball by the same rules of an archive the client unpacks (R-HEX-013).
 //
 // The package is a leaf: it imports errs, internal/formats/untrusted, internal/formats/hex/etf, internal/formats/hex/erlterm,
 // internal/formats/hex/hexver and the standard library.
@@ -124,7 +125,10 @@ type reader struct {
 
 // Read reads a Hex package tarball from r within lim (R-HEX-005). ctx carries the deadline (untrusted.Limits.Context).
 func Read(ctx context.Context, r io.Reader, lim Limits) (*Tarball, error) {
-	rd := &reader{ctx: ctx, lim: lim, src: &source{r: r, max: lim.Bytes, sum: sha256.New()}, seen: map[string]bool{}, inner: sha256.New()}
+	src := &source{r: r, max: lim.Bytes, sum: sha256.New(), over: func(limit, n int64) error {
+		return bound(fmt.Sprintf("The tarball is larger than %d bytes.", limit), errs.BoundHexTarballBytes, limit, n, nil)
+	}}
+	rd := &reader{ctx: ctx, lim: lim, src: src, seen: map[string]bool{}, inner: sha256.New()}
 	rd.tr = untrusted.NewTarGz(ctx, rd.src, untrusted.Limits{
 		Entries: 16, UncompressedBytes: lim.Bytes, StreamBytes: lim.Bytes, ManifestEntryBytes: int64(lim.Metadata.MaxBytes),
 	}, untrusted.Uncompressed())
@@ -239,13 +243,14 @@ func (rd *reader) outerErr(err error) error {
 	return err
 }
 
-// source is the tarball as it comes: counted, held to the bound and hashed for the outer checksum.
+// source is a file as it comes: counted, held to the bound and hashed for the outer checksum; over is the refusal past the bound.
 type source struct {
-	r   io.Reader
-	n   int64
-	max int64
-	sum hash.Hash
-	err error
+	r    io.Reader
+	n    int64
+	max  int64
+	sum  hash.Hash
+	over func(limit, n int64) error
+	err  error
 }
 
 func (s *source) Read(p []byte) (int, error) {
@@ -258,7 +263,7 @@ func (s *source) Read(p []byte) (int, error) {
 	n, err := s.r.Read(p)
 	s.n += int64(n)
 	if s.n > s.max {
-		s.err = bound(fmt.Sprintf("The tarball is larger than %d bytes.", s.max), errs.BoundHexTarballBytes, s.max, s.n, nil)
+		s.err = s.over(s.max, s.n)
 		return 0, s.err
 	}
 	s.sum.Write(p[:n])

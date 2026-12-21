@@ -22,6 +22,7 @@ const (
 	routeDocsPublish  = "hex.docs.publish"
 	routeDocsDelete   = "hex.docs.delete"
 	routePackageInfo  = "hex.package.info"
+	routeReleaseInfo  = "hex.release.info"
 	routeUsersMe      = "hex.users.me"
 	paramName         = "name"
 	paramVersion      = "version"
@@ -122,6 +123,11 @@ func (f *Format) buildRoutes() []formats.Route {
 			Name: routePackageInfo, Method: http.MethodGet, Template: "/api/packages/{name}", Action: read, Kind: formats.Volatile,
 			Examples: []string{"api/packages/" + examplePackage, "api/repos/" + repoName + "/packages/" + examplePackage},
 			Match:    matchKind(kindAPIPackage), PackageParam: paramName, Handler: f.handlePackageInfo,
+		},
+		{
+			Name: routeReleaseInfo, Method: http.MethodGet, Template: "/api/packages/{name}/releases/{version}", Action: read,
+			Kind: formats.Volatile, Examples: []string{release}, Match: matchKind(kindAPIRelease), PackageParam: paramName,
+			Handler: f.handleReleaseInfo,
 		},
 		{
 			Name: routeUsersMe, Method: http.MethodGet, Template: "/" + pathUsersMe, Action: read, Kind: formats.Volatile,

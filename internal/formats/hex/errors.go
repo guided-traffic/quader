@@ -30,12 +30,15 @@ type fieldError struct{ field, sentence string }
 
 func (e *fieldError) Error() string { return e.field + ": " + e.sentence }
 
-// The fields a refused publish names.
+// The fields a refused publish or retirement names.
 const (
 	fieldName     = "name"
 	fieldVersion  = "version"
 	fieldTarball  = "tarball"
 	fieldMetadata = "metadata"
+	fieldDocs     = "docs"
+	fieldReason   = "reason"
+	fieldMessage  = "message"
 )
 
 // WriteError renders every error of the format's routes, the chain's refusals included (Q-ARCH-214). Below <repo>/api/ the body is an
@@ -147,10 +150,12 @@ func notServed(what string) error {
 	return errs.NotFoundBecause("the repository holds no " + what)
 }
 
-// notYet is the 404 of a route of R-HEX-002 whose answer is not served: the documentation, the retirement, the revert and the package's
-// information (R-HEX-013 to R-HEX-015).
-func notYet(what string) error {
-	return errs.E(errs.NotFound, errs.CodeNotFound, "Quader does not serve "+what+" of a Hex repository.")
+// missing is the 404 of a write that names what the repository does not hold, for a caller who may make it.
+func missing(sentence string) error { return errs.E(errs.NotFound, errs.CodeNotFound, sentence) }
+
+// noRelease is the 404 of a write on a release the repository does not serve: one never published, removed or in the trash.
+func noRelease(name, version string) error {
+	return missing("The repository holds no release " + name + " " + version + ".")
 }
 
 // refused is a 422 of a publish with the field it names (R-HEX-008, R-HEX-010).
@@ -166,6 +171,15 @@ func refused(code, field, sentence string, cause error) error {
 // invalidPackage is the refusal of a tarball the reader refuses (R-HEX-005): a bound it crosses stays 413 with its mark, every other
 // rule is 422 hex_invalid_package naming what is wrong. The end of the request and a failure of the spool pass through.
 func invalidPackage(err error) error {
+	field := fieldTarball
+	if errors.Is(err, tarball.ErrMetadata) {
+		field = fieldMetadata
+	}
+	return refusedArchive(err, field)
+}
+
+// refusedArchive is invalidPackage for the archive the field names: a release's documentation too (R-HEX-013).
+func refusedArchive(err error, field string) error {
 	e, ok := errs.As(err)
 	switch {
 	case !ok:
@@ -174,10 +188,6 @@ func invalidPackage(err error) error {
 		return err
 	case e.Kind != errs.Unprocessable:
 		return ioError(err)
-	}
-	field := fieldTarball
-	if errors.Is(err, tarball.ErrMetadata) {
-		field = fieldMetadata
 	}
 	return refused(errs.CodeHexInvalidPackage, field, e.Detail, err)
 }
@@ -227,7 +237,7 @@ func versionTrashed(name, version string) error {
 // ioError is the answer of a request that ended before its body was read.
 func ioError(err error) error {
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-		return errs.E(errs.Unavailable, errs.CodeUnavailable, "The request ended before the tarball was complete.",
+		return errs.E(errs.Unavailable, errs.CodeUnavailable, "The request ended before its body was complete.",
 			errs.WithCause(err), errs.WithRetryAfter(time.Second))
 	}
 	return err

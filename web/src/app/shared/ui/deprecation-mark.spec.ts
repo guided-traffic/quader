@@ -67,6 +67,13 @@ describe('The mark of a deprecated or unlisted version (R-API-085)', () => {
     expect(['pypi', 'cargo', 'go', 'pub', '', null].map(yankedWord)).toEqual(['Yanked', 'Yanked', 'Retracted', 'Retracted', 'Yanked', 'Yanked']);
   });
 
+  it("R-HEX-014 a Hex release is Retired, Mix's word, with what a retirement does as the title", () => {
+    const retired = render(null, false, true, null, 'hex').querySelector('[data-testid="yanked-mark"]')!;
+    expect(retired.textContent).toContain('Retired');
+    expect(retired.getAttribute('title')).toBe('Still installed; Mix warns of it.');
+    expect(yankedWord('hex')).toBe('Retired');
+  });
+
   it("R-GO-009 a Go module's retracted version is Retracted, the go command's word, in German Zurückgezogen", () => {
     const go = render(null, false, { reason: 'Published by mistake.' }, null, 'go').querySelector('[data-testid="yanked-mark"]')!;
     expect(go.textContent).toContain('Retracted');

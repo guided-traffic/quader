@@ -4,7 +4,8 @@
 // sends it, Bearer and Basic through the dispatcher and the challenge of an anonymous caller (R-HEX-007), the publish as Mix sends it with
 // each refusal in the API's term format (R-HEX-008, R-HEX-010), the deploy by path (R-HEX-011), the installs file (R-HEX-009), the rows
 // PostgreSQL holds and the registry rendered from them per caller, signed with the repository's own key and not another's (R-HEX-006,
-// R-HEX-012). The grammar, the tarball's reader, the term codec and the registry's bytes are the unit tests' and the kit's. Tarballs of
+// R-HEX-012), and in files of their own the documentation (R-HEX-013), the retirement, the revert, the package's information and the
+// copies (R-HEX-014, R-HEX-015). The grammar, the tarball's reader, the term codec and the registry's bytes are the unit tests' and the kit's. Tarballs of
 // one module, about 5 KB, built in the test.
 package hexlocal
 

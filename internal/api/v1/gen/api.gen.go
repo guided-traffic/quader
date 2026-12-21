@@ -2367,6 +2367,7 @@ const (
 	CopyCodeHelmProvenanceExists      CopyCode = "helm_provenance_exists"
 	CopyCodeHelmProvenanceUnavailable CopyCode = "helm_provenance_unavailable"
 	CopyCodeHelmVersionExists         CopyCode = "helm_version_exists"
+	CopyCodeHexVersionExists          CopyCode = "hex_version_exists"
 	CopyCodeInvalidName               CopyCode = "invalid_name"
 	CopyCodeInvalidVersion            CopyCode = "invalid_version"
 	CopyCodeKeptInSource              CopyCode = "kept_in_source"
@@ -2466,6 +2467,8 @@ func (e CopyCode) Valid() bool {
 	case CopyCodeHelmProvenanceUnavailable:
 		return true
 	case CopyCodeHelmVersionExists:
+		return true
+	case CopyCodeHexVersionExists:
 		return true
 	case CopyCodeInvalidName:
 		return true
@@ -6758,11 +6761,17 @@ const (
 	HexContentsEntries       RemoteDownloadBoundKey = "hex_contents_entries"
 	HexContentsNameBytes     RemoteDownloadBoundKey = "hex_contents_name_bytes"
 	HexContentsRatio         RemoteDownloadBoundKey = "hex_contents_ratio"
+	HexDocsBytes             RemoteDownloadBoundKey = "hex_docs_bytes"
+	HexDocsEntries           RemoteDownloadBoundKey = "hex_docs_entries"
+	HexDocsNameBytes         RemoteDownloadBoundKey = "hex_docs_name_bytes"
+	HexDocsRatio             RemoteDownloadBoundKey = "hex_docs_ratio"
+	HexDocsUnpackedBytes     RemoteDownloadBoundKey = "hex_docs_unpacked_bytes"
 	HexMetadataLevels        RemoteDownloadBoundKey = "hex_metadata_levels"
 	HexRegistryBytes         RemoteDownloadBoundKey = "hex_registry_bytes"
 	HexTarballBytes          RemoteDownloadBoundKey = "hex_tarball_bytes"
 	HexTarballDeclaredBytes  RemoteDownloadBoundKey = "hex_tarball_declared_bytes"
 	HexTarballMemberBytes    RemoteDownloadBoundKey = "hex_tarball_member_bytes"
+	HexTermBytes             RemoteDownloadBoundKey = "hex_term_bytes"
 	ImageManifestBytes       RemoteDownloadBoundKey = "image_manifest_bytes"
 	ImageManifestDescriptors RemoteDownloadBoundKey = "image_manifest_descriptors"
 	JsonDocumentBytes        RemoteDownloadBoundKey = "json_document_bytes"
@@ -6823,6 +6832,16 @@ func (e RemoteDownloadBoundKey) Valid() bool {
 		return true
 	case HexContentsRatio:
 		return true
+	case HexDocsBytes:
+		return true
+	case HexDocsEntries:
+		return true
+	case HexDocsNameBytes:
+		return true
+	case HexDocsRatio:
+		return true
+	case HexDocsUnpackedBytes:
+		return true
 	case HexMetadataLevels:
 		return true
 	case HexRegistryBytes:
@@ -6832,6 +6851,8 @@ func (e RemoteDownloadBoundKey) Valid() bool {
 	case HexTarballDeclaredBytes:
 		return true
 	case HexTarballMemberBytes:
+		return true
+	case HexTermBytes:
 		return true
 	case ImageManifestBytes:
 		return true

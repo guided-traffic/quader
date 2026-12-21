@@ -1405,7 +1405,8 @@ const (
 	// CodeCranNameTaken: cran_name_taken (Conflict), an upload whose name differs from a stored package's only by case (R-CRAN-003).
 	CodeCranNameTaken = "cran_name_taken"
 	// CodeHexInvalidPackage: hex_invalid_package (Unprocessable), a publish or a deploy of a tarball R-HEX-005's reader refuses or whose
-	// name, version or requirements R-HEX-003 refuses (R-HEX-010).
+	// name, version or requirements R-HEX-003 refuses (R-HEX-010), or of a documentation that is no gzipped tar the client unpacks
+	// (R-HEX-013).
 	CodeHexInvalidPackage = "hex_invalid_package"
 	// CodeHexVersionExists: hex_version_exists (Unprocessable), a publish of a version the repository holds with other bytes or in the
 	// trash; a published version is never replaced (R-HEX-010, Q-HEX-12).
@@ -2091,7 +2092,7 @@ var registry = []CodeInfo{
 	{CodeCranWrongPath, Unprocessable, "R package at the wrong path", "The path is not the file's: R reads a package at <dir>/<Package>_<Version> with the extension of its kind, a source package below src/contrib/ and a binary below the directory of the R version, OS type and platform its Built names. The detail names the path it belongs at. Nothing was stored."},
 	{CodeCranVersionExists, Conflict, "R package version exists", "The directory holds this version with other bytes, in the trash, or as a version R holds equal (1.0-2 and 1.0.2). An uploaded file never changes: upload a new version."},
 	{CodeCranNameTaken, Conflict, "R package name taken", "The repository holds a package whose name differs from the upload's only by case: one spelling per name, so that two packages never meet in one directory of a case-insensitive file system. Upload under the spelling the detail names. Nothing was stored."},
-	{CodeHexInvalidPackage, Unprocessable, "Invalid Hex package", "The tarball is not a Hex package Quader reads: no tar of VERSION 3, CHECKSUM, metadata.config and contents.tar.gz, a CHECKSUM that is not the members' checksum, a metadata.config whose terms do not read, a contents.tar.gz the client would not unpack, a new name outside hex.pm's rule or reserved, a version with build metadata, or a requirement Hex does not read. The detail names what is wrong. Nothing was stored."},
+	{CodeHexInvalidPackage, Unprocessable, "Invalid Hex package", "The tarball is not a Hex package Quader reads: no tar of VERSION 3, CHECKSUM, metadata.config and contents.tar.gz, a CHECKSUM that is not the members' checksum, a metadata.config whose terms do not read, a contents.tar.gz the client would not unpack, a new name outside hex.pm's rule or reserved, a version with build metadata, or a requirement Hex does not read; or a documentation that is no gzipped tar the client unpacks. The detail names what is wrong. Nothing was stored."},
 	{CodeHexVersionExists, Unprocessable, "Hex version published", "The repository holds this version with other bytes, or holds it in the trash: a published version is never replaced, with replace=true too. Publish a new version, or restore the one in the trash."},
 	{CodeHexWrongPath, Unprocessable, "Hex tarball at the wrong path", "A tarball is deployed at tarballs/<name>-<version>.tar of its own name and version, and published at api/packages/<name>/releases of its own name. The detail names the path it belongs at. Nothing was stored."},
 	{CodeVSXInvalidName, Invalid, "Invalid extension ID", "An extension ID is <namespace>.<name>, each part 1 to 255 characters of ASCII letters, digits, _, -, +, $ and ~, the namespace not - alone, as Open VSX accepts them; case does not matter. Nothing was asked of the upstream."},
