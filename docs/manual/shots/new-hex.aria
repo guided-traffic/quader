@@ -7,10 +7,10 @@
     - text: Class
     - radio "Local Holds content that is deployed to Quader." [checked]
     - text: Local Holds content that is deployed to Quader.
-    - radio "Remote Caches content from an upstream registry. Hex does not implement the class Remote." [disabled]
-    - text: Remote Caches content from an upstream registry. Hex does not implement the class Remote.
-    - radio "Virtual Presents several repositories under one address. Hex does not implement the class Virtual." [disabled]
-    - text: Virtual Presents several repositories under one address. Hex does not implement the class Virtual.
+    - radio "Remote Caches content from an upstream registry. The format Hex does not implement the class Remote." [disabled]
+    - text: Remote Caches content from an upstream registry. The format Hex does not implement the class Remote.
+    - radio "Virtual Presents several repositories under one address. The format Hex does not implement the class Virtual." [disabled]
+    - text: Virtual Presents several repositories under one address. The format Hex does not implement the class Virtual.
   - text: Key
   - textbox "Key": hex-local
   - paragraph: Part of the repository's address. It cannot be changed later.
