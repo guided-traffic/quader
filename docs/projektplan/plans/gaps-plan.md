@@ -37,7 +37,7 @@ STALE row and every CLOSE row of class security or data carries the `file:line` 
 | G3 | Platform core: data, secrets, storage, transport, identity, authorization | 201 | [G3.md](gaps-triage/G3.md): 145 ACCEPT, 21 CLOSE (20 S, 1 M; six candidate packages, about 11.5 builder-days [I]), 25 DORMANT, 6 DUP, 2 STALE, 2 OWNER (H-46, H-22: parked hardenings) |
 | G4 | Platform features and surfaces: API and UI, endpoints, downloads, links, uploads, search, usage, the agent, repositories and proxy, operations, HA | 260 | pending |
 | G5 | Formats built before 2026-12-17 (Ansible, Debian, generic, Go, Helm, Hugging Face, Maven, npm, NuGet, OCI, Ollama, pub, PyPI, Terraform registry) and their security pages | 285 | pending |
-| G6 | Formats of 2026-12-17 onward (Alpine, Cargo, Composer, Conan, Conda, CRAN, Hex, RPM, RubyGems, VS Code extensions) | 237 | pending |
+| G6 | Formats of 2026-12-17 onward (Alpine, Cargo, Composer, Conan, Conda, CRAN, Hex, RPM, RubyGems, VS Code extensions) | 237 | [G6.md](gaps-triage/G6.md): 142 ACCEPT, 69 CLOSE (43 S, 26 M; 27 candidate packages, about 57.5 builder-days [I]), 16 DORMANT, 4 DUP, 3 PLANNED, 2 STALE, 1 OWNER (H-4459: trusted publishing beyond npm); read against main while CRAN, VSX and Hex are still being built |
 
 ## Packages
 
