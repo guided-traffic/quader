@@ -194,8 +194,9 @@ func conformance() formattest.Fixture {
 	}
 	other := vsxtest.Spec{Namespace: kitNamespace, Name: "other", Version: "0.1.0"}
 	return formattest.Fixture{
-		Host:    hostOptions,
-		Rejects: []string{"api", "api/kit", "api/kit/core/1.0.0/files/kit.core-1.0.0.vsix", "vscode/gallery", "vscode/unpkg/kit"},
+		Host:        hostOptions,
+		OptionNames: optionNames(),
+		Rejects:     []string{"api", "api/kit", "api/kit/core/1.0.0/files/kit.core-1.0.0.vsix", "vscode/gallery", "vscode/unpkg/kit"},
 		Paths: []formattest.PathCase{
 			{Path: universal.VSIXPath(), Want: formats.PathInfo{Kind: formats.Content, Package: "kit.core", Version: kitKept}},
 			{Path: linux.VSIXPath(), Want: formats.PathInfo{Kind: formats.Content, Package: "kit.core", Version: kitKept}},
@@ -283,6 +284,20 @@ func conformance() formattest.Fixture {
 			"OnItemsRemoved": "a removed .vsix leaves the version to the core's rows; the format keeps no rows of its own that a removal changes",
 		},
 		OtherPackage: &formattest.OtherPackage{Name: "kit.other", Seed: filledVSIX(other)},
+		View: &formattest.ViewFixture{
+			Versions: viewVersions, Package: "kit.core", Prereleases: []string{"1.3.0-beta.1"},
+			NoVersionLine: "the format reads no release line: a cleanup rule names no condition over one (formats/vsx.md R-VSX-003)",
+			NoDependencies: "a dependency and a pack name extensions without a range; the version's page shows them with their decisions, " +
+				"and no Used by is built (formats/vsx.md R-VSX-025, H-4582)",
+			Seed: func(h *formattest.Host) error {
+				for _, v := range viewVersions {
+					if err := filledVSIX(kitSpec(v, ""))(h); err != nil {
+						return err
+					}
+				}
+				return nil
+			},
+		},
 		Signatures: []formattest.SignatureCase{{
 			Kind: "Open VSX registry signature", Path: sigzipPath, Body: up.Docs[sigzipPath], MediaType: mediaZip,
 			Want: []formats.SignatureCandidate{{
@@ -319,14 +334,17 @@ func conformance() formattest.Fixture {
 		Probes: []string{kitSpec(kitRefused, "linux-x64").VSIXPath()},
 		Skip: map[formattest.Check]string{
 			formattest.CheckMerge: "no virtual class yet: the merge of the gallery's and Open VSX's answers comes with VSX-12",
-			formattest.CheckView:  "no package view yet: the extension's page and its versions come with VSX-9 (R-VSX-025)",
-			formattest.CheckWiki:  "no wiki content yet: the README is read with the extension's page (formats/vsx.md R-VSX-025, package VSX-9)",
-			formattest.CheckSetup: "no clients yet: the setup snippets of the editors are R-VSX-026's (package VSX-9)",
+			formattest.CheckWiki: "no wiki content yet: an extension's readme is read by who reads the artifacts, on the page and through " +
+				"the gallery's routes, until those ask the wiki check (formats/vsx.md Q-VSX-73, H-4608)",
 			formattest.CheckWriteRefusals: "no write yet: a .vsix enters a repository through a remote's fill alone until the class local's " +
 				"publish (VSX-11)",
 		},
 	}
 }
+
+// viewVersions are the versions the kit's view check stores, oldest arrival first: a release, a SemVer pre-release of a later one, and that
+// later release.
+var viewVersions = []string{"1.2.0", "1.3.0-beta.1", "1.3.0"}
 
 // TestR_VSX_001_Conformance runs the kit over the format: in memory, documents and .vsix files of under a kilobyte.
 func TestR_VSX_001_Conformance(t *testing.T) {

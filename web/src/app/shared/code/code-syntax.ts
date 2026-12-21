@@ -168,7 +168,7 @@ function isComment(line: string, language: CodeLanguage): boolean {
 
 /**
  * The lines of a command. A line starts a command unless it continues the one before: after the continuation character, inside a
- * here-document (`<<EOF` to `EOF`) and inside a block (`name() {` to `}`, a function whose body is a subshell, `name() (` to `)`, and
+ * here-document (`<<EOF` to `EOF`, and the `)` of a command substitution it stands in) and inside a block (`name() {` to `}`, a function whose body is a subshell, `name() (` to `)`, and
  * a shell's loop or condition whose line ends with `do` or `then`, to `done` or `fi`). Only a starting line gets the prompt, and a
  * comment gets none: it is no command.
  */
@@ -206,6 +206,8 @@ export function commandLines(lines: readonly string[], language: CodeLanguage): 
     continued = endsContinued;
     expectNext = expectCommand;
     if (opensHeredoc) heredoc = opensHeredoc;
+    // A here-document read by a command substitution (`VAR=$(cat <<EOF`) ends with the substitution's `)` on a line of its own.
+    if (opensHeredoc && /\$\([^)]*$/.test(line)) blocks.push(')');
     const opens = /\(\)\s*([{(])\s*$/.exec(line);
     if (opens) blocks.push(opens[1] === '{' ? '}' : ')');
     else if (language === 'shell') {

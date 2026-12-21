@@ -250,7 +250,7 @@
       }
 
       @if (formatNodes().length > 0) {
-        <h3 i18n="@@repo.format.heading-plain"><span translate="no">{{ formatLabel() }}</span> settings</h3>
+        <h3 i18n="@@repo.format.heading-plain"><span translate="no">{{ formatModifierLabel() }}</span> settings</h3>
         <quader-format-settings
           [headingLevel]="4"
           [nodes]="nodes()"

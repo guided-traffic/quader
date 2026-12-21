@@ -159,3 +159,20 @@ export interface PackageOwnersActInputs extends Readonly<Record<string, unknown>
  * read at their idle cadence.
  */
 export const MODEL_DOWNLOADING = new InjectionToken<(repositories: readonly string[], name: string) => Promise<boolean>>('MODEL_DOWNLOADING');
+
+/**
+ * **Block this extension** and **Block this publisher** in a VS Code extension's details (formats/vsx.md R-VSX-025, Q-VSX-77): a package rule
+ * of the extension's ID and a section rule `<namespace>.*` of the remote repository that holds the version, as the tab Upstream writes them
+ * (R-VSX-021). The component receives {@link VsxBlockActInputs} and draws nothing for a reader who may not manage the repository.
+ */
+export const VSX_BLOCK_ACT = new InjectionToken<ActSlot>('VSX_BLOCK_ACT');
+
+/** The inputs of the component at {@link VSX_BLOCK_ACT}; `changed` is called after a rule was written, and the view reads again. */
+export interface VsxBlockActInputs extends Readonly<Record<string, unknown>> {
+  /** `<project>/<key>` of the remote repository whose rules decide. */
+  readonly repository: string;
+  /** The extension's ID, `<namespace>.<name>`. */
+  readonly id: string;
+  readonly namespace: string;
+  readonly changed: () => void;
+}

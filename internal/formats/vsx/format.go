@@ -74,10 +74,13 @@ func (f *Format) Descriptor() formats.Descriptor {
 			SettingsSchema: settingsSchema,
 		},
 		ContractVersion: formats.ContractVersion,
+		Clients:         clients(),
 		Names:           vsxNames{},
 		PropertyPrefix:  "vsx.",
 		FileProperties:  []string{propPlatform},
-		DataPort:        reflect.TypeFor[Store](),
+		// A download of any platform's .vsix is a fetch of the version: each is the whole version for its platform (R-VSX-001).
+		VersionFetch: formats.FetchAnyFile,
+		DataPort:     reflect.TypeFor[Store](),
 	}
 	remoteFacts(&d)
 	return d

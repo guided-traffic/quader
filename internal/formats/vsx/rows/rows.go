@@ -63,3 +63,22 @@ type File struct {
 	Signature string
 	KeyID     string
 }
+
+// ViewFile is a live .vsix of a version as an extension's page reads it (R-VSX-025): its platform, its signature's check and key, and the
+// stored item, whose readme and icon the page reads out of it.
+type ViewFile struct {
+	VersionID int64
+	Platform  string
+	Signature string
+	KeyID     string
+	Path      string
+	Size      int64
+	SHA256    []byte
+}
+
+// Asset is a member of a stored .vsix its manifest names for an asset type (the readme, the icon), at most the bound it was read with.
+type Asset struct {
+	Name string
+	Data []byte
+	Cut  bool
+}

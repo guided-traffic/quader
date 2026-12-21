@@ -5,6 +5,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/formats/vsx/rows"
 )
 
@@ -41,6 +42,17 @@ type Store interface {
 	// KeyStored makes the job signature-verify check again, in the fill's transaction, the signatures of the remote's stored .vsix files
 	// whose version names the key the remote has just stored and that read No key (H-4580, Q-VSX-70).
 	KeyStored(ctx context.Context, tx formats.Tx, repoID int64, keyID string) error
+
+	// ViewFiles reads every live .vsix of the given versions by their generic ids, one per target platform (R-VSX-025).
+	ViewFiles(ctx context.Context, versionIDs []int64) ([]rows.ViewFile, error)
+	// ViewAssets reads, out of a stored .vsix, the members its manifest names for the asset types of want, each at most its bound (only
+	// its name for 0); a type the .vsix names no member of, and a .vsix the reader refuses, are absent from the answer.
+	ViewAssets(ctx context.Context, f rows.ViewFile, lim untrusted.Limits, want map[string]int64) (map[string]rows.Asset, error)
+	// ViewFind returns at most limit ids of versions of the repositories (qualified names) with a live .vsix whose extension's display
+	// name or description contains text in any case.
+	ViewFind(ctx context.Context, repos []string, text string, limit int) ([]int64, error)
+	// StoredVersions lists at most limit versions of an extension that hold a live .vsix, newest first (R-EP-016).
+	StoredVersions(ctx context.Context, repoID int64, folded string, limit int) ([]string, error)
 }
 
 // portOf is the bound data port, which the composition root binds (internal/app/wire_formats.go).

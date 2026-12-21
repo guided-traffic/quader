@@ -69,6 +69,7 @@ import { Loading } from '../../shared/ui/loading';
 import { Tooltip } from '../../shared/ui/tooltip';
 import { Busy } from '../../shared/ui/busy';
 import { AgentForms, AgentMark, AgentMarks, FillOutcome } from '../../shared/agent-fill';
+import { formatModifier } from '../../core/format-names';
 
 type KeyCheck = 'idle' | 'checking' | 'free' | 'taken' | 'unknown';
 
@@ -90,7 +91,7 @@ export const newRepositoryTitle: ResolveFn<string> = async (route: ActivatedRout
 
 /** "New <display name> repository". */
 export function createHeading(format: FormatDescriptor): string {
-  return $localize`:@@repo.create.heading:New ${format.displayName ?? format.name}:format: repository`;
+  return $localize`:@@repo.create.heading:New ${formatModifier(format.name, format.displayName ?? format.name)}:format: repository`;
 }
 
 /** The class a new repository of the format starts with: local where the format has it (Q-UI-341). */
@@ -184,6 +185,8 @@ export class RepositoryCreate implements HasUnsavedChanges {
     valueOf(this.formats) !== undefined && this.descriptor() === null ? (this.format() ?? '') : null,
   );
   protected readonly formatLabel = computed(() => this.descriptor()?.displayName ?? this.format() ?? '');
+  /** The name before a noun, "VS Code extension settings" (formatModifier). */
+  protected readonly formatModifierLabel = computed(() => formatModifier(this.format() ?? '', this.formatLabel()));
   protected readonly heading = computed(() => {
     const f = this.descriptor();
     return f ? createHeading(f) : '';
@@ -554,7 +557,7 @@ export class RepositoryCreate implements HasUnsavedChanges {
 
   /** The sentence at a class the format does not implement (Q-UI-113). */
   protected unsupportedReason(cls: RepositoryClass): string {
-    return $localize`:@@repo.class.unsupported:${this.formatLabel()}:format: does not implement the class ${classLabel(cls)}:class:.`;
+    return $localize`:@@repo.class.unsupported:The format ${this.formatLabel()}:format: does not implement the class ${classLabel(cls)}:class:.`;
   }
 
   /**

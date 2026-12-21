@@ -1900,6 +1900,7 @@
   {
    "id": "putDeliveryRule",
    "sources": [
+    "web/src/app/features/packages/vsx-block-act.ts",
     "web/src/app/features/repositories/upstream/delivery-rules-dialog.ts"
    ]
   },

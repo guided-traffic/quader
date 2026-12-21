@@ -183,6 +183,22 @@ type rawManifest struct {
 			} `xml:"Property"`
 		} `xml:"Properties"`
 	} `xml:"Metadata"`
+	Assets struct {
+		Asset []struct {
+			Type string `xml:"Type,attr"`
+			Path string `xml:"Path,attr"`
+		} `xml:"Asset"`
+	} `xml:"Assets"`
+}
+
+// asset is the path of the first asset of that type, "" for none.
+func (m *rawManifest) asset(kind string) string {
+	for _, a := range m.Assets.Asset {
+		if a.Type == kind {
+			return a.Path
+		}
+	}
+	return ""
 }
 
 // property is the value of the first property of that ID, as Open VSX's findByIdInArray takes it.

@@ -423,4 +423,29 @@ export const RENDERED_SNIPPET_IDS: Readonly<Record<string, readonly string[]>> =
     'tofu.publish.module',
     'tofu.publish.provider',
   ],
+  'vsx:code-server': [
+    'code-server.configure.env',
+    'code-server.install',
+  ],
+  'vsx:devin-desktop': [
+    'devin-desktop.configure.settings',
+    'devin-desktop.install',
+  ],
+  'vsx:kiro': [
+    'kiro.configure.policy',
+    'kiro.install',
+  ],
+  'vsx:ovsx': [
+    'ovsx.configure.env',
+    'ovsx.install',
+  ],
+  'vsx:theia': [
+    'theia.configure.env',
+    'theia.install',
+  ],
+  'vsx:vscodium': [
+    'vscodium.configure.env',
+    'vscodium.configure.product',
+    'vscodium.install',
+  ],
 };

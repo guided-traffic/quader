@@ -348,9 +348,8 @@ func TestR_API_087_EveryFormatIsAddressed(t *testing.T) {
 			byPath = append(byPath, id)
 		}
 	}
-	// VS Code extensions have no package view before package VSX-9 (formats/vsx.md R-VSX-025).
-	if !slices.Equal(byPath, []string{"generic", "vsx"}) {
-		t.Errorf("the formats addressed by path are %v, want generic, and vsx until its view", byPath)
+	if !slices.Equal(byPath, []string{"generic"}) {
+		t.Errorf("the formats addressed by path are %v, want generic alone", byPath)
 	}
 	// Matched against advisory data; an OCI image is graded by the image scanning (R-VULN-033), which is no format's adapter.
 	slices.Sort(graded)

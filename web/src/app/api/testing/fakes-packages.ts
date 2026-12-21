@@ -8,6 +8,7 @@ import {
   ClientSetup,
   ClientSetupQuery,
   ClientSnippet,
+  PackageDeliveryDecision,
   PackageDependents,
   PackageDeprecation,
   PackageDeprecationInput,
@@ -1562,6 +1563,12 @@ export class FakePackagesApi extends PackagesApi {
   dependentsCalls: string[] = [];
   /** The refusal the next call of `dependents` throws once. */
   dependentsFailure: ApiError | null = null;
+
+  /** The decisions of `deliveryDecision`, by `<repository> <name>`; none answers null. */
+  readonly deliveryDecisions = new Map<string, PackageDeliveryDecision>();
+  override async deliveryDecision(repository: string, name: string): Promise<PackageDeliveryDecision | null> {
+    return this.deliveryDecisions.get(`${repository} ${name}`) ?? null;
+  }
 
   override async dependents(packageId: string, version: string, project?: string): Promise<PackageDependents> {
     this.dependentsCalls.push(`${packageId}@${version}@${project ?? ''}`);

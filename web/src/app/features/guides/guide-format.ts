@@ -26,6 +26,7 @@ import {
 } from '../repositories/repository-class';
 import { Tooltip } from '../../shared/ui/tooltip';
 import { Loading } from '../../shared/ui/loading';
+import { formatModifier } from '../../core/format-names';
 
 /**
  * The repositories of one format the reader may use (R-UI-124, Q-UI-481): a tile of **Guides** leads here. The rows are built from
@@ -148,7 +149,7 @@ export class GuideFormat {
     () => (valueOf(this.formats) ?? []).find((f) => f.name === this.format() && f.clients.length > 0) ?? null,
   );
   protected readonly heading = computed(() => {
-    const name = this.descriptor()?.displayName ?? this.format();
+    const name = formatModifier(this.format(), this.descriptor()?.displayName ?? this.format());
     return $localize`:@@guides.format.heading:${name}:format: repositories`;
   });
   protected readonly caption = computed(() => this.heading());

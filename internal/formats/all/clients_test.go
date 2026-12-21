@@ -44,8 +44,8 @@ func TestR_API_053_EveryFormatNamesItsClients(t *testing.T) {
 		// R installs through remotes, which names a version; renv and pak each read ~/.netrc through R's libcurl (formats/cran.md
 		// R-CRAN-023, Q-CRAN-91)
 		"cran": {"r", "renv", "pak"},
-		// the editors come with their snippets (formats/vsx.md R-VSX-004, package VSX-9)
-		"vsx": nil,
+		// the editors and tools whose gallery or registry URL the setup can name; VS Code is none of them (formats/vsx.md R-VSX-004, R-VSX-005)
+		"vsx": {"vscodium", "code-server", "kiro", "devin-desktop", "theia", "ovsx"},
 		// Mix and rebar3 come with their snippets (formats/hex.md R-HEX-022, package HEX-12)
 		"hex": nil,
 	}

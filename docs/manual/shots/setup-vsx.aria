@@ -1,0 +1,52 @@
+- heading "Set up client" [level=1]
+- img "Public": public
+- link "platform/vsx-remote":
+  - /url: /ui/projects/platform/repositories/vsx-remote
+- img "Also distributed through the Bastion ui-dev (localhost:<port>)": fort
+- text: VS Code extensions Remote
+- textbox "Client address": https://localhost:<port>/api/vsx/platform/vsx-remote/
+- button "Copy client address"
+- text: Client
+- combobox "Client":
+  - option "VSCodium" [selected]
+  - option "code-server"
+  - option "Kiro"
+  - option "Devin Desktop (not tested by Quader)"
+  - option "Theia"
+  - option "ovsx"
+- text: Install from
+- button "About Install from"
+- combobox "Install from":
+  - option "This installation (localhost:<port>)" [selected]
+  - option "Bastion ui-dev · localhost:<port>"
+- paragraph:
+  - text: "This editor sends no credential: the repository's level must be Public."
+  - link "Keep it within your organization's network":
+    - /url: /docs/operate/endpoints#exposure-rules
+- paragraph: "VS Code itself is not offered: it reads extensions only from Microsoft's Marketplace or, for organizations with the GitHub or Microsoft Entra accounts it asks for, from a private marketplace."
+- region "Configure":
+  - heading "Configure" [level=2]
+  - paragraph: VSCodium reads the gallery from these variables; put them in your shell's profile or the environment that starts it.
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: "$ export VSCODE_GALLERY_SERVICE_URL=https://localhost:<port>/api/vsx/platform/vsx-remote/vscode/gallery $ export VSCODE_GALLERY_ITEM_URL=https://localhost:<port>/api/vsx/platform/vsx-remote/vscode/item $ export VSCODE_GALLERY_EXTENSION_URL_TEMPLATE='https://localhost:<port>/api/vsx/platform/vsx-remote/vscode/gallery/{publisher}/{name}/latest' $ export VSCODE_GALLERY_RESOURCE_URL_TEMPLATE='https://localhost:<port>/api/vsx/platform/vsx-remote/vscode/unpkg/{publisher}/{name}/{version}/{path}' $ export VSCODE_GALLERY_CONTROL_URL=https://localhost:<port>/api/vsx/platform/vsx-remote/vscode/control"
+  - button "As product.json"
+- region "Install":
+  - heading "Install" [level=2]
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: $ codium --install-extension <package>
+- region "Guide":
+  - heading "Guide" [level=2]
+  - heading "What a remote repository is" [level=3]:
+    - button "What a remote repository is"
+  - heading "Point the editor at the repository" [level=3]:
+    - button "Point the editor at the repository"
+  - heading "Credentials and the public level" [level=3]:
+    - button "Credentials and the public level"
+  - heading "Install extensions" [level=3]:
+    - button "Install extensions"
+  - heading "Troubleshooting" [level=3]:
+    - button "Troubleshooting"

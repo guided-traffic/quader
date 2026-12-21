@@ -52,6 +52,8 @@ export type PackageNamespace = Schema<'PackageNamespace'>;
 export type NamespaceRepository = Schema<'NamespaceRepository'>;
 export type NamespaceClaim = Schema<'NamespaceClaim'>;
 export type PackageDependents = Schema<'PackageDependents'>;
+/** The decision of a remote's delivery rules on a package and what made it (remote-curation.md R-CUR-001). */
+export type PackageDeliveryDecision = Schema<'DeliveryDecision'>;
 export type PackageDependent = Schema<'PackageDependent'>;
 
 /**
@@ -302,6 +304,10 @@ export class HttpPackagesApi extends PackagesApi {
 
   override async clearYank(repository: string, name: string, version: string): Promise<void> {
     await this.client.delete(yankUrl(repository, name), { params: { version } });
+  }
+
+  override async deliveryDecision(repository: string, name: string): Promise<PackageDeliveryDecision | null> {
+    return (await this.client.post<PackageDeliveryDecision>(`${repositoryUrl(repository)}/delivery-rules/check`, { name })).body;
   }
 
   override async dependents(packageId: string, version: string, project?: string): Promise<PackageDependents> {

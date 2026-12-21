@@ -32,7 +32,7 @@ import { cranAdvisoryPackage, cranRepos, cranVirtualMembers, seedCran } from './
 import { rubygemsRepos, seedRubygems } from './rubygems';
 import { hexRepos, seedHex } from './hex';
 import { pubRepos, seedPub } from './pub';
-import { seedVsx, vsxRepos, vsxStubUrl } from './vsx';
+import { seedVsx, vsxBlocked, vsxRepos, vsxStubUrl } from './vsx';
 import { conanCenterRepos, cranCloudRepos } from './upstream';
 import { conanNativeRepos, conanRepos, seedConan, seedConanRecipes } from './conan';
 import { seedNugetOutsideLimits } from './nuget-limits';
@@ -71,6 +71,8 @@ export interface RepoSeed {
    * include patterns, R-CUR-002); absent delivers everything.
    */
   readonly allowSections?: readonly string[];
+  /** The sections a remote blocks, each a block rule beside the delivery mode (R-CUR-001), with its note. */
+  readonly blockSections?: readonly { readonly pattern: string; readonly note: string }[];
   /** The member `vulnerabilities` of the repository document (R-VULN-002). */
   readonly vulnerabilities?: { readonly matchPublicAdvisories: 'auto' | 'always' | 'never' };
   /** `remote.downloadOnProbe` of a remote (R-REPO-065); absent is the default, on. Set on an existing repository too. */
@@ -414,7 +416,7 @@ export const repositories: readonly RepoSeed[] = [
   { project: otherProject, key: pubRepos.virtual, format: 'pub', class: 'virtual', members: [pubRepos.local, pubRepos.remote], description: 'Dart and Flutter packages of the platform team and pub.dev in one place.', visibility: { artifacts: 'internal', wiki: 'internal' } },
   // A remote of a stub of an Open VSX registry on this machine (vsx.ts, formats/vsx.md R-VSX-015): the two versions the seed fetched, one
   // signed by the key the stub serves, one by a key it no longer serves. Public, as the other formats' repositories of the platform team.
-  { project: otherProject, key: vsxRepos.remote, format: 'vsx', class: 'remote', description: 'VS Code extensions of Open VSX, cached.', url: vsxStubUrl, downloadOnProbe: false, visibility: { artifacts: 'public', wiki: 'public' } },
+  { project: otherProject, key: vsxRepos.remote, format: 'vsx', class: 'remote', description: 'VS Code extensions of Open VSX, cached.', url: vsxStubUrl, downloadOnProbe: false, visibility: { artifacts: 'public', wiki: 'public' }, blockSections: vsxBlocked },
   // Conan (formats/conan.md R-CONAN-021): the platform team's local repository, a public one that stands for ConanCenter, the remote over it
   // and the virtual over the local and the remote, the local one its deploy target (conan.ts).
   { project: otherProject, key: conanRepos.local, format: 'conan', class: 'local', description: 'C and C++ libraries of the platform team.' },
@@ -805,6 +807,10 @@ export async function seedProjectsAndRepositories(admin: Api): Promise<void> {
     for (const pattern of r.allowSections ?? []) {
       // A second run finds the rule: the write of an existing subject answers 200 (R-CUR-006).
       const rule = await admin.post(`/api/v1/projects/${r.project}/repositories/${r.key}/delivery-rules`, { kind: 'section', pattern, effect: 'allow' });
+      await expectStatus(rule, [200, 201], `the rule ${pattern} of ${r.project}/${r.key}`);
+    }
+    for (const { pattern, note } of r.blockSections ?? []) {
+      const rule = await admin.post(`/api/v1/projects/${r.project}/repositories/${r.key}/delivery-rules`, { kind: 'section', pattern, effect: 'block', note });
       await expectStatus(rule, [200, 201], `the rule ${pattern} of ${r.project}/${r.key}`);
     }
   }

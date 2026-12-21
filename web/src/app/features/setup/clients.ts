@@ -36,6 +36,8 @@ export interface ClientChoice {
  * yanks (formats/rubygems.md R-GEMS-022, R-GEMS-023). Dart and Flutter offers dart pub and flutter pub, which differ in the command alone
  * (formats/pub.md R-PUB-025). Conan offers conan, which reads, uploads and removes through one remote (formats/conan.md R-CONAN-025).
  * CRAN offers R, renv and pak, each of which uploads with curl (formats/cran.md R-CRAN-023).
+ * VS Code extensions offer the editors and the tool whose gallery or registry the setup can name: VSCodium, code-server, Kiro, Devin
+ * Desktop (marked as not tested), Theia and ovsx; VS Code itself is none of them (formats/vsx.md R-VSX-004, R-VSX-005).
  */
 export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]>> = {
   generic: [
@@ -138,8 +140,16 @@ export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]
     { id: 'renv', label: 'renv', tab: 'renv' },
     { id: 'pak', label: 'pak', tab: 'pak' },
   ],
-  // vsx comes with its snippets per editor (formats/vsx.md R-VSX-024, package VSX-9).
-  vsx: [],
+  // The editors and the tool whose gallery or registry the setup can name (formats/vsx.md R-VSX-004, R-VSX-024, Q-VSX-71); Devin Desktop's
+  // settings come from its documentation and were never run, which its label says.
+  vsx: [
+    { id: 'vscodium', label: 'VSCodium', tab: 'VSCodium' },
+    { id: 'code-server', label: 'code-server', tab: 'code-server' },
+    { id: 'kiro', label: 'Kiro', tab: 'Kiro' },
+    { id: 'devin-desktop', label: $localize`:@@setup.client.devin-desktop:Devin Desktop (not tested by Quader)`, tab: 'Devin' },
+    { id: 'theia', label: 'Theia', tab: 'Theia' },
+    { id: 'ovsx', label: 'ovsx', tab: 'ovsx' },
+  ],
   // Mix and rebar3 come with their snippets (formats/hex.md R-HEX-022, package HEX-12).
   hex: [],
 };
@@ -178,6 +188,9 @@ export function clientsOfKind(format: string, kind: string | null, packaging: st
     if (kind === 'chocolatey') return all.filter((c) => c.id === 'chocolatey');
     return all.filter((c) => c.id !== 'powershell' && c.id !== 'chocolatey');
   }
+  // An extension's page offers the clients that install from a command line (formats/vsx.md R-VSX-025, Q-VSX-71): Kiro's command line
+  // ignores its policy, and Kiro, Devin Desktop and Theia install by a search of their Extensions view, which the setup page shows.
+  if (format === 'vsx') return all.filter((c) => c.id === 'vscodium' || c.id === 'code-server' || c.id === 'ovsx');
   if (format !== 'oci') return all;
   const ids = ociClients(kind, packaging);
   return all.filter((c) => ids.includes(c.id));
@@ -552,6 +565,35 @@ export function snippetText(id: string, reader: SnippetReader = { anonymous: fal
       return text(null);
     case 'conan.install.lockfile':
       return text($localize`:@@setup.caption.conan-lockfile:Writes \`conan.lock\` with each recipe's revision, then installs exactly those revisions.`);
+    // The editors (formats/vsx.md R-VSX-024, Q-VSX-71): each reads the gallery or the registry from its own place; code-server alone sends
+    // a token. Kiro, Devin Desktop and Theia install by a search of their Extensions view.
+    case 'vscodium.configure.env':
+      return text($localize`:@@setup.caption.vscodium-env:VSCodium reads the gallery from these variables; put them in your shell's profile or the environment that starts it.`);
+    case 'vscodium.configure.product':
+      return text(
+        $localize`:@@setup.caption.vscodium-product:\`product.json\` in your user folder, for every start of VSCodium; the guide below names the folder per system.`,
+        $localize`:@@setup.fold.vscodium-product:As product.json`,
+      );
+    case 'code-server.configure.env':
+      return text($localize`:@@setup.caption.code-server-env:Set it where code-server starts, in its service's or container's environment.`);
+    case 'kiro.configure.policy':
+      return text($localize`:@@setup.caption.kiro-policy:Kiro's policy on Linux; the guide below names the places on macOS and Windows. Kiro takes only an \`https\` address.`);
+    case 'devin-desktop.configure.settings':
+      return text($localize`:@@setup.caption.devin-settings:Add to your user \`settings.json\`, then restart Devin Desktop. Taken from Devin's documentation, not tested by Quader.`);
+    case 'theia.configure.env':
+      return text($localize`:@@setup.caption.theia-env:Set it where the backend of your Theia application starts.`);
+    case 'ovsx.configure.env':
+      return text($localize`:@@setup.caption.ovsx-env:ovsx reads the registry from this variable, or from \`--registryUrl\` of each command.`);
+    case 'vscodium.install':
+    case 'code-server.install':
+      return text(null);
+    case 'kiro.install':
+      return text($localize`:@@setup.caption.kiro-install:Search Kiro's Extensions view for this ID: Kiro's command line ignores the policy.`);
+    case 'devin-desktop.install':
+    case 'theia.install':
+      return text($localize`:@@setup.caption.extensions-view:Search the Extensions view for this ID and choose Install.`);
+    case 'ovsx.install':
+      return text($localize`:@@setup.caption.ovsx-get:Downloads the \`.vsix\` into the current folder.`);
     case 'conan.publish.upload':
       return text($localize`:@@setup.caption.conan-upload:Uploads the recipe and its binaries that \`conan create\` built; replace the marked reference.`);
     // R, renv and pak (formats/cran.md R-CRAN-023, Q-CRAN-35, Q-CRAN-90): the token in `~/.netrc` for all three, the repository named

@@ -13,3 +13,13 @@ func vsxBlobs(s *blob.Store) vsxdata.BlobReader {
 	}
 	return npmBlobReader{s}
 }
+
+// vsxRanges gives the VS Code extension package view its ranged reads over a stored .vsix (formats/vsx.md R-VSX-025): the readme and the
+// icon of a version are members of its .vsix, and the central directory, the manifest and that member are all that is read. A nil store
+// gives none, and the view then has no readme.
+func vsxRanges(s *blob.Store) vsxdata.BlobRanges {
+	if s == nil {
+		return nil
+	}
+	return blobRanges{s}
+}

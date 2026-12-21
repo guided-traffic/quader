@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/formats/vsx/rows"
 )
 
@@ -27,6 +28,12 @@ type twin struct {
 	mapped map[string]bool
 	// keys are the keys the remote's fills handed KeyStored, by repository and key ID.
 	keys []string
+	// stored are the versions the fills stored, by repository and folded ID, in the order of their first .vsix.
+	stored map[string][]string
+	// viewFiles and assets are what the screens read of the versions' .vsix files, as a test seeds them: the kit's host links no item
+	// to a version the twin could follow.
+	viewFiles []rows.ViewFile
+	assets    map[string]map[string]rows.Asset
 }
 
 var _ Store = (*twin)(nil)
@@ -34,7 +41,7 @@ var _ Store = (*twin)(nil)
 func newTwin() *twin {
 	return &twin{
 		extensions: map[string]rows.Extension{}, versions: map[string]rows.Version{}, files: map[string]rows.File{},
-		documents: map[string][]byte{}, mapped: map[string]bool{},
+		documents: map[string][]byte{}, mapped: map[string]bool{}, stored: map[string][]string{}, assets: map[string]map[string]rows.Asset{},
 	}
 }
 
@@ -112,7 +119,49 @@ func (t *twin) PutFile(_ context.Context, _ formats.Tx, repoID int64, folded str
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.files[repoKey(repoID, folded, f.Version, f.Platform)] = f
+	k := repoKey(repoID, folded)
+	t.stored[k] = append(slices.DeleteFunc(t.stored[k], func(v string) bool { return v == f.Version }), f.Version)
 	return nil
+}
+
+func (t *twin) ViewFiles(_ context.Context, versionIDs []int64) ([]rows.ViewFile, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []rows.ViewFile
+	for _, f := range t.viewFiles {
+		if slices.Contains(versionIDs, f.VersionID) {
+			out = append(out, f)
+		}
+	}
+	return out, nil
+}
+
+func (t *twin) ViewAssets(_ context.Context, f rows.ViewFile, _ untrusted.Limits, want map[string]int64) (map[string]rows.Asset, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	out := map[string]rows.Asset{}
+	for kind, max := range want {
+		a, ok := t.assets[f.Path][kind]
+		if !ok {
+			continue
+		}
+		if int64(len(a.Data)) > max {
+			a.Data, a.Cut = a.Data[:max], true
+		}
+		out[kind] = a
+	}
+	return out, nil
+}
+
+// ViewFind finds nothing: the description search is a statement over the rows, which the integration area vsxremote runs (view_test.go).
+func (*twin) ViewFind(context.Context, []string, string, int) ([]int64, error) { return nil, nil }
+
+func (t *twin) StoredVersions(_ context.Context, repoID int64, folded string, limit int) ([]string, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	vs := slices.Clone(t.stored[repoKey(repoID, folded)])
+	slices.Reverse(vs)
+	return vs[:min(len(vs), max(limit, 0))], nil
 }
 
 func (t *twin) StoredDocument(_ context.Context, _ formats.Tx, repoID int64, path string, limit int64) ([]byte, bool, error) {

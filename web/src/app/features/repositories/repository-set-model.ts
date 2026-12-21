@@ -2,6 +2,7 @@ import { inject } from '@angular/core';
 import { ActivatedRouteSnapshot, ResolveFn } from '@angular/router';
 import { FieldProblem } from '../../api/problem';
 import { FormatDescriptor, RepositoriesApi, RepositoryClass } from '../../api/repositories-api';
+import { formatModifier } from '../../core/format-names';
 
 /*
  * A repository set (R-REPO-015, R-UI-023): a local, a remote and a virtual repository over both, of one format, created by one
@@ -19,7 +20,7 @@ export function formsSet(format: FormatDescriptor | null | undefined): boolean {
 
 /** "New npm repository set" (R-UI-023): the title names the format. */
 export function newSetHeading(format: FormatDescriptor): string {
-  return $localize`:@@repo.set.heading:New ${format.displayName ?? format.name}:format: repository set`;
+  return $localize`:@@repo.set.heading:New ${formatModifier(format.name, format.displayName ?? format.name)}:format: repository set`;
 }
 
 /** The title of the set's route; the chooser's title for a format that forms no set. */

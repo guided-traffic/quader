@@ -17,8 +17,8 @@ import (
 // Open VSX's REST answers (R-VSX-010), rendered from the rows alone (R-VSX-013) for the caller: the members Open VSX's ExtensionJson,
 // SearchEntryJson and QueryResultJson write that Theia's VSXExtensionRaw and VSXSearchEntry and ovsx's Extension read [V-doc: Theia
 // 1.78.0 ovsx-types.ts, ovsx 1.5.0 registry.ts], every URL Quader's. Statistics, reviews, the namespace's and the reviews' URLs and
-// namespaceAccess are not carried (Q-VSX-22); a member the rows do not hold (extensionKind, replacement, the trusted-publishing mark) is
-// left out (Q-VSX-56). An extension's facts are those of the upstream's newest object: every version's object carries them.
+// namespaceAccess are not carried (Q-VSX-22); a member the rows do not hold (extensionKind, the trusted-publishing mark) is left out
+// (Q-VSX-56), and so is the replacement, whose URL is the upstream's page. An extension's facts are those of the upstream's newest object: every version's object carries them.
 //
 //	object       one version of one platform: its files, its downloads per platform, versionAlias, allVersions where asked
 //	search entry one extension's newest version: its .vsix and icon, allVersions as references where asked

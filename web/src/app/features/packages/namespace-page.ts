@@ -9,7 +9,7 @@ import { MalwareSignaturesStore } from '../../core/malware-signatures';
 import { Router, RouterLink } from '@angular/router';
 import { NamespaceClaim, NamespaceRepository, PackageSort, PackageSummary, PackagesApi } from '../../api/packages-api';
 import { LIVE_IDLE_MS, live } from '../../core/live-refresh';
-import { formatName } from '../../core/format-names';
+import { formatModifier, formatName } from '../../core/format-names';
 import { ErrorNotice } from '../../shared/error-notice';
 import { PagedResource, failureOf, valueOf } from '../../shared/paged-resource';
 import { DataTable, TableColumn, TableSort } from '../../shared/ui/data-table';
@@ -84,9 +84,10 @@ export class NamespacePage {
   protected readonly heading = computed(() => namespaceHeading(valueOf(this.facts)?.kind ?? this.rule()?.kind ?? 'namespace', this.name()));
   protected readonly description = computed(() => {
     const where = this.project();
+    const format = formatModifier(this.format(), this.formatLabel());
     return where
-      ? $localize`:@@ns.description.project:The ${this.formatLabel()}:format: packages of the name in ${where}:project: that you may read.`
-      : $localize`:@@ns.description.all:The ${this.formatLabel()}:format: packages of the name in every project that you may read.`;
+      ? $localize`:@@ns.description.project:The ${format}:format: packages of the name in ${where}:project: that you may read.`
+      : $localize`:@@ns.description.all:The ${format}:format: packages of the name in every project that you may read.`;
   });
   /** The namespaces that hold this one (`team` of `team/app`), outermost first, each with its page. */
   protected readonly parents = computed(() => namespacesOf(this.rule(), this.name() + (this.rule()?.separator ?? '') + 'x').slice(0, -1));

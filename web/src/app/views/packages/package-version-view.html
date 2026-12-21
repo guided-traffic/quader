@@ -406,9 +406,12 @@
             <strong i18n="@@pkg.deprecated">Deprecated.</strong>
           }
           @if (dep.scope === 'package' && detail()?.format !== 'composer' && !pub()) {
-            <!-- Named as the format names what is deprecated: an Ansible collection, a Go module (R-GO-009). -->
+            <!-- Named as the format names what is deprecated: an Ansible collection, a Go module (R-GO-009), a VS Code extension, which its
+                 upstream deprecates whole (formats/vsx.md R-VSX-025, Q-VSX-74). -->
             @if (detail()?.format === 'go') {
               &ngsp;<span i18n="@@pkg.deprecated-module">Every version of this module is deprecated.</span>
+            } @else if (detail()?.format === 'vsx') {
+              &ngsp;<span i18n="@@pkg.deprecated-extension">The upstream marks the whole extension as deprecated.</span>
             } @else {
               &ngsp;<span i18n="@@pkg.deprecated-collection">Every version of this collection is deprecated.</span>
             }
@@ -1247,6 +1250,10 @@
                       }
                     }
                   </div>
+                }
+                <!-- A VS Code extension's publisher, platforms and signatures, and the blocks of a remote's manager (formats/vsx.md R-VSX-025). -->
+                @if (vsx(); as x) {
+                  <quader-vsx-extension [extension]="x" [version]="d" (changed)="changed()" />
                 }
                 <!-- The general properties first, the same block in every format (R-UI-221): the keywords, then the dependencies. -->
                 @if (keywords().length > 0) {

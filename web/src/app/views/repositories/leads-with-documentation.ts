@@ -34,7 +34,7 @@ const LEADS_WITH_DOCUMENTATION: Readonly<Record<FormatName, boolean>> = {
   pub: true,
   conan: false,
   cran: false,
-  // An extension's README comes with the extension's page (formats/vsx.md R-VSX-025, package VSX-9).
+  // An extension's page leads with its facts and platforms; the readme stands below them (formats/vsx.md R-VSX-025).
   vsx: false,
   // A release's README comes with the format's screens (formats/hex.md R-HEX-023, package HEX-12).
   hex: false,

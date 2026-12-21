@@ -4,6 +4,7 @@ import {
   ClientSetupQuery,
   ContentsQuery,
   DocsQuery,
+  PackageDeliveryDecision,
   PackageDependents,
   PackageDocEntry,
   PackageDocFile,
@@ -80,6 +81,12 @@ export abstract class PackageReads {
    * project's, as its package list.
    */
   abstract dependents(packageId: string, version: string, project?: string): Promise<PackageDependents>;
+  /**
+   * The decision of a remote repository's delivery rules on a package by its name (remote-curation.md R-CUR-001), which a reader of the
+   * repository may ask: a VS Code extension's pack and dependencies show each one's (formats/vsx.md R-VSX-025). Null where the application
+   * keeps no rules.
+   */
+  abstract deliveryDecision(repository: string, name: string): Promise<PackageDeliveryDecision | null>;
   /**
    * The address of the picture a version's package embeds (formats/nuget.md R-NUGET-038), which the reader's browser loads: an address of
    * the application that serves the version, never one the package names.

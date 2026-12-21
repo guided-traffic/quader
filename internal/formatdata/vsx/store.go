@@ -37,12 +37,20 @@ type BlobReader interface {
 	Open(ctx context.Context, sha256 [32]byte, size int64) (io.ReadCloser, error)
 }
 
+// BlobRanges reads a stored blob by ranges, unverified: a readme or an icon out of a .vsix is display content, never executed (R-STOR-013).
+type BlobRanges interface {
+	ReaderAt(ctx context.Context, sha256 []byte, size int64) io.ReaderAt
+}
+
 // Options configure [New].
 type Options struct {
 	// DB reads outside a transaction.
 	DB meta.Runner
 	// Blobs reads the documents a remote stores: the .sigzip and the key the fill's check reads; nil finds none.
 	Blobs BlobReader
+	// Ranges gives the package view its ranged reads over a stored .vsix, whose readme and icon it reads (formats/vsx.md R-VSX-025); nil
+	// reads none.
+	Ranges BlobRanges
 	// Signatures makes the signatures of a key a remote has just stored due again (formats/vsx.md Q-VSX-70); nil checks none again.
 	Signatures KeyRechecker
 }

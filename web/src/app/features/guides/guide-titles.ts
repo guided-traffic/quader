@@ -278,6 +278,12 @@ function guideTitles(): Readonly<Record<string, string>> {
     'cran.maintain': $localize`:@@guide.title.cran.maintain:Delete and restore versions`,
     'cran.lockfiles': $localize`:@@guide.title.cran.lockfiles:renv's lockfile`,
     'cran.troubleshooting': $localize`:@@guide.title.cran.troubleshooting:Troubleshooting`,
+    // VS Code extensions (formats/vsx.md R-VSX-024)
+    'vsx.remote.what': $localize`:@@guide.title.vsx.remote.what:What a remote repository is`,
+    'vsx.configure': $localize`:@@guide.title.vsx.configure:Point the editor at the repository`,
+    'vsx.authenticate': $localize`:@@guide.title.vsx.authenticate:Credentials and the public level`,
+    'vsx.install': $localize`:@@guide.title.vsx.install:Install extensions`,
+    'vsx.troubleshooting': $localize`:@@guide.title.vsx.troubleshooting:Troubleshooting`,
   };
 }
 

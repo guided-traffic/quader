@@ -132,6 +132,8 @@ describe('code syntax (R-UI-121)', () => {
     // A loop whose body is on lines of its own (the Terraform provider's publish) is one command; a condition on one line opens nothing.
     expect(prompts('set --\nfor f in a b; do\n  if [ -e "$f" ]; then set -- "$@" "$f"; fi\ndone\ncurl "$@"', 'shell')).toEqual(['$', '$', '', '', '$']);
     expect(prompts('if [ -n "$x" ]; then\n  a\nfi\nb', 'shell')).toEqual(['$', '', '', '$']);
+    // A here-document read into a variable (code-server's gallery, formats/vsx.md R-VSX-024) is one command to its `)`.
+    expect(prompts('G=$(cat <<EOF\n{\n  "a": "b"\n}\nEOF\n)\nexport G', 'shell')).toEqual(['$', '', '', '', '', '', '$']);
     expect(prompts('# only a comment', 'shell')).toEqual(['']);
     expect(prompts('a `\n  -b', 'powershell')).toEqual(['PS>', '']);
     expect(prompts('a ^\n  -b\nREM note', 'cmd')).toEqual(['>', '', '']);

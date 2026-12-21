@@ -46,8 +46,27 @@ export function formatDisplayName(name: string, served: string | null | undefine
       return $localize`:@@format.name.generic:Generic`;
     case 'clamav':
       return $localize`:@@format.name.clamav:ClamAV definitions`;
+    case 'vsx':
+      return $localize`:@@format.name.vsx:VS Code extensions`;
     default:
       return served ?? name;
+  }
+}
+
+/**
+ * A format's name where it stands before a noun in a title or a sentence ("New npm repository", "npm settings", "The npm packages of
+ * the name"): the name itself, but for the formats whose name is a plural, which name the thing in the singular there (formats/vsx.md
+ * R-VSX-025, Q-UI-2513): "New VS Code extension repository", "Neues VS Code-Erweiterungs-Repository", and never "VS Code
+ * extensions-Einstellungen". `label` is the name a screen already shows (`formatDisplayName`), kept for every other format.
+ */
+export function formatModifier(name: string, label: string): string {
+  switch (name) {
+    case 'vsx':
+      return $localize`:@@format.modifier.vsx:VS Code extension`;
+    case 'clamav':
+      return $localize`:@@format.modifier.clamav:ClamAV definition`;
+    default:
+      return label;
   }
 }
 

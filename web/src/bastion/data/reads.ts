@@ -5,6 +5,7 @@ import {
   ClientSetup,
   ClientSetupQuery,
   DocsQuery,
+  PackageDeliveryDecision,
   PackageDependents,
   PackageDocEntry,
   PackageDocFile,
@@ -207,6 +208,11 @@ export class BastionPackageReads extends PackageReads {
 
   override async dependents(): Promise<PackageDependents> {
     throw notHeld();
+  }
+
+  /** A Bastion keeps no delivery rules: its catalogue holds what the main installation delivered. */
+  override async deliveryDecision(): Promise<PackageDeliveryDecision | null> {
+    return null;
   }
 
   /** The catalogue keeps no embedded picture: an address that answers 404, so the view shows the format's icon. */

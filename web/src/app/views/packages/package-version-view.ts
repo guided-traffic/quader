@@ -6,7 +6,7 @@ import { TimePipe } from '../../shared/time-pipe';
 import { ValueList, ValueTextView, aroundValue } from '../../shared/value-list';
 import { Component, computed, effect, inject, input, output, resource, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { PackageDeprecation, PackageDocTree, PackageFile, PackageReadme, PackageSummary, PackageVersion, PackageVersionDocs, PackageYank } from '../../api/packages-api';
+import { PackageDeliveryDecision, PackageDeprecation, PackageDocTree, PackageFile, PackageReadme, PackageSummary, PackageVersion, PackageVersionDocs, PackageYank } from '../../api/packages-api';
 import { PackageReads } from '../../api/package-reads';
 import { VulnerabilityVersionReport } from '../../api/vulnerabilities-api';
 import { VulnerabilityReads } from '../../api/vulnerability-reads';
@@ -31,6 +31,8 @@ import { TerraformModuleViews } from './terraform-module-views';
 import { DebChangelog, DebCopyright, DebFiles } from './deb-contents';
 import { AnsibleRoleFacts, AnsibleRoleReadmeNote, roleFacts, roleRemote } from './ansible-role';
 import { DeliveryNote } from './delivery-note';
+import { vsxDependencies, vsxExtension, vsxLinks, vsxNamed } from './vsx-facts';
+import { VsxExtensionView } from './vsx-extension';
 import { formatSize } from '../../features/packages/format-size';
 import { TimeAgo } from '../../shared/ui/time-ago';
 import { ClientCommandMenu } from './client-command-menu';
@@ -256,7 +258,8 @@ const LINKED_DEPENDENCIES: Readonly<Record<FormatName, boolean>> = {
   // A dependency names an R package, which a CRAN repository holds by its name as written; one of R's base packages is held nowhere and
   // stays text (formats/cran.md R-CRAN-024, R-CRAN-025).
   cran: true,
-  // An extension's dependencies and pack name extensions, which come with the extension's page (formats/vsx.md R-VSX-025, package VSX-9).
+  // An extension's dependencies and pack stand in the extension's block of its page (formats/vsx.md R-VSX-025); nothing reads the other
+  // direction yet, so **Used by** would say that nothing uses it.
   vsx: false,
   // A release's requirements come with the format's screens (formats/hex.md R-HEX-023, package HEX-12).
   hex: false,
@@ -348,6 +351,7 @@ interface TabEntry {
     TerraformPlatforms,
     AnsibleRoleReadmeNote,
     DeliveryNote,
+    VsxExtensionView,
     AnsibleContents,
     AnsibleDocs,
     TerraformDocs,
@@ -795,8 +799,7 @@ export class PackageVersionView {
       case 'cran':
         return cranDependencies(m);
       case 'vsx':
-        // An extension's dependencies and pack come with the extension's page (formats/vsx.md R-VSX-025, package VSX-9).
-        return [];
+        return vsxDependencies(m, this.vsxDecisions());
       case 'hex':
         // A release's requirements come with the format's screens (formats/hex.md R-HEX-023, package HEX-12).
         return [];
@@ -861,8 +864,8 @@ export class PackageVersionView {
         return conanFacts(d.metadata);
       case 'cran':
         return cranFacts(d.metadata);
-      // An extension's facts come with the extension's page (formats/vsx.md R-VSX-025, package VSX-9); a Hex release's with the format's
-      // screens (formats/hex.md R-HEX-023, package HEX-12).
+      // An extension's facts stand in its own block, with the verified mark and the platforms (vsx-extension.ts, formats/vsx.md R-VSX-025);
+      // a Hex release's come with the format's screens (formats/hex.md R-HEX-023, package HEX-12).
       case 'vsx':
       case 'hex':
       case 'generic':
@@ -1162,6 +1165,34 @@ export class PackageVersionView {
    * A pub version (formats/pub.md R-PUB-026): the SDKs it needs, and its CHANGELOG and license file as kept of the archive, which are the
    * publisher's documentation and stand where the application shows documentation (`documentation`).
    */
+  /** A VS Code extension's block (formats/vsx.md R-VSX-025); null for another format. */
+  protected readonly vsx = computed(() => vsxExtension(this.metadata()));
+  /**
+   * The decisions of the remote that holds the version on the extensions its pack and dependencies name (R-VSX-021, Q-VSX-77): asked of
+   * its delivery rules, which a reader of it may ask; none while they read, and none for a name the check refused.
+   */
+  private readonly vsxDecisionsRead = resource({
+    params: () => {
+      const d = this.detail();
+      const holder = d?.format === 'vsx' ? d.repositories.find((r) => r.class === 'remote')?.key : undefined;
+      const names = d ? vsxNamed(d.metadata) : [];
+      return holder && names.length > 0 ? { holder, names } : undefined;
+    },
+    loader: async ({ params }): Promise<ReadonlyMap<string, PackageDeliveryDecision>> => {
+      const answers = await Promise.all(
+        params.names.map(async (n) => {
+          try {
+            const d = await this.api.deliveryDecision(params.holder, n);
+            return d ? ([n, d] as const) : null;
+          } catch {
+            return null;
+          }
+        }),
+      );
+      return new Map(answers.filter((a) => a !== null));
+    },
+  });
+  protected readonly vsxDecisions = computed<ReadonlyMap<string, PackageDeliveryDecision>>(() => valueOf(this.vsxDecisionsRead) ?? new Map());
   protected readonly pub = computed(() => this.format() === 'pub');
   protected readonly pubRequires = computed(() => (this.pub() ? pubRequires(this.metadata()) : []));
   protected readonly pubChangelog = computed<KeptText | null>(() => (this.pub() && this.documentation() ? pubText(this.metadata(), 'changelog') : null));
@@ -1253,6 +1284,7 @@ export class PackageVersionView {
     if (d.format === 'pub') return pubLinks(d.metadata);
     if (d.format === 'conan') return conanLinks(d.metadata);
     if (d.format === 'cran') return cranLinks(d.metadata);
+    if (d.format === 'vsx') return vsxLinks(d.metadata);
     // NuGet's repository branch and commit after its source (R-NUGET-038, Q-UI-1362): links where the page knows the host's addresses;
     // a Chocolatey package's five addresses after them (R-NUGET-049).
     return d.format === 'nuget'

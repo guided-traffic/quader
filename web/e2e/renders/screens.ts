@@ -144,7 +144,7 @@ import { composerAbandoned, composerPackage, composerRepos, composerUploadArchiv
 import { conanCachedPackage, conanChannel, conanDeprecated, conanLocalPackage, conanNativeRepos, conanRecipe, conanRepos, conanRevisionsWalk, conanTrash, conanUnchecked } from './conan';
 import { hexRepos } from './hex';
 import { pubArchive, pubDiscontinued, pubLongName, pubPackage, pubPath, pubRepos, pubUpload } from './pub';
-import { vsxExtension, vsxFile, vsxRepos } from './vsx';
+import { vsxDeprecated, vsxExtension, vsxFile, vsxRepos } from './vsx';
 import { condaPackage, condaRepos, condaUnverified, condaUpload, condaUploadBytes } from './conda';
 import { cranAdvisoryPackage, cranCloudPackage, cranLinuxBytes, cranMacBytes, cranRepos, cranSourceBytes, cranStatsPackage, cranUpload, cranVersionsPackage } from './cran';
 import { apkIndex, apkKeys, apkPackage, apkRemoteForm, apkRepos, apkUpload, apkUploadBytes } from './apk';
@@ -2278,6 +2278,20 @@ async function* mirrorMode(page: Page): AsyncGenerator<string> {
 }
 
 /**
+ * A VS Code extension remote's section **Mirror** switched to the mode mirror (formats/vsx.md R-VSX-018, Q-VSX-76): **Versions per package**
+ * with the format's own hint, 0 the newest version alone; nothing is saved.
+ */
+async function* vsxMirrorMode(page: Page): AsyncGenerator<string> {
+  const section = page.locator('main quader-disclosure').filter({ has: page.locator('quader-mirror-settings') });
+  await section.getByRole('button', { name: 'Mirror', exact: true }).click();
+  await section.getByRole('radio', { name: opening(ui('mirror.mode.mirror', locale)) }).check();
+  await expect(section.getByText(ui('mirror.max-versions.hint-vsx', locale))).toBeVisible();
+  await section.getByText(ui('mirror.max-versions.hint-vsx', locale)).scrollIntoViewIfNeeded();
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+  yield 'mirror';
+}
+
+/**
  * The capacity guard on Settings › Storage (storage.md R-STOR-029, W68-B): as the profile runs it, without a stated capacity (nothing is
  * guarded, the levels in their fields); then two connections that state 5 TiB and 8 TiB with 1.8 TiB stored (the tile Stored against the
  * capacity, the section's meter); 4.3 TiB, nearly full (amber, the administrators' notice above the content); 4.9 TiB, full (red, uploads
@@ -3599,6 +3613,7 @@ const terraformCreate: Screen[] = [
   { id: 'new-vsx-remote', path: `/ui/projects/${mainProject}/repositories/new/vsx`, kinds: ['power'], walk: vsxRemoteForm, de: true },
   // The settings of a VS Code extension remote (formats/vsx.md R-VSX-022): the minimum release age in the section of the format's settings.
   { id: 'repository-settings-vsx-remote', path: `/ui/projects/${otherProject}/repositories/open-vsx/settings`, kinds: ['admin'], walk: allSections, de: true },
+  { id: 'repository-settings-vsx-mirror', path: `/ui/projects/${otherProject}/repositories/open-vsx/settings`, kinds: ['admin'], walk: vsxMirrorMode, de: true },
   // A Conan virtual (formats/conan.md R-CONAN-021, R-CONAN-022): its members and its deploy target, in the project of the seeded Conan
   // repositories (conan.ts).
   { id: 'new-conan-virtual', path: `/ui/projects/${otherProject}/repositories/new/conan`, kinds: ['admin'], walk: createForm('Virtual'), de: true },
@@ -4993,6 +5008,44 @@ async function* pypiSignatures(page: Page): AsyncGenerator<string> {
   await page.goto(`${ver(O, pypiProject, pypiProject.yanked)}?tab=signatures`);
   await expect(page.locator('main [data-testid="signature-published-from"]')).toBeVisible();
   yield 'unknown';
+}
+
+/**
+ * Set up client of a VS Code extension remote (formats/vsx.md R-VSX-024, R-VSX-005): VSCodium as it opens with the level line and VS Code's
+ * sentence; VSCodium's product.json opened; code-server, which sends the token and has no level line; Kiro's policy; Devin Desktop marked
+ * as not tested; every section of the guide open.
+ */
+async function* vsxSetupWalk(page: Page): AsyncGenerator<string> {
+  await expect(page.locator('main [data-testid="setup-vsx-vscode"]')).toBeVisible();
+  yield '';
+  const fold = page.locator('main quader-setup-steps quader-disclosure button.inline-toggle').first();
+  if ((await fold.count()) > 0) {
+    await fold.click();
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+    yield 'product';
+  }
+  const select = page.locator('main select#setup-client');
+  for (const client of ['code-server', 'kiro', 'devin-desktop']) {
+    await select.selectOption(client);
+    await expect(page).toHaveURL(new RegExp(`client=${client}`));
+    await expect(page.locator('main quader-setup-snippet pre').first()).toBeVisible();
+    yield client;
+  }
+  if (await openExplanation(page)) yield 'guide';
+}
+
+/**
+ * A VS Code extension's version (formats/vsx.md R-VSX-025, vsx.ts): the tab Details of portal-tools 1.4.0 with its four platforms and their
+ * signatures, its publisher verified by the upstream, its pack of three with the decision of each, one blocked; then its technical details
+ * opened with the extension's UUID and the keys' IDs.
+ */
+async function* vsxDetailsWalk(page: Page): AsyncGenerator<string> {
+  await expect(page.locator('main [data-testid="vsx-platforms"]')).toBeVisible();
+  await expect(page.locator('main .dependency-list .badge').first()).toBeVisible();
+  yield '';
+  await page.locator('main quader-vsx-extension quader-disclosure button.inline-toggle').click();
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+  yield 'technical';
 }
 
 /**
@@ -6878,6 +6931,17 @@ export const screens: readonly Screen[] = [
   // A VS Code extension's version a remote stored with Open VSX's signature (formats/vsx.md R-VSX-015, vsx.ts): Origin confirmed by registry
   // and the sentence of a signature that matches its content by the key the remote stored, no trust anchor knowing it; the key's ID and
   // fingerprint in the technical details; the version whose key the registry no longer serves, No key.
+  // A VS Code extension's page and its versions (formats/vsx.md R-VSX-025, vsx.ts): portal-tools with its twelve versions, the newest of
+  // them a pre-release; 1.4.0 with its readme and icon, then its details: four platforms with their signatures, the publisher verified by
+  // the upstream, the pack of three with one blocked, and Block this extension and Block this publisher for an administrator; the version
+  // whose key the registry no longer serves; the version the upstream lists no signature of; the extension the upstream deprecates.
+  { id: 'package-vsx', path: pkg(O, vsxExtension), kinds: ['plain'], de: true, tables: versionList },
+  { id: 'package-version-vsx', path: ver(O, vsxExtension, vsxExtension.signed), kinds: ['plain'], de: true },
+  { id: 'package-version-vsx-details', path: `${ver(O, vsxExtension, vsxExtension.signed)}?tab=details`, kinds: ['plain', 'admin'], walk: vsxDetailsWalk, de: true },
+  { id: 'package-version-vsx-keyless', path: `${ver(O, vsxExtension, vsxExtension.keyless)}?tab=details`, kinds: ['plain'], de: true },
+  { id: 'package-version-vsx-unsigned', path: `${ver(O, vsxExtension, vsxExtension.unsigned)}?tab=details`, kinds: ['plain'], de: true },
+  { id: 'package-version-vsx-prerelease', path: ver(O, vsxExtension, vsxExtension.preRelease), kinds: ['plain'], de: true },
+  { id: 'package-version-vsx-deprecated', path: ver(O, vsxDeprecated, vsxDeprecated.version), kinds: ['plain'], de: true },
   { id: 'files-vsx-signatures', path: `${O}/repositories/${vsxRepos.remote}/files/${vsxFile(vsxExtension.signed)}`, kinds: ['plain'], de: true, walk: vsxSignatures },
   // A Conan version of each member of the virtual (formats/conan.md R-CONAN-021, conan.ts): the local member's, and the one the remote
   // member fetched through the virtual.
@@ -7585,6 +7649,10 @@ export const screens: readonly Screen[] = [
   { id: 'setup-pub-virtual', path: `${O}/repositories/${pubRepos.virtual}/setup`, kinds: ['power'], walk: explained, de: true },
   { id: 'setup-pub-flutter', path: `${O}/repositories/${pubRepos.virtual}/setup?client=flutter`, kinds: ['power'], de: true },
   // A Conan virtual's setup (formats/conan.md R-CONAN-025): the remote over ConanCenter's, the login, install and upload to its deploy target.
+  // Set up client of a VS Code extension remote (formats/vsx.md R-VSX-024, R-VSX-005): the public remote with each editor and the guide; a
+  // remote that is not public, whose level line is a warning.
+  { id: 'setup-vsx-remote', path: `${O}/repositories/${vsxRepos.remote}/setup`, kinds: ['power'], walk: vsxSetupWalk, de: true },
+  { id: 'setup-vsx-private', path: `${O}/repositories/open-vsx/setup`, kinds: ['power'], de: true },
   { id: 'setup-conan-virtual', path: `${O}/repositories/${conanRepos.virtual}/setup`, kinds: ['power'], de: true },
   // A public Conan local, the remote's upstream (conan.ts): install without a login, the upload with one (formats/conan.md R-CONAN-025).
   { id: 'setup-conan-local', path: `${O}/repositories/${conanRepos.upstream}/setup`, kinds: ['power'], de: true },
@@ -7626,6 +7694,7 @@ export const screens: readonly Screen[] = [
   { id: 'guides-format-oci', path: '/ui/guides/oci', kinds: ['plain'] },
   // ClamAV's definitions: upstream/clamav answers freshclam while the seed's switch is on, so it is listed with Set up client (Q-UI-908).
   { id: 'guides-format-clamav', path: '/ui/guides/clamav', kinds: ['plain', 'admin'] },
+  { id: 'guides-format-vsx', path: '/ui/guides/vsx', kinds: ['plain'], de: true },
   { id: 'guides-format-anonymous', path: '/ui/guides/ansible', kinds: ['anonymous'], expected: noSession },
   { id: 'guides-class', path: '/ui/guides/npm/local', kinds: ['plain', 'power'], walk: explained },
   // The guide of a class whose members are of every format: a generic virtual repository (R-GENERIC-010).

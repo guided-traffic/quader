@@ -494,7 +494,11 @@ export class MirrorSettings {
         name: 'maxVersionsPerPackage',
         width: 'number',
         label: labels['maxVersionsPerPackage']!,
-        hint: $localize`:@@mirror.max-versions.hint:The newest versions of a package that a pass stores. 0 means all. 0 to 10000.`,
+        // A VS Code extensions remote keeps the newest version alone at 0, with every platform's .vsix (formats/vsx.md Q-VSX-68, Q-VSX-76).
+        hint:
+          this.format().name === 'vsx'
+            ? $localize`:@@mirror.max-versions.hint-vsx:The newest versions of an extension that a pass stores, each with every platform's file. 0 means the newest alone. 0 to 10000.`
+            : $localize`:@@mirror.max-versions.hint:The newest versions of a package that a pass stores. 0 means all. 0 to 10000.`,
       },
       {
         name: 'maxBytes',

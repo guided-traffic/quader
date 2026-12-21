@@ -196,3 +196,16 @@ describe('Maven client setup', () => {
     expect(snippetText('sbt.install')?.caption).toBeNull();
   });
 });
+
+describe('VS Code extension client setup', () => {
+  it('R-VSX-004 R-VSX-005 the setup offers the editors and ovsx, not VS Code; a version page the clients of a command line', () => {
+    expect(clientsOf('vsx').map((c) => c.id)).toEqual(['vscodium', 'code-server', 'kiro', 'devin-desktop', 'theia', 'ovsx']);
+    expect(clientsOf('vsx').some((c) => /vs code/i.test(c.label))).toBe(false);
+    expect(clientsOf('vsx').find((c) => c.id === 'devin-desktop')?.label).toBe('Devin Desktop (not tested by Quader)');
+    expect(clientsOfKind('vsx', null).map((c) => c.id)).toEqual(['vscodium', 'code-server', 'ovsx']);
+    // An editor without a command line installs by the ID in its Extensions view; Kiro's command line ignores its policy.
+    expect(snippetText('kiro.install')?.caption).toContain('Kiro');
+    expect(snippetText('theia.install')?.caption).toContain('Extensions view');
+    expect(snippetText('vscodium.install')?.caption).toBeNull();
+  });
+});

@@ -25,6 +25,10 @@ const NOTHING_SHOWN: readonly Question[] = [
     why: 'a dry run of the mappings with typed claims, and a pick as a condition: issues and stores nothing (R-CI-019, R-CI-038)',
   },
   { match: /^POST \/api\/v1\/endpoints\/[^/]+\/check-exposure$/, why: 'what an unsaved exposure rule would show: reads the stored rules and stores nothing (R-EP-016)' },
+  {
+    match: /^POST \/api\/v1\/projects\/[^/]+\/repositories\/[^/]+\/delivery-rules\/check$/,
+    why: "the decision of a remote's delivery rules on a name: reads the stored rules and writes nothing (R-CUR-006); a VS Code extension's page asks it per member (R-VSX-025)",
+  },
   { match: /^POST \/api\/v1\/projects\/[^/]+\/repositories\/[^/]+\/upstream\/vulnerabilities$/, why: 'the verdicts of versions not stored: fetches and writes nothing (R-CUR-009)' },
   { match: /^POST \/api\/v1\/(projects\/[^/]+\/repositories\/[^/]+\/)?cleanup-rules\/preview$/, why: 'what an unsaved rule would select: stores nothing, writes no event (Q-STOR-554)' },
   {

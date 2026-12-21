@@ -59,6 +59,9 @@ func TestR_API_079_EveryFormatWithPackageScreensCountsTheFetchesOfItsVersionsByI
 		// Any package file: each is the whole version for its contrib directory; an index, which an install reads of every package, is
 		// none (formats/cran.md R-CRAN-001).
 		"cran": formats.FetchAnyFile,
+		// Any platform's .vsix: each is the whole version for its platform; a document, the gallery's answer, a .sigzip and an asset read
+		// from a .vsix are none (formats/vsx.md R-VSX-001).
+		"vsx": formats.FetchAnyFile,
 		// The tarball; packages/<name>, which a resolution reads of many packages, names, versions and the documentation tarball are
 		// none (formats/hex.md R-HEX-001).
 		"hex": formats.FetchLeadFile,

@@ -166,6 +166,8 @@ export const docsShots: readonly DocsShot[] = [
   { id: 'setup-cran', screen: 'setup-cran-virtual', kind: 'power', state: '', region: 'main quader-client-setup', height: 660 },
   // A VS Code extension remote's creation form (docs/manual/formats/vsx.md): the class Remote, Local and Virtual not offered yet.
   { id: 'new-vsx', screen: 'new-vsx-remote', kind: 'power', state: 'presets', region: 'main', height: 640 },
+  // Set up client of a VS Code extension remote (docs/manual/formats/vsx.md): VSCodium's variables under the level line and VS Code's sentence.
+  { id: 'setup-vsx', screen: 'setup-vsx-remote', kind: 'power', state: '', region: 'main quader-client-setup', height: 660 },
   { id: 'setup-pub', screen: 'setup-pub-virtual', kind: 'power', state: '', region: 'main quader-client-setup', height: 660 },
   { id: 'new-huggingface', screen: 'new-huggingface-remote', kind: 'power', state: 'upstream-details', region: 'main quader-upstream-settings', height: 940 },
   // A dataset's commit (docs/manual/formats/hugging-face.md#datasets): its dataset card, the licence, the tasks and the rows on the facts line.

@@ -31673,19 +31673,19 @@
     </unit>
     <unit id="ns.description.project">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:88</note>
+        <note category="location">src/app/features/packages/namespace-page.ts:89</note>
       </notes>
       <segment>
-        <source>The <ph id="0" equiv="format" disp="this.formatLabel()"/> packages of the name in <ph id="1" equiv="project" disp="where"/> that you may read.</source>
+        <source>The <ph id="0" equiv="format" disp="format"/> packages of the name in <ph id="1" equiv="project" disp="where"/> that you may read.</source>
         <target>Die <ph id="0" equiv="format" disp="this.formatLabel()"/>-Pakete des Namens in <ph id="1" equiv="project" disp="where"/>, die Sie lesen dürfen.</target>
       </segment>
     </unit>
     <unit id="ns.description.all">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:89</note>
+        <note category="location">src/app/features/packages/namespace-page.ts:90</note>
       </notes>
       <segment>
-        <source>The <ph id="0" equiv="format" disp="this.formatLabel()"/> packages of the name in every project that you may read.</source>
+        <source>The <ph id="0" equiv="format" disp="format"/> packages of the name in every project that you may read.</source>
         <target>Die <ph id="0" equiv="format" disp="this.formatLabel()"/>-Pakete des Namens in allen Projekten, die Sie lesen dürfen.</target>
       </segment>
     </unit>
@@ -52174,7 +52174,7 @@
         <note category="location">src/app/features/repositories/repository-create.html:253,254</note>
       </notes>
       <segment>
-        <source><pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ formatLabel() }}"/></pc> settings</source>
+        <source><pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ formatModifierLabel() }}"/></pc> settings</source>
         <target><pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ formatLabel() }}"/></pc>-Einstellungen</target>
       </segment>
     </unit>
@@ -52249,10 +52249,10 @@
     </unit>
     <unit id="repo.create.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.ts:93</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:94</note>
       </notes>
       <segment>
-        <source>New <ph id="0" equiv="format" disp="format.displayName ?? format.name"/> repository</source>
+        <source>New <ph id="0" equiv="format" disp="formatModifier(format.name, format.displayName ?? format.name)"/> repository</source>
         <target>Neues <ph id="0" equiv="format" disp="format.displayName ?? format.name"/>-Repository</target>
       </segment>
     </unit>
@@ -52335,11 +52335,11 @@
     </unit>
     <unit id="repo.class.unsupported">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.ts:557</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:560</note>
       </notes>
       <segment>
-        <source><ph id="0" equiv="format" disp="this.formatLabel()"/> does not implement the class <ph id="1" equiv="class" disp="classLabel(cls)"/>.</source>
-        <target><ph id="0" equiv="format" disp="this.formatLabel()"/> setzt die Klasse <ph id="1" equiv="class" disp="classLabel(cls)"/> nicht um.</target>
+        <source>The format <ph id="0" equiv="format" disp="this.formatLabel()"/> does not implement the class <ph id="1" equiv="class" disp="classLabel(cls)"/>.</source>
+        <target>Das Format <ph id="0" equiv="format" disp="this.formatLabel()"/> setzt die Klasse <ph id="1" equiv="class" disp="classLabel(cls)"/> nicht um.</target>
       </segment>
     </unit>
     <unit id="repo.wizard.created">
@@ -53195,7 +53195,7 @@
         <note category="location">src/app/features/repositories/repository-detail.ts:1076</note>
       </notes>
       <segment>
-        <source><ph id="0" equiv="format" disp="this.formatLabel()"/> settings</source>
+        <source><ph id="0" equiv="format" disp="formatModifier(this.format()?.name ?? this.stored()?.format ?? &apos;&apos;, this.formatLabel())"/> settings</source>
         <target><ph id="0" equiv="format" disp="this.formatLabel()"/>-Einstellungen</target>
       </segment>
     </unit>
@@ -55119,10 +55119,10 @@
     </unit>
     <unit id="repo.set.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-set-model.ts:22</note>
+        <note category="location">src/app/features/repositories/repository-set-model.ts:23</note>
       </notes>
       <segment>
-        <source>New <ph id="0" equiv="format" disp="format.displayName ?? format.name"/> repository set</source>
+        <source>New <ph id="0" equiv="format" disp="formatModifier(format.name, format.displayName ?? format.name)"/> repository set</source>
         <target>Neues <ph id="0" equiv="format" disp="format.displayName ?? format.name"/>-Repository-Set</target>
       </segment>
     </unit>
@@ -116398,6 +116398,592 @@
       <segment>
         <source>Nothing is shown here yet.</source>
         <target>Hier wird noch nichts gezeigt.</target>
+      </segment>
+    </unit>
+    <unit id="format.name.vsx">
+      <notes>
+        <note category="location">src/app/core/format-names.ts:50</note>
+      </notes>
+      <segment>
+        <source>VS Code extensions</source>
+        <target>VS Code-Erweiterungen</target>
+      </segment>
+    </unit>
+    <unit id="format.modifier.vsx">
+      <notes>
+        <note category="location">src/app/core/format-names.ts:65</note>
+      </notes>
+      <segment>
+        <source>VS Code extension</source>
+        <target>VS Code-Erweiterungs</target>
+      </segment>
+    </unit>
+    <unit id="format.modifier.clamav">
+      <notes>
+        <note category="location">src/app/core/format-names.ts:67</note>
+      </notes>
+      <segment>
+        <source>ClamAV definition</source>
+        <target>ClamAV-Definitions</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.vsx.remote.what">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:271</note>
+      </notes>
+      <segment>
+        <source>What a remote repository is</source>
+        <target>Was ein Remote-Repository ist</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.vsx.configure">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:272</note>
+      </notes>
+      <segment>
+        <source>Point the editor at the repository</source>
+        <target>Den Editor auf das Repository richten</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.vsx.authenticate">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:273</note>
+      </notes>
+      <segment>
+        <source>Credentials and the public level</source>
+        <target>Zugangsdaten und die Sichtbarkeit Öffentlich</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.vsx.install">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:274</note>
+      </notes>
+      <segment>
+        <source>Install extensions</source>
+        <target>Erweiterungen installieren</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.vsx.troubleshooting">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:275</note>
+      </notes>
+      <segment>
+        <source>Troubleshooting</source>
+        <target>Fehlerbehebung</target>
+      </segment>
+    </unit>
+    <unit id="vsx.block.extension">
+      <notes>
+        <note category="location">src/app/features/packages/vsx-block-act.ts:27,29</note>
+      </notes>
+      <segment>
+        <source>Block this extension</source>
+        <target>Diese Erweiterung sperren</target>
+      </segment>
+    </unit>
+    <unit id="vsx.block.publisher">
+      <notes>
+        <note category="location">src/app/features/packages/vsx-block-act.ts:30,32</note>
+      </notes>
+      <segment>
+        <source>Block this publisher</source>
+        <target>Diesen Herausgeber sperren</target>
+      </segment>
+    </unit>
+    <unit id="vsx.block.rules">
+      <notes>
+        <note category="location">src/app/features/packages/vsx-block-act.ts:32,36</note>
+      </notes>
+      <segment>
+        <source>Delivery in the tab Upstream</source>
+        <target>Auslieferung im Reiter Upstream</target>
+      </segment>
+    </unit>
+    <unit id="vsx.block.extension.title">
+      <notes>
+        <note category="location">src/app/features/packages/vsx-block-act.ts:88</note>
+      </notes>
+      <segment>
+        <source>Block <ph id="0" equiv="id" disp="id"/> in <ph id="1" equiv="repository" disp="repository"/>?</source>
+        <target><ph id="0" equiv="id" disp="id"/> in <ph id="1" equiv="repository" disp="repository"/> sperren?</target>
+      </segment>
+    </unit>
+    <unit id="vsx.block.publisher.title">
+      <notes>
+        <note category="location">src/app/features/packages/vsx-block-act.ts:89</note>
+      </notes>
+      <segment>
+        <source>Block every extension of <ph id="0" equiv="namespace" disp="namespace"/> in <ph id="1" equiv="repository" disp="repository"/>?</source>
+        <target>Jede Erweiterung von <ph id="0" equiv="namespace" disp="namespace"/> in <ph id="1" equiv="repository" disp="repository"/> sperren?</target>
+      </segment>
+    </unit>
+    <unit id="vsx.block.extension.lines">
+      <notes>
+        <note category="location">src/app/features/packages/vsx-block-act.ts:92</note>
+      </notes>
+      <segment>
+        <source>No version of the extension is delivered through this repository. VSCodium and code-server remove it where it is installed.</source>
+        <target>Keine Version der Erweiterung wird über dieses Repository ausgeliefert. VSCodium und code-server entfernen sie, wo sie installiert ist.</target>
+      </segment>
+    </unit>
+    <unit id="vsx.block.publisher.lines">
+      <notes>
+        <note category="location">src/app/features/packages/vsx-block-act.ts:93</note>
+      </notes>
+      <segment>
+        <source>No extension of the publisher is delivered through this repository, also one published later. VSCodium and code-server remove them where they are installed.</source>
+        <target>Keine Erweiterung des Herausgebers wird über dieses Repository ausgeliefert, auch keine später veröffentlichte. VSCodium und code-server entfernen sie, wo sie installiert sind.</target>
+      </segment>
+    </unit>
+    <unit id="vsx.block.confirm">
+      <notes>
+        <note category="location">src/app/features/packages/vsx-block-act.ts:95</note>
+      </notes>
+      <segment>
+        <source>Block</source>
+        <target>Sperren</target>
+      </segment>
+    </unit>
+    <unit id="vsx.block.extension.done">
+      <notes>
+        <note category="location">src/app/features/packages/vsx-block-act.ts:107</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="id" disp="id"/> is blocked in <ph id="1" equiv="repository" disp="repository"/>.</source>
+        <target><ph id="0" equiv="id" disp="id"/> ist in <ph id="1" equiv="repository" disp="repository"/> gesperrt.</target>
+      </segment>
+    </unit>
+    <unit id="vsx.block.publisher.done">
+      <notes>
+        <note category="location">src/app/features/packages/vsx-block-act.ts:108</note>
+      </notes>
+      <segment>
+        <source>Every extension of <ph id="0" equiv="namespace" disp="namespace"/> is blocked in <ph id="1" equiv="repository" disp="repository"/>.</source>
+        <target>Jede Erweiterung von <ph id="0" equiv="namespace" disp="namespace"/> ist in <ph id="1" equiv="repository" disp="repository"/> gesperrt.</target>
+      </segment>
+    </unit>
+    <unit id="mirror.max-versions.hint-vsx">
+      <notes>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:500</note>
+      </notes>
+      <segment>
+        <source>The newest versions of an extension that a pass stores, each with every platform&apos;s file. 0 means the newest alone. 0 to 10000.</source>
+        <target>Die neuesten Versionen einer Erweiterung, die ein Durchlauf speichert, jede mit der Datei jeder Plattform. 0 heißt nur die neueste. 0 bis 10000.</target>
+      </segment>
+    </unit>
+    <unit id="setup.vsx.level">
+      <notes>
+        <note category="location">src/app/features/setup/client-setup.html:207,208</note>
+      </notes>
+      <segment>
+        <source>This editor sends no credential: the repository&apos;s level must be Public.</source>
+        <target>Dieser Editor sendet keine Zugangsdaten: Die Sichtbarkeit des Repositorys muss Öffentlich sein.</target>
+      </segment>
+    </unit>
+    <unit id="setup.vsx.exposure">
+      <notes>
+        <note category="location">src/app/features/setup/client-setup.html:209,212</note>
+      </notes>
+      <segment>
+        <source>Keep it within your organization&apos;s network</source>
+        <target>Halten Sie es im Netz Ihrer Organisation</target>
+      </segment>
+    </unit>
+    <unit id="setup.vsx.vscode">
+      <notes>
+        <note category="location">src/app/features/setup/client-setup.html:304,309</note>
+      </notes>
+      <segment>
+        <source> VS Code itself is not offered: it reads extensions only from Microsoft&apos;s Marketplace or, for organizations with the GitHub or Microsoft Entra accounts it asks for, from a private marketplace. </source>
+        <target> VS Code selbst wird nicht angeboten: Es liest Erweiterungen nur aus dem Marketplace von Microsoft oder, für Organisationen mit den GitHub- oder Microsoft-Entra-Konten, die es verlangt, aus einem privaten Marketplace. </target>
+      </segment>
+    </unit>
+    <unit id="setup.client.devin-desktop">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:143</note>
+      </notes>
+      <segment>
+        <source>Devin Desktop (not tested by Quader)</source>
+        <target>Devin Desktop (nicht von Quader getestet)</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.vscodium-env">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:563</note>
+      </notes>
+      <segment>
+        <source>VSCodium reads the gallery from these variables; put them in your shell&apos;s profile or the environment that starts it.</source>
+        <target>VSCodium liest die Galerie aus diesen Variablen; setzen Sie sie im Profil Ihrer Shell oder in der Umgebung, die es startet.</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.vscodium-product">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:566</note>
+      </notes>
+      <segment>
+        <source>`product.json` in your user folder, for every start of VSCodium; the guide below names the folder per system.</source>
+        <target>`product.json` in Ihrem Benutzerordner, für jeden Start von VSCodium; die Anleitung unten nennt den Ordner je System.</target>
+      </segment>
+    </unit>
+    <unit id="setup.fold.vscodium-product">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:567</note>
+      </notes>
+      <segment>
+        <source>As product.json</source>
+        <target>Als product.json</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.code-server-env">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:570</note>
+      </notes>
+      <segment>
+        <source>Set it where code-server starts, in its service&apos;s or container&apos;s environment.</source>
+        <target>Setzen Sie sie dort, wo code-server startet, in der Umgebung seines Dienstes oder Containers.</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.kiro-policy">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:572</note>
+      </notes>
+      <segment>
+        <source>Kiro&apos;s policy on Linux; the guide below names the places on macOS and Windows. Kiro takes only an `https` address.</source>
+        <target>Die Richtlinie von Kiro unter Linux; die Anleitung unten nennt die Orte unter macOS und Windows. Kiro nimmt nur eine `https`-Adresse.</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.devin-settings">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:574</note>
+      </notes>
+      <segment>
+        <source>Add to your user `settings.json`, then restart Devin Desktop. Taken from Devin&apos;s documentation, not tested by Quader.</source>
+        <target>In Ihre Benutzer-`settings.json` einfügen, dann Devin Desktop neu starten. Aus der Dokumentation von Devin übernommen, nicht von Quader getestet.</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.theia-env">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:576</note>
+      </notes>
+      <segment>
+        <source>Set it where the backend of your Theia application starts.</source>
+        <target>Setzen Sie sie dort, wo das Backend Ihrer Theia-Anwendung startet.</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.ovsx-env">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:578</note>
+      </notes>
+      <segment>
+        <source>ovsx reads the registry from this variable, or from `--registryUrl` of each command.</source>
+        <target>ovsx liest die Registry aus dieser Variable oder aus `--registryUrl` jedes Befehls.</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.kiro-install">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:583</note>
+      </notes>
+      <segment>
+        <source>Search Kiro&apos;s Extensions view for this ID: Kiro&apos;s command line ignores the policy.</source>
+        <target>Suchen Sie diese ID in der Ansicht Erweiterungen von Kiro: Die Kommandozeile von Kiro beachtet die Richtlinie nicht.</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.extensions-view">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:586</note>
+      </notes>
+      <segment>
+        <source>Search the Extensions view for this ID and choose Install.</source>
+        <target>Suchen Sie diese ID in der Ansicht Erweiterungen und wählen Sie Installieren.</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.ovsx-get">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:588</note>
+      </notes>
+      <segment>
+        <source>Downloads the `.vsix` into the current folder.</source>
+        <target>Lädt die `.vsix` in den aktuellen Ordner.</target>
+      </segment>
+    </unit>
+    <unit id="pkg.deprecated-extension">
+      <notes>
+        <note category="location">src/app/views/packages/package-version-view.html:414,416</note>
+      </notes>
+      <segment>
+        <source>The upstream marks the whole extension as deprecated.</source>
+        <target>Der Upstream markiert die ganze Erweiterung als veraltet.</target>
+      </segment>
+    </unit>
+    <unit id="vsx.fact.display-name">
+      <notes>
+        <note category="location">src/app/views/packages/vsx-extension.ts:27,28</note>
+      </notes>
+      <segment>
+        <source>Display name</source>
+        <target>Anzeigename</target>
+      </segment>
+    </unit>
+    <unit id="vsx.fact.publisher">
+      <notes>
+        <note category="location">src/app/views/packages/vsx-extension.ts:30,32</note>
+      </notes>
+      <segment>
+        <source>Publisher</source>
+        <target>Herausgeber</target>
+      </segment>
+    </unit>
+    <unit id="vsx.verified">
+      <notes>
+        <note category="location">src/app/views/packages/vsx-extension.ts:38,39</note>
+      </notes>
+      <segment>
+        <source>Verified by the upstream</source>
+        <target>Vom Upstream bestätigt</target>
+      </segment>
+    </unit>
+    <unit id="vsx.fact.published-by">
+      <notes>
+        <note category="location">src/app/views/packages/vsx-extension.ts:43,44</note>
+      </notes>
+      <segment>
+        <source>Published by</source>
+        <target>Veröffentlicht von</target>
+      </segment>
+    </unit>
+    <unit id="vsx.fact.categories">
+      <notes>
+        <note category="location">src/app/views/packages/vsx-extension.ts:47,48</note>
+      </notes>
+      <segment>
+        <source>Categories</source>
+        <target>Kategorien</target>
+      </segment>
+    </unit>
+    <unit id="vsx.fact.release">
+      <notes>
+        <note category="location">src/app/views/packages/vsx-extension.ts:51,53</note>
+      </notes>
+      <segment>
+        <source>Release</source>
+        <target>Ausgabe</target>
+      </segment>
+    </unit>
+    <unit id="vsx.pre-release">
+      <notes>
+        <note category="location">src/app/views/packages/vsx-extension.ts:53,56</note>
+        <note category="location">src/app/views/packages/vsx-extension.ts:69,71</note>
+      </notes>
+      <segment>
+        <source>Pre-release</source>
+        <target>Vorabversion</target>
+      </segment>
+    </unit>
+    <unit id="vsx.fact.engine">
+      <notes>
+        <note category="location">src/app/views/packages/vsx-extension.ts:57,58</note>
+      </notes>
+      <segment>
+        <source>VS Code engine</source>
+        <target>VS Code-Engine</target>
+      </segment>
+    </unit>
+    <unit id="vsx.platforms">
+      <notes>
+        <note category="location">src/app/views/packages/vsx-extension.ts:62,63</note>
+      </notes>
+      <segment>
+        <source>Platforms</source>
+        <target>Plattformen</target>
+      </segment>
+    </unit>
+    <unit id="vsx.signature.not-stored">
+      <notes>
+        <note category="location">src/app/views/packages/vsx-extension.ts:81,83</note>
+      </notes>
+      <segment>
+        <source>Not stored yet</source>
+        <target>Noch nicht gespeichert</target>
+      </segment>
+    </unit>
+    <unit id="vsx.fact.uuid">
+      <notes>
+        <note category="location">src/app/views/packages/vsx-extension.ts:94,95</note>
+      </notes>
+      <segment>
+        <source>Extension UUID</source>
+        <target>UUID der Erweiterung</target>
+      </segment>
+    </unit>
+    <unit id="vsx.fact.key-id">
+      <notes>
+        <note category="location">src/app/views/packages/vsx-extension.ts:97</note>
+      </notes>
+      <segment>
+        <source>Signing key ID</source>
+        <target>ID des Signaturschlüssels</target>
+      </segment>
+    </unit>
+    <unit id="vsx.details">
+      <notes>
+        <note category="location">src/app/views/packages/vsx-extension.ts:142</note>
+      </notes>
+      <segment>
+        <source>Technical details</source>
+        <target>Technische Details</target>
+      </segment>
+    </unit>
+    <unit id="vsx.platforms.caption">
+      <notes>
+        <note category="location">src/app/views/packages/vsx-extension.ts:143</note>
+      </notes>
+      <segment>
+        <source>Target platforms of this version</source>
+        <target>Zielplattformen dieser Version</target>
+      </segment>
+    </unit>
+    <unit id="vsx.platforms.platform">
+      <notes>
+        <note category="location">src/app/views/packages/vsx-extension.ts:145</note>
+      </notes>
+      <segment>
+        <source>Platform</source>
+        <target>Plattform</target>
+      </segment>
+    </unit>
+    <unit id="vsx.platforms.published">
+      <notes>
+        <note category="location">src/app/views/packages/vsx-extension.ts:146</note>
+      </notes>
+      <segment>
+        <source>Published</source>
+        <target>Veröffentlicht</target>
+      </segment>
+    </unit>
+    <unit id="vsx.platforms.signature">
+      <notes>
+        <note category="location">src/app/views/packages/vsx-extension.ts:147</note>
+      </notes>
+      <segment>
+        <source>Signature</source>
+        <target>Signatur</target>
+      </segment>
+    </unit>
+    <unit id="vsx.copy-uuid">
+      <notes>
+        <note category="location">src/app/views/packages/vsx-extension.ts:149</note>
+      </notes>
+      <segment>
+        <source>Copy the extension&apos;s UUID</source>
+        <target>UUID der Erweiterung kopieren</target>
+      </segment>
+    </unit>
+    <unit id="vsx.copy-key">
+      <notes>
+        <note category="location">src/app/views/packages/vsx-extension.ts:150</note>
+      </notes>
+      <segment>
+        <source>Copy the key ID</source>
+        <target>Schlüssel-ID kopieren</target>
+      </segment>
+    </unit>
+    <unit id="vsx.pre-release.tip">
+      <notes>
+        <note category="location">src/app/views/packages/vsx-extension.ts:151</note>
+      </notes>
+      <segment>
+        <source>The publisher marks this version as a pre-release. An editor installs it only where its user asks for pre-releases.</source>
+        <target>Der Herausgeber markiert diese Version als Vorabversion. Ein Editor installiert sie nur, wo sein Benutzer Vorabversionen verlangt.</target>
+      </segment>
+    </unit>
+    <unit id="vsx.verified.tip">
+      <notes>
+        <note category="location">src/app/views/packages/vsx-extension.ts:152</note>
+      </notes>
+      <segment>
+        <source>Open VSX states that the publisher owns this namespace. It is the upstream&apos;s claim; Quader does not check it.</source>
+        <target>Open VSX gibt an, dass dem Herausgeber dieser Namespace gehört. Das ist die Angabe des Upstreams; Quader prüft sie nicht.</target>
+      </segment>
+    </unit>
+    <unit id="vsx.signature.verified">
+      <notes>
+        <note category="location">src/app/views/packages/vsx-extension.ts:167</note>
+      </notes>
+      <segment>
+        <source>Registry signature verified</source>
+        <target>Registry-Signatur bestätigt</target>
+      </segment>
+    </unit>
+    <unit id="vsx.signature.key-unavailable">
+      <notes>
+        <note category="location">src/app/views/packages/vsx-extension.ts:169</note>
+      </notes>
+      <segment>
+        <source>Registry signature, key unavailable</source>
+        <target>Registry-Signatur, Schlüssel fehlt</target>
+      </segment>
+    </unit>
+    <unit id="vsx.signature.not-signed">
+      <notes>
+        <note category="location">src/app/views/packages/vsx-extension.ts:171</note>
+      </notes>
+      <segment>
+        <source>Not signed</source>
+        <target>Nicht signiert</target>
+      </segment>
+    </unit>
+    <unit id="vsx.signature.verified.tip">
+      <notes>
+        <note category="location">src/app/views/packages/vsx-extension.ts:178</note>
+      </notes>
+      <segment>
+        <source>The upstream registry&apos;s signature matches the file, checked with the key the remote stored. It confirms where the file came from, not who wrote it.</source>
+        <target>Die Signatur der Upstream-Registry passt zur Datei, geprüft mit dem Schlüssel, den das Remote-Repository gespeichert hat. Sie bestätigt, woher die Datei kommt, nicht, wer sie geschrieben hat.</target>
+      </segment>
+    </unit>
+    <unit id="vsx.signature.key-unavailable.tip">
+      <notes>
+        <note category="location">src/app/views/packages/vsx-extension.ts:180</note>
+      </notes>
+      <segment>
+        <source>The upstream lists a signature, but does not serve the key to check it. It is checked once the remote stores the key.</source>
+        <target>Der Upstream nennt eine Signatur, liefert aber den Schlüssel zum Prüfen nicht. Sie wird geprüft, sobald das Remote-Repository den Schlüssel speichert.</target>
+      </segment>
+    </unit>
+    <unit id="vsx.signature.not-signed.tip">
+      <notes>
+        <note category="location">src/app/views/packages/vsx-extension.ts:182</note>
+      </notes>
+      <segment>
+        <source>The upstream lists no signature of this file.</source>
+        <target>Der Upstream nennt keine Signatur dieser Datei.</target>
+      </segment>
+    </unit>
+    <unit id="vsx.decision.delivered">
+      <notes>
+        <note category="location">src/app/views/packages/vsx-facts.ts:116</note>
+      </notes>
+      <segment>
+        <source>Delivered</source>
+        <target>Ausgeliefert</target>
+      </segment>
+    </unit>
+    <unit id="vsx.decision.blocked">
+      <notes>
+        <note category="location">src/app/views/packages/vsx-facts.ts:117</note>
+      </notes>
+      <segment>
+        <source>Blocked</source>
+        <target>Gesperrt</target>
+      </segment>
+    </unit>
+    <unit id="vsx.decision.not-delivered">
+      <notes>
+        <note category="location">src/app/views/packages/vsx-facts.ts:117</note>
+      </notes>
+      <segment>
+        <source>Not delivered</source>
+        <target>Nicht ausgeliefert</target>
       </segment>
     </unit>
   </file>

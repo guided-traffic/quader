@@ -254,11 +254,12 @@ export interface DocPages {
     | 'create-a-repository'
     | 'fetch-a-file'
     | 'minimum-release-age'
-    | 'point-an-editor-at-the-gallery'
     | 'read-it-with-ovsx-or-theia'
     | 'refusals'
     | 'search-and-mirror'
+    | 'set-up-an-editor'
     | 'signature-advisories-and-malware'
+    | 'the-extensions-page'
     | 'what-a-remote-checks'
     | 'what-works-today';
   'formats/hex':

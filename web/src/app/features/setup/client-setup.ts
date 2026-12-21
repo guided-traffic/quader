@@ -10,6 +10,7 @@ import { ApiError } from '../../api/problem';
 import { RepositoriesApi, isConsumerView, repoRef } from '../../api/repositories-api';
 import { SignaturesApi } from '../../api/signatures-api';
 import { CreateTokenRequest, TokensApi } from '../../api/tokens-api';
+import { DOCS_SERVED, docHref } from '../../core/help-topics';
 import { repositoryCommands } from '../../core/project-links';
 import { SessionStore } from '../../core/session-store';
 import { systemClosed } from '../../core/system-clients';
@@ -208,6 +209,15 @@ export class ClientSetupPage {
   protected readonly classTip = computed(() => classTip(this.shownClass() ?? ''));
   protected readonly classIcon = classIcon;
   protected readonly visibility = computed(() => this.repository()?.visibility?.artifacts ?? null);
+  /**
+   * VS Code extensions (formats/vsx.md R-VSX-024, R-VSX-005, R-VSX-006): in the token's place, the level an editor without a credential
+   * needs, for every client but code-server, which sends the token; a warning while the repository is not public. Above the snippets, why
+   * VS Code is not among the clients.
+   */
+  protected readonly vsx = computed(() => this.formatName() === 'vsx');
+  protected readonly vsxSendsNoCredential = computed(() => this.vsx() && !!this.ref() && this.activeClient() !== 'code-server');
+  protected readonly vsxNotPublic = computed(() => !!this.ref() && this.visibility() !== null && this.visibility() !== 'public');
+  protected readonly exposureDoc = inject(DOCS_SERVED) ? docHref('operate/endpoints', 'exposure-rules') : null;
   protected readonly disabled = computed(() => {
     const r = this.repository();
     return r !== undefined && !isConsumerView(r) && (r.disabled ?? false);

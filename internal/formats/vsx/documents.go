@@ -60,6 +60,7 @@ type upstreamObject struct {
 	Tags                 json.RawMessage `json:"tags"`
 	Verified             json.RawMessage `json:"verified"`
 	Deprecated           json.RawMessage `json:"deprecated"`
+	Replacement          json.RawMessage `json:"replacement"`
 	NamespaceDisplayName json.RawMessage `json:"namespaceDisplayName"`
 	// PublishedBy is the upstream's publisher account, which Theia reads beside the verified mark (R-VSX-010).
 	PublishedBy json.RawMessage `json:"publishedBy"`
@@ -163,11 +164,12 @@ func (o upstreamObject) extensionRow(e extension) rows.Extension {
 		Tags                 json.RawMessage `json:"tags,omitempty"`
 		Verified             json.RawMessage `json:"verified,omitempty"`
 		Deprecated           json.RawMessage `json:"deprecated,omitempty"`
+		Replacement          json.RawMessage `json:"replacement,omitempty"`
 		NamespaceDisplayName json.RawMessage `json:"namespaceDisplayName,omitempty"`
 		PublishedBy          json.RawMessage `json:"publishedBy,omitempty"`
 	}{
-		o.Description, o.License, o.Homepage, o.Repository, o.Bugs, o.Categories, o.Tags, o.Verified, o.Deprecated, o.NamespaceDisplayName,
-		o.PublishedBy,
+		o.Description, o.License, o.Homepage, o.Repository, o.Bugs, o.Categories, o.Tags, o.Verified, o.Deprecated, o.Replacement,
+		o.NamespaceDisplayName, o.PublishedBy,
 	})
 	return rows.Extension{Folded: e.id(), Namespace: o.Namespace, Name: o.Name, DisplayName: o.DisplayName, Facts: facts}
 }

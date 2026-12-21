@@ -1,0 +1,149 @@
+package vsx
+
+import (
+	"bytes"
+	"encoding/json"
+	"strings"
+	"testing"
+	"text/template"
+
+	"github.com/guided-traffic/quader/internal/formats"
+)
+
+// renderSetup runs a template with the identity quoting functions of the API.
+func renderSetup(t *testing.T, tpl formats.SetupTemplate, d formats.SetupData) string {
+	t.Helper()
+	id := func(v string) string { return v }
+	tm, err := template.New(tpl.ID).Option("missingkey=error").Funcs(template.FuncMap{"shell": id}).Funcs(formats.SetupFuncs()).Parse(tpl.Template)
+	if err != nil {
+		t.Fatalf("%s: %v", tpl.ID, err)
+	}
+	var b bytes.Buffer
+	if err := tm.Execute(&b, d); err != nil {
+		t.Fatalf("%s: %v", tpl.ID, err)
+	}
+	return b.String()
+}
+
+// TestR_VSX_024_EverySnippetWithAPublicAndAPrivateRepository renders every template of a remote for a public and a private repository
+// against R-VSX-024's forms (Q-VSX-71): VSCodium's five variables and the same as its product.json, code-server's EXTENSIONS_GALLERY with
+// authorizationHeaderToken from the token's reference only where the repository is not public, Kiro's policy, Devin Desktop's two settings,
+// Theia's and ovsx's registry URL, and the installs. The JSON of code-server, VSCodium and Kiro parses once the token's line is dropped
+// (the mode none) or filled. No snippet holds a credential but code-server's reference. Strings, under a millisecond.
+func TestR_VSX_024_EverySnippetWithAPublicAndAPrivateRepository(t *testing.T) {
+	const repo = "https://q-1.example.com:8443/api/vsx/acme/open-vsx/"
+	const base = "https://q-1.example.com:8443/api/vsx/acme/open-vsx"
+	members := `"serviceUrl": "` + repo + `vscode/gallery",` + "\n" +
+		`"itemUrl": "` + repo + `vscode/item",` + "\n" +
+		`"extensionUrlTemplate": "` + repo + `vscode/gallery/{publisher}/{name}/latest",` + "\n" +
+		`"resourceUrlTemplate": "` + repo + `vscode/unpkg/{publisher}/{name}/{version}/{path}",` + "\n" +
+		`"controlUrl": "` + repo + `vscode/control"` + "\n"
+	indent := func(s, by string) string {
+		return by + strings.ReplaceAll(strings.TrimSuffix(s, "\n"), "\n", "\n"+by) + "\n"
+	}
+	want := func(public bool) map[string]string {
+		token := "  \"" + headerTokenMember + "\": \"" + formats.SetupTokenRef + "\",\n"
+		if public {
+			token = ""
+		}
+		return map[string]string{
+			"vscodium.env.configure": "export VSCODE_GALLERY_SERVICE_URL=" + repo + "vscode/gallery\n" +
+				"export VSCODE_GALLERY_ITEM_URL=" + repo + "vscode/item\n" +
+				"export VSCODE_GALLERY_EXTENSION_URL_TEMPLATE=" + repo + "vscode/gallery/{publisher}/{name}/latest\n" +
+				"export VSCODE_GALLERY_RESOURCE_URL_TEMPLATE=" + repo + "vscode/unpkg/{publisher}/{name}/{version}/{path}\n" +
+				"export VSCODE_GALLERY_CONTROL_URL=" + repo + "vscode/control\n",
+			"vscodium.product.configure":       "{\n  \"extensionsGallery\": {\n" + indent(members, "    ") + "  }\n}\n",
+			"vscodium.install":                 "codium --install-extension <package>\n",
+			"code-server.env.configure":        "EXTENSIONS_GALLERY=$(cat <<EOF\n{\n" + token + indent(members, "  ") + "}\nEOF\n)\nexport EXTENSIONS_GALLERY\n",
+			"code-server.install":              "code-server --install-extension <package>\n",
+			"kiro.policy.configure":            "{\n  \"ExtensionGalleryServiceUrl\": \"" + repo + "vscode/gallery\"\n}\n",
+			"kiro.install":                     "<package>\n",
+			"devin-desktop.settings.configure": "\"devin.marketplaceExtensionGalleryServiceURL\": \"" + repo + "vscode/gallery\",\n\"devin.marketplaceGalleryItemURL\": \"" + repo + "vscode/item\"\n",
+			"devin-desktop.install":            "<package>\n",
+			"theia.env.configure":              "export VSX_REGISTRY_URL=" + base + "\n",
+			"theia.install":                    "<package>\n",
+			"ovsx.env.configure":               "export OVSX_REGISTRY_URL=" + base + "\n",
+			"ovsx.install":                     "ovsx get <package> --registryUrl " + base + "\n",
+		}
+	}
+	f := New()
+	for _, public := range []bool{false, true} {
+		d := formats.SetupData{RegistryURL: repo, Repository: "acme/open-vsx", Project: "acme", Key: "open-vsx", RequiresAuth: !public, Anonymous: public}
+		left := want(public)
+		for _, tpl := range formats.SetupTemplatesOf(f, formats.Remote) {
+			got := renderSetup(t, tpl, d)
+			if w, ok := left[tpl.ID]; !ok || got != w {
+				t.Errorf("public %v: %s =\n%s\nwant (%v)\n%s", public, tpl.ID, got, ok, w)
+			}
+			delete(left, tpl.ID)
+			if strings.Contains(got, formats.SetupTokenRef) != (tpl.ID == "code-server.env.configure" && !public) {
+				t.Errorf("public %v: %s holds the token's reference: %v", public, tpl.ID, strings.Contains(got, formats.SetupTokenRef))
+			}
+			if strings.Contains(got, "@") {
+				t.Errorf("public %v: %s puts a user in a URL:\n%s", public, tpl.ID, got)
+			}
+			if body, ok := jsonOf(tpl, got); ok && !json.Valid([]byte(body)) {
+				t.Errorf("public %v: %s writes JSON that does not parse:\n%s", public, tpl.ID, body)
+			}
+		}
+		for id := range left {
+			t.Errorf("public %v: no template %s", public, id)
+		}
+	}
+}
+
+// jsonOf is the JSON a rendered snippet writes, with the token's reference filled by a value and its line dropped by the mode none alike:
+// a file's content, or code-server's heredoc; false for a snippet that writes none.
+func jsonOf(tpl formats.SetupTemplate, got string) (string, bool) {
+	switch {
+	case tpl.File == "product.json" || tpl.File == "/etc/kiro/policy.json":
+		return got, true
+	case tpl.Client == ClientCodeServer && tpl.Section == "configure":
+		body := strings.TrimSuffix(strings.TrimPrefix(got, "EXTENSIONS_GALLERY=$(cat <<EOF\n"), "EOF\n)\nexport EXTENSIONS_GALLERY\n")
+		return strings.ReplaceAll(body, formats.SetupTokenRef, "x"), true
+	}
+	return "", false
+}
+
+// TestR_VSX_024_TheInstallTakesAVersion holds the version forms of the CLI installs: VSCodium and code-server append "@<version>" (the
+// API's default, `--install-extension <id>@<version>` [V-run]), ovsx names it with --versionRange [V-doc]. Strings, under a millisecond.
+func TestR_VSX_024_TheInstallTakesAVersion(t *testing.T) {
+	want := map[string]string{"vscodium.install": "", "code-server.install": "", "ovsx.install": " --versionRange <version>"}
+	for _, tpl := range New().SetupTemplates() {
+		if w, ok := want[tpl.ID]; ok && tpl.VersionSpec != w {
+			t.Errorf("%s: VersionSpec %q, want %q", tpl.ID, tpl.VersionSpec, w)
+		}
+	}
+}
+
+// TestR_VSX_005_TheSetupNamesNoVSCodeConfiguration holds R-VSX-005 (Q-VSX-5): no client is VS Code, no snippet writes its setting
+// `extensions.gallery.serviceUrl`, runs its CLI `code`, or names Microsoft's Marketplace; the guide names VS Code in one paragraph for every
+// client. Strings, under a millisecond.
+func TestR_VSX_005_TheSetupNamesNoVSCodeConfiguration(t *testing.T) {
+	f := New()
+	for _, c := range f.Descriptor().Clients {
+		if strings.Contains(strings.ToLower(c.ID+c.DisplayName), "vs code") || c.ID == "code" || c.ID == "vscode" {
+			t.Errorf("client %s (%s) is VS Code", c.ID, c.DisplayName)
+		}
+	}
+	d := formats.SetupData{RegistryURL: "https://q.example.com/api/vsx/acme/open-vsx/", RequiresAuth: true}
+	for _, tpl := range f.SetupTemplates() {
+		got := renderSetup(t, tpl, d)
+		for _, bad := range []string{"extensions.gallery", "marketplace.visualstudio.com", "\ncode ", "code --install-extension"} {
+			if strings.Contains("\n"+got, bad) && !strings.Contains(got, "code-server --install-extension") {
+				t.Errorf("%s names VS Code's configuration %q:\n%s", tpl.ID, bad, got)
+			}
+		}
+	}
+	for _, c := range f.Descriptor().Clients {
+		for _, s := range f.Guide() {
+			if s.Topic != formats.GuideConfigure {
+				continue
+			}
+			out, err := formats.ExecuteGuide(s, formats.GuideData{SetupData: d, Class: formats.Remote, Client: c.ID, TokenEnvVar: "QUADER_TOKEN"})
+			if err != nil || !strings.Contains(out, "VS Code itself is not offered") {
+				t.Errorf("the configure section for %s does not name VS Code (%v):\n%s", c.ID, err, out)
+			}
+		}
+	}
+}

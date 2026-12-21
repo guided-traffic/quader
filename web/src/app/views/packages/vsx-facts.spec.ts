@@ -1,0 +1,121 @@
+import { Component, input, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { PackageDeliveryDecision, PackageVersion } from '../../api/packages-api';
+import { settle } from '../../testing/screen';
+import { VSX_BLOCK_ACT } from '../acts';
+import { VsxExtensionView } from './vsx-extension';
+import { VsxExtension, vsxDependencies, vsxExtension, vsxLinks, vsxNamed } from './vsx-facts';
+
+/** The metadata of a version of `acme.portal-tools`, as view.go of the format answers it: two platforms, one stored and signed. */
+const metadata = (): Record<string, unknown> => ({
+  kind: 'vsx-extension',
+  extension: {
+    id: 'acme.portal-tools',
+    namespace: 'acme',
+    displayName: 'Portal Tools',
+    namespaceDisplayName: 'ACME Corp',
+    verified: true,
+    publishedBy: 'jdoe',
+    categories: ['Linters', 7],
+    uuid: 'b6a1c2d3-0000-4000-8000-000000000001',
+    homepage: 'https://acme.example/portal-tools',
+    repository: 'javascript:alert(1)',
+    bugs: '',
+  },
+  version: { engine: '^1.80.0', preRelease: false },
+  platforms: [
+    { platform: 'linux-x64', published: '2026-12-01T10:00:00Z', signatureListed: true, stored: true, signature: 'verified', keyId: 'k-1' },
+    { platform: 'win32-x64', published: '2026-12-01T10:00:00Z', signatureListed: true, stored: false, signature: '' },
+    { published: '2026-12-01T10:00:00Z' },
+  ],
+  pack: ['acme.portal-snippets', 'badpub.tracker'],
+  dependencies: ['redhat.vscode-yaml', 'acme.portal-snippets'],
+});
+
+const decision = (delivered: boolean, reason?: 'blocked' | 'notAllowed'): PackageDeliveryDecision => ({ delivered, ...(reason ? { reason } : {}) }) as PackageDeliveryDecision;
+
+describe("A VS Code extension's version page (formats/vsx.md R-VSX-025)", () => {
+  it('R-VSX-025 reads the extension, its platforms and its addresses, and skips what has the wrong type', () => {
+    const x = vsxExtension(metadata())!;
+    expect([x.id, x.namespace, x.displayName, x.namespaceDisplayName, x.verified, x.publishedBy, x.engine]).toEqual([
+      'acme.portal-tools',
+      'acme',
+      'Portal Tools',
+      'ACME Corp',
+      true,
+      'jdoe',
+      '^1.80.0',
+    ]);
+    expect(x.categories).toEqual(['Linters']);
+    expect(x.platforms.map((p) => [p.platform, p.stored, p.signature, p.keyId])).toEqual([
+      ['linux-x64', true, 'verified', 'k-1'],
+      ['win32-x64', false, '', ''],
+    ]);
+    // A javascript: address is no link; an empty one is no row.
+    expect(vsxLinks(metadata()).map((l) => [l.label, l.href])).toEqual([
+      ['Homepage', 'https://acme.example/portal-tools'],
+      ['Source repository', null],
+    ]);
+    expect(vsxExtension({ name: 'left-pad' })).toBeNull();
+  });
+
+  it("R-VSX-025 the pack and the dependencies stand by the manifest's words, each with the remote's decision once it is read", () => {
+    expect(vsxNamed(metadata())).toEqual(['acme.portal-snippets', 'badpub.tracker', 'redhat.vscode-yaml']);
+    const decisions = new Map([
+      ['acme.portal-snippets', decision(true)],
+      ['badpub.tracker', decision(false, 'blocked')],
+      ['redhat.vscode-yaml', decision(false, 'notAllowed')],
+    ]);
+    const groups = vsxDependencies(metadata(), decisions);
+    expect(groups.map((g) => [g.label, g.entries.map((e) => [e.alternatives[0]!.name, e.mark])])).toEqual([
+      ['extensionPack', [['acme.portal-snippets', 'Delivered'], ['badpub.tracker', 'Blocked']]],
+      ['extensionDependencies', [['redhat.vscode-yaml', 'Not delivered'], ['acme.portal-snippets', 'Delivered']]],
+    ]);
+    // Before the decisions are read, or without a remote to ask, the entries stand without a mark.
+    expect(vsxDependencies(metadata(), new Map()).flatMap((g) => g.entries.map((e) => e.mark))).toEqual([null, null, null, null]);
+    expect(vsxDependencies({ ...metadata(), pack: [], dependencies: [] }, new Map())).toEqual([]);
+  });
+
+  @Component({ selector: 'quader-test-block', template: `<span data-testid="block-act">{{ repository() }} {{ id() }} {{ namespace() }}</span>` })
+  class BlockStub {
+    readonly repository = input('');
+    readonly id = input('');
+    readonly namespace = input('');
+    readonly changed = input<() => void>(() => undefined);
+  }
+
+  @Component({ imports: [VsxExtensionView], template: `<quader-vsx-extension [extension]="x()" [version]="v" />` })
+  class Host {
+    readonly x = signal<VsxExtension>(vsxExtension(metadata())!);
+    readonly v = { repositories: [{ key: 'platform/vsx-remote', class: 'remote' }] } as unknown as PackageVersion;
+  }
+
+  it("R-VSX-025 R-VSX-015 a stored file reads the registry's signature, never Not signed, and the key ID is a detail; the blocks are the act's", async () => {
+    TestBed.configureTestingModule({ providers: [{ provide: VSX_BLOCK_ACT, useValue: { component: BlockStub, offered: signal(true) } }] });
+    const fixture = TestBed.createComponent(Host);
+    await settle(fixture);
+    const el = fixture.nativeElement as HTMLElement;
+    const rows = [...el.querySelectorAll('[data-testid="vsx-platforms"] tbody tr')].map((r) => [
+      r.querySelector('th')?.textContent?.trim(),
+      r.querySelector('td:last-child')?.textContent?.replace('verified', '').trim(),
+    ]);
+    expect(rows).toEqual([
+      ['linux-x64', 'Registry signature verified'],
+      ['win32-x64', 'Not stored yet'],
+    ]);
+    expect(el.textContent).not.toContain('Not signed');
+    expect(el.querySelector('[data-testid="vsx-verified"]')?.textContent?.trim()).toContain('Verified by the upstream');
+    // The key ID stands in the details, not in the table (R-UI-283).
+    expect(el.querySelector('[data-testid="vsx-platforms"]')?.textContent).not.toContain('k-1');
+    expect(el.querySelector('.vsx-details')?.textContent).toContain('k-1');
+    expect(el.querySelector('[data-testid="block-act"]')?.textContent).toBe('platform/vsx-remote acme.portal-tools acme');
+
+    // A version no remote holds has nobody's rules to change.
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [{ provide: VSX_BLOCK_ACT, useValue: { component: BlockStub, offered: signal(true) } }] });
+    const local = TestBed.createComponent(Host);
+    (local.componentInstance as { v: unknown }).v = { repositories: [{ key: 'platform/vsx-local', class: 'local' }] };
+    await settle(local);
+    expect((local.nativeElement as HTMLElement).querySelector('[data-testid="block-act"]')).toBeNull();
+  });
+});

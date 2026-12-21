@@ -197,6 +197,19 @@
     <p class="credential-line" data-testid="setup-key-credential">
       <span i18n="@@setup.cred.ollama-key">Ollama sends no token: it signs with the Ollama server's key, which you register once under <a routerLink="/user-settings/ollama-keys">User settings, Ollama keys</a>.</span>
     </p>
+  } @else if (vsxSendsNoCredential()) {
+    <!-- An editor of VS Code extensions that sends no token reads only a public repository (formats/vsx.md R-VSX-024, R-VSX-006). -->
+    <p [class]="vsxNotPublic() ? 'banner-warning credential-line' : 'credential-line'" data-testid="setup-vsx-level">
+      @if (vsxNotPublic()) {
+        <span class="material-icons inline warn" aria-hidden="true">public</span>
+      }
+      <span>
+        <ng-container i18n="@@setup.vsx.level">This editor sends no credential: the repository's level must be Public.</ng-container>
+        @if (exposureDoc; as doc) {
+          &ngsp;<a [href]="doc" target="_blank" rel="noopener" i18n="@@setup.vsx.exposure">Keep it within your organization's network</a>
+        }
+      </span>
+    </p>
   } @else if (!ref()) {
     <p class="credential-line">
       <span i18n="@@setup.cred.line-class">The snippets read your token from the variable QUADER_TOKEN.</span>&ngsp;
@@ -282,6 +295,14 @@
           <ng-container i18n="@@setup.gate.anchors">Accepted trust anchors:</ng-container>&ngsp;<span translate="no">{{ g.join(', ') }}</span>
         }
       </span>
+    </p>
+  }
+
+  <!-- VS Code extensions (formats/vsx.md R-VSX-005): why VS Code is no client. -->
+  @if (vsx()) {
+    <p class="hint vsx-line" data-testid="setup-vsx-vscode" i18n="@@setup.vsx.vscode">
+      VS Code itself is not offered: it reads extensions only from Microsoft's Marketplace or, for organizations with the GitHub or
+      Microsoft Entra accounts it asks for, from a private marketplace.
     </p>
   }
 
