@@ -76,6 +76,15 @@ func kitRemote(versions ...string) *formattest.MemRemote {
 	return m
 }
 
+// kitSearching is the fake upstream whose search finds the extension, whatever it is asked.
+func kitSearching(versions ...string) *formattest.MemRemote {
+	m := kitRemote(versions...)
+	m.Queries = func(context.Context, *formats.Request, formats.Query) (*formats.QueryResult, error) {
+		return &formats.QueryResult{ContentType: mediaJSON, Body: []byte(`{"offset":0,"totalSize":1,"extensions":[{"namespace":"kit","name":"core"}]}`)}, nil
+	}
+	return m
+}
+
 // kitDocuments are the documents of the extension the kit's upstream lists: its document and its page.
 func kitDocuments(m *formattest.MemRemote) map[string][]byte {
 	e := extension{ns: kitNamespace, name: kitName}
@@ -159,11 +168,17 @@ func assetPath(s vsxtest.Spec, asset string) string {
 	return "vscode/asset/" + s.Namespace + "/" + s.Name + "/" + s.Version + "/" + asset
 }
 
+// kitLists are the documents that list the kit's extension's versions: the gallery's latest, the extension's document and the query.
+var kitLists = []string{
+	"vscode/gallery/kit/core/latest", "api/kit/core", "api/-/query?extensionId=kit.core",
+	"api/v2/-/query?extensionId=kit.core&includeAllVersions=true",
+}
+
 // conformance is the fixture of the kit over the class remote, the only class of the format until VSX-11 and VSX-12.
 func conformance() formattest.Fixture {
 	up := kitRemote(kitKept, kitRefused)
 	e := extension{ns: kitNamespace, name: kitName}
-	remote := &formattest.ContentRemote{URL: kitUpstream, Upstream: func() *formattest.MemRemote { return kitRemote(kitKept, kitRefused) }}
+	remote := &formattest.ContentRemote{URL: kitUpstream, Upstream: func() *formattest.MemRemote { return kitSearching(kitKept, kitRefused) }}
 	universal, linux := kitSpec(kitKept, ""), kitSpec(kitKept, "linux-x64")
 	sigzipPath := universal.Dir() + universal.FileName(".sigzip")
 	sha256Path := universal.Dir() + universal.FileName(".sha256")
@@ -206,42 +221,44 @@ func conformance() formattest.Fixture {
 			refuses("an asset the upstream does not list", assetPath(universal, assetChangelog)),
 			refuses("the signature asset, which the gallery does not answer", assetPath(universal, "Microsoft.VisualStudio.Services.VsixSignature")),
 			refuses("the control document", "vscode/control"),
-			refuses("an extension's document", e.document()),
-			refuses("a version's document", e.document()+"/"+kitKept),
-			refuses("a platform's document", e.document()+"/linux-x64"),
-			refuses("a platform's version document", e.document()+"/linux-x64/"+kitKept),
+			{Name: "the gallery's latest as VS Code builds its path", Path: "vscode/gallery/vscode/kit/core/latest", Remote: remote, Seed: storedUpstream(up)},
+			{Name: "an extension's document", Path: e.document(), Remote: remote, Seed: storedUpstream(up)},
+			{Name: "a version's document", Path: e.document() + "/" + kitKept, Remote: remote, Seed: storedUpstream(up)},
+			{Name: "the latest version's document", Path: e.document() + "/latest", Remote: remote, Seed: storedUpstream(up)},
+			{Name: "a platform's document", Path: e.document() + "/linux-x64", Remote: remote, Seed: storedUpstream(up)},
+			{Name: "a platform's version document", Path: e.document() + "/linux-x64/" + kitKept, Remote: remote, Seed: storedUpstream(up)},
+			refuses("the document of an extension the upstream does not have", "api/kit/absent"),
+			refuses("the document of a version the upstream does not have", e.document()+"/9.9.9"),
+			refuses("the pre-release of an extension that has none", e.document()+"/pre-release"),
 			{Name: "a remote's stored .vsix", Path: universal.VSIXPath(), Remote: remote, Seed: filledVSIX(universal)},
 			{Name: "a remote's stored .vsix, HEAD", Method: http.MethodHead, Path: universal.VSIXPath(), Remote: remote, Seed: filledVSIX(universal)},
 			{Name: "a remote's stored .vsix of a platform", Path: linux.VSIXPath(), Remote: remote, Seed: filledVSIX(linux)},
 			refuses("a .vsix the upstream does not have", kitSpec("9.9.9", "").VSIXPath()),
 			refuses("a .vsix of a platform the upstream does not have", kitSpec("9.9.9", "linux-x64").VSIXPath()),
-			refuses("the search", "api/-/search"),
-			refuses("the query", "api/-/query"),
-			refuses("the query of v2", "api/v2/-/query"),
+			{Name: "the search", Path: "api/-/search?query=kit", Remote: remote, Seed: storedUpstream(up)},
+			{Name: "the search with every version", Path: "api/-/search?query=kit&includeAllVersions=true", Remote: remote, Seed: storedUpstream(up)},
+			{Name: "the query", Path: "api/-/query?extensionId=kit.core", Remote: remote, Seed: storedUpstream(up)},
+			{Name: "the query of v2", Path: "api/v2/-/query?extensionId=kit.core&includeAllVersions=true", Remote: remote, Seed: storedUpstream(up)},
+			{Name: "the query of v2 of an extension the upstream does not have", Path: "api/v2/-/query?extensionId=kit.absent", Remote: remote},
+			{Name: "a query that names no extension", Path: "api/v2/-/query?namespaceName=kit", Remote: remote, Status: http.StatusBadRequest},
+			{Name: "a query of a platform Open VSX does not know", Path: "api/v2/-/query?extensionId=kit.core&targetPlatform=linux-x65", Remote: remote, Status: http.StatusBadRequest},
+			{Name: "a version's manifest", Path: universal.Dir() + universal.FileName(".manifest"), Remote: remote, Seed: storedUpstream(up)},
 			{Name: "a remote's key", Path: kitKey.Path(), Remote: remote},
 			{Name: "a remote's key, HEAD", Method: http.MethodHead, Path: kitKey.Path(), Remote: remote},
 			{Name: "a remote's .sha256", Path: universal.Dir() + universal.FileName(".sha256"), Remote: remote},
 			{Name: "a remote's .sigzip", Path: sigzipPath, Remote: remote},
 			{Name: "a remote's .sha256 of a platform", Path: linux.Dir() + linux.FileName(".sha256"), Remote: remote},
 			{Name: "a remote's .sha256, HEAD", Method: http.MethodHead, Path: universal.Dir() + universal.FileName(".sha256"), Remote: remote},
-			refuses("a file read from the .vsix", universal.Dir()+"package.json"),
+			refuses("a file of the version under Open VSX's own name", universal.Dir()+"package.json"),
 			refuses("a .sigzip the upstream does not list", linux.Dir()+linux.FileName(".sigzip")),
-			refuses("the registry's version", "api/version"),
+			{Name: "the registry's version", Path: "api/version", Remote: remote},
 		},
 		NoContent: map[string]string{
 			routeQuery: "a POST, which checks 7 and 12 do not send; the integration area vsxremote holds the answers of the query as " +
 				"code-server sends it (gallery_test.go)",
 			routeUnpkg: "a member of the stored .vsix is written by the format after the checks of a download of the .vsix (Items.Check), " +
 				"counted and neither admitted nor paced (R-LIM-036, H-4540); the integration area vsxremote holds its answers",
-			routeControl:          "the control document answers with VSX-7",
-			routeExtension:        "the extension's document answers from the rows with VSX-5",
-			routeExtensionVersion: "the extension's document answers from the rows with VSX-5",
-			routeExtensionTarget:  "the extension's document answers from the rows with VSX-5",
-			routeTargetVersion:    "the extension's document answers from the rows with VSX-5",
-			routeSearch:           "the search answers from the rows with VSX-5",
-			routeQueryV1:          "the query answers from the rows with VSX-5",
-			routeQueryV2:          "the query answers from the rows with VSX-5",
-			routeVersion:          "the registry's version answers with VSX-5",
+			routeControl: "the control document answers with VSX-7",
 		},
 		Changes: []formattest.ChangeCase{
 			{Name: "a remote's fill of a .vsix (OnCommit)", Package: "kit.core", Do: func(_ context.Context, h *formattest.Host) error {
@@ -278,12 +295,13 @@ func conformance() formattest.Fixture {
 			Package: "kit.core", Absent: "kit.absent", Malformed: "kit core", Search: "kit",
 		}}},
 		Delivery: &formattest.DeliveryFixture{
-			Remote: func() *formattest.MemRemote { return kitRemote(kitKept, kitRefused) }, Upstream: kitUpstream,
+			Remote: func() *formattest.MemRemote { return kitSearching(kitKept, kitRefused) }, Upstream: kitUpstream,
 			Package: "kit.core", Refused: kitRefused, Kept: kitKept,
-			Documents: []string{"vscode/gallery/kit/core/latest"},
+			Documents: kitLists,
+			Listings:  []string{"api/-/search?query=kit&includeAllVersions=true"},
 			Held: &formattest.HeldFixture{
 				Dropped: func() *formattest.MemRemote { return kitRemote(kitKept) },
-				Hold:    heldRefused, Lists: []string{"vscode/gallery/kit/core/latest"},
+				Hold:    heldRefused, Lists: kitLists,
 			},
 			Artifact: kitSpec(kitRefused, "").VSIXPath(), KeptArtifact: universal.VSIXPath(), Seed: storedUpstream(up),
 		},

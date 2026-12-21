@@ -15,8 +15,9 @@ import (
 
 // Open VSX's read API below the repository (R-VSX-010): the extension's documents, its files, the search and the queries, a key, the
 // registry's version. A remote answers here the .vsix of a version (R-VSX-012, R-VSX-014), which ovsx and Theia download, and the .sha256,
-// the .sigzip and the key beside it as the upstream wrote them (R-VSX-015), which ovsx verify reads; the documents rendered from the rows,
-// the files read from a .vsix, the search, the queries and the version are VSX-5's and answer 404 until then.
+// the .sigzip and the key beside it as the upstream wrote them (R-VSX-015), which ovsx verify reads, and the documents of a version the
+// upstream lists. The extension's documents and the queries are rendered from the rows through the caller's view (restquery.go,
+// restrender.go), the search passes to the upstream and renders its hits from the rows (restsearch.go).
 
 // fileCacheControl is the Cache-Control of a version's file: Open VSX takes a version once, so its files never change. Private: whether
 // the anonymous principal may read a file is a decision of the repository's policies, which a shared cache cannot follow.
@@ -56,11 +57,15 @@ func (f *Format) handleFile(ctx context.Context, rq *formats.Request, w http.Res
 }
 
 // handleFileDocument is GET and HEAD of another file of a version: a remote answers the .sha256 and the .sigzip as the upstream wrote
-// them; a file read from the .vsix (package.json, the README, the icon) is VSX-5's.
+// them, and a document of the version (its manifest, README, changelog, licence, icon, vsixmanifest) under the name the files of its
+// object give it (Q-VSX-57), as the gallery's asset route answers it. Any other name, Open VSX's own package.json among them, is no file.
 func (f *Format) handleFileDocument(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	l, ok := fileOf(rq.Params)
 	if !ok {
-		return notServedYet()
+		return notFound("file " + short(rq.Params.Get(paramName)))
+	}
+	if l.kind.versionDocument() {
+		return f.serveVersionDocument(ctx, rq, w, l)
 	}
 	if err := readable(ctx, rq, l, rules.KindDocument); err != nil {
 		return err
@@ -156,21 +161,6 @@ func (w immutableWriter) WriteHeader(code int) {
 
 func (w immutableWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
-// handleExtension is GET api/<ns>/<ext>[/<tp>][/<v>]: the extension's document (VSX-5).
-func (f *Format) handleExtension(context.Context, *formats.Request, http.ResponseWriter) error {
-	return notServedYet()
-}
-
-// handleSearch is GET api/-/search: Open VSX's search (VSX-5).
-func (f *Format) handleSearch(context.Context, *formats.Request, http.ResponseWriter) error {
-	return notServedYet()
-}
-
-// handleRESTQuery is GET api/-/query and api/v2/-/query: Open VSX's queries (VSX-5).
-func (f *Format) handleRESTQuery(context.Context, *formats.Request, http.ResponseWriter) error {
-	return notServedYet()
-}
-
 // handlePublicKey is GET and HEAD of api/-/public-key/<id>: on a remote the upstream's key as stored, which ovsx verify reads beside a
 // .sigzip (R-VSX-015). A key belongs to no extension.
 func (f *Format) handlePublicKey(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
@@ -183,9 +173,4 @@ func (f *Format) handlePublicKey(ctx context.Context, rq *formats.Request, w htt
 		return notFound("key " + id)
 	}
 	return serveDocument(ctx, rq, w, p, mediaPEM, "key "+id)
-}
-
-// handleVersion is GET api/version: the registry's version (VSX-5).
-func (f *Format) handleVersion(context.Context, *formats.Request, http.ResponseWriter) error {
-	return notServedYet()
 }

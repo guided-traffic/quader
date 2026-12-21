@@ -313,7 +313,7 @@ func (remoteAdapter) OnFill(ctx context.Context, tx formats.Tx, ev formats.FillE
 }
 
 // Rewrite returns the stored document unchanged: the documents a remote serves as they came (a .sha256, a .sigzip, a key) hold no address
-// of the upstream, and the handlers render Open VSX's other answers from the rows (VSX-4, VSX-5).
+// of the upstream, and the handlers render Open VSX's other answers from the rows (render.go, restrender.go).
 func (remoteAdapter) Rewrite(_ context.Context, _ formats.RemoteContext, _ formats.Path, doc []byte, _ formats.LinkBuilder) ([]byte, error) {
 	return doc, nil
 }

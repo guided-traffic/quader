@@ -58,6 +58,8 @@ type upstreamObject struct {
 	Verified             json.RawMessage `json:"verified"`
 	Deprecated           json.RawMessage `json:"deprecated"`
 	NamespaceDisplayName json.RawMessage `json:"namespaceDisplayName"`
+	// PublishedBy is the upstream's publisher account, which Theia reads beside the verified mark (R-VSX-010).
+	PublishedBy json.RawMessage `json:"publishedBy"`
 }
 
 // reference is an extension a version depends on or bundles: Open VSX writes {"namespace", "extension"}.
@@ -154,7 +156,11 @@ func (o upstreamObject) extensionRow(e extension) rows.Extension {
 		Verified             json.RawMessage `json:"verified,omitempty"`
 		Deprecated           json.RawMessage `json:"deprecated,omitempty"`
 		NamespaceDisplayName json.RawMessage `json:"namespaceDisplayName,omitempty"`
-	}{o.Description, o.License, o.Homepage, o.Repository, o.Bugs, o.Categories, o.Tags, o.Verified, o.Deprecated, o.NamespaceDisplayName})
+		PublishedBy          json.RawMessage `json:"publishedBy,omitempty"`
+	}{
+		o.Description, o.License, o.Homepage, o.Repository, o.Bugs, o.Categories, o.Tags, o.Verified, o.Deprecated, o.NamespaceDisplayName,
+		o.PublishedBy,
+	})
 	return rows.Extension{Folded: e.id(), Namespace: o.Namespace, Name: o.Name, DisplayName: o.DisplayName, Facts: facts}
 }
 

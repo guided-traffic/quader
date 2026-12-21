@@ -22,6 +22,8 @@ func TestR_VSX_002_EveryPathOfTheTableIsOneRoute(t *testing.T) {
 	}{
 		{http.MethodPost, "vscode/gallery/extensionquery", routeQuery, nil},
 		{http.MethodGet, "vscode/gallery/Redhat/vscode-yaml/latest", routeGalleryLatest, formats.Params{paramID: "Redhat.vscode-yaml"}},
+		{http.MethodGet, "vscode/gallery/vscode/Redhat/vscode-yaml/latest", routeGalleryVSCode, formats.Params{paramID: "Redhat.vscode-yaml"}},
+		{http.MethodGet, "vscode/gallery/vscode/vscode-yaml/latest", routeGalleryLatest, formats.Params{paramID: "vscode.vscode-yaml"}},
 		{http.MethodGet, "vscode/asset/redhat/vscode-yaml/1.15.0/" + assetVSIX, routeAsset, formats.Params{paramAsset: assetVSIX}},
 		{http.MethodGet, "vscode/unpkg/redhat/vscode-yaml/latest/extension/package.json", routeUnpkg, formats.Params{paramPath: "extension/package.json"}},
 		{http.MethodGet, "api/redhat/vscode-yaml", routeExtension, formats.Params{paramNS: "redhat", paramExt: "vscode-yaml"}},
@@ -31,6 +33,7 @@ func TestR_VSX_002_EveryPathOfTheTableIsOneRoute(t *testing.T) {
 		{http.MethodGet, "api/redhat/vscode-yaml/1.15.0/file/Redhat.vscode-yaml-1.15.0.VSIX", routeFile, nil},
 		{http.MethodGet, "api/redhat/vscode-yaml/1.15.0/file/redhat.vscode-yaml-1.15.0.sha256", routeFileDocument, nil},
 		{http.MethodGet, "api/redhat/vscode-yaml/1.15.0/file/resources/icon.png", routeFileDocument, formats.Params{paramName: "resources/icon.png"}},
+		{http.MethodGet, "api/redhat/vscode-yaml/1.15.0/file/redhat.vscode-yaml-1.15.0.readme", routeFileDocument, nil},
 		{http.MethodGet, "api/redhat/vscode-yaml/linux-x64/1.15.0/file/redhat.vscode-yaml-1.15.0@linux-x64.vsix", routeTargetFile, nil},
 		{http.MethodGet, "api/redhat/vscode-yaml/linux-x64/1.15.0/file/redhat.vscode-yaml-1.15.0@linux-x64.sigzip", routeTargetDocument, nil},
 		{http.MethodGet, "api/-/public-key/" + kitKey.ID, routePublicKey, formats.Params{paramKey: kitKey.ID}},
@@ -93,6 +96,7 @@ func TestR_VSX_012_AClientsPathIsStoredInTheFoldedLayout(t *testing.T) {
 		{"api/redhat/vscode-yaml/1.15.0/file/redhat.vscode-yaml-1.15.0.sha256", "api/redhat/vscode-yaml/1.15.0/file/redhat.vscode-yaml-1.15.0.sha256"},
 		{"api/redhat/vscode-yaml/1.15.0/file/redhat.vscode-yaml-1.15.1.vsix", ""},
 		{"api/redhat/vscode-yaml/latest/file/redhat.vscode-yaml-latest.vsix", ""},
+		{"api/redhat/vscode-yaml/1.15.0/file/RedHat.vscode-yaml-1.15.0.readme", "api/redhat/vscode-yaml/1.15.0/file/redhat.vscode-yaml-1.15.0.readme"},
 		{"api/redhat/vscode-yaml/1.15.0/file/package.json", ""},
 		{"vscode/asset/redhat/vscode-yaml/1.15.0/Microsoft.VisualStudio.Services.Icons.Default", ""},
 	} {

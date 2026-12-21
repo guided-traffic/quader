@@ -2,16 +2,16 @@
 // registry that VSCodium, code-server, Theia and the other editors of R-VSX-004 install extensions from, through the gallery API VS Code
 // speaks and through Open VSX's REST API. This package holds the class remote; the classes local and virtual come with VSX-11 and VSX-12.
 //
-//	editor ─▶ POST <repo>vscode/gallery/extensionquery          ─▶ the gallery's answer, rendered from rows (VSX-4)
-//	       ─▶ GET  <repo>vscode/asset/<ns>/<ext>/<v>/<type>      ─▶ a file of the version (VSX-4)
+//	editor ─▶ POST <repo>vscode/gallery/extensionquery          ─▶ the gallery's answer, rendered from rows (gallery.go)
+//	       ─▶ GET  <repo>vscode/asset/<ns>/<ext>/<v>/<type>      ─▶ a file of the version (assets.go)
 //	ovsx   ─▶ GET  <repo>api/<ns>/<ext>[/<tp>]/<v>/file/<name>   ─▶ the .vsix, fetched and checked once (remote.go, fill.go)
-//	       ─▶ GET  <repo>api/<ns>/<ext>, api/v2/-/query, …       ─▶ Open VSX's documents, rendered from rows (VSX-5)
+//	Theia  ─▶ GET  <repo>api/<ns>/<ext>, api/v2/-/query, …       ─▶ Open VSX's documents, rendered from rows (restquery.go, restsearch.go)
 //
 // The leaves names, version, platform, query, vsix and sigzip hold Open VSX's rules and readers; rows holds the values that cross the data
 // port. This package holds the routes (routes.go) and the stored layout (paths.go), the errors (errors.go) and the Bastion's facts
 // (bastion.go), the class remote (remote.go) with its documents (documents.go), its checked files (fill.go), the commit of a stored .vsix
 // (hooks.go) and its catalogue (catalogue.go), what a caller is shown (filter.go), the handlers (gallery.go, assets.go, restapi.go,
-// control.go), the signatures (signatures.go), the settings (settings.go) and the data port (store.go) that internal/formatdata/vsx
+// restquery.go, restsearch.go, control.go) and the shapes they render (render.go, restrender.go), the signatures (signatures.go), the settings (settings.go) and the data port (store.go) that internal/formatdata/vsx
 // implements.
 package vsx
 
