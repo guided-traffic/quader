@@ -34,7 +34,7 @@ func TestR_CUR_015_ARequestsBulkQueuesTheNewestVersionsAsTheRequestsRows(t *test
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := f.svc.Dispatch(context.Background(), func(error) remotecuration.Failure { return remotecuration.Failure{} }); err != nil {
+			if _, err := f.svc.Dispatch(context.Background(), describeNothing{}); err != nil {
 				t.Fatal(err)
 			}
 			if len(f.store.rows) != 1 {

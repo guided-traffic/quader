@@ -99,7 +99,7 @@ const packagesPerStep = 20
 // expand runs one step of a bulk's expansion (R-CUR-010): it queues versions until the bulk's bounds, the repository's bound of
 // waiting rows (the expansion pauses and the next dispatch goes on) or the end of what the planner names. A planner's failure that a
 // later step can overcome leaves the bulk expanding; any other ends it failed with the failure in words.
-func (s *Service) expand(ctx context.Context, b Bulk, describe func(error) remotecuration.Failure) error {
+func (s *Service) expand(ctx context.Context, b Bulk, describe Describer) error {
 	if s.o.Planner == nil {
 		return s.endBulk(ctx, b, BulkFailed, &remotecuration.Failure{
 			Class: remotecuration.ClassUpstreamUnexpected, Step: remotecuration.StepPlan, Code: CodeCatalogueUnavailable,
@@ -279,25 +279,27 @@ func (s *Service) storedBytes(ctx context.Context, b Bulk) (n int64, err error) 
 	return n, err
 }
 
-// bulkFailure ends a bulk failed, unless a later step can overcome the failure: then the bulk stays expanding.
-func (s *Service) bulkFailure(ctx context.Context, b Bulk, err error, describe func(error) remotecuration.Failure) error {
+// bulkFailure ends a bulk failed, unless a later step can overcome the failure (its recourse may_pass, Q-CUR-312): then the bulk stays
+// expanding.
+func (s *Service) bulkFailure(ctx context.Context, b Bulk, err error, describe Describer) error {
 	if errors.Is(err, discover.ErrNotOffered) {
 		return s.endBulk(ctx, b, BulkFailed, &remotecuration.Failure{
 			Class: remotecuration.ClassUpstreamUnexpected, Step: remotecuration.StepPlan, Code: "catalogue_not_offered",
 			Detail: "The upstream of this repository lists no sub-sections, so a sub-section cannot be downloaded.", At: s.o.Now(),
 		})
 	}
-	f := describe(err)
+	f := describe.Describe(ctx, err)
 	f.At = s.o.Now()
 	if isLimit(&f) {
 		// The upstream limits requests: the repository's queue waits for it, the expansion included, and goes on after (Q-CUR-170).
 		s.o.Log.Info("a step of a bulk download met the upstream's rate limit; the repository's queue waits for it", "bulk", b.ID)
 		return s.holdLimit(ctx, b.RepoID, f)
 	}
-	if f.Class.Retryable() {
+	if f.Recourse(false) == remotecuration.RetryMayPass {
 		s.o.Log.Warn("a step of a bulk download failed; the next dispatch goes on", "bulk", b.ID, "class", f.Class, "error", err)
 		return nil
 	}
+	f.Retry = &remotecuration.Retry{Decision: remotecuration.RetryNone, Reason: remotecuration.RetryRepeats}
 	return s.endBulk(ctx, b, BulkFailed, &f)
 }
 
@@ -306,6 +308,9 @@ func (s *Service) endBulk(ctx context.Context, b Bulk, state BulkState, f *remot
 		locked, ok, err := t.LockBulk(ctx, b.ID)
 		if err != nil || !ok {
 			return err
+		}
+		if f != nil && f.Side == "" {
+			f.Side = f.Class.Side()
 		}
 		locked.State, locked.Failure, locked.Cursor = state, f, nil
 		return t.UpdateBulk(ctx, locked)

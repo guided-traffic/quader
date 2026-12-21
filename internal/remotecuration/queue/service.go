@@ -269,6 +269,10 @@ func (s *Service) limitAfter(ctx context.Context, t Tx, row Row, set *settlement
 	case set.Limited:
 		next := nextLimit(l, found, row.RepoID, *set.Failure, now, s.o.Jitter())
 		set.NotBefore = next.Until
+		if set.Failure.Retry != nil {
+			until := next.Until
+			set.Failure.Retry.At = &until // the limit holds the queue until then (R-CUR-034 held)
+		}
 		return t.PutLimit(ctx, next)
 	case found && endsLimit(row, *set, l):
 		return t.ClearLimit(ctx, row.RepoID)

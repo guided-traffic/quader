@@ -41234,9 +41234,17 @@
         <source>Unexpected answer of the upstream</source>
       </segment>
     </unit>
-    <unit id="downloads.class.network">
+    <unit id="downloads.class.upstream-invalid">
       <notes>
         <note category="location">src/app/features/repositories/downloads/download-words.ts:114</note>
+      </notes>
+      <segment>
+        <source>Invalid content from the upstream</source>
+      </segment>
+    </unit>
+    <unit id="downloads.class.network">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:116</note>
       </notes>
       <segment>
         <source>Network</source>
@@ -41244,7 +41252,7 @@
     </unit>
     <unit id="downloads.class.tls">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:116</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:118</note>
       </notes>
       <segment>
         <source>TLS</source>
@@ -41252,7 +41260,7 @@
     </unit>
     <unit id="downloads.class.egress-denied">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:118</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:120</note>
       </notes>
       <segment>
         <source>Address not allowed by this installation</source>
@@ -41260,7 +41268,7 @@
     </unit>
     <unit id="downloads.class.integrity">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:120</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:122</note>
       </notes>
       <segment>
         <source>Integrity check failed</source>
@@ -41268,7 +41276,7 @@
     </unit>
     <unit id="downloads.class.content-refused">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:122</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:124</note>
       </notes>
       <segment>
         <source>Content refused</source>
@@ -41276,7 +41284,7 @@
     </unit>
     <unit id="downloads.class.gate-refused">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:124</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:126</note>
       </notes>
       <segment>
         <source>Refused by a gate</source>
@@ -41284,7 +41292,7 @@
     </unit>
     <unit id="downloads.class.circuit-open">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:126</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:128</note>
       </notes>
       <segment>
         <source>Upstream assumed offline</source>
@@ -41292,7 +41300,7 @@
     </unit>
     <unit id="downloads.class.bound">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:128</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:130</note>
       </notes>
       <segment>
         <source>Bound reached</source>
@@ -41300,7 +41308,7 @@
     </unit>
     <unit id="downloads.class.storage">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:130</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:132</note>
       </notes>
       <segment>
         <source>Storage</source>
@@ -41308,15 +41316,23 @@
     </unit>
     <unit id="downloads.class.internal">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:132</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:134</note>
       </notes>
       <segment>
         <source>Internal error</source>
       </segment>
     </unit>
+    <unit id="downloads.class.configuration">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:136</note>
+      </notes>
+      <segment>
+        <source>Repository settings</source>
+      </segment>
+    </unit>
     <unit id="downloads.step.plan">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:140</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:144</note>
       </notes>
       <segment>
         <source>Reading the documents that name the files</source>
@@ -41324,7 +41340,7 @@
     </unit>
     <unit id="downloads.step.resolve">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:142</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:146</note>
       </notes>
       <segment>
         <source>Resolving the host name</source>
@@ -41332,7 +41348,7 @@
     </unit>
     <unit id="downloads.step.connect">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:144</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:148</note>
       </notes>
       <segment>
         <source>Connecting</source>
@@ -41340,7 +41356,7 @@
     </unit>
     <unit id="downloads.step.tls">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:146</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:150</note>
       </notes>
       <segment>
         <source>TLS handshake or certificate check</source>
@@ -41348,7 +41364,7 @@
     </unit>
     <unit id="downloads.step.request">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:148</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:152</note>
       </notes>
       <segment>
         <source>Sending the request</source>
@@ -41356,7 +41372,7 @@
     </unit>
     <unit id="downloads.step.status">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:150</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:154</note>
       </notes>
       <segment>
         <source>The answer&apos;s status</source>
@@ -41364,15 +41380,23 @@
     </unit>
     <unit id="downloads.step.body">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:152</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:156</note>
       </notes>
       <segment>
         <source>Reading the body</source>
       </segment>
     </unit>
+    <unit id="downloads.step.parse">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:158</note>
+      </notes>
+      <segment>
+        <source>Reading what the upstream sent</source>
+      </segment>
+    </unit>
     <unit id="downloads.step.verify">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:154</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:160</note>
       </notes>
       <segment>
         <source>Checking digest, size and media type</source>
@@ -41380,7 +41404,7 @@
     </unit>
     <unit id="downloads.step.gate">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:156</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:162</note>
       </notes>
       <segment>
         <source>Vulnerability check before the download</source>
@@ -41388,7 +41412,7 @@
     </unit>
     <unit id="downloads.step.store">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:158</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:164</note>
       </notes>
       <segment>
         <source>Storing</source>
@@ -41396,7 +41420,7 @@
     </unit>
     <unit id="downloads.why.unexpected-status">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:223</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:229</note>
       </notes>
       <segment>
         <source>The upstream answered with a status Quader does not expect here. Check the upstream&apos;s address in the repository&apos;s settings; the start of its answer may say more.</source>
@@ -41404,7 +41428,7 @@
     </unit>
     <unit id="downloads.why.too-many-redirects">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:225</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:231</note>
       </notes>
       <segment>
         <source>The upstream redirected the request more often than this installation allows. Check the upstream&apos;s address in the repository&apos;s settings.</source>
@@ -41412,7 +41436,7 @@
     </unit>
     <unit id="downloads.why.insecure-redirect-host">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:230</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:236</note>
       </notes>
       <segment>
         <source>The upstream sent the request from https to plain http on <ph id="0" equiv="host" disp="h"/>, and Quader never leaves https. Ask the upstream&apos;s operator for an https address.</source>
@@ -41420,7 +41444,7 @@
     </unit>
     <unit id="downloads.why.insecure-redirect">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:233</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:239</note>
       </notes>
       <segment>
         <source>The upstream sent the request from https to plain http, and Quader never leaves https. Ask the upstream&apos;s operator for an https address.</source>
@@ -41428,7 +41452,7 @@
     </unit>
     <unit id="downloads.why.foreign-host-host">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:238</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:244</note>
       </notes>
       <segment>
         <source>The upstream points to <ph id="0" equiv="host" disp="h"/>, which is neither the upstream nor one of the repository&apos;s further hosts, so Quader sent no request there. If you trust this host, add it to the repository&apos;s further hosts.</source>
@@ -41436,7 +41460,7 @@
     </unit>
     <unit id="downloads.why.foreign-host">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:241</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:247</note>
       </notes>
       <segment>
         <source>The upstream points to a host that is neither the upstream nor one of the repository&apos;s further hosts, so Quader sent no request there. If you trust this host, add it to the repository&apos;s further hosts.</source>
@@ -41444,7 +41468,7 @@
     </unit>
     <unit id="downloads.why.package-mismatch">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:243</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:249</note>
       </notes>
       <segment>
         <source>The upstream answered with another package than the one asked for; nothing was stored.</source>
@@ -41452,7 +41476,7 @@
     </unit>
     <unit id="downloads.why.invalid-document">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:246</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:252</note>
       </notes>
       <segment>
         <source>The upstream&apos;s document of the package is not valid; nothing was stored. A later attempt succeeds once the upstream corrects it.</source>
@@ -41460,7 +41484,7 @@
     </unit>
     <unit id="downloads.why.timeout">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:256</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:262</note>
       </notes>
       <segment>
         <source>The upstream did not answer in time. A later attempt may succeed.</source>
@@ -41468,15 +41492,39 @@
     </unit>
     <unit id="downloads.why.source-network">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:258</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:264</note>
       </notes>
       <segment>
         <source>This replica has no address in the network the repository sends its requests from; another replica may have one. An administrator checks the repository&apos;s source network.</source>
       </segment>
     </unit>
+    <unit id="downloads.why.body-short">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:266</note>
+      </notes>
+      <segment>
+        <source>The connection ended before the whole answer of the upstream arrived, so nothing was stored. A later attempt may succeed.</source>
+      </segment>
+    </unit>
+    <unit id="downloads.why.tls-failed">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:268</note>
+      </notes>
+      <segment>
+        <source>The upstream ended the secure connection; it may require a client certificate the repository does not present. A Maintainer or Owner checks the client certificate in the repository&apos;s settings.</source>
+      </segment>
+    </unit>
+    <unit id="downloads.why.ssh-host-key">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:270</note>
+      </notes>
+      <segment>
+        <source>The SSH host showed a key the repository does not pin for it, so nothing was sent. A Maintainer or Owner checks the host&apos;s key in the repository&apos;s settings.</source>
+      </segment>
+    </unit>
     <unit id="downloads.why.secret">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:260</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:272</note>
       </notes>
       <segment>
         <source>The repository&apos;s credential for the upstream cannot be read on this replica. A Maintainer or Owner enters it again in the repository&apos;s settings.</source>
@@ -41484,7 +41532,7 @@
     </unit>
     <unit id="downloads.why.integrity">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:270</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:282</note>
       </notes>
       <segment>
         <source>The file does not match the digest the upstream announced, so it was not stored.</source>
@@ -41492,7 +41540,7 @@
     </unit>
     <unit id="downloads.why.digest-missing">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:272</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:284</note>
       </notes>
       <segment>
         <source>The upstream announces no digest for the file and the repository requires one, so it was not stored.</source>
@@ -41500,7 +41548,7 @@
     </unit>
     <unit id="downloads.why.oci-digest">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:274</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:286</note>
       </notes>
       <segment>
         <source>The content does not match its digest, so it was not stored.</source>
@@ -41508,7 +41556,7 @@
     </unit>
     <unit id="downloads.why.oci-size">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:276</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:288</note>
       </notes>
       <segment>
         <source>The image exceeds a size limit of this installation, so it was not stored.</source>
@@ -41516,7 +41564,7 @@
     </unit>
     <unit id="downloads.why.content-type">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:278</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:290</note>
       </notes>
       <segment>
         <source>The upstream answered with a page in place of the file, usually an error page or the sign-in page of a network, so nothing was stored.</source>
@@ -41524,7 +41572,7 @@
     </unit>
     <unit id="downloads.why.deb-signature">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:280</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:292</note>
       </notes>
       <segment>
         <source>No key of the repository&apos;s upstream keys verifies the upstream&apos;s release, so Quader read none of its indexes. A Maintainer or Owner can check the upstream keys in the repository&apos;s settings.</source>
@@ -41532,7 +41580,7 @@
     </unit>
     <unit id="downloads.why.apk-signature">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:282</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:294</note>
       </notes>
       <segment>
         <source>No key of the repository&apos;s upstream keys verifies the upstream&apos;s index, so it was not stored. A Maintainer or Owner can check the upstream keys in the repository&apos;s settings.</source>
@@ -41540,7 +41588,7 @@
     </unit>
     <unit id="downloads.why.rpm-signature">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:284</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:296</note>
       </notes>
       <segment>
         <source>No key of the repository&apos;s upstream keys verifies the upstream&apos;s repomd.xml, so Quader read none of its metadata. A Maintainer or Owner can check the upstream keys in the repository&apos;s settings.</source>
@@ -41548,7 +41596,7 @@
     </unit>
     <unit id="downloads.why.apk-identity">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:286</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:298</note>
       </notes>
       <segment>
         <source>The package does not match the checksum the upstream&apos;s signed index lists for it, so it was not stored.</source>
@@ -41556,7 +41604,7 @@
     </unit>
     <unit id="downloads.why.too-large">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:298</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:310</note>
       </notes>
       <segment>
         <source>The file is larger than the repository&apos;s limit allows, so it was not stored. A Maintainer or Owner can raise the limit in the repository&apos;s settings.</source>
@@ -41564,15 +41612,23 @@
     </unit>
     <unit id="downloads.why.download-timeout">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:300</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:312</note>
       </notes>
       <segment>
-        <source>The download took longer than its time limit. What it stored stays, and the next attempt goes on from there.</source>
+        <source>The download took longer than Quader&apos;s time limit for one attempt. What it stored stays; if it stored something, the next attempt goes on from there.</source>
+      </segment>
+    </unit>
+    <unit id="downloads.why.quota">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:314</note>
+      </notes>
+      <segment>
+        <source>A storage quota or the installation&apos;s capacity is reached, so nothing was stored. Another attempt ends the same until an administrator frees space or raises the limit.</source>
       </segment>
     </unit>
     <unit id="downloads.why.vulnerability-blocked">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:302</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:316</note>
       </notes>
       <segment>
         <source>A vulnerability finding blocks this version in this repository, so it was not fetched.</source>
@@ -41580,7 +41636,7 @@
     </unit>
     <unit id="downloads.why.vulnerability-data">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:304</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:318</note>
       </notes>
       <segment>
         <source>The vulnerability data of this ecosystem is not complete and the repository blocks what it cannot check, so the version was not fetched.</source>
@@ -41588,7 +41644,7 @@
     </unit>
     <unit id="downloads.why.populate">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:306</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:320</note>
       </notes>
       <segment>
         <source>Whoever started the download may read the repository but not bring new content into its cache.</source>
@@ -41596,7 +41652,7 @@
     </unit>
     <unit id="downloads.why.offline">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:316</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:330</note>
       </notes>
       <segment>
         <source>The repository is offline and the file is not in its cache, so Quader sent no request.</source>
@@ -41604,7 +41660,7 @@
     </unit>
     <unit id="downloads.why.spool-busy">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:318</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:332</note>
       </notes>
       <segment>
         <source>The space for downloads in progress is full; the next attempt waits for room.</source>
@@ -41612,7 +41668,7 @@
     </unit>
     <unit id="downloads.why.preempted">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:320</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:334</note>
       </notes>
       <segment>
         <source>A client&apos;s fetch took the repository&apos;s place for downloads ahead; the download goes on with its next attempt.</source>
@@ -41620,7 +41676,7 @@
     </unit>
     <unit id="downloads.why.database">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:322</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:336</note>
       </notes>
       <segment>
         <source>The database answered too slowly. A later attempt may succeed.</source>
@@ -41628,7 +41684,7 @@
     </unit>
     <unit id="downloads.why.no-sections">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:332</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:346</note>
       </notes>
       <segment>
         <source>The upstream of this repository lists no sub-sections, so a sub-section cannot be downloaded. Download its packages one by one.</source>
@@ -41636,7 +41692,7 @@
     </unit>
     <unit id="downloads.why.no-catalogue">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:334</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:348</note>
       </notes>
       <segment>
         <source>This server cannot read the upstream&apos;s lists for a bulk download. Start it again; if it fails again, an administrator finds the cause in the server&apos;s log.</source>
@@ -41644,7 +41700,7 @@
     </unit>
     <unit id="downloads.why.bulk-versions">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:336</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:350</note>
       </notes>
       <segment>
         <source>The bulk download queued as many versions as its limit allows and adds no more.</source>
@@ -41652,7 +41708,7 @@
     </unit>
     <unit id="downloads.why.bulk-bytes">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:338</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:352</note>
       </notes>
       <segment>
         <source>The announced sizes of the queued versions reach the bulk download&apos;s size limit; it adds no more.</source>
@@ -41660,7 +41716,7 @@
     </unit>
     <unit id="downloads.why.bulk-stored">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:340</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:354</note>
       </notes>
       <segment>
         <source>The versions of the bulk download stored as much as its size limit allows; it adds no more.</source>
@@ -41668,7 +41724,7 @@
     </unit>
     <unit id="downloads.why.bulk-quota">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:342</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:356</note>
       </notes>
       <segment>
         <source>The project holds its storage quota; the bulk download adds no more.</source>
@@ -41676,7 +41732,7 @@
     </unit>
     <unit id="downloads.why.bulk-capacity">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:344</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:358</note>
       </notes>
       <segment>
         <source>The installation&apos;s storage reached its warning level; the bulk download adds no more.</source>
@@ -41684,7 +41740,7 @@
     </unit>
     <unit id="downloads.why.bulk-unlisted">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:346</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:360</note>
       </notes>
       <segment>
         <source>Nobody has looked this model up yet, so the bulk download took only the tags the repository holds and latest. Look the model up to list its other tags.</source>
@@ -41692,7 +41748,7 @@
     </unit>
     <unit id="downloads.why.class.not-found">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:356</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:370</note>
       </notes>
       <segment>
         <source>The upstream does not have this file. Check the package&apos;s name and version.</source>
@@ -41700,7 +41756,7 @@
     </unit>
     <unit id="downloads.why.class.auth">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:358</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:372</note>
       </notes>
       <segment>
         <source>The upstream refused the repository&apos;s credentials. A Maintainer or Owner checks them in the repository&apos;s settings.</source>
@@ -41708,7 +41764,7 @@
     </unit>
     <unit id="downloads.why.class.rate-limited-wait">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:361</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:375</note>
       </notes>
       <segment>
         <source>The upstream limits how often Quader may ask it and asked to wait <ph id="0" equiv="seconds" disp="retryAfter"/> s; the next attempt waits that long.</source>
@@ -41716,7 +41772,7 @@
     </unit>
     <unit id="downloads.why.class.rate-limited">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:362</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:376</note>
       </notes>
       <segment>
         <source>The upstream limits how often Quader may ask it; the next attempt waits.</source>
@@ -41724,7 +41780,7 @@
     </unit>
     <unit id="downloads.why.class.upstream-error">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:364</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:378</note>
       </notes>
       <segment>
         <source>The upstream answered with an error of its own. A later attempt may succeed.</source>
@@ -41732,15 +41788,23 @@
     </unit>
     <unit id="downloads.why.class.unexpected">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:366</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:380</note>
       </notes>
       <segment>
         <source>The upstream answered in a way Quader does not expect here, so nothing was stored.</source>
       </segment>
     </unit>
+    <unit id="downloads.why.class.invalid">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:382</note>
+      </notes>
+      <segment>
+        <source>The upstream answered, but what it sent is not what the format&apos;s protocol says, so nothing was stored. Another attempt ends the same until the upstream corrects it.</source>
+      </segment>
+    </unit>
     <unit id="downloads.why.class.network">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:368</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:384</note>
       </notes>
       <segment>
         <source>Quader could not reach the upstream. Check the upstream&apos;s address in the repository&apos;s settings; an administrator checks the network and the proxy.</source>
@@ -41748,7 +41812,7 @@
     </unit>
     <unit id="downloads.why.class.tls-host">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:371</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:387</note>
       </notes>
       <segment>
         <source>This installation does not trust the certificate of <ph id="0" equiv="host" disp="h"/>. An administrator adds the certificate authority that signed it.</source>
@@ -41756,7 +41820,7 @@
     </unit>
     <unit id="downloads.why.class.tls">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:372</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:388</note>
       </notes>
       <segment>
         <source>This installation does not trust the upstream&apos;s certificate. An administrator adds the certificate authority that signed it.</source>
@@ -41764,7 +41828,7 @@
     </unit>
     <unit id="downloads.why.class.egress-host">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:375</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:391</note>
       </notes>
       <segment>
         <source>This installation does not allow requests to <ph id="0" equiv="host" disp="h"/>. An administrator decides which addresses Quader may reach.</source>
@@ -41772,7 +41836,7 @@
     </unit>
     <unit id="downloads.why.class.egress">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:376</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:392</note>
       </notes>
       <segment>
         <source>This installation does not allow requests to the upstream&apos;s address. An administrator decides which addresses Quader may reach.</source>
@@ -41780,7 +41844,7 @@
     </unit>
     <unit id="downloads.why.class.integrity">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:378</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:394</note>
       </notes>
       <segment>
         <source>The file failed its integrity check, so it was not stored.</source>
@@ -41788,7 +41852,7 @@
     </unit>
     <unit id="downloads.why.class.content-refused">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:380</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:396</note>
       </notes>
       <segment>
         <source>The file has a structure Quader does not read, so it was not stored.</source>
@@ -41796,7 +41860,7 @@
     </unit>
     <unit id="downloads.why.class.gate">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:382</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:398</note>
       </notes>
       <segment>
         <source>A check of this repository refused the file before it was fetched.</source>
@@ -41804,7 +41868,7 @@
     </unit>
     <unit id="downloads.why.class.circuit">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:384</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:400</note>
       </notes>
       <segment>
         <source>The upstream failed several times in a row and counts as unavailable for a while; the next attempt waits for it.</source>
@@ -41812,15 +41876,15 @@
     </unit>
     <unit id="downloads.why.class.bound">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:386</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:402</note>
       </notes>
       <segment>
-        <source>The download reached a limit. What it stored stays.</source>
+        <source>The download reached a limit of Quader&apos;s own, so Quader did not take the rest. What it stored stays.</source>
       </segment>
     </unit>
     <unit id="downloads.why.class.storage">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:388</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:404</note>
       </notes>
       <segment>
         <source>The file could not be stored. A later attempt may succeed.</source>
@@ -41828,15 +41892,23 @@
     </unit>
     <unit id="downloads.why.class.internal">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:390</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:406</note>
       </notes>
       <segment>
         <source>The download failed inside Quader. A later attempt may succeed; if not, an administrator finds the cause in the server&apos;s log.</source>
       </segment>
     </unit>
+    <unit id="downloads.why.class.configuration">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:408</note>
+      </notes>
+      <segment>
+        <source>The repository&apos;s own settings stop the request, so nothing was sent. A Maintainer or Owner corrects them in the repository&apos;s settings.</source>
+      </segment>
+    </unit>
     <unit id="sync.interval.day">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:404</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:422</note>
       </notes>
       <segment>
         <source>Quader downloads what is new every day, the interval of this repository.</source>
@@ -41844,7 +41916,7 @@
     </unit>
     <unit id="sync.interval.days">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:405</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:423</note>
       </notes>
       <segment>
         <source>Quader downloads what is new every <ph id="0" equiv="count" disp="days"/> days, the interval of this repository.</source>
@@ -41852,7 +41924,7 @@
     </unit>
     <unit id="sync.interval.hour">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:409</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:427</note>
       </notes>
       <segment>
         <source>Quader downloads what is new every hour, the interval of this repository.</source>
@@ -41860,7 +41932,7 @@
     </unit>
     <unit id="sync.interval.hours">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:410</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:428</note>
       </notes>
       <segment>
         <source>Quader downloads what is new every <ph id="0" equiv="count" disp="hours"/> hours, the interval of this repository.</source>
@@ -41868,7 +41940,7 @@
     </unit>
     <unit id="sync.interval.minutes">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:412</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:430</note>
       </notes>
       <segment>
         <source>Quader downloads what is new every <ph id="0" equiv="count" disp="minutes"/> minutes, the interval of this repository.</source>

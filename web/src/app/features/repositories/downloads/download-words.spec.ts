@@ -84,13 +84,24 @@ describe('The sentence of a download failure', () => {
     }
   });
 
+  it("R-CUR-034 the two new classes and Quader's bounds say whose the failure is and whether another attempt helps", () => {
+    expect(says({ class: 'upstream_invalid', code: 'ollama_manifest_invalid' })).toContain('not what the format\'s protocol says');
+    expect(says({ class: 'upstream_invalid', code: 'a_code_of_tomorrow' })).toContain('Another attempt ends the same');
+    expect(says({ class: 'configuration', code: 'a_code_of_tomorrow' })).toContain("The repository's own settings stop the request");
+    expect(says({ class: 'bound', code: 'a_code_of_tomorrow' })).toContain("a limit of Quader's own");
+    expect(says({ class: 'network', code: 'upstream_body_short' })).toContain('before the whole answer of the upstream arrived');
+    expect(says({ class: 'tls', code: 'upstream_tls_failed' })).toContain('client certificate');
+    expect(says({ class: 'tls', code: 'upstream_ssh_host_key_refused' })).toContain('does not pin');
+    expect(says({ class: 'storage', code: 'quota_exceeded' })).toContain('Another attempt ends the same');
+  });
+
   it('R-CUR-018 the German build says the sentence in German, with the host in its place', () => {
     const xml = (s: string): string =>
       s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
     const unit = /<unit id="(downloads\.why\.[^"]+)">[\s\S]*?<target>([\s\S]*?)<\/target>/g;
     const ph = (s: string): string => s.replace(/<ph id="\d+" equiv="([^"]+)"[^>]*\/>/g, '{$$$1}');
     const translations = Object.fromEntries([...german.matchAll(unit)].map((m) => [m[1]!, xml(ph(m[2]!))]));
-    expect(Object.keys(translations)).toHaveLength(55);
+    expect(Object.keys(translations)).toHaveLength(61);
     loadTranslations(translations);
     try {
       expect(

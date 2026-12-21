@@ -634,7 +634,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 502 Bad Gateway
 
 <details>
-<summary>42 codes</summary>
+<summary>43 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -667,6 +667,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `too_many_invalid_records` | **Too many invalid advisory records.** More than 1 % of the records of a full sync failed validation; records that a bound of their own rejects do not count. This indicates a truncated or tampered source; the previous data stays in force. |
 | `too_many_redirects` | **Too many redirects.** The upstream redirected more often than proxy.max\_redirects allows. |
 | `upstream_auth_failed` | **Upstream authentication failed.** The upstream answered 401 or 403 to the remote repository's credentials. The status is never forwarded; the repository's administrator checks the credential. |
+| `upstream_body_short` | **Upstream answer cut short.** The connection ended before the upstream sent the whole body its Content-Length announced. Nothing was stored; a later attempt may succeed. |
 | `upstream_content_type_blocked` | **Upstream content type blocked.** The upstream answered with a media type that integrity.blockUnexpectedContentTypes refuses, usually an HTML error page or a captive portal in place of a package. |
 | `upstream_digest_missing` | **Upstream digest missing.** The repository requires an announced SHA-256 or stronger digest (integrity.checksumPolicy: require) and the upstream's metadata announces none. |
 | `upstream_error` | **Upstream error.** The upstream answered 500, 502, 503 or 504. A stored copy, if any, is served instead of this error. |

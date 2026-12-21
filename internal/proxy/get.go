@@ -211,6 +211,7 @@ func (e *Engine) get(ctx context.Context, g Get, cl *upstream.Client, viaMirror 
 		}
 	}
 	idle := new(atomic.Bool)
+	resp.Body = recordAnswer(ctx, method, g.URL, resp, start) // the attempt's record of what it saw (R-CUR-034)
 	body := newIdleBody(resp.Body, time.Duration(rem.Settings.ReadTimeoutMs)*time.Millisecond, rcancel, idle, func() {
 		e.m.upstreamDur.WithLabelValues(rem.Repo.Name.String()).Observe(time.Since(start).Seconds())
 	})

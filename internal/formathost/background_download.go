@@ -53,13 +53,14 @@ func (m *MirrorHost) RunDownload(ctx context.Context, row queue.Row, jobID strin
 	if now == nil {
 		now = time.Now
 	}
+	ctx = proxy.WithAttemptLog(ctx) // the engine records what the attempt saw of the upstream, for its failure (R-CUR-034)
 	res := queue.Result{Outcome: remotecuration.OutcomeSkipped}
 	var hold proxy.DownloadHold = noHold{}
 	fail := func(err error, file string) (queue.Result, error) {
 		if ctx.Err() != nil {
 			return res, ctx.Err()
 		}
-		f := proxy.Describe(err)
+		f := proxy.Describe(ctx, err)
 		f.File, f.Attempt, f.At = file, row.Attempts, now()
 		res.Failed, res.Failure = true, &f
 		hold.Fail(f) // the run's download failed with it, whatever its files did (R-OPS-049)
@@ -130,6 +131,7 @@ func (m *MirrorHost) RunDownload(ctx context.Context, row queue.Row, jobID strin
 			return res, ctx.Err()
 		}
 		res.Files++
+		proxy.AttemptLogOf(ctx).Begin() // a file's failure is classified by its own exchanges, not the plan's
 		var fr filled
 		err := u.win.Do(ctx, func(c context.Context) (e error) {
 			fr, e = m.fillPath(withBackground(c, u.facts()), repo, u.pass, formats.Path{Path: it.Path})
@@ -142,7 +144,7 @@ func (m *MirrorHost) RunDownload(ctx context.Context, row queue.Row, jobID strin
 			if refusal.Reason == mirror.RefusedNotFound {
 				notFound++
 			}
-			d := proxy.Describe(err)
+			d := proxy.Describe(ctx, err)
 			d.File, d.Attempt, d.At = it.Path, row.Attempts, now()
 			res.Failure = &d
 			hold.Settle(it.Path)

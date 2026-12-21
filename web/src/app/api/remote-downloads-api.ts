@@ -56,13 +56,14 @@ export type RemoteDownloadSyncUpdated = Schema<'RemoteDownloadSyncUpdated'>;
 /** The states of a row in the order the tab lists them (R-CUR-018). */
 export const DOWNLOAD_STATES: readonly RemoteDownloadState[] = ['waiting', 'running', 'failed', 'done', 'cancelled'];
 
-/** The failure classes in the order of R-CUR-011, the options of the tab's filter **Failure**. */
+/** The failure classes in the order of R-CUR-011 and R-CUR-034, the options of the tab's filter **Failure**. */
 export const DOWNLOAD_FAILURE_CLASSES: readonly RemoteDownloadFailureClass[] = [
   'upstream_not_found',
   'upstream_auth',
   'upstream_rate_limited',
   'upstream_error',
   'upstream_unexpected',
+  'upstream_invalid',
   'network',
   'tls',
   'egress_denied',
@@ -73,6 +74,7 @@ export const DOWNLOAD_FAILURE_CLASSES: readonly RemoteDownloadFailureClass[] = [
   'bound',
   'storage',
   'internal',
+  'configuration',
 ];
 
 /** A row that waits or runs: the tab refreshes itself while one exists (R-CUR-018). */

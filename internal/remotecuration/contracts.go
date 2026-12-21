@@ -3,6 +3,8 @@ package remotecuration
 import (
 	"context"
 	"time"
+
+	"github.com/guided-traffic/quader/internal/errs"
 )
 
 // Mode is a remote repository's delivery mode, the member remote.delivery.mode of its document (R-CUR-001, Q-CUR-2).
@@ -153,35 +155,125 @@ const (
 	ClassUpstreamRateLimited FailureClass = "upstream_rate_limited"
 	ClassUpstreamError       FailureClass = "upstream_error"
 	ClassUpstreamUnexpected  FailureClass = "upstream_unexpected"
-	ClassNetwork             FailureClass = "network"
-	ClassTLS                 FailureClass = "tls"
-	ClassEgressDenied        FailureClass = "egress_denied"
-	ClassIntegrity           FailureClass = "integrity"
-	ClassContentRefused      FailureClass = "content_refused"
-	ClassGateRefused         FailureClass = "gate_refused"
-	ClassCircuitOpen         FailureClass = "circuit_open"
-	ClassBound               FailureClass = "bound"
-	ClassStorage             FailureClass = "storage"
-	ClassInternal            FailureClass = "internal"
+	// ClassUpstreamInvalid: the upstream answered with a success, and what it sent is not what the protocol says (R-CUR-034).
+	ClassUpstreamInvalid FailureClass = "upstream_invalid"
+	ClassNetwork         FailureClass = "network"
+	ClassTLS             FailureClass = "tls"
+	ClassEgressDenied    FailureClass = "egress_denied"
+	ClassIntegrity       FailureClass = "integrity"
+	ClassContentRefused  FailureClass = "content_refused"
+	ClassGateRefused     FailureClass = "gate_refused"
+	ClassCircuitOpen     FailureClass = "circuit_open"
+	ClassBound           FailureClass = "bound"
+	ClassStorage         FailureClass = "storage"
+	ClassInternal        FailureClass = "internal"
+	// ClassConfiguration: the remote's own configuration stops the request: its secret, a URL that loops back, a client certificate
+	// whose hosts exclude the upstream (R-CUR-034).
+	ClassConfiguration FailureClass = "configuration"
 )
 
 // FailureClasses lists the classes in the order of R-CUR-011, for the API's filter and its document.
 func FailureClasses() []FailureClass {
 	return []FailureClass{
-		ClassUpstreamNotFound, ClassUpstreamAuth, ClassUpstreamRateLimited, ClassUpstreamError, ClassUpstreamUnexpected, ClassNetwork,
-		ClassTLS, ClassEgressDenied, ClassIntegrity, ClassContentRefused, ClassGateRefused, ClassCircuitOpen, ClassBound, ClassStorage,
-		ClassInternal,
+		ClassUpstreamNotFound, ClassUpstreamAuth, ClassUpstreamRateLimited, ClassUpstreamError, ClassUpstreamUnexpected,
+		ClassUpstreamInvalid, ClassNetwork, ClassTLS, ClassEgressDenied, ClassIntegrity, ClassContentRefused, ClassGateRefused,
+		ClassCircuitOpen, ClassBound, ClassStorage, ClassInternal, ClassConfiguration,
 	}
 }
 
-// Retryable reports whether a later attempt can overcome a failure of the class (R-CUR-011 "Retries"); a failure of any other class
-// ends the row failed at once.
-func (c FailureClass) Retryable() bool {
+// FailureSide says whose a failure is (R-CUR-034): the upstream's answer, the connection to it, or Quader's own decision.
+type FailureSide string
+
+// The sides of a failure.
+const (
+	// SideUpstream: the upstream answered, and its answer is the cause.
+	SideUpstream FailureSide = "upstream"
+	// SideConnection: no answer came: the name, the connection, TLS, a body cut short.
+	SideConnection FailureSide = "connection"
+	// SideQuader: Quader decided: a bound, a policy, a gate, the remote's configuration, the storage, the circuit, an error of its own.
+	SideQuader FailureSide = "quader"
+)
+
+// Side is whose a failure of the class is (R-CUR-034). A refusal by Quader is never the upstream's.
+func (c FailureClass) Side() FailureSide {
 	switch c {
-	case ClassUpstreamRateLimited, ClassUpstreamError, ClassNetwork, ClassCircuitOpen, ClassStorage, ClassInternal:
-		return true
+	case ClassUpstreamNotFound, ClassUpstreamAuth, ClassUpstreamRateLimited, ClassUpstreamError, ClassUpstreamUnexpected,
+		ClassUpstreamInvalid, ClassIntegrity:
+		return SideUpstream
+	case ClassNetwork, ClassTLS:
+		return SideConnection
 	}
-	return false
+	return SideQuader
+}
+
+// RetryDecision is what follows a failed attempt (R-CUR-034, Q-CUR-312).
+type RetryDecision string
+
+// The decisions.
+const (
+	// RetryAgain: another attempt follows at the retry's time.
+	RetryAgain RetryDecision = "retry"
+	// RetryNone: the row ends failed.
+	RetryNone RetryDecision = "none"
+	// RetryHeld: the upstream's rate limit holds the repository's queue; the row waits and the attempt is not counted.
+	RetryHeld RetryDecision = "held"
+)
+
+// RetryReason says why a decision was taken (R-CUR-034).
+type RetryReason string
+
+// The reasons.
+const (
+	// RetryMayPass: the upstream failed or no answer came; another attempt may pass.
+	RetryMayPass RetryReason = "may_pass"
+	// RetryProgress: the attempt ran out of time but stored something; the next one goes on from it.
+	RetryProgress RetryReason = "progress"
+	// RetryRepeats: the same request meets the same answer, decision or bound.
+	RetryRepeats RetryReason = "repeats"
+	// RetryAttemptsSpent: another attempt might pass, but the row's attempts are spent.
+	RetryAttemptsSpent RetryReason = "attempts_spent"
+	// RetryLimitHolds: the upstream's rate limit holds the queue.
+	RetryLimitHolds RetryReason = "limit_holds"
+)
+
+// Retry is the retry decision of a failed attempt, the member retry of its failure (R-CUR-034): At is the next attempt's time, or the
+// end of the limit that holds the queue; nil when no attempt follows.
+type Retry struct {
+	Decision RetryDecision `json:"decision"`
+	Reason   RetryReason   `json:"reason"`
+	At       *time.Time    `json:"at,omitempty"`
+}
+
+// CodeDownloadTimeout is the code of an attempt that ran out of the job's time (R-CUR-011).
+const CodeDownloadTimeout = "download_timeout"
+
+// Recourse is whether another attempt can end otherwise than f (R-CUR-034, Q-CUR-312): RetryMayPass where the upstream failed or no
+// answer came (upstream_error, network, circuit_open, storage but quota_exceeded, internal, and a rate limit that is not the
+// upstream's limit of the queue: a pre-empted attempt), RetryProgress for a download_timeout of an attempt that stored something
+// (progress), and RetryRepeats for every other failure. The caller decides from it with the row's attempts and the queue's limit.
+func (f Failure) Recourse(progress bool) RetryReason {
+	switch f.Class {
+	case ClassUpstreamError, ClassNetwork, ClassCircuitOpen, ClassInternal, ClassUpstreamRateLimited:
+		return RetryMayPass
+	case ClassStorage:
+		if f.Code == errs.CodeQuotaExceeded { // a quota or the capacity holds until an administrator acts
+			return RetryRepeats
+		}
+		return RetryMayPass
+	case ClassBound:
+		if f.Code == CodeDownloadTimeout && progress {
+			return RetryProgress
+		}
+	}
+	return RetryRepeats
+}
+
+// FailureBound is the bound of Quader's own a failure names (R-CUR-034): what is counted, the most Quader takes and what the answer
+// had.
+type FailureBound struct {
+	Name  string `json:"name"`
+	Limit int64  `json:"limit"`
+	Value int64  `json:"value"`
 }
 
 // FailureStep is the closed list of the member step of a row's failure: where the attempt failed (R-CUR-011).
@@ -196,26 +288,35 @@ const (
 	StepRequest FailureStep = "request"
 	StepStatus  FailureStep = "status"
 	StepBody    FailureStep = "body"
-	StepVerify  FailureStep = "verify"
-	StepGate    FailureStep = "gate"
-	StepStore   FailureStep = "store"
+	// StepParse: the format read the upstream's success and refused what it sent (R-CUR-034).
+	StepParse  FailureStep = "parse"
+	StepVerify FailureStep = "verify"
+	StepGate   FailureStep = "gate"
+	StepStore  FailureStep = "store"
 )
 
 // Failure is the failure of a row's attempt as the column remote_download.failure and the API hold it, every member a script can
 // filter on (R-CUR-011, Q-CUR-20). Address has no query: a signed address of a CDN carries a credential in it; Target is the address
 // the upstream named and Quader refused to ask (foreign_host_denied, insecure_redirect), without its query as well. Excerpt is at
 // most 512 bytes of printable ASCII. Detail is an English sentence for a script and an administrator; a screen writes its own
-// sentence from Code and the other members (Q-CUR-169).
+// sentence from Code and the other members (Q-CUR-169). Side, Retry and Bound say whose the failure is, what follows it and which of
+// Quader's bounds refused it; Received and Expected are the bytes of the failing body and those it announced, 0 where unknown
+// (R-CUR-034).
 type Failure struct {
-	Class      FailureClass `json:"class"`
-	Step       FailureStep  `json:"step"`
-	Code       string       `json:"code"`
-	File       string       `json:"file,omitempty"`
-	Address    string       `json:"address,omitempty"`
-	Target     string       `json:"target,omitempty"`
-	Status     int          `json:"status,omitempty"`
-	Excerpt    string       `json:"excerpt,omitempty"`
-	RetryAfter int          `json:"retryAfter,omitempty"`
+	Class      FailureClass  `json:"class"`
+	Side       FailureSide   `json:"side,omitempty"`
+	Step       FailureStep   `json:"step"`
+	Code       string        `json:"code"`
+	Retry      *Retry        `json:"retry,omitempty"`
+	Bound      *FailureBound `json:"bound,omitempty"`
+	Received   int64         `json:"received,omitempty"`
+	Expected   int64         `json:"expected,omitempty"`
+	File       string        `json:"file,omitempty"`
+	Address    string        `json:"address,omitempty"`
+	Target     string        `json:"target,omitempty"`
+	Status     int           `json:"status,omitempty"`
+	Excerpt    string        `json:"excerpt,omitempty"`
+	RetryAfter int           `json:"retryAfter,omitempty"`
 	// Headers are the headers of a rate-limit answer that say the limit (Retry-After, RateLimit-*, X-RateLimit-*; Q-CUR-174); nil for
 	// another failure.
 	Headers map[string]string `json:"headers,omitempty"`

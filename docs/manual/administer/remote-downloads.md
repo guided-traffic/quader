@@ -21,7 +21,7 @@ On the tab **Upstream** ([Curating a remote repository](../security/remote-curat
 
 **Cache** shows a failed download for a day, linked to **Downloads**; **Size** says "about" for a rounded size.
 
-Both bulk downloads preview versions and bytes, what is stored and what is not delivered, under bounds you may lower. A
+Both bulk downloads preview versions, bytes, what is stored and what is not delivered, under bounds you may lower. A
 range follows the format's version order; a tag such as `latest` lies outside it.
 Pre-releases, marked **Pre-release** by the format's rule (Maven `6.0.0-M1`,
 PyPI `2.0rc1`), are left out unless you tick **Include pre-releases**; the preview counts them.
@@ -50,7 +50,7 @@ A repository keeps at most 100 syncs ([`proxy.downloads`](../reference/configura
 
 ## Downloads a client only asked about
 
-A client that asks about exactly one version without downloading it is likely to pull it next, so the remote downloads it in
+A client that asks about exactly one version without downloading it likely pulls it next, so the remote downloads it in
 the background:
 
 | Format | The request | What is downloaded |
@@ -79,11 +79,13 @@ version downloads it under its own settings.
 
 | Part | What it shows |
 |---|---|
-| **All**, **Waiting**, **Running**, **Failed**, **Done**; **Failure** | The rows of a state, or of one kind of failure such as **TLS** |
+| **All**, **Waiting**, **Running**, **Failed**, **Done**; **Failure** | The rows of a state, or of one kind of failure such as **Repository settings** |
 | A row | Package and version; origin (**You**, a person, **Request**, **Allow**, **Bulk**, **Sync**, **Probe**, **Client** for a client's failed fetch); state with the attempt; files and bytes; the failure in one line |
 | A row opened | Quader's sentence of what failed and what helps, the step, the code, the address without its query, the upstream's status and the start of its answer. The upstream's own words (its answer, a limit's headers, a host it named) are shown to Maintainers, Owners and whoever started the row; others read a line saying so |
 | **Kept in sync** | Each sync with its range, last run and next run; **Run now**, **Edit…**, **Pause**, **Remove…** |
 | **Bulk downloads** | Each bulk with its state (**Finding versions**, **Queued**, **Done**, **Stopped at a bound**, **Cancelled**, **Failed**); **Start again**, **Cancel** |
+
+A failure names its side, upstream, connection or Quader, and is retried only where another attempt can help.
 
 **Retry** and **Cancel** act on your own rows, on the rows of probes and clients for a version you could fetch, and on every row for
 Maintainers, Owners and administrators, who also get **Retry all failed**.
@@ -91,7 +93,7 @@ Maintainers, Owners and administrators, who also get **Retry all failed**.
 **Edit…** changes a sync's bounds, with the preview. **Save and run** applies them at once; a run in progress ends first, a paused
 sync waits. What is stored stays.
 
-When an upstream limits requests, a line above the list says who limits and when the downloads go on. Nothing starts before that time,
-and waiting counts as no failed attempt. Where the registry allows more with an account, the line says who can add one. The tab reads
-the queue again every five seconds while something waits or runs, else every 30 seconds. Done and cancelled rows leave after seven days, failed ones after 30
+When an upstream limits requests, a line above the list says who limits and when the downloads go on. Nothing starts before;
+waiting counts as no failed attempt. Where the registry allows more with an account, the line says who can add one. The tab updates
+itself. Done and cancelled rows leave after seven days, failed ones after 30
 ([`proxy.downloads`](../reference/configuration.md#proxy)).

@@ -6771,6 +6771,7 @@ const (
 	DownloadStepBody    RemoteDownloadFailureStep = "body"
 	DownloadStepConnect RemoteDownloadFailureStep = "connect"
 	DownloadStepGate    RemoteDownloadFailureStep = "gate"
+	DownloadStepParse   RemoteDownloadFailureStep = "parse"
 	DownloadStepPlan    RemoteDownloadFailureStep = "plan"
 	DownloadStepRequest RemoteDownloadFailureStep = "request"
 	DownloadStepResolve RemoteDownloadFailureStep = "resolve"
@@ -6788,6 +6789,8 @@ func (e RemoteDownloadFailureStep) Valid() bool {
 	case DownloadStepConnect:
 		return true
 	case DownloadStepGate:
+		return true
+	case DownloadStepParse:
 		return true
 	case DownloadStepPlan:
 		return true
@@ -6812,6 +6815,7 @@ func (e RemoteDownloadFailureStep) Valid() bool {
 const (
 	DownloadClassBound               RemoteDownloadFailureClass = "bound"
 	DownloadClassCircuitOpen         RemoteDownloadFailureClass = "circuit_open"
+	DownloadClassConfiguration       RemoteDownloadFailureClass = "configuration"
 	DownloadClassContentRefused      RemoteDownloadFailureClass = "content_refused"
 	DownloadClassEgressDenied        RemoteDownloadFailureClass = "egress_denied"
 	DownloadClassGateRefused         RemoteDownloadFailureClass = "gate_refused"
@@ -6822,6 +6826,7 @@ const (
 	DownloadClassTls                 RemoteDownloadFailureClass = "tls"
 	DownloadClassUpstreamAuth        RemoteDownloadFailureClass = "upstream_auth"
 	DownloadClassUpstreamError       RemoteDownloadFailureClass = "upstream_error"
+	DownloadClassUpstreamInvalid     RemoteDownloadFailureClass = "upstream_invalid"
 	DownloadClassUpstreamNotFound    RemoteDownloadFailureClass = "upstream_not_found"
 	DownloadClassUpstreamRateLimited RemoteDownloadFailureClass = "upstream_rate_limited"
 	DownloadClassUpstreamUnexpected  RemoteDownloadFailureClass = "upstream_unexpected"
@@ -6833,6 +6838,8 @@ func (e RemoteDownloadFailureClass) Valid() bool {
 	case DownloadClassBound:
 		return true
 	case DownloadClassCircuitOpen:
+		return true
+	case DownloadClassConfiguration:
 		return true
 	case DownloadClassContentRefused:
 		return true
@@ -6853,6 +6860,8 @@ func (e RemoteDownloadFailureClass) Valid() bool {
 	case DownloadClassUpstreamAuth:
 		return true
 	case DownloadClassUpstreamError:
+		return true
+	case DownloadClassUpstreamInvalid:
 		return true
 	case DownloadClassUpstreamNotFound:
 		return true
@@ -25133,7 +25142,9 @@ type RemoteDownloadFailure struct {
 	At      time.Time `json:"at"`
 	Attempt int       `json:"attempt"`
 
-	// Class The class of a failure (remote-curation.md R-CUR-011, Q-CUR-20).
+	// Class The class of a failure (remote-curation.md R-CUR-011, Q-CUR-20, R-CUR-034): `upstream_invalid` is a success of the upstream
+	// whose content the format does not read as the protocol says; `configuration` is the remote's own configuration that stops the
+	// request (its secret, a URL that loops back, a client certificate whose hosts exclude the upstream).
 	Class RemoteDownloadFailureClass `json:"class"`
 
 	// Code The engine's error code (`internal/errs/codes.go`), or a code of the queue's own: `download_timeout`, `circuit_open`,
@@ -25168,7 +25179,9 @@ type RemoteDownloadFailure struct {
 // RemoteDownloadFailureStep defines model for RemoteDownloadFailure.Step.
 type RemoteDownloadFailureStep string
 
-// RemoteDownloadFailureClass The class of a failure (remote-curation.md R-CUR-011, Q-CUR-20).
+// RemoteDownloadFailureClass The class of a failure (remote-curation.md R-CUR-011, Q-CUR-20, R-CUR-034): `upstream_invalid` is a success of the upstream
+// whose content the format does not read as the protocol says; `configuration` is the remote's own configuration that stops the
+// request (its secret, a URL that loops back, a client certificate whose hosts exclude the upstream).
 type RemoteDownloadFailureClass string
 
 // RemoteDownloadLimit The upstream's rate limit that holds the repository's queue, or held it last (R-CUR-011 "An upstream's rate limit", R-CUR-012,
@@ -25302,7 +25315,9 @@ type RemoteDownloadRetried struct {
 type RemoteDownloadRetryRequest struct {
 	Bulk *openapi_types.UUID `json:"bulk,omitempty"`
 
-	// Class The class of a failure (remote-curation.md R-CUR-011, Q-CUR-20).
+	// Class The class of a failure (remote-curation.md R-CUR-011, Q-CUR-20, R-CUR-034): `upstream_invalid` is a success of the upstream
+	// whose content the format does not read as the protocol says; `configuration` is the remote's own configuration that stops the
+	// request (its secret, a URL that loops back, a client certificate whose hosts exclude the upstream).
 	Class *RemoteDownloadFailureClass `json:"class,omitempty"`
 }
 
@@ -30267,7 +30282,9 @@ type UpstreamCatalogueSizes string
 
 // UpstreamDownloadFailure Why a download failed, in the classes and codes of the download queue (remote-curation.md R-CUR-011), and the file it failed at.
 type UpstreamDownloadFailure struct {
-	// Class The class of a failure (remote-curation.md R-CUR-011, Q-CUR-20).
+	// Class The class of a failure (remote-curation.md R-CUR-011, Q-CUR-20, R-CUR-034): `upstream_invalid` is a success of the upstream
+	// whose content the format does not read as the protocol says; `configuration` is the remote's own configuration that stops the
+	// request (its secret, a URL that loops back, a client certificate whose hosts exclude the upstream).
 	Class RemoteDownloadFailureClass `json:"class"`
 	Code  string                     `json:"code"`
 
@@ -30449,7 +30466,9 @@ type UpstreamDownloadWaiting struct {
 type UpstreamFailed struct {
 	At time.Time `json:"at"`
 
-	// Class The class of a failure (remote-curation.md R-CUR-011, Q-CUR-20).
+	// Class The class of a failure (remote-curation.md R-CUR-011, Q-CUR-20, R-CUR-034): `upstream_invalid` is a success of the upstream
+	// whose content the format does not read as the protocol says; `configuration` is the remote's own configuration that stops the
+	// request (its secret, a URL that loops back, a client certificate whose hosts exclude the upstream).
 	Class RemoteDownloadFailureClass `json:"class"`
 	Code  string                     `json:"code"`
 	Id    openapi_types.UUID         `json:"id"`

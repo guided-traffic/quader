@@ -128,7 +128,8 @@ who can make Quader download how much, and what is kept of content that no clien
     and the remote's configuration does not.
   - **No credential is kept.** An exchange keeps its method, its address without the query, its status, its content type (at most 100
     bytes), its bytes and its time; no request header (so no `Authorization`, no cookie, no token), no request body, no answer header but
-    the limit's of Q-CUR-174. The excerpt, kept now also of a success the format refused, has the query of every URL in it cut to `?…`
+    the limit's of Q-CUR-174. The engine's record of an attempt's last answer ([attemptlog.go](../../internal/proxy/attemptlog.go)) has
+    no field for a header or a body, and the address it keeps is parsed without its query. The excerpt, kept now also of a success the format refused, has the query of every URL in it cut to `?…`
     before `observability.Scrub`, so a signed address inside a document loses its signature as the address member does.
   - **The upstream's answer is untrusted text**: at most 512 bytes, printable ASCII, shown by interpolation into a `pre` (never as HTML or
     Markdown), wrapped in its row (R-UI-299). A failure's document is bounded at 8 KiB.

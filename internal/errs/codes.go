@@ -794,6 +794,8 @@ const (
 	// CodeUpstreamLoop: a request that carries the installation's own loop mark would go upstream again (R-REPO-025): it left this
 	// installation for a remote's upstream and came back to a remote; or it names more installations than hopmark.MaxHops.
 	CodeUpstreamLoop = "upstream_loop"
+	// CodeUpstreamBodyShort: the upstream's answer ended before the bytes its Content-Length announced (remote-curation.md R-CUR-034).
+	CodeUpstreamBodyShort = "upstream_body_short"
 )
 
 // <<< M2 proxy
@@ -1474,6 +1476,7 @@ var registry = []CodeInfo{
 	{CodeUnavailable, Unavailable, "Service unavailable", "A dependency is temporarily unavailable; retry after the Retry-After period."},
 	{CodeUpstreamFailed, UpstreamFailed, "Upstream failed", "The upstream registry answered with an error or could not be reached."},
 	{CodeUpstreamTimeout, UpstreamTimeout, "Upstream timeout", "The upstream registry did not answer in time."},
+	{CodeUpstreamBodyShort, UpstreamFailed, "Upstream answer cut short", "The connection ended before the upstream sent the whole body its Content-Length announced. Nothing was stored; a later attempt may succeed."},
 	{CodeRepositoryNotFound, NotFound, "Repository not found", "No repository has the requested key."},
 	{CodeDatabaseUnavailable, Unavailable, "Database unavailable", "PostgreSQL cannot be reached; retry after the Retry-After period."},
 	{CodeEgressDenied, UpstreamFailed, "Egress denied", "The address policy of the outbound client refuses the upstream address."},

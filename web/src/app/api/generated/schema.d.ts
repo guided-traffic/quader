@@ -29356,10 +29356,12 @@ export interface components {
          */
         UpstreamDownloadQueueOrigin: "person" | "request" | "allow" | "bulk" | "sync" | "probe";
         /**
-         * @description The class of a failure (remote-curation.md R-CUR-011, Q-CUR-20).
+         * @description The class of a failure (remote-curation.md R-CUR-011, Q-CUR-20, R-CUR-034): `upstream_invalid` is a success of the upstream
+         *     whose content the format does not read as the protocol says; `configuration` is the remote's own configuration that stops the
+         *     request (its secret, a URL that loops back, a client certificate whose hosts exclude the upstream).
          * @enum {string}
          */
-        RemoteDownloadFailureClass: "upstream_not_found" | "upstream_auth" | "upstream_rate_limited" | "upstream_error" | "upstream_unexpected" | "network" | "tls" | "egress_denied" | "integrity" | "content_refused" | "gate_refused" | "circuit_open" | "bound" | "storage" | "internal";
+        RemoteDownloadFailureClass: "upstream_not_found" | "upstream_auth" | "upstream_rate_limited" | "upstream_error" | "upstream_unexpected" | "upstream_invalid" | "network" | "tls" | "egress_denied" | "integrity" | "content_refused" | "gate_refused" | "circuit_open" | "bound" | "storage" | "internal" | "configuration";
         /**
          * @description The failure of a row's attempt in its own words (R-CUR-011, Q-CUR-20): the class and the step a script filters on, the engine's
          *     code, the file, the address asked without its query (a signed address of a CDN carries a credential in it), the address the
@@ -29372,7 +29374,7 @@ export interface components {
         RemoteDownloadFailure: {
             class: components["schemas"]["RemoteDownloadFailureClass"];
             /** @enum {string} */
-            step: "plan" | "resolve" | "connect" | "tls" | "request" | "status" | "body" | "verify" | "gate" | "store";
+            step: "plan" | "resolve" | "connect" | "tls" | "request" | "status" | "body" | "parse" | "verify" | "gate" | "store";
             /**
              * @description The engine's error code (`internal/errs/codes.go`), or a code of the queue's own: `download_timeout`, `circuit_open`,
              *     `spool_busy`, `preempted`, and for a bulk `catalogue_not_offered`, `catalogue_unavailable`, `bulk_max_versions`,

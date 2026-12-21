@@ -224,7 +224,7 @@ func newSyncFixture(t *testing.T) *syncFixture {
 
 func (f *syncFixture) dispatch() DispatchResult {
 	f.t.Helper()
-	res, err := f.svc.Dispatch(context.Background(), func(error) remotecuration.Failure { return remotecuration.Failure{} })
+	res, err := f.svc.Dispatch(context.Background(), describeNothing{})
 	if err != nil {
 		f.t.Fatal(err)
 	}

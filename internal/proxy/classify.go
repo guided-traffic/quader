@@ -3,6 +3,7 @@ package proxy
 import (
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -163,6 +164,11 @@ func (e *Engine) classifyTransport(rem Remote, target *url.URL, err error, idle 
 			// fetches with (formats/terraform.md Q-TF-105 to Q-TF-107): the source's answer, which says nothing about the upstream.
 			return failure{err: ee}
 		}
+	}
+	if errors.Is(err, io.ErrUnexpectedEOF) {
+		// The answer ended before the bytes its Content-Length announced (R-CUR-034): the connection broke, not the upstream's answer.
+		return failure{count: true, err: errs.E(errs.UpstreamFailed, errs.CodeUpstreamBodyShort,
+			"The upstream of "+rem.Repo.Name.String()+" ended its answer before the bytes it announced.", errs.WithCause(err))}
 	}
 	switch upstream.Classify(err) {
 	case upstream.CodeEgressDenied:

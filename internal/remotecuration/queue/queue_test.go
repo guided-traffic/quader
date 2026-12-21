@@ -186,7 +186,7 @@ func TestR_CUR_011_ARetryableFailureWaitsUntilTheAttemptsAreSpent(t *testing.T) 
 		d := f.add("d", remotecuration.OriginPerson)
 		refusal := &remotecuration.Failure{Class: remotecuration.ClassGateRefused, Step: remotecuration.StepGate, Code: "vulnerability_blocked"}
 		s := f.finish(d, Result{Outcome: remotecuration.OutcomeRefused, Files: 1, Refused: 1, Failure: refusal})
-		if s.State != remotecuration.StateDone || s.Outcome != remotecuration.OutcomeRefused || s.Failure != refusal {
+		if s.State != remotecuration.StateDone || s.Outcome != remotecuration.OutcomeRefused || s.Failure == nil || s.Failure.Code != refusal.Code {
 			t.Errorf("a refused run: %+v", s)
 		}
 	})
@@ -282,7 +282,7 @@ func TestR_CUR_010_ABulkIsExpandedWithinItsBounds(t *testing.T) {
 			t.Fatal(err)
 		}
 		for range 5 {
-			if _, err := f.svc.Dispatch(context.Background(), func(error) remotecuration.Failure { return remotecuration.Failure{} }); err != nil {
+			if _, err := f.svc.Dispatch(context.Background(), describeNothing{}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -319,7 +319,7 @@ func TestR_CUR_010_ABulkIsExpandedWithinItsBounds(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := f.svc.Dispatch(context.Background(), func(error) remotecuration.Failure { return remotecuration.Failure{} }); err != nil {
+			if _, err := f.svc.Dispatch(context.Background(), describeNothing{}); err != nil {
 				t.Fatal(err)
 			}
 			got, _, _, _ := f.store.GetBulk(context.Background(), b.ID, 1)
@@ -475,7 +475,7 @@ func TestR_CUR_010_ABulkTakesARangeOfVersionsInTheFormatsOrder(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := f.svc.Dispatch(context.Background(), func(error) remotecuration.Failure { return remotecuration.Failure{} }); err != nil {
+			if _, err := f.svc.Dispatch(context.Background(), describeNothing{}); err != nil {
 				t.Fatal(err)
 			}
 			var got []string

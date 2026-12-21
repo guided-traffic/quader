@@ -1191,10 +1191,10 @@ Priority: **P1** · Covers: RMT-027
   finds the queue full starts nothing (the outcome `queue_full` of R-REPO-065 stays only for this bound). Rows are never refused because
   others run: they wait.
 - **Retries.** R-CUR-034 adds the classes `upstream_invalid` and `configuration`, the step `parse`, the members `side`, `retry` and
-  `bound`, and decides the retries by class, code and progress ([Q-CUR-312](#q-cur-312--an-attempt-is-retried-only-where-another-can-end-otherwise));
-  until it is built, this rule holds. A failed attempt of a class that a later attempt can overcome (`upstream_rate_limited` for a client's pre-emption,
-  `upstream_error`, `network`, `circuit_open`, `storage`, `internal`) waits `min(30 s × 2^(attempt−1), 1 h)`, ±20 %, up to
-  `proxy.downloads.max_attempts` (5); a failure of another class ends the row `failed` at once. An upstream's rate limit is no failed
+  `bound`, and decides the retries by class, code and progress ([Q-CUR-312](#q-cur-312--an-attempt-is-retried-only-where-another-can-end-otherwise)).
+  A failed attempt that another can end otherwise (`upstream_rate_limited` for a client's pre-emption, `upstream_error`, `network`,
+  `circuit_open`, `storage` but `quota_exceeded`, `internal`, and `download_timeout` after an attempt that stored something) waits
+  `min(30 s × 2^(attempt−1), 1 h)`, ±20 %, up to `proxy.downloads.max_attempts` (5); any other failure ends the row `failed` at once. An upstream's rate limit is no failed
   attempt: it holds the queue (above).
 - **The failure** (`failure`, Q-CUR-20), written by the run for the attempt that failed, every member a script can filter on. What the
   upstream wrote (`target`, `excerpt`, `headers`) is answered only to the readers R-CUR-012 names
@@ -2715,7 +2715,7 @@ Decided by the owner on 2026-12-20, after a model's download failed on Quader's 
   more than the 10,000 it reads. Another attempt ends the same." It never says "the upstream answered with an error" of a refusal of
   Quader's.
 
-Status: Not built (package DL-WHY-1; the formats' bounds and wrappers DL-WHY-4).
+Status: built in part by DL-WHY-1 on 2026-12-21: the classes `upstream_invalid` and `configuration`, the step `parse`, the members `side`, `retry`, `bound`, `received` and `expected`, the engine's record of each answer of an attempt ([attemptlog.go](../../internal/proxy/attemptlog.go)), `errs.WithBound` found through the cause chain, `upstream_body_short`, every row of the table but the formats' bounds, the census of the codes (36 on 2026-12-21), the retry decision of a run and of a bulk's expansion, Quader's sentence by side. An answer a format refused while it was read (no success read whole) takes the class of its status; a rate-limit answer that is no limit of the queue (a client's pre-emption) is retried with `may_pass`, as R-CUR-011 had it. Not built: the formats' bounds and wrappers (the rows "a format's bound raised under an unspecific code" and `deb_release_invalid`'s `bound`), `TestR_CUR_034_AModelAboveTheLayerBoundIsQuadersBound` and the kit's subtest (DL-WHY-4); until then a format's unmarked bound after a success is `upstream_invalid`, side `upstream`, not retried.
 
 Acceptance criteria:
 

@@ -387,3 +387,11 @@ func (m *memStore) byID(id string) Row {
 	defer m.mu.Unlock()
 	return *memTx{m}.find(id)
 }
+
+// describeNothing is the Describer of a dispatch whose bulks fail nowhere: an empty failure, no record of exchanges.
+type describeNothing struct{}
+
+func (describeNothing) Attempt(ctx context.Context) context.Context { return ctx }
+func (describeNothing) Describe(context.Context, error) remotecuration.Failure {
+	return remotecuration.Failure{}
+}

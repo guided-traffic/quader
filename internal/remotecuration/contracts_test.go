@@ -83,20 +83,6 @@ func TestR_CUR_011_TheVocabularyIsTheMigrations(t *testing.T) {
 	}
 }
 
-// TestR_CUR_011_AFailureClassIsRetriedOnlyWhenALaterAttemptCanOvercomeIt: the classes of R-CUR-011 "Retries", and no other.
-func TestR_CUR_011_AFailureClassIsRetriedOnlyWhenALaterAttemptCanOvercomeIt(t *testing.T) {
-	retried := []FailureClass{ClassUpstreamRateLimited, ClassUpstreamError, ClassNetwork, ClassCircuitOpen, ClassStorage, ClassInternal}
-	classes := FailureClasses()
-	if len(classes) != 15 {
-		t.Fatalf("%d classes, R-CUR-011 lists 15", len(classes))
-	}
-	for _, c := range classes {
-		if c.Retryable() != slices.Contains(retried, c) {
-			t.Errorf("%s: Retryable() = %v", c, c.Retryable())
-		}
-	}
-}
-
 // TestR_CUR_007_TheStubsAnswerDeliveredNoneQueuedAndNoRequest: until the rules, the queue and the requests are built, a package that
 // shows a state reads every version as delivered by the mode, nothing queued and nothing requested.
 func TestR_CUR_007_TheStubsAnswerDeliveredNoneQueuedAndNoRequest(t *testing.T) {

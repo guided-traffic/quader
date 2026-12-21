@@ -143,6 +143,9 @@ func (f *fetcher) exchanged() { f.hold.exchanged() }
 // to the upstream, classification, verification, storage (R-REPO-025 step 10).
 func (e *Engine) fetch(ctx context.Context, rq Request, st *reqState, fl *flight) flightResult {
 	st.fetched.Store(true)
+	if AttemptLogOf(ctx) == nil {
+		ctx = WithAttemptLog(ctx) // a client's fetch is an attempt of its own; a run of the download queue brings its record (R-CUR-034)
+	}
 	f := &fetcher{e: e, rq: rq, st: st, fl: fl}
 	return f.uncut(f.run(ctx))
 }
@@ -514,6 +517,7 @@ func (f *fetcher) sendOnce(ctx context.Context, req *http.Request) (resp *http.R
 		resp, err = f.cl.HTTP().Do(req.Clone(rctx))
 		if err == nil {
 			f.e.m.request(rem.Repo.Name.String(), resp.StatusCode)
+			resp.Body = recordAnswer(ctx, req.Method, req.URL, resp, start) // the attempt's record of what it saw (R-CUR-034)
 			resp.Body = newIdleBody(resp.Body, time.Duration(rem.Settings.ReadTimeoutMs)*time.Millisecond, rcancel, idle, func() {
 				f.e.m.upstreamDur.WithLabelValues(rem.Repo.Name.String()).Observe(time.Since(start).Seconds())
 			})

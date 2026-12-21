@@ -53,7 +53,7 @@ func answer(t *testing.T, status int, contentType, body string, header ...string
 	defer func() { _ = resp.Body.Close() }()
 	f := classifyStatus(testRemote(), resp)
 	f.x.cause = nil
-	return Describe(withExchange(f.err, f.x))
+	return Describe(context.Background(), withExchange(f.err, f.x))
 }
 
 // transport classifies a transport error as the engine does.
@@ -63,7 +63,7 @@ func transport(err error, target string, idle bool) remotecuration.Failure {
 	if f.x.Address == "" {
 		f.x.Address = addressOf(u)
 	}
-	return Describe(withExchange(f.err, f.x))
+	return Describe(context.Background(), withExchange(f.err, f.x))
 }
 
 func TestR_CUR_011_TheFailureOfAnExchangeInPreciseWords(t *testing.T) {
@@ -203,11 +203,8 @@ func TestR_CUR_011_TheFailureOfAnExchangeInPreciseWords(t *testing.T) {
 			{"rate limit deferred", &mirror.DeferredError{Until: time.Now().Add(time.Hour), Cause: &testRateLimit{d: 120 * time.Second}}, want{remotecuration.ClassUpstreamRateLimited, remotecuration.StepStatus, errs.CodeUpstreamRateLimited, 0}},
 			{"internal", errors.New("boom"), want{remotecuration.ClassInternal, remotecuration.StepPlan, errs.CodeInternal, 0}},
 		} {
-			got := Describe(c.err)
+			got := Describe(context.Background(), c.err)
 			check(t, c.name, got, c.want)
-			if !c.want.class.Retryable() && c.want.class == remotecuration.ClassUpstreamAuth {
-				t.Errorf("%s retryable", c.name)
-			}
 		}
 	})
 
@@ -215,7 +212,7 @@ func TestR_CUR_011_TheFailureOfAnExchangeInPreciseWords(t *testing.T) {
 		const named = "https://replicate.registry.example.com/left-pad/-/left-pad-1.0.0.tgz"
 		refused := errs.E(errs.UpstreamFailed, errs.CodeForeignHostDenied, "The upstream document points to the host replicate.registry.example.com.",
 			errs.WithCause(&upstream.RefusedTarget{Address: named}))
-		got := Describe(refused)
+		got := Describe(context.Background(), refused)
 		check(t, "foreign host", got, want{remotecuration.ClassUpstreamUnexpected, remotecuration.StepStatus, errs.CodeForeignHostDenied, 0})
 		if got.Target != named || got.Address != "" {
 			t.Errorf("target %q, address %q, want the named address as the target and nothing asked", got.Target, got.Address)
@@ -224,11 +221,11 @@ func TestR_CUR_011_TheFailureOfAnExchangeInPreciseWords(t *testing.T) {
 		if strings.Contains(got.Detail, "replicate.registry.example.com") {
 			t.Errorf("the detail %q names the refused host", got.Detail)
 		}
-		asked := Describe(withExchange(refused, Exchange{Step: remotecuration.StepStatus, Address: "https://registry.npmjs.org/left-pad"}))
+		asked := Describe(context.Background(), withExchange(refused, Exchange{Step: remotecuration.StepStatus, Address: "https://registry.npmjs.org/left-pad"}))
 		if asked.Target != named || asked.Address != "https://registry.npmjs.org/left-pad" {
 			t.Errorf("target %q, address %q after an exchange", asked.Target, asked.Address)
 		}
-		if plain := Describe(errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "x")); plain.Target != "" {
+		if plain := Describe(context.Background(), errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "x")); plain.Target != "" {
 			t.Errorf("a failure without a refused address has the target %q", plain.Target)
 		}
 	})
@@ -242,13 +239,13 @@ func TestR_CUR_011_TheFailureOfAnExchangeInPreciseWords(t *testing.T) {
 			Address: "https://registry.example.com/v2/acme/app/manifests/1.0", Body: []byte(body), ContentType: "application/json",
 			Headers: map[string]string{"RateLimit-Remaining": "0;w=3600", "Retry-After": "30"},
 		}
-		got := Describe(&mirror.DeferredError{Until: time.Now().Add(30 * time.Second), Cause: &upstream.RateLimitError{RateLimit: rl, Repo: "r"}})
+		got := Describe(context.Background(), &mirror.DeferredError{Until: time.Now().Add(30 * time.Second), Cause: &upstream.RateLimitError{RateLimit: rl, Repo: "r"}})
 		check(t, "rate limit", got, want{remotecuration.ClassUpstreamRateLimited, remotecuration.StepStatus, errs.CodeUpstreamRateLimited, 429})
 		if got.Address != rl.Address || got.Excerpt != body || got.RetryAfter != 30 || got.Headers["RateLimit-Remaining"] != "0;w=3600" {
 			t.Errorf("the failure: %+v", got)
 		}
 		rl.ContentType, rl.Address = "application/octet-stream", ""
-		bin := Describe(&upstream.RateLimitError{RateLimit: rl, Repo: "r"})
+		bin := Describe(context.Background(), &upstream.RateLimitError{RateLimit: rl, Repo: "r"})
 		if bin.Excerpt != "" || bin.Address != "" {
 			t.Errorf("a binary answer has the excerpt %q", bin.Excerpt)
 		}

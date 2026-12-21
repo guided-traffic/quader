@@ -181,6 +181,44 @@ export function queueRows(): Row[] {
         attempt: 5,
       }),
     }),
+    // R-CUR-034: a success whose document the format refused is the upstream's (upstream_invalid at parse); a secret the remote names
+    // and cannot read is the repository's own settings (configuration).
+    row({
+      id: '0193a1b2-0000-7000-8000-00000000000a',
+      name: 'chalk',
+      version: '5.4.1',
+      origin: 'person',
+      startedBy: { id: null, name: null },
+      state: 'failed',
+      attempts: 1,
+      finishedAt: at(-5),
+      failure: failure({
+        class: 'upstream_invalid',
+        step: 'parse',
+        code: 'npm_invalid_upstream_document',
+        address: 'https://registry.npmjs.org/chalk',
+        status: 200,
+        excerpt: '<!DOCTYPE html><html><head><title>Sign in</title></head><body>Please sign in to continue.</body></html>',
+        detail: 'The upstream answered 200, but what it sent is not what the protocol says. Another attempt ends the same.',
+      }),
+    }),
+    row({
+      id: '0193a1b2-0000-7000-8000-00000000000b',
+      name: '@acme/private-sdk',
+      version: '3.1.0',
+      origin: 'bulk',
+      bulk: BULK,
+      state: 'failed',
+      attempts: 1,
+      finishedAt: at(-7),
+      failure: failure({
+        class: 'configuration',
+        step: 'request',
+        code: 'upstream_secret_unavailable',
+        address: 'https://npm.pkg.example.com/@acme/private-sdk',
+        detail: "Quader did not ask the upstream: the remote's own configuration stops the request. Another attempt ends the same.",
+      }),
+    }),
     row({ id: '0193a1b2-0000-7000-8000-000000000007', name: 'typescript', version: '5.9.3', origin: 'bulk', bulk: BULK, state: 'done', outcome: 'completed', attempts: 1, files: 1, stored: 1, bytes: 23_068_672, finishedAt: at(-8) }),
     row({ id: '0193a1b2-0000-7000-8000-000000000008', name: 'webpack', version: '5.98.0', origin: 'person', startedBy: { id: null, name: null }, state: 'done', outcome: 'bounded', attempts: 1, files: 1000, stored: 1000, bytes: 1_073_741_824, finishedAt: at(-9) }),
     row({ id: '0193a1b2-0000-7000-8000-000000000009', name: 'moment', version: '2.30.1', origin: 'allow', state: 'cancelled', finishedAt: at(-10) }),
@@ -420,7 +458,7 @@ export async function* downloadsWalk(p: Page): AsyncGenerator<string> {
     answer<'RemoteDownloadBulkPage'>(route, { items: held ? [readBy(heldBulk, manager, me.id)] : bulks.map(answered), nextCursor: null }),
   );
   await p.reload();
-  await expect(p.locator(rowsOfTab)).toHaveCount(9);
+  await expect(p.locator(rowsOfTab)).toHaveCount(11);
   await expect(p.locator('main [data-testid="download-bulks"] tbody tr')).toHaveCount(3);
   yield 'queue';
   // The downloads it keeps in sync above its bulks (R-CUR-027), each row's menu for who may change it.
@@ -432,7 +470,7 @@ export async function* downloadsWalk(p: Page): AsyncGenerator<string> {
   yield 'syncs';
   await p.unroute(syncsUrl);
   await p.reload();
-  await expect(p.locator(rowsOfTab)).toHaveCount(9);
+  await expect(p.locator(rowsOfTab)).toHaveCount(11);
   // The controls by their place, not their words: the German pass walks the tab too (UI_RENDERS_LOCALE=de).
   await p.locator('main quader-remote-downloads button[aria-controls="dl-0193a1b2-0000-7000-8000-000000000005"]').click();
   // The upstream's answer for who manages; for a reader the line that says who reads it (Q-CUR-268).
@@ -440,7 +478,7 @@ export async function* downloadsWalk(p: Page): AsyncGenerator<string> {
   yield 'failure';
   await p.locator('main quader-remote-downloads [data-testid="download-rows"] td a[href*="bulk="]').first().click();
   await expect(p.locator('main [data-testid="download-bulk"] h2')).toBeVisible();
-  await expect(p.locator(rowsOfTab)).toHaveCount(3);
+  await expect(p.locator(rowsOfTab)).toHaveCount(4);
   yield 'bulk';
   // The bulk whose expansion failed before its first row, as the notice of its start leads to it: its cause and Start again.
   await p.goto(`${new URL(p.url()).pathname}?bulk=${BULK_FAILED}`);

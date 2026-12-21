@@ -660,6 +660,18 @@ job remote-download (queue downloads, one attempt, exclusive per row)
   failures. A failure of an exchange carries its words as the cause of the engine's error (`proxy.Exchange`, [failure.go](../../internal/proxy/failure.go));
   `proxy.Describe` maps any error of a fill to the class, the step and the code of R-CUR-011, and the leader of a client's flight records
   its failure through `Options.ClientFailures` (Q-CUR-84).
+- **The attempt's record** (R-CUR-034, Q-CUR-311). [attemptlog.go](../../internal/proxy/attemptlog.go) keeps the last answer of the
+  upstream an attempt saw: method, address without query, status, content type (at most 100 bytes), the bytes read and announced, the
+  time, the host that answered, and whether the body was read whole. It never keeps a header, a cookie, a token or a body. The three
+  places that read an answer (`sendOnce` of [fetch.go](../../internal/proxy/fetch.go), `Engine.Get`, `Engine.Exchange`) call
+  `recordAnswer`, which wraps the body to count it. The record is a value of the context (`WithAttemptLog`): a job's run installs it
+  (`RunDownload`, the bulk's `expand` through `Attempts.Attempt`), and `Engine.fetch` installs one where none is; a flight's detached
+  context keeps it. `Begin` starts a new file, so an earlier file's answer never classifies a later failure. `Describe(ctx, err)` reads
+  it: a format's unspecific code (`upstream_error`, `upstream_failed`, an error of no shape of Quader's) after a success read whole is
+  `upstream_invalid` at `parse`, after any other answer the class of its status. A bound marked with `errs.WithBound` anywhere in the
+  cause chain is `bound`, side `quader`, whatever code a wrapper gave it. Every code raised with an upstream kind has a row of
+  `codeRows`; `TestR_CUR_034_EveryUpstreamCodeHasItsClass` reads the syntax trees of the formats and the engine and fails a code
+  without one. `Failure.Recourse` decides the retry (`settle` and the bulk's expansion in the queue, Q-CUR-312).
 - **Metrics.** `quader_remote_downloads_total{repo,origin,outcome}` with the origin `probe` for the decisions (`ProbeCounter`, the queue's
   metrics); `local` is a probe through a virtual repository whose local member holds the version.
 - **Tests.** The format's probes: `TestR_REPO_065_*` in each format's `probe_test.go`, with `formattest.MemRemote.ProbesSeen`; the table of every

@@ -51,7 +51,7 @@
   - button "All" [pressed]
   - button "Waiting 12"
   - button "Running 2"
-  - button "Failed 2"
+  - button "Failed 4"
   - button "Done 230"
 - text: Failure
 - combobox "Failure":
@@ -61,6 +61,7 @@
   - option "Rate limited by the upstream"
   - option "Upstream error"
   - option "Unexpected answer of the upstream"
+  - option "Invalid content from the upstream"
   - option "Network"
   - option "TLS"
   - option "Address not allowed by this installation"
@@ -71,6 +72,7 @@
   - option "Bound reached"
   - option "Storage"
   - option "Internal error"
+  - option "Repository settings"
 - button "Retry all failed"
 - button "Pause automatic refresh"
 - table "Downloads of this repository, running and waiting first":
@@ -151,6 +153,32 @@
         - text: · registry.example.com:8443
       - cell "Retry @internal/build-tooling-and-release-automation-scripts 2.0.0":
         - button "Retry @internal/build-tooling-and-release-automation-scripts 2.0.0"
+    - row "Details of chalk 5.4.1 chalk 5.4.1 Origin A person State Failed Progress Attempt 1 of 5 Failure Invalid content from the upstream · HTTP 200 · registry.npmjs.org Retry chalk 5.4.1":
+      - rowheader "Details of chalk 5.4.1 chalk 5.4.1":
+        - button "Details of chalk 5.4.1"
+        - text: chalk 5.4.1
+      - cell "Origin A person"
+      - cell "State Failed"
+      - cell "Progress Attempt 1 of 5"
+      - cell "Failure Invalid content from the upstream · HTTP 200 · registry.npmjs.org"
+      - cell "Retry chalk 5.4.1":
+        - button "Retry chalk 5.4.1"
+    - row "Details of @acme/private-sdk 3.1.0 @acme/private-sdk 3.1.0 Origin Bulk State Failed Progress Attempt 1 of 5 Failure Repository settings · upstream_secret_unavailable · npm.pkg.example.com Retry @acme/private-sdk 3.1.0":
+      - rowheader "Details of @acme/private-sdk 3.1.0 @acme/private-sdk 3.1.0":
+        - button "Details of @acme/private-sdk 3.1.0"
+        - text: "@acme/private-sdk 3.1.0"
+      - cell "Origin Bulk":
+        - text: Origin
+        - link "Bulk":
+          - /url: /ui/projects/web-frontend/repositories/npmjs/downloads?bulk=<id>
+      - cell "State Failed"
+      - cell "Progress Attempt 1 of 5"
+      - cell "Failure Repository settings · upstream_secret_unavailable · npm.pkg.example.com":
+        - text: Failure Repository settings ·
+        - code: upstream_secret_unavailable
+        - text: · npm.pkg.example.com
+      - cell "Retry @acme/private-sdk 3.1.0":
+        - button "Retry @acme/private-sdk 3.1.0"
     - 'row "Details of typescript 5.9.3 typescript 5.9.3 Origin Bulk State Done Progress Files: 1 of 1 · 22.0 MiB Attempt 1 of 5"':
       - rowheader "Details of typescript 5.9.3 typescript 5.9.3":
         - button "Details of typescript 5.9.3"

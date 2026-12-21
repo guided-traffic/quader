@@ -57065,9 +57065,12 @@ components:
       x-enum-varnames: [UpstreamDownloadQueuePerson, UpstreamDownloadQueueRequest, UpstreamDownloadQueueAllow, UpstreamDownloadQueueBulk, UpstreamDownloadQueueSync, UpstreamDownloadQueueProbe]
     RemoteDownloadFailureClass:
       type: string
-      description: The class of a failure (remote-curation.md R-CUR-011, Q-CUR-20).
-      enum: [upstream_not_found, upstream_auth, upstream_rate_limited, upstream_error, upstream_unexpected, network, tls, egress_denied, integrity, content_refused, gate_refused, circuit_open, bound, storage, internal]
-      x-enum-varnames: [DownloadClassUpstreamNotFound, DownloadClassUpstreamAuth, DownloadClassUpstreamRateLimited, DownloadClassUpstreamError, DownloadClassUpstreamUnexpected, DownloadClassNetwork, DownloadClassTls, DownloadClassEgressDenied, DownloadClassIntegrity, DownloadClassContentRefused, DownloadClassGateRefused, DownloadClassCircuitOpen, DownloadClassBound, DownloadClassStorage, DownloadClassInternal]
+      description: |
+        The class of a failure (remote-curation.md R-CUR-011, Q-CUR-20, R-CUR-034): `upstream_invalid` is a success of the upstream
+        whose content the format does not read as the protocol says; `configuration` is the remote's own configuration that stops the
+        request (its secret, a URL that loops back, a client certificate whose hosts exclude the upstream).
+      enum: [upstream_not_found, upstream_auth, upstream_rate_limited, upstream_error, upstream_unexpected, upstream_invalid, network, tls, egress_denied, integrity, content_refused, gate_refused, circuit_open, bound, storage, internal, configuration]
+      x-enum-varnames: [DownloadClassUpstreamNotFound, DownloadClassUpstreamAuth, DownloadClassUpstreamRateLimited, DownloadClassUpstreamError, DownloadClassUpstreamUnexpected, DownloadClassUpstreamInvalid, DownloadClassNetwork, DownloadClassTls, DownloadClassEgressDenied, DownloadClassIntegrity, DownloadClassContentRefused, DownloadClassGateRefused, DownloadClassCircuitOpen, DownloadClassBound, DownloadClassStorage, DownloadClassInternal, DownloadClassConfiguration]
     RemoteDownloadFailure:
       type: object
       additionalProperties: false
@@ -57085,8 +57088,8 @@ components:
           $ref: "#/components/schemas/RemoteDownloadFailureClass"
         step:
           type: string
-          enum: [plan, resolve, connect, tls, request, status, body, verify, gate, store]
-          x-enum-varnames: [DownloadStepPlan, DownloadStepResolve, DownloadStepConnect, DownloadStepTls, DownloadStepRequest, DownloadStepStatus, DownloadStepBody, DownloadStepVerify, DownloadStepGate, DownloadStepStore]
+          enum: [plan, resolve, connect, tls, request, status, body, parse, verify, gate, store]
+          x-enum-varnames: [DownloadStepPlan, DownloadStepResolve, DownloadStepConnect, DownloadStepTls, DownloadStepRequest, DownloadStepStatus, DownloadStepBody, DownloadStepParse, DownloadStepVerify, DownloadStepGate, DownloadStepStore]
         code:
           type: string
           description: |

@@ -136,6 +136,9 @@ type Error struct {
 	// R-BAS-114): the text where it is made says what it says without the installation's own names, so one error answers a
 	// forward and an ordinary caller at once.
 	ForwardDetail string
+	// Bound is the bound of Quader's own that refused what an upstream sent ([WithBound], remote-curation.md R-CUR-034): nil for every
+	// other error. It is found through any wrapper that keeps the cause ([BoundOf]) and never leaves the process.
+	Bound *Bound
 	// installationOnly are the extension members a caller of a Bastion does not read ([WithInstallationExtension]).
 	installationOnly map[string]bool
 	// status, when set, replaces the status of the kind. It exists for the one
@@ -225,6 +228,45 @@ func WithHeader(name, value string) Option {
 // cookie, in order.
 func WithCookies(c ...*http.Cookie) Option {
 	return func(e *Error) { e.Cookies = append(e.Cookies, c...) }
+}
+
+// Bound is a bound Quader sets and an upstream's answer crossed (remote-curation.md R-CUR-034, Q-CUR-311): what is counted, in a
+// few English words a sentence can name ("layers of a model's manifest", "bytes of a release file"), the most Quader takes and what
+// the answer had. A failure that carries one is Quader's refusal, not the upstream's, and another attempt ends the same.
+type Bound struct {
+	Name  string
+	Limit int64
+	Value int64
+}
+
+// WithBound marks the error as the refusal of a bound of Quader's own (see [Bound]): the download queue classifies it bound wherever
+// the error is wrapped, as long as the wrapper keeps it as the cause. What a client of the format reads is unchanged.
+func WithBound(name string, limit, value int64) Option {
+	return func(e *Error) { e.Bound = &Bound{Name: name, Limit: limit, Value: value} }
+}
+
+// BoundOf finds the first bound mark in the cause chain of err (every *Error and every wrapper, a joined error's branches included);
+// ok is false when no error in it carries one.
+func BoundOf(err error) (Bound, bool) {
+	for err != nil {
+		if e, ok := err.(*Error); ok && e.Bound != nil { //nolint:errorlint // the walk visits every error of the chain itself
+			return *e.Bound, true
+		}
+		switch u := err.(type) { //nolint:errorlint // the walk visits every error of the chain itself
+		case interface{ Unwrap() []error }:
+			for _, b := range u.Unwrap() {
+				if bd, ok := BoundOf(b); ok {
+					return bd, true
+				}
+			}
+			return Bound{}, false
+		case interface{ Unwrap() error }:
+			err = u.Unwrap()
+		default:
+			return Bound{}, false
+		}
+	}
+	return Bound{}, false
 }
 
 // WithAbsent marks a NotFound as "missing for every subject" (see [Error.Absent]).

@@ -367,7 +367,7 @@ func (a *App) downloadsDispatchHandler() jobs.Handler {
 		if err != nil {
 			return err
 		}
-		res, err := svc.Dispatch(ctx, proxy.Describe)
+		res, err := svc.Dispatch(ctx, proxy.Attempts{})
 		if err != nil {
 			return err
 		}
@@ -378,7 +378,7 @@ func (a *App) downloadsDispatchHandler() jobs.Handler {
 // downloadHandler runs one attempt of a row (R-CUR-011) on the mirror host of the process and hands its end to the queue. A run the
 // job framework releases at shutdown leaves its row running with its job, which another worker runs again; a run whose lease was
 // lost leaves it to the dispatch task's orphan rule (R-CUR-021); a cancelled run ends its row cancelled; a run that reached the
-// job's timeout ends its attempt with the failure class bound.
+// job's timeout ends its attempt with the failure class bound (downloadTimeout).
 func (a *App) downloadHandler() jobs.Handler {
 	return func(ctx context.Context, run *jobs.Run) error {
 		var args queue.RunArgs
@@ -405,12 +405,7 @@ func (a *App) downloadHandler() jobs.Handler {
 			case errors.Is(cause, jobs.ErrCancelRequested):
 				res.Cancelled = true
 			case errors.Is(cause, jobs.ErrTimeout):
-				res.Failed = true
-				res.Failure = &remotecuration.Failure{
-					Class: remotecuration.ClassBound, Step: remotecuration.StepBody, Code: "download_timeout", Attempt: row.Attempts,
-					Detail: "The download ran longer than " + downloadRunTimeout.String() + "; what it stored stays and a retry goes on from it.",
-					At:     time.Now(),
-				}
+				res.Failed, res.Failure = true, downloadTimeout(row, res)
 			default:
 				return runErr // released for shutdown or lease lost: the row keeps its job
 			}
@@ -425,6 +420,19 @@ func (a *App) downloadHandler() jobs.Handler {
 			return err
 		}
 		return run.SetResult(res)
+	}
+}
+
+// downloadTimeout is the failure of an attempt that reached the job's time (R-CUR-034): Quader's bound, retried while each attempt
+// stores something, the next one going on from what this one stored (the files stored are present to it).
+func downloadTimeout(row queue.Row, res queue.Result) *remotecuration.Failure {
+	detail := "Quader ended the download after " + downloadRunTimeout.String() + "; what it stored stays and the next attempt goes on from it."
+	if res.Stored == 0 && res.Bytes == 0 {
+		detail = "Quader ended the download after " + downloadRunTimeout.String() + " and it stored nothing in that time; another attempt ends the same."
+	}
+	return &remotecuration.Failure{
+		Class: remotecuration.ClassBound, Side: remotecuration.SideQuader, Step: remotecuration.StepBody, Code: remotecuration.CodeDownloadTimeout,
+		Attempt: row.Attempts, Detail: detail, At: time.Now(),
 	}
 }
 

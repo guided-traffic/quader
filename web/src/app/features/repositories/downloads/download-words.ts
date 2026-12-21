@@ -110,6 +110,8 @@ export function failureClassText(c: RemoteDownloadFailureClass): string {
       return $localize`:@@downloads.class.upstream-error:Upstream error`;
     case 'upstream_unexpected':
       return $localize`:@@downloads.class.upstream-unexpected:Unexpected answer of the upstream`;
+    case 'upstream_invalid':
+      return $localize`:@@downloads.class.upstream-invalid:Invalid content from the upstream`;
     case 'network':
       return $localize`:@@downloads.class.network:Network`;
     case 'tls':
@@ -130,6 +132,8 @@ export function failureClassText(c: RemoteDownloadFailureClass): string {
       return $localize`:@@downloads.class.storage:Storage`;
     case 'internal':
       return $localize`:@@downloads.class.internal:Internal error`;
+    case 'configuration':
+      return $localize`:@@downloads.class.configuration:Repository settings`;
   }
 }
 
@@ -150,6 +154,8 @@ export function failureStepText(step: RemoteDownloadFailureStep): string {
       return $localize`:@@downloads.step.status:The answer's status`;
     case 'body':
       return $localize`:@@downloads.step.body:Reading the body`;
+    case 'parse':
+      return $localize`:@@downloads.step.parse:Reading what the upstream sent`;
     case 'verify':
       return $localize`:@@downloads.step.verify:Checking digest, size and media type`;
     case 'gate':
@@ -256,6 +262,12 @@ export function reachSentence(code: string): string | null {
       return $localize`:@@downloads.why.timeout:The upstream did not answer in time. A later attempt may succeed.`;
     case 'source_network_unavailable':
       return $localize`:@@downloads.why.source-network:This replica has no address in the network the repository sends its requests from; another replica may have one. An administrator checks the repository's source network.`;
+    case 'upstream_body_short':
+      return $localize`:@@downloads.why.body-short:The connection ended before the whole answer of the upstream arrived, so nothing was stored. A later attempt may succeed.`;
+    case 'upstream_tls_failed':
+      return $localize`:@@downloads.why.tls-failed:The upstream ended the secure connection; it may require a client certificate the repository does not present. A Maintainer or Owner checks the client certificate in the repository's settings.`;
+    case 'upstream_ssh_host_key_refused':
+      return $localize`:@@downloads.why.ssh-host-key:The SSH host showed a key the repository does not pin for it, so nothing was sent. A Maintainer or Owner checks the host's key in the repository's settings.`;
     case 'upstream_secret_unavailable':
       return $localize`:@@downloads.why.secret:The repository's credential for the upstream cannot be read on this replica. A Maintainer or Owner enters it again in the repository's settings.`;
     default:
@@ -297,7 +309,9 @@ export function limitSentence(code: string): string | null {
     case 'npm_too_large':
       return $localize`:@@downloads.why.too-large:The file is larger than the repository's limit allows, so it was not stored. A Maintainer or Owner can raise the limit in the repository's settings.`;
     case 'download_timeout':
-      return $localize`:@@downloads.why.download-timeout:The download took longer than its time limit. What it stored stays, and the next attempt goes on from there.`;
+      return $localize`:@@downloads.why.download-timeout:The download took longer than Quader's time limit for one attempt. What it stored stays; if it stored something, the next attempt goes on from there.`;
+    case 'quota_exceeded':
+      return $localize`:@@downloads.why.quota:A storage quota or the installation's capacity is reached, so nothing was stored. Another attempt ends the same until an administrator frees space or raises the limit.`;
     case 'vulnerability_blocked':
       return $localize`:@@downloads.why.vulnerability-blocked:A vulnerability finding blocks this version in this repository, so it was not fetched.`;
     case 'vulnerability_data_missing':
@@ -364,6 +378,8 @@ export function classSentence(c: RemoteDownloadFailureClass, host: string | null
       return plain($localize`:@@downloads.why.class.upstream-error:The upstream answered with an error of its own. A later attempt may succeed.`);
     case 'upstream_unexpected':
       return plain($localize`:@@downloads.why.class.unexpected:The upstream answered in a way Quader does not expect here, so nothing was stored.`);
+    case 'upstream_invalid':
+      return plain($localize`:@@downloads.why.class.invalid:The upstream answered, but what it sent is not what the format's protocol says, so nothing was stored. Another attempt ends the same until the upstream corrects it.`);
     case 'network':
       return plain($localize`:@@downloads.why.class.network:Quader could not reach the upstream. Check the upstream's address in the repository's settings; an administrator checks the network and the proxy.`);
     case 'tls':
@@ -383,11 +399,13 @@ export function classSentence(c: RemoteDownloadFailureClass, host: string | null
     case 'circuit_open':
       return plain($localize`:@@downloads.why.class.circuit:The upstream failed several times in a row and counts as unavailable for a while; the next attempt waits for it.`);
     case 'bound':
-      return plain($localize`:@@downloads.why.class.bound:The download reached a limit. What it stored stays.`);
+      return plain($localize`:@@downloads.why.class.bound:The download reached a limit of Quader's own, so Quader did not take the rest. What it stored stays.`);
     case 'storage':
       return plain($localize`:@@downloads.why.class.storage:The file could not be stored. A later attempt may succeed.`);
     case 'internal':
       return plain($localize`:@@downloads.why.class.internal:The download failed inside Quader. A later attempt may succeed; if not, an administrator finds the cause in the server's log.`);
+    case 'configuration':
+      return plain($localize`:@@downloads.why.class.configuration:The repository's own settings stop the request, so nothing was sent. A Maintainer or Owner corrects them in the repository's settings.`);
   }
 }
 

@@ -214,6 +214,6 @@ func downloadOutcome(ctx context.Context, res flightResult) (string, *remotecura
 	if err == nil {
 		err = errs.E(errs.Unavailable, errs.CodeObjectStoreUnavail, "The object store is unavailable; the artifact went to its client unstored.")
 	}
-	d := Describe(err)
+	d := Describe(ctx, err)
 	return DownloadFailed, &remotecuration.Failure{Class: d.Class, Code: d.Code}
 }

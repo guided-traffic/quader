@@ -24,6 +24,13 @@ type DispatchResult struct {
 	Pruned int64 `json:"pruned"`
 }
 
+// Describer turns the error of a bulk's step into its failure in words (proxy.Attempts, remote-curation.md R-CUR-034): Attempt gives
+// the step a context in which the engine records its exchanges with the upstream, and Describe reads them with the error.
+type Describer interface {
+	Attempt(ctx context.Context) context.Context
+	Describe(ctx context.Context, err error) remotecuration.Failure
+}
+
 // maxPruneBatches bounds the retention of one dispatch: at most 50 batches of 1,000 rows (R-CUR-011).
 const maxPruneBatches = 50
 
@@ -31,9 +38,9 @@ const maxPruneBatches = 50
 // ended and lets them wait again without counting the attempt, starts the runs of the syncs whose time came, starts the waiting rows whose next attempt came in every repository with a free
 // place and no upstream's rate limit in force, goes one step on with every bulk that expands where no limit holds, ends the bulks
 // whose rows all ended, removes the limits of the repositories whose queue is empty and removes finished rows after their
-// retention. describe turns a planner's error into a failure in words (internal/proxy). A failure of one repository's start or one
-// bulk's step is logged and the run goes on.
-func (s *Service) Dispatch(ctx context.Context, describe func(error) remotecuration.Failure) (DispatchResult, error) {
+// retention. describe gives each bulk's step its record of exchanges and turns a planner's error into a failure in words
+// (internal/proxy). A failure of one repository's start or one bulk's step is logged and the run goes on.
+func (s *Service) Dispatch(ctx context.Context, describe Describer) (DispatchResult, error) {
 	var res DispatchResult
 	m := s.o.Maintenance
 	if m == nil {
@@ -75,7 +82,7 @@ func (s *Service) Dispatch(ctx context.Context, describe func(error) remotecurat
 		if err != nil || !found || b.State != BulkExpanding {
 			continue
 		}
-		if err := s.expand(ctx, b, describe); err != nil {
+		if err := s.expand(describe.Attempt(ctx), b, describe); err != nil {
 			s.o.Log.Warn("a step of a bulk download failed", "bulk", b.ID, "error", err)
 			continue
 		}

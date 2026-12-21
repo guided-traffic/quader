@@ -65,6 +65,7 @@ func (e *Engine) Exchange(ctx context.Context, rem Remote, req *http.Request, ca
 	}
 	e.m.request(rem.Repo.Name.String(), resp.StatusCode)
 	e.m.upstreamDur.WithLabelValues(rem.Repo.Name.String()).Observe(time.Since(start).Seconds())
+	resp.Body = recordAnswer(ctx, out.Method, out.URL, resp, start)   // the attempt's record of what it saw (R-CUR-034)
 	resp.Body = &cancelOnClose{ReadCloser: resp.Body, cancel: cancel} // the bound runs until the caller has read the body
 	return resp, nil
 }
