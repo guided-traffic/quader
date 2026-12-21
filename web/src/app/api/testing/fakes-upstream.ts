@@ -449,7 +449,7 @@ export class FakeUpstreamApi extends UpstreamApi {
           code: 'validation_failed',
           detail: 'The registry presets are invalid.',
           requestId: 'rid-422',
-          errors: [{ pointer: `/presets/${taken}/url`, code: 'invalid_value', detail: 'is the address of a well-known registry, which has its button already' }],
+          errors: [{ pointer: `/presets/${taken}/url`, code: 'invalid_value', reason: 'well_known', detail: 'is the address of a well-known registry, which has its button already' }],
         },
         'rid-422',
       );

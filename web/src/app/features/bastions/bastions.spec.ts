@@ -992,7 +992,7 @@ describe('The addresses a Bastion connects from (R-UI-243)', () => {
     await settle(fixture);
     await answerOf(fixture, () => button(egress, 'Save changes').click());
     expect(api.calls).toEqual(['setEgress partners 198.51.100.16/28 0.0.0.0/0']);
-    expect(text(egress.querySelector('.field-error')!)).toContain('0.0.0.0/0 covers every address');
+    expect(text(egress.querySelector('.field-error')!)).toContain('A network of every address, such as 0.0.0.0/0, is not allowed.');
     expect(fields(egress)[1]!.getAttribute('aria-invalid')).toBe('true');
     expect(fields(egress).map((f) => f.value)).toEqual(['198.51.100.16/28', '0.0.0.0/0']);
     expect(egress.querySelector('quader-error-notice')).not.toBeNull();

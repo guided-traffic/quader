@@ -87,7 +87,7 @@ function script(text: string): WrittenCommand {
 
 /** The answer carries the problem of a stored account whose hosts the write would move (R-REPO-069). */
 function needsAccount(e: ApiError): boolean {
-  return e.code === 'secret_value_required' || [...e.fieldErrors.values()].some((f) => f.code === 'secret_value_required');
+  return e.code === 'secret_value_required' || [...e.refusedFields.values()].some((f) => f.code === 'secret_value_required');
 }
 
 /**

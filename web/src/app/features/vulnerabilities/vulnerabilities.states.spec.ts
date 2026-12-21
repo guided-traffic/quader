@@ -108,8 +108,8 @@ describe('dialogs of the security screens in a browser (R-VULN-022, R-MAL-022, R
         get(SignaturesApi),
         'createAnchor',
         fieldRefusal({
-          '/key': 'Another anchor has the key platform-engineering-release-signing-ca-2026.',
-          '/ca/certificates': 'The second certificate is not a CA certificate: its basic constraints say CA:FALSE.',
+          '/key': { code: 'duplicate', detail: 'Another anchor has the key platform-engineering-release-signing-ca-2026.' },
+          '/ca/certificates': { code: 'invalid_value', reason: 'certificate', detail: 'The second certificate is not a CA certificate: its basic constraints say CA:FALSE.' },
         }),
       );
       await fill(panel, 'Title', 'Platform engineering release signing CA 2026');
@@ -135,8 +135,8 @@ describe('dialogs of the security screens in a browser (R-VULN-022, R-MAL-022, R
         get(SignaturesApi),
         'createBlock',
         fieldRefusal({
-          '/value': 'An identity is an e-mail address or a URI: release-signing@platform-engineering is neither.',
-          '/reason': 'A block needs a reason of 1 to 1,000 characters.',
+          '/value': { code: 'invalid_value', reason: 'email', detail: 'An identity is an e-mail address or a URI: release-signing@platform-engineering is neither.' },
+          '/reason': { code: 'out_of_range', min: 1, max: 1000, unit: 'characters', detail: 'A block needs a reason of 1 to 1,000 characters.' },
         }),
       );
       await fill(panel, 'Value', 'release-signing@platform-engineering');

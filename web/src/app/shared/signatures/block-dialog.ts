@@ -245,7 +245,7 @@ export class BlockDialog {
   });
   protected readonly otherError = computed(() => {
     const e = this.error();
-    return e && e.fieldErrors.size === 0 ? e : null;
+    return e && e.refusedFields.size === 0 ? e : null;
   });
   protected readonly valueHint = computed(() => {
     switch (this.kind()) {

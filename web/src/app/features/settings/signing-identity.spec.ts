@@ -208,7 +208,7 @@ describe('Signing identity (R-SIG-056)', () => {
     // The request is shown at once; its certificate is refused by a check of R-SIG-045.
     api.failure = new ApiError(
       422,
-      { code: 'validation_failed', requestId: 'rid-1', errors: [{ pointer: '/chain', code: 'invalid_value', detail: 'the chain does not end in a self-signed root: add the root certificate last, or in the CA field (chain_root)' }] },
+      { code: 'validation_failed', requestId: 'rid-1', errors: [{ pointer: '/chain', code: 'invalid_value', reason: 'signing_chain_root', detail: 'the chain does not end in a self-signed root: add the root certificate last, or in the CA field (chain_root)' }] },
       'rid-1',
     );
     buttonByText(root, 'Upload certificate').click();
@@ -221,7 +221,6 @@ describe('Signing identity (R-SIG-056)', () => {
     button(upload as HTMLElement, 'Upload certificate').click();
     await settle(fixture);
     expect(text(upload.querySelector('.field-error')!)).toContain('The chain does not end in a self-signed root. Add the root certificate last');
-    expect(text(upload.querySelector('.field-error')!)).toContain('(chain_root).');
   });
 
   it('R-SIG-047 the key type stands behind More options with ECDSA P-256 in the field, its hint says npm signs with P-256 alone, and the choice is sent', async () => {

@@ -233,7 +233,7 @@ export class RegistryPresetDialog {
   protected readonly other = computed(() => {
     const e = this.failure();
     if (!e) return null;
-    const own = [...e.fieldErrors.keys()].some((p) => p.startsWith(`${this.prefix}/`));
+    const own = [...e.refusedFields.keys()].some((p) => p.startsWith(`${this.prefix}/`));
     return own ? null : e;
   });
 

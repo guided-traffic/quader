@@ -22,7 +22,7 @@ export const allowed = [
   {
     file: 'src/app/shared/field-errors.ts',
     expression: 'item.message',
-    why: 'the translated message of a field problem (fieldMessage); an unknown code falls back to the detail by R-UI-042',
+    why: 'the translated message of a field problem (fieldMessage); an unknown code is a translated sentence, never the detail (R-UI-044)',
   },
   {
     file: 'src/app/features/repositories/content/upload-dialog.ts',

@@ -1,7 +1,9 @@
-import { Component, ElementRef, Injector, LOCALE_ID, afterNextRender, computed, inject, input, output } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, LOCALE_ID, afterNextRender, computed, inject, input, output, signal } from '@angular/core';
 import { ApiError, FieldProblem } from '../api/problem';
 import { describeProblem } from '../core/http/problem-messages';
 import { failureReport } from './failure-report';
+import { onSubmitAttempt } from './field-edit';
+import { fieldWords } from './field-words';
 import { TechnicalDetails } from './technical-details';
 
 /** One line of the error summary: where, what, and which control to focus. */
@@ -9,6 +11,11 @@ export interface SummaryItem {
   readonly label: string;
   readonly message: string;
   readonly targetId: string;
+  /**
+   * The pointer of the server's problem the line says; absent on a line of the form's own check. A change of the control the line
+   * leads to settles it (`ApiError.settle`), and the line leaves (Q-UI-2558).
+   */
+  readonly pointer?: string;
 }
 
 /**
@@ -22,14 +29,16 @@ export function noPackagePathsMessage(problem: { readonly code: string; readonly
   return $localize`:@@problem.no-package-paths:A path pattern cannot narrow ${repository}:repository:: its packages have no path of their own. Narrow it by package names instead, or leave the paths empty.`;
 }
 
-/** The translated message of one field problem; an unknown code shows the server's English detail. */
+/**
+ * The translated message of one field problem (R-UI-044, Q-UI-2557): the code's words from the problem's members (`fieldWords`), else
+ * the words of a code the screens know, else a translated sentence that the value is not accepted. The server's English `detail` is
+ * never the message: it stands under the technical details of the summary (R-UI-216).
+ */
 export function fieldMessage(problem: FieldProblem): string {
-  const own = noPackagePathsMessage(problem);
+  const own = noPackagePathsMessage(problem) ?? fieldWords(problem);
   if (own) return own;
-  const text = describeProblem(
-    new ApiError(422, { code: problem.code, detail: problem.detail }, null),
-  );
-  return text.known ? text.text : (problem.detail ?? problem.code);
+  const text = describeProblem(new ApiError(422, { code: problem.code, detail: problem.detail }, null));
+  return text.known ? text.text : $localize`:@@field.not-accepted:This value is not accepted. Check it and try again.`;
 }
 
 /** The text for the field problem at `pointer` of a failed write, or null. */
@@ -56,11 +65,11 @@ export function problemsAt(
   selector: 'quader-error-summary',
   imports: [TechnicalDetails],
   template: `
-    @if (items().length > 0) {
+    @if (shown().length > 0) {
       <div class="summary" role="alert" tabindex="-1">
         <h2 class="title" i18n="@@field-errors.title">Some entries are not valid</h2>
         <ul>
-          @for (item of items(); track item.targetId + item.message) {
+          @for (item of shown(); track item.targetId + item.message) {
             <!-- The colon follows the field's name: the line breaks around the button put a space before it ("Priority : …"). -->
             <li>
               <button type="button" class="link" (click)="focus(item.targetId)">{{ item.label }}</button>:&ngsp;{{ item.message }}
@@ -112,6 +121,18 @@ export class ErrorSummary {
   readonly items = input.required<readonly SummaryItem[]>();
   /** The answer that refused the fields: its whole report stands folded under the list (R-UI-216). */
   readonly error = input<ApiError | null>(null);
+  /**
+   * The controls the person changed since the answer or the last attempt to submit, for the lines without a pointer (the form's own
+   * check, or a problem a form lists by its field): kept with the answer they were changed under, so a new answer starts afresh.
+   */
+  private readonly editedTargets = signal<{ readonly error: ApiError | null; readonly ids: readonly string[] }>({ error: null, ids: [] });
+  /** The lines that still stand: a line of a problem the person corrected leaves, and the summary with its last line (Q-UI-2558). */
+  protected readonly shown = computed(() => {
+    const e = this.error();
+    const edited = this.editedTargets();
+    const ids = edited.error === e ? edited.ids : [];
+    return this.items().filter((item) => (item.pointer ? !e?.settled(item.pointer) : !ids.includes(item.targetId)));
+  });
 
   private readonly locale = inject(LOCALE_ID);
   protected readonly report = computed(() => {
@@ -128,6 +149,39 @@ export class ErrorSummary {
   private readonly host = inject(ElementRef<HTMLElement>);
   private readonly injector = inject(Injector);
 
+  constructor() {
+    // A change of a control anywhere on the page: the summary's own lines decide whether it corrects one of them. Bubbling, so a
+    // control's own handler has written the value first.
+    const onEdit = (event: Event): void => this.edited(event.target);
+    document.addEventListener('input', onEdit);
+    document.addEventListener('change', onEdit);
+    inject(DestroyRef).onDestroy(() => {
+      document.removeEventListener('input', onEdit);
+      document.removeEventListener('change', onEdit);
+    });
+    onSubmitAttempt(this.host.nativeElement as HTMLElement, () => this.editedTargets.set({ error: null, ids: [] }));
+  }
+
+  /**
+   * The person changed the value of `target`: each line whose control is `target` or holds it leaves (Q-UI-2558). A line of a server's
+   * problem is settled on the answer, so the error at the control leaves with it; a refused member of a list (`/includePatterns/3`)
+   * only when that member changed, its line of the textarea differing from the one the refused request sent. A line without a pointer
+   * leaves until the next attempt to submit.
+   */
+  private edited(target: EventTarget | null): void {
+    if (!(target instanceof Element)) return;
+    const error = this.error();
+    for (const item of this.items()) {
+      const control = document.getElementById(item.targetId);
+      if (!control || !(control === target || (control.contains(target) && oneControl(control)))) continue;
+      if (!item.pointer) {
+        this.editedTargets.update((e) => ({ error, ids: [...(e.error === error ? e.ids : []), item.targetId] }));
+      } else if (error && !error.settled(item.pointer) && !listMemberUnchanged(error, item.pointer, target)) {
+        error.settle(item.pointer);
+      }
+    }
+  }
+
   /** Moves the focus to the summary, after a submit that it reports (R-UI-086). */
   focusSummary(): void {
     afterNextRender(() => (this.host.nativeElement as HTMLElement).querySelector<HTMLElement>('.summary')?.focus(), {
@@ -140,4 +194,30 @@ export class ErrorSummary {
     document.getElementById(id)?.focus();
     afterNextRender(() => document.getElementById(id)?.focus(), { injector: this.injector });
   }
+}
+
+/**
+ * Whether `pointer` is a member of a list that the textarea `target` holds one per line and that line is still the one the refused
+ * request sent: a change of another line leaves that member's problem standing (Q-UI-2558). False for any other pointer or control.
+ */
+function listMemberUnchanged(error: ApiError, pointer: string, target: Element): boolean {
+  const cut = pointer.lastIndexOf('/');
+  const index = Number(pointer.slice(cut + 1));
+  const sent = error.sentLists.get(pointer.slice(0, cut));
+  if (!(target instanceof HTMLTextAreaElement) || !sent || !Number.isInteger(index) || index >= sent.length) return false;
+  const lines = target.value
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l !== '');
+  return lines[index] === sent[index]?.trim();
+}
+
+/**
+ * Whether `container` holds one control: an input, a select or a textarea, the radio buttons of one name counted once. A line that leads
+ * to a section of several controls cannot tell which one its problem is at, so a change in the section leaves it standing.
+ */
+function oneControl(container: Element): boolean {
+  const names = new Set<unknown>();
+  for (const c of container.querySelectorAll<HTMLInputElement>('input, select, textarea')) names.add(c.name || c);
+  return names.size <= 1;
 }

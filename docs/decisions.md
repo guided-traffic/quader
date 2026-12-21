@@ -16407,6 +16407,40 @@ same lines in every format). A task that removes replaced files later (a gap in 
 **Spec:** [architecture.md](spec/architecture.md) Q-ARCH-1498, R-ARCH-008; [repositories-and-proxy.md](spec/repositories-and-proxy.md)
 R-REPO-011, Q-REPO-720 to Q-REPO-722; [formats/hex.md](spec/formats/hex.md) Q-HEX-74, Q-HEX-108, Q-HEX-110.
 
+### ADR-906 · A refused field names its kind and its figures, and the screen words it
+
+**Status:** Decided by the development agent on 2026-12-21 (package SETTING-WORDS), building
+[Q-ARCH-1499](spec/architecture.md#q-arch-1499--a-refused-field-names-its-kind-and-its-figures-and-the-screen-words-it),
+[Q-UI-2557](spec/api-and-ui.md#q-ui-2557--a-refused-field-says-in-the-pages-language-what-to-do) and
+[Q-UI-2558](spec/api-and-ui.md#q-ui-2558--the-error-of-a-field-leaves-once-its-value-changes); it stands until the owner objects.
+
+**Context.** A refused setting showed the server's English sentence on a German page, and its error stood after the field was corrected.
+
+**Decision.**
+
+- Five field codes carry members: `required`, `not_one_of` (`allowed`), `out_of_range` (`min`, `max`, `unit`), `duplicate`, and
+  `invalid_value` with a `reason` of a closed list. Only the constructors of `internal/errs/fields.go` make them; a census test refuses
+  any other site, and a test holds the lists to the API's enums.
+- The web words each code from its members, typed over the enums; an unknown code is a translated generic sentence. The English detail
+  stands under the technical details.
+- The answer forgets a problem once its control changes (`ApiError.settle`), and a shared field hides its error after an edit until the
+  next submit.
+
+**Consequences.** A new refusal needs a reason of the list or a code the web words. The format contract gains `SettingRule` on
+`catalog.SettingViolation`, its kinds and units, and a finding names the member it refuses (an unknown member, the second of two equal
+entries), an addition under [ADR-141](#adr-141--the-format-contract-is-frozen-at-version-1); the contract's version does not change. A
+form needs no wiring for the clearing. Open:
+the field codes beyond the five that no screen words
+([H-4671](spec/api-and-ui.md#h-4671--a-field-code-beyond-the-five-that-no-screen-words-reads-this-value-is-not-accepted)), and an error
+a form draws itself where no summary settles it
+([H-4672](spec/api-and-ui.md#h-4672--an-error-a-form-draws-itself-stays-until-the-next-save-where-no-summary-settles-it)).
+
+**Alternatives considered.** A localised detail (the server does not know the page's language). One code per setting (hundreds of
+codes). Clearing per form against its draft (every form wired).
+
+**Spec:** [api-and-ui.md](spec/api-and-ui.md) R-API-009, R-UI-044, Q-UI-2557, Q-UI-2558; [architecture.md](spec/architecture.md)
+Q-ARCH-1499.
+
 ### ADR-902 · A format's own stage of the upstream test is handed the settings, and Hex's search hint
 
 **Status:** Decided by the development agent on 2026-12-21 (package HEX-9), building
@@ -17787,7 +17821,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1488](spec/architecture.md#q-arch-1488--the-contract-gains-the-guide-hex) | The contract gains the guide `hex` | Decided by the development agent on 2026-12-21 in building package HEX-8 | (a) The guide `hex`: the name in the heading of the package's page on hex.pm | [ADR-898](#adr-898--the-name-guides-gain-hex) |
 | [Q-ARCH-1492](spec/architecture.md#q-arch-1492--a-formats-own-stage-of-the-upstream-test-is-handed-the-settings-and-the-search-hint-hexnames-is-added) | A format's own stage of the upstream test is handed the settings, and the search hint `hexNames` is added | Decided by the development agent on 2026-12-21 in building package HEX-9 | (a) A field `Settings` of `ProbeRun`: the format's settings as the test's body carries them; the hint `hexNames` before `noSearch` | [ADR-902](#adr-902--a-formats-own-stage-of-the-upstream-test-is-handed-the-settings-and-hexs-search-hint) |
 | [Q-ARCH-1498](spec/architecture.md#q-arch-1498--the-contract-carries-the-settings-a-remotes-documents-are-checked-with-and-the-removal-of-replaced-files) | The contract carries the settings a remote's documents are checked with, and the removal of replaced files | Decided by the development agent on 2026-12-21 in building package HEX-REPLACE | (a) A list in the facts, a flag on the removed documents, a removal function on the fill's event | [ADR-905](#adr-905--a-format-declares-the-settings-its-remotes-documents-are-checked-with-and-a-fill-may-remove-files-the-upstream-replaced) |
-| [Q-ARCH-1499](spec/architecture.md#q-arch-1499--a-refused-field-names-its-kind-and-its-figures-and-the-screen-words-it) | A refused field names its kind and its figures, and the screen words it | Decided by the development agent on 2026-12-21 | (a). | ADR-906 |
+| [Q-ARCH-1499](spec/architecture.md#q-arch-1499--a-refused-field-names-its-kind-and-its-figures-and-the-screen-words-it) | A refused field names its kind and its figures, and the screen words it | Decided by the development agent on 2026-12-21 | (a). | [ADR-906](#adr-906--a-refused-field-names-its-kind-and-its-figures-and-the-screen-words-it) |
 | [Q-ARCH-1500](spec/architecture.md#q-arch-1500--a-format-declares-a-constant-answer-on-its-route) | A format declares a constant answer on its route | Decided by the development agent on 2026-12-21 in building package ANON-ROUTE | (a) A field `Constant` of the route, a content type and a body the core answers after the match, before the decision and any lookup | [ADR-550](#adr-550--the-format-contract-gains-a-route-an-anonymous-caller-may-reach-and-the-hosts-authorization-code-login), [ADR-907](#adr-907--a-format-route-may-declare-a-constant-answer-given-before-the-repository-is-looked-up) |
 | [Q-ARCH-1502](spec/architecture.md#q-arch-1502--the-contract-gains-the-hosts-trusted-publishing-lifted-from-npms-port) | The contract gains the host's trusted publishing, lifted from npm's port | Decided by the development agent on 2026-12-21 in building package VSX-TRUST | (a) The port moves into `formats` with a repository field and a token with its lifetime; `Host.TrustedPublishing()` serves the audience to a format's routes; npm's handlers take the same port, its behaviour unchanged | [ADR-909](#adr-909--ovsxs-trusted-publishing-runs-through-the-ci-exchange-npms-port-lifted-into-the-format-contract) |
 | [Q-ARCH-1503](spec/architecture.md#q-arch-1503--a-formats-code-asks-its-data-port-for-a-signature-and-never-holds-an-opened-key) | A format's code asks its data port for a signature and never holds an opened key | Decided by the development agent on 2026-12-21 | (a) A port method per format that signs (Hex's `SignRegistry` beside RPM's `SignRepoMD`, Terraform's `Sign`, Ollama's `SignTokenRequest`); where the format's own writer takes a `crypto.Signer` and signs several files with one set of keys (apk's merge and cut), the port hands out `repokeys.Opaque` signers | [ADR-910](#adr-910--a-formats-code-asks-its-data-port-for-a-signature-and-never-holds-an-opened-key) |
@@ -23104,10 +23138,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1222 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1224 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1222 questions</summary>
+<summary>Q-UI: 1224 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24333,6 +24367,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2553](spec/api-and-ui.md#q-ui-2553--a-bulks-state-and-its-failure-are-one-column-status-as-a-rows) | A bulk's state and its failure are one column Status, as a row's | Decided by the development agent on 2026-12-21 | (a), with `bulkStatus` beside `rowStatus` in [download-words.ts](../web/src/app/features/repositories/downloads/download-words.ts). | — |
 | [Q-UI-2554](spec/api-and-ui.md#q-ui-2554--a-text-rule-refuses-a-bare-number-in-a-pill-the-shared-components-types-hold-the-rest) | A text rule refuses a bare number in a pill; the shared components' types hold the rest | Decided by the development agent on 2026-12-21 | (a) with the types of Q-UI-2550. | — |
 | [Q-UI-2555](spec/api-and-ui.md#q-ui-2555--a-number-inside-a-control-is-no-tab-stop-the-controls-focus-shows-its-sentence) | A number inside a control is no tab stop; the control's focus shows its sentence | Decided by the development agent on 2026-12-21 | (a). | — |
+| [Q-UI-2557](spec/api-and-ui.md#q-ui-2557--a-refused-field-says-in-the-pages-language-what-to-do) | A refused field says in the page's language what to do | Decided by the development agent on 2026-12-21 | (a). | [ADR-906](#adr-906--a-refused-field-names-its-kind-and-its-figures-and-the-screen-words-it) |
+| [Q-UI-2558](spec/api-and-ui.md#q-ui-2558--the-error-of-a-field-leaves-once-its-value-changes) | The error of a field leaves once its value changes | Decided by the development agent on 2026-12-21 | (a). | [ADR-906](#adr-906--a-refused-field-names-its-kind-and-its-figures-and-the-screen-words-it) |
 
 </details>
 

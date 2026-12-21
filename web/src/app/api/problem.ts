@@ -1,10 +1,24 @@
-/** One field-level problem; `pointer` is an RFC 6901 pointer into the request body (R-API-009). */
+import { signal } from '@angular/core';
+
+/**
+ * One field-level problem; `pointer` is an RFC 6901 pointer into the request body (R-API-009). The codes `required`, `not_one_of`,
+ * `out_of_range`, `duplicate` and `invalid_value` carry what the screen words them from (Q-ARCH-1499, `fieldWords`); `detail` is the
+ * server's English sentence, for the technical details only.
+ */
 export interface FieldProblem {
   readonly pointer: string;
   readonly code: string;
   readonly detail?: string;
   /** On a refused path pattern of a repository whose packages have no path (Q-AUTHZ-343): that repository. */
   readonly repository?: string;
+  /** On `not_one_of`: the values the member takes. */
+  readonly allowed?: readonly string[];
+  /** On `out_of_range`: the bounds, either may be absent, counted in `unit`. */
+  readonly min?: number;
+  readonly max?: number;
+  readonly unit?: string;
+  /** On `invalid_value`: the rule the value breaks, a key of the API's `FieldReason`. */
+  readonly reason?: string;
 }
 
 /**
@@ -95,6 +109,14 @@ export class ApiError extends Error {
    */
   afterRetry = false;
   readonly answer: FailedAnswer;
+  /**
+   * The lists of text the refused request's body held, by pointer (`/includePatterns` → its entries), for the clearing of a refused
+   * member of a list (Q-UI-2558); empty where the call sent none or the error was made up. Held in memory only, never shown or reported,
+   * and no single value of the body (Q-UI-1186).
+   */
+  sentLists: ReadonlyMap<string, readonly string[]> = new Map();
+  /** The pointers whose refusal the person corrected since this answer (`settle`). */
+  private readonly settledPointers = signal<readonly string[]>([]);
 
   constructor(
     readonly status: number,
@@ -134,14 +156,46 @@ export class ApiError extends Error {
     return this.problem?.currentEtag ?? null;
   }
 
-  /** Field problems by JSON pointer; the first problem of a pointer wins. */
+  /**
+   * The field problems that still stand, by JSON pointer; the first problem of a pointer wins. A problem the person corrected the
+   * field of since the answer (`settle`) is gone from it, so every error at a control and every line of the summary built from it
+   * leaves at once (R-UI-044, Q-UI-2558). It reads a signal: a computed or a template that reads it follows the corrections.
+   */
   get fieldErrors(): ReadonlyMap<string, FieldProblem> {
+    const settled = this.settledPointers();
+    const map = new Map<string, FieldProblem>();
+    for (const [pointer, e] of this.refusedFields) {
+      if (!settled.some((s) => under(pointer, s))) map.set(pointer, e);
+    }
+    return map;
+  }
+
+  /**
+   * Every field problem of the answer, by JSON pointer, corrected or not: what decides that the answer was a refusal of fields (no
+   * notice of its own) and stays so while the person corrects them.
+   */
+  get refusedFields(): ReadonlyMap<string, FieldProblem> {
     const map = new Map<string, FieldProblem>();
     for (const e of this.problem?.errors ?? []) {
       if (!map.has(e.pointer)) map.set(e.pointer, e);
     }
     return map;
   }
+
+  /** The person changed the value at `pointer`: its problem and every problem below it leave (Q-UI-2558). */
+  settle(pointer: string): void {
+    if (!this.settled(pointer)) this.settledPointers.update((list) => [...list, pointer]);
+  }
+
+  /** Whether the problem at `pointer` was corrected: it or a member above it was settled. */
+  settled(pointer: string): boolean {
+    return this.settledPointers().some((s) => under(pointer, s));
+  }
+}
+
+/** Whether `pointer` is `parent` or a member below it (`/includePatterns/3` is below `/includePatterns`). */
+function under(pointer: string, parent: string): boolean {
+  return pointer === parent || pointer.startsWith(`${parent}/`);
 }
 
 export function isApiError(value: unknown): value is ApiError {

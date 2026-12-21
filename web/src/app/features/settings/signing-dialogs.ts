@@ -218,7 +218,7 @@ export class SigningKeyDialog {
   /** A refusal that names no field of the form stands at the top. */
   protected readonly otherError = computed(() => {
     const e = this.error();
-    return e && e.fieldErrors.size === 0 ? e : null;
+    return e && e.refusedFields.size === 0 ? e : null;
   });
 
   protected err(pointer: string): string | null {
@@ -347,7 +347,7 @@ export class SigningCertificateDialog {
   protected readonly error = signal<ApiError | null>(null);
   protected readonly otherError = computed(() => {
     const e = this.error();
-    return e && e.fieldErrors.size === 0 ? e : null;
+    return e && e.refusedFields.size === 0 ? e : null;
   });
 
   protected err(pointer: string): string | null {
@@ -494,7 +494,7 @@ export class SigningImportDialog {
   protected readonly error = signal<ApiError | null>(null);
   protected readonly otherError = computed(() => {
     const e = this.error();
-    return e && e.fieldErrors.size === 0 ? e : null;
+    return e && e.refusedFields.size === 0 ? e : null;
   });
 
   protected err(pointer: string): string | null {

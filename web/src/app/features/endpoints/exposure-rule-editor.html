@@ -37,7 +37,7 @@
 
   <quader-error-summary [items]="summary()" [error]="failure()" />
   @if (failure(); as f) {
-    @if (f.fieldErrors.size === 0) {
+    @if (f.refusedFields.size === 0) {
       <quader-error-notice [error]="f" />
     }
   }

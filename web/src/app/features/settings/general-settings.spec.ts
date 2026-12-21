@@ -171,7 +171,7 @@ describe('General settings (R-UI-033)', () => {
     await settle(fixture);
     save(root, 'banner').click();
     await settle(fixture);
-    expect(text(root.querySelector('.field-error')!)).toBe('An enabled banner needs a message.');
+    expect(text(root.querySelector('.field-error')!)).toBe('Fill in this field.');
     expect(checkbox(root, 'Show the banner').checked).toBe(true);
     expect((root.querySelector('textarea[name="message"]') as HTMLTextAreaElement).value).toBe('x');
   });

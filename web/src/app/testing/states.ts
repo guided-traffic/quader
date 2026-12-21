@@ -8,7 +8,7 @@ import { SessionApi } from '../api/session-api';
 import { FakeSessionApi, provideFakeApis } from '../api/testing/fakes';
 import { SessionStore } from '../core/session-store';
 import { DialogOptions, DialogRef, QuaderDialog } from '../shared/ui/dialog';
-import { ApiError } from '../api/problem';
+import { ApiError, FieldProblem } from '../api/problem';
 import { RenderOptions, RenderedScreen, renderScreen, settle, type } from './screen';
 
 declare module 'vitest' {
@@ -261,8 +261,11 @@ export function serverFailure(
   return new ApiError(500, { code: 'object_store_unavailable', status: 500, detail, requestId: REQUEST_ID }, REQUEST_ID);
 }
 
-/** A refusal of a write's fields (422): each pointer with the server's English sentence, under its field. */
-export function fieldRefusal(errors: Readonly<Record<string, string>>): ApiError {
+/**
+ * A refusal of a write's fields (422): each pointer with its code and members, which the screen words under its field (Q-UI-2557), and
+ * the server's English sentence, which stands under the technical details.
+ */
+export function fieldRefusal(errors: Readonly<Record<string, Omit<FieldProblem, 'pointer'>>>): ApiError {
   return new ApiError(
     422,
     {
@@ -270,7 +273,7 @@ export function fieldRefusal(errors: Readonly<Record<string, string>>): ApiError
       status: 422,
       detail: 'The request has invalid fields.',
       requestId: REQUEST_ID,
-      errors: Object.entries(errors).map(([pointer, detail]) => ({ pointer, code: 'invalid_value', detail })),
+      errors: Object.entries(errors).map(([pointer, problem]) => ({ pointer, ...problem })),
     },
     REQUEST_ID,
   );

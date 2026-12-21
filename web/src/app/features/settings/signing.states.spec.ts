@@ -25,8 +25,8 @@ describe('dialogs of the signing identity in a browser (R-SIG-047, R-SIG-056, R-
         get(SigningApi),
         'createKey',
         fieldRefusal({
-          '/subject/CN': 'The common name is longer than 64 characters: Bereitstellungsverantwortlichkeitsübertragung Platform Engineering Release Signing.',
-          '/subject/C': 'A country is two upper-case letters (ISO 3166-1), not Deutschland.',
+          '/subject/CN': { code: 'out_of_range', max: 64, unit: 'characters', detail: 'The common name is longer than 64 characters: Bereitstellungsverantwortlichkeitsübertragung Platform Engineering Release Signing.' },
+          '/subject/C': { code: 'invalid_value', reason: 'country', detail: 'A country is two upper-case letters (ISO 3166-1), not Deutschland.' },
         }),
       );
       await fill(panel, 'Common name', 'Bereitstellungsverantwortlichkeitsübertragung Platform Engineering Release Signing');
@@ -53,7 +53,13 @@ describe('dialogs of the signing identity in a browser (R-SIG-047, R-SIG-056, R-
       failNext(
         get(SigningApi),
         'uploadCertificate',
-        fieldRefusal({ '/chain': 'The chain does not end at a root: the issuer of the last certificate, CN=Platform Engineering Intermediate CA 2026, is not in it.' }),
+        fieldRefusal({
+          '/chain': {
+            code: 'invalid_value',
+            reason: 'signing_chain_root',
+            detail: 'The chain does not end at a root: the issuer of the last certificate, CN=Platform Engineering Intermediate CA 2026, is not in it.',
+          },
+        }),
       );
       await fill(panel, 'Certificate and chain (PEM)', PEM);
       await submit(panel);
@@ -80,8 +86,8 @@ describe('dialogs of the signing identity in a browser (R-SIG-047, R-SIG-056, R-
         get(SigningApi),
         'importIdentity',
         fieldRefusal({
-          '/key': 'The key is not PKCS#8 or SEC 1: a PKCS#12 bundle was sent.',
-          '/chain': 'The certificate is for another key than the one sent.',
+          '/key': { code: 'invalid_value', reason: 'signing_malformed', detail: 'The key is not PKCS#8 or SEC 1: a PKCS#12 bundle was sent.' },
+          '/chain': { code: 'invalid_value', reason: 'signing_key_mismatch', detail: 'The certificate is for another key than the one sent.' },
         }),
       );
       await fill(panel, 'Private key (PEM)', '-----BEGIN ENCRYPTED PRIVATE KEY-----');

@@ -237,7 +237,7 @@ export class DeliveryRulesDialog {
   ]);
   protected readonly otherAddError = computed(() => {
     const e = this.addFailure();
-    return e && e.fieldErrors.size === 0 ? e : null;
+    return e && e.refusedFields.size === 0 ? e : null;
   });
 
   constructor() {

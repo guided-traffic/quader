@@ -490,7 +490,7 @@ export class ProvisioningDialog {
     const e = this.error();
     if (!e || e.status === 428 || (e.status === 409 && this.project)) return null;
     const shown = ['/provisioning', '/name', '/grants', '/maxTtlSeconds', '/description'];
-    const pointers = [...e.fieldErrors.keys()];
+    const pointers = [...e.refusedFields.keys()];
     return pointers.length > 0 && pointers.every((p) => shown.some((s) => p === s || p.startsWith(`${s}/`))) ? null : e;
   });
 

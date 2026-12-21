@@ -1,4 +1,5 @@
 import { Component, computed, input, model } from '@angular/core';
+import { editedAway } from '../field-edit';
 import { Schema } from '../../api/types';
 import { VISIBILITY_ICONS, VisibilityLevel, levelName } from './visibility-icon';
 
@@ -222,7 +223,7 @@ let nextGroupId = 1;
 @Component({
   selector: 'quader-visibility-level',
   template: `
-    <fieldset class="levels" [disabled]="disabled()" [attr.aria-describedby]="error() ? errorId : null">
+    <fieldset class="levels" [disabled]="disabled()" [attr.aria-describedby]="standingError() ? errorId : null">
       <legend class="field-label" [class.visually-hidden]="labelHidden()">{{ label() }}</legend>
       @if (unsetNote(); as note) {
         <p class="muted unset" role="status">{{ note }}</p>
@@ -249,7 +250,7 @@ let nextGroupId = 1;
           </span>
         </label>
       }
-      @if (error(); as message) {
+      @if (standingError(); as message) {
         <p class="field-error" role="alert" [id]="errorId">{{ message }}</p>
       }
     </fieldset>
@@ -262,6 +263,8 @@ export class VisibilityLevelControl {
   readonly labelHidden = input(false);
   /** What the server answered for this level when it refused the save (a field problem at the level's member), under the options. */
   readonly error = input<string | null>(null);
+  /** The error until the person changes the value (`editedAway`, Q-UI-2558). */
+  protected readonly standingError = editedAway(this.error);
   readonly subject = input<VisibilitySubject>('project');
   readonly value = model.required<VisibilityLevel>();
   /** While set, nothing is chosen yet: no option is checked and the note says what is applied instead (the server's default). */

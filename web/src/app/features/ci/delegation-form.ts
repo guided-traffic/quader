@@ -495,7 +495,7 @@ export class DelegationForm implements HasUnsavedChanges {
     if (!e) return [];
     const section = (p: string): string =>
       p === '/delegate' || p === '/description' ? 'ci-d-general' : p.startsWith('/allowedRepositoryIds') || p.startsWith('/allowedTenantIds') ? 'ci-d-ids' : 'ci-d-grants';
-    return [...e.fieldErrors].map(([pointer, problem]) => ({ label: this.fieldName(pointer), message: fieldMessage(problem), targetId: section(pointer) }));
+    return [...e.fieldErrors].map(([pointer, problem]) => ({ label: this.fieldName(pointer), message: fieldMessage(problem), targetId: section(pointer), pointer }));
   });
 
   private fieldName(pointer: string): string {

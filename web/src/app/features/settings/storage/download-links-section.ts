@@ -414,7 +414,8 @@ export class DownloadLinksSection {
     const e = this.saveError();
     if (!e) return null;
     const pointers = ['/minSize', '/linkLifeSeconds', ...this.connections().map((c) => this.addressPointer(c))];
-    return [...e.fieldErrors.keys()].length > 0 && [...e.fieldErrors.keys()].every((p) => pointers.includes(p)) ? null : e;
+    const refused = [...e.refusedFields.keys()];
+    return refused.length > 0 && refused.every((p) => pointers.includes(p)) ? null : e;
   });
 
   protected async save(event: Event): Promise<void> {

@@ -64,7 +64,7 @@ describe('The client certificates of the admin area (R-REPO-034)', () => {
     await settle(fixture);
     button(root, 'Store client certificate').click();
     await settle(fixture);
-    expect(text(root.querySelector('#clientcert-pem')!)).toContain('holds no private key');
+    expect(text(root.querySelector('#clientcert-pem')!)).toContain('then its private key without a password, all in PEM form.');
     input(root, 'textarea[name="pem"]', BUNDLE);
     await settle(fixture);
     button(root, 'Store client certificate').click();

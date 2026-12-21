@@ -105,7 +105,7 @@ function whole(text: string): number | null {
       <form data-agent-form="updateAgentSettings" class="agent-settings" (submit)="save($event)" novalidate>
         <quader-error-summary [items]="summary()" [error]="saveFailure()" />
         @if (saveFailure(); as f) {
-          @if (f.fieldErrors.size === 0) {
+          @if (f.refusedFields.size === 0) {
             <quader-error-notice [error]="f" />
           }
         }

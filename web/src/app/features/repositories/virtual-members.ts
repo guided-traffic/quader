@@ -264,7 +264,7 @@ export class VirtualMembers {
     const f = this.failure();
     if (!f) return null;
     if (f.status === 412) return f;
-    return f.fieldErrors.size === 0 ? f : null;
+    return f.refusedFields.size === 0 ? f : null;
   });
   protected readonly stale = computed(() => this.failure()?.status === 412);
 

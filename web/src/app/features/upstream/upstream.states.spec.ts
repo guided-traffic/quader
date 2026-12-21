@@ -84,9 +84,9 @@ describe('dialogs of the upstream registries in a browser (R-UI-187, R-UI-188, R
     await expectState('upstream-preset-invalid', async () => {
       const { panel } = await openPreset(
         fieldRefusal({
-          '/presets/3/displayName': 'Another entry of the format OCI has the name Harbor der Bereitstellungsverantwortlichen Frankfurt.',
-          '/presets/3/url': 'The URL must use https and name a host; harbor.platform-engineering.eu-central-1.internal.example.com does not resolve.',
-          '/presets/3/extraHosts/0/pattern': 'A host pattern holds at most one * and only at its start.',
+          '/presets/3/displayName': { code: 'duplicate', detail: 'Another entry of the format OCI has the name Harbor der Bereitstellungsverantwortlichen Frankfurt.' },
+          '/presets/3/url': { code: 'invalid_value', reason: 'url', detail: 'The URL must use https and name a host; harbor.platform-engineering.eu-central-1.internal.example.com does not resolve.' },
+          '/presets/3/extraHosts/0/pattern': { code: 'invalid_value', reason: 'host', detail: 'A host pattern holds at most one * and only at its start.' },
         }),
       );
       await submit(panel);

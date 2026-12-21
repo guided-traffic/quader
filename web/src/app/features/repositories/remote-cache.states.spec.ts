@@ -42,7 +42,7 @@ describe('the question of Invalidate cache in a browser (R-UI-011)', () => {
       const { panel, get } = await open();
       await advanced(panel);
       await fill(panel, 'Path prefix', '@platform-engineering/../kubernetes-infrastructure-operators');
-      failNext(get(RepositoriesApi), 'invalidateCache', fieldRefusal({ '/path': 'The path may not contain a segment "..".' }));
+      failNext(get(RepositoriesApi), 'invalidateCache', fieldRefusal({ '/path': { code: 'invalid_value', reason: 'path', detail: 'The path may not contain a segment "..".' } }));
       await submit(panel);
     });
   });

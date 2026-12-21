@@ -69,7 +69,7 @@ describe('Registries of this installation (R-UI-195)', () => {
       body: [HARBOR, VERDACCIO, { format: 'oci', displayName: 'Again', url: 'https://registry-1.docker.io/', extraHosts: [] }],
     });
     expect(presetDialog()).not.toBeNull();
-    expect(text(presetDialog())).toContain('is the address of a well-known registry');
+    expect(text(presetDialog())).toContain('This address has a choice of its own already');
 
     typeInto(presetDialog(), 'Upstream URL', 'https://registry.build.example.com/');
     buttonByText(presetDialog(), 'Add host').click();

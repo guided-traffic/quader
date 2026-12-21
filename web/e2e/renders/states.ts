@@ -66,7 +66,10 @@ export function withStates(
 }
 
 /** A problem document of a refused save, with its field problems (R-API-008), as the server writes one. */
-function refused(route: Route, errors: readonly { pointer: string; code: string; detail: string; repository?: string }[]): Promise<void> {
+function refused(
+  route: Route,
+  errors: readonly (Schema<'FieldError'> & { repository?: string })[],
+): Promise<void> {
   return problem(route, {
     type: '/api/v1/problems/validation_failed',
     title: 'Validation failed',
@@ -942,7 +945,7 @@ export async function* mappingStates(page: Page): AsyncGenerator<string> {
   await page.route('**/api/v1/projects/*/ci/mappings/**', (route) =>
     route.request().method() === 'PUT' || route.request().method() === 'PATCH'
       ? refused(route, [
-          { pointer: '/priority', code: 'out_of_range', detail: 'The priority is between 1 and 1000000.' },
+          { pointer: '/priority', code: 'out_of_range', min: 1, max: 1000000, unit: 'number', detail: 'The priority is between 1 and 1000000.' },
           { pointer: '/match/all/1', code: 'condition_invalid', detail: 'ref_type: equals takes one of branch and tag.' },
           {
             pointer: '/grants/policies/0',

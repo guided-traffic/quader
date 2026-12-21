@@ -544,7 +544,7 @@ export class MappingEditor implements HasUnsavedChanges {
           : pointer.startsWith('/options') || pointer === '/maxTtlSeconds'
             ? 'ci-m-options'
             : 'ci-m-general';
-    return [...e.fieldErrors].map(([pointer, problem]) => ({ label: this.fieldName(pointer), message: this.problemText(problem), targetId: section(pointer) }));
+    return [...e.fieldErrors].map(([pointer, problem]) => ({ label: this.fieldName(pointer), message: this.problemText(problem), targetId: section(pointer), pointer }));
   });
 
   /**

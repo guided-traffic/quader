@@ -179,7 +179,7 @@ describe('Admin area › Settings › Storage: the section Download links (R-UI-
       422,
       {
         code: 'validation_failed',
-        errors: [{ pointer: '/publicAddresses/default', code: 'invalid_value', detail: 'the host s3.quader.example.com is a host of Quader' }],
+        errors: [{ pointer: '/publicAddresses/default', code: 'invalid_value', reason: 'quader_host', detail: 'the host s3.quader.example.com is a host of Quader' }],
       },
       'rid-422',
     );
@@ -187,7 +187,7 @@ describe('Admin area › Settings › Storage: the section Download links (R-UI-
     await settle(fixture);
     button(root, /^\s*Save changes/).click();
     await settle(fixture);
-    expect(text(root.querySelector('[data-testid="links-address-default"]')!)).toContain('the host s3.quader.example.com is a host of Quader');
+    expect(text(root.querySelector('[data-testid="links-address-default"]')!)).toContain("Use an address outside Quader's own hosts");
     expect(root.querySelector('quader-error-notice')).toBeNull();
   });
 

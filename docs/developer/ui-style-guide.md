@@ -346,7 +346,9 @@ The button has `aria-expanded` and `aria-controls`. A closed region is `visibili
 - An error appears only after the field was touched and left, or after a submit of its form was attempted (the form's `submit`,
   or a click on its submit or confirm button). `<quader-text-field>` and `<quader-select-field>` hold this rule
   (`revealRule` in [fields.ts](../../web/src/app/shared/access/fields.ts)), so a form passes its errors in and keeps no state of
-  its own; a field outside a form shows its error at once. An error says in words what to type, never the pattern (UI-A-42).
+  its own; a field outside a form shows its error at once. An error says in words what to type, never the pattern (UI-A-42). Once
+  the person changes the value, the error leaves until the next submit (`editedAway`,
+  [Q-UI-2558](../spec/api-and-ui.md#q-ui-2558--the-error-of-a-field-leaves-once-its-value-changes)).
 - A field is as wide as its kind of input, by one of six widths, so the fields of one column line up whatever their content says
   ([Q-UI-334](../spec/api-and-ui.md#q-ui-334--a-picker-is-one-control-from-the-start-held-while-its-list-loads-and-a-field-is-as-wide-as-its-kind-of-input)).
   The tokens are in [_tokens.scss](../../web/src/styles/_tokens.scss), the classes in [_controls.scss](../../web/src/styles/_controls.scss).

@@ -1,4 +1,5 @@
 import { Component, computed, input, model } from '@angular/core';
+import { editedAway } from '../field-edit';
 import { Help } from '../ui/help';
 import { SIZE_UNITS, SizeUnit } from './quota-model';
 
@@ -28,8 +29,8 @@ let nextId = 1;
           [value]="text()"
           [readonly]="readonly()"
           [placeholder]="placeholder()"
-          [attr.aria-invalid]="error() ? 'true' : null"
-          [attr.aria-describedby]="error() ? id + '-error' : null"
+          [attr.aria-invalid]="standingError() ? 'true' : null"
+          [attr.aria-describedby]="standingError() ? id + '-error' : null"
           (input)="text.set($any($event.target).value)"
         />
         <select
@@ -44,7 +45,7 @@ let nextId = 1;
         </select>
       </span>
     </div>
-    @if (error(); as e) {
+    @if (standingError(); as e) {
       <p class="field-error" [id]="id + '-error'">{{ e }}</p>
     }
   `,
@@ -82,6 +83,8 @@ export class SizeField {
   readonly readonly = input(false);
   /** The field's error, shown at once: the form that holds it decides when (after a save was attempted). */
   readonly error = input<string | null>(null);
+  /** The error until the person changes the value (`editedAway`, Q-UI-2558). */
+  protected readonly standingError = editedAway(this.error);
   /** What an empty field means. */
   readonly emptyText = input('');
 

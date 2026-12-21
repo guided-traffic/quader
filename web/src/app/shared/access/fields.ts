@@ -1,4 +1,5 @@
-import { Component, DestroyRef, ElementRef, Signal, afterNextRender, computed, inject, input, model, signal } from '@angular/core';
+import { Component, ElementRef, Signal, computed, inject, input, model, signal } from '@angular/core';
+import { editedAway, onSubmitAttempt } from '../field-edit';
 import { GrowArea } from '../ui/grow-area';
 import { Help } from '../ui/help';
 import { Spinner } from '../ui/spinner';
@@ -11,33 +12,19 @@ let nextFieldId = 1;
  * touched and left it, or once a submit of its form was attempted (the form's `submit`, or a click on its submit or confirm
  * button, so a form saved by a button's click is covered too). An error that is there before, from a live check or a preview of
  * an untouched field, waits. A field outside any form shows its error at once: there is no submit to wait for. Every
- * `<quader-text-field>` and `<quader-select-field>` uses it, so every form follows the rule without its own state.
+ * `<quader-text-field>` and `<quader-select-field>` uses it, so every form follows the rule without its own state. Once the person
+ * changes the value, the error leaves until the next submit (`editedAway`, Q-UI-2558).
  */
 function revealRule(): { readonly touched: () => void; readonly reveal: Signal<boolean> } {
   const host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
   const touched = signal(false);
   const attempted = signal(false);
   const outside = signal(false);
-  let release = (): void => undefined;
-  afterNextRender(() => {
-    const form = host.closest('form');
-    if (!form) {
-      outside.set(true);
-      return;
-    }
-    const onSubmit = (): void => attempted.set(true);
-    const onClick = (e: Event): void => {
-      const target = e.target as Element | null;
-      if (target?.closest('button[type="submit"], button.btn-confirm, input[type="submit"]')) attempted.set(true);
-    };
-    form.addEventListener('submit', onSubmit, true);
-    form.addEventListener('click', onClick, true);
-    release = () => {
-      form.removeEventListener('submit', onSubmit, true);
-      form.removeEventListener('click', onClick, true);
-    };
-  });
-  inject(DestroyRef).onDestroy(() => release());
+  onSubmitAttempt(
+    host,
+    () => attempted.set(true),
+    () => outside.set(true),
+  );
   return { touched: () => touched.set(true), reveal: computed(() => touched() || attempted() || outside()) };
 }
 
@@ -173,8 +160,9 @@ export class TextField {
 
   protected readonly id = `quader-field-${nextFieldId++}`;
   protected readonly rule = revealRule();
-  /** The error once the field was touched or its form submitted (`revealRule`). */
-  protected readonly shownError = computed(() => (this.rule.reveal() ? this.error() : null));
+  /** The error once the field was touched or its form submitted (`revealRule`), until its value changes (`editedAway`). */
+  private readonly standing = editedAway(this.error, this.rule.reveal);
+  protected readonly shownError = computed(() => (this.rule.reveal() ? this.standing() : null));
   protected readonly describedBy = computed(() => {
     const ids: string[] = [];
     if (this.hint()) ids.push(`${this.id}-hint`);
@@ -292,8 +280,9 @@ export class SelectField {
 
   protected readonly id = `quader-select-${nextFieldId++}`;
   protected readonly rule = revealRule();
-  /** The error once the field was touched or its form submitted (`revealRule`). */
-  protected readonly shownError = computed(() => (this.rule.reveal() ? this.error() : null));
+  /** The error once the field was touched or its form submitted (`revealRule`), until its value changes (`editedAway`). */
+  private readonly standing = editedAway(this.error, this.rule.reveal);
+  protected readonly shownError = computed(() => (this.rule.reveal() ? this.standing() : null));
   protected readonly describedBy = computed(
     () => [this.hint() ? this.id + '-hint' : '', this.shownError() ? this.id + '-error' : ''].filter((s) => s !== '').join(' ') || null,
   );

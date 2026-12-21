@@ -5,8 +5,8 @@ import { ApiError, BODY_LIMIT, FailedAnswer, FailedCall, isProblem, Problem } fr
 /**
  * What a failed call tells the person (R-UI-216, Q-UI-1180): the interceptor's `ApiError` carries the call, the time, the body and
  * the headers of an answer that is no problem document, and the failures of the call in a row. Nothing that carries a credential is
- * kept (Q-UI-1186): no request header, no request body, no cookie, and a query parameter or a header's address that carries a token
- * or a signature is named without its value.
+ * kept (Q-UI-1186): no request header, no cookie, of the request body only its lists of text (`ApiError.sentLists`, Q-UI-2558), and a
+ * query parameter or a header's address that carries a token or a signature is named without its value.
  */
 
 /**
@@ -143,7 +143,7 @@ export interface FailureContext {
  * read here, so a problem document of a download is found too.
  */
 export async function apiErrorOf(
-  req: Pick<HttpRequest<unknown>, 'method' | 'urlWithParams'>,
+  req: Pick<HttpRequest<unknown>, 'method' | 'urlWithParams'> & { readonly body?: unknown },
   err: HttpErrorResponse,
   context: FailureContext,
 ): Promise<ApiError> {
@@ -174,7 +174,26 @@ export async function apiErrorOf(
     answer,
   );
   error.afterRetry = context.retried;
+  error.sentLists = sentLists(req.body);
   return error;
+}
+
+/**
+ * The lists of text of a refused request's JSON body, by their pointer (`/includePatterns` → its entries), which the clearing of a
+ * refused list member compares with the form (Q-UI-2558). Nothing else of the body is kept: no single value, so no password a form
+ * sent, and no body of another kind (a file, a form's data).
+ */
+function sentLists(body: unknown, pointer = '', out = new Map<string, readonly string[]>()): ReadonlyMap<string, readonly string[]> {
+  if (Array.isArray(body)) {
+    if (body.every((v) => typeof v === 'string')) out.set(pointer, body as string[]);
+    else body.forEach((v, i) => sentLists(v, `${pointer}/${i}`, out));
+    return out;
+  }
+  if (typeof body !== 'object' || body === null) return out;
+  const proto = Object.getPrototypeOf(body) as unknown;
+  if (proto !== Object.prototype && proto !== null) return out;
+  for (const [k, v] of Object.entries(body)) sentLists(v, `${pointer}/${k.replace(/~/g, '~0').replace(/\//g, '~1')}`, out);
+  return out;
 }
 
 /**

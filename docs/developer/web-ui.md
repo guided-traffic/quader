@@ -1788,6 +1788,23 @@ read, a way to read again; the rest is the notice's.
 | `FailureToasts` | [failure-dialog.ts](../../web/src/app/shared/failure-dialog.ts) | A failure in a toast with **Details**, which opens the whole notice in a dialog; `details(error)` for a row of a list |
 | `ErrorSummary.error` | [field-errors.ts](../../web/src/app/shared/field-errors.ts) | A form's summary folds the answer's report under its field list |
 
+**A refused field** ([R-UI-044](../spec/api-and-ui.md#r-ui-044--accessibility),
+[Q-UI-2557](../spec/api-and-ui.md#q-ui-2557--a-refused-field-says-in-the-pages-language-what-to-do),
+[Q-UI-2558](../spec/api-and-ui.md#q-ui-2558--the-error-of-a-field-leaves-once-its-value-changes)). The server names the kind and the
+figures of a refusal (R-API-009); the screen words it, and the English `detail` stands only in the report under **Technical details**.
+
+| Piece | File | Does |
+|---|---|---|
+| `fieldMessage` | [field-errors.ts](../../web/src/app/shared/field-errors.ts) | The sentence of a field problem: `fieldWords`, else a code `describeProblem` knows, else "This value is not accepted. Check it and try again." Never the `detail` |
+| `fieldWords`, `reasonWords` | [field-words.ts](../../web/src/app/shared/field-words.ts) | `required`, `not_one_of` (lists `allowed` up to six), `out_of_range` (`min`, `max`, `unit`), `duplicate`, `invalid_value` by its `reason`. The reasons' table is typed over the API's `FieldReason`: a reason without words fails `tsc` |
+| `ApiError.fieldErrors`, `refusedFields`, `settle` | [problem.ts](../../web/src/app/api/problem.ts) | `fieldErrors` holds the problems no edit has settled and is a signal read; `refusedFields` holds all of them, for a decision about the answer (a notice or not); `settle(pointer)` settles a pointer and everything below it |
+| `ErrorSummary` | [field-errors.ts](../../web/src/app/shared/field-errors.ts) | On an `input` or `change` of the document, a line whose control changed leaves and its pointer is settled; the summary goes with its last line. A line leads to its control by `targetId` and names its `pointer`; a line that leads to a section of several controls stays until the next save. A list member (`/includePatterns/3`) leaves only when its line differs from the one sent (`ApiError.sentLists`) |
+| `editedAway` | [field-edit.ts](../../web/src/app/shared/field-edit.ts) | A shared field hides the error it showed once its value changes, until the next submit of its form. `<quader-text-field>`, `<quader-select-field>`, the principal, visibility, size and archive-key fields read their error through it |
+
+A new form needs no wiring: it passes `fieldErrorAt(error, pointer)` to a shared field and gives each summary line its `pointer`. A new
+refusal in Go is made by a constructor of [fields.go](../../internal/errs/fields.go); a new reason is added there, to `FieldReason` of
+both OpenAPI files, and to the table of `field-words.ts` with its German unit.
+
 **A session that ended is a state, not an error**
 ([R-UI-004](../spec/api-and-ui.md#r-ui-004--sign-in-session-and-sign-out)). No screen handles it; three places do:
 

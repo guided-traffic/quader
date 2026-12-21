@@ -251,6 +251,7 @@ export class RepositorySetCreate implements HasUnsavedChanges {
       label: this.pointerLabel(pointer),
       message: fieldMessage(problem),
       targetId: this.pointerTarget(pointer),
+      pointer,
     }));
     if (server.length > 0) return server;
     return this.submitted() ? this.ownProblems() : [];

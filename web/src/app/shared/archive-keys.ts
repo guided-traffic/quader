@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, input, model } from '@angular/core';
+import { editedAway } from './field-edit';
 import { TimePipe } from './time-pipe';
 import { Disclosure } from './ui/disclosure';
 import { GrowArea } from './ui/grow-area';
@@ -56,12 +57,12 @@ export interface ArchiveKey {
             autocomplete="off"
             spellcheck="false"
             [value]="replacement()"
-            [attr.aria-invalid]="error() ? 'true' : null"
-            [attr.aria-describedby]="fieldId() + '-hint' + (error() ? ' ' + fieldId() + '-error' : '')"
+            [attr.aria-invalid]="standingError() ? 'true' : null"
+            [attr.aria-describedby]="fieldId() + '-hint' + (standingError() ? ' ' + fieldId() + '-error' : '')"
             (input)="replacement.set($any($event.target).value)"
           ></textarea>
           <p class="hint" [id]="fieldId() + '-hint'" i18n="@@wellknown.keys.block-hint">Paste the archive's public keys as one armored block. Empty keeps the keys above.</p>
-          @if (error(); as e) {
+          @if (standingError(); as e) {
             <p class="field-error" [id]="fieldId() + '-error'">{{ e }}</p>
           }
         </div>
@@ -107,6 +108,8 @@ export class ArchiveKeys {
   readonly fieldId = input('archive-keys-block');
   /** The server's refusal of the replacement, under the field. */
   readonly error = input<string | null>(null);
+  /** The error until the person changes the value (`editedAway`, Q-UI-2558). */
+  protected readonly standingError = editedAway(this.error);
   /** The armored block that replaces the keys; empty keeps them. */
   readonly replacement = model('');
   /** The fold is open. */

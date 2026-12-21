@@ -820,13 +820,14 @@ export class RepositoryDetail implements HasUnsavedChanges {
   }
   protected noticeOf(section: SettingsSection): ApiError | null {
     const f = this.failure();
-    return f && f.section === section && f.error.fieldErrors.size === 0 ? f.error : null;
+    return f && f.section === section && f.error.refusedFields.size === 0 ? f.error : null;
   }
   protected summaryOf(section: SettingsSection): readonly SummaryItem[] {
     return [...this.errorsOf(section)].map(([pointer, problem]) => ({
       label: this.pointerLabel(pointer),
       message: fieldMessage(problem),
       targetId: this.pointerTarget(pointer),
+      pointer,
     }));
   }
 

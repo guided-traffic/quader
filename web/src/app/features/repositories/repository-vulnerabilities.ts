@@ -271,7 +271,7 @@ export class RepositoryVulnerabilitiesSection {
   protected readonly otherError = computed(() => {
     const f = this.failure();
     if (!f || this.weakeningRefused()) return null;
-    return [...f.fieldErrors.keys()].some((p) => p.startsWith('/vulnerabilities')) ? null : f;
+    return [...f.refusedFields.keys()].some((p) => p.startsWith('/vulnerabilities')) ? null : f;
   });
 
   constructor() {

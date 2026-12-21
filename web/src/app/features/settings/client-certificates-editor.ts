@@ -69,7 +69,7 @@ export function hostsOf(text: string): string[] {
       <form data-agent-form="createClientCertificate" class="clientcert-editor" (submit)="save($event)" novalidate>
         <quader-error-summary [items]="summary()" [error]="saveFailure()" />
         @if (saveFailure(); as f) {
-          @if (f.fieldErrors.size === 0) {
+          @if (f.refusedFields.size === 0) {
             <quader-error-notice [error]="f" />
           }
         }

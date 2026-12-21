@@ -14,6 +14,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { editedAway } from '../field-edit';
 import { CiApi } from '../../api/ci-api';
 import { LimitsApi } from '../../api/limits-api';
 import { ProjectsApi } from '../../api/projects-api';
@@ -202,7 +203,7 @@ function placeList(popup: HTMLElement, anchor: HTMLElement): void {
         <label class="field-label" [for]="inputId">{{ label() }}</label>
       }
       <div #anchor class="anchor field-w-name" [class.full]="width() === 'full'">
-        <div class="box text-input" [class.invalid]="!!error()" [class.readonly]="readonly()">
+        <div class="box text-input" [class.invalid]="!!standingError()" [class.readonly]="readonly()">
           @if (chosen().length > 0) {
             <ul class="chips" [attr.aria-label]="chosenLabel()">
               @for (c of chosen(); track c.ref) {
@@ -244,7 +245,7 @@ function placeList(popup: HTMLElement, anchor: HTMLElement): void {
               [attr.aria-controls]="listId"
               [attr.aria-activedescendant]="activeId()"
               [attr.aria-describedby]="describedBy()"
-              [attr.aria-invalid]="error() ? 'true' : null"
+              [attr.aria-invalid]="standingError() ? 'true' : null"
               [value]="text()"
               (input)="onInput($any($event.target).value)"
               (keydown)="onKeydown($event)"
@@ -308,7 +309,7 @@ function placeList(popup: HTMLElement, anchor: HTMLElement): void {
       }
       <p class="visually-hidden" role="status" aria-live="polite">{{ announcement() }}</p>
     </div>
-    @if (error(); as text) {
+    @if (standingError(); as text) {
       <p class="field-error" [id]="inputId + '-error'">{{ text }}</p>
     }
   `,
@@ -532,6 +533,8 @@ export class PrincipalField {
   /** What the field decides, behind the help sign after the label (R-UI-267); empty shows no sign. */
   readonly help = input('');
   readonly error = input<string | null>(null);
+  /** The error until the person changes the value (`editedAway`, Q-UI-2558). */
+  protected readonly standingError = editedAway(this.error);
   readonly readonly = input(false);
   /** The kinds the field names; users only by default. */
   readonly kinds = input<readonly PrincipalKind[]>(['user']);
@@ -592,7 +595,7 @@ export class PrincipalField {
     return this.open() && ref !== null ? optionDomId(`${this.inputId}-option`, ref) : null;
   });
   protected readonly describedBy = computed(() => {
-    const ids = [this.hint() ? `${this.inputId}-hint` : '', this.error() ? `${this.inputId}-error` : ''].filter(Boolean);
+    const ids = [this.hint() ? `${this.inputId}-hint` : '', this.standingError() ? `${this.inputId}-error` : ''].filter(Boolean);
     return ids.length ? ids.join(' ') : null;
   });
   /** The line under the matches: searching, nothing found, more to narrow, or the failure. */

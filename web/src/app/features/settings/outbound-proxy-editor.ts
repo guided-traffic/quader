@@ -62,7 +62,7 @@ import { FillField, agentFill, guarded } from '../../shared/agent-fill-map';
       <form data-agent-form="createOutboundProxy updateOutboundProxy" class="proxy-editor" (submit)="save($event)" novalidate>
         <quader-error-summary [items]="summary()" [error]="saveFailure()" />
         @if (saveFailure(); as f) {
-          @if (f.fieldErrors.size === 0) {
+          @if (f.refusedFields.size === 0) {
             <quader-error-notice [error]="f" />
           }
         }

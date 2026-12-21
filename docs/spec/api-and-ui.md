@@ -478,24 +478,39 @@ device token endpoint `POST /api/v1/auth/device/token` and Terraform's login, `G
 | `instance` | The request path |
 | `code` | Extension: stable lowercase `snake_case` identifier from the code registry; clients match on it |
 | `requestId` | Extension: equals the `X-Request-Id` response header (R-API-019); absent from a problem the main installation renders for a forward of a Bastion (R-BAS-099) |
-| `errors` | Extension, optional: `[{"pointer": "/key", "code": "pattern", "detail": "…"}]` with [RFC 6901](https://www.rfc-editor.org/rfc/rfc6901) JSON pointers into the request body, for field-level problems |
+| `errors` | Extension, optional: `[{"pointer": "/key", "code": "pattern", "detail": "…"}]` with [RFC 6901](https://www.rfc-editor.org/rfc/rfc6901) JSON pointers into the request body, for field-level problems; five codes carry the members a screen words them from (below) |
 
 `detail` MUST NOT contain stack traces, SQL, internal host names, file-system paths, object keys,
 secret values or an upstream's raw error body (R-ARCH-023). 5xx answers carry a generic `detail`;
 the full error is logged under the same `requestId`. The UI translates by `code` (R-UI-042,
 R-UI-045); API text stays English.
 
+A field-level problem of one of five codes carries its kind and its figures, and a screen writes the sentence in its reader's language
+from them ([Q-ARCH-1499](architecture.md#q-arch-1499--a-refused-field-names-its-kind-and-its-figures-and-the-screen-words-it)). The
+entry's `detail` stays the English sentence for a client and a script. The closed lists are the API's enums `FieldCode`, `FieldUnit`
+and `FieldReason`; the code makes these entries only through the constructors of
+[fields.go](../../internal/errs/fields.go), and a census test refuses any other site.
+
+| `code` | Members | Example |
+|---|---|---|
+| `required` | none | `{"pointer": "/hosts", "code": "required", "detail": "…"}` |
+| `not_one_of` | `allowed`: the values the member takes | `{"pointer": "/mode", "code": "not_one_of", "allowed": ["normal", "read_only"], "detail": "…"}` |
+| `out_of_range` | `min`, `max` (either may be absent) and `unit`: `number`, `characters`, `bytes`, `entries`, `milliseconds`, `seconds`, `hours`, `days`, `percent` | `{"pointer": "/description", "code": "out_of_range", "max": 2000, "unit": "characters", "detail": "…"}` |
+| `duplicate` | none | `{"pointer": "/hosts/1", "code": "duplicate", "detail": "…"}` |
+| `invalid_value` | `reason`: the rule the value breaks, one of `FieldReason` (`url`, `duration`, `regexp`, `unknown`, `not_for_kind`, …; a setting's own rule has a reason of its own) | `{"pointer": "/url", "code": "invalid_value", "reason": "url", "detail": "…"}` |
+
 ```json
 {
   "type": "/api/v1/problems/validation_failed",
   "title": "Request validation failed",
   "status": 422,
-  "detail": "1 field is invalid.",
+  "detail": "2 fields are invalid.",
   "instance": "/api/v1/projects/web/repositories",
   "code": "validation_failed",
   "requestId": "4bf92f3577b34da6a3ce929d0e0e4736",
   "errors": [
-    {"pointer": "/key", "code": "pattern", "detail": "must match ^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"}
+    {"pointer": "/key", "code": "pattern", "detail": "must match ^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"},
+    {"pointer": "/description", "code": "out_of_range", "max": 2000, "unit": "characters", "detail": "must be at most 2000 characters"}
   ]
 }
 ```
@@ -7960,7 +7975,7 @@ specific criteria:
 | 2.4.11 Focus not obscured | A list's head scrolls with the page and sticks over no row (R-UI-215); a side column that sticks stands beside the page's content; an editor's save bar sticks at the panel's lower edge |
 | 2.5.7 Dragging movements | Every drag interaction has a button alternative (R-UI-022) |
 | 2.5.8 Target size | Interactive targets at least 24 × 24 CSS px |
-| 3.3.1 and 3.3.3 Errors | Field errors as text next to the field plus a summary at the top |
+| 3.3.1 and 3.3.3 Errors | Field errors as text next to the field plus a summary at the top, in the page's language: the screen words a refused field from its code and figures and says what to do; the server's English `detail` stands under the technical details only ([Q-UI-2557](#q-ui-2557--a-refused-field-says-in-the-pages-language-what-to-do)). An error leaves once the person changes its field, its line in the summary with it, and the summary with its last line; nothing comes back before the next refused save ([Q-UI-2558](#q-ui-2558--the-error-of-a-field-leaves-once-its-value-changes)) |
 | 3.3.7 Redundant entry | The wizard never asks twice for what was entered in an earlier step |
 | 3.3.8 Accessible authentication | No cognitive tests; pasting allowed in every token field; login happens at the identity provider |
 | 4.1.2 Name, role, value; 4.1.3 Status messages | Custom widgets built on `@angular/aria` or the CDK accessibility patterns ([Angular Aria](https://angular.dev/guide/aria/overview)); status messages through live regions |
@@ -46492,3 +46507,61 @@ owner objects.
 | (b) The figure a tab stop inside the control | Its own focus | A focusable element inside a control is invalid and a second stop |
 
 **Choice:** (a). **Applied in the spec:** R-UI-300.
+
+### Q-UI-2557 · A refused field says in the page's language what to do
+
+Status: **Decided by the development agent on 2026-12-21** (package SETTING-WORDS) — selected from the options below; it stands until the
+owner objects. Built: `fieldWords` of [field-words.ts](../../web/src/app/shared/field-words.ts), `fieldMessage` of
+[field-errors.ts](../../web/src/app/shared/field-errors.ts); unit `field-words.spec.ts`.
+
+Context: `fieldMessage` showed the server's English `detail` for the codes `invalid_value` and `required`, so a German page read "must be
+one of …" under a field. A refusal now carries its kind and figures (R-API-009,
+[Q-ARCH-1499](architecture.md#q-arch-1499--a-refused-field-names-its-kind-and-its-figures-and-the-screen-words-it)).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The screen words each code from its members; a reason's words are typed over the API's `FieldReason`, so a reason without words fails the build; an unknown code is a translated "This value is not accepted." (chosen)** | No English sentence on a German page; the sentence says what to do | One sentence per reason to keep in two languages |
+| (b) The English detail as before, translated where a code is known | Nothing to write | The fault the owner's builders found stays for every new refusal |
+| (c) The server writes the sentence in the reader's language | One place | The server does not know the page's language; a script reads English |
+
+**Choice:** (a). `required` is "Fill in this field."; `not_one_of` lists at most six values; `out_of_range` names its bound with its unit
+in the singular for one; the checks of a signing identity keep their words of R-SIG-055. **Applied in the spec:** R-UI-044, R-API-009.
+
+### Q-UI-2558 · The error of a field leaves once its value changes
+
+Status: **Decided by the development agent on 2026-12-21** (package SETTING-WORDS) — selected from the options below; it stands until the
+owner objects. Built: `settle` and `refusedFields` of [problem.ts](../../web/src/app/api/problem.ts), `editedAway` of
+[field-edit.ts](../../web/src/app/shared/field-edit.ts), the listener of `ErrorSummary` in
+[field-errors.ts](../../web/src/app/shared/field-errors.ts); unit `field-errors.spec.ts`.
+
+Context: a field error stood after the person corrected the field, until the next save.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Built once in the shared parts: the answer forgets a problem whose control the summary sees changed (`settle`), every view built from it follows; a shared field hides its own error after an edit until the next submit (chosen)** | No form wires it; the summary and the control agree | A line that leads to a section of several controls stays until the next save |
+| (b) Each form compares its draft with the refused body | Exact for every member | Thirty forms to wire, and each new one forgets |
+| (c) The summary matches a line by its message | No pointer needed | "Fill in this field." stands at several fields |
+
+**Choice:** (a). A refused member of a list (`/includePatterns/3`) leaves only when its line changes: the answer keeps the request's lists
+of text, and no single value of the body (`ApiError.sentLists`). **Applied in the spec:** R-UI-044.
+
+### H-4671 · A field code beyond the five that no screen words reads "This value is not accepted."
+
+Stage: R-API-009, R-UI-044, `fieldMessage` of [field-errors.ts](../../web/src/app/shared/field-errors.ts). The five codes of R-API-009
+are worded from their members, and a test fails for a reason without words; about 60 further field codes stand in the Go code
+(`invalid_ttl`, `too_long`, `invalid_secret`, `prefix_too_short` …; counted by a scan of `FieldError` literals on 2026-12-21, read, not
+exact). Each the screens know (`describeProblem`) has its sentence; one they do not know shows "This value is not accepted. Check it
+and try again." under the field, and its English detail only under **Technical details**. Live wherever such a code is answered: the
+person sees that the value is refused, not why, without opening the details. Nothing checks that a new code of this kind has words.
+What would end it: each such code made one of the five with a reason, or given a sentence, and the census of
+[fields_test.go](../../internal/errs/fields_test.go) widened to every field code.
+
+### H-4672 · An error a form draws itself stays until the next save where no summary settles it
+
+Stage: R-UI-044, [Q-UI-2558](#q-ui-2558--the-error-of-a-field-leaves-once-its-value-changes). A shared field hides its error after an
+edit (`editedAway`), and an error a form draws itself from `ApiError.fieldErrors` leaves when `ErrorSummary` settles its pointer. A form
+that draws its own `<p class="field-error">` and shows no summary has nothing that settles: its error stands until the next save (the
+public addresses of **Download links**, the networks of a Bastion; 46 files draw their own field error, counted 2026-12-21, not each
+from the server). A line of the summary that leads to a section of several controls stays until the next save too, and a live check
+whose sentence stays the same after an edit is hidden until the next submit. Live, a matter of reading. What would end it: the summary
+shown in those forms, or `editedAway` given to their own field markup.

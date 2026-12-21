@@ -119729,5 +119729,590 @@
         <target>Hier wird noch nichts gezeigt.</target>
       </segment>
     </unit>
+    <unit id="problem.bastion.invalid-network">
+      <notes>
+        <note category="location">src/app/core/http/problem-messages-bastion.ts:15</note>
+      </notes>
+      <segment>
+        <source>Enter an IP address or a network in CIDR form, such as 198.51.100.0/28. A network of every address, such as 0.0.0.0/0, is not allowed.</source>
+        <target>Geben Sie eine IP-Adresse oder ein Netz in CIDR-Form ein, etwa 198.51.100.0/28. Ein Netz aller Adressen wie 0.0.0.0/0 ist nicht erlaubt.</target>
+      </segment>
+    </unit>
+    <unit id="problem.invalid_certificate">
+      <notes>
+        <note category="location">src/app/core/http/problem-messages.ts:107</note>
+      </notes>
+      <segment>
+        <source>Paste the certificate, then its intermediate certificates, then its private key without a password, all in PEM form.</source>
+        <target>Fügen Sie das Zertifikat ein, danach seine Zwischenzertifikate und dann seinen privaten Schlüssel ohne Passwort, alles im PEM-Format.</target>
+      </segment>
+    </unit>
+    <unit id="field.not-accepted">
+      <notes>
+        <note category="location">src/app/shared/field-errors.ts:41</note>
+      </notes>
+      <segment>
+        <source>This value is not accepted. Check it and try again.</source>
+        <target>Dieser Wert wird nicht angenommen. Prüfen Sie ihn und versuchen Sie es erneut.</target>
+      </segment>
+    </unit>
+    <unit id="field.reason.url">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:18</note>
+      </notes>
+      <segment>
+        <source>Enter a full address that starts with https:// or http://.</source>
+        <target>Geben Sie eine vollständige Adresse ein, die mit https:// oder http:// beginnt.</target>
+      </segment>
+    </unit>
+    <unit id="field.reason.url-no-userinfo">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:19</note>
+      </notes>
+      <segment>
+        <source>Enter the address without a user name, password, query or fragment.</source>
+        <target>Geben Sie die Adresse ohne Benutzernamen, Passwort, Abfrage oder Fragment ein.</target>
+      </segment>
+    </unit>
+    <unit id="field.reason.proxy-url">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:20</note>
+      </notes>
+      <segment>
+        <source>Enter the proxy as scheme, host and port only, such as http://proxy.example:3128.</source>
+        <target>Geben Sie den Proxy nur mit Schema, Host und Port an, etwa http://proxy.example:3128.</target>
+      </segment>
+    </unit>
+    <unit id="field.reason.https-required">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:21</note>
+      </notes>
+      <segment>
+        <source>Use https. Plain http is allowed only to this computer (localhost).</source>
+        <target>Verwenden Sie https. Einfaches http ist nur zu diesem Rechner (localhost) erlaubt.</target>
+      </segment>
+    </unit>
+    <unit id="field.reason.duration">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:22</note>
+      </notes>
+      <segment>
+        <source>Enter a duration such as 15m or 1h30m.</source>
+        <target>Geben Sie eine Dauer wie 15m oder 1h30m ein.</target>
+      </segment>
+    </unit>
+    <unit id="field.reason.time">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:23</note>
+      </notes>
+      <segment>
+        <source>Enter a date and time such as 2026-12-31T23:59:00Z.</source>
+        <target>Geben Sie Datum und Uhrzeit wie 2026-12-31T23:59:00Z ein.</target>
+      </segment>
+    </unit>
+    <unit id="field.reason.uuid">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:24</note>
+      </notes>
+      <segment>
+        <source>Enter an ID in the form of a UUID.</source>
+        <target>Geben Sie eine ID in Form einer UUID ein.</target>
+      </segment>
+    </unit>
+    <unit id="field.reason.name">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:25</note>
+      </notes>
+      <segment>
+        <source>Use letters, digits, dots, hyphens and underscores, and start with a letter or a digit.</source>
+        <target>Verwenden Sie Buchstaben, Ziffern, Punkte, Binde- und Unterstriche, und beginnen Sie mit einem Buchstaben oder einer Ziffer.</target>
+      </segment>
+    </unit>
+    <unit id="field.reason.key">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:26</note>
+      </notes>
+      <segment>
+        <source>Use lower-case letters and digits, in groups joined by single hyphens.</source>
+        <target>Verwenden Sie Kleinbuchstaben und Ziffern, in Gruppen, die durch einzelne Bindestriche verbunden sind.</target>
+      </segment>
+    </unit>
+    <unit id="field.reason.plain-text">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:27</note>
+      </notes>
+      <segment>
+        <source>Remove control characters and direction marks from the text.</source>
+        <target>Entfernen Sie Steuer- und Richtungszeichen aus dem Text.</target>
+      </segment>
+    </unit>
+    <unit id="field.reason.header-value">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:28</note>
+      </notes>
+      <segment>
+        <source>Remove colons, line breaks and NUL characters: the value is sent in an HTTP header.</source>
+        <target>Entfernen Sie Doppelpunkte, Zeilenumbrüche und NUL-Zeichen: Der Wert wird in einem HTTP-Header gesendet.</target>
+      </segment>
+    </unit>
+    <unit id="field.reason.regexp">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:29</note>
+      </notes>
+      <segment>
+        <source>Correct the regular expression: it is not valid.</source>
+        <target>Korrigieren Sie den regulären Ausdruck: Er ist ungültig.</target>
+      </segment>
+    </unit>
+    <unit id="field.reason.public-key">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:30</note>
+      </notes>
+      <segment>
+        <source>Paste a public key in PEM form.</source>
+        <target>Fügen Sie einen öffentlichen Schlüssel im PEM-Format ein.</target>
+      </segment>
+    </unit>
+    <unit id="field.reason.certificate">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:31</note>
+      </notes>
+      <segment>
+        <source>Paste a valid certificate in PEM form.</source>
+        <target>Fügen Sie ein gültiges Zertifikat im PEM-Format ein.</target>
+      </segment>
+    </unit>
+    <unit id="field.reason.json-object">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:32</note>
+      </notes>
+      <segment>
+        <source>Enter a JSON object.</source>
+        <target>Geben Sie ein JSON-Objekt ein.</target>
+      </segment>
+    </unit>
+    <unit id="field.reason.cron">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:33</note>
+      </notes>
+      <segment>
+        <source>Enter a schedule of five cron fields, such as 30 2 * * *.</source>
+        <target>Geben Sie einen Zeitplan aus fünf Cron-Feldern ein, etwa 30 2 * * *.</target>
+      </segment>
+    </unit>
+    <unit id="field.reason.host">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:34</note>
+      </notes>
+      <segment>
+        <source>Enter a host name, such as registry.example.com or *.example.com.</source>
+        <target>Geben Sie einen Hostnamen ein, etwa registry.example.com oder *.example.com.</target>
+      </segment>
+    </unit>
+    <unit id="field.reason.pattern">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:35</note>
+      </notes>
+      <segment>
+        <source>Correct the pattern: it does not follow the field&apos;s syntax.</source>
+        <target>Korrigieren Sie das Muster: Es folgt nicht der Schreibweise des Felds.</target>
+      </segment>
+    </unit>
+    <unit id="field.reason.principal">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:36</note>
+      </notes>
+      <segment>
+        <source>Enter a user or a group as user:NAME or group:NAME.</source>
+        <target>Geben Sie einen Benutzer oder eine Gruppe als user:NAME oder group:NAME ein.</target>
+      </segment>
+    </unit>
+    <unit id="field.reason.media-type">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:37</note>
+      </notes>
+      <segment>
+        <source>Enter a media type such as text/html, in lower case and without parameters.</source>
+        <target>Geben Sie einen Medientyp wie text/html ein, kleingeschrieben und ohne Parameter.</target>
+      </segment>
+    </unit>
+    <unit id="field.reason.number">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:38</note>
+      </notes>
+      <segment>
+        <source>Enter a whole number.</source>
+        <target>Geben Sie eine ganze Zahl ein.</target>
+      </segment>
+    </unit>
+    <unit id="field.reason.path">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:39</note>
+      </notes>
+      <segment>
+        <source>Enter a path without empty, . or .. parts and without a slash at its start or end.</source>
+        <target>Geben Sie einen Pfad ohne leere, . oder .. Teile und ohne Schrägstrich am Anfang oder Ende ein.</target>
+      </segment>
+    </unit>
+    <unit id="field.reason.syntax">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:40</note>
+      </notes>
+      <segment>
+        <source>Check how this value is written.</source>
+        <target>Prüfen Sie die Schreibweise dieses Werts.</target>
+      </segment>
+    </unit>
+    <unit id="field.reason.unknown">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:41</note>
+      </notes>
+      <segment>
+        <source>This does not exist. Choose one that does.</source>
+        <target>Dies gibt es nicht. Wählen Sie einen vorhandenen Eintrag.</target>
+      </segment>
+    </unit>
+    <unit id="field.reason.not-for-kind">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:42</note>
+      </notes>
+      <segment>
+        <source>This does not apply to your choice. Leave it empty.</source>
+        <target>Dies gilt nicht für Ihre Auswahl. Lassen Sie es leer.</target>
+      </segment>
+    </unit>
+    <unit id="field.reason.needs-other">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:43</note>
+      </notes>
+      <segment>
+        <source>This needs another setting as well. Fill in the related field.</source>
+        <target>Dies braucht zusätzlich eine weitere Einstellung. Füllen Sie das zugehörige Feld aus.</target>
+      </segment>
+    </unit>
+    <unit id="field.reason.one-of-two">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:44</note>
+      </notes>
+      <segment>
+        <source>Choose at least one of the two.</source>
+        <target>Wählen Sie mindestens eine der beiden Möglichkeiten.</target>
+      </segment>
+    </unit>
+    <unit id="field.reason.weak-key">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:45</note>
+      </notes>
+      <segment>
+        <source>Use a stronger key: an RSA key needs at least 2048 bits.</source>
+        <target>Verwenden Sie einen stärkeren Schlüssel: Ein RSA-Schlüssel braucht mindestens 2048 Bit.</target>
+      </segment>
+    </unit>
+    <unit id="field.reason.own-project">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:46</note>
+      </notes>
+      <segment>
+        <source>Choose this project only: a project&apos;s choice administers its own project.</source>
+        <target>Wählen Sie nur dieses Projekt: Die Auswahl eines Projekts verwaltet nur das eigene Projekt.</target>
+      </segment>
+    </unit>
+    <unit id="field.reason.fixed-value">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:47</note>
+      </notes>
+      <segment>
+        <source>This cannot be changed here. Keep the value shown.</source>
+        <target>Dies lässt sich hier nicht ändern. Behalten Sie den angezeigten Wert.</target>
+      </segment>
+    </unit>
+    <unit id="field.reason.well-known">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:48</note>
+      </notes>
+      <segment>
+        <source>This address has a choice of its own already. Pick it from the list instead.</source>
+        <target>Für diese Adresse gibt es bereits eine eigene Auswahl. Wählen Sie stattdessen diese aus der Liste.</target>
+      </segment>
+    </unit>
+    <unit id="field.reason.credential-host">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:49</note>
+      </notes>
+      <segment>
+        <source>The credentials would go to a host the remote does not trust. Use the address of a trusted host.</source>
+        <target>Die Zugangsdaten würden an einen Host gehen, dem das Remote nicht vertraut. Verwenden Sie die Adresse eines vertrauenswürdigen Hosts.</target>
+      </segment>
+    </unit>
+    <unit id="field.reason.unreadable">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:50</note>
+      </notes>
+      <segment>
+        <source>You may not change this section.</source>
+        <target>Sie dürfen diesen Abschnitt nicht ändern.</target>
+      </segment>
+    </unit>
+    <unit id="field.reason.no-version-in-range">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:51</note>
+      </notes>
+      <segment>
+        <source>The range holds no version. Set the upper bound above the lower one.</source>
+        <target>Der Bereich enthält keine Version. Setzen Sie die obere Grenze über die untere.</target>
+      </segment>
+    </unit>
+    <unit id="field.reason.country">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:52</note>
+      </notes>
+      <segment>
+        <source>Enter a country as two capital letters, such as DE.</source>
+        <target>Geben Sie ein Land mit zwei Großbuchstaben an, etwa DE.</target>
+      </segment>
+    </unit>
+    <unit id="field.reason.uri">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:53</note>
+      </notes>
+      <segment>
+        <source>Enter a full URI with a host and without a user name.</source>
+        <target>Geben Sie eine vollständige URI mit Host und ohne Benutzernamen ein.</target>
+      </segment>
+    </unit>
+    <unit id="field.reason.email">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:54</note>
+      </notes>
+      <segment>
+        <source>Enter an e-mail address.</source>
+        <target>Geben Sie eine E-Mail-Adresse ein.</target>
+      </segment>
+    </unit>
+    <unit id="field.reason.https-origin">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:55</note>
+      </notes>
+      <segment>
+        <source>Enter only https:// and a host, with a port if needed.</source>
+        <target>Geben Sie nur https:// und einen Host an, bei Bedarf mit Port.</target>
+      </segment>
+    </unit>
+    <unit id="field.reason.quader-host">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:56</note>
+      </notes>
+      <segment>
+        <source>Use an address outside Quader&apos;s own hosts: a client&apos;s credentials would be sent there.</source>
+        <target>Verwenden Sie eine Adresse außerhalb der Hosts von Quader: Die Zugangsdaten eines Clients würden dorthin gesendet.</target>
+      </segment>
+    </unit>
+    <unit id="field.reason.trusted-root">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:57</note>
+      </notes>
+      <segment>
+        <source>Paste a Sigstore trusted_root.json that names its certificate authorities.</source>
+        <target>Fügen Sie eine trusted_root.json von Sigstore ein, die ihre Zertifizierungs&#xAD;stellen nennt.</target>
+      </segment>
+    </unit>
+    <unit id="field.reason.expired">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:58</note>
+      </notes>
+      <segment>
+        <source>This has expired. Use one that is still valid.</source>
+        <target>Dies ist abgelaufen. Verwenden Sie einen noch gültigen Wert.</target>
+      </segment>
+    </unit>
+    <unit id="field.reason.no-worker">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:59</note>
+      </notes>
+      <segment>
+        <source>No worker runs this queue, so there is nothing to set.</source>
+        <target>Kein Worker bearbeitet diese Warteschlange, daher gibt es nichts einzustellen.</target>
+      </segment>
+    </unit>
+    <unit id="field.required">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:97</note>
+      </notes>
+      <segment>
+        <source>Fill in this field.</source>
+        <target>Füllen Sie dieses Feld aus.</target>
+      </segment>
+    </unit>
+    <unit id="field.duplicate">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:99</note>
+      </notes>
+      <segment>
+        <source>This value is there already. Remove the second one.</source>
+        <target>Dieser Wert ist bereits vorhanden. Entfernen Sie den zweiten.</target>
+      </segment>
+    </unit>
+    <unit id="field.not-one-of.offered">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:114</note>
+      </notes>
+      <segment>
+        <source>Choose one of the values offered.</source>
+        <target>Wählen Sie einen der angebotenen Werte.</target>
+      </segment>
+    </unit>
+    <unit id="field.not-one-of">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:117</note>
+      </notes>
+      <segment>
+        <source>Choose one of these values: <ph id="0" equiv="values" disp="values"/>.</source>
+        <target>Wählen Sie einen dieser Werte: <ph id="0" equiv="values" disp="values"/>.</target>
+      </segment>
+    </unit>
+    <unit id="field.range.number">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:128</note>
+      </notes>
+      <segment>
+        <source>Enter a number from <ph id="0" equiv="min" disp="lo"/> to <ph id="1" equiv="max" disp="hi"/>.</source>
+        <target>Geben Sie eine Zahl von <ph id="0" equiv="min" disp="lo"/> bis <ph id="1" equiv="max" disp="hi"/> ein.</target>
+      </segment>
+    </unit>
+    <unit id="field.range.number-most">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:129</note>
+      </notes>
+      <segment>
+        <source>Enter a number of at most <ph id="0" equiv="max" disp="hi"/>.</source>
+        <target>Geben Sie eine Zahl bis höchstens <ph id="0" equiv="max" disp="hi"/> ein.</target>
+      </segment>
+    </unit>
+    <unit id="field.range.number-least">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:130</note>
+      </notes>
+      <segment>
+        <source>Enter a number of at least <ph id="0" equiv="min" disp="lo"/>.</source>
+        <target>Geben Sie eine Zahl von mindestens <ph id="0" equiv="min" disp="lo"/> ein.</target>
+      </segment>
+    </unit>
+    <unit id="field.range.between">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:137</note>
+      </notes>
+      <segment>
+        <source>Enter <ph id="0" equiv="min" disp="lo"/> to <ph id="1" equiv="max" disp="hi"/>.</source>
+        <target>Geben Sie <ph id="0" equiv="min" disp="lo"/> bis <ph id="1" equiv="max" disp="hi"/> ein.</target>
+      </segment>
+    </unit>
+    <unit id="field.range.most">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:141</note>
+      </notes>
+      <segment>
+        <source>Enter at most <ph id="0" equiv="max" disp="hi"/>.</source>
+        <target>Geben Sie höchstens <ph id="0" equiv="max" disp="hi"/> ein.</target>
+      </segment>
+    </unit>
+    <unit id="field.range.least">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:144</note>
+      </notes>
+      <segment>
+        <source>Enter at least <ph id="0" equiv="min" disp="lo"/>.</source>
+        <target>Geben Sie mindestens <ph id="0" equiv="min" disp="lo"/> ein.</target>
+      </segment>
+    </unit>
+    <unit id="field.unit.character">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:159</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="count" disp="c"/> character</source>
+        <target><ph id="0" equiv="count" disp="c"/> Zeichen</target>
+      </segment>
+    </unit>
+    <unit id="field.unit.characters">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:159</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="count" disp="c"/> characters</source>
+        <target><ph id="0" equiv="count" disp="c"/> Zeichen</target>
+      </segment>
+    </unit>
+    <unit id="field.unit.entry">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:164</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="count" disp="c"/> entry</source>
+        <target><ph id="0" equiv="count" disp="c"/> Eintrag</target>
+      </segment>
+    </unit>
+    <unit id="field.unit.entries">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:164</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="count" disp="c"/> entries</source>
+        <target><ph id="0" equiv="count" disp="c"/> Einträge</target>
+      </segment>
+    </unit>
+    <unit id="field.unit.second">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:169</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="count" disp="c"/> second</source>
+        <target><ph id="0" equiv="count" disp="c"/> Sekunde</target>
+      </segment>
+    </unit>
+    <unit id="field.unit.seconds">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:169</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="count" disp="c"/> seconds</source>
+        <target><ph id="0" equiv="count" disp="c"/> Sekunden</target>
+      </segment>
+    </unit>
+    <unit id="field.unit.hour">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:173</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="count" disp="c"/> hour</source>
+        <target><ph id="0" equiv="count" disp="c"/> Stunde</target>
+      </segment>
+    </unit>
+    <unit id="field.unit.hours">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:173</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="count" disp="c"/> hours</source>
+        <target><ph id="0" equiv="count" disp="c"/> Stunden</target>
+      </segment>
+    </unit>
+    <unit id="field.unit.day">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:177</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="count" disp="c"/> day</source>
+        <target><ph id="0" equiv="count" disp="c"/> Tag</target>
+      </segment>
+    </unit>
+    <unit id="field.unit.days">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:177</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="count" disp="c"/> days</source>
+        <target><ph id="0" equiv="count" disp="c"/> Tage</target>
+      </segment>
+    </unit>
   </file>
 </xliff>

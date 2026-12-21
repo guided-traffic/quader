@@ -237,6 +237,7 @@ export class ExposureRuleEditor implements HasUnsavedChanges, OnInit {
         )?.[1]() ?? pointer,
       message: this.message(problem),
       targetId: `f-${pointer.split('/').slice(1, 3).join('-')}`,
+      pointer,
     })),
   );
   protected readonly previewRequest = computed<ExposureCheckRequest | null>(() => {

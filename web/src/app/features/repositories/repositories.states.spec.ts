@@ -68,7 +68,9 @@ describe('dialogs of repositories in a browser (R-CUR-005, R-CUR-010, R-CUR-015,
       failNext(
         get(DeliveryRulesApi),
         'put',
-        fieldRefusal({ '/pattern': 'A sub-section is a name pattern with one * at its end, such as @platform-engineering/*.' }),
+        fieldRefusal({
+          '/pattern': { code: 'invalid_value', reason: 'pattern', detail: 'A sub-section is a name pattern with one * at its end, such as @platform-engineering/*.' },
+        }),
       );
       await fill(panel, 'Sub-section', '@platform-engineering/*/kubernetes-infrastructure-*');
       await click(panel, 'Add rule');

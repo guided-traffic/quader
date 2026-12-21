@@ -40,8 +40,8 @@ describe('dialogs of users, groups and service accounts in a browser (R-UI-025, 
         get(IdentityApi),
         'createUser',
         fieldRefusal({
-          '/username': 'The user name priya.ramanathan-subramaniam is taken by another user.',
-          '/email': 'The address is not a valid email address: priya.ramanathan-subramaniam@platform-engineering',
+          '/username': { code: 'duplicate', detail: 'The user name priya.ramanathan-subramaniam is taken by another user.' },
+          '/email': { code: 'invalid_value', reason: 'email', detail: 'The address is not a valid email address: priya.ramanathan-subramaniam@platform-engineering' },
         }),
       );
       await fill(panel, 'User name', 'priya.ramanathan-subramaniam');
@@ -93,7 +93,9 @@ describe('dialogs of users, groups and service accounts in a browser (R-UI-025, 
   it('New group, its name refused by the server: the sentence under the field', async () => {
     await expectState('group-new-invalid', async () => {
       const { panel, get } = await newGroup();
-      failNext(get(IdentityApi), 'createGroup', fieldRefusal({ '/name': 'The name holds characters a group name may not hold: upper-case letters and spaces.' }));
+      failNext(get(IdentityApi), 'createGroup', fieldRefusal({
+          '/name': { code: 'invalid_value', reason: 'name', detail: 'The name holds characters a group name may not hold: upper-case letters and spaces.' },
+        }));
       await fill(panel, 'Name', 'Platform Engineering Release Managers');
       await submit(panel);
     });
@@ -116,8 +118,8 @@ describe('dialogs of users, groups and service accounts in a browser (R-UI-025, 
         get(IdentityApi),
         'createServiceAccount',
         fieldRefusal({
-          '/name': 'The name ci-deploy-platform-engineering-release-candidates is longer than 63 characters.',
-          '/actions': 'A service account of a repository needs at least one right.',
+          '/name': { code: 'out_of_range', min: 1, max: 63, unit: 'characters', detail: 'The name ci-deploy-platform-engineering-release-candidates is longer than 63 characters.' },
+          '/actions': { code: 'required', detail: 'A service account of a repository needs at least one right.' },
         }),
       );
       await fill(panel, 'Name', 'ci-deploy-platform-engineering-release-candidates');

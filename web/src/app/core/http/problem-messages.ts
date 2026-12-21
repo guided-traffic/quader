@@ -107,6 +107,8 @@ export function describeProblem(error: ApiError): ProblemText {
       return known($localize`:@@problem.repository_referenced:Other repositories still include this one.`);
     case 'invalid_key':
       return known($localize`:@@problem.invalid_key:The key must have 2 to 64\u00a0characters: lower-case letters and digits, separated by a single dot or underscore, a double underscore or hyphens; it starts and ends with a letter or digit.`);
+    case 'invalid_certificate':
+      return known($localize`:@@problem.invalid_certificate:Paste the certificate, then its intermediate certificates, then its private key without a password, all in PEM form.`);
     case 'reserved_name':
       return known($localize`:@@problem.reserved_name:This name is reserved.`);
     case 'invalid_pattern':
