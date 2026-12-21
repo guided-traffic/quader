@@ -13,24 +13,25 @@ open question on its recommended answer, and what his answer changes is done aft
 order: Conan to CONAN-11, DL-WHY, then CRAN, editor extensions, Hex.
 
 1. **Landed and checked** (each released, its images built, the owner's installation on it with every Deployment ready and no error):
-   chain 57 (v0.374.0: PUB-11, CONAN-6, CONAN-5, DOCS-GEN, the upload fix, Renovate's Syft and Grype group); README-1 (`ff50493763`);
-   SW-14 in the owner's Flux repository (`3b683cc`); chain 58 (v0.375.0: CONAN-7, CONAN-8); chain 59 (v0.376.0: CONAN-9, OLL-FACTS,
-   UI-SMALL, FOLLOW-1); chain 60 (v0.377.0: CRAN-1 to CRAN-3, DEB-QUAD, CONAN-11, HEX-2); chain 61 (v0.378.0: CONAN-10, CRAN-4,
-   RED-59); chain 62 (v0.379.0: DL-WHY-1, DL-WHY-4, HEX-4, CRAN-5: a failed download says whose failure it is and is retried only where
-   another attempt can help; a format's own bound is Quader's; R installs from a local CRAN repository). Conan is built whole. The
-   owner's MLX model can be downloaded again from v0.376.0.
-2. **Red jobs after a release:** chain 59's `UI layout checks` and `e2e (oci)`, test causes, fixed by RED-59 in chain 61. Chain 62's
-   `integration (shard b)`: `TestR_REPO_053_ASwitchToPullThroughClearsThePass` did not see its pass end `stopped` within 30 s, the
-   first failure in twelve runs; the area `mirror` passed on the same code in two builders' runs. RED-62 finds the cause on the next
-   free slot.
+   chain 57 (v0.374.0) to chain 61 (v0.378.0): Conan whole, CRAN-1 to CRAN-4, OLL-FACTS, DEB-QUAD, HEX-2, RED-59, README-1; SW-14 in
+   the owner's Flux repository (`3b683cc`); chain 62 (v0.379.0: DL-WHY-1, DL-WHY-4, HEX-4, CRAN-5); chain 63 (v0.380.0: DL-WHY-2,
+   DL-WHY-3, CRAN-6, VSX-1 to VSX-5: a failed download keeps its exchanges, trace and earlier attempts and the API answers them to
+   their readers; R packages uploaded, deleted, copied and signed on a local CRAN repository; a remote of Open VSX for VS Code and its
+   relatives). The owner's MLX model can be downloaded again from v0.376.0.
+2. **Red jobs after a release:** chain 59's two, fixed by RED-59 in chain 61. Chain 62's `integration (shard b)` was a race in the
+   product, not in chain 62: the mirror's dispatch, every minute, cleared a pass whose job still ran, so a pass stopped by a mode
+   change ended without its `stopped` summary or event (in production usual, since a package can take longer than a minute to
+   fill). RED-62 (`e6af0f9932`, Q-REPO-700): the dispatch leaves a pass whose job is queued or running; the test makes the race a
+   step of its own. It lands with chain 64. Chain 63's run had no red job.
 3. **DL-WHY** ([plans/dl-why-plan.md](plans/dl-why-plan.md), ordered by the owner on 2026-12-20: "Es muss möglich sein, am Fehler zu
    erkennen, was das Problem war … wichtige und hilfreiche technische details zu downloads von Remote-Servern in Browser zu erfahren"):
-   DL-WHY-1 and DL-WHY-4 landed (chain 62); DL-WHY-2 (an attempt's exchanges, trace and earlier attempts) and DL-WHY-3 (the API) in
-   chain 63; DL-WHY-7 (a mirror's failed packages) built; DL-WHY-5 (the tab **Downloads**) in work; DL-WHY-6 after it. Built on the
-   owner's standing line of Q-CUR-268 until he answers H-4480.
-4. **Chain 63** (worktree `landing63`, in the gate): DL-WHY-2, DL-WHY-3, CRAN-6, VSX-1 to VSX-5 (a remote of Open VSX for VS Code and
-   its relatives: code-server installed, pinned and searched; `ovsx get` read the Open VSX API). **Built, not landed:** DL-WHY-7.
-   **In work:** DL-WHY-5, CRAN-7, CRAN-10. **Next:** RED-62; DL-WHY-6; CRAN-8, -9, -11; VSX-6, -7, -8; HEX-1, -3, -5.
+   DL-WHY-1 to DL-WHY-4 landed; DL-WHY-5 (the tab **Downloads**: one sentence, the stages, attempts, trace and **Copy report** on
+   demand) and DL-WHY-7 (a mirror's failed packages) in chain 64; DL-WHY-6 (the other places) in work. DL-WHY-8 is not built: it
+   changes the owner's standing line of Q-CUR-268 and waits for his answer on H-4480.
+4. **Chain 64** (worktree `landing64`, being picked): DL-WHY-7, DL-WHY-5, CRAN-7 (a remote of CRAN: R installed `here` with its
+   dependency from the real CRAN through it, MD5 checked; an announced MD5 is now held for every format, Q-ARCH-1458), CRAN-10
+   (an R package's facts, dependencies and advisories), RED-62. **In work:** DL-WHY-6, CRAN-8, CRAN-9. **Next:** CRAN-11, VSX-6,
+   -7, -8; HEX-1, -3, -5.
 5. **For the owner, one at a time:** the project switcher with and without its visibility icon (a private page of renders); the editor
    extensions' questions 3 (an eligible account for one VS Code run; recommended: VS Code not offered until such a run) and 4 (no
    registry signature on a local repository for now); VSX-2's streaming Ed25519 check, ported from Go's own onto `filippo.io/edwards25519`
