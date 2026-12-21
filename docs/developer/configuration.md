@@ -305,7 +305,8 @@ proxy:
     publish_interval: 2s                   # default; 1s to 30s, how often a replica writes its running downloads (R-OPS-050, Q-OPS-424)
 jobs:
   workers:
-    downloads: 4                           # default; the job remote-download (R-CUR-011)
+    downloads: 4                           # default; the job remote-download (R-CUR-011); a maximum, as mirror, index and contents: an
+                                           # administrator chooses 1 to it at run time (R-ARCH-016); the chart sets the four from worker.slots
 maintenance:
   tasks:
     remote-downloads-dispatch: {enabled: true, schedule: "* * * * *"}   # default (R-CUR-011)

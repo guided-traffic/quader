@@ -855,6 +855,109 @@ paths:
           $ref: "#/components/responses/Internal"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /api/v1/system/workers:
+    get:
+      operationId: getWorkerLoad
+      tags: [system]
+      summary: What the workers run now, and how much of it at once
+      description: |
+        The live workers with what each one runs (R-OPS-003): its download speed, and per long queue the jobs that run against the slots
+        in force. The long queues are `downloads`, `mirror`, `index` and `contents` (R-ARCH-016, Q-HA-583): their runs take minutes to
+        hours. `queues` gives per long queue the installation's numbers: `maximum`, the most slots a worker is configured with;
+        `slots`, the number in force, which an instance administrator chooses from 1 to it with `PUT …/workers/slots`; `busy`, the jobs
+        that run on every worker together; and `waiting`, the jobs whose time has come and that wait for a slot. A worker whose own
+        maximum is below the chosen number runs its maximum. Read from PostgreSQL, so every replica answers alike. A worker publishes its
+        speed every `proxy.upstream_downloads.publish_interval` and its maximum with its heartbeat.
+      x-quader-ci: provisioning
+      x-quader-permission:
+        permission: settings:read
+      responses:
+        "200":
+          description: The workers and the long queues.
+          headers:
+            Cache-Control:
+              description: '`no-store`: the answer changes every few seconds.'
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkerLoad"
+              example:
+                queues:
+                  - {queue: downloads, maximum: 4, slots: 3, busy: 3, waiting: 12}
+                  - {queue: mirror, maximum: 2, slots: 2, busy: 1, waiting: 0}
+                  - {queue: index, maximum: 2, slots: 2, busy: 0, waiting: 0}
+                  - {queue: contents, maximum: 4, slots: 4, busy: 0, waiting: 0}
+                workers:
+                  - name: quader-worker-7c4d9f6b8-m3k8p
+                    node: node-1
+                    pool: null
+                    state: ready
+                    bytesPerSecond: 48234496
+                    downloads: 4
+                    queues:
+                      - {queue: downloads, maximum: 4, slots: 3, busy: 3}
+                      - {queue: mirror, maximum: 2, slots: 2, busy: 1}
+                      - {queue: index, maximum: 2, slots: 2, busy: 0}
+                      - {queue: contents, maximum: 4, slots: 4, busy: 0}
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/system/workers/slots:
+    put:
+      operationId: putWorkerSlots
+      tags: [system]
+      summary: Choose how many jobs of each long queue a worker runs at once
+      description: |
+        Sets, per long queue (`downloads`, `mirror`, `index`, `contents`), how many jobs each worker runs at once, from 1 to the queue's
+        maximum of `GET /api/v1/system/workers` (R-ARCH-016, Q-HA-583). The body replaces the whole choice: a queue it leaves out, and one
+        set to its maximum, runs the maximum, also after a later deployment raises it. A number outside the range or another queue
+        answers `422 validation_failed` at its pointer. Every worker follows without a restart, within `cluster.epoch_poll_interval` plus
+        1 s, also while Valkey is stopped. A lower number starts no job above it and ends none: the jobs that run finish. Writes
+        `system.worker_slots_changed`; the choice in force already changes nothing and writes no event.
+      x-quader-permission:
+        permission: settings:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkerSlots"
+            example: {slots: {downloads: 2, mirror: 1}}
+      responses:
+        "200":
+          description: The choice as stored; a queue that runs its maximum is not in it.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkerSlots"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /api/v1/system/locks:
     get:
       operationId: listSystemLocks
@@ -35409,6 +35512,122 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Replica"
+    WorkerLoad:
+      type: object
+      required: [queues, workers]
+      description: The load of the workers (R-OPS-003).
+      properties:
+        queues:
+          type: array
+          description: The long queues, always all four, in the order `downloads`, `mirror`, `index`, `contents`.
+          items:
+            $ref: "#/components/schemas/WorkerQueue"
+        workers:
+          type: array
+          description: The live workers that run jobs of a long queue, the longest running first.
+          items:
+            $ref: "#/components/schemas/Worker"
+    WorkerQueue:
+      type: object
+      required: [queue, maximum, slots, busy, waiting]
+      properties:
+        queue:
+          type: string
+          enum: [downloads, mirror, index, contents]
+          x-enum-varnames: [WorkerQueueDownloads, WorkerQueueMirror, WorkerQueueIndex, WorkerQueueContents]
+        maximum:
+          type: integer
+          minimum: 0
+          description: The most slots a live worker is configured with (`worker.slots` of the chart); 0 while no worker runs the queue.
+        slots:
+          type: integer
+          minimum: 0
+          description: How many jobs of the queue each worker runs at once, at most `maximum`.
+        busy:
+          type: integer
+          minimum: 0
+          description: The jobs of the queue that run now, on every worker together.
+        waiting:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The jobs of the queue whose time has come and that wait for a slot. A retry that waits for its time is not counted.
+    Worker:
+      type: object
+      required: [name, node, pool, state, bytesPerSecond, downloads, queues]
+      properties:
+        name:
+          type: string
+          description: The replica's name, the pod's.
+        node:
+          type: [string, "null"]
+          description: The node it runs on; `null` outside Kubernetes.
+        pool:
+          type: [string, "null"]
+          description: Its worker pool; `null` for the main workers.
+        state:
+          type: string
+          description: The replica's state, as `GET /api/v1/system/replicas` gives it.
+        bytesPerSecond:
+          type: integer
+          format: int64
+          minimum: 0
+          description: What the worker reads from upstreams for artifacts, all its downloads together, over the last 10 seconds.
+        downloads:
+          type: integer
+          minimum: 0
+          description: The downloads the worker runs now (R-OPS-049).
+        queues:
+          type: array
+          description: The long queues the worker takes jobs from.
+          items:
+            $ref: "#/components/schemas/WorkerQueueSlots"
+    WorkerQueueSlots:
+      type: object
+      required: [queue, maximum, slots, busy]
+      properties:
+        queue:
+          type: string
+          enum: [downloads, mirror, index, contents]
+          x-enum-varnames: [WorkerQueueSlotsDownloads, WorkerQueueSlotsMirror, WorkerQueueSlotsIndex, WorkerQueueSlotsContents]
+        maximum:
+          type: integer
+          minimum: 1
+          description: The most slots this worker is configured with.
+        slots:
+          type: integer
+          minimum: 1
+          description: The slots in force, the chosen number or the worker's maximum when that is lower.
+        busy:
+          type: integer
+          minimum: 0
+          description: The jobs of the queue the worker runs now; above `slots` for as long as jobs of a lowered number finish.
+    WorkerSlots:
+      type: object
+      required: [slots]
+      additionalProperties: false
+      properties:
+        slots:
+          type: object
+          additionalProperties: false
+          description: The number of jobs each worker runs at once, by long queue.
+          properties:
+            downloads:
+              type: integer
+              minimum: 1
+              description: Downloads ahead of a client, and the reading of a remote's index.
+            mirror:
+              type: integer
+              minimum: 1
+              description: The passes of mirrored remotes.
+            index:
+              type: integer
+              minimum: 1
+              description: The parses and builds of indexes.
+            contents:
+              type: integer
+              minimum: 1
+              description: The reads of a stored package's contents.
     LockList:
       type: object
       required: [snapshotAt, items]

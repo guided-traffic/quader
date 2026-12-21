@@ -258,9 +258,13 @@ func TestR_OPS_049_AContinuedDownloadCountsItsStagedBytesOnce(t *testing.T) {
 	tr.snapshot()
 	c.add(time.Second)
 	read(t, d, 10)
-	e := tr.snapshot().Running[0]
+	s := tr.snapshot()
+	e := s.Running[0]
 	if e.Bytes != 10 || e.Resumed != 60 || e.Speed == nil || *e.Speed != 5 {
 		t.Fatalf("the running file that goes on: %+v", e)
+	}
+	if s.Speed != 5 { // the replica's speed (Q-OPS-503) counts what it read, not what it found staged
+		t.Fatalf("the replica's speed beside 60 resumed bytes: %d", s.Speed)
 	}
 	d.End(OutcomeCancelled, nil)
 	file.Resumed = 70

@@ -304,6 +304,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/system/workers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the workers run now, and how much of it at once
+         * @description The live workers with what each one runs (R-OPS-003): its download speed, and per long queue the jobs that run against the slots
+         *     in force. The long queues are `downloads`, `mirror`, `index` and `contents` (R-ARCH-016, Q-HA-583): their runs take minutes to
+         *     hours. `queues` gives per long queue the installation's numbers: `maximum`, the most slots a worker is configured with;
+         *     `slots`, the number in force, which an instance administrator chooses from 1 to it with `PUT …/workers/slots`; `busy`, the jobs
+         *     that run on every worker together; and `waiting`, the jobs whose time has come and that wait for a slot. A worker whose own
+         *     maximum is below the chosen number runs its maximum. Read from PostgreSQL, so every replica answers alike. A worker publishes its
+         *     speed every `proxy.upstream_downloads.publish_interval` and its maximum with its heartbeat.
+         */
+        get: operations["getWorkerLoad"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/workers/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose how many jobs of each long queue a worker runs at once
+         * @description Sets, per long queue (`downloads`, `mirror`, `index`, `contents`), how many jobs each worker runs at once, from 1 to the queue's
+         *     maximum of `GET /api/v1/system/workers` (R-ARCH-016, Q-HA-583). The body replaces the whole choice: a queue it leaves out, and one
+         *     set to its maximum, runs the maximum, also after a later deployment raises it. A number outside the range or another queue
+         *     answers `422 validation_failed` at its pointer. Every worker follows without a restart, within `cluster.epoch_poll_interval` plus
+         *     1 s, also while Valkey is stopped. A lower number starts no job above it and ends none: the jobs that run finish. Writes
+         *     `system.worker_slots_changed`; the choice in force already changes nothing and writes no event.
+         */
+        put: operations["putWorkerSlots"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/system/locks": {
         parameters: {
             query?: never;
@@ -14327,6 +14378,70 @@ export interface components {
         };
         ReplicaList: {
             items: components["schemas"]["Replica"][];
+        };
+        /** @description The load of the workers (R-OPS-003). */
+        WorkerLoad: {
+            /** @description The long queues, always all four, in the order `downloads`, `mirror`, `index`, `contents`. */
+            queues: components["schemas"]["WorkerQueue"][];
+            /** @description The live workers that run jobs of a long queue, the longest running first. */
+            workers: components["schemas"]["Worker"][];
+        };
+        WorkerQueue: {
+            /** @enum {string} */
+            queue: "downloads" | "mirror" | "index" | "contents";
+            /** @description The most slots a live worker is configured with (`worker.slots` of the chart); 0 while no worker runs the queue. */
+            maximum: number;
+            /** @description How many jobs of the queue each worker runs at once, at most `maximum`. */
+            slots: number;
+            /** @description The jobs of the queue that run now, on every worker together. */
+            busy: number;
+            /**
+             * Format: int64
+             * @description The jobs of the queue whose time has come and that wait for a slot. A retry that waits for its time is not counted.
+             */
+            waiting: number;
+        };
+        Worker: {
+            /** @description The replica's name, the pod's. */
+            name: string;
+            /** @description The node it runs on; `null` outside Kubernetes. */
+            node: string | null;
+            /** @description Its worker pool; `null` for the main workers. */
+            pool: string | null;
+            /** @description The replica's state, as `GET /api/v1/system/replicas` gives it. */
+            state: string;
+            /**
+             * Format: int64
+             * @description What the worker reads from upstreams for artifacts, all its downloads together, over the last 10 seconds.
+             */
+            bytesPerSecond: number;
+            /** @description The downloads the worker runs now (R-OPS-049). */
+            downloads: number;
+            /** @description The long queues the worker takes jobs from. */
+            queues: components["schemas"]["WorkerQueueSlots"][];
+        };
+        WorkerQueueSlots: {
+            /** @enum {string} */
+            queue: "downloads" | "mirror" | "index" | "contents";
+            /** @description The most slots this worker is configured with. */
+            maximum: number;
+            /** @description The slots in force, the chosen number or the worker's maximum when that is lower. */
+            slots: number;
+            /** @description The jobs of the queue the worker runs now; above `slots` for as long as jobs of a lowered number finish. */
+            busy: number;
+        };
+        WorkerSlots: {
+            /** @description The number of jobs each worker runs at once, by long queue. */
+            slots: {
+                /** @description Downloads ahead of a client, and the reading of a remote's index. */
+                downloads?: number;
+                /** @description The passes of mirrored remotes. */
+                mirror?: number;
+                /** @description The parses and builds of indexes. */
+                index?: number;
+                /** @description The reads of a stored package's contents. */
+                contents?: number;
+            };
         };
         /** @description The advisory locks of R-OPS-026 at one instant. */
         LockList: {
@@ -31697,6 +31812,144 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getWorkerLoad: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The workers and the long queues. */
+            200: {
+                headers: {
+                    /** @description `no-store`: the answer changes every few seconds. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "queues": [
+                     *         {
+                     *           "queue": "downloads",
+                     *           "maximum": 4,
+                     *           "slots": 3,
+                     *           "busy": 3,
+                     *           "waiting": 12
+                     *         },
+                     *         {
+                     *           "queue": "mirror",
+                     *           "maximum": 2,
+                     *           "slots": 2,
+                     *           "busy": 1,
+                     *           "waiting": 0
+                     *         },
+                     *         {
+                     *           "queue": "index",
+                     *           "maximum": 2,
+                     *           "slots": 2,
+                     *           "busy": 0,
+                     *           "waiting": 0
+                     *         },
+                     *         {
+                     *           "queue": "contents",
+                     *           "maximum": 4,
+                     *           "slots": 4,
+                     *           "busy": 0,
+                     *           "waiting": 0
+                     *         }
+                     *       ],
+                     *       "workers": [
+                     *         {
+                     *           "name": "quader-worker-7c4d9f6b8-m3k8p",
+                     *           "node": "node-1",
+                     *           "pool": null,
+                     *           "state": "ready",
+                     *           "bytesPerSecond": 48234496,
+                     *           "downloads": 4,
+                     *           "queues": [
+                     *             {
+                     *               "queue": "downloads",
+                     *               "maximum": 4,
+                     *               "slots": 3,
+                     *               "busy": 3
+                     *             },
+                     *             {
+                     *               "queue": "mirror",
+                     *               "maximum": 2,
+                     *               "slots": 2,
+                     *               "busy": 1
+                     *             },
+                     *             {
+                     *               "queue": "index",
+                     *               "maximum": 2,
+                     *               "slots": 2,
+                     *               "busy": 0
+                     *             },
+                     *             {
+                     *               "queue": "contents",
+                     *               "maximum": 4,
+                     *               "slots": 4,
+                     *               "busy": 0
+                     *             }
+                     *           ]
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["WorkerLoad"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    putWorkerSlots: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "slots": {
+                 *         "downloads": 2,
+                 *         "mirror": 1
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["WorkerSlots"];
+            };
+        };
+        responses: {
+            /** @description The choice as stored; a queue that runs its maximum is not in it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkerSlots"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];

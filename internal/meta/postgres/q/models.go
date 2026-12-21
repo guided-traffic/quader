@@ -2521,6 +2521,7 @@ type Replica struct {
 	HeartbeatAt       pgtype.Timestamptz
 	Runtime           json.RawMessage
 	ObjectStore       json.RawMessage
+	JobSlots          json.RawMessage
 }
 
 type RepoSigningKey struct {
@@ -3415,11 +3416,12 @@ type UpstreamDownloadFinished struct {
 }
 
 type UpstreamDownloadLive struct {
-	InstanceUid pgtype.UUID
-	ReplicaName string
-	WrittenAt   pgtype.Timestamptz
-	Downloads   json.RawMessage
-	Omitted     int32
+	InstanceUid    pgtype.UUID
+	ReplicaName    string
+	WrittenAt      pgtype.Timestamptz
+	Downloads      json.RawMessage
+	Omitted        int32
+	BytesPerSecond int64
 }
 
 type UpstreamRepository struct {

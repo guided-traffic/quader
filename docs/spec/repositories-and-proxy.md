@@ -4814,8 +4814,9 @@ Priority: **MVP** · Covers: quader-only
   fetch that finds no free slot waits up to `proxy.queue_timeout_seconds`, then answers 503 with `Retry-After: 5` and
   releases its flight with `failed`. This bounds the burst a large invalidation can send to the upstream.
 - Spool admission and its failure answer are those of [R-STOR-004](storage.md).
-- The background fetches of a mirror take a lower-priority share of the same budget, which client fetches pre-empt
-  (R-REPO-055); the shares of client-serving replicas above are not reduced by it.
+- The background fetches of the workers (mirror passes, downloads ahead of a client, reads of an index) take a lower-priority share of the
+  same budget, which client fetches pre-empt and which the workers divide among themselves (R-REPO-055); the shares of client-serving
+  replicas above are not reduced by it.
 - Pass-through queries (a forwarded search, R-ARCH-013 step 6) take their slots within the replica's limit and the repository's
   share, and hold at most a quarter of that share at a time, `max(1, floor(share ÷ 4))`: 16 with the defaults on one replica, 5 on
   each of three. A search host that stalls therefore leaves the downloads three quarters of the share (Q-REPO-498).
@@ -6019,7 +6020,13 @@ budget (`limits.maxConcurrentFetches`, R-REPO-040, Q-REPO-8, Q-REPO-97), and cli
 - **The share.** A pass runs at most `B = min(concurrency, max(1, floor(maxConcurrentFetches ÷ 4)))` background fetches of
   the repository at a time; its window (R-REPO-054) never exceeds B. The client shares of R-REPO-040 are not reduced: every
   client-serving replica keeps its share of R-REPO-040. The cluster-wide total therefore stays within
-  `maxConcurrentFetches + n − 1 + B`, and within `maxConcurrentFetches + n − 1` while clients press (below).
+  `maxConcurrentFetches + n − 1 + B + h − 1` with h workers that run jobs of the repository, and within `maxConcurrentFetches + n − 1`
+  while clients press (below).
+- **One share for every worker and every slot** ([Q-HA-585](ha-and-helm.md#q-ha-585--the-workers-divide-a-remotes-background-share-by-the-jobs-they-run-of-it)).
+  More worker slots or more workers never raise what a remote receives. A worker that runs `own` of the `all` running jobs of the
+  repository (the queues `downloads`, `mirror` and `index`) fetches at most `ceil(B × own ÷ all)` of it at a time, at least 1. It reads the
+  jobs from PostgreSQL at most every 2 s, so for that long after another worker's first run of the repository both may take more than
+  their part. The download queue starts no more rows of the repository than B ([remote-curation.md](remote-curation.md) R-CUR-011).
 - **Runs outside a pass** (Q-REPO-272, Q-REPO-305). The background fetches of a remote repository that no mirror pass runs - the parse job of a
   Debian remote's indexes, the fetch of the release documents a virtual build merges - are background fetches in the sense of this requirement:
   the same slots, the same pre-emption, the same ceiling `B`, the same flight rules and the same credential and egress rules as a pass's. They
@@ -6070,6 +6077,12 @@ Acceptance criteria:
 - Unit (`internal/proxy`, `TestR_REPO_055_AClientsTakeOverOfABackgroundFetchOpensNoYieldWindow`, about 0.2 s, bodies of 80 KiB): after a
   client took a background fetch over, on its replica or through `flight_takeover` from another, the remote's next background request
   takes its slot at once (30 s before Q-REPO-604), and a take-over from another replica pre-empts that flight's fetch alone.
+- Unit (`internal/proxy`, `TestR_REPO_055_FourWorkerSlotsNeverFetchMoreThanARemotesShare`,
+  `TestR_REPO_055_AShareDividedAmongWorkersIsReadWhileAFetchWaits`, `TestR_REPO_055_AClientWaitsNoLongerWithFourBusySlotsThanWithOne`,
+  milliseconds, no data): four slots that fetch from one remote with `maxConcurrentFetches: 2` have one fetch in flight; a worker's part
+  that grows lets a waiting fetch go on; a client's fetch that finds the slots held by background fetches gets one at once, with four of
+  them as with one.
+- Unit (`internal/jobs`, `TestR_REPO_055_TheWorkersDivideARemotesBackgroundShare`, milliseconds): the parts of up to four workers and their sum.
 - Unit (`internal/proxy`, `TestR_REPO_055_AFetchAClientsDownloadWaitsForIgnoresTheYield`, about 0.3 s): a background fetch that ignores
   the signal starts inside its window while another does not, a signal does not pre-empt it, and a client fetch that finds the
   repository's share spent does.
@@ -6079,7 +6092,7 @@ Acceptance criteria:
   background fetches, and 1 s later the stub has at most eight tarball fetches in flight (Q-REPO-171).
 - e2e (sets `npm` and `npm-ha-soak`, R-REPO-059): a pass of 300 packages runs while `npm ci` of the 400-dependency fixture runs through the
   same remote on three client-serving replicas; `npm ci` succeeds within 120 % of its time without the pass, the stub never has more
-  than `maxConcurrentFetches + n − 1 + B` connections open. The time ratio is enforced by the nightly run, the bound in every run
+  than `maxConcurrentFetches + n − 1 + B` connections open (one job runs the pass, so h is 1). The time ratio is enforced by the nightly run, the bound in every run
   (Q-REPO-197). Pre-emption is proved by a second part with the contention forced (Q-REPO-253): a pass runs while the stub holds a tarball
   1.5 s, 24 clients ask the three client-serving replicas for distinct tarballs the pass has not stored (their slots hold 9), all are served
   with 200, and `quader_mirror_preempted_total` grew.

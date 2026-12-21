@@ -808,6 +808,7 @@ func (a *App) apiOptions(doc *v1.Document, bastion v1.BastionServices, legal *le
 		// The downloads from upstreams of every replica, read from PostgreSQL (R-OPS-052, wire_upstream_downloads.go).
 		UpstreamDownloads:        part[upstreamDownloadsArea](a.parts).reader(),
 		UpstreamDownloadInterval: cfg.Proxy.UpstreamDownloads.PublishInterval,
+		Workers:                  a.workerLoad(), // what the workers run now (wire_worker_load.go)
 		UpstreamTests:            a.upstreamTests(),
 		API:                      a.apiServices(),
 		Auth:                     a.authServices(), Avatars: avatars, AuditStore: a.auditStoreForAPI(), Authz: a.authzServices(), CI: a.ciAPI(),

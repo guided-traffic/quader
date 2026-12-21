@@ -5126,7 +5126,6 @@ kind belongs to one queue, and
 | `contents` | the reads of a stored package's contents: `deb-contents`, `nuget-contents` ([Q-ARCH-1079](#q-arch-1079--the-reads-of-a-stored-packages-contents-have-a-queue-of-their-own)) | 4 |
 | `dispatch` | the tasks that queue other queues' work every minute: `mirror-dispatch`, `remote-downloads-dispatch`, `cleanup-dispatch`, `deb-index-refresh`, `rpm-index-refresh` ([Q-ARCH-1106](#q-arch-1106--the-tasks-that-queue-other-queues-work-have-a-queue-of-their-own)) | 1 |
 | `journal` | `revocation-journal-ship`, the shipper of the revocation journal ([ha-and-helm.md](ha-and-helm.md) R-HA-054, [Q-HA-544](ha-and-helm.md#q-ha-544--the-revocation-journals-shipper-has-a-queue-of-its-own)) | 1 |
-| `contents` | the reads of a stored package's contents: `deb-contents` ([Q-ARCH-1079](#q-arch-1079--the-reads-of-a-stored-packages-contents-have-a-queue-of-their-own)) | 4 |
 
 - **Which queues a process claims.** `jobs.queues` lists the queues a worker claims; empty (the default) means every
   queue. `jobs.exclude_queues` lists queues a worker does not claim; empty (the default) excludes none. Setting both, or
@@ -5136,6 +5135,27 @@ kind belongs to one queue, and
   pool and `jobs.exclude_queues` on the main `worker` Deployment to the union of the pools' queues, so a queue never
   stays unclaimed and a queue added in a later release is claimed by the main Deployment without a value
   ([ha-and-helm.md](ha-and-helm.md) R-HA-062).
+- **The slots of the long queues are chosen at run time** (the owner, 2026-12-21: "Es wäre mir auch wichtig, dass ein Worker mehrere
+  Threads solcher Downloads ausführen kann, um nicht durch einen Download blockiert werden zu können. Max Threads soll im Helm Chart
+  einstellbar sein, und zwischen max-threads und 1 kann ein Admin zur Laufzeit wählen."). The runs of `downloads`, `mirror`, `index` and
+  `contents` take minutes to hours, so one of them can hold up the others; for these four `jobs.workers.<queue>` is the **maximum**, and an
+  instance administrator chooses from 1 to it ([Q-HA-583](ha-and-helm.md#q-ha-583--the-long-queues-are-downloads-mirror-index-and-contents-and-their-choice-is-one-row)).
+  - `GET /api/v1/system/workers` names the maximum, the number in force, what runs and what waits
+    ([operations-and-observability.md](operations-and-observability.md) R-OPS-003); `PUT /api/v1/system/workers/slots` (`settings:write`)
+    replaces the choice. A number outside 1 to the greatest maximum of the live workers is refused. The default is the maximum, and a queue
+    set to its maximum is stored as no choice, so it follows a maximum raised later.
+  - A worker whose own maximum is below the choice runs its maximum. Every other queue keeps its count.
+  - Every worker follows without a restart, within `cluster.epoch_poll_interval` plus 1 s, also while Valkey is stopped
+    ([Q-ARCH-1485](#q-arch-1485--a-worker-takes-the-chosen-slots-over-from-the-change-log-with-a-read-a-minute-as-its-net)).
+  - A lower number ends nothing: the runs in flight finish, and the worker claims no job of the queue while as many or more run.
+
+  ```mermaid
+  flowchart LR
+    V["chart: worker.slots"] -->|jobs.workers.&lt;queue&gt;| W1[worker 1] & W2[worker 2]
+    A[administrator] -->|PUT …/workers/slots| S[("system_state<br/>worker_slots")]
+    S -->|change log| W1 & W2
+    W1 & W2 -->|"min(choice, maximum)"| J[("job")]
+  ```
 - **As an environment variable** a list-valued key is read the way the configuration loader reads every list (Q-ARCH-304):
   one JSON (or YAML flow) list, `QUADER_JOBS_QUEUES='["index","vuln"]'` or `QUADER_JOBS_EXCLUDE_QUEUES='["index"]'`; a bare
   name or a comma-separated text is refused, naming the variable. The chart renders the JSON form.
@@ -5357,6 +5377,7 @@ jobs:
     signing: 1                     # default, the signing of a publish (R-SIG-049)
     downloads: 4                   # default, the downloads ahead of a client (R-CUR-011)
     contents: 4                    # default, the reads of a stored package's contents (Q-ARCH-1079)
+    # downloads, mirror, index and contents: the maximum an administrator chooses up to; the chart sets them from worker.slots
   queues: []                       # default (proposed): every queue; example: [index] on a worker pool (Q-ARCH-296)
   exclude_queues: []               # default (proposed): none; example: [index, mirror] on the main worker beside two pools
   poll_interval: 2s                # default (proposed)
@@ -5393,6 +5414,11 @@ Acceptance criteria:
 - A full advisory sync (`vuln-sync-osv-full`) running on a worker with `jobs.workers.maintenance: 1` does not delay a
   `gc` job enqueued meanwhile: the `gc` job starts within `jobs.poll_interval` plus 1 s (the queues `vuln` and
   `maintenance` have their own slots).
+- Unit (`internal/jobs`, `TestR_ARCH_016_AWorkerFollowsTheChosenSlotsLive`, milliseconds): a worker of four slots runs four jobs of a queue; set
+  to one it ends none of them and starts no fifth until all but none run; set to four it fills up again.
+- Integration (area `mirror`, `TestR_ARCH_016_AnAdministratorChoosesTheSlotsOfRunningWorkers`, about 8 s with its installation, 4 s of it its own,
+  12 tarballs of some hundred bytes): one worker runs two downloads of one remote at once; one slot chosen while it runs, its next
+  downloads run one by one; two workers with four slots each never fetch more than the remote's share of two.
 
 ### R-ARCH-017 · Session connections, leases and advisory-lock categories
 Priority: **MVP** · Covers: HA-002, HA-006, HA-007
@@ -18481,6 +18507,24 @@ window was taken.
 - `mirror_state.pass_indexes_read` and `pass_indexes_total` hold the progress, written before each index and reset after the last one.
 
 **Applied in the spec:** R-REPO-053, R-REPO-056, R-REPO-057, R-ARCH-008.
+
+### Q-ARCH-1485 · A worker takes the chosen slots over from the change log, with a read a minute as its net
+
+Status: **Decided by the development agent on 2026-12-21** (package WORKER-SLOTS) — selected from the options below; it stands until the
+owner objects.
+
+Context: the number of jobs a worker runs of a long queue is chosen while it runs (R-ARCH-016), and every worker has to follow within
+seconds, also without Valkey.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The choice is one key of `system_state`; its write notes the change in the area `cache` in the same transaction, and every worker reads the key again on the note, on a flush and once a minute (chosen)** | The pattern of the settings that act live already (theme, log levels); the note reaches a worker within `cluster.epoch_poll_interval` plus 1 s, at once with Valkey; a lost note costs a minute | One small read a minute and worker |
+| (b) The claim query reads the choice | In force at the next claim | A read more in the statement every worker runs every two seconds, for a value that changes once a month |
+| (c) A key of the configuration, applied by a rollout | No code | Not at run time, which is what the owner asked for |
+
+**Choice:** (a), `sysstate.WorkerSlotsFollower` ([worker_slots.go](../../internal/sysstate/worker_slots.go)), which hands the choice to
+`jobs.Worker.SetSlots`. A read that fails keeps the numbers in force and is tried again after 5 s; a worker reads the key before its first
+claim. **Applied in the spec:** R-ARCH-016.
 
 ## What this does not cover
 

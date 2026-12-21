@@ -5,11 +5,12 @@
 
 -- name: UpstreamDownloadLiveUpsert :exec
 -- A replica's running downloads at its publication (R-OPS-050): its one row, written at PostgreSQL's now().
-INSERT INTO upstream_download_live (instance_uid, replica_name, written_at, downloads, omitted)
-VALUES (sqlc.arg(instance_uid)::text::uuid, sqlc.arg(replica_name)::text, now(), sqlc.arg(downloads)::text::jsonb, sqlc.arg(omitted)::int)
+INSERT INTO upstream_download_live (instance_uid, replica_name, written_at, downloads, omitted, bytes_per_second)
+VALUES (sqlc.arg(instance_uid)::text::uuid, sqlc.arg(replica_name)::text, now(), sqlc.arg(downloads)::text::jsonb, sqlc.arg(omitted)::int,
+        sqlc.arg(bytes_per_second)::bigint)
 ON CONFLICT (instance_uid) DO UPDATE
    SET replica_name = EXCLUDED.replica_name, written_at = EXCLUDED.written_at, downloads = EXCLUDED.downloads,
-       omitted = EXCLUDED.omitted;
+       omitted = EXCLUDED.omitted, bytes_per_second = EXCLUDED.bytes_per_second;
 
 -- name: UpstreamDownloadLiveDelete :exec
 -- The replica has no running download any more, or it shuts down (R-OPS-050).

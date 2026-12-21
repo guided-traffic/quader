@@ -12328,6 +12328,54 @@ func (e WhoamiPrincipalKind) Valid() bool {
 	}
 }
 
+// Defines values for WorkerQueueQueue.
+const (
+	WorkerQueueContents  WorkerQueueQueue = "contents"
+	WorkerQueueDownloads WorkerQueueQueue = "downloads"
+	WorkerQueueIndex     WorkerQueueQueue = "index"
+	WorkerQueueMirror    WorkerQueueQueue = "mirror"
+)
+
+// Valid indicates whether the value is a known member of the WorkerQueueQueue enum.
+func (e WorkerQueueQueue) Valid() bool {
+	switch e {
+	case WorkerQueueContents:
+		return true
+	case WorkerQueueDownloads:
+		return true
+	case WorkerQueueIndex:
+		return true
+	case WorkerQueueMirror:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkerQueueSlotsQueue.
+const (
+	WorkerQueueSlotsContents  WorkerQueueSlotsQueue = "contents"
+	WorkerQueueSlotsDownloads WorkerQueueSlotsQueue = "downloads"
+	WorkerQueueSlotsIndex     WorkerQueueSlotsQueue = "index"
+	WorkerQueueSlotsMirror    WorkerQueueSlotsQueue = "mirror"
+)
+
+// Valid indicates whether the value is a known member of the WorkerQueueSlotsQueue enum.
+func (e WorkerQueueSlotsQueue) Valid() bool {
+	switch e {
+	case WorkerQueueSlotsContents:
+		return true
+	case WorkerQueueSlotsDownloads:
+		return true
+	case WorkerQueueSlotsIndex:
+		return true
+	case WorkerQueueSlotsMirror:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for StoragePeriod.
 const (
 	StoragePeriodN1y  StoragePeriod = "1y"
@@ -33394,6 +33442,92 @@ type WhoamiPrincipal struct {
 // WhoamiPrincipalKind defines model for WhoamiPrincipal.Kind.
 type WhoamiPrincipalKind string
 
+// Worker defines model for Worker.
+type Worker struct {
+	// BytesPerSecond What the worker reads from upstreams for artifacts, all its downloads together, over the last 10 seconds.
+	BytesPerSecond int64 `json:"bytesPerSecond"`
+
+	// Downloads The downloads the worker runs now (R-OPS-049).
+	Downloads int `json:"downloads"`
+
+	// Name The replica's name, the pod's.
+	Name string `json:"name"`
+
+	// Node The node it runs on; `null` outside Kubernetes.
+	Node *string `json:"node"`
+
+	// Pool Its worker pool; `null` for the main workers.
+	Pool *string `json:"pool"`
+
+	// Queues The long queues the worker takes jobs from.
+	Queues []WorkerQueueSlots `json:"queues"`
+
+	// State The replica's state, as `GET /api/v1/system/replicas` gives it.
+	State string `json:"state"`
+}
+
+// WorkerLoad The load of the workers (R-OPS-003).
+type WorkerLoad struct {
+	// Queues The long queues, always all four, in the order `downloads`, `mirror`, `index`, `contents`.
+	Queues []WorkerQueue `json:"queues"`
+
+	// Workers The live workers that run jobs of a long queue, the longest running first.
+	Workers []Worker `json:"workers"`
+}
+
+// WorkerQueue defines model for WorkerQueue.
+type WorkerQueue struct {
+	// Busy The jobs of the queue that run now, on every worker together.
+	Busy int `json:"busy"`
+
+	// Maximum The most slots a live worker is configured with (`worker.slots` of the chart); 0 while no worker runs the queue.
+	Maximum int              `json:"maximum"`
+	Queue   WorkerQueueQueue `json:"queue"`
+
+	// Slots How many jobs of the queue each worker runs at once, at most `maximum`.
+	Slots int `json:"slots"`
+
+	// Waiting The jobs of the queue whose time has come and that wait for a slot. A retry that waits for its time is not counted.
+	Waiting int64 `json:"waiting"`
+}
+
+// WorkerQueueQueue defines model for WorkerQueue.Queue.
+type WorkerQueueQueue string
+
+// WorkerQueueSlots defines model for WorkerQueueSlots.
+type WorkerQueueSlots struct {
+	// Busy The jobs of the queue the worker runs now; above `slots` for as long as jobs of a lowered number finish.
+	Busy int `json:"busy"`
+
+	// Maximum The most slots this worker is configured with.
+	Maximum int                   `json:"maximum"`
+	Queue   WorkerQueueSlotsQueue `json:"queue"`
+
+	// Slots The slots in force, the chosen number or the worker's maximum when that is lower.
+	Slots int `json:"slots"`
+}
+
+// WorkerQueueSlotsQueue defines model for WorkerQueueSlots.Queue.
+type WorkerQueueSlotsQueue string
+
+// WorkerSlots defines model for WorkerSlots.
+type WorkerSlots struct {
+	// Slots The number of jobs each worker runs at once, by long queue.
+	Slots struct {
+		// Contents The reads of a stored package's contents.
+		Contents *int `json:"contents,omitempty"`
+
+		// Downloads Downloads ahead of a client, and the reading of a remote's index.
+		Downloads *int `json:"downloads,omitempty"`
+
+		// Index The parses and builds of indexes.
+		Index *int `json:"index,omitempty"`
+
+		// Mirror The passes of mirrored remotes.
+		Mirror *int `json:"mirror,omitempty"`
+	} `json:"slots"`
+}
+
 // BackupRunId defines model for BackupRunId.
 type BackupRunId = openapi_types.UUID
 
@@ -37848,6 +37982,9 @@ type PutSystemThemeJSONRequestBody = ThemeSettingInput
 // PutSystemTimeFormatJSONRequestBody defines body for PutSystemTimeFormat for application/json ContentType.
 type PutSystemTimeFormatJSONRequestBody = TimeFormatSetting
 
+// PutWorkerSlotsJSONRequestBody defines body for PutWorkerSlots for application/json ContentType.
+type PutWorkerSlotsJSONRequestBody = WorkerSlots
+
 // CreateTokenJSONRequestBody defines body for CreateToken for application/json ContentType.
 type CreateTokenJSONRequestBody = CreateTokenRequest
 
@@ -40691,6 +40828,12 @@ type ServerInterface interface {
 	// GetVersion Build facts of this replica
 	// (GET /api/v1/system/version)
 	GetVersion(w http.ResponseWriter, r *http.Request)
+	// GetWorkerLoad What the workers run now, and how much of it at once
+	// (GET /api/v1/system/workers)
+	GetWorkerLoad(w http.ResponseWriter, r *http.Request)
+	// PutWorkerSlots Choose how many jobs of each long queue a worker runs at once
+	// (PUT /api/v1/system/workers/slots)
+	PutWorkerSlots(w http.ResponseWriter, r *http.Request)
 	// ListTokens List tokens
 	// (GET /api/v1/tokens)
 	ListTokens(w http.ResponseWriter, r *http.Request, params ListTokensParams)
@@ -67161,6 +67304,34 @@ func (siw *ServerInterfaceWrapper) GetVersion(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// GetWorkerLoad operation middleware
+func (siw *ServerInterfaceWrapper) GetWorkerLoad(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWorkerLoad(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutWorkerSlots operation middleware
+func (siw *ServerInterfaceWrapper) PutWorkerSlots(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutWorkerSlots(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListTokens operation middleware
 func (siw *ServerInterfaceWrapper) ListTokens(w http.ResponseWriter, r *http.Request) {
 
@@ -70910,6 +71081,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/system/theme", wrapper.PutSystemTheme)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/info", wrapper.GetSystemInfo)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/replicas", wrapper.ListReplicas)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/workers", wrapper.GetWorkerLoad)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/system/workers/slots", wrapper.PutWorkerSlots)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/locks", wrapper.ListSystemLocks)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/log-levels", wrapper.GetLogLevels)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/system/log-levels/override", wrapper.DeleteLogLevelOverride)

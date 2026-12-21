@@ -130,6 +130,8 @@ type Options struct {
 	// 503. UpstreamDownloadInterval is proxy.upstream_downloads.publish_interval: the answer's pollSeconds and the freshness rule.
 	UpstreamDownloads        UpstreamDownloadReader
 	UpstreamDownloadInterval time.Duration
+	// Workers reads what the workers run now (system_workers_api.go); nil answers the two operations with 503.
+	Workers WorkerLoadReader
 	// UpstreamTests is the budget of upstream tests per principal (LimiterUpstreamTests); nil admits every test.
 	UpstreamTests UpstreamTestLimiter
 	Facts         FactSource

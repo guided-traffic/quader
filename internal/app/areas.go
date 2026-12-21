@@ -86,7 +86,9 @@ type coordArea struct {
 	caches  *cache.Registry
 	queue   *jobs.Queue
 	leases  *cluster.Leases
-	vk      *kv.Valkey
+	// worker is the job worker, nil on a role that claims no jobs.
+	worker *jobs.Worker
+	vk     *kv.Valkey
 }
 
 // infra is what every domain area takes: the shared components, all non-nil on a

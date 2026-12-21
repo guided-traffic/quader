@@ -29,6 +29,12 @@ type Tracker struct {
 	holds map[string]*hold
 	// ended are the units that ended since the last publication took them, the oldest first, at most MaxFinished.
 	ended []Finished
+
+	// read counts every byte the replica read from an artifact's body since begun, whatever the unit; win holds its samples, one per
+	// publication, and gives the replica's speed (Q-OPS-503). win is read and written under mu.
+	read  atomic.Int64
+	begun time.Time
+	win   window
 }
 
 var _ proxy.DownloadTracker = (*Tracker)(nil)
@@ -51,6 +57,7 @@ func NewTracker(o TrackerOptions) *Tracker {
 	if t.now == nil {
 		t.now = time.Now
 	}
+	t.begun = t.now()
 	t.m = newMetrics(o.Metrics, o.RepoLabel, t.Running)
 	return t
 }
@@ -156,7 +163,7 @@ func (t *Tracker) Running() int {
 	return len(t.units)
 }
 
-// Reader implements [proxy.Download]: one atomic addition per read.
+// Reader implements [proxy.Download]: atomic additions per read, no lock.
 func (p *part) Reader(r io.Reader) io.Reader { return &countingReader{r: r, p: p} }
 
 type countingReader struct {
@@ -168,6 +175,7 @@ func (c *countingReader) Read(b []byte) (int, error) {
 	n, err := c.r.Read(b)
 	if n > 0 {
 		c.p.bytes.Add(int64(n))
+		c.p.t.read.Add(int64(n))
 		c.p.counted.Add(float64(n))
 	}
 	return n, err
@@ -412,6 +420,9 @@ type Snapshot struct {
 	Running []Entry
 	// Omitted is the number of running units left out of Running.
 	Omitted int
+	// Speed is what the replica reads from every upstream together, in bytes per second over the last SpeedWindow (Q-OPS-503): the
+	// left-out units and those that began and ended between two snapshots included.
+	Speed int64
 	// Ended are the units that ended since the last snapshot, the oldest first.
 	Ended []Finished
 }
@@ -442,6 +453,7 @@ func (t *Tracker) snapshot() Snapshot {
 		return all[i].id < all[j].id
 	})
 	s := Snapshot{Ended: t.ended}
+	s.Speed, _ = t.win.speed(now.Sub(t.begun), t.read.Load())
 	t.ended = nil
 	for i, u := range all {
 		elapsed := now.Sub(u.begun)

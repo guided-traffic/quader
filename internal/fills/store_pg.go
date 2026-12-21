@@ -30,20 +30,28 @@ var errNotPostgres = errors.New("fills: the transaction does not come from the P
 // Publication is what one publication of a replica writes, in one transaction.
 type Publication struct {
 	InstanceUID, Replica string
-	// Running are the running downloads; a publication with some upserts the replica's live row.
-	Running []Entry
-	Omitted int
-	// DeleteLive removes the replica's live row: its last running download ended, or it shuts down.
+	// Running are the running downloads, and BytesPerSecond the speed of all of them together (Snapshot.Speed); a publication with
+	// either upserts the replica's live row.
+	Running        []Entry
+	Omitted        int
+	BytesPerSecond int64
+	// DeleteLive removes the replica's live row: nothing runs and nothing was read lately, or it shuts down.
 	DeleteLive bool
 	// Ended are inserted (an end replaces an earlier one of the same id) and the table is trimmed to MaxFinished.
 	Ended []Finished
 }
 
+// live reports whether the publication has something for the replica's live row.
+func (p Publication) live() bool { return len(p.Running) > 0 || p.BytesPerSecond > 0 }
+
 // Publish writes a publication (R-OPS-050, R-OPS-051).
 func (s *Store) Publish(ctx context.Context, p Publication) error {
 	var running, ended []byte
 	var err error
-	if len(p.Running) > 0 {
+	if p.live() {
+		if p.Running == nil {
+			p.Running = []Entry{}
+		}
 		if running, err = json.Marshal(p.Running); err != nil {
 			return err
 		}
@@ -61,6 +69,7 @@ func (s *Store) Publish(ctx context.Context, p Publication) error {
 		case running != nil:
 			if err := qs.UpstreamDownloadLiveUpsert(ctx, q.UpstreamDownloadLiveUpsertParams{
 				InstanceUid: p.InstanceUID, ReplicaName: p.Replica, Downloads: string(running), Omitted: int32(min(p.Omitted, 1<<30)), //nolint:gosec // bounded above
+				BytesPerSecond: max(p.BytesPerSecond, 0),
 			}); err != nil {
 				return err
 			}

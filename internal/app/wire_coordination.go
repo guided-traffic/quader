@@ -96,10 +96,11 @@ func (a *App) wireCoordination(ctx context.Context, keys keysArea, pg postgresAr
 	}
 	area := coordArea{signals: signals, changes: changes, caches: caches, vk: vk.vk}
 	if a.sub.JobLoops {
-		area.leases, area.queue, err = a.startWorker(ctx, db, registry, signals)
+		area.leases, area.worker, err = a.startWorker(ctx, db, registry, signals)
 		if err != nil {
 			return area, err
 		}
+		area.queue = area.worker.Queue()
 		return area, a.startJournalShipTrigger(ctx, db, area.queue)
 	}
 	area.queue = jobs.NewQueue(jobs.QueueOptions{DB: db.Main(), Registry: registry, Signals: signals, Log: log})
@@ -154,6 +155,9 @@ func (a *App) replicaSnapshot() cluster.ReplicaSnapshot {
 	}
 	out.ObjectStore = a.objectStoreView()
 	out.Runtime = replicaRuntime(a.tele.runtime.Sample())
+	if a.sub.JobLoops {
+		out.JobSlots = a.cfg.Jobs.LongSlots()
+	}
 	return out
 }
 
@@ -237,8 +241,8 @@ func (g *workerGroup) Stop(ctx context.Context) error {
 }
 
 // startWorker builds the lease manager and the job worker on worker and all and
-// returns the leases and the queue the worker enqueues on.
-func (a *App) startWorker(ctx context.Context, db *postgres.DB, registry *jobs.Registry, signals *cluster.Signals) (*cluster.Leases, *jobs.Queue, error) {
+// returns the leases and the worker, whose queue the replica enqueues on.
+func (a *App) startWorker(ctx context.Context, db *postgres.DB, registry *jobs.Registry, signals *cluster.Signals) (*cluster.Leases, *jobs.Worker, error) {
 	wd := a.cfg.Health.WatchdogTimeout
 	leases, err := cluster.NewLeases(cluster.LeaseOptions{
 		Pool: db.LeasePool(), Config: a.cfg.Cluster, CheckInterval: a.cfg.Database.LeaseCheckInterval,
@@ -263,7 +267,7 @@ func (a *App) startWorker(ctx context.Context, db *postgres.DB, registry *jobs.R
 	if err := a.startComponent(ctx, &workerGroup{leases: leases, worker: worker}); err != nil {
 		return nil, nil, err
 	}
-	return leases, worker.Queue(), nil
+	return leases, worker, nil
 }
 
 func (a *App) leasesOrNil() *cluster.Leases { a.mu.Lock(); defer a.mu.Unlock(); return a.leases }

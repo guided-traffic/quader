@@ -1133,11 +1133,13 @@ Priority: **P1** · Covers: RMT-027
 - **States:** `waiting` (with `not_before` when an attempt failed and a next one comes), `running`, `done` (with `outcome`: `completed`,
   `bounded` at the bounds of R-REPO-065, `refused` when every file was refused by a gate before the fill, `skipped` when the repository
   is gone, no longer remote, disabled or offline), `failed` (attempts spent, or a failure that no attempt can overcome), `cancelled`.
-- **Execution.** At most `proxy.downloads.per_repository` (4) rows of a repository are `running` at once; the rest wait, in the order of
+- **Execution.** At most `proxy.downloads.per_repository` (4) rows of a repository are `running` at once, and never more than the
+  repository's background share B (R-REPO-055): a row above it would hold a worker's slot only to wait for the upstream
+  ([Q-HA-586](ha-and-helm.md#q-ha-586--no-more-rows-of-a-repository-run-than-its-upstream-may-be-asked-at-once)); the rest wait, in the order of
   their creation, rows of a person and of a request before rows of a bulk, of a sync and of a probe (Q-CUR-247). A row becomes `running` when its repository has a
   free place: at its insert, at the end of another row's run (in that run's settling transaction), and by the task `remote-downloads-dispatch`
   (every minute, on the queue `dispatch` as the mirror's dispatch, [architecture.md](architecture.md) Q-ARCH-1106, R-OPS-019) for rows whose `not_before` came. Each run is one job `remote-download` on the queue `downloads`
-  (`jobs.workers.downloads`, 4 per replica by default), `MaxAttempts 1`, exclusive per row, 30 minutes (R-REPO-065's bounds of one
+  (`jobs.workers.downloads`, at most 4 per replica by default, of which an administrator chooses how many run, [architecture.md](architecture.md) R-ARCH-016), `MaxAttempts 1`, exclusive per row, 30 minutes (R-REPO-065's bounds of one
   download: at most 1,000 files, at most the repository's `limits.maxArtifactBytes`). Every start takes the repository's row with
   `FOR NO KEY UPDATE` first, so the bound holds across replicas ([Q-CUR-82](#q-cur-82--the-bound-of-running-rows-holds-across-replicas-by-the-repositorys-row-lock)). The job of R-REPO-065,
   `remote-background-download`, is this job: a probe inserts a row (R-CUR-013).

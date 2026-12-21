@@ -3925,6 +3925,7 @@ Owned by [operations-and-observability.md](operations-and-observability.md) and
 | GET | `/api/v1/system/version` | Version and revision | per [operations-and-observability.md](operations-and-observability.md) |
 | GET | `/api/v1/system/info` | Installation facts: version, base URL and source, maintenance mode, replicas per role (live, ready, degraded, nodes) and per version, database and schema versions, Valkey installation facts (mode, primary name, number of configured Sentinels, TLS mode, key prefix, keyspace, degraded replicas), backup status | `system.read` |
 | GET | `/api/v1/system/replicas` | Replicas with version, roles, node, state, heartbeat, readiness checks and each replica's view of Valkey (state, reason, circuit, primary, Sentinels reachable and configured, server version, last primary change) | `system.read` |
+| GET | `/api/v1/system/workers`, PUT `/api/v1/system/workers/slots` | What the workers run now, their download speed and what waits; how many jobs of each long queue a worker runs at once ([operations-and-observability.md](operations-and-observability.md) R-OPS-003, [architecture.md](architecture.md) R-ARCH-016) | `system.read`; `admin` to change |
 | GET | `/api/v1/system/tasks`, POST `/api/v1/system/tasks/{name}/run` | Scheduled tasks and manual runs (R-OPS-019) | `system.read`; `admin` to run |
 | GET | `/api/v1/system/migrations` | Schema state, the answering replica's binary, pending and applied schema steps, background data migrations with their states; owned by [ha-and-helm.md](ha-and-helm.md) R-HA-018 (the upgrade verification of R-HA-020, step 4 of R-HA-021) | `system.read` |
 | GET | `/api/v1/system/upstream-downloads`, `…/summary` | The running downloads from the upstreams of remote repositories and the last 100 finished; owned by [operations-and-observability.md](operations-and-observability.md) R-OPS-049 to R-OPS-052 | `content:metadata-read` |
@@ -7352,6 +7353,20 @@ INV-12 makes roles, drains and Valkey MVP and INV-19 the backup job (Q-UI-7).
   for the seconds of its load. Built on 2026-11-21: [scanner-replicas.ts](../../web/src/app/shared/scanner/scanner-replicas.ts),
   `databaseLag` in [scanner-model.ts](../../web/src/app/shared/scanner/scanner-model.ts),
   [system-status.html](../../web/src/app/features/system/system-status.html).
+- **Workers** (from `GET /api/v1/system/workers`; [Q-UI-2527](#q-ui-2527--the-workers-are-a-section-of-the-tab-status-the-work-by-its-kind-first)).
+  After the replicas, one section with two tables:
+  - **The long-running work by its kind**: Downloads, Mirror passes, Indexes, Package contents, each with a line of what it is; **Running**,
+    **Waiting**, and **At once on each worker**, a number field with "At most 4" under it for a holder of `settings:write` (its label, "Downloads
+    at once", is for a screen reader: the column and the row name it), "3 of at most 4" for a reader. **Save changes** stores the four numbers together. Under the table: workers take a new number over within seconds, a lower one ends
+    nothing, and the maximum is the Helm chart's (`worker.slots`). A kind no worker does says so in place of the field.
+  - **The workers**, numbered in the order they started (**Worker 1**, **Worker 2**), the replica's name a muted line under it; the download
+    speed; per kind the busy places ("3 of 4"). "3 of 1" after a lowered number, its tooltip saying why.
+  - Every number is a focusable figure with a tooltip of what it counts (R-UI-300, [Q-UI-2528](#q-ui-2528--each-number-of-the-workers-says-what-it-leaves-out)).
+  - It reads itself again every 3 s while anything runs or waits and every 30 s otherwise (R-UI-213), pauses with the page's other reads, and
+    keeps a number that was typed and not saved ([Q-UI-2529](#q-ui-2529--a-number-typed-and-not-saved-stays-while-the-section-is-read-again)).
+
+  Built: [worker-load.ts](../../web/src/app/features/system/worker-load.ts), tested by `worker-load.spec.ts` beside it (six cases, about
+  0.4 s); renders `admin-system-workers`, `…-speed-tooltip`, `…-above-the-maximum`, `…-lowered`.
 - Readiness checks per replica, from the `checks` of `/system/replicas` (R-OPS-001, R-OPS-003; Q-OPS-2
   in [operations-and-observability.md](operations-and-observability.md)), in two kinds that the
   screen never merges:
@@ -46247,3 +46262,44 @@ brauchen Tooltips … Sonst weiß man nicht was sie bedeuten oder kann nur raten
 [transfer-figures.ts](../../web/src/app/shared/upstream-downloads/transfer-figures.ts) draws them. The time left is the bytes still to
 come at the current speed, "about 13 min 58 s left". **Applied in the spec:** R-UI-211, R-UI-212, R-UI-299, R-UI-300. Tested by
 `progress-bar.spec.ts` and `upstream-downloads-panel.spec.ts`; render `upstream-downloads-panel-running`.
+
+### Q-UI-2527 · The workers are a section of the tab Status, the work by its kind first
+
+Status: **Decided by the development agent on 2026-12-21** (package WORKER-SLOTS) — selected from the options below; it stands until the
+owner objects.
+
+Context: the owner, 2026-12-21: "Irgendwie wäre eine Anzeige der aggregierten Download-Geschwindigkeit pro Worker auch ganz nett im Admin
+Backend." The choice of the slots needs a place too.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) One section on **System status**, tab **Status**, after the replicas: the kinds of work with what runs, what waits and the choice, then the workers with speed and busy places (chosen)** | The number is chosen beside the queue it is chosen for and the workers it acts on; the replicas are listed on the same page | The page gains a section |
+| (b) The choice under **Settings**, the view on the status page | Settings are together | Who changes the number does not see what it does |
+| (c) Three more columns in the table of the replicas | No new table | The role `worker` would no longer share its columns with the other roles (R-UI-277), and the table is read every 15 s |
+
+**Choice:** (a). A queue is named by its work ("Mirror passes"), a worker by its number, since a pod's name says nothing to a reader. **Applied
+in the spec:** R-UI-038.
+
+### Q-UI-2528 · Each number of the workers says what it leaves out
+
+Status: **Decided by the development agent on 2026-12-21** (package WORKER-SLOTS) — selected from the options below; it stands until the
+owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A tooltip per figure that names what is counted and what is not: lists and indexes for the speed; work planned for later and downloads that wait for their remote for **Waiting** (chosen)** | A speed of 0 B/s beside a busy worker explains itself | Long tooltips |
+| (b) A help sign per column | Fewer elements | It cannot say why this worker runs three of one |
+
+**Choice:** (a), with `<quader-transfer-figures>`, the element of a download's figures (Q-UI-2523). **Applied in the spec:** R-UI-038.
+
+### Q-UI-2529 · A number typed and not saved stays while the section is read again
+
+Status: **Decided by the development agent on 2026-12-21** (package WORKER-SLOTS) — selected from the options below; it stands until the
+owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A read takes the stored number over only into a field that still shows the number stored before (chosen)** | The live section never undoes what a person types; another administrator's change shows in every other field | A changed field may cover a newer number until it is saved |
+| (b) No read while a field is changed | Simple | The figures stand still while the person decides |
+
+**Choice:** (a). **Applied in the spec:** R-UI-038.

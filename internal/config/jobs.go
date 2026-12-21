@@ -9,7 +9,7 @@ import (
 // Jobs configures the queue, workers and leases (R-ARCH-016, R-ARCH-017). Only
 // `worker` replicas claim jobs; `web` replicas enqueue them.
 type Jobs struct {
-	Workers           JobsWorkers   `yaml:"workers" doc:"Concurrent jobs per replica and queue."`
+	Workers           JobsWorkers   `yaml:"workers" doc:"Concurrent jobs per replica and queue. Of the long queues downloads, mirror, index and contents it is the maximum: an instance administrator chooses from 1 to it at run time (R-ARCH-016). The chart sets those four from worker.slots."`
 	Queues            []string      `yaml:"queues" default:"[]" doc:"Queues this worker claims; empty: every queue. Mutually exclusive with exclude_queues. As an environment variable the list is written as JSON, for example QUADER_JOBS_QUEUES='[\"index\"]'."`
 	ExcludeQueues     []string      `yaml:"exclude_queues" default:"[]" doc:"Queues this worker does not claim; empty: none. Mutually exclusive with queues. As an environment variable the list is written as JSON, for example QUADER_JOBS_EXCLUDE_QUEUES='[\"index\",\"mirror\"]'."`
 	PollInterval      time.Duration `yaml:"poll_interval" default:"2s" validate:"min=100ms"`
@@ -93,6 +93,24 @@ func (j *Jobs) Claims(queue string) bool { return slices.Contains(j.ClaimedQueue
 // jobs package reports at start-up.
 func (w JobsWorkers) Queues() []string {
 	return []string{"default", "maintenance", "index", "delivery", "mirror", "vuln", "malware", "signatures", "signing", "downloads", "contents", "dispatch", "journal"}
+}
+
+// LongQueues are the queues whose runs take minutes to hours (R-ARCH-016, Q-HA-583): the downloads ahead of a client and the index
+// step of a Debian remote (downloads), the mirror passes (mirror), the parses and builds of indexes (index) and the reads of a stored
+// package's contents (contents). [JobsWorkers.Count] is the most jobs of one a worker runs; an instance administrator chooses at run
+// time how many of those it uses (sysstate.WorkerSlots). Every other queue runs its count.
+func LongQueues() []string { return []string{"downloads", "mirror", "index", "contents"} }
+
+// LongSlots returns the most slots this process runs of each long queue it claims: what the replica's registry row carries
+// (R-OPS-003). A queue it does not claim, or has no slot for, is left out.
+func (j *Jobs) LongSlots() map[string]int {
+	out := map[string]int{}
+	for _, name := range LongQueues() {
+		if n, _ := j.Workers.Count(name); n > 0 && j.Claims(name) {
+			out[name] = n
+		}
+	}
+	return out
 }
 
 // Count returns the concurrent jobs of a queue and whether the queue exists.

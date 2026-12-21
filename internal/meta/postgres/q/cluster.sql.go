@@ -124,7 +124,7 @@ func (q *Queries) ListClusterEpochs(ctx context.Context, areas []string) ([]Clus
 }
 
 const listReplicas = `-- name: ListReplicas :many
-SELECT r.instance_uid, r.name, r.version, r.revision, r.roles, r.state, r.checks, r.leases, r.secret_key_ids, r.active_secret_key_id, r.node, r.valkey, r.pool, r.started_at, r.heartbeat_at, r.runtime, r.object_store, (r.heartbeat_at < now() - make_interval(secs => $1::float8))::bool AS lost
+SELECT r.instance_uid, r.name, r.version, r.revision, r.roles, r.state, r.checks, r.leases, r.secret_key_ids, r.active_secret_key_id, r.node, r.valkey, r.pool, r.started_at, r.heartbeat_at, r.runtime, r.object_store, r.job_slots, (r.heartbeat_at < now() - make_interval(secs => $1::float8))::bool AS lost
   FROM replica r
  WHERE NOT (r.state = 'draining' AND r.heartbeat_at < now() - make_interval(secs => $1::float8))
  ORDER BY r.roles, r.name
@@ -148,6 +148,7 @@ type ListReplicasRow struct {
 	HeartbeatAt       pgtype.Timestamptz
 	Runtime           json.RawMessage
 	ObjectStore       json.RawMessage
+	JobSlots          json.RawMessage
 	Lost              bool
 }
 
@@ -181,6 +182,7 @@ func (q *Queries) ListReplicas(ctx context.Context, staleSecs float64) ([]ListRe
 			&i.HeartbeatAt,
 			&i.Runtime,
 			&i.ObjectStore,
+			&i.JobSlots,
 			&i.Lost,
 		); err != nil {
 			return nil, err
@@ -429,16 +431,18 @@ func (q *Queries) SetReplicaState(ctx context.Context, arg SetReplicaStateParams
 
 const upsertReplica = `-- name: UpsertReplica :exec
 INSERT INTO replica (instance_uid, name, version, revision, roles, state, checks, leases,
-                     secret_key_ids, active_secret_key_id, node, valkey, pool, runtime, object_store, started_at, heartbeat_at)
+                     secret_key_ids, active_secret_key_id, node, valkey, pool, runtime, object_store, job_slots, started_at, heartbeat_at)
 VALUES ($1::text::uuid, $2::text, $3::text, $4::text,
         $5::text[], $6::text, $7::text::jsonb, $8::text::jsonb,
         $9::text[], $10::text,
         NULLIF($11::text, ''), $12::text::jsonb, NULLIF($13::text, ''),
-        $14::text::jsonb, $15::text::jsonb, $16::timestamptz, now())
+        $14::text::jsonb, $15::text::jsonb, $16::text::jsonb,
+        $17::timestamptz, now())
 ON CONFLICT (instance_uid) DO UPDATE
    SET state = CASE WHEN replica.state = 'draining' THEN replica.state ELSE EXCLUDED.state END, checks = EXCLUDED.checks, leases = EXCLUDED.leases,
        secret_key_ids = EXCLUDED.secret_key_ids, active_secret_key_id = EXCLUDED.active_secret_key_id,
-       valkey = EXCLUDED.valkey, runtime = EXCLUDED.runtime, object_store = EXCLUDED.object_store, heartbeat_at = now()
+       valkey = EXCLUDED.valkey, runtime = EXCLUDED.runtime, object_store = EXCLUDED.object_store,
+       job_slots = EXCLUDED.job_slots, heartbeat_at = now()
 `
 
 type UpsertReplicaParams struct {
@@ -457,6 +461,7 @@ type UpsertReplicaParams struct {
 	Pool              string
 	Runtime           string
 	ObjectStore       string
+	JobSlots          string
 	StartedAt         pgtype.Timestamptz
 }
 
@@ -482,6 +487,7 @@ func (q *Queries) UpsertReplica(ctx context.Context, arg UpsertReplicaParams) er
 		arg.Pool,
 		arg.Runtime,
 		arg.ObjectStore,
+		arg.JobSlots,
 		arg.StartedAt,
 	)
 	return err

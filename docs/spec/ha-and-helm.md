@@ -4832,6 +4832,16 @@ worker:
   podAnnotations: {}
   podLabels: {}
   extraEnv: []
+  # Slots: the most jobs of each long queue one replica runs at a time (config jobs.workers.<queue>; R-ARCH-016). An instance
+  # administrator chooses from 1 to this number at run time, in the admin area under System; the number here is the choice they start from.
+  # Memory: the chart refuses a maximum the limit cannot hold: 64 MiB + the sum of slots × the MiB below, of the queues a Deployment
+  # claims, must fit config.runtime.memory_limit_ratio × resources.limits.memory (the defaults need 684 of 870 MiB; Q-HA-584).
+  # Measured on 2026-12-21, the live heap of one slot at its peak:
+  slots:
+    downloads: 4                        # 46 MiB each: the index step of a remote (Fedora's primary.xml, 77,664 packages); a file is spooled and holds 1 MiB
+    mirror: 2                           # 32 MiB each: a pass over 2,000 packages with 8 fetches at a time
+    index: 2                            # 46 MiB each: the parse of the same index; Debian's largest (68,829 packages) needs 22 MiB
+    contents: 4                         # 70 MiB each: a .deb whose xz dictionary has the 64 MiB the reader admits; a usual one needs 21 MiB
   pools: []                             # example: [{name: vuln, queues: [vuln], replicaCount: 2}]; the main worker claims every queue no pool lists
 
 # ── Trivy: the init container trivy of vuln-scanner-trivy, which copies the analyser into the pod (R-HA-070) ────
@@ -15032,6 +15042,93 @@ file; integration, area `postgres`, 0.5 s, no data): with every new connection h
 cut at 0.1 s, the lease is lost, and another session takes the lease's advisory lock 0.2 s after the cut, when the server's sleep of
 0.3 s has ended; the bound is 0.75 s. Without the change the lock was held past the bound in three of three runs, and 15.0 s, the
 driver's cleanup deadline, in one run without a bound.
+
+### Q-HA-583 · The long queues are downloads, mirror, index and contents, and their choice is one row
+
+Status: **Decided by the development agent on 2026-12-21** (package WORKER-SLOTS) — selected from the options below; it stands until the
+owner objects.
+
+Context: the owner wants a worker to run several long downloads at once, the maximum in the Helm chart and a number from 1 to it chosen by
+an administrator at run time. Before the change every queue had a static count per worker (`jobs.workers.<queue>`), and the chart had no
+value for it.
+
+| Queue | Its longest runs | Long |
+|---|---|---|
+| `downloads` | a model of tens of GiB; the index step of a Debian or RPM remote, up to 30 minutes | yes |
+| `mirror` | a pass, hours; no timeout | yes |
+| `index` | the parse of a distribution's index; the build of a hosted repository's | yes |
+| `contents` | the data archive of a large package, up to 2 minutes each, many after a bulk upload | yes |
+| `default`, `delivery`, `dispatch`, `journal` | seconds | no |
+| `maintenance`, `vuln`, `malware`, `signatures`, `signing` | one job at a time by design, which keeps its own work in flight | no |
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The four queues; the chart's `worker.slots` becomes `jobs.workers.<queue>`, the choice is one row for the installation (chosen)** | One key for one number; the choice needs no rollout and holds for every worker, a new one too | The API answers the greatest maximum of the live workers, which a pool may raise for itself |
+| (b) One number for every long download | One field | A mirror pass and a contents read need different numbers and different memory |
+| (c) A choice per worker | Fine control | A worker is a pod; its name and its choice end with it |
+
+**Choice:** (a). The defaults stay 4, 2, 2 and 4: the measured memory fits the default limit
+([Q-HA-584](#q-ha-584--the-chart-refuses-more-slots-than-a-workers-memory-holds)), and no measurement asks for more. `config.jobs.workers` of these four queues is
+refused in the chart, which would be a second place for the same number. **Applied in the spec:** [architecture.md](architecture.md) R-ARCH-016,
+[operations-and-observability.md](operations-and-observability.md) R-OPS-003, [api-and-ui.md](api-and-ui.md) R-UI-038, R-HA-031.
+
+### Q-HA-584 · The chart refuses more slots than a worker's memory holds
+
+Status: **Decided by the development agent on 2026-12-21** (package WORKER-SLOTS) — selected from the options below; it stands until the
+owner objects.
+
+Context: each slot holds memory while it runs, and a worker above its limit is killed with every run it holds. Measured once on 2026-12-21
+([test-cost.md](../developer/test-cost.md), the live heap at its peak): 46 MiB for a slot of `downloads` or `index` (Fedora's
+`primary.xml`, 77,664 packages; Debian's `Packages` of 68,829 needs 22 MiB; a file is spooled and holds 1 MiB), 32 MiB for a slot of `mirror`, 70 MiB for a
+slot of `contents` (an xz dictionary of the 64 MiB the reader admits; 21 MiB for a usual package).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The chart refuses to render when 64 MiB + Σ slots × measured MiB exceed `runtime.memory_limit_ratio` × the limit, per Deployment and only for the queues it claims (chosen)** | Both numbers stand in the values, so the error comes before the rollout and names both ways out; the chart's other memory rules refuse too | An operator whose upstreams are small has to lower the slots or raise the limit all the same |
+| (b) The worker warns at its start | Works without the chart | A warning in the log of a pod that is killed an hour later; nobody reads it in time |
+| (c) The worker lowers its slots by itself | Never above the limit | The number on the screen is not the number in the chart, for a reason nobody sees |
+
+**Choice:** (a), `quader.validateWorkerMemory`. The defaults need 684 of 870 MiB. What the check does not count: the detection of the image
+scanning, a process of its own in the same pod (`config.vulnerabilities.images.memory_limit`), and an index larger than Fedora's, which the
+parsers admit up to 256 MiB compressed. **Applied in the spec:** R-HA-031, R-HA-036.
+
+### Q-HA-585 · The workers divide a remote's background share by the jobs they run of it
+
+Status: **Decided by the development agent on 2026-12-21** (package WORKER-SLOTS) — selected from the options below; it stands until the
+owner objects.
+
+Context: read in the code before the change: `limits.maxConcurrentFetches` and the background share `B` were counted per process. Two workers with
+runs of one remote each fetched B of it, so the bound R-REPO-055 states did not hold with more than one worker, and more slots per worker would have
+made that case the usual one.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Each worker takes the part of B that its running jobs of the repository are of all running jobs of it, counted in PostgreSQL at most every 2 s (chosen)** | Nothing written, no Valkey; a worker that runs alone keeps all of B; the jobs are the truth the queue already has | For at most 2 s after another worker joins, both may exceed their part; each worker keeps at least one fetch, so h workers fetch at most B + h − 1 |
+| (b) Divide B by the number of live workers | No query | One worker with one remote's only pass would fetch a quarter of what it may |
+| (c) A counter in Valkey, taken with every fetch | Exact | Every background fetch depends on Valkey, and a lost holder keeps its place until a timeout |
+
+**Choice:** (a), `jobs.BackgroundRuns` ([background.go](../../internal/jobs/background.go)), asked by the slots of the remote engine
+([slots.go](../../internal/proxy/slots.go)). A read that fails keeps the last part. **Applied in the spec:** [repositories-and-proxy.md](repositories-and-proxy.md)
+R-REPO-040, R-REPO-055.
+
+### Q-HA-586 · No more rows of a repository run than its upstream may be asked at once
+
+Status: **Decided by the development agent on 2026-12-21** (package WORKER-SLOTS) — selected from the options below; it stands until the
+owner objects.
+
+Context: the download queue ran up to `proxy.downloads.per_repository` (4) rows of a repository, whatever its share B. A remote with
+`maxConcurrentFetches: 4` has B = 1: four rows ran, three of them only waited for the one fetch slot, and held three of a worker's four slots from
+every other remote.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A repository runs at most min(`per_repository`, B) rows (chosen)** | A slot is held only by a run that can fetch; the bound of the queue and of the fetches are one | A run's steps without an upstream (its commit) are not overlapped by another run |
+| (b) Leave the four | No change | One slow remote fills a worker, which is the owner's complaint |
+| (c) Keep a slot free for other remotes | Fair | A new rule for the claim, and a slot idle while only one remote has work |
+
+**Choice:** (a), `queue.Options.Share` ([service.go](../../internal/remotecuration/queue/service.go)). A remote with the default share of 4 can still
+fill the four download slots of one worker; a second worker or a higher `worker.slots.downloads` serves the others meanwhile. **Applied in the
+spec:** [remote-curation.md](remote-curation.md) R-CUR-011.
 
 ### H-37 · A database restore revives revoked credentials and removed grants
 

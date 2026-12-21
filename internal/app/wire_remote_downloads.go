@@ -80,6 +80,7 @@ func (a *App) buildDownloads() (*queue.Service, error) {
 	store := queue.NewPGStore(db, jobEnqueuer{a})
 	o := queue.Options{
 		Store: store, Maintenance: store, Settings: a.downloadSettings, Planner: downloadPlanner{a}, Jobs: jobCanceller{a},
+		Share: a.backgroundShareOf,
 		Syncs: syncRepositories{a: a, store: store}, Decider: part[deliveryRulesArea](a.parts).decider, OnSyncRun: a.syncRunEvent,
 		Log: a.log.With("component", "remote-downloads"),
 	}
@@ -117,6 +118,24 @@ func (a *App) buildDownloads() (*queue.Service, error) {
 		o.Metrics = m
 	}
 	return queue.New(o)
+}
+
+// backgroundShareOf is the background share B of a remote repository from the replica's snapshot (R-REPO-055), 0 for one the snapshot
+// does not hold as a remote: the row's run answers that itself.
+func (a *App) backgroundShareOf(ctx context.Context, repoID int64) int {
+	r := a.Repositories()
+	if r == nil {
+		return 0
+	}
+	repo, err := r.ByID(ctx, repoID)
+	if err != nil {
+		return 0
+	}
+	st, ok := repo.Remote()
+	if !ok {
+		return 0
+	}
+	return proxy.BackgroundShare(st.Limits.MaxConcurrentFetches, st.Mirror.Concurrency)
 }
 
 // downloadSettings are the bounds of proxy.downloads (R-CUR-020).

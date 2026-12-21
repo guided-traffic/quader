@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -190,8 +191,11 @@ func TestR_OPS_050_TwoReplicasShowOneRunningDownload(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(v.Live) != 0 {
-			t.Fatalf("after the end the live row stays: %+v", v.Live)
+		// The replica's speed over the last 10 s still counts it (Q-OPS-503), so the row may stay, without a download.
+		for _, r := range v.Live {
+			if len(r.Downloads) != 0 {
+				t.Fatalf("after the end the download still runs: %+v", v.Live)
+			}
 		}
 		f := v.Finished[0]
 		if f.Name != "held" || f.Outcome != fills.OutcomeCompleted || f.Bytes != 64<<10 || f.DurationMs < 1000 || f.Replica != "quader-packages-a" ||
@@ -231,7 +235,8 @@ func TestR_OPS_050_TwoReplicasShowOneRunningDownload(t *testing.T) {
 		}
 		e.exec("UPDATE upstream_download_live SET written_at = now() - interval '1 minute' WHERE instance_uid = $1", stale)
 		v, err := storeB.ReadUpstreamDownloads(ctx)
-		if err != nil || len(v.Live) != 1 || v.Live[0].Age < time.Minute {
+		at := slices.IndexFunc(v.Live, func(r fills.Live) bool { return r.InstanceUID == stale })
+		if err != nil || at < 0 || v.Live[at].Age < time.Minute {
 			t.Fatalf("the stale row: %v %+v", err, v.Live)
 		}
 		if n, err := storeB.Sweep(ctx, 30*time.Second); err != nil || n != 1 {

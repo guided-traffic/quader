@@ -20,7 +20,7 @@ The paths are below `/api/v1/`, the raw transfer of files below `/files/`. The O
 Liveness of the API, build facts, installation facts and the replica registry.
 
 <details>
-<summary>47 operations</summary>
+<summary>49 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
@@ -40,6 +40,8 @@ Liveness of the API, build facts, installation facts and the replica registry.
 | Set the installation's theme | `PUT` `/api/v1/system/theme` | `settings:write` |
 | Installation facts | `GET` `/api/v1/system/info` | `settings:read` |
 | The replica registry | `GET` `/api/v1/system/replicas` | `settings:read` |
+| What the workers run now, and how much of it at once | `GET` `/api/v1/system/workers` | `settings:read` |
+| Choose how many jobs of each long queue a worker runs at once | `PUT` `/api/v1/system/workers/slots` | `settings:write` |
 | The coordination locks held or awaited | `GET` `/api/v1/system/locks` | `settings:read` |
 | The log levels and the temporary override | `GET` `/api/v1/system/log-levels` | `settings:read` |
 | Raise or lower log levels for a while | `PUT` `/api/v1/system/log-levels/override` | `settings:write` |

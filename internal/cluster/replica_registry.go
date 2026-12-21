@@ -107,6 +107,9 @@ type ReplicaSnapshot struct {
 	// Runtime is the replica's measurement of the period since the previous
 	// snapshot (Q-OPS-175); nil writes '{}', which reads back as no runtime.
 	Runtime *ReplicaRuntime
+	// JobSlots is the most jobs of each long queue the replica runs (config.Jobs.LongSlots, Q-HA-583), what an instance administrator
+	// chooses below; empty for a replica that claims none of them.
+	JobSlots map[string]int
 }
 
 // RegistryOptions configure [NewRegistry].
@@ -312,6 +315,12 @@ func upsertParams(id ReplicaIdentity, snap ReplicaSnapshot, held []HeldInfo) (q.
 	if objectStore == "" {
 		objectStore = "{}"
 	}
+	jobSlots := []byte("{}")
+	if len(snap.JobSlots) > 0 {
+		if jobSlots, err = json.Marshal(snap.JobSlots); err != nil {
+			return q.UpsertReplicaParams{}, err
+		}
+	}
 	keyIDs := id.SecretKeyIDs
 	if keyIDs == nil {
 		keyIDs = []string{}
@@ -320,7 +329,7 @@ func upsertParams(id ReplicaIdentity, snap ReplicaSnapshot, held []HeldInfo) (q.
 		InstanceUid: id.UID, Name: id.Name, Version: id.Version, Revision: id.Revision,
 		Roles: []string{id.Role}, State: snap.State, Checks: string(checks), Leases: string(leases),
 		SecretKeyIds: keyIDs, ActiveSecretKeyID: id.ActiveSecretKeyID, Node: id.Node,
-		Valkey: valkey, Pool: id.Pool, Runtime: string(runtime), ObjectStore: objectStore,
+		Valkey: valkey, Pool: id.Pool, Runtime: string(runtime), ObjectStore: objectStore, JobSlots: string(jobSlots),
 		StartedAt: pgtype.Timestamptz{Time: id.StartedAt, Valid: true},
 	}, nil
 }

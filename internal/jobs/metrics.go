@@ -24,6 +24,9 @@ type metrics struct {
 	running   *prometheus.GaugeVec
 	duration  *prometheus.HistogramVec
 	claimErrs prometheus.Counter
+	// slots and busy are the worker slots in force and those that hold a job, by queue (R-OPS-008, Q-OPS-507).
+	slots *prometheus.GaugeVec
+	busy  *prometheus.GaugeVec
 }
 
 func newMetrics(reg prometheus.Registerer) (*metrics, error) {
@@ -36,11 +39,13 @@ func newMetrics(reg prometheus.Registerer) (*metrics, error) {
 			Buckets: []float64{0.01, 0.1, 1, 10, 60, 600, 3600},
 		}, []string{"kind"}),
 		claimErrs: prometheus.NewCounter(prometheus.CounterOpts{Name: "quader_jobs_claim_errors_total", Help: "Claim attempts that failed."}),
+		slots:     prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "quader_jobs_slots", Help: "Worker slots of this replica by queue: of a long queue the number the instance administrator chose, at most the replica's maximum."}, []string{"queue"}),
+		busy:      prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "quader_jobs_slots_busy", Help: "Worker slots of this replica that hold a running job, by queue."}, []string{"queue"}),
 	}
 	if reg == nil {
 		return m, nil
 	}
-	for _, c := range []prometheus.Collector{m.completed, m.claimed, m.running, m.duration, m.claimErrs} {
+	for _, c := range []prometheus.Collector{m.completed, m.claimed, m.running, m.duration, m.claimErrs, m.slots, m.busy} {
 		if err := reg.Register(c); err != nil {
 			var are prometheus.AlreadyRegisteredError
 			if errors.As(err, &are) {
@@ -57,5 +62,18 @@ func newMetrics(reg prometheus.Registerer) (*metrics, error) {
 func (m *metrics) exportOutcomes(kind string) {
 	for _, o := range []string{OutcomeSucceeded, OutcomeFailed, OutcomeReaped} {
 		m.completed.WithLabelValues(kind, o)
+	}
+}
+
+// setSlots and setBusy export the slots in force of a queue and those that hold a job; a worker without metrics exports none.
+func (m *metrics) setSlots(queue string, n int) {
+	if m != nil {
+		m.slots.WithLabelValues(queue).Set(float64(n))
+	}
+}
+
+func (m *metrics) setBusy(queue string, n int) {
+	if m != nil {
+		m.busy.WithLabelValues(queue).Set(float64(n))
 	}
 }

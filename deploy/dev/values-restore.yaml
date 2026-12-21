@@ -38,7 +38,7 @@ worker:
   replicaCount: 1
   resources:
     requests: {cpu: 50m, memory: 128Mi, ephemeral-storage: 128Mi}
-    limits: {memory: 512Mi}
+    limits: {memory: 1Gi}                  # the default worker.slots need it (the chart checks it, Q-HA-584)
 
 # The dev CA: the copy of quader-s3-tls in this namespace carries only the CA certificate in ca.crt (restore-ns.sh), not the CA's key. A
 # restored CI issuer (caBundleRef) and the test advisory source verify against it; the chart mounts it in every pod of the release, the Jobs

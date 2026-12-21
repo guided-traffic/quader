@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"sort"
 	"strings"
 	"sync"
@@ -89,7 +90,7 @@ type Worker struct {
 	m   *metrics
 
 	queues []string       // queues with at least one slot, sorted
-	slots  map[string]int // slots per queue
+	max    map[string]int // the most slots per queue (jobs.workers), fixed at the start
 	kinds  []string
 
 	root   context.Context
@@ -100,6 +101,10 @@ type Worker struct {
 	mu       sync.Mutex
 	running  map[string]*runningJob
 	perQueue map[string]int
+	// chosen is the number of slots the instance administrator chose per long queue (SetSlots); a queue it does not name runs its
+	// maximum. slots is what follows for this replica: the slots in force per queue.
+	chosen map[string]int
+	slots  map[string]int
 	// quiesced is set by Quiesce under mu: a job registered after it is cancelled at once.
 	quiesced bool
 
@@ -154,7 +159,7 @@ func NewWorker(o WorkerOptions) (*Worker, error) {
 	}
 	w := &Worker{
 		o: o, log: o.Log.With("component", "jobs"), m: m,
-		slots: map[string]int{}, running: map[string]*runningJob{}, perQueue: map[string]int{},
+		max: map[string]int{}, slots: map[string]int{}, running: map[string]*runningJob{}, perQueue: map[string]int{},
 		wake: make(chan struct{}, 1), drainCh: make(chan struct{}),
 	}
 	w.q = NewQueue(QueueOptions{DB: o.Main, Registry: o.Registry, Signals: o.Signals, Log: o.Log})
@@ -205,13 +210,62 @@ func (w *Worker) Start(ctx context.Context) error {
 // resolveQueues sets the queues this process claims (jobs.queues, jobs.exclude_queues) that have at least one slot. The
 // slots of a queue the process does not claim are never started.
 func (w *Worker) resolveQueues() {
-	w.queues, w.slots = nil, map[string]int{}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.queues, w.max = nil, map[string]int{}
 	for _, name := range w.o.Config.ClaimedQueues() {
 		if n, _ := w.o.Config.Workers.Count(name); n > 0 {
 			w.queues = append(w.queues, name)
-			w.slots[name] = n
+			w.max[name] = n
+			w.m.setBusy(name, w.perQueue[name])
 		}
 	}
+	w.applySlots()
+}
+
+// SetSlots puts the instance administrator's choice in force (R-ARCH-016, Q-HA-583): chosen names, per long queue, how many jobs a
+// worker runs at once; this replica runs that many, at most its own maximum and at least one, and its maximum of a queue chosen
+// does not name. It takes effect at the next claim, which a higher number brings on at once. A lower one starts no run above it and
+// ends none: the runs in flight finish. A queue that is not a long one keeps its count whatever chosen says. It reports whether a
+// number changed, and may be called before Start.
+func (w *Worker) SetSlots(chosen map[string]int) bool {
+	w.mu.Lock()
+	w.chosen = map[string]int{}
+	for _, name := range config.LongQueues() {
+		if n, ok := chosen[name]; ok {
+			w.chosen[name] = n
+		}
+	}
+	changed := w.applySlots()
+	w.mu.Unlock()
+	if changed {
+		w.kick()
+	}
+	return changed
+}
+
+// applySlots computes the slots in force from the maxima and the choice. The caller holds mu.
+func (w *Worker) applySlots() bool {
+	changed := false
+	next := make(map[string]int, len(w.max))
+	for name, most := range w.max {
+		n := most
+		if c, ok := w.chosen[name]; ok {
+			n = max(1, min(c, most))
+		}
+		next[name] = n
+		changed = changed || w.slots[name] != n
+		w.m.setSlots(name, n)
+	}
+	w.slots = next
+	return changed
+}
+
+// Slots returns the slots in force per queue this process claims.
+func (w *Worker) Slots() map[string]int {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return maps.Clone(w.slots)
 }
 
 // trySubscribe subscribes the wake-up signal once. The wake-up is an
@@ -391,16 +445,7 @@ func (w *Worker) claimLoop() {
 // claim claims jobs into the free worker slots of every queue with one
 // statement (the claim of R-ARCH-016, FOR NO KEY UPDATE SKIP LOCKED).
 func (w *Worker) claim() {
-	w.mu.Lock()
-	var queues []string
-	var slots []int32
-	for _, name := range w.queues {
-		if free := w.slots[name] - w.perQueue[name]; free > 0 {
-			queues = append(queues, name)
-			slots = append(slots, int32(free)) //nolint:gosec // small
-		}
-	}
-	w.mu.Unlock()
+	queues, slots := w.freeSlots()
 	if len(queues) == 0 || len(w.kinds) == 0 {
 		return
 	}
@@ -422,6 +467,20 @@ func (w *Worker) claim() {
 	}
 }
 
+// freeSlots are the queues with a free slot and how many each has: the slots in force less the jobs that run. A queue whose slots were
+// lowered below what runs has none until enough of its runs have ended.
+func (w *Worker) freeSlots() (queues []string, slots []int32) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	for _, name := range w.queues {
+		if free := w.slots[name] - w.perQueue[name]; free > 0 {
+			queues = append(queues, name)
+			slots = append(slots, int32(free)) //nolint:gosec // small
+		}
+	}
+	return queues, slots
+}
+
 func (w *Worker) start(j Job, claimSent time.Time) {
 	ctx, rj := w.register(j, claimSent)
 	w.runs.add()
@@ -439,6 +498,7 @@ func (w *Worker) register(j Job, claimSent time.Time) (context.Context, *running
 	w.mu.Lock()
 	w.running[j.ID] = rj
 	w.perQueue[j.Queue]++
+	w.m.setBusy(j.Queue, w.perQueue[j.Queue])
 	if w.quiesced {
 		cancel(ErrReleased)
 	}
@@ -536,6 +596,7 @@ func (w *Worker) forget(rj *runningJob) {
 		delete(w.running, rj.job.ID)
 	}
 	w.perQueue[rj.job.Queue]--
+	w.m.setBusy(rj.job.Queue, w.perQueue[rj.job.Queue])
 }
 
 // SettleDeadline is the time the writes that end an attempt (completion,

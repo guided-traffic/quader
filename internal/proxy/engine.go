@@ -128,6 +128,10 @@ type Options struct {
 	// R-REPO-040: the replicas of packages, web and all, their pools included, and
 	// not those of api or worker (Q-ARCH-297); cluster.FillCount.Get. Nil is 1.
 	Replicas func() int
+	// BackgroundShare is this process's part of a repository's background share B while other processes fetch from the same repository
+	// in the background too (R-REPO-055, Q-HA-585): it gets the repository's id and B and answers at least 1. It is asked before each
+	// background slot is taken, outside every lock, so it must be cheap (jobs.BackgroundRuns.Share). Nil keeps the whole share.
+	BackgroundShare func(ctx context.Context, repoID int64, share int) int
 	// GlobalOffline says that every remote repository is offline (R-REPO-031): the
 	// configuration's key or the runtime switch (offline.Switch.On), or read-only
 	// maintenance without cache filling (R-OPS-024); nil reads proxy.global_offline.
@@ -277,6 +281,7 @@ func newEngine(o Options, readOnly bool) (*Engine, error) {
 		throttled: map[string]time.Time{}, qcalls: map[queryKey]*queryCall{}, acalls: map[tokenKey]*tokenCall{}, afailed: map[tokenKey]heldTokenFailure{}, unrepaired: map[string]time.Time{},
 	}
 	e.slots.now = o.Now
+	e.slots.share = o.BackgroundShare
 	e.readOnly = readOnly
 	e.uses = newUses(o.Runner)
 	if o.Stager != nil { // a staged fill holds one part of the spool, so its own bound applies (R-STOR-118, Q-STOR-716)

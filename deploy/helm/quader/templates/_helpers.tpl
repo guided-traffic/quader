@@ -315,6 +315,8 @@ the whole of what a replica sees of the target's credentials.
 {{- if $bk -}}
 {{- $_ := set $managed "backup" $bk -}}
 {{- end -}}
+{{- /* The most jobs of each long queue a worker runs at a time (R-ARCH-016, Q-HA-583): worker.slots, for every pod that reads the file. */ -}}
+{{- $_ := set $managed "jobs" (dict "workers" (deepCopy .Values.worker.slots)) -}}
 {{- /* Login (R-AUTH-004, R-AUTH-014): the paths of the api pods' mounts; without secrets.breakGlass the account is off. */ -}}
 {{- $bg := dict "enabled" false -}}
 {{- if $s.breakGlass.existingSecret -}}

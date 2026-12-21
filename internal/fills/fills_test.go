@@ -151,7 +151,8 @@ func TestR_OPS_050_APublicationWritesWhatRunsAndWhatEnded(t *testing.T) {
 		t.Errorf("the gauge: %v", v)
 	}
 
-	// Every download ends: the next publication inserts them and removes the live row, the one after writes nothing.
+	// Every download ends: the next publication inserts them and keeps the live row while the last bytes are in the replica's speed; the
+	// first one after the window removes it, and the one after that writes nothing.
 	for i, d := range ds {
 		read(t, d, 10)
 		outcome := OutcomeCompleted
@@ -165,15 +166,20 @@ func TestR_OPS_050_APublicationWritesWhatRunsAndWhatEnded(t *testing.T) {
 	c.add(2 * time.Second)
 	p.Tick(ctx)
 	last := sink.pubs[len(sink.pubs)-1]
-	if len(sink.pubs) != 2 || !last.DeleteLive || len(last.Running) != 0 || len(last.Ended) != MaxFinished {
-		t.Fatalf("after the last end: delete %v, running %d, ended %d", last.DeleteLive, len(last.Running), len(last.Ended))
+	if len(sink.pubs) != 2 || last.DeleteLive || last.BytesPerSecond == 0 || len(last.Running) != 0 || len(last.Ended) != MaxFinished {
+		t.Fatalf("after the last end: delete %v, speed %d, running %d, ended %d", last.DeleteLive, last.BytesPerSecond, len(last.Running), len(last.Ended))
 	}
 	if e := last.Ended[len(last.Ended)-1]; e.Name != fmt.Sprintf("p%03d", MaxPublished+2) || e.Outcome != OutcomeCompleted || e.Bytes != 10 {
 		t.Errorf("the buffer keeps the newest 100: %+v", e)
 	}
+	c.add(SpeedWindow)
+	p.Tick(ctx)
+	if last = sink.pubs[len(sink.pubs)-1]; len(sink.pubs) != 3 || !last.DeleteLive || last.BytesPerSecond != 0 || len(last.Ended) != 0 {
+		t.Fatalf("after the window: %+v", last)
+	}
 	c.add(2 * time.Second)
 	p.Tick(ctx)
-	if len(sink.pubs) != 2 {
+	if len(sink.pubs) != 3 {
 		t.Fatalf("idle again: %d publications", len(sink.pubs))
 	}
 	if got := value(tr.m.total.WithLabelValues("web/npm-remote", OutcomeFailed)); got != 1 {
@@ -208,6 +214,32 @@ func TestR_OPS_050_APublicationWritesWhatRunsAndWhatEnded(t *testing.T) {
 	}
 	if last = sink.pubs[len(sink.pubs)-1]; !last.DeleteLive || len(last.Running) != 0 {
 		t.Errorf("flush: %+v", last)
+	}
+}
+
+// R-OPS-050, Q-OPS-503: the replica's speed is every byte it read in the last ten seconds, whatever download it belongs to: two that
+// run, and one that began and ended between two publications.
+func TestR_OPS_050_TheSpeedOfAReplicaCountsEveryDownload(t *testing.T) {
+	c := newClock()
+	tr := NewTracker(TrackerOptions{Replica: "quader-worker-1", Now: c.now})
+	c.add(time.Minute) // the replica runs a while already
+	if s := tr.snapshot(); s.Speed != 0 {
+		t.Fatalf("idle: %d", s.Speed)
+	}
+	a, b := tr.Begin(start("a")), tr.Begin(start("b"))
+	c.add(SpeedWindow)
+	read(t, a, 4000)
+	read(t, b, 5000)
+	short := tr.Begin(start("short"))
+	read(t, short, 1000)
+	short.End(OutcomeCompleted, nil)
+	s := tr.snapshot()
+	if s.Speed != 1000 || len(s.Running) != 2 {
+		t.Fatalf("10,000 bytes in 10 s: %d B/s, %d running", s.Speed, len(s.Running))
+	}
+	c.add(SpeedWindow)
+	if s := tr.snapshot(); s.Speed != 0 {
+		t.Fatalf("nothing read for ten seconds: %d", s.Speed)
 	}
 }
 

@@ -613,3 +613,25 @@ func TestR_CUR_024_AFailedDownloadIsToldForADay(t *testing.T) {
 		t.Errorf("after a day: %+v, %v; want none", got, err)
 	}
 }
+
+// No more rows of a repository run than its upstream may be asked at once in the background (Q-HA-586): a run above the share would
+// hold a worker's slot only to wait.
+func TestR_CUR_011_TheRunningRowsStayWithinTheRepositorysBackgroundShare(t *testing.T) {
+	f := newFixture(t, Settings{PerRepository: 4, MaxWaiting: 100, MaxAttempts: 5})
+	share := 1
+	f.svc.o.Share = func(context.Context, int64) int { return share }
+	a, b, c := f.add("a", remotecuration.OriginPerson), f.add("b", remotecuration.OriginPerson), f.add("c", remotecuration.OriginPerson)
+	state := func(r Row) remotecuration.State { return f.store.byID(r.ID).State }
+	if state(a) != remotecuration.StateRunning || state(b) != remotecuration.StateWaiting || state(c) != remotecuration.StateWaiting {
+		t.Fatalf("a share of one runs one row: %s, %s, %s", state(a), state(b), state(c))
+	}
+	share = 2 // the remote's limit was raised: the next end starts as many as it allows
+	f.finish(a, Result{})
+	if state(b) != remotecuration.StateRunning || state(c) != remotecuration.StateRunning {
+		t.Fatalf("a share of two: %s, %s", state(b), state(c))
+	}
+	share = 0 // unknown: the configured bound alone
+	if d, e := f.add("d", remotecuration.OriginPerson), f.add("e", remotecuration.OriginPerson); state(d) != remotecuration.StateRunning || state(e) != remotecuration.StateRunning {
+		t.Fatal("without a share the bound is proxy.downloads.per_repository")
+	}
+}

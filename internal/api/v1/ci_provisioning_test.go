@@ -63,6 +63,7 @@ var provisioningGuard = map[string]string{
 	"acknowledgeStorageFinding": "settles a storage finding, the operator's triage",
 	"putLogLevelOverride":       "raises or lowers what every replica logs, the operator's diagnosis (R-OPS-012)",
 	"deleteLogLevelOverride":    "ends the operator's log-level override (R-OPS-012)",
+	"putWorkerSlots":            "sets how much the running workers do at once, the operator's load lever (R-ARCH-016)",
 	"putProxyOffline":           "stops or resumes every remote repository's upstream traffic, the operator's incident lever (R-REPO-031)",
 }
 

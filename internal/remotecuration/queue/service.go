@@ -23,6 +23,10 @@ type Options struct {
 	Maintenance Maintenance
 	// Settings reads the bounds at every use; nil is [DefaultSettings].
 	Settings func() Settings
+	// Share is the background share B of a repository (repositories-and-proxy.md R-REPO-055): no more of its rows run at once than its
+	// upstream may be asked in the background, because a run above B would hold a worker's slot only to wait for a fetch slot (Q-HA-586).
+	// 0 bounds nothing, and so does a nil Share.
+	Share func(ctx context.Context, repoID int64) int
 	// Planner expands a bulk; nil fails every bulk with catalogue_unavailable.
 	Planner Planner
 	// Jobs cancels the job of a running row; nil cancels only waiting rows.
@@ -184,7 +188,7 @@ func (s *Service) fill(ctx context.Context, t Tx, repoID int64) (map[string]stri
 		return nil, err
 	}
 	now := s.o.Now()
-	due, err := t.Due(ctx, repoID, now, limitPlaces(s.o.Settings().PerRepository, running, l, limited, now))
+	due, err := t.Due(ctx, repoID, now, limitPlaces(s.perRepository(ctx, repoID), running, l, limited, now))
 	if err != nil {
 		return nil, err
 	}
@@ -197,6 +201,17 @@ func (s *Service) fill(ctx context.Context, t Tx, repoID int64) (map[string]stri
 		started[r.ID] = job
 	}
 	return started, nil
+}
+
+// perRepository is the bound of a repository's running rows: proxy.downloads.per_repository, at most the repository's background share.
+func (s *Service) perRepository(ctx context.Context, repoID int64) int {
+	per := s.o.Settings().PerRepository
+	if s.o.Share != nil {
+		if b := s.o.Share(ctx, repoID); b > 0 {
+			per = min(per, b)
+		}
+	}
+	return per
 }
 
 // Start starts the waiting rows of a repository that may run now; the dispatch task and a retry call it.

@@ -73,8 +73,8 @@ R-UI-212), which read the schemas named below through `web/src/app/api/upstream-
    once per path, so a file cut twice counts nothing twice. `Restarted` is why a stage was dropped.
 7. **Publication.** `Publisher.Tick` takes a snapshot: the lingers that passed end, every running unit is sampled, the 200 that run longest
    go into the live row as JSON with their key, files, bytes, speed and elapsed milliseconds, the rest are counted in `omitted`. The
-   versions of the pulls not yet resolved are asked of the `Resolver` in one statement. With something running the row is upserted; when
-   the last unit ended it is deleted; with nothing running and no row nothing is written. The ended units are inserted
+   versions of the pulls not yet resolved are asked of the `Resolver` in one statement. The replica's own speed goes into `bytes_per_second`. With something running the row is upserted; when
+   the last unit ended it stays, without a download, until the replica's speed is 0 (about 10 s) and is then deleted; with nothing running and no row nothing is written. The ended units are inserted
    (`ON CONFLICT (id) DO UPDATE`) and the table is trimmed to the rows of the newest 100 units, in the same transaction. A publication that
    fails hands its ended units back to the buffer.
 8. **The read.** `Store.ReadUpstreamDownloads` reads PostgreSQL's clock, every live row with its age on that clock, the rows of the newest
@@ -90,7 +90,9 @@ R-UI-212), which read the schemas named below through `web/src/app/api/upstream-
 
 `window.speed` keeps one sample per publication. The base of the speed is the newest sample at or before 10 s ago, so the window is
 between 10 s and 10 s plus one interval; before 10 s have passed it is the begin; in the first second there is no speed. A download that
-stalls for 10 s reads 0. Samples older than the base are dropped, so a download holds about 7 samples at the default interval.
+stalls for 10 s reads 0. The tracker keeps one window more over every byte of the replica, whatever its unit (`Snapshot.Speed`,
+[Q-OPS-503](../spec/operations-and-observability.md#q-ops-503--a-replicas-speed-is-counted-once-for-all-its-downloads-and-published-with-them)):
+downloads shorter than a publication and those beyond the 200 count there. The section **Workers** of System status shows it. Samples older than the base are dropped, so a download holds about 7 samples at the default interval.
 
 ## A replica that dies
 

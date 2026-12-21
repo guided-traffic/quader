@@ -32,7 +32,8 @@ Built names are the ones the code produces. *Planned* marks a name the spec fixe
 
 | Path | Method | Built |
 |---|---|---|
-| `/api/v1/system/ping`, `/api/v1/system/version`, `/api/v1/system/info`, `/api/v1/system/replicas`, `/api/v1/system/scanners` | GET | yes |
+| `/api/v1/system/ping`, `/api/v1/system/version`, `/api/v1/system/info`, `/api/v1/system/replicas`, `/api/v1/system/scanners`, `/api/v1/system/workers` | GET | yes |
+| `/api/v1/system/workers/slots` | PUT | yes |
 | `/api/v1/openapi.json`, `/api/v1/openapi.yaml` | GET | yes, from [api/openapi.yaml](../../api/openapi.yaml) |
 | `/api/v1/problems/{code}` | GET | yes; the `type` of every problem is this path |
 | `/healthz`, `/readyz`, `/metrics` | GET, ops listener | yes (`/metrics` unless `metrics.enabled: false`) |
@@ -118,6 +119,7 @@ What a container client, a token and the storage see of an OCI repository ([name
 | Repository document member | `oci.mirror` (remote repositories only; below) | yes |
 | Configuration keys | `oci.token_lifetime`, `oci.unreferenced_blob_grace`, `oci.untagged_manifest_retention` ([configuration](../manual/reference/configuration.md)) | yes |
 | Repository document member (local) | `oci.untaggedManifestRetentionDays` (1 to 3650; empty: the installation's retention, R-OCI-018) | yes |
+| `system_state` key | `worker_slots` (`{"downloads": 2}`, how many jobs of a long queue each worker runs at once; a queue it does not name runs its maximum) | yes (`internal/sysstate/worker_slots.go`) |
 | `system_state` key | `oci_untagged_manifest_retention` (`{"days": n}`, the administrator's retention of untagged manifests; absent: 90) | yes |
 | Columns | `oci_manifests.unreachable_since` (the sweep's mark of a manifest no tag reaches, migration 00206) | yes |
 
@@ -494,7 +496,7 @@ Built families, all with the `quader_` prefix:
 | `quader_scim_requests_total` | `resource`, `operation`, `status` of `internal/scim/service.go` | yes |
 | `quader_authz_decisions_total`, `quader_authz_evaluation_seconds`, `quader_authz_epoch`, `quader_authz_min_epoch_total`, `quader_authz_stale_waits_total`, `quader_authz_index_rebuilds_total`, `quader_authz_index_rebuild_seconds`, `quader_authz_index_staleness_seconds`, `quader_authz_index_builds_discarded_total`, `quader_exposure_rules`, `quader_exposure_hidden_total` | the labels of `internal/authz/metrics.go` | yes |
 | `quader_api_rate_limited_total`, `quader_ratelimit_decisions_total` | the labels of `internal/api/v1/ratelimit.go` and `internal/cluster/kv/limiter.go` | yes |
-| `quader_jobs_claimed_total`, `quader_jobs_completed_total`, `quader_jobs_running`, `quader_jobs_duration_seconds`, `quader_jobs_claim_errors_total` | the labels of `internal/jobs/metrics.go` | yes |
+| `quader_jobs_claimed_total`, `quader_jobs_completed_total`, `quader_jobs_running`, `quader_jobs_slots`, `quader_jobs_slots_busy`, `quader_jobs_duration_seconds`, `quader_jobs_claim_errors_total` | the labels of `internal/jobs/metrics.go` | yes |
 | `quader_cache_requests_total`, `quader_cache_entries`, `quader_cache_bytes` | the labels of `internal/cache/metrics.go` | yes |
 | `quader_ci_exchanges_total`, `quader_ci_exchange_duration_seconds`, `quader_ci_signing_keys_refresh_total`, `quader_ci_mapping_set_stale_total` | `issuer` and, as the name says, `outcome`, `reason`, `trigger` ([internal/ci/metrics.go](../../internal/ci/metrics.go), R-CI-020); `quader_ci_signing_keys_refresh_total` counts key fetches by `trigger` (`scheduled`, `unknown_kid`, `admin`) and `outcome` (`success`, `error`) since the key store exists; `quader_ci_exchanges_total` counts every exchange by `issuer` (empty before an issuer was resolved), `outcome` (`success`, `denied` for a 400 or 429, `error` for a 5xx) and `reason` (empty on success), `quader_ci_exchange_duration_seconds` times it by `issuer`, `quader_ci_mapping_set_stale_total` counts the exchanges whose copy lagged and evaluated again from PostgreSQL |
 | `quader_ci_signing_keys_age_seconds`, `quader_ci_tokens_active` | `issuer`; gauges read from PostgreSQL once per `metrics.db_gauge_interval`, aggregate with `max`; `quader_ci_tokens_active` is 0 for an issuer without a live token ([internal/app/wire_ci.go](../../internal/app/wire_ci.go), [internal/ci/issuances.go](../../internal/ci/issuances.go)) |

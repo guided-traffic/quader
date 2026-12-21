@@ -222,18 +222,20 @@ func (q *Queries) UpstreamDownloadLiveList(ctx context.Context) ([]UpstreamDownl
 
 const upstreamDownloadLiveUpsert = `-- name: UpstreamDownloadLiveUpsert :exec
 
-INSERT INTO upstream_download_live (instance_uid, replica_name, written_at, downloads, omitted)
-VALUES ($1::text::uuid, $2::text, now(), $3::text::jsonb, $4::int)
+INSERT INTO upstream_download_live (instance_uid, replica_name, written_at, downloads, omitted, bytes_per_second)
+VALUES ($1::text::uuid, $2::text, now(), $3::text::jsonb, $4::int,
+        $5::bigint)
 ON CONFLICT (instance_uid) DO UPDATE
    SET replica_name = EXCLUDED.replica_name, written_at = EXCLUDED.written_at, downloads = EXCLUDED.downloads,
-       omitted = EXCLUDED.omitted
+       omitted = EXCLUDED.omitted, bytes_per_second = EXCLUDED.bytes_per_second
 `
 
 type UpstreamDownloadLiveUpsertParams struct {
-	InstanceUid string
-	ReplicaName string
-	Downloads   string
-	Omitted     int32
+	InstanceUid    string
+	ReplicaName    string
+	Downloads      string
+	Omitted        int32
+	BytesPerSecond int64
 }
 
 // Statements of the downloads from upstreams (internal/fills, operations-and-observability.md R-OPS-049 to R-OPS-052, migrations 00118 and
@@ -247,6 +249,7 @@ func (q *Queries) UpstreamDownloadLiveUpsert(ctx context.Context, arg UpstreamDo
 		arg.ReplicaName,
 		arg.Downloads,
 		arg.Omitted,
+		arg.BytesPerSecond,
 	)
 	return err
 }

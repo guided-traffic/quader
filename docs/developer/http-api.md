@@ -108,6 +108,7 @@ an endpoint whose host check fails answers `421` `misdirected_request` before ro
 | `getSystemInfo` | `GET /api/v1/system/info` | `settings:read` |
 | `listReplicas` | `GET /api/v1/system/replicas` | `settings:read` |
 | `listScanners` | `GET /api/v1/system/scanners` | `settings:read` |
+| `getWorkerLoad`, `putWorkerSlots` | `GET /api/v1/system/workers`, `PUT …/workers/slots` | `settings:read`, `settings:write` ([coordination.md](coordination.md#the-slots-of-the-long-queues-follow-an-administrators-choice)) |
 | `listStorageConnections`, `getStorageConnection` | `GET /api/v1/system/storage-connections`, `…/{id}` | `settings:read`; every object-store connection with its state, the registry's replicas, the queue, the capabilities, the storage keys by identifier, the answering replica's settings and the latest summary's figures, `404` for an id never seen ([blob-store.md](blob-store.md#the-storage-summary-and-the-connections-list-r-stor-028-r-stor-061), R-STOR-061) |
 | `getStorageSummary` | `GET /api/v1/storage/summary` | `settings:read`; the latest snapshot of the task `storage-summary`, `404` before the first run; a read never computes (R-STOR-028, R-OPS-023) |
 | `listDamagedBlobs`, `recheckDamagedBlob` | `GET /api/v1/storage/damaged-blobs`, `POST …/{sha256}/recheck` | `settings:read`, `settings:write` ([blob-store.md](blob-store.md#the-scrub-r-stor-027), R-STOR-027) |

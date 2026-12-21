@@ -1396,6 +1396,33 @@
             }
           }
         },
+        "slots": {
+          "type": "object",
+          "description": "The most jobs of each long queue one worker replica runs at a time (config jobs.workers.<queue>)",
+          "properties": {
+            "downloads": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 64
+            },
+            "mirror": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 64
+            },
+            "index": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 64
+            },
+            "contents": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 64
+            }
+          },
+          "additionalProperties": false
+        },
         "pools": {
           "type": "array",
           "items": {

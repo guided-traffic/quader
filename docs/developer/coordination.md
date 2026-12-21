@@ -185,6 +185,43 @@ The queues are fixed by the release: `default`, `maintenance`, `index`, `deliver
 
 Both settings are lists, so as environment variables they are one JSON list, `QUADER_JOBS_QUEUES='["index"]'` (Q-ARCH-304); a bare name or a comma-separated text is refused, naming the variable. The tests: `TestJobsQueueSettings`, `TestJobsQueuesFromTheEnvironment` ([jobs_test.go](../../internal/config/jobs_test.go)), `TestWorkerClaimsOnlyItsQueues` ([worker_test.go](../../internal/jobs/worker_test.go)) and `TestJobQueues` ([queues_test.go](../../test/integration/coordination/queues_test.go): two workers with disjoint queue sets split 50 + 50 jobs, a held `vuln` job does not delay a `maintenance` job, a row of a moved kind runs).
 
+### The slots of the long queues follow an administrator's choice
+
+The queues `downloads`, `mirror`, `index` and `contents` ([config.LongQueues](../../internal/config/jobs.go)) hold the work that takes
+minutes to hours. For them `jobs.workers.<queue>` is a maximum, and an instance administrator chooses a number from 1 to it at run time
+([architecture.md](../spec/architecture.md) R-ARCH-016, [Q-HA-583](../spec/ha-and-helm.md#q-ha-583--the-long-queues-are-downloads-mirror-index-and-contents-and-their-choice-is-one-row),
+[Q-ARCH-1485](../spec/architecture.md#q-arch-1485--a-worker-takes-the-chosen-slots-over-from-the-change-log-with-a-read-a-minute-as-its-net)).
+
+```mermaid
+sequenceDiagram
+  participant A as administrator
+  participant P as API replica
+  participant D as PostgreSQL
+  participant W as each worker
+  A->>P: PUT /api/v1/system/workers/slots
+  P->>D: system_state worker_slots + note (area cache) + audit event, one transaction
+  D-->>W: the note, within cluster.epoch_poll_interval + 1 s
+  W->>D: read worker_slots
+  W->>W: Worker.SetSlots: min(choice, own maximum), wake the claim loop
+```
+
+| Part | Where | What it does |
+|---|---|---|
+| The choice | [sysstate/worker_slots.go](../../internal/sysstate/worker_slots.go) | `SetWorkerSlots` checks 1 to the greatest maximum of the live workers and leaves a queue at its maximum out; `WorkerSlotsFollower` reads it at start, on the note, on a flush, every minute and 5 s after a failed read |
+| The claim | `Worker.freeSlots` in [worker.go](../../internal/jobs/worker.go) | The slots in force less the running jobs. Above a lowered number a queue has none free; nothing cancels a run |
+| The maxima | `replica.job_slots`, written by the [replica registry](../../internal/cluster/replica_registry.go) | What each worker could run, for the queues it claims |
+| The load | [jobs/load.go](../../internal/jobs/load.go) | `LoadReader`: running and waiting jobs per queue and worker, each worker's speed; the answer of `GET /api/v1/system/workers` |
+| The metrics | [jobs/metrics.go](../../internal/jobs/metrics.go) | `quader_jobs_slots{queue}`, `quader_jobs_slots_busy{queue}` |
+
+More slots never press a remote harder: [BackgroundRuns](../../internal/jobs/background.go) counts the running jobs of the queues `downloads`,
+`mirror` and `index` per repository, at most every 2 s, and gives a worker its part of the remote's background share
+([proxy.md](proxy.md), [Q-HA-585](../spec/ha-and-helm.md#q-ha-585--the-workers-divide-a-remotes-background-share-by-the-jobs-they-run-of-it)).
+A new queue whose jobs fetch from a remote is added to `backgroundQueues` there.
+
+The tests: [slots_test.go](../../internal/jobs/slots_test.go), [worker_slots_test.go](../../internal/sysstate/worker_slots_test.go),
+[slots_share_test.go](../../internal/proxy/slots_share_test.go) and, over a stack,
+[mirror/slots_test.go](../../test/integration/mirror/slots_test.go).
+
 ### Claim, lease, heartbeat, reaper
 
 | Step | Where | Behaviour |

@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formathost"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/mirror"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/observability"
@@ -224,7 +225,9 @@ func (b *mirrorHostBuilder) buildEngine() error {
 			// The engine of a worker serves no client: it is not one of the replicas that fill client misses, and its background
 			// slots must reach the share B of the repository, which a division by their number would not (Q-ARCH-317).
 			Replicas: nil,
-			Audit:    b.in.rec, Config: backgroundProxyConfig(a.cfg.Proxy), Enforce: b.vz.enforcer, SafetyTTL: a.cfg.Cache.SnapshotSafetyTTL,
+			// B is the installation's: the workers that run jobs of one remote divide it (R-REPO-055, Q-HA-585).
+			BackgroundShare: jobs.NewBackgroundRuns(b.in.db.Main(), a.id.UID, a.log.With("component", "jobs")).Share,
+			Audit:           b.in.rec, Config: backgroundProxyConfig(a.cfg.Proxy), Enforce: b.vz.enforcer, SafetyTTL: a.cfg.Cache.SnapshotSafetyTTL,
 			Metrics: a.tele.metrics.Registry(), Log: a.log.With("component", "proxy"),
 			GlobalOffline: a.offlineForMaintenance(b.in), OfflineCut: a.offlineCut(b.in),
 			// The role api built the read-only view of the remote members first; the engine shares its caches, which a process registers

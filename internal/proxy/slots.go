@@ -33,6 +33,9 @@ type slots struct {
 	// onWait is called, outside the lock, when a client fetch of a repository has to wait for a slot; the engine raises the
 	// signal mirror_yield with it (R-REPO-055). Nil does nothing.
 	onWait func(repoID int64)
+	// share is this process's part of a repository's background share while other processes fetch from it too (R-REPO-055,
+	// Q-HA-585); it is called outside the lock. Nil keeps the whole share.
+	share func(ctx context.Context, repoID int64, share int) int
 
 	mu    sync.Mutex
 	inUse int
@@ -414,7 +417,7 @@ func (s *slots) broadcast() {
 }
 
 // acquireBackground takes a background slot for a fetch of a mirror's pass (R-REPO-055): at most ceiling background
-// fetches of repository repoID at a time on this replica, within the replica limit and the repository's per-replica
+// fetches of repository repoID at a time on this replica, fewer while other workers fetch from it too (slots.share), within the replica limit and the repository's per-replica
 // share. It never joins the clients' queue and has no queue timeout: it waits outside the slots until one is free or ctx
 // ends, and it does not start while a client fetch of the repository waits for a slot or the yield window of a signal is
 // open. The returned context is ctx, cancelled with the cause ErrPreempted when a client fetch pre-empts this one; the fetch
@@ -435,8 +438,12 @@ func (s *slots) acquireBackgroundJoined(ctx context.Context, repoID int64, budge
 	tick := time.NewTicker(250 * time.Millisecond)
 	defer tick.Stop()
 	for {
+		most := ceiling
+		if s.share != nil {
+			most = max(1, min(ceiling, s.share(ctx, repoID, ceiling))) // other workers come and go while a fetch waits
+		}
 		s.mu.Lock()
-		if s.waiting[repoID] == 0 && (ignoresYield || !s.yieldOpen(repoID, s.now())) && s.fits(repoID, budget) && s.bg[repoID] < ceiling {
+		if s.waiting[repoID] == 0 && (ignoresYield || !s.yieldOpen(repoID, s.now())) && s.fits(repoID, budget) && s.bg[repoID] < most {
 			s.inUse++
 			s.repo[repoID]++
 			s.bg[repoID]++

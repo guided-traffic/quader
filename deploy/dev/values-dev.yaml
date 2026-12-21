@@ -56,7 +56,7 @@ worker:
       memory: 128Mi
       ephemeral-storage: 256Mi
     limits:
-      memory: 512Mi
+      memory: 1Gi                        # what the default worker.slots need at their measured peak (the chart checks it, Q-HA-584)
   spool:
     sizeLimit: 8Gi                       # the budget (minus the 2GiB headroom) holds the unpacked database and the largest image of the scanning
   pools:

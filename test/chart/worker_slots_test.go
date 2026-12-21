@@ -1,0 +1,57 @@
+//go:build chart
+
+package chart_test
+
+import (
+	"fmt"
+	"testing"
+
+	"gopkg.in/yaml.v3"
+)
+
+// The slots of the workers' long queues (architecture.md R-ARCH-016, Q-HA-584): worker.slots is what the pods read as
+// jobs.workers.<queue>, and a maximum the memory limit of a worker cannot hold is refused at render time.
+func TestR_ARCH_016_WorkerSlots(t *testing.T) {
+	t.Parallel()
+	workers := func(t *testing.T, sets ...string) map[string]any {
+		t.Helper()
+		_, docs := render(t, required(), sets...)
+		var cfg map[string]any
+		for _, d := range ofKind(docs, "ConfigMap") {
+			for _, v := range at(d, "data").(map[string]any) {
+				var c map[string]any
+				if s, ok := v.(string); ok && yaml.Unmarshal([]byte(s), &c) == nil && at(c, "jobs", "workers") != nil {
+					cfg = c
+				}
+			}
+		}
+		w, _ := at(cfg, "jobs", "workers").(map[string]any)
+		return w
+	}
+	t.Run("the values are jobs.workers of the long queues, the other queues stay with config", func(t *testing.T) {
+		t.Parallel()
+		if got := fmt.Sprint(workers(t)); got != "map[contents:4 downloads:4 index:2 mirror:2]" {
+			t.Errorf("the defaults: %s", got)
+		}
+		if got := fmt.Sprint(workers(t, "worker.slots.downloads=6", "worker.slots.contents=2", "config.jobs.workers.default=3")); got != "map[contents:2 default:3 downloads:6 index:2 mirror:2]" {
+			t.Errorf("set: %s", got)
+		}
+	})
+	t.Run("a second place for the same number and a number below one are refused", func(t *testing.T) {
+		t.Parallel()
+		renderFails(t, required(), []string{"config.jobs.workers.downloads=6"}, "config.jobs.workers.downloads is managed by the chart", "worker.slots")
+		renderFails(t, required(), []string{"worker.slots.mirror=0"}, "minimum")
+	})
+	t.Run("more slots than the memory limit holds are refused", func(t *testing.T) {
+		t.Parallel()
+		renderFails(t, required(), []string{"worker.slots.downloads=9"},
+			"worker.resources.limits.memory (1Gi) holds 870 MiB", "need up to 914 MiB", "downloads 9 × 46", "raise the limit to at least 1076Mi")
+		render(t, required(), "worker.slots.downloads=9", "worker.resources.limits.memory=1076Mi")
+	})
+	t.Run("a Deployment counts the queues it claims, and the slots its pool sets", func(t *testing.T) {
+		t.Parallel()
+		pool := []string{"worker.pools[0].name=load", "worker.pools[0].queues={downloads}", "worker.pools[0].extraEnv[0].name=QUADER_JOBS_WORKERS_DOWNLOADS"}
+		render(t, required(), append(pool, "worker.pools[0].extraEnv[0].value=16", "worker.slots.contents=6")...)
+		renderFails(t, required(), append(pool, "worker.pools[0].extraEnv[0].value=20"), "worker.pools[load].resources.limits.memory", "downloads 20 × 46")
+	})
+}

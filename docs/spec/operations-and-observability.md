@@ -537,6 +537,7 @@ start while they are not.
 CREATE TABLE replica (
   instance_uid  uuid        PRIMARY KEY,          -- random per process start
   -- runtime    jsonb       NOT NULL DEFAULT '{}' (Q-OPS-175, migration 00044), the runtime snapshot above
+  -- job_slots  jsonb       NOT NULL DEFAULT '{}' (Q-HA-583, migration 00337): {"downloads":4,…}, the most jobs of each long queue a worker runs
   name          text        NOT NULL,             -- pod name (QUADER_POD_NAME), else host name
   version       text        NOT NULL,
   revision      text        NOT NULL,
@@ -614,6 +615,17 @@ replica's pool or `null`.
 *(example values)* The UI shows this list as the service status screen
 ([api-and-ui.md](api-and-ui.md) R-UI-038). Mixed versions during a rolling upgrade, the replicas of
 each role and degraded replicas are visible here.
+
+**What the workers run now** ([Q-OPS-504](#q-ops-504--what-waits-is-the-jobs-whose-time-has-come-and-the-load-is-one-read-of-postgresql)).
+`GET /api/v1/system/workers` (`settings:read`, `no-store`) answers, from PostgreSQL alone, so that every replica answers alike:
+
+| Member | What it says | From |
+|---|---|---|
+| `queues[]`: `maximum`, `slots` | per long queue ([architecture.md](architecture.md) R-ARCH-016) the greatest maximum of a live worker, and the number in force | `replica.job_slots`, the choice in `system_state` |
+| `queues[]`: `busy`, `waiting` | the jobs that run on all workers together; the jobs whose time has come and that wait for a slot | `job` |
+| `workers[]`: `name`, `node`, `pool`, `state` | the live replicas that claim a long queue, the longest running first | `replica` |
+| `workers[]`: `bytesPerSecond`, `downloads` | what the replica reads from upstreams for artifacts, all its downloads together, over the last 10 s ([Q-OPS-503](#q-ops-503--a-replicas-speed-is-counted-once-for-all-its-downloads-and-published-with-them)); its running downloads | `upstream_download_live` (R-OPS-050) |
+| `workers[].queues[]`: `maximum`, `slots`, `busy` | the replica's own; `busy` is above `slots` while the runs of a lowered number finish | `replica`, `job` |
 
 ```yaml
 system:
@@ -1164,8 +1176,10 @@ Priority: **P1** · Covers: quader-only
     most 200, the longest-running first, each with the facts of R-OPS-049, its key, its files so far, its bytes so far (fetched and
     resumed), its speed and the
     elapsed milliseconds at the write. It also holds the number of running downloads it left out.
-  - A replica with nothing running and nothing changed writes nothing. When its last running download ends, that interval's write
-    deletes its row.
+  - The row also holds the replica's speed, all its downloads together, those left out of the list included
+    ([Q-OPS-503](#q-ops-503--a-replicas-speed-is-counted-once-for-all-its-downloads-and-published-with-them)).
+  - A replica with nothing running and nothing changed writes nothing. After its last running download ended, its row stays with an empty
+    list while the last 10 s still give a speed, and is then deleted.
   - The close step of a clean shutdown ([architecture.md](architecture.md) R-ARCH-024) writes the finished downloads (R-OPS-051) and
     deletes the row.
   - **Cost bound:** at most one upsert of at most about 100 KiB per replica and interval, whatever the number of downloads and their
@@ -1190,7 +1204,8 @@ Priority: **P1** · Covers: quader-only
     replica_name text        NOT NULL,
     written_at   timestamptz NOT NULL DEFAULT now(),
     downloads    jsonb       NOT NULL,      -- at most 200 units, the longest running first
-    omitted      integer     NOT NULL DEFAULT 0
+    omitted      integer     NOT NULL DEFAULT 0,
+    bytes_per_second bigint  NOT NULL DEFAULT 0 -- the replica's speed, all its downloads together (migration 00337)
   );
   ```
 
@@ -1650,6 +1665,8 @@ HTTP duration histograms use the buckets 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.
 | `quader_jobs_queued` | gauge | `kind` | Queued jobs (from PostgreSQL) |
 | `quader_jobs_oldest_queued_age_seconds` | gauge | `kind` | Age of the oldest queued job that is due (`run_at` has passed; a back-off or delayed start is not waiting); the primary alerting signal for a stuck queue. Read from PostgreSQL by `web` replicas too, so it keeps reporting while no `worker` runs |
 | `quader_jobs_running` | gauge | `kind` | Jobs this replica executes (`worker`) |
+| `quader_jobs_slots` | gauge | `queue` | The jobs of the queue this replica may run at once: the number an administrator chose for a long queue, at most the replica's maximum, else the configured count (`worker`; [Q-OPS-507](#q-ops-507--the-slots-in-force-and-the-busy-ones-are-gauges-per-queue-and-a-replicas-bytes-are-the-counter-there-is)) |
+| `quader_jobs_slots_busy` | gauge | `queue` | The jobs of the queue this replica runs; above `quader_jobs_slots` while the runs of a lowered number finish (`worker`) |
 | `quader_jobs_completed_total` | counter | `kind`, `outcome` (succeeded, failed, retried, cancelled, released) | Job executions; `released` counts jobs handed back at shutdown without counting the attempt (R-ARCH-016) |
 | `quader_jobs_duration_seconds` | histogram | `kind` | Job execution time |
 | `quader_task_last_success_timestamp_seconds` | gauge | `task` | Last successful run of a scheduled task (R-OPS-019) |
@@ -2671,6 +2688,7 @@ asynchronous. "Hook" marks events that webhooks may select (R-OPS-037).
 | `system.config_applied` | T | — | Configuration document applied (R-OPS-030, R-OPS-031) | `document`, `digest`, `summary`, `source` |
 | `system.config_exported` | A | — | R-OPS-032 | `kinds` |
 | `system.maintenance_mode_changed` | T | — | R-OPS-024 | `from`, `to`, `message` |
+| `system.worker_slots_changed` | T | — | R-ARCH-016 | `from`, `to`: the chosen numbers by queue, without the queues at their maximum |
 | `system.banner_changed` | T | — | R-OPS-025 | `changes` |
 | `system.time_format_changed` | T | — | R-UI-251 | `from`, `to` |
 | `system.log_levels_changed` | T | — | R-OPS-012 | `levels`, `expires_at` |
@@ -8778,6 +8796,49 @@ Context: the log handler adds `trace_id` from a line's context (`InfoContext`); 
 | (c) `With("trace_id", …)` on the run's logger | Simple | A line written with the context then carries `trace_id` twice |
 
 **Choice:** (a). **Applied in the spec:** R-OPS-018.
+
+### Q-OPS-503 · A replica's speed is counted once for all its downloads and published with them
+
+Status: **Decided by the development agent on 2026-12-21** (package WORKER-SLOTS) — selected from the options below; it stands until the
+owner objects.
+
+Context: the owner wants the aggregated download speed per worker in the admin area. A running download's speed is measured already, over
+the last 10 s of its samples (Q-OPS-421); the row of a replica lists at most 200 downloads, and a file fetched in less than a publication
+interval is in no list.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The tracker counts every byte once more for the replica, and the same window of 10 s gives its speed, published in the replica's row (chosen)** | Every download counts, the short ones too; one measurement, one row, one write | The row lives up to 10 s longer than the last download |
+| (b) Add the published speeds of the replica's downloads up at the read | No new figure | A bulk of small files reads 0 B/s |
+| (c) Read the rate from Prometheus | None in Quader | Not every installation has one, and Quader has no access to it |
+
+**Choice:** (a), [tracker.go](../../internal/fills/tracker.go). It counts the bodies of artifacts, as the lists of downloads do, not the documents and
+indexes a run reads; the figure's tooltip says so. **Applied in the spec:** R-OPS-003, R-OPS-050.
+
+### Q-OPS-504 · What waits is the jobs whose time has come, and the load is one read of PostgreSQL
+
+Status: **Decided by the development agent on 2026-12-21** (package WORKER-SLOTS) — selected from the options below; it stands until the
+owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) `waiting` is the queued jobs of the queue with `run_at` in the past (chosen)** | It is what a free slot would start at once, so it says whether more slots would help | A download row that waits for its repository's place (R-CUR-011) has no job yet and is not counted; the tab **Downloads** of the repository lists it |
+| (b) Add the waiting rows of the download queues | One number for everything still to come | It grows with rows that no slot could start, and suggests a higher number that changes nothing |
+
+**Choice:** (a). The operation is `GET /api/v1/system/workers` beside `/system/replicas`, not members of it: the screen reads it every 3 s while a
+worker works, and the replicas every 15 s. **Applied in the spec:** R-OPS-003.
+
+### Q-OPS-507 · The slots in force and the busy ones are gauges per queue, and a replica's bytes are the counter there is
+
+Status: **Decided by the development agent on 2026-12-21** (package WORKER-SLOTS) — selected from the options below; it stands until the
+owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) `quader_jobs_slots{queue}` and `quader_jobs_slots_busy{queue}` from every worker, for every queue it claims; the bytes stay `quader_remote_upstream_download_bytes_total{repo}` (chosen)** | `sum by (queue) (quader_jobs_slots_busy) / sum by (queue) (quader_jobs_slots)` is the load; `sum by (pod) (rate(quader_remote_upstream_download_bytes_total[5m]))` is a worker's speed; at most 13 series each | Two metrics more per worker |
+| (b) A counter of its own for a replica's bytes | One series instead of one per repository | The same bytes counted in two metrics |
+
+**Choice:** (a). The replica is the scrape's label (`pod`), as for every metric. **Applied in the spec:** R-OPS-008.
 
 ## What this does not cover
 

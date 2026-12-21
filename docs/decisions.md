@@ -17031,10 +17031,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-405 questions on [spec/architecture.md](spec/architecture.md).
+406 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 405 questions</summary>
+<summary>Q-ARCH: 406 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17443,6 +17443,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1470](spec/architecture.md#q-arch-1470--a-name-servers-question-says-whether-the-remote-is-offline) | A name server's question says whether the remote is offline | Decided by the development agent on 2026-12-21 in building package CRAN-FIX | (a) `NameQuery.Offline`, set by the engine as the remote engine decides offline; the format answers what it knows | [ADR-881](#adr-881--a-name-servers-question-says-whether-the-remote-is-offline) |
 | [Q-ARCH-1475](spec/architecture.md#q-arch-1475--an-internal-error-may-show-a-sentence-its-caller-wrote-for-the-client) | An internal error may show a sentence its caller wrote for the client | Decided by the development agent on 2026-12-21 | (a) An option on the error, `WithShownDetail()`, set by the one caller that wrote the sentence for the client; a Bastion's forward keeps the generic sentence | [ADR-885](#adr-885--a-file-whose-every-stored-copy-is-damaged-says-why-and-a-remote-fetches-it-again) |
 | [Q-ARCH-1483](spec/architecture.md#q-arch-1483--the-engine-runs-the-index-step-of-a-pass-and-stores-early-what-the-read-indexes-list) | The engine runs the index step of a pass and stores early what the read indexes list | Decided by the development agent on 2026-12-21 | (a). | [ADR-893](#adr-893--the-contract-gains-the-lister-that-reads-its-names-out-of-indexes) |
+| [Q-ARCH-1485](spec/architecture.md#q-arch-1485--a-worker-takes-the-chosen-slots-over-from-the-change-log-with-a-read-a-minute-as-its-net) | A worker takes the chosen slots over from the change log, with a read a minute as its net | Decided by the development agent on 2026-12-21 | (a), `sysstate.WorkerSlotsFollower` ([worker_slots.go](../internal/sysstate/worker_slots.go)), which hands the choice to `jobs.Worker.SetSlots`. | — |
 
 </details>
 
@@ -19592,10 +19593,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HA
 
-303 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
+307 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
 
 <details>
-<summary>Q-HA: 303 questions</summary>
+<summary>Q-HA: 307 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19902,6 +19903,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HA-574](spec/ha-and-helm.md#q-ha-574--no-statement-is-costed-past-jit_above_cost-on-an-empty-installation) | No statement is costed past jit_above_cost on an empty installation | Decided by the development agent on 2026-12-16 | (a) The two statements are rewritten so the planner costs them by what they read, and a test plans every statement of the generated code on an empty installation and fails on one that would be compiled | — |
 | [Q-HA-575](spec/ha-and-helm.md#q-ha-575--a-replica-whose-readiness-checks-time-out-under-load-keeps-claiming-for-the-outage-grace-then-stops) | A replica whose readiness checks time out under load keeps claiming for the outage grace, then stops | Decided by the development agent on 2026-12-16 | (a), nothing changes. | — |
 | [Q-HA-582](spec/ha-and-helm.md#q-ha-582--a-cut-transactions-socket-closes-before-its-caller-returns-so-the-server-ends-it-without-the-cancel-request) | A cut transaction's socket closes before its caller returns, so the server ends it without the cancel request | Decided by the development agent on 2026-12-16 | (a), `Destroy` in [discard.go](../internal/meta/postgres/discard.go), called by `attempt`, `readOnce` and the primary check of [tx.go](../internal/meta/postgres/tx.go) and [db.go](../internal/meta/postgres/db.go), and by the lease manager for a lease connection it gives up on ([lease_held.go](../internal/cluster/lease_held.go) `release` and `destroy`, [lease_manager.go](../internal/cluster/lease_manager.go) `acquire`). | — |
+| [Q-HA-583](spec/ha-and-helm.md#q-ha-583--the-long-queues-are-downloads-mirror-index-and-contents-and-their-choice-is-one-row) | The long queues are downloads, mirror, index and contents, and their choice is one row | Decided by the development agent on 2026-12-21 | (a). | — |
+| [Q-HA-584](spec/ha-and-helm.md#q-ha-584--the-chart-refuses-more-slots-than-a-workers-memory-holds) | The chart refuses more slots than a worker's memory holds | Decided by the development agent on 2026-12-21 | (a), `quader.validateWorkerMemory`. | — |
+| [Q-HA-585](spec/ha-and-helm.md#q-ha-585--the-workers-divide-a-remotes-background-share-by-the-jobs-they-run-of-it) | The workers divide a remote's background share by the jobs they run of it | Decided by the development agent on 2026-12-21 | (a), `jobs.BackgroundRuns` ([background.go](../internal/jobs/background.go)), asked by the slots of the remote engine ([slots.go](../internal/proxy/slots.go)). | — |
+| [Q-HA-586](spec/ha-and-helm.md#q-ha-586--no-more-rows-of-a-repository-run-than-its-upstream-may-be-asked-at-once) | No more rows of a repository run than its upstream may be asked at once | Decided by the development agent on 2026-12-21 | (a), `queue.Options.Share` ([service.go](../internal/remotecuration/queue/service.go)). | — |
 
 </details>
 
@@ -21077,10 +21082,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OPS
 
-152 questions on [spec/operations-and-observability.md](spec/operations-and-observability.md).
+155 questions on [spec/operations-and-observability.md](spec/operations-and-observability.md).
 
 <details>
-<summary>Q-OPS: 152 questions</summary>
+<summary>Q-OPS: 155 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21236,6 +21241,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OPS-500](spec/operations-and-observability.md#q-ops-500--a-jobs-run-is-a-span-of-its-own-and-every-log-line-of-it-carries-its-trace-id) | A job's run is a span of its own, and every log line of it carries its trace ID | Decided by the development agent on 2026-12-20 | (a). | [ADR-845](#adr-845--a-failure-of-a-download-says-whose-it-is-keeps-what-its-attempt-saw-and-is-retried-only-where-another-attempt-can-end-otherwise), [ADR-867](#adr-867--a-jobs-run-continues-the-trace-of-its-enqueue) |
 | [Q-OPS-501](spec/operations-and-observability.md#q-ops-501--a-jobs-run-is-a-child-of-its-enqueues-span-not-a-link) | A job's run is a child of its enqueue's span, not a link | Decided by the development agent on 2026-12-21 | (a). | [ADR-867](#adr-867--a-jobs-run-continues-the-trace-of-its-enqueue) |
 | [Q-OPS-502](spec/operations-and-observability.md#q-ops-502--a-runs-lines-without-its-context-carry-its-trace-through-the-runs-logger) | A run's lines without its context carry its trace through the run's logger | Decided by the development agent on 2026-12-21 | (a). | [ADR-867](#adr-867--a-jobs-run-continues-the-trace-of-its-enqueue) |
+| [Q-OPS-503](spec/operations-and-observability.md#q-ops-503--a-replicas-speed-is-counted-once-for-all-its-downloads-and-published-with-them) | A replica's speed is counted once for all its downloads and published with them | Decided by the development agent on 2026-12-21 | (a), [tracker.go](../internal/fills/tracker.go). | — |
+| [Q-OPS-504](spec/operations-and-observability.md#q-ops-504--what-waits-is-the-jobs-whose-time-has-come-and-the-load-is-one-read-of-postgresql) | What waits is the jobs whose time has come, and the load is one read of PostgreSQL | Decided by the development agent on 2026-12-21 | (a). | — |
+| [Q-OPS-507](spec/operations-and-observability.md#q-ops-507--the-slots-in-force-and-the-busy-ones-are-gauges-per-queue-and-a-replicas-bytes-are-the-counter-there-is) | The slots in force and the busy ones are gauges per queue, and a replica's bytes are the counter there is | Decided by the development agent on 2026-12-21 | (a). | — |
 
 </details>
 
@@ -22683,10 +22691,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1211 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1214 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1211 questions</summary>
+<summary>Q-UI: 1214 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23901,6 +23909,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2521](spec/api-and-ui.md#q-ui-2521--one-column-status-says-a-rows-present-and-a-running-row-never-its-earlier-failure) | One column Status says a row's present, and a running row never its earlier failure | Decided by the development agent on 2026-12-21 | (a). | — |
 | [Q-UI-2522](spec/api-and-ui.md#q-ui-2522--one-progress-bar-for-a-running-download-moving-without-a-whole-size) | One progress bar for a running download, moving without a whole size | Decided by the development agent on 2026-12-21 | (a). | — |
 | [Q-UI-2523](spec/api-and-ui.md#q-ui-2523--a-running-downloads-figures-each-say-what-they-are-and-the-time-left-stands-beside-the-time-it-runs) | A running download's figures each say what they are, and the time left stands beside the time it runs | Decided by the development agent on 2026-12-21 | (a). | — |
+| [Q-UI-2527](spec/api-and-ui.md#q-ui-2527--the-workers-are-a-section-of-the-tab-status-the-work-by-its-kind-first) | The workers are a section of the tab Status, the work by its kind first | Decided by the development agent on 2026-12-21 | (a). | — |
+| [Q-UI-2528](spec/api-and-ui.md#q-ui-2528--each-number-of-the-workers-says-what-it-leaves-out) | Each number of the workers says what it leaves out | Decided by the development agent on 2026-12-21 | (a), with `<quader-transfer-figures>`, the element of a download's figures (Q-UI-2523). | — |
+| [Q-UI-2529](spec/api-and-ui.md#q-ui-2529--a-number-typed-and-not-saved-stays-while-the-section-is-read-again) | A number typed and not saved stays while the section is read again | Decided by the development agent on 2026-12-21 | (a). | — |
 
 </details>
 

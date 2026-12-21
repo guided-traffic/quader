@@ -7,6 +7,7 @@ import (
 	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/formathost"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/proxy"
 )
 
@@ -67,6 +68,9 @@ func (a *App) wireProxyEngine(ctx context.Context, in infra, px proxyArea, inv i
 	}
 	if svc := a.quotaService(); svc != nil { // the capacity guard refuses a new fill at its refusal level (R-STOR-029)
 		opts.Capacity = svc
+	}
+	if a.sub.JobLoops { // a process that serves clients and claims jobs (role all) shares B with the others that claim (Q-HA-585)
+		opts.BackgroundShare = jobs.NewBackgroundRuns(in.db.Main(), a.id.UID, a.log.With("component", "jobs")).Share
 	}
 	if a.uploads != nil { // a fill above one part is staged in the object store as an upload session is (R-STOR-118)
 		opts.Stager = a.uploads

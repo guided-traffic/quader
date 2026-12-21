@@ -124,24 +124,23 @@ func (p *Publisher) Stop(context.Context) error {
 	return nil
 }
 
-// Tick is one publication (R-OPS-050): a replica with running downloads upserts its live row; one whose last download ended removes it;
-// one with nothing running and nothing changed writes nothing. Ended downloads are inserted and the table trimmed. At most every
-// MinSweepAge the rows of replicas that stopped publishing are swept (R-OPS-051).
+// Tick is one publication (R-OPS-050): a replica with running downloads, or whose last ones still show in its speed, upserts its live
+// row; one whose speed fell to 0 with nothing running removes it; one with nothing running and nothing changed writes nothing. Ended
+// downloads are inserted and the table trimmed. At most every MinSweepAge the rows of replicas that stopped publishing are swept
+// (R-OPS-051).
 func (p *Publisher) Tick(ctx context.Context) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	s := p.o.Tracker.snapshot()
 	p.resolve(ctx, &s)
-	pub := Publication{InstanceUID: p.o.InstanceUID, Replica: p.o.Replica, Running: s.Running, Omitted: s.Omitted, Ended: s.Ended}
-	if len(s.Running) == 0 {
-		pub.DeleteLive = p.hasRow
-	}
-	if len(pub.Running) > 0 || pub.DeleteLive || len(pub.Ended) > 0 {
+	pub := Publication{InstanceUID: p.o.InstanceUID, Replica: p.o.Replica, Running: s.Running, Omitted: s.Omitted, BytesPerSecond: s.Speed, Ended: s.Ended}
+	pub.DeleteLive = !pub.live() && p.hasRow
+	if pub.live() || pub.DeleteLive || len(pub.Ended) > 0 {
 		if err := p.o.Sink.Publish(ctx, pub); err != nil {
 			p.o.Tracker.requeue(s.Ended)
 			p.failed(err)
 		} else {
-			p.hasRow = len(pub.Running) > 0
+			p.hasRow = pub.live()
 		}
 	}
 	p.sweep(ctx)

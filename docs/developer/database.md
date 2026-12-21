@@ -2015,3 +2015,18 @@ An expand migration (R-DEB-023, Q-DEB-179; R-REPO-053, Q-ARCH-1483).
 `DebRemoteRetiredGenerations` and `DebRemoteGenerationsDue` keep a stopped generation 24 hours while its file is the listed one
 (Q-DEB-180). Tested by the unit tests of [remote_parse_generation_test.go](../../internal/formatdata/deb/remote_parse_generation_test.go) and
 the integration areas `debremote` and `mirror`.
+
+## What a worker runs at once and how fast it downloads (00337)
+
+[00337_worker_slots](../../internal/meta/postgres/migrations/00337_worker_slots.sql) adds two columns
+([Q-HA-583](../spec/ha-and-helm.md#q-ha-583--the-long-queues-are-downloads-mirror-index-and-contents-and-their-choice-is-one-row),
+[Q-OPS-503](../spec/operations-and-observability.md#q-ops-503--a-replicas-speed-is-counted-once-for-all-its-downloads-and-published-with-them)):
+
+| Column | What |
+|---|---|
+| `replica.job_slots` | the most jobs of each long queue the replica runs, `{}` for one that claims none |
+| `upstream_download_live.bytes_per_second` | the speed of all the replica's downloads together |
+
+The administrator's choice is no column: it is the `system_state` key `worker_slots`
+([worker_slots.go](../../internal/sysstate/worker_slots.go)). [worker_load.sql](../../internal/meta/postgres/queries/worker_load.sql) reads the
+load and the runs per repository. Tested by [mirror/slots_test.go](../../test/integration/mirror/slots_test.go).

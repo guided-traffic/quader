@@ -68,6 +68,15 @@ func (a *App) wireInfra(ctx context.Context, keys keysArea, pg postgresArea, au 
 	})); err != nil {
 		return infra{}, err
 	}
+	// A worker runs as many jobs of each long queue as the instance administrator chose, and follows a change without a restart
+	// (R-ARCH-016, Q-ARCH-1485).
+	if co.worker != nil {
+		if err := a.startComponent(ctx, sysstate.NewWorkerSlotsFollower(sysstate.WorkerSlotsFollowerOptions{
+			Store: in.sys, Applier: co.worker, Caches: in.caches, Log: a.log.With("component", "jobs"),
+		})); err != nil {
+			return infra{}, err
+		}
+	}
 	// The exported accessors of the replica (Blobs, Queue, Caches, Changes, Signals)
 	// and the scheduler's read-only check read these; wireInfra is their only writer.
 	a.mu.Lock()

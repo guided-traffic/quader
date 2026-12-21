@@ -24,6 +24,7 @@ var ifMatchExempt = map[string]string{
 	"putSystemTimeFormat":  "sets the one default form of a time; the last write wins and a repeat changes nothing (R-UI-251)",
 	"putSystemTheme":       "sets the one theme of the installation; the last write wins and a repeat changes nothing (R-UI-294)",
 	"putLogLevelOverride":  "replaces the one log-level override; a new override replaces the active one by the spec (R-OPS-012)",
+	"putWorkerSlots":       "replaces the one choice of the workers' slots; the last write wins and a repeat changes nothing (R-ARCH-016)",
 	"putOciSettings":       "sets the one retention of untagged images; the last write wins and a repeat changes nothing (R-OCI-018)",
 	"putStorageSettings":   "sets the two levels of the capacity guard; the last write wins and a repeat changes nothing (R-STOR-029)",
 	// R-AUTHZ-026: adding an administrator binds one pair and an assignment binds a repository to a

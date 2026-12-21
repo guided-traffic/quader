@@ -133,7 +133,7 @@ The package protocols and the raw file transfer, tokens only; no login secret mo
 </details>
 
 <details>
-<summary>worker Deployment: quader serve --role worker · 40 values</summary>
+<summary>worker Deployment: quader serve --role worker · 45 values</summary>
 
 | Value | Default and description |
 |---|---|
@@ -176,6 +176,11 @@ The package protocols and the raw file transfer, tokens only; no login secret mo
 | `worker.podAnnotations` | `{}` |
 | `worker.podLabels` | `{}` |
 | `worker.extraEnv` | `[]` |
+| `worker.slots` | Slots: the most jobs of each long queue one replica runs at a time (config jobs.workers.\<queue\>). An instance administrator chooses from 1 to this number at run time, in the admin area under System; the number here is the choice they start from. Memory: the chart refuses a maximum the limit cannot hold: 64 MiB + the sum of slots × the MiB below, of the queues a Deployment claims, must fit config.runtime.memory\_limit\_ratio × resources.limits.memory (the defaults need 684 of 870 MiB). Measured on 2026-12-21, the live heap of one slot at its peak: |
+| `worker.slots.downloads` | `4`; 46 MiB each: the index step of a remote (Fedora's primary.xml, 77,664 packages); a file is spooled and holds 1 MiB |
+| `worker.slots.mirror` | `2`; 32 MiB each: a pass over 2,000 packages with 8 fetches at a time |
+| `worker.slots.index` | `2`; 46 MiB each: the parse of the same index; Debian's largest (68,829 packages) needs 22 MiB |
+| `worker.slots.contents` | `4`; 70 MiB each: a .deb whose xz dictionary has the 64 MiB the reader admits; a usual one needs 21 MiB |
 | `worker.pools` | `[]`; example: \[{name: vuln, queues: \[vuln\], replicaCount: 2}\]; the main worker claims every queue no pool lists |
 
 </details>

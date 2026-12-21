@@ -341,6 +341,10 @@ Every upstream request of a fetch, a `HEAD`, a probe or a pass-through query tak
   repository when only the replica's limit is spent, and raises the signal `mirror_yield`, which makes other processes pre-empt theirs
   ([isolation-and-coordination.md](isolation-and-coordination.md#the-signal-that-makes-a-mirror-yield)). Client fetches never pre-empt each
   other.
+- **More worker slots do not raise it.** An administrator chooses how many downloads and mirror passes a worker runs at once (architecture.md
+  R-ARCH-016); the workers divide the background share of a repository by the jobs each runs of it
+  ([Q-HA-585](../spec/ha-and-helm.md#q-ha-585--the-workers-divide-a-remotes-background-share-by-the-jobs-they-run-of-it)), so h workers
+  fetch at most B + h − 1 of it at a time, but for the 2 s until a worker that joins is counted.
 
 What one party can take: one caller who may populate can take a repository's whole share with requests for distinct uncached paths, since
 nothing counts per caller. That share is at most a quarter of the replica's slots, whoever set the budget, so a slow upstream behind one remote
