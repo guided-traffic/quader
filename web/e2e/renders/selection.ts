@@ -13,7 +13,7 @@ import type { Screen } from './screens';
  */
 
 /** The formats the render set knows, by their IDs: every format internal/formats/all registers (a workflow test holds the list). */
-export const FORMATS = ['ansible', 'apk', 'cargo', 'clamav', 'composer', 'conan', 'conda', 'deb', 'generic', 'go', 'helm', 'huggingface', 'maven', 'npm', 'nuget', 'oci', 'ollama', 'pub', 'pypi', 'rpm', 'rubygems', 'terraform'] as const;
+export const FORMATS = ['ansible', 'apk', 'cargo', 'clamav', 'composer', 'conan', 'conda', 'cran', 'deb', 'generic', 'go', 'helm', 'huggingface', 'maven', 'npm', 'nuget', 'oci', 'ollama', 'pub', 'pypi', 'rpm', 'rubygems', 'terraform'] as const;
 export type Format = (typeof FORMATS)[number];
 
 /** The most pairs of screen and kind of user a format's budget may name: its push cost is this constant, whatever its screens are. */
@@ -79,6 +79,8 @@ export const BUDGET: Readonly<Record<Format, readonly string[]>> = {
     'package-version-conda',
     'package-version-conda-details',
   ],
+  // A local's form; the other classes and screens come with them (formats/cran.md R-CRAN-024, packages CRAN-7, CRAN-9 and CRAN-11).
+  cran: ['new-cran-local'],
   rpm: ['new-rpm-local', 'new-rpm-virtual', 'setup-rpm', 'repository-settings-rpm', 'repository-settings-rpm-keys', 'repository-rpm-upload', 'package-rpm', 'package-version-rpm-details'],
   cargo: [
     'new-cargo-local',

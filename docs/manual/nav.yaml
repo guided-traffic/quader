@@ -56,6 +56,7 @@ sections:
       - { id: rubygems, kind: format }
       - { id: pub, kind: format }
       - { id: conan, kind: format }
+      - { id: cran, kind: format }
       - { id: files, kind: format }
       - { id: files-remote-and-virtual, kind: task }
 

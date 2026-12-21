@@ -33,6 +33,7 @@ const LEADS_WITH_DOCUMENTATION: Readonly<Record<FormatName, boolean>> = {
   // The client's validator asks every package for a README, which pub.dev's page of a package opens on too (formats/pub.md R-PUB-026).
   pub: true,
   conan: false,
+  cran: false,
 };
 
 /** Whether the packages of `format` lead with their documentation (R-UI-218): the routes and the links ask it without a shape. */

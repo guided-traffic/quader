@@ -70,6 +70,7 @@ export const HELP_TOPICS: readonly (readonly [route: string, page: DocPage])[] =
   ['/guides/composer', 'formats/composer'],
   ['/guides/conan', 'formats/conan'],
   ['/guides/conda', 'formats/conda'],
+  ['/guides/cran', 'formats/cran'],
   ['/guides/go', 'formats/go-modules'],
   ['/guides/helm', 'formats/helm-charts'],
   ['/guides/huggingface', 'formats/hugging-face'],

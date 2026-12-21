@@ -130,6 +130,8 @@ export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]
   ],
   // conan reads, uploads and removes through one remote (formats/conan.md R-CONAN-023, R-CONAN-025).
   conan: [{ id: 'conan', label: 'Conan', tab: 'Conan' }],
+  // R, renv and pak come with their snippets (formats/cran.md R-CRAN-023, package CRAN-11).
+  cran: [],
 };
 
 export function clientsOf(format: string): readonly ClientChoice[] {

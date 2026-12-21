@@ -999,6 +999,13 @@ A `q` without three ASCII letters or digits in a row has no trigram and reads no
 ([H-4378](../security/vulnerability-scanning.md#h-4378--a-search-text-without-three-ascii-letters-or-digits-in-a-row-or-matched-by-more-than-1000-advisory-records-tests-each-finding-of-the-scope)).
 `TestR_VULN_028_TheSearchesOfTheDashboardAtScale` bounds the rows each `q` reads.
 
+## CRAN's tables (00327)
+
+[00327_cran](../../internal/meta/postgres/migrations/00327_cran.sql) adds the tables of the CRAN format (formats/cran.md R-CRAN-008):
+`cran_files`, a row per stored package file, `cran_names`, one spelling per name in lower case, and `cran_directories`, a contrib
+directory's revision, the column `RegisterRevisionColumn` names. The format's page describes them ([cran.md](cran.md#the-tables)); no
+`lower(` in SQL (R-HA-013): the store folds the name in Go.
+
 ## The revision of a download kept in sync (00324)
 
 [00324_remote_download_sync_revision](../../internal/meta/postgres/migrations/00324_remote_download_sync_revision.sql) is an expand step

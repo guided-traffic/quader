@@ -1,0 +1,46 @@
+- main:
+  - heading "New CRAN repository" [level=1]
+  - paragraph: In the project web-frontend.
+  - link "Change format":
+    - /url: /ui/projects/web-frontend/repositories/new?kind=one
+  - group "Class":
+    - text: Class
+    - radio "Local Holds content that is deployed to Quader." [checked]
+    - text: Local Holds content that is deployed to Quader.
+    - radio "Remote Caches content from an upstream registry. CRAN does not implement the class Remote." [disabled]
+    - text: Remote Caches content from an upstream registry. CRAN does not implement the class Remote.
+    - radio "Virtual Presents several repositories under one address. CRAN does not implement the class Virtual." [disabled]
+    - text: Virtual Presents several repositories under one address. CRAN does not implement the class Virtual.
+  - text: Key
+  - textbox "Key": cran-local
+  - paragraph: Part of the repository's address. It cannot be changed later.
+  - status
+  - text: Description (optional)
+  - textbox "Description (optional)"
+  - paragraph: Shown to everyone who can read the repository.
+  - group "Visibility":
+    - text: Visibility
+    - radio "Private Only members of the project and the principals a policy names." [checked]
+    - text: Private Only members of the project and the principals a policy names.
+    - radio "Internal Everyone signed in, service accounts and your organization's own CI jobs included; external users only as members or through a policy."
+    - text: Internal Everyone signed in, service accounts and your organization's own CI jobs included; external users only as members or through a policy.
+    - radio "Public Anyone, also without signing in. The project is internal, so this repository cannot be public." [disabled]
+    - text: Public Anyone, also without signing in. The project is internal, so this repository cannot be public.
+  - heading "Advanced settings" [level=2]:
+    - button "Advanced settings"
+  - paragraph: Notes, paths and the settings of the format. The defaults suit most repositories.
+  - heading "Show as API request" [level=2]:
+    - button "Show as API request"
+  - button "Create repository"
+  - link "Cancel":
+    - /url: /ui/projects/web-frontend/repositories
+  - 'link "Professional support for Quader: guided-traffic.com (opens in a new tab)"':
+    - /url: https://guided-traffic.com
+  - navigation "Legal information":
+    - list:
+      - listitem:
+        - link "Imprint":
+          - /url: /ui/legal/imprint
+      - listitem:
+        - link "Privacy notice":
+          - /url: /ui/legal/privacy

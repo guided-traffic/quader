@@ -91,6 +91,9 @@ var (
 	kept = []string{
 		// The architecture directories of a local or virtual apk repository, which no remote has (formats/alpine.md R-APK-009).
 		"apk_index_dirs",
+		// The spellings of a local CRAN repository's names and the revisions of its contrib directories, which no remote has: a remote's
+		// index is its upstream's (formats/cran.md R-CRAN-003, R-CRAN-008, migration 00327).
+		"cran_directories", "cran_names",
 		"authz_policy_selector", "cleanup_rules",
 		"endpoint_exposure_rule", "limit_assignment", "limit_ceiling",
 		"lock_names", "managed_marker", "namespace_claims", "ollama_remote_keys", "property_set_repositories",

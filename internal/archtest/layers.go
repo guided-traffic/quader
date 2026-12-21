@@ -367,6 +367,9 @@ func layerTable() []layerRule {
 		// nothing (formats/hex.md R-HEX-005, R-HEX-008).
 		{"internal/formats/hex/etf", layerLeaf},
 		{"internal/formats/hex/erlterm", layerLeaf},
+		// The values that cross the CRAN data port; the format (edge) and internal/formatdata/cran (domain) import it and neither imports
+		// the other.
+		{"internal/formats/cran/rows", layerLeaf},
 		{"internal/auth/scope", layerLeaf},
 		// The CI federation's pure parts (R-CI-004, R-CI-010 to R-CI-014): reason names, the claim engine
 		// and the subject-token validation import only the standard library and each other, so that the

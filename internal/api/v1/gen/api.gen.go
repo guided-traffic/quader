@@ -3856,6 +3856,7 @@ const (
 	FormatNameComposer    FormatName = "composer"
 	FormatNameConan       FormatName = "conan"
 	FormatNameConda       FormatName = "conda"
+	FormatNameCran        FormatName = "cran"
 	FormatNameDeb         FormatName = "deb"
 	FormatNameGeneric     FormatName = "generic"
 	FormatNameGo          FormatName = "go"
@@ -3889,6 +3890,8 @@ func (e FormatName) Valid() bool {
 	case FormatNameConan:
 		return true
 	case FormatNameConda:
+		return true
+	case FormatNameCran:
 		return true
 	case FormatNameDeb:
 		return true
@@ -4662,6 +4665,7 @@ const (
 	LocalFormatNameComposer    LocalFormatName = "composer"
 	LocalFormatNameConan       LocalFormatName = "conan"
 	LocalFormatNameConda       LocalFormatName = "conda"
+	LocalFormatNameCran        LocalFormatName = "cran"
 	LocalFormatNameDeb         LocalFormatName = "deb"
 	LocalFormatNameGeneric     LocalFormatName = "generic"
 	LocalFormatNameGo          LocalFormatName = "go"
@@ -4693,6 +4697,8 @@ func (e LocalFormatName) Valid() bool {
 	case LocalFormatNameConan:
 		return true
 	case LocalFormatNameConda:
+		return true
+	case LocalFormatNameCran:
 		return true
 	case LocalFormatNameDeb:
 		return true

@@ -2236,6 +2236,7 @@ format ([Q-API-340](#q-api-340--the-format-contract-declares-what-a-fetch-of-a-v
   | `FetchLeadFile` | Composer | the archive `<vendor>/<package>/<version>.zip` ([formats/composer.md](formats/composer.md) R-COMPOSER-001) | `packages.json`, the metadata documents |
   | `FetchLeadFile` | pub | the archive `packages/<name>/versions/<version>.tar.gz` ([formats/pub.md](formats/pub.md) R-PUB-001) | the listing, a version's document, the advisories |
   | `FetchLeadName` | Conan | `conanfile.py` of every recipe revision of the version, which every install reads first, so the number sums the version's revisions ([formats/conan.md](formats/conan.md) R-CONAN-001, Q-CONAN-42; [architecture.md](architecture.md) Q-ARCH-1407) | the JSON answers, the manifest, a revision's other files, the binaries |
+  | `FetchAnyFile` | CRAN | the source package and every binary linked to the version, each the whole version for its directory ([formats/cran.md](formats/cran.md) R-CRAN-001, R-CRAN-012) | the indexes, `Meta/archive.rds` |
   | `FetchAnyFile` | RubyGems | the `.gem` of every platform linked to the version ([formats/rubygems.md](formats/rubygems.md) R-GEMS-001, Q-GEMS-37) | `versions`, `info`, `names`, the specs files, the `.rz`, the attestations kept beside a `.gem` |
   | none | generic | (no package screens: each file has its own statistics, R-STOR-015) | |
 
@@ -3069,6 +3070,7 @@ reads the format's own stored row where that row is written, in the same transac
 | RubyGems | `runtime`: each runtime dependency of the specifications of the version's live files, once; a development dependency reaches no consumer | the gem's name as written | the push's, delete's, restore's and copy's commit (`PutVersionFacts` of `internal/formatdata/rubygems`) | with the remote class ([formats/rubygems.md](formats/rubygems.md) R-GEMS-025) |
 | pub | one list (kind `""`): each entry of the pubspec's `dependencies` on the default host, its constraint as written (none: any version); a Git, path or SDK dependency, one on another hosted URL and the `dev_dependencies` are shown on the version's page and not kept | the package's name as written | the publish's and copy's commit (`PutVersionFacts` of `internal/formatdata/pub`) | the archive's fill's commit, an archive Quader does not read from its listing's pubspec ([formats/pub.md](formats/pub.md) R-PUB-021) |
 | Conan | none yet: a recipe's `requires` by kind come with the view data ([formats/conan.md](formats/conan.md) R-CONAN-027, package CONAN-9) | — | — | — |
+| CRAN | none yet: a DESCRIPTION's dependencies by kind come with the view data ([formats/cran.md](formats/cran.md) R-CRAN-025, package CRAN-10) | — | — | — |
 | OCI | none: an image's base image is no dependency the format states; a Helm chart's dependencies name a chart and a repository address, which no stored package matches by its name alone ([H-2221](#h-2221--a-helm-chart-in-an-oci-repository-lists-its-dependencies-as-text)) | — | — | — |
 | generic files, ClamAV definitions | none | — | — | — |
 
@@ -3194,6 +3196,7 @@ werden, dass dafür beim Ausliefern nicht jedes mal viel Rechenzeit gebraucht wi
 | Composer | graded from Packagist's advisories, Drupal's among them, by the name in lower case, the end of life of the PHP its `require.php` names ([formats/composer.md](formats/composer.md) R-COMPOSER-026) | yes | yes |
 | apk | graded from Alpine's advisories by `<branch>/<origin>` ([formats/alpine.md](formats/alpine.md) R-APK-023); a version in no branch's directory **N/A · Not checked**, a remote of OpenWrt **N/A · Not scanned** (H-4022) | yes | yes |
 | Ansible Galaxy, ClamAV, Conan, generic files | **N/A · Not scanned** | yes | yes |
+| CRAN | **N/A · Not scanned** until the format names OSV's `CRAN` ([formats/cran.md](formats/cran.md) R-CRAN-025, package CRAN-10) | yes | yes |
 
 - **Who reads it.** The operation declares `x-quader-credentials: ignored`: the authentication stage reads no token, cookie or certificate
   on it, so every caller is the endpoint's anonymous one, a presented credential is neither checked nor a `401`, and it falls in the

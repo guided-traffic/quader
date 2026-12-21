@@ -58,6 +58,8 @@ const CLIENTS: Readonly<Record<FormatName, string | null>> = {
   pub: 'dart pub',
   // Conan's version ranges decide a recipe's dependents (formats/conan.md R-CONAN-004).
   conan: 'Conan',
+  // R's version conditions decide a package's dependents (formats/cran.md R-CRAN-003).
+  cran: 'R',
 };
 
 /**

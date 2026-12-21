@@ -15,6 +15,7 @@ import (
 	_ "github.com/guided-traffic/quader/internal/formatdata/composer"
 	_ "github.com/guided-traffic/quader/internal/formatdata/conan"
 	_ "github.com/guided-traffic/quader/internal/formatdata/conda"
+	_ "github.com/guided-traffic/quader/internal/formatdata/cran"
 	_ "github.com/guided-traffic/quader/internal/formatdata/deb"
 	_ "github.com/guided-traffic/quader/internal/formatdata/go"
 	_ "github.com/guided-traffic/quader/internal/formatdata/helm"

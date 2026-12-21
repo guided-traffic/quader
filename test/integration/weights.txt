@@ -35,6 +35,7 @@ condavirtual 5 # not from that run, which predates the package: 4.6 s of one loc
 conventions 2
 coordination 223
 repokeys 23
+cranlocal 4 # not from that run, which predates the package: 3.7 s of one local run, until weights.sh next reads CI
 deblocal 150
 debremote 77
 debvirtual 137

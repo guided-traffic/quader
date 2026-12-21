@@ -56,6 +56,9 @@ func TestR_API_079_EveryFormatWithPackageScreensCountsTheFetchesOfItsVersionsByI
 		// conanfile.py of every recipe revision, which every install of the version reads first; a binary's files are none
 		// (formats/conan.md R-CONAN-001, Q-CONAN-42, architecture.md Q-ARCH-1407).
 		"conan": formats.FetchLeadName,
+		// Any package file: each is the whole version for its contrib directory; an index, which an install reads of every package, is
+		// none (formats/cran.md R-CRAN-001).
+		"cran": formats.FetchAnyFile,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -133,6 +136,8 @@ func TestR_REPO_065_EveryFormatDeclaresItsProbes(t *testing.T) {
 		"pub": {"HEAD pub.archive.get"},
 		// A HEAD of a recipe revision's conanfile.py names its version; a JSON answer is no probe (formats/conan.md R-CONAN-020).
 		"conan": {"HEAD conan.recipe.file"},
+		// No class remote yet (formats/cran.md R-CRAN-019, package CRAN-7).
+		"cran": nil,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -237,6 +242,8 @@ func TestR_OPS_053_EveryRemoteFormatDeclaresWhatOneDownloadIs(t *testing.T) {
 		"pub": formats.DownloadUnitVersion,
 		// The files of a recipe and of a binary of one version one caller fetches (formats/conan.md R-CONAN-018).
 		"conan": formats.DownloadUnitVersion,
+		// No class remote yet: the row of R-OPS-049 comes with the remote (formats/cran.md R-CRAN-019, package CRAN-8).
+		"cran": formats.DownloadUnitUndeclared,
 	}
 	for _, f := range formats.List() {
 		d := f.Descriptor()
@@ -303,6 +310,9 @@ func TestR_STOR_071_EveryFormatDeclaresWhetherItsClientsCheck(t *testing.T) {
 		"pub": {"pub.archive.get"},
 		// Conan compares no download with a digest; it looks only that the manifest is among the files (formats/conan.md R-CONAN-002).
 		"conan": nil,
+		// R checks a downloaded file against the index's MD5sum, but the index is not served yet; R-STOR-071's row comes with package
+		// CRAN-6 (formats/cran.md R-CRAN-005).
+		"cran": nil,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

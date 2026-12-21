@@ -126,6 +126,12 @@ func TestR_AUTHZ_005_EveryFormatTellsAPatternInsideAPackage(t *testing.T) {
 			},
 			taken: []string{"zlib/1.3.1/**", "zlib/**", "v2/conans/search/zlib", "v2/conans/search/**", "**"},
 		},
+		// A package file lies in a contrib directory beside other packages' files; the directory's index is no package's document
+		// (formats/cran.md R-CRAN-002).
+		"cran": {
+			inside: []string{"src/contrib/acmehello_1.0.0.tar.gz", "bin/windows/contrib/4.6/acmehello_1.0.0.zip"},
+			taken:  []string{"src/contrib/**", "src/contrib/PACKAGES.gz", "bin/**", "**"},
+		},
 	}
 	reg := catalog.Default()
 	for _, e := range reg.List() {
@@ -160,7 +166,7 @@ func TestR_AUTHZ_005_EveryFormatTellsAPatternInsideAPackage(t *testing.T) {
 // (Q-AUTHZ-343); kit check 10 holds each format's PackageDocumentPath to what it says. Today these are Debian and the ClamAV
 // definitions; every other format with package names has a document per package and takes path patterns as before.
 func TestR_AUTHZ_005_EveryFormatSaysWhetherItsPackagesHaveAPath(t *testing.T) {
-	without := map[string]bool{"deb": true, "clamav": true, "npm": false, "nuget": false, "oci": false, "ansible": false, "generic": false, "terraform": false, "huggingface": false, "ollama": false, "pypi": false, "helm": true, "go": false, "maven": false, "apk": true, "conda": true, "rpm": true, "cargo": false, "composer": false, "rubygems": false, "pub": false, "conan": false}
+	without := map[string]bool{"deb": true, "clamav": true, "npm": false, "nuget": false, "oci": false, "ansible": false, "generic": false, "terraform": false, "huggingface": false, "ollama": false, "pypi": false, "helm": true, "go": false, "maven": false, "apk": true, "conda": true, "rpm": true, "cargo": false, "composer": false, "rubygems": false, "pub": false, "conan": false, "cran": true}
 	reg := catalog.Default()
 	for _, e := range reg.List() {
 		want, ok := without[string(e.ID)]

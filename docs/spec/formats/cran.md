@@ -99,7 +99,12 @@ Quader's code over the bytes named (CRAN's `Meta/archive.rds`, fetched once); [I
 ### R-CRAN-001 · The CRAN format and its descriptor
 Priority: **P2** · Covers: PKG-CRAN-001
 
-Status: **Not built** (packages CRAN-4 to CRAN-9).
+Status: **Built in part** (2026-12-21, package CRAN-4): the format and its local class, [format.go](../../../internal/formats/cran/format.go) (the descriptor,
+`RawDeployer`, no runtime), [bastion.go](../../../internal/formats/cran/bastion.go) (the shape `text`) and [view.go](../../../internal/formats/cran/view.go) (R's order and its stored
+key); kit `TestR_CRAN_001_Conformance`. Not built: the remote and virtual classes (CRAN-7, CRAN-9), the probe path and the presets
+(CRAN-8), the digests of a remote's file (CRAN-7), the `ScreenPublisher` (CRAN-6), the signature scheme `r-sha256`, declared with its
+check ([Q-CRAN-52](#q-cran-52--no-signature-is-declared-until-the-scheme-r-sha256-is-checked), CRAN-6), and the ecosystem `CRAN`, which the
+format's `VulnerabilityAdapter` names (CRAN-10).
 
 - **The format** `cran` (Q-CRAN-1): repositories of the classes `local`, `remote` and `virtual`, served at `/api/cran/<p>/<r>/`; every
   class is a repository root R may name in `repos` (Q-CRAN-2). The display name is **CRAN**; a title names the thing: "New CRAN
@@ -118,14 +123,18 @@ Acceptance criteria:
 ### R-CRAN-002 · The repository URL and the paths below it
 Priority: **P2** · Covers: PKG-CRAN-002, PKG-CRAN-016
 
-Status: **Not built** (package CRAN-4 classifies every path; CRAN-5, CRAN-7 and CRAN-9 answer them per class).
+Status: **Built in part** (2026-12-21, package CRAN-4): every path classified, [paths.go](../../../internal/formats/cran/paths.go) (the grammar) and
+[routes.go](../../../internal/formats/cran/routes.go) (the routes, of which the indexes and `Meta/archive.rds` are of the kind Computed,
+[Q-CRAN-53](#q-cran-53--the-indexes-and-metaarchiverds-are-computed-routes)); a stored file answered at its path, a `PUT` below `<repo>` and at
+`/files/`, the reindex `405`; tests `TestR_CRAN_002_Paths`, `TestR_CRAN_002_FileNames` and the integration area `cranlocal`. Not built:
+the indexes and `Meta/archive.rds` answer `404` (CRAN-5); a remote's file below a `Path` (CRAN-7).
 
 | Path below `<repo>` | Method | Kind | Answer |
 |---|---|---|---|
-| `<dir>/PACKAGES`, `<dir>/PACKAGES.gz`, `<dir>/PACKAGES.rds` | `GET`, `HEAD` | Metadata | The directory's index (R-CRAN-005) |
+| `<dir>/PACKAGES`, `<dir>/PACKAGES.gz`, `<dir>/PACKAGES.rds` | `GET`, `HEAD` | Computed | The directory's index (R-CRAN-005) |
 | `src/contrib/<pkg>_<ver>.tar.gz` | `GET`, `HEAD`; `PUT` | Download; Upload | A source package, every stored version (Q-CRAN-8); its upload (R-CRAN-010) |
 | `src/contrib/Archive/<pkg>/<pkg>_<ver>.tar.gz` | `GET`, `HEAD` | Download | A source package that is not the newest of its name (R-CRAN-009) |
-| `src/contrib/Meta/archive.rds` | `GET`, `HEAD` | Metadata | The archived versions (R-CRAN-009) |
+| `src/contrib/Meta/archive.rds` | `GET`, `HEAD` | Computed | The archived versions (R-CRAN-009) |
 | `bin/windows/contrib/<x.y>/<file>`, `bin/macosx/contrib/<x.y>/<file>`, `bin/macosx/<build>/contrib/<x.y>/<file>`, `bin/<system>/<build>/contrib/<x.y>/<file>` | `GET`, `HEAD`; `PUT` | Download; Upload | A binary package; its upload (R-CRAN-011) |
 | `src/contrib/<path>/<file>` | `GET`, `HEAD` | Download | A remote's file below a directory its upstream's `Path` names (R-CRAN-016) |
 
@@ -153,10 +162,12 @@ Acceptance criteria:
 ### R-CRAN-003 · Names and versions
 Priority: **P2** · Covers: PKG-CRAN-002
 
-Status: **Built in part** (2026-12-21, package CRAN-1): [version.go](../../../internal/formats/cran/version/version.go) (the name rule,
+Status: **Built** (2026-12-21, packages CRAN-1 and CRAN-4): [version.go](../../../internal/formats/cran/version/version.go) (the name rule,
 the grammar, R's order, the sort key) and [deps.go](../../../internal/formats/cran/version/deps.go) (the dependency syntax, Q-CRAN-39),
-held to R 4.6.2's answers of [testdata/make.R](../../../internal/formats/cran/version/testdata/make.R). Not built: one spelling per name in
-a local repository, one version for two R holds equal, the key stored through the view adapter (CRAN-4).
+held to R 4.6.2's answers of [testdata/make.R](../../../internal/formats/cran/version/testdata/make.R); one spelling per name in a local
+repository ([Q-CRAN-50](#q-cran-50--a-names-spelling-is-held-by-a-row-of-the-name-in-lower-case-and-another-spelling-answers-409),
+[store.go](../../../internal/formatdata/cran/store.go)), one version for two R holds equal ([upload.go](../../../internal/formats/cran/upload.go)), the key stored
+through the view adapter ([view.go](../../../internal/formats/cran/view.go)); integration area `cranlocal`.
 
 - **A name** matches R's `[[:alpha:]][[:alnum:].]*[[:alnum:]]` in ASCII, at most 128 bytes [I]; names are case-sensitive, as R reads
   them (`Matrix` and `matrix` are two packages) [V-doc]. R's classes take letters outside ASCII in a UTF-8 locale (`café` in R 4.6.2);
@@ -279,7 +290,9 @@ Acceptance criteria:
 ### R-CRAN-006 · Credentials and anonymous callers
 Priority: **P2** · Covers: PKG-CRAN-003
 
-Status: **Not built** (package CRAN-4).
+Status: **Built** (2026-12-21, package CRAN-4): the platform's credentials and the challenge of [errors.go](../../../internal/formats/cran/errors.go); tests
+`TestR_CRAN_006_Challenge` and the integration area `cranlocal` (Basic with any user, Bearer, the challenge on an index and on a file, a
+public repository read anonymously, an upload without `deploy` `403`).
 
 - **Every path reads Basic and Bearer** (R-AUTH-001): `Authorization: Basic base64(<any user>:<token>)` as R, renv, remotes and pak
   send it from a netrc file or a URL, and `Authorization: Bearer <token>` as `install.packages(…, headers = …)` sends it (Q-CRAN-11).
@@ -302,7 +315,11 @@ Acceptance criteria:
 ### R-CRAN-007 · Errors
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package CRAN-4).
+Status: **Built** (2026-12-21, package CRAN-4): [errors.go](../../../internal/formats/cran/errors.go) and [place.go](../../../internal/formats/cran/place.go) (the path a file belongs at);
+tests `TestR_CRAN_007_Sentences` and the integration area `cranlocal`. The line carries the code before the sentence, a missing path
+answers the sentence of every missing resource, and a raw deploy at `/files/` refuses in Quader's problem document
+([Q-CRAN-51](#q-cran-51--a-refusals-line-carries-its-code-and-a-missing-path-answers-as-every-missing-resource)). The `502` of an upstream
+comes with the remote (CRAN-7).
 
 - **One sentence of plain text** (Q-CRAN-12): every refusal of the format answers `text/plain; charset=utf-8` with one English sentence
   that names the package, the version or the path and what to do ("acmehello 1.0.0 is already in cran-local with other content; upload
@@ -374,7 +391,9 @@ Acceptance criteria:
 ### R-CRAN-010 · Uploading a source package
 Priority: **P2** · Covers: PKG-CRAN-004
 
-Status: **Not built** (package CRAN-4).
+Status: **Built** (2026-12-21, package CRAN-4): [upload.go](../../../internal/formats/cran/upload.go) (the spool, the read, the checks, the commit), the commit's
+rows in [hooks.go](../../../internal/formats/cran/hooks.go) and [store.go](../../../internal/formatdata/cran/store.go); integration area `cranlocal`. The answer's
+sentence names the path: "acmehello 1.0.0 is in cran-local at src/contrib/acmehello_1.0.0.tar.gz."
 
 CRAN has no upload protocol; Quader takes a `PUT` of the file at the path R reads it from (Q-CRAN-13):
 
@@ -402,7 +421,8 @@ Acceptance criteria:
 ### R-CRAN-011 · Uploading a binary package
 Priority: **P2** · Covers: PKG-CRAN-005
 
-Status: **Not built** (package CRAN-4).
+Status: **Built** (2026-12-21, package CRAN-4): [place.go](../../../internal/formats/cran/place.go) (the directory held to `Built`); test
+`TestR_CRAN_007_Sentences` and the integration area `cranlocal`. The index's `Built` and `File` come with the index (CRAN-5).
 
 - **The path** is the binary's directory and its file name: `bin/windows/contrib/<x.y>/<pkg>_<ver>.zip`,
   `bin/macosx[/<build>]/contrib/<x.y>/<pkg>_<ver>.tgz`, `bin/<system>/<build>/contrib/<x.y>/<file>` with any file name R 4.6 writes
@@ -423,7 +443,9 @@ Acceptance criteria:
 ### R-CRAN-012 · A version is uploaded once
 Priority: **P2** · Covers: PKG-CRAN-004, PKG-CRAN-005
 
-Status: **Not built** (package CRAN-4).
+Status: **Built in part** (2026-12-21, package CRAN-4): [upload.go](../../../internal/formats/cran/upload.go) and [hooks.go](../../../internal/formats/cran/hooks.go), a row per file with its
+version as R orders it (`version_canon` of `cran_files`); integration area `cranlocal` (the repeat, the `409`, `1.0-2` after `1.0.2`, one
+version for `4.5` and `4.6`). Not built: a delete frees the version (CRAN-6); until then a deleted version's upload answers `409`.
 
 - A file, once uploaded, keeps its bytes (Q-CRAN-15): the same bytes again (the same SHA-256) answer as a first upload, so a retried CI
   step passes; other bytes `409` with R-CRAN-007's sentence. A version R holds equal to a stored one (`1.0-2` and `1.0.2`) is the same
@@ -1097,6 +1119,9 @@ server says.
 
 **Choice:** (a). **Applied in the spec:** R-CRAN-007, R-CRAN-027.
 
+*Amended on 2026-12-21 ([Q-CRAN-51](#q-cran-51--a-refusals-line-carries-its-code-and-a-missing-path-answers-as-every-missing-resource)):* the
+line carries the code before the sentence, and a missing path answers as every missing resource.
+
 ### Q-CRAN-13 · An upload is a `PUT` at the path R reads; no deploy route of its own
 
 Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
@@ -1595,6 +1620,69 @@ Linux as ISO-8859-1, whose 0x80 to 0x9F are C1 control characters the renderer r
 | (c) The bytes kept, decoded at display | Nothing refused | Every reader of the facts decodes again; an index renders from fields that may not be text |
 
 **Choice:** (a). **Applied in the spec:** R-CRAN-004.
+
+### Q-CRAN-50 · A name's spelling is held by a row of the name in lower case, and another spelling answers `409`
+
+Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-4 — selected from the options below; it stands until
+the owner objects. Built: `cran_names` of [00327_cran.sql](../../../internal/meta/postgres/migrations/00327_cran.sql),
+[store.go](../../../internal/formatdata/cran/store.go), [hooks.go](../../../internal/formats/cran/hooks.go).
+
+Context: R-CRAN-003 holds one spelling per name ignoring case in a local repository. Two uploads of `Acme` and `acme` may run at once on two
+replicas; the check before the spool sees neither. The names are ASCII (R-CRAN-003), so lower case is the fold.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A row per repository and name in lower case, locked in the commit's transaction, that keeps the spelling; another spelling `409` `cran_name_taken` with the held one; the spelling given up once no file of it is left (chosen) | Two uploads at once cannot both pass; the sentence names the spelling to use; a name deleted whole may come back in another spelling | A table of its own |
+| (b) A check against the stored files before the commit | No table | Two uploads at once both pass |
+| (c) `422`, as a refusal of the content | One status for every refusal of a file | Nothing is wrong with the file; it is the repository's state, as R-CRAN-012's `409` |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-003, R-CRAN-010.
+
+### Q-CRAN-51 · A refusal's line carries its code, and a missing path answers as every missing resource
+
+Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-4 — selected from the options below; it stands until
+the owner objects. Built: [errors.go](../../../internal/formats/cran/errors.go); test `TestR_CRAN_007_Sentences`. Amends Q-CRAN-12.
+
+Context: the Bastion's shape `text` is one line `<code>: <detail>` [V: `ShapeText`], and the codes are listed in the manual's error codes.
+A path that is missing and one the caller may not read answer alike (R-AUTHZ-016; the kit's check 30). `/files/` is Quader's own address
+and renders its refusals as a problem document for every format [V].
+
+| Option | For | Against |
+|---|---|---|
+| (a) `<code>: <sentence>` below `<repo>`; a missing path the generic `not_found` line; `/files/` in its problem document (chosen) | One line format for the format and its Bastion; the code finds the manual's entry; no answer tells a hidden package from a missing one | A `404` does not name the package |
+| (b) The sentence alone, a `404` naming the package | Q-CRAN-12's wording | A different line from the Bastion's; a `404` that names what the caller may not see tells it exists |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-007.
+
+### Q-CRAN-52 · No signature is declared until the scheme `r-sha256` is checked
+
+Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-4 — selected from the options below; it stands until
+the owner objects. Built: [signatures.go](../../../internal/formats/cran/signatures.go); R-SIG-002's row ([signatures.md](../signatures.md)).
+
+Context: R-CRAN-001 lists the scheme `r-sha256` in the descriptor; its check against trusted keys is R-CRAN-027's (CRAN-6). A declared
+candidate without its check is shown as **Scheme not supported** on every version.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `NoSignatures` with its reason, R-SIG-002's row marked not built, until CRAN-6 declares the scheme with its check (chosen) | No badge says something the check has not decided | The version's page shows no signature until CRAN-6 |
+| (b) Declare the candidates now, unchecked | The scheme in the descriptor from the start | Every signed package shows an unsupported scheme that is supported a package later |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-001.
+
+### Q-CRAN-53 · The indexes and `Meta/archive.rds` are Computed routes
+
+Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-4 — selected from the options below; it stands until
+the owner objects. Built: [routes.go](../../../internal/formats/cran/routes.go); kit `TestR_CRAN_001_Conformance`.
+
+Context: every index Quader serves is rendered from parsed rows, a remote's re-rendered from its stored upstream document (Q-CRAN-6,
+Q-CRAN-19, Q-CRAN-21); no client ever gets an upstream's bytes of one. Conda's indexes are of the kind Computed [V].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Computed: rendered by Quader, never fetched as served (chosen) | Says what the answer is; the same headers and freshness as a document | — |
+| (b) Metadata, as the table first said | — | Says that the answer may be an upstream's document, which it never is |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-002.
 
 ## What this does not cover
 

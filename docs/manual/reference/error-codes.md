@@ -279,7 +279,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>139 codes</summary>
+<summary>141 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -317,6 +317,8 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `conflict` | **Conflict.** The request conflicts with the current state of the resource. |
 | `connect_required` | **Connect the account.** This sign-in holds no access to the account at the provider, or the provider no longer accepts it: connect the account again (startUrl), or paste a token where the connection has no app. |
 | `connection_unavailable` | **Connection unavailable.** The connection to the object store is failing on the replica that answered (its circuit is open, or the probe could not be written), so no test link was made. Try again when the connection works; the System page shows its state. |
+| `cran_name_taken` | **R package name taken.** The repository holds a package whose name differs from the upload's only by case: one spelling per name, so that two packages never meet in one directory of a case-insensitive file system. Upload under the spelling the detail names. Nothing was stored. |
+| `cran_version_exists` | **R package version exists.** The directory holds this version with other bytes, in the trash, or as a version R holds equal (1.0-2 and 1.0.2). An uploaded file never changes: upload a new version. |
 | `database_repository_invalid` | **Database repository invalid.** vulnerabilities.images.database.repository names a repository that does not exist, is not of the format oci, or is virtual; every run of vuln-sync-trivy-db fails until it names a local or remote OCI repository, and the database in use stays in force. |
 | `database_repository_off` | **Database repository switched off.** The repository the image scanning's database comes from is disabled; every run of vuln-sync-trivy-db fails until it is enabled, and the database in use stays in force. |
 | `deb_filename_conflict` | **Debian file name conflict.** Another version of the package has the same file name (versions that differ only by their epoch). |
@@ -490,7 +492,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 422 Unprocessable Entity
 
 <details>
-<summary>67 codes</summary>
+<summary>69 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -509,6 +511,8 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `composer_invalid_version` | **Invalid Composer version.** The version is not one Composer normalizes (1.2.0, v1.2, 1.0.0-beta.1, 1.2.3-p1, 2026.12.18, dev-main, 2.x-dev), or it or its normalized form is longer than 256 bytes. Nothing was stored. |
 | `content_refused` | **Content refused.** The package content has a structure Quader does not read: duplicate names, link entries, a document type declaration, names two readers would resolve differently, or a document that is not well-formed. |
 | `copy_not_supported` | **Copy not supported.** The target repository's format keeps rows of its own beside its files and has no copier yet, so nothing is copied or moved into it; the detail says what the copy would have to write. Publish the package there with the format's client, or copy it into a generic repository. |
+| `cran_invalid_package` | **Invalid R package.** The file is not an R package Quader reads: an archive that does not read, more than one top directory, no DESCRIPTION in it that R's rules read with a Package that is the top directory and a Version, an encoding other than UTF-8, latin1 and latin2, a binary without Built, or a member whose size or sum is not the one SHA256 or MD5 names. The detail names the member. Nothing was stored. |
+| `cran_wrong_path` | **R package at the wrong path.** The path is not the file's: R reads a package at \<dir\>/\<Package\>\_\<Version\> with the extension of its kind, a source package below src/contrib/ and a binary below the directory of the R version, OS type and platform its Built names. The detail names the path it belongs at. Nothing was stored. |
 | `deb_invalid_archive` | **Invalid Debian package archive.** The upload is not an ar archive in the layout of deb(5), or a bound of the archive is crossed. |
 | `deb_invalid_control` | **Invalid Debian control file.** The control file breaks the strict syntax Quader copies into its indexes, or a required field is missing or outside its grammar. The detail names the field. |
 | `deb_member_unverified` | **Debian member unverified.** A remote Debian repository without deb.upstreamKeys cannot be a member of a virtual repository. |

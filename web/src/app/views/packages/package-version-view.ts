@@ -252,6 +252,8 @@ const LINKED_DEPENDENCIES: Readonly<Record<FormatName, boolean>> = {
   pub: true,
   // A requirement names a recipe, which a Conan repository holds by its name (formats/conan.md R-CONAN-003, R-CONAN-027).
   conan: true,
+  // Until a package's dependencies are read (formats/cran.md R-CRAN-025, package CRAN-10), **Used by** would say that nothing uses it.
+  cran: false,
 };
 /** The formats whose versions may be Helm charts, which show the same chart blocks (Q-UI-2030). */
 const CHART_FORMATS: ReadonlySet<string> = new Set(['oci', 'helm']);
@@ -784,6 +786,9 @@ export class PackageVersionView {
         return pubDependencies(m);
       case 'conan':
         return conanDependencies(m);
+      case 'cran':
+        // A package's dependencies come with the format's view data (formats/cran.md R-CRAN-025, package CRAN-10).
+        return [];
       case 'apk':
         return apkDependencies(m);
       case 'go':
@@ -843,6 +848,8 @@ export class PackageVersionView {
         return pypiFacts(d.metadata);
       case 'conan':
         return conanFacts(d.metadata);
+      // A DESCRIPTION's facts come with CRAN's view data (formats/cran.md R-CRAN-025, package CRAN-10).
+      case 'cran':
       case 'generic':
       case 'clamav':
       case 'huggingface':

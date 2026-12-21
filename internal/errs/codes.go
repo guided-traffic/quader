@@ -1386,6 +1386,22 @@ const (
 	CodeConanNotCached = "conan_not_cached"
 )
 
+// Codes of the CRAN format (formats/cran.md R-CRAN-003, R-CRAN-004, R-CRAN-010 to R-CRAN-012). The format answers each as one line
+// "<code>: <sentence>" of text, which curl prints with --fail-with-body; R prints the status line alone (R-CRAN-007).
+const (
+	// CodeCranInvalidPackage: cran_invalid_package (Unprocessable), a package file R-CRAN-004's reader refuses (R-CRAN-010).
+	CodeCranInvalidPackage = "cran_invalid_package"
+	// CodeCranWrongPath: cran_wrong_path (Unprocessable), an upload to a path that is not its file's: another name or version, a
+	// source package below bin/, a binary below src/contrib/, a binary whose Built names another R, OS type or platform than its
+	// directory, or a subdirectory of src/contrib/ (R-CRAN-010, R-CRAN-011).
+	CodeCranWrongPath = "cran_wrong_path"
+	// CodeCranVersionExists: cran_version_exists (Conflict), an upload of a version its directory holds with other bytes, holds in the
+	// trash, or holds as a version R holds equal (R-CRAN-012).
+	CodeCranVersionExists = "cran_version_exists"
+	// CodeCranNameTaken: cran_name_taken (Conflict), an upload whose name differs from a stored package's only by case (R-CRAN-003).
+	CodeCranNameTaken = "cran_name_taken"
+)
+
 // Codes of the Maven format (formats/maven.md R-MVN-005 to R-MVN-008, R-MVN-028). A deploy answers each as one line of text,
 // "<code>: <detail>" (Q-MVN-22): Maven prints the status line, curl the text.
 const (
@@ -2031,6 +2047,10 @@ var registry = []CodeInfo{
 	{CodeConanSearchTooLarge, Invalid, "Conan search too large", "The pattern of conan search matches more than 10,000 references, or the binaries of a recipe revision have more than 32 MiB of conaninfo.txt together. Name more of the reference, or ask for one binary."},
 	{CodeConanRecipeMissing, Conflict, "Conan recipe revision missing", "A binary is of use only with its recipe revision, which the repository does not hold: restore the recipe revision from the trash can first, or copy the folder of the recipe revision with its binaries. The binary stays where it was."},
 	{CodeConanNotCached, Conflict, "Conan revision not cached", "The remote repository the revision is copied from lacks a file its manifest names, and fetching it failed or the upstream no longer has it. The detail names the revision and the file. Read it through the remote first (conan download <reference> -r <remote>), or copy the folder of another recipe revision alone."},
+	{CodeCranInvalidPackage, Unprocessable, "Invalid R package", "The file is not an R package Quader reads: an archive that does not read, more than one top directory, no DESCRIPTION in it that R's rules read with a Package that is the top directory and a Version, an encoding other than UTF-8, latin1 and latin2, a binary without Built, or a member whose size or sum is not the one SHA256 or MD5 names. The detail names the member. Nothing was stored."},
+	{CodeCranWrongPath, Unprocessable, "R package at the wrong path", "The path is not the file's: R reads a package at <dir>/<Package>_<Version> with the extension of its kind, a source package below src/contrib/ and a binary below the directory of the R version, OS type and platform its Built names. The detail names the path it belongs at. Nothing was stored."},
+	{CodeCranVersionExists, Conflict, "R package version exists", "The directory holds this version with other bytes, in the trash, or as a version R holds equal (1.0-2 and 1.0.2). An uploaded file never changes: upload a new version."},
+	{CodeCranNameTaken, Conflict, "R package name taken", "The repository holds a package whose name differs from the upload's only by case: one spelling per name, so that two packages never meet in one directory of a case-insensitive file system. Upload under the spelling the detail names. Nothing was stored."},
 	{CodeMavenFileExists, Conflict, "Maven file exists", "The file is stored with other bytes, or was stored with other bytes and removed. A release file never changes, since every client keeps it for good once it read it, and neither does a snapshot build's file: deploy a new version or a new build."},
 	{CodePOMCoordinates, Conflict, "POM coordinates differ from the path", "The groupId, artifactId and version of the POM, its parent's applied, are not those of the path it is deployed to; the detail names both. Deploy the POM at its own coordinates."},
 	{CodeInvalidPOM, Invalid, "Invalid POM", "The POM is not one Quader reads: not the XML of a project, an element of its coordinates or its parent given twice, a coordinate missing, or a property reference the POM alone does not resolve. Nothing was stored."},

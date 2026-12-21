@@ -1,0 +1,237 @@
+// Package cran is the data port of the CRAN format (Q-ARCH-193, formats/cran.md R-CRAN-003, R-CRAN-008, R-CRAN-010 to R-CRAN-012): the
+// statements on cran_files, cran_names and cran_directories (internal/meta/postgres/queries/cran.sql, migration 00327) behind the Store
+// interface that internal/formats/cran declares, and the event package.published of an upload. The format runs no SQL; this package holds
+// it, and the composition root binds one value per replica. The values that cross it are those of internal/formats/cran/rows, a leaf.
+package cran
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+
+	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/backup/tables"
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/cran/rows"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+)
+
+// The tables are data (R-BAK-004): a restore brings back the package files' rows with their items, the spellings of the names, and the
+// revisions of the contrib directories, which a restore raises as every revision column.
+//
+// A table registered twice panics at start-up, so the registration lives here and nowhere else. This package is linked by the
+// composition root and by cmd/quader/registry.go, which `quader migrate` needs to check the migrated schema against the registry.
+func init() {
+	tables.Register("cran_files", tables.Data, tables.Options{})
+	tables.Register("cran_names", tables.Data, tables.Options{})
+	tables.Register("cran_directories", tables.Data, tables.Options{})
+	meta.RegisterRevisionColumn("cran_directories", "revision")
+}
+
+// Options configure [New].
+type Options struct {
+	// DB reads outside a transaction.
+	DB meta.Runner
+	// Recorder records package.published in the transaction of an upload; nil records none.
+	Recorder audit.Recorder
+	// Source describes the request of an event; Actor its principal.
+	Source func(ctx context.Context) audit.Source
+	Actor  func(ctx context.Context) audit.Actor
+}
+
+// Store implements the data port of the format.
+type Store struct{ o Options }
+
+// New creates the store.
+func New(o Options) (*Store, error) {
+	if o.DB == nil {
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "cran: the data port needs a database")
+	}
+	return &Store{o: o}, nil
+}
+
+var errForeignTx = errors.New("cran: the transaction is not one of internal/meta/postgres")
+
+func txQueries(tx meta.Tx) (*q.Queries, error) {
+	ptx, ok := postgres.Unwrap(tx)
+	if !ok {
+		return nil, errForeignTx
+	}
+	return q.New(ptx), nil
+}
+
+// run runs fn in tx when there is one and in a short transaction of its own otherwise.
+func (s *Store) run(ctx context.Context, tx meta.Tx, fn func(qs *q.Queries) error) error {
+	in := func(tx meta.Tx) error {
+		qs, err := txQueries(tx)
+		if err != nil {
+			return err
+		}
+		return fn(qs)
+	}
+	if tx != nil {
+		return in(tx)
+	}
+	return s.o.DB.InTx(ctx, in)
+}
+
+func fileOf(r q.CranFile) rows.File {
+	f := rows.File{
+		ItemID: r.ItemID, RepoID: r.RepoID, Dir: r.Dir, File: r.File, Name: r.Name, Version: r.Version, Canon: r.VersionCanon,
+		Size: r.Size, Built: r.Built, Description: r.Description, StoredAt: r.StoredAt.Time, State: r.State,
+	}
+	copy(f.SHA256[:], r.Sha256)
+	copy(f.MD5[:], r.Md5)
+	return f
+}
+
+// VersionFile implements the port.
+func (s *Store) VersionFile(ctx context.Context, tx meta.Tx, repoID int64, dir, name, canon string) (rows.File, bool, error) {
+	var out rows.File
+	var found bool
+	err := s.run(ctx, tx, func(qs *q.Queries) error {
+		out, found = rows.File{}, false
+		rs, err := qs.CranVersionFile(ctx, q.CranVersionFileParams{RepoID: repoID, Dir: dir, Name: name, VersionCanon: canon})
+		if err != nil || len(rs) == 0 {
+			return err
+		}
+		out, found = fileOf(rs[0]), true
+		return nil
+	})
+	return out, found, err
+}
+
+// PutFile implements the port.
+func (s *Store) PutFile(ctx context.Context, tx meta.Tx, r rows.File) error {
+	arg := q.CranPutFileParams{
+		ItemID: r.ItemID, RepoID: r.RepoID, Dir: r.Dir, File: r.File, Name: r.Name, Version: r.Version, VersionCanon: r.Canon,
+		Sha256: r.SHA256[:], Md5: r.MD5[:], Size: r.Size, Built: r.Built, Description: r.Description,
+	}
+	return s.run(ctx, tx, func(qs *q.Queries) error { return qs.CranPutFile(ctx, arg) })
+}
+
+// fold is a name as cran_names keys it (R-CRAN-003): R's names are ASCII letters, digits and dots, so lower case is the whole fold, done
+// here and not by the database (R-HA-013).
+func fold(name string) string { return strings.ToLower(name) }
+
+// Spelling implements the port.
+func (s *Store) Spelling(ctx context.Context, repoID int64, name string) (string, error) {
+	var held string
+	err := s.run(ctx, nil, func(qs *q.Queries) error {
+		rs, err := qs.CranSpelling(ctx, q.CranSpellingParams{RepoID: repoID, NameFold: fold(name)})
+		if err == nil && len(rs) > 0 {
+			held = rs[0]
+		}
+		return err
+	})
+	return held, err
+}
+
+// TakeName implements the port: the folded row is written or locked first, so that the spelling it holds is read under its lock.
+func (s *Store) TakeName(ctx context.Context, tx meta.Tx, repoID int64, name string) (string, error) {
+	var out string
+	err := s.run(ctx, tx, func(qs *q.Queries) error {
+		held, err := qs.CranLockName(ctx, q.CranLockNameParams{RepoID: repoID, NameFold: fold(name), Name: name})
+		if err != nil || held == name {
+			out = held
+			return err
+		}
+		kept, err := qs.CranNameKept(ctx, q.CranNameKeptParams{RepoID: repoID, Name: held})
+		if err != nil {
+			return err
+		}
+		if kept {
+			out = held
+			return nil
+		}
+		out = name
+		return qs.CranRespell(ctx, q.CranRespellParams{RepoID: repoID, NameFold: fold(name), Name: name})
+	})
+	return out, err
+}
+
+// RaiseRevision implements the port.
+func (s *Store) RaiseRevision(ctx context.Context, tx meta.Tx, repoID int64, dir string) (rows.Revision, error) {
+	var out rows.Revision
+	err := s.run(ctx, tx, func(qs *q.Queries) error {
+		r, err := qs.CranRaiseRevision(ctx, q.CranRaiseRevisionParams{RepoID: repoID, Dir: dir})
+		out = rows.Revision{Revision: r.Revision, ChangedAt: r.ChangedAt.Time}
+		return err
+	})
+	return out, err
+}
+
+// StoredVersions implements the port.
+func (s *Store) StoredVersions(ctx context.Context, repoID int64, name string, limit int) ([]string, error) {
+	var out []string
+	err := s.run(ctx, nil, func(qs *q.Queries) error {
+		var err error
+		out, err = qs.CranStoredVersions(ctx, q.CranStoredVersionsParams{RepoID: repoID, Name: name, MaxRows: int64(limit)})
+		return err
+	})
+	return out, err
+}
+
+// RecordPublished writes package.published of an uploaded package file, with the guards of a first version (audit.PublishGuards: the
+// auto claim's outcome, an undetermined shadowing check), and repository.remote_package_shadowed when the version shadows a remote
+// member's package on the strength of manage (R-REPO-048), in the transaction of the upload.
+func (s *Store) RecordPublished(ctx context.Context, tx meta.Tx, in rows.Published) error {
+	if s.o.Recorder == nil {
+		return nil
+	}
+	details := audit.Published{
+		Package: in.Name, Version: in.Version, Files: []audit.PublishedFile{audit.File(in.Path, in.SHA256, in.Size)},
+		// The package is the unit its files' events name, so that the audit log shows a version's source package and binaries as one
+		// row (R-OPS-056).
+		Format: "cran", Unit: in.Name,
+	}
+	details.Guards(in.Claim, in.ShadowUndetermined)
+	raw, err := details.Data()
+	if err != nil {
+		return err
+	}
+	if err := s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventPackagePublished, in.RepoKey, in.Name, in.Actor, raw)); err != nil {
+		return err
+	}
+	if len(in.Shadowed) == 0 {
+		return nil
+	}
+	exposure := make([]map[string]string, len(in.Shadowed))
+	for i, p := range in.Shadowed {
+		exposure[i] = map[string]string{"virtual": p.Virtual, "remote": p.Remote}
+	}
+	if raw, err = json.Marshal(map[string]any{"package": in.Name, "exposure": exposure}); err != nil {
+		return err
+	}
+	return s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventRepositoryRemotePackageShadowed, in.RepoKey, in.Name, in.Actor, raw))
+}
+
+func (s *Store) event(ctx context.Context, typ, repoKey, name, actorID string, details []byte) audit.Event {
+	ev := audit.Event{
+		Type: typ, Outcome: audit.Success,
+		Subject:    audit.Subject{Kind: "package", Name: repoKey + "/" + name},
+		Repository: repoKey, Path: name, Details: details,
+	}
+	if s.o.Source != nil {
+		ev.Source = s.o.Source(ctx)
+	}
+	ev.Actor = s.actorOf(ctx, actorID)
+	return ev
+}
+
+// actorOf describes the actor of an event by the principal's id: the actor of the request when it is that principal, else a user with
+// that id.
+func (s *Store) actorOf(ctx context.Context, id string) audit.Actor {
+	if s.o.Actor != nil {
+		if a := s.o.Actor(ctx); a.Kind != "" && a.ID == id {
+			return a
+		}
+	}
+	if id == "" {
+		return audit.Actor{Kind: "system", Name: "cran"}
+	}
+	return audit.Actor{Kind: "user", ID: id}
+}

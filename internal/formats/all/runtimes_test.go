@@ -52,6 +52,8 @@ func TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed(t *testing.T) {
 		"pub": nil,
 		// required_conan_version names the client, not a runtime with an end of life (formats/conan.md R-CONAN-027, Q-CONAN-33)
 		"conan": nil,
+		// Depends names R, of which no end-of-life source has data (formats/cran.md R-CRAN-025, Q-CRAN-32)
+		"cran": nil,
 	}
 	declared := func(id formats.ID) []string {
 		return append(slices.Clone(runtimes.ProductsOf(string(id))), runtimes.FactProductsOf(string(id))...)

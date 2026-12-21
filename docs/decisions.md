@@ -18481,10 +18481,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CRAN
 
-44 questions on [spec/formats/cran.md](spec/formats/cran.md).
+48 questions on [spec/formats/cran.md](spec/formats/cran.md).
 
 <details>
-<summary>Q-CRAN: 44 questions</summary>
+<summary>Q-CRAN: 48 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18532,6 +18532,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CRAN-44](spec/formats/cran.md#q-cran-44--the-strict-reader-refuses-what-r-reads-and-quader-does-not-need) | The strict reader refuses what R reads and Quader does not need | Decided by the development agent on 2026-12-21 in building package CRAN-2 | (a) Refused: a format other than XDR, bytes after the value, a string marked as bytes or not valid in its encoding (latin1 is converted), an attribute named twice, an object marked S4 | — |
 | [Q-CRAN-46](spec/formats/cran.md#q-cran-46--a-package-files-sums-are-held-to-its-members-as-r-checks-them-and-a-failure-refuses-the-file) | A package file's sums are held to its members as R checks them, and a failure refuses the file | Decided by the development agent on 2026-12-21 in building package CRAN-3 | (a) `SHA256` and `MD5` held as R's checks hold them, wherever present; any failure, and a `SHA256.sig` without `SHA256`, refuse the file as damaged; the pass bound by 100,000 members and 2 GiB inflated, the held members by their own bounds (1 MiB, 16 MiB, 64 KiB) | — |
 | [Q-CRAN-47](spec/formats/cran.md#q-cran-47--a-description-without-encoding-is-utf-8-and-latin1-is-read-as-windows-1252) | A DESCRIPTION without `Encoding` is UTF-8, and `latin1` is read as Windows-1252 | Decided by the development agent on 2026-12-21 in building package CRAN-3 | (a) No `Encoding`: UTF-8; `latin1`: Windows-1252; `latin2`: ISO-8859-2; the names compared without regard to case, with `utf8`, `ISO-8859-1` and `ISO-8859-2`; refused, naming the field: bytes that are no character of the encoding, a C1 control character | — |
+| [Q-CRAN-50](spec/formats/cran.md#q-cran-50--a-names-spelling-is-held-by-a-row-of-the-name-in-lower-case-and-another-spelling-answers-409) | A name's spelling is held by a row of the name in lower case, and another spelling answers `409` | Decided by the development agent on 2026-12-21 in building package CRAN-4 | (a) A row per repository and name in lower case, locked in the commit's transaction, that keeps the spelling; another spelling `409` `cran_name_taken` with the held one; the spelling given up once no file of it is left | — |
+| [Q-CRAN-51](spec/formats/cran.md#q-cran-51--a-refusals-line-carries-its-code-and-a-missing-path-answers-as-every-missing-resource) | A refusal's line carries its code, and a missing path answers as every missing resource | Decided by the development agent on 2026-12-21 in building package CRAN-4 | (a) `<code>: <sentence>` below `<repo>`; a missing path the generic `not_found` line; `/files/` in its problem document | — |
+| [Q-CRAN-52](spec/formats/cran.md#q-cran-52--no-signature-is-declared-until-the-scheme-r-sha256-is-checked) | No signature is declared until the scheme `r-sha256` is checked | Decided by the development agent on 2026-12-21 in building package CRAN-4 | (a) `NoSignatures` with its reason, R-SIG-002's row marked not built, until CRAN-6 declares the scheme with its check | — |
+| [Q-CRAN-53](spec/formats/cran.md#q-cran-53--the-indexes-and-metaarchiverds-are-computed-routes) | The indexes and `Meta/archive.rds` are Computed routes | Decided by the development agent on 2026-12-21 in building package CRAN-4 | (a) Computed: rendered by Quader, never fetched as served | — |
 
 </details>
 

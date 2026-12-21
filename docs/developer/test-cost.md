@@ -3487,3 +3487,18 @@ Q-CONAN-71 to Q-CONAN-73). Measured on the development machine (`darwin/arm64`, 
 | Render | Conan's budget of 12 pairs: `setup-conan-local` joins, `package-version-conan-local` is back, `package-version-conan` walks the tab Revisions (a binary's details, the oldest revision); `-deprecated`, `-unchecked` and the new `-channel` render on a change of Conan's code and every night. The seed's acme-net 2.4.1 has three revisions and 15 binaries, 12 of the newest, and an unfinished one; the local member's recipe is now acme-rpc | 15 screens, 240 pictures a language, no finding [V]; the budget's 12 screens about 192 pictures [I] | recipes and binaries under 1 KB | a push that changes Conan's own code: about 73 s a language at 0.378 s a picture [I] |
 
 No e2e leg is added. With 25 formats the cost stays the format's own: every case is in the format's package, area or screen.
+
+## 98. What the uploads of a local CRAN repository add (CRAN-4, 2026-12-21)
+
+The format with the class `local`: every path classified, the upload by `PUT` with its checks, the credentials and the refusals
+(formats/cran.md R-CRAN-001, R-CRAN-002, R-CRAN-003, R-CRAN-006, R-CRAN-007, R-CRAN-010 to R-CRAN-012). Measured on the development
+machine (`darwin/arm64`, at a load average of about 15 from other sessions) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Kit and unit, `internal/formats/cran` | `TestR_CRAN_001_Conformance`, the fuzz seed of its routes, `TestR_CRAN_002_Paths`, `TestR_CRAN_002_FileNames`, `TestR_CRAN_006_Challenge`, `TestR_CRAN_007_Sentences` | the kit 0.17 s, the others under 0.01 s each; the package 0.5 s, with race and coverage 3.9 s [V] | package files under 1 KB built in the test | the job `unit tests`: about 1 s [I] |
+| Integration, area `cranlocal` | `TestR_CRAN_002_R_CRAN_006_To_R_CRAN_012_ALocalRepository`: one stack, two repositories, the requests as curl sends them | the cases 2.5 s, the package 3.7 s, about 20 s with the build [V] | about forty requests, packages under 1 KB | its shard: about 4 s (`weights.txt`) [I] |
+| Integration, area `conventions` | the two kept tables `cran_names` and `cran_directories` in the list | unchanged, 1.3 s [V] | none | none |
+| Render | `new-cran-local` (the creation form), in English and German; the docs shot `new-cran` is taken locally | 6 pictures a language [I] | none of its own | a push that changes CRAN's own code and the nightly: about 2 s a language [I] |
+
+No e2e leg is added (CRAN-12 is the format's). With 25 formats the cost stays CRAN's own: every case is in the format's package or area.

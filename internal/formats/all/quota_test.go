@@ -37,6 +37,8 @@ func TestR_STOR_029_EveryFormatAnswersAQuotaRefusalInItsOwnShape(t *testing.T) {
 		// One line of text; conan prints a 400's body and does not repeat the upload, a 507's status alone and repeats it (formats/conan.md
 		// R-CONAN-010, Q-CONAN-64)
 		"conan": http.StatusBadRequest,
+		// One line of text; R prints the status, curl the text (formats/cran.md R-CRAN-007)
+		"cran": 507,
 	}
 	refusal := quota.Exceeded(quota.ScopeRepository, "web-frontend/npm-local", 10<<30, 10<<30, -1)
 	seen := map[formats.ID]bool{}

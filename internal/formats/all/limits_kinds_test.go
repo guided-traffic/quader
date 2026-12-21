@@ -363,6 +363,16 @@ func TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T
 			"conan.package.file":       formats.Download,
 			"conan.package.upload":     formats.Upload,
 		},
+		// A package file never changes under its path (Q-CRAN-15); the indexes and archive.rds are rendered from rows (formats/cran.md
+		// R-CRAN-002).
+		"cran": {
+			"cran.index.get":    formats.Computed,
+			"cran.archive.get":  formats.Computed,
+			"cran.file.get":     formats.Download,
+			"cran.archived.get": formats.Download,
+			"cran.path.get":     formats.Download,
+			"cran.file.put":     formats.Upload,
+		},
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

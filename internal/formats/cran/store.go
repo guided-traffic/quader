@@ -1,0 +1,51 @@
+package cran
+
+import (
+	"context"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/cran/rows"
+)
+
+// Store is the format's data port (Q-ARCH-193): the tables cran_files, cran_names and cran_directories, implemented by
+// internal/formatdata/cran and bound by the composition root. The hooks write through it in the item's transaction; the upload and the
+// view read through it. Where a method takes a transaction, a nil one reads in a transaction of its own.
+type Store interface {
+	// VersionFile reads the file of a directory whose version of the name R holds equal to the canonical version given (R-CRAN-012), in
+	// any state; found is false for none.
+	VersionFile(ctx context.Context, tx formats.Tx, repoID int64, dir, name, canon string) (r rows.File, found bool, err error)
+	// PutFile records a stored package file as live in tx.
+	PutFile(ctx context.Context, tx formats.Tx, r rows.File) error
+	// Spelling reads the spelling of a name, ignoring case, under which the repository keeps a file, live or in the trash; "" for none
+	// (R-CRAN-003).
+	Spelling(ctx context.Context, repoID int64, name string) (string, error)
+	// TakeName takes the row of a name's folded spelling in tx and returns the spelling the repository holds after it: the name given
+	// where it held none or its spelling keeps no file, else the spelling that keeps one. The row lock is held until tx ends, so the
+	// commits of two spellings of one name run one after the other.
+	TakeName(ctx context.Context, tx formats.Tx, repoID int64, name string) (string, error)
+	// RaiseRevision raises the revision of a contrib directory in tx and returns it (R-CRAN-008). The row it writes is the one every
+	// commit of the directory waits on in turn.
+	RaiseRevision(ctx context.Context, tx formats.Tx, repoID int64, dir string) (rows.Revision, error)
+	// StoredVersions lists at most limit versions of a package that hold a live file, the newest upload first; of versions R holds equal,
+	// the one first stored.
+	StoredVersions(ctx context.Context, repoID int64, name string, limit int) ([]string, error)
+	// RecordPublished records package.published of an upload in tx.
+	RecordPublished(ctx context.Context, tx formats.Tx, p rows.Published) error
+}
+
+// portOf asserts the data port a hook or a handler was handed.
+func portOf(data any) (Store, error) {
+	if st, ok := data.(Store); ok && st != nil {
+		return st, nil
+	}
+	return nil, errs.E(errs.Internal, errs.CodeInternal, "cran: the data port is not bound")
+}
+
+// hostPort is the data port of the host a handler or the view runs on.
+func hostPort(h formats.DataPorts) (Store, error) {
+	if h == nil {
+		return portOf(nil)
+	}
+	return portOf(h.FormatData(ID))
+}

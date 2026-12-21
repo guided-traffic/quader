@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/composer"
 	"github.com/guided-traffic/quader/internal/formats/conan"
 	"github.com/guided-traffic/quader/internal/formats/conda"
+	"github.com/guided-traffic/quader/internal/formats/cran"
 	"github.com/guided-traffic/quader/internal/formats/deb"
 	"github.com/guided-traffic/quader/internal/formats/generic"
 	gomod "github.com/guided-traffic/quader/internal/formats/go"
@@ -54,4 +55,5 @@ func init() {
 	formats.Register(rubygems.New())
 	formats.Register(pub.New())
 	formats.Register(conan.New())
+	formats.Register(cran.New())
 }

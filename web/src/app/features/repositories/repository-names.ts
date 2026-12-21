@@ -46,6 +46,8 @@ const EXAMPLES: Readonly<Record<FormatName, string | null>> = {
   rubygems: 'acme-*',
   pub: 'acme_*',
   conan: 'acme-*',
+  // An R name takes letters, digits and dots (formats/cran.md R-CRAN-003).
+  cran: 'acme*',
 };
 
 /** The sentence of a refused owner or reservation, in the screen's language (R-UI-214); else the field's message. */

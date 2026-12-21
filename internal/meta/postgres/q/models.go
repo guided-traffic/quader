@@ -1080,6 +1080,36 @@ type CondaShard struct {
 	ReplacedAt pgtype.Timestamptz
 }
 
+type CranDirectory struct {
+	RepoID    int64
+	Dir       string
+	Revision  int64
+	ChangedAt pgtype.Timestamptz
+}
+
+type CranFile struct {
+	ItemID       int64
+	RepoID       int64
+	Dir          string
+	File         string
+	Name         string
+	Version      string
+	VersionCanon string
+	Sha256       []byte
+	Md5          []byte
+	Size         int64
+	Built        string
+	Description  []byte
+	StoredAt     pgtype.Timestamptz
+	State        string
+}
+
+type CranName struct {
+	RepoID   int64
+	NameFold string
+	Name     string
+}
+
 type DebBinary struct {
 	ItemID       int64
 	RepoID       int64

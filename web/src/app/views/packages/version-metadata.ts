@@ -627,6 +627,8 @@ const CASE_FOLDED: Readonly<Record<FormatName, boolean>> = {
   pub: false,
   // A recipe's name is in lower case by Conan's rule (formats/conan.md R-CONAN-003): nothing is folded.
   conan: false,
+  // An R package's name is the identity as written; a repository holds one spelling per name ignoring case (formats/cran.md R-CRAN-003).
+  cran: false,
 };
 
 /**

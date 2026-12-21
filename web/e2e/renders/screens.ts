@@ -3489,6 +3489,9 @@ const terraformCreate: Screen[] = [
   // A Conan virtual (formats/conan.md R-CONAN-021, R-CONAN-022): its members and its deploy target, in the project of the seeded Conan
   // repositories (conan.ts).
   { id: 'new-conan-virtual', path: `/ui/projects/${otherProject}/repositories/new/conan`, kinds: ['admin'], walk: createForm('Virtual'), de: true },
+  // A CRAN local's creation form as it stands before its screens are built (formats/cran.md R-CRAN-024): the one class. The manual's shot
+  // of the format (docs/manual/formats/cran.md).
+  { id: 'new-cran-local', path: `/ui/projects/${mainProject}/repositories/new/cran`, kinds: ['power'], walk: createForm('Local'), de: true },
   // A new pub remote (formats/pub.md R-PUB-017): pub.dev in the field, its connection test, and a server whose archives lie on a host the
   // repository may not reach.
   { id: 'new-pub-remote', path: `/ui/projects/${mainProject}/repositories/new/pub`, kinds: ['power'], walk: pubRemoteForm, de: true },

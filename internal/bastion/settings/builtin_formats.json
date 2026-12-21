@@ -84,6 +84,17 @@
     "matrixParameters": false
   },
   {
+    "id": "cran",
+    "registryRoot": false,
+    "replayHeaders": [],
+    "rateLimitedStatus": 429,
+    "retryAfterMaxSeconds": 0,
+    "boundPrefixes": [],
+    "errorShape": "text",
+    "readWithBody": [],
+    "matrixParameters": false
+  },
+  {
     "id": "deb",
     "registryRoot": false,
     "replayHeaders": [],

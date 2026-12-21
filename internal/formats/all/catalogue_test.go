@@ -63,6 +63,7 @@ func TestR_CUR_007_EveryRemoteFormatDeclaresItsCatalogue(t *testing.T) {
 		// A lookup by exact name and the search by a part of a name, both over the upstream's recipe search; a package name has no
 		// levels (formats/conan.md R-CONAN-020).
 		"conan": {search: "search", built: true},
+		"cran":  nil, // no class remote yet (formats/cran.md R-CRAN-019, package CRAN-7)
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

@@ -59,6 +59,7 @@ function custom(letter: string, pending: boolean): FormatIcon {
  * | `rubygems` | custom, pending | no permission recorded for Ruby Central's RubyGems logo |
  * | `pub` | custom, pending | no permission recorded for Google's Dart logo; the letter is pub's lower-case `p`, as npm's `n`, so it is not PyPI's `P` |
  * | `conan` | custom, pending | no permission recorded for Conan's logo |
+ * | `cran` | custom, pending | no permission recorded for the R Foundation's R logo |
  * | `generic` | custom | plain files have no brand |
  */
 const FORMAT_ICONS: Readonly<Record<FormatName, FormatIcon>> = {
@@ -83,6 +84,7 @@ const FORMAT_ICONS: Readonly<Record<FormatName, FormatIcon>> = {
   rubygems: custom('R', true),
   pub: custom('p', true),
   conan: custom('C', true),
+  cran: custom('R', true),
   generic: custom('', false),
 };
 

@@ -25,6 +25,7 @@ import (
 	composerdata "github.com/guided-traffic/quader/internal/formatdata/composer"
 	conandata "github.com/guided-traffic/quader/internal/formatdata/conan"
 	condadata "github.com/guided-traffic/quader/internal/formatdata/conda"
+	crandata "github.com/guided-traffic/quader/internal/formatdata/cran"
 	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
 	gomoddata "github.com/guided-traffic/quader/internal/formatdata/go"
 	helmdata "github.com/guided-traffic/quader/internal/formatdata/helm"
@@ -50,6 +51,7 @@ import (
 	composerformat "github.com/guided-traffic/quader/internal/formats/composer"
 	conanformat "github.com/guided-traffic/quader/internal/formats/conan"
 	condaformat "github.com/guided-traffic/quader/internal/formats/conda"
+	cranformat "github.com/guided-traffic/quader/internal/formats/cran"
 	debformat "github.com/guided-traffic/quader/internal/formats/deb"
 	gomodformat "github.com/guided-traffic/quader/internal/formats/go"
 	helmformat "github.com/guided-traffic/quader/internal/formats/helm"
@@ -355,6 +357,9 @@ var _ pubformat.Store = (*pubdata.Store)(nil)
 // The same for the Conan data port.
 var _ conanformat.Store = (*conandata.Store)(nil)
 
+// The same for the CRAN data port.
+var _ cranformat.Store = (*crandata.Store)(nil)
+
 // The same for the RPM data port, the keys the key files serve and the generations an endpoint with exposure rules filters.
 var (
 	_ rpmformat.Store        = (*rpmdata.Store)(nil)
@@ -628,9 +633,14 @@ func recordedPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store) (map[f
 	if err != nil {
 		return nil, fmt.Errorf("formats: conan data port: %w", err)
 	}
+	// An upload is recorded as package.published in its transaction (formats/cran.md R-CRAN-010).
+	cran, err := crandata.New(crandata.Options{DB: db, Recorder: rec, Source: caller.SourceFrom, Actor: actor})
+	if err != nil {
+		return nil, fmt.Errorf("formats: cran data port: %w", err)
+	}
 	return map[formats.ID]any{
 		mavenformat.ID: maven, cargoformat.ID: cargo, composerformat.ID: composer, rubygemsformat.ID: rubygems, pubformat.ID: pub,
-		conanformat.ID: conan,
+		conanformat.ID: conan, cranformat.ID: cran,
 	}, nil
 }
 

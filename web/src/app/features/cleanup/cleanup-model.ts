@@ -84,6 +84,9 @@ const CAPS: Readonly<Record<FormatName, ConditionCaps>> = {
   // The first three numbers of the main part, a user and a channel a line of their own; a version with a pre-release part is a
   // pre-release (formats/conan.md R-CONAN-004, R-CONAN-027).
   conan: { versioned: true, lines: true, prereleases: true },
+  // R has no pre-release (formats/cran.md R-CRAN-003); the release line comes with the format's version lines (formats/cran.md R-CRAN-025,
+  // package CRAN-10).
+  cran: { versioned: true, lines: false, prereleases: false },
 };
 
 export function capsOf(format: string): ConditionCaps {

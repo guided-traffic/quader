@@ -1,0 +1,60 @@
+// Package rows holds the values that cross the data port of the CRAN format (Q-ARCH-193): the format (internal/formats/cran, edge) and
+// its store (internal/formatdata/cran, domain) both import it, and neither imports the other. It is a leaf: the standard library only.
+package rows
+
+import "time"
+
+// The states of a file's row: live, or in the trash with its item.
+const (
+	StateLive    = "live"
+	StateTrashed = "trashed"
+)
+
+// File is a row of cran_files: one package file of a contrib directory (R-CRAN-010, R-CRAN-011).
+type File struct {
+	ItemID int64
+	RepoID int64
+	// Dir is the contrib directory below the repository, "src/contrib" or a binary tree's "bin/windows/contrib/4.6".
+	Dir  string
+	File string
+	// Name and Version are the DESCRIPTION's Package and Version as written; Canon is the version as R compares it (R-CRAN-003): its
+	// parts as numbers, the zero parts at its end dropped, so that two versions R holds equal share it.
+	Name    string
+	Version string
+	Canon   string
+	SHA256  [32]byte
+	MD5     [16]byte
+	Size    int64
+	// Built is the binary's Built as written, "" for a source package.
+	Built string
+	// Description is the DESCRIPTION's fields in their order as a JSON array of [name, value] pairs, every value in UTF-8.
+	Description []byte
+	StoredAt    time.Time
+	State       string
+}
+
+// Revision is the revision of a contrib directory and the time it was raised (R-CRAN-008).
+type Revision struct {
+	Revision  int64
+	ChangedAt time.Time
+}
+
+// Published is the event package.published of an upload (R-CRAN-010).
+type Published struct {
+	RepoKey string
+	Name    string
+	Version string
+	Path    string
+	SHA256  [32]byte
+	Size    int64
+	Actor   string
+	// Claim is the outcome of the name's auto claim, "" when the upload is not the name's first version.
+	Claim string
+	// ShadowUndetermined says that the shadowing check of the first version could not determine its answer; Shadowed are the pairs of a
+	// virtual repository and its remote member whose package the upload shadows (R-REPO-048).
+	ShadowUndetermined bool
+	Shadowed           []ShadowPair
+}
+
+// ShadowPair names a virtual repository and its remote member, both "<project>/<key>".
+type ShadowPair struct{ Virtual, Remote string }
