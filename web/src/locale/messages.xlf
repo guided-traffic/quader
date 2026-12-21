@@ -39603,7 +39603,7 @@
     <unit id="downloads.loading">
       <notes>
         <note category="location">src/app/features/repositories/content/repository-content.html:145,146</note>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:234,235</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:235,236</note>
       </notes>
       <segment>
         <source>Loading the downloads.</source>
@@ -43339,7 +43339,7 @@
     </unit>
     <unit id="downloads.bulk.loading">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:223,226</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:224,227</note>
       </notes>
       <segment>
         <source>Loading the bulk download.</source>
@@ -43347,7 +43347,7 @@
     </unit>
     <unit id="downloads.index">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:264,265</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:265,266</note>
       </notes>
       <segment>
         <source>The upstream&apos;s index of this level, read for the search</source>
@@ -43355,7 +43355,7 @@
     </unit>
     <unit id="downloads.not-delivered">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:266,268</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:267,269</note>
       </notes>
       <segment>
         <source>Not delivered here: stored for examination</source>
@@ -43363,7 +43363,7 @@
     </unit>
     <unit id="downloads.occurrences">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:278</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:279</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ r.occurrences }}"/> times</source>
@@ -43371,7 +43371,7 @@
     </unit>
     <unit id="downloads.next-attempt">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:329</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:330</note>
       </notes>
       <segment>
         <source>next</source>
@@ -43379,7 +43379,7 @@
     </unit>
     <unit id="downloads.progress.refused">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:336</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:337</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ count(r.refused) }}"/> refused by a gate</source>
@@ -43387,7 +43387,7 @@
     </unit>
     <unit id="downloads.failure.title">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:369</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:370</note>
       </notes>
       <segment>
         <source>Failure of attempt <ph id="0" equiv="INTERPOLATION" disp="{{ f.attempt }}"/></source>
@@ -43395,8 +43395,8 @@
     </unit>
     <unit id="downloads.fact.started-by">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:384,385</note>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:387,388</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:385,386</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:388,389</note>
       </notes>
       <segment>
         <source>Started by</source>
@@ -43404,7 +43404,7 @@
     </unit>
     <unit id="downloads.fact.started-by-you">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:386</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:387</note>
       </notes>
       <segment>
         <source>You</source>
@@ -43412,7 +43412,7 @@
     </unit>
     <unit id="downloads.fact.queued">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:390,391</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:391,392</note>
       </notes>
       <segment>
         <source>Queued</source>
@@ -43420,7 +43420,7 @@
     </unit>
     <unit id="downloads.fact.started">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:393,394</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:394,395</note>
       </notes>
       <segment>
         <source>Started</source>
@@ -43428,7 +43428,7 @@
     </unit>
     <unit id="downloads.fact.finished">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:397,398</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:398,399</note>
       </notes>
       <segment>
         <source>Finished</source>
@@ -43436,7 +43436,7 @@
     </unit>
     <unit id="downloads.fact.files">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:401,402</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:402,403</note>
       </notes>
       <segment>
         <source>Files</source>
@@ -43444,7 +43444,7 @@
     </unit>
     <unit id="downloads.fact.files-value">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:402,403</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:403,404</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ count(r.files) }}"/> named, <ph id="1" equiv="INTERPOLATION_1" disp="{{ count(r.stored) }}"/> stored, <ph id="2" equiv="INTERPOLATION_2" disp="{{ count(r.present) }}"/> already stored, <ph id="3" equiv="INTERPOLATION_3" disp="{{ count(r.refused) }}"/> refused</source>
@@ -43452,7 +43452,7 @@
     </unit>
     <unit id="downloads.fact.bytes">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:405,406</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:406,407</note>
       </notes>
       <segment>
         <source>Stored</source>

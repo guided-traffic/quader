@@ -213,10 +213,11 @@
         } @else {
           <p class="bulk-failure muted"><quader-value-text [text]="sentence(f)" /></p>
         }
-        <!-- The attempts, the facts with the trace ID and Copy report, then the server's own sentence, English, for an administrator and
-             a script (Q-CUR-169, R-UI-299): folded under the screen's sentence. A bulk's failure has no stages. -->
+        <!-- The stages of the one request that read the upstream's versions, composed from its step as a mirror's package's are
+             (requestStageRows, Q-UI-2505), the attempts, the facts with the trace ID and Copy report, then the server's own sentence,
+             English, for an administrator and a script (Q-CUR-169, R-UI-299): folded under the screen's sentence. -->
         <quader-technical-details class="technical" [text]="f.detail">
-          <quader-download-failure [failure]="f" [subject]="bulkTitle(b)" [state]="bulkStateText(b)" />
+          <quader-download-failure [failure]="f" [subject]="bulkTitle(b)" [state]="bulkStateText(b)" [request]="true" />
         </quader-technical-details>
       }
     } @else {

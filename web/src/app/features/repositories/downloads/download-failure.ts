@@ -28,10 +28,10 @@ import {
  * stages of the run in order, the failed one with its reason, its facts and its exchange folded; the attempts, newest first, and what
  * follows; the facts a script and an administrator need, the trace ID with its copy action; and **Copy report**, the text of all of it
  * for a ticket. Only what the API answered this reader is shown: where it withholds the upstream's answer, one line says who reads it
- * (R-CUR-036). The stages come with `GET downloads/{id}` alone: until they are read the spinner stands in their place; a bulk's
- * failure has none, and its server sentence and the upstream's answer stand under the facts. A failure of one request that the API
- * answers without stages (a mirror's package, R-REPO-086) shows the stages of that request, composed from its step (`request`,
- * Q-UI-2490), and what follows in its place's words (`followed`). It is the row's details, the place of a file's digest and the trace ID
+ * (R-CUR-036). The stages come with `GET downloads/{id}` alone: until they are read the spinner stands in their place. A failure of
+ * one request that the API answers without stages (a mirror's package, R-REPO-086; a bulk's read of the upstream's versions, Q-UI-2505)
+ * shows the stages of that request, composed from its step (`request`, Q-UI-2490), and a mirror's what follows in its place's words
+ * (`followed`). It is the row's details, the place of a file's digest and the trace ID
  * (R-UI-283, `data-detail`).
  */
 @Component({
@@ -52,11 +52,11 @@ export class DownloadFailure {
   readonly state = input('');
   /** A client's failed fetch: its attempts are told apart by their times, not by numbers (Q-CUR-321). */
   readonly client = input(false);
-  /** The run has stages (a row's failure): they are read, or being read. A bulk's has none. */
+  /** The run has stages (a row's failure): they are read, or being read. */
   readonly staged = input(false);
   /**
-   * A failure of one request without the API's stages (a mirror's package): the stages of that request are composed from its step and
-   * its exchanges (Q-UI-2490), the failed one folding the last exchange.
+   * A failure of one request without the API's stages (a mirror's package, a bulk's read of the versions): the stages of that request
+   * are composed from its step and its exchanges (Q-UI-2490, Q-UI-2505), the failed one folding the last exchange.
    */
   readonly request = input(false);
   /** What follows the failure in its place's words (a mirror's pass, Q-REPO-697), in place of the queue's; undefined says the queue's. */

@@ -15,6 +15,8 @@ import { QuaderDialog } from '../../../shared/ui/dialog';
 import { RepositoryContent } from '../content/repository-content';
 import { DownloadPreviewDialog } from '../upstream/download-preview-dialog';
 import { RemoteDownloads, DOWNLOADS_REFRESH_MS } from './remote-downloads';
+import { failureSentence, requestStageRows } from './download-words';
+import { plainText } from '../../../shared/value-list';
 
 const SELF = '00000000-0000-0000-0000-000000000001';
 
@@ -572,8 +574,13 @@ describe('The tab Downloads of a remote repository', () => {
     expect(engine.lang).toBe('en');
     expect(engine.textContent).toContain('The upstream document points to the host hub.docker.com');
     expect(text(technical.querySelector('.failure-facts')!)).toContain('foreign_host_denied');
-    // The bulk's failure in the row's form under it (R-UI-299): its attempts, its facts and Copy report; a bulk has no stages.
-    expect(technical.querySelector('quader-stages')).toBeNull();
+    // The bulk's failure in the row's form under it (R-UI-299): the stages of its one request, drawn as a mirror's package's are
+    // (requestStageRows, Q-UI-2505), the failed one saying the tab's sentence; its attempts, its facts and Copy report.
+    const stages = technical.querySelector<HTMLElement>('[data-testid="download-stages"]')!;
+    expect(stages).not.toBeNull();
+    const failed = requestStageRows(refusedBulk().failure!, 'en-US');
+    for (const row of failed) expect(text(stages)).toContain(row.title);
+    expect(text(stages.querySelector('[data-testid="download-stages-reason"]')!)).toBe(plainText(failureSentence(refusedBulk().failure!)));
     expect(text(technical.querySelector('[data-testid="download-attempts"]')!)).toContain('Unexpected answer of the upstream');
     expect(technical.querySelector('[data-testid="download-copy-report"]')).not.toBeNull();
     await expectAccessible(root);
