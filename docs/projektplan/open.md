@@ -21,14 +21,15 @@ question of the night (item 5) and started item 9's planning (item 6).
    relatives); chain 64 (v0.381.0: DL-WHY-7, DL-WHY-5, CRAN-7, CRAN-10, RED-62), chain 65 (v0.382.0: DL-WHY-6, CRAN-9, CRAN-8),
    chain 66 (v0.383.0: VSX-7, VSX-6, DL-WHY-8, SWITCH-1, SIG-WORDS), chain 67 (v0.384.0: CRAN-11, HEX-3, HEX-5, HEX-1),
    chain 68 (v0.385.0: CRAN-FIX, DL-WHY-9) chain 69 (v0.386.0: BLOB-WHY, BLOB-WHY-2, VSX-8, CRAN-12),
-   chain 70 (v0.387.0: HEX-6, VSX-9, RED-67, SIG-ROOT-AGE, DL-PROGRESS) and chain 71 (v0.388.0: VSX-10, GAP-48 and the long
-   downloads of item 8).
+   chain 70 (v0.387.0: HEX-6, VSX-9, RED-67, SIG-ROOT-AGE, DL-PROGRESS), chain 71 (v0.388.0: VSX-10, GAP-48 and the long
+   downloads of item 8) and chain 72 (v0.389.0: VSX-11, VSX-12, HEX-7, HEX-8, HEX-9, HEX-11).
 2. **Red jobs after a release.** A chain that changes an answer several formats share needs the integration area of every format that
    reads it in its gate. Chain 68 lacked `npm` (fixed by chain 69), chain 69 lacked `nuget` (its test looked for the old words of a
    lost file; fixed by chain 70). Chain 67's red render job had two causes in the tests, fixed by RED-67 with chain 70.
    Chain 71's first run held its release back; three commits on it fixed the causes: a connection test that broke off when a second
    TLS handshake started beside the first (a fault of the product, older than the chain), the pinned `jq` of the NuGet clients image that
    Ubuntu's security update had replaced, and a check of the set `vsx` that took Node's ETIMEDOUT for an open network.
+   Chain 72's chart reached the Helm repository only on a second run of the Pages build: GitHub's own API answered 503 to the first.
 3. **DL-WHY** ([plans/dl-why-plan.md](plans/dl-why-plan.md), ordered by the owner on 2026-12-20: "Es muss möglich sein, am Fehler zu
    erkennen, was das Problem war … wichtige und hilfreiche technische details zu downloads von Remote-Servern in Browser zu erfahren"):
    DL-WHY-1 to DL-WHY-8 landed (chains 62 to 66); DL-WHY-9 (one sentence for a failure in every place, a bound named by a key of a
@@ -37,18 +38,16 @@ question of the night (item 5) and started item 9's planning (item 6).
    a remote fetches it again) and BLOB-WHY-2 (what it left: a small file damaged at the same length
    answers in the same request, amending Q-STOR-232 by the development agent's decision; the web's sentence; the storage page's word;
    a mirror pass names the damage) landed with chain 69.
-4. **Chains 72 and after.** The owner's security review report [SECURITY_REPORT.md](SECURITY_REPORT.md) is on main unedited on his
-   word: it is worked in a run of its own later, not by the builders of this plan. **Chain 72:** VSX-11 and VSX-12 (the local and the
-   virtual class of the editor extensions), HEX-7 (documentation, retirement and copy of Hex packages), HEX-8 and HEX-9 (Hex's remote with
-   hex.pm as its preset, its connection test, search and mirror) and HEX-11 (Hex's advisories, dependents, cleanup and exposure).
-   **Built, for chain 73:** VSX-13 (the screens of a local and a virtual extension repository: the format is then built whole) and
-   LIST-JUMP (H-4619; CRAN's Current mark, H-4590). **In work:** HEX-10 (Hex's virtual class), OFFLINE-NAMES (H-4592, and a mirror
-   test whose holds of 2 s are too short on a loaded host), DOCS-WEBP (the manual's pictures fill 6,078 of 6,144 KiB, Q-UI-1674) and NUM-WHY (item 5). **Next:** HEX-REPLACE (the
-   owner's answers on H-4644 and H-4645 in item 5); HEX-12 (the screens) and HEX-13 (the end-to-end set) after
-   HEX-10 and DOCS-WEBP; SETTING-WORDS (a refused setting shows an English sentence in a German page where its reason is
-   `invalid_value` or `required`, in every format; and the error at a field stays after the field was corrected); ANON-ROUTE (H-4602: a format declares a path answered
-   without a credential, for Mix's daily version check); a cache of Hex's signed registry documents after HEX-11 (H-4603);
-   the pre-release mark in the lists of extension versions (H-4607). **Shown to the owner to
+4. **Chains 73 and after.** The owner's security review report [SECURITY_REPORT.md](SECURITY_REPORT.md) is on main unedited on his
+   word: it is worked in a run of its own later, not by the builders of this plan. **Chain 73:** VSX-13 (the screens of a local and a
+   virtual extension repository: the format is built whole), HEX-10 (Hex's virtual class), HEX-REPLACE (the owner's answers on H-4644 and
+   H-4645 in item 5), ANON-ROUTE (H-4602: a route a format declares is answered alike to every caller before the repository is looked up,
+   for Mix's daily version check), HEX-CACHE (H-4603: a registry document is signed once for each content), OFFLINE-NAMES (H-4592),
+   LIST-JUMP (H-4619; CRAN's Current mark, H-4590), DOCS-WEBP (the manual's pictures are lossless WebP, 3,130 of 6,144 KiB) and NUM-WHY
+   (item 5). **In work:** SETTING-WORDS (a refused field says in the page's language what to do, and its error leaves once the field is
+   corrected), VSX-TRUST (H-4448: ovsx's trusted publishing through the CI federation) and SIGN-PORT (a format's code asks for a
+   signature over bytes and holds no opened key; `docs/security/repository-signing-keys.md` said so while Hex and APK held one).
+   **Next:** HEX-12 (the screens) and HEX-13 (the end-to-end set); the pre-release mark in the lists of extension versions (H-4607). **Shown to the owner to
    know:** renv sends a package's name and version to `crandb.r-pkg.org` on a restore of an archived version, a private package's
    too; Quader cannot stop a client's own request (H-4613, accepted).
 5. **The owner's answers of 2026-12-21**, every question of the night answered: a failure's address follows the consumer view
@@ -70,7 +69,8 @@ question of the night (item 5) and started item 9's planning (item 6).
    address; an outage still serves what was checked, without the bound of the signed freshness. And of the bare "50" beside the title **Upstream registries**: "Eine nicht näher erleuterte Zahl. Wir hatten
    darüber gesprochen.", and "Es soll seperat die Anzahl der Registry-Formate und die Anzahl der mitgelieferten Zentralen Registry
    angezeigt werden.": NUM-WHY shows both figures with their words, gives every bare number of the app its sentence, and makes a count
-   beside a title impossible without one.
+   beside a title impossible without one. Its renders and VSX-13's were sent to him the same night; the German plural "zentrale
+   Registrys" (the dictionary's) stands until he names another.
 6. **Item 9, the open gaps, in planning** (the owner, 2026-12-21: "Starte die Planung für die H-Lücken", and: "Das Ergebnis der
    H-Lücken muss unbedingt in einer seperaten Datei dokumentiert werden, damit es in einer seperaten Session weiter bearbeitet weren
    kann."): six read-only triagers decided all 1,410 open headings at `05ce724f4`, one file per group
@@ -100,7 +100,14 @@ question of the night (item 5) and started item 9's planning (item 6).
    warning tone; the manual's code-server example as a here-document;
    the render `admin-audit-rows` found its opened row closed once at 390 px in chain 71's run (green twice in the gate);
    `TestR_TFP_007_ADestroyWaitsForItsJob` failed once on a loaded host; a package that a local and a remote both hold shows two versions as
-   Current, one per repository, without naming it (H-4660, with chain 73); trusted publishing for ovsx (H-4448); the plan's rest of a suite whose release expired (with H-744).
+   Current, one per repository, without naming it (H-4660); Mix behind a Bastion still hears the challenge on a private Hex repository
+   (H-4673: the Bastion's interface carries no constant route); no test changes a preset's key through a migration
+   (`internal/app/upstream_evidence.go`, area `upstream`); R-CI-024 and R-NPM-012 each stand under two headings; the hold of 2,000 ms in
+   `slots_test.go` is of the kind OFFLINE-NAMES lengthened in the mirror test, and DebRemoteHoldsName and RpmRemoteHoldsName are tested
+   offline only; the render selection renders a screen when only its picture changed (the comparison reads the `.aria` alone); the docs
+   shots are encoded by a function Playwright does not document (a fixture fails if an upgrade drops it; then a pinned `cwebp`); the
+   manual's page of upstream registries does not name the two figures (at its word limit); a tooltip opened on a tall page is lost in a
+   full-page capture at 1440 px; the plan's rest of a suite whose release expired (with H-744).
 8. **Long downloads, resumable and beside each other** (the owner, 2026-12-21: "Besonders die langläufer transaktionen müssen so gebaut
    sein, dass der Zustand des Downloads ohne viel Verlust wieder aufgenommen werden kann. Es wäre mir auch wichtig, dass ein Worker
    mehrere Threads sollcher Downloads ausführen kann, um nicht durch ein Downlaod blockiert werden zu können. Max Threads soll im Helm

@@ -1702,6 +1702,12 @@ it). Added, triaged into [G6.md](gaps-triage/G6.md): H-4637, H-4638, H-4647, H-4
 HEX-12, H-4644 and H-4645 PLANNED by HEX-REPLACE (the owner's answers of the same evening). H-4601 goes from PLANNED to
 ACCEPT with HEX-8's measurement. None of them belongs to a GAP package. The count is 1,430.
 
+Chain 73 (DOCS-WEBP, VSX-13, HEX-10, HEX-REPLACE, ANON-ROUTE, HEX-CACHE, OFFLINE-NAMES, LIST-JUMP, NUM-WHY) changes fourteen headings
+[V]. Removed, their rows deleted: H-4590 and H-4619 (LIST-JUMP), H-4592 (OFFLINE-NAMES), H-4602 (ANON-ROUTE), H-4603 (HEX-CACHE) and
+H-4644 (HEX-REPLACE, the owner's "Option C"). Retitled: H-4645, now the outage that HEX-REPLACE leaves, ACCEPT by the owner's answer.
+Added: H-4661, H-4662, H-4669 and H-4675 ACCEPT and H-4660 PLANNED as a follow-up in [G6.md](gaps-triage/G6.md), H-4665 and H-4673
+ACCEPT in [G4.md](gaps-triage/G4.md). None of them belongs to a GAP package. The count is 1,431.
+
 Headings otherwise added, removed or retitled: none [V]. The first package's builder takes the count again
 ([step 5](#continue-in-a-separate-session)).
 
