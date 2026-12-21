@@ -2,7 +2,7 @@
 
 Make a CI system available to pipelines: trust its issuer, offer it to projects, follow the tokens it gets and revoke them.
 
-![New GitHub issuer: CI system GitHub Actions, where it runs github.com, and Test connection passed with two keys](../shots/ci-issuer-new.light.png)
+![New GitHub issuer: CI system GitHub Actions, where it runs github.com, and Test connection passed, with what its first stages found](../shots/ci-issuer-new.light.png)
 
 ## How the exchange works
 

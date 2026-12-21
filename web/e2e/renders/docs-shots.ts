@@ -246,7 +246,7 @@ export const docsShots: readonly DocsShot[] = [
   { id: 'ci-view', screen: 'admin-ci-states', kind: 'admin', state: 'expanded', region: 'main quader-ci-pipeline-list', height: 560, masks: [REPOSITORY_COUNT] },
   // The provisioning pipelines (docs/manual/administer/provisioning-pipelines.md): the choices with what each administers.
   { id: 'ci-provisioning', screen: 'admin-ci-provisioning-rows', kind: 'admin', state: 'rows', region: 'main quader-ci-provisioning-list', height: 520 },
-  { id: 'ci-issuer-new', screen: 'admin-ci-new-systems', kind: 'admin', state: 'github', region: 'main quader-ci-issuer-form', height: 1460 },
+  { id: 'ci-issuer-new', screen: 'admin-ci-new-systems', kind: 'admin', state: 'github', region: 'main quader-ci-issuer-form', height: 963 },
   { id: 'ci-issuer-recipe', screen: 'admin-ci-new-systems', kind: 'admin', state: 'generic', region: 'main quader-ci-issuer-form', height: 520 },
   { id: 'ci-mapping-unconfirmed', screen: 'admin-ci-issuer-unconfirmed', kind: 'admin', state: '', region: 'main quader-ci-mapping-list', height: 420 },
   // The delegations of an issuer's mappings (docs/manual/administer/ci-systems.md, R-CI-023): the tab with the seed's two.
