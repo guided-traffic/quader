@@ -56,9 +56,9 @@ type stageFact struct {
 }
 
 // downloadStages composes the stages of a row whose attempt failed, or of a done row that keeps a file's refusal (R-CUR-035); nil
-// for a row without a failure. upstream says whether the caller reads what the upstream wrote: the failed stage's exchange names the
-// host a redirect ended at only then (R-CUR-036).
-func downloadStages(r queue.Row, upstream bool) []downloadStage {
+// for a row without a failure. rd is what the caller reads: the failed stage's exchange names the host a redirect ended at only to who
+// reads what the upstream wrote (R-CUR-036), and its address only to who reads the addresses (Q-CUR-325).
+func downloadStages(r queue.Row, rd failureReader) []downloadStage {
 	f := r.Failure
 	if f == nil {
 		return nil
@@ -80,7 +80,7 @@ func downloadStages(r queue.Row, upstream bool) []downloadStage {
 			st.State = stageNotReached
 		case name == failed:
 			st.State, st.Reason, reached = stageFailed, reasonOf(f.Code), false
-			st.Exchange = stageExchange(f, name, upstream)
+			st.Exchange = stageExchange(f, name, rd)
 		case allPresent && (name == stageTransfer || name == stageVerify):
 			st.State, st.Reason = stageSkipped, reasonOf(reasonAlreadyStored)
 		default:
@@ -179,14 +179,14 @@ func failedFacts(f *remotecuration.Failure) []stageFact {
 
 // stageExchange is the failed stage's exchange: the plan's last answer for the plan, the file's for any other stage; nil where the
 // attempt kept none of that role.
-func stageExchange(f *remotecuration.Failure, stage string, upstream bool) map[string]any {
+func stageExchange(f *remotecuration.Failure, stage string, rd failureReader) map[string]any {
 	role := remotecuration.ExchangeFile
 	if stage == stagePlan {
 		role = remotecuration.ExchangePlan
 	}
 	for i := len(f.Exchanges) - 1; i >= 0; i-- {
 		if f.Exchanges[i].Role == role {
-			x, _ := exchangeView(f.Exchanges[i], upstream)
+			x, _, _ := exchangeView(f.Exchanges[i], rd)
 			return x
 		}
 	}

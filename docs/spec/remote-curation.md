@@ -1290,10 +1290,11 @@ Below `/api/v1/projects/{projectKey}/repositories/{repoKey}` (tag `remote-curati
 
   | Failure of | `excerpt`, `headers`, `target` answered to | Every reader gets |
   |---|---|---|
-  | a row, a bulk | a holder of `manage` (or the system role `admin`) and the person who started it | `class`, `step`, `code`, `file`, `address`, `status`, `retryAfter`, `detail`, `attempt`, `at` |
+  | a row, a bulk | a holder of `manage` (or the system role `admin`) and the person who started it | `class`, `step`, `code`, `file`, `status`, `retryAfter`, `detail`, `attempt`, `at` |
   | the list's `limit` (no starter) | a holder of `manage` | the same, and the limit's times |
 
-  To another reader the three are `null` and `upstreamWithheld` is `true` where one of them was kept.
+  To another reader the three are `null` and `upstreamWithheld` is `true` where one of them was kept. `address` follows the
+  configuration's consumer view: it goes to those readers and to who reads the repository's configuration (R-CUR-036, [Q-CUR-325](#q-cur-325--the-address-a-failure-names-follows-the-configurations-consumer-view)).
 - A bulk's representation: `{"id", "level", "subject", "origin", "sync", "state", "bounds", "versionsFound", "versionsQueued",
   "versionsRefused", "failure", "startedBy", "createdAt", "finishedAt", "rows"}`; `bounds` is `{"maxVersions", "maxBytes", "includePrereleases", "fromVersion",
   "toVersion", "toInclusive"}`, the range's versions `null` for no bound and `toInclusive` true without an upper one (R-CUR-010,
@@ -1307,7 +1308,7 @@ Below `/api/v1/projects/{projectKey}/repositories/{repoKey}` (tag `remote-curati
 - The list's `limit` ([Q-CUR-175](#q-cur-175--the-list-answers-the-limit-beside-its-counts-for-every-reader)): `{"since", "until",
   "holds", "hinted", "waits", "upstream", "failure", "accountRaisesLimit"}`, the repository's limit while it has one (R-CUR-011): `holds`
   while `until` lies ahead, `hinted` where the upstream named it, `upstream` the name of the format's preset whose address the remote has
-  ("Docker Hub"), else the host of its address, `failure` the last answer in a failure's form, and `accountRaisesLimit` true while that
+  ("Docker Hub"), else the host of its address (to a reader the address is withheld from, the preset's name or `null`, [Q-CUR-325](#q-cur-325--the-address-a-failure-names-follows-the-configurations-consumer-view)), `failure` the last answer in a failure's form, and `accountRaisesLimit` true while that
   preset says its vendor allows a caller with an account more (Docker Hub alone) and the remote sends no credential, neither a stored one
   nor one the configuration of the answering replica declares ([api-and-ui.md](api-and-ui.md)
   [Q-UI-1160](api-and-ui.md#q-ui-1160--a-limit-an-account-would-lift-offers-one-to-each-reader-where-that-reader-adds-it)). Every reader of the queue gets it; its
@@ -1805,6 +1806,8 @@ style guide's; every screen is rendered in both schemes, wide and narrow, with r
     an opened row and the limit's details show in its place one muted line, "The upstream's answer is shown to the repository's
     Maintainers and Owners."; where nothing was withheld, no line
     ([Q-CUR-268](#q-cur-268--what-an-upstream-wrote-into-a-failure-is-shown-to-who-manages-the-repository-or-started-the-row)).
+    Where the API withholds the address (`addressWithheld`), the sentence names the preset ("Docker Hub answered 503 Service
+    Unavailable, …") or "The upstream", the address's fact says who reads it, and a request is shown without it ([Q-CUR-325](#q-cur-325--the-address-a-failure-names-follows-the-configurations-consumer-view)).
 - **The settings page** (R-UI-087): a closed section **Delivery** (details on demand, R-UI-067) with the mode as two radio choices and
   their sentences, **Fetch for examination when someone asks** (on), **Remove what was examined and not allowed after [30] days**; for a
   mirror, `remote.mirror.include` joins the section Mirror as **Mirror only these packages**. As built (R5b): the section stands after **Mirror** on
@@ -2800,13 +2803,16 @@ Priority: **P1** · Covers: quader-only
 - **Who reads which** ([Q-CUR-314](#q-cur-314--what-quader-knows-of-an-attempt-goes-to-every-reader-what-the-upstream-wrote-to-who-acts-on-it)):
   the line Q-CUR-268 draws stands and covers the new members.
 
-  | Member | A holder of `manage`, the system role `admin`, the row's starter | Every other reader of the queue |
-  |---|---|---|
-  | `class`, `side`, `step`, `code`, `file`, `address`, `status`, `retryAfter`, `retry`, `bound`, `received`, `expected`, `trace`, `job`, `earlier`, `stages`, `detail`, `attempt`, `at`; of each exchange its role, method, address, status, content type, bytes and time | yes | yes |
-  | `excerpt`, `headers`, `target`; an exchange's `answeredHost` | yes | `null`, and `upstreamWithheld` |
+  | Member | A holder of `manage`, the system role `admin`, the row's starter | A reader of the configuration | Every other reader of the queue |
+  |---|---|---|---|
+  | `class`, `side`, `step`, `code`, `file`, `status`, `retryAfter`, `retry`, `bound`, `received`, `expected`, `trace`, `job`, `earlier`, `stages`, `attempt`, `at`; of each exchange its role, method, status, content type, bytes and time | yes | yes | yes |
+  | `address`, an exchange's `address` | yes | yes | `null`, `addressWithheld`, and the preset's name as `upstreamName` |
+  | `detail` | as kept | as kept | as kept where it names no host of those addresses, else composed again with the preset's name or "the upstream" |
+  | `excerpt`, `headers`, `target`; an exchange's `answeredHost` | yes | `null`, and `upstreamWithheld` | `null`, and `upstreamWithheld` |
 
-  Whether `address` stays with every reader is the owner's to decide ([../security/remote-curation.md](../security/remote-curation.md)
-  H-4480); until he does, his line of Q-CUR-268 holds.
+  A reader of the configuration holds `repositories:read-config` or is an Owner of the repository's project: the reader of the full
+  document (R-REPO-010). The addresses follow that view, so the settings, a bulk's line and a failure name an internal host to the same
+  readers ([Q-CUR-325](#q-cur-325--the-address-a-failure-names-follows-the-configurations-consumer-view)). The limit's `upstream` follows them alike.
 - **The previews** of a download and of a sync (R-CUR-010, R-CUR-027): a refusal because the upstream's versions could not be read answers
   its problem with the extension `failure` in this form, without stages and earlier attempts, drawn by the same line.
 - **The top bar's downloads** (R-UI-210): `failure` keeps `class`, `code` and `path`; the new classes and codes reach it unchanged.
@@ -2820,12 +2826,16 @@ Status: built by DL-WHY-3 on 2026-12-21: `failureView` of [remote_downloads_api.
 answers every failure, `downloadDetail` the row's whole with its stages, `previewFailure` a preview's
 ([Q-CUR-321](#q-cur-321--a-clients-earlier-attempts-are-answered-as-kept-with-their-times),
 [Q-CUR-322](#q-cur-322--a-previews-failure-draws-the-limits-line)). The preview's refusal is `502` (`504` for a timeout) with the
-extension `failure`.
+extension `failure`. Since DL-WHY-8 (2026-12-21) the addresses follow the configuration's consumer view: `failureReader` of the same file
+decides them per caller, `withheldDetail` composes the sentence again where it named a withheld host
+([Q-CUR-325](#q-cur-325--the-address-a-failure-names-follows-the-configurations-consumer-view)).
 
 Acceptance criteria:
 
 - Unit (`internal/api/v1`, `TestR_CUR_036_TheDetailsGoToTheirReaders`, microseconds, a failure of about 3 KiB): the row's view and the
-  list's for a reader, the starter and a holder of `manage`; `upstreamWithheld` only where something was kept.
+  list's for a reader, a reader of the configuration, the starter and a holder of `manage`; `upstreamWithheld` only where something was
+  kept; a reader without the configuration's view of a remote whose upstream is no preset gets no address and no host in the sentence,
+  of a preset's remote its name.
 - Unit (`internal/api/v1`, `TestR_CUR_036_APreviewThatCouldNotReadTheVersionsSaysWhy`, microseconds): the problem's `failure` for a reader
   and a holder of `manage`.
 
@@ -2882,6 +2892,8 @@ Made in the same change as this page, each named in a decision block below or on
   R-OPS-018 and Q-OPS-500; ADR-845 in [decisions.md](../decisions.md); [../security/remote-curation.md](../security/remote-curation.md)
   records H-4480 to H-4482, [../security/mirror.md](../security/mirror.md) and [../security/data-and-secret-flow.md](../security/data-and-secret-flow.md)
   the failure of a mirror's package.
+- Q-CUR-325 (2026-12-21, DL-WHY-8): R-CUR-012, R-CUR-018 and R-CUR-036 (the addresses follow the consumer view);
+  [../security/remote-curation.md](../security/remote-curation.md) closes H-4480 and records H-4583.
 - The format pages: R-NPM-037, R-NPM-049, R-NUGET-016, R-NUGET-035, R-OCI-017, R-OCI-038, R-DEB-036, R-ANS-017, R-ANS-047, and the
   sections "Mirror discovery" and the mirror settings (R-OCI-026, R-DEB-024, R-ANS-021), whose include patterns become
   `remote.mirror.include`.
@@ -4981,6 +4993,10 @@ address. **Applied in the spec:** R-CUR-011, R-CUR-012, R-CUR-018. Code: `failur
 [remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go), `refusedSentence` in
 [failure.go](../../internal/proxy/failure.go).
 
+**Revisited by the owner on 2026-12-21** ([Q-CUR-325](#q-cur-325--the-address-a-failure-names-follows-the-configurations-consumer-view)):
+the line of the upstream's words stands; the address Quader asked, which this choice left with every reader, follows the configuration's
+consumer view.
+
 ### Q-CUR-269 · Debian's long descriptions come from Translation-en and from a Packages record's own lines, under apt's Description-md5
 
 Status: **Decided by the development agent** while building the rest of T-24; it stands until the owner objects.
@@ -6682,9 +6698,8 @@ or what the upstream wrote. The queue's readers are the readers of the repositor
 | (b) Every new member only to `manage` and the starter | Least shown | A reader who started nothing sees no stages, the opposite of the order |
 | (c) Everything to every reader | Simplest | Reverses the owner's choice of Q-CUR-268 |
 
-**Choice:** (a). The address asked stays with every reader as Q-CUR-268's table has it; whether it should follow the configuration's
-consumer view is the owner's question ([../security/remote-curation.md](../security/remote-curation.md) H-4480). **Applied in the spec:**
-R-CUR-036.
+**Choice:** (a). The address asked follows the configuration's consumer view since the owner's answer of 2026-12-21
+([Q-CUR-325](#q-cur-325--the-address-a-failure-names-follows-the-configurations-consumer-view)). **Applied in the spec:** R-CUR-036.
 
 ### Q-CUR-315 · A failed attempt writes no audit event and sends no notification
 
@@ -6836,6 +6851,31 @@ stage: the plan's documents and the files are fetched alike.
 **Choice:** (a). A done row that keeps a refusal says its counters: the gate failed only where it refused every file. **Applied in the
 spec:** R-CUR-035.
 
+### Q-CUR-325 · The address a failure names follows the configuration's consumer view
+
+Status: **Decided by the owner on 2026-12-21**, his answer to the question of the plan DL-WHY: "Option A", the development agent's
+favourite.
+
+Context: by [Q-CUR-268](#q-cur-268--what-an-upstream-wrote-into-a-failure-is-shown-to-who-manages-the-repository-or-started-the-row)
+every reader of the queue saw the address Quader asked (scheme, host, port, path), while the repository's consumer view leaves
+`remote.url` out for a reader who may not read the configuration (R-REPO-010) and a bulk's line names the upstream to such a reader by
+its preset or "the upstream" (R-CUR-018). A remote of an internal upstream (`artifacts.corp.example:8443`) showed its host to every
+signed-in reader of an internal repository.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Withhold the addresses from a reader who neither manages the repository, started the row, nor reads the configuration; the preset's name or "the upstream" in their place (chosen)** | One rule for the upstream's address: the settings, the bulk's line and the failure agree; an internal host stays with who configures or fixes it; the reader still sees the sentence, the status, the stage, the bytes and the trace ID | A reader who reports a failure cannot quote the host |
+| (b) Every reader sees the address | Nothing to build | The settings hide what the failure shows |
+
+**Choice:** (a), the owner's. To such a reader the API answers `address` and each exchange's `address` `null` with `addressWithheld`,
+the preset's name as `upstreamName`, the limit's `upstream` as the preset's name or `null`, and `detail` composed again without the
+engine's words where it named one of those hosts; what says why stays. The screen names the preset or "the upstream" in the
+sentence, the line and a bulk's line (Q-CUR-168, whose name came only from the full document). A mirror's failures go only to readers of the configuration or of
+`manage` (R-REPO-086), so they withhold no address. **Applied in the spec:** R-CUR-012, R-CUR-018, R-CUR-036. Code: `failureReader`,
+`failureView` and `withheldDetail` of [remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go),
+`Failure.Sentence` of [sentence.go](../../internal/remotecuration/sentence.go), `failureSentence` of
+[download-words.ts](../../web/src/app/features/repositories/downloads/download-words.ts).
+
 ## What this does not cover
 
 - [H-1720](../security/remote-curation.md#h-1720--a-search-tells-the-upstreams-operator-what-people-look-for) to
@@ -6851,10 +6891,12 @@ spec:** R-CUR-035.
 - [H-2030](#h-2030--a-syncs-reads-of-the-upstream-have-no-budget-over-time), [H-2031](#h-2031--a-moved-tags-earlier-images-stay),
   [H-2033](#h-2033--the-byte-bound-of-the-syncs-is-read-at-a-look) and [H-2034](#h-2034--a-dispatch-without-the-remote-engine-does-not-see-that-a-repository-is-offline): the gaps of the downloads kept in
   sync (R-CUR-027).
-- [H-4480](../security/remote-curation.md#h-4480--the-address-a-failure-names-reaches-every-reader-of-the-queue) to
+- [H-4481](../security/remote-curation.md#h-4481--the-starter-of-a-row-reads-an-internal-upstreams-words-without-reading-the-configuration) and
   [H-4482](../security/remote-curation.md#h-4482--a-secret-the-scrub-does-not-know-reaches-who-reads-the-upstreams-words): the gaps of a
   failure's details (R-CUR-035, R-CUR-036), on the security page; [H-4483](#h-4483--a-fetch-that-is-no-exchange-of-the-engine-keeps-the-class-its-format-gives):
   a fetch outside the engine keeps its format's class.
+- [H-4583](../security/remote-curation.md#h-4583--the-tab-upstream-names-an-internal-upstreams-host-to-every-reader): a level page of
+  the catalogue names an upstream that is no preset by its host to every reader (R-CUR-009).
 
 - [H-2200](#h-2200--a-debian-package-of-the-upstream-shows-no-long-description-homepage-or-relations) to
   [H-2203](#h-2203--a-collections-readme-reads-its-whole-docs-blob): what the tab Upstream shows of a package not stored (R-CUR-028).

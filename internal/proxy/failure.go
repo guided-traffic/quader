@@ -511,126 +511,18 @@ func classOf(ee *errs.Error, step remotecuration.FailureStep) (remotecuration.Fa
 	return remotecuration.ClassInternal, step
 }
 
-// describeDetail is Quader's sentence for a person (R-CUR-011, R-CUR-034): what failed, whose it was (the upstream, the connection or
-// Quader itself), and what helps or whether another attempt can end otherwise. A refusal of Quader's never reads as the upstream's.
+// describeDetail is Quader's sentence for a person (R-CUR-011, R-CUR-034): [remotecuration.Failure.Sentence] with the host asked, then
+// the address asked without its query.
 func describeDetail(f remotecuration.Failure, engine string) string {
 	where := f.Address
 	if u, err := url.Parse(f.Address); err == nil && u.Host != "" {
 		where = u.Host
 	}
-	s := classSentence(f, where)
-	if engine != "" {
-		s += " " + engine
-	}
-	switch f.Recourse(false) {
-	case remotecuration.RetryMayPass:
-		if f.Class != remotecuration.ClassUpstreamRateLimited && f.Class != remotecuration.ClassCircuitOpen && f.Class != remotecuration.ClassStorage {
-			s += " A later attempt may succeed."
-		}
-	case remotecuration.RetryRepeats:
-		if f.Code != remotecuration.CodeDownloadTimeout {
-			s += " Another attempt ends the same."
-		}
-	}
+	s := f.Sentence(where, engine)
 	if f.Address != "" {
 		s += " The address asked was " + f.Address + " (a query is never shown)."
 	}
 	return s
-}
-
-// classSentence is the first sentence of a failure: what failed and whose it was.
-func classSentence(f remotecuration.Failure, where string) string {
-	status := ""
-	if f.Status != 0 {
-		status = " (status " + strconv.Itoa(f.Status) + ")"
-	}
-	switch f.Class {
-	case remotecuration.ClassUpstreamNotFound:
-		return orUpstream(where) + " does not have the file."
-	case remotecuration.ClassUpstreamAuth:
-		return orUpstream(where) + " refused the repository's credentials" + status + "; check the remote's credentials."
-	case remotecuration.ClassUpstreamRateLimited:
-		s := orUpstream(where) + " is rate limiting Quader" + status
-		if f.RetryAfter > 0 {
-			s += " and asked to wait " + strconv.Itoa(f.RetryAfter) + " s"
-		}
-		return s + "; Quader asks again after the wait, and the wait is no failed attempt of the file."
-	case remotecuration.ClassUpstreamError:
-		return orUpstream(where) + " answered with an error of its own" + status + "."
-	case remotecuration.ClassUpstreamUnexpected:
-		return orUpstream(where) + " answered in a way Quader does not act on" + status + "."
-	case remotecuration.ClassUpstreamInvalid:
-		return orUpstream(where) + " answered with a success" + status + ", and what it sent" + bytesOf(f) + " is not what the format's protocol says."
-	case remotecuration.ClassIntegrity:
-		return orUpstream(where) + " sent bytes that do not match what they are checked against."
-	case remotecuration.ClassNetwork:
-		if f.Code == errs.CodeUpstreamBodyShort {
-			return "The connection to " + orTheUpstream(where) + " ended before the whole answer arrived" + bytesOf(f) + "."
-		}
-		return "The connection to " + orTheUpstream(where) + " failed at the step " + string(f.Step) + "; check the address, the network and the proxy settings."
-	case remotecuration.ClassTLS:
-		if f.Code == errs.CodeTLSUntrusted {
-			return "The TLS certificate of " + orTheUpstream(where) + " is not trusted by this installation; add its CA to proxy.outbound.tls.ca_files."
-		}
-		return "The secure connection to " + orTheUpstream(where) + " failed."
-	case remotecuration.ClassEgressDenied:
-		return "Quader's egress address policy refuses the address of " + orTheUpstream(where) + " (proxy.outbound.address_policy)."
-	case remotecuration.ClassConfiguration:
-		return "The remote's own configuration stops the request; a Maintainer or an administrator corrects it in the repository's settings."
-	case remotecuration.ClassContentRefused:
-		return "Quader refuses what " + orTheUpstream(where) + " sent for this file."
-	case remotecuration.ClassGateRefused:
-		return "A gate of Quader refused the file before it was fetched."
-	case remotecuration.ClassCircuitOpen:
-		return "Quader holds the upstream as unavailable for now (its circuit is open or the repository is offline); the next attempt waits for it."
-	case remotecuration.ClassBound:
-		if b := f.Bound; b != nil {
-			return "Quader does not take this: " + thousands(b.Value) + " " + b.Name + ", more than the " + thousands(b.Limit) + " it reads."
-		}
-		return "Quader stopped the download at a bound of its own."
-	case remotecuration.ClassStorage:
-		return "Quader could not store the file."
-	}
-	return "The download failed inside Quader at the step " + string(f.Step) + "."
-}
-
-// bytesOf is " (100 of 300 bytes)", " (300 bytes)" or "" for a failure that counted none.
-func bytesOf(f remotecuration.Failure) string {
-	switch {
-	case f.Expected > 0:
-		return " (" + thousands(f.Received) + " of " + thousands(f.Expected) + " bytes)"
-	case f.Received > 0:
-		return " (" + thousands(f.Received) + " bytes)"
-	}
-	return ""
-}
-
-// thousands writes n with a comma between each group of three digits: 12,000.
-func thousands(n int64) string {
-	s := strconv.FormatInt(n, 10)
-	neg := strings.HasPrefix(s, "-")
-	s = strings.TrimPrefix(s, "-")
-	for i := len(s) - 3; i > 0; i -= 3 {
-		s = s[:i] + "," + s[i:]
-	}
-	if neg {
-		return "-" + s
-	}
-	return s
-}
-
-func orTheUpstream(host string) string {
-	if host == "" {
-		return "the upstream"
-	}
-	return host
-}
-
-func orUpstream(host string) string {
-	if host == "" {
-		return "The upstream"
-	}
-	return host
 }
 
 func truncate(s string, n int) string {

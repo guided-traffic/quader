@@ -18777,10 +18777,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CUR
 
-187 questions on [spec/remote-curation.md](spec/remote-curation.md).
+188 questions on [spec/remote-curation.md](spec/remote-curation.md).
 
 <details>
-<summary>Q-CUR: 187 questions</summary>
+<summary>Q-CUR: 188 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18971,6 +18971,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-322](spec/remote-curation.md#q-cur-322--a-previews-failure-draws-the-limits-line) | A preview's failure draws the limit's line | Decided by the development agent on 2026-12-21 | (a). | — |
 | [Q-CUR-323](spec/remote-curation.md#q-cur-323--a-cancel-keeps-the-rows-failure-and-its-earlier-attempts) | A cancel keeps the row's failure and its earlier attempts | Decided by the development agent on 2026-12-21 | (a). | — |
 | [Q-CUR-324](spec/remote-curation.md#q-cur-324--a-failure-breaks-the-stage-of-its-step-and-a-failure-of-no-file-is-the-plans) | A failure breaks the stage of its step, and a failure of no file is the plan's | Decided by the development agent on 2026-12-21 | (a). | — |
+| [Q-CUR-325](spec/remote-curation.md#q-cur-325--the-address-a-failure-names-follows-the-configurations-consumer-view) | The address a failure names follows the configuration's consumer view | Decided by the owner on 2026-12-21 | (a), the owner's. | — |
 
 </details>
 

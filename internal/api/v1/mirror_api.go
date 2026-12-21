@@ -452,7 +452,9 @@ func (s *Server) ListRepositoryMirrorFailures(w http.ResponseWriter, r *http.Req
 // mirrorFailureView is a failed package as the list answers it (R-REPO-086): permanent where the failure is one every attempt
 // repeats, which the pass does not retry (Q-REPO-697).
 func mirrorFailureView(f MirrorFailure, upstream bool) map[string]any {
-	v := failureView(&f.Failure, upstream, true)
+	// Every reader of the status reads the remote's configuration or manages it (requireMirrorReader), so the addresses go to every
+	// reader of the failures (Q-CUR-325).
+	v := failureView(&f.Failure, failureReader{upstream: upstream, addresses: true}, true)
 	delete(v, "earlier") // the pending row counts the attempts of the pass
 	permanent := f.Failure.Retry != nil && f.Failure.Retry.Reason == remotecuration.RetryRepeats
 	return map[string]any{"name": f.Name, "attempts": f.Attempts, "permanent": permanent, "failure": v, "at": f.At.UTC()}

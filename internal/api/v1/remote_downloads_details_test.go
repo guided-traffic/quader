@@ -55,31 +55,34 @@ func detailedFailure() *remotecuration.Failure {
 // stages), the list without exchanges, earlier attempts and stages, a bulk and the limit with exchanges and earlier attempts but no
 // stages (remote-curation.md R-CUR-036). What Quader measured or decided goes to every reader; what the upstream wrote (the excerpt,
 // the limit's headers, the refused target, the host a redirect ended at) to a holder of manage, an instance administrator and the
-// row's starter, and a reader who only reads the configuration is no such reader (Q-CUR-314, H-4480). Unit, microseconds, a failure of
-// about 3 KiB.
+// row's starter, and a reader who only reads the configuration is no such reader (Q-CUR-314). The addresses asked follow the
+// configuration's consumer view: a reader who neither manages, started the row nor reads the configuration gets them null, the preset's
+// name in their place where the upstream is a preset, and a sentence that names no host of them (Q-CUR-325). Unit, microseconds, a
+// failure of about 3 KiB.
 func TestR_CUR_036_TheDetailsGoToTheirReaders(t *testing.T) {
 	const me, other = "0190c3e2-7a1b-7c3d-8e4f-5a6b7c8d9e01", "0190c3e2-7a1b-7c3d-8e4f-5a6b7c8d9e02"
 	if b, _ := json.Marshal(detailedFailure()); len(b) < 2<<10 || len(b) > remotecuration.FailureMaxBytes {
 		t.Fatalf("the failure is %d bytes, want about 3 KiB", len(b))
 	}
-	target := downloadTarget{ID: 7, Key: qname.Repo{Project: "p", Key: "r"}, Format: "oci", Upstream: "https://registry.internal.example/"}
+	internal := downloadTarget{ID: 7, Key: qname.Repo{Project: "p", Key: "r"}, Format: "oci", Upstream: "https://registry.internal.example/"}
 	ctx := httpcaller.WithPrincipal(context.Background(), httpcaller.Principal{ID: me, Name: "mia"})
 	cases := []struct {
 		name string
 		// manage: the decider answers manage (a Maintainer, an Owner, the system role admin); config: the caller holds
 		// repositories:read-config.
-		manage, config bool
-		by             string
-		upstream       bool
+		manage, config      bool
+		by                  string
+		upstream, addresses bool
 	}{
-		{"a member who reads the repository", false, false, other, false},
-		{"a member who reads its configuration", false, true, other, false},
-		{"an instance administrator", true, true, other, true},
-		{"a holder of manage", true, false, other, true},
-		{"the member who started the row", false, false, me, true},
+		{"a member who reads the repository", false, false, other, false, false},
+		{"a member who reads its configuration", false, true, other, false, true},
+		{"an instance administrator", true, true, other, true, true},
+		{"a holder of manage", true, false, other, true, true},
+		{"the member who started the row", false, false, me, true, true},
 	}
 	for _, tc := range cases {
 		t.Run("R-CUR-036 "+tc.name, func(t *testing.T) {
+			target := internal
 			s := New(Options{Access: holdsOnly{"repositories:read-config": tc.config}, RemoteDownloads: RemoteDownloadsServices{Decider: deliversOnly{}}})
 			if held, _ := s.holds(ctx, capabilityReadConfig); held != tc.config {
 				t.Fatalf("the caller holds read-config %v, want %v", held, tc.config)
@@ -94,16 +97,17 @@ func TestR_CUR_036_TheDetailsGoToTheirReaders(t *testing.T) {
 			}
 
 			whole := asMap(t, s.downloadDetail(ctx, acc, target, row)["failure"])
-			checkFailure(t, "the row's GET", whole, tc.upstream)
+			checkFailure(t, "the row's GET", whole, tc.upstream, tc.addresses)
 			checkMeasured(t, "the row's GET", whole)
-			checkAttempt(t, "the row's GET", whole, tc.upstream)
+			checkAttempt(t, "the row's GET", whole, tc.upstream, tc.addresses)
 			stages, _ := whole["stages"].([]downloadStage)
-			if len(stages) != 5 || stages[2].State != stageFailed || (stages[2].Exchange["answeredHost"] != nil) != tc.upstream {
+			if len(stages) != 5 || stages[2].State != stageFailed || (stages[2].Exchange["answeredHost"] != nil) != tc.upstream ||
+				(stages[2].Exchange["address"] != nil) != tc.addresses {
 				t.Errorf("the row's stages %+v", stages)
 			}
 
 			listed := asMap(t, s.downloadView(ctx, acc, target, row)["failure"])
-			checkFailure(t, "the list", listed, tc.upstream)
+			checkFailure(t, "the list", listed, tc.upstream, tc.addresses)
 			checkMeasured(t, "the list", listed)
 			for _, k := range []string{"exchanges", "earlier", "stages"} {
 				if _, ok := listed[k]; ok {
@@ -112,38 +116,84 @@ func TestR_CUR_036_TheDetailsGoToTheirReaders(t *testing.T) {
 			}
 
 			bulk := asMap(t, s.bulkView(ctx, acc, target, queue.Bulk{ID: "bulk", StartedBy: tc.by, Failure: detailedFailure()}, nil)["failure"])
-			checkFailure(t, "the bulk", bulk, tc.upstream)
-			checkAttempt(t, "the bulk", bulk, tc.upstream)
+			checkFailure(t, "the bulk", bulk, tc.upstream, tc.addresses)
+			checkAttempt(t, "the bulk", bulk, tc.upstream, tc.addresses)
 			if _, ok := bulk["stages"]; ok {
 				t.Error("the bulk answers stages")
 			}
 
-			lim := asMap(t, limitView(target, queue.Limit{Failure: *detailedFailure()}, true, downloadManager(ctx, acc, target.Key), time.Now()))
+			lim := asMap(t, limitView(target, queue.Limit{Failure: *detailedFailure()}, true, s.failureReader(ctx, target, downloadManager(ctx, acc, target.Key)), time.Now()))
 			limit := asMap(t, lim["failure"])
-			checkFailure(t, "the limit", limit, tc.manage)
-			checkAttempt(t, "the limit", limit, tc.manage)
+			limitAddresses := tc.manage || tc.config
+			checkFailure(t, "the limit", limit, tc.manage, limitAddresses)
+			checkAttempt(t, "the limit", limit, tc.manage, limitAddresses)
+			if want := map[bool]any{true: "registry.internal.example", false: nil}[limitAddresses]; lim["upstream"] != want {
+				t.Errorf("the limit's upstream %v, want %v", lim["upstream"], want)
+			}
+			if whole["upstreamName"] != nil {
+				t.Errorf("an upstream that is no preset has no name: upstreamName %v", whole["upstreamName"])
+			}
 		})
 	}
+
+	t.Run("R-CUR-036 a reader without the configuration's view reads a preset's name in place of the address", func(t *testing.T) {
+		hub := downloadTarget{ID: 8, Key: qname.Repo{Project: "p", Key: "hub"}, Format: "oci", Upstream: "https://registry-1.docker.io/"}
+		s := New(Options{Access: holdsOnly{}, RemoteDownloads: RemoteDownloadsServices{Decider: deliversOnly{}}})
+		acc, err := edge.Begin(ctx, rowRights{}, authz.Subject{Name: "mia"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		f := detailedFailure()
+		f.Address = "https://registry-1.docker.io/v2/library/muse/blobs/sha256-0f1e"
+		f.Detail = "registry-1.docker.io answered with an error of its own (status 503). A later attempt may succeed. The address asked was " +
+			f.Address + " (a query is never shown)."
+		for i := range f.Exchanges {
+			f.Exchanges[i].Address = strings.Replace(f.Exchanges[i].Address, "registry.internal.example", "registry-1.docker.io", 1)
+		}
+		row := queue.Row{ID: "row", Name: "library/muse", Version: "latest", StartedBy: other, Origin: remotecuration.OriginPerson, Failure: f}
+		got := asMap(t, s.downloadDetail(ctx, acc, hub, row)["failure"])
+		checkFailure(t, "the row's GET", got, false, false)
+		checkAttempt(t, "the row's GET", got, false, false)
+		if got["upstreamName"] != "Docker Hub" || got["detail"] != "Docker Hub answered with an error of its own (status 503). A later attempt may succeed." {
+			t.Errorf("upstreamName %v, detail %q, want Docker Hub's name in both", got["upstreamName"], got["detail"])
+		}
+		lim := asMap(t, limitView(hub, queue.Limit{Failure: *f}, true, s.failureReader(ctx, hub, false), time.Now()))
+		if lim["upstream"] != "Docker Hub" {
+			t.Errorf("the limit's upstream %v, want Docker Hub", lim["upstream"])
+		}
+	})
+
+	t.Run("R-CUR-036 a sentence that names no address is kept for a reader without them", func(t *testing.T) {
+		f := &remotecuration.Failure{Class: remotecuration.ClassBound, Code: "download_timeout", Address: "https://a.example/x", Detail: "The download took too long."}
+		if got := failureView(f, failureReader{remote: "https://a.example/"}, false); got["detail"] != f.Detail || got["address"] != nil || got["addressWithheld"] != true {
+			t.Errorf("detail %q, address %v, addressWithheld %v", got["detail"], got["address"], got["addressWithheld"])
+		}
+		f.Detail = "The engine read a.example:443 and stopped."
+		if got := failureView(f, failureReader{remote: "https://a.example/"}, false); strings.Contains(got["detail"].(string), "a.example") {
+			t.Errorf("detail %q names the host", got["detail"])
+		}
+	})
 
 	t.Run("R-CUR-036 upstreamWithheld only where something was kept", func(t *testing.T) {
 		f := &remotecuration.Failure{
 			Class: remotecuration.ClassNetwork, Step: remotecuration.StepConnect, Code: "upstream_unreachable",
 			Exchanges: []remotecuration.FailureExchange{{Role: remotecuration.ExchangeFile, Method: "GET", Address: "https://a.example/x", Status: 200}},
 		}
-		if got := failureView(f, false, true); got["upstreamWithheld"] != false {
+		reader := failureReader{addresses: true}
+		if got := failureView(f, reader, true); got["upstreamWithheld"] != false {
 			t.Errorf("nothing of the upstream's kept: upstreamWithheld %v", got["upstreamWithheld"])
 		}
 		f.Exchanges[0].AnsweredHost = "cdn.example"
-		if got := failureView(f, false, true); got["upstreamWithheld"] != true {
+		if got := failureView(f, reader, true); got["upstreamWithheld"] != true {
 			t.Errorf("an answered host kept: upstreamWithheld %v", got["upstreamWithheld"])
 		}
-		if got := failureView(f, false, false); got["upstreamWithheld"] != false {
+		if got := failureView(f, reader, false); got["upstreamWithheld"] != false {
 			t.Errorf("the list answers no exchange, so withholds none: upstreamWithheld %v", got["upstreamWithheld"])
 		}
 	})
 
 	t.Run("R-CUR-036 a failure kept before whose it is says the class's side", func(t *testing.T) {
-		got := failureView(&remotecuration.Failure{Class: remotecuration.ClassTLS, Step: remotecuration.StepTLS, Code: "tls_untrusted"}, false, false)
+		got := failureView(&remotecuration.Failure{Class: remotecuration.ClassTLS, Step: remotecuration.StepTLS, Code: "tls_untrusted"}, failureReader{}, false)
 		if got["side"] != remotecuration.SideConnection || got["retry"] != nil || got["bound"] != nil || got["trace"] != nil {
 			t.Errorf("side %v, retry %v, bound %v, trace %v", got["side"], got["retry"], got["bound"], got["trace"])
 		}
@@ -164,20 +214,25 @@ func checkMeasured(t *testing.T, what string, f map[string]any) {
 }
 
 // checkAttempt asserts the attempt's exchanges and earlier attempts of a whole failure: every member to every reader, the answered host
-// to an upstream reader alone.
-func checkAttempt(t *testing.T, what string, f map[string]any, upstream bool) {
+// to an upstream reader alone, the addresses to who reads them.
+func checkAttempt(t *testing.T, what string, f map[string]any, upstream, addresses bool) {
 	t.Helper()
 	xs, _ := f["exchanges"].([]map[string]any)
 	if len(xs) != 2 {
 		t.Fatalf("%s: exchanges %v", what, f["exchanges"])
 	}
-	for _, k := range []string{"role", "method", "address", "status", "contentType", "received", "expected", "ms"} {
+	for _, k := range []string{"role", "method", "status", "contentType", "received", "expected", "ms"} {
 		if xs[1][k] == nil {
 			t.Errorf("%s: the file's exchange has no %s", what, k)
 		}
 	}
 	if (xs[1]["answeredHost"] != nil) != upstream {
 		t.Errorf("%s: answeredHost %v, want present %v", what, xs[1]["answeredHost"], upstream)
+	}
+	for _, x := range xs {
+		if (x["address"] != nil) != addresses {
+			t.Errorf("%s: an exchange's address %v, want present %v", what, x["address"], addresses)
+		}
 	}
 	if e, _ := f["earlier"].([]map[string]any); len(e) != 10 || e[0]["attempt"] != 10 || e[0]["side"] != remotecuration.SideUpstream {
 		t.Errorf("%s: earlier %v", what, f["earlier"])
@@ -232,8 +287,8 @@ func TestR_CUR_036_APreviewThatCouldNotReadTheVersionsSaysWhy(t *testing.T) {
 				t.Fatalf("the problem %v", got)
 			}
 			f := asMap(t, ee.Extensions["failure"])
-			if f["class"] != remotecuration.ClassUpstreamError || f["status"] != 503 || f["address"] == nil || f["at"] == nil {
-				t.Errorf("the failure %v", f)
+			if f["class"] != remotecuration.ClassUpstreamError || f["status"] != 503 || (f["address"] != nil) != manage || f["at"] == nil {
+				t.Errorf("the failure %v, want the address only to manage, the caller reading no configuration (Q-CUR-325)", f)
 			}
 			if _, ok := f["stages"]; ok {
 				t.Error("a preview's failure has stages")

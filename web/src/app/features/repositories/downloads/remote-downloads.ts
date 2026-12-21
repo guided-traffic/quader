@@ -184,7 +184,7 @@ export class RemoteDownloads {
   /** The sentence that offers an account while the limit holds and an account would lift it (Q-UI-1160); null otherwise. */
   protected readonly accountOffer = computed(() => {
     const l = this.limit();
-    return l && l.holds && l.accountRaisesLimit ? accountOfferText(l.upstream, this.offerReader()) : null;
+    return l && l.holds && l.accountRaisesLimit && l.upstream ? accountOfferText(l.upstream, this.offerReader()) : null;
   });
   /** The page of the well-known repository in the admin area, where its account is added (R-UI-188 section 3). */
   protected readonly accountLink = computed(() => ['/admin/upstream', this.qualified().key]);
@@ -773,7 +773,8 @@ export class RemoteDownloads {
   protected bulkFailureLead(b: RemoteDownloadBulk): string | null {
     const f = b.failure;
     if (!f || f.class === 'bound') return null;
-    const name = this.upstreamName();
+    // The page knows the preset from the full document; a reader without it gets the name in the failure (Q-CUR-325).
+    const name = this.upstreamName() ?? f.upstreamName ?? null;
     if (b.level === 'package') {
       return name
         ? $localize`:@@downloads.bulk.failed-versions-of:${name}:upstream:'s version list could not be read`

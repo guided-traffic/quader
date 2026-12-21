@@ -6,8 +6,11 @@ import { DOWNLOAD_FAILURE_CLASSES } from '../../../api/remote-downloads-api';
 import {
   attemptLines,
   classCodeSentence,
+  downloadReport,
   downloadStageRows,
   failedRequestStage,
+  failureFacts,
+  failureLine,
   failureSentence,
   followText,
   mirrorFollow,
@@ -19,6 +22,7 @@ import {
   versionRangeText,
 } from './download-words';
 import { plainText } from '../../../shared/value-list';
+import { limitBulkText, limitSentence } from '../../../shared/upstream-downloads/limit-words';
 
 // The sentence of a failure is the screen's, written from its code and its members, never the server's detail (R-CUR-011, R-CUR-018).
 // Unit tier, milliseconds: pure functions over a failure of a few hundred bytes.
@@ -26,73 +30,168 @@ import { plainText } from '../../../shared/value-list';
 const DETAIL = 'The server says this in English.';
 
 function says(over: Partial<RemoteDownloadFailure>): string {
-  return plainText(failureSentence(downloadFailure({ address: null, target: null, status: null, retryAfter: null, detail: DETAIL, ...over })));
+  return plainText(
+    failureSentence(
+      downloadFailure({
+        address: null,
+        target: null,
+        status: null,
+        retryAfter: null,
+        detail: DETAIL,
+        ...over,
+      }),
+    ),
+  );
 }
 
 describe('The sentence of a download failure', () => {
   it('R-CUR-011 an answer of the upstream: a host it named and Quader refused is the target, a redirect to http, a document it cannot use', () => {
     expect(
-      says({ class: 'upstream_unexpected', code: 'foreign_host_denied', address: 'https://registry.npmjs.org/x', target: 'https://replicate.registry.example.com/x/-/x-1.tgz' }),
+      says({
+        class: 'upstream_unexpected',
+        code: 'foreign_host_denied',
+        address: 'https://registry.npmjs.org/x',
+        target: 'https://replicate.registry.example.com/x/-/x-1.tgz',
+      }),
     ).toBe(
       "The upstream points to replicate.registry.example.com, which is neither the upstream nor one of the repository's further hosts, so Quader sent no request there. If you trust this host, add it to the repository's further hosts.",
     );
-    expect(says({ class: 'upstream_unexpected', code: 'foreign_host_denied' })).toContain('points to a host that is neither');
-    // R-CUR-012: a reader the target is withheld from is not told the upstream's own host in its place (Q-CUR-268).
-    expect(says({ class: 'upstream_unexpected', code: 'foreign_host_denied', address: 'https://registry.npmjs.org/x', upstreamWithheld: true })).toContain(
+    expect(says({ class: 'upstream_unexpected', code: 'foreign_host_denied' })).toContain(
       'points to a host that is neither',
     );
-    expect(says({ class: 'upstream_unexpected', code: 'insecure_redirect', target: 'http://registry.example.org:8080/x' })).toContain(
-      'plain http on registry.example.org:8080',
+    // R-CUR-012: a reader the target is withheld from is not told the upstream's own host in its place (Q-CUR-268).
+    expect(
+      says({
+        class: 'upstream_unexpected',
+        code: 'foreign_host_denied',
+        address: 'https://registry.npmjs.org/x',
+        upstreamWithheld: true,
+      }),
+    ).toContain('points to a host that is neither');
+    expect(
+      says({
+        class: 'upstream_unexpected',
+        code: 'insecure_redirect',
+        target: 'http://registry.example.org:8080/x',
+      }),
+    ).toContain('plain http on registry.example.org:8080');
+    expect(says({ class: 'upstream_unexpected', code: 'upstream_unexpected_status' })).toContain(
+      'a status Quader does not expect',
     );
-    expect(says({ class: 'upstream_unexpected', code: 'upstream_unexpected_status' })).toContain('a status Quader does not expect');
-    expect(says({ class: 'upstream_unexpected', code: 'too_many_redirects' })).toContain('redirected the request more often');
-    expect(says({ class: 'upstream_unexpected', code: 'upstream_package_mismatch' })).toContain('another package');
-    expect(says({ class: 'upstream_unexpected', code: 'npm_invalid_upstream_document' })).toBe(says({ class: 'upstream_unexpected', code: 'nuget_invalid_upstream_document' }));
+    expect(says({ class: 'upstream_unexpected', code: 'too_many_redirects' })).toContain(
+      'redirected the request more often',
+    );
+    expect(says({ class: 'upstream_unexpected', code: 'upstream_package_mismatch' })).toContain(
+      'another package',
+    );
+    expect(says({ class: 'upstream_unexpected', code: 'npm_invalid_upstream_document' })).toBe(
+      says({ class: 'upstream_unexpected', code: 'nuget_invalid_upstream_document' }),
+    );
   });
 
   it('R-CUR-011 the way to the upstream: the time it took, the network a replica sends from, the credential; the host of TLS and egress', () => {
-    expect(says({ class: 'network', code: 'upstream_timeout' })).toContain('did not answer in time');
-    expect(says({ class: 'network', code: 'source_network_unavailable' })).toContain('another replica may have one');
-    expect(says({ class: 'network', code: 'upstream_secret_unavailable' })).toContain('enters it again');
-    expect(says({ class: 'network', code: 'upstream_unreachable' })).toContain('could not reach the upstream');
-    expect(says({ class: 'tls', code: 'tls_untrusted', address: 'https://registry.example.com:8443/x?sig=s' })).toBe(
+    expect(says({ class: 'network', code: 'upstream_timeout' })).toContain(
+      'did not answer in time',
+    );
+    expect(says({ class: 'network', code: 'source_network_unavailable' })).toContain(
+      'another replica may have one',
+    );
+    expect(says({ class: 'network', code: 'upstream_secret_unavailable' })).toContain(
+      'enters it again',
+    );
+    expect(says({ class: 'network', code: 'upstream_unreachable' })).toContain(
+      'could not reach the upstream',
+    );
+    expect(
+      says({
+        class: 'tls',
+        code: 'tls_untrusted',
+        address: 'https://registry.example.com:8443/x?sig=s',
+      }),
+    ).toBe(
       'This installation does not trust the certificate of registry.example.com:8443. An administrator adds the certificate authority that signed it.',
     );
-    expect(says({ class: 'egress_denied', code: 'egress_denied', address: 'https://10.0.0.1/x' })).toContain('requests to 10.0.0.1.');
-    expect(says({ class: 'egress_denied', code: 'egress_denied' })).toContain("requests to the upstream's address");
+    expect(
+      says({ class: 'egress_denied', code: 'egress_denied', address: 'https://10.0.0.1/x' }),
+    ).toContain('requests to 10.0.0.1.');
+    expect(says({ class: 'egress_denied', code: 'egress_denied' })).toContain(
+      "requests to the upstream's address",
+    );
   });
 
   it('R-CUR-011 what came does not hold, and the limits: digest, size, media type, the gate, the run and a bulk', () => {
-    expect(says({ class: 'integrity', code: 'upstream_integrity_mismatch' })).toContain('does not match the digest');
-    expect(says({ class: 'integrity', code: 'upstream_digest_missing' })).toContain('announces no digest');
-    expect(says({ class: 'content_refused', code: 'upstream_content_type_blocked' })).toContain('a page in place of the file');
-    expect(says({ class: 'bound', code: 'npm_too_large' })).toBe(says({ class: 'bound', code: 'upstream_item_too_large' }));
-    expect(says({ class: 'bound', code: 'download_timeout' })).toContain('the next attempt goes on from there');
-    expect(says({ class: 'gate_refused', code: 'vulnerability_blocked' })).toContain('A vulnerability finding blocks this version');
-    expect(says({ class: 'gate_refused', code: 'populate_not_permitted' })).toContain('not bring new content into its cache');
-    expect(says({ class: 'bound', code: 'bulk_max_versions' })).toContain('as many versions as its limit allows');
+    expect(says({ class: 'integrity', code: 'upstream_integrity_mismatch' })).toContain(
+      'does not match the digest',
+    );
+    expect(says({ class: 'integrity', code: 'upstream_digest_missing' })).toContain(
+      'announces no digest',
+    );
+    expect(says({ class: 'content_refused', code: 'upstream_content_type_blocked' })).toContain(
+      'a page in place of the file',
+    );
+    expect(says({ class: 'bound', code: 'npm_too_large' })).toBe(
+      says({ class: 'bound', code: 'upstream_item_too_large' }),
+    );
+    expect(says({ class: 'bound', code: 'download_timeout' })).toContain(
+      'the next attempt goes on from there',
+    );
+    expect(says({ class: 'gate_refused', code: 'vulnerability_blocked' })).toContain(
+      'A vulnerability finding blocks this version',
+    );
+    expect(says({ class: 'gate_refused', code: 'populate_not_permitted' })).toContain(
+      'not bring new content into its cache',
+    );
+    expect(says({ class: 'bound', code: 'bulk_max_versions' })).toContain(
+      'as many versions as its limit allows',
+    );
     expect(says({ class: 'bound', code: 'bulk_max_bytes' })).toContain('announced sizes');
-    expect(says({ class: 'bound', code: 'bulk_stored_bytes' })).toContain('stored as much as its size limit');
-    expect(says({ class: 'upstream_unexpected', code: 'catalogue_not_offered' })).toContain('lists no sub-sections');
-    expect(says({ class: 'upstream_unexpected', code: 'catalogue_unavailable' })).toContain('cannot read the upstream');
+    expect(says({ class: 'bound', code: 'bulk_stored_bytes' })).toContain(
+      'stored as much as its size limit',
+    );
+    expect(says({ class: 'upstream_unexpected', code: 'catalogue_not_offered' })).toContain(
+      'lists no sub-sections',
+    );
+    expect(says({ class: 'upstream_unexpected', code: 'catalogue_unavailable' })).toContain(
+      'cannot read the upstream',
+    );
   });
 
   it("R-CUR-011 Quader's own state, the wait the upstream asked for, and the class's sentence for a code the screen does not know", () => {
-    expect(says({ class: 'circuit_open', code: 'not_cached_offline' })).toContain('The repository is offline');
+    expect(says({ class: 'circuit_open', code: 'not_cached_offline' })).toContain(
+      'The repository is offline',
+    );
     expect(says({ class: 'storage', code: 'spool_busy' })).toContain('waits for room');
-    expect(says({ class: 'upstream_rate_limited', code: 'preempted' })).toContain("A client's fetch took");
-    expect(says({ class: 'upstream_rate_limited', code: 'upstream_rate_limited', retryAfter: 240 })).toContain('asked to wait 240\u00a0s');
-    expect(says({ class: 'upstream_rate_limited', code: 'upstream_rate_limited' })).not.toContain('asked to wait');
-    expect(says({ class: 'upstream_error', code: 'a_code_of_tomorrow' })).toBe('The upstream answered with an error of its own. A later attempt may succeed.');
+    expect(says({ class: 'upstream_rate_limited', code: 'preempted' })).toContain(
+      "A client's fetch took",
+    );
+    expect(
+      says({ class: 'upstream_rate_limited', code: 'upstream_rate_limited', retryAfter: 240 }),
+    ).toContain('asked to wait 240\u00a0s');
+    expect(says({ class: 'upstream_rate_limited', code: 'upstream_rate_limited' })).not.toContain(
+      'asked to wait',
+    );
+    expect(says({ class: 'upstream_error', code: 'a_code_of_tomorrow' })).toBe(
+      'The upstream answered with an error of its own. A later attempt may succeed.',
+    );
     // A Debian release no upstream key verifies has a sentence of its own, not the integrity class's "the file" (Read the index, R-DEB-036).
-    expect(says({ class: 'integrity', code: 'deb_upstream_signature_invalid' })).toContain("No key of the repository's upstream keys verifies the upstream's release");
+    expect(says({ class: 'integrity', code: 'deb_upstream_signature_invalid' })).toContain(
+      "No key of the repository's upstream keys verifies the upstream's release",
+    );
     // An apk index no upstream key verifies, and a package that does not match its signed index, are not "the digest the upstream announced" (R-APK-015, R-APK-016).
-    expect(says({ class: 'integrity', code: 'apk_upstream_signature_invalid' })).toContain("verifies the upstream's index");
-    expect(says({ class: 'integrity', code: 'apk_identity_mismatch' })).toContain("the upstream's signed index lists");
+    expect(says({ class: 'integrity', code: 'apk_upstream_signature_invalid' })).toContain(
+      "verifies the upstream's index",
+    );
+    expect(says({ class: 'integrity', code: 'apk_identity_mismatch' })).toContain(
+      "the upstream's signed index lists",
+    );
     // An RPM repomd.xml no upstream key verifies is the whole root's metadata, not one file (R-RPM-017).
-    expect(says({ class: 'integrity', code: 'rpm_upstream_signature_invalid' })).toContain("verifies the upstream's repomd.xml");
+    expect(says({ class: 'integrity', code: 'rpm_upstream_signature_invalid' })).toContain(
+      "verifies the upstream's repomd.xml",
+    );
     // A .vsix its listed Open VSX signature does not verify is no digest the upstream announced (R-VSX-015).
-    expect(says({ class: 'integrity', code: 'vsx_upstream_signature_invalid' })).toContain("registry's key");
+    expect(says({ class: 'integrity', code: 'vsx_upstream_signature_invalid' })).toContain(
+      "registry's key",
+    );
     for (const c of DOWNLOAD_FAILURE_CLASSES) {
       const s = says({ class: c, code: 'a_code_of_tomorrow' });
       expect(s.length, c).toBeGreaterThan(20);
@@ -101,29 +200,64 @@ describe('The sentence of a download failure', () => {
   });
 
   it("R-CUR-034 the two new classes and Quader's bounds say whose the failure is and whether another attempt helps", () => {
-    expect(says({ class: 'upstream_invalid', code: 'ollama_manifest_invalid' })).toContain('not what the format\'s protocol says');
-    expect(says({ class: 'upstream_invalid', code: 'a_code_of_tomorrow' })).toContain('Another attempt ends the same');
-    expect(says({ class: 'configuration', code: 'a_code_of_tomorrow' })).toContain("The repository's own settings stop the request");
-    expect(says({ class: 'bound', code: 'a_code_of_tomorrow' })).toContain("a limit of Quader's own");
-    expect(says({ class: 'network', code: 'upstream_body_short' })).toContain('before the whole answer of the upstream arrived');
+    expect(says({ class: 'upstream_invalid', code: 'ollama_manifest_invalid' })).toContain(
+      "not what the format's protocol says",
+    );
+    expect(says({ class: 'upstream_invalid', code: 'a_code_of_tomorrow' })).toContain(
+      'Another attempt ends the same',
+    );
+    expect(says({ class: 'configuration', code: 'a_code_of_tomorrow' })).toContain(
+      "The repository's own settings stop the request",
+    );
+    expect(says({ class: 'bound', code: 'a_code_of_tomorrow' })).toContain(
+      "a limit of Quader's own",
+    );
+    expect(says({ class: 'network', code: 'upstream_body_short' })).toContain(
+      'before the whole answer of the upstream arrived',
+    );
     expect(says({ class: 'tls', code: 'upstream_tls_failed' })).toContain('client certificate');
     expect(says({ class: 'tls', code: 'upstream_ssh_host_key_refused' })).toContain('does not pin');
-    expect(says({ class: 'storage', code: 'quota_exceeded' })).toContain('Another attempt ends the same');
+    expect(says({ class: 'storage', code: 'quota_exceeded' })).toContain(
+      'Another attempt ends the same',
+    );
   });
 
   it("R-UI-299 the upstream's answer names its host and its status; Quader's bound is Quader's; no sentence names a digest", () => {
     const blob = 'https://registry-1.docker.io/v2/library/nginx/blobs/sha256:' + 'a'.repeat(64);
-    expect(says({ class: 'upstream_error', code: 'upstream_error', status: 503, address: blob })).toBe(
+    expect(
+      says({ class: 'upstream_error', code: 'upstream_error', status: 503, address: blob }),
+    ).toBe(
       'registry-1.docker.io answered 503 Service Unavailable, an error of its own. A later attempt may succeed.',
     );
-    expect(says({ class: 'upstream_not_found', code: 'upstream_not_found', status: 404, address: blob })).toContain('answered 404 Not Found: it does not have this file');
-    expect(says({ class: 'upstream_auth', code: 'upstream_auth_failed', status: 403, address: blob })).toContain("answered 403 Forbidden: it refused the repository's credentials");
-    expect(says({ class: 'upstream_unexpected', code: 'a_code_of_tomorrow', status: 410, address: blob })).toContain('answered 410 Gone, which Quader does not expect here');
-    expect(says({ class: 'upstream_invalid', code: 'ollama_manifest_invalid', status: 200, address: blob })).toContain(
-      "answered 200 OK, but what it sent is not what the format's protocol says",
+    expect(
+      says({ class: 'upstream_not_found', code: 'upstream_not_found', status: 404, address: blob }),
+    ).toContain('answered 404 Not Found: it does not have this file');
+    expect(
+      says({ class: 'upstream_auth', code: 'upstream_auth_failed', status: 403, address: blob }),
+    ).toContain("answered 403 Forbidden: it refused the repository's credentials");
+    expect(
+      says({
+        class: 'upstream_unexpected',
+        code: 'a_code_of_tomorrow',
+        status: 410,
+        address: blob,
+      }),
+    ).toContain('answered 410 Gone, which Quader does not expect here');
+    expect(
+      says({
+        class: 'upstream_invalid',
+        code: 'ollama_manifest_invalid',
+        status: 200,
+        address: blob,
+      }),
+    ).toContain("answered 200 OK, but what it sent is not what the format's protocol says");
+    // Without a host to name, "the upstream" answered (Q-CUR-325); without a status, the class's sentence.
+    expect(says({ class: 'upstream_error', code: 'upstream_error', status: 503 })).toBe(
+      'The upstream answered 503 Service Unavailable, an error of its own. A later attempt may succeed.',
     );
-    // Without a host to name, the class's sentence; a refused target is never the host that answered.
-    expect(says({ class: 'upstream_error', code: 'upstream_error', status: 503 })).toBe('The upstream answered with an error of its own. A later attempt may succeed.');
+    expect(says({ class: 'upstream_error', code: 'upstream_error' })).toBe(
+      'The upstream answered with an error of its own. A later attempt may succeed.',
+    );
     const bound = { name: "layers of a model's manifest", limit: 10_000, value: 12_000 };
     for (const c of ['bound', 'upstream_invalid', 'upstream_error'] as const) {
       expect(says({ class: c, code: 'upstream_failed', status: 200, address: blob, bound })).toBe(
@@ -132,18 +266,220 @@ describe('The sentence of a download failure', () => {
     }
     for (const c of DOWNLOAD_FAILURE_CLASSES) {
       for (const code of ['upstream_error', 'a_code_of_tomorrow', 'upstream_integrity_mismatch']) {
-        expect(says({ class: c, code, status: 503, address: blob, file: 'library/nginx/blobs/sha256:' + 'a'.repeat(64) }), c).not.toMatch(/sha256|[0-9a-f]{32}/);
+        expect(
+          says({
+            class: c,
+            code,
+            status: 503,
+            address: blob,
+            file: 'library/nginx/blobs/sha256:' + 'a'.repeat(64),
+          }),
+          c,
+        ).not.toMatch(/sha256|[0-9a-f]{32}/);
       }
     }
   });
 
+  it("R-CUR-036 a reader the address is withheld from reads the preset's name or the upstream in its place, never another host", () => {
+    // Q-CUR-325: the API answers address null, addressWithheld and the preset's name where the remote has one.
+    const withheld = { address: null, addressWithheld: true } as const;
+    expect(
+      says({
+        ...withheld,
+        class: 'upstream_error',
+        code: 'upstream_error',
+        status: 503,
+        upstreamName: null,
+      }),
+    ).toBe(
+      'The upstream answered 503 Service Unavailable, an error of its own. A later attempt may succeed.',
+    );
+    expect(
+      says({
+        ...withheld,
+        class: 'upstream_error',
+        code: 'upstream_error',
+        status: 503,
+        upstreamName: 'Docker Hub',
+      }),
+    ).toBe(
+      'Docker Hub answered 503 Service Unavailable, an error of its own. A later attempt may succeed.',
+    );
+    // The preset's name is words a person knows, never set as code the way a host is.
+    const named = failureSentence(
+      downloadFailure({
+        ...withheld,
+        target: null,
+        class: 'upstream_error',
+        code: 'upstream_error',
+        status: 503,
+        upstreamName: 'Docker Hub',
+      }),
+    );
+    expect(named.parts.filter((p) => p.value !== undefined).map((p) => p.value)).not.toContain(
+      'Docker Hub',
+    );
+    expect(
+      says({
+        ...withheld,
+        class: 'upstream_not_found',
+        code: 'upstream_not_found',
+        status: 404,
+        upstreamName: null,
+      }),
+    ).toBe(
+      "The upstream answered 404 Not Found: it does not have this file. Check the package's name and version.",
+    );
+    expect(
+      says({
+        ...withheld,
+        class: 'upstream_auth',
+        code: 'upstream_auth_failed',
+        status: 401,
+        upstreamName: null,
+      }),
+    ).toContain("The upstream answered 401 Unauthorized: it refused the repository's credentials.");
+    expect(
+      says({
+        ...withheld,
+        class: 'upstream_unexpected',
+        code: 'a_code_of_tomorrow',
+        status: 410,
+        upstreamName: null,
+      }),
+    ).toContain('The upstream answered 410 Gone, which Quader does not expect here');
+    expect(
+      says({
+        ...withheld,
+        class: 'upstream_invalid',
+        code: 'ollama_manifest_invalid',
+        status: 200,
+        upstreamName: null,
+      }),
+    ).toContain(
+      "The upstream answered 200 OK, but what it sent is not what the format's protocol says",
+    );
+    expect(says({ ...withheld, class: 'tls', code: 'tls_untrusted', upstreamName: 'Ollama' })).toBe(
+      'This installation does not trust the certificate of Ollama. An administrator adds the certificate authority that signed it.',
+    );
+    expect(says({ ...withheld, class: 'tls', code: 'tls_untrusted', upstreamName: null })).toBe(
+      "This installation does not trust the upstream's certificate. An administrator adds the certificate authority that signed it.",
+    );
+    // A host the upstream named is never the preset: the sentence of a refused target names no host without it.
+    expect(
+      says({
+        ...withheld,
+        class: 'upstream_unexpected',
+        code: 'foreign_host_denied',
+        upstreamName: 'Docker Hub',
+      }),
+    ).toContain('points to a host that is neither');
+    // The line and the facts: the name in the host's place, the address's row says who reads it, a request without its address.
+    const f = downloadFailure({
+      ...withheld,
+      upstreamName: 'Docker Hub',
+      detail:
+        'Docker Hub answered with an error of its own (status 503). A later attempt may succeed.',
+      exchanges: [
+        {
+          role: 'file',
+          method: 'GET',
+          address: null,
+          status: 503,
+          contentType: null,
+          received: 0,
+          expected: null,
+          ms: 40,
+          answeredHost: null,
+        },
+      ],
+      stages: [
+        {
+          stage: 'transfer',
+          state: 'failed',
+          reason: 'upstream_error',
+          facts: [],
+          exchange: {
+            role: 'file',
+            method: 'GET',
+            address: null,
+            status: 503,
+            contentType: null,
+            received: 0,
+            expected: null,
+            ms: 40,
+            answeredHost: null,
+          },
+        },
+      ],
+    });
+    expect(failureLine(f).host).toBe('Docker Hub');
+    expect(failureFacts(f)).toContainEqual([
+      'Address',
+      "The address is shown to the repository's Maintainers and Owners and to who reads its settings.",
+    ]);
+    expect(downloadStageRows(f, 'en-US')[0]!.exchange![0]).toEqual({
+      label: 'Request',
+      text: 'GET',
+      kind: 'code',
+      note: "The address is shown to the repository's Maintainers and Owners and to who reads its settings.",
+    });
+    expect(
+      downloadReport(
+        {
+          subject: 'library/nginx 1.27',
+          origin: null,
+          state: 'Failed',
+          failure: f,
+          stages: [],
+          client: false,
+        },
+        new Date(0),
+        'en-US',
+      ),
+    ).not.toContain('registry');
+  });
+
+  it('R-CUR-036 a limit whose upstream is no preset says the upstream to a reader the host is withheld from', () => {
+    // Q-CUR-325: the limit's `upstream` is null for such a reader; a preset's name stands as before.
+    const l = {
+      upstream: null,
+      since: '2026-12-21T05:30:00Z',
+      until: '2026-12-21T06:12:00Z',
+      hinted: true,
+    };
+    expect(limitSentence(l, Date.parse('2026-12-21T06:00:00Z'))).toMatch(
+      /^The upstream limits how often Quader may ask it, since .+, the time the upstream named\.$/,
+    );
+    expect(limitSentence({ ...l, hinted: false }, Date.parse('2026-12-21T06:00:00Z'))).toContain(
+      'start once the upstream allows it.',
+    );
+    expect(limitBulkText(l, Date.parse('2026-12-21T06:00:00Z'))).toMatch(
+      /^Waits for the upstream's rate limit until /,
+    );
+    expect(
+      limitBulkText({ ...l, upstream: 'Docker Hub' }, Date.parse('2026-12-21T06:00:00Z')),
+    ).toMatch(/^Waits for Docker Hub's rate limit until /);
+  });
+
   it('R-UI-299 R-CUR-034 what follows a failed attempt: the next one, the limit that holds the queue, or not retried and why', () => {
     const at = '2026-12-20T10:41:00Z';
-    expect(followText({ retry: { decision: 'retry', reason: 'may_pass', at } })).toEqual({ text: 'Next attempt', at });
-    expect(followText({ retry: { decision: 'held', reason: 'limit_holds', at } })?.text).toBe("The upstream's limit holds the queue; next attempt");
-    expect(notRetriedText({ retry: { decision: 'none', reason: 'repeats', at: null } })).toBe('Not retried: every attempt would end the same');
-    expect(notRetriedText({ retry: { decision: 'none', reason: 'attempts_spent', at: null } })).toBe('Not retried: the attempts are spent');
-    expect(followText({ retry: { decision: 'none', reason: 'attempts_spent', at: null } })).toEqual({ text: 'Not retried: the attempts are spent', at: null });
+    expect(followText({ retry: { decision: 'retry', reason: 'may_pass', at } })).toEqual({
+      text: 'Next attempt',
+      at,
+    });
+    expect(followText({ retry: { decision: 'held', reason: 'limit_holds', at } })?.text).toBe(
+      "The upstream's limit holds the queue; next attempt",
+    );
+    expect(notRetriedText({ retry: { decision: 'none', reason: 'repeats', at: null } })).toBe(
+      'Not retried: every attempt would end the same',
+    );
+    expect(
+      notRetriedText({ retry: { decision: 'none', reason: 'attempts_spent', at: null } }),
+    ).toBe('Not retried: the attempts are spent');
+    expect(followText({ retry: { decision: 'none', reason: 'attempts_spent', at: null } })).toEqual(
+      { text: 'Not retried: the attempts are spent', at: null },
+    );
     expect(notRetriedText({ retry: { decision: 'retry', reason: 'progress', at } })).toBeNull();
     expect(followText({ retry: null })).toBeNull();
   });
@@ -154,12 +490,24 @@ describe('The sentence of a download failure', () => {
       stages: [
         { stage: 'plan', state: 'skipped', reason: 'client_fetch', facts: [], exchange: null },
         { stage: 'gate', state: 'passed', reason: null, facts: [], exchange: null },
-        { stage: 'transfer', state: 'skipped', reason: 'already_stored', facts: [], exchange: null },
+        {
+          stage: 'transfer',
+          state: 'skipped',
+          reason: 'already_stored',
+          facts: [],
+          exchange: null,
+        },
         {
           stage: 'verify',
           state: 'failed',
           reason: 'upstream_integrity_mismatch',
-          facts: [{ name: 'received', value: '2048' }, { name: 'expected', value: '2048' }, { name: 'bound', value: 'bytes of a file' }, { name: 'limit', value: '1000' }, { name: 'value', value: '2048' }],
+          facts: [
+            { name: 'received', value: '2048' },
+            { name: 'expected', value: '2048' },
+            { name: 'bound', value: 'bytes of a file' },
+            { name: 'limit', value: '1000' },
+            { name: 'value', value: '2048' },
+          ],
           exchange: null,
         },
         { stage: 'store', state: 'not_reached', reason: null, facts: [], exchange: null },
@@ -170,10 +518,20 @@ describe('The sentence of a download failure', () => {
       upstreamWithheld: true,
     });
     const rows = downloadStageRows(f, 'en-US');
-    expect(rows.map((r) => r.title)).toEqual(['Name and manifest', 'Admission', 'Transfer', 'Verification', 'Storing']);
-    expect(plainText(rows[0]!.reason!)).toBe('A client asked for the file itself, so no document was read to name it.');
+    expect(rows.map((r) => r.title)).toEqual([
+      'Name and manifest',
+      'Admission',
+      'Transfer',
+      'Verification',
+      'Storing',
+    ]);
+    expect(plainText(rows[0]!.reason!)).toBe(
+      'A client asked for the file itself, so no document was read to name it.',
+    );
     expect(plainText(rows[2]!.reason!)).toBe('Every file was stored already.');
-    expect(plainText(rows[3]!.reason!)).toBe('The file does not match the digest the upstream announced, so it was not stored.');
+    expect(plainText(rows[3]!.reason!)).toBe(
+      'The file does not match the digest the upstream announced, so it was not stored.',
+    );
     expect(rows[3]!.facts.map((x) => `${x.label}: ${x.text}`)).toEqual([
       'Received: 2.0\u00a0KiB of 2.0\u00a0KiB',
       "Quader's bound: bytes of a file",
@@ -182,12 +540,26 @@ describe('The sentence of a download failure', () => {
     ]);
     // Without an exchange, the line that says who reads the upstream's answer still stands where the answer would.
     expect(rows[3]!.exchange).toEqual([
-      { label: "The start of the upstream's answer", text: "The upstream's answer is shown to the repository's Maintainers and Owners.", kind: 'muted' },
+      {
+        label: "The start of the upstream's answer",
+        text: "The upstream's answer is shown to the repository's Maintainers and Owners.",
+        kind: 'muted',
+      },
     ]);
     expect(rows[3]!.detail).toBe(f.detail);
     expect(rows[1]!.exchange).toBeNull();
     // A client's fetches are told apart by their times, not by an attempt's number (Q-CUR-321).
-    const earlier = [{ attempt: 1, at: '2026-11-24T08:01:00Z', class: 'network' as const, step: 'connect' as const, code: 'upstream_unreachable', status: null, side: 'connection' as const }];
+    const earlier = [
+      {
+        attempt: 1,
+        at: '2026-11-24T08:01:00Z',
+        class: 'network' as const,
+        step: 'connect' as const,
+        code: 'upstream_unreachable',
+        status: null,
+        side: 'connection' as const,
+      },
+    ];
     expect(attemptLines({ ...f, earlier }, true).map((a) => a.attempt)).toEqual([null, null]);
     expect(attemptLines({ ...f, earlier }, false).map((a) => [a.attempt, a.classText])).toEqual([
       [5, 'Integrity check failed'],
@@ -196,8 +568,25 @@ describe('The sentence of a download failure', () => {
   });
 
   it("R-UI-299 a failure the API answers without stages shows its request's stages, composed from its step: none is told it does not show", () => {
-    const exchange = { role: 'plan' as const, method: 'GET', address: 'https://ollama.com/library/gpt-oss/tags', status: 502, contentType: 'text/html', received: 113, expected: null, ms: 1_204, answeredHost: null };
-    const f = downloadFailure({ step: 'status', side: 'upstream', status: 502, address: exchange.address, exchanges: [exchange], excerpt: '<h1>502 Bad Gateway</h1>' });
+    const exchange = {
+      role: 'plan' as const,
+      method: 'GET',
+      address: 'https://ollama.com/library/gpt-oss/tags',
+      status: 502,
+      contentType: 'text/html',
+      received: 113,
+      expected: null,
+      ms: 1_204,
+      answeredHost: null,
+    };
+    const f = downloadFailure({
+      step: 'status',
+      side: 'upstream',
+      status: 502,
+      address: exchange.address,
+      exchanges: [exchange],
+      excerpt: '<h1>502 Bad Gateway</h1>',
+    });
     const rows = requestStageRows(f, 'en-US');
     expect(rows.map((r) => [r.title, r.state])).toEqual([
       ['Connection to the upstream', 'passed'],
@@ -207,94 +596,205 @@ describe('The sentence of a download failure', () => {
     expect(rows[0]!.facts).toEqual([{ label: 'Host', text: 'ollama.com', kind: 'code' }]);
     expect(plainText(rows[1]!.reason!)).toBe(plainText(failureSentence(f)));
     expect(rows[1]!.detail).toBe(f.detail);
-    expect(rows[1]!.exchange!.map((x) => x.label)).toEqual(['Request', 'Status', 'Content type', 'Received', 'Time', "The start of the upstream's answer"]);
+    expect(rows[1]!.exchange!.map((x) => x.label)).toEqual([
+      'Request',
+      'Status',
+      'Content type',
+      'Received',
+      'Time',
+      "The start of the upstream's answer",
+    ]);
     expect(rows[2]!.reason).toBeNull();
     // A document Quader refused on its bound: the answer passed with its status, the content failed with the bound's facts.
-    const bound = requestStageRows(downloadFailure({ class: 'bound', step: 'parse', side: 'quader', status: 200, received: 316_007, bound: { name: "layers of a model's manifest", limit: 10_000, value: 10_001 } }), 'en-US');
+    const bound = requestStageRows(
+      downloadFailure({
+        class: 'bound',
+        step: 'parse',
+        side: 'quader',
+        status: 200,
+        received: 316_007,
+        bound: { name: "layers of a model's manifest", limit: 10_000, value: 10_001 },
+      }),
+      'en-US',
+    );
     expect(bound.map((r) => r.state)).toEqual(['passed', 'passed', 'failed']);
     expect(bound[1]!.facts).toEqual([{ label: 'Status', text: '200 OK', kind: 'word' }]);
-    expect(bound[2]!.facts.map((x) => x.label)).toEqual(['Received', "Quader's bound", 'The most Quader takes', 'What the upstream sent']);
-    // A request Quader did not send (the remote's own settings) is the connection's; a TLS failure too; a failure of no request is none.
-    expect(failedRequestStage({ step: 'request', side: 'quader', status: null, exchanges: [] })).toBe('connection');
-    expect(failedRequestStage({ step: 'tls', side: 'connection', status: null, exchanges: [] })).toBe('connection');
-    expect(failedRequestStage({ step: 'request', side: 'connection', status: null, exchanges: [] })).toBe('answer');
-    expect(failedRequestStage({ step: 'body', side: 'connection', status: 200, exchanges: [] })).toBe('answer');
-    expect(failedRequestStage({ step: 'plan', side: 'quader', status: null, exchanges: [] })).toBeNull();
-    expect(failedRequestStage({ step: 'store', side: 'quader', status: 200, exchanges: [] })).toBe('content');
-    expect(requestStageRows(downloadFailure({ class: 'internal', step: 'plan', side: 'quader', status: null, address: null }), 'en-US')).toEqual([]);
-    expect(requestStageRows(downloadFailure({ class: 'network', step: 'connect', side: 'connection', status: null }), 'en-US').map((r) => r.state)).toEqual([
-      'failed',
-      'not_reached',
-      'not_reached',
+    expect(bound[2]!.facts.map((x) => x.label)).toEqual([
+      'Received',
+      "Quader's bound",
+      'The most Quader takes',
+      'What the upstream sent',
     ]);
+    // A request Quader did not send (the remote's own settings) is the connection's; a TLS failure too; a failure of no request is none.
+    expect(
+      failedRequestStage({ step: 'request', side: 'quader', status: null, exchanges: [] }),
+    ).toBe('connection');
+    expect(
+      failedRequestStage({ step: 'tls', side: 'connection', status: null, exchanges: [] }),
+    ).toBe('connection');
+    expect(
+      failedRequestStage({ step: 'request', side: 'connection', status: null, exchanges: [] }),
+    ).toBe('answer');
+    expect(
+      failedRequestStage({ step: 'body', side: 'connection', status: 200, exchanges: [] }),
+    ).toBe('answer');
+    expect(
+      failedRequestStage({ step: 'plan', side: 'quader', status: null, exchanges: [] }),
+    ).toBeNull();
+    expect(failedRequestStage({ step: 'store', side: 'quader', status: 200, exchanges: [] })).toBe(
+      'content',
+    );
+    expect(
+      requestStageRows(
+        downloadFailure({
+          class: 'internal',
+          step: 'plan',
+          side: 'quader',
+          status: null,
+          address: null,
+        }),
+        'en-US',
+      ),
+    ).toEqual([]);
+    expect(
+      requestStageRows(
+        downloadFailure({ class: 'network', step: 'connect', side: 'connection', status: null }),
+        'en-US',
+      ).map((r) => r.state),
+    ).toEqual(['failed', 'not_reached', 'not_reached']);
     // Copy report writes the composed stages as it writes a row's.
-    expect(stageReportLines(rows).slice(0, 3)).toEqual(['Stages', '1. Connection to the upstream: Passed', '   Host: ollama.com']);
+    expect(stageReportLines(rows).slice(0, 3)).toEqual([
+      'Stages',
+      '1. Connection to the upstream: Passed',
+      '   Host: ollama.com',
+    ]);
   });
 
-  it('R-UI-299 R-CUR-036 a problem carries a failure in the queue\'s form, which a screen reads; anything else is none', () => {
+  it("R-UI-299 R-CUR-036 a problem carries a failure in the queue's form, which a screen reads; anything else is none", () => {
     const f = downloadFailure();
     expect(problemFailure({ code: 'upstream_error', failure: f })).toBe(f);
     expect(problemFailure({ code: 'upstream_error' })).toBeNull();
     expect(problemFailure({ failure: 'text' })).toBeNull();
     expect(problemFailure({ failure: { class: 'network' } })).toBeNull();
     expect(problemFailure(null)).toBeNull();
-    expect(plainText(classCodeSentence({ class: 'tls', code: 'tls_untrusted' }))).toContain('does not trust');
+    expect(plainText(classCodeSentence({ class: 'tls', code: 'tls_untrusted' }))).toContain(
+      'does not trust',
+    );
   });
 
   it("R-REPO-086 R-REPO-053 what a mirror's pass does with a failed package, in the pass's words", () => {
     const at = '2026-12-21T09:20:00Z';
-    const retry = (decision: 'retry' | 'none' | 'held', reason: 'may_pass' | 'repeats' | 'attempts_spent' | 'limit_holds') => ({ decision, reason, at: decision === 'none' ? null : at });
-    expect(mirrorFollow({ attempts: 0, permanent: false, failure: { retry: retry('none', 'attempts_spent') } })?.text).toBe(
-      'Failed in an earlier pass; the pass in progress tries it again',
-    );
-    expect(mirrorFollow({ attempts: 1, permanent: true, failure: { retry: retry('none', 'repeats') } })).toEqual({
+    const retry = (
+      decision: 'retry' | 'none' | 'held',
+      reason: 'may_pass' | 'repeats' | 'attempts_spent' | 'limit_holds',
+    ) => ({ decision, reason, at: decision === 'none' ? null : at });
+    expect(
+      mirrorFollow({
+        attempts: 0,
+        permanent: false,
+        failure: { retry: retry('none', 'attempts_spent') },
+      })?.text,
+    ).toBe('Failed in an earlier pass; the pass in progress tries it again');
+    expect(
+      mirrorFollow({ attempts: 1, permanent: true, failure: { retry: retry('none', 'repeats') } }),
+    ).toEqual({
       text: 'Not retried in this pass: every attempt would end the same. The next pass tries it again',
       at: null,
     });
-    expect(mirrorFollow({ attempts: 3, permanent: false, failure: { retry: retry('none', 'attempts_spent') } })?.text).toBe(
-      'Not retried in this pass: its attempts are spent. The next pass tries it again',
-    );
-    expect(mirrorFollow({ attempts: 1, permanent: false, failure: { retry: retry('retry', 'may_pass') } })).toEqual({ text: 'This pass tries it again', at });
+    expect(
+      mirrorFollow({
+        attempts: 3,
+        permanent: false,
+        failure: { retry: retry('none', 'attempts_spent') },
+      })?.text,
+    ).toBe('Not retried in this pass: its attempts are spent. The next pass tries it again');
+    expect(
+      mirrorFollow({
+        attempts: 1,
+        permanent: false,
+        failure: { retry: retry('retry', 'may_pass') },
+      }),
+    ).toEqual({ text: 'This pass tries it again', at });
     expect(mirrorFollow({ attempts: 1, permanent: false, failure: { retry: null } })).toBeNull();
   });
 
   it('R-CUR-018 the German build says the sentence in German, with the host in its place', () => {
     const xml = (s: string): string =>
-      s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+      s
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"')
+        .replace(/&apos;/g, "'")
+        .replace(/&amp;/g, '&');
     const unit = /<unit id="(downloads\.why\.[^"]+)">[\s\S]*?<target>([\s\S]*?)<\/target>/g;
     const ph = (s: string): string => s.replace(/<ph id="\d+" equiv="([^"]+)"[^>]*\/>/g, '{$$$1}');
-    const translations = Object.fromEntries([...german.matchAll(unit)].map((m) => [m[1]!, xml(ph(m[2]!))]));
-    expect(Object.keys(translations)).toHaveLength(68);
+    const translations = Object.fromEntries(
+      [...german.matchAll(unit)].map((m) => [m[1]!, xml(ph(m[2]!))]),
+    );
+    expect(Object.keys(translations)).toHaveLength(73);
     loadTranslations(translations);
     try {
       expect(
-        says({ class: 'upstream_unexpected', code: 'foreign_host_denied', target: 'https://hub.docker.com/v2/namespaces/library/repositories/nginx/tags' }),
+        says({
+          class: 'upstream_unexpected',
+          code: 'foreign_host_denied',
+          target: 'https://hub.docker.com/v2/namespaces/library/repositories/nginx/tags',
+        }),
       ).toBe(
         'Der Upstream verweist auf hub.docker.com, der weder der Upstream noch einer der weiteren Hosts des Repositorys ist; Quader hat dorthin keine Anfrage gesendet. Wenn Sie diesem Host vertrauen, tragen Sie ihn bei den weiteren Hosts des Repositorys ein.',
       );
-      expect(says({ class: 'upstream_rate_limited', code: 'upstream_rate_limited', retryAfter: 90 })).toBe(
+      expect(
+        says({ class: 'upstream_rate_limited', code: 'upstream_rate_limited', retryAfter: 90 }),
+      ).toBe(
         'Der Upstream begrenzt, wie oft Quader ihn fragen darf, und bat, 90\u00a0s zu warten; der nächste Versuch wartet so lange.',
       );
       expect(says({ class: 'bound', code: 'bulk_max_versions' })).toBe(
         'Der Sammeldownload hat so viele Versionen eingereiht, wie seine Grenze erlaubt, und reiht keine weiteren ein.',
       );
       // R-UI-299: the bound's name is the server's English words, a value in the German sentence.
-      expect(says({ class: 'bound', code: 'upstream_failed', bound: { name: "layers of a model's manifest", limit: 10_000, value: 12_000 } })).toBe(
+      expect(
+        says({
+          class: 'bound',
+          code: 'upstream_failed',
+          bound: { name: "layers of a model's manifest", limit: 10_000, value: 12_000 },
+        }),
+      ).toBe(
         "Quader hat abgelehnt, was der Upstream gesendet hat: 12,000 layers of a model's manifest, mehr als Quaders Grenze von 10,000.",
       );
-      expect(says({ class: 'upstream_error', code: 'upstream_error', status: 503, address: 'https://registry.npmjs.org/x' })).toBe(
+      expect(
+        says({
+          class: 'upstream_error',
+          code: 'upstream_error',
+          status: 503,
+          address: 'https://registry.npmjs.org/x',
+        }),
+      ).toBe(
         'registry.npmjs.org hat mit 503 Service Unavailable geantwortet, einem eigenen Fehler. Ein späterer Versuch kann gelingen.',
+      );
+      // Q-CUR-325: without the address, the upstream answered.
+      expect(
+        says({
+          class: 'upstream_error',
+          code: 'upstream_error',
+          status: 503,
+          addressWithheld: true,
+        }),
+      ).toBe(
+        'Der Upstream hat mit 503 Service Unavailable geantwortet, einem eigenen Fehler. Ein späterer Versuch kann gelingen.',
       );
     } finally {
       clearTranslations();
     }
-    expect(says({ class: 'bound', code: 'bulk_max_versions' })).toBe('The bulk download queued as many versions as its limit allows and adds no more.');
+    expect(says({ class: 'bound', code: 'bulk_max_versions' })).toBe(
+      'The bulk download queued as many versions as its limit allows and adds no more.',
+    );
   });
 });
 
 describe('The range of a bulk in words', () => {
   it('R-CUR-010 a bulk says what it was asked for by version: both bounds, each alone, included or below, none', () => {
-    const r = (fromVersion: string | null, toVersion: string | null, toInclusive = true) => versionRangeText({ fromVersion, toVersion, toInclusive });
+    const r = (fromVersion: string | null, toVersion: string | null, toInclusive = true) =>
+      versionRangeText({ fromVersion, toVersion, toInclusive });
     expect(r('5.0.0', '5.4.7')).toBe('From 5.0.0 up to 5.4.7');
     expect(r('5.0.0', '6.0.0', false)).toBe('From 5.0.0, below 6.0.0');
     expect(r('5.0.0', null)).toBe('From 5.0.0');
@@ -305,12 +805,24 @@ describe('The range of a bulk in words', () => {
 });
 
 describe('The interval of a sync in words', () => {
-  it('R-CUR-027 the repository\'s interval is said as a person reads it: every hour, every 6 hours, every day, in days or minutes', () => {
-    expect(syncIntervalSentence(3600)).toBe('Quader downloads what is new every hour, the interval of this repository.');
-    expect(syncIntervalSentence(21_600)).toBe('Quader downloads what is new every 6\u00a0hours, the interval of this repository.');
-    expect(syncIntervalSentence(86_400)).toBe('Quader downloads what is new every day, the interval of this repository.');
-    expect(syncIntervalSentence(2_592_000)).toBe('Quader downloads what is new every 30\u00a0days, the interval of this repository.');
-    expect(syncIntervalSentence(300)).toBe('Quader downloads what is new every 5\u00a0minutes, the interval of this repository.');
-    expect(syncIntervalSentence(5_400)).toBe('Quader downloads what is new every 90\u00a0minutes, the interval of this repository.');
+  it("R-CUR-027 the repository's interval is said as a person reads it: every hour, every 6 hours, every day, in days or minutes", () => {
+    expect(syncIntervalSentence(3600)).toBe(
+      'Quader downloads what is new every hour, the interval of this repository.',
+    );
+    expect(syncIntervalSentence(21_600)).toBe(
+      'Quader downloads what is new every 6\u00a0hours, the interval of this repository.',
+    );
+    expect(syncIntervalSentence(86_400)).toBe(
+      'Quader downloads what is new every day, the interval of this repository.',
+    );
+    expect(syncIntervalSentence(2_592_000)).toBe(
+      'Quader downloads what is new every 30\u00a0days, the interval of this repository.',
+    );
+    expect(syncIntervalSentence(300)).toBe(
+      'Quader downloads what is new every 5\u00a0minutes, the interval of this repository.',
+    );
+    expect(syncIntervalSentence(5_400)).toBe(
+      'Quader downloads what is new every 90\u00a0minutes, the interval of this repository.',
+    );
   });
 });

@@ -54,6 +54,10 @@
   @if (f.address && !exchanged()) {
     <dt>{{ words.address }}</dt>
     <dd><code translate="no">{{ f.address }}</code><span class="muted note">{{ words.queryRemoved }}</span></dd>
+  } @else if (f.addressWithheld && !exchanged()) {
+    <!-- The API withholds the address from a reader who neither manages, started the row nor reads the settings (Q-CUR-325). -->
+    <dt>{{ words.address }}</dt>
+    <dd class="muted" data-testid="download-address-withheld">{{ words.addressWithheld }}</dd>
   }
   @if (f.status && !exchanged()) {
     <dt>{{ words.status }}</dt>

@@ -13,7 +13,12 @@ import {
 } from '../../../api/remote-downloads-api';
 import { FAILURE_WORDS, timeText } from '../../../shared/failure-report';
 import { formatCount } from '../../../shared/format-count';
-import { CONNECTION_TEST_WORDS, durationText, exchangeStatus, stateText } from '../../../shared/ui/connection-test-words';
+import {
+  CONNECTION_TEST_WORDS,
+  durationText,
+  exchangeStatus,
+  stateText,
+} from '../../../shared/ui/connection-test-words';
 import { StageFact, StageRow } from '../../../shared/ui/stages';
 import { ValueText, plainText, valueText } from '../../../shared/value-list';
 import { formatSize } from '../../packages/format-size';
@@ -46,7 +51,10 @@ export function versionRangeText(r: VersionRange): string | null {
       : $localize`:@@downloads.range.from-below:From ${from}:from:, below ${to}:to:`;
   }
   if (from) return $localize`:@@downloads.range.from:From ${from}:from:`;
-  if (to) return r.toInclusive ? $localize`:@@downloads.range.up-to:Up to ${to}:to:` : $localize`:@@downloads.range.below:Below ${to}:to:`;
+  if (to)
+    return r.toInclusive
+      ? $localize`:@@downloads.range.up-to:Up to ${to}:to:`
+      : $localize`:@@downloads.range.below:Below ${to}:to:`;
   return null;
 }
 
@@ -205,7 +213,7 @@ export function failureLine(f: RemoteDownloadFailure): FailureLine {
     label: failureClassText(f.class),
     status: f.status ? `HTTP ${f.status}` : null,
     code: f.code,
-    host: failureHost(f.address ?? null),
+    host: failureHost(f.address ?? null) ?? f.upstreamName ?? null,
   };
 }
 
@@ -216,29 +224,61 @@ export function downloadSubject(row: Pick<RemoteDownload, 'name' | 'version'>): 
 
 /**
  * What a failure's sentence reads of it: its class and code, the hosts it names, the wait the upstream asked for, and where the API
- * answers them, the upstream's status and Quader's bound (R-CUR-034).
+ * answers them, the upstream's status, Quader's bound and the preset's name said in place of a withheld address (R-CUR-034, Q-CUR-325).
  */
-export type FailureFacts = Pick<RemoteDownloadFailure, 'class' | 'code' | 'address' | 'target' | 'retryAfter'> &
-  Partial<Pick<RemoteDownloadFailure, 'status' | 'bound'>>;
+export type FailureFacts = Pick<
+  RemoteDownloadFailure,
+  'class' | 'code' | 'address' | 'target' | 'retryAfter'
+> &
+  Partial<Pick<RemoteDownloadFailure, 'status' | 'bound' | 'upstreamName'>>;
 
 /**
  * A failure in the screen's language (R-CUR-011, R-CUR-018, Q-CUR-169): what failed and what helps, written here from the failure's
  * code and its members, never from the server's `detail`, which is an English sentence for a script and an administrator. The host
  * is the address the upstream named and Quader refused (`target`), else the address asked, a marked value (Q-UI-1213); a refused
- * address's sentence names the target only, which a reader the API withholds it from does not get (Q-CUR-268). A code this list does
+ * address's sentence names the target only, which a reader the API withholds it from does not get (Q-CUR-268). Where the API withholds
+ * the address asked, the preset's name stands in its place, else the sentence says "the upstream" (Q-CUR-325). A code this list does
  * not know reads as its class.
  */
 export function failureSentence(f: FailureFacts): ValueText {
   const refused = f.code === 'foreign_host_denied' || f.code === 'insecure_redirect';
-  const host = failureHost(f.target ?? (refused ? null : f.address) ?? null);
+  const address = refused ? null : failureHost(f.address ?? null);
+  const name = address === null && !refused ? (f.upstreamName ?? null) : null;
+  const host = failureHost(f.target ?? null) ?? address ?? name;
   if (f.bound) return boundSentence(f.bound);
-  const words = reachSentence(f.code) ?? contentSentence(f.code) ?? limitSentence(f.code) ?? serviceSentence(f.code) ?? bulkSentence(f.code);
-  return (
+  const words =
+    reachSentence(f.code) ??
+    contentSentence(f.code) ??
+    limitSentence(f.code) ??
+    serviceSentence(f.code) ??
+    bulkSentence(f.code);
+  const sentence =
     answerSentence(f.code, host) ??
     (words === null ? null : plain(words)) ??
     statusSentence(f.class, f.target ? null : host, f.status ?? null) ??
-    classSentence(f.class, host, f.retryAfter ?? null)
-  );
+    classSentence(f.class, host, f.retryAfter ?? null);
+  return host === name && name !== null ? namedInWords(sentence, name) : sentence;
+}
+
+/**
+ * The sentence with the preset's name read as words, not as a value (Q-CUR-325): "Ollama answered 503 …" names the upstream as a
+ * person knows it; only an address or a host is set as code.
+ */
+function namedInWords(t: ValueText, name: string): ValueText {
+  const parts: ValueText['parts'][number][] = [];
+  for (const p of t.parts) {
+    const text =
+      p.value === name && p.detail === undefined
+        ? p.value + p.stop
+        : p.value === undefined
+          ? p.text
+          : null;
+    const last = parts[parts.length - 1];
+    if (text === null) parts.push(p);
+    else if (last && last.value === undefined) parts[parts.length - 1] = { text: last.text + text };
+    else parts.push({ text });
+  }
+  return { parts };
 }
 
 /**
@@ -258,17 +298,30 @@ export function boundSentence(b: RemoteDownloadBound): ValueText {
 
 /**
  * The upstream answered, and its status is the cause (R-UI-299): the sentence names the host that answered and the status with its
- * reason phrase, "registry.npmjs.org answered 503 Service Unavailable, an error of its own."; null without a status or a host, or for
- * a class whose sentence the status does not say.
+ * reason phrase, "registry.npmjs.org answered 503 Service Unavailable, an error of its own."; "The upstream answered …" without a host,
+ * the address withheld from the reader (Q-CUR-325); null without a status, or for a class whose sentence the status does not say.
  */
-export function statusSentence(c: RemoteDownloadFailureClass, host: string | null, status: number | null): ValueText | null {
-  if (status === null || host === null) return null;
+export function statusSentence(
+  c: RemoteDownloadFailureClass,
+  host: string | null,
+  status: number | null,
+): ValueText | null {
+  if (status === null) return null;
+  if (host === null) return statusSentencePlain(c, status);
   const s = exchangeStatus(status);
   switch (c) {
     case 'upstream_error':
-      return valueText((h) => $localize`:@@downloads.why.status.error:${h}:host: answered ${s}:status:, an error of its own. A later attempt may succeed.`, host);
+      return valueText(
+        (h) =>
+          $localize`:@@downloads.why.status.error:${h}:host: answered ${s}:status:, an error of its own. A later attempt may succeed.`,
+        host,
+      );
     case 'upstream_not_found':
-      return valueText((h) => $localize`:@@downloads.why.status.not-found:${h}:host: answered ${s}:status:: it does not have this file. Check the package's name and version.`, host);
+      return valueText(
+        (h) =>
+          $localize`:@@downloads.why.status.not-found:${h}:host: answered ${s}:status:: it does not have this file. Check the package's name and version.`,
+        host,
+      );
     case 'upstream_auth':
       return valueText(
         (h) =>
@@ -292,13 +345,46 @@ export function statusSentence(c: RemoteDownloadFailureClass, host: string | nul
   }
 }
 
+/** The status sentence of an upstream whose host the reader is not shown (Q-CUR-325): "The upstream answered 503 Service Unavailable, …". */
+function statusSentencePlain(c: RemoteDownloadFailureClass, status: number): ValueText | null {
+  const s = exchangeStatus(status);
+  switch (c) {
+    case 'upstream_error':
+      return plain(
+        $localize`:@@downloads.why.status.error-plain:The upstream answered ${s}:status:, an error of its own. A later attempt may succeed.`,
+      );
+    case 'upstream_not_found':
+      return plain(
+        $localize`:@@downloads.why.status.not-found-plain:The upstream answered ${s}:status:: it does not have this file. Check the package's name and version.`,
+      );
+    case 'upstream_auth':
+      return plain(
+        $localize`:@@downloads.why.status.auth-plain:The upstream answered ${s}:status:: it refused the repository's credentials. A Maintainer or Owner checks them in the repository's settings.`,
+      );
+    case 'upstream_unexpected':
+      return plain(
+        $localize`:@@downloads.why.status.unexpected-plain:The upstream answered ${s}:status:, which Quader does not expect here, so nothing was stored. A Maintainer or Owner checks the upstream's address in the repository's settings.`,
+      );
+    case 'upstream_invalid':
+      return plain(
+        $localize`:@@downloads.why.status.invalid-plain:The upstream answered ${s}:status:, but what it sent is not what the format's protocol says, so nothing was stored. Another attempt ends the same until the upstream corrects it.`,
+      );
+    default:
+      return null;
+  }
+}
+
 /** The upstream answered, but not with the file: a redirect, a host it named, a document Quader cannot use. */
 export function answerSentence(code: string, host: string | null): ValueText | null {
   switch (code) {
     case 'upstream_unexpected_status':
-      return plain($localize`:@@downloads.why.unexpected-status:The upstream answered with a status Quader does not expect here. Check the upstream's address in the repository's settings; the start of its answer may say more.`);
+      return plain(
+        $localize`:@@downloads.why.unexpected-status:The upstream answered with a status Quader does not expect here. Check the upstream's address in the repository's settings; the start of its answer may say more.`,
+      );
     case 'too_many_redirects':
-      return plain($localize`:@@downloads.why.too-many-redirects:The upstream redirected the request more often than this installation allows. Check the upstream's address in the repository's settings.`);
+      return plain(
+        $localize`:@@downloads.why.too-many-redirects:The upstream redirected the request more often than this installation allows. Check the upstream's address in the repository's settings.`,
+      );
     case 'insecure_redirect':
       return host
         ? valueText(
@@ -306,7 +392,9 @@ export function answerSentence(code: string, host: string | null): ValueText | n
               $localize`:@@downloads.why.insecure-redirect-host:The upstream sent the request from https to plain http on ${h}:host:, and Quader never leaves https. Ask the upstream's operator for an https address.`,
             host,
           )
-        : plain($localize`:@@downloads.why.insecure-redirect:The upstream sent the request from https to plain http, and Quader never leaves https. Ask the upstream's operator for an https address.`);
+        : plain(
+            $localize`:@@downloads.why.insecure-redirect:The upstream sent the request from https to plain http, and Quader never leaves https. Ask the upstream's operator for an https address.`,
+          );
     case 'foreign_host_denied':
       return host
         ? valueText(
@@ -314,12 +402,18 @@ export function answerSentence(code: string, host: string | null): ValueText | n
               $localize`:@@downloads.why.foreign-host-host:The upstream points to ${h}:host:, which is neither the upstream nor one of the repository's further hosts, so Quader sent no request there. If you trust this host, add it to the repository's further hosts.`,
             host,
           )
-        : plain($localize`:@@downloads.why.foreign-host:The upstream points to a host that is neither the upstream nor one of the repository's further hosts, so Quader sent no request there. If you trust this host, add it to the repository's further hosts.`);
+        : plain(
+            $localize`:@@downloads.why.foreign-host:The upstream points to a host that is neither the upstream nor one of the repository's further hosts, so Quader sent no request there. If you trust this host, add it to the repository's further hosts.`,
+          );
     case 'upstream_package_mismatch':
-      return plain($localize`:@@downloads.why.package-mismatch:The upstream answered with another package than the one asked for; nothing was stored.`);
+      return plain(
+        $localize`:@@downloads.why.package-mismatch:The upstream answered with another package than the one asked for; nothing was stored.`,
+      );
     case 'npm_invalid_upstream_document':
     case 'nuget_invalid_upstream_document':
-      return plain($localize`:@@downloads.why.invalid-document:The upstream's document of the package is not valid; nothing was stored. A later attempt succeeds once the upstream corrects it.`);
+      return plain(
+        $localize`:@@downloads.why.invalid-document:The upstream's document of the package is not valid; nothing was stored. A later attempt succeeds once the upstream corrects it.`,
+      );
     default:
       return null;
   }
@@ -436,48 +530,96 @@ export function bulkSentence(code: string): string | null {
 }
 
 /** The sentence of a class (R-CUR-011): for a code without a sentence of its own, and for one this screen does not know. */
-export function classSentence(c: RemoteDownloadFailureClass, host: string | null, retryAfter: number | null): ValueText {
+export function classSentence(
+  c: RemoteDownloadFailureClass,
+  host: string | null,
+  retryAfter: number | null,
+): ValueText {
   switch (c) {
     case 'upstream_not_found':
-      return plain($localize`:@@downloads.why.class.not-found:The upstream does not have this file. Check the package's name and version.`);
+      return plain(
+        $localize`:@@downloads.why.class.not-found:The upstream does not have this file. Check the package's name and version.`,
+      );
     case 'upstream_auth':
-      return plain($localize`:@@downloads.why.class.auth:The upstream refused the repository's credentials. A Maintainer or Owner checks them in the repository's settings.`);
+      return plain(
+        $localize`:@@downloads.why.class.auth:The upstream refused the repository's credentials. A Maintainer or Owner checks them in the repository's settings.`,
+      );
     case 'upstream_rate_limited':
       return retryAfter
-        ? plain($localize`:@@downloads.why.class.rate-limited-wait:The upstream limits how often Quader may ask it and asked to wait ${retryAfter}:seconds:\u00a0s; the next attempt waits that long.`)
-        : plain($localize`:@@downloads.why.class.rate-limited:The upstream limits how often Quader may ask it; the next attempt waits.`);
+        ? plain(
+            $localize`:@@downloads.why.class.rate-limited-wait:The upstream limits how often Quader may ask it and asked to wait ${retryAfter}:seconds:\u00a0s; the next attempt waits that long.`,
+          )
+        : plain(
+            $localize`:@@downloads.why.class.rate-limited:The upstream limits how often Quader may ask it; the next attempt waits.`,
+          );
     case 'upstream_error':
-      return plain($localize`:@@downloads.why.class.upstream-error:The upstream answered with an error of its own. A later attempt may succeed.`);
+      return plain(
+        $localize`:@@downloads.why.class.upstream-error:The upstream answered with an error of its own. A later attempt may succeed.`,
+      );
     case 'upstream_unexpected':
-      return plain($localize`:@@downloads.why.class.unexpected:The upstream answered in a way Quader does not expect here, so nothing was stored.`);
+      return plain(
+        $localize`:@@downloads.why.class.unexpected:The upstream answered in a way Quader does not expect here, so nothing was stored.`,
+      );
     case 'upstream_invalid':
-      return plain($localize`:@@downloads.why.class.invalid:The upstream answered, but what it sent is not what the format's protocol says, so nothing was stored. Another attempt ends the same until the upstream corrects it.`);
+      return plain(
+        $localize`:@@downloads.why.class.invalid:The upstream answered, but what it sent is not what the format's protocol says, so nothing was stored. Another attempt ends the same until the upstream corrects it.`,
+      );
     case 'network':
-      return plain($localize`:@@downloads.why.class.network:Quader could not reach the upstream. Check the upstream's address in the repository's settings; an administrator checks the network and the proxy.`);
+      return plain(
+        $localize`:@@downloads.why.class.network:Quader could not reach the upstream. Check the upstream's address in the repository's settings; an administrator checks the network and the proxy.`,
+      );
     case 'tls':
       return host
-        ? valueText((h) => $localize`:@@downloads.why.class.tls-host:This installation does not trust the certificate of ${h}:host:. An administrator adds the certificate authority that signed it.`, host)
-        : plain($localize`:@@downloads.why.class.tls:This installation does not trust the upstream's certificate. An administrator adds the certificate authority that signed it.`);
+        ? valueText(
+            (h) =>
+              $localize`:@@downloads.why.class.tls-host:This installation does not trust the certificate of ${h}:host:. An administrator adds the certificate authority that signed it.`,
+            host,
+          )
+        : plain(
+            $localize`:@@downloads.why.class.tls:This installation does not trust the upstream's certificate. An administrator adds the certificate authority that signed it.`,
+          );
     case 'egress_denied':
       return host
-        ? valueText((h) => $localize`:@@downloads.why.class.egress-host:This installation does not allow requests to ${h}:host:. An administrator decides which addresses Quader may reach.`, host)
-        : plain($localize`:@@downloads.why.class.egress:This installation does not allow requests to the upstream's address. An administrator decides which addresses Quader may reach.`);
+        ? valueText(
+            (h) =>
+              $localize`:@@downloads.why.class.egress-host:This installation does not allow requests to ${h}:host:. An administrator decides which addresses Quader may reach.`,
+            host,
+          )
+        : plain(
+            $localize`:@@downloads.why.class.egress:This installation does not allow requests to the upstream's address. An administrator decides which addresses Quader may reach.`,
+          );
     case 'integrity':
-      return plain($localize`:@@downloads.why.class.integrity:The file failed its integrity check, so it was not stored.`);
+      return plain(
+        $localize`:@@downloads.why.class.integrity:The file failed its integrity check, so it was not stored.`,
+      );
     case 'content_refused':
-      return plain($localize`:@@downloads.why.class.content-refused:The file has a structure Quader does not read, so it was not stored.`);
+      return plain(
+        $localize`:@@downloads.why.class.content-refused:The file has a structure Quader does not read, so it was not stored.`,
+      );
     case 'gate_refused':
-      return plain($localize`:@@downloads.why.class.gate:A check of this repository refused the file before it was fetched.`);
+      return plain(
+        $localize`:@@downloads.why.class.gate:A check of this repository refused the file before it was fetched.`,
+      );
     case 'circuit_open':
-      return plain($localize`:@@downloads.why.class.circuit:The upstream failed several times in a row and counts as unavailable for a while; the next attempt waits for it.`);
+      return plain(
+        $localize`:@@downloads.why.class.circuit:The upstream failed several times in a row and counts as unavailable for a while; the next attempt waits for it.`,
+      );
     case 'bound':
-      return plain($localize`:@@downloads.why.class.bound:The download reached a limit of Quader's own, so Quader did not take the rest. What it stored stays.`);
+      return plain(
+        $localize`:@@downloads.why.class.bound:The download reached a limit of Quader's own, so Quader did not take the rest. What it stored stays.`,
+      );
     case 'storage':
-      return plain($localize`:@@downloads.why.class.storage:The file could not be stored. A later attempt may succeed.`);
+      return plain(
+        $localize`:@@downloads.why.class.storage:The file could not be stored. A later attempt may succeed.`,
+      );
     case 'internal':
-      return plain($localize`:@@downloads.why.class.internal:The download failed inside Quader. A later attempt may succeed; if not, an administrator finds the cause in the server's log.`);
+      return plain(
+        $localize`:@@downloads.why.class.internal:The download failed inside Quader. A later attempt may succeed; if not, an administrator finds the cause in the server's log.`,
+      );
     case 'configuration':
-      return plain($localize`:@@downloads.why.class.configuration:The repository's own settings stop the request, so nothing was sent. A Maintainer or Owner corrects them in the repository's settings.`);
+      return plain(
+        $localize`:@@downloads.why.class.configuration:The repository's own settings stop the request, so nothing was sent. A Maintainer or Owner corrects them in the repository's settings.`,
+      );
   }
 }
 
@@ -512,14 +654,19 @@ export function notRetriedText(f: Pick<RemoteDownloadFailure, 'retry'>): string 
  * The last line of a failure's attempts (R-UI-299): the next attempt and when, the upstream's limit that holds the queue until a time,
  * or why none follows; null where the failure says nothing of it.
  */
-export function followText(f: Pick<RemoteDownloadFailure, 'retry'>): { readonly text: string; readonly at: string | null } | null {
+export function followText(
+  f: Pick<RemoteDownloadFailure, 'retry'>,
+): { readonly text: string; readonly at: string | null } | null {
   const r = f.retry;
   if (!r) return null;
   switch (r.decision) {
     case 'retry':
       return { text: $localize`:@@downloads.retry.next:Next attempt`, at: r.at ?? null };
     case 'held':
-      return { text: $localize`:@@downloads.retry.held:The upstream's limit holds the queue; next attempt`, at: r.at ?? null };
+      return {
+        text: $localize`:@@downloads.retry.held:The upstream's limit holds the queue; next attempt`,
+        at: r.at ?? null,
+      };
     case 'none':
       return { text: notRetriedText(f)!, at: null };
   }
@@ -571,8 +718,10 @@ export const DOWNLOAD_DETAIL_WORDS = {
   answer: $localize`:@@downloads.exchange.answer:The start of the upstream's answer`,
   queryRemoved: $localize`:@@downloads.exchange.query-removed:Shown without its query, which can carry a credential.`,
   withheld: $localize`:@@downloads.failure.upstream-withheld:The upstream's answer is shown to the repository's Maintainers and Owners.`,
+  addressWithheld: $localize`:@@downloads.failure.address-withheld:The address is shown to the repository's Maintainers and Owners and to who reads its settings.`,
   attempts: $localize`:@@downloads.attempts.title:Attempts`,
-  attempt: (n: number) => $localize`:@@downloads.attempts.attempt:Attempt ${formatCount(n)}:attempt:`,
+  attempt: (n: number) =>
+    $localize`:@@downloads.attempts.attempt:Attempt ${formatCount(n)}:attempt:`,
   code: $localize`:@@downloads.failure.code:Code`,
   class: $localize`:@@downloads.failure.class:Class`,
   step: $localize`:@@downloads.failure.step:Step`,
@@ -638,7 +787,9 @@ const REQUEST_STAGE_TITLES: Readonly<Record<RequestStage, string>> = {
  * no request (Quader's plan, its gate, its storage) is the content's only where an answer came; null otherwise: no stage is told that
  * the failure does not show.
  */
-export function failedRequestStage(f: Pick<RemoteDownloadFailure, 'step' | 'side' | 'status' | 'exchanges'>): RequestStage | null {
+export function failedRequestStage(
+  f: Pick<RemoteDownloadFailure, 'step' | 'side' | 'status' | 'exchanges'>,
+): RequestStage | null {
   switch (f.step) {
     case 'resolve':
     case 'connect':
@@ -653,7 +804,8 @@ export function failedRequestStage(f: Pick<RemoteDownloadFailure, 'step' | 'side
     case 'verify':
       return 'content';
     default: {
-      const answered = !!f.status || (f.exchanges ?? []).some((x) => x.status !== null && x.status > 0);
+      const answered =
+        !!f.status || (f.exchanges ?? []).some((x) => x.status !== null && x.status > 0);
       return answered ? 'content' : null;
     }
   }
@@ -673,12 +825,15 @@ export function requestStageRows(f: RemoteDownloadFailure, locale: string): read
   const order: readonly RequestStage[] = ['connection', 'answer', 'content'];
   const at = order.indexOf(failed);
   const exchanges = f.exchanges ?? [];
-  const host = failureHost(f.address ?? exchanges.at(-1)?.address ?? null);
+  const host =
+    failureHost(f.address ?? exchanges.at(-1)?.address ?? null) ?? f.upstreamName ?? null;
   return order.map((name, i) => {
     const state = i < at ? 'passed' : i === at ? 'failed' : 'not_reached';
     const facts: StageFact[] = [];
-    if (state === 'passed' && name === 'connection' && host) facts.push({ label: w.host, text: host, kind: 'code' });
-    if (state === 'passed' && name === 'answer' && f.status) facts.push({ label: FAILURE_WORDS.status, text: exchangeStatus(f.status), kind: 'word' });
+    if (state === 'passed' && name === 'connection' && host)
+      facts.push({ label: w.host, text: host, kind: 'code' });
+    if (state === 'passed' && name === 'answer' && f.status)
+      facts.push({ label: FAILURE_WORDS.status, text: exchangeStatus(f.status), kind: 'word' });
     if (state === 'failed') facts.push(...stageFacts(failedFactsOf(f)));
     return {
       name,
@@ -695,12 +850,18 @@ export function requestStageRows(f: RemoteDownloadFailure, locale: string): read
 }
 
 /** What a failure itself measured, in the names a stage's facts have: the bytes received of those announced, and the bound. */
-function failedFactsOf(f: RemoteDownloadFailure): { readonly name: string; readonly value: string }[] {
+function failedFactsOf(
+  f: RemoteDownloadFailure,
+): { readonly name: string; readonly value: string }[] {
   const out: { name: string; value: string }[] = [];
   if (f.received) out.push({ name: 'received', value: String(f.received) });
   if (f.expected) out.push({ name: 'expected', value: String(f.expected) });
   if (f.bound) {
-    out.push({ name: 'bound', value: f.bound.name }, { name: 'limit', value: String(f.bound.limit) }, { name: 'value', value: String(f.bound.value) });
+    out.push(
+      { name: 'bound', value: f.bound.name },
+      { name: 'limit', value: String(f.bound.limit) },
+      { name: 'value', value: String(f.bound.value) },
+    );
   }
   return out;
 }
@@ -724,16 +885,29 @@ export interface FollowLine {
  * progress takes again, the attempt this pass still makes, or not retried in this pass and why; the next pass tries it again. Null where
  * the failure says nothing of it.
  */
-export function mirrorFollow(m: { readonly attempts: number; readonly permanent: boolean; readonly failure: Pick<RemoteDownloadFailure, 'retry'> }): FollowLine | null {
+export function mirrorFollow(m: {
+  readonly attempts: number;
+  readonly permanent: boolean;
+  readonly failure: Pick<RemoteDownloadFailure, 'retry'>;
+}): FollowLine | null {
   const r = m.failure.retry;
   if (m.attempts === 0) {
-    return { text: $localize`:@@mirror.failures.earlier-pass:Failed in an earlier pass; the pass in progress tries it again`, at: null };
+    return {
+      text: $localize`:@@mirror.failures.earlier-pass:Failed in an earlier pass; the pass in progress tries it again`,
+      at: null,
+    };
   }
   if (m.permanent || (r?.decision === 'none' && r.reason === 'repeats')) {
-    return { text: $localize`:@@mirror.failures.repeats:Not retried in this pass: every attempt would end the same. The next pass tries it again`, at: null };
+    return {
+      text: $localize`:@@mirror.failures.repeats:Not retried in this pass: every attempt would end the same. The next pass tries it again`,
+      at: null,
+    };
   }
   if (r?.decision === 'none') {
-    return { text: $localize`:@@mirror.failures.spent:Not retried in this pass: its attempts are spent. The next pass tries it again`, at: null };
+    return {
+      text: $localize`:@@mirror.failures.spent:Not retried in this pass: its attempts are spent. The next pass tries it again`,
+      at: null,
+    };
   }
   if (r?.decision === 'retry' || r?.decision === 'held') {
     return { text: $localize`:@@mirror.failures.retry:This pass tries it again`, at: r.at ?? null };
@@ -742,7 +916,9 @@ export function mirrorFollow(m: { readonly attempts: number; readonly permanent:
 }
 
 /** What a stage learned, in words: the counts as counts, the bytes as a size, the bound's name as data. */
-function stageFacts(facts: readonly { readonly name: string; readonly value: string }[]): readonly StageFact[] {
+function stageFacts(
+  facts: readonly { readonly name: string; readonly value: string }[],
+): readonly StageFact[] {
   const w = DOWNLOAD_DETAIL_WORDS;
   const by = new Map(facts.map((f) => [f.name, f.value]));
   const n = (name: string): number | null => (by.has(name) ? Number(by.get(name)) : null);
@@ -760,7 +936,8 @@ function stageFacts(facts: readonly { readonly name: string; readonly value: str
   count(w.present, 'present');
   const received = receivedText(n('received'), n('expected'));
   if (received !== null) out.push({ label: w.received, text: received, kind: 'word' });
-  else if (n('expected') !== null) out.push({ label: w.expected, text: formatSize(n('expected')!), kind: 'word' });
+  else if (n('expected') !== null)
+    out.push({ label: w.expected, text: formatSize(n('expected')!), kind: 'word' });
   if (by.has('bound')) out.push({ label: w.bound, text: by.get('bound')!, kind: 'word' });
   count(w.limit, 'limit');
   count(w.value, 'value');
@@ -772,12 +949,23 @@ function stageFacts(facts: readonly { readonly name: string; readonly value: str
  * the bytes received of how many, the time and the host that answered; then the upstream's answer as text, or the line that says who
  * reads it where the API withholds it (R-CUR-036). Null where there is none of these.
  */
-function exchangeFacts(ex: RemoteDownloadExchange | null, f: RemoteDownloadFailure, locale: string): readonly StageFact[] | null {
+function exchangeFacts(
+  ex: RemoteDownloadExchange | null,
+  f: RemoteDownloadFailure,
+  locale: string,
+): readonly StageFact[] | null {
   const w = DOWNLOAD_DETAIL_WORDS;
   const out: StageFact[] = [];
   if (ex) {
     out.push(
-      { label: w.request, text: `${ex.method} ${ex.address}`, kind: 'code', note: w.queryRemoved },
+      ex.address
+        ? {
+            label: w.request,
+            text: `${ex.method} ${ex.address}`,
+            kind: 'code',
+            note: w.queryRemoved,
+          }
+        : { label: w.request, text: ex.method, kind: 'code', note: w.addressWithheld },
       { label: FAILURE_WORDS.status, text: exchangeStatus(ex.status), kind: 'word' },
     );
     if (ex.contentType) out.push({ label: w.contentType, text: ex.contentType, kind: 'code' });
@@ -801,7 +989,9 @@ export interface AttemptLine {
 
 /** The failure's attempt and the attempts before it, newest first (R-CUR-035); a client's fetches are told apart by their times (Q-CUR-321). */
 export function attemptLines(f: RemoteDownloadFailure, client: boolean): readonly AttemptLine[] {
-  const line = (a: Pick<RemoteDownloadFailure, 'attempt' | 'at' | 'class' | 'status'>): AttemptLine => ({
+  const line = (
+    a: Pick<RemoteDownloadFailure, 'attempt' | 'at' | 'class' | 'status'>,
+  ): AttemptLine => ({
     attempt: client || a.attempt <= 0 ? null : a.attempt,
     at: a.at,
     classText: failureClassText(a.class),
@@ -828,8 +1018,13 @@ export interface DownloadReportOf {
 export function downloadReport(r: DownloadReportOf, at: Date, locale: string): string {
   const w = DOWNLOAD_DETAIL_WORDS;
   const f = r.failure;
-  const time = (t: string): string => `${timeText(new Date(t), locale)} (${new Date(t).toISOString()})`;
-  const lines = [r.subject, [r.origin, r.state].filter((x) => !!x).join(' · '), plainText(failureSentence(f))];
+  const time = (t: string): string =>
+    `${timeText(new Date(t), locale)} (${new Date(t).toISOString()})`;
+  const lines = [
+    r.subject,
+    [r.origin, r.state].filter((x) => !!x).join(' · '),
+    plainText(failureSentence(f)),
+  ];
   lines.push(`${FAILURE_WORDS.time}: ${timeText(at, locale)} (${at.toISOString()})`);
   if (r.stages.length > 0) lines.push('', ...stageReportLines(r.stages));
   lines.push('', w.attempts);
@@ -856,7 +1051,8 @@ export function stageReportLines(stages: readonly StageRow[]): string[] {
     lines.push(`${i + 1}. ${s.title}: ${s.stateText}`);
     if (s.reason) lines.push(`   ${CONNECTION_TEST_WORDS.reason}: ${plainText(s.reason)}`);
     for (const x of [...s.facts, ...(s.exchange ?? [])]) {
-      if (x.kind === 'raw') lines.push(`   ${x.label}:`, ...x.text.split('\n').map((l) => `     ${l}`));
+      if (x.kind === 'raw')
+        lines.push(`   ${x.label}:`, ...x.text.split('\n').map((l) => `     ${l}`));
       else lines.push(`   ${x.label}: ${x.text}`);
     }
   });
@@ -867,11 +1063,16 @@ export function stageReportLines(stages: readonly StageRow[]): string[] {
  * The failure a problem carries as its extension `failure` (a download's or a sync's preview whose upstream could not be read,
  * R-CUR-036), in the queue's form; null for a problem without one.
  */
-export function problemFailure(problem: Readonly<Record<string, unknown>> | null | undefined): RemoteDownloadFailure | null {
+export function problemFailure(
+  problem: Readonly<Record<string, unknown>> | null | undefined,
+): RemoteDownloadFailure | null {
   const f = problem?.['failure'];
   if (typeof f !== 'object' || f === null) return null;
   const o = f as Record<string, unknown>;
-  return typeof o['class'] === 'string' && typeof o['code'] === 'string' && typeof o['step'] === 'string' && typeof o['side'] === 'string'
+  return typeof o['class'] === 'string' &&
+    typeof o['code'] === 'string' &&
+    typeof o['step'] === 'string' &&
+    typeof o['side'] === 'string'
     ? (f as RemoteDownloadFailure)
     : null;
 }
@@ -887,6 +1088,7 @@ export function failureFacts(f: RemoteDownloadFailure): readonly (readonly [stri
   ];
   if (f.file) out.push([w.file, f.file]);
   if (f.address) out.push([w.address, f.address]);
+  else if (f.addressWithheld) out.push([w.address, w.addressWithheld]);
   if (f.status) out.push([w.status, exchangeStatus(f.status)]);
   if (f.job) out.push([w.job, f.job]);
   if (f.trace) out.push([w.trace, f.trace]);

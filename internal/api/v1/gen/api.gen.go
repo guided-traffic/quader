@@ -22600,9 +22600,12 @@ type MirrorFailure struct {
 	// and the job say what Quader measured or decided (R-CUR-034, R-CUR-035). What the upstream wrote (`excerpt`, `headers`, `target`,
 	// an exchange's `answeredHost`) is answered only to a holder of `manage` on the repository or of the system role `admin` and to
 	// the person who started the row or the bulk; to another reader these are null and `upstreamWithheld` is true where one of them
-	// was kept. A limit's and a preview's failure have no starter (Q-CUR-268, Q-CUR-314, R-CUR-036). `exchanges`, `earlier` and
-	// `stages` are answered by `GET downloads/{id}`; the list leaves the three out, a bulk and the limit answer the first two, a
-	// preview `exchanges` alone.
+	// was kept. A limit's and a preview's failure have no starter (Q-CUR-268, Q-CUR-314, R-CUR-036). The addresses asked (`address`
+	// and an exchange's `address`) follow the configuration's consumer view: they are answered to those readers and to a holder of
+	// `repositories:read-config` or the Owner of the repository's project; to another reader they are null, `addressWithheld` is
+	// true where one was kept, `upstreamName` names the upstream's preset in their place, and `detail` names no host of them
+	// (Q-CUR-325). `exchanges`, `earlier` and `stages` are answered by `GET downloads/{id}`; the list leaves the three out, a bulk and
+	// the limit answer the first two, a preview `exchanges` alone.
 	Failure   RemoteDownloadFailure `json:"failure"`
 	Name      string                `json:"name"`
 	Permanent bool                  `json:"permanent"`
@@ -25357,10 +25360,10 @@ type RemoteDownloadCounts struct {
 }
 
 // RemoteDownloadExchange What an attempt measured of one answer of the upstream (R-CUR-035): never a header, a cookie, a token or a body. `address` has no
-// query; `answeredHost` is the host a redirect ended at, without path and query, answered only to who reads the upstream's words
-// (R-CUR-036) and null where the host asked answered.
+// query and is null to a reader the failure's `addressWithheld` names (Q-CUR-325); `answeredHost` is the host a redirect ended at,
+// without path and query, answered only to who reads the upstream's words (R-CUR-036) and null where the host asked answered.
 type RemoteDownloadExchange struct {
-	Address      string                     `json:"address"`
+	Address      *string                    `json:"address"`
 	AnsweredHost *string                    `json:"answeredHost"`
 	ContentType  *string                    `json:"contentType"`
 	Expected     *int64                     `json:"expected"`
@@ -25382,14 +25385,20 @@ type RemoteDownloadExchangeRole string
 // and the job say what Quader measured or decided (R-CUR-034, R-CUR-035). What the upstream wrote (`excerpt`, `headers`, `target`,
 // an exchange's `answeredHost`) is answered only to a holder of `manage` on the repository or of the system role `admin` and to
 // the person who started the row or the bulk; to another reader these are null and `upstreamWithheld` is true where one of them
-// was kept. A limit's and a preview's failure have no starter (Q-CUR-268, Q-CUR-314, R-CUR-036). `exchanges`, `earlier` and
-// `stages` are answered by `GET downloads/{id}`; the list leaves the three out, a bulk and the limit answer the first two, a
-// preview `exchanges` alone.
+// was kept. A limit's and a preview's failure have no starter (Q-CUR-268, Q-CUR-314, R-CUR-036). The addresses asked (`address`
+// and an exchange's `address`) follow the configuration's consumer view: they are answered to those readers and to a holder of
+// `repositories:read-config` or the Owner of the repository's project; to another reader they are null, `addressWithheld` is
+// true where one was kept, `upstreamName` names the upstream's preset in their place, and `detail` names no host of them
+// (Q-CUR-325). `exchanges`, `earlier` and `stages` are answered by `GET downloads/{id}`; the list leaves the three out, a bulk and
+// the limit answer the first two, a preview `exchanges` alone.
 type RemoteDownloadFailure struct {
-	Address *string              `json:"address,omitempty"`
-	At      time.Time            `json:"at"`
-	Attempt int                  `json:"attempt"`
-	Bound   *RemoteDownloadBound `json:"bound"`
+	Address *string `json:"address,omitempty"`
+
+	// AddressWithheld An address asked (the failure's or an exchange's) exists and this reader does not get it: it is null (Q-CUR-325).
+	AddressWithheld bool                 `json:"addressWithheld"`
+	At              time.Time            `json:"at"`
+	Attempt         int                  `json:"attempt"`
+	Bound           *RemoteDownloadBound `json:"bound"`
 
 	// Class The class of a failure (remote-curation.md R-CUR-011, Q-CUR-20, R-CUR-034): `upstream_invalid` is a success of the upstream
 	// whose content the format does not read as the protocol says; `configuration` is the remote's own configuration that stops the
@@ -25402,7 +25411,10 @@ type RemoteDownloadFailure struct {
 	// installation's storage reached its warning level) and `bulk_tags_unlisted` (nobody has looked the Ollama model up yet, so the
 	// run took only the tags the repository holds and `latest`, formats/ollama.md Q-OLL-75) (R-CUR-011, Q-CUR-169, storage.md
 	// R-STOR-029).
-	Code   string `json:"code"`
+	Code string `json:"code"`
+
+	// Detail Quader's sentence in English for a script and an administrator. To a reader the addresses are withheld from it names the
+	// upstream by `upstreamName` or "the upstream", without the engine's own words (Q-CUR-325).
 	Detail string `json:"detail"`
 
 	// Earlier The attempts before this one, newest first, carried across a person's Retry; an attempt the upstream's rate limit held is
@@ -25452,6 +25464,10 @@ type RemoteDownloadFailure struct {
 	// administrator finds every log line of the attempt by it (R-CUR-035, operations-and-observability.md Q-OPS-500).
 	Trace *string `json:"trace"`
 
+	// UpstreamName The name of the upstream's preset ("Docker Hub"), said in place of withheld addresses; null where the addresses are answered
+	// or the upstream is no preset, which a screen calls "the upstream" (Q-CUR-325).
+	UpstreamName *string `json:"upstreamName"`
+
 	// UpstreamWithheld The upstream's excerpt, headers or target exist and this reader does not get them: they are null (Q-CUR-268).
 	UpstreamWithheld bool `json:"upstreamWithheld"`
 }
@@ -25486,9 +25502,12 @@ type RemoteDownloadLimit struct {
 	// and the job say what Quader measured or decided (R-CUR-034, R-CUR-035). What the upstream wrote (`excerpt`, `headers`, `target`,
 	// an exchange's `answeredHost`) is answered only to a holder of `manage` on the repository or of the system role `admin` and to
 	// the person who started the row or the bulk; to another reader these are null and `upstreamWithheld` is true where one of them
-	// was kept. A limit's and a preview's failure have no starter (Q-CUR-268, Q-CUR-314, R-CUR-036). `exchanges`, `earlier` and
-	// `stages` are answered by `GET downloads/{id}`; the list leaves the three out, a bulk and the limit answer the first two, a
-	// preview `exchanges` alone.
+	// was kept. A limit's and a preview's failure have no starter (Q-CUR-268, Q-CUR-314, R-CUR-036). The addresses asked (`address`
+	// and an exchange's `address`) follow the configuration's consumer view: they are answered to those readers and to a holder of
+	// `repositories:read-config` or the Owner of the repository's project; to another reader they are null, `addressWithheld` is
+	// true where one was kept, `upstreamName` names the upstream's preset in their place, and `detail` names no host of them
+	// (Q-CUR-325). `exchanges`, `earlier` and `stages` are answered by `GET downloads/{id}`; the list leaves the three out, a bulk and
+	// the limit answer the first two, a preview `exchanges` alone.
 	Failure RemoteDownloadFailure `json:"failure"`
 
 	// Hinted The upstream named `until` (its `Retry-After` or the reset of its quota); otherwise it is the queue's back-off.
@@ -25503,8 +25522,9 @@ type RemoteDownloadLimit struct {
 	// Until No row of the repository starts before; then one asks first.
 	Until time.Time `json:"until"`
 
-	// Upstream The name of the format's upstream preset whose address the remote has ("Docker Hub"), else the host of its address.
-	Upstream string `json:"upstream"`
+	// Upstream The name of the format's upstream preset whose address the remote has ("Docker Hub"), else the host of its address; to a
+	// reader the failure's addresses are withheld from, the preset's name or null (Q-CUR-325).
+	Upstream *string `json:"upstream"`
 
 	// Waits The waits in a row, without an attempt between that the upstream answered without a limit.
 	Waits int `json:"waits"`
@@ -25570,9 +25590,12 @@ type RemoteDownloadPreviewProblem struct {
 	// and the job say what Quader measured or decided (R-CUR-034, R-CUR-035). What the upstream wrote (`excerpt`, `headers`, `target`,
 	// an exchange's `answeredHost`) is answered only to a holder of `manage` on the repository or of the system role `admin` and to
 	// the person who started the row or the bulk; to another reader these are null and `upstreamWithheld` is true where one of them
-	// was kept. A limit's and a preview's failure have no starter (Q-CUR-268, Q-CUR-314, R-CUR-036). `exchanges`, `earlier` and
-	// `stages` are answered by `GET downloads/{id}`; the list leaves the three out, a bulk and the limit answer the first two, a
-	// preview `exchanges` alone.
+	// was kept. A limit's and a preview's failure have no starter (Q-CUR-268, Q-CUR-314, R-CUR-036). The addresses asked (`address`
+	// and an exchange's `address`) follow the configuration's consumer view: they are answered to those readers and to a holder of
+	// `repositories:read-config` or the Owner of the repository's project; to another reader they are null, `addressWithheld` is
+	// true where one was kept, `upstreamName` names the upstream's preset in their place, and `detail` names no host of them
+	// (Q-CUR-325). `exchanges`, `earlier` and `stages` are answered by `GET downloads/{id}`; the list leaves the three out, a bulk and
+	// the limit answer the first two, a preview `exchanges` alone.
 	Failure *RemoteDownloadFailure `json:"failure,omitempty"`
 
 	// Instance The request path.

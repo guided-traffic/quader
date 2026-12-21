@@ -10311,7 +10311,8 @@ export interface paths {
          *     repository that is hidden from the caller answers `404`, a local or virtual one `400 not_applicable`. What the upstream wrote
          *     (`excerpt`, `headers`, `target`, an exchange's `answeredHost`) goes only to a holder of `manage` on the repository or of
          *     `repositories:write-config` and the system role `admin`; to another reader it is null and `upstreamWithheld` is true where it
-         *     was kept (Q-REPO-696).
+         *     was kept (Q-REPO-696). Every reader of the status reads the configuration or manages the repository, so the addresses go to
+         *     every reader (Q-CUR-325).
          */
         get: operations["listRepositoryMirrorFailures"];
         put?: never;
@@ -29442,9 +29443,12 @@ export interface components {
          *     and the job say what Quader measured or decided (R-CUR-034, R-CUR-035). What the upstream wrote (`excerpt`, `headers`, `target`,
          *     an exchange's `answeredHost`) is answered only to a holder of `manage` on the repository or of the system role `admin` and to
          *     the person who started the row or the bulk; to another reader these are null and `upstreamWithheld` is true where one of them
-         *     was kept. A limit's and a preview's failure have no starter (Q-CUR-268, Q-CUR-314, R-CUR-036). `exchanges`, `earlier` and
-         *     `stages` are answered by `GET downloads/{id}`; the list leaves the three out, a bulk and the limit answer the first two, a
-         *     preview `exchanges` alone.
+         *     was kept. A limit's and a preview's failure have no starter (Q-CUR-268, Q-CUR-314, R-CUR-036). The addresses asked (`address`
+         *     and an exchange's `address`) follow the configuration's consumer view: they are answered to those readers and to a holder of
+         *     `repositories:read-config` or the Owner of the repository's project; to another reader they are null, `addressWithheld` is
+         *     true where one was kept, `upstreamName` names the upstream's preset in their place, and `detail` names no host of them
+         *     (Q-CUR-325). `exchanges`, `earlier` and `stages` are answered by `GET downloads/{id}`; the list leaves the three out, a bulk and
+         *     the limit answer the first two, a preview `exchanges` alone.
          */
         RemoteDownloadFailure: {
             class: components["schemas"]["RemoteDownloadFailureClass"];
@@ -29508,6 +29512,17 @@ export interface components {
             } | null;
             /** @description The upstream's excerpt, headers or target exist and this reader does not get them: they are null (Q-CUR-268). */
             upstreamWithheld: boolean;
+            /** @description An address asked (the failure's or an exchange's) exists and this reader does not get it: it is null (Q-CUR-325). */
+            addressWithheld: boolean;
+            /**
+             * @description The name of the upstream's preset ("Docker Hub"), said in place of withheld addresses; null where the addresses are answered
+             *     or the upstream is no preset, which a screen calls "the upstream" (Q-CUR-325).
+             */
+            upstreamName: string | null;
+            /**
+             * @description Quader's sentence in English for a script and an administrator. To a reader the addresses are withheld from it names the
+             *     upstream by `upstreamName` or "the upstream", without the engine's own words (Q-CUR-325).
+             */
             detail: string;
             attempt: number;
             /** Format: date-time */
@@ -29552,14 +29567,14 @@ export interface components {
         };
         /**
          * @description What an attempt measured of one answer of the upstream (R-CUR-035): never a header, a cookie, a token or a body. `address` has no
-         *     query; `answeredHost` is the host a redirect ended at, without path and query, answered only to who reads the upstream's words
-         *     (R-CUR-036) and null where the host asked answered.
+         *     query and is null to a reader the failure's `addressWithheld` names (Q-CUR-325); `answeredHost` is the host a redirect ended at,
+         *     without path and query, answered only to who reads the upstream's words (R-CUR-036) and null where the host asked answered.
          */
         RemoteDownloadExchange: {
             /** @enum {string} */
             role: "plan" | "file";
             method: string;
-            address: string;
+            address: string | null;
             status: number;
             contentType: string | null;
             /** Format: int64 */
@@ -29636,8 +29651,11 @@ export interface components {
             hinted: boolean;
             /** @description The waits in a row, without an attempt between that the upstream answered without a limit. */
             waits: number;
-            /** @description The name of the format's upstream preset whose address the remote has ("Docker Hub"), else the host of its address. */
-            upstream: string;
+            /**
+             * @description The name of the format's upstream preset whose address the remote has ("Docker Hub"), else the host of its address; to a
+             *     reader the failure's addresses are withheld from, the preset's name or null (Q-CUR-325).
+             */
+            upstream: string | null;
             failure: components["schemas"]["RemoteDownloadFailure"];
         };
         /** @description The person who started a row, its bulk or its request; both members are null for a reader who may not see the name. */
@@ -51853,6 +51871,8 @@ export interface operations {
                      *             "retryAfter": null,
                      *             "headers": null,
                      *             "upstreamWithheld": true,
+                     *             "addressWithheld": false,
+                     *             "upstreamName": null,
                      *             "detail": "The upstream registry.example.org answered 503. Another attempt may pass.",
                      *             "attempt": 3,
                      *             "at": "2026-12-21T09:14:03Z",

@@ -5,9 +5,13 @@ import { formatTime } from '../time-format';
  * downloads panel says it per queue. Every time is a time of day in the viewer's language, with the day where it is not today.
  */
 
-/** What a sentence reads of a limit: the upstream's name, since when, until when, and whether the upstream named that time. */
+/**
+ * What a sentence reads of a limit: the upstream's name, since when, until when, and whether the upstream named that time. The name is
+ * null where the API withholds the upstream's host from the reader and the upstream is no preset; the sentence says "the upstream"
+ * (remote-curation.md Q-CUR-325).
+ */
 export interface LimitFacts {
-  readonly upstream: string;
+  readonly upstream: string | null;
   readonly since: string;
   readonly until: string;
   readonly hinted: boolean;
@@ -37,6 +41,11 @@ export function limitSentence(l: LimitFacts, now: number = Date.now()): string {
   const upstream = l.upstream;
   const since = clockText(l.since, now);
   const until = clockText(l.until, now);
+  if (upstream === null) {
+    return l.hinted
+      ? $localize`:@@downloads.limit.sentence-hinted-plain:The upstream limits how often Quader may ask it, since ${since}:since:. The downloads that wait start at ${until}:until:, the time the upstream named.`
+      : $localize`:@@downloads.limit.sentence-plain:The upstream limits how often Quader may ask it, since ${since}:since:, and does not say until when. Quader asks again at ${until}:until:; the downloads that wait start once the upstream allows it.`;
+  }
   return l.hinted
     ? $localize`:@@downloads.limit.sentence-hinted:${upstream}:upstream: limits how often Quader may ask it, since ${since}:since:. The downloads that wait start at ${until}:until:, the time ${upstream}:upstream: named.`
     : $localize`:@@downloads.limit.sentence:${upstream}:upstream: limits how often Quader may ask it, since ${since}:since:, and does not say until when. Quader asks again at ${until}:until:; the downloads that wait start once ${upstream}:upstream: allows it.`;
@@ -52,14 +61,19 @@ export function limitRowText(until: string, now: number = Date.now()): string {
 export function limitBulkText(l: Pick<LimitFacts, 'upstream' | 'until'>, now: number = Date.now()): string {
   const upstream = l.upstream;
   const time = clockText(l.until, now);
-  return $localize`:@@downloads.limit.bulk:Waits for ${upstream}:upstream:'s rate limit until ${time}:until:`;
+  return upstream === null
+    ? $localize`:@@downloads.limit.bulk-plain:Waits for the upstream's rate limit until ${time}:until:`
+    : $localize`:@@downloads.limit.bulk:Waits for ${upstream}:upstream:'s rate limit until ${time}:until:`;
 }
 
 /**
  * The panel's line of a queue the limit holds (Q-UI-1101): "206 downloads of upstream/docker-hub wait: Docker Hub limits requests
  * until 08:12.", with the time Quader asks again where the upstream named none.
  */
-export function limitQueueText(l: LimitFacts & { readonly waiting: number; readonly repository: string }, now: number = Date.now()): string {
+export function limitQueueText(
+  l: Omit<LimitFacts, 'upstream'> & { readonly upstream: string; readonly waiting: number; readonly repository: string },
+  now: number = Date.now(),
+): string {
   const { upstream, repository } = l;
   const n = l.waiting;
   const time = clockText(l.until, now);

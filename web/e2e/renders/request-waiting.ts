@@ -110,6 +110,8 @@ function decidersEntries(): Schema<'DeliveryRequest'>[] {
           job: null,
           status: 404,
           upstreamWithheld: false,
+          addressWithheld: false,
+          upstreamName: null,
           detail: 'The upstream has no package of this name.',
           attempt: 1,
           at: at(-60 * 2),

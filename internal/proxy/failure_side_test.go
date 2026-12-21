@@ -220,7 +220,7 @@ func TestR_CUR_034_AFailureSaysWhoseItIs(t *testing.T) {
 					t.Errorf("%s: side %s, want %s", c, c.Side(), side)
 				}
 				f := remotecuration.Failure{Class: c, Side: side, Status: 500}
-				if side != remotecuration.SideUpstream && strings.Contains(classSentence(f, "registry.example.com"), "registry.example.com answered") {
+				if side != remotecuration.SideUpstream && strings.Contains(f.Sentence("registry.example.com", ""), "registry.example.com answered") {
 					t.Errorf("%s: Quader's sentence calls it the upstream's answer", c)
 				}
 			}

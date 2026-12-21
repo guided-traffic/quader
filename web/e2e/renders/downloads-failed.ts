@@ -299,9 +299,10 @@ const opened = 'main quader-remote-downloads .collapse-region.open';
  * version leads here (R-UI-299), so its walk answers the same rows. Returns the rows.
  */
 export async function answerFailedRows(p: Page): Promise<Row[]> {
-  const { me, manager } = await whoReads(p);
+  // The remote's upstream is the format's preset Ollama: a reader without the configuration reads its name for the addresses.
+  const who = await whoReads(p, 'Ollama');
   const rows = failedRows();
-  const read = (r: Row): Row => readBy(r, manager, me.id);
+  const read = (r: Row): Row => readBy(r, who);
   await p.route(listUrl, (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
     const name = new URL(route.request().url()).searchParams.get('name');
@@ -320,11 +321,11 @@ export async function answerFailedRows(p: Page): Promise<Row[]> {
     return r ? answer<'RemoteDownload'>(route, read(whole(r))) : route.fallback();
   });
   await p.route(bulksUrl, (route) =>
-    answer<'RemoteDownloadBulkPage'>(route, { items: [readBy(unreadBulk, manager, me.id), readBy(bulkOfRows, manager, me.id)], nextCursor: null }),
+    answer<'RemoteDownloadBulkPage'>(route, { items: [readBy(unreadBulk, who), readBy(bulkOfRows, who)], nextCursor: null }),
   );
   await p.route(bulkUrl, (route) => {
     const b = new URL(route.request().url()).pathname.split('/').at(-1) === BULK_UNREAD ? unreadBulk : bulkOfRows;
-    return answer<'RemoteDownloadBulk'>(route, readBy(b, manager, me.id));
+    return answer<'RemoteDownloadBulk'>(route, readBy(b, who));
   });
   return rows;
 }

@@ -110,22 +110,27 @@ who can make Quader download how much, and what is kept of content that no clien
 - What the upstream wrote goes only to who can act on it; the API decides it per reader, the screen renders what it gets
   ([Q-CUR-268](../spec/remote-curation.md#q-cur-268--what-an-upstream-wrote-into-a-failure-is-shown-to-who-manages-the-repository-or-started-the-row)):
 
-  | Part of a failure | A holder of `manage` | The row's or bulk's starter | Any other reader |
-  |---|---|---|---|
-  | class, step, code, file, address, status, Retry-After, Quader's sentence, the limit's times | yes | yes | yes |
-  | the attempt's details of DL-WHY: side, retry decision, bound, bytes received and expected, the exchanges' method, address, status, content type, bytes and time, the trace and job IDs, the earlier attempts, the stages | yes | yes | yes |
-  | the excerpt, the limit's headers, the address the upstream named (`target`) of a row or a bulk, the host a redirect ended at | yes | yes | no, `upstreamWithheld` |
-  | the same of the list's limit and of a preview's `failure` (no starter) | yes | — | no, `upstreamWithheld` |
+  | Part of a failure | A holder of `manage` | The row's or bulk's starter | A reader of the configuration | Any other reader |
+  |---|---|---|---|---|
+  | class, step, code, file, status, Retry-After, the limit's times | yes | yes | yes | yes |
+  | the attempt's details of DL-WHY: side, retry decision, bound, bytes received and expected, the exchanges' method, status, content type, bytes and time, the trace and job IDs, the earlier attempts, the stages | yes | yes | yes | yes |
+  | the address asked and the exchanges' addresses; the limit's `upstream` of an upstream that is no preset | yes | yes | yes | no, `addressWithheld`; the preset's name (`upstreamName`) or "the upstream" in their place |
+  | Quader's sentence | yes | yes | yes | where it names one of those hosts, composed again without them and without the engine's words |
+  | the excerpt, the limit's headers, the address the upstream named (`target`) of a row or a bulk, the host a redirect ended at | yes | yes | no, `upstreamWithheld` | no, `upstreamWithheld` |
+  | the same of the list's limit and of a preview's `failure` (no starter) | yes | — | no, `upstreamWithheld` | no, `upstreamWithheld` |
 
-  Quader's sentence never repeats a refused address. A reader still learns that the limit holds and until when
+  A reader of the configuration holds `repositories:read-config` or is an Owner of the repository's project, the reader of the full
+  document (R-REPO-010). So the settings, a bulk's line and a failure name an internal host to the same people
+  ([Q-CUR-325](../spec/remote-curation.md#q-cur-325--the-address-a-failure-names-follows-the-configurations-consumer-view), the owner's,
+  built by DL-WHY-8). Quader's sentence never repeats a refused address. A reader still learns that the limit holds and until when
   ([H-1883](#h-1883--a-reader-of-the-queue-sees-that-the-upstreams-quota-is-used-up-and-when-it-returns)).
 - **The details of an attempt** (R-CUR-035, R-CUR-036; decided in
   [Q-CUR-314](../spec/remote-curation.md#q-cur-314--what-quader-knows-of-an-attempt-goes-to-every-reader-what-the-upstream-wrote-to-who-acts-on-it)).
   Built: kept by DL-WHY-1 and DL-WHY-2, answered since DL-WHY-3 by one function for every answer that carries a failure, `failureView` of
   [remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go), so a row, the list, a bulk, the limit and a preview draw the
   same line (`TestR_CUR_036_TheDetailsGoToTheirReaders`, `TestR_CUR_036_APreviewThatCouldNotReadTheVersionsSaysWhy`). The holder of
-  `manage` of the table includes the system role `admin`; reading the configuration alone (`repositories:read-config`) does not
-  lift the line (H-4480).
+  `manage` of the table includes the system role `admin`; reading the configuration alone (`repositories:read-config`) lifts the line of
+  the addresses, never that of the upstream's words.
   - What Quader measured or decided goes to every reader of the queue, because it says why and holds no word of the upstream's: the bytes,
     the times, the status, the stages, the trace ID. A trace ID opens nothing by itself; the logs it finds are the administrators'
     (R-OPS-018), so it lets a reader hand a case over without the log.
@@ -141,9 +146,9 @@ who can make Quader download how much, and what is kept of content that no clien
   - **The upstream's answer is untrusted text**: at most 512 bytes, printable ASCII, shown by interpolation into a `pre` (never as HTML or
     Markdown), wrapped in its row (R-UI-299). A failure's document is bounded at 8 KiB: the excerpt goes first, then the oldest earlier
     attempts, then every free text is cut to 512 bytes (`Failure.Fit`).
-  - Open: [H-4480](#h-4480--the-address-a-failure-names-reaches-every-reader-of-the-queue),
-    [H-4481](#h-4481--the-starter-of-a-row-reads-an-internal-upstreams-words-without-reading-the-configuration),
-    [H-4482](#h-4482--a-secret-the-scrub-does-not-know-reaches-who-reads-the-upstreams-words).
+  - Open: [H-4481](#h-4481--the-starter-of-a-row-reads-an-internal-upstreams-words-without-reading-the-configuration),
+    [H-4482](#h-4482--a-secret-the-scrub-does-not-know-reaches-who-reads-the-upstreams-words); outside the failures, the tab Upstream
+    still names such a host ([H-4583](#h-4583--the-tab-upstream-names-an-internal-upstreams-host-to-every-reader)).
 
 ## An upstream's README, read through
 
@@ -553,19 +558,6 @@ between replicas progress at the pace of each). Then each call reads from the fi
 asks again every 3 s while the answer is a part (Q-UI-2392), shows the same part and spends up to the person's 30 requests a minute while
 it is open. What makes it real: a registry with an image of tens of thousands of tags, or an installation that turns the cache off.
 
-### H-4480 · The address a failure names reaches every reader of the queue
-
-Component: a failure's `address` and its exchanges' addresses (R-CUR-011, R-CUR-035, R-CUR-036;
-[Q-CUR-268](../spec/remote-curation.md#q-cur-268--what-an-upstream-wrote-into-a-failure-is-shown-to-who-manages-the-repository-or-started-the-row),
-the owner's line). Subject: a reader of a remote's queue who may not read its configuration: on an internal repository every signed-in
-person who is not external, on a public one every signed-in person (`downloadReader` of
-[remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go)). Live for a remote whose upstream is not a preset: its scheme,
-host, port and the path of the file asked reach that reader, though the repository's consumer view leaves `remote.url` out (R-REPO-010)
-and the bulk's line names the upstream by its preset or "the upstream's" for such a reader (R-CUR-018). Dormant for a preset, whose host
-is public. What makes it real: an internal upstream (`artifacts.corp.example:8443/team/…`) behind a remote whose readers include people
-who should not learn the internal host. Whether the address should follow the consumer view is a question to the owner, whose line it
-is.
-
 ### H-4481 · The starter of a row reads an internal upstream's words without reading the configuration
 
 Component: the excerpt, the target and the answered host of a row (R-CUR-036, Q-CUR-268). Subject: a person who started a download of a
@@ -584,3 +576,14 @@ header of its own it echoes back in a debug page. Quader sends its credential on
 the scrub's `Bearer` and `Basic` patterns catch where an upstream echoes them. Since DL-WHY the excerpt is kept also of a success the
 format refused (a document of up to 512 bytes shown), where before only error answers were. What makes it real: an upstream whose error
 or document body carries a live credential of its own.
+
+### H-4583 · The tab Upstream names an internal upstream's host to every reader
+
+Component: the `unknown` of a level page of the catalogue (R-CUR-009,
+[Q-CUR-165](../spec/remote-curation.md#q-cur-165--a-level-the-upstream-does-not-have-says-so-with-the-formats-naming-rule-and-one-suggestion-built-from-it);
+`unknownLevel` of [upstream_catalogue_api.go](../../internal/api/v1/upstream_catalogue_api.go)). Subject: a reader of the repository who
+may not read its configuration. Live for a remote whose upstream is no preset: the page of a level the upstream does not have names the
+upstream by its host (`upstreamName`), to every reader of the catalogue, while a failure withholds that host from the same reader since
+[Q-CUR-325](../spec/remote-curation.md#q-cur-325--the-address-a-failure-names-follows-the-configurations-consumer-view). Dormant for a
+preset, whose name it says. What makes it real: an internal upstream behind a remote whose readers should not learn its host, and a
+reader who opens a sub-section the upstream does not have.

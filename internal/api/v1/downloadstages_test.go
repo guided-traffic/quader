@@ -132,7 +132,7 @@ func TestR_CUR_035_TheStagesOfAFailedDownload(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run("R-CUR-035 "+tc.name, func(t *testing.T) {
-			got := downloadStages(tc.row, false)
+			got := downloadStages(tc.row, failureReader{})
 			if len(got) != 5 {
 				t.Fatalf("%d stages, want 5", len(got))
 			}
@@ -155,7 +155,7 @@ func TestR_CUR_035_TheStagesOfAFailedDownload(t *testing.T) {
 			State: remotecuration.StateWaiting, Files: 3, Refused: 1, Stored: 1, Present: 0, Bytes: 4096,
 			Failure: failed(remotecuration.StepStatus, "upstream_error", tgz),
 		}
-		got := downloadStages(row, false)
+		got := downloadStages(row, failureReader{})
 		want := map[string][]stageFact{
 			stagePlan:     {{"files", "3"}},
 			stageGate:     {{"admitted", "2"}, {"refused", "1"}},
@@ -172,7 +172,7 @@ func TestR_CUR_035_TheStagesOfAFailedDownload(t *testing.T) {
 		if x == nil || x["status"] != 503 || x["role"] != remotecuration.ExchangeFile || x["answeredHost"] != nil {
 			t.Errorf("the transfer's exchange %v, want the file's 503 without the answered host for a reader", x)
 		}
-		if up := downloadStages(row, true)[2].Exchange; up["answeredHost"] != "cdn.example" {
+		if up := downloadStages(row, failureReader{upstream: true, addresses: true})[2].Exchange; up["answeredHost"] != "cdn.example" {
 			t.Errorf("an upstream reader's exchange %v, want the answered host", up)
 		}
 		if got[0].Exchange != nil || got[1].Exchange != nil {
@@ -185,7 +185,7 @@ func TestR_CUR_035_TheStagesOfAFailedDownload(t *testing.T) {
 			Class: remotecuration.ClassBound, Step: remotecuration.StepParse, Code: "ollama_manifest_invalid", Received: 316007,
 			Bound: &remotecuration.FailureBound{Name: "layers", Limit: 10000, Value: 12000}, Exchanges: exchanges[:1],
 		}}
-		got := downloadStages(row, false)[0]
+		got := downloadStages(row, failureReader{})[0]
 		if got.Exchange == nil || got.Exchange["role"] != remotecuration.ExchangePlan {
 			t.Errorf("the plan's exchange %v", got.Exchange)
 		}
@@ -196,7 +196,7 @@ func TestR_CUR_035_TheStagesOfAFailedDownload(t *testing.T) {
 	})
 
 	t.Run("R-CUR-035 a row without a failure has no stages", func(t *testing.T) {
-		if got := downloadStages(queue.Row{State: remotecuration.StateDone, Files: 1, Stored: 1}, true); got != nil {
+		if got := downloadStages(queue.Row{State: remotecuration.StateDone, Files: 1, Stored: 1}, failureReader{upstream: true, addresses: true}); got != nil {
 			t.Errorf("stages %v", got)
 		}
 	})

@@ -264,15 +264,24 @@ func unknownLevel(c catalogueCall, u *discover.UnknownLevel) any {
 
 // upstreamName is the display name of the format's preset whose URL the repository has ("Docker Hub"), else the host of its URL.
 func upstreamName(format, upstream string) string {
-	if e, ok := catalog.Default().Lookup(format); ok {
-		if p, ok := e.PresetFor(upstream); ok {
-			return p.DisplayName
-		}
+	if name := presetName(format, upstream); name != "" {
+		return name
 	}
 	if u, err := url.Parse(upstream); err == nil && u.Host != "" {
 		return u.Host
 	}
 	return upstream
+}
+
+// presetName is the display name of the format's preset whose URL the repository has ("Docker Hub"); "" for an upstream that is no
+// preset.
+func presetName(format, upstream string) string {
+	if e, ok := catalog.Default().Lookup(format); ok {
+		if p, ok := e.PresetFor(upstream); ok {
+			return p.DisplayName
+		}
+	}
+	return ""
 }
 
 // withholding adds the count of the hits a reader does not see (Q-CUR-14); the screen says it in its language.

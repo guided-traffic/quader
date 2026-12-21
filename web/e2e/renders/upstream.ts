@@ -1018,7 +1018,7 @@ export async function* upstreamDebWalk(p: Page): AsyncGenerator<string> {
     failure: {
       class: 'integrity', side: 'upstream', step: 'verify', code: 'deb_upstream_signature_invalid', retry: null, bound: null, received: null,
       expected: null, trace: null, job: null, file: null, address: null, target: null, status: null, excerpt: null, retryAfter: null,
-      upstreamWithheld: false, detail: 'No key of deb.upstreamKeys verifies the release of dists/trixie; Quader reads no index of it.',
+      upstreamWithheld: false, addressWithheld: false, upstreamName: null, detail: 'No key of deb.upstreamKeys verifies the release of dists/trixie; Quader reads no index of it.',
       attempt: 1, at: at(0),
     },
   });
@@ -1429,7 +1429,7 @@ export async function* upstreamNotIndexedWalk(p: Page): AsyncGenerator<string> {
     failure: {
       class: 'integrity', side: 'upstream', step: 'verify', code: 'deb_upstream_signature_invalid', retry: null, bound: null, received: null,
       expected: null, trace: null, job: null, file: null, address: null, target: null, status: null, excerpt: null, retryAfter: null,
-      upstreamWithheld: false, detail: 'No key of deb.upstreamKeys verifies the release of dists/stable; Quader reads no index of it.',
+      upstreamWithheld: false, addressWithheld: false, upstreamName: null, detail: 'No key of deb.upstreamKeys verifies the release of dists/stable; Quader reads no index of it.',
       attempt: 1, at: at(0),
     },
   });
@@ -1913,7 +1913,7 @@ function indexLevelsWalk(f: IndexLevels): (p: Page) => AsyncGenerator<string> {
       finishedAt: at(-20),
       failure: {
         ...f.failure, side: 'upstream', retry: null, bound: null, received: null, expected: null, trace: null, job: null, file: null, address: null,
-        target: null, excerpt: null, retryAfter: null, upstreamWithheld: false, attempt: 1, at: at(-20),
+        target: null, excerpt: null, retryAfter: null, upstreamWithheld: false, addressWithheld: false, upstreamName: null, attempt: 1, at: at(-20),
       },
     });
     rows.set(refuse.id, refuse);

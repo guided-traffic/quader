@@ -783,6 +783,24 @@ func TestR_REPO_086_TheMirrorsFailuresGoToItsReaders(t *testing.T) {
 		e := newMirrorEnv(t, val, readOnlyCaller, mirrorDecider{read: true}, served)
 		problem(t, e.do("GET", failuresPath, "", nil), 403, "forbidden")
 	})
+	t.Run("R-REPO-086 every reader of the failures reads the addresses of an upstream that is no preset", func(t *testing.T) {
+		// Q-CUR-325: the addresses follow the configuration's consumer view; a reader of the repository without it gets no failure
+		// at all (above), so the list never withholds them.
+		for name, c := range map[string]struct {
+			access Access
+			dec    authz.Decider
+		}{
+			"read-config": {readConfigCaller, mirrorDecider{}},
+			"manage":      {readOnlyCaller, mirrorDecider{manage: true}},
+		} {
+			f := first(list(t, c.access, c.dec, ""))
+			x := f["exchanges"].([]any)[0].(map[string]any)
+			if f["address"] != "https://registry.example.org/left-pad/-/left-pad-1.3.0.tgz" || x["address"] != f["address"] ||
+				f["addressWithheld"] != false || f["upstreamName"] != nil || f["detail"] != "The upstream answered 503." {
+				t.Errorf("%s: failure = %v, want the addresses and the sentence as kept", name, f)
+			}
+		}
+	})
 	t.Run("R-REPO-086 R-API-010 the pages follow the latest first", func(t *testing.T) {
 		m := list(t, readConfigCaller, mirrorDecider{}, "?limit=2")
 		next, _ := m["nextCursor"].(string)

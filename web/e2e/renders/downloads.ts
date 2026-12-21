@@ -94,6 +94,8 @@ export function failure(over: Partial<Failure>): Failure {
     excerpt: null,
     retryAfter: null,
     upstreamWithheld: false,
+    addressWithheld: false,
+    upstreamName: null,
     detail: '',
     attempt: 1,
     at: at(-3),
@@ -103,22 +105,46 @@ export function failure(over: Partial<Failure>): Failure {
 
 /**
  * A failure as the API answers it to a reader (R-CUR-012, Q-CUR-268): the upstream's excerpt, headers and target only where `upstream`
- * holds (a holder of manage, the row's starter); otherwise null, and upstreamWithheld where one was there.
+ * holds (a holder of manage, the row's starter); otherwise null, and upstreamWithheld where one was there. The addresses asked only
+ * where `addresses` holds (such a reader, or one who reads the configuration); otherwise null, addressWithheld where one was there, the
+ * preset's `name` in their place and a sentence that names no host of them, as `failureView` answers it (Q-CUR-325).
  */
-export function asRead(f: Failure, upstream: boolean): Failure {
-  if (upstream) return f;
-  // R-CUR-036: an exchange's answeredHost goes the same way as the excerpt.
-  const hosted = (f.exchanges ?? []).some((x) => x.answeredHost != null);
-  const withheld = f.excerpt != null || f.headers != null || f.target != null || hosted;
-  const exchanges = f.exchanges?.map((x) => ({ ...x, answeredHost: null }));
-  const stages = f.stages?.map((st) => ({ ...st, exchange: st.exchange && { ...st.exchange, answeredHost: null } }));
-  return { ...f, excerpt: null, headers: null, target: null, upstreamWithheld: withheld, exchanges, stages };
+export function asRead(f: Failure, upstream: boolean, addresses: boolean = upstream, name: string | null = null): Failure {
+  let out = f;
+  if (!upstream) {
+    // R-CUR-036: an exchange's answeredHost goes the same way as the excerpt.
+    const hosted = (f.exchanges ?? []).some((x) => x.answeredHost != null);
+    const withheld = f.excerpt != null || f.headers != null || f.target != null || hosted;
+    const exchanges = f.exchanges?.map((x) => ({ ...x, answeredHost: null }));
+    const stages = f.stages?.map((st) => ({ ...st, exchange: st.exchange && { ...st.exchange, answeredHost: null } }));
+    out = { ...f, excerpt: null, headers: null, target: null, upstreamWithheld: withheld, exchanges, stages };
+  }
+  if (addresses) return out;
+  const asked = [f.address, ...(f.exchanges ?? []).map((x) => x.address)].filter((a): a is string => !!a);
+  const hosts = [...new Set(asked.flatMap((a) => [a, new URL(a).host]))].sort((a, b) => b.length - a.length);
+  // The server composes the sentence again where it names a host (`withheldDetail`); the walk puts the name in the host's place.
+  const detail = hosts.reduce((d, h) => d.split(h).join(name ?? 'the upstream'), out.detail).replace(/^the upstream/, 'The upstream');
+  const exchanges = out.exchanges?.map((x) => ({ ...x, address: null }));
+  const stages = out.stages?.map((st) => ({ ...st, exchange: st.exchange && { ...st.exchange, address: null } }));
+  return { ...out, address: null, addressWithheld: asked.length > 0, upstreamName: name, detail, exchanges, stages };
+}
+
+/**
+ * Who reads the tab (R-CUR-036): the session's principal, whether it manages the repository (or is an administrator), whether it reads
+ * the repository's configuration, and the name of the remote's preset the API says in place of the addresses it withholds (Q-CUR-325).
+ */
+export interface Reader {
+  readonly me: { readonly id: string; readonly name?: string };
+  readonly manager: boolean;
+  readonly config: boolean;
+  readonly name: string | null;
 }
 
 /** A row's or a bulk's failure for a reader: the starter reads it whole, as a holder of manage does. */
-export function readBy<T extends Row | Bulk>(item: T, manager: boolean, me: string): T {
+export function readBy<T extends Row | Bulk>(item: T, who: Reader): T {
   const by = item.startedBy?.id;
-  return { ...item, failure: item.failure && asRead(item.failure, manager || (!!by && by === me)) };
+  const upstream = who.manager || (!!by && by === who.me.id);
+  return { ...item, failure: item.failure && asRead(item.failure, upstream, upstream || who.config, who.name) };
 }
 
 type Stage = Schema<'RemoteDownloadStage'>;
@@ -508,7 +534,7 @@ export const rowsOfTab = 'main quader-remote-downloads [data-testid="download-ro
  * The session's principal on the tab of `p`, and whether it holds manage on the repository or the system role admin, as the tab and
  * the API ask it (R-CUR-005): who reads what the upstream wrote (R-CUR-036).
  */
-export async function whoReads(p: Page): Promise<{ me: { id: string; name?: string }; manager: boolean }> {
+export async function whoReads(p: Page, name: string | null = null): Promise<Reader> {
   const who = await p.request.get('/api/v1/auth/whoami');
   expect(who.ok()).toBe(true);
   const me = ((await who.json()) as { principal: { id: string; name?: string } }).principal;
@@ -522,7 +548,11 @@ export async function whoReads(p: Page): Promise<{ me: { id: string; name?: stri
   const manager =
     ((await check.json()) as { results: { allowed: boolean }[] }).results[0]?.allowed === true ||
     ((await authzMe.json()) as { roles: string[] }).roles.includes('admin');
-  return { me, manager };
+  // The full document goes to who reads the configuration; any other reader gets the consumer view with its addresses (R-REPO-010).
+  const repo = await api.get(`/api/v1/projects/${project}/repositories/${key}`);
+  await expectStatus(repo, [200], 'repository');
+  const config = !('addresses' in ((await repo.json()) as object));
+  return { me, manager, config, name };
 }
 
 /**
@@ -535,12 +565,18 @@ export async function* downloadsWalk(p: Page): AsyncGenerator<string> {
   yield '';
   // The bulk whose rows run was started by the reader: its head says so in a sentence of its own, "Started by you", in German
   // "Gestartet von Ihnen" (Q-UI-1219).
-  const { me, manager } = await whoReads(p);
+  const who = await whoReads(p, 'npm public registry');
+  const { me, manager } = who;
   const mine: Bulk = { ...bulk, startedBy: { id: me.id, name: me.name ?? null } };
-  const answered = (b: Bulk): Bulk => readBy(b.id === bulk.id ? mine : b, manager, me.id);
-  const rowsRead = (rows: Row[]): Row[] => rows.map((r) => readBy(r, manager, me.id));
-  // A limit has no starter: only manage reads its answer.
-  const limitRead = { ...heldLimit, failure: asRead(heldLimit.failure, manager) };
+  const answered = (b: Bulk): Bulk => readBy(b.id === bulk.id ? mine : b, who);
+  const rowsRead = (rows: Row[]): Row[] => rows.map((r) => readBy(r, who));
+  // A limit has no starter: only manage reads its answer; the preset's name stands for its host where the addresses are withheld.
+  const limitAddresses = manager || who.config;
+  const limitRead = {
+    ...heldLimit,
+    upstream: limitAddresses ? heldLimit.upstream : who.name,
+    failure: asRead(heldLimit.failure, manager, limitAddresses, who.name),
+  };
   // The queue an upstream's limit holds is answered once the walk reaches it. The rows are made once: an opened row's whole failure
   // is the listed one's only where its time is the same.
   let held = false;
@@ -563,15 +599,15 @@ export async function* downloadsWalk(p: Page): AsyncGenerator<string> {
     if (route.request().method() !== 'GET') return route.fallback();
     const id = new URL(route.request().url()).pathname.split('/').at(-1);
     const r = (held ? heldQueue : queue).find((x) => x.id === id);
-    return r ? answer<'RemoteDownload'>(route, readBy(whole(r), manager, me.id)) : route.fallback();
+    return r ? answer<'RemoteDownload'>(route, readBy(whole(r), who)) : route.fallback();
   });
   await p.route(bulkUrl, (route) => {
     const id = new URL(route.request().url()).pathname.split('/').at(-1);
-    const shown = held ? readBy(heldBulk, manager, me.id) : answered(bulks.find((b) => b.id === id) ?? bulk);
+    const shown = held ? readBy(heldBulk, who) : answered(bulks.find((b) => b.id === id) ?? bulk);
     return answer<'RemoteDownloadBulk'>(route, shown);
   });
   await p.route(bulksUrl, (route) =>
-    answer<'RemoteDownloadBulkPage'>(route, { items: held ? [readBy(heldBulk, manager, me.id)] : bulks.map(answered), nextCursor: null }),
+    answer<'RemoteDownloadBulkPage'>(route, { items: held ? [readBy(heldBulk, who)] : bulks.map(answered), nextCursor: null }),
   );
   await p.reload();
   await expect(p.locator(rowsOfTab)).toHaveCount(11);

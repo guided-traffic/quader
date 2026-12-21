@@ -86,8 +86,8 @@ settings.
 | **Bulk downloads** | Each bulk with its state (**Finding versions**, **Queued**, **Done**, **Stopped at a bound**, **Cancelled**, **Failed**); **Start again**, **Cancel** |
 
 Quader retries only where that can help, not at its own bound or a wrong digest. **Copy report**
-copies it as text; the trace ID finds the attempt in the log. The upstream's own words (its answer, headers, a redirect's
-host) go to Maintainers, Owners and the row's starter; others read a line saying so.
+copies it as text; the trace ID finds the attempt in the log. The upstream's answer and headers go to Maintainers, Owners and the
+row's starter, its address also to readers of the settings; others read its name.
 
 **Retry** and **Cancel** act on your own rows, on the rows of probes and clients for a version you could fetch, and on every row for
 Maintainers, Owners and administrators, who also get **Retry all failed**.

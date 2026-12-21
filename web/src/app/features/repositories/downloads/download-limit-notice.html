@@ -35,6 +35,10 @@
       @if (l.failure.address) {
         <dt i18n="@@downloads.failure.address">Address</dt>
         <dd><code translate="no">{{ l.failure.address }}</code>&ngsp;<span class="muted" i18n="@@downloads.failure.query-removed">(shown without its query, which can carry a credential)</span></dd>
+      } @else if (l.failure.addressWithheld) {
+        <!-- Withheld from a reader who neither manages the repository nor reads its settings (Q-CUR-325). -->
+        <dt i18n="@@downloads.failure.address">Address</dt>
+        <dd class="muted" i18n="@@downloads.failure.address-withheld">The address is shown to the repository's Maintainers and Owners and to who reads its settings.</dd>
       }
       @if (l.failure.headers; as h) {
         <dt i18n="@@downloads.failure.headers">Headers of the limit</dt>

@@ -115455,5 +115455,87 @@
         <target>Hier wird noch nichts gezeigt.</target>
       </segment>
     </unit>
+    <unit id="downloads.failure.address-withheld">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-limit-notice.html:41,43</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:719</note>
+      </notes>
+      <segment>
+        <source>The address is shown to the repository&apos;s Maintainers and Owners and to who reads its settings.</source>
+        <target>Die Adresse sehen die Maintainer und Eigentümer des Repositorys und wer seine Einstellungen lesen darf.</target>
+      </segment>
+    </unit>
+    <unit id="downloads.why.status.error-plain">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:354</note>
+      </notes>
+      <segment>
+        <source>The upstream answered <ph id="0" equiv="status" disp="s"/>, an error of its own. A later attempt may succeed.</source>
+        <target>Der Upstream hat mit <ph id="0" equiv="status" disp="s"/> geantwortet, einem eigenen Fehler. Ein späterer Versuch kann gelingen.</target>
+      </segment>
+    </unit>
+    <unit id="downloads.why.status.not-found-plain">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:358</note>
+      </notes>
+      <segment>
+        <source>The upstream answered <ph id="0" equiv="status" disp="s"/>: it does not have this file. Check the package&apos;s name and version.</source>
+        <target>Der Upstream hat mit <ph id="0" equiv="status" disp="s"/> geantwortet: Er hat diese Datei nicht. Prüfen Sie Namen und Version des Pakets.</target>
+      </segment>
+    </unit>
+    <unit id="downloads.why.status.auth-plain">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:362</note>
+      </notes>
+      <segment>
+        <source>The upstream answered <ph id="0" equiv="status" disp="s"/>: it refused the repository&apos;s credentials. A Maintainer or Owner checks them in the repository&apos;s settings.</source>
+        <target>Der Upstream hat mit <ph id="0" equiv="status" disp="s"/> geantwortet: Er hat die Zugangsdaten des Repositorys abgelehnt. Ein Maintainer oder Eigentümer prüft sie in den Einstellungen des Repositorys.</target>
+      </segment>
+    </unit>
+    <unit id="downloads.why.status.unexpected-plain">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:366</note>
+      </notes>
+      <segment>
+        <source>The upstream answered <ph id="0" equiv="status" disp="s"/>, which Quader does not expect here, so nothing was stored. A Maintainer or Owner checks the upstream&apos;s address in the repository&apos;s settings.</source>
+        <target>Der Upstream hat mit <ph id="0" equiv="status" disp="s"/> geantwortet, was Quader hier nicht erwartet; es wurde nichts gespeichert. Ein Maintainer oder Eigentümer prüft die Adresse des Upstreams in den Einstellungen des Repositorys.</target>
+      </segment>
+    </unit>
+    <unit id="downloads.why.status.invalid-plain">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:370</note>
+      </notes>
+      <segment>
+        <source>The upstream answered <ph id="0" equiv="status" disp="s"/>, but what it sent is not what the format&apos;s protocol says, so nothing was stored. Another attempt ends the same until the upstream corrects it.</source>
+        <target>Der Upstream hat mit <ph id="0" equiv="status" disp="s"/> geantwortet, aber was er gesendet hat, entspricht nicht dem Protokoll des Formats, daher wurde nichts gespeichert. Ein weiterer Versuch endet genauso, bis der Upstream es korrigiert.</target>
+      </segment>
+    </unit>
+    <unit id="downloads.limit.sentence-hinted-plain">
+      <notes>
+        <note category="location">src/app/shared/upstream-downloads/limit-words.ts:46</note>
+      </notes>
+      <segment>
+        <source>The upstream limits how often Quader may ask it, since <ph id="0" equiv="since" disp="since"/>. The downloads that wait start at <ph id="1" equiv="until" disp="until"/>, the time the upstream named.</source>
+        <target>Der Upstream begrenzt seit <ph id="0" equiv="since" disp="since"/>, wie oft Quader anfragen darf. Die wartenden Downloads starten um <ph id="1" equiv="until" disp="until"/>, zu der Zeit, die der Upstream genannt hat.</target>
+      </segment>
+    </unit>
+    <unit id="downloads.limit.sentence-plain">
+      <notes>
+        <note category="location">src/app/shared/upstream-downloads/limit-words.ts:47</note>
+      </notes>
+      <segment>
+        <source>The upstream limits how often Quader may ask it, since <ph id="0" equiv="since" disp="since"/>, and does not say until when. Quader asks again at <ph id="1" equiv="until" disp="until"/>; the downloads that wait start once the upstream allows it.</source>
+        <target>Der Upstream begrenzt seit <ph id="0" equiv="since" disp="since"/>, wie oft Quader anfragen darf, und nennt kein Ende. Quader fragt um <ph id="1" equiv="until" disp="until"/> erneut an; die wartenden Downloads starten, sobald der Upstream wieder Anfragen annimmt.</target>
+      </segment>
+    </unit>
+    <unit id="downloads.limit.bulk-plain">
+      <notes>
+        <note category="location">src/app/shared/upstream-downloads/limit-words.ts:65</note>
+      </notes>
+      <segment>
+        <source>Waits for the upstream&apos;s rate limit until <ph id="0" equiv="until" disp="time"/></source>
+        <target>Wartet bis <ph id="0" equiv="until" disp="time"/> auf das Rate-Limit des Upstreams</target>
+      </segment>
+    </unit>
   </file>
 </xliff>
