@@ -482,7 +482,7 @@ func (f *fetcher) artifactBody(ctx context.Context, resp *http.Response, idle *a
 	// The leader's own client gets the body while it arrives only when the upstream
 	// announced its length: a body of unknown length can cross the size limit after
 	// the status line is out, and R-REPO-040 owes the client a 502, not a cut transfer.
-	held := fillHeld(rq, resp.ContentLength)
+	held := fillHeld(rq, resp.ContentLength) || f.res.continuing() // its first bytes are staged and cannot be read back (Q-STOR-856)
 	var tee *stream
 	if f.st.stream != nil && resp.ContentLength >= 0 && !held {
 		tee = f.begin(resp)
@@ -492,7 +492,7 @@ func (f *fetcher) artifactBody(ctx context.Context, resp *http.Response, idle *a
 	f.box.set(CacheStatus{Forwarded: "uri-miss", FwdStatus: resp.StatusCode, Stored: true}.Header())
 	sink := teeWriter(tee)
 	body, bodyDone := f.bodyReader(ctx, resp, sink)
-	sp, fill, err := f.ingest(ctx, body, resp.ContentLength)
+	sp, fill, err := f.ingest(ctx, body, resp)
 	bodyDone()
 	if err != nil {
 		return f.bodyFailure(ctx, err, idle)
@@ -503,7 +503,9 @@ func (f *fetcher) artifactBody(ctx context.Context, resp *http.Response, idle *a
 		defer func() { _ = sp.Close() }()
 	}
 	f.exchanged() // the body is read: the upstream's share ends, the commit below is quader's own work (Q-REPO-235)
-	f.success(ctx)
+	if !f.res.stage.Whole || !f.res.continuing() {
+		f.success(ctx)
+	}
 
 	if verify(rq, sp.Digests) != verdictOK {
 		return f.integrityMismatch(ctx, sp)

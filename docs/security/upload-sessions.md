@@ -168,8 +168,20 @@ flowchart LR
 | `origin` `fill`, no principal | the row, migration [00239](../../internal/meta/postgres/migrations/00239_upload_sessions_origin.sql) | `row.matches` refuses it: no request can continue, finalize or abort a fill |
 | Not counted for a caller's uploads | `UploadStagedBytes`, the cap of `UploadInsertSession`, `row.uploader` | a fill takes nothing of a caller's staged bytes, open sessions or spool share |
 | Bounded per replica and per caller | `stagedBound` of [staged_bound.go](../../internal/proxy/staged_bound.go), storage.md [Q-STOR-716](../spec/storage.md#q-stor-716--a-replicas-staged-fills-are-bounded-by-their-bytes-in-total-and-per-caller) | the announced bytes a replica stages at once stay within `proxy.staged_fills.max_bytes` (1 TiB), a caller's within a quarter of it, keyed as the download limits key it (an anonymous client by its address prefix); beyond it `503` with `Retry-After`, a fill above the share 502 |
-| Ended by its fetch | `Fill.Close` | a fill that is not committed is aborted and its objects removed, with a context of its own |
-| Collected as a session | [gc_uploads.go](../../internal/blob/gc_uploads.go), the orphan sweep | what a dead replica leaves is removed as a cut session's |
+| Ended by its fetch | `Fill.Close` | a fill that failed a check is aborted and its objects removed, with a context of its own; one that was only cut keeps its parts |
+| Collected by its own age | [gc_uploads.go](../../internal/blob/gc_uploads.go), the orphan sweep | a cut fill nobody continues within `proxy.staged_fills.stage_max_age` (20 h, below the sweep's age) is aborted |
+
+A cut fill (a drain, a killed replica, a pre-emption) is continued by the next fill of the same item ([stage.go](../../internal/uploads/stage.go),
+[resume.go](../../internal/proxy/resume.go), storage.md [Q-STOR-854](../spec/storage.md#q-stor-854--a-stage-is-continued-only-where-the-parts-are-provably-of-one-file)).
+What keeps two files or two accounts apart:
+
+| Threat | What stops it |
+|---|---|
+| Bytes of two versions of a file joined | `If-Range` with a strong validator, the answer's offset, length and validator compared with the recorded ones; without a strong validator only a file whose digest the remote checks; then the digests of the whole file, restored from the row, before the commit |
+| What one account was given completed with another's, or for a changed address | the row's key: a SHA-256 of the upstream's address, the authentication mode, the user name, the secret's reference, the client certificate and the headers; a different key drops the stage. The key holds no secret's value, so a password changed in place keeps the stage |
+| Two replicas writing one stage | the claim on the row, checked in the statement that records each part; a replica that lost it records nothing |
+| A stage of another repository | it is found by the repository's id and the path |
+| A stage read before its check | staged bytes are never served; a client whose request continues a stage is answered from the committed blob |
 
 ## What this does not cover
 

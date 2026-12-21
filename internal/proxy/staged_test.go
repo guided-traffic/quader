@@ -11,11 +11,14 @@ import (
 )
 
 // partStager is a stager whose part size is all the admission asks.
-type partStager struct{ part int64 }
+type partStager struct {
+	Stager
+	part int64
+}
 
 func (s partStager) PartSize() int64 { return s.part }
 
-func (partStager) StageFill(context.Context, int64, string, io.Reader, int64) (*uploads.Fill, error) {
+func (partStager) StageFill(context.Context, int64, io.Reader, uploads.FillOptions) (*uploads.Fill, error) {
 	panic("not staged in this test")
 }
 
@@ -57,19 +60,19 @@ func TestR_STOR_118_AFillAboveOnePartIsAdmittedPastTheSpool(t *testing.T) {
 		return ok && ee.Code == errs.CodeUpstreamItemTooLarge
 	}
 	accepting, hooked := admitting{}, admitting{inspecting{hook: true}}
-	if err := admit(partStager{5 << 20}, accepting, declared); err != nil {
+	if err := admit(partStager{part: 5 << 20}, accepting, declared); err != nil {
 		t.Fatalf("49 GB on a spool of 1 GiB with a stager: %v", err)
 	}
-	if err := admit(partStager{5 << 20}, admittingStaged{admittingStreamed{hooked}}, declared); err != nil {
+	if err := admit(partStager{part: 5 << 20}, admittingStaged{admittingStreamed{hooked}}, declared); err != nil {
 		t.Fatalf("49 GB whose hook reads its size and digests alone: %v", err)
 	}
-	if err := admit(partStager{5 << 20}, admittingStreamed{hooked}, declared); !refusedBySpool(err) {
+	if err := admit(partStager{part: 5 << 20}, admittingStreamed{hooked}, declared); !refusedBySpool(err) {
 		t.Fatalf("49 GB whose hook reads the body while it streams: %v", err)
 	}
-	if err := admit(partStager{2 << 30}, accepting, 2<<30); !refusedBySpool(err) {
+	if err := admit(partStager{part: 2 << 30}, accepting, 2<<30); !refusedBySpool(err) {
 		t.Fatalf("one part of 2 GiB on a spool of 1 GiB: %v", err)
 	}
-	if err := admit(partStager{5 << 20}, hooked, declared); !refusedBySpool(err) {
+	if err := admit(partStager{part: 5 << 20}, hooked, declared); !refusedBySpool(err) {
 		t.Fatalf("49 GB whose hook reads the body before it streams: %v", err)
 	}
 	if err := admit(nil, accepting, declared); !refusedBySpool(err) {

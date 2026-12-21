@@ -61,6 +61,10 @@ type row struct {
 	// Fill says that the row is a remote's fill staged above one part (upload_sessions.origin fill, R-STOR-118): no request continues it,
 	// and it is no caller's.
 	Fill bool
+	// FillPath and FillFacts are the item's path and the facts of a fill that a later fill may continue (upload_sessions.fill_path,
+	// fill_facts, Q-STOR-851), written with the row; "" and empty for one that is aborted when it is cut.
+	FillPath  string
+	FillFacts string
 	// Declared is the blob's length the session's start declared (upload_sessions.declared_size, R-STOR-117), 0 for none: the session
 	// receives no byte beyond it.
 	Declared int64
@@ -120,6 +124,8 @@ type rows interface {
 	insert(ctx context.Context, r row, maxOpen int) (started bool, err error)
 	// insertFill records the row of a remote's fill (R-STOR-118): no cap, no principal, origin fill.
 	insertFill(ctx context.Context, r row) error
+	// findFill are the stages of the item at path that a fill may continue (Q-STOR-851), the one with the most bytes first.
+	findFill(ctx context.Context, repo int64, path string) ([]foundFill, error)
 	// staged is the sum of the received counts of the principal's live sessions across every repository (H-590); an empty principal
 	// is the anonymous callers'.
 	staged(ctx context.Context, principal string) (int64, error)
@@ -161,6 +167,17 @@ type rows interface {
 	// on a plain connection), conditional on the writer token (R-STOR-054, R-STOR-081); errLostClaim if the request does not hold
 	// the claim any more or the session has written meanwhile.
 	move(ctx context.Context, id uuid.UUID, writer, conn, sealedKey string) error
+}
+
+// foundFill is a stage a fill may continue, as its row stands: its facts, its age and how long its claim still runs, both on the
+// database's clock.
+type foundFill struct {
+	ID       uuid.UUID
+	Received int64
+	State    State
+	Facts    string
+	Age      time.Duration
+	Claimed  time.Duration
 }
 
 var errAborted = errors.New("the upload session was aborted")
@@ -217,10 +234,33 @@ func (p pgRows) insertFill(ctx context.Context, r row) error {
 	return p.do(ctx, func(qs *q.Queries) error {
 		return qs.UploadInsertFill(ctx, q.UploadInsertFillParams{
 			ID: r.ID.String(), RepoID: r.RepoID, Binding: r.Binding, HashState: r.HashState, PartSize: r.PartSize, ConnectionID: r.Conn,
-			SealedDataKey: r.SealedKey,
+			SealedDataKey: r.SealedKey, FillPath: r.FillPath, FillFacts: r.FillFacts,
 		})
 	})
 }
+
+func (p pgRows) findFill(ctx context.Context, repo int64, path string) (out []foundFill, err error) {
+	err = p.do(ctx, func(qs *q.Queries) error {
+		out = nil
+		rs, err := qs.UploadFindFill(ctx, q.UploadFindFillParams{RepoID: repo, FillPath: path})
+		if err != nil {
+			return err
+		}
+		for _, r := range rs {
+			id, err := uuid.Parse(r.ID)
+			if err != nil {
+				return fmt.Errorf("upload session id: %w", err)
+			}
+			out = append(out, foundFill{
+				ID: id, Received: r.Received, State: State(r.State), Facts: r.FillFacts, Age: seconds(r.AgeSeconds), Claimed: seconds(r.ClaimedSeconds),
+			})
+		}
+		return nil
+	})
+	return out, err
+}
+
+func seconds(s float64) time.Duration { return time.Duration(s * float64(time.Second)) }
 
 func (p pgRows) staged(ctx context.Context, principal string) (n int64, err error) {
 	err = p.do(ctx, func(qs *q.Queries) error {

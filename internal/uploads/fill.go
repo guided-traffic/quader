@@ -21,7 +21,8 @@ import (
 // run over it once. The fetch compares the digests with what the upstream announced and only then finalizes the session (the last part,
 // the completion, the server-side copy to the content address, the commit in the transaction that links the item), or aborts it. The row
 // is a session of origin fill with no principal: no request continues it, it counts toward no caller's bounds, and the collection run and
-// the orphan sweep clean it when its fetch ends without doing so.
+// the orphan sweep clean it when its fetch ends without doing so. A fill that is cut keeps its stage for the next fill of the item
+// (stage.go, Q-STOR-851).
 
 // cleanupTimeout bounds the removal of a fill's staging objects after its fetch ended, whatever ended it.
 const cleanupTimeout = 30 * time.Second
@@ -36,6 +37,8 @@ type Fill struct {
 	hashed *blob.Spooled
 	id     uuid.UUID
 	ended  bool
+	// keep says that the stage stays for a later fill when the commit is cut (Q-STOR-851).
+	keep bool
 }
 
 // Staged says that the body is in the object store, not in the spool.
@@ -52,7 +55,9 @@ func (f *Fill) Spooled() *blob.Spooled {
 
 // Commit finalizes a staged fill as a session (R-STOR-011 Finalize): the tail becomes the last part, the multipart upload is completed
 // and commit runs on the [blob.Staged] blob, with markDone to call in the transaction that links the item. The staging objects and the
-// row are removed afterwards. A failure leaves the fill to Close, which aborts it. A fill of at most one part is not committed here.
+// row are removed afterwards. A commit the fetch's end or the object store cut keeps the stage of a fill that can be continued: every byte
+// is in the store, and the next fill of the item commits it without asking the upstream (Q-STOR-851). Any other failure leaves the fill to
+// Close, which aborts it. A fill of at most one part is not committed here.
 func (f *Fill) Commit(ctx context.Context, commit CommitFunc) error {
 	if !f.Staged() {
 		return errs.E(errs.Internal, errs.CodeInternal, "A fill of one part is committed from the spool.")
@@ -60,14 +65,18 @@ func (f *Fill) Commit(ctx context.Context, commit CommitFunc) error {
 	if f.ended {
 		return errs.E(errs.Internal, errs.CodeInternal, "The staged fill has ended.")
 	}
-	r, found, err := f.s.rows.get(ctx, f.id, f.s.cfg.SessionMaxAge)
-	if err != nil {
-		return err
-	}
-	if !found || r.State == StateAborted {
+	r, found, err := f.s.rows.get(ctx, f.id, f.s.fillAge)
+	if err == nil && (!found || r.State == StateAborted) {
 		return errs.E(errs.Unavailable, errs.CodeUnavailable, "The staged fill was aborted; fetch it again.", errs.WithRetryAfter(time.Second))
 	}
-	if _, err := f.s.complete(ctx, r, commit); err != nil {
+	if err == nil {
+		_, err = f.s.complete(ctx, r, commit)
+	}
+	if err != nil {
+		if f.keep && (ctx.Err() != nil || errs.KindOf(err) == errs.Unavailable) {
+			f.ended = true
+			f.s.log.Info("the commit of a staged remote fill was cut; its stage stays for the next fill of the item", "session", f.id, "bytes", f.hashed.Size, "error", err)
+		}
 		return err
 	}
 	f.ended = true
@@ -97,7 +106,7 @@ func (f *Fill) Close() error {
 
 // abortFill aborts the row of a fill and removes what it staged; the collection run removes what a failure here leaves.
 func (s *Service) abortFill(ctx context.Context, id uuid.UUID) {
-	r, found, err := s.rows.get(ctx, id, s.cfg.SessionMaxAge)
+	r, found, err := s.rows.get(ctx, id, s.fillAge)
 	if err != nil {
 		s.log.Warn("could not read a staged fill to abort it; the collection run will", "session", id, "error", err)
 		return
@@ -107,12 +116,13 @@ func (s *Service) abortFill(ctx context.Context, id uuid.UUID) {
 	}
 }
 
-// StageFill reads a remote's fill for the repository repo (R-STOR-118). binding names the item, for the row; declared is the body's
+// StageFill reads a remote's fill for the repository repo (R-STOR-118). o.Path names the item, for the row; o.Declared is the body's
 // announced length, -1 when unknown. A body of at most one part (storage.uploads.part_size) stays in the spool, with every digest; a
 // longer one is staged, and the spool holds one part of it at a time. Either way the caller verifies the digests before it commits, and
-// closes the result. A body that ends before or after its declared length, a failure of the store and the fetch's cancellation abort
-// what was staged. The fill counts against no caller's share of the spool; only the spool's budget bounds it.
-func (s *Service) StageFill(ctx context.Context, repo int64, binding string, body io.Reader, declared int64) (*Fill, error) {
+// closes the result. A body that is longer than its declared length aborts what was staged; so does every other failure of a fill without
+// facts. One with facts (o.Facts) that is cut keeps its recorded parts for the next fill of the item, and the error is a [*CutError]. The
+// fill counts against no caller's share of the spool; only the spool's budget bounds it.
+func (s *Service) StageFill(ctx context.Context, repo int64, body io.Reader, o FillOptions) (*Fill, error) {
 	part := s.PartSize()
 	br := bufio.NewReader(body)
 	h := newHashes()
@@ -122,7 +132,7 @@ func (s *Service) StageFill(ctx context.Context, repo int64, binding string, bod
 		return nil, err
 	}
 	if first.Size < part || atEOF(br) {
-		if err := lengthOf(declared, h.n); err != nil {
+		if err := lengthOf(o.Declared, h.n); err != nil {
 			_ = first.Close()
 			return nil, err
 		}
@@ -131,8 +141,11 @@ func (s *Service) StageFill(ctx context.Context, repo int64, binding string, bod
 	}
 	defer first.Close()
 	r := row{
-		ID: uuid.New(), RepoID: repo, AddressedID: repo, Binding: fillBinding(binding), PartSize: part, State: StateOpen,
+		ID: uuid.New(), RepoID: repo, AddressedID: repo, Binding: fillBinding(o.Path), PartSize: part, State: StateOpen,
 		Conn: s.startConnection(), Fill: true,
+	}
+	if r.FillPath, r.FillFacts, err = o.recorded(); err != nil {
+		return nil, err
 	}
 	if r.HashState, err = newHashes().marshal(); err != nil {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "", errs.WithCause(err))
@@ -145,27 +158,24 @@ func (s *Service) StageFill(ctx context.Context, repo int64, binding string, bod
 	if err := s.rows.insertFill(ctx, r); err != nil {
 		return nil, err
 	}
-	f := &Fill{s: s, id: r.ID}
-	d, err := s.stageFill(ctx, r, h, first, br, declared)
+	writer := uuid.New().String()
+	d, err := s.stageFirst(ctx, r, writer, h, first, br, o)
 	if err != nil {
-		_ = f.Close()
-		return nil, err
+		return nil, s.cutFill(ctx, r.ID, writer, o, err)
 	}
-	f.hashed = blob.Hashed(d)
-	return f, nil
+	return &Fill{s: s, id: r.ID, hashed: blob.Hashed(d), keep: o.Facts != nil}, nil
 }
 
-// stageFill writes the first part and the rest of the body of a staged fill under the fill's claim, and records its end with the
-// digest it computed, which moves it to completing: nothing can be appended any more, and Commit finalizes it.
-func (s *Service) stageFill(ctx context.Context, r row, h *hashes, first *blob.Spooled, rest io.Reader, declared int64) (blob.Digests, error) {
-	writer := uuid.New().String()
-	claimed, ok, err := s.rows.claim(ctx, r.ID, writer, 0, s.cfg.WriterLease, s.cfg.SessionMaxAge)
+// stageFirst writes the first part and the rest of the body of a staged fill under the fill's claim ([Service.stageRest]).
+func (s *Service) stageFirst(ctx context.Context, r row, writer string, h *hashes, first *blob.Spooled, rest io.Reader, o FillOptions) (blob.Digests, error) {
+	claimed, ok, err := s.rows.claim(ctx, r.ID, writer, 0, s.cfg.WriterLease, s.fillAge)
 	if err != nil {
 		return blob.Digests{}, err
 	}
 	if !ok {
 		return blob.Digests{}, errs.E(errs.Unavailable, errs.CodeUnavailable, "The staged fill could not be claimed; fetch it again.", errs.WithRetryAfter(time.Second))
 	}
+	defer s.keepClaim(ctx, claimed, writer)()
 	r = claimed
 	p, err := s.writable(ctx, &r, writer)
 	if err == nil {
@@ -175,7 +185,7 @@ func (s *Service) stageFill(ctx context.Context, r row, h *hashes, first *blob.S
 		return blob.Digests{}, err
 	}
 	defer p.close()
-	pt, created, err := s.sendPart(ctx, p, r.ID, "", 1, first, 0, nil, s.renewer(r.ID, writer))
+	pt, created, err := s.sendPart(ctx, p, r.ID, "", 1, first, 0, nil, s.renewer(r, writer))
 	if err != nil {
 		return blob.Digests{}, err
 	}
@@ -190,24 +200,38 @@ func (s *Service) stageFill(ctx context.Context, r row, h *hashes, first *blob.S
 		s.abortUpload(ctx, p, r.ID, created)
 		return blob.Digests{}, err
 	}
+	if rec := o.record(); rec != nil {
+		rec(h.n)
+	}
 	_ = first.Close() // the first part is in the store: the spool holds the next one only
 	if r, err = s.claimedRow(ctx, r.ID); err != nil {
 		return blob.Digests{}, err
 	}
-	if declared >= 0 {
-		rest = io.LimitReader(rest, declared-h.n+1) // a body longer than declared is refused at its end, not read to its end
+	return s.stageRest(ctx, p, r, writer, rest, o)
+}
+
+// stageRest writes the bytes of a claimed fill after those its row has recorded, and records its end with the digest it computed, which
+// moves it to completing: nothing can be appended any more, and Commit finalizes it. A body that ends before the declared length records
+// nothing beyond its last part.
+func (s *Service) stageRest(ctx context.Context, p pin, r row, writer string, rest io.Reader, o FillOptions) (blob.Digests, error) {
+	if o.Declared >= 0 {
+		rest = io.LimitReader(rest, o.Declared-r.Received+1) // a body longer than declared is refused at its end, not read to its end
 	}
-	res, err := s.stream(ctx, p, r, writer, rest, 0, &streamState{received: h.n})
+	res, err := s.stream(ctx, p, r, writer, rest, 0, &streamState{received: r.Received, end: o.Declared, stop: o.Stop, recorded: o.record()})
 	if err != nil {
 		return blob.Digests{}, err
 	}
 	d := res.h.digests()
-	if err := lengthOf(declared, d.Size); err != nil {
+	if err := lengthOf(o.Declared, d.Size); err != nil {
+		s.removeObjects(ctx, p, res.newObjects) // nothing records the tail of a body of another length
+		if d.Size < o.Declared {
+			err = &shortBody{err}
+		}
 		return blob.Digests{}, err
 	}
-	e := res.e // unchanged when the body ended with the first part: the row records its end alone
+	e := res.e // unchanged when the body ended with a recorded part: the row records its end alone
 	e.Completing, e.Digest = true, d.SHA256[:]
-	rctx, cancel = recordCtx(ctx)
+	rctx, cancel := recordCtx(ctx)
 	err = s.rows.recordEnd(rctx, r.ID, writer, e)
 	cancel()
 	if err != nil {
@@ -222,7 +246,7 @@ func (s *Service) stageFill(ctx context.Context, r row, h *hashes, first *blob.S
 
 // claimedRow reads the row of a fill after a record, with its parts and its tail as they stand.
 func (s *Service) claimedRow(ctx context.Context, id uuid.UUID) (row, error) {
-	r, found, err := s.rows.get(ctx, id, s.cfg.SessionMaxAge)
+	r, found, err := s.rows.get(ctx, id, s.fillAge)
 	if err != nil {
 		return row{}, err
 	}

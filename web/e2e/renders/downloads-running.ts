@@ -35,7 +35,7 @@ function busy(attempt: number, next: string | null): Schema<'RemoteDownloadFailu
 
 function runningRows(): Row[] {
   return [
-    // The owner's model: its second attempt runs; the first one's 503 stays in its details.
+    // The owner's model: its second attempt runs and goes on where a rollout cut it; the first one's 503 stays in its details.
     row({
       id: id(1),
       name: 'library/muse-glimmer-1.5',
@@ -46,9 +46,9 @@ function runningRows(): Row[] {
       attempts: 2,
       startedAt: at(-9),
       failure: busy(1, null),
-      progress: { bytes: Math.round(12.5 * GiB), total: Math.round(30.1 * GiB), bytesPerSecond: Math.round(22.5 * MiB), elapsedSeconds: 547 },
+      progress: { bytes: Math.round(12.5 * GiB), resumedBytes: Math.round(8.1 * GiB), restarted: null, total: Math.round(30.1 * GiB), bytesPerSecond: Math.round(22.5 * MiB), elapsedSeconds: 547 },
     }),
-    // A list's child names no size: its bar runs without a whole until every file has begun.
+    // A list's child names no size: its bar runs without a whole until every file has begun. It was cut, and its upstream sends no range.
     row({
       id: id(2),
       name: 'library/llava',
@@ -57,7 +57,7 @@ function runningRows(): Row[] {
       state: 'running',
       attempts: 1,
       startedAt: at(-2),
-      progress: { bytes: Math.round(2.3 * GiB), total: null, bytesPerSecond: Math.round(15.3 * MiB), elapsedSeconds: 154 },
+      progress: { bytes: Math.round(2.3 * GiB), resumedBytes: 0, restarted: 'range_ignored', total: null, bytesPerSecond: Math.round(15.3 * MiB), elapsedSeconds: 154 },
     }),
     // Just begun: its run has not published its first figures.
     row({ id: id(3), name: 'library/phi4', version: '14b', origin: 'bulk', state: 'running', attempts: 1, startedAt: at(0) }),

@@ -53,6 +53,11 @@ type Entry struct {
 	Parts int `json:"parts"`
 	// Bytes are the bytes read from the upstream's bodies of the unit's files at the publication.
 	Bytes int64 `json:"bytes"`
+	// Resumed are the bytes this unit did not read because an earlier download had staged them (storage.md R-STOR-118): the files' progress
+	// is Bytes and Resumed, the speed and the average are Bytes alone.
+	Resumed int64 `json:"resumed,omitempty"`
+	// Restarted is why a running file of the unit starts again from its first byte (proxy.RestartReasons), "" for none.
+	Restarted string `json:"restarted,omitempty"`
 	// Total is the unit's size where it is known (R-OPS-049 "The facts of a unit"), nil otherwise.
 	Total *int64 `json:"total,omitempty"`
 	// Speed is the bytes per second of the window (Q-OPS-421), nil in the first second.
@@ -83,14 +88,16 @@ type Live struct {
 // Finished is an ended download: a row of upstream_download_finished, one unit of one replica. The JSON names are the row's columns, so
 // a row read as to_jsonb and a row written through jsonb_to_recordset have one shape.
 type Finished struct {
-	ID         string    `json:"id"`
-	Unit       string    `json:"unit"`
-	RepoID     int64     `json:"repo_id"`
-	Name       string    `json:"name"`
-	Version    string    `json:"version"`
-	Path       string    `json:"path"`
-	Parts      int       `json:"parts"`
-	Bytes      int64     `json:"bytes"`
+	ID      string `json:"id"`
+	Unit    string `json:"unit"`
+	RepoID  int64  `json:"repo_id"`
+	Name    string `json:"name"`
+	Version string `json:"version"`
+	Path    string `json:"path"`
+	Parts   int    `json:"parts"`
+	Bytes   int64  `json:"bytes"`
+	// Resumed are the bytes an earlier download had staged (Entry.Resumed).
+	Resumed    int64     `json:"resumed"`
 	Total      *int64    `json:"total"`
 	StartedAt  time.Time `json:"started_at"`
 	FinishedAt time.Time `json:"finished_at"`
@@ -149,7 +156,7 @@ func Interrupted(replica string, writtenAt time.Time, entries []Entry) []Finishe
 	for _, e := range entries {
 		f := Finished{
 			ID: e.ID, Unit: unitKey(e.Unit, e.ID), RepoID: e.RepoID, Name: e.Name, Version: e.Version, Path: e.Path, Parts: max(e.Parts, 1),
-			Bytes: e.Bytes, Total: e.Total, StartedAt: e.StartedAt, FinishedAt: writtenAt, DurationMs: max(e.ElapsedMs, 0),
+			Bytes: e.Bytes, Resumed: e.Resumed, Total: e.Total, StartedAt: e.StartedAt, FinishedAt: writtenAt, DurationMs: max(e.ElapsedMs, 0),
 			Outcome: OutcomeInterrupted, Origin: e.Origin, QueueOrigin: e.QueueOrigin, Replica: replica,
 		}
 		if e.QueueRow != "" {

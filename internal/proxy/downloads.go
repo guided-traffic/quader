@@ -80,9 +80,13 @@ type DownloadStart struct {
 	// Name and Version are the request's package and version as the format classified the path; Version is the cause's for a request
 	// that has none (an OCI blob of a queued or mirrored tag).
 	Name, Version, Path string
-	// Total is the length the upstream announced, -1 for none.
+	// Total is the length the upstream announced, -1 for none; of a file that goes on, the whole file's.
 	Total int64
-	Cause DownloadCause
+	// Resumed are the bytes of the file an earlier download staged and this one goes on behind (storage.md R-STOR-118), 0 for a file read
+	// from its first byte; Restarted is why its stage was dropped ([RestartReasons]), "" for none.
+	Resumed   int64
+	Restarted string
+	Cause     DownloadCause
 	// Unit is the key of the unit the part belongs to (R-OPS-049): parts of one key make one unit on a replica, and the units of one key
 	// on several replicas are merged at the read. "" is a unit of this part alone.
 	Unit string
@@ -140,6 +144,7 @@ func (f *fetcher) beginDownload(resp *http.Response) Download {
 	s := DownloadStart{
 		RepoID: rq.Remote.id, Repo: rq.Remote.Repo.Name.String(), Format: rq.Remote.Repo.Format,
 		Name: rq.Package, Version: version, Path: rq.Path, Total: total, Cause: cause,
+		Resumed: f.res.from, Restarted: f.res.restarted,
 	}
 	s.Unit, s.Open, s.Resolve = unitOf(rq.Remote.id, rq.Unit, s)
 	d := t.Begin(s)
@@ -197,14 +202,14 @@ func endDownload(ctx context.Context, d Download, res flightResult) {
 }
 
 // downloadOutcome maps the result of an artifact's fetch to the outcome of its download (R-OPS-049): stored (also by a duplicate flight)
-// or passed through whole to its client (R-REPO-044) is completed; a fetch whose context ended before its result, a pre-emption among them, is cancelled; every other result failed, with
-// the failure's class and code of R-CUR-011. A body that went to its client unstored because the object store was unavailable failed
+// or passed through whole to its client (R-REPO-044) is completed; a fetch whose context ended before its result, a pre-emption or its
+// replica's shutdown is cancelled; every other result failed, with the failure's class and code of R-CUR-011. A body that went to its client unstored because the object store was unavailable failed
 // with the class storage.
 func downloadOutcome(ctx context.Context, res flightResult) (string, *remotecuration.Failure) {
 	switch {
 	case res.stored, res.passed:
 		return DownloadCompleted, nil
-	case ctx.Err() != nil, errors.Is(res.own, ErrPreempted):
+	case ctx.Err() != nil, errors.Is(res.own, ErrPreempted), isShuttingDown(res.err):
 		return DownloadCancelled, nil
 	}
 	err := res.err

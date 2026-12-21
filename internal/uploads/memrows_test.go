@@ -2,6 +2,7 @@ package uploads
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -128,6 +129,23 @@ func (m *memRows) insertFill(_ context.Context, r row) error {
 	r.State, r.Fill = StateOpen, true
 	m.sessions[r.ID] = &memSession{row: r, created: m.now, activity: m.now, parts: map[int]part{}}
 	return nil
+}
+
+func (m *memRows) findFill(_ context.Context, repo int64, path string) ([]foundFill, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []foundFill
+	for id, s := range m.sessions {
+		if s.FillPath == path && path != "" && s.RepoID == repo && s.Received > 0 && s.State != StateAborted && s.State != StateDone {
+			f := foundFill{ID: id, Received: s.Received, State: s.State, Facts: s.FillFacts, Age: m.now.Sub(s.created)}
+			if s.Writer != "" {
+				f.Claimed = max(s.writerUntil.Sub(m.now), 0)
+			}
+			out = append(out, f)
+		}
+	}
+	slices.SortFunc(out, func(a, b foundFill) int { return cmp.Compare(b.Received, a.Received) })
+	return out, nil
 }
 
 func (m *memRows) staged(_ context.Context, principal string) (int64, error) {

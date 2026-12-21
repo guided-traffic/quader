@@ -6903,6 +6903,8 @@ learns of the removal with a delay. The steps cover that delay first:
      schedules from its next retry instead of after this drain
      ([operations-and-observability.md](operations-and-observability.md) R-OPS-001, R-OPS-019).
      Its other leases stay until step 6.
+   - A staged fill of a remote's file that runs in the background and that no client waits for ends at its next part; its job is
+     released without counting the attempt, and the next run goes on from there ([storage.md](storage.md) R-STOR-118, Q-STOR-855).
    - A `web` replica holds no new cross-replica flight from now on
      ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-026, Q-REPO-7; R-ARCH-033).
    - A support-bundle part this replica is still collecting is abandoned (R-OPS-027, P1).
@@ -6937,7 +6939,8 @@ learns of the removal with a delay. The steps cover that delay first:
    ([Q-ARCH-329](#q-arch-329--the-job-worker-is-cancelled-early-enough-that-the-release-writes-of-its-jobs-get-their-whole-settle-deadline)).
    A shutdown timeout under 11 s cancels the handlers when the drain delay ends. Remote fetches
    still running 5 s before the deadline are cancelled, after the job worker has returned, and
-   their flight locks released with `failed` (R-ARCH-033). On a replica without client listeners (`worker`) the remote engines
+   their flight locks released with `failed` (R-ARCH-033). Before the cancel, a staged fill gets at most 3 s to end its current part, and
+   its stage stays for the next fill, on any replica ([storage.md](storage.md) R-STOR-118). On a replica without client listeners (`worker`) the remote engines
    serve the job handlers only, so they are quiesced as soon as every running job has returned instead of at that instant. A
    worker that waits for running jobs longer than 5 s logs their kinds and IDs once, and the release logs the jobs it released
    ([Q-ARCH-502](#q-arch-502--a-worker-stops-when-its-jobs-are-released-and-says-what-it-waits-for)).

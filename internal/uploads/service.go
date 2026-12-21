@@ -68,6 +68,9 @@ type Options struct {
 	Log     *slog.Logger
 	// SessionKeys seals and opens the data key of a session on an encrypted connection (R-STOR-081); nil refuses such a session.
 	SessionKeys SessionKeys
+	// FillMaxAge is proxy.staged_fills.stage_max_age: the age, from its first byte, past which the stage of a remote's fill takes no byte
+	// (Q-STOR-852); zero is storage.uploads.session_max_age.
+	FillMaxAge time.Duration
 }
 
 // Service is the session service of one replica. It holds no state of a session: every call reads the row.
@@ -79,6 +82,8 @@ type Service struct {
 	// maxSize is storage.uploads.max_size: a session holds one part in the spool at a time, so its blob is bounded by a key of its own,
 	// not by storage.upload.max_size, which a single request's whole body must fit (R-STOR-117).
 	maxSize int64
+	// fillAge is Options.FillMaxAge.
+	fillAge time.Duration
 	// retry is the Retry-After of a session whose connection this replica does not configure: the circuit's open duration, as for
 	// one whose circuit is open (R-STOR-054).
 	retry   time.Duration
@@ -106,8 +111,12 @@ func newService(r rows, o Options) *Service {
 		log = slog.New(slog.DiscardHandler)
 	}
 	retry := max(5*time.Second, (o.Storage.ObjectStore.CircuitBreaker.OpenDuration+time.Second-1)/time.Second*time.Second)
+	if o.FillMaxAge <= 0 {
+		o.FillMaxAge = o.Storage.Uploads.SessionMaxAge
+	}
 	return &Service{
-		rows: r, conns: o.Connections, spool: o.Spool, cfg: o.Storage.Uploads, maxSize: int64(o.Storage.Uploads.MaxSize), retry: retry,
+		fillAge: o.FillMaxAge,
+		rows:    r, conns: o.Connections, spool: o.Spool, cfg: o.Storage.Uploads, maxSize: int64(o.Storage.Uploads.MaxSize), retry: retry,
 		log: log, metrics: o.Metrics, keys: o.SessionKeys,
 	}
 }
@@ -220,6 +229,14 @@ func (s *Service) startConnection() string {
 		return t[0].ID()
 	}
 	return s.conns.First().ID()
+}
+
+// maxAge is the age past which the row takes no byte: a client's session's, or a remote's fill's (Q-STOR-852).
+func (s *Service) maxAge(r row) time.Duration {
+	if r.Fill {
+		return s.fillAge
+	}
+	return s.cfg.SessionMaxAge
 }
 
 // PartSize is the size of the parts a session started now cuts the blob into (storage.uploads.part_size).

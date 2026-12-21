@@ -24,6 +24,10 @@ type metrics struct {
 	tokens       *prometheus.CounterVec
 	stagedBytes  prometheus.Gauge
 	stagedRefuse *prometheus.CounterVec
+	// The continuation of cut fills (resume.go).
+	stagedContinued    prometheus.Counter
+	stagedRestarted    *prometheus.CounterVec
+	stagedResumedBytes prometheus.Counter
 }
 
 func newMetrics(reg prometheus.Registerer) *metrics {
@@ -86,9 +90,21 @@ func newMetrics(reg prometheus.Registerer) *metrics {
 			Name: "quader_remote_staged_fill_refusals_total",
 			Help: "Remote fills refused before their first byte because the replica's staged fills (replica), the caller's share of them (caller) or a fill larger than the share (too_large) left no room (R-STOR-118).",
 		}, []string{"reason"}),
+		stagedContinued: prometheus.NewCounter(prometheus.CounterOpts{
+			Name: "quader_remote_staged_fills_continued_total",
+			Help: "Remote fills that went on behind the bytes a cut fill of the same file had staged (R-STOR-118).",
+		}),
+		stagedRestarted: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "quader_remote_staged_fills_restarted_total",
+			Help: "Remote fills that dropped the stage of a cut fill and fetched the file from its first byte, by reason: the upstream ignored the range (range_ignored) or refused it (range_refused), the file changed (changed), the address or the account changed (source_changed), the stage was older than proxy.staged_fills.stage_max_age (too_old) (R-STOR-118).",
+		}, []string{"reason"}),
+		stagedResumedBytes: prometheus.NewCounter(prometheus.CounterOpts{
+			Name: "quader_remote_staged_fill_resumed_bytes_total",
+			Help: "Bytes continued remote fills found staged and did not fetch again (R-STOR-118).",
+		}),
 	}
 	if reg != nil {
-		reg.MustRegister(m.lookups, m.upstreamReqs, m.upstreamDur, m.upstreamUp, m.collapsed, m.sourceNet,
+		reg.MustRegister(m.stagedContinued, m.stagedRestarted, m.stagedResumedBytes, m.lookups, m.upstreamReqs, m.upstreamDur, m.upstreamUp, m.collapsed, m.sourceNet,
 			m.bypass, m.queueWait, m.integrity, m.egressDenied, m.fillRefused, m.tokens, m.stagedBytes, m.stagedRefuse)
 	}
 	for _, r := range []string{bypassValkey, bypassWaitTimeout, bypassDraining} {
@@ -96,6 +112,9 @@ func newMetrics(reg prometheus.Registerer) *metrics {
 	}
 	for _, r := range []string{stagedFullReplica, stagedFullCaller, stagedTooLarge} {
 		m.stagedRefuse.WithLabelValues(r)
+	}
+	for _, r := range RestartReasons() {
+		m.stagedRestarted.WithLabelValues(r)
 	}
 	return m
 }

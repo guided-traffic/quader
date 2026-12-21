@@ -140,7 +140,8 @@ func upstreamDownloadList(v fills.View, interval time.Duration, rd panelReader) 
 func runningDownload(u fills.RunningUnit, repo fills.RepoName, names map[string]string) gen.UpstreamDownloadRunning {
 	d := gen.UpstreamDownloadRunning{
 		Id: uuidOf(u.ID), Repository: gen.UpstreamDownloadRepository{Project: repo.Project, Key: repo.Key, Format: repo.Format},
-		Name: u.Name, Version: u.Version, Path: u.Path, Parts: max(u.Parts, 1), Bytes: u.Bytes, Total: u.Total, BytesPerSecond: u.Speed,
+		Name: u.Name, Version: u.Version, Path: u.Path, Parts: max(u.Parts, 1), Bytes: u.Bytes + u.Resumed, ResumedBytes: u.Resumed,
+		Restarted: restartOf(u.Restarted), Total: u.Total, BytesPerSecond: u.Speed,
 		StartedAt: u.StartedAt.UTC(), ElapsedSeconds: u.Elapsed.Seconds(),
 		Origin: gen.UpstreamDownloadOrigin(u.Origin), QueueRow: uuidPtr(u.QueueRow), By: principalOf(u.By, names), Replica: u.Replica,
 	}
@@ -151,10 +152,19 @@ func runningDownload(u fills.RunningUnit, repo fills.RepoName, names map[string]
 	return d
 }
 
+// restartOf is why a download starts again from its first byte, as the API answers it; nil for one that does not.
+func restartOf(reason string) *gen.DownloadRestartReason {
+	if reason == "" {
+		return nil
+	}
+	r := gen.DownloadRestartReason(reason)
+	return &r
+}
+
 func finishedDownload(f fills.Finished, repo fills.RepoName, names map[string]string, rd panelReader) gen.UpstreamDownloadFinished {
 	d := gen.UpstreamDownloadFinished{
 		Id: uuidOf(f.ID), Repository: gen.UpstreamDownloadRepository{Project: repo.Project, Key: repo.Key, Format: repo.Format},
-		Name: f.Name, Version: f.Version, Path: f.Path, Parts: max(f.Parts, 1), Bytes: f.Bytes, Total: f.Total,
+		Name: f.Name, Version: f.Version, Path: f.Path, Parts: max(f.Parts, 1), Bytes: f.Bytes + f.Resumed, ResumedBytes: f.Resumed, Total: f.Total,
 		StartedAt: f.StartedAt.UTC(), FinishedAt: f.FinishedAt.UTC(), DurationSeconds: float64(f.DurationMs) / 1000,
 		Outcome: gen.UpstreamDownloadFinishedOutcome(f.Outcome), Origin: gen.UpstreamDownloadOrigin(f.Origin), Replica: f.Replica,
 	}

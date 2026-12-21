@@ -18,6 +18,7 @@ import { valueOf, readAgainWhileFailed } from '../paged-resource';
 import { QuaderDrawer } from '../ui/drawer';
 import { TimeAgo } from '../ui/time-ago';
 import { barText, failureSentenceOf, finishedFigures, originText, outcomeBadge, runningFigures, subjectOf, subjectTitle } from './download-words';
+import { resumeText } from './resume-words';
 import { TransferFigures } from './transfer-figures';
 import { ProgressBar } from '../ui/progress-bar';
 import { ValueTextView } from '../value-list';
@@ -210,6 +211,7 @@ export class UpstreamDownloadsPanel {
   protected readonly runningFigures = runningFigures;
   protected readonly finishedFigures = finishedFigures;
   protected readonly barText = barText;
+  protected readonly resumeText = resumeText;
   protected readonly outcomeBadge = outcomeBadge;
   protected readonly failureSentence = failureSentenceOf;
 

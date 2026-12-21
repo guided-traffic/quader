@@ -202,7 +202,7 @@ func TestR_OPS_052_TheDownloadsFromUpstreams(t *testing.T) {
 			}}},
 			{Replica: "quader-packages-2", Age: time.Second, Downloads: []fills.Entry{{
 				ID: "01937d4e-0000-7000-8000-00000000000b", Unit: key, RepoID: 1,
-				Name: "library/ubuntu", Parts: 2, Bytes: 200, StartedAt: t0.Add(-6 * time.Second), ElapsedMs: 5000, Origin: "client", By: udPriya,
+				Name: "library/ubuntu", Parts: 2, Bytes: 150, Resumed: 50, StartedAt: t0.Add(-6 * time.Second), ElapsedMs: 5000, Origin: "client", By: udPriya,
 			}}},
 		}
 		v.Finished[1].Unit, v.Finished[1].Parts, v.Finished[1].Failure.File = "q|"+udRow+"|job-1", 31, "library/alpine/_blobs/sha256:2b"
@@ -214,7 +214,7 @@ func TestR_OPS_052_TheDownloadsFromUpstreams(t *testing.T) {
 		if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
 			t.Fatal(err)
 		}
-		if got.RunningCount != 1 || len(got.Running) != 1 || got.Running[0].Bytes != 500 || got.Running[0].Parts != 5 || got.Running[0].Version != "26.10" {
+		if got.RunningCount != 1 || len(got.Running) != 1 || got.Running[0].Bytes != 500 || got.Running[0].ResumedBytes != 50 || got.Running[0].Parts != 5 || got.Running[0].Version != "26.10" {
 			t.Fatalf("one pull: %d %+v", got.RunningCount, got.Running)
 		}
 		failed := got.Finished[1]

@@ -23,6 +23,7 @@ import {
 import { StageFact, StageRow } from '../../../shared/ui/stages';
 import { ValueText, plainText, valueText } from '../../../shared/value-list';
 import { formatSize } from '../../packages/format-size';
+import { restartText, resumeText } from '../../../shared/upstream-downloads/resume-words';
 
 /** Whether a sync's newest run still expands or has rows that wait or run (R-CUR-027). */
 export function syncRunning(s: RemoteDownloadSync): boolean {
@@ -701,17 +702,17 @@ export function failureSideText(side: RemoteDownloadFailureSide): string {
 
 /**
  * What a row's column **Status** says under its state's badge (R-CUR-018, R-UI-299, Q-UI-2521): its present in one sentence. A row
- * that runs says so, never an earlier attempt's failure, which stays in its details; a row that waits for another attempt and a failed
+ * that runs says so (one that was cut: where it goes on, or why it starts again), never an earlier attempt's failure, which stays in its details; a row that waits for another attempt and a failed
  * row say the last failure's sentence (`failure`, worded by `failureSentence`); a row that waits for its turn, a done row and a cancelled
  * row say that. `limit` is the line of an upstream's limit that holds the queue, which a waiting row says in its place.
  */
 export function rowStatus(
-  r: Pick<RemoteDownload, 'state' | 'failure' | 'attempts' | 'outcome' | 'index'>,
+  r: Pick<RemoteDownload, 'state' | 'failure' | 'attempts' | 'outcome' | 'index' | 'progress'>,
   limit: string | null = null,
 ): { readonly failure: RemoteDownloadFailure | null; readonly text: string | null } {
   switch (r.state) {
     case 'running':
-      return { failure: null, text: $localize`:@@downloads.status.running:Download in progress…` };
+      return { failure: null, text: (r.progress && resumeText(r.progress)) ?? $localize`:@@downloads.status.running:Download in progress…` };
     case 'waiting':
       if (limit !== null) return { failure: null, text: limit };
       if (r.failure && r.attempts > 0) return { failure: r.failure, text: null };
@@ -1098,17 +1099,26 @@ export interface AttemptLine {
   readonly at: string;
   readonly classText: string;
   readonly status: string | null;
+  /** Where the attempt went on in the file that failed, or why it started that file again; null for one read from its first byte. */
+  readonly start: string | null;
+}
+
+/** "Continued at 12.5 GiB", or that the attempt started the file again and why (storage.md R-STOR-118); null for neither. */
+export function attemptStart(a: Pick<RemoteDownloadFailure, 'continuedFrom' | 'restarted'>): string | null {
+  if (a.restarted) return restartText(a.restarted);
+  return a.continuedFrom ? $localize`:@@downloads.attempt.continued:Continued at ${formatSize(a.continuedFrom)}:bytes:` : null;
 }
 
 /** The failure's attempt and the attempts before it, newest first (R-CUR-035); a client's fetches are told apart by their times (Q-CUR-321). */
 export function attemptLines(f: RemoteDownloadFailure, client: boolean): readonly AttemptLine[] {
   const line = (
-    a: Pick<RemoteDownloadFailure, 'attempt' | 'at' | 'class' | 'status'>,
+    a: Pick<RemoteDownloadFailure, 'attempt' | 'at' | 'class' | 'status' | 'continuedFrom' | 'restarted'>,
   ): AttemptLine => ({
     attempt: client || a.attempt <= 0 ? null : a.attempt,
     at: a.at,
     classText: failureClassText(a.class),
     status: a.status ? exchangeStatus(a.status) : null,
+    start: attemptStart(a),
   });
   return [line(f), ...(f.earlier ?? []).map(line)];
 }
@@ -1143,7 +1153,7 @@ export function downloadReport(r: DownloadReportOf, at: Date, locale: string): s
   lines.push('', w.attempts);
   for (const a of attemptLines(f, r.client)) {
     const head = a.attempt === null ? time(a.at) : `${w.attempt(a.attempt)}, ${time(a.at)}`;
-    lines.push(`- ${[head, a.classText, a.status].filter((x) => !!x).join(' · ')}`);
+    lines.push(`- ${[head, a.classText, a.status, a.start].filter((x) => !!x).join(' · ')}`);
   }
   const follow = followText(f);
   if (follow) lines.push(follow.at ? `${follow.text}: ${time(follow.at)}` : follow.text);

@@ -36,7 +36,8 @@ type member struct {
 // row's run, a mirror pass's image, the database task's run) whatever lies between them; a key of a client's unit, which repeats, when the
 // next record begins at most MergeGap after the end of the ones before. A unit with a running record runs; its bytes are the sum of its
 // records', its total the sum where every record has one, its speed the sum of the running records'; its outcome is failed before
-// interrupted before cancelled before completed. A live row older than FreshIntervals intervals is left out (its replica stalled or
+// interrupted before cancelled before completed. A record another one went on from ([share]) counts with what it read, and its end is not
+// the unit's. A live row older than FreshIntervals intervals is left out (its replica stalled or
 // stopped).
 func Merge(v View, interval time.Duration) Units {
 	if interval <= 0 {
@@ -117,6 +118,67 @@ func sessions(key string, ms []member) [][]member {
 	return append(out, cur)
 }
 
+// share is what one record of a unit adds to it.
+type share struct {
+	bytes, resumed int64
+	total          *int64
+	// superseded says that a later record went on where this one ended without completing: its outcome is not the unit's.
+	superseded bool
+}
+
+// shares are what the records of a unit, in the order of their begin, add to it. A download that is cut and goes on, on this replica or
+// another, leaves a record that ended without completing and a later one that begins with the staged bytes (storage.md R-STOR-118): the
+// bytes the first one read count once, in it. So does the size of the files both had.
+func shares(ms []member) []share {
+	out := make([]share, len(ms))
+	carried := false
+	for i, m := range ms {
+		s := &out[i]
+		if m.running != nil {
+			s.bytes, s.resumed, s.total = m.running.Bytes, m.running.Resumed, m.running.Total
+		} else {
+			s.bytes, s.resumed, s.total = m.done.Bytes, m.done.Resumed, m.done.Total
+			s.superseded = m.done.Outcome != OutcomeCompleted && continued(m, ms[i+1:])
+		}
+		switch {
+		case s.superseded && s.total != nil:
+			read := s.bytes + s.resumed
+			if carried {
+				read = s.bytes
+			}
+			s.total = &read
+		case carried && s.total != nil:
+			rest := max(*s.total-s.resumed, 0)
+			s.total = &rest
+		}
+		if carried {
+			s.resumed = 0
+		}
+		carried = carried || s.superseded
+	}
+	return out
+}
+
+// continued says that a record after m went on with its work: a later record of the same run of work (a queue row's released run, a mirror
+// pass), or one of a client's unit that began with staged bytes.
+func continued(m member, later []member) bool {
+	for _, l := range later {
+		if l.start.Before(m.end) {
+			continue
+		}
+		unit, resumed := "", int64(0)
+		if l.running != nil {
+			unit, resumed = l.running.Unit, l.running.Resumed
+		} else {
+			unit, resumed = l.done.Unit, l.done.Resumed
+		}
+		if resumed > 0 || !strings.HasPrefix(unit, "c|") {
+			return true
+		}
+	}
+	return false
+}
+
 // mergeRunning is a unit with a running record; ok is false for one whose records all ended.
 func mergeRunning(ms []member, now time.Time) (RunningUnit, bool) {
 	var first *RunningUnit
@@ -137,16 +199,24 @@ func mergeRunning(ms []member, now time.Time) (RunningUnit, bool) {
 	} else {
 		u.Name, u.Path, u.By = head.running.Name, head.running.Path, head.running.By
 	}
-	u.Version, u.Bytes, u.Parts, u.Speed = "", 0, 0, nil
+	u.Version, u.Bytes, u.Resumed, u.Restarted, u.Parts, u.Speed = "", 0, 0, "", 0, nil
 	var total int64
 	known := true
-	for _, m := range ms {
-		var t *int64
+	parts := shares(ms)
+	for i, m := range ms {
+		s := parts[i]
+		if s.superseded { // there when the running record took the work up
+			u.Resumed += s.bytes
+		} else {
+			u.Bytes += s.bytes
+		}
+		u.Resumed += s.resumed
 		if m.running != nil {
 			e := m.running
-			u.Bytes += e.Bytes
 			u.Parts += e.Parts
-			t = e.Total
+			if u.Restarted == "" {
+				u.Restarted = e.Restarted
+			}
 			u.Elapsed = max(u.Elapsed, e.Elapsed)
 			if e.Speed != nil {
 				s := *e.Speed
@@ -160,17 +230,15 @@ func mergeRunning(ms []member, now time.Time) (RunningUnit, bool) {
 			}
 		} else {
 			f := m.done
-			u.Bytes += f.Bytes
 			u.Parts += f.Parts
-			t = f.Total
 			if u.Version == "" {
 				u.Version = f.Version
 			}
 		}
-		if t == nil {
+		if s.total == nil {
 			known = false
 		} else {
-			total += *t
+			total += *s.total
 		}
 	}
 	u.Total = nil
@@ -187,25 +255,30 @@ func mergeRunning(ms []member, now time.Time) (RunningUnit, bool) {
 // mergeFinished is a unit whose records all ended.
 func mergeFinished(ms []member) Finished {
 	u := *ms[0].done
-	u.Version, u.Bytes, u.Parts = "", 0, 0
+	u.Version, u.Bytes, u.Resumed, u.Parts = "", 0, 0, 0
 	var total int64
 	known := true
 	rank := map[string]int{OutcomeCompleted: 0, OutcomeCancelled: 1, OutcomeInterrupted: 2, OutcomeFailed: 3}
-	u.Outcome = OutcomeCompleted
-	for _, m := range ms {
-		f := m.done
-		u.Bytes += f.Bytes
+	u.Outcome, u.Failure = OutcomeCompleted, nil
+	parts := shares(ms)
+	for i, m := range ms {
+		f, s := m.done, parts[i]
+		u.Bytes += s.bytes
+		u.Resumed += s.resumed
 		u.Parts += f.Parts
 		if u.Version == "" {
 			u.Version = f.Version
 		}
-		if f.Total == nil {
+		if s.total == nil {
 			known = false
 		} else {
-			total += *f.Total
+			total += *s.total
 		}
 		if f.FinishedAt.After(u.FinishedAt) || f.FinishedAt.Equal(u.FinishedAt) {
 			u.FinishedAt, u.Replica = f.FinishedAt, f.Replica
+		}
+		if s.superseded {
+			continue
 		}
 		if rank[f.Outcome] > rank[u.Outcome] || (f.Outcome == OutcomeFailed && u.Outcome == OutcomeFailed) {
 			u.Outcome, u.Failure = f.Outcome, f.Failure

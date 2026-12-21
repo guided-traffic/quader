@@ -759,7 +759,10 @@ R-STOR-011; `stages`, `ingest` and `commitStaged` of [staged.go](../../internal/
 [fetch.go](../../internal/proxy/fetch.go) and `artifactBody` of [artifact.go](../../internal/proxy/artifact.go); the column `origin` of
 `upload_sessions` ([00239](../../internal/meta/postgres/migrations/00239_upload_sessions_origin.sql)). The bound (package LF-2 of the
 follow-ups of L2 and L4): `stagedBound` and `inStagedRoom` of [staged_bound.go](../../internal/proxy/staged_bound.go), asked by `artifact`
-of [artifact.go](../../internal/proxy/artifact.go); `ProxyStagedFills` of [outbound.go](../../internal/config/outbound.go). Needed by
+of [artifact.go](../../internal/proxy/artifact.go); `ProxyStagedFills` of [outbound.go](../../internal/config/outbound.go). The
+continuation of a cut fill (package FILL-RESUME, 2026-12-21): [resume.go](../../internal/proxy/resume.go) and
+[stage.go](../../internal/uploads/stage.go), the columns `fill_path` and `fill_facts`
+([00336](../../internal/meta/postgres/migrations/00336_fill_stage.sql)). Needed by
 [formats/oci.md](formats/oci.md) R-OCI-051, [formats/huggingface.md](formats/huggingface.md) R-HF-011 and
 [formats/ollama.md](formats/ollama.md) R-OLL-010; it holds for every format ([Q-STOR-711](#q-stor-711--a-fill-larger-than-one-part-is-staged-as-an-upload-session-is),
 [ADR-390](../decisions.md#adr-390--a-fill-larger-than-one-part-is-staged-in-the-object-store)).
@@ -789,13 +792,15 @@ flowchart LR
   (R-STOR-081).
 - **Its row.** A staged fill is a row of `upload_sessions` with `origin` `fill`, no principal, the remote as its repository and the
   item's path as its binding: no request can continue it, its bytes count toward no caller's `max_staged_bytes` nor its open sessions,
-  and the spool's part counts toward no caller's share. The fetch aborts it and removes its row on every path but the commit; the
-  collection (R-STOR-025) and the orphan sweep (R-STOR-026) clean what a failed fetch leaves, as a cut session. Each is bounded by the
+  and the spool's part counts toward no caller's share. The fetch aborts it and removes its row on every path but the commit and a cut
+  that leaves its stage (below); the collection (R-STOR-025) and the orphan sweep (R-STOR-026) clean what a failed fetch leaves, as a
+  cut session. Each is bounded by the
   remote's `limits.maxArtifactBytes`, not by `storage.uploads.max_size`; how many run at once, by the bound below.
 - **The bound** ([Q-STOR-716](#q-stor-716--a-replicas-staged-fills-are-bounded-by-their-bytes-in-total-and-per-caller)). A staged fill
   reserves its announced length before its first byte, one of unknown length its remote's limit (at most 10,000 parts and at most the
   share), and gives it back when it ends, committed, failed or panicked. Per replica and in memory, as the fetch slots (R-REPO-040); a
-  request that joins another's flight reserves nothing.
+  request that joins another's flight reserves nothing. A fill that continues a stage reserves the whole announced length and not the
+  rest: the bound is on what the object store holds for running fills, and it holds the stage's bytes too.
 
   | Key | Default | Bounds | Reached |
   |---|---|---|---|
@@ -808,8 +813,45 @@ flowchart LR
 - **The spool's refusal** of R-STOR-114 (a body larger than the whole budget) applies to a fill of at most one part only, so the chart's
   spools of 18 GiB and 3 GiB fill a 50 GB file. It narrows
   [H-2926](#h-2926--a-fill-holds-the-whole-file-in-the-spool-of-the-replica-that-fetches-it) to the fills that stay in the spool.
-- **A cut fill** starts again from the first byte ([H-3144](#h-3144--a-staged-fill-cut-by-a-drain-starts-again-from-its-first-byte)); a
-  `Range` of a fill in flight still waits for it
+- **A cut fill is continued** ([Q-STOR-851](#q-stor-851--a-cut-staged-fill-keeps-its-stage-and-the-next-fill-of-its-item-continues-it),
+  [ADR-894](../decisions.md#adr-894--a-cut-staged-fill-keeps-its-stage-and-the-next-fill-continues-it)). A drain, a killed replica, a
+  pre-emption, the end of an attempt's time and a broken connection cost at most the part in flight, 16 MiB by default. The next fill of
+  the item on any replica, a client's, the download queue's or a mirror pass's, goes on behind the last recorded part:
+
+  ```mermaid
+  flowchart LR
+    N["fill of the item"] --> F{"stage of<br/>its path?"}
+    F -- no --> G["GET, whole file"]
+    F -- yes --> J{"age, address,<br/>account, digest"}
+    J -- "not its own" --> D["drop the stage,<br/>say why"] --> G
+    J -- yes --> L["claim the stage"] --> R["GET Range: bytes=n-<br/>If-Range"]
+    R -- "206, same file, from n" --> C["parts behind n,<br/>digests restored"]
+    R -- "200, 416, another file" --> D
+  ```
+
+  | | Rule |
+  |---|---|
+  | Recorded after each part | the multipart upload, the parts' ETags, the byte count and the states of the four digests a fill computes (SHA-256, SHA-1, MD5, SHA-512); with the row, the first answer's `ETag`, `Last-Modified`, length, media type and address, and the file's own SHA-256 or SHA-512 where the format knows it |
+  | Who continues it | the fill that takes the row's claim; it is renewed while the body arrives, and a dead holder's ends with its lease, `storage.uploads.writer_lease` ([Q-STOR-853](#q-stor-853--the-rows-claim-says-which-fill-leads-a-stage)) |
+  | What can be continued | a file of an announced length, unencoded, that a strong validator or its own digest fixes ([Q-STOR-854](#q-stor-854--a-stage-is-continued-only-where-the-parts-are-provably-of-one-file)); any other cut fill is aborted and starts again ([H-4633](#h-4633--a-file-whose-upstream-gives-no-strong-validator-starts-again-after-a-cut)) |
+  | Dropped, and the file fetched from its first byte | `range_ignored` (`200` to the range), `range_refused` (`416` or another range), `changed` (a validator, the length or the digest), `source_changed` (the upstream's address, the account, a client certificate or a header of the remote), `too_old` |
+  | How long it waits | `proxy.staged_fills.stage_max_age` from its first byte, 20 h; then the collection aborts it ([Q-STOR-852](#q-stor-852--a-stage-waits-20-hours-from-its-first-byte)) |
+  | A whole file whose commit was cut | the next fill commits it and asks the upstream nothing |
+  | At a drain | the fill ends at its current part ([Q-STOR-855](#q-stor-855--a-drain-ends-a-staged-fill-at-its-current-part-and-a-pre-emption-at-once), R-ARCH-024 step 4) |
+  | The client that leads a continued fill | is answered from the store once it is committed ([Q-STOR-856](#q-stor-856--the-client-that-leads-a-continued-fill-is-served-from-the-store), [H-4632](#h-4632--a-client-waits-without-a-byte-while-its-request-continues-a-stage)) |
+
+  Whatever is continued is verified as a whole before it is committed, against the restored digests. A spooled fill (at most one part) is
+  as it was: it has nothing to continue.
+
+  | Seen | Where |
+  |---|---|
+  | `quader_remote_staged_fills_continued_total`, `quader_remote_staged_fills_restarted_total{reason}` | fills that went on, and stages dropped by the reason above |
+  | `quader_remote_staged_fill_resumed_bytes_total` | bytes not fetched again |
+  | `quader_storage_fill_stage_bytes` | what the waiting and running stages hold, after each collection run |
+  | The log | one line per cut, continuation and restart, with the path, the offset and the reason, and one per expired stage |
+  | The download's progress and details | [operations-and-observability.md](operations-and-observability.md) R-OPS-049, [api-and-ui.md](api-and-ui.md) R-UI-299 |
+
+- A `Range` of a fill in flight still waits for it
   ([repositories-and-proxy.md](repositories-and-proxy.md#h-2928--a-range-of-an-artifact-that-is-not-stored-waits-for-the-whole-artifact) H-2928).
 
 ```yaml
@@ -817,6 +859,7 @@ proxy:
   staged_fills:
     max_bytes: 1TiB           # default; at least 1MiB, per replica: the announced bytes of the fills it stages at once
     max_caller_percent: 25    # default; 1 to 100, of max_bytes for the fills one caller leads
+    stage_max_age: 20h        # default; at least 1m, below storage.orphans.multipart_max_age: how long a cut fill can be continued
 ```
 
 Acceptance criteria — "large" is a declared size and a few streamed parts, never a large body:
@@ -842,7 +885,20 @@ Acceptance criteria — "large" is a declared size and a few streamed parts, nev
   through the engine's artifact path, a fill whose staging blocks holds the room, the next caller's fill is refused before its stager is
   asked, and a failed and a panicking staging give the room back.
 - Unit (`internal/config`, milliseconds, `TestR_STOR_118_TheStagedFillsOfAReplicaHaveABoundAndACallersShare`): the defaults and the share,
-  a bound below 1 MiB and a share outside 1 to 100 refused naming the key.
+  a bound below 1 MiB, a share outside 1 to 100 and a `stage_max_age` not below `storage.orphans.multipart_max_age` refused naming the key.
+- Unit (`internal/uploads`, milliseconds, parts of 16 bytes, `TestR_STOR_118_ACutFillContinuesAtItsPartBoundary`): a fill cut in its third
+  part goes on behind the second, and its four digests are the whole body's. `…OneFillLeadsAStage`: a second claim is refused while the
+  first is renewed and given once it ran out. `…WhatACutKeeps`: a body too long, a digest that differs and a fill without facts keep
+  nothing. `…ACutCommitIsFinishedWithoutTheUpstream`.
+- Unit (`internal/proxy`, milliseconds, `TestR_STOR_118_AStageIsJudgedBeforeTheUpstreamIsAsked`, `…OnlyTheRestOfTheSameFileIsContinued`,
+  `…WhatHoldsAFileTogether`): the age, another address or account, another digest; a `200`, a `416`, another offset, length or `ETag` each
+  start again with their reason; which answers can be continued.
+- Integration (area `proxy`, about a second each, parts of 5 MiB, S3's smallest, one or two of them and 1 KiB;
+  `TestR_STOR_118_AFillADrainCutIsContinuedByAnotherReplica`): a replica that shuts down in the second part of a client's fill leaves a
+  stage of two; another fetches 1,024 bytes and stores the file under its SHA-256. `…APreemptedBackgroundFillIsContinuedByTheClient`;
+  `…AnUpstreamWithoutRangesStartsTheFileAgain`: the whole file again, `range_ignored` on the download, nothing left staged.
+- Integration (area `uploads`, 0.3 s, no bytes, `TestR_STOR_118_TheCollectionRunDropsTheStagesPastTheirAge`): a stage idle for 5 hours
+  stays, one past its age is aborted.
 
 ### R-STOR-005 · Blob commit protocol and deduplication
 Priority: **MVP** · Covers: STOR-001, STOR-002, STOR-019
@@ -1362,7 +1418,8 @@ session older than `storage.uploads.session_max_age`, is aborted by the next col
 (R-STOR-025): state `aborted`, `AbortMultipartUpload`, every object below
 `_uploads/<session-id>/` deleted; the run does the same S3 clean-up for sessions that a request
 already set to `aborted`, and for a finished one once the replay window of 15 minutes has passed (when the request that finished it did not remove them), and then deletes
-their rows ([Q-STOR-170](#q-stor-170--the-collection-run-aborts-a-live-session-for-its-idle-time-and-an-open-one-for-its-age)). Requests
+their rows ([Q-STOR-170](#q-stor-170--the-collection-run-aborts-a-live-session-for-its-idle-time-and-an-open-one-for-its-age)). The stage of a
+remote's fill has one bound instead of the two, `proxy.staged_fills.stage_max_age` from its first byte (R-STOR-118, Q-STOR-852). Requests
 enforce `session_max_age` themselves (step 2), so a delayed or paused collection run only delays
 the clean-up. `session_max_age` MUST be shorter than `storage.orphans.multipart_max_age` and than
 the bucket's lifecycle rule (R-STOR-006). Startup refuses a value not below `multipart_max_age`;
@@ -13669,7 +13726,7 @@ part and reuses a path that already survives drains, encryption and collection. 
 object is no blob until its finalize. The development agent would revisit it if a store's server-side copy of 50 GB proves slower than
 `storage.upload.commit_deadline` allows.
 
-**Applied in the spec:** R-STOR-118, R-STOR-114, H-2926, H-3144.
+**Applied in the spec:** R-STOR-118, R-STOR-114, H-2926.
 
 ### Q-STOR-712 · A session's start reads a declared length, and the session keeps it
 
@@ -15388,6 +15445,109 @@ Context: the kit's check 17 holds each format's answer to the sentence of Q-STOR
 
 **Choice:** (a). **Applied in the spec:** R-STOR-012 (Q-STOR-847).
 
+### Q-STOR-851 · A cut staged fill keeps its stage, and the next fill of its item continues it
+
+Status: **Decided by the development agent on 2026-12-21** (package FILL-RESUME, on the owner's word that long downloads must be taken up
+again "ohne viel Verlust") — selected from the options below; it stands until the owner objects.
+
+Context: a staged fill cut by a rollout, a killed replica or a pre-emption was aborted, and the next one fetched from the first byte. The
+owner's installation rolls out several times a day and downloads models of 30 GB and more.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The fill's session row keeps the stage: the upload session's machinery records every part already; the row gains the item's path and the first answer's facts (chosen) | No second store of the same state; parts, digests, claim, encryption, collection and orphan sweep exist | A partial index and two columns |
+| (b) A table of stages of its own | Fills and sessions no longer share rows | The parts, hash states and claims twice |
+| (c) Fetch in ranges as separate objects and join them | Parts readable before the commit, so a client could be served from them | A new staging layout, a copy per range, and the digest still has to run over the whole |
+
+**Choice:** (a). **Rationale:** a session is continued by another replica already (R-STOR-011); a fill lacked only what tells the next one
+that the bytes are of the same file. Of two stages of one item (the flight lock was bypassed) the one with more bytes is continued, the
+other ages out. The next fill needs no job state: it finds the stage by the repository and the path.
+
+**Applied in the spec:** R-STOR-118; H-3144 closed.
+
+### Q-STOR-852 · A stage waits 20 hours from its first byte
+
+Status: **Decided by the development agent on 2026-12-21** (package FILL-RESUME) — selected from the options below; it stands until the
+owner objects.
+
+Context: a stage nobody continues costs storage. The orphan sweep aborts any multipart upload 24 h after its start
+(`storage.orphans.multipart_max_age`), and the recommended bucket rule for unfinished uploads is one day (R-STOR-006).
+
+| Option | For | Against |
+|---|---|---|
+| (a) 20 h from the first byte, a setting that must stay below the sweep's age (chosen) | The value of `storage.uploads.session_max_age`; the sweep and the bucket never remove the parts of a stage that is still offered | A file that takes longer than 20 h in all is not finished |
+| (b) 24 h | A whole day | Equal to the sweep's age: a stage could be offered whose parts are gone |
+| (c) From the last part | A slow file never ages out while it moves | The sweep and the bucket's rule count from the start |
+
+**Choice:** (a). **Applied in the spec:** R-STOR-118, R-STOR-011.
+
+### Q-STOR-853 · The row's claim says which fill leads a stage
+
+Status: **Decided by the development agent on 2026-12-21** (package FILL-RESUME) — selected from the options below; it stands until the
+owner objects.
+
+Context: one fill at a time may write a stage. The flight lock (R-REPO-026) collapses fills, but it is bypassed while Valkey is away.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The session's claim in PostgreSQL, renewed every third of its lease while the body arrives (chosen) | Holds without Valkey; each part's record checks it, so a holder that lost it writes nothing | After a kill the next fill waits for the lease, at most `storage.uploads.writer_lease` (60 s) |
+| (b) The flight lock alone | No second lease | Two writers on one upload while Valkey is away |
+
+**Choice:** (a). A fill that finds a claim waits only while that claim runs out; one that is renewed belongs to a fill that runs, and the
+file is fetched without the stage. A drained or pre-empted fill gives its claim back at once. **Applied in the spec:** R-STOR-118.
+
+### Q-STOR-854 · A stage is continued only where the parts are provably of one file
+
+Status: **Decided by the development agent on 2026-12-21** (package FILL-RESUME) — selected from the options below; it stands until the
+owner objects.
+
+Context: joining bytes of two versions of a file yields a file nobody published, and not every format knows a digest to find that out.
+
+| Option | For | Against |
+|---|---|---|
+| (a) An announced length, no content coding, no `Accept-Ranges: none`, and a strong `ETag`, else a strong `Last-Modified` (RFC 9110 section 8.8.2.2), else the file's own SHA-256 or SHA-512 that the remote's policy holds the bytes to (chosen) | A mixed file is impossible or refused at the verification | A file with a weak `ETag` and no digest starts again (H-4633) |
+| (b) Any `ETag`, weak ones too | More files continue | A weak validator does not promise equal bytes, and `If-Range` may not carry one |
+| (c) Only files with a digest | Simplest proof | Leaves out npm mirrors, generic files and many others that have a strong `ETag` |
+
+**Choice:** (a). The stage also records a key of the address and the account: the upstream URL, the authentication mode, the user name, the
+reference of the secret, the client certificate and the headers, hashed. A change of one starts again, because what one account was given
+is not completed with another's. No value of a secret is in the key, so a password rotated in place keeps the stage.
+**Applied in the spec:** R-STOR-118.
+
+### Q-STOR-855 · A drain ends a staged fill at its current part, and a pre-emption at once
+
+Status: **Decided by the development agent on 2026-12-21** (package FILL-RESUME) — selected from the options below; it stands until the
+owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) At the drain's start a background fill nobody waits for ends at its next part; any other runs on and is told to when the remote engine is quiesced, with at most 3 s to end its part before the cancel (chosen) | A client's transfer that fits the grace period still completes; nothing holds the drain longer than before | A part that takes longer than those 3 s is lost |
+| (b) Every fill ends at its part when the drain begins | The least lost | A client's download is cut that would have finished |
+| (c) Cancel as before; the last recorded part is the stage | Nothing to build | Loses up to a part each time, 16 MiB |
+
+**Choice:** (a). A pre-empted background fill (R-REPO-055) is cancelled at once, as before: the client that takes over should not wait for
+its part. A job whose fill ended at the drain is released without counting the attempt (R-ARCH-016), and a run whose attempt ran out of
+time after staging more bytes made progress and is retried ([remote-curation.md](remote-curation.md) R-CUR-034).
+**Applied in the spec:** R-STOR-118; [architecture.md](architecture.md) R-ARCH-024; [repositories-and-proxy.md](repositories-and-proxy.md)
+R-REPO-055.
+
+### Q-STOR-856 · The client that leads a continued fill is served from the store
+
+Status: **Decided by the development agent on 2026-12-21** (package FILL-RESUME) — selected from the options below; it stands until the
+owner objects.
+
+Context: a leader's client reads the body while it arrives. The first bytes of a continued fill lie in an unfinished multipart upload,
+which S3 cannot read.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Hold the client and serve the committed file, as every request that waits for a fill (chosen) | One transfer from the upstream, whatever the file | The client gets no byte until the commit (H-4632) |
+| (b) Fetch the staged bytes a second time for the client | The client streams at once | The bytes the stage saved are fetched again |
+| (c) Stream to the client from the first byte and drop the stage | R-REPO-078 rule 1 as it was | A client's request throws away a background download of any size |
+
+**Choice:** (a). **Rationale:** the wait is the time of the rest, and a client that resumes with a `Range` is held today already.
+**Applied in the spec:** R-STOR-118; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-078 rule 1.
+
 ## What this does not cover
 
 ### H-11 · Object-store principals bypass Quader's authorization and integrity checks
@@ -15504,15 +15664,6 @@ it waits (`503`, a mirror pass's spool wait). What makes it real: a Hugging Face
 defaults ([formats/huggingface.md](formats/huggingface.md) R-HF-011), before R-STOR-118 staged it. Closed when no fill passes through the
 spool whole (Q-STOR-701 option (d)); R-STOR-118 takes that way for every fill larger than one part that no fill hook reads first.
 
-### H-3144 · A staged fill cut by a drain starts again from its first byte
-
-Component: the staged fill (R-STOR-118, `StageFill` of [fill.go](../../internal/uploads/fill.go)). Subject: a client of a remote that
-fetches a file of tens of GB. Live; the same holds for a spooled fill. A drain (R-ARCH-024) or a failed replica ends the fill; its staged
-parts are aborted by the fetch as it ends, or by the collection when the replica died, and the client's retry fetches again from the
-upstream's first byte, though the parts already lie in the object store. A
-resume would need the upstream's `Range` and a staged fill that a second replica continues. What makes it real: a rollout while a fill of
-50 GB runs, which costs the upstream's bandwidth twice.
-
 ### H-3170 · A Hugging Face file in git above one part is refused when the part size is lowered
 
 Component: the staged fill (R-STOR-118) and the Hugging Face fill hook (`InspectFill` of
@@ -15541,3 +15692,18 @@ The job carries the caller's subject, not a request, so its fetches run without 
 its circuit) bound them, and no budget key or ceiling of the download limits counts them. What makes it real: a caller over its upstream
 budget who copies many unsigned versions of a remote at once, each asking the upstream for a `.prov` once (a 404 is remembered for the
 remote's `notFoundTtlSeconds`).
+
+### H-4632 · A client waits without a byte while its request continues a stage
+
+Component: the staged fill (R-STOR-118, `artifactBody` of [artifact.go](../../internal/proxy/artifact.go)). Subject: a client that asks for
+a large file whose fill was cut. **Live.** Its request leads the rest of the fill and is answered from the store after the commit
+(Q-STOR-856): with 25 GB of 30 GB left at 100 MB/s, after some 4 minutes. What makes it real: a client whose read timeout is shorter; it
+gives up, the fill goes on (R-REPO-026), and the client's retry is served or waits again. It closes when a staged part can be read before
+the upload is complete, which needs another staging layout (Q-STOR-851 option (c)).
+
+### H-4633 · A file whose upstream gives no strong validator starts again after a cut
+
+Component: the staged fill (R-STOR-118, `stageFacts` of [resume.go](../../internal/proxy/resume.go)). Subject: a remote whose upstream sends
+a large file without a length, with a content coding, with `Accept-Ranges: none`, or without a strong `ETag`, a strong `Last-Modified` or
+a digest the format knows. **Live** for such an upstream. A cut costs the whole transfer, as before; nothing wrong is stored. It closes for
+an upstream that sends one of them.

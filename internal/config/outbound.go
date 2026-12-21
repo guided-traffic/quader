@@ -50,10 +50,13 @@ type Proxy struct {
 }
 
 // ProxyStagedFills bounds the bytes of the remote fills one replica stages in the object store at once, in total and per caller (storage.md
-// R-STOR-118, Q-STOR-716): a fill reserves its announced length before its first byte.
+// R-STOR-118, Q-STOR-716): a fill reserves its announced length before its first byte. StageMaxAge is how long a cut fill can be continued
+// (Q-STOR-852).
 type ProxyStagedFills struct {
 	MaxBytes         ByteSize `yaml:"max_bytes" default:"1TiB" validate:"min=1MiB" doc:"Per replica: the announced bytes of the remote fills it stages in the object store at once; a fill beyond it answers 503 with Retry-After, a mirror's waits (R-STOR-118)."`
 	MaxCallerPercent int      `yaml:"max_caller_percent" default:"25" validate:"min=1,max=100" doc:"Share of max_bytes the fills one caller leads may hold on a replica (a user, a token, a CI project, an anonymous client's address); a fill larger than the share is refused with 502 upstream_item_too_large (R-STOR-118)."`
+
+	StageMaxAge time.Duration `yaml:"stage_max_age" default:"20h" validate:"min=1m" doc:"How long, from its first byte, a remote fill that was cut stays in the object store so that the next fetch of the file continues it; below storage.orphans.multipart_max_age and the bucket's own rule for unfinished uploads (R-STOR-118)."`
 }
 
 // Share is the most bytes the staged fills of one caller hold on a replica: max_caller_percent of max_bytes.

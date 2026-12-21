@@ -3357,6 +3357,8 @@ type UploadSession struct {
 	SealedSegments  int64
 	Origin          string
 	DeclaredSize    pgtype.Int8
+	FillPath        pgtype.Text
+	FillFacts       json.RawMessage
 }
 
 type UploadSessionPart struct {
@@ -3409,6 +3411,7 @@ type UpstreamDownloadFinished struct {
 	Unit        string
 	Parts       int32
 	Failure     json.RawMessage
+	Resumed     int64
 }
 
 type UpstreamDownloadLive struct {

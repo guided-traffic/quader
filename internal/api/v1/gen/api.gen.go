@@ -3118,6 +3118,33 @@ func (e DownloadLinkReasonCode) Valid() bool {
 	}
 }
 
+// Defines values for DownloadRestartReason.
+const (
+	DownloadRestartChanged       DownloadRestartReason = "changed"
+	DownloadRestartRangeIgnored  DownloadRestartReason = "range_ignored"
+	DownloadRestartRangeRefused  DownloadRestartReason = "range_refused"
+	DownloadRestartSourceChanged DownloadRestartReason = "source_changed"
+	DownloadRestartTooOld        DownloadRestartReason = "too_old"
+)
+
+// Valid indicates whether the value is a known member of the DownloadRestartReason enum.
+func (e DownloadRestartReason) Valid() bool {
+	switch e {
+	case DownloadRestartChanged:
+		return true
+	case DownloadRestartRangeIgnored:
+		return true
+	case DownloadRestartRangeRefused:
+		return true
+	case DownloadRestartSourceChanged:
+		return true
+	case DownloadRestartTooOld:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for EffectiveOwnershipState.
 const (
 	EffectiveOwnershipStateClaimed   EffectiveOwnershipState = "claimed"
@@ -19747,6 +19774,12 @@ type DownloadLinkTestRequest struct {
 	PublicAddress string `json:"publicAddress"`
 }
 
+// DownloadRestartReason Why a cut download of a file starts again from its first byte (storage.md R-STOR-118): `range_ignored`: the upstream answered the
+// request of the rest with the whole file; `range_refused`: it refused the range or answered another one; `changed`: the file
+// changed at the upstream; `source_changed`: the remote's URL, account or headers changed; `too_old`: the stage was older than
+// `proxy.staged_fills.stage_max_age`.
+type DownloadRestartReason string
+
 // EffectiveMember A local or remote repository a virtual repository resolves through (R-REPO-018).
 type EffectiveMember struct {
 	// Chain The virtual members it is reached through, outermost first; empty for a direct member.
@@ -25448,6 +25481,13 @@ type RemoteDownloadAttempt struct {
 	Class RemoteDownloadFailureClass `json:"class"`
 	Code  string                     `json:"code"`
 
+	// ContinuedFrom The byte the attempt went on from in the file that failed, staged up to there by an earlier attempt (storage.md R-STOR-118);
+	// null for a file read from its first byte.
+	ContinuedFrom *int64 `json:"continuedFrom"`
+
+	// Restarted Why the attempt dropped what an earlier one had staged and read the file from its first byte; null otherwise.
+	Restarted *DownloadRestartReason `json:"restarted"`
+
 	// Side Whose a failure is (R-CUR-034): `upstream` (its answer is the cause), `connection` (no answer came: the name, the connection,
 	// TLS, a body cut short), `quader` (Quader decided: a bound, a policy, a gate, the remote's configuration, the storage, the
 	// circuit, an error of its own).
@@ -25595,6 +25635,10 @@ type RemoteDownloadFailure struct {
 	// R-STOR-029).
 	Code string `json:"code"`
 
+	// ContinuedFrom The byte the attempt went on from in the file that failed, staged up to there by an earlier attempt (storage.md R-STOR-118);
+	// null for a file read from its first byte.
+	ContinuedFrom *int64 `json:"continuedFrom"`
+
 	// Detail Quader's sentence in English for a script and an administrator. To a reader the addresses are withheld from it names the
 	// upstream by `upstreamName` or "the upstream", without the engine's own words (Q-CUR-325).
 	Detail string `json:"detail"`
@@ -25620,8 +25664,11 @@ type RemoteDownloadFailure struct {
 	Job *string `json:"job"`
 
 	// Received The bytes of the failing body read; null where none were counted.
-	Received *int64               `json:"received"`
-	Retry    *RemoteDownloadRetry `json:"retry"`
+	Received *int64 `json:"received"`
+
+	// Restarted Why the attempt dropped what an earlier one had staged and read the file from its first byte; null otherwise.
+	Restarted *DownloadRestartReason `json:"restarted"`
+	Retry     *RemoteDownloadRetry   `json:"retry"`
 
 	// RetryAfter Seconds.
 	RetryAfter *int `json:"retryAfter,omitempty"`
@@ -25800,14 +25847,21 @@ type RemoteDownloadPreviewProblem struct {
 // RemoteDownloadProgress The progress of a running row's run (remote-curation.md Q-CUR-337): the running download of the run as the top bar's list answers
 // it (operations-and-observability.md R-OPS-049, R-OPS-050).
 type RemoteDownloadProgress struct {
-	// Bytes The bytes read from the upstream so far.
+	// Bytes The bytes of the run's files so far, those read from the upstream and `resumedBytes`.
 	Bytes int64 `json:"bytes"`
 
-	// BytesPerSecond The bytes of the last 10 s over those 10 s; null in the first second.
+	// BytesPerSecond The bytes read from the upstream in the last 10 s over those 10 s; null in the first second.
 	BytesPerSecond *int64 `json:"bytesPerSecond"`
 
 	// ElapsedSeconds The time since the run began.
 	ElapsedSeconds float64 `json:"elapsedSeconds"`
+
+	// Restarted Why a file that runs now starts again from its first byte although a part of it was staged; null otherwise.
+	Restarted *DownloadRestartReason `json:"restarted"`
+
+	// ResumedBytes Of `bytes`, those that were there when the download was taken up again after it had been cut (storage.md R-STOR-118): the byte
+	// it continues at; 0 for one that was never cut.
+	ResumedBytes int64 `json:"resumedBytes"`
 
 	// Total The sizes the run named for its files, once every file has one; null while one is not known.
 	Total *int64 `json:"total"`
@@ -25864,7 +25918,7 @@ type RemoteDownloadRetried struct {
 }
 
 // RemoteDownloadRetry What follows the failed attempt (R-CUR-034, Q-CUR-312): `retry` at `at` where another attempt can end otherwise (`may_pass`, or
-// `progress` for a timed-out attempt that stored something); `none` where every attempt would end the same (`repeats`) or the
+// `progress` for a timed-out attempt that stored something or left more of a file staged); `none` where every attempt would end the same (`repeats`) or the
 // attempts are spent (`attempts_spent`); `held` where the upstream's rate limit holds the queue until `at` (`limit_holds`). A
 // person's Retry starts the row again whatever it says.
 type RemoteDownloadRetry struct {
@@ -30884,10 +30938,10 @@ type UpstreamCatalogueSizes string
 type UpstreamDownloadFinished struct {
 	By *UpstreamDownloadPrincipal `json:"by"`
 
-	// Bytes The bytes read from the upstream's bodies of the unit's files, also those of a file that failed.
+	// Bytes The bytes of the unit's files, also those of a file that failed: those read from the upstream and `resumedBytes`.
 	Bytes int64 `json:"bytes"`
 
-	// BytesPerSecond The average, the bytes over the duration; null for a duration of 0.
+	// BytesPerSecond The average, the bytes read from the upstream (`resumedBytes` left out) over the duration; null for a duration of 0.
 	BytesPerSecond  *int64  `json:"bytesPerSecond"`
 	DurationSeconds float64 `json:"durationSeconds"`
 
@@ -30920,9 +30974,13 @@ type UpstreamDownloadFinished struct {
 
 	// Repository The remote repository a download fills, resolved by its id at the read.
 	Repository UpstreamDownloadRepository `json:"repository"`
-	StartedAt  time.Time                  `json:"startedAt"`
-	Total      *int64                     `json:"total"`
-	Version    string                     `json:"version"`
+
+	// ResumedBytes Of `bytes`, those an earlier download had staged and this one did not read again (storage.md R-STOR-118); 0 where every file was
+	// read from its first byte.
+	ResumedBytes int64     `json:"resumedBytes"`
+	StartedAt    time.Time `json:"startedAt"`
+	Total        *int64    `json:"total"`
+	Version      string    `json:"version"`
 }
 
 // UpstreamDownloadFinishedOutcome `completed`: every file was stored, or a duplicate fetch found it stored. `failed`: a file failed, or the queue row's run did;
@@ -30977,10 +31035,10 @@ type UpstreamDownloadRunning struct {
 	// By The client's caller, or the person who started the queue row, its bulk or its request; null for system work, an anonymous caller and a removed principal.
 	By *UpstreamDownloadPrincipal `json:"by"`
 
-	// Bytes The bytes read from the upstream's bodies of the unit's files so far, as of the replicas' last publications.
+	// Bytes The bytes of the unit's files so far, as of the replicas' last publications: those read from the upstream and `resumedBytes`.
 	Bytes int64 `json:"bytes"`
 
-	// BytesPerSecond The bytes of the last 10 s over those 10 s; in the first 10 s the bytes over the time since the begin; null in the first second.
+	// BytesPerSecond The bytes read from the upstream in the last 10 s over those 10 s; in the first 10 s the bytes over the time since the begin; null in the first second.
 	BytesPerSecond *int64 `json:"bytesPerSecond"`
 
 	// ElapsedSeconds The time since the begin at the replica's last publication, plus the age of that publication.
@@ -31010,7 +31068,14 @@ type UpstreamDownloadRunning struct {
 
 	// Repository The remote repository a download fills, resolved by its id at the read.
 	Repository UpstreamDownloadRepository `json:"repository"`
-	StartedAt  time.Time                  `json:"startedAt"`
+
+	// Restarted Why a file that runs now starts again from its first byte although a part of it was staged; null otherwise.
+	Restarted *DownloadRestartReason `json:"restarted"`
+
+	// ResumedBytes Of `bytes`, those that were there when the download was taken up again after it had been cut (storage.md R-STOR-118): the byte
+	// it continues at; 0 for one that was never cut.
+	ResumedBytes int64     `json:"resumedBytes"`
+	StartedAt    time.Time `json:"startedAt"`
 
 	// Total The unit's size where it is known: the sizes a queue row's run named for its files, or the length of a unit's one file; null
 	// for a client's pull of an image and a mirror pass's image, whose files nobody names in advance.

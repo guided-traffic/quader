@@ -1194,7 +1194,7 @@ Priority: **P1** · Covers: RMT-027
 - **Retries.** R-CUR-034 adds the classes `upstream_invalid` and `configuration`, the step `parse`, the members `side`, `retry` and
   `bound`, and decides the retries by class, code and progress ([Q-CUR-312](#q-cur-312--an-attempt-is-retried-only-where-another-can-end-otherwise)).
   A failed attempt that another can end otherwise (`upstream_rate_limited` for a client's pre-emption, `upstream_error`, `network`,
-  `circuit_open`, `storage` but `quota_exceeded`, `internal`, and `download_timeout` after an attempt that stored something) waits
+  `circuit_open`, `storage` but `quota_exceeded`, `internal`, and `download_timeout` after an attempt that stored or staged something) waits
   `min(30 s × 2^(attempt−1), 1 h)`, ±20 %, up to `proxy.downloads.max_attempts` (5); any other failure ends the row `failed` at once. An upstream's rate limit is no failed
   attempt: it holds the queue (above).
 - **The failure** (`failure`, Q-CUR-20), written by the run for the attempt that failed, every member a script can filter on. What the
@@ -1286,8 +1286,9 @@ Below `/api/v1/projects/{projectKey}/repositories/{repoKey}` (tag `remote-curati
   "startedBy": {"id", "name"} | null, "bulk", "request", "files", "stored", "present", "refused", "bytes", "failure", "createdAt",
   "startedAt", "finishedAt", "delivery", "progress"}` (`delivery` as in R-CUR-009, so an examined row says it is not delivered). `startedBy` names a
   person to those who may set rules and to that person; to other readers it reads `{"id": null, "name": null}` with `origin`.
-  `progress` is a running row's run as it goes, `{"bytes", "total", "bytesPerSecond", "elapsedSeconds"}` (`total` and `bytesPerSecond`
-  `null` while unknown), read from the running downloads' overview (R-OPS-049); `null` for any other row and for a running row whose run
+  `progress` is a running row's run as it goes, `{"bytes", "resumedBytes", "restarted", "total", "bytesPerSecond", "elapsedSeconds"}`
+  (`total` and `bytesPerSecond` `null` while unknown; `resumedBytes`, the part of `bytes` a cut run had staged before; `restarted`, why
+  such a file starts again instead, else `null`: [storage.md](storage.md) R-STOR-118), read from the running downloads' overview (R-OPS-049); `null` for any other row and for a running row whose run
   has not published its first figures ([Q-CUR-337](#q-cur-337--a-running-rows-progress-is-read-from-its-run)). The counters `files`,
   `stored` and `bytes` settle at an attempt's end. A waiting or running row keeps the failure of its last attempt: a running row's is an
   earlier attempt's ([Q-CUR-339](#q-cur-339--a-running-rows-kept-failure-is-an-earlier-attempts)).
@@ -2728,7 +2729,7 @@ Decided by the owner on 2026-12-20, after a model's download failed on Quader's 
 
 - **The retry decision** (`retry`, [Q-CUR-312](#q-cur-312--an-attempt-is-retried-only-where-another-can-end-otherwise)):
   `{"decision", "reason", "at"}`. `retry` with reason `may_pass` (`upstream_error`, `network`, `circuit_open`, `storage` but
-  `quota_exceeded`, `internal`) or `progress` (`download_timeout` after an attempt that stored a file or bytes) and `at` the next attempt's
+  `quota_exceeded`, `internal`) or `progress` (`download_timeout` after an attempt that stored a file or staged bytes of one) and `at` the next attempt's
   time; `none` with `repeats` (every other class: the same request meets the same answer, decision or bound) or `attempts_spent`; `held`
   with `limit_holds` (the upstream's rate limit, which holds the queue and counts no attempt). R-CUR-011's retries follow it. A person's
   **Retry** starts the row again whatever the decision.
@@ -2769,13 +2770,14 @@ What R-UI-299 shows and R-CUR-036 answers is kept with the row
 ([Q-CUR-313](#q-cur-313--what-an-attempt-saw-is-kept-in-the-rows-failure-bounded-and-goes-with-the-row)):
 
 - **The attempt's members**, added to R-CUR-011's `failure`: `side`, `retry` and `bound` (R-CUR-034); `received` and `expected`, the bytes
-  of the failing body and those its `Content-Length` or the plan named; `exchanges`, at most two (the plan's last document and the failing
+  of the failing body and those its `Content-Length` or the plan named; `continuedFrom`, the byte the failing file went on from, and
+  `restarted`, why a cut file started again ([storage.md](storage.md) R-STOR-118); `exchanges`, at most two (the plan's last document and the failing
   file's request), each `{"role": "plan" | "file", "method", "address", "status", "contentType", "received", "expected", "ms",
   "answeredHost"}`, the address without its query, the content type at most 100 bytes, `answeredHost` the host a redirect ended at,
   without path and query; `trace`, the trace ID of the run (a job's run continues the trace of its enqueue in a span of its own,
   [Q-OPS-500](operations-and-observability.md#q-ops-500--a-jobs-run-is-a-span-of-its-own-and-every-log-line-of-it-carries-its-trace-id);
   a client's failed fetch carries its request's); `job`, the ID of the run's job; `earlier`, the attempts before, newest first, at most 10,
-  each `{"attempt", "at", "class", "step", "code", "status", "side"}`, carried from failure to failure and kept across a person's **Retry**;
+  each `{"attempt", "at", "class", "step", "code", "status", "side", "continuedFrom", "restarted"}`, carried from failure to failure and kept across a person's **Retry**;
   an attempt the upstream's limit held is none ([Q-CUR-319](#q-cur-319--the-earlier-attempts-are-the-counted-ones-and-a-clients-row-carries-its-own)).
 - **Nothing more of the exchange**: no request header, no cookie, no request body, no answer header beyond the limit's (Q-CUR-174), no
   query (R-CUR-011). The excerpt (512 bytes, as R-CUR-011) is also kept for a success the format refused; the query of every URL in it is

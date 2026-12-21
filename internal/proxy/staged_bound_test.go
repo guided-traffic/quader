@@ -100,7 +100,7 @@ func metricOf(t *testing.T, c prometheus.Metric) float64 {
 // unknown length holds the share. No body is read.
 func TestR_STOR_118_TheFillsAReplicaStagesAreBoundedInTotalAndPerCaller(t *testing.T) {
 	const fill = 6 << 20
-	e := boundEngine(t, 24<<20, 50, partStager{minPart})
+	e := boundEngine(t, 24<<20, 50, partStager{part: minPart})
 	a, b, c := boundFetcher(e, "a", false), boundFetcher(e, "b", false), boundFetcher(e, "c", false)
 	hold := func(f *fetcher, length int64) *heldFill {
 		t.Helper()
@@ -183,12 +183,13 @@ func TestR_STOR_118_TheFillsAReplicaStagesAreBoundedInTotalAndPerCaller(t *testi
 
 // blockingStager stages through stage, which the test makes block, fail or panic.
 type blockingStager struct {
+	Stager
 	stage func() (*uploads.Fill, error)
 }
 
 func (blockingStager) PartSize() int64 { return minPart }
 
-func (s blockingStager) StageFill(context.Context, int64, string, io.Reader, int64) (*uploads.Fill, error) {
+func (s blockingStager) StageFill(context.Context, int64, io.Reader, uploads.FillOptions) (*uploads.Fill, error) {
 	return s.stage()
 }
 

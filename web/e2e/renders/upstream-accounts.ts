@@ -85,6 +85,8 @@ const hubLimit: Schema<'RemoteDownloadLimit'> = {
     headers: { 'ratelimit-limit': '100;w=21600', 'ratelimit-remaining': '0;w=21600' },
     upstreamWithheld: false,
     addressWithheld: false,
+    continuedFrom: null,
+    restarted: null,
     upstreamName: null,
     detail: 'Docker Hub is rate limiting Quader (status 429); Quader asks again after the wait, and the wait is no failed attempt of the file.',
     attempt: 1,

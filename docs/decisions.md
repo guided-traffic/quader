@@ -8162,8 +8162,8 @@ session. A fill of at most one part, and one whose format's fill hook reads the 
 ([ADR-392](#adr-392--a-formats-fill-hook-may-say-that-it-reads-a-staged-fills-size-and-digests-alone)), is spooled as before.
 
 **Consequences.** The spool holds a part per fill whatever the file, and the chart's spools stay. A large fill costs a server-side copy and
-its staging calls; the content address still receives only verified bytes. A fill cut by a drain starts again from the first byte
-([H-3144](spec/storage.md#h-3144--a-staged-fill-cut-by-a-drain-starts-again-from-its-first-byte)).
+its staging calls; the content address still receives only verified bytes. A fill that is cut keeps its stage since
+[ADR-894](#adr-894--a-cut-staged-fill-keeps-its-stage-and-the-next-fill-continues-it).
 
 **Alternatives considered.** The operator sizes the spools (Q-STOR-701 (b)): each model remote fails on the defaults. The chart's spools at
 150 GiB: every installation reserves the disk. Every fill staged: a copy for a file of a few KiB.
@@ -16428,6 +16428,40 @@ index (a package's versions spread over several indexes).
 **Spec:** [architecture.md](spec/architecture.md) Q-ARCH-1483; [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-053;
 [formats/debian.md](spec/formats/debian.md) Q-DEB-182.
 
+### ADR-894 · A cut staged fill keeps its stage, and the next fill continues it
+
+**Status:** Decided by the development agent on 2026-12-21 (package FILL-RESUME) on the owner's word that long downloads are to be taken
+up again without much loss; it stands until the owner objects. Extends
+[ADR-390](#adr-390--a-fill-larger-than-one-part-is-staged-in-the-object-store). Questions:
+[Q-STOR-851](spec/storage.md#q-stor-851--a-cut-staged-fill-keeps-its-stage-and-the-next-fill-of-its-item-continues-it) to
+[Q-STOR-856](spec/storage.md#q-stor-856--the-client-that-leads-a-continued-fill-is-served-from-the-store).
+
+**Context.** A staged fill cut by a rollout, a killed replica or a client's pre-emption was aborted, and the next one fetched the file from
+its first byte: up to 30 GB again, several times a day on an installation that rolls out often. Its parts and digests were in the object
+store and in PostgreSQL already.
+
+**Decision.**
+
+- The fill's row of `upload_sessions` names the item's path and what the first answer said of the file. The next fill of the item, on any
+  replica and of any cause, finds it, takes its claim and asks the upstream for the rest with `Range` and `If-Range`.
+- Only the same file is continued: the same address and account, the same length, a strong validator or the file's own digest. Anything
+  else drops the stage and fetches the file from its first byte, and the download says why.
+- The claim in PostgreSQL makes one fill the leader. A stage waits 20 hours from its first byte (`proxy.staged_fills.stage_max_age`), below
+  the age at which the orphan sweep aborts its parts.
+- A drain ends a fill at its current part; a pre-emption cancels it at once and loses the part in flight.
+
+**Consequences.** A cut costs at most a part, 16 MiB by default. The object store holds cut fills for up to 20 hours; the collection aborts
+them. A client whose request continues a stage is answered after the commit, not while the bytes arrive
+([H-4632](spec/storage.md#h-4632--a-client-waits-without-a-byte-while-its-request-continues-a-stage)). A file whose upstream sends nothing to
+check by starts again as before ([H-4633](spec/storage.md#h-4633--a-file-whose-upstream-gives-no-strong-validator-starts-again-after-a-cut)).
+
+**Alternatives considered.** A table of stages of its own: the parts, digests and claims a second time. Range fetches into objects of their
+own: a client could read them early, at the price of a second staging layout and a copy per range. A longer grace period: the largest file
+sets it, and a killed replica gains nothing.
+
+**Spec:** [storage.md](spec/storage.md) R-STOR-118; [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-055, R-REPO-078;
+[architecture.md](spec/architecture.md) R-ARCH-024; [operations-and-observability.md](spec/operations-and-observability.md) R-OPS-049.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -22113,10 +22147,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-371 questions on [spec/storage.md](spec/storage.md).
+377 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 371 questions</summary>
+<summary>Q-STOR: 377 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22491,6 +22525,12 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-847](spec/storage.md#q-stor-847--the-sentence-of-a-lost-file-says-whose-and-names-the-request-id) | The sentence of a lost file says whose and names the request ID | Decided by the development agent on 2026-12-21 | (a) One sentence per case, with the request ID at its end: "Every stored copy of this file is damaged in Quader's storage, through no fault of the client or of an upstream; an administrator of the installation restores it, or it is uploaded again (request ID …)." | [ADR-885](#adr-885--a-file-whose-every-stored-copy-is-damaged-says-why-and-a-remote-fetches-it-again) |
 | [Q-STOR-848](spec/storage.md#q-stor-848--a-read-whose-every-copy-is-damaged-is-counted-as-a-read-no-copy-served) | A read whose every copy is damaged is counted as a read no copy served | Decided by the development agent on 2026-12-21 | (a) Count it, with the reason `corrupt`, on the connection of the last copy tried | [ADR-885](#adr-885--a-file-whose-every-stored-copy-is-damaged-says-why-and-a-remote-fetches-it-again) |
 | [Q-STOR-849](spec/storage.md#q-stor-849--the-two-answers-of-a-file-without-a-readable-copy-are-built-in-one-place) | The two answers of a file without a readable copy are built in one place | Decided by the development agent on 2026-12-21 | (a) The constructors move into `errs`, which both may import; the item store adds the request ID of its context | — |
+| [Q-STOR-851](spec/storage.md#q-stor-851--a-cut-staged-fill-keeps-its-stage-and-the-next-fill-of-its-item-continues-it) | A cut staged fill keeps its stage, and the next fill of its item continues it | Decided by the development agent on 2026-12-21 | (a) The fill's session row keeps the stage: the upload session's machinery records every part already; the row gains the item's path and the first answer's facts | [ADR-894](#adr-894--a-cut-staged-fill-keeps-its-stage-and-the-next-fill-continues-it) |
+| [Q-STOR-852](spec/storage.md#q-stor-852--a-stage-waits-20-hours-from-its-first-byte) | A stage waits 20 hours from its first byte | Decided by the development agent on 2026-12-21 | (a) 20 h from the first byte, a setting that must stay below the sweep's age | — |
+| [Q-STOR-853](spec/storage.md#q-stor-853--the-rows-claim-says-which-fill-leads-a-stage) | The row's claim says which fill leads a stage | Decided by the development agent on 2026-12-21 | (a) The session's claim in PostgreSQL, renewed every third of its lease while the body arrives | — |
+| [Q-STOR-854](spec/storage.md#q-stor-854--a-stage-is-continued-only-where-the-parts-are-provably-of-one-file) | A stage is continued only where the parts are provably of one file | Decided by the development agent on 2026-12-21 | (a) An announced length, no content coding, no `Accept-Ranges: none`, and a strong `ETag`, else a strong `Last-Modified` (RFC 9110 section 8.8.2.2), else the file's own SHA-256 or SHA-512 that the remote's policy holds the bytes to | — |
+| [Q-STOR-855](spec/storage.md#q-stor-855--a-drain-ends-a-staged-fill-at-its-current-part-and-a-pre-emption-at-once) | A drain ends a staged fill at its current part, and a pre-emption at once | Decided by the development agent on 2026-12-21 | (a) At the drain's start a background fill nobody waits for ends at its next part; any other runs on and is told to when the remote engine is quiesced, with at most 3 s to end its part before the cancel | — |
+| [Q-STOR-856](spec/storage.md#q-stor-856--the-client-that-leads-a-continued-fill-is-served-from-the-store) | The client that leads a continued fill is served from the store | Decided by the development agent on 2026-12-21 | (a) Hold the client and serve the committed file, as every request that waits for a fill | [ADR-894](#adr-894--a-cut-staged-fill-keeps-its-stage-and-the-next-fill-continues-it) |
 
 </details>
 

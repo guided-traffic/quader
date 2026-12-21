@@ -325,6 +325,8 @@ refused, bytesReclaimed, errors, paused, copiesReleased, releasedDeleted, releas
    unless it is older than `session_max_age`: then its row goes and the orphan sweep of that connection removes its objects (R-STOR-054).
    The step goes on batch after batch of 200 for two minutes each, re-reads the deletion pause before every batch, stops at a batch in
    which nothing moved, and counts the sessions it expires in `quader_storage_upload_sessions_total{outcome="expired"}` ([Q-STOR-173](../spec/storage.md#q-stor-173--the-sessions-are-counted-by-quader_storage_upload_sessions_total-not-by-an-oci-metric)).
+   The stage of a remote's fill (`origin` `fill` with a `fill_path`) goes by its own age, `proxy.staged_fills.stage_max_age`
+   (`WithFillStages`), and the run sets `quader_storage_fill_stage_bytes`.
    What no session row stands for in a staging area is the orphan sweep's
    ([Q-STOR-263](../spec/storage.md#q-stor-263--the-staging-sweep-moves-from-the-full-collection-to-the-orphan-sweep-per-connection-without-a-cursor-of-its-own)).
    A failure of the step is counted in `errors` and logged; it does not stop the blob collection below it. A dry run counts the sessions it

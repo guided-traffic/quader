@@ -78,6 +78,8 @@ export function downloadFailure(over: Partial<RemoteDownloadFailure> = {}): Remo
     detail: 'The upstream registry.npmjs.org answered 503 Service Unavailable for left-pad-1.3.0.tgz.',
     attempt: 5,
     at: '2026-11-24T08:05:00Z',
+    continuedFrom: null,
+    restarted: null,
     ...over,
   };
 }

@@ -100,6 +100,8 @@ type Collector struct {
 	poll    time.Duration
 	// uploads, when set, makes the run expire and clean up the upload sessions (WithUploadSessions).
 	uploads *config.StorageUploads
+	// fillStages is WithFillStages's age; zero is the sessions' maximum age.
+	fillStages time.Duration
 	// installation is the id of this installation, which a connection's marker must name before the orphan sweep acts there
 	// (WithInstallation, Q-STOR-262); empty compares the marker's connection only.
 	installation string

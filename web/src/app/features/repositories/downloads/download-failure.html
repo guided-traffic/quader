@@ -27,6 +27,9 @@
         @if (a.status) {
           <span class="nowrap">{{ a.status }}</span>
         }
+        @if (a.start) {
+          <span data-testid="download-attempt-start">{{ a.start }}</span>
+        }
       </span>
     </li>
   }

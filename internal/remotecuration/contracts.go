@@ -228,7 +228,7 @@ type RetryReason string
 const (
 	// RetryMayPass: the upstream failed or no answer came; another attempt may pass.
 	RetryMayPass RetryReason = "may_pass"
-	// RetryProgress: the attempt ran out of time but stored something; the next one goes on from it.
+	// RetryProgress: the attempt ran out of time but stored a file or staged a part of one; the next one goes on from it.
 	RetryProgress RetryReason = "progress"
 	// RetryRepeats: the same request meets the same answer, decision or bound.
 	RetryRepeats RetryReason = "repeats"
@@ -320,6 +320,11 @@ type Failure struct {
 	Status     int           `json:"status,omitempty"`
 	Excerpt    string        `json:"excerpt,omitempty"`
 	RetryAfter int           `json:"retryAfter,omitempty"`
+	// ContinuedFrom is the byte the attempt went on from in a file an earlier attempt had staged up to there, 0 for one read from its first
+	// byte; Restarted is why the attempt dropped the staged bytes and started again (proxy.RestartReasons), "" for none (storage.md
+	// R-STOR-118).
+	ContinuedFrom int64  `json:"continuedFrom,omitempty"`
+	Restarted     string `json:"restarted,omitempty"`
 	// Headers are the headers of a rate-limit answer that say the limit (Retry-After, RateLimit-*, X-RateLimit-*; Q-CUR-174); nil for
 	// another failure.
 	Headers map[string]string `json:"headers,omitempty"`
@@ -393,6 +398,9 @@ type EarlierAttempt struct {
 	Code    string       `json:"code"`
 	Status  int          `json:"status,omitempty"`
 	Side    FailureSide  `json:"side,omitempty"`
+	// ContinuedFrom and Restarted are the failure's.
+	ContinuedFrom int64  `json:"continuedFrom,omitempty"`
+	Restarted     string `json:"restarted,omitempty"`
 }
 
 // Follow carries the attempts before f from prev, the failure of the attempt before it (R-CUR-035): prev itself, newest first, then
@@ -407,6 +415,7 @@ func (f *Failure) Follow(prev *Failure) {
 	if prev.Retry == nil || prev.Retry.Decision != RetryHeld {
 		out = append(out, EarlierAttempt{
 			Attempt: prev.Attempt, At: prev.At, Class: prev.Class, Step: prev.Step, Code: prev.Code, Status: prev.Status, Side: prev.Side,
+			ContinuedFrom: prev.ContinuedFrom, Restarted: prev.Restarted,
 		})
 	}
 	for _, e := range prev.Earlier {

@@ -779,7 +779,7 @@ function museTags(): Schema<'UpstreamVersion'>[] {
   const rateLimited: Schema<'RemoteDownloadFailure'> = {
     class: 'upstream_rate_limited', side: 'upstream', step: 'status', code: 'upstream_rate_limited', retry: null, bound: null, received: null,
     expected: null, trace: null, job: null, file: null, address: 'https://registry.ollama.ai/v2/library/muse-glimmer-1.5/manifests/30b-mlx-bf16',
-    target: null, status: 429, excerpt: null, retryAfter: 120, upstreamWithheld: false, addressWithheld: false, upstreamName: null,
+    target: null, status: 429, excerpt: null, retryAfter: 120, upstreamWithheld: false, addressWithheld: false, upstreamName: null, continuedFrom: null, restarted: null,
     detail: 'The upstream registry.ollama.ai limits the requests (status 429); Quader asks again after 120 seconds.', attempt: 1, at: at(-8),
   };
   const facts = { contextWindow: '128K', inputs: ['text', 'image'] };
@@ -1026,7 +1026,7 @@ export async function* upstreamDebWalk(p: Page): AsyncGenerator<string> {
     failure: {
       class: 'integrity', side: 'upstream', step: 'verify', code: 'deb_upstream_signature_invalid', retry: null, bound: null, received: null,
       expected: null, trace: null, job: null, file: null, address: null, target: null, status: null, excerpt: null, retryAfter: null,
-      upstreamWithheld: false, addressWithheld: false, upstreamName: null, detail: 'No key of deb.upstreamKeys verifies the release of dists/trixie; Quader reads no index of it.',
+      upstreamWithheld: false, addressWithheld: false, upstreamName: null, continuedFrom: null, restarted: null, detail: 'No key of deb.upstreamKeys verifies the release of dists/trixie; Quader reads no index of it.',
       attempt: 1, at: at(0),
     },
   });
@@ -1438,7 +1438,7 @@ export async function* upstreamNotIndexedWalk(p: Page): AsyncGenerator<string> {
     failure: {
       class: 'integrity', side: 'upstream', step: 'verify', code: 'deb_upstream_signature_invalid', retry: null, bound: null, received: null,
       expected: null, trace: null, job: null, file: null, address: null, target: null, status: null, excerpt: null, retryAfter: null,
-      upstreamWithheld: false, addressWithheld: false, upstreamName: null, detail: 'No key of deb.upstreamKeys verifies the release of dists/stable; Quader reads no index of it.',
+      upstreamWithheld: false, addressWithheld: false, upstreamName: null, continuedFrom: null, restarted: null, detail: 'No key of deb.upstreamKeys verifies the release of dists/stable; Quader reads no index of it.',
       attempt: 1, at: at(0),
     },
   });
@@ -1922,7 +1922,7 @@ function indexLevelsWalk(f: IndexLevels): (p: Page) => AsyncGenerator<string> {
       finishedAt: at(-20),
       failure: {
         ...f.failure, side: 'upstream', retry: null, bound: null, received: null, expected: null, trace: null, job: null, file: null, address: null,
-        target: null, excerpt: null, retryAfter: null, upstreamWithheld: false, addressWithheld: false, upstreamName: null, attempt: 1, at: at(-20),
+        target: null, excerpt: null, retryAfter: null, upstreamWithheld: false, addressWithheld: false, upstreamName: null, continuedFrom: null, restarted: null, attempt: 1, at: at(-20),
       },
     });
     rows.set(refuse.id, refuse);

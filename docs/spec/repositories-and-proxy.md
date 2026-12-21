@@ -4944,7 +4944,8 @@ sequenceDiagram
    the flight of the artifact it asks for led by a background fetch (a pass, a background download, a run of R-REPO-055) whose upstream
    exchange has not ended pre-empts that fetch at once and waits only for that flight's release: the pre-empted flight is released with
    `failed`, also when the pre-emption lands while it takes the lock (R-REPO-026 step 3, Q-REPO-618), and the client's request leads a
-   fetch of its own and streams it (R-REPO-041). On the background fetch's own replica the
+   fetch of its own and streams it (R-REPO-041). Where the pre-empted fetch left a stage, the client's fetch continues it and the client is
+   answered once the file is committed ([storage.md](storage.md) Q-STOR-856, H-4632). On the background fetch's own replica the
    client's request pre-empts it directly, a follower of another background request notwithstanding; on another replica it reads the flight
    lock's mark of a background holder and raises the signal `flight_takeover` with the flight's key, at most once a second per flight, and
    the holder's process pre-empts that fetch alone. The take-overs of one coalescing window reach it key by key, in as many messages as
@@ -6052,8 +6053,9 @@ budget (`limits.maxConcurrentFetches`, R-REPO-040, Q-REPO-8, Q-REPO-97), and cli
   has joined, and starts none of R for 30 s after the last signal (Q-ARCH-309, Q-ARCH-310), the fetch of R's signatures excepted. While Valkey is unavailable the signal is lost and the pass keeps
   within B, which the bound above counts. A client's request that takes a background fetch's flight over (R-REPO-078 rule 1) waits for no
   slot: it pre-empts that one fetch and raises no `mirror_yield`, so it opens no window ([Q-REPO-604](#q-repo-604--a-clients-take-over-of-a-background-fetch-opens-no-yield-window)).
-- **What happens to a pre-empted fetch.** Its upstream request is cancelled and its partial body discarded: no blob, no cache
-  entry, no negative entry; its flight is released with `failed`, so that a waiter fetches for itself at once (R-REPO-026);
+- **What happens to a pre-empted fetch.** Its upstream request is cancelled at once: no blob, no cache
+  entry, no negative entry. A spooled body is discarded; a staged one keeps its recorded parts, and the next fetch of the item goes on
+  from them ([storage.md](storage.md) R-STOR-118); its flight is released with `failed`, so that a waiter fetches for itself at once (R-REPO-026);
   the item stays in the pass and is fetched again later. A pre-emption is neither a failure of the item nor a rate-limit
   answer, moves no circuit and is counted in `quader_mirror_preempted_total{repo}`.
 - A background fetch that a follower of its own replica has joined is not pre-empted for a slot or by the signal; a client's request that joins it while its exchange runs pre-empts it (R-REPO-078 rule 1).

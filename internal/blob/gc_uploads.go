@@ -30,6 +30,20 @@ func WithUploadSessions(cfg config.StorageUploads) CollectorOption {
 	return func(c *Collector) { c.uploads = &cfg }
 }
 
+// WithFillStages sets how long the stage of a cut remote fill waits for the next fill of its item (proxy.staged_fills.stage_max_age,
+// Q-STOR-852); without it, a stage has the maximum age of a session.
+func WithFillStages(maxAge time.Duration) CollectorOption {
+	return func(c *Collector) { c.fillStages = maxAge }
+}
+
+// stageMaxAge is WithFillStages's, else the sessions' maximum age.
+func (c *Collector) stageMaxAge() time.Duration {
+	if c.fillStages > 0 {
+		return c.fillStages
+	}
+	return c.sessionLimits().SessionMaxAge
+}
+
 // sessionLimits is the idle time and the maximum age of the sessions: WithUploadSessions's, else the storage section's.
 func (c *Collector) sessionLimits() config.StorageUploads {
 	if c.uploads != nil {
@@ -80,7 +94,28 @@ func (r *run) uploadSessions(ctx context.Context) error {
 	if r.opts.DryRun {
 		return nil
 	}
+	if err := r.countFillStages(ctx); err != nil {
+		return err
+	}
 	return r.cleanSessions(ctx, u)
+}
+
+// countFillStages records what the stages of cut fills hold in the object store after the expiry (R-STOR-118).
+func (r *run) countFillStages(ctx context.Context) error {
+	var row q.UploadFillStagesRow
+	err := r.c.db.InTx(ctx, func(tx meta.Tx) error {
+		qs, err := queries(tx)
+		if err != nil {
+			return err
+		}
+		row, err = qs.UploadFillStages(ctx)
+		return err
+	})
+	if err != nil {
+		return fmt.Errorf("count the stages of cut fills: %w", err)
+	}
+	r.c.metrics.FillStages(row.Bytes)
+	return nil
 }
 
 // expireSessions aborts the live sessions without a recorded request for the idle time and the open ones older than the maximum
@@ -93,7 +128,9 @@ func (r *run) expireSessions(ctx context.Context, u *config.StorageUploads) erro
 			if err != nil {
 				return err
 			}
-			n, err = qs.UploadCountExpired(ctx, q.UploadCountExpiredParams{TtlSeconds: u.SessionTTL.Seconds(), MaxAgeSeconds: u.SessionMaxAge.Seconds()})
+			n, err = qs.UploadCountExpired(ctx, q.UploadCountExpiredParams{
+				TtlSeconds: u.SessionTTL.Seconds(), MaxAgeSeconds: u.SessionMaxAge.Seconds(), FillMaxAgeSeconds: r.c.stageMaxAge().Seconds(),
+			})
 			return err
 		})
 		r.res.UploadSessionsAborted += int(n)
@@ -106,23 +143,32 @@ func (r *run) expireSessions(ctx context.Context, u *config.StorageUploads) erro
 		if stop, err := r.sessionPause(ctx); stop || err != nil {
 			return err
 		}
-		var ids []string
+		var rows []q.UploadExpireRow
 		err := r.c.db.InTx(ctx, func(tx meta.Tx) error {
 			qs, err := queries(tx)
 			if err != nil {
 				return err
 			}
-			ids, err = qs.UploadExpire(ctx, q.UploadExpireParams{
-				TtlSeconds: u.SessionTTL.Seconds(), MaxAgeSeconds: u.SessionMaxAge.Seconds(), MaxRows: sessionBatch,
+			rows, err = qs.UploadExpire(ctx, q.UploadExpireParams{
+				TtlSeconds: u.SessionTTL.Seconds(), MaxAgeSeconds: u.SessionMaxAge.Seconds(), FillMaxAgeSeconds: r.c.stageMaxAge().Seconds(),
+				MaxRows: sessionBatch,
 			})
 			return err
 		})
 		if err != nil {
 			return fmt.Errorf("expire upload sessions: %w", err)
 		}
-		r.res.UploadSessionsAborted += len(ids)
-		r.c.metrics.UploadSession(SessionExpired, len(ids))
-		if len(ids) < sessionBatch {
+		r.res.UploadSessionsAborted += len(rows)
+		sessions := 0
+		for _, row := range rows {
+			if !row.Stage {
+				sessions++
+				continue
+			}
+			r.c.log.Info("a cut remote fill was not continued in time; its stage is dropped", "session", row.ID, "bytes", row.Received)
+		}
+		r.c.metrics.UploadSession(SessionExpired, sessions)
+		if len(rows) < sessionBatch {
 			return nil
 		}
 	}

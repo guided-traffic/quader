@@ -1384,6 +1384,8 @@ paths:
                     path: library/ubuntu/_manifests/sha256:1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b
                     parts: 14
                     bytes: 134217728
+                    resumedBytes: 83886080
+                    restarted: null
                     total: 300847104
                     bytesPerSecond: 12897484
                     startedAt: "2026-11-24T08:39:30Z"
@@ -1401,6 +1403,7 @@ paths:
                     path: "@angular/core/-/core-22.0.1.tgz"
                     parts: 1
                     bytes: 2345678
+                    resumedBytes: 0
                     total: 2345678
                     bytesPerSecond: 1563785
                     startedAt: "2026-11-24T08:38:01Z"
@@ -25889,6 +25892,8 @@ paths:
                       retryAfter: null
                       headers: null
                       upstreamWithheld: true
+                      continuedFrom: null
+                      restarted: null
                       addressWithheld: false
                       upstreamName: null
                       detail: The upstream registry.example.org answered 503. Another attempt may pass.
@@ -57112,7 +57117,7 @@ components:
       type: object
       additionalProperties: false
       description: A download from an upstream that runs now, one unit (R-OPS-049, R-OPS-050).
-      required: [id, repository, name, version, path, parts, bytes, total, bytesPerSecond, startedAt, elapsedSeconds, origin, queueOrigin,
+      required: [id, repository, name, version, path, parts, bytes, resumedBytes, restarted, total, bytesPerSecond, startedAt, elapsedSeconds, origin, queueOrigin,
         queueRow, by, replica]
       properties:
         id:
@@ -57137,7 +57142,20 @@ components:
         bytes:
           type: integer
           format: int64
-          description: The bytes read from the upstream's bodies of the unit's files so far, as of the replicas' last publications.
+          description: |
+            The bytes of the unit's files so far, as of the replicas' last publications: those read from the upstream and `resumedBytes`.
+        resumedBytes:
+          type: integer
+          format: int64
+          minimum: 0
+          description: |
+            Of `bytes`, those that were there when the download was taken up again after it had been cut (storage.md R-STOR-118): the byte
+            it continues at; 0 for one that was never cut.
+        restarted:
+          description: Why a file that runs now starts again from its first byte although a part of it was staged; null otherwise.
+          oneOf:
+            - $ref: "#/components/schemas/DownloadRestartReason"
+            - type: "null"
         total:
           type: [integer, "null"]
           format: int64
@@ -57147,7 +57165,7 @@ components:
         bytesPerSecond:
           type: [integer, "null"]
           format: int64
-          description: The bytes of the last 10 s over those 10 s; in the first 10 s the bytes over the time since the begin; null in the first second.
+          description: The bytes read from the upstream in the last 10 s over those 10 s; in the first 10 s the bytes over the time since the begin; null in the first second.
         startedAt:
           type: string
           format: date-time
@@ -57178,7 +57196,7 @@ components:
       type: object
       additionalProperties: false
       description: A download from an upstream that ended, one unit (R-OPS-049, R-OPS-051).
-      required: [id, repository, name, version, path, parts, bytes, total, bytesPerSecond, startedAt, finishedAt, durationSeconds, outcome,
+      required: [id, repository, name, version, path, parts, bytes, resumedBytes, total, bytesPerSecond, startedAt, finishedAt, durationSeconds, outcome,
         failure, origin, queueOrigin, queueRow, by, replica]
       properties:
         id:
@@ -57199,14 +57217,22 @@ components:
         bytes:
           type: integer
           format: int64
-          description: The bytes read from the upstream's bodies of the unit's files, also those of a file that failed.
+          description: |
+            The bytes of the unit's files, also those of a file that failed: those read from the upstream and `resumedBytes`.
+        resumedBytes:
+          type: integer
+          format: int64
+          minimum: 0
+          description: |
+            Of `bytes`, those an earlier download had staged and this one did not read again (storage.md R-STOR-118); 0 where every file was
+            read from its first byte.
         total:
           type: [integer, "null"]
           format: int64
         bytesPerSecond:
           type: [integer, "null"]
           format: int64
-          description: The average, the bytes over the duration; null for a duration of 0.
+          description: The average, the bytes read from the upstream (`resumedBytes` left out) over the duration; null for a duration of 0.
         startedAt:
           type: string
           format: date-time
@@ -57254,6 +57280,15 @@ components:
       description: What caused a download - a client's miss, a row of the download queue, a mirror's pass, the vulnerability scanning's database.
       enum: [client, queue, mirror, scanner_database]
       x-enum-varnames: [UpstreamDownloadOriginClient, UpstreamDownloadOriginQueue, UpstreamDownloadOriginMirror, UpstreamDownloadOriginScannerDatabase]
+    DownloadRestartReason:
+      type: string
+      description: |
+        Why a cut download of a file starts again from its first byte (storage.md R-STOR-118): `range_ignored`: the upstream answered the
+        request of the rest with the whole file; `range_refused`: it refused the range or answered another one; `changed`: the file
+        changed at the upstream; `source_changed`: the remote's URL, account or headers changed; `too_old`: the stage was older than
+        `proxy.staged_fills.stage_max_age`.
+      enum: [range_ignored, range_refused, changed, source_changed, too_old]
+      x-enum-varnames: [DownloadRestartRangeIgnored, DownloadRestartRangeRefused, DownloadRestartChanged, DownloadRestartSourceChanged, DownloadRestartTooOld]
     UpstreamDownloadQueueOrigin:
       type: string
       description: The origin of the queue row a download of origin `queue` belongs to (remote-curation.md R-CUR-011).
@@ -57285,7 +57320,7 @@ components:
         true where one was kept, `upstreamName` names the upstream's preset in their place, and `detail` names no host of them
         (Q-CUR-325). `exchanges`, `earlier` and `stages` are answered by `GET downloads/{id}`; the list leaves the three out, a bulk and
         the limit answer the first two, a preview `exchanges` alone.
-      required: [class, side, step, code, retry, bound, received, expected, upstreamWithheld, addressWithheld, upstreamName, detail, attempt, at, trace, job]
+      required: [class, side, step, code, retry, bound, received, expected, upstreamWithheld, addressWithheld, upstreamName, detail, attempt, at, trace, job, continuedFrom, restarted]
       properties:
         class:
           $ref: "#/components/schemas/RemoteDownloadFailureClass"
@@ -57309,6 +57344,17 @@ components:
           type: [integer, "null"]
           format: int64
           description: The bytes the failing answer's `Content-Length` or the plan announced; null where unknown.
+        continuedFrom:
+          type: [integer, "null"]
+          format: int64
+          description: |
+            The byte the attempt went on from in the file that failed, staged up to there by an earlier attempt (storage.md R-STOR-118);
+            null for a file read from its first byte.
+        restarted:
+          description: Why the attempt dropped what an earlier one had staged and read the file from its first byte; null otherwise.
+          oneOf:
+            - $ref: "#/components/schemas/DownloadRestartReason"
+            - type: "null"
         trace:
           type: [string, "null"]
           description: |
@@ -57413,7 +57459,7 @@ components:
       additionalProperties: false
       description: |
         What follows the failed attempt (R-CUR-034, Q-CUR-312): `retry` at `at` where another attempt can end otherwise (`may_pass`, or
-        `progress` for a timed-out attempt that stored something); `none` where every attempt would end the same (`repeats`) or the
+        `progress` for a timed-out attempt that stored something or left more of a file staged); `none` where every attempt would end the same (`repeats`) or the
         attempts are spent (`attempts_spent`); `held` where the upstream's rate limit holds the queue until `at` (`limit_holds`). A
         person's Retry starts the row again whatever it says.
       required: [decision, reason, at]
@@ -57532,7 +57578,7 @@ components:
       type: object
       additionalProperties: false
       description: An attempt before the failure's, as short as the list of attempts shows it (R-CUR-035).
-      required: [attempt, at, class, step, code, status, side]
+      required: [attempt, at, class, step, code, status, side, continuedFrom, restarted]
       properties:
         attempt:
           type: integer
@@ -57550,6 +57596,17 @@ components:
           type: [integer, "null"]
         side:
           $ref: "#/components/schemas/RemoteDownloadFailureSide"
+        continuedFrom:
+          type: [integer, "null"]
+          format: int64
+          description: |
+            The byte the attempt went on from in the file that failed, staged up to there by an earlier attempt (storage.md R-STOR-118);
+            null for a file read from its first byte.
+        restarted:
+          description: Why the attempt dropped what an earlier one had staged and read the file from its first byte; null otherwise.
+          oneOf:
+            - $ref: "#/components/schemas/DownloadRestartReason"
+            - type: "null"
     RemoteDownloadStage:
       type: object
       additionalProperties: false
@@ -57746,12 +57803,24 @@ components:
       description: |
         The progress of a running row's run (remote-curation.md Q-CUR-337): the running download of the run as the top bar's list answers
         it (operations-and-observability.md R-OPS-049, R-OPS-050).
-      required: [bytes, total, bytesPerSecond, elapsedSeconds]
+      required: [bytes, resumedBytes, restarted, total, bytesPerSecond, elapsedSeconds]
       properties:
         bytes:
           type: integer
           format: int64
-          description: The bytes read from the upstream so far.
+          description: The bytes of the run's files so far, those read from the upstream and `resumedBytes`.
+        resumedBytes:
+          type: integer
+          format: int64
+          minimum: 0
+          description: |
+            Of `bytes`, those that were there when the download was taken up again after it had been cut (storage.md R-STOR-118): the byte
+            it continues at; 0 for one that was never cut.
+        restarted:
+          description: Why a file that runs now starts again from its first byte although a part of it was staged; null otherwise.
+          oneOf:
+            - $ref: "#/components/schemas/DownloadRestartReason"
+            - type: "null"
         total:
           type: [integer, "null"]
           format: int64
@@ -57759,7 +57828,7 @@ components:
         bytesPerSecond:
           type: [integer, "null"]
           format: int64
-          description: The bytes of the last 10 s over those 10 s; null in the first second.
+          description: The bytes read from the upstream in the last 10 s over those 10 s; null in the first second.
         elapsedSeconds:
           type: number
           format: double

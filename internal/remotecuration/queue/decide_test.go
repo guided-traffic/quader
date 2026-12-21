@@ -60,9 +60,9 @@ func TestR_CUR_034_TheRetryDecision(t *testing.T) {
 		}
 	})
 
-	t.Run("download_timeout is retried while each attempt stores something, from what it stored", func(t *testing.T) {
+	t.Run("download_timeout is retried while each attempt stores a file or stages a part, from what it left", func(t *testing.T) {
 		timeout := remotecuration.Failure{Class: remotecuration.ClassBound, Code: remotecuration.CodeDownloadTimeout}
-		for _, res := range []Result{{Stored: 3, Bytes: 3 << 20}, {Bytes: 512}} {
+		for _, res := range []Result{{Stored: 3, Bytes: 3 << 20}, {Bytes: 512}, {Kept: 16 << 20}} {
 			s := decide(timeout, res)
 			if s.State != remotecuration.StateWaiting || s.Failure.Retry.Decision != remotecuration.RetryAgain || s.Failure.Retry.Reason != remotecuration.RetryProgress {
 				t.Errorf("progress %+v: %s, %+v", res, s.State, *s.Failure.Retry)

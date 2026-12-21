@@ -210,7 +210,9 @@ func Describe(ctx context.Context, err error) remotecuration.Failure {
 	if re := (*refetchError)(nil); errors.As(err, &re) {
 		f.Detail = strings.TrimSpace(remotecuration.RefetchCause(re.damage) + " " + f.Detail) // why the upstream was asked (Q-REPO-702)
 	}
-	f.Exchanges = AttemptLogOf(ctx).Exchanges()
+	log := AttemptLogOf(ctx)
+	f.Exchanges = log.Exchanges()
+	f.ContinuedFrom, f.Restarted = log.resumption()
 	f.Trace = observability.RequestID(ctx)
 	return f
 }

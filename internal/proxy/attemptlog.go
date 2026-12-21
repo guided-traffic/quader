@@ -75,6 +75,11 @@ type AttemptLog struct {
 	begun   bool
 	// gen counts the answers recorded, so that the body of an earlier answer still being read does not write into a later one.
 	gen uint64
+	// from and restarted are what the current step did with the stage of a cut fill (storage.md R-STOR-118): the byte it went on from, or
+	// why the file starts again. kept are the bytes the attempt's staged fills recorded for a later fill to go on from.
+	from      int64
+	restarted string
+	kept      int64
 }
 
 type attemptLogKey struct{}
@@ -112,7 +117,49 @@ func (l *AttemptLog) Begin() {
 		l.begun, l.plan, l.hasPlan = true, l.last, l.has
 	}
 	l.has = false
+	l.from, l.restarted = 0, ""
 	l.gen++
+}
+
+// resumed notes that the step's file goes on from byte from, or that its stage was dropped for the reason restarted.
+func (l *AttemptLog) resumed(from int64, restarted string) {
+	if l == nil {
+		return
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.from, l.restarted = from, restarted
+}
+
+// resumption is what [AttemptLog.resumed] noted for the current step.
+func (l *AttemptLog) resumption() (from int64, restarted string) {
+	if l == nil {
+		return 0, ""
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.from, l.restarted
+}
+
+// staged counts bytes a staged fill recorded so that the next fill of the file does not fetch them again.
+func (l *AttemptLog) staged(n int64) {
+	if l == nil {
+		return
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.kept += n
+}
+
+// Kept are the bytes the attempt staged for a later one to go on from: the progress of an attempt that ran out of time and stored no
+// file (remote-curation.md R-CUR-034).
+func (l *AttemptLog) Kept() int64 {
+	if l == nil {
+		return 0
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.kept
 }
 
 // Exchanges are the answers a failure of the attempt keeps (R-CUR-035): the plan's last and the current step's last, at most two,

@@ -59,12 +59,31 @@ SELECT DISTINCT ON (digest) id::text AS id, digest FROM upload_sessions
 -- name: UploadInsertFill :exec
 -- The row of a remote's fill larger than one part (R-STOR-118): origin fill, no principal, the remote as the repository written to and
 -- addressed; no cap counts it. It starts open with the hash state of nothing; the fetch then claims it (UploadClaim) and records its parts
--- as a request records a session's.
+-- as a request records a session's. A fill that can be continued after a cut names the item's path and its facts (Q-STOR-851); an empty
+-- path is NULL.
 INSERT INTO upload_sessions (id, repo_id, addressed_repo_id, binding, principal_id, hash_state, part_size, s3_upload_id, state, connection_id,
-                             sealed_data_key, origin)
+                             sealed_data_key, origin, fill_path, fill_facts)
 VALUES (sqlc.arg(id)::text::uuid, sqlc.arg(repo_id)::bigint, sqlc.arg(repo_id)::bigint, sqlc.arg(binding)::text, NULL,
         sqlc.arg(hash_state)::bytea, sqlc.arg(part_size)::bigint, '', 'open', sqlc.arg(connection_id)::text,
-        NULLIF(sqlc.arg(sealed_data_key)::text, ''), 'fill');
+        NULLIF(sqlc.arg(sealed_data_key)::text, ''), 'fill', NULLIF(sqlc.arg(fill_path)::text, ''),
+        NULLIF(sqlc.arg(fill_facts)::text, '')::jsonb);
+
+-- name: UploadFindFill :many
+-- The stages of an item that a fill may continue (Q-STOR-851), the one with the most bytes first: what it holds, its facts, its age on the
+-- database's clock and how long its claim still runs, 0 for none. More than one stands only where two replicas filled the item at once
+-- without the flight lock.
+SELECT id::text AS id, received, state, fill_facts::text AS fill_facts,
+       EXTRACT(EPOCH FROM now() - created_at)::float8 AS age_seconds,
+       (CASE WHEN writer IS NULL THEN 0 ELSE GREATEST(EXTRACT(EPOCH FROM writer_until - now()), 0) END)::float8 AS claimed_seconds
+  FROM upload_sessions
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND fill_path = sqlc.arg(fill_path)::text AND state IN ('open', 'completing', 'assembled')
+   AND received > 0
+ ORDER BY received DESC, created_at LIMIT 4;
+
+-- name: UploadFillStages :one
+-- The stages of cut fills that wait to be continued: how many, and the bytes they hold in the object store. A claimed one runs.
+SELECT count(*)::bigint AS stages, COALESCE(sum(received), 0)::bigint AS bytes FROM upload_sessions
+ WHERE fill_path IS NOT NULL AND state IN ('open', 'completing', 'assembled') AND (writer IS NULL OR writer_until <= now());
 
 -- name: UploadLockRepository :exec
 -- The lock that serializes the starts of one repository (Q-STOR-176): FOR NO KEY UPDATE conflicts with itself and not with the key share
@@ -214,24 +233,32 @@ UPDATE upload_sessions SET state = 'aborted', writer = NULL, writer_until = NULL
 
 -- name: UploadExpire :many
 -- The expiry of the collection run (R-STOR-011 Expiry): a live session without a recorded request for the idle time, and an open
--- one older than the maximum age, are aborted. Rows another run holds are left to it.
+-- one older than the maximum age, are aborted. A fill's stage that can be continued has one bound, its age from its first byte
+-- (proxy.staged_fills.stage_max_age, Q-STOR-852): a cut one waits idle for the next fill of its item; one past it that is being committed
+-- goes only when it is idle too. Rows another run holds are left to it.
 UPDATE upload_sessions s SET state = 'aborted', writer = NULL, writer_until = NULL, last_activity_at = now()
  WHERE s.id IN (
        SELECT u.id FROM upload_sessions u
         WHERE u.state IN ('open', 'completing', 'assembled')
-          AND (u.last_activity_at < now() - make_interval(secs => sqlc.arg(ttl_seconds)::float8)
-               OR (u.state = 'open' AND u.created_at < now() - make_interval(secs => sqlc.arg(max_age_seconds)::float8)))
+          AND CASE WHEN u.fill_path IS NULL
+                   THEN u.last_activity_at < now() - make_interval(secs => sqlc.arg(ttl_seconds)::float8)
+                        OR (u.state = 'open' AND u.created_at < now() - make_interval(secs => sqlc.arg(max_age_seconds)::float8))
+                   ELSE u.created_at < now() - make_interval(secs => sqlc.arg(fill_max_age_seconds)::float8)
+                        AND (u.state = 'open' OR u.last_activity_at < now() - make_interval(secs => sqlc.arg(ttl_seconds)::float8)) END
         ORDER BY u.last_activity_at
         LIMIT sqlc.arg(max_rows)::int
         FOR UPDATE SKIP LOCKED)
-RETURNING s.id::text AS id;
+RETURNING s.id::text AS id, (s.fill_path IS NOT NULL)::bool AS stage, s.received;
 
 -- name: UploadCountExpired :one
 -- The sessions UploadExpire would abort, for a dry run.
 SELECT count(*)::bigint FROM upload_sessions
  WHERE state IN ('open', 'completing', 'assembled')
-   AND (last_activity_at < now() - make_interval(secs => sqlc.arg(ttl_seconds)::float8)
-        OR (state = 'open' AND created_at < now() - make_interval(secs => sqlc.arg(max_age_seconds)::float8)));
+   AND CASE WHEN fill_path IS NULL
+            THEN last_activity_at < now() - make_interval(secs => sqlc.arg(ttl_seconds)::float8)
+                 OR (state = 'open' AND created_at < now() - make_interval(secs => sqlc.arg(max_age_seconds)::float8))
+            ELSE created_at < now() - make_interval(secs => sqlc.arg(fill_max_age_seconds)::float8)
+                 AND (state = 'open' OR last_activity_at < now() - make_interval(secs => sqlc.arg(ttl_seconds)::float8)) END;
 
 -- name: UploadListAborted :many
 -- The aborted sessions whose objects may still be in the bucket, oldest first (the index on state and last_activity_at orders them). A

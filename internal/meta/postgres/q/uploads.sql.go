@@ -136,18 +136,22 @@ func (q *Queries) UploadClearTail(ctx context.Context, arg UploadClearTailParams
 const uploadCountExpired = `-- name: UploadCountExpired :one
 SELECT count(*)::bigint FROM upload_sessions
  WHERE state IN ('open', 'completing', 'assembled')
-   AND (last_activity_at < now() - make_interval(secs => $1::float8)
-        OR (state = 'open' AND created_at < now() - make_interval(secs => $2::float8)))
+   AND CASE WHEN fill_path IS NULL
+            THEN last_activity_at < now() - make_interval(secs => $1::float8)
+                 OR (state = 'open' AND created_at < now() - make_interval(secs => $2::float8))
+            ELSE created_at < now() - make_interval(secs => $3::float8)
+                 AND (state = 'open' OR last_activity_at < now() - make_interval(secs => $1::float8)) END
 `
 
 type UploadCountExpiredParams struct {
-	TtlSeconds    float64
-	MaxAgeSeconds float64
+	TtlSeconds        float64
+	MaxAgeSeconds     float64
+	FillMaxAgeSeconds float64
 }
 
 // The sessions UploadExpire would abort, for a dry run.
 func (q *Queries) UploadCountExpired(ctx context.Context, arg UploadCountExpiredParams) (int64, error) {
-	row := q.db.QueryRow(ctx, uploadCountExpired, arg.TtlSeconds, arg.MaxAgeSeconds)
+	row := q.db.QueryRow(ctx, uploadCountExpired, arg.TtlSeconds, arg.MaxAgeSeconds, arg.FillMaxAgeSeconds)
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
@@ -203,40 +207,75 @@ UPDATE upload_sessions s SET state = 'aborted', writer = NULL, writer_until = NU
  WHERE s.id IN (
        SELECT u.id FROM upload_sessions u
         WHERE u.state IN ('open', 'completing', 'assembled')
-          AND (u.last_activity_at < now() - make_interval(secs => $1::float8)
-               OR (u.state = 'open' AND u.created_at < now() - make_interval(secs => $2::float8)))
+          AND CASE WHEN u.fill_path IS NULL
+                   THEN u.last_activity_at < now() - make_interval(secs => $1::float8)
+                        OR (u.state = 'open' AND u.created_at < now() - make_interval(secs => $2::float8))
+                   ELSE u.created_at < now() - make_interval(secs => $3::float8)
+                        AND (u.state = 'open' OR u.last_activity_at < now() - make_interval(secs => $1::float8)) END
         ORDER BY u.last_activity_at
-        LIMIT $3::int
+        LIMIT $4::int
         FOR UPDATE SKIP LOCKED)
-RETURNING s.id::text AS id
+RETURNING s.id::text AS id, (s.fill_path IS NOT NULL)::bool AS stage, s.received
 `
 
 type UploadExpireParams struct {
-	TtlSeconds    float64
-	MaxAgeSeconds float64
-	MaxRows       int32
+	TtlSeconds        float64
+	MaxAgeSeconds     float64
+	FillMaxAgeSeconds float64
+	MaxRows           int32
+}
+
+type UploadExpireRow struct {
+	ID       string
+	Stage    bool
+	Received int64
 }
 
 // The expiry of the collection run (R-STOR-011 Expiry): a live session without a recorded request for the idle time, and an open
-// one older than the maximum age, are aborted. Rows another run holds are left to it.
-func (q *Queries) UploadExpire(ctx context.Context, arg UploadExpireParams) ([]string, error) {
-	rows, err := q.db.Query(ctx, uploadExpire, arg.TtlSeconds, arg.MaxAgeSeconds, arg.MaxRows)
+// one older than the maximum age, are aborted. A fill's stage that can be continued has one bound, its age from its first byte
+// (proxy.staged_fills.stage_max_age, Q-STOR-852): a cut one waits idle for the next fill of its item; one past it that is being committed
+// goes only when it is idle too. Rows another run holds are left to it.
+func (q *Queries) UploadExpire(ctx context.Context, arg UploadExpireParams) ([]UploadExpireRow, error) {
+	rows, err := q.db.Query(ctx, uploadExpire,
+		arg.TtlSeconds,
+		arg.MaxAgeSeconds,
+		arg.FillMaxAgeSeconds,
+		arg.MaxRows,
+	)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []string{}
+	items := []UploadExpireRow{}
 	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
+		var i UploadExpireRow
+		if err := rows.Scan(&i.ID, &i.Stage, &i.Received); err != nil {
 			return nil, err
 		}
-		items = append(items, id)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
 	return items, nil
+}
+
+const uploadFillStages = `-- name: UploadFillStages :one
+SELECT count(*)::bigint AS stages, COALESCE(sum(received), 0)::bigint AS bytes FROM upload_sessions
+ WHERE fill_path IS NOT NULL AND state IN ('open', 'completing', 'assembled') AND (writer IS NULL OR writer_until <= now())
+`
+
+type UploadFillStagesRow struct {
+	Stages int64
+	Bytes  int64
+}
+
+// The stages of cut fills that wait to be continued: how many, and the bytes they hold in the object store. A claimed one runs.
+func (q *Queries) UploadFillStages(ctx context.Context) (UploadFillStagesRow, error) {
+	row := q.db.QueryRow(ctx, uploadFillStages)
+	var i UploadFillStagesRow
+	err := row.Scan(&i.Stages, &i.Bytes)
+	return i, err
 }
 
 const uploadFindDeclared = `-- name: UploadFindDeclared :one
@@ -309,6 +348,60 @@ func (q *Queries) UploadFindDeclaredMany(ctx context.Context, arg UploadFindDecl
 	for rows.Next() {
 		var i UploadFindDeclaredManyRow
 		if err := rows.Scan(&i.ID, &i.Digest); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const uploadFindFill = `-- name: UploadFindFill :many
+SELECT id::text AS id, received, state, fill_facts::text AS fill_facts,
+       EXTRACT(EPOCH FROM now() - created_at)::float8 AS age_seconds,
+       (CASE WHEN writer IS NULL THEN 0 ELSE GREATEST(EXTRACT(EPOCH FROM writer_until - now()), 0) END)::float8 AS claimed_seconds
+  FROM upload_sessions
+ WHERE repo_id = $1::bigint AND fill_path = $2::text AND state IN ('open', 'completing', 'assembled')
+   AND received > 0
+ ORDER BY received DESC, created_at LIMIT 4
+`
+
+type UploadFindFillParams struct {
+	RepoID   int64
+	FillPath string
+}
+
+type UploadFindFillRow struct {
+	ID             string
+	Received       int64
+	State          string
+	FillFacts      string
+	AgeSeconds     float64
+	ClaimedSeconds float64
+}
+
+// The stages of an item that a fill may continue (Q-STOR-851), the one with the most bytes first: what it holds, its facts, its age on the
+// database's clock and how long its claim still runs, 0 for none. More than one stands only where two replicas filled the item at once
+// without the flight lock.
+func (q *Queries) UploadFindFill(ctx context.Context, arg UploadFindFillParams) ([]UploadFindFillRow, error) {
+	rows, err := q.db.Query(ctx, uploadFindFill, arg.RepoID, arg.FillPath)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []UploadFindFillRow{}
+	for rows.Next() {
+		var i UploadFindFillRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Received,
+			&i.State,
+			&i.FillFacts,
+			&i.AgeSeconds,
+			&i.ClaimedSeconds,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -396,10 +489,11 @@ func (q *Queries) UploadGetSession(ctx context.Context, arg UploadGetSessionPara
 
 const uploadInsertFill = `-- name: UploadInsertFill :exec
 INSERT INTO upload_sessions (id, repo_id, addressed_repo_id, binding, principal_id, hash_state, part_size, s3_upload_id, state, connection_id,
-                             sealed_data_key, origin)
+                             sealed_data_key, origin, fill_path, fill_facts)
 VALUES ($1::text::uuid, $2::bigint, $2::bigint, $3::text, NULL,
         $4::bytea, $5::bigint, '', 'open', $6::text,
-        NULLIF($7::text, ''), 'fill')
+        NULLIF($7::text, ''), 'fill', NULLIF($8::text, ''),
+        NULLIF($9::text, '')::jsonb)
 `
 
 type UploadInsertFillParams struct {
@@ -410,11 +504,14 @@ type UploadInsertFillParams struct {
 	PartSize      int64
 	ConnectionID  string
 	SealedDataKey string
+	FillPath      string
+	FillFacts     string
 }
 
 // The row of a remote's fill larger than one part (R-STOR-118): origin fill, no principal, the remote as the repository written to and
 // addressed; no cap counts it. It starts open with the hash state of nothing; the fetch then claims it (UploadClaim) and records its parts
-// as a request records a session's.
+// as a request records a session's. A fill that can be continued after a cut names the item's path and its facts (Q-STOR-851); an empty
+// path is NULL.
 func (q *Queries) UploadInsertFill(ctx context.Context, arg UploadInsertFillParams) error {
 	_, err := q.db.Exec(ctx, uploadInsertFill,
 		arg.ID,
@@ -424,6 +521,8 @@ func (q *Queries) UploadInsertFill(ctx context.Context, arg UploadInsertFillPara
 		arg.PartSize,
 		arg.ConnectionID,
 		arg.SealedDataKey,
+		arg.FillPath,
+		arg.FillFacts,
 	)
 	return err
 }

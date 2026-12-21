@@ -3,7 +3,9 @@ package proxy
 import (
 	"context"
 	"io"
+	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -17,15 +19,21 @@ import (
 type Stager interface {
 	// PartSize is storage.uploads.part_size: a fill of at most this many bytes is spooled whole.
 	PartSize() int64
-	StageFill(ctx context.Context, repo int64, binding string, body io.Reader, declared int64) (*uploads.Fill, error)
+	StageFill(ctx context.Context, repo int64, body io.Reader, o uploads.FillOptions) (*uploads.Fill, error)
+	// StageMaxAge is proxy.staged_fills.stage_max_age; the others are the stage of a cut fill (resume.go, Q-STOR-851).
+	StageMaxAge() time.Duration
+	FindStages(ctx context.Context, repo int64, path string) ([]uploads.Stage, error)
+	ClaimStage(ctx context.Context, st uploads.Stage) (uploads.Stage, bool, error)
+	ReleaseStage(ctx context.Context, st uploads.Stage)
+	DropStage(ctx context.Context, st uploads.Stage)
+	ContinueStage(ctx context.Context, st uploads.Stage, body io.Reader, o uploads.FillOptions) (*uploads.Fill, error)
 }
 
 // stages says that the artifact's body goes through the stager: one whose announced length is above one part, or unknown and so maybe
 // above it. A body the format's fill hook reads is spooled whole, since the hook reads it from the spool; so is every body on a replica
 // without a stager, and none that is passed through, which the object store never receives (R-REPO-044).
 func (f *fetcher) stages(contentLength int64) bool {
-	st := f.e.o.Stager
-	return st != nil && f.rq.Kind == Artifact && !passesThrough(f.rq) && hookTakesStaged(f.rq) && (contentLength < 0 || contentLength > st.PartSize())
+	return f.mayStage() && (f.res.continuing() || contentLength < 0 || contentLength > f.e.o.Stager.PartSize())
 }
 
 // hookTakesStaged says that the format's fill hook, if it has one for the path, reads the size and the digests alone ([StagedFill]).
@@ -40,12 +48,12 @@ func hookTakesStaged(rq Request) bool {
 // ingest reads the fetched body of an artifact (storage.md R-STOR-114, R-STOR-118): into the spool when it is at most one part, or when
 // the replica stages nothing; otherwise as a staged fill, which the returned fill commits and its Close aborts. The spooled body of a
 // staged fill carries its digests alone.
-func (f *fetcher) ingest(ctx context.Context, body io.Reader, contentLength int64) (*items.Spooled, *uploads.Fill, error) {
-	if !f.stages(contentLength) {
-		sp, err := f.spool(ctx, body, contentLength)
+func (f *fetcher) ingest(ctx context.Context, body io.Reader, resp *http.Response) (*items.Spooled, *uploads.Fill, error) {
+	if !f.stages(resp.ContentLength) {
+		sp, err := f.spool(ctx, body, resp.ContentLength)
 		return sp, nil, err
 	}
-	fill, err := f.e.o.Stager.StageFill(ctx, f.rq.Remote.id, f.rq.Path, body, contentLength)
+	fill, err := f.ingestStaged(ctx, body, resp)
 	if err != nil {
 		return nil, nil, f.stagedFailure(err)
 	}

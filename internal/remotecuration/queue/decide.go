@@ -45,7 +45,7 @@ type settlement struct {
 // settle decides the end of an attempt of row (whose Attempts counts it) from what the run reported (R-CUR-011, R-CUR-034): a
 // cancelled run ends cancelled; an upstream's rate limit holds the row without counting the attempt, for the time of the repository's
 // limit (Q-CUR-170, the retry decision held); a failure another attempt can end otherwise (Failure.Recourse: may_pass, or progress
-// for a timed-out attempt that stored something) waits for the next attempt until the row's attempts are spent (attempts_spent); any
+// for a timed-out attempt that stored or staged something) waits for the next attempt until the row's attempts are spent (attempts_spent); any
 // other failure ends the row failed (repeats); a run without a failure ends done with its outcome, keeping the last refusal of a file
 // as the row's failure. The failure carries whose it is and the decision (Q-CUR-312), and the row's earlier attempts: the failure the
 // row held before this attempt, carried with its own earlier ones (R-CUR-035), so that they stay across a person's Retry, which keeps
@@ -71,7 +71,7 @@ func settle(row Row, res Result, now time.Time, jitter float64) settlement {
 			f.Retry = &remotecuration.Retry{Decision: remotecuration.RetryHeld, Reason: remotecuration.RetryLimitHolds}
 			return settlement{State: remotecuration.StateWaiting, Failure: f, Limited: true}
 		}
-		reason := f.Recourse(res.Stored > 0 || res.Bytes > 0)
+		reason := f.Recourse(res.Progressed())
 		if reason == remotecuration.RetryRepeats {
 			f.Retry = &remotecuration.Retry{Decision: remotecuration.RetryNone, Reason: reason}
 			return settlement{State: remotecuration.StateFailed, Failure: f}
@@ -94,6 +94,9 @@ func settle(row Row, res Result, now time.Time, jitter float64) settlement {
 	}
 	return settlement{State: remotecuration.StateDone, Outcome: out, Failure: f}
 }
+
+// Progressed reports that the next attempt has less to fetch than this one had: the attempt stored a file, or staged a part of one.
+func (r Result) Progressed() bool { return r.Stored > 0 || r.Bytes > 0 || r.Kept > 0 }
 
 // sidedCopy is a copy of the attempt's failure with whose it is (R-CUR-034), so that the decision written into it is the row's alone;
 // nil for none.

@@ -565,12 +565,20 @@ describe('The sentence of a download failure', () => {
         code: 'upstream_unreachable',
         status: null,
         side: 'connection' as const,
+        continuedFrom: null,
+        restarted: null,
       },
     ];
     expect(attemptLines({ ...f, earlier }, true).map((a) => a.attempt)).toEqual([null, null]);
     expect(attemptLines({ ...f, earlier }, false).map((a) => [a.attempt, a.classText])).toEqual([
       [5, 'Integrity check failed'],
       [1, 'Network'],
+    ]);
+    // An attempt says from which byte it went on, or why it started the file again (storage.md R-STOR-118).
+    const resumed = { ...f, continuedFrom: 13_421_772_800, earlier: earlier.map((e) => ({ ...e, restarted: 'range_ignored' as const })) };
+    expect(attemptLines(resumed, false).map((a) => a.start?.replace(/\u00a0/g, ' '))).toEqual([
+      'Continued at 12.5 GiB',
+      'Started again from the first byte: the upstream did not answer the range',
     ]);
   });
 

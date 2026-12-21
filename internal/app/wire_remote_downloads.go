@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/mirror"
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/proxy"
 	"github.com/guided-traffic/quader/internal/remotecuration"
@@ -401,6 +402,15 @@ func (a *App) downloadHandler() jobs.Handler {
 		res, runErr := mh.RunDownload(ctx, row, run.ID, formathost.DownloadOptions{
 			Limits: part[downloadLimitsArea](a.parts).engine, MaxBytes: int64(a.cfg.Proxy.MaxArtifactBytes),
 		})
+		if errors.Is(runErr, mirror.ErrShuttingDown) && ctx.Err() == nil {
+			// The engine ended the fill at a part boundary because the replica drains: the job is released, not failed, and another
+			// worker's run goes on from what this one staged (storage.md R-STOR-118). The worker drains in the same step as the engine.
+			select {
+			case <-run.Draining():
+				return fmt.Errorf("%w: %w", jobs.ErrReleased, runErr)
+			case <-ctx.Done():
+			}
+		}
 		if runErr != nil {
 			switch cause := context.Cause(ctx); {
 			case errors.Is(cause, jobs.ErrCancelRequested):
@@ -429,7 +439,7 @@ func (a *App) downloadHandler() jobs.Handler {
 // and job (R-CUR-035).
 func downloadTimeout(ctx context.Context, row queue.Row, jobID string, res queue.Result) *remotecuration.Failure {
 	detail := "Quader ended the download after " + downloadRunTimeout.String() + "; what it stored stays and the next attempt goes on from it."
-	if res.Stored == 0 && res.Bytes == 0 {
+	if !res.Progressed() {
 		detail = "Quader ended the download after " + downloadRunTimeout.String() + " and it stored nothing in that time; another attempt ends the same."
 	}
 	return &remotecuration.Failure{

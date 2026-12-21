@@ -40,6 +40,8 @@ type Metrics struct {
 	readsUnavailable   *prometheus.CounterVec
 
 	uploadSessions *prometheus.CounterVec
+	// fillStages is the bytes of the stages of cut remote fills as this replica's last session step found them.
+	fillStages prometheus.Gauge
 
 	// history receives what the reads and writes absorbed beside the counters (R-STOR-110): the replica's recorder of the history
 	// (internal/blob/history), nil until SetHistory.
@@ -112,6 +114,8 @@ func NewMetrics(m *observability.Metrics) *Metrics {
 			"Reads that no copy could serve, answered 503 content_unavailable, by the connection of the last copy tried (R-STOR-055, R-STOR-110).", "connection"),
 
 		uploadSessions: m.NewCounterVec("quader_storage_upload_sessions_total", "Multi-request upload sessions by how they ended: completed, aborted or expired (R-STOR-011).", "outcome"),
+		fillStages: m.NewGaugeVec("quader_storage_fill_stage_bytes",
+			"Bytes in the object store of cut remote fills that wait to be continued, as this replica's last collection run found them (R-STOR-118).").WithLabelValues(),
 	}
 }
 
@@ -131,6 +135,13 @@ func (m *Metrics) UploadSessionCounter(outcome string) prometheus.Counter {
 func (m *Metrics) UploadSession(outcome string, n int) {
 	if m != nil && n > 0 {
 		m.uploadSessions.WithLabelValues(outcome).Add(float64(n))
+	}
+}
+
+// FillStages records the bytes of the stages of cut fills. A nil *Metrics records nothing.
+func (m *Metrics) FillStages(bytes int64) {
+	if m != nil {
+		m.fillStages.Set(float64(bytes))
 	}
 }
 

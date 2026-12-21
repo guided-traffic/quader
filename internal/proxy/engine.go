@@ -186,6 +186,7 @@ type Engine struct {
 	stopSignals func()
 
 	draining atomic.Bool
+	stagingState
 	// readOnly is the engine of a [View]: it asks no store, the object store included.
 	readOnly bool
 
@@ -323,7 +324,11 @@ func (e *Engine) Drain(context.Context) { e.draining.Store(true) }
 // waiters on other replicas take over at once. A cancelled fetch leaves no entry; its
 // spool is the pod's own scratch space. It returns when the flights have ended or ctx
 // does.
+//
+// Before that the staged fills get at most stageSettle to end the part they are in, so that the next fill of each goes on behind it
+// (storage.md R-STOR-118, Q-STOR-855).
 func (e *Engine) Quiesce(ctx context.Context) {
+	e.settleStaging(ctx, stageSettle)
 	e.cancel()
 	for {
 		e.fmu.Lock()

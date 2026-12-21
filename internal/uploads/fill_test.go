@@ -29,7 +29,7 @@ func TestR_STOR_118_AFillAboveOnePartIsStaged(t *testing.T) {
 	ctx := context.Background()
 	data := random(6*testPart + 5)
 
-	fill, err := s.StageFill(ctx, 3, "library/model/blobs/sha256:x", bytes.NewReader(data), int64(len(data)))
+	fill, err := s.StageFill(ctx, 3, bytes.NewReader(data), FillOptions{Path: "library/model/blobs/sha256:x", Declared: int64(len(data))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func TestR_STOR_118_AFillOfOnePartStaysInTheSpool(t *testing.T) {
 	f, s := fillFixture(t)
 	for _, n := range []int{0, 9, testPart} {
 		data := random(n)
-		fill, err := s.StageFill(context.Background(), 3, "a", bytes.NewReader(data), -1)
+		fill, err := s.StageFill(context.Background(), 3, bytes.NewReader(data), FillOptions{Path: "a", Declared: -1})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -110,7 +110,7 @@ func TestR_STOR_118_AFillThatEndsWrongLeavesNothingStaged(t *testing.T) {
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			f, s := fillFixture(t)
-			if _, err := s.StageFill(context.Background(), 3, "a", c.body, c.declared); err == nil || errKind(err) != c.kind {
+			if _, err := s.StageFill(context.Background(), 3, c.body, FillOptions{Path: "a", Declared: c.declared}); err == nil || errKind(err) != c.kind {
 				t.Fatalf("got %v, want a %v", err, c.kind)
 			}
 			f.nothingStaged()
@@ -123,7 +123,7 @@ func TestR_STOR_118_AFillThatEndsWrongLeavesNothingStaged(t *testing.T) {
 	}
 	t.Run("closed before its commit", func(t *testing.T) {
 		f, s := fillFixture(t)
-		fill, err := s.StageFill(context.Background(), 3, "a", bytes.NewReader(data), -1)
+		fill, err := s.StageFill(context.Background(), 3, bytes.NewReader(data), FillOptions{Path: "a", Declared: -1})
 		if err != nil || !fill.Staged() {
 			t.Fatalf("staged %v: %v", fill != nil && fill.Staged(), err)
 		}

@@ -34,6 +34,8 @@ function running(over: Partial<Running>): Running {
     parts: 1,
     bytes: 0,
     total: null,
+    resumedBytes: 0,
+    restarted: null,
     bytesPerSecond: null,
     startedAt: ago(10),
     elapsedSeconds: 10,
@@ -56,6 +58,7 @@ function finished(over: Partial<Finished>): Finished {
     parts: 1,
     bytes: 0,
     total: null,
+    resumedBytes: 0,
     bytesPerSecond: null,
     startedAt: ago(120),
     finishedAt: ago(60),
@@ -73,7 +76,7 @@ function finished(over: Partial<Finished>): Finished {
 
 /**
  * Six running downloads: an npm tarball with its total, halfway; a Debian package of a mirror's pass without a total; the owner's image
- * that a person downloads ahead, every platform's 31 files as one row with the total its run named; a client's pull of an image by its
+ * that a person downloads ahead, every platform's 31 files as one row with the total its run named, taken up again where a rollout cut it; a client's pull of an image by its
  * digest, whose files nobody names in advance, without a total, named "by digest" (R-UI-283); a 120-character scoped npm name of a bulk; the vulnerability database in its first
  * second. 140 more run than the replicas listed.
  */
@@ -110,6 +113,7 @@ function sixRunning(): Running[] {
       path: `${OWNERS_IMAGE}/_manifests/${DIGEST}`,
       parts: 19,
       bytes: 22_020_096,
+      resumedBytes: 14_680_064,
       total: 30_408_704,
       bytesPerSecond: 5_452_595,
       elapsedSeconds: 4.1,
@@ -509,6 +513,8 @@ function listFailure(cls: Failure['class'], code: string, file: string): Failure
     retryAfter: null,
     upstreamWithheld: false,
     addressWithheld: false,
+    continuedFrom: null,
+    restarted: null,
     upstreamName: null,
     detail: '',
     attempt: 1,
@@ -637,6 +643,7 @@ export async function* downloadsPanelRunningWalk(page: Page): AsyncGenerator<str
       path: 'library/muse-glimmer-1.5/manifests/30b-mlx-bf16',
       parts: 9,
       bytes: 13_421_772_800,
+      resumedBytes: 8_697_308_774,
       total: 32_319_628_902,
       bytesPerSecond: 23_592_960,
       elapsedSeconds: 547,
@@ -653,6 +660,7 @@ export async function* downloadsPanelRunningWalk(page: Page): AsyncGenerator<str
       version: '13b',
       path: 'library/llava/manifests/13b',
       parts: 4,
+      restarted: 'range_ignored',
       bytes: 2_469_606_195,
       bytesPerSecond: 16_043_212,
       elapsedSeconds: 154,

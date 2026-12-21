@@ -860,6 +860,7 @@ func failureView(f *remotecuration.Failure, rd failureReader, whole bool) map[st
 		"file": nullString(f.File), "address": nullString(address), "target": nullString(target),
 		"status": nullInt(f.Status), "excerpt": nullString(excerpt), "retryAfter": nullInt(f.RetryAfter), "headers": nullHeaders(headers),
 		"upstreamWithheld": withheld, "addressWithheld": addressWithheld, "upstreamName": nullString(name),
+		"continuedFrom": nullInt64(f.ContinuedFrom), "restarted": nullString(f.Restarted),
 		"detail": detail, "attempt": f.Attempt, "at": f.At.UTC(), "trace": nullString(f.Trace), "job": nullString(f.Job),
 	}
 	if !whole {
@@ -879,6 +880,7 @@ func failureView(f *remotecuration.Failure, rd failureReader, whole bool) map[st
 		}
 		earlier = append(earlier, map[string]any{
 			"attempt": e.Attempt, "at": e.At.UTC(), "class": e.Class, "step": e.Step, "code": e.Code, "status": nullInt(e.Status), "side": side,
+			"continuedFrom": nullInt64(e.ContinuedFrom), "restarted": nullString(e.Restarted),
 		})
 	}
 	out["exchanges"], out["earlier"], out["upstreamWithheld"], out["addressWithheld"] = exchanges, earlier, withheld, addressWithheld
@@ -1196,7 +1198,8 @@ func (s *Server) runningProgress(ctx context.Context, rows []queue.Row) map[stri
 		}
 		begun[u.QueueRow] = u.StartedAt
 		out[u.QueueRow] = gen.RemoteDownloadProgress{
-			Bytes: u.Bytes, Total: u.Total, BytesPerSecond: u.Speed, ElapsedSeconds: u.Elapsed.Seconds(),
+			Bytes: u.Bytes + u.Resumed, ResumedBytes: u.Resumed, Restarted: restartOf(u.Restarted), Total: u.Total, BytesPerSecond: u.Speed,
+			ElapsedSeconds: u.Elapsed.Seconds(),
 		}
 	}
 	return out

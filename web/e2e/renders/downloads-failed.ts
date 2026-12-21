@@ -116,7 +116,7 @@ function failedRows(): Row[] {
           exchange({ role: 'plan', address: `${registry}/library/qwen3/manifests/8b`, contentType: 'application/vnd.docker.distribution.manifest.v2+json', received: 856, ms: 188 }),
           exchange({ address: `${registry}/${qwen}`, status: 503, contentType: 'text/html', received: 171, ms: 30_001, answeredHost: 'blob-cache-eu-2.registry.example.net' }),
         ],
-        earlier: [{ attempt: 1, at: at(-14), class: 'upstream_error', step: 'status', code: 'upstream_error', status: 503, side: 'upstream' }],
+        earlier: [{ attempt: 1, at: at(-14), class: 'upstream_error', step: 'status', code: 'upstream_error', status: 503, side: 'upstream', continuedFrom: null, restarted: null }],
         detail: 'The upstream registry.ollama.ai answered with an error (status 503). A later attempt may succeed.',
         attempt: 2,
         at: at(-2),
@@ -194,9 +194,10 @@ function failedRows(): Row[] {
           }),
         ],
         earlier: [
-          { attempt: 2, at: at(-60 * 6), class: 'bound', step: 'body', code: 'download_timeout', status: null, side: 'quader' },
-          { attempt: 1, at: at(-60 * 12), class: 'bound', step: 'body', code: 'download_timeout', status: null, side: 'quader' },
+          { attempt: 2, at: at(-60 * 6), class: 'bound', step: 'body', code: 'download_timeout', status: null, side: 'quader', continuedFrom: 79_808_167_936, restarted: null },
+          { attempt: 1, at: at(-60 * 12), class: 'bound', step: 'body', code: 'download_timeout', status: null, side: 'quader', continuedFrom: null, restarted: null },
         ],
+        continuedFrom: 161_212_268_544,
         detail: 'Quader ended the download after 6h0m0s; what it stored stays and the next attempt goes on from it.',
         attempt: 3,
         at: at(-1),
@@ -247,8 +248,8 @@ function failedRows(): Row[] {
         trace: '7d2a1c4b5e6f40718293a4b5c6d7e8f9',
         exchanges: [exchange({ address: `${registry}/library/phi4/manifests/14b-q8`, status: 404, contentType: 'application/json', received: 94, ms: 96 })],
         earlier: [
-          { attempt: 1, at: at(-35), class: 'upstream_not_found', step: 'status', code: 'upstream_not_found', status: 404, side: 'upstream' },
-          { attempt: 1, at: at(-80), class: 'upstream_not_found', step: 'status', code: 'upstream_not_found', status: 404, side: 'upstream' },
+          { attempt: 1, at: at(-35), class: 'upstream_not_found', step: 'status', code: 'upstream_not_found', status: 404, side: 'upstream', continuedFrom: null, restarted: null },
+          { attempt: 1, at: at(-80), class: 'upstream_not_found', step: 'status', code: 'upstream_not_found', status: 404, side: 'upstream', continuedFrom: null, restarted: null },
         ],
         detail: 'The upstream registry.ollama.ai does not have what was asked (status 404). Another attempt ends the same.',
         at: at(-4),
@@ -256,7 +257,7 @@ function failedRows(): Row[] {
     }),
     row({
       id: id(7), name: 'library/gemma3', version: '4b', origin: 'person', startedBy: priya, state: 'running', attempts: 1, startedAt: at(-1),
-      progress: { bytes: 1_843_200_000, total: 3_338_665_984, bytesPerSecond: 31_457_280, elapsedSeconds: 61 },
+      progress: { bytes: 1_843_200_000, resumedBytes: 0, restarted: null, total: 3_338_665_984, bytesPerSecond: 31_457_280, elapsedSeconds: 61 },
     }),
     row({ id: id(8), name: 'library/mistral', version: '7b', origin: 'person', startedBy: priya, state: 'done', outcome: 'completed', attempts: 1, files: 4, stored: 4, bytes: 4_113_301_504, finishedAt: at(-30) }),
   ];

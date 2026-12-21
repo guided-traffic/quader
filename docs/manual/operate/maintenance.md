@@ -51,8 +51,8 @@ On `SIGTERM` a replica shuts down within its grace period (`terminationGracePeri
 3. The listeners close; requests in flight finish until `server.shutdown_timeout`, then are cut (`quader_http_transfers_cut_total`).
    A response's last bytes are held for a reader that still takes them; a peer that takes nothing for 5 s is reset. An idle replica
    stops a few seconds after the drain delay.
-4. A worker stops claiming jobs; shortly before the timeout it returns the running ones to the queue without spending an attempt, and
-   another worker continues them from their last checkpoint.
+4. A worker stops claiming jobs and shortly before the timeout returns the running ones to the queue without spending an attempt.
+   Another worker continues them, a [large remote file](storage.md#large-files) from its last stored part.
 5. Buffered audit events are written and the replica's row is deleted.
 
 A second signal ends the process at once. The chart refuses a grace period shorter than the drain delay plus 15 s. If clients see

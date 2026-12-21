@@ -11880,7 +11880,9 @@ template, its words in [download-words.ts](../../web/src/app/shared/upstream-dow
     the whole size is not known yet" (R-UI-300).
   - Line 3, muted and small: "128.4 MiB of 286.9 MiB · 12.3 MiB/s · 42 s · about 12 s left" (`formatSize`; the speed in the same unit per
     second; the time as `elapsedText`: "< 1 s", "42 s", "1 min 12 s", "1 h 5 min"; the time left only where the total and a speed are
-    known). Without a total: "128.4 MiB · 12.3 MiB/s · 42 s". Without a speed yet (the first second): the en dash in its place. Each
+    known). A download that was cut and goes on has a line of its own below, "Continues at 12.5 GiB", or "Started again from the first
+    byte: the file changed at the upstream" ([storage.md](storage.md) R-STOR-118); its bytes and its bar include what was there, its
+    speed does not. Without a total: "128.4 MiB · 12.3 MiB/s · 42 s". Without a speed yet (the first second): the en dash in its place. Each
     figure is a focusable `<quader-transfer-figures>` part with a tooltip that says what it is (R-UI-300,
     [Q-UI-2523](#q-ui-2523--a-running-downloads-figures-each-say-what-they-are-and-the-time-left-stands-beside-the-time-it-runs)):
     "Downloaded so far: 128.4 MiB of 286.9 MiB", "Current speed: 12.3 MiB/s", "Running for 42 s", "About 12 s left at the current speed".
@@ -16062,7 +16064,9 @@ gerade in den Downloads aus. Hier fehlt leider auch der Fortschrittsbalken."
 
 - **One column Status says the row's present**
   ([Q-UI-2521](#q-ui-2521--one-column-status-says-a-rows-present-and-a-running-row-never-its-earlier-failure)): the state's badge and
-  under it one sentence. Running: "Download in progress…" ("Download im Gange…"), with "Attempt 2 of 5" on a retry. Waiting for its turn:
+  under it one sentence. Running: "Download in progress…" ("Download im Gange…"), with "Attempt 2 of 5" on a retry; a download that was
+  cut and goes on says "Continues at 12.5 GiB" ("Weiter ab 12,5 GiB"), one that cannot "Started again from the first byte: …" with why
+  ([storage.md](storage.md) R-STOR-118). Waiting for its turn:
   "Waits for its turn.", or the limit that holds it. Waiting for a retry: the last failure's sentence and "Attempt 2 of 5 · next in 4
   minutes". Failed: the failure's sentence and what follows. Done: the outcome. A running row never shows an earlier attempt's failure as
   its present; that failure stays in its details ([remote-curation.md](remote-curation.md) Q-CUR-339). The state filters and the filter
@@ -16071,7 +16075,8 @@ gerade in den Downloads aus. Hier fehlt leider auch der Fortschrittsbalken."
   the top bar's panel draws it (R-UI-211, [Q-UI-2522](#q-ui-2522--one-progress-bar-for-a-running-download-moving-without-a-whole-size)),
   and beside it the bytes, the speed, the time it runs and the time left, each with a tooltip of what it is (R-UI-300). Without a known
   total the bar moves without a share and the bytes so far stand beside it; before the run's first figures: "Started; the first figures
-  follow in a moment." The figures are the row's `progress` ([remote-curation.md](remote-curation.md) Q-CUR-337), read again by the tab's
+  follow in a moment." A continued download's bar starts at the bytes that were there, and its speed counts only what is fetched now. The
+  figures are the row's `progress` ([remote-curation.md](remote-curation.md) Q-CUR-337), read again by the tab's
   poll.
 - **The row says it in one sentence.** A failed or waiting row of the tab **Downloads** (a person's, a bulk's, a sync's, a probe's, a
   client's failed fetch) shows in its column **Status** one plain sentence in the screen's language, written from the failure's code, side
@@ -16088,7 +16093,8 @@ gerade in den Downloads aus. Hier fehlt leider auch der Fortschrittsbalken."
      its facts), skipped or not reached. The failed stage folds its exchange: the method and the address ("shown without its query, which
      can carry a credential"), the status with its reason phrase ("503 Service Unavailable"), the content type, the bytes received of how
      many, the time, and the upstream's answer as text in a code block, or the muted line where the API withholds it (R-CUR-036).
-  2. **Attempts**: each attempt with its time, its class in words and its status, newest first; then the next attempt's time, or "Not
+  2. **Attempts**: each attempt with its time, its class in words and its status, newest first, and where it went on from ("Continued at
+     8.1 GiB") or why it started again; then the next attempt's time, or "Not
      retried" with why ("every attempt would end the same", "the attempts are spent", "the upstream's limit holds the queue until 10:42").
   3. **The facts**: the code, the class and the step in words with their value below (Q-CUR-134), the file, the job, and the **trace ID**
      with a copy action and one sentence: "An administrator finds every log line of this attempt by this ID." **Copy report** copies the

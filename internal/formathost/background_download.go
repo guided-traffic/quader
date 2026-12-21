@@ -47,8 +47,8 @@ type DownloadOptions struct {
 // (the row's probe, else the format's VersionProbe through the worker's upstream; the step plan), the content the format names
 // (formats.RemoteAdapter.ProbeContent) and each file's fill. A refusal of a single file is counted and the run goes on; any other
 // failure ends the attempt with the failure in words (proxy.Describe), with what the attempt saw, the run's trace and its job
-// (R-CUR-035). The error is the context's when the run was stopped before it
-// ended (the caller tells a cancellation from a release); the result is then partial.
+// (R-CUR-035). The error is the context's when the run was stopped before it ended (the caller tells a cancellation from a release), and
+// one that wraps mirror.ErrShuttingDown when the engine ended the run's fill because the replica drains; the result is then partial.
 func (m *MirrorHost) RunDownload(ctx context.Context, row queue.Row, jobID string, o DownloadOptions) (queue.Result, error) {
 	now := o.Now
 	if now == nil {
@@ -58,8 +58,12 @@ func (m *MirrorHost) RunDownload(ctx context.Context, row queue.Row, jobID strin
 	res := queue.Result{Outcome: remotecuration.OutcomeSkipped}
 	var hold proxy.DownloadHold = noHold{}
 	fail := func(err error, file string) (queue.Result, error) {
+		res.Kept = proxy.AttemptLogOf(ctx).Kept()
 		if ctx.Err() != nil {
 			return res, ctx.Err()
+		}
+		if errors.Is(err, mirror.ErrShuttingDown) {
+			return res, err // the replica drains: the run did not fail, another replica's goes on from what this one staged
 		}
 		f := proxy.Describe(ctx, err)
 		f.File, f.Attempt, f.At, f.Job = file, row.Attempts, now(), jobID
@@ -74,11 +78,9 @@ func (m *MirrorHost) RunDownload(ctx context.Context, row queue.Row, jobID strin
 	if !ok {
 		return res, nil
 	}
-	var ticket limits.Ticket
-	if row.Charged() {
-		if err := json.Unmarshal(row.Ticket, &ticket); err != nil {
-			return fail(errs.E(errs.Internal, errs.CodeInternal, "The charge of the download does not read.", errs.WithCause(err)), "")
-		}
+	ticket, err := ticketOf(row)
+	if err != nil {
+		return fail(err, "")
 	}
 	charge := o.Limits.Resume(ticket, row.RepoID)
 	defer charge.Done()
@@ -175,6 +177,17 @@ func (m *MirrorHost) RunDownload(ctx context.Context, row queue.Row, jobID strin
 		}
 	}
 	return res, nil
+}
+
+// ticketOf reads whom a charged row's run is charged to; the zero ticket for any other row.
+func ticketOf(row queue.Row) (ticket limits.Ticket, err error) {
+	if !row.Charged() {
+		return ticket, nil
+	}
+	if err := json.Unmarshal(row.Ticket, &ticket); err != nil {
+		return ticket, errs.E(errs.Internal, errs.CodeInternal, "The charge of the download does not read.", errs.WithCause(err))
+	}
+	return ticket, nil
 }
 
 // readIndex is the run of a row that reads the upstream's index of a level (Read the index, formats/debian.md R-DEB-036, Q-CUR-270): the

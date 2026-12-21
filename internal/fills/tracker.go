@@ -73,6 +73,10 @@ type unit struct {
 	latest  map[string]*part
 	// endedBytes are the bytes of the parts that ended, every attempt of a path included.
 	endedBytes int64
+	// resumed are the bytes of the parts' files an earlier download staged (DownloadStart.Resumed); counted are the bytes the unit counts of
+	// a path already, read or resumed, so that a file cut twice counts none twice.
+	resumed int64
+	counted map[string]int64
 	// hold is the unit's hold while one is taken, nil otherwise.
 	hold *hold
 	// failed is the failure of the work the unit is for (DownloadHold.Fail), which decides its outcome before its parts'.
@@ -87,6 +91,8 @@ type part struct {
 	path  string
 	total int64
 	bytes atomic.Int64
+	// restarted is why the file starts again from its first byte, "" for none.
+	restarted string
 	// counted is the byte counter of the download's repository, resolved once at the begin.
 	counted prometheus.Counter
 	ended   atomic.Bool
@@ -116,7 +122,11 @@ func (t *Tracker) Begin(s proxy.DownloadStart) proxy.Download {
 	if u.version == "" && s.Version != "" {
 		u.version, u.resolve = s.Version, false
 	}
-	p := &part{t: t, u: u, path: s.Path, total: s.Total, counted: t.m.bytesOf(s.Repo)}
+	p := &part{t: t, u: u, path: s.Path, total: s.Total, restarted: s.Restarted, counted: t.m.bytesOf(s.Repo)}
+	if more := s.Resumed - u.counted[s.Path]; more > 0 {
+		u.resumed += more
+		u.counted[s.Path] += more
+	}
 	u.running[p] = struct{}{}
 	u.latest[s.Path] = p
 	return p
@@ -130,7 +140,7 @@ func (t *Tracker) newUnit(s proxy.DownloadStart, now time.Time) *unit {
 	}
 	u := &unit{
 		id: id.String(), key: unitKey(s.Unit, id.String()), start: s, version: s.Version, resolve: s.Resolve && s.Version == "",
-		begun: now, running: map[*part]struct{}{}, latest: map[string]*part{},
+		begun: now, running: map[*part]struct{}{}, latest: map[string]*part{}, counted: map[string]int64{},
 	}
 	if s.Unit != "" {
 		u.hold = t.holds[s.Unit]
@@ -175,7 +185,9 @@ func (p *part) End(outcome string, f *remotecuration.Failure) {
 	defer t.mu.Unlock()
 	u := p.u
 	delete(u.running, p)
-	u.endedBytes += p.bytes.Load()
+	n := p.bytes.Load()
+	u.endedBytes += n
+	u.counted[p.path] += n
 	p.outcome = outcome
 	if outcome == OutcomeFailed {
 		p.failure = f
@@ -287,6 +299,7 @@ func (u *unit) finished(end time.Time, bytes int64, elapsed time.Duration) Finis
 	s := u.start
 	f := Finished{
 		ID: u.id, Unit: u.key, RepoID: s.RepoID, Name: s.Name, Version: u.version, Path: s.Path, Parts: len(u.latest), Bytes: bytes,
+		Resumed:   u.resumed,
 		StartedAt: u.begun.UTC(), FinishedAt: end.UTC(), DurationMs: max(elapsed.Milliseconds(), 0), Origin: s.Cause.Origin,
 		resolve: u.resolve,
 	}
@@ -468,11 +481,23 @@ func (t *Tracker) resolved(id, version string) {
 	}
 }
 
+// restarted is why a file that runs now starts again from its first byte, the first by its path; t.mu is held.
+func (u *unit) restarted() string {
+	path, reason := "", ""
+	for p := range u.running {
+		if p.restarted != "" && (reason == "" || p.path < path) {
+			path, reason = p.path, p.restarted
+		}
+	}
+	return reason
+}
+
 // entry is the running unit as its replica publishes it; t.mu is held.
 func (u *unit) entry(bytes int64, elapsed time.Duration) Entry {
 	f := u.finished(time.Time{}, bytes, elapsed)
 	e := Entry{
 		ID: f.ID, Unit: f.Unit, RepoID: f.RepoID, Name: f.Name, Version: f.Version, Path: f.Path, Parts: f.Parts, Bytes: bytes,
+		Resumed: f.Resumed, Restarted: u.restarted(),
 		Total: f.Total, StartedAt: f.StartedAt, ElapsedMs: f.DurationMs, Origin: f.Origin, QueueOrigin: f.QueueOrigin, resolve: f.resolve,
 	}
 	if f.QueueRow != nil {

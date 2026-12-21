@@ -5,9 +5,11 @@ package proxy
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -27,6 +29,8 @@ type recordingTracker struct {
 	starts   []proxy.DownloadStart
 	outcomes []string
 	failures []*remotecuration.Failure
+	// read are the bytes the engine has taken of the bodies.
+	read atomic.Int64
 }
 
 func (r *recordingTracker) Begin(s proxy.DownloadStart) proxy.Download {
@@ -39,6 +43,21 @@ func (r *recordingTracker) Begin(s proxy.DownloadStart) proxy.Download {
 type recordedEnd struct {
 	proxy.Download
 	r *recordingTracker
+}
+
+func (d recordedEnd) Reader(body io.Reader) io.Reader {
+	return countedReader{Reader: d.Download.Reader(body), n: &d.r.read}
+}
+
+type countedReader struct {
+	io.Reader
+	n *atomic.Int64
+}
+
+func (c countedReader) Read(b []byte) (int, error) {
+	n, err := c.Reader.Read(b)
+	c.n.Add(int64(n))
+	return n, err
 }
 
 func (d recordedEnd) End(outcome string, f *remotecuration.Failure) {

@@ -132,8 +132,8 @@ The tab **Jobs** lists background jobs newest first with their state (**Queued**
 **Who:** holders of `content:metadata-read` (roles `admin`, `auditor`)
 **Where:** the button **Downloads** in the top bar, and `GET /api/v1/system/upstream-downloads`
 
-The panel lists what remote repositories fetch from their upstreams now, and the last 100 that ended (none older than seven days, never
-in a backup). A number on the button counts the running ones.
+The panel lists what remote repositories fetch from upstreams now, and the last 100 ended within seven days (never in a
+backup). The button's number counts the running ones.
 
 | Counts as one download | Does not count |
 |---|---|
@@ -145,7 +145,8 @@ in a backup). A number on the button counts the running ones.
 | **Running** | Package and version, progress bar, bytes against size, speed, time running and left, repository, and what caused it (**Client** and who, a queue row, **Mirror pass**, **Vulnerability database**) |
 | **Finished** | Size, duration, average speed, and **Failed** with its class, **Cancelled** or **Interrupted** |
 
-Point at or tap a figure for its meaning. **Hide all** hides finished rows on this device only. Every replica writes its running downloads every
+**Continues at** marks a cut download that goes on. Point at a figure for its meaning. **Hide all** hides finished rows on this device
+only. Every replica writes its running downloads every
 `proxy.upstream_downloads.publish_interval`; the upstream's address, headers and the client's address are never kept.
 
 ## Alerts

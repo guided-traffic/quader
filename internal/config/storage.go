@@ -478,6 +478,15 @@ func (c *Config) validateStorageCoupling(r *Report) {
 	}
 }
 
+// validateFillStages holds the age of a cut fill's stage below that of an unfinished multipart upload, both counted from its creation
+// (R-STOR-118, Q-STOR-852).
+func (c *Config) validateFillStages(r *Report) {
+	if c.Proxy.StagedFills.StageMaxAge >= c.Storage.Orphans.MultipartMaxAge {
+		r.Add("proxy.staged_fills.stage_max_age", "(%s) must be below storage.orphans.multipart_max_age (%s): the orphan sweep aborts the multipart upload of an older stage (R-STOR-118)",
+			c.Proxy.StagedFills.StageMaxAge, c.Storage.Orphans.MultipartMaxAge)
+	}
+}
+
 // ValidateFor requires a connection with a bucket where a replica serves and checks the spool against the largest upload on
 // the roles that accept uploads.
 func (s *Storage) ValidateFor(cmd Command, r *Report) {

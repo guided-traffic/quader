@@ -4032,3 +4032,21 @@ PostgreSQL [V]. The file has 9.2 MiB (54 MiB decompressed) and 68,829 paragraphs
 A cut therefore costs the time to decompress and skip what is done, here 1.6 s [I: the time to the first new batch less that of a parse
 from the start]. An index at the bound of 256 MiB took 256 MiB of memory before and takes what this one does now [I: from the code, no
 index of that size was parsed].
+
+## 130. What continuing a cut staged fill adds (FILL-RESUME, 2026-12-21)
+
+A staged fill that a drain, a killed replica or a pre-emption cuts goes on from its last part (storage.md R-STOR-118, Q-STOR-851 to
+Q-STOR-856). Measured on the development machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/uploads`, `internal/proxy`, `internal/config`, `internal/fills` | four, three and one new `TestR_STOR_118_*` (the config's extended), `TestR_OPS_049_AContinuedDownloadCountsItsStagedBytesOnce` | milliseconds each [V] | parts of 16 bytes, no store, no database | the job `unit tests`: under a second [I] |
+| Integration, `test/integration/proxy` | `TestR_STOR_118_AFillADrainCutIsContinuedByAnotherReplica`, `_APreemptedBackgroundFillIsContinuedByTheClient`, `_AnUpstreamWithoutRangesStartsTheFileAgain` | 0.9 s, 0.7 s, 0.65 s [V] | parts of 5 MiB, S3's smallest: 10 MiB, 5 MiB and twice 5 MiB, 1 KiB more each; a stub in the process | the job `integration`: about 2.5 s [I] |
+| Integration, `test/integration/uploads` | `TestR_STOR_118_TheCollectionRunDropsTheStagesPastTheirAge` | 0.29 s [V] | none, rows only | as above |
+| Web unit | cases of the panel's, the tab's and the words' specs | milliseconds [V] | fixtures in memory | none measurable |
+| Renders | no new screen: a row of `remote-downloads-running` and of `upstream-downloads-panel-running` continues, one starts again | unchanged | the walks' answers | nothing |
+
+Measured, not a test: a file of 640 MiB and 1 KiB in parts of 16 MiB, a stub on loopback, the test stack. A drain in the 31st part (304 ms)
+left 31 parts, 520,093,696 of 671,089,664 bytes; the next replica fetched 150,995,968 bytes and stored the file whole, 77.5 % not fetched
+again [V]. Recording a part took 2.0 to 7.3 ms, 3.0 ms in the median of 39 [V]; a file of 30 GiB records 1,920 parts, about 6 s in all [I].
+No e2e leg and no client image; every format gets the behaviour from the shared engine, so with 25 formats the cost stays the same.

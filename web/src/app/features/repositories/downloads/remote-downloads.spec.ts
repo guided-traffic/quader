@@ -157,7 +157,7 @@ function wholeFailure(over: Partial<RemoteDownloadFailure> = {}): RemoteDownload
       { role: 'plan', method: 'GET', address: 'https://registry.npmjs.org/left-pad', status: 200, contentType: 'application/json', received: 1200, expected: 1200, ms: 80, answeredHost: null },
       FILE_EXCHANGE,
     ],
-    earlier: [{ attempt: 1, at: '2026-11-24T08:01:00Z', class: 'network', step: 'connect', code: 'upstream_unreachable', status: null, side: 'connection' }],
+    earlier: [{ attempt: 1, at: '2026-11-24T08:01:00Z', class: 'network', step: 'connect', code: 'upstream_unreachable', status: null, side: 'connection', continuedFrom: null, restarted: null }],
     stages: [
       { stage: 'plan', state: 'passed', reason: null, facts: [{ name: 'files', value: '1' }], exchange: null },
       { stage: 'gate', state: 'passed', reason: null, facts: [{ name: 'admitted', value: '1' }, { name: 'refused', value: '0' }], exchange: null },
@@ -247,9 +247,10 @@ describe('The tab Downloads of a remote repository', () => {
         f.rows = [
           downloadRow({
             id: 'r-model', name: 'library/muse-glimmer-1.5', version: '30b-mlx-bf16', state: 'running', attempts: 2, failure: earlier,
-            progress: { bytes: 12 * 1024 ** 3, total: 30 * 1024 ** 3, bytesPerSecond: 22 * 1024 ** 2, elapsedSeconds: 547 },
+            progress: { bytes: 12 * 1024 ** 3, resumedBytes: 0, restarted: null, total: 30 * 1024 ** 3, bytesPerSecond: 22 * 1024 ** 2, elapsedSeconds: 547 },
           }),
-          downloadRow({ id: 'r-open', name: 'open-size', version: '1.0.0', state: 'running', attempts: 1, progress: { bytes: 4 * 1024 ** 2, total: null, bytesPerSecond: null, elapsedSeconds: 2 } }),
+          downloadRow({ id: 'r-open', name: 'open-size', version: '1.0.0', state: 'running', attempts: 1, progress: { bytes: 4 * 1024 ** 2, resumedBytes: 0, restarted: 'changed', total: null, bytesPerSecond: null, elapsedSeconds: 2 } }),
+          downloadRow({ id: 'r-cut', name: 'was-cut', version: '1.0.0', state: 'running', attempts: 1, progress: { bytes: 13 * 1024 ** 3, resumedBytes: 12.5 * 1024 ** 3, restarted: null, total: 30 * 1024 ** 3, bytesPerSecond: null, elapsedSeconds: 2 } }),
           downloadRow({ id: 'r-new', name: 'just-begun', version: '1.0.0', state: 'running', attempts: 1 }),
         ];
       },
@@ -280,6 +281,10 @@ describe('The tab Downloads of a remote repository', () => {
     const unknown = rowOf(root, 'open-size').querySelector('progress')!;
     expect(unknown.hasAttribute('value')).toBe(false);
     expect([...rowOf(root, 'open-size').querySelectorAll('.progress-cell .figure')].map((f) => text(f))).toEqual(['4.0 MiB', '–', '2 s']);
+    // One that was cut says where it goes on, or why it starts again; its bar holds the bytes that were there (storage.md R-STOR-118).
+    expect(text(rowOf(root, 'was-cut').querySelector('.status-cell')!)).toContain('Continues at 12.5 GiB');
+    expect(rowOf(root, 'was-cut').querySelector('progress')!.getAttribute('aria-valuetext')).toBe('43% of 30.0\u00a0GiB');
+    expect(text(rowOf(root, 'open-size').querySelector('.status-cell')!)).toContain('Started again from the first byte: the file changed at the upstream');
     const begun = rowOf(root, 'just-begun').querySelector('progress')!;
     expect(begun.hasAttribute('value')).toBe(false);
     expect(begun.getAttribute('aria-valuetext')).toBe('Started; the first figures follow in a moment.');

@@ -104,6 +104,8 @@ type fetcher struct {
 	// cut is the epoch of the global offline switch the fetch's upstream exchanges run under, taken when it sends its first request;
 	// nil before (Q-REPO-606).
 	cut context.Context
+	// res is what the fetch does with the stage of a cut fill of its item (resume.go).
+	res resumption
 }
 
 // epoch is the epoch of the global offline switch the fetch runs under ([Options.OfflineCut]), taken at its first call: an exchange
@@ -282,13 +284,32 @@ func (f *fetcher) inSlot(ctx context.Context) flightResult {
 	if err != nil {
 		return flightResult{err: err}
 	}
+	// A fill of the item that was cut left what it staged: the request asks for the rest (Q-STOR-851).
+	if err := f.resume(ctx, req); err != nil {
+		return f.transportFailure(ctx, err, false)
+	}
+	defer f.leaveStage(ctx)
+	if f.res.held && f.res.stage.Whole {
+		f.admitted.NotSent(ctx)                              // every byte is staged: the commit asks the upstream nothing
+		return f.artifact(ctx, f.staged(), new(atomic.Bool)) //nolint:bodyclose // http.NoBody: nothing was opened
+	}
 	resp, rcancel, idle, err := f.send(ctx, req) //nolint:bodyclose // respond closes the body
 	if err != nil {
 		return f.transportFailure(ctx, err, false)
 	}
-	defer rcancel()
-	res := f.respond(ctx, resp, idle)
-	return res
+	defer func() { rcancel() }()
+	if f.ranged(ctx, resp) {
+		_ = resp.Body.Close()
+		rcancel()
+		if req, err = f.request(ctx); err != nil {
+			return flightResult{err: err}
+		}
+		if resp, rcancel, idle, err = f.send(ctx, req); err != nil { //nolint:bodyclose // respond closes the body
+			rcancel = func() {}
+			return f.transportFailure(ctx, err, false)
+		}
+	}
+	return f.respond(ctx, resp, idle)
 }
 
 // acquireSlot takes the fetch slot of the request (R-REPO-040, R-REPO-055): a client's from the clients' queue, with the
@@ -807,6 +828,9 @@ func (f *fetcher) limit() int64 {
 // result.
 func (f *fetcher) admitBody(ctx context.Context, resp *http.Response) (flightResult, bool) {
 	rem := f.rq.Remote
+	if f.res.stage.Whole && f.res.continuing() {
+		return flightResult{}, true // the first answer passed these checks, and no byte is read
+	}
 	if err := f.rq.Adapter.AcceptResponse(f.rq.Path, resp); err != nil {
 		return flightResult{err: asUpstreamError(err), status: resp.StatusCode}, false
 	}

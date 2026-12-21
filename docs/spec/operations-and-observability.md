@@ -1083,7 +1083,9 @@ download (H-2251).
 A pull whose layers several `packages` replicas serve is one unit on each of them; the read merges the records of one key into one
 download: the records of a key of work (`q|`, `m|`, `s|`) whatever lies between them, those of a client's key (`c|`, which repeats when the
 same caller fetches the same thing again) where the next begins at most `fills.MergeGap` (10 s) after the end of the ones before. A unit
-with a running record runs.
+with a running record runs. A record that ended without completing and that a later one of the same download continues (a run a drain
+released, a client's fetch that resumed a stage) is not its outcome: a download cut by a rollout reads as one that runs on, its bytes
+once.
 
 **The facts of a download** (one unit):
 
@@ -1095,6 +1097,8 @@ with a running record runs.
 | `path` | the repository path of the unit's first file; the row's name for a download of no package |
 | `parts` | the number of the unit's files (each path once, the newest attempt of a path its outcome) |
 | `bytes` | the sum of the bytes read from the upstream's bodies of its files, counted before the spool, also those of a file that failed and of an earlier attempt of a path |
+| `resumed` | the bytes a file went on from that a cut fill had staged ([storage.md](storage.md) R-STOR-118), each once; kept apart from `bytes`, so the speed counts what is fetched now. The API's `bytes` is the sum of both, its `resumedBytes` this |
+| `restarted` | of a running download: why a file whose fill was cut starts again from its first byte (`range_ignored`, `range_refused`, `changed`, `source_changed`, `too_old`); none otherwise |
 | `total` | where it is known ([Q-OPS-431](#q-ops-431--a-downloads-total-is-what-its-run-named-or-its-one-files-length-a-pull-of-an-image-has-none)): for a run that names its files (a queue row's), the sizes it named, a file that began counting with its announced length and one found stored or refused leaving it; for a unit of files nobody names in advance (a client's pull of an image, a mirror pass's image), none; otherwise the sum of its files' announced lengths, none when one announced none |
 | `startedAt`, elapsed | its first file's begin on the replica's wall clock; the time since then on its monotonic clock |
 | `finishedAt`, duration | its last file's end; the time from the first file's begin |
@@ -1124,7 +1128,8 @@ Acceptance criteria:
   body passed to its client unstored class `storage` and code `object_store_unavailable`.
 - Unit (`internal/fills`, `TestR_OPS_049_TheFilesOfOneKeyAreOneDownload`, `TestR_OPS_049_AQueueRowsRunIsOneDownload`,
   `TestR_OPS_049_APullsVersionIsResolvedByThePublication`, `TestR_OPS_049_TheReadMergesTheRecordsOfOneUnit`, a fake clock, milliseconds,
-  31 parts of 10 bytes): a client's pull is one running unit between its layers and for the linger after the last, without a total, with
+  31 parts of 10 bytes), and `TestR_OPS_049_AContinuedDownloadCountsItsStagedBytesOnce` (milliseconds): a run cut twice counts its staged
+  bytes once and its speed only what it fetches; a client's pull is one running unit between its layers and for the linger after the last, without a total, with
   the sum of its bytes and the count of its files, and fails with the file that failed; a version's two files at once are one unit that
   ends with the last; a queue row's run runs between its files, its total is what it named less what was found stored, the run's failure
   decides its outcome and its release ends it; a run that fetched nothing shows nowhere; the publication asks a pull's version until it
@@ -1156,7 +1161,8 @@ Priority: **P1** · Covers: quader-only
     write, upserts its one row of `upstream_download_live`, keyed by its instance UID. A publication first ends the units whose linger
     passed, and asks the versions of the pulls it has not resolved (R-OPS-049).
   - The row holds the replica's pod name, the time of the write (PostgreSQL's `now()`), and its running downloads (units) as JSON: at
-    most 200, the longest-running first, each with the facts of R-OPS-049, its key, its files so far, its bytes so far, its speed and the
+    most 200, the longest-running first, each with the facts of R-OPS-049, its key, its files so far, its bytes so far (fetched and
+    resumed), its speed and the
     elapsed milliseconds at the write. It also holds the number of running downloads it left out.
   - A replica with nothing running and nothing changed writes nothing. When its last running download ends, that interval's write
     deletes its row.
@@ -1168,7 +1174,7 @@ Priority: **P1** · Covers: quader-only
     ([upstream-downloads.md](../developer/upstream-downloads.md#the-write-load-measured)). A unit adds its key and the count of its files
     to an entry; a pull of 30 layers writes one entry where it wrote 30.
 - **Speed** ([Q-OPS-421](#q-ops-421--the-speed-is-the-last-ten-seconds-the-average-is-bytes-over-duration)):
-  - The unit's bytes of the last 10 s over those 10 s, from the samples taken at each publication by the replica that reads its files.
+  - The unit's fetched bytes, never the resumed ones, of the last 10 s over those 10 s, from the samples taken at each publication by the replica that reads its files.
   - In the first 10 s: the bytes over the time since the begin. None in the first second. A merged unit's speed is the sum of its
     running records' speeds.
 - **No total.** A download without a total has no share. It shows its bytes and its speed.
@@ -1204,8 +1210,8 @@ Acceptance criteria:
 Priority: **P1** · Covers: quader-only
 
 - **The table** ([Q-OPS-422](#q-ops-422--the-last-100-are-a-table-trimmed-to-100-not-backed-up-a-stopped-replicas-downloads-end-interrupted)),
-  one row per unit and replica (migrations `00118_upstream_downloads.sql`, `00140_upstream_download_units.sql` and
-  `00331_upstream_download_failure.sql`):
+  one row per unit and replica (migrations `00118_upstream_downloads.sql`, `00140_upstream_download_units.sql`,
+  `00331_upstream_download_failure.sql` and `00336_fill_stage.sql`):
 
   ```sql
   CREATE TABLE upstream_download_finished (
@@ -1216,7 +1222,8 @@ Priority: **P1** · Covers: quader-only
     version       text        NOT NULL CHECK (char_length(version) <= 256),
     path          text        NOT NULL CHECK (char_length(path) <= 4096),   -- the unit's first file
     parts         integer     NOT NULL CHECK (parts >= 1),
-    bytes         bigint      NOT NULL,
+    bytes         bigint      NOT NULL,             -- fetched from the upstream
+    resumed       bigint      NOT NULL DEFAULT 0 CHECK (resumed >= 0),  -- staged by a fill that was cut (00336)
     total         bigint      NULL,
     started_at    timestamptz NOT NULL,
     finished_at   timestamptz NOT NULL,
@@ -1285,7 +1292,7 @@ Priority: **P1** · Covers: quader-only
       "id": "01937d4e-…", "repository": {"project": "upstream", "key": "docker-hub", "format": "oci"},
       "name": "guidedtraffic/stackit-s3-provisioner", "version": "1.20.14",
       "path": "guidedtraffic/stackit-s3-provisioner/_manifests/sha256:1a2b…", "parts": 31,
-      "bytes": 134217728, "total": 300847104, "bytesPerSecond": 12897484,
+      "bytes": 134217728, "resumedBytes": 0, "restarted": null, "total": 300847104, "bytesPerSecond": 12897484,
       "startedAt": "2026-11-26T08:39:30Z", "elapsedSeconds": 42.3,
       "origin": "queue", "queueOrigin": "person", "queueRow": "01937d4d-…",
       "by": {"id": "…", "name": "ada"}, "replica": "quader-worker-6f9c7-2xk4p"
@@ -1295,7 +1302,7 @@ Priority: **P1** · Covers: quader-only
     {
       "id": "…", "repository": {"project": "web", "key": "npm-remote", "format": "npm"},
       "name": "@angular/core", "version": "22.0.1", "path": "@angular/core/-/core-22.0.1.tgz", "parts": 1,
-      "bytes": 2345678, "total": 2345678, "bytesPerSecond": 1563785,
+      "bytes": 2345678, "resumedBytes": 0, "total": 2345678, "bytesPerSecond": 1563785,
       "startedAt": "…", "finishedAt": "…", "durationSeconds": 1.5,
       "outcome": "completed", "failure": null,
       "origin": "client", "queueOrigin": null, "queueRow": null, "by": {"id": "…", "name": "sam"},
@@ -1319,7 +1326,7 @@ Priority: **P1** · Covers: quader-only
   the caller reads what a holder of `manage`, a reader of its configuration or the starter of the queue row reads, so the panel says the
   sentence the tab **Downloads** says and withholds the address where the queue does (Q-CUR-325).
   Every entry is one download (R-OPS-049), with `parts`, the number of its files; no operation lists the files. A finished download's
-  `bytesPerSecond` is its average, null for a duration of 0.
+  `bytesPerSecond` is its average over the bytes it fetched, null for a duration of 0.
 - **`waiting`** ([remote-curation.md](remote-curation.md) R-CUR-011,
   [Q-CUR-176](remote-curation.md#q-cur-176--the-top-bars-panel-lists-the-queues-a-limit-holds-from-the-limits-rows)): the download queues
   an upstream's rate limit holds at the read, the longest held first, at most 100: the repository, its waiting rows, the upstream's name
@@ -1583,6 +1590,9 @@ HTTP duration histograms use the buckets 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.
 | `quader_remote_upstream_requests_total` | counter | `repo`, `code` (status code or `error`) | Requests sent to an upstream |
 | `quader_remote_upstream_request_duration_seconds` | histogram | `repo` | Upstream response time including body |
 | `quader_remote_upstream_up` | gauge | `repo` | 1 while the upstream counts as reachable, 0 while it is treated as unreachable ([repositories-and-proxy.md](repositories-and-proxy.md)) |
+| `quader_remote_staged_fills_continued_total`, `quader_remote_staged_fills_restarted_total` | counter | —; `reason` (`range_ignored`, `range_refused`, `changed`, `source_changed`, `too_old`) | Large fills that went on from the stage of a cut one, and stages dropped because the file could not be continued ([storage.md](storage.md) R-STOR-118) |
+| `quader_remote_staged_fill_resumed_bytes_total` | counter | — | Bytes a continued fill did not fetch again |
+| `quader_storage_fill_stage_bytes` | gauge | — | Bytes the stages of large fills hold in the object store, running and waiting, set after each collection run; aggregate with `max` |
 | `quader_remote_secret_unresolved` | gauge | `repo` | 1 while the credential of a remote repository that is read from a file (a `secretRef`, a declared account) cannot be resolved on this replica, 0 once it can; set by the background check every 10 s, never part of readiness ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-033, Q-REPO-497) |
 | `quader_remote_collapsed_requests_total` | counter | `repo` | Cache misses that waited for an in-flight fetch instead of fetching themselves, whether the fetch ran on this replica or on another one (INV-11) |
 | `quader_remote_source_network_unavailable_total` | counter | `repo` | Fetches answered `502` `source_network_unavailable` because this replica has no interface address inside the remote's `sourceNetwork` prefix ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-024, R-REPO-047, Q-REPO-9); a non-zero rate on some replicas only means their pods sit outside the prefix |

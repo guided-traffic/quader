@@ -197,6 +197,8 @@ type Result struct {
 	// Files, Present and Refused are the counts of this attempt; Stored and Bytes what it stored, added to the row's.
 	Files, Stored, Present, Refused int
 	Bytes                           int64
+	// Kept are the bytes the attempt staged of a file it did not finish: the next attempt goes on behind them (storage.md R-STOR-118).
+	Kept int64 `json:",omitempty"`
 	// Failure is the failure of the attempt, or the last refusal of a file of a run that went on (its step gate); nil for none.
 	Failure *remotecuration.Failure
 	// Failed reports that the attempt failed: Failure says why, and its class whether a later attempt is made.

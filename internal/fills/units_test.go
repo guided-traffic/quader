@@ -242,3 +242,61 @@ func TestR_OPS_049_TheReadMergesTheRecordsOfOneUnit(t *testing.T) {
 		t.Errorf("the newest 100: %d", len(u.Finished))
 	}
 }
+
+// R-OPS-049, storage.md R-STOR-118: a file that goes on behind the bytes an earlier download staged counts them as resumed and not as
+// read, so the speed and the average are this download's; what the unit read itself before the cut is not counted a second time. A
+// record of another replica that was cut leaves its bytes and not its outcome, and the size of the file counts once.
+func TestR_OPS_049_AContinuedDownloadCountsItsStagedBytesOnce(t *testing.T) {
+	c := newClock()
+	tr := NewTracker(TrackerOptions{Replica: "b", Now: c.now})
+	key := "q|01937d4d-1a2b-7c3d-9e4f-5a6b7c8d9e0f|job-1"
+	h := tr.Hold(key)
+	file := layer(0, key, false, false, proxy.DownloadCause{Origin: proxy.DownloadOriginQueue, Unit: key})
+	file.Resumed = 60
+	d := tr.Begin(file)
+	c.add(time.Second)
+	tr.snapshot()
+	c.add(time.Second)
+	read(t, d, 10)
+	e := tr.snapshot().Running[0]
+	if e.Bytes != 10 || e.Resumed != 60 || e.Speed == nil || *e.Speed != 5 {
+		t.Fatalf("the running file that goes on: %+v", e)
+	}
+	d.End(OutcomeCancelled, nil)
+	file.Resumed = 70
+	d = tr.Begin(file)
+	read(t, d, 30)
+	if e := tr.snapshot().Running[0]; e.Bytes != 40 || e.Resumed != 60 {
+		t.Fatalf("the same file after a cut in the unit: %+v", e)
+	}
+	d.End(OutcomeCancelled, nil)
+	file.Resumed, file.Restarted = 0, proxy.RestartRangeIgnored
+	d = tr.Begin(file)
+	if e := tr.snapshot().Running[0]; e.Restarted != proxy.RestartRangeIgnored {
+		t.Fatalf("a file that starts again: %+v", e)
+	}
+	d.End(OutcomeCompleted, nil)
+	h.Release()
+	if f := tr.snapshot().Ended; len(f) != 1 || f[0].Bytes != 40 || f[0].Resumed != 60 {
+		t.Fatalf("the ended unit: %+v", f)
+	}
+
+	now := time.Date(2026, 12, 21, 9, 0, 0, 0, time.UTC)
+	total := func(n int64) *int64 { return &n }
+	cut := Finished{ID: "1", Unit: key, Bytes: 60, Total: total(100), StartedAt: now.Add(-time.Minute), FinishedAt: now.Add(-50 * time.Second), Outcome: OutcomeInterrupted}
+	rest := Finished{ID: "2", Unit: key, Bytes: 45, Resumed: 55, Total: total(100), StartedAt: now.Add(-40 * time.Second), FinishedAt: now, Outcome: OutcomeCompleted}
+	u := Merge(View{Now: now, Finished: []Finished{cut, rest}}, time.Second)
+	if len(u.Finished) != 1 || u.Finished[0].Outcome != OutcomeCompleted || u.Finished[0].Bytes != 105 || u.Finished[0].Resumed != 0 || *u.Finished[0].Total != 105 {
+		t.Errorf("the merged ended unit: %+v", u.Finished)
+	}
+	running := Entry{ID: "2", Unit: key, Bytes: 10, Resumed: 55, Total: total(100), StartedAt: rest.StartedAt}
+	u = Merge(View{Now: now, Finished: []Finished{cut}, Live: []Live{{Downloads: []Entry{running}}}}, time.Second)
+	if len(u.Running) != 1 || u.Running[0].Bytes != 10 || u.Running[0].Resumed != 60 || *u.Running[0].Total != 105 {
+		t.Errorf("the merged running unit: %+v", u.Running)
+	}
+	// Without the earlier record (another run of the row) the staged bytes stand as resumed.
+	u = Merge(View{Now: now, Live: []Live{{Downloads: []Entry{running}}}}, time.Second)
+	if r := u.Running[0]; r.Bytes != 10 || r.Resumed != 55 || *r.Total != 100 {
+		t.Errorf("the running unit alone: %+v", r)
+	}
+}

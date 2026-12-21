@@ -82,6 +82,10 @@
                 <!-- One bar for the whole download, indeterminate while its size is not known (Q-UI-2522); each figure says what it is (R-UI-300). -->
                 <quader-progress-bar [value]="d.bytes" [max]="d.total" [label]="progressLabel(d)" [valueText]="barText(d)" [tip]="barText(d)" />
                 <p class="dl-facts"><quader-transfer-figures [figures]="runningFigures(d)" /></p>
+                @if (resumeText(d); as from) {
+                  <!-- A download that was cut goes on where it was, or starts again and why (R-UI-300). -->
+                  <p class="dl-facts" data-testid="upstream-downloads-resume">{{ from }}</p>
+                }
                 <ng-container *ngTemplateOutlet="where; context: { $implicit: d }" />
               </li>
             }

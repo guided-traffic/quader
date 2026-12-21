@@ -23,7 +23,7 @@ connection: [Maintenance](maintenance.md#object-store-connections). **Trash**: [
 | **Problems** | **None**, **Resolved**, **Open**, **Ongoing**, over the period chosen beside the title (24 hours to a year, 30 days unless chosen) |
 | **Stored** | The stored bytes and blobs; with a stated capacity against it, **Nearly full** and **Full** at the levels of [Capacity](#capacity) |
 
-**One store** and **Off** are no faults: one store without Quader's encryption is the plain setup. The page reads again every 30 seconds
+**One store** and **Off** are no faults but the plain setup. The page reads again every 30 seconds
 while seen; copies, scrub coverage and damage come from the hourly task `storage-summary`, which **Count now** runs at once. The history
 is kept for `storage.history.retention`.
 
@@ -31,8 +31,7 @@ is kept for `storage.history.retention`.
 
 One row per connection in the order of the configuration, which is the order of uploads and of reads. **State** says **Active**,
 **Filling** (a new connection the reconciliation fills), **Draining**, **Drained**, **Detached** or **Unreachable on *m* of *n*
-replicas**. **Use** shows the stored bytes against the `capacity` you stated, **Nearly full** and **Full** at the levels of
-[Capacity](#capacity).
+replicas**. **Use** shows the stored bytes against the stated `capacity`, as the tile **Stored** does.
 The chevron opens each setting of the connection with its key, never a credential.
 
 ## Availability
@@ -67,7 +66,7 @@ of stored data and says which stays plain, such as the spool on the pod's disk a
 Every upload keeps its digests, and a whole download is checked against its SHA-256 before its last bytes leave. On an encrypted
 connection every read, ranges included, is authenticated. The scrub reads each copy whole within the connection's `scrub_period` and
 repairs a damaged one from another connection; **Scrub now** starts it. **Findings** lists each damaged copy with its state (**Open**,
-**Acknowledged**, **Repaired**, **Found again**, **Resolved**, …). Quader repairs copies itself; **Acknowledge** only records that you know.
+**Acknowledged**, **Repaired**, **Found again**, **Resolved**, …). **Acknowledge** only records that you know.
 
 ## Problems
 
@@ -85,13 +84,12 @@ An object store reports no free space, so Quader guards the `capacity` you state
 | **Warn at** | 80 % | Administrators see a notice on every screen; mirrors, syncs and bulk downloads add nothing; `storage.capacity.warning` is audited |
 | **Refuse uploads at** | 95 % | Every upload and every new download into a remote's cache answers `507 quota_exceeded`; what is stored stays readable |
 
-Change the levels in the section, or declare `config.storage.capacity.warn_percent` and `limit_percent` in the values, which then win
+Change them in the section, or declare `config.storage.capacity.warn_percent` and `limit_percent` in the values, which then win
 and are read-only. The gauge `quader_storage_quota_used_ratio` carries the share for alerts.
 
 ## Large files
 
-Pushes in chunks and remote files above one part hold one spool part; the rest, and a package its format reads first, is held
-whole.
+Pushes in chunks and remote files above one part hold one spool part; the rest, and a package its format reads first, is whole.
 
 | Transfer | Bounded by | Default |
 |---|---|---|
@@ -101,16 +99,19 @@ whole.
 | Remote's file | the remote's `limits.maxArtifactBytes`, else `config.proxy.max_artifact_bytes` | 10 GiB |
 | The spool | `packages.spool.sizeLimit` or `worker.spool.sizeLimit`, minus `spool.headroom` | 18 GiB, 3 GiB |
 | Large remote files at once, per replica | `config.proxy.staged_fills.max_bytes`, a caller `max_caller_percent` | 1 TiB, 25 % |
+| A cut large file kept to continue | `config.proxy.staged_fills.stage_max_age` | 20 h |
+
+A download cut by a rollout or a killed pod goes on from its last stored part, where the upstream allows ranges.
 
 ## Deletions paused
 
-While deletions are paused, garbage collection, the orphan sweep, the cleanup rules, the untagged image retention and the remote cache
-cleanup delete nothing, and storage only grows. A restore onto existing blob stores, a point-in-time restore and
-`quader admin maintenance pause-deletions` pause them ([Backup and restore](backup-and-restore.md)). The page then opens with a notice:
+Garbage collection, the orphan sweep, the cleanup rules, the untagged image retention and the remote cache cleanup then delete nothing.
+A restore onto existing blob stores, a point-in-time restore and
+`quader admin maintenance pause-deletions` pause them ([Backup and restore](backup-and-restore.md)). The page opens with a notice:
 since when, why, and after a restore how many objects the restored database does not reference.
 
 An instance administrator ends the pause with **Resume deletions**; the orphan sweep then removes those objects, and what the old
-installation still uploads. While that runs, the notice says so in place of the button.
+installation still uploads; until then the notice replaces the button.
 `QuaderDeletionsPaused` fires after a day.
 
 ## Download links
@@ -121,7 +122,7 @@ figure of the page is in the management API: `/api/v1/storage/…`, `/api/v1/sys
 
 ## Unused content
 
-Three tasks give space back by themselves:
+Three tasks give space back:
 
 | Task | What it removes | When |
 |---|---|---|

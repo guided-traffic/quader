@@ -158,6 +158,7 @@ func (a *App) wireBlob(ctx context.Context, keys keysArea, pg postgresArea, au a
 	// expires them. A session starts on the first writable connection and stays on it (R-STOR-054).
 	svc, err := uploads.New(uploads.Options{
 		DB: db, Connections: conns, Spool: store.Spool(), Storage: cfg, Metrics: bm, Log: a.log.With("component", "uploads"),
+		FillMaxAge:  a.cfg.Proxy.StagedFills.StageMaxAge,
 		SessionKeys: sessionKeys{ring: keys.ring}, // a session on an encrypted connection seals its data key (R-STOR-081)
 	})
 	if err != nil {
@@ -167,7 +168,7 @@ func (a *App) wireBlob(ctx context.Context, keys keysArea, pg postgresArea, au a
 	if a.sub.JobLoops {
 		// collection deletes every copy on its connection (R-STOR-057); the same collector runs the orphan sweep (R-STOR-026)
 		area.gc = blob.NewCollector(cfg, conns, db, blob.WithCollectorLogger(log), blob.WithCollectorMetrics(bm), blob.WithUploadSessions(cfg.Uploads),
-			blob.WithInstallation(opts.Installation), blob.WithIncarnation(opts.Incarnation))
+			blob.WithFillStages(a.cfg.Proxy.StagedFills.StageMaxAge), blob.WithInstallation(opts.Installation), blob.WithIncarnation(opts.Incarnation))
 		a.gc.set(area.gc)
 		a.wireJournalShipper(conns, pg.db)
 		a.wireBackupCheck(conns, clients)

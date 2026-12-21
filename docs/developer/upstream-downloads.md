@@ -69,6 +69,8 @@ R-UI-212), which read the schemas named below through `web/src/app/api/upstream-
 6. **A queue row's run** (`RunDownload`) takes `Hold("q|<row>|<job>")` before it plans, names the files of the content with their sizes
    (`Expect`) after it, settles each file it finds stored or refused (`Settle`), fails the unit with the run's failure (`Fail`) and
    releases it at its end: the unit runs between its files, its bar has the named total, and a run that fetched nothing shows nowhere.
+   A file that goes on from a cut fill's stage begins with `DownloadStart.Resumed`; the unit keeps it in `resumed`, apart from `bytes`, and
+   once per path, so a file cut twice counts nothing twice. `Restarted` is why a stage was dropped.
 7. **Publication.** `Publisher.Tick` takes a snapshot: the lingers that passed end, every running unit is sampled, the 200 that run longest
    go into the live row as JSON with their key, files, bytes, speed and elapsed milliseconds, the rest are counted in `omitted`. The
    versions of the pulls not yet resolved are asked of the `Resolver` in one statement. With something running the row is upserted; when
@@ -81,7 +83,7 @@ R-UI-212), which read the schemas named below through `web/src/app/api/upstream-
    which the handler turns into the preset's name or the host, `waiting` of the answer) and the names of the repositories (project, key,
    format) and principals (not `anonymous`, not `authenticated`) they name. `fills.Merge` leaves out a row older than three intervals,
    adds the age to the elapsed time, joins the records of one key (a client's key while the next begins within `MergeGap` of the end of
-   the ones before), sums bytes, files, totals and speeds, ranks the outcomes, orders the running units by their begin and keeps the newest
+   the ones before), leaves the outcome of a record that a later one continues out (`continued`, `shares`: its bytes count once), sums bytes, files, totals and speeds, ranks the outcomes, orders the running units by their begin and keeps the newest
    100 finished; the handler leaves out a unit whose repository is gone (it still counts in `runningCount`).
 
 ## Speed and the samples

@@ -29355,9 +29355,17 @@ export interface components {
             parts: number;
             /**
              * Format: int64
-             * @description The bytes read from the upstream's bodies of the unit's files so far, as of the replicas' last publications.
+             * @description The bytes of the unit's files so far, as of the replicas' last publications: those read from the upstream and `resumedBytes`.
              */
             bytes: number;
+            /**
+             * Format: int64
+             * @description Of `bytes`, those that were there when the download was taken up again after it had been cut (storage.md R-STOR-118): the byte
+             *     it continues at; 0 for one that was never cut.
+             */
+            resumedBytes: number;
+            /** @description Why a file that runs now starts again from its first byte although a part of it was staged; null otherwise. */
+            restarted: components["schemas"]["DownloadRestartReason"] | null;
             /**
              * Format: int64
              * @description The unit's size where it is known: the sizes a queue row's run named for its files, or the length of a unit's one file; null
@@ -29366,7 +29374,7 @@ export interface components {
             total: number | null;
             /**
              * Format: int64
-             * @description The bytes of the last 10 s over those 10 s; in the first 10 s the bytes over the time since the begin; null in the first second.
+             * @description The bytes read from the upstream in the last 10 s over those 10 s; in the first 10 s the bytes over the time since the begin; null in the first second.
              */
             bytesPerSecond: number | null;
             /** Format: date-time */
@@ -29402,14 +29410,20 @@ export interface components {
             parts: number;
             /**
              * Format: int64
-             * @description The bytes read from the upstream's bodies of the unit's files, also those of a file that failed.
+             * @description The bytes of the unit's files, also those of a file that failed: those read from the upstream and `resumedBytes`.
              */
             bytes: number;
+            /**
+             * Format: int64
+             * @description Of `bytes`, those an earlier download had staged and this one did not read again (storage.md R-STOR-118); 0 where every file was
+             *     read from its first byte.
+             */
+            resumedBytes: number;
             /** Format: int64 */
             total: number | null;
             /**
              * Format: int64
-             * @description The average, the bytes over the duration; null for a duration of 0.
+             * @description The average, the bytes read from the upstream (`resumedBytes` left out) over the duration; null for a duration of 0.
              */
             bytesPerSecond: number | null;
             /** Format: date-time */
@@ -29445,6 +29459,14 @@ export interface components {
          * @enum {string}
          */
         UpstreamDownloadOrigin: "client" | "queue" | "mirror" | "scanner_database";
+        /**
+         * @description Why a cut download of a file starts again from its first byte (storage.md R-STOR-118): `range_ignored`: the upstream answered the
+         *     request of the rest with the whole file; `range_refused`: it refused the range or answered another one; `changed`: the file
+         *     changed at the upstream; `source_changed`: the remote's URL, account or headers changed; `too_old`: the stage was older than
+         *     `proxy.staged_fills.stage_max_age`.
+         * @enum {string}
+         */
+        DownloadRestartReason: "range_ignored" | "range_refused" | "changed" | "source_changed" | "too_old";
         /**
          * @description The origin of the queue row a download of origin `queue` belongs to (remote-curation.md R-CUR-011).
          * @enum {string}
@@ -29489,6 +29511,14 @@ export interface components {
              * @description The bytes the failing answer's `Content-Length` or the plan announced; null where unknown.
              */
             expected: number | null;
+            /**
+             * Format: int64
+             * @description The byte the attempt went on from in the file that failed, staged up to there by an earlier attempt (storage.md R-STOR-118);
+             *     null for a file read from its first byte.
+             */
+            continuedFrom: number | null;
+            /** @description Why the attempt dropped what an earlier one had staged and read the file from its first byte; null otherwise. */
+            restarted: components["schemas"]["DownloadRestartReason"] | null;
             /**
              * @description The trace ID of the attempt's run (a job's span, which continues the trace of its enqueue) or of the client's request: an
              *     administrator finds every log line of the attempt by it (R-CUR-035, operations-and-observability.md Q-OPS-500).
@@ -29565,7 +29595,7 @@ export interface components {
         RemoteDownloadFailureStep: "plan" | "resolve" | "connect" | "tls" | "request" | "status" | "body" | "parse" | "verify" | "gate" | "store";
         /**
          * @description What follows the failed attempt (R-CUR-034, Q-CUR-312): `retry` at `at` where another attempt can end otherwise (`may_pass`, or
-         *     `progress` for a timed-out attempt that stored something); `none` where every attempt would end the same (`repeats`) or the
+         *     `progress` for a timed-out attempt that stored something or left more of a file staged); `none` where every attempt would end the same (`repeats`) or the
          *     attempts are spent (`attempts_spent`); `held` where the upstream's rate limit holds the queue until `at` (`limit_holds`). A
          *     person's Retry starts the row again whatever it says.
          */
@@ -29625,6 +29655,14 @@ export interface components {
             code: string;
             status: number | null;
             side: components["schemas"]["RemoteDownloadFailureSide"];
+            /**
+             * Format: int64
+             * @description The byte the attempt went on from in the file that failed, staged up to there by an earlier attempt (storage.md R-STOR-118);
+             *     null for a file read from its first byte.
+             */
+            continuedFrom: number | null;
+            /** @description Why the attempt dropped what an earlier one had staged and read the file from its first byte; null otherwise. */
+            restarted: components["schemas"]["DownloadRestartReason"] | null;
         };
         /**
          * @description One of the run's stages (R-CUR-035, Q-CUR-316): `plan` (the documents that name the files), `gate` (the format's gate, the
@@ -29764,9 +29802,17 @@ export interface components {
         RemoteDownloadProgress: {
             /**
              * Format: int64
-             * @description The bytes read from the upstream so far.
+             * @description The bytes of the run's files so far, those read from the upstream and `resumedBytes`.
              */
             bytes: number;
+            /**
+             * Format: int64
+             * @description Of `bytes`, those that were there when the download was taken up again after it had been cut (storage.md R-STOR-118): the byte
+             *     it continues at; 0 for one that was never cut.
+             */
+            resumedBytes: number;
+            /** @description Why a file that runs now starts again from its first byte although a part of it was staged; null otherwise. */
+            restarted: components["schemas"]["DownloadRestartReason"] | null;
             /**
              * Format: int64
              * @description The sizes the run named for its files, once every file has one; null while one is not known.
@@ -29774,7 +29820,7 @@ export interface components {
             total: number | null;
             /**
              * Format: int64
-             * @description The bytes of the last 10 s over those 10 s; null in the first second.
+             * @description The bytes read from the upstream in the last 10 s over those 10 s; null in the first second.
              */
             bytesPerSecond: number | null;
             /**
@@ -32124,6 +32170,8 @@ export interface operations {
                      *           "path": "library/ubuntu/_manifests/sha256:1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b",
                      *           "parts": 14,
                      *           "bytes": 134217728,
+                     *           "resumedBytes": 83886080,
+                     *           "restarted": null,
                      *           "total": 300847104,
                      *           "bytesPerSecond": 12897484,
                      *           "startedAt": "2026-11-24T08:39:30Z",
@@ -32151,6 +32199,7 @@ export interface operations {
                      *           "path": "@angular/core/-/core-22.0.1.tgz",
                      *           "parts": 1,
                      *           "bytes": 2345678,
+                     *           "resumedBytes": 0,
                      *           "total": 2345678,
                      *           "bytesPerSecond": 1563785,
                      *           "startedAt": "2026-11-24T08:38:01Z",
@@ -51944,6 +51993,8 @@ export interface operations {
                      *             "retryAfter": null,
                      *             "headers": null,
                      *             "upstreamWithheld": true,
+                     *             "continuedFrom": null,
+                     *             "restarted": null,
                      *             "addressWithheld": false,
                      *             "upstreamName": null,
                      *             "detail": "The upstream registry.example.org answered 503. Another attempt may pass.",

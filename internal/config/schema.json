@@ -4536,6 +4536,15 @@
               "minimum": 1,
               "type": "integer",
               "x-quader-env": "QUADER_PROXY_STAGED_FILLS_MAX_CALLER_PERCENT"
+            },
+            "stage_max_age": {
+              "default": "20h",
+              "description": "How long, from its first byte, a remote fill that was cut stays in the object store so that the next fetch of the file continues it; below storage.orphans.multipart_max_age and the bucket's own rule for unfinished uploads (R-STOR-118).",
+              "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
+              "type": "string",
+              "x-quader-env": "QUADER_PROXY_STAGED_FILLS_STAGE_MAX_AGE",
+              "x-quader-minimum": "1m",
+              "x-quader-type": "duration"
             }
           },
           "type": "object"

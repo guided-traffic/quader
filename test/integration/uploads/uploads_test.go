@@ -501,6 +501,32 @@ func TestR_STOR_011_TheCollectionRunExpiresAbandonedSessions(t *testing.T) {
 	w.nothingStaged(t)
 }
 
+// The stage of a cut remote fill waits for the next fill of its item whatever it idles, and is aborted by the collection run once it is
+// older than proxy.staged_fills.stage_max_age (storage.md R-STOR-118). Rows without bytes: what a session leaves in the bucket is
+// TestR_STOR_011_TheCollectionRunExpiresAbandonedSessions.
+func TestR_STOR_118_TheCollectionRunDropsTheStagesPastTheirAge(t *testing.T) {
+	w := newWorld(t)
+	r := newReplica(t, w.e, w.p, nil)
+	ctx := context.Background()
+	stage := func(age, idle string) string {
+		s, err := r.svc.Start(ctx, w.p.repo, w.sc, 0, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.p.exec(t, `UPDATE quader.upload_sessions SET origin = 'fill', fill_path = 'p', fill_facts = '{}', created_at = now() - $2::interval,
+			last_activity_at = now() - $3::interval WHERE id = $1::uuid`, s.ID.String(), age, idle)
+		return s.ID.String()
+	}
+	waits, stale := stage("5 hours", "5 hours"), stage("7 hours", "1 minute")
+	res, err := collector(r, w, r.cfg.Uploads, blob.WithFillStages(6*time.Hour)).Run(ctx, blob.RunOptions{Mode: blob.GCIncremental})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.UploadSessionsAborted != 1 || w.p.sessionState(t, waits) != "open" || w.p.sessionState(t, stale) != "" {
+		t.Fatalf("aborted %d; the waiting stage is %q, the stale one %q", res.UploadSessionsAborted, w.p.sessionState(t, waits), w.p.sessionState(t, stale))
+	}
+}
+
 // The orphan sweep's staging step removes the staging objects and multipart uploads that no session stands for, and nothing else, against
 // the stack's bucket: its listings with a delimiter and a continuation token and its paged listing of multipart uploads are the S3 adapter's
 // (R-STOR-026, Q-STOR-263). The step's cases are the blob area's (test/integration/blob/sweep_test.go); here a clock ahead of the

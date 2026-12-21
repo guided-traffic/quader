@@ -38,6 +38,7 @@ func (l *loader) finalize() {
 func (c *Config) Validate(r *Report) {
 	c.validateWatchedLoops(r)
 	c.validateStorageCoupling(r)
+	c.validateFillStages(r)
 	c.validateAuthIdentity(r)
 	c.ValidateAuthz(r)
 	c.validateNPMCoupling(r)

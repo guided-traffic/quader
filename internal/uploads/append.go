@@ -198,8 +198,21 @@ func (s *Service) claim(ctx context.Context, id uuid.UUID, sc Scope, offset int6
 	return cur, "", outOfOrder("The chunk does not start at the received count.")
 }
 
-// streamState is what a request has recorded so far, for the Range of its answer when it fails.
-type streamState struct{ received int64 }
+// streamState is what a request has recorded so far, for the Range of its answer when it fails, and where a remote's fill may stop.
+type streamState struct {
+	received int64
+	// stop is asked at every part boundary of a fill whose body goes on after it: true ends the stream there (errStopped). nil for a
+	// request's stream. end is the body's length, below zero when unknown, which no boundary is known to be.
+	stop func() bool
+	end  int64
+	// recorded is told the bytes of every part this stream recorded; nil for a stream nobody continues.
+	recorded func(int64)
+}
+
+// stops says that a fill ends at the part boundary it stands at.
+func (st *streamState) stops() bool {
+	return st.stop != nil && st.received > 0 && st.received < st.end && st.stop()
+}
 
 // streamed is what the body of a request became: the hash functions after it, what to record at its end, and the tail objects to
 // remove once that is recorded or once it certainly was not.
@@ -242,6 +255,9 @@ func (s *Service) stream(ctx context.Context, p pin, r row, writer string, body 
 	tails, tailSize, uploadID, number := r.Tails, r.TailSize, r.UploadID, r.Parts+1
 	changed := false
 	for {
+		if st.stops() {
+			return streamed{}, errStopped
+		}
 		room := r.PartSize - tailSize
 		seg, err := s.spool.IngestSegment(ctx, nil, body, room, r.uploader(), tee)
 		if err != nil {
@@ -266,7 +282,7 @@ func (s *Service) stream(ctx context.Context, p pin, r row, writer string, body 
 		}
 		part := seg
 		if len(tails) > 0 {
-			joined, jerr := s.joinTails(ctx, p, r, tails, seg, s.renewer(r.ID, writer))
+			joined, jerr := s.joinTails(ctx, p, r, tails, seg, s.renewer(r, writer))
 			_ = seg.Close()
 			if jerr != nil {
 				if errors.Is(jerr, errTailGone) {
@@ -276,7 +292,7 @@ func (s *Service) stream(ctx context.Context, p pin, r row, writer string, body 
 			}
 			part = joined
 		}
-		pt, created, serr := s.sendPart(ctx, p, r.ID, uploadID, number, part, int64(number-1)*r.PartSize, nil, s.renewer(r.ID, writer))
+		pt, created, serr := s.sendPart(ctx, p, r.ID, uploadID, number, part, int64(number-1)*r.PartSize, nil, s.renewer(r, writer))
 		_ = part.Close()
 		if serr != nil {
 			return streamed{}, serr
@@ -296,6 +312,9 @@ func (s *Service) stream(ctx context.Context, p pin, r row, writer string, body 
 				s.abortUpload(ctx, p, r.ID, created)
 			}
 			return streamed{}, err
+		}
+		if st.recorded != nil {
+			st.recorded(h.n - st.received)
 		}
 		st.received = h.n
 		if created != "" {
@@ -330,7 +349,7 @@ func (s *Service) endOfBody(ctx context.Context, p pin, r row, writer string, h 
 				next = tails[n-1].Seq + 1
 			}
 		} else {
-			merged, jerr := s.joinTails(ctx, p, r, tails, seg, s.renewer(r.ID, writer))
+			merged, jerr := s.joinTails(ctx, p, r, tails, seg, s.renewer(r, writer))
 			if jerr != nil {
 				if errors.Is(jerr, errTailGone) {
 					jerr = s.tailLost(ctx, r, jerr)
@@ -481,11 +500,11 @@ func (s *Service) abortUpload(ctx context.Context, p pin, id uuid.UUID, uploadID
 	}
 }
 
-func (s *Service) renewer(id uuid.UUID, writer string) func(context.Context) error {
+func (s *Service) renewer(r row, writer string) func(context.Context) error {
 	return func(ctx context.Context) error {
 		rctx, cancel := recordCtx(ctx)
 		defer cancel()
-		return s.rows.renew(rctx, id, writer, s.cfg.WriterLease, s.cfg.SessionMaxAge)
+		return s.rows.renew(rctx, r.ID, writer, s.cfg.WriterLease, s.maxAge(r))
 	}
 }
 
