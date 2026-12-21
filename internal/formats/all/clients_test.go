@@ -41,8 +41,9 @@ func TestR_API_053_EveryFormatNamesItsClients(t *testing.T) {
 		"pub": {"dart", "flutter"},
 		// conan reads, uploads and removes through one remote (formats/conan.md R-CONAN-023, R-CONAN-025)
 		"conan": {"conan"},
-		// R, renv, remotes and pak come with their snippets (formats/cran.md R-CRAN-023, package CRAN-11)
-		"cran": nil,
+		// R installs through remotes, which names a version; renv and pak each read ~/.netrc through R's libcurl (formats/cran.md
+		// R-CRAN-023, Q-CRAN-91)
+		"cran": {"r", "renv", "pak"},
 		// the editors come with their snippets (formats/vsx.md R-VSX-004, package VSX-9)
 		"vsx": nil,
 	}
