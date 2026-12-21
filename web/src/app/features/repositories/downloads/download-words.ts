@@ -1,13 +1,22 @@
 import {
   RemoteDownload,
+  RemoteDownloadBound,
+  RemoteDownloadExchange,
   RemoteDownloadFailure,
+  RemoteDownloadFailureSide,
   RemoteDownloadOrigin,
   RemoteDownloadFailureClass,
   RemoteDownloadFailureStep,
+  RemoteDownloadStage,
   RemoteDownloadState,
   RemoteDownloadSync,
 } from '../../../api/remote-downloads-api';
-import { ValueText, valueText } from '../../../shared/value-list';
+import { FAILURE_WORDS, timeText } from '../../../shared/failure-report';
+import { formatCount } from '../../../shared/format-count';
+import { CONNECTION_TEST_WORDS, durationText, exchangeStatus, stateText } from '../../../shared/ui/connection-test-words';
+import { StageFact, StageRow } from '../../../shared/ui/stages';
+import { ValueText, plainText, valueText } from '../../../shared/value-list';
+import { formatSize } from '../../packages/format-size';
 
 /** Whether a sync's newest run still expands or has rows that wait or run (R-CUR-027). */
 export function syncRunning(s: RemoteDownloadSync): boolean {
@@ -205,8 +214,12 @@ export function downloadSubject(row: Pick<RemoteDownload, 'name' | 'version'>): 
   return row.version ? `${row.name} ${row.version}` : row.name;
 }
 
-/** What a failure's sentence reads of it: its class and code, the hosts it names and the wait the upstream asked for. */
-export type FailureFacts = Pick<RemoteDownloadFailure, 'class' | 'code' | 'address' | 'target' | 'retryAfter'>;
+/**
+ * What a failure's sentence reads of it: its class and code, the hosts it names, the wait the upstream asked for, and where the API
+ * answers them, the upstream's status and Quader's bound (R-CUR-034).
+ */
+export type FailureFacts = Pick<RemoteDownloadFailure, 'class' | 'code' | 'address' | 'target' | 'retryAfter'> &
+  Partial<Pick<RemoteDownloadFailure, 'status' | 'bound'>>;
 
 /**
  * A failure in the screen's language (R-CUR-011, R-CUR-018, Q-CUR-169): what failed and what helps, written here from the failure's
@@ -218,8 +231,65 @@ export type FailureFacts = Pick<RemoteDownloadFailure, 'class' | 'code' | 'addre
 export function failureSentence(f: FailureFacts): ValueText {
   const refused = f.code === 'foreign_host_denied' || f.code === 'insecure_redirect';
   const host = failureHost(f.target ?? (refused ? null : f.address) ?? null);
+  if (f.bound) return boundSentence(f.bound);
   const words = reachSentence(f.code) ?? contentSentence(f.code) ?? limitSentence(f.code) ?? serviceSentence(f.code) ?? bulkSentence(f.code);
-  return answerSentence(f.code, host) ?? (words === null ? null : plain(words)) ?? classSentence(f.class, host, f.retryAfter ?? null);
+  return (
+    answerSentence(f.code, host) ??
+    (words === null ? null : plain(words)) ??
+    statusSentence(f.class, f.target ? null : host, f.status ?? null) ??
+    classSentence(f.class, host, f.retryAfter ?? null)
+  );
+}
+
+/**
+ * Quader's own bound refused what the upstream sent (R-CUR-034): never the upstream's failure. The bound's name is the server's few
+ * English words ("layers of a model's manifest"), shown as a value: "Quader refused what the upstream sent: 10,001 layers of a model's
+ * manifest, more than Quader's limit of 10,000."
+ */
+export function boundSentence(b: RemoteDownloadBound): ValueText {
+  const value = formatCount(b.value);
+  const limit = formatCount(b.limit);
+  // The bound's name is words of the server ("layers of a model's manifest"), read as a phrase of the sentence, not as a value.
+  const name = b.name;
+  return plain(
+    $localize`:@@downloads.why.bound:Quader refused what the upstream sent: ${value}:value: ${name}:name:, more than Quader's limit of ${limit}:limit:.`,
+  );
+}
+
+/**
+ * The upstream answered, and its status is the cause (R-UI-299): the sentence names the host that answered and the status with its
+ * reason phrase, "registry.npmjs.org answered 503 Service Unavailable, an error of its own."; null without a status or a host, or for
+ * a class whose sentence the status does not say.
+ */
+export function statusSentence(c: RemoteDownloadFailureClass, host: string | null, status: number | null): ValueText | null {
+  if (status === null || host === null) return null;
+  const s = exchangeStatus(status);
+  switch (c) {
+    case 'upstream_error':
+      return valueText((h) => $localize`:@@downloads.why.status.error:${h}:host: answered ${s}:status:, an error of its own. A later attempt may succeed.`, host);
+    case 'upstream_not_found':
+      return valueText((h) => $localize`:@@downloads.why.status.not-found:${h}:host: answered ${s}:status:: it does not have this file. Check the package's name and version.`, host);
+    case 'upstream_auth':
+      return valueText(
+        (h) =>
+          $localize`:@@downloads.why.status.auth:${h}:host: answered ${s}:status:: it refused the repository's credentials. A Maintainer or Owner checks them in the repository's settings.`,
+        host,
+      );
+    case 'upstream_unexpected':
+      return valueText(
+        (h) =>
+          $localize`:@@downloads.why.status.unexpected:${h}:host: answered ${s}:status:, which Quader does not expect here, so nothing was stored. Check the upstream's address in the repository's settings.`,
+        host,
+      );
+    case 'upstream_invalid':
+      return valueText(
+        (h) =>
+          $localize`:@@downloads.why.status.invalid:${h}:host: answered ${s}:status:, but what it sent is not what the format's protocol says, so nothing was stored. Another attempt ends the same until the upstream corrects it.`,
+        host,
+      );
+    default:
+      return null;
+  }
 }
 
 /** The upstream answered, but not with the file: a redirect, a host it named, a document Quader cannot use. */
@@ -409,6 +479,281 @@ export function classSentence(c: RemoteDownloadFailureClass, host: string | null
     case 'configuration':
       return plain($localize`:@@downloads.why.class.configuration:The repository's own settings stop the request, so nothing was sent. A Maintainer or Owner corrects them in the repository's settings.`);
   }
+}
+
+// ---- A failure's details: stages, attempts, facts and the report (R-UI-299, R-CUR-035, R-CUR-036) ----
+
+/** Whose a failure is, in words (R-CUR-034). */
+export function failureSideText(side: RemoteDownloadFailureSide): string {
+  switch (side) {
+    case 'upstream':
+      return $localize`:@@downloads.side.upstream:The upstream`;
+    case 'connection':
+      return $localize`:@@downloads.side.connection:The connection`;
+    case 'quader':
+      return $localize`:@@downloads.side.quader:Quader`;
+  }
+}
+
+/**
+ * What follows a failed attempt, in words (R-UI-299, Q-CUR-312): "Not retried: every attempt would end the same", "Not retried: the
+ * attempts are spent"; null where another attempt follows or the failure carries no decision (a client's fetch, which the client's
+ * next fetch repeats).
+ */
+export function notRetriedText(f: Pick<RemoteDownloadFailure, 'retry'>): string | null {
+  const r = f.retry;
+  if (r?.decision !== 'none') return null;
+  return r.reason === 'attempts_spent'
+    ? $localize`:@@downloads.retry.spent:Not retried: the attempts are spent`
+    : $localize`:@@downloads.retry.repeats:Not retried: every attempt would end the same`;
+}
+
+/**
+ * The last line of a failure's attempts (R-UI-299): the next attempt and when, the upstream's limit that holds the queue until a time,
+ * or why none follows; null where the failure says nothing of it.
+ */
+export function followText(f: Pick<RemoteDownloadFailure, 'retry'>): { readonly text: string; readonly at: string | null } | null {
+  const r = f.retry;
+  if (!r) return null;
+  switch (r.decision) {
+    case 'retry':
+      return { text: $localize`:@@downloads.retry.next:Next attempt`, at: r.at ?? null };
+    case 'held':
+      return { text: $localize`:@@downloads.retry.held:The upstream's limit holds the queue; next attempt`, at: r.at ?? null };
+    case 'none':
+      return { text: notRetriedText(f)!, at: null };
+  }
+}
+
+const STAGE_TITLES: Readonly<Record<RemoteDownloadStage['stage'], string>> = {
+  plan: $localize`:@@downloads.stage.plan:Name and manifest`,
+  gate: $localize`:@@downloads.stage.gate:Admission`,
+  transfer: $localize`:@@downloads.stage.transfer:Transfer`,
+  verify: $localize`:@@downloads.stage.verify:Verification`,
+  store: $localize`:@@downloads.stage.store:Storing`,
+};
+
+/** The title of a download's stage (R-CUR-035). */
+export function downloadStageTitle(stage: RemoteDownloadStage['stage']): string {
+  return STAGE_TITLES[stage];
+}
+
+/** Why a stage was skipped, in words; null for a reason of no skip. */
+function skippedReason(reason: string | null): string | null {
+  switch (reason) {
+    case 'client_fetch':
+      return $localize`:@@downloads.stage.client-fetch:A client asked for the file itself, so no document was read to name it.`;
+    case 'already_stored':
+      return $localize`:@@downloads.stage.already-stored:Every file was stored already.`;
+    default:
+      return null;
+  }
+}
+
+/** The words of a download's details that are no sentence. */
+export const DOWNLOAD_DETAIL_WORDS = {
+  filesNamed: $localize`:@@downloads.fact.files-named:Files named`,
+  admitted: $localize`:@@downloads.fact.admitted:Files admitted`,
+  refused: $localize`:@@downloads.fact.refused:Refused by a gate`,
+  bytes: $localize`:@@downloads.fact.bytes-stored:Bytes stored`,
+  stored: $localize`:@@downloads.fact.files-stored:Files stored`,
+  present: $localize`:@@downloads.fact.present:Already stored`,
+  received: $localize`:@@downloads.fact.received:Received`,
+  expected: $localize`:@@downloads.fact.expected:Announced`,
+  bound: $localize`:@@downloads.fact.bound:Quader's bound`,
+  limit: $localize`:@@downloads.fact.limit:The most Quader takes`,
+  value: $localize`:@@downloads.fact.value:What the upstream sent`,
+  request: $localize`:@@downloads.exchange.request:Request`,
+  contentType: $localize`:@@downloads.exchange.content-type:Content type`,
+  time: $localize`:@@downloads.exchange.time:Time`,
+  answeredBy: $localize`:@@downloads.exchange.answered-by:Answered by`,
+  answer: $localize`:@@downloads.exchange.answer:The start of the upstream's answer`,
+  queryRemoved: $localize`:@@downloads.exchange.query-removed:Shown without its query, which can carry a credential.`,
+  withheld: $localize`:@@downloads.failure.upstream-withheld:The upstream's answer is shown to the repository's Maintainers and Owners.`,
+  attempts: $localize`:@@downloads.attempts.title:Attempts`,
+  attempt: (n: number) => $localize`:@@downloads.attempts.attempt:Attempt ${formatCount(n)}:attempt:`,
+  code: $localize`:@@downloads.failure.code:Code`,
+  class: $localize`:@@downloads.failure.class:Class`,
+  step: $localize`:@@downloads.failure.step:Step`,
+  side: $localize`:@@downloads.failure.side:Whose failure`,
+  file: $localize`:@@downloads.failure.file:File`,
+  address: $localize`:@@downloads.failure.address:Address`,
+  status: $localize`:@@downloads.failure.status:Upstream status`,
+  job: $localize`:@@downloads.failure.job:Job`,
+  trace: $localize`:@@downloads.failure.trace:Trace ID`,
+  copyTrace: $localize`:@@downloads.failure.copy-trace:Copy trace ID`,
+  traceNote: $localize`:@@downloads.failure.trace-note:An administrator finds every log line of this attempt by this ID.`,
+  copyFile: $localize`:@@downloads.failure.copy-file:Copy the file's path`,
+  stages: $localize`:@@downloads.report.stages:Stages`,
+  facts: $localize`:@@downloads.report.facts:Facts`,
+} as const;
+
+/** "1.2 MiB of 2.1 GiB", "1.2 MiB", or the announced bytes alone; null for neither. */
+export function receivedText(received: number | null, expected: number | null): string | null {
+  if (received !== null && expected !== null) {
+    return $localize`:@@downloads.fact.received-of:${formatSize(received)}:received: of ${formatSize(expected)}:expected:`;
+  }
+  if (received !== null) return formatSize(received);
+  return null;
+}
+
+/**
+ * The stages of a failed download in the tab's words, for `<quader-stages>` (R-UI-299, Q-UI-2460): each stage's title and state, a
+ * skipped one's reason, the failed one's reason as the failure's sentence, what each learned from the row's counters, and the failed
+ * one's exchange with the upstream's answer folded under **Technical details** with the server's sentence. A fact the screen shows in
+ * the failure's facts (the file, with its copy action) stands there alone.
+ */
+export function downloadStageRows(f: RemoteDownloadFailure, locale: string): readonly StageRow[] {
+  return (f.stages ?? []).map((s) => {
+    const failed = s.state === 'failed';
+    const skipped = s.state === 'skipped' ? skippedReason(s.reason) : null;
+    return {
+      name: s.stage,
+      title: downloadStageTitle(s.stage),
+      state: s.state,
+      stateText: stateText(s.state),
+      time: null,
+      reason: failed ? failureSentence(f) : skipped === null ? null : plain(skipped),
+      facts: stageFacts(s.facts),
+      detail: failed ? f.detail : null,
+      exchange: failed ? exchangeFacts(s.exchange ?? null, f, locale) : null,
+    };
+  });
+}
+
+/** What a stage learned, in words: the counts as counts, the bytes as a size, the bound's name as data. */
+function stageFacts(facts: readonly { readonly name: string; readonly value: string }[]): readonly StageFact[] {
+  const w = DOWNLOAD_DETAIL_WORDS;
+  const by = new Map(facts.map((f) => [f.name, f.value]));
+  const n = (name: string): number | null => (by.has(name) ? Number(by.get(name)) : null);
+  const out: StageFact[] = [];
+  const count = (label: string, name: string): void => {
+    const v = n(name);
+    if (v !== null) out.push({ label, text: formatCount(v), kind: 'word' });
+  };
+  count(w.filesNamed, 'files');
+  count(w.admitted, 'admitted');
+  count(w.refused, 'refused');
+  const bytes = n('bytes');
+  if (bytes !== null) out.push({ label: w.bytes, text: formatSize(bytes), kind: 'word' });
+  count(w.stored, 'stored');
+  count(w.present, 'present');
+  const received = receivedText(n('received'), n('expected'));
+  if (received !== null) out.push({ label: w.received, text: received, kind: 'word' });
+  else if (n('expected') !== null) out.push({ label: w.expected, text: formatSize(n('expected')!), kind: 'word' });
+  if (by.has('bound')) out.push({ label: w.bound, text: by.get('bound')!, kind: 'word' });
+  count(w.limit, 'limit');
+  count(w.value, 'value');
+  return out;
+}
+
+/**
+ * The failed stage's exchange, folded (R-UI-299): the request without its query, the status with its reason phrase, the content type,
+ * the bytes received of how many, the time and the host that answered; then the upstream's answer as text, or the line that says who
+ * reads it where the API withholds it (R-CUR-036). Null where there is none of these.
+ */
+function exchangeFacts(ex: RemoteDownloadExchange | null, f: RemoteDownloadFailure, locale: string): readonly StageFact[] | null {
+  const w = DOWNLOAD_DETAIL_WORDS;
+  const out: StageFact[] = [];
+  if (ex) {
+    out.push(
+      { label: w.request, text: `${ex.method} ${ex.address}`, kind: 'code', note: w.queryRemoved },
+      { label: FAILURE_WORDS.status, text: exchangeStatus(ex.status), kind: 'word' },
+    );
+    if (ex.contentType) out.push({ label: w.contentType, text: ex.contentType, kind: 'code' });
+    const received = receivedText(ex.received, ex.expected);
+    if (received !== null) out.push({ label: w.received, text: received, kind: 'word' });
+    out.push({ label: w.time, text: durationText(ex.ms, locale), kind: 'word' });
+    if (ex.answeredHost) out.push({ label: w.answeredBy, text: ex.answeredHost, kind: 'code' });
+  }
+  if (f.excerpt) out.push({ label: w.answer, text: f.excerpt, kind: 'raw' });
+  else if (f.upstreamWithheld) out.push({ label: w.answer, text: w.withheld, kind: 'muted' });
+  return out.length > 0 ? out : null;
+}
+
+/** One attempt as the list of attempts shows it: its number (none for a client's fetch), its time, its class and its status. */
+export interface AttemptLine {
+  readonly attempt: number | null;
+  readonly at: string;
+  readonly classText: string;
+  readonly status: string | null;
+}
+
+/** The failure's attempt and the attempts before it, newest first (R-CUR-035); a client's fetches are told apart by their times (Q-CUR-321). */
+export function attemptLines(f: RemoteDownloadFailure, client: boolean): readonly AttemptLine[] {
+  const line = (a: Pick<RemoteDownloadFailure, 'attempt' | 'at' | 'class' | 'status'>): AttemptLine => ({
+    attempt: client || a.attempt <= 0 ? null : a.attempt,
+    at: a.at,
+    classText: failureClassText(a.class),
+    status: a.status ? exchangeStatus(a.status) : null,
+  });
+  return [line(f), ...(f.earlier ?? []).map(line)];
+}
+
+/** What the report of a failure holds besides the failure: the row's subject, origin and state, and the stages in the tab's words. */
+export interface DownloadReportOf {
+  readonly subject: string;
+  readonly origin: string | null;
+  readonly state: string;
+  readonly failure: RemoteDownloadFailure;
+  readonly stages: readonly StageRow[];
+  readonly client: boolean;
+}
+
+/**
+ * The plain text **Copy report** copies for an administrator's ticket (R-UI-299, R-UI-214): the row, the sentence, the stages with
+ * their facts and the folded exchange, the attempts with what follows, and the facts with the trace ID; only what this reader was
+ * answered. Times in the reader's form with ISO 8601 after them (Q-UI-1564).
+ */
+export function downloadReport(r: DownloadReportOf, at: Date, locale: string): string {
+  const w = DOWNLOAD_DETAIL_WORDS;
+  const f = r.failure;
+  const time = (t: string): string => `${timeText(new Date(t), locale)} (${new Date(t).toISOString()})`;
+  const lines = [r.subject, [r.origin, r.state].filter((x) => !!x).join(' · '), plainText(failureSentence(f))];
+  lines.push(`${FAILURE_WORDS.time}: ${timeText(at, locale)} (${at.toISOString()})`);
+  if (r.stages.length > 0) {
+    lines.push('', w.stages);
+    r.stages.forEach((s, i) => {
+      lines.push(`${i + 1}. ${s.title}: ${s.stateText}`);
+      if (s.reason) lines.push(`   ${CONNECTION_TEST_WORDS.reason}: ${plainText(s.reason)}`);
+      for (const x of [...s.facts, ...(s.exchange ?? [])]) {
+        if (x.kind === 'raw') lines.push(`   ${x.label}:`, ...x.text.split('\n').map((l) => `     ${l}`));
+        else lines.push(`   ${x.label}: ${x.text}`);
+      }
+    });
+  }
+  lines.push('', w.attempts);
+  for (const a of attemptLines(f, r.client)) {
+    const head = a.attempt === null ? time(a.at) : `${w.attempt(a.attempt)}, ${time(a.at)}`;
+    lines.push(`- ${[head, a.classText, a.status].filter((x) => !!x).join(' · ')}`);
+  }
+  const follow = followText(f);
+  if (follow) lines.push(follow.at ? `${follow.text}: ${time(follow.at)}` : follow.text);
+  lines.push('', w.facts);
+  for (const [label, value] of failureFacts(f)) lines.push(`${label}: ${value}`);
+  if (r.stages.length === 0) {
+    if (f.excerpt) lines.push(`${w.answer}:`, ...f.excerpt.split('\n').map((l) => `  ${l}`));
+    else if (f.upstreamWithheld) lines.push(`${w.answer}: ${w.withheld}`);
+  }
+  lines.push(`${FAILURE_WORDS.serverMessage}: ${f.detail}`);
+  return lines.join('\n');
+}
+
+/** The failure's facts as label and value, in the order the tab lists them: what a script filters on, the file, the IDs. */
+export function failureFacts(f: RemoteDownloadFailure): readonly (readonly [string, string])[] {
+  const w = DOWNLOAD_DETAIL_WORDS;
+  const out: (readonly [string, string])[] = [
+    [w.code, f.code],
+    [w.class, `${failureClassText(f.class)} (${f.class})`],
+    [w.step, `${failureStepText(f.step)} (${f.step})`],
+    [w.side, `${failureSideText(f.side)} (${f.side})`],
+  ];
+  if (f.file) out.push([w.file, f.file]);
+  if (f.address) out.push([w.address, f.address]);
+  if (f.status) out.push([w.status, exchangeStatus(f.status)]);
+  if (f.job) out.push([w.job, f.job]);
+  if (f.trace) out.push([w.trace, f.trace]);
+  return out;
 }
 
 /**

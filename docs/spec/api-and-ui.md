@@ -15599,8 +15599,10 @@ bei jedem Verbindungstest den ein Admin wählen kann pflicht sein ohne dass ich 
   its discovery document and its keys, a language model with its models list and a real request to the model that offers one harmless
   tool and passes only when the model answers with a call of it.
 - **One component** shows every test (`<quader-connection-test>`); a connection test added later uses it from the start (CLAUDE.md,
-  "A connection test shows its stages"). With package DL-WHY-5 its list of stages becomes the shared `<quader-stages>`, which a
-  failed download's row shows too (R-UI-299, [Q-UI-2460](#q-ui-2460--a-failed-downloads-stages-and-a-connection-tests-share-one-display)).
+  "A connection test shows its stages"). Its list of stages is the shared `<quader-stages>`
+  ([stages.ts](../../web/src/app/shared/ui/stages.ts)), which a failed download's row shows too (R-UI-299,
+  [Q-UI-2460](#q-ui-2460--a-failed-downloads-stages-and-a-connection-tests-share-one-display)); the test keeps its words, its run and
+  its **Copy report**.
   A test that is no connection of the server (the signed download link of **Settings › Storage**, which the person fetches) keeps its
   own form.
 - The places: the assistant's **Test connection** (R-AGENT-001), a remote repository's and the creation flow's **Test connection**
@@ -16077,7 +16079,19 @@ in Browser zu erfahren."
 - **One scrollbar** (R-UI-215): the stages, the attempts and the upstream's answer wrap in the row; nothing in it scrolls by itself.
 - **No reload** (R-UI-213): an opened row reads its details again while it is seen, as the tab reads its rows.
 
-Status: Not built (packages DL-WHY-5 and DL-WHY-6).
+Status: **Partly built**: the tab **Downloads** is built (package DL-WHY-5); the other places are not built yet (package DL-WHY-6).
+
+Built (package DL-WHY-5): `<quader-stages>` in [stages.ts](../../web/src/app/shared/ui/stages.ts), taken out of
+[connection-test.ts](../../web/src/app/shared/ui/connection-test.ts); the sentence, the stages' and the attempts' words and **Copy
+report**'s text in [download-words.ts](../../web/src/app/features/repositories/downloads/download-words.ts) (`failureSentence`,
+`notRetriedText`, `followText`, `downloadStageRows`, `attemptLines`, `downloadReport`); the opened row's details in
+[download-failure.ts](../../web/src/app/features/repositories/downloads/download-failure.ts), used by a row and by a bulk's line (a
+bulk's without stages, which the API does not give it); [remote-downloads.ts](../../web/src/app/features/repositories/downloads/remote-downloads.ts)
+reads an opened row's whole failure with `GET downloads/{id}` while it is open, the spinner in the stages' place until it is read. A
+file is not named in the sentence at all: its path stands only in the facts, with a copy action; "layer 4 of 12" is not built, the API
+gives no file's place among the files. A bound's name is the server's English words ("layers of a model's manifest"), which stand as they are in the German sentence too.
+Renders: `remote-downloads-failed` (an Ollama remote, as an administrator, who reads what a Maintainer reads, and as a Reader) and
+`repository-npm-remote-downloads`.
 
 Acceptance criteria:
 
@@ -31979,7 +31993,8 @@ Status: **Decided by the development agent** — selected from the options below
 **Choice:** (a). A failed finding of a bulk triage says the sentence of its code, else of its status, with the status and code beside it
 as code: its result row has no `ApiError` to open, only the status and code the bulk's answer gives. The download queue's line of an
 upstream's failure ("Upstream error · HTTP 503 · registry.npmjs.org") stays: it names the upstream's status after the screen's class,
-and its sentence and its upstream's text are R-UI-214's already. **Rationale:** a compact place stays compact and loses nothing.
+and its sentence and its upstream's text are R-UI-214's already. (Since R-UI-299 the queue's cell is one sentence,
+[Q-UI-2461](#q-ui-2461--the-failures-cell-is-one-sentence-and-the-opened-row-shows-the-stages-the-attempts-and-the-trace).) **Rationale:** a compact place stays compact and loses nothing.
 
 **Applied in the spec:** R-UI-216. Code: [failure-dialog.ts](../../web/src/app/shared/failure-dialog.ts),
 [upload-dialog.ts](../../web/src/app/features/repositories/content/upload-dialog.ts),
@@ -45856,6 +45871,9 @@ connection's ([connection-test-words.ts](../../web/src/app/shared/ui/connection-
 
 **Choice:** (a). The states and the exchange's form are the connection test's; a download's stage names and reasons have their words in
 [download-words.ts](../../web/src/app/features/repositories/downloads/download-words.ts). **Applied in the spec:** R-UI-299, R-UI-288.
+Built (package DL-WHY-5): [stages.ts](../../web/src/app/shared/ui/stages.ts) takes rows already in words (`StageRow`: title, state,
+time, reason, facts, the failed stage's detail and exchange); the copied text stays with each user, the connection test's report and
+the download's **Copy report**, since each holds more than its stages.
 
 ### Q-UI-2461 · The failure's cell is one sentence, and the opened row shows the stages, the attempts and the trace
 
@@ -45873,4 +45891,4 @@ sentence, the server's detail folded, and a list of facts.
 | (c) A dialog of details | Room | One more layer; the row's place in the list is lost |
 
 **Choice:** (a). The filter **Failure** keeps the classes, so a reader still finds every row of one class. **Applied in the spec:** R-UI-299,
-[remote-curation.md](remote-curation.md) R-CUR-018.
+[remote-curation.md](remote-curation.md) R-CUR-018. Built (package DL-WHY-5) for a row and a bulk's line of the tab **Downloads**.

@@ -79,13 +79,14 @@ version downloads it under its own settings.
 | Part | What it shows |
 |---|---|
 | **All**, **Waiting**, **Running**, **Failed**, **Done**; **Failure** | The rows of a state, or of one kind of failure such as **Repository settings** |
-| A row | Package and version; origin (**You**, a person, **Request**, **Allow**, **Bulk**, **Sync**, **Probe**, **Client** for a client's failed fetch); state with the attempt; files and bytes; the failure in one line |
-| A row opened | Quader's sentence of what failed and what helps, the step, the code, the address without its query, the upstream's status and the start of its answer. The upstream's own words (its answer, a limit's headers, a host it named) are shown to Maintainers, Owners and whoever started the row; others read a line saying so |
+| A row | Package and version; origin (**You**, a person, **Request**, **Allow**, **Bulk**, **Sync**, **Probe**, **Client** for a client's failed fetch); state with the attempt, or **Not retried** and why; files and bytes; the failure in one sentence |
+| A row opened | The run's stages, the failed one's facts and, folded, its request and answer; the attempts; code, address, trace ID; **Copy report** |
 | **Kept in sync** | Each sync with its range, last run and next run; **Run now**, **Edit…**, **Pause**, **Remove…** |
 | **Bulk downloads** | Each bulk with its state (**Finding versions**, **Queued**, **Done**, **Stopped at a bound**, **Cancelled**, **Failed**); **Start again**, **Cancel** |
 
-A failure names its side, upstream, connection or Quader, and is retried only where that can help. `GET …/downloads/{id}` adds its
-stages, attempts and trace ID.
+Quader retries only where that can help, not at its own bound or a wrong digest. **Copy report**
+copies it all as text; the trace ID finds the attempt in the log. The upstream's own words (its answer, headers, a redirect's
+host) go to Maintainers, Owners and the row's starter; others read a line saying so.
 
 **Retry** and **Cancel** act on your own rows, on the rows of probes and clients for a version you could fetch, and on every row for
 Maintainers, Owners and administrators, who also get **Retry all failed**.

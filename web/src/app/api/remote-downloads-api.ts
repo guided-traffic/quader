@@ -15,6 +15,14 @@ export type RemoteDownloadFailure = Schema<'RemoteDownloadFailure'>;
 export type RemoteDownloadFailureClass = Schema<'RemoteDownloadFailureClass'>;
 /** The closed list of a failure's steps (R-CUR-011). */
 export type RemoteDownloadFailureStep = RemoteDownloadFailure['step'];
+/** Whose a failure is: `upstream`, `connection`, `quader` (R-CUR-034). */
+export type RemoteDownloadFailureSide = Schema<'RemoteDownloadFailureSide'>;
+/** Quader's bound that refused what the upstream sent: its name, its limit, what the answer had (R-CUR-034). */
+export type RemoteDownloadBound = Schema<'RemoteDownloadBound'>;
+/** One of a failed run's five stages, composed by `GET downloads/{id}` (R-CUR-035, Q-CUR-316). */
+export type RemoteDownloadStage = Schema<'RemoteDownloadStage'>;
+/** What an attempt measured of one answer of the upstream (R-CUR-035). */
+export type RemoteDownloadExchange = Schema<'RemoteDownloadExchange'>;
 /** One page of the queue with the counts of its rows by state. */
 export type RemoteDownloadPage = Schema<'RemoteDownloadPage'>;
 /**

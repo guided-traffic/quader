@@ -81,7 +81,7 @@
             @if (b.failure; as f) {
               @if (bulkFailureLead(b); as lead) {
                 <span class="failure-lead">{{ lead }}</span>
-                <span class="secondary">{{ classText(f.class) }}:&ngsp;<quader-value-text [text]="sentence(f)" /></span>
+                <span class="secondary"><quader-value-text [text]="sentence(f)" /></span>
               } @else {
                 <span class="secondary"><quader-value-text [text]="sentence(f)" /></span>
               }
@@ -208,13 +208,16 @@
         @if (bulkFailureLead(b); as lead) {
           <p class="bulk-failure">
             <span class="failure-lead">{{ lead }}</span>
-            <span>{{ classText(f.class) }}:&ngsp;<quader-value-text [text]="sentence(f)" /></span>
+            <span><quader-value-text [text]="sentence(f)" /></span>
           </p>
         } @else {
           <p class="bulk-failure muted"><quader-value-text [text]="sentence(f)" /></p>
         }
-        <!-- The server's own sentence, English, for an administrator and a script (Q-CUR-169): folded under the screen's sentence. -->
-        <quader-technical-details class="technical" [text]="f.detail" [code]="f.code" />
+        <!-- The attempts, the facts with the trace ID and Copy report, then the server's own sentence, English, for an administrator and
+             a script (Q-CUR-169, R-UI-299): folded under the screen's sentence. A bulk's failure has no stages. -->
+        <quader-technical-details class="technical" [text]="f.detail">
+          <quader-download-failure [failure]="f" [subject]="bulkTitle(b)" [state]="bulkStateText(b)" />
+        </quader-technical-details>
       }
     } @else {
       <quader-loading i18n="@@downloads.bulk.loading">Loading the bulk download.</quader-loading>
@@ -322,7 +325,7 @@
           <span class="limit-line" [class.secondary]="!!p">{{ w }}</span>
         }
         @if (a) {
-          <span [class.secondary]="!!p"
+          <span [class.secondary]="!!p" [class.not-retried]="r.state === 'failed'"
             >{{ a }}@if (r.state === 'waiting' && r.nextAttemptAt; as next) {&ngsp;·&ngsp;<ng-container i18n="@@downloads.next-attempt">next</ng-container>&ngsp;<quader-time-ago [at]="next" absolute="title" />}</span
           >
         }
@@ -338,10 +341,8 @@
       </td>
       <td class="failure-cell">
         @if (r.failure; as f) {
-          @let l = line(f);
-          <span class="failure-line"
-            >{{ l.label }}&ngsp;·&ngsp;@if (l.status) {<span class="status-code">{{ l.status }}</span>} @else {<code translate="no">{{ l.code }}</code>}@if (l.host) {&ngsp;·&ngsp;<span translate="no">{{ l.host }}</span>}</span
-          >
+          <!-- One sentence: what went wrong, whose it was and what helps (R-UI-299, Q-UI-2461); the class and the code are details. -->
+          <span class="failure-line"><quader-value-text [text]="sentence(f)" /></span>
         } @else {
           <quader-no-value />
         }
@@ -362,54 +363,21 @@
           <div>
             @if (isOpen(r)) {
               <div class="row-detail">
-                @if (r.failure; as f) {
-                  <!-- The whole failure of the last attempt (R-CUR-011, Q-CUR-20): what a script filters on below its words, a muted line of
-                       code of its own, so that the words and the value never read as one phrase said twice (Q-CUR-134). -->
+                @if (wholeFailure(r); as f) {
+                  <!-- The whole failure of the last attempt (R-CUR-011, R-UI-299): its stages, its attempts, its facts and Copy report. -->
                   <h3 class="detail-title">
                     <ng-container i18n="@@downloads.failure.title">Failure of attempt {{ f.attempt }}</ng-container><span class="muted dot-before"><quader-time-ago [at]="f.at" absolute="title" /></span>
                   </h3>
-                  <p class="failure-detail"><quader-value-text [text]="sentence(f)" /></p>
-                  <!-- The server's own sentence, English, for an administrator and a script (Q-CUR-169); the facts below carry the code. -->
-                  <quader-technical-details class="technical" [text]="f.detail" />
-                  <dl class="facts">
-                    <dt i18n="@@downloads.failure.class">Class</dt>
-                    <dd>{{ classText(f.class) }}&ngsp;<code class="secondary" translate="no">{{ f.class }}</code></dd>
-                    <dt i18n="@@downloads.failure.step">Step</dt>
-                    <dd>{{ stepText(f.step) }}&ngsp;<code class="secondary" translate="no">{{ f.step }}</code></dd>
-                    <dt i18n="@@downloads.failure.code">Code</dt>
-                    <dd><code translate="no">{{ f.code }}</code></dd>
-                    @if (f.file) {
-                      <dt i18n="@@downloads.failure.file">File</dt>
-                      <dd><code translate="no">{{ f.file }}</code></dd>
-                    }
-                    @if (f.address) {
-                      <dt i18n="@@downloads.failure.address">Address</dt>
-                      <dd><code translate="no">{{ f.address }}</code>&ngsp;<span class="muted" i18n="@@downloads.failure.query-removed">(shown without its query, which can carry a credential)</span></dd>
-                    }
-                    @if (f.status) {
-                      <dt i18n="@@downloads.failure.status">Upstream status</dt>
-                      <dd>HTTP {{ f.status }}</dd>
-                    }
-                    @if (f.retryAfter) {
-                      <dt i18n="@@downloads.failure.retry-after">Retry-After</dt>
-                      <dd i18n="@@downloads.failure.seconds">{{ f.retryAfter }}&nbsp;s</dd>
-                    }
-                    @if (f.headers; as h) {
-                      <dt i18n="@@downloads.failure.headers">Headers of the limit</dt>
-                      <dd class="limit-headers">
-                        @for (e of headerList(h); track e.name) {
-                          <code translate="no">{{ e.name }}: {{ e.value }}</code>
-                        }
-                      </dd>
-                    }
-                  </dl>
-                  @if (f.excerpt) {
-                    <p class="excerpt-label" i18n="@@downloads.failure.excerpt">The start of the upstream's answer</p>
-                    <pre class="code-block excerpt" translate="no">{{ f.excerpt }}</pre>
-                  } @else if (f.upstreamWithheld) {
-                    <!-- The API withholds what the upstream wrote from this reader (Q-CUR-268); the line says so once, where the excerpt stands. -->
-                    <p class="upstream-withheld muted" i18n="@@downloads.failure.upstream-withheld">The upstream's answer is shown to the repository's Maintainers and Owners.</p>
-                  }
+                  <quader-download-failure
+                    [failure]="f"
+                    [subject]="subject(r)"
+                    [origin]="originText(r)"
+                    [state]="stateText(r.state)"
+                    [client]="r.origin === 'client'"
+                    [staged]="true"
+                    [error]="detailError(r)"
+                    (retry)="loadDetail(r.id)"
+                  />
                 }
                 <dl class="facts row-facts">
                   @if (startedBySelf(r.startedBy)) {

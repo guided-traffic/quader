@@ -1,0 +1,99 @@
+@let f = failure();
+<!-- The run's stages (R-CUR-035): the failed one says why in the screen's words and folds its exchange (R-UI-299). -->
+@if (staged()) {
+  @if (error(); as e) {
+    <quader-error-notice [error]="e" (retry)="retry.emit()" />
+  } @else if (f.stages === undefined) {
+    <!-- The list answers a failure without its stages; GET downloads/{id} answers them (R-CUR-036). -->
+    <quader-loading i18n="@@downloads.stages.loading">Loading the stages of the download.</quader-loading>
+  } @else if (stages().length > 0) {
+    <quader-stages data-testid="download-stages" [stages]="stages()" testid="download-stages" />
+  }
+}
+
+<h4 class="part-title">{{ words.attempts }}</h4>
+<ol class="attempts" data-testid="download-attempts">
+  @for (a of attempts(); track $index) {
+    <li>
+      <span class="dot-separated">
+        @if (a.attempt !== null) {
+          <span>{{ words.attempt(a.attempt) }}</span>
+        }
+        <span><quader-time-ago [at]="a.at" absolute="title" /></span>
+        <span>{{ a.classText }}</span>
+        @if (a.status) {
+          <span class="nowrap">{{ a.status }}</span>
+        }
+      </span>
+    </li>
+  }
+  @if (follow(); as n) {
+    <li class="follow" data-testid="download-follow">
+      {{ n.text }}@if (n.at; as at) {&ngsp;<quader-time-ago [at]="at" absolute="title" />}
+    </li>
+  }
+</ol>
+
+<!-- What a script filters on, in words with its value below (Q-CUR-134), the file, the IDs an administrator searches the log by. -->
+<dl class="facts failure-facts">
+  <dt>{{ words.code }}</dt>
+  <dd><code translate="no">{{ f.code }}</code></dd>
+  <dt>{{ words.class }}</dt>
+  <dd>{{ classText(f.class) }}&ngsp;<code class="secondary" translate="no">{{ f.class }}</code></dd>
+  <dt>{{ words.step }}</dt>
+  <dd>{{ stepText(f.step) }}&ngsp;<code class="secondary" translate="no">{{ f.step }}</code></dd>
+  <dt>{{ words.side }}</dt>
+  <dd>{{ sideText(f.side) }}&ngsp;<code class="secondary" translate="no">{{ f.side }}</code></dd>
+  @if (f.file) {
+    <dt>{{ words.file }}</dt>
+    <dd class="with-copy"><code translate="no">{{ f.file }}</code><quader-copy-button class="on-line" [value]="f.file" [label]="words.copyFile" [quiet]="true" /></dd>
+  }
+  @if (f.address && !exchanged()) {
+    <dt>{{ words.address }}</dt>
+    <dd><code translate="no">{{ f.address }}</code><span class="muted note">{{ words.queryRemoved }}</span></dd>
+  }
+  @if (f.status && !exchanged()) {
+    <dt>{{ words.status }}</dt>
+    <dd>{{ status(f.status) }}</dd>
+  }
+  @if (f.retryAfter) {
+    <dt i18n="@@downloads.failure.retry-after">Retry-After</dt>
+    <dd i18n="@@downloads.failure.seconds">{{ f.retryAfter }}&nbsp;s</dd>
+  }
+  @if (f.headers; as h) {
+    <dt i18n="@@downloads.failure.headers">Headers of the limit</dt>
+    <dd class="limit-headers">
+      @for (e of headerList(h); track e.name) {
+        <code translate="no">{{ e.name }}: {{ e.value }}</code>
+      }
+    </dd>
+  }
+  @if (f.job) {
+    <dt>{{ words.job }}</dt>
+    <dd><code translate="no">{{ f.job }}</code></dd>
+  }
+  @if (f.trace) {
+    <dt>{{ words.trace }}</dt>
+    <dd class="trace" data-testid="download-trace">
+      <span class="with-copy"><code translate="no">{{ f.trace }}</code><quader-copy-button class="on-line" [value]="f.trace" [label]="words.copyTrace" [quiet]="true" /></span>
+      <span class="muted note">{{ words.traceNote }}</span>
+    </dd>
+  }
+</dl>
+
+@if (!staged()) {
+  <!-- Without stages (a bulk's failure), the upstream's answer and the server's sentence stand under the facts. -->
+  @if (f.excerpt) {
+    <p class="excerpt-label">{{ words.answer }}</p>
+    <pre class="code-block excerpt" translate="no">{{ f.excerpt }}</pre>
+  } @else if (f.upstreamWithheld) {
+    <p class="upstream-withheld muted">{{ words.withheld }}</p>
+  }
+}
+
+<div class="report">
+  <button class="btn btn-default" type="button" data-testid="download-copy-report" (click)="copyReport()">
+    <span class="material-icons" aria-hidden="true">content_copy</span>
+    <ng-container i18n="@@error.copy-report">Copy report</ng-container>
+  </button>
+</div>

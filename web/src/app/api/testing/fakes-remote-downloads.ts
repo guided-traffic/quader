@@ -153,7 +153,20 @@ export function downloadSync(over: Partial<RemoteDownloadSync> = {}): RemoteDown
   };
 }
 
-/** The queue in memory: the rows as given, filtered and paged as the API does, and every call recorded. */
+/** A row as the list answers it: its failure without the exchanges, the earlier attempts and the stages (R-CUR-036). */
+function listed(r: RemoteDownload): RemoteDownload {
+  if (!r.failure) return r;
+  const failure = { ...r.failure };
+  delete failure.exchanges;
+  delete failure.earlier;
+  delete failure.stages;
+  return { ...r, failure };
+}
+
+/**
+ * The queue in memory: the rows as given, filtered and paged as the API does, and every call recorded. The list answers a row's failure
+ * without what only `GET downloads/{id}` answers; `row` answers it whole.
+ */
 @Injectable()
 export class FakeRemoteDownloadsApi extends RemoteDownloadsApi {
   rows: RemoteDownload[] = [];
@@ -187,7 +200,7 @@ export class FakeRemoteDownloadsApi extends RemoteDownloadsApi {
         (!filters.name || r.name === filters.name),
     );
     const start = cursor === null ? 0 : Number(cursor);
-    const items = matching.slice(start, start + limit);
+    const items = matching.slice(start, start + limit).map(listed);
     const next = start + limit < matching.length ? String(start + limit) : null;
     const count = (s: RemoteDownload['state']): number => this.rows.filter((r) => r.state === s).length;
     return {

@@ -21,7 +21,7 @@
         - cell "State Finding versions"
         - cell "Cancel @acme":
           - button "Cancel @acme"
-      - 'row "The downloads of the bulk: Every version of @customer-portal/release-candidates-for-the-frontend-design-system-components · Below 3.0.0 · <time> State Failed Failure npm public registry''s version list could not be read Unexpected answer of the upstream: The upstream points to replicate.registry.example.com, which is neither the upstream nor one of the repository''s further hosts, so Quader sent no request there. If you trust this host, add it to the repository''s further hosts. Start again @customer-portal/release-candidates-for-the-frontend-design-system-components"':
+      - 'row "The downloads of the bulk: Every version of @customer-portal/release-candidates-for-the-frontend-design-system-components · Below 3.0.0 · <time> State Failed Failure npm public registry''s version list could not be read The upstream points to replicate.registry.example.com, which is neither the upstream nor one of the repository''s further hosts, so Quader sent no request there. If you trust this host, add it to the repository''s further hosts. Start again @customer-portal/release-candidates-for-the-frontend-design-system-components"':
         - 'rowheader "The downloads of the bulk: Every version of @customer-portal/release-candidates-for-the-frontend-design-system-components · Below 3.0.0 · <time>"':
           - 'link "The downloads of the bulk: Every version of @customer-portal/release-candidates-for-the-frontend-design-system-components"':
             - /url: /ui/projects/web-frontend/repositories/npmjs/downloads?bulk=<id>
@@ -29,8 +29,8 @@
           - text: · Below 3.0.0 ·
           - time: <time>
         - cell "State Failed"
-        - 'cell "Failure npm public registry''s version list could not be read Unexpected answer of the upstream: The upstream points to replicate.registry.example.com, which is neither the upstream nor one of the repository''s further hosts, so Quader sent no request there. If you trust this host, add it to the repository''s further hosts."':
-          - text: "Failure npm public registry's version list could not be read Unexpected answer of the upstream: The upstream points to"
+        - cell "Failure npm public registry's version list could not be read The upstream points to replicate.registry.example.com, which is neither the upstream nor one of the repository's further hosts, so Quader sent no request there. If you trust this host, add it to the repository's further hosts.":
+          - text: Failure npm public registry's version list could not be read The upstream points to
           - code: replicate.registry.example.com
           - text: ", which is neither the upstream nor one of the repository's further hosts, so Quader sent no request there. If you trust this host, add it to the repository's further hosts."
         - cell "Start again @customer-portal/release-candidates-for-the-frontend-design-system-components":
@@ -110,7 +110,7 @@
       - 'cell "Progress Files: 2 of 3 · 46.0 MiB Attempt 2 of 5"'
       - cell "Cancel @customer-portal/release-candidates-for-the-frontend-design-system-components 12.0.0-rc.3+build.20261124.1842":
         - button "Cancel @customer-portal/release-candidates-for-the-frontend-design-system-components 12.0.0-rc.3+build.20261124.1842"
-    - row "Details of lodash 4.17.21 lodash 4.17.21 Origin Request State Waiting Progress Attempt 2 of 5 · next <time> Failure Rate limited by the upstream · HTTP 429 · registry.npmjs.org Cancel lodash 4.17.21":
+    - row "Details of lodash 4.17.21 lodash 4.17.21 Origin Request State Waiting Progress Attempt 2 of 5 · next <time> Failure The upstream limits how often Quader may ask it and asked to wait 240 s; the next attempt waits that long. Cancel lodash 4.17.21":
       - rowheader "Details of lodash 4.17.21 lodash 4.17.21":
         - button "Details of lodash 4.17.21"
         - text: lodash 4.17.21
@@ -119,7 +119,7 @@
       - cell "Progress Attempt 2 of 5 · next <time>":
         - text: Progress Attempt 2 of 5 · next
         - time: <time>
-      - cell "Failure Rate limited by the upstream · HTTP 429 · registry.npmjs.org"
+      - cell "Failure The upstream limits how often Quader may ask it and asked to wait 240 s; the next attempt waits that long."
       - cell "Cancel lodash 4.17.21":
         - button "Cancel lodash 4.17.21"
     - row "Details of react 19.0.0 react 19.0.0 Origin A person State Waiting Cancel react 19.0.0":
@@ -130,40 +130,42 @@
       - cell "State Waiting"
       - cell "Cancel react 19.0.0":
         - button "Cancel react 19.0.0"
-    - row "Details of left-pad 1.3.0 left-pad 1.3.0 Origin Client 14 times State Failed Progress Attempt 1 of 1 Failure Upstream error · HTTP 503 · registry-cache-eu-west-1b.internal.example.com Retry left-pad 1.3.0":
+    - row "Details of left-pad 1.3.0 left-pad 1.3.0 Origin Client 14 times State Failed Failure registry-cache-eu-west-1b.internal.example.com answered 503 Service Unavailable, an error of its own. A later attempt may succeed. Retry left-pad 1.3.0":
       - rowheader "Details of left-pad 1.3.0 left-pad 1.3.0":
         - button "Details of left-pad 1.3.0"
         - text: left-pad 1.3.0
       - cell "Origin Client 14 times"
       - cell "State Failed"
-      - cell "Progress Attempt 1 of 1"
-      - cell "Failure Upstream error · HTTP 503 · registry-cache-eu-west-1b.internal.example.com"
+      - cell "Failure registry-cache-eu-west-1b.internal.example.com answered 503 Service Unavailable, an error of its own. A later attempt may succeed.":
+        - text: Failure
+        - code: registry-cache-eu-west-1b.internal.example.com
+        - text: answered 503 Service Unavailable, an error of its own. A later attempt may succeed.
       - cell "Retry left-pad 1.3.0":
         - button "Retry left-pad 1.3.0"
-    - row "Details of @internal/build-tooling-and-release-automation-scripts 2.0.0 @internal/build-tooling-and-release-automation-scripts 2.0.0 Origin Probe State Failed Progress Attempt 5 of 5 Failure TLS · tls_untrusted · registry.example.com:8443 Retry @internal/build-tooling-and-release-automation-scripts 2.0.0":
+    - row "Details of @internal/build-tooling-and-release-automation-scripts 2.0.0 @internal/build-tooling-and-release-automation-scripts 2.0.0 Origin Probe State Failed Progress Attempt 5 of 5 Failure This installation does not trust the certificate of registry.example.com:8443. An administrator adds the certificate authority that signed it. Retry @internal/build-tooling-and-release-automation-scripts 2.0.0":
       - rowheader "Details of @internal/build-tooling-and-release-automation-scripts 2.0.0 @internal/build-tooling-and-release-automation-scripts 2.0.0":
         - button "Details of @internal/build-tooling-and-release-automation-scripts 2.0.0"
         - text: "@internal/build-tooling-and-release-automation-scripts 2.0.0"
       - cell "Origin Probe"
       - cell "State Failed"
       - cell "Progress Attempt 5 of 5"
-      - cell "Failure TLS · tls_untrusted · registry.example.com:8443":
-        - text: Failure TLS ·
-        - code: tls_untrusted
-        - text: · registry.example.com:8443
+      - cell "Failure This installation does not trust the certificate of registry.example.com:8443. An administrator adds the certificate authority that signed it.":
+        - text: Failure This installation does not trust the certificate of
+        - code: registry.example.com:8443
+        - text: . An administrator adds the certificate authority that signed it.
       - cell "Retry @internal/build-tooling-and-release-automation-scripts 2.0.0":
         - button "Retry @internal/build-tooling-and-release-automation-scripts 2.0.0"
-    - row "Details of chalk 5.4.1 chalk 5.4.1 Origin A person State Failed Progress Attempt 1 of 5 Failure Invalid content from the upstream · HTTP 200 · registry.npmjs.org Retry chalk 5.4.1":
+    - row "Details of chalk 5.4.1 chalk 5.4.1 Origin A person State Failed Progress Attempt 1 of 5 Failure The upstream's document of the package is not valid; nothing was stored. A later attempt succeeds once the upstream corrects it. Retry chalk 5.4.1":
       - rowheader "Details of chalk 5.4.1 chalk 5.4.1":
         - button "Details of chalk 5.4.1"
         - text: chalk 5.4.1
       - cell "Origin A person"
       - cell "State Failed"
       - cell "Progress Attempt 1 of 5"
-      - cell "Failure Invalid content from the upstream · HTTP 200 · registry.npmjs.org"
+      - cell "Failure The upstream's document of the package is not valid; nothing was stored. A later attempt succeeds once the upstream corrects it."
       - cell "Retry chalk 5.4.1":
         - button "Retry chalk 5.4.1"
-    - row "Details of @acme/private-sdk 3.1.0 @acme/private-sdk 3.1.0 Origin Bulk State Failed Progress Attempt 1 of 5 Failure Repository settings · upstream_secret_unavailable · npm.pkg.example.com Retry @acme/private-sdk 3.1.0":
+    - row "Details of @acme/private-sdk 3.1.0 @acme/private-sdk 3.1.0 Origin Bulk State Failed Progress Attempt 1 of 5 Failure The repository's credential for the upstream cannot be read on this replica. A Maintainer or Owner enters it again in the repository's settings. Retry @acme/private-sdk 3.1.0":
       - rowheader "Details of @acme/private-sdk 3.1.0 @acme/private-sdk 3.1.0":
         - button "Details of @acme/private-sdk 3.1.0"
         - text: "@acme/private-sdk 3.1.0"
@@ -173,10 +175,7 @@
           - /url: /ui/projects/web-frontend/repositories/npmjs/downloads?bulk=<id>
       - cell "State Failed"
       - cell "Progress Attempt 1 of 5"
-      - cell "Failure Repository settings · upstream_secret_unavailable · npm.pkg.example.com":
-        - text: Failure Repository settings ·
-        - code: upstream_secret_unavailable
-        - text: · npm.pkg.example.com
+      - cell "Failure The repository's credential for the upstream cannot be read on this replica. A Maintainer or Owner enters it again in the repository's settings."
       - cell "Retry @acme/private-sdk 3.1.0":
         - button "Retry @acme/private-sdk 3.1.0"
     - 'row "Details of typescript 5.9.3 typescript 5.9.3 Origin Bulk State Done Progress Files: 1 of 1 · 22.0 MiB Attempt 1 of 5"':

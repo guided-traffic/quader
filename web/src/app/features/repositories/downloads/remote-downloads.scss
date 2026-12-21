@@ -125,11 +125,6 @@
 
 .failure-cell {
   overflow-wrap: anywhere;
-
-  // "HTTP 503" is one value: never broken between its parts.
-  .status-code {
-    white-space: nowrap;
-  }
 }
 
 tr.expansion > td {
@@ -166,28 +161,9 @@ tr.expansion > td {
   font-weight: 600;
 }
 
-.failure-detail {
-  margin: 0 0 var(--quader-space-1);
-}
-
-// The server's English sentence under the screen's (Q-CUR-169, R-UI-214), folded by the shared component.
+// The server's English sentence under a bulk's (Q-CUR-169, R-UI-214), folded by the shared component with the failure's details.
 quader-technical-details.technical {
   margin: 0 0 var(--quader-space-3);
-}
-
-.excerpt-label {
-  margin: var(--quader-space-3) 0 var(--quader-space-1);
-  font-weight: 600;
-}
-
-.upstream-withheld {
-  margin: var(--quader-space-3) 0 0;
-}
-
-// The excerpt is read whole: it wraps inside itself instead of scrolling sideways at 390 px.
-.excerpt {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 
 .row-facts {
@@ -201,15 +177,6 @@ quader-technical-details.technical {
 }
 
 .bulk-failure {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--quader-space-1);
-  overflow-wrap: anywhere;
-}
-
-// The headers of a limit, one a line; a long value breaks inside itself.
-.limit-headers {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -232,4 +199,9 @@ quader-technical-details.technical {
 .limit-line.under {
   display: block;
   font-size: var(--quader-text-muted-size);
+}
+
+// "Not retried" and why is a sentence: it wraps in the column that keeps its other lines whole (R-UI-299), as wide as its longest word.
+td.keep .not-retried {
+  white-space: normal;
 }

@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { vi } from 'vitest';
 import { ApiError } from '../../../api/problem';
-import { DOWNLOAD_FAILURE_CLASSES, RemoteDownloadsApi } from '../../../api/remote-downloads-api';
+import { DOWNLOAD_FAILURE_CLASSES, RemoteDownloadExchange, RemoteDownloadFailure, RemoteDownloadsApi } from '../../../api/remote-downloads-api';
 import { RepositoriesApi } from '../../../api/repositories-api';
 import { SessionApi } from '../../../api/session-api';
 import { FakeRepositoriesApi, GENERIC_FORMAT, PACKAGE_FORMAT } from '../../../api/testing/fakes-catalog';
@@ -125,93 +125,288 @@ function refusedBulk() {
   });
 }
 
+/** The trace ID of the attempt's run, as the API answers it (R-CUR-035). */
+const TRACE = '4bf92f3577b34da6a3ce929d0e0e4736';
+const FILE_EXCHANGE: RemoteDownloadExchange = {
+  role: 'file',
+  method: 'GET',
+  address: 'https://registry.npmjs.org/left-pad/-/left-pad-1.3.0.tgz',
+  status: 503,
+  contentType: 'text/html',
+  received: 46,
+  expected: 300,
+  ms: 1234,
+  answeredHost: null,
+};
+
+/**
+ * A failure as `GET downloads/{id}` answers it (R-CUR-036): the upstream answered the tarball 503 on the second attempt, the first
+ * could not connect; the next attempt follows. Its stages, its exchanges and its earlier attempt the list leaves out.
+ */
+function wholeFailure(over: Partial<RemoteDownloadFailure> = {}): RemoteDownloadFailure {
+  return downloadFailure({
+    attempt: 2,
+    retry: { decision: 'retry', reason: 'may_pass', at: '2099-01-01T00:00:00Z' },
+    received: 46,
+    expected: 300,
+    trace: TRACE,
+    job: '01900000-0000-7000-8000-0000000000f1',
+    exchanges: [
+      { role: 'plan', method: 'GET', address: 'https://registry.npmjs.org/left-pad', status: 200, contentType: 'application/json', received: 1200, expected: 1200, ms: 80, answeredHost: null },
+      FILE_EXCHANGE,
+    ],
+    earlier: [{ attempt: 1, at: '2026-11-24T08:01:00Z', class: 'network', step: 'connect', code: 'upstream_unreachable', status: null, side: 'connection' }],
+    stages: [
+      { stage: 'plan', state: 'passed', reason: null, facts: [{ name: 'files', value: '1' }], exchange: null },
+      { stage: 'gate', state: 'passed', reason: null, facts: [{ name: 'admitted', value: '1' }, { name: 'refused', value: '0' }], exchange: null },
+      {
+        stage: 'transfer',
+        state: 'failed',
+        reason: 'upstream_error',
+        facts: [{ name: 'bytes', value: '0' }, { name: 'file', value: 'left-pad/-/left-pad-1.3.0.tgz' }, { name: 'received', value: '46' }, { name: 'expected', value: '300' }],
+        exchange: FILE_EXCHANGE,
+      },
+      { stage: 'verify', state: 'not_reached', reason: null, facts: [], exchange: null },
+      { stage: 'store', state: 'not_reached', reason: null, facts: [], exchange: null },
+    ],
+    ...over,
+  });
+}
+
+/** The owner's model of 2026-12-20: its manifest names more layers than Quader reads, a refusal of Quader's own (R-CUR-034). */
+function boundFailure(): RemoteDownloadFailure {
+  return downloadFailure({
+    class: 'bound',
+    side: 'quader',
+    step: 'parse',
+    code: 'ollama_manifest_invalid',
+    bound: { name: "layers of a model's manifest", limit: 10_000, value: 10_001 },
+    retry: { decision: 'none', reason: 'repeats', at: null },
+    file: null,
+    address: 'https://registry.ollama.ai/v2/library/muse-glimmer-1.5/manifests/30b-mlx-bf16',
+    status: 200,
+    excerpt: null,
+    attempt: 1,
+    detail: "Quader does not take this model: its manifest names 10001 layers, more than the 10000 it reads. Another attempt ends the same.",
+  });
+}
+
+/** A queue of one row the reader started, waiting after its second attempt failed: the whole failure behind it. */
+function wholeQueue(fake: FakeRemoteDownloadsApi): void {
+  fake.rows = [
+    downloadRow({
+      id: 'r-503',
+      name: 'left-pad',
+      version: '1.3.0',
+      startedBy: { id: SELF, name: 'Alice' },
+      state: 'waiting',
+      attempts: 2,
+      nextAttemptAt: '2099-01-01T00:00:00Z',
+      files: 1,
+      failure: wholeFailure(),
+    }),
+  ];
+}
+
+/** Opens the row of left-pad in the whole queue. */
+function open503(root: HTMLElement): void {
+  rowOf(root, 'left-pad').querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+}
+
 describe('The tab Downloads of a remote repository', () => {
-  it('R-CUR-018 R-CUR-011 lists what waits, runs, failed and finished with its origin, its attempt, its progress and its failure in one line', async () => {
+  it('R-UI-299 R-CUR-018 a failure says in one sentence what went wrong and whose it was, and the state says what follows', async () => {
     const { root } = await open();
-    const states = text(root.querySelector('.state-filter')!);
-    expect(states).toContain('Waiting 1');
-    expect(states).toContain('Running 1');
-    expect(states).toContain('Failed 2');
-    expect(states).toContain('Done 1');
-    const running = rowOf(root, '@acme/a');
-    expect(text(running)).toContain('Running');
-    expect(text(running)).toContain('Files: 1 of 1 · 2.1 MiB');
-    // A bulk's row leads to its bulk.
-    expect(running.querySelector('a')?.textContent?.trim()).toBe('Bulk');
     const waiting = rowOf(root, 'lodash');
     expect(text(waiting)).toContain('You');
     expect(text(waiting)).toContain('Attempt 2 of 5');
     expect(text(waiting)).toContain('next');
-    expect(text(waiting)).toContain('Rate limited by the upstream · HTTP 429 · registry.npmjs.org');
+    expect(text(waiting)).toContain('The upstream limits how often Quader may ask it and asked to wait 120 s');
+    // The upstream's answer names the host that gave it and its status with the reason phrase; the class and the code are details.
     const client = rowOf(root, 'left-pad');
     expect(text(client)).toContain('Client');
     expect(text(client)).toContain('14 times');
-    expect(text(client)).toContain('Upstream error · HTTP 503 · registry.npmjs.org');
-    // Without a status the engine's code stands in the line, and the host keeps its port.
+    expect(text(client.querySelector('.failure-line')!)).toBe('registry.npmjs.org answered 503 Service Unavailable, an error of its own. A later attempt may succeed.');
+    expect(client.querySelector('.failure-line code')?.textContent).toBe('registry.npmjs.org');
+    // A client's failed fetch is retried by the client's next fetch, not by Quader: no attempt of a count.
+    expect(text(client)).not.toContain('Attempt');
     const tls = rowOf(root, 'internal-tool');
-    expect(text(tls)).toContain('TLS · tls_untrusted · registry.example.com:8443');
-    // A person a reader may not see is named as a person, not by a name.
+    expect(text(tls.querySelector('.failure-line')!)).toBe(
+      'This installation does not trust the certificate of registry.example.com:8443. An administrator adds the certificate authority that signed it.',
+    );
     expect(text(tls)).toContain('A person');
     expect(text(rowOf(root, 'react'))).toContain('Probe');
     await expectAccessible(root);
   });
 
-  it('R-CUR-018 R-CUR-011 a failed row opens to its whole failure: step, code, address without its query, status, the excerpt and the sentence', async () => {
-    const { root, fixture } = await open();
-    const row = rowOf(root, 'left-pad');
-    const opener = row.querySelector<HTMLButtonElement>('button[aria-expanded]')!;
-    expect(opener.getAttribute('aria-label')).toBe('Details of left-pad 1.3.0');
-    opener.click();
-    await settle(fixture);
-    const detail = root.querySelector<HTMLElement>('#dl-r-fail')!;
-    expect(detail.classList).toContain('open');
-    const words = text(detail);
-    expect(words).toContain('Failure of attempt 5');
-    expect(words).toContain("The answer's status status");
-    expect(words).toContain('upstream_error');
-    // Q-CUR-134: the class's and the step's value each stand in a muted line of code below the words, not beside them.
-    const values = [...detail.querySelectorAll('dd > code.secondary')].map((c) => c.textContent);
-    expect(values).toEqual(['upstream_error', 'status']);
-    expect(words).toContain('https://registry.npmjs.org/left-pad/-/left-pad-1.3.0.tgz');
-    expect(words).toContain('(shown without its query, which can carry a credential)');
-    expect(words).toContain('HTTP 503');
-    expect(detail.querySelector('pre.excerpt')?.textContent).toBe('<html><body>Service Unavailable</body></html>');
-    // The screen's sentence from the code; the server's English one folded under it (Q-CUR-169).
-    expect(detail.querySelector('.failure-detail')?.textContent).toBe('The upstream answered with an error of its own. A later attempt may succeed.');
-    const engine = detail.querySelector<HTMLElement>('quader-technical-details [data-testid="technical-details"]')!;
-    expect(engine.lang).toBe('en');
-    expect(engine.textContent).toContain('answered 503 Service Unavailable');
-    await expectAccessible(root);
-  });
-
-  it('R-CUR-012 R-CUR-018 a reader the API withholds the upstream\'s answer from reads one line in its place; nothing withheld, no line', async () => {
-    const withheld = downloadFailure({ class: 'upstream_auth', code: 'upstream_auth_failed', status: 403, excerpt: null, upstreamWithheld: true });
-    const { root, fixture } = await open({
+  it("R-UI-299 R-CUR-034 Quader's own bound is Quader's refusal, and a failure no attempt can change says that it is not retried and why", async () => {
+    const { root } = await open({
       rows: (fake) => {
         fake.rows = [
-          downloadRow({ id: 'r-auth', name: 'left-pad', version: '1.3.0', origin: 'client', state: 'failed', attempts: 1, failure: withheld }),
+          downloadRow({ id: 'r-bound', name: 'library/muse-glimmer-1.5', version: '30b-mlx-bf16', state: 'failed', attempts: 1, failure: boundFailure() }),
           downloadRow({
-            id: 'r-net',
-            name: 'internal-tool',
-            version: '2.0.0',
-            origin: 'client',
+            id: 'r-spent',
+            name: 'left-pad',
+            version: '1.3.0',
             state: 'failed',
-            attempts: 1,
-            failure: downloadFailure({ class: 'network', step: 'connect', code: 'upstream_unreachable', status: null, excerpt: null }),
+            attempts: 5,
+            failure: downloadFailure({ retry: { decision: 'none', reason: 'attempts_spent', at: null } }),
           }),
         ];
       },
     });
-    for (const name of ['left-pad', 'internal-tool']) {
-      rowOf(root, name).querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
-    }
+    const bound = rowOf(root, 'library/muse-glimmer-1.5');
+    expect(text(bound.querySelector('.failure-line')!)).toBe(
+      "Quader refused what the upstream sent: 10,001 layers of a model's manifest, more than Quader's limit of 10,000.",
+    );
+    expect(text(bound)).not.toContain('upstream answered');
+    expect(text(bound)).toContain('Not retried: every attempt would end the same');
+    expect(text(bound)).not.toContain('Attempt 1 of 5');
+    const spent = rowOf(root, 'left-pad');
+    expect(text(spent)).toContain('Not retried: the attempts are spent');
+    expect(text(spent)).not.toContain('Attempt 5 of 5');
+  });
+
+  it('R-UI-299 R-CUR-035 an opened failed row reads the row whole: its stages, its attempts newest first with the next one, and its facts', async () => {
+    const { root, fixture, fake } = await open({ manage: true, rows: wholeQueue });
+    // The list leaves out the stages and the earlier attempts; the opened row asks for them.
+    expect(fake.calls.some((c) => c.startsWith('row '))).toBe(false);
+    open503(root);
     await settle(fixture);
-    const auth = root.querySelector<HTMLElement>('#dl-r-auth')!;
-    expect(auth.querySelector('pre.excerpt')).toBeNull();
-    expect(text(auth.querySelector('.upstream-withheld')!)).toBe("The upstream's answer is shown to the repository's Maintainers and Owners.");
-    expect(text(auth)).toContain('HTTP 403');
-    expect(root.querySelector('#dl-r-net .upstream-withheld')).toBeNull();
+    expect(fake.calls).toContain('row web/npmjs r-503');
+    const detail = root.querySelector<HTMLElement>('#dl-r-503')!;
+    expect(text(detail)).toContain('Failure of attempt 2');
+    const stages = [...detail.querySelectorAll<HTMLElement>('quader-stages li.stage')];
+    expect(stages.map((s) => s.querySelector('.title')!.textContent)).toEqual(['Name and manifest', 'Admission', 'Transfer', 'Verification', 'Storing']);
+    expect(stages.map((s) => s.getAttribute('data-stage'))).toEqual(['plan', 'gate', 'transfer', 'verify', 'store']);
+    expect(stages.map((s) => s.querySelector('.visually-hidden')!.textContent)).toEqual([': Passed', ': Passed', ': Failed', ': Not reached', ': Not reached']);
+    expect(text(stages[0]!)).toContain('Files named1');
+    // The failed stage says why in the screen's words and folds its exchange with the upstream's answer and the server's sentence.
+    expect(text(stages[2]!.querySelector('[data-testid="download-stages-reason"]')!)).toBe(
+      'registry.npmjs.org answered 503 Service Unavailable, an error of its own. A later attempt may succeed.',
+    );
+    const exchange = stages[2]!.querySelector<HTMLElement>('quader-technical-details [data-testid="download-stages-exchange"]')!;
+    expect(text(exchange)).toContain('GET https://registry.npmjs.org/left-pad/-/left-pad-1.3.0.tgz');
+    expect(text(exchange)).toContain('Shown without its query, which can carry a credential.');
+    expect(text(exchange)).toContain('503 Service Unavailable');
+    expect(text(exchange)).toContain('text/html');
+    expect(text(exchange)).toContain('46 B of 300 B');
+    expect(text(exchange)).toContain('1.2 s');
+    expect(exchange.querySelector('pre.raw')?.textContent).toBe('<html><body>Service Unavailable</body></html>');
+    expect(stages[2]!.querySelector('[data-testid="technical-details"]')?.textContent).toContain('answered 503 Service Unavailable');
+    // The attempts, newest first, and when the next one starts.
+    const attempts = [...detail.querySelectorAll<HTMLElement>('[data-testid="download-attempts"] li')].map((li) => text(li));
+    expect(attempts[0]).toContain('Attempt 2');
+    expect(attempts[0]).toContain('Upstream error');
+    expect(attempts[1]).toContain('Attempt 1');
+    expect(attempts[1]).toContain('Network');
+    expect(text(detail.querySelector('[data-testid="download-follow"]')!)).toContain('Next attempt');
+    // The facts: the code, the class, the step and whose it is, each in words with its value; the job and the trace ID.
+    const values = [...detail.querySelectorAll('.failure-facts dd > code.secondary')].map((c) => c.textContent);
+    expect(values).toEqual(['upstream_error', 'status', 'upstream']);
+    expect(text(detail)).toContain('01900000-0000-7000-8000-0000000000f1');
+    const trace = detail.querySelector<HTMLElement>('[data-testid="download-trace"]')!;
+    expect(text(trace)).toContain(TRACE);
+    expect(text(trace)).toContain('An administrator finds every log line of this attempt by this ID.');
     await expectAccessible(root);
+  });
+
+  it('R-UI-299 R-CUR-036 a reader the API withholds the upstream\'s answer from reads one line in its place; nothing withheld, no line', async () => {
+    const withheld = wholeFailure({ excerpt: null, upstreamWithheld: true });
+    const { root, fixture } = await open({
+      rows: (fake) => {
+        fake.rows = [
+          downloadRow({ id: 'r-503', name: 'left-pad', version: '1.3.0', state: 'failed', attempts: 2, failure: withheld }),
+          downloadRow({
+            id: 'r-net',
+            name: 'internal-tool',
+            version: '2.0.0',
+            state: 'failed',
+            attempts: 1,
+            failure: wholeFailure({ class: 'network', side: 'connection', step: 'connect', code: 'upstream_unreachable', status: null, excerpt: null, exchanges: [] }),
+          }),
+        ];
+      },
+    });
+    for (const name of ['left-pad', 'internal-tool']) rowOf(root, name).querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+    await settle(fixture);
+    const exchange = root.querySelector<HTMLElement>('#dl-r-503 [data-testid="download-stages-exchange"]')!;
+    expect(exchange.querySelector('pre')).toBeNull();
+    expect(text(exchange)).toContain("The start of the upstream's answerThe upstream's answer is shown to the repository's Maintainers and Owners.");
+    expect(text(root.querySelector('#dl-r-net')!)).not.toContain('shown to the repository');
+    await expectAccessible(root);
+  });
+
+  it('R-UI-299 R-UI-217 the stages load under the spinner the owner picked, a failed read says why and reads again, and an opened row is read again with the list', async () => {
+    const { root, fixture, fake } = await open({ manage: true, rows: wholeQueue });
+    const release = holdCalls(fake, 'row');
+    open503(root);
+    await settle(fixture);
+    const detail = root.querySelector<HTMLElement>('#dl-r-503')!;
+    expect(text(detail.querySelector('quader-loading')!)).toBe('Loading the stages of the download.');
+    // The attempt's facts the list answered stand already.
+    expect(text(detail)).toContain('upstream_error');
+    release();
+    await settle(fixture);
+    expect(detail.querySelector('quader-loading')).toBeNull();
+    expect(detail.querySelectorAll('quader-stages li.stage')).toHaveLength(5);
+    const other = await open({ manage: true, rows: wholeQueue });
+    const row = other.fake.row.bind(other.fake);
+    other.fake.row = async () => {
+      throw new ApiError(503, { code: 'unavailable', detail: 'The database is not reachable.' }, 'rid-503');
+    };
+    open503(other.root);
+    await settle(other.fixture);
+    const notice = other.root.querySelector<HTMLElement>('#dl-r-503 quader-error-notice')!;
+    expect(notice).not.toBeNull();
+    other.fake.row = row;
+    [...notice.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Retry')!.click();
+    await settle(other.fixture);
+    expect(other.root.querySelectorAll('#dl-r-503 quader-stages li.stage')).toHaveLength(5);
+  });
+
+  it('R-UI-299 R-UI-213 an opened row reads its details again while it is seen, without a reload', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const { root, fixture, fake } = await open({ manage: true, rows: wholeQueue });
+      open503(root);
+      await settle(fixture);
+      const reads = fake.calls.filter((c) => c === 'row web/npmjs r-503').length;
+      vi.advanceTimersByTime(DOWNLOADS_REFRESH_MS);
+      await settle(fixture);
+      expect(fake.calls.filter((c) => c === 'row web/npmjs r-503').length).toBe(reads + 1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("R-UI-299 the trace ID's copy and Copy report give an administrator's ticket what this reader may see", async () => {
+    const writeText = vi.fn<(text: string) => Promise<void>>(async () => undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    const { root, fixture } = await open({ manage: true, rows: wholeQueue });
+    open503(root);
+    await settle(fixture);
+    const detail = root.querySelector<HTMLElement>('#dl-r-503')!;
+    detail.querySelector<HTMLButtonElement>('[data-testid="download-trace"] button')!.click();
+    await settle(fixture);
+    expect(writeText).toHaveBeenLastCalledWith(TRACE);
+    expect(detail.querySelector('[data-testid="download-trace"] button')?.getAttribute('aria-label')).toBe('Copy trace ID');
+    detail.querySelector<HTMLButtonElement>('[data-testid="download-copy-report"]')!.click();
+    await settle(fixture);
+    const report = writeText.mock.calls.at(-1)![0];
+    const lines = report.split('\n');
+    expect(lines[0]).toBe('left-pad 1.3.0');
+    expect(lines[1]).toBe('You · Waiting');
+    expect(lines[2]).toBe('registry.npmjs.org answered 503 Service Unavailable, an error of its own. A later attempt may succeed.');
+    expect(report).toContain('3. Transfer: Failed');
+    expect(report).toContain('   Request: GET https://registry.npmjs.org/left-pad/-/left-pad-1.3.0.tgz');
+    expect(report).toContain('     <html><body>Service Unavailable</body></html>');
+    expect(report).toContain('4. Verification: Not reached');
+    expect(report).toMatch(/- Attempt 2, .* · Upstream error · 503 Service Unavailable/);
+    expect(report).toMatch(/- Attempt 1, .* · Network/);
+    expect(report).toContain('Next attempt: ');
+    expect(report).toContain('Class: Upstream error (upstream_error)');
+    expect(report).toContain(`Trace ID: ${TRACE}`);
+    expect(report).toContain("Server's message: The upstream registry.npmjs.org answered 503 Service Unavailable");
   });
 
   it('R-CUR-018 the select Failure is as wide as its longest class, not as the row\'s room', async () => {
@@ -321,7 +516,9 @@ describe('The tab Downloads of a remote repository', () => {
     expect(text(failed)).toContain('Failed');
     expect(text(failed)).not.toContain('0 of 0');
     expect(text(failed)).toContain("Docker Hub's version list could not be read");
-    expect(text(failed)).toContain('Unexpected answer of the upstream: The upstream points to hub.docker.com, which is neither the upstream nor');
+    // The bulk's line is the row's form: what could not be read, then one sentence (R-UI-299); the class is a detail.
+    expect(text(failed)).toContain("Docker Hub's version list could not be readThe upstream points to hub.docker.com, which is neither the upstream nor");
+    expect(text(failed)).not.toContain('Unexpected answer of the upstream');
     expect(text(failed)).toContain('hub.docker.com');
     // The rows below say that there is none, and the bulk's title leads to the bulk.
     expect(text(root.querySelector('[data-testid="download-rows"]')!)).toContain('There is no download yet.');
@@ -363,20 +560,22 @@ describe('The tab Downloads of a remote repository', () => {
     expect(root.querySelector('[data-testid="download-bulks"]')).toBeNull();
     const bulk = root.querySelector<HTMLElement>('[data-testid="download-bulk"]')!;
     expect(text(bulk)).toContain("The upstream's version list could not be read");
-    expect(text(bulk)).toContain(
-      "Unexpected answer of the upstream: The upstream points to hub.docker.com, which is neither the upstream nor one of the repository's further hosts",
-    );
+    expect(text(bulk)).toContain("The upstream points to hub.docker.com, which is neither the upstream nor one of the repository's further hosts");
     // Nothing found yet is the list's dash, never "0 of 0".
     expect(text(bulk)).not.toContain('0 of 0');
     expect(text(bulk)).toContain('Versions found');
     expect(bulk.querySelector('.bulk-facts quader-no-value')).not.toBeNull();
-    // The server's English sentence and the code fold under the screen's sentence, marked as English.
+    // The server's English sentence folds under the screen's sentence, marked as English; the code stands once, in the facts.
     const technical = bulk.querySelector<HTMLElement>('quader-technical-details')!;
     expect(technical.querySelector('button[aria-expanded="false"]')?.textContent).toContain('Technical details');
     const engine = technical.querySelector<HTMLElement>('[data-testid="technical-details"]')!;
     expect(engine.lang).toBe('en');
     expect(engine.textContent).toContain('The upstream document points to the host hub.docker.com');
-    expect(engine.textContent).toContain('foreign_host_denied');
+    expect(text(technical.querySelector('.failure-facts')!)).toContain('foreign_host_denied');
+    // The bulk's failure in the row's form under it (R-UI-299): its attempts, its facts and Copy report; a bulk has no stages.
+    expect(technical.querySelector('quader-stages')).toBeNull();
+    expect(text(technical.querySelector('[data-testid="download-attempts"]')!)).toContain('Unexpected answer of the upstream');
+    expect(technical.querySelector('[data-testid="download-copy-report"]')).not.toBeNull();
     await expectAccessible(root);
     [...bulk.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('Start again'))!.click();
     await settle(fixture);

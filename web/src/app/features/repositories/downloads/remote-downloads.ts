@@ -45,16 +45,16 @@ import {
   downloadStateText,
   downloadSubject,
   failureClassText,
-  failureLine,
   failureSentence,
-  failureStepText,
+  notRetriedText,
   queueOriginText,
   versionRangeText,
 } from './download-words';
 import { FailureToasts } from '../../../shared/failure-dialog';
 import { DOWNLOADS_REFRESH_MS } from './downloads-refresh';
 import { DownloadSyncs } from './download-syncs';
-import { DownloadLimitNotice, headerEntries } from './download-limit-notice';
+import { DownloadLimitNotice } from './download-limit-notice';
+import { DownloadFailure } from './download-failure';
 import { Loading } from '../../../shared/ui/loading';
 import { Busy } from '../../../shared/ui/busy';
 import { ValueTextView } from '../../../shared/value-list';
@@ -81,10 +81,14 @@ type FilterState = (typeof FILTER_STATES)[number];
  * sentence above the list, on its waiting rows and on a bulk's line (R-CUR-011, Q-UI-1100). The list reads itself again in place every
  * five seconds while a row waits or runs or a bulk expands, every 30 s otherwise, only while the window is seen and until **Pause
  * automatic refresh** (the form of the page System status, Q-UI-651; `live()` of R-UI-213, Q-UI-1102).
+ *
+ * A failure says in its cell, in one sentence, what went wrong, whose it was and what helps; the state says what follows, "Not
+ * retried" with why (R-UI-299, Q-UI-2461). An opened failed row reads the row whole (`GET downloads/{id}`, R-CUR-036) and shows its
+ * stages, its attempts and its facts with the trace ID and **Copy report** (`DownloadFailure`), and reads them again with the list.
  */
 @Component({
   selector: 'quader-remote-downloads',
-  imports: [Busy, Loading, DataTable, DownloadLimitNotice, DownloadSyncs, ErrorNotice, MalwareMark, NoValue, RouterLink, TechnicalDetails, TimeAgo, ValueTextView, VersionText],
+  imports: [Busy, Loading, DataTable, DownloadFailure, DownloadLimitNotice, DownloadSyncs, ErrorNotice, MalwareMark, NoValue, RouterLink, TechnicalDetails, TimeAgo, ValueTextView, VersionText],
   templateUrl: './remote-downloads.html',
   styleUrls: ['./download-lists.scss', './remote-downloads.scss'],
 })
@@ -192,6 +196,10 @@ export class RemoteDownloads {
   private generation = 0;
 
   protected readonly opened = signal<ReadonlySet<string>>(new Set());
+  /** The opened failed rows read whole (`GET downloads/{id}`): the stages and the earlier attempts the list leaves out (R-CUR-036). */
+  private readonly details = signal<ReadonlyMap<string, RemoteDownload>>(new Map());
+  /** The opened rows whose whole read failed, with the failure the notice shows in the stages' place. */
+  private readonly detailErrors = signal<ReadonlyMap<string, ApiError>>(new Map());
   protected readonly paused = signal(false);
   protected readonly busy = signal<ReadonlySet<string>>(new Set());
 
@@ -272,11 +280,9 @@ export class RemoteDownloads {
   protected readonly states = FILTER_STATES;
   protected readonly classes = DOWNLOAD_FAILURE_CLASSES;
   protected readonly classText = failureClassText;
-  protected readonly stepText = failureStepText;
   protected readonly stateText = downloadStateText;
   protected readonly outcomeText = downloadOutcomeText;
   protected readonly subject = downloadSubject;
-  protected readonly line = failureLine;
   /** A failure in the screen's language, written from its code (Q-CUR-169); the server's English sentence folds under it. */
   protected readonly sentence = failureSentence;
   protected readonly size = formatSize;
@@ -337,6 +343,9 @@ export class RemoteDownloads {
     const repository = this.repository();
     const bulk = this.bulkId();
     await Promise.all([
+      ...this.rows()
+        .filter((r) => r.failure && this.isOpen(r))
+        .map((r) => this.loadDetail(r.id)),
       this.load(repository, this.filters(), false, true),
       bulk
         ? refreshResource(this.bulkRead, () => this.api.bulk(repository, bulk))
@@ -500,12 +509,47 @@ export class RemoteDownloads {
   }
 
   protected toggle(r: RemoteDownload): void {
+    const open = !this.isOpen(r);
     this.opened.update((s) => {
       const next = new Set(s);
-      if (next.has(r.id)) next.delete(r.id);
-      else next.add(r.id);
+      if (open) next.add(r.id);
+      else next.delete(r.id);
       return next;
     });
+    if (open && r.failure) void this.loadDetail(r.id);
+  }
+
+  /**
+   * Reads one row whole (R-CUR-036): its failure with the stages, the exchanges and the earlier attempts. A failed read keeps what was
+   * read before and shows its notice only where nothing was.
+   */
+  protected async loadDetail(id: string): Promise<void> {
+    try {
+      const row = await this.api.row(this.repository(), id);
+      this.details.update((m) => new Map(m).set(id, row));
+      this.detailErrors.update((m) => {
+        const next = new Map(m);
+        next.delete(id);
+        return next;
+      });
+    } catch (e) {
+      if (!this.details().has(id)) this.detailErrors.update((m) => new Map(m).set(id, asApiError(e)));
+    }
+  }
+
+  /**
+   * The failure an opened row shows: the whole one read for it where it is of the attempt the list shows, else the list's, whose stages
+   * come with the next read.
+   */
+  protected wholeFailure(r: RemoteDownload): NonNullable<RemoteDownload['failure']> | null {
+    const f = r.failure;
+    if (!f) return null;
+    const whole = this.details().get(r.id)?.failure;
+    return whole && whole.at === f.at && whole.attempt === f.attempt ? whole : f;
+  }
+
+  protected detailError(r: RemoteDownload): ApiError | null {
+    return this.detailErrors().get(r.id) ?? null;
   }
 
   protected openLabel(r: RemoteDownload): string {
@@ -547,13 +591,15 @@ export class RemoteDownloads {
     return limitBulkText(l);
   }
 
-  /** The headers of a rate-limit answer in their names' order (Q-CUR-174). */
-  protected headerList(h: Readonly<Record<string, string>>): readonly { readonly name: string; readonly value: string }[] {
-    return headerEntries(h);
-  }
-
-  /** The attempt of a row: "Attempt 2 of 5", for a row that has made one. */
+  /**
+   * The attempt of a row: "Attempt 2 of 5", for a row that has made one; a failed row says that no attempt follows and why (R-UI-299),
+   * and a client's failed fetch, which Quader does not retry, says no attempt.
+   */
   protected attemptText(r: RemoteDownload): string | null {
+    if (r.state === 'failed') {
+      const none = r.failure ? notRetriedText(r.failure) : null;
+      if (none !== null || r.origin === 'client') return none;
+    }
     if (r.attempts <= 0) return null;
     return $localize`:@@downloads.attempt:Attempt ${formatCount(r.attempts)}:attempt: of ${formatCount(r.maxAttempts)}:max:`;
   }

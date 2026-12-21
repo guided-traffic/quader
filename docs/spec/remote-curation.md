@@ -1750,18 +1750,17 @@ style guide's; every screen is rendered in both schemes, wide and narrow, with r
     and `name`, the rows of one package, which the link **Show in queue** of the top bar's downloads panel opens
     ([api-and-ui.md](api-and-ui.md) R-UI-211): a line "Only the downloads of <name>." with **Show every download** stands above the
     rows until it is cleared.
-    R-UI-299 makes the failure's cell one sentence of what went wrong and what helps, and the opened row its stages, attempts and trace
-    ([Q-UI-2461](api-and-ui.md#q-ui-2461--the-failures-cell-is-one-sentence-and-the-opened-row-shows-the-stages-the-attempts-and-the-trace));
-    until it is built, the table below holds.
     The table: **Package** (name and version, a row that fetches what the rules do not deliver marked "Not delivered here: stored for
-    examination"), **Origin**, **State** (the badge, a done row's outcome, "Attempt 2 of 5 · next in 4 minutes"), **Progress** ("2 of 3
-    files · 46.0 MiB", the files a gate refused), **Failure** (the class, the upstream's status or else the engine's code, the host:
-    "Upstream error · HTTP 503 · registry.npmjs.org"). A row opens in place to its whole failure (the screen's sentence, written from
-    the failure's code in the screen's language with **Technical details** folded under it, which hold the server's English `detail`;
-    [Q-CUR-169](#q-cur-169--a-download-failure-is-said-in-the-screens-language-from-its-code-the-servers-english-sentence-folds-under-it)), the class and the step
+    examination"), **Origin**, **State** (the badge, a done row's outcome, "Attempt 2 of 5 · next in 4 minutes", or "Not retried: every
+    attempt would end the same"), **Progress** ("2 of 3 files · 46.0 MiB", the files a gate refused), **Failure** (one sentence of what
+    went wrong and what helps, R-UI-299:
+    "registry.npmjs.org answered 503 Service Unavailable, an error of its own. A later attempt may succeed."). A row opens in place to its
+    whole failure, read with `GET downloads/{id}` (R-CUR-036, [Q-UI-2461](api-and-ui.md#q-ui-2461--the-failures-cell-is-one-sentence-and-the-opened-row-shows-the-stages-the-attempts-and-the-trace)):
+    its stages (R-CUR-035), the failed one with the server's English `detail` under **Technical details** and its exchange
+    ([Q-CUR-169](#q-cur-169--a-download-failure-is-said-in-the-screens-language-from-its-code-the-servers-english-sentence-folds-under-it)); its attempts and what follows; the class and the step
     each in words with its value in a muted line of code below
-    ([Q-CUR-134](#q-cur-134--a-failures-class-and-step-stand-in-words-with-their-value-in-a-muted-line-of-code-below)), the code, the file, the address "shown without its query, which can carry a credential", the
-    upstream's status, Retry-After, the start of the upstream's answer in a code block) and to its facts (who started it, where the API
+    ([Q-CUR-134](#q-cur-134--a-failures-class-and-step-stand-in-words-with-their-value-in-a-muted-line-of-code-below)), the code, whose failure it is, the file, the address "shown without its query, which can carry a credential", the
+    upstream's status, Retry-After, the job and the trace ID; **Copy report**) and to its facts (who started it, where the API
     names a person; queued, started, finished; the files named, stored, already stored and refused; the bytes). A row's one action is
     **Retry** or **Cancel** by its state, in its action cell
     ([Q-CUR-132](#q-cur-132--a-row-offers-retry-or-cancel-by-its-state-to-whom-the-api-lets-change-it-and-a-bulks-line-stands-over-its-rows)).
@@ -1897,9 +1896,10 @@ The tab Downloads, wide:
 │ ┌────────────────────────┬─────────┬─────────┬───────────────────────┬──────────────────────────────────────┐ │
 │ │ @acme/a 1.2.0          │ Bulk    │ Running │ 1 of 1 files · 2.1 MB │                                      │ │
 │ │ lodash 4.17.21         │ Request │ Waiting │                       │ examination for a request            │ │
-│ │ left-pad 1.3.0         │ Client  │ Failed  │ attempt 5 of 5        │ status · 503 · registry.npmjs.org/…  │ │
-│ │   step status · code upstream_error · https://registry.npmjs.org/left-pad/-/left-pad-1.3.0.tgz (query removed)│
-│ │   HTTP 503 · excerpt: "<html><body>Service Unavailable</body></html>"                       [Retry]    │ │
+│ │ left-pad 1.3.0         │ Client  │ Failed  │                       │ registry.npmjs.org answered 503 …    │ │
+│ │   Failure of attempt 1 · 4 minutes ago                                                      [Retry]    │ │
+│ │   ⊘ Name and manifest  ✓ Admission  ✕ Transfer ▸ Technical details  ○ Verification  ○ Storing      │ │
+│ │   Attempts · Code upstream_error · Whose failure Upstream · Trace ID 4bf9…  [⧉]   [Copy report]      │ │
 │ └────────────────────────┴─────────┴─────────┴───────────────────────┴──────────────────────────────────────┘ │
 ```
 

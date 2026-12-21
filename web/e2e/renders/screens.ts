@@ -184,6 +184,7 @@ import {
 import { auditRows } from './audit-rows';
 import { auditSearch, auditSearchChips } from './audit-search';
 import { debDownloadsWalk, downloadsWalk, genericDownloadsWalk, syncEditWalk } from './downloads';
+import { downloadsFailedWalk } from './downloads-failed';
 import { cachedDeb, cachedNpm, goneNpm } from './cached';
 import { debMemberDates } from './deb-member-dates';
 import { documentationRefused, explainPath } from './explain-path';
@@ -6035,6 +6036,9 @@ export const screens: readonly Screen[] = [
   // a failed row opened to its whole failure, and a bulk's rows (downloads.ts). The OCI remote whose tag a probe downloaded has a
   // row of the server's own.
   { id: 'repository-npm-remote-downloads', path: `${P}/repositories/npmjs/downloads`, kinds: all, walk: downloadsWalk, de: true },
+  // The tab Downloads of an Ollama remote with failed downloads, each saying why (R-UI-299, downloads-failed.ts): as an administrator,
+  // who reads what the upstream wrote as a Maintainer does, and as a Reader, who reads the withheld line (R-CUR-036).
+  { id: 'remote-downloads-failed', path: `${O}/repositories/${ollamaRepos.remote}/downloads`, kinds: ['admin', 'plain'], walk: downloadsFailedWalk, de: true },
   // The edit of a download kept in sync (Q-CUR-303), as who manages the repository sees it: overlays, and the saved row under its notice.
   {
     id: 'repository-npm-remote-sync-edit',

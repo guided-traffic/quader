@@ -114733,5 +114733,446 @@
         <target>Hier wird noch nichts gezeigt.</target>
       </segment>
     </unit>
+    <unit id="downloads.stages.loading">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-failure.html:8,9</note>
+      </notes>
+      <segment>
+        <source>Loading the stages of the download.</source>
+        <target>Die Stufen des Downloads werden geladen.</target>
+      </segment>
+    </unit>
+    <unit id="downloads.why.bound">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:255</note>
+      </notes>
+      <segment>
+        <source>Quader refused what the upstream sent: <ph id="0" equiv="value" disp="value"/> <ph id="1" equiv="name" disp="name"/>, more than Quader&apos;s limit of <ph id="2" equiv="limit" disp="limit"/>.</source>
+        <target>Quader hat abgelehnt, was der Upstream gesendet hat: <ph id="0" equiv="value" disp="value"/> <ph id="1" equiv="name" disp="name"/>, mehr als Quaders Grenze von <ph id="2" equiv="limit" disp="limit"/>.</target>
+      </segment>
+    </unit>
+    <unit id="downloads.why.status.error">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:269</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="host" disp="h"/> answered <ph id="1" equiv="status" disp="s"/>, an error of its own. A later attempt may succeed.</source>
+        <target><ph id="0" equiv="host" disp="h"/> hat mit <ph id="1" equiv="status" disp="s"/> geantwortet, einem eigenen Fehler. Ein späterer Versuch kann gelingen.</target>
+      </segment>
+    </unit>
+    <unit id="downloads.why.status.not-found">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:271</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="host" disp="h"/> answered <ph id="1" equiv="status" disp="s"/>: it does not have this file. Check the package&apos;s name and version.</source>
+        <target><ph id="0" equiv="host" disp="h"/> hat mit <ph id="1" equiv="status" disp="s"/> geantwortet: Er hat diese Datei nicht. Prüfen Sie Namen und Version des Pakets.</target>
+      </segment>
+    </unit>
+    <unit id="downloads.why.status.auth">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:275</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="host" disp="h"/> answered <ph id="1" equiv="status" disp="s"/>: it refused the repository&apos;s credentials. A Maintainer or Owner checks them in the repository&apos;s settings.</source>
+        <target><ph id="0" equiv="host" disp="h"/> hat mit <ph id="1" equiv="status" disp="s"/> geantwortet: Er hat die Zugangsdaten des Repositorys abgelehnt. Ein Maintainer oder Eigentümer prüft sie in den Einstellungen des Repositorys.</target>
+      </segment>
+    </unit>
+    <unit id="downloads.why.status.unexpected">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:281</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="host" disp="h"/> answered <ph id="1" equiv="status" disp="s"/>, which Quader does not expect here, so nothing was stored. Check the upstream&apos;s address in the repository&apos;s settings.</source>
+        <target><ph id="0" equiv="host" disp="h"/> hat mit <ph id="1" equiv="status" disp="s"/> geantwortet, was Quader hier nicht erwartet; es wurde nichts gespeichert. Prüfen Sie die Adresse des Upstreams in den Einstellungen des Repositorys.</target>
+      </segment>
+    </unit>
+    <unit id="downloads.why.status.invalid">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:287</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="host" disp="h"/> answered <ph id="1" equiv="status" disp="s"/>, but what it sent is not what the format&apos;s protocol says, so nothing was stored. Another attempt ends the same until the upstream corrects it.</source>
+        <target><ph id="0" equiv="host" disp="h"/> hat mit <ph id="1" equiv="status" disp="s"/> geantwortet, aber was er gesendet hat, entspricht nicht dem Protokoll des Formats, daher wurde nichts gespeichert. Ein weiterer Versuch endet genauso, bis der Upstream es korrigiert.</target>
+      </segment>
+    </unit>
+    <unit id="downloads.side.upstream">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:488</note>
+      </notes>
+      <segment>
+        <source>The upstream</source>
+        <target>Der Upstream</target>
+      </segment>
+    </unit>
+    <unit id="downloads.side.connection">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:490</note>
+      </notes>
+      <segment>
+        <source>The connection</source>
+        <target>Die Verbindung</target>
+      </segment>
+    </unit>
+    <unit id="downloads.side.quader">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:492</note>
+      </notes>
+      <segment>
+        <source>Quader</source>
+        <target>Quader</target>
+      </segment>
+    </unit>
+    <unit id="downloads.retry.spent">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:505</note>
+      </notes>
+      <segment>
+        <source>Not retried: the attempts are spent</source>
+        <target>Nicht wiederholt: Die Versuche sind aufgebraucht</target>
+      </segment>
+    </unit>
+    <unit id="downloads.retry.repeats">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:506</note>
+      </notes>
+      <segment>
+        <source>Not retried: every attempt would end the same</source>
+        <target>Nicht wiederholt: Jeder Versuch würde genauso enden</target>
+      </segment>
+    </unit>
+    <unit id="downloads.retry.next">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:518</note>
+      </notes>
+      <segment>
+        <source>Next attempt</source>
+        <target>Nächster Versuch</target>
+      </segment>
+    </unit>
+    <unit id="downloads.retry.held">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:520</note>
+      </notes>
+      <segment>
+        <source>The upstream&apos;s limit holds the queue; next attempt</source>
+        <target>Die Grenze des Upstreams hält die Warteschlange an; nächster Versuch</target>
+      </segment>
+    </unit>
+    <unit id="downloads.stage.plan">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:527</note>
+      </notes>
+      <segment>
+        <source>Name and manifest</source>
+        <target>Name und Manifest</target>
+      </segment>
+    </unit>
+    <unit id="downloads.stage.gate">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:528</note>
+      </notes>
+      <segment>
+        <source>Admission</source>
+        <target>Zulassung</target>
+      </segment>
+    </unit>
+    <unit id="downloads.stage.transfer">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:529</note>
+      </notes>
+      <segment>
+        <source>Transfer</source>
+        <target>Übertragung</target>
+      </segment>
+    </unit>
+    <unit id="downloads.stage.verify">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:530</note>
+      </notes>
+      <segment>
+        <source>Verification</source>
+        <target>Überprüfung</target>
+      </segment>
+    </unit>
+    <unit id="downloads.stage.store">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:531</note>
+      </notes>
+      <segment>
+        <source>Storing</source>
+        <target>Speichern</target>
+      </segment>
+    </unit>
+    <unit id="downloads.stage.client-fetch">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:543</note>
+      </notes>
+      <segment>
+        <source>A client asked for the file itself, so no document was read to name it.</source>
+        <target>Ein Client hat die Datei selbst angefragt, daher wurde kein Dokument gelesen, um sie zu nennen.</target>
+      </segment>
+    </unit>
+    <unit id="downloads.stage.already-stored">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:545</note>
+      </notes>
+      <segment>
+        <source>Every file was stored already.</source>
+        <target>Jede Datei war schon gespeichert.</target>
+      </segment>
+    </unit>
+    <unit id="downloads.fact.files-named">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:553</note>
+      </notes>
+      <segment>
+        <source>Files named</source>
+        <target>Genannte Dateien</target>
+      </segment>
+    </unit>
+    <unit id="downloads.fact.admitted">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:554</note>
+      </notes>
+      <segment>
+        <source>Files admitted</source>
+        <target>Zugelassene Dateien</target>
+      </segment>
+    </unit>
+    <unit id="downloads.fact.refused">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:555</note>
+      </notes>
+      <segment>
+        <source>Refused by a gate</source>
+        <target>Von einer Prüfung abgewiesen</target>
+      </segment>
+    </unit>
+    <unit id="downloads.fact.bytes-stored">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:556</note>
+      </notes>
+      <segment>
+        <source>Bytes stored</source>
+        <target>Gespeicherte Bytes</target>
+      </segment>
+    </unit>
+    <unit id="downloads.fact.files-stored">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:557</note>
+      </notes>
+      <segment>
+        <source>Files stored</source>
+        <target>Gespeicherte Dateien</target>
+      </segment>
+    </unit>
+    <unit id="downloads.fact.present">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:558</note>
+      </notes>
+      <segment>
+        <source>Already stored</source>
+        <target>Schon gespeichert</target>
+      </segment>
+    </unit>
+    <unit id="downloads.fact.received">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:559</note>
+      </notes>
+      <segment>
+        <source>Received</source>
+        <target>Empfangen</target>
+      </segment>
+    </unit>
+    <unit id="downloads.fact.expected">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:560</note>
+      </notes>
+      <segment>
+        <source>Announced</source>
+        <target>Angekündigt</target>
+      </segment>
+    </unit>
+    <unit id="downloads.fact.bound">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:561</note>
+      </notes>
+      <segment>
+        <source>Quader&apos;s bound</source>
+        <target>Grenze von Quader</target>
+      </segment>
+    </unit>
+    <unit id="downloads.fact.limit">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:562</note>
+      </notes>
+      <segment>
+        <source>The most Quader takes</source>
+        <target>Höchstens nimmt Quader</target>
+      </segment>
+    </unit>
+    <unit id="downloads.fact.value">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:563</note>
+      </notes>
+      <segment>
+        <source>What the upstream sent</source>
+        <target>Gesendet hat der Upstream</target>
+      </segment>
+    </unit>
+    <unit id="downloads.exchange.request">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:564</note>
+      </notes>
+      <segment>
+        <source>Request</source>
+        <target>Anfrage</target>
+      </segment>
+    </unit>
+    <unit id="downloads.exchange.content-type">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:565</note>
+      </notes>
+      <segment>
+        <source>Content type</source>
+        <target>Inhaltstyp</target>
+      </segment>
+    </unit>
+    <unit id="downloads.exchange.time">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:566</note>
+      </notes>
+      <segment>
+        <source>Time</source>
+        <target>Zeit</target>
+      </segment>
+    </unit>
+    <unit id="downloads.exchange.answered-by">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:567</note>
+      </notes>
+      <segment>
+        <source>Answered by</source>
+        <target>Geantwortet hat</target>
+      </segment>
+    </unit>
+    <unit id="downloads.exchange.answer">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:568</note>
+      </notes>
+      <segment>
+        <source>The start of the upstream&apos;s answer</source>
+        <target>Der Anfang der Antwort des Upstreams</target>
+      </segment>
+    </unit>
+    <unit id="downloads.exchange.query-removed">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:569</note>
+      </notes>
+      <segment>
+        <source>Shown without its query, which can carry a credential.</source>
+        <target>Ohne ihre Query angezeigt, die Zugangsdaten enthalten kann.</target>
+      </segment>
+    </unit>
+    <unit id="downloads.attempts.title">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:571</note>
+      </notes>
+      <segment>
+        <source>Attempts</source>
+        <target>Versuche</target>
+      </segment>
+    </unit>
+    <unit id="downloads.attempts.attempt">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:572</note>
+      </notes>
+      <segment>
+        <source>Attempt <ph id="0" equiv="attempt" disp="formatCount(n)"/></source>
+        <target>Versuch <ph id="0" equiv="attempt" disp="formatCount(n)"/></target>
+      </segment>
+    </unit>
+    <unit id="downloads.failure.side">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:576</note>
+      </notes>
+      <segment>
+        <source>Whose failure</source>
+        <target>Wessen Fehler</target>
+      </segment>
+    </unit>
+    <unit id="downloads.failure.job">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:580</note>
+      </notes>
+      <segment>
+        <source>Job</source>
+        <target>Job</target>
+      </segment>
+    </unit>
+    <unit id="downloads.failure.trace">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:581</note>
+      </notes>
+      <segment>
+        <source>Trace ID</source>
+        <target>Trace-ID</target>
+      </segment>
+    </unit>
+    <unit id="downloads.failure.copy-trace">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:582</note>
+      </notes>
+      <segment>
+        <source>Copy trace ID</source>
+        <target>Trace-ID kopieren</target>
+      </segment>
+    </unit>
+    <unit id="downloads.failure.trace-note">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:583</note>
+      </notes>
+      <segment>
+        <source>An administrator finds every log line of this attempt by this ID.</source>
+        <target>Ein Administrator findet jede Logzeile dieses Versuchs über diese ID.</target>
+      </segment>
+    </unit>
+    <unit id="downloads.failure.copy-file">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:584</note>
+      </notes>
+      <segment>
+        <source>Copy the file&apos;s path</source>
+        <target>Pfad der Datei kopieren</target>
+      </segment>
+    </unit>
+    <unit id="downloads.report.stages">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:585</note>
+      </notes>
+      <segment>
+        <source>Stages</source>
+        <target>Stufen</target>
+      </segment>
+    </unit>
+    <unit id="downloads.report.facts">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:586</note>
+      </notes>
+      <segment>
+        <source>Facts</source>
+        <target>Fakten</target>
+      </segment>
+    </unit>
+    <unit id="downloads.fact.received-of">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:592</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="received" disp="formatSize(received)"/> of <ph id="1" equiv="expected" disp="formatSize(expected)"/></source>
+        <target><ph id="0" equiv="received" disp="formatSize(received)"/> von <ph id="1" equiv="expected" disp="formatSize(expected)"/></target>
+      </segment>
+    </unit>
   </file>
 </xliff>

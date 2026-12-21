@@ -1,0 +1,109 @@
+// A failure's details on the tab Downloads (R-UI-299): the stages, the attempts, the facts and Copy report. Only Quader's tokens; the
+// facts' column of names is the opened row's (remote-downloads.scss), so the row's facts line up under them.
+
+:host {
+  display: block;
+  // Its own container: a row's details and a bulk's fold are as narrow as the page (R-UI-175).
+  container: download-failure / inline-size;
+}
+
+.part-title {
+  margin: var(--quader-space-3) 0 var(--quader-space-1);
+  font-size: var(--quader-text-size);
+  font-weight: 600;
+}
+
+// The attempts, newest first, each one line that wraps between its parts; what follows them in the last line.
+.attempts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding-block: var(--quader-space-1);
+    border-block-start: 1px solid var(--quader-border);
+  }
+}
+
+.follow {
+  font-weight: 600;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.failure-facts {
+  margin-block-start: var(--quader-space-3);
+}
+
+// A class's or a step's value, in a muted line of code below its words (Q-CUR-134), also outside the table (a bulk's fold).
+code.secondary {
+  display: block;
+  color: var(--quader-text-muted);
+  font-size: var(--quader-text-muted-size);
+}
+
+// A value with its copy action: the button stands on the value's first line (R-UI-175, .on-line); a long path wraps beside it.
+.with-copy {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--quader-space-2);
+  min-inline-size: 0;
+
+  code {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+dd code {
+  overflow-wrap: anywhere;
+}
+
+// A muted sentence under a value: why the query is gone, what the trace ID is for.
+.note {
+  display: block;
+}
+
+.limit-headers {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--quader-space-1);
+}
+
+.excerpt-label {
+  margin: var(--quader-space-3) 0 var(--quader-space-1);
+  font-weight: 600;
+}
+
+.upstream-withheld {
+  margin: var(--quader-space-3) 0 0;
+}
+
+// The excerpt is read whole: it wraps inside itself instead of scrolling sideways at 390 px (R-UI-215).
+.excerpt {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.report {
+  margin-block-start: var(--quader-space-3);
+}
+
+// The facts' names in one column with the opened row's facts; narrow, each name stands above its value (Q-UI-972).
+dl.facts {
+  grid-template-columns: 11rem minmax(0, 1fr);
+}
+
+@container download-failure (max-width: 30rem) {
+  dl.facts {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0;
+
+    dd + dt {
+      margin-block-start: var(--quader-space-2);
+    }
+  }
+}
