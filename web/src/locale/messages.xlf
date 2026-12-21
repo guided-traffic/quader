@@ -57229,9 +57229,17 @@
         <source>Directory</source>
       </segment>
     </unit>
+    <unit id="upstream.unknown.the-upstream">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:256</note>
+      </notes>
+      <segment>
+        <source>The upstream</source>
+      </segment>
+    </unit>
     <unit id="upstream.unknown.scope">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:258</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:268</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="upstream" disp="upstream"/> has no scope “<ph id="1" equiv="name" disp="name"/>”.</source>
@@ -57239,7 +57247,7 @@
     </unit>
     <unit id="upstream.unknown.namespace">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:260</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:270</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="upstream" disp="upstream"/> has no namespace “<ph id="1" equiv="name" disp="name"/>”.</source>
@@ -57247,7 +57255,7 @@
     </unit>
     <unit id="upstream.unknown.project">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:262</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:272</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="upstream" disp="upstream"/> has no public project “<ph id="1" equiv="name" disp="name"/>”.</source>
@@ -57255,7 +57263,7 @@
     </unit>
     <unit id="upstream.unknown.suite">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:264</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:274</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="upstream" disp="upstream"/> has no suite “<ph id="1" equiv="name" disp="name"/>”.</source>
@@ -57263,7 +57271,7 @@
     </unit>
     <unit id="upstream.unknown.component">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:266</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:276</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="upstream" disp="upstream"/> has no component “<ph id="1" equiv="name" disp="name"/>” in this suite.</source>
@@ -57271,7 +57279,7 @@
     </unit>
     <unit id="upstream.unknown.architecture">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:268</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:278</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="upstream" disp="upstream"/> has no architecture “<ph id="1" equiv="name" disp="name"/>” in this suite.</source>
@@ -57279,7 +57287,7 @@
     </unit>
     <unit id="upstream.unknown.level">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:270</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:280</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="upstream" disp="upstream"/> has no level “<ph id="1" equiv="name" disp="name"/>”.</source>
@@ -57287,7 +57295,7 @@
     </unit>
     <unit id="upstream.rule.char">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:279</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:290</note>
       </notes>
       <segment>
         <source>“<ph id="0" equiv="char" disp="char"/>”</source>
@@ -57295,7 +57303,7 @@
     </unit>
     <unit id="upstream.rule.lowercase-digits">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:283</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:294</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="upstream" disp="upstream"/> allows only lowercase letters and digits in this name, no <ph id="1" equiv="chars" disp="chars"/>.</source>
@@ -57303,7 +57311,7 @@
     </unit>
     <unit id="upstream.rule.lowercase-digits-only">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:284</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:295</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="upstream" disp="upstream"/> allows only lowercase letters and digits in this name.</source>
@@ -57311,7 +57319,7 @@
     </unit>
     <unit id="upstream.rule.lowercase-digits-underscore">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:287</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:298</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="upstream" disp="upstream"/> allows only lowercase letters, digits and underscores in this name, no <ph id="1" equiv="chars" disp="chars"/>.</source>
@@ -57319,7 +57327,7 @@
     </unit>
     <unit id="upstream.rule.lowercase-digits-underscore-only">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:288</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:299</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="upstream" disp="upstream"/> allows only lowercase letters, digits and underscores in this name.</source>
@@ -57327,7 +57335,7 @@
     </unit>
     <unit id="upstream.unknown.suggestion">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:296</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:307</note>
       </notes>
       <segment>
         <source>Did you mean “<ph id="0" equiv="name" disp="name"/>”?</source>
@@ -57335,7 +57343,7 @@
     </unit>
     <unit id="upstream.flag.prerelease">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:306</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:317</note>
       </notes>
       <segment>
         <source>Pre-release</source>
@@ -57343,7 +57351,7 @@
     </unit>
     <unit id="upstream.flag.official">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:308</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:319</note>
       </notes>
       <segment>
         <source>Official</source>
@@ -57351,7 +57359,7 @@
     </unit>
     <unit id="upstream.flag.verified">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:310</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:321</note>
       </notes>
       <segment>
         <source>Verified publisher</source>
@@ -57359,7 +57367,7 @@
     </unit>
     <unit id="upstream.flag.vulnerable">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:312</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:323</note>
       </notes>
       <segment>
         <source>Vulnerable</source>
@@ -57367,7 +57375,7 @@
     </unit>
     <unit id="upstream.flag.insecure">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:314</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:325</note>
       </notes>
       <segment>
         <source>Insecure</source>
@@ -57375,7 +57383,7 @@
     </unit>
     <unit id="upstream.flag.unsigned-index">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:316</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:327</note>
       </notes>
       <segment>
         <source>Unsigned index</source>
@@ -57383,7 +57391,7 @@
     </unit>
     <unit id="upstream.flag.cloud">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:319</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:330</note>
       </notes>
       <segment>
         <source>Cloud model</source>
@@ -57391,7 +57399,7 @@
     </unit>
     <unit id="upstream.flag.signature">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:323</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:334</note>
       </notes>
       <segment>
         <source>Signature</source>
@@ -57399,7 +57407,7 @@
     </unit>
     <unit id="upstream.flag.attestation">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:325</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:336</note>
       </notes>
       <segment>
         <source>Attestation</source>
@@ -57407,7 +57415,7 @@
     </unit>
     <unit id="upstream.flag.sbom">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:327</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:338</note>
       </notes>
       <segment>
         <source>SBOM</source>
@@ -57415,7 +57423,7 @@
     </unit>
     <unit id="upstream.flag.attachment">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:329</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:340</note>
       </notes>
       <segment>
         <source>Attachment</source>
@@ -57423,7 +57431,7 @@
     </unit>
     <unit id="upstream.verdict.none-known">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:342</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:353</note>
       </notes>
       <segment>
         <source>No known vulnerability</source>
@@ -57431,7 +57439,7 @@
     </unit>
     <unit id="upstream.verdict.malicious">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:346</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:357</note>
       </notes>
       <segment>
         <source>Known as malicious</source>
@@ -57439,7 +57447,7 @@
     </unit>
     <unit id="upstream.verdict.triage">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:348</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:359</note>
       </notes>
       <segment>
         <source>Blocked in triage</source>
@@ -57447,7 +57455,7 @@
     </unit>
     <unit id="upstream.verdict.missing-data">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:350</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:361</note>
       </notes>
       <segment>
         <source>Vulnerability data incomplete</source>
@@ -57455,7 +57463,7 @@
     </unit>
     <unit id="upstream.verdict.blocked">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:352</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:363</note>
       </notes>
       <segment>
         <source>Blocked: vulnerability</source>
@@ -57463,7 +57471,7 @@
     </unit>
     <unit id="upstream.verdict.not-covered.oci">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:373</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:384</note>
       </notes>
       <segment>
         <source>An image is analysed for vulnerabilities once its platforms are stored.</source>
@@ -57471,7 +57479,7 @@
     </unit>
     <unit id="upstream.verdict.not-covered">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:398</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:409</note>
       </notes>
       <segment>
         <source>This repository&apos;s versions are not analysed for vulnerabilities.</source>
@@ -57479,7 +57487,7 @@
     </unit>
     <unit id="upstream.token.huggingface">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:475</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:486</note>
       </notes>
       <segment>
         <source>Hub access token (optional)</source>
@@ -57487,7 +57495,7 @@
     </unit>
     <unit id="upstream.token.huggingface.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:476</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:487</note>
       </notes>
       <segment>
         <source>For private and gated models. Everyone who may read this repository reads what this Hugging Face account may: a gated model the account was granted, a private model it can see.</source>
@@ -57495,7 +57503,7 @@
     </unit>
     <unit id="upstream.state.offline-until">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:495</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:506</note>
       </notes>
       <segment>
         <source>The upstream is assumed offline until <ph id="0" equiv="time" disp="clockAfter(wait)"/>; Quader retries then.</source>
@@ -57503,7 +57511,7 @@
     </unit>
     <unit id="upstream.state.offline-retry">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:496</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:507</note>
       </notes>
       <segment>
         <source>The upstream is busy with a client&apos;s fetch or assumed offline; try again in a moment.</source>
@@ -57511,7 +57519,7 @@
     </unit>
     <unit id="upstream.state.offline-mode">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:498</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:509</note>
       </notes>
       <segment>
         <source>This repository is in offline mode: it asks its upstream nothing.</source>
@@ -57519,7 +57527,7 @@
     </unit>
     <unit id="upstream.state.budget-wait">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:501</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:512</note>
       </notes>
       <segment>
         <source>The upstream catalogue&apos;s budget is used up; try again in <ph id="0" equiv="seconds" disp="wait"/> s.</source>
@@ -57527,7 +57535,7 @@
     </unit>
     <unit id="upstream.state.budget">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:502</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:513</note>
       </notes>
       <segment>
         <source>The upstream catalogue&apos;s budget is used up; try again in a minute.</source>
@@ -57535,7 +57543,7 @@
     </unit>
     <unit id="upstream.state.too-large-package">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:505</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:516</note>
       </notes>
       <segment>
         <source>This package&apos;s document is larger than the catalogue reads; Quader does not read it for browsing.</source>
@@ -57543,7 +57551,7 @@
     </unit>
     <unit id="upstream.state.too-large">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:506</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:517</note>
       </notes>
       <segment>
         <source>The upstream&apos;s answer is larger than the catalogue reads; Quader does not read it for browsing.</source>
@@ -57551,7 +57559,7 @@
     </unit>
     <unit id="upstream.state.not-offered">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:508</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:519</note>
       </notes>
       <segment>
         <source>The upstream of this repository does not answer this.</source>

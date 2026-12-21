@@ -186,7 +186,7 @@ import { auditRows } from './audit-rows';
 import { auditSearch, auditSearchChips } from './audit-search';
 import { debDownloadsWalk, downloadsWalk, genericDownloadsWalk, syncEditWalk } from './downloads';
 import { downloadsFailedWalk } from './downloads-failed';
-import { downloadPreviewFailedExpected, downloadPreviewFailedWalk, mirrorFailureItems, upstreamVersionFailedWalk } from './downloads-why';
+import { downloadPreviewFailedExpected, downloadPreviewFailedWalk, mirrorFailureItems, upstreamUnknownHostWalk, upstreamVersionFailedWalk } from './downloads-why';
 import { cachedDeb, cachedNpm, goneNpm } from './cached';
 import { debMemberDates } from './deb-member-dates';
 import { documentationRefused, explainPath } from './explain-path';
@@ -6307,6 +6307,8 @@ export const screens: readonly Screen[] = [
   // with its versions, the archive's included, and a name the mirror does not have.
   { id: 'repository-cran-upstream', path: `${O}/repositories/${cranCloudRepos.remote}/upstream`, kinds: ['power'], walk: upstreamCranWalk, answers: answerCran, expected: upstreamGuideExpected, de: true, tables: upstreamVersions },
   { id: 'repository-oci-upstream-unknown-level', path: `${O}/repositories/docker-hub-remote/upstream`, kinds: ['power'], walk: upstreamUnknownLevelWalk, de: true },
+  // The same sentence of an internal registry that is no preset: its host to an administrator, "The upstream" to a Reader (Q-CUR-332).
+  { id: 'repository-oci-upstream-unknown-host', path: `${O}/repositories/docker-hub-remote/upstream`, kinds: ['admin', 'plain'], walk: upstreamUnknownHostWalk, de: true },
   { id: 'repository-deb-upstream', path: `${O}/repositories/debian/upstream`, kinds: ['power'], walk: upstreamDebWalk, tables: upstreamVersions, de: true },
   { id: 'repository-deb-upstream-not-indexed', path: `${O}/repositories/debian/upstream`, kinds: ['power'], walk: upstreamNotIndexedWalk, expected: upstreamGuideExpected, de: true },
   { id: 'repository-rpm-upstream-roots', path: `${O}/repositories/${rpmRepos.remote}/upstream`, kinds: ['power'], walk: upstreamRpmRootsWalk, expected: upstreamIndexLevelsExpected, de: true },

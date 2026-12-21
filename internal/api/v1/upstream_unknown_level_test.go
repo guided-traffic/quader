@@ -1,16 +1,20 @@
 package v1
 
 import (
+	"context"
 	"slices"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	_ "github.com/guided-traffic/quader/internal/formats/all" // the formats' presets
 	"github.com/guided-traffic/quader/internal/mirror/discover"
+	"github.com/guided-traffic/quader/internal/qname"
 )
 
 // TestR_CUR_009_AnUnknownLevelNamesTheUpstream: a level page's `unknown` names the upstream by its preset's display name, else by its
-// host, and carries the rule, the forbidden characters and the suggestion, null where the format sets none (Q-CUR-165). Microseconds.
+// host, and carries the rule, the forbidden characters and the suggestion, null where the format sets none (Q-CUR-165). The host of an
+// upstream that is no preset goes only to a holder of manage and to whom reads the repository's configuration; another reader's is null
+// (Q-CUR-325, Q-CUR-332). Microseconds.
 func TestR_CUR_009_AnUnknownLevelNamesTheUpstream(t *testing.T) {
 	for _, c := range []struct {
 		format, upstream, want string
@@ -24,18 +28,41 @@ func TestR_CUR_009_AnUnknownLevelNamesTheUpstream(t *testing.T) {
 			t.Errorf("R-CUR-009 upstreamName(%s, %s) = %q, want %q", c.format, c.upstream, got, c.want)
 		}
 	}
-	call := catalogueCall{}
+	ctx := context.Background()
+	reader := New(Options{Access: holdsOnly{"repositories:read-config": false}})
+	call := catalogueCall{ctx: ctx, key: qname.Repo{Project: "p", Key: "hub"}}
 	call.repo.Format, call.t.Upstream = "oci", "https://registry-1.docker.io/"
-	if got := unknownLevel(call, nil); got != nil {
+	if got := reader.unknownLevel(call, nil); got != nil {
 		t.Fatalf("R-CUR-009 a known level's unknown is %v, want nil", got)
 	}
-	got, ok := unknownLevel(call, &discover.UnknownLevel{Rule: discover.NameRuleLowercaseDigits, Forbidden: "-", Suggestion: "guidedtraffic"}).(map[string]any)
+	got, ok := reader.unknownLevel(call, &discover.UnknownLevel{Rule: discover.NameRuleLowercaseDigits, Forbidden: "-", Suggestion: "guidedtraffic"}).(map[string]any)
 	if !ok || got["upstream"] != "Docker Hub" || got["rule"] != "lowercaseDigits" || got["forbidden"] != "-" || got["suggestion"] != "guidedtraffic" {
 		t.Fatalf("R-CUR-009 unknown = %v", got)
 	}
-	bare, ok := unknownLevel(call, &discover.UnknownLevel{}).(map[string]any)
+	bare, ok := reader.unknownLevel(call, &discover.UnknownLevel{}).(map[string]any)
 	if !ok || bare["rule"] != nil || bare["forbidden"] != nil || bare["suggestion"] != nil {
 		t.Fatalf("R-CUR-009 a bare unknown = %v", bare)
+	}
+
+	internal := catalogueCall{ctx: ctx, key: qname.Repo{Project: "p", Key: "corp"}}
+	internal.repo.Format, internal.t.Upstream = "oci", "https://registry.internal.example:8443/"
+	for _, c := range []struct {
+		who     string
+		manager bool
+		config  bool
+		want    any
+	}{
+		{"a reader of the repository", false, false, nil},
+		{"a reader of its configuration", false, true, "registry.internal.example:8443"},
+		{"a holder of manage", true, false, "registry.internal.example:8443"},
+	} {
+		s := New(Options{Access: holdsOnly{"repositories:read-config": c.config}})
+		call := internal
+		call.manager = c.manager
+		u, _ := s.unknownLevel(call, &discover.UnknownLevel{}).(map[string]any)
+		if u["upstream"] != c.want {
+			t.Errorf("R-CUR-009 %s reads the upstream of an internal remote as %v, want %v", c.who, u["upstream"], c.want)
+		}
 	}
 }
 

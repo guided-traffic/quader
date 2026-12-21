@@ -1,7 +1,7 @@
 import german from '../../../../locale/messages.de.xlf' with { loader: 'text' };
 import { clearTranslations, loadTranslations } from '@angular/localize';
 import { describe, expect, it } from 'vitest';
-import { providerTermsConfirm, providerTermsLink, providerTermsNote } from './upstream-words';
+import { nameRuleText, providerTermsConfirm, providerTermsLink, providerTermsNote, unknownLevelText } from './upstream-words';
 
 // The words of Chocolatey's terms beside its preset and in the dialog that confirms them (R-REPO-062, formats/nuget.md R-NUGET-046,
 // Q-NUGET-225), in English and in German. Unit tier, milliseconds: pure functions over one note.
@@ -52,6 +52,28 @@ describe("Ollama's terms (R-REPO-062)", () => {
         'Nutzungsbedingungen von Ollama',
         'Wir haben die Nutzungsbedingungen von Ollama für unsere Nutzung geprüft',
       ]);
+    } finally {
+      clearTranslations();
+    }
+  });
+});
+
+// The tab Upstream names the upstream of a level it does not have by the preset's name or the host; where the API withholds the host
+// of an upstream that is no preset from this reader, the sentence says "The upstream" (R-CUR-009, Q-CUR-325, Q-CUR-332).
+describe('A level the upstream does not have (R-CUR-009)', () => {
+  it('R-CUR-009 the sentence names the upstream the API names, and says "The upstream" where it names none', () => {
+    expect(unknownLevelText('namespace', 'Docker Hub', 'guided-traffic')).toBe('Docker Hub has no namespace “guided-traffic”.');
+    expect(unknownLevelText('namespace', 'registry.internal.example:8443', 'x')).toBe('registry.internal.example:8443 has no namespace “x”.');
+    expect(unknownLevelText('namespace', null, 'guided-traffic')).toBe('The upstream has no namespace “guided-traffic”.');
+    expect(nameRuleText('lowercaseDigits', null, '-')).toBe('The upstream allows only lowercase letters and digits in this name, no “-”.');
+  });
+
+  it('R-CUR-009 the German sentence says "Der Upstream" where the API names none', () => {
+    const unit = /<unit id="(upstream\.unknown\.(?:namespace|the-upstream))">[\s\S]*?<target>([\s\S]*?)<\/target>/g;
+    const ph = (t: string): string => t.replace(/<ph id="\d+" equiv="([^"]+)"[^>]*\/>/g, '{$$$1}');
+    loadTranslations(Object.fromEntries([...german.matchAll(unit)].map((m) => [m[1]!, ph(m[2]!)])));
+    try {
+      expect(unknownLevelText('namespace', null, 'guided-traffic')).toBe('Der Upstream kennt keinen Namespace „guided-traffic“.');
     } finally {
       clearTranslations();
     }

@@ -58455,8 +58455,11 @@ components:
       required: [upstream, rule, forbidden, suggestion]
       properties:
         upstream:
-          type: string
-          description: The name a person knows the upstream by, not translated; the display name of the repository's preset ("Docker Hub"), else the host of its URL.
+          type: [string, "null"]
+          description: |
+            The name a person knows the upstream by, not translated: the display name of the repository's preset ("Docker Hub"); else the
+            host of its URL to a holder of `manage` or the system role `admin` and to whom may read the repository's configuration, and
+            null to another reader, whom the screen tells "the upstream" (remote-curation.md Q-CUR-325, Q-CUR-332).
         rule:
           type: [string, "null"]
           enum: [lowercaseDigits, lowercaseDigitsUnderscore, null]

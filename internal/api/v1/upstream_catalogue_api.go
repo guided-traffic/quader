@@ -245,22 +245,38 @@ func (s *Server) ListUpstreamLevel(w http.ResponseWriter, r *http.Request, proje
 	}
 	out := map[string]any{
 		"levels": listOf(page.Levels), "unread": listOf(page.Unread), "packages": pkgs, "total": nullTotal(page.Total), "nextCursor": catalogueCursor(page.Cursor, page.Done),
-		"done": page.Done, "note": guardNote(page.Guarded), "withheld": nil, "unknown": unknownLevel(c, page.Unknown),
+		"done": page.Done, "note": guardNote(page.Guarded), "withheld": nil, "unknown": s.unknownLevel(c, page.Unknown),
 	}
 	withholding(out, c, withheld)
 	writeJSON(w, r, http.StatusOK, out)
 }
 
 // unknownLevel is the answer's `unknown` (Q-CUR-165): nil for a level the upstream has or does not tell apart, else why it lists
-// nothing with the name a person knows the upstream by.
-func unknownLevel(c catalogueCall, u *discover.UnknownLevel) any {
+// nothing with the name a person knows the upstream by, as far as the caller may read it (catalogueUpstream).
+func (s *Server) unknownLevel(c catalogueCall, u *discover.UnknownLevel) any {
 	if u == nil {
 		return nil
 	}
 	return map[string]any{
-		"upstream": upstreamName(c.repo.Format, c.t.Upstream), "rule": nullString(string(u.Rule)),
+		"upstream": s.catalogueUpstream(c), "rule": nullString(string(u.Rule)),
 		"forbidden": nullString(u.Forbidden), "suggestion": nullString(u.Suggestion),
 	}
+}
+
+// catalogueUpstream is the name the tab Upstream says of the repository's upstream, by the line of a failure's address (remote-curation.md
+// Q-CUR-325, Q-CUR-332): the preset's display name ("Docker Hub") to every reader; the host of an upstream that is no preset to a holder
+// of manage or the system role admin and to whom may read the repository's configuration (repositories:read-config, the Owner of its
+// project); nil to another reader, whom the screen tells "the upstream". A decision that fails withholds the host.
+func (s *Server) catalogueUpstream(c catalogueCall) any {
+	if name := presetName(c.repo.Format, c.t.Upstream); name != "" {
+		return name
+	}
+	if !c.manager {
+		if cfg, err := s.readsConfig(c.ctx, c.key.Project); err != nil || !cfg {
+			return nil
+		}
+	}
+	return upstreamName(c.repo.Format, c.t.Upstream)
 }
 
 // versionFailed is a version's failed download as its row answers it (Q-CUR-306): the row, when it failed, and its failure in the queue's

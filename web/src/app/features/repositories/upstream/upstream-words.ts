@@ -249,10 +249,20 @@ export function levelKindText(kind: string): string {
 }
 
 /**
- * A level the upstream does not have, in one sentence by the level's kind (R-CUR-018, Q-CUR-165): "Docker Hub has no namespace
- * “guided-traffic”." The upstream's name is a product name or a host and is not translated.
+ * The subject of a sentence about an upstream the reader may not have named (Q-CUR-332): the preset's name or the host where the API
+ * names it, "The upstream" where it withholds the host of an upstream that is no preset (Q-CUR-325).
  */
-export function unknownLevelText(kind: string, upstream: string, name: string): string {
+export function upstreamSubject(upstream: string | null): string {
+  return upstream ?? $localize`:@@upstream.unknown.the-upstream:The upstream`;
+}
+
+/**
+ * A level the upstream does not have, in one sentence by the level's kind (R-CUR-018, Q-CUR-165): "Docker Hub has no namespace
+ * “guided-traffic”." The upstream's name is a product name or a host and is not translated; where the API withholds the host it reads
+ * "The upstream" (Q-CUR-332).
+ */
+export function unknownLevelText(kind: string, named: string | null, name: string): string {
+  const upstream = upstreamSubject(named);
   switch (kind) {
     case 'scope':
       return $localize`:@@upstream.unknown.scope:${upstream}:upstream: has no scope “${name}:name:”.`;
@@ -275,7 +285,8 @@ export function unknownLevelText(kind: string, upstream: string, name: string): 
  * The naming rule a level's name breaks, built from the rule and the characters it forbids (R-CUR-018, Q-CUR-165): "Docker Hub allows
  * only lowercase letters and digits in this name, no “-”." Null for a rule the screen does not know.
  */
-export function nameRuleText(rule: string | null, upstream: string, forbidden: string | null): string | null {
+export function nameRuleText(rule: string | null, named: string | null, forbidden: string | null): string | null {
+  const upstream = upstreamSubject(named);
   const chars = [...(forbidden ?? '')].map((char) => $localize`:@@upstream.rule.char:“${char}:char:”`).join(', ');
   switch (rule) {
     case 'lowercaseDigits':

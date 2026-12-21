@@ -30207,8 +30207,12 @@ export interface components {
          *     level of the upstream the name may have meant, the name made to keep the rule, asked for once and found.
          */
         UpstreamUnknownLevel: {
-            /** @description The name a person knows the upstream by, not translated; the display name of the repository's preset ("Docker Hub"), else the host of its URL. */
-            upstream: string;
+            /**
+             * @description The name a person knows the upstream by, not translated: the display name of the repository's preset ("Docker Hub"); else the
+             *     host of its URL to a holder of `manage` or the system role `admin` and to whom may read the repository's configuration, and
+             *     null to another reader, whom the screen tells "the upstream" (remote-curation.md Q-CUR-325, Q-CUR-332).
+             */
+            upstream: string | null;
             /**
              * @description `lowercaseDigits`: lowercase letters and digits only (a Docker Hub namespace); `lowercaseDigitsUnderscore`: lowercase letters, digits and underscores only (an Ansible Galaxy namespace).
              * @enum {string|null}

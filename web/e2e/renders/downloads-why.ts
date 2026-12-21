@@ -1,9 +1,9 @@
 import { Page, expect } from '@playwright/test';
 import { Schema, amend, answer, problem } from './answer';
-import { at, failure } from './downloads';
+import { at, failure, whoReads } from './downloads';
 import { answerFailedRows, failedRowId } from './downloads-failed';
 import { leaveRoutes } from './routes';
-import { answerNpm, capsUrl, ollamaCaps, open, packageUrl, previewUrl, requestsUrl, tab, verdictsUrl } from './upstream';
+import { answerNpm, capsUrl, emptyLevel, hubCaps, levelsUrl, ollamaCaps, open, packageUrl, previewUrl, requestsUrl, tab, verdictsUrl } from './upstream';
 
 /**
  * A failed download says why beyond the tab Downloads (api-and-ui.md R-UI-299): the tab Upstream's version row with the failure's
@@ -264,4 +264,24 @@ export function mirrorFailureItems(): Schema<'MirrorFailure'>[] {
       })),
     },
   ];
+}
+
+/**
+ * An OCI remote of an internal registry that is no preset, at a namespace it does not have (R-CUR-009, Q-CUR-332): the sentence names
+ * the registry's host to who manages the repository or reads its configuration, and says "The upstream" to any other reader, as the
+ * API answers each (Q-CUR-325). The screen renders as an administrator and as a Reader.
+ */
+export async function* upstreamUnknownHostWalk(p: Page): AsyncGenerator<string> {
+  await p.unrouteAll({ behavior: 'ignoreErrors' });
+  const who = await whoReads(p);
+  const host = who.manager || who.config ? 'registry.internal.example:8443' : null;
+  await p.route(capsUrl, (r) => answer<'UpstreamCatalogue'>(r, { ...hubCaps, searchHint: null, guide: null, hosts: [] }));
+  await p.route(requestsUrl, (r) => answer<'DeliveryRequestPage'>(r, { items: [], nextCursor: null }));
+  await p.route(levelsUrl, (r) =>
+    answer<'UpstreamLevelPage'>(r, { ...emptyLevel, unknown: { upstream: host, rule: null, forbidden: null, suggestion: null } }),
+  );
+  await open(p, '?level=team-tools');
+  await expect(p.locator(`${tab} quader-empty-state`)).toContainText(host ?? /The upstream|Der Upstream/);
+  yield '';
+  await leaveRoutes(p);
 }
