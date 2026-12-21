@@ -2238,7 +2238,7 @@ format ([Q-API-340](#q-api-340--the-format-contract-declares-what-a-fetch-of-a-v
   | `FetchLeadName` | Conan | `conanfile.py` of every recipe revision of the version, which every install reads first, so the number sums the version's revisions ([formats/conan.md](formats/conan.md) R-CONAN-001, Q-CONAN-42; [architecture.md](architecture.md) Q-ARCH-1407) | the JSON answers, the manifest, a revision's other files, the binaries |
   | `FetchAnyFile` | CRAN | the source package and every binary linked to the version, each the whole version for its directory ([formats/cran.md](formats/cran.md) R-CRAN-001, R-CRAN-012) | the indexes, `Meta/archive.rds` |
   | `FetchAnyFile` | RubyGems | the `.gem` of every platform linked to the version ([formats/rubygems.md](formats/rubygems.md) R-GEMS-001, Q-GEMS-37) | `versions`, `info`, `names`, the specs files, the `.rz`, the attestations kept beside a `.gem` |
-  | none yet | VS Code extensions | (no package view until package VSX-9, which declares the rule; until then each `.vsix` counts on its own item, R-STOR-015) | the extension's document, the pages of its versions, a `.sha256`, a `.sigzip`, a key ([formats/vsx.md](formats/vsx.md) R-VSX-001) |
+  | `FetchAnyFile` | VS Code extensions | the `.vsix` of every platform linked to the version, each the whole version for its target ([formats/vsx.md](formats/vsx.md) R-VSX-025) | the extension's document, the pages of its versions, a `.sha256`, a `.sigzip`, a key ([formats/vsx.md](formats/vsx.md) R-VSX-001) |
   | `FetchLeadFile` | Hex | the tarball `tarballs/<name>-<version>.tar` ([formats/hex.md](formats/hex.md) R-HEX-001) | `names`, `versions`, `packages/<name>`, `public_key`, the documentation tarball |
   | none | generic | (no package screens: each file has its own statistics, R-STOR-015) | |
 
@@ -46054,6 +46054,29 @@ size marks it as well, and showed `no_copy` raw.
 | (b) Show the server's English sentence | No translation | English in a German screen (R-UI-042) |
 
 **Choice:** (a). **Applied in the spec:** R-UI-042, R-UI-265, R-UI-299.
+
+### Q-UI-2513 · A format whose name is a plural stands before a noun in the singular
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-9 — selected from the options below; it stands until
+the owner objects. Built: `formatModifier` of [format-names.ts](../../web/src/app/core/format-names.ts), used by the titles of
+[repository-create.ts](../../web/src/app/features/repositories/repository-create.ts),
+[repository-set-model.ts](../../web/src/app/features/repositories/repository-set-model.ts),
+[repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts),
+[guide-format.ts](../../web/src/app/features/guides/guide-format.ts) and the sentences of
+[namespace-page.ts](../../web/src/app/features/packages/namespace-page.ts); renders `new-vsx-remote`, `repository-settings-vsx-remote`.
+
+Context: [Q-UI-353](#q-ui-353--the-title-uses-the-formats-display-name) puts the display name in the title. Two display names are
+plurals, "VS Code extensions" and "ClamAV definitions": the title read "New VS Code extensions repository", the German settings heading
+"VS Code extensions-Einstellungen".
+
+| Option | For | Against |
+|---|---|---|
+| (a) A singular of the name for the place before a noun, a unit of its own for each such format; every other format's name as it is (chosen) | "New VS Code extension repository", "Neues VS Code-Erweiterungs-Repository": the pattern every other title follows | A second word for two formats |
+| (b) The display name in the singular | One name | The format list and the guides name a format by what it holds, a plural |
+| (c) A title of its own for these formats ("New repository for VS Code extensions") | Reads well | Titles of one screen built two ways |
+
+**Choice:** (a). The class's refusal names the format as "The format … does not implement the class …", a name that is no modifier.
+**Applied in the spec:** R-VSX-025 ([vsx.md](formats/vsx.md)).
 
 ### Q-UI-2519 · A walk acts on what stands still
 

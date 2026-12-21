@@ -196,7 +196,10 @@ Acceptance criteria:
 ### R-VSX-004 · The editors and how each reaches a repository
 Priority: **P2** · Covers: PKG-AI-018
 
-Status: **Not built** (package VSX-9 writes the setup of R-VSX-024; the facts are the table's).
+Status: **Built** (2026-12-21, package VSX-9): the clients of `clients()` and their snippets in
+[setup.go](../../../internal/formats/vsx/setup.go), the guide of [guide.go](../../../internal/formats/vsx/guide.go) with each editor's
+places, the tabs of [clients.ts](../../../web/src/app/features/setup/clients.ts) (Q-VSX-71); unit
+`TestR_VSX_024_EverySnippetWithAPublicAndAPrivateRepository`, web unit `clients.spec.ts`, render `setup-vsx-remote`.
 
 Quader offers the editors and tools that take a gallery or registry URL from a setting, a policy or the environment that Quader's setup
 can name, without a change to the installed program (Q-VSX-4):
@@ -223,7 +226,9 @@ Acceptance criteria:
 ### R-VSX-005 · VS Code itself is not served
 Priority: **P2** · Covers: PKG-AI-018
 
-Status: **Not built** (package VSX-9 writes the paragraph).
+Status: **Built** (2026-12-21, package VSX-9): the paragraph `setup-vsx-vscode` of
+[client-setup.html](../../../web/src/app/features/setup/client-setup.html) on every tab, and the guide's last line per editor; unit
+`TestR_VSX_005_TheSetupNamesNoVSCodeConfiguration`, render `setup-vsx-remote`.
 
 - An unmodified VS Code cannot be pointed at a Quader repository by its user: its CLI asks the Marketplace whatever the setting says
   [V-run], and its workbench takes another gallery only for a signed-in account its account check admits (the table above) [V-doc].
@@ -584,7 +589,8 @@ integration `signatures` and `vsxremote` (`remote_test.go`)).
   not trusted", with the sentence of its verdict, and the key's ID and fingerprint in the technical details (R-UI-283); a version whose
   key the remote has not stored says that no key of the signer is known, until the remote stores the key, which has the signature checked
 again (Q-VSX-70). The version page's tab **Signatures** shows the same
-  report once the extension has its page (VSX-9). R-SIG-002's row.
+  report, and its table **Platforms** names each platform's file **Registry signature verified**, **Registry signature, key
+  unavailable**, **Not signed** or **Not stored yet**, never "no signature" for a file the registry signed (Q-VSX-78). R-SIG-002's row.
 - **What the editors get**: the REST answers carry `signature` and `publicKey` as stored; the gallery's answers list neither (Q-VSX-13),
   so no editor asks the user to install a `.vsix` its own check refuses [V-doc].
 
@@ -660,7 +666,8 @@ Q-ARCH-1465) and [mirror.go](../../../internal/formats/vsx/mirror.go); unit `Tes
 - **The mirror** (R-REPO-052) takes extension IDs and patterns of R-REPO-005 and fetches each extension's newest version that the delivery
   rules, `includePrereleases` and the release age let through, the n newest with `maxVersionsPerPackage` n, with the `.vsix` of every
   platform the version lists (Q-VSX-68). A pattern with a wildcard is expanded by the upstream's search of its literal prefix, at most
-  1,000 hits a pass (Q-VSX-69).
+  1,000 hits a pass (Q-VSX-69). The field **Versions per package** says so in a hint of its own: `0` keeps the newest version alone
+  (Q-VSX-76).
 
 ```mermaid
 flowchart LR
@@ -947,11 +954,12 @@ Acceptance criteria:
 ### R-VSX-021 · Blocking by publisher and by name; packs and dependencies
 Priority: **P2** · Covers: PKG-AI-021
 
-Status: **Built in part** (VSX-3 to VSX-5: the delivery rules in every answer and at every asset, `Undelivered` and `DocumentView` in
+Status: **Built** (VSX-3 to VSX-5: the delivery rules in every answer and at every asset, `Undelivered` and `DocumentView` in
 [gallery.go](../../../internal/formats/vsx/gallery.go), [restquery.go](../../../internal/formats/vsx/restquery.go),
 [restapi.go](../../../internal/formats/vsx/restapi.go) and [assets.go](../../../internal/formats/vsx/assets.go), kit check 23; VSX-7:
-each member of a pack and each dependency decided on its own request (Q-VSX-63), integration `vsxremote` (`rules_test.go`). Not built:
-the screens' "Block this publisher" and "Block this extension" and the version page's members with their decisions, VSX-9).
+each member of a pack and each dependency decided on its own request (Q-VSX-63), integration `vsxremote` (`rules_test.go`); VSX-9: the
+version page's members with their decisions and "Block this publisher" and "Block this extension" (Q-VSX-77), web unit
+`vsx-facts.spec.ts`, render `package-version-vsx-details`).
 
 - **The delivery rules** of R-CUR-001 decide every extension and version, with the folded `<id>` as the package name: a `section` rule of
   `<ns>.*` blocks or allows a publisher, a `package` rule an extension, a `version` rule a version; the mode `onlyAllowed` makes the gallery
@@ -1024,7 +1032,11 @@ Acceptance criteria:
 ### R-VSX-024 · The setup
 Priority: **P2** · Covers: PKG-AI-018
 
-Status: **Not built** (package VSX-9).
+Status: **Built** (2026-12-21, package VSX-9): [setup.go](../../../internal/formats/vsx/setup.go),
+[guide](../../../internal/formats/vsx/guide), the level line of [client-setup.html](../../../web/src/app/features/setup/client-setup.html)
+(Q-VSX-71); unit `TestR_VSX_024_EverySnippetWithAPublicAndAPrivateRepository`, `TestR_VSX_024_TheInstallTakesAVersion`, renders
+`setup-vsx-remote` and `setup-vsx-private`. The level line stands on the tab of each editor that sends no credential, not over every
+tab: code-server sends one.
 
 The setup page of a repository (R-UI-049), one tab per editor of R-VSX-004, the plain path first:
 
@@ -1049,7 +1061,14 @@ Acceptance criteria:
 ### R-VSX-025 · The screens
 Priority: **P2** · Covers: PKG-AI-018
 
-Status: **Not built** (package VSX-9).
+Status: **Built in part** (2026-12-21, package VSX-9): the view of [view.go](../../../internal/formats/vsx/view.go) with the readme and
+the icon read out of the stored `.vsix` (Q-VSX-72), the block of
+[vsx-extension.ts](../../../web/src/app/views/packages/vsx-extension.ts) with each platform's signature (Q-VSX-78), the members'
+decisions and the acts of [vsx-block-act.ts](../../../web/src/app/features/packages/vsx-block-act.ts) (Q-VSX-77), the deprecation's
+banner (Q-VSX-74), the title by the format's singular (Q-UI-2513 of [api-and-ui.md](../api-and-ui.md)); unit
+`TestR_VSX_025_ReadsTheAssetsTheManifestNames`, kit check 11, web unit `vsx-facts.spec.ts`, renders `package-vsx*`,
+`package-version-vsx*`, `new-vsx-remote`. Not built: **Pre-release** in the lists of versions (H-4607); a wiki level of its own for the
+readme (H-4608).
 
 - **New VS Code extension repository** (R-UI-067): the remote's plain path is the key, **Upstream URL** with `https://open-vsx.org/` in the
   field and **Open VSX** as the one-click choice, **Authentication** at None, **Test connection** with its stages (R-VSX-017). The release age
@@ -1130,7 +1149,8 @@ R-REPO-079's row, R-OPS-049's row, the guide `vsx` of R-CUR-029 (Q-ARCH-1443). M
 `vsx.gallery.unpkg` (Q-VSX-64), the rule set's listing in R-ARCH-008's text (Q-ARCH-1464). Made by VSX-6: R-MAL-016's row, R-SIG-003's
 list and R-SIG-006's row of the scheme, R-VULN-003's list of ecosystems imported and R-VULN-038's list of formats without a runtime. Made
 by VSX-8: R-CUR-023's row, Q-CUR-166's hint `vsxSearch`, R-REPO-065's probe and stage rows, R-REPO-066's count, R-OPS-049's mirror
-cell. Made by the packages that follow (the plan's checklist): R-AUTH-033's row for `ovsx publish` (VSX-11).
+cell. Made by VSX-9: Q-UI-2513 of [api-and-ui.md](../api-and-ui.md), the singular of a plural format name before a noun. Made by the
+packages that follow (the plan's checklist): R-AUTH-033's row for `ovsx publish` (VSX-11).
 
 ## Deferred
 
@@ -2283,6 +2303,130 @@ trust step, so only a check with the content decides it again (H-4580).
 `TestR_VSX_015_AKeyStoredLaterWakesTheCheckOfItsSignatures`, `TestR_VSX_015_AKeyTheRemoteStoresRequeuesItsSignatures`, integration
 `vsxremote` (`fill_test.go`).
 
+### Q-VSX-71 · The setup's snippets: each editor's own place, the token line first, the GUI editors by the Extensions view
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-9 — selected from the options below; it stands until
+the owner objects.
+
+Context: R-VSX-024 names each editor's place. code-server's `EXTENSIONS_GALLERY` is one JSON value; a public repository's setup drops
+every line that holds the token's reference. Kiro, Devin Desktop and Theia have no install command that reads the gallery.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One snippet per editor at its place; code-server's JSON in a here-document with `authorizationHeaderToken` on its first line; the GUI editors' install step the ID for the Extensions view; a version page offers VSCodium, code-server and ovsx (chosen) | A public repository's JSON stays valid when the token line goes; each step is what the editor does | Three of six tabs have no command to copy |
+| (b) code-server's JSON on one line, as the manual had it | One line | The token cannot be dropped without breaking the JSON |
+| (c) Every editor on the version page | One list | Kiro's command line ignores its policy; the GUI editors have no command |
+
+**Choice:** (a). Devin Desktop is marked "not tested by Quader" (H-4443). **Applied in the spec:** R-VSX-004, R-VSX-024. Built:
+[setup.go](../../../internal/formats/vsx/setup.go), [clients.ts](../../../web/src/app/features/setup/clients.ts); unit
+`TestR_VSX_024_EverySnippetWithAPublicAndAPrivateRepository`, web unit `clients.spec.ts`.
+
+### Q-VSX-72 · The readme and the icon are read out of the stored `.vsix` by ranged reads
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-9 — selected from the options below; it stands until
+the owner objects.
+
+Context: a `.vsix` holds the readme and the icon its manifest names; it may be 256 MiB (Q-VSX-28). A local repository has no upstream to
+ask for them.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The members of the universal `.vsix`, else the first platform's, read through the store's ranged blob reads: the readme up to 64 KiB, the icon up to 1 MiB (chosen) | A few small reads of the directory and two members; the same for every class | A version whose `.vsix` is not stored yet shows neither (H-4581) |
+| (b) The upstream's README and icon files, fetched at the page | Shown before a `.vsix` is fetched | A page view asks the upstream; a local has none |
+| (c) The whole `.vsix` read at each view | Simple | Up to 256 MiB for a page |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-025. Built: `ReadAssets` of [asset.go](../../../internal/formats/vsx/vsix/asset.go),
+`ViewAssets` of [store.go](../../../internal/formats/vsx/store.go), the port's ranged reads of
+[view.go](../../../internal/formatdata/vsx/view.go); unit `TestR_VSX_025_ReadsTheAssetsTheManifestNames`, kit check 11.
+
+### Q-VSX-73 · The readme stays in the artifacts part until the gallery's routes ask the wiki check
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-9 — selected from the options below; it stands until
+the owner objects.
+
+Context: the page's README (R-API-029) is gated by the repository's wiki level ([authorization.md](../authorization.md) R-AUTHZ-034),
+but the gallery has served the same readme since VSX-4 as an asset (`Content.Details`), as a member of the `.vsix` (`unpkg`,
+`WebResources`) and as a file of Open VSX's API, none of which asks the wiki check. With the facts' `Wiki` false a repository's wiki
+level is its artifacts level (`baseline.Wiki = baseline.Artifacts` of `internal/repository/visibility.go`), so both paths answer the same
+callers.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `Wiki` false: the readme is read by who reads the artifacts, on the page and in the gallery alike (chosen) | No route answers a caller the page refuses; nothing new on the gallery's routes | A repository offers no wiki level of its own for extensions (H-4608) |
+| (b) `Wiki` true now | The wiki level is offered | The gallery's three routes would serve the readme to a caller the page refuses, until each asks the wiki check; kit check 15 fails on them |
+| (c) `Wiki` true with the gallery's readme routes asking `Host.WikiReadable` | The level is offered and holds everywhere | Work on the routes of VSX-4 and the kit's fixture, outside this package |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-025 and the row of R-AUTHZ-034. Built: `Wiki` unset in
+[format.go](../../../internal/formats/vsx/format.go) and the skip of check 15 in
+[conformance_test.go](../../../internal/formats/vsx/conformance_test.go).
+
+### Q-VSX-74 · A deprecated extension is shown with the page's own words
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-9 — selected from the options below; it stands until
+the owner objects.
+
+Context: Open VSX deprecates a whole extension and names a replacement by the address of its page; it gives no message.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The whole extension deprecated, the replacement only where the address is an extension's page; the banner's sentence the UI's, in the reader's language (chosen) | No English sentence made up by the server; a link only to what is an extension | A replacement on another site is not named |
+| (b) A message composed by the server | One field | English on a German page |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-025. Built: `deprecationOf` of [view.go](../../../internal/formats/vsx/view.go), the
+banner of [package-version-view.html](../../../web/src/app/views/packages/package-version-view.html); render
+`package-version-vsx-deprecated`.
+
+### Q-VSX-76 · The mirror's Versions per package says what 0 means here
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-9 — selected from the options below; it stands until
+the owner objects.
+
+Context: `0` keeps the newest version alone for this format (Q-VSX-68), all for the others; the field's hint said "0 means all".
+
+| Option | For | Against |
+|---|---|---|
+| (a) A hint of the format's own: the newest versions, each with every platform's file, 0 the newest alone (chosen) | The field says what the pass does | One more sentence to translate |
+| (b) The common hint | No change | It says the opposite of what happens |
+
+**Choice:** (a). The value stays in the field. **Applied in the spec:** R-VSX-018. Built:
+[mirror-settings.ts](../../../web/src/app/features/repositories/mirror-settings.ts); render `repository-settings-vsx-remote`.
+
+### Q-VSX-77 · The members' decisions are asked of the remote that holds the version; the blocks are its rules
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-9 — selected from the options below; it stands until
+the owner objects.
+
+Context: R-VSX-021 lists each member of a pack and each dependency with its decision; the page offers "Block this publisher" and "Block
+this extension".
+
+| Option | For | Against |
+|---|---|---|
+| (a) Per named ID the delivery check `POST …/delivery-rules/check` of the first remote that holds the version; the blocks a `package` rule of the ID and a `section` rule `<namespace>.*` of that remote, confirmed, for a holder of `manage` (chosen) | The words of the rules that decide; the rules the tab Upstream lists | One request per named ID; a version rule is not shown |
+| (b) The decisions computed in the view | One request | A second implementation of the rules |
+| (c) The blocks as a dialog of the tab Upstream | One place | Two clicks away from the extension seen |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-021, R-VSX-025. Built: `deliveryDecision` of
+[package-reads.ts](../../../web/src/app/api/package-reads.ts),
+[vsx-block-act.ts](../../../web/src/app/features/packages/vsx-block-act.ts); web unit `vsx-facts.spec.ts`, render
+`package-version-vsx-details`.
+
+### Q-VSX-78 · Each platform's file names its signature in words of the registry
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-9 — selected from the options below; it stands until
+the owner objects.
+
+Context: a stored `.vsix` is signed by Open VSX, not by its publisher. A file whose only signature is a registry's must not read "no
+signature".
+
+| Option | For | Against |
+|---|---|---|
+| (a) Per platform: **Registry signature verified**, **Registry signature, key unavailable**, **Not signed** (none listed), **Not stored yet**; the key ID in the details (chosen) | Says whose signature it is; the hash-like ID is a detail (R-UI-283) | Four words |
+| (b) One badge for the version | Short | Platforms differ |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-015, R-VSX-025. Built:
+[vsx-extension.ts](../../../web/src/app/views/packages/vsx-extension.ts); web unit `vsx-facts.spec.ts`, renders
+`package-version-vsx-details`, `package-version-vsx-keyless`, `package-version-vsx-unsigned`.
+
 ## What this does not cover
 
 ### H-4430 · VS Code itself is not served
@@ -2468,3 +2612,25 @@ setting's days.
 Component: the store's check of `openvsx-ed25519` (R-VSX-015, Q-VSX-66, Q-VSX-70). Subject: a `.vsix` whose signature read **No key**.
 **Live** for every remote: a key the remote stores later has the signature checked again (Q-VSX-70), but an Ed25519 anchor added later does
 not decide it again, since pure Ed25519 keeps no digest for the trust step to check against (R-SIG-012).
+
+### H-4581 · An extension's readme and icon show once its `.vsix` is stored
+
+Component: the view (R-VSX-025, Q-VSX-72). Subject: a remote's version no client fetched yet. **Live** for every remote: its page shows
+the facts of the upstream's document, but no readme and no icon until a `.vsix` of the version is stored.
+
+### H-4582 · No Used by
+
+Component: the view (R-VSX-025). Subject: every extension. **Live**: the page does not list the extensions whose pack or dependencies
+name this one.
+
+### H-4607 · A version Open VSX marks as pre-release is not marked in the lists
+
+Component: the lists of versions (R-VSX-025). Subject: a version whose number is no SemVer pre-release, such as `1.5.1` with Open VSX's
+`preRelease`. **Live**: the version's page marks it **Pre-release**; the package's lists of versions do not, as they read the number
+alone.
+
+### H-4608 · A repository of extensions offers no wiki level of its own
+
+Component: the facts' `Wiki` and the gallery's routes (R-VSX-008, R-VSX-025, Q-VSX-73). Subject: a version's readme. **Live** for every
+repository: the readme is read by every caller who reads the artifacts, on the page and through the gallery's asset, `unpkg`,
+`WebResources` and Open VSX's file route; a repository cannot keep its extensions' readmes from a caller who may install them.

@@ -3899,3 +3899,19 @@ R-HEX-001 to R-HEX-012, R-HEX-026). Measured on the development machine (`darwin
 | Renders | `new-hex-local`, `repository-hex-local`, `repository-hex-empty` in the budget of `hex` | rendered only when Hex's code or a screen named for it changes, and in the nightly | five releases of about 5 KB in the seed | none on another format's push |
 
 No e2e leg: Mix's and rebar3's cases come with HEX-13. With 25 formats the cost stays constant: one integration area of 8 s that runs once.
+
+## 124. What the screens and the setup of VS Code extensions add (VSX-9, 2026-12-21)
+
+The setup per editor, the guide, the extension's page with its platforms, signatures, members and blocks, the readme and the icon read
+out of a stored `.vsix` (formats/vsx.md R-VSX-004, R-VSX-005, R-VSX-024, R-VSX-025).
+Measured on the development machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/vsx` | `TestR_VSX_024_EverySnippetWithAPublicAndAPrivateRepository`, `TestR_VSX_024_TheInstallTakesAVersion`, `TestR_VSX_005_TheSetupNamesNoVSCodeConfiguration`; the kit's setup check (8) and view check (11) now run for the format | each under 0.01 s; the kit's `Conformance` 1.2 s (0.64 s in §121; the run stood beside a render pass) [V] | templates rendered in memory; the view's fixture of `vsxtest` | the job `unit tests`: well under 1 s [I] |
+| Unit, `internal/formats/vsx/vsix` | `TestR_VSX_025_ReadsTheAssetsTheManifestNames` | under 0.01 s; the package 0.24 s [V] | a zip of four members built in the test, under 1 KB | none measurable |
+| Web unit | `vsx-facts.spec.ts` (three cases, one a component), one case of `clients.spec.ts`; the snippet and caption cases of `clients.spec.ts` now cover six more clients | about 0.15 s of the spec's 2.0 s [V] | metadata objects in the test | the job `web`: well under 1 s [I] |
+| Renders | `package-vsx`, `package-version-vsx` and its `-details`, `-keyless`, `-unsigned`, `-prerelease`, `-deprecated`, `setup-vsx-remote`, `setup-vsx-private`, `repository-settings-vsx-mirror`, `guides-format-vsx`; eight pairs in the push budget | each screen 1.9 to 11.4 s, together 77 s of render time spread over the pass's workers; the pass `GREP=vsx` 319 s in English and 199 s in German, seed and layout checks included [V] | the seed's stub registry: two extensions, 16 `.vsix` of 1.2 to 2.2 KB, one rule | the job `ui-layout`: the five pairs added to the budget, 34 s of render time spread over its legs [V] |
+
+No integration case and no e2e case: the setup's snippets are text proven by the unit tier, the page's reads are the API's of every
+format. With 25 formats the cost stays the format's own.

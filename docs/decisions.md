@@ -22603,10 +22603,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1207 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1208 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1207 questions</summary>
+<summary>Q-UI: 1208 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23816,16 +23816,17 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2505](spec/api-and-ui.md#q-ui-2505--a-bulks-failure-shows-the-stages-of-its-one-request) | A bulk's failure shows the stages of its one request | Decided by the development agent on 2026-12-21 | (a). | — |
 | [Q-UI-2506](spec/api-and-ui.md#q-ui-2506--the-german-list-of-downloads-stays-a-table-at-1440-px) | The German list of downloads stays a table at 1,440 px | Decided by the development agent on 2026-12-21 | (a). | — |
 | [Q-UI-2510](spec/api-and-ui.md#q-ui-2510--the-web-says-blob_unreadable-in-its-own-words-and-the-storage-page-names-a-damaged-read-damaged) | The web says blob_unreadable in its own words, and the storage page names a damaged read Damaged | Decided by the development agent on 2026-12-21 | (a). | — |
+| [Q-UI-2513](spec/api-and-ui.md#q-ui-2513--a-format-whose-name-is-a-plural-stands-before-a-noun-in-the-singular) | A format whose name is a plural stands before a noun in the singular | Decided by the development agent on 2026-12-21 in building package VSX-9 | (a) A singular of the name for the place before a noun, a unit of its own for each such format; every other format's name as it is | — |
 | [Q-UI-2519](spec/api-and-ui.md#q-ui-2519--a-walk-acts-on-what-stands-still) | A walk acts on what stands still | Decided by the development agent on 2026-12-21 (RED-67) | (a). | — |
 
 </details>
 
 ### Q-VSX
 
-69 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
+76 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
 
 <details>
-<summary>Q-VSX: 69 questions</summary>
+<summary>Q-VSX: 76 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23898,6 +23899,13 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VSX-68](spec/formats/vsx.md#q-vsx-68--the-mirror-stores-the-newest-kept-version-of-each-extension-of-every-platform) | The mirror stores the newest kept version of each extension, of every platform | Decided by the development agent on 2026-12-21 in building package VSX-8 | (a) The newest version that the delivery rules, `includePrereleases` and the release age let through, the n newest with `maxVersionsPerPackage` n; every platform it lists | — |
 | [Q-VSX-69](spec/formats/vsx.md#q-vsx-69--a-pattern-is-expanded-by-the-upstreams-search-of-its-literal-prefix) | A pattern is expanded by the upstream's search of its literal prefix | Decided by the development agent on 2026-12-21 in building package VSX-8 | (a) The literal IDs first; then per pattern the search's pages of its literal prefix, at most 1,000 hits a pass, every ID checked with the scope; past the bound the pass ends truncated with a note | — |
 | [Q-VSX-70](spec/formats/vsx.md#q-vsx-70--a-key-the-remote-stores-has-its-no-key-signatures-checked-again) | A key the remote stores has its No key signatures checked again | Decided by the development agent on 2026-12-21 in building package VSX-8 | (a) The fill of a key document whose bytes are new makes that remote's `no_key` signatures of `openvsx-ed25519` whose `.vsix` names the key due, in the fill's transaction, and wakes `signature-verify` | — |
+| [Q-VSX-71](spec/formats/vsx.md#q-vsx-71--the-setups-snippets-each-editors-own-place-the-token-line-first-the-gui-editors-by-the-extensions-view) | The setup's snippets: each editor's own place, the token line first, the GUI editors by the Extensions view | Decided by the development agent on 2026-12-21 in building package VSX-9 | (a) One snippet per editor at its place; code-server's JSON in a here-document with `authorizationHeaderToken` on its first line; the GUI editors' install step the ID for the Extensions view; a version page offers VSCodium, code-server and ovsx | — |
+| [Q-VSX-72](spec/formats/vsx.md#q-vsx-72--the-readme-and-the-icon-are-read-out-of-the-stored-vsix-by-ranged-reads) | The readme and the icon are read out of the stored `.vsix` by ranged reads | Decided by the development agent on 2026-12-21 in building package VSX-9 | (a) The members of the universal `.vsix`, else the first platform's, read through the store's ranged blob reads: the readme up to 64 KiB, the icon up to 1 MiB | — |
+| [Q-VSX-73](spec/formats/vsx.md#q-vsx-73--the-readme-stays-in-the-artifacts-part-until-the-gallerys-routes-ask-the-wiki-check) | The readme stays in the artifacts part until the gallery's routes ask the wiki check | Decided by the development agent on 2026-12-21 in building package VSX-9 | (a) `Wiki` false: the readme is read by who reads the artifacts, on the page and in the gallery alike | — |
+| [Q-VSX-74](spec/formats/vsx.md#q-vsx-74--a-deprecated-extension-is-shown-with-the-pages-own-words) | A deprecated extension is shown with the page's own words | Decided by the development agent on 2026-12-21 in building package VSX-9 | (a) The whole extension deprecated, the replacement only where the address is an extension's page; the banner's sentence the UI's, in the reader's language | — |
+| [Q-VSX-76](spec/formats/vsx.md#q-vsx-76--the-mirrors-versions-per-package-says-what-0-means-here) | The mirror's Versions per package says what 0 means here | Decided by the development agent on 2026-12-21 in building package VSX-9 | (a) A hint of the format's own: the newest versions, each with every platform's file, 0 the newest alone | — |
+| [Q-VSX-77](spec/formats/vsx.md#q-vsx-77--the-members-decisions-are-asked-of-the-remote-that-holds-the-version-the-blocks-are-its-rules) | The members' decisions are asked of the remote that holds the version; the blocks are its rules | Decided by the development agent on 2026-12-21 in building package VSX-9 | (a) Per named ID the delivery check `POST …/delivery-rules/check` of the first remote that holds the version; the blocks a `package` rule of the ID and a `section` rule `<namespace>.*` of that remote, confirmed, for a holder of `manage` | — |
+| [Q-VSX-78](spec/formats/vsx.md#q-vsx-78--each-platforms-file-names-its-signature-in-words-of-the-registry) | Each platform's file names its signature in words of the registry | Decided by the development agent on 2026-12-21 in building package VSX-9 | (a) Per platform: **Registry signature verified**, **Registry signature, key unavailable**, **Not signed** (none listed), **Not stored yet**; the key ID in the details | — |
 
 </details>
 

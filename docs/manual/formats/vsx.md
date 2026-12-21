@@ -22,15 +22,16 @@ per target platform (`universal`, `linux-x64`, `darwin-arm64`, …).
 | Open VSX's documents, queries and search below `api/` (`ovsx get`, Theia, another Quader's remote) | works; tried with ovsx 1.5.0 |
 | blocking a publisher or an extension; the list of blocked extensions the editors read; the minimum release age | works |
 | Open VSX's signature on the stored `.vsix`'s page, malicious-extension reports of osv.dev, the malware scan | works |
-| **Set up client**, the extension's page, local and virtual repositories | not yet |
+| **Set up client**; the extension's page | works |
+| local and virtual repositories | not yet |
 
 ## Create a repository
 
-**New VS Code extensions repository** asks the key and the upstream; **Open VSX** is filled in. Its files come from
+**New VS Code extension repository** asks the key and the upstream; **Open VSX** is filled in. Its files come from
 `openvsx.eclipsecontent.org`, which receives no credential. Or an administrator switches on `upstream/open-vsx` in
 [Upstream registries](../administer/upstream-registries.md).
 
-![New VS Code extensions repository with the class Remote; Local and Virtual are not offered yet](../shots/new-vsx.light.png)
+![New VS Code extension repository with the class Remote; Local and Virtual are not offered yet](../shots/new-vsx.light.png)
 
 The details hold **Minimum release age** under **Advanced settings** ([below](#minimum-release-age)).
 
@@ -73,20 +74,33 @@ A file of a target platform has it in the path and in the name:
 `…/api/<namespace>/<name>/linux-x64/<version>/file/<namespace>.<name>-<version>@linux-x64.vsix`. A read needs **read** on the
 repository: a token as `Authorization: Bearer`, or none where the repository is public.
 
-## Point an editor at the gallery
+## Set up an editor
 
-The gallery is `<repository URL>/vscode/gallery`. **Set up client** does not show it yet; code-server takes it from its environment:
+**Set up client** has a tab per editor:
+
+| Editor | Where |
+|---|---|
+| VSCodium | `VSCODE_GALLERY_*` variables, or `product.json` |
+| code-server | `EXTENSIONS_GALLERY`, with the token |
+| Kiro | the policy `ExtensionGalleryServiceUrl` |
+| Devin Desktop | two user settings; not tested by Quader |
+| Theia | `VSX_REGISTRY_URL` |
+
+All but code-server send no token: they read only a **Public** repository. VS Code reads only Microsoft's Marketplace.
+
+![Set up client of a VS Code extension repository, the tab VSCodium](../shots/setup-vsx.light.png)
 
 ```sh
-# example: the repository platform/open-vsx, readable without a token
+# example: code-server and the repository platform/open-vsx
 R=https://quader.example.com/api/vsx/platform/open-vsx
 export EXTENSIONS_GALLERY="{\"serviceUrl\":\"$R/vscode/gallery\",\"itemUrl\":\"$R/vscode/item\",\"resourceUrlTemplate\":\"$R/vscode/unpkg/{publisher}/{name}/{version}/{path}\",\"controlUrl\":\"$R/vscode/control\"}"
-code-server --install-extension redhat.vscode-yaml          # the newest version
-code-server --install-extension redhat.vscode-yaml@1.18.0   # a pinned one
+code-server --install-extension redhat.vscode-yaml@1.18.0
 ```
 
-The extensions view searches through the gallery; a search asks Open VSX each time, so it finds nothing while Open VSX cannot be
-reached. Installs and update checks of extensions the repository has read before are answered from Quader.
+## The extension's page
+
+A version's tab **Details** shows each platform's signature and the pack and dependencies, each **Delivered**, **Blocked** or **Not
+delivered** by the repository's rules.
 
 ## Read it with ovsx or Theia
 
@@ -100,8 +114,7 @@ ovsx get redhat.vscode-yaml -v 1.18.0 -r "$R/"        # a pinned one
 ovsx get redhat.vscode-yaml -t linux-x64 -r "$R/"     # one target platform
 ```
 
-Theia takes it as `VSX_REGISTRY_URL="$R"`. Neither sends a token, so the repository must be public. A remote repository of another
-Quader takes the URL as its upstream, as it takes Open VSX.
+Neither ovsx nor Theia sends a token. A remote repository of another Quader takes the URL as its upstream.
 
 | Request | Answer |
 |---|---|
@@ -121,6 +134,8 @@ The repository's delivery rules decide every extension by its ID ([Delivery of a
 | section `badpub.*` | every extension of the publisher `badpub` |
 | package `badpub.tool` | the extension, every version |
 | version `badpub.tool` `1.2.0` | that version; the editor gets the one before |
+
+The version's **Details** offer **Block this extension** and **Block this publisher** to a holder of **manage**.
 
 What an editor sees of a blocked extension:
 
