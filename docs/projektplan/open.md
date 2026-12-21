@@ -27,7 +27,8 @@ order: Conan to CONAN-11, DL-WHY, then CRAN, editor extensions, Hex.
    erkennen, was das Problem war … wichtige und hilfreiche technische details zu downloads von Remote-Servern in Browser zu erfahren"):
    DL-WHY-1 to DL-WHY-4 landed; DL-WHY-5 (the tab **Downloads**: one sentence, the stages, attempts, trace and **Copy report** on
    demand) and DL-WHY-7 (a mirror's failed packages) in chain 64; DL-WHY-6 (the other places) in work. DL-WHY-8 is not built: it
-   changes the owner's standing line of Q-CUR-268 and waits for his answer on H-4480.
+   the owner chose on 2026-12-21 that a failure's address follows the consumer view (H-4480, "Option A"); it
+   is built after chain 65.
 4. **Chain 64** (worktree `landing64`, being picked): DL-WHY-7, DL-WHY-5, CRAN-7 (a remote of CRAN: R installed `here` with its
    dependency from the real CRAN through it, MD5 checked; an announced MD5 is now held for every format, Q-ARCH-1458), CRAN-10
    (an R package's facts, dependencies and advisories), RED-62. **In work:** DL-WHY-6, CRAN-8, CRAN-9. **Next:** CRAN-11, VSX-6,
@@ -37,8 +38,7 @@ order: Conan to CONAN-11, DL-WHY, then CRAN, editor extensions, Hex.
    registry signature on a local repository for now); VSX-2's streaming Ed25519 check, ported from Go's own onto `filippo.io/edwards25519`
    and tested against the standard library (Q-VSX-39; to know, not to decide); Hex's organisation repositories (recommended: later);
    whether to ask support@nuget.org about H-4475; the Conda upload's success sentence shows the build string `h1234567_0` (recommended: it
-   stays); DL-WHY's question, whether the address a failure names follows the configuration's consumer view (H-4480; recommended: yes,
-   DL-WHY-8, half a builder-day); Conan's version page names its tab **Revisions** and deletes an unfinished upload through its folder
+   stays); Conan's version page names its tab **Revisions** and deletes an unfinished upload through its folder
    (Q-CONAN-72, Q-CONAN-73; to know); whether an integrity refusal of a blob gets an answer of its own for an OCI client instead of
    `UNKNOWN`/500 (RED-59's finding).
 6. **Follow-ups found tonight:** `UPLOAD_FORMATS` hand-kept in `repository-content.ts` (a refdocs unit test that every ScreenPublisher
