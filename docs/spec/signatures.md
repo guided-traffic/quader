@@ -8762,7 +8762,7 @@ R-SIG-009, R-SIG-002, Q-SIG-235.
 
 ### Q-SIG-536 · The root's age counts from the last refresh that confirmed it
 
-Status: **Decided by the owner on 2026-12-21** — option (a) ("Option A"). Built (package SIG-ROOT-AGE): the column
+Status: **Decided by the owner on 2026-12-21** — option (a), as recommended. Built (package SIG-ROOT-AGE): the column
 `signature_settings.trust_root_checked_at` (migration `…_signature_trust_root_checked`), set by `SignatureTrustRootSucceeded` on every
 success; `gaugesOf` of [job.go](../../internal/signatures/job/job.go); the fact **Checked** of
 [signature-settings.html](../../web/src/app/features/settings/signature-settings.html); `checkedAt` of `SignatureTrustRoot` in the API.
@@ -8773,9 +8773,11 @@ TUF snapshot is newer than the stored one and the release's (R-SIG-017). Sigstor
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The age counts from the last success of the refresh, a newer root or not; with the refresh off, from the snapshot's build as before (chosen) | | The alert fires when Quader does not know whether the root is current: a refresh that fails for 14 days | One column and one statement more |
-| (b) The age counts from the newest root's publication in the TUF metadata | | Says how old the root is | Fires whenever Sigstore does not rotate for 14 days, the defect itself |
-| (c) Drop the alert and alert on `signature.trust_root.failed` | | No gauge | The event is recorded at most once a day; an installation without refresh loses H-1170's warning |
+| (a) Fix it in the code: every successful refresh records that it checked the root, and the age counts from the last confirmation that the root is current; with the refresh off it stays the snapshot's age; the alert's text and the runbook follow (recommended, chosen) | | The alert reports only what it should: Quader could not check the root for 14 days; it clears by itself after the next release and the next successful refresh | One column and one statement more |
+| (b) Switch the alert off in the installation's Helm values | | — | Also hides a real failure of the refresh |
+| (c) Raise the alert's threshold | | — | Solves nothing; the false alert only comes later |
+
+The owner's words: "Ja, SIG-ROOT-AGE einplanen: Option A".
 
 **Applied in the spec:** R-SIG-017, R-SIG-036, R-SIG-039;
 [H-1170](../security/artifact-signatures.md#h-1170--without-internet-the-public-sigstore-root-is-the-releases-snapshot).
