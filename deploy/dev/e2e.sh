@@ -221,6 +221,14 @@
 #   e2e.sh conan-clients  the smoke test of the Conan client pod (Conan is the release the pin names, the CA is trusted, the edge answers);
 #                       builds the image and starts the pod, which stays up
 #   e2e.sh conan-clients-down  removes the Conan client pod and its namespace
+#   e2e.sh cran         the CRAN acceptance tests (every TestR_CRAN_022_...): the counting CRAN-like test upstream and one client pod (R
+#                       of the r-base image with renv, remotes and pak in the namespace quader-e2e-cran, which only reaches the edge); the
+#                       default profile; a virtual repository over a local one and a remote of the stub: install.packages of an uploaded
+#                       package that imports the stub's, R's stop on Quader's 401 for a revoked token, remotes' install_version of an
+#                       archived version, renv's lockfile and its restore, pak's install and its 304; CI: job e2e-cran
+#   e2e.sh cran-clients  the smoke test of the CRAN client pod (R and its clients are the releases the pins name, the CA is trusted, the edge
+#                       answers, nothing else is reached); builds the image and starts the pod, which stays up
+#   e2e.sh cran-clients-down  removes the CRAN client pod and its namespace
 #   e2e.sh backup    the backup and restore suite (R-BAK-029, E5.11, E5.12): a backup during a publishing, deleting and collecting load restored into
 #                       the namespace quader-restore, the drain and kill -9 of a backup and of a restore, the journal across a restore with E5.12's CI
 #                       bullets (the issuer double, QUADER_E2E_OIDCSTUB=1) (nightly, dispatch, locally)
@@ -245,10 +253,10 @@
 # QUADER_E2E_CLIENTS_IMAGE_BUILD=0: the clients images the set loads are in the local Docker already (the pipeline's legs, a rerun);
 # without it the set builds them. QUADER_E2E_REUSE_CLIENTS=1 keeps client pods that already run in the right number (a test under
 # development). The client pods of a format: QUADER_E2E_<KIND>_CLIENTS_TARGET (host:port the forwarder in each pod relays to, default the
-# in-cluster HAProxy Ingress HTTPS port) for KIND NPM, NUGET, OCI, APT, ANSIBLE, TERRAFORM, HUGGINGFACE, PYPI, MAVEN, RPM, APK, CONDA, CARGO, COMPOSER, RUBYGEMS, PUB and CONAN, and for OLLAMA the CONNECT
+# in-cluster HAProxy Ingress HTTPS port) for KIND NPM, NUGET, OCI, APT, ANSIBLE, TERRAFORM, HUGGINGFACE, PYPI, MAVEN, RPM, APK, CONDA, CARGO, COMPOSER, RUBYGEMS, PUB, CONAN and CRAN, and for OLLAMA the CONNECT
 # proxy its server's HTTPS_PROXY names (default the Ollama test upstream's); QUADER_E2E_<KIND>_CLIENTS_PODS (how many)
 # for NPM, NUGET and OCI (default the set's, 1 without one). The counting test upstream of a format: QUADER_E2E_<NAME>STUB=1 for NPM, NUGET, OCI,
-# DEB, ANSIBLE, TERRAFORM, HF, OLLAMA, PYPI, HELM, GO, MAVEN, RPM, APK, CONDA, CARGO, COMPOSER, RUBYGEMS, PUB and CONAN.
+# DEB, ANSIBLE, TERRAFORM, HF, OLLAMA, PYPI, HELM, GO, MAVEN, RPM, APK, CONDA, CARGO, COMPOSER, RUBYGEMS, PUB, CONAN and CRAN.
 set -euo pipefail
 # shellcheck source=deploy/dev/lib.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
@@ -509,6 +517,14 @@ case "$set_name" in
   conan-clients-down) CONAN_CLIENTS=down ;;
   conan) run='^TestR_CONAN_023_'; CONAN_CLIENTS=1; export QUADER_E2E_CONANSTUB=1 ;;
   # <<< CONAN-11 conan
+  # >>> CRAN-12 cran
+  # The CRAN acceptance tests (formats/cran.md R-CRAN-022, R-CRAN-028, docs/developer/e2e.md#the-cran-tests): the counting CRAN-like test
+  # upstream, one client pod (R of the r-base image with renv, remotes and pak in the namespace quader-e2e-cran), the default profile. CI
+  # runs `cran` as the job e2e-cran.
+  cran-clients) run='^TestR_CRAN_022_CRANClients$'; CRAN_CLIENTS=1 ;;
+  cran-clients-down) CRAN_CLIENTS=down ;;
+  cran) run='^TestR_CRAN_022_'; CRAN_CLIENTS=1; export QUADER_E2E_CRANSTUB=1 ;;
+  # <<< CRAN-12 cran
   # >>> M6a upgrade
   # The upgrade tests (R-HA-020, docs/developer/e2e.md#the-upgrade-tests): the release is removed, the database, Valkey and the
   # installation's object-store locations are emptied, a release is installed, upgraded to the chart of the working tree and the image under test under npm ci, npm publish
@@ -1098,7 +1114,7 @@ fi
 
 # ── the client pods of a format with one image per release ──────────────────
 # named_clients_up <client> <title> <name...> starts one client pod per name for the set of a format whose clients are one image per release
-# (deb's apt, ansible's, terraform's, huggingface's, ollama's, pypi's, apk's, conda's, cargo's, composer's, rubygems', pub's, conan's): the namespace quader-e2e-<client> of deploy/dev/<client>-clients.yaml (it creates the namespace with the first pod, which
+# (deb's apt, ansible's, terraform's, huggingface's, ollama's, pypi's, apk's, conda's, cargo's, composer's, rubygems', pub's, conan's, cran's): the namespace quader-e2e-<client> of deploy/dev/<client>-clients.yaml (it creates the namespace with the first pod, which
 # waits for the ConfigMap quader-e2e-<client>-ca of the dev CA), the pods quader-e2e-<client>-<name> of the images quader-e2e-<client>clients-<name>
 # built by test/e2e/<client>clients/build.sh, forwarding to QUADER_E2E_<CLIENT>_CLIENTS_TARGET; QUADER_E2E_REUSE_CLIENTS=1 keeps pods that run.
 # The tests read QUADER_E2E_<CLIENT>_CLIENTS_POD_PREFIX and QUADER_E2E_<CLIENT>_CLIENTS_NAMESPACE. named_clients_down <client> deletes the namespace.
@@ -1559,6 +1575,29 @@ if [ "${CONAN_CLIENTS:-}" = 1 ]; then
   export QUADER_E2E_CONAN_CLIENTS_POD_PREFIX="quader-e2e-conan-" QUADER_E2E_CONAN_CLIENTS_NAMESPACE="quader-e2e-conan"
 fi
 # <<< CONAN-11 conan
+
+# >>> CRAN-12 cran
+# ── the counting CRAN-like test upstream ─────────────────────────────────────
+# QUADER_E2E_CRANSTUB=1 builds the image of test/cranstub (make cran-stub-image), loads it into kind and (re)starts the stub of
+# deploy/dev/cranstub.yaml: the Service cranstub.<ns>.svc on 443, TLS from the dev CA. The tests read QUADER_E2E_CRANSTUB_HOST (the
+# upstream URL of a remote repository is https://$QUADER_E2E_CRANSTUB_HOST/cran/). Nothing here runs without the switch.
+if [ "${QUADER_E2E_CRANSTUB:-0}" = "1" ]; then
+  stub_up cranstub "CRAN-like test upstream"
+  export QUADER_E2E_CRANSTUB_HOST="cranstub.$NS.svc"
+fi
+
+# ── the CRAN client pod ──────────────────────────────────────────────────────
+# The client pod of the CRAN acceptance tests (formats/cran.md R-CRAN-022, docs/developer/e2e.md#the-cran-tests): R of the pinned r-base
+# image with renv, remotes and pak and the forwarder, in the namespace quader-e2e-cran (Pod Security level restricted, a NetworkPolicy that
+# admits DNS and the edge alone, deploy/dev/cran-clients.yaml). Its forwarder listens on 127.0.0.1:<edge port> and relays to the in-cluster
+# edge, so `https://localhost:<edge port>/api/cran/...` is the repository URL and the certificate is verified for `localhost`; the dev CA is
+# mounted from a ConfigMap, never baked into the image. The tests run the clients through `kubectl -n quader-e2e-cran exec <pod> -- ...`.
+if [ "${CRAN_CLIENTS:-}" = down ]; then named_clients_down cran; log "CRAN client pod removed"; exit 0; fi
+if [ "${CRAN_CLIENTS:-}" = 1 ]; then
+  named_clients_up cran CRAN r
+  export QUADER_E2E_CRAN_CLIENTS_POD_PREFIX="quader-e2e-cran-" QUADER_E2E_CRAN_CLIENTS_NAMESPACE="quader-e2e-cran"
+fi
+# <<< CRAN-12 cran
 
 REPORT_REL="${QUADER_E2E_REPORT:-.out/test-e2e.json}"
 log "go test -tags e2e -run '$run' (report: $REPORT_REL, artifacts: $OUT)"

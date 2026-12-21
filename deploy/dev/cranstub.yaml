@@ -1,0 +1,109 @@
+# The counting test upstream of the CRAN e2e set (test/cranstub, formats/cran.md R-CRAN-028, Q-CRAN-37): a CRAN-like repository behind
+# one Service on port 443, HTTPS only, with a certificate of the dev CA (pki.yaml). It serves the root `cran` as a web server serves what
+# write_PACKAGES wrote, so a remote repository under test names https://cranstub.${NS}.svc/cran/ as its upstream.
+#
+# It is applied by a wiring step of the e2e harness (deploy/dev/e2e.sh, QUADER_E2E_CRANSTUB=1, set cran), never by up.sh. The image is
+# built by `make cran-stub-image` and must be loaded into kind (tag quader-e2e-cranstub:<DEV_TAG>, deploy/dev/dev-tag.sh), so the pull
+# policy is IfNotPresent. Its one package is made in code (cranstub.NewE2E) and never moves; it has no control API.
+#
+# quader trusts the dev CA for upstreams through proxy.outbound.tls.ca_files (values-dev.yaml). The client reaches the stub only through a
+# remote repository: nothing in the set names CRAN's own hosts, and nothing reaches them.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: quader-cranstub-tls
+spec:
+  secretName: quader-cranstub-tls
+  commonName: cranstub
+  duration: 2160h           # 90 days
+  renewBefore: 720h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  usages: [digital signature, key encipherment, server auth]
+  dnsNames:
+    - cranstub
+    - cranstub.${NS}
+    - cranstub.${NS}.svc
+    - cranstub.${NS}.svc.cluster.local
+  issuerRef:
+    name: quader-dev-ca
+    kind: Issuer
+    group: cert-manager.io
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cranstub
+  labels:
+    app.kubernetes.io/name: quader-cranstub
+    app.kubernetes.io/part-of: quader-dev
+spec:
+  selector:
+    app.kubernetes.io/name: quader-cranstub
+  ports:
+    - name: https
+      port: 443
+      targetPort: https
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: quader-cranstub
+  labels:
+    app.kubernetes.io/name: quader-cranstub
+    app.kubernetes.io/part-of: quader-dev
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: quader-cranstub
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: quader-cranstub
+        app.kubernetes.io/part-of: quader-dev
+    spec:
+      automountServiceAccountToken: false
+      # The stub runs on the control-plane node, as the other stubs and the client pods do.
+      nodeSelector: { node-role.kubernetes.io/control-plane: "" }
+      tolerations: [{ key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }]
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: cranstub
+          image: quader-e2e-cranstub:${DEV_TAG}
+          imagePullPolicy: IfNotPresent
+          args:
+            - -listen=:8443
+            - -tls-cert=/tls/tls.crt
+            - -tls-key=/tls/tls.key
+          ports:
+            - {name: https, containerPort: 8443}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          # A TCP probe: an HTTP probe would be counted as a request to the upstream.
+          readinessProbe:
+            tcpSocket: {port: https}
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket: {port: https}
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            requests: {cpu: 50m, memory: 32Mi}
+            limits: {memory: 128Mi}
+          volumeMounts:
+            - {name: tls, mountPath: /tls, readOnly: true}
+      volumes:
+        - name: tls
+          secret: {secretName: quader-cranstub-tls}

@@ -463,6 +463,20 @@
       "automerge": false
     },
     {
+      "description": "R of the CRAN e2e set (E2E_CRANCLIENTS_IMAGE in tools/versions.env, R-CRAN-022): a new R minor or major moves in a pull request that waits for review, as the pak binary the image build installs is built for one R minor (its SHA-256s E2E_CRANCLIENTS_PAK_SHA256_LINUX_* are that binary's, and the build refuses a pak built for another R); a patch release of R moves the tag and digest alone",
+      "matchFileNames": [
+        "tools/versions.env"
+      ],
+      "matchDepNames": [
+        "docker.io/library/r-base"
+      ],
+      "matchUpdateTypes": [
+        "major",
+        "minor"
+      ],
+      "automerge": false
+    },
+    {
       "description": "Maven and the two Maven plugins of the Maven e2e set's client image (MAVEN_VERSION, E2E_MAVENCLIENTS_DEPLOY_PLUGIN_VERSION and _DEPENDENCY_PLUGIN_VERSION in tools/versions.env, R-MVN-026), read in Maven's version order, move with Gradle and sbt (the rules below) in one pull request that waits for review: the post-upgrade task hack/pins/fill-checksums.mjs writes the publisher's checksum of a new Maven, Gradle or sbt (MAVEN_SHA512, GRADLE_SHA256, E2E_MAVENCLIENTS_SBT_SHA256) into the same pull request, which the image build checks the archive against (the command is allowed by RENOVATE_ALLOWED_COMMANDS of .github/workflows/renovate.yml)",
       "matchFileNames": [
         "tools/versions.env"

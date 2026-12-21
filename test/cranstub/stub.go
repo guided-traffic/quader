@@ -94,10 +94,12 @@ type root struct {
 
 // Server is the stub. Call [New].
 type Server struct {
-	mu     sync.Mutex
-	roots  map[string]*root
-	port   string
-	counts stubkit.Counter
+	// anyHost answers every host name as Host (NewE2E): in the cluster the stub is named by its Service.
+	anyHost bool
+	mu      sync.Mutex
+	roots   map[string]*root
+	port    string
+	counts  stubkit.Counter
 }
 
 // New creates a stub without roots.
@@ -231,6 +233,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	rt, port := s.roots[name], s.port
 	s.mu.Unlock()
 	host := stubkit.HostName(r.Host)
+	if s.anyHost && host != FileHost {
+		host = Host
+	}
 	redirect := rt != nil && rt.o.FileHost && host == Host && kind == KindFile
 	if redirect {
 		kind = KindRedirect

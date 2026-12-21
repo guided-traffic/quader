@@ -3856,3 +3856,31 @@ The mirror pass is the only case that stores files: three, the newest version of
 `new-vsx-remote` gains two pictures, the test passed and failed at the stage registry, answered by the route: the screen 7.2 s in English
 and 7.7 s in German in one pass each [V], its time before not measured. No e2e leg, no client image. With 25 formats the cost stays the
 format's own.
+
+## 122. What the CRAN format's e2e leg adds (CRAN-12, 2026-12-21)
+
+The format's leg with one client image (R 4.6.2 of the official `r-base` image with renv 1.3.1, remotes 2.5.0 and pak 0.11.2), the CRAN
+test upstream in the cluster and the nightly's `format-cran` (formats/cran.md R-CRAN-022, R-CRAN-028; Q-CRAN-95, Q-CRAN-96). Measured on
+the development machine (the cluster `linux/arm64` in kind, the unit tests `darwin/arm64`, beside other sessions' runs at a load average
+of 23 to 25) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `test/cranstub` | `TestR_CRAN_028_TheE2EStubServesItsPackageOnAnyHost`: the e2e stub's file and index entry under its Service's name | the package 0.24 s [V] | one source package of a few hundred bytes | none measurable |
+| Unit, `internal/formats/cran` | `TestR_CRAN_023_Snippets` holds the address without its trailing slash and pak's metadata address with it | unchanged, under 0.01 s [V] | strings only | none |
+| Unit, `internal/tools/ciworkflows` | the format in `e2eFormats` and out of the formats without a leg; push cases (CRAN's stub, e2e test, client and manifests, and its files of the shared packages start `cran`; shared code CRAN's package calls and a word that only holds `cran` start npm's leg alone, no CRAN leg), a pin case (pak's pin starts `cran`) and one screens case; its job and its minutes in the lanes | the package 25.2 s [V], the cases under a second of it [I] | none | the job `unit tests`: under a second [I] |
+| Integration, unchanged | the areas `cranlocal`, `cranremote`, `cranvirtual` | as sections 98, 100, 101, 107, 109 and 110 | as there | nothing: no case is added |
+| e2e, set `cran` | `TestR_CRAN_022_CRANClients` (the pins' releases, the edge with its certificate, the `401`, no host outside), `TestR_CRAN_022_CRANCases` (case 1 R's install and a revoked token, case 2 remotes' archived version and renv's lockfile and restore, case 3 pak's install and `304`) | go test 39.7 s: 6.0 s and 33.1 s (case 1 4.5 s, case 2 11.4 s, case 3 15.3 s, the rest the installation) [V] | two source packages of one R function, a few hundred bytes each, two versions of one; the stub's one | no other leg: `e2e (cran)` starts only on a change of the format's own files or of its pins (`e2e-legs.sh`) |
+| e2e, the step | `deploy/dev/e2e.sh cran` on a new cluster: the driver, the stub's image and pod, the client image from the build cache loaded into kind, the go test, the evidence | 114 s [V] | as above | as above |
+| e2e, the leg as a whole | `make dev-up`, the step, `make dev-down` | `make dev-up` 178 s on a new cluster, the step 114 s, `make dev-down` 7 s [V]; in CI about 10 runner minutes [I: the three measured, the cache's restore of both images and the artifacts' upload, as `format-conda` with a client image of 669 MB] | the client image of 995 MB unpacked | a push that changes the format or its pins: about 10 runner minutes [I] |
+| Client image | `quader-e2e-cranclients-r`: `r-base` by digest, renv and remotes from CRAN's source tarballs, pak's binary from ghcr.io by digest, each checked against its SHA-256, the forwarder and the entrypoint | 42 s from a warm Docker cache [V]; in CI only when the key of the set `cran` changes [I] | 994,642,663 bytes on `linux/arm64`, of which the base 967 MB [V] | the job `clients images`, row `cran`: a lookup of about a minute on a hit [I], only on a run whose leg runs |
+| Test upstream image | `quader-e2e-cranstub`: the stub as its own process | about 5 s to build [V], built by `e2e.sh` in the leg | 9,843,954 bytes [V] | `e2e (cran)` only |
+| Nightly, `format-cran` | the same leg in lane 3 after `format-pub`: lane 3 ended at 215 minutes, lane 2 at 216, lane 1 at 260 (Q-ARCH-545) | 10 min [I] in `nightlyMinutes` | as above | lane 3: 215 to 225 minutes, still below lane 1's 260 |
+
+Measured, not a test: before Q-CRAN-96 the same cases took 71 s (case 2) and 40 s (case 3), of which 60 s were renv's wait for
+crandb.r-pkg.org and twice 19 s pak's for github.com, each a connection the pod's policy drops (H-4613, H-4614) [V]. No render and no web
+unit is added: the screens' format list named CRAN before, and `e2e-legs.sh` now renders CRAN's screens by its leg's list instead of the
+formats without a leg. With 25 formats the cost stays a constant of the format's own: one leg started by its own files and its pins alone,
+one image that no other leg loads, and one job in the nightly's lane that ended first. Every case runs in a `HOME` of its own, so no case
+reads another's cache. Not measured: the leg on an amd64 runner, the client image for `linux/amd64` and its minutes in CI; they come with
+its first runs.

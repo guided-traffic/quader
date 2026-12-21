@@ -4,7 +4,7 @@ Status: specified on 2026-12-20 by the owner's order of that day ("CRAN, Editor-
 Conan and after the open security gaps of the following week. Built: the leaves of R's DCF, names, versions and dependencies (CRAN-1, in
 part R-CRAN-003 to R-CRAN-005), of R's serialization (CRAN-2, in part R-CRAN-005, R-CRAN-009 and R-CRAN-018), the reader of a package
 file (CRAN-3, R-CRAN-004), the format with its local class and its uploads (CRAN-4) and the local's reads: the indexes, `Archive/` and
-`Meta/archive.rds` (CRAN-5, R-CRAN-005, R-CRAN-008, R-CRAN-009), the setup, the guide and the screens (CRAN-11, R-CRAN-023, R-CRAN-024). R 4.6.2 installed a package with its dependency from a local
+`Meta/archive.rds` (CRAN-5, R-CRAN-005, R-CRAN-008, R-CRAN-009), the setup, the guide and the screens (CRAN-11, R-CRAN-023, R-CRAN-024), and the e2e set `cran` (CRAN-12, R-CRAN-022, R-CRAN-028). R 4.6.2 installed a package with its dependency from a local
 repository by `options(repos, netrc)`, and an older version through `Meta/archive.rds` and `Archive/` (run once by hand, CRAN-5). Every
 requirement names the package of [cran-plan.md](../../projektplan/plans/cran-plan.md) that builds it (`CRAN-<n>`); no package changes
 the platform's contract, and the plan's table says what each shared mechanism already offers. Facts marked [V] were read in the code at `d489f5349` (2026-12-20).
@@ -79,11 +79,14 @@ Quader's code over the bytes named (CRAN's `Meta/archive.rds`, fetched once); [I
 | A package name matches `[[:alpha:]][[:alnum:].]*[[:alnum:]]`; a version `([[:digit:]]+[.-]){1,}[[:digit:]]+`; `1.0-2` equals `1.0.2`, `01.2` equals `1.2`, `1.2` equals `1.2.0`, `1.0.10` is above `1.0.2.9000`; a version of one part is refused | [V-doc] `.standard_regexps()`; [V-run] | R-CRAN-003, Q-CRAN-4 |
 | `write_PACKAGES` writes the standard fields (`Package`, `Version`, `Priority`, `Depends`, `Imports`, `LinkingTo`, `Suggests`, `Enhances`, `License`, `License_is_FOSS`, `License_restricts_use`, `OS_type`, `Archs`, `MD5sum`, and `NeedsCompilation` for sources or `Built` for binaries), the three forms, `PACKAGES.rds` a character matrix saved by `saveRDS` (version 3, the names of the packages as row names, the fields as column names); `readRDS` reads a gzip-compressed file as well | [V-doc] `tools/R/packages.R`, `utils.R`; [V-run] | R-CRAN-005, Q-CRAN-6 |
 | Credentials: R 4.6's libcurl sends the user and password of a URL as preemptive Basic and prints the URL with them ("trying URL 'http://ci-user:<token>@…'"); after such a URL, later requests to the same host in the session carried Basic too; `options(netrc = <file>)` (new in R 4.6) sends a netrc file's credentials; `headers = c(Authorization = …)` given to `install.packages` reached the index and the files; no credential follows a redirect to another host | [V-doc] `NEWS.Rd`, `libcurl.c`; [V-run] | R-CRAN-006, Q-CRAN-11 |
-| R sends `User-Agent: libcurl/8.24.0` (R drops its own agent string from libcurl's request), `Accept: */*`, no `Accept-Encoding` and no conditional request; on `401` it tries all three forms and says "cannot open URL '…/PACKAGES': HTTP status was '401 Unauthorized'"; a body is never shown | [V-doc] `libcurl.c`; [V-run] | R-CRAN-007, Q-CRAN-12 |
-| remotes 2.5.0 `install_version` reads the index, then `src/contrib/Meta/archive.rds` (`readRDS`, no credential header of its own), then `src/contrib/Archive/<pkg>/<pkg>_<ver>.tar.gz`; it uses only the row names `<pkg>/<pkg>_<ver>.tar.gz` and their order; without the file it says "couldn't find package" | [V-doc] `install-version.R`; [V-run] with URL credentials and with `options(netrc)` | R-CRAN-009, Q-CRAN-9 |
+| R sends `User-Agent: libcurl/8.24.0` (R drops its own agent string from libcurl's request), `Accept: */*`, no `Accept-Encoding` and no conditional request; on `401` it tries all three forms and says "cannot open URL '…/PACKAGES': HTTP status was '401 Unauthorized'"; a body is never shown. `install.packages` prints only "unable to access index for repository <url>: cannot open URL '…/PACKAGES'" and "package '<pkg>' is not available", without the status | [V-doc] `libcurl.c`; [V-run]; [V-run] CRAN-12's case 1 | R-CRAN-007, Q-CRAN-12 |
+| remotes 2.5.0 `install_version` reads the index, then `src/contrib/Meta/archive.rds` (`readRDS`, no credential header of its own), then `src/contrib/Archive/<pkg>/<pkg>_<ver>.tar.gz`; it uses only the row names `<pkg>/<pkg>_<ver>.tar.gz` and their order; without the file it says "couldn't find package". It joins the repository and `/src/contrib/Meta/archive.rds` with a slash of its own, so a repository URL that ends in `/` asks `…//src/contrib/…`; a failed read of the file passes as an empty archive, and the install stops with "version '<ver>' is invalid for package '<pkg>'" | [V-doc] `install-version.R`; [V-run] with URL credentials and with `options(netrc)`; [V-run] CRAN-12 | R-CRAN-009, Q-CRAN-9, Q-CRAN-95 |
 | renv 1.3.1 uses the `curl` program where one is installed, else R's libcurl; sends `User-Agent: renv (1.3.1); R (4.6.2 …)`; reads `PACKAGES.rds` first; tries a pinned version at `src/contrib/<pkg>_<ver>.tar.gz`, then at `src/contrib/Archive/<pkg>/`; reads `Meta/archive.rds` for a name no longer current; writes `"Repositories": [{"Name", "URL"}]` into `renv.lock` with the URL's credentials removed, and each package's `"Repository"` by name; takes custom headers from `options(renv.download.headers = function(url) …)` | [V-doc] `available-packages.R`, `download.R`; [V-run] | R-CRAN-022, R-CRAN-023 |
+| renv 1.3.1's `restore` of a version the index does not list asks `https://crandb.r-pkg.org/<pkg>/<ver>` for its description before it reads the archived file (`renv_graph_description_crandb`, called whatever `crandb.enabled` says), and goes on when that fails; a version the index lists it fetched from `Archive/<pkg>/` at once | [V-doc] renv's namespace; [V-run] CRAN-12: 60 s until R's timeout where the connection is dropped | R-CRAN-022, H-4613 |
 | pak 0.11.2 reads `PACKAGES.gz` (then `PACKAGES`), never `.rds`, sends `User-Agent: R (4.6.2 …)` and `Accept-Encoding: deflate, gzip`, keeps an ETag per file and asks with `If-None-Match`; a repository URL with a user name and no password takes the password from a netrc file (`PKG_NETRC_PATH`, `NETRC`, `~/.netrc`) or the system keyring and sends Basic ("Found credentials for repo … (.netrc)") | [V-doc] pkgcache `metadata-cache.R`, `auth.R`; [V-run] | R-CRAN-022, Q-CRAN-35 |
 | pak adds a repository `CRAN` of its own default host whenever `options(repos)` names none, adds Bioconductor's repositories unless `pkg.use_bioconductor` is `FALSE`, asks `<pkg.cran_metadata_url>src/contrib/METADATA2.gz` for the repository named `CRAN` (another host by default; a `404` is passed over), and updates its system-requirements database from a Git repository unless `pkg.sysreqs_db_update` is `FALSE` | [V-doc] pkgcache `metadata-cache.R`, `platform.R`, pkgdepends `sysreqs2.R`, `zzz-pkgdepends-config.R`; [V-run] with the metadata URL pointed at the stand-in | Q-CRAN-35, H-4419 |
+| pkgcache of pak 0.11.2 fetches `https://github.com/r-lib/pkgcache/raw/HEAD/inst/bioc-sysreqs.dcf.gz` at every metadata update, whatever `pkg.use_bioconductor` and `pkg.sysreqs_db_update` say, and goes on when that fails; it joins `pkg.cran_metadata_url` and `src/contrib/METADATA2.gz` without a slash of its own | [V-doc] pkgcache `cmc__update_replica_pkgs`, `cran_metadata_url`; [V-run] CRAN-12: 19 s where the connection is dropped | Q-CRAN-35, Q-CRAN-95, H-4614 |
+| pak's worker trusts the certificate authorities of the bundle pak ships (`curl-ca-bundle.crt`), not `CURL_CA_BUNDLE`; `options(async_http_cainfo = "<file>")`, which pak hands to its worker, names another | [V-doc] pak's `.onLoad`, `remote()`; [V-run] CRAN-12 | R-CRAN-022 |
 | pak tried `src/contrib/Archive/<pkg>/<pkg>_<ver>.tar.gz` before `src/contrib/<pkg>_<ver>.tar.gz` for a current version and passed over the `404`; for `<pkg>@<ver>` it fetched the archived file, and its solver then refused with "dependency conflict" against the stand-in, cause not found | [V-run] | R-CRAN-009, R-CRAN-028 |
 | R 4.6 packages may carry `SHA256` (lines `<sha256> <size> <path>` for every file but itself, `SHA256.sig` and `MD5`) and `SHA256.sig`, a detached OpenPGP signature of `SHA256` made by `gpg`; R checks the sums at install and the signature against `R_HOME/etc/keyrings/*.gpg` and `~/.R/keyrings/*.gpg`; `_R_INSTALL_REQUIRE_SIGNED_` asks for one; `R CMD build` and `R CMD INSTALL --build` sign on request | [V-doc] `sign.R`, `sha256.R`, `install.R`, `build.R`, `NEWS.Rd` | R-CRAN-027, Q-CRAN-34 |
 | `R CMD INSTALL --build` writes `SHA256` by default and names the binary `<pkg>_<ver>_R_<R_PLATFORM>.tar.gz` on Linux, `<pkg>_<ver>.tgz` on macOS and, on Windows, `<pkg>_<ver>.zip` with `MD5`; `R CMD build --md5 --sha256` adds both to a source package; R installs a package whose sums fail and only leaves out its line "sums checked" | [V-doc] `install.R`, `build.R`; [V-run] `pkgfile/testdata/make.sh` | R-CRAN-004, Q-CRAN-46 |
@@ -839,20 +842,25 @@ Acceptance criteria:
 ### R-CRAN-022 · The clients
 Priority: **P2** · Covers: PKG-CRAN-014
 
-Status: **Not built** (package CRAN-12 proves each difference on the kind cluster).
+Status: **Built** (2026-12-21, package CRAN-12): each difference proven on the kind cluster by the set `cran`
+([cran_test.go](../../../test/e2e/cran_test.go), [test/e2e/cranclients](../../../test/e2e/cranclients),
+[docs/developer/e2e.md](../../developer/e2e.md#the-cran-tests)); tests `TestR_CRAN_022_CRANClients` and `TestR_CRAN_022_CRANCases`.
 
 | Client | Reads | Writes | Its own difference |
 |---|---|---|---|
 | R: `install.packages`, `available.packages`, `download.packages`, `update.packages` (tested: R 4.6.2, the pin of the client image) | `PACKAGES.rds` first, the files | — | the index from `readRDS` of Quader's writer; credentials from `options(netrc)` (R 4.6) or `headers`; the binary types by `type` and `R_PLATFORM_PKGTYPE`; a session cache of an hour |
-| renv (tested: 1.3.1) | `PACKAGES.rds` first, `Meta/archive.rds`, a pinned version at `src/contrib/` then at `Archive/` | `renv.lock` with the repository's name and URL | the lockfile, whose URL carries no credential, and a restore of a pinned, archived version |
+| renv (tested: 1.3.1) | `PACKAGES.rds` first, `Meta/archive.rds`, a pinned version at `src/contrib/` then at `Archive/` | `renv.lock` with the repository's name and URL | the lockfile, whose URL carries no credential, and a restore of a pinned, archived version; for that version it asks crandb.r-pkg.org first (H-4613) |
 | remotes `install_version` (tested: 2.5.0) | the index through R, `Meta/archive.rds`, `Archive/` | — | an archived version found by `archive.rds`'s row names |
-| pak (tested: 0.11.2) | `PACKAGES.gz` alone, with `If-None-Match` | — | its own resolver; Basic from a netrc file for a URL that names a user; the three options of R-CRAN-023 that keep it inside Quader |
+| pak (tested: 0.11.2) | `PACKAGES.gz` alone, with `If-None-Match` | — | its own resolver; Basic from a netrc file for a URL that names a user; the three options of R-CRAN-023 that keep its repositories inside Quader; its own CA bundle; one file of github.com at every metadata update (H-4614) |
 | curl | files | the upload (R-CRAN-010) | Basic from `--netrc` |
 
 - R 3.6 and later read every path this page serves [I: the three forms and `contrib.url`'s directories are older than 3.6, R 4.6's
   custom binary types excepted]; the plain path names R 4.6, the first R with `options(netrc)` (H-4417).
 - Quader ships no client of its own and sends no user outside Quader: BiocManager, which adds bioconductor.org's own repositories to
-  `repos` whatever the session names, is not part of the plain path (H-4416).
+  `repos` whatever the session names, is not part of the plain path (H-4416). Two requests outside no option of the clients turns off
+  stay: renv's to crandb.r-pkg.org (H-4613) and pak's to github.com (H-4614).
+- **A private CA**: R and renv read `CURL_CA_BUNDLE`; pak needs `options(async_http_cainfo = "<file>")` beside the setup's options
+  (the guide and the manual's CRAN page say so).
 
 Acceptance criteria: R-CRAN-028's e2e set.
 
@@ -869,9 +877,9 @@ R file or a lockfile:
 
 | Client | Configure (in `~/.Rprofile` or the project's `.Rprofile`) | Install |
 |---|---|---|
-| R 4.6 | `options(repos = c(CRAN = "<repo>"), netrc = path.expand("~/.netrc"))` | `remotes::install_version("<pkg>")`, with `, "<ver>"` on a version's page (Q-CRAN-91); each install through `Rscript -e '…'` |
+| R 4.6 | `options(repos = c(CRAN = "<repo without its trailing slash>"), netrc = path.expand("~/.netrc"))` | `remotes::install_version("<pkg>")`, with `, "<ver>"` on a version's page (Q-CRAN-91); each install through `Rscript -e '…'` |
 | renv | the same line in the project's `.Rprofile`, and `RENV_DOWNLOAD_METHOD=libcurl` in `~/.Renviron` | `renv::install("<pkg>")`, `renv::install("<pkg>@<ver>")` |
-| pak | `options(repos = c(CRAN = "https://quader@<host>/api/cran/<p>/<r>/"), pkg.use_bioconductor = FALSE, pkg.cran_metadata_url = "<repo>", pkg.sysreqs_db_update = FALSE)` | `pak::pkg_install("<pkg>")`, `pak::pkg_install("<pkg>@<ver>")` |
+| pak | `options(repos = c(CRAN = "https://quader@<host>/api/cran/<p>/<r>"), pkg.use_bioconductor = FALSE, pkg.cran_metadata_url = "<repo>/", pkg.sysreqs_db_update = FALSE)` | `pak::pkg_install("<pkg>")`, `pak::pkg_install("<pkg>@<ver>")` |
 | Upload (local, or a virtual with a deploy target), each client | the netrc file | `curl --fail-with-body --netrc -T <file> "<repo>src/contrib/"`, a binary to its directory |
 
 - **The netrc line** is `machine <host> login quader password <token>`: the snippet makes `~/.netrc` its owner's alone (`chmod 600`) and
@@ -885,6 +893,9 @@ R file or a lockfile:
 - **renv and the curl program**: renv downloads with R's libcurl, which reads `options(netrc)` [V-run], unless a `curl` program is on the
   `PATH`; then it runs that program with the `~/.curlrc` it finds and no netrc file of its own [V-doc]. renv's snippet sets
   `RENV_DOWNLOAD_METHOD=libcurl` in `~/.Renviron`; the guide says why, and that `netrc` in `~/.curlrc` works as well.
+- **The address** in `repos` is the repository's URL without its trailing slash, as CRAN names a mirror: remotes joins it and
+  `/src/contrib/Meta/archive.rds` itself, and Quader answers the empty segment of `…//src/contrib/` with `400`; pak's
+  `pkg.cran_metadata_url` keeps the slash, as pkgcache joins it and `src/contrib/METADATA2.gz` without one (Q-CRAN-95).
 - **A public repository** gets the same lines without the netrc file and without `options(netrc)`; its upload writes the netrc line first.
 - **Left out of the plain path**, each with its reason in the guide: credentials in the URL (R, remotes and renv print the URL with them
   [V-run]); `headers = c(Authorization = "Bearer <token>")` per call, the form for R before 4.6 (only the calls given it send it);
@@ -1049,7 +1060,8 @@ Acceptance criteria:
 ### R-CRAN-028 · Test suites and their cost
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (each package lands its own cases).
+Status: **Built** (2026-12-21, packages CRAN-1 to CRAN-12; the e2e set with CRAN-12): the tiers below, the set `cran` of
+[deploy/dev/e2e.sh](../../../deploy/dev/e2e.sh), the leg `e2e (cran)` of Test and Release and `format-cran` of the nightly.
 
 By the owner's rule "Tests stay runnable" of 2026-11-20 ([test-cost.md](../../developer/test-cost.md)), each behaviour once, at the cheapest tier that shows it:
 
@@ -1059,21 +1071,25 @@ By the owner's rule "Tests stay runnable" of 2026-11-20 ([test-cost.md](../../de
 | Integration `cranlocal` | R-CRAN-002 to R-CRAN-014, R-CRAN-025 to R-CRAN-027 | package files under 1 KB built in the test | about 8 |
 | Integration `cranremote` | R-CRAN-015 to R-CRAN-018 (CRAN-7), R-CRAN-019's mirror, shadowing, connection test and file host (CRAN-8), the upload beside an offline remote (CRAN-FIX) | the counting stub `test/cranstub` (Q-CRAN-37) with two names, one archived version and one binary, each file under 1 KB, and a second host name for files | 5.0, of which CRAN-8's four cases 0.32 [M, CRAN-8, one local run] and CRAN-FIX's case 0.08 [M, CRAN-FIX, one local run] |
 | Integration `cranvirtual` | R-CRAN-020, R-CRAN-021 (CRAN-9) | the counting stub with five names and one archived version, and a local; three uploads under 1 KB | about 4 |
-| e2e `e2e (cran)` | three cases, one per thing a client does differently (R-CRAN-022) | the client image (R 4.6.2 with renv, remotes and pak); two source packages of one R function, built by the test (a few hundred bytes each); the stub as upstream | the step about 70 s; the leg about 10 runner-minutes |
+| e2e `e2e (cran)` | three cases, one per thing a client does differently (R-CRAN-022) | the client image (R 4.6.2 with renv, remotes and pak, 995 MB on `linux/arm64`); two source packages of one R function, built by the test (a few hundred bytes each); the stub as upstream | the go test 39.7 s, the step 114 s [M, CRAN-12]; the leg about 10 runner-minutes [I, [test-cost.md](../../developer/test-cost.md)] |
 
-- **The e2e cases** (Q-CRAN-36), in the client pod with a home of its own per case, the stack's CA in the image's trust store, the netrc
-  file written by the test, and `repos = c(CRAN = <virtual>)` over a local (the deploy target) and a remote of the stub:
+- **The e2e cases** (Q-CRAN-36), in the client pod with a home of its own per case, the stack's CA mounted and named in `CURL_CA_BUNDLE`
+  (and in `async_http_cainfo` for pak), the netrc line and the profiles the client setup renders, and `repos = c(CRAN = <virtual>)` over
+  a local (the deploy target) and a remote of the stub; what each client asked is read from Quader's request records (R-OPS-010):
   (1) **R**: the test uploads `acmehello` 1.0.0 from its own process (the upload by curl is proven in `cranlocal`, and the image carries
   no `curl` program, so renv downloads with R's libcurl as a plain installation does); `acmehello`'s `Imports` names the stub's
   `tinystub`; `install.packages("acmehello")` reads
-  Quader's `PACKAGES.rds` and installs both with `options(netrc)`; a revoked token ends in R's "HTTP status was '401 Unauthorized'".
+  Quader's `PACKAGES.rds` and installs both with `options(netrc)`; with a revoked token Quader answers the index `401` and R finds no
+  package (`install.packages` does not print the status).
   (2) **remotes and renv**: `acmehello` 1.1.0 uploaded; `remotes::install_version("acmehello", "1.0.0")` finds it through Quader's
   `Meta/archive.rds`; `renv::snapshot()` writes a lockfile whose `URL` is the virtual's without a credential; `renv::restore()` into an
   empty library installs 1.0.0 from `Archive/`.
-  (3) **pak** with R-CRAN-023's options: `pak::pkg_install("acmehello")` reads `PACKAGES.gz` with Basic from the netrc file, and a second
-  resolution sends `If-None-Match` and gets `304`; no request leaves the cluster (the pod's network policy allows the stack alone).
-- The set is `cran`; it runs on a push only when CRAN's own files change (the word rule of `.github/scripts/e2e-legs.sh`, which matches no
-  tracked file below `internal/` and `cmd/` today [V]), and in the nightly as `format-cran`. Its client image is the official `r-base`
+  (3) **pak** with R-CRAN-023's options: `pak::pkg_install("acmehello")` reads `PACKAGES.gz` with Basic from the netrc file and takes
+  both packages from Quader, and a second resolution sends `If-None-Match` and gets `304`. No request leaves the cluster (the pod's
+  network policy allows the stack alone); the two hosts renv and pak ask of their own accord are refused in the pod at once (Q-CRAN-96).
+- The set is `cran`; it runs on a push only when CRAN's own files or its pins change (the list `cran` of `.github/scripts/e2e-legs.sh`:
+  its package and data port, its test upstream, test and client, and the word rule, which takes CRAN's wiring, backup fix-up, queries,
+  migration and the OpenPGP scheme's `cran.go` and no file of another format [V]), and in the nightly as `format-cran`. Its client image is the official `r-base`
   image pinned by digest with renv, remotes and pak at the pins of `tools/versions.env`, each with its SHA-256, and the forwarder of every
   client image (`test/e2e/cranclients`, the set `cran` of `.github/scripts/client-images.sh`).
 - **Not a test**: pak's `<pkg>@<ver>` (its solver refused the stand-in's archived version, cause not found [V-run]); the binary types
@@ -1656,11 +1672,14 @@ the repository's name into `renv.lock` [V-run]; R asks for a mirror when `CRAN` 
 | (b) A name of Quader's own (`QUADER`) | Says where it points | pak adds a public `CRAN` beside it |
 | (c) pak's defaults | Fewer lines | pak sends requests outside Quader |
 
-**Choice:** (a). **Applied in the spec:** R-CRAN-022, R-CRAN-023.
+**Choice:** (a). **Applied in the spec:** R-CRAN-022, R-CRAN-023. The set `cran` showed later that pak still fetches one file of
+github.com at every metadata update, which no option turns off (H-4614); its repositories and metadata stay with Quader.
 
 ### Q-CRAN-36 · The e2e set: three cases in the official `r-base` 4.6.2 image with renv, remotes and pak pinned
 
-Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects. Built
+(2026-12-21, package CRAN-12): [test/e2e/cranclients](../../../test/e2e/cranclients), [cran_test.go](../../../test/e2e/cran_test.go);
+pak's binary comes from ghcr.io by its digest, the address pak's own repository names, as that repository keeps only the current release.
 
 Context: `r-base:4.6.2` for `linux/amd64` is 404,936,410 bytes compressed in 6 layers, `rocker/r-ver:4.6.2` 435,174,649 [V-live]; the
 image has no `curl` program, so renv downloads with R's libcurl [V-run]. The owner's rule: one small case per thing a client does
@@ -2361,6 +2380,43 @@ version's page it would install another. `remotes::install_version(package, vers
 shows every install step: `Rscript -e 'remotes::install_version("<pkg>", "<ver>")'`, and the same for renv and pak. **Applied in the
 spec:** R-CRAN-023, R-CRAN-024.
 
+### Q-CRAN-95 · The setup names the repository without a trailing slash, pak's metadata address with one
+
+Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-12 — selected from the options below; it stands until
+the owner objects. Built: `SetupTemplates` of [setup.go](../../../internal/formats/cran/setup.go) (`trimslash`), test
+`TestR_CRAN_023_Snippets`.
+
+Context: the set's case 2 found that remotes 2.5.0 asks `<repo>/src/contrib/Meta/archive.rds`, so the snippets' URL ending in `/` became
+`…/cran-all//src/contrib/…`, which Quader answers `400` (an empty segment, R-ARCH-005); remotes then took the archive as empty and refused the version [V-run]. R's
+`contrib.url` drops a trailing slash itself; pkgcache joins `pkg.cran_metadata_url` and `src/contrib/METADATA2.gz` without one [V-run].
+CRAN names its mirrors without the slash (`https://cloud.r-project.org`).
+
+| Option | For | Against |
+|---|---|---|
+| (a) `repos` without the trailing slash, `pkg.cran_metadata_url` with it (chosen) | Every client joins its paths right; CRAN's own form; Go, conda, Conan and Hugging Face drop the slash the same way (`trimslash`) | Two forms of one URL in pak's snippet |
+| (b) Quader serves an empty segment below a CRAN repository as if it were none | Any URL a user types works | Two paths for one object; the shared path rule refuses an empty segment for every format (R-ARCH-005, `CheckPath` of [path.go](../../../internal/repository/path.go)), and would change for one client's join |
+| (c) Leave the slash | No change | `remotes::install_version` of an archived version fails through the setup's own lines |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-022, R-CRAN-023.
+
+### Q-CRAN-96 · The client pod refuses renv's and pak's outside hosts at once
+
+Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-12 — selected from the options below; it stands until
+the owner objects. Built: `hostAliases` of [deploy/dev/cran-clients.yaml](../../../deploy/dev/cran-clients.yaml).
+
+Context: the pod's network policy drops every connection outside the stack. renv's restore of an archived version asks crandb.r-pkg.org
+(H-4613) and pak's every metadata update asks github.com (H-4614); no option of theirs turns either off, and both go on when the request
+fails. A dropped connection fails at the client's timeout: case 2 took 71 s and case 3 40 s, of which 60 s and twice 19 s were those waits
+[V-run].
+
+| Option | For | Against |
+|---|---|---|
+| (a) `hostAliases` names the two hosts `127.0.0.1`, where nothing listens on 443: the connection is refused at once (chosen) | The cases take 12 s and 14 s; no request leaves the cluster; the policy stays as it is | The two hosts are named in the manifest; another host a later release asks would wait out its timeout until it is named |
+| (b) Wait out the timeouts | The pod as a user's | About 95 s more per run, every run, for no assertion |
+| (c) Allow the two hosts | Fast | The set would reach the internet; a private package's name would reach crandb.r-pkg.org |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-028.
+
 ## What this does not cover
 
 ### H-4563 · The search by Title reads the DESCRIPTIONs without an index
@@ -2449,6 +2505,21 @@ remotes and renv print the URL with the token in their progress lines [V-run], s
 Component: the setup (R-CRAN-023, Q-CRAN-35). Subject: pak's lookup of the system libraries a package needs. **Live** with the setup's
 option: pak uses the database of its own release and does not update it from its Git repository, so a new package's system requirement
 may be unknown to it.
+
+### H-4613 · renv asks crandb.r-pkg.org for a version no longer current
+
+Component: the clients (R-CRAN-022). Subject: `renv::restore` and `renv::install` of a version the index does not list. **Live**, whatever
+the setup says: renv 1.3.1 asks `https://crandb.r-pkg.org/<pkg>/<ver>` for the version's description before it reads `Meta/archive.rds`
+and the archived file through Quader, and no option turns that off [V-doc, V-run]. The name and version of a private package reach that
+host where the network lets them; where it drops the connection, each such version waits for R's timeout (60 s by default) and is then
+installed from Quader. A network that refuses the connection at once costs nothing. Quader cannot answer for that host.
+
+### H-4614 · pak fetches Bioconductor's system requirements from github.com
+
+Component: the clients (R-CRAN-022, Q-CRAN-35). Subject: pak's metadata update. **Live**, whatever the setup says: pkgcache of pak 0.11.2
+fetches `bioc-sysreqs.dcf.gz` from github.com at every update, also with `pkg.use_bioconductor = FALSE` and `pkg.sysreqs_db_update =
+FALSE`, and goes on when that fails [V-doc, V-run]. No package name is sent; where the network drops the connection, each update waits
+about 19 s.
 
 ### H-4420 · pak's `METADATA2.gz` is not served
 

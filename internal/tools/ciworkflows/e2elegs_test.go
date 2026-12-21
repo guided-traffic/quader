@@ -19,7 +19,7 @@ import (
 
 // e2eFormats are the formats with a leg of their own; e2eLegs are the legs the script decides, in the order of its outputs.
 var (
-	e2eFormats = []string{"npm", "nuget", "oci", "deb", "ansible", "terraform", "huggingface", "ollama", "pypi", "helm", "go", "maven", "rpm", "apk", "conda", "cargo", "composer", "rubygems", "pub", "conan"}
+	e2eFormats = []string{"npm", "nuget", "oci", "deb", "ansible", "terraform", "huggingface", "ollama", "pypi", "helm", "go", "maven", "rpm", "apk", "conda", "cargo", "composer", "rubygems", "pub", "conan", "cran"}
 	e2eLegs    = append(slices.Clone(e2eFormats), "bastion", "vuln")
 )
 
@@ -337,6 +337,19 @@ func TestE2ELegsOfAPush(t *testing.T) {
 		}, []string{"conan"}},
 		// The scheme of Conan's signing plugin carries no separator after the word: shared code, as the set signs nothing.
 		{"the scheme of Conan's signing plugin", map[string]string{"internal/signatures/scheme/conanplugin/conanplugin.go": "package conanplugin\n"}, []string{"npm"}},
+		{"CRAN's test upstream, its e2e test, its client and their manifests", map[string]string{
+			"test/cranstub/cmd/cranstub/main.go": "package main\n", "test/e2e/cran_test.go": "package e2e\n",
+			"test/e2e/cranclients/fetch.R": "x <- 1\n", "deploy/dev/cranstub.yaml": "x: 1\n", "deploy/dev/cran-clients.yaml": "x: 1\n",
+		}, []string{"cran"}},
+		{"CRAN's files of the shared packages", map[string]string{
+			"internal/app/wire_cran_remote.go": "package app\n", "internal/backup/fixup/cran.go": "package fixup\n",
+			"internal/meta/postgres/migrations/00999_cran.sql": "-- x\n", "internal/meta/postgres/queries/cran_view.sql": "-- x\n",
+			"internal/signatures/scheme/openpgp/cran.go": "package openpgp\n",
+		}, []string{"cran"}},
+		// A push that changes no CRAN code starts no CRAN leg: the shared code CRAN's package calls, and a word that only holds cran.
+		{"shared code CRAN's package calls, and a word that holds cran", map[string]string{
+			"internal/formats/untrusted/x.go": "package untrusted\n", "internal/scrambled/x.go": "package scrambled\n",
+		}, []string{"npm"}},
 		{"a public key of OpenPGP's tests, which ends in .pub", map[string]string{"internal/openpgp/openpgptest/testdata/rsa-4096.pub.asc": "x\n"}, []string{"npm"}},
 		{"only the HTTP server, shared code", map[string]string{"internal/httpserver/server.go": "package httpserver\n"}, []string{"npm"}},
 		{"a new directory under internal/ on no list", map[string]string{"internal/brandnew/thing.go": "package brandnew\n"}, []string{"npm"}},
@@ -425,6 +438,9 @@ func TestE2ELegsOfAPush(t *testing.T) {
 		{"versions.env: the Python image of the PyPI and the Conan clients", map[string]string{
 			"tools/versions.env": regexp.MustCompile(`(?m)^E2E_PYPICLIENTS_IMAGE=.*$`).ReplaceAllString(pins, "E2E_PYPICLIENTS_IMAGE=python:0"),
 		}, []string{"pypi", "conan"}},
+		{"versions.env: the release of pak of the CRAN clients", map[string]string{
+			"tools/versions.env": regexp.MustCompile(`(?m)^E2E_CRANCLIENTS_PAK_VERSION=.*$`).ReplaceAllString(pins, "E2E_CRANCLIENTS_PAK_VERSION=0.0.0"),
+		}, []string{"cran"}},
 		{"release.yml: a line of the Maven job", map[string]string{
 			".github/workflows/release.yml": replaceAfter(t, workflow, "  e2e-maven:", `port: "8127"`, `port: "8128"`),
 		}, []string{"maven"}},
@@ -574,6 +590,7 @@ func TestE2ELegsDecideWhichFormatsScreensRenderWhole(t *testing.T) {
 		{"RubyGems' package", map[string]string{"internal/formats/rubygems/push.go": "package rubygems\n"}, "rubygems"},
 		{"pub's package", map[string]string{"internal/formats/pub/publish.go": "package pub\n"}, "pub"},
 		{"Conan's package", map[string]string{"internal/formats/conan/upload.go": "package conan\n"}, "conan"},
+		{"CRAN's package", map[string]string{"internal/formats/cran/upload.go": "package cran\n"}, "cran"},
 		{"two formats and a screen", map[string]string{
 			"internal/formats/oci/x.go":                    "package oci\n",
 			"web/src/app/views/packages/ansible-docs.html": "<p></p>\n",
@@ -897,11 +914,10 @@ func TestEveryFormatHasItsSetInE2ESh(t *testing.T) {
 
 // Every registered format has an e2e leg of its own, so a new format that has none fails here instead of running nowhere. generic
 // has none: its /files/ protocol is curl's, which the sets push (e03, e16) and edge drive; clamav is the scanner's signature
-// database, which no client fetches; cran has none until its client's cases (formats/cran.md R-CRAN-028, package CRAN-12), vsx none
-// until its editors' cases (formats/vsx.md R-VSX-026, package VSX-10).
+// database, which no client fetches; vsx has none until its editors' cases (formats/vsx.md R-VSX-026, package VSX-10).
 func TestEveryRegisteredFormatHasAnE2ELeg(t *testing.T) {
 	t.Parallel()
-	without := map[string]bool{"generic": true, "clamav": true, "cran": true, "vsx": true}
+	without := map[string]bool{"generic": true, "clamav": true, "vsx": true}
 	for _, id := range registeredFormats(t) {
 		if !without[id] && !slices.Contains(e2eFormats, id) {
 			t.Errorf("the format %s has no e2e leg: add it to FORMATS of .github/scripts/e2e-legs.sh and e2eFormats here (docs/developer/e2e.md, \"What a new format adds to the tests\")", id)

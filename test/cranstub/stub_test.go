@@ -87,3 +87,45 @@ func TestR_CRAN_015_TheCountingStubServesARepository(t *testing.T) {
 		t.Errorf("%d requests of an index counted, want 4", n)
 	}
 }
+
+// TestR_CRAN_028_TheE2EStubServesItsPackageOnAnyHost: NewE2E answers on the Service's name, and its index names the package with the MD5
+// sum of the bytes it serves. Milliseconds; one package of a few hundred bytes.
+func TestR_CRAN_028_TheE2EStubServesItsPackageOnAnyHost(t *testing.T) {
+	const host = "cranstub.ns.svc"
+	ss, err := stubkit.NewSelfSigned("cranstub", host)
+	if err != nil {
+		t.Fatal(err)
+	}
+	run, err := NewE2E().Start("127.0.0.1:0", ss.ServerConfig())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = run.Close() })
+	tr := &http.Transport{TLSClientConfig: ss.ClientConfig(), DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, network, run.Addr)
+	}}
+	t.Cleanup(tr.CloseIdleConnections)
+	c := &http.Client{Transport: tr}
+	get := func(p string) []byte {
+		t.Helper()
+		req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "https://"+host+"/"+E2ERoot+"/"+p, nil)
+		resp, err := c.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = resp.Body.Close() }()
+		b, _ := io.ReadAll(resp.Body)
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("GET %s: %d, want 200", p, resp.StatusCode)
+		}
+		return b
+	}
+	file := get(Sources + "/" + crantest.SourceFile(E2ESpec()))
+	if want := crantest.Build(E2ESpec()); !bytes.Equal(file, want) {
+		t.Errorf("the package file: %d bytes, not the %d of its spec", len(file), len(want))
+	}
+	if index := string(get(Sources + "/PACKAGES")); !strings.Contains(index, "Package: "+E2EPackage+"\nVersion: "+E2EVersion+"\n") ||
+		!strings.Contains(index, "MD5sum: "+MD5(file)) {
+		t.Errorf("the index does not name %s %s with the file's MD5 sum:\n%s", E2EPackage, E2EVersion, index)
+	}
+}

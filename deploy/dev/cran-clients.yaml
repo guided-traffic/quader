@@ -1,0 +1,103 @@
+# The client pod of the CRAN e2e set (formats/cran.md R-CRAN-022, R-CRAN-028, Q-CRAN-36, docs/developer/e2e.md#the-cran-tests): one Pod of
+# the official r-base image with renv, remotes and pak, trusting the dev CA through CURL_CA_BUNDLE (which R's libcurl reads; pak's worker
+# carries a bundle of its own, so the pak case names the file in the option async_http_cainfo), and a forwarder that carries 127.0.0.1:<edge port> of the pod to the in-cluster edge, so that `https://localhost:<edge port>/api/cran/...`,
+# the repository URL the setup snippets name, works unchanged and the edge's certificate is verified for `localhost`.
+#
+# R and its clients need no root: each case keeps its HOME (~/.Rprofile, ~/.netrc, ~/.Renviron, the clients' caches), its library and its
+# projects below /tmp. So the pod runs as a user without privileges under the Pod Security level `restricted`, in a namespace of its own
+# beside the other formats' client namespaces. Nothing else runs there, no ServiceAccount token is mounted, and the pod carries no
+# credential: the tests hand each script the token it needs on its standard input.
+#
+# The NetworkPolicy lets the pod reach the cluster's DNS and the edge and nothing else (R-CRAN-022: no request leaves the stack): a client
+# that tried a host of its own default (pak's CRAN, Bioconductor, its system-requirements database) would fail instead of reaching it.
+# Two clients ask a host of their own whatever the setup says (formats/cran.md H-4613, H-4614): renv asks crandb.r-pkg.org for the
+# description of a version no longer current before it reads Meta/archive.rds, and pak fetches Bioconductor's system requirements from
+# github.com on every metadata update. Both go on when the request fails, but a connection the policy drops fails only at the client's
+# timeout (60 s for renv, 19 s for pak, measured on kind). hostAliases names the two hosts 127.0.0.1, where nothing listens on 443, so
+# the clients' requests are refused at once: they still leave Quader, and still reach nothing.
+#
+# deploy/dev/e2e.sh (marker CRAN-12 cran) applies this file after replacing the variables below with sed; render() does not know them.
+# Nothing applies it but the e2e sets that use the clients.
+#
+#   ${POD}         pod name: quader-e2e-cran-r
+#   ${IMAGE}       the image built by test/e2e/cranclients/build.sh (quader-e2e-cranclients-r:<DEV_TAG>)
+#   ${EDGE_PORT}   the port of the edge (QUADER_DEV_HTTP_PORT), the forwarder's listener and the port of the repository URL
+#   ${TARGET}      host:port the forwarder relays to (the in-cluster HAProxy Ingress)
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: quader-e2e-cran
+  labels:
+    app.kubernetes.io/part-of: quader-dev
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: quader-e2e-cran-egress
+  namespace: quader-e2e-cran
+  labels:
+    app.kubernetes.io/part-of: quader-dev
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+          podSelector: { matchLabels: { k8s-app: kube-dns } }
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: ingress-controller } }
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ${POD}
+  namespace: quader-e2e-cran
+  labels:
+    app.kubernetes.io/name: quader-e2e
+    app.kubernetes.io/component: e2e-cran-client
+    app.kubernetes.io/part-of: quader-dev
+spec:
+  terminationGracePeriodSeconds: 5
+  # The client runs on the control-plane node like the other client pods: a drain of a worker node never evicts it, and one copy of the
+  # image is loaded into the cluster.
+  nodeSelector: { node-role.kubernetes.io/control-plane: "" }
+  tolerations: [{ key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }]
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  hostAliases:
+    - { ip: 127.0.0.1, hostnames: [crandb.r-pkg.org, github.com] }
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: client
+      image: ${IMAGE}
+      imagePullPolicy: IfNotPresent
+      args: ["-listen", "127.0.0.1:${EDGE_PORT}", "-to", "${TARGET}", "-target-file", "/tmp/target"]
+      env:
+        - { name: HOME, value: /tmp }
+        - { name: CURL_CA_BUNDLE, value: /etc/quader-ca/ca.crt }
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities: { drop: [ALL] }
+      # the entrypoint has checked the CA file (the last file it writes before it starts the forwarder)
+      readinessProbe:
+        exec: { command: ["test", "-e", "/tmp/ready"] }
+        periodSeconds: 2
+        failureThreshold: 60
+      resources:
+        requests: { cpu: 100m, memory: 256Mi }
+      volumeMounts:
+        # the dev CA, which CURL_CA_BUNDLE names
+        - { name: ca, mountPath: /etc/quader-ca, readOnly: true }
+  volumes:
+    - { name: ca, configMap: { name: quader-e2e-cran-ca } }

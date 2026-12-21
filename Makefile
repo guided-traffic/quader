@@ -1072,7 +1072,7 @@ nightly-load-guard: ## Before a dispatch that measures: exit 1 while load legs o
 	tools/nightly-load-guard.sh
 
 .PHONY: e2e
-e2e: ## End-to-end tests on the dev cluster (deploy/dev/e2e.sh); SET=push|failover|access-long|access|full|drain|drain-roles|npm|npm-closing|npm-ha|npm-ha-crash|npm-ha-soak|npm-ha-closing|ha-suite|ha-faults|ha-pooler|nuget-clients|nuget|nuget-closing|nuget-ha|drain-load|drain-load-b|drain-load-c|drain-load-e|drain-load-pooler|cold-crash|oci-clients|oci|oci-closing|oci-long|apt-clients|deb|deb-closing|ansible-clients|ansible|ansible-closing|terraform-clients|terraform|huggingface-clients|huggingface|ollama-clients|ollama|pypi-clients|pypi|helm|go|maven-clients|maven|rpm-clients|rpm|apk-clients|apk|conda-clients|conda|cargo-clients|cargo|composer-clients|composer|rubygems-clients|rubygems|pub-clients|pub|conan-clients|conan|ci|ci-ha|bastion|bastion-long|vuln|vuln-long|vuln-pooler|upgrade|backup|backup-pitr|<go test -run regexp>, default: all but the profile switch
+e2e: ## End-to-end tests on the dev cluster (deploy/dev/e2e.sh); SET=push|failover|access-long|access|full|drain|drain-roles|npm|npm-closing|npm-ha|npm-ha-crash|npm-ha-soak|npm-ha-closing|ha-suite|ha-faults|ha-pooler|nuget-clients|nuget|nuget-closing|nuget-ha|drain-load|drain-load-b|drain-load-c|drain-load-e|drain-load-pooler|cold-crash|oci-clients|oci|oci-closing|oci-long|apt-clients|deb|deb-closing|ansible-clients|ansible|ansible-closing|terraform-clients|terraform|huggingface-clients|huggingface|ollama-clients|ollama|pypi-clients|pypi|helm|go|maven-clients|maven|rpm-clients|rpm|apk-clients|apk|conda-clients|conda|cargo-clients|cargo|composer-clients|composer|rubygems-clients|rubygems|pub-clients|pub|conan-clients|conan|cran-clients|cran|ci|ci-ha|bastion|bastion-long|vuln|vuln-long|vuln-pooler|upgrade|backup|backup-pitr|<go test -run regexp>, default: all but the profile switch
 	deploy/dev/e2e.sh '$(SET)'
 
 # >>> M2 npm-clients
@@ -1489,6 +1489,19 @@ conan-stub-image: ## Build the counting Conan remote test upstream image (CONAN_
 	-docker image prune --force --filter dangling=true --filter label=$(E2E_IMAGE_BUILD_LABEL) >/dev/null
 # <<< CONAN-11 conan-stub
 
+# >>> CRAN-12 cran-stub
+# The counting CRAN-like test upstream (test/cranstub, formats/cran.md R-CRAN-028, Q-CRAN-37): one source package of one R function at
+# src/contrib of the root `cran`, the index in its three forms as write_PACKAGES writes them. Edit only between the markers.
+CRAN_STUB_IMAGE ?= quader-e2e-cranstub:$(DEV_TAG)
+.PHONY: cran-stub-image
+cran-stub-image: ## Build the counting CRAN-like test upstream image (CRAN_STUB_IMAGE, IMAGE_ARCH) on the release base image
+	@mkdir -p .out/cranstub
+	CGO_ENABLED=0 GOOS=linux GOARCH=$(IMAGE_ARCH) go build -trimpath -ldflags '-s -w' -o .out/cranstub/cranstub-linux-$(IMAGE_ARCH) ./test/cranstub/cmd/cranstub
+	$(FETCH) "the build of $(CRAN_STUB_IMAGE) on $(RUNTIME_BASE_IMAGE)" 120 3 docker buildx build --load --platform linux/$(IMAGE_ARCH) --build-arg RUNTIME_BASE_IMAGE=$(RUNTIME_BASE_IMAGE) --label $(E2E_IMAGE_BUILD_LABEL) \
+	  -f test/cranstub/Containerfile -t $(CRAN_STUB_IMAGE) .out/cranstub
+	-docker image prune --force --filter dangling=true --filter label=$(E2E_IMAGE_BUILD_LABEL) >/dev/null
+# <<< CRAN-12 cran-stub
+
 # >>> T16 oci-conformance
 # The OCI distribution conformance suite (R-OCI-035, docs/developer/oci.md): the module at the pinned tag is downloaded into
 # .out/oci-conformance/mod, its test package is compiled with the repository's Go toolchain (GOTOOLCHAIN=local, so no second Go is
@@ -1654,6 +1667,15 @@ pub-clients-image: ## Build the pub client image (dart pub of the pinned Dart im
 conan-clients-image: ## Build the Conan client image (conan of its pin on the PyPI set's Python image, with the forwarder) into the local Docker; CONAN_CLIENTS_IMAGE_PREFIX, default quader-e2e-conanclients-
 	test/e2e/conanclients/build.sh $(or $(CONAN_CLIENTS_IMAGE_PREFIX),quader-e2e-conanclients-)
 # <<< CONAN-11 conan-clients-image
+
+# >>> CRAN-12 cran-clients-image
+# The client image of the e2e set `cran` (formats/cran.md R-CRAN-022, R-CRAN-028, Q-CRAN-36: the official r-base image at its pinned
+# digest with renv, remotes and pak of their pins, each file checked against its SHA-256, and the forwarder;
+# docs/developer/e2e.md#the-cran-tests). Edit only between the markers.
+.PHONY: cran-clients-image
+cran-clients-image: ## Build the CRAN client image (R of the pinned r-base image with renv, remotes and pak, with the forwarder) into the local Docker; CRAN_CLIENTS_IMAGE_PREFIX, default quader-e2e-cranclients-
+	test/e2e/cranclients/build.sh $(or $(CRAN_CLIENTS_IMAGE_PREFIX),quader-e2e-cranclients-)
+# <<< CRAN-12 cran-clients-image
 
 # >>> fuzz-stored-format
 # The fuzz targets of the readers of the stored format of an encrypted connection (storage.md R-STOR-079, R-STOR-091,

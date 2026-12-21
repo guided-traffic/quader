@@ -7,7 +7,7 @@ rendered from the rows for the caller's view, delete, restore, copy and move, an
 screens and the scanners know of a package: a version's facts, its dependencies, its ranges and release lines, an endpoint's exposure
 and OSV's `CRAN` advisories. The class `remote` with its presets, probe, catalogue, connection test and mirror is built (CRAN-7,
 CRAN-8), and so is the class `virtual` (CRAN-9). The setup for R, renv and pak, the guide, and the package and version pages are built
-(CRAN-11). The requirements are in [spec/formats/cran.md](../spec/formats/cran.md).
+(CRAN-11), and so is the e2e set `cran` (CRAN-12). The requirements are in [spec/formats/cran.md](../spec/formats/cran.md).
 
 Three facts to have in your head first:
 
@@ -204,7 +204,7 @@ flowchart TB
 
 | Piece | Where | Rule |
 |---|---|---|
-| Clients | `clients` of [setup.go](../../internal/formats/cran/setup.go) | three tabs: R, renv, pak; each names the repository `CRAN` in an `.Rprofile` (R-CRAN-023) |
+| Clients | `clients` of [setup.go](../../internal/formats/cran/setup.go) | three tabs: R, renv, pak; each names the repository `CRAN` in an `.Rprofile` (R-CRAN-023), by its URL without the trailing slash: remotes joins the repository and `/src/contrib/Meta/archive.rds` itself, and Quader answers an empty segment `400`; pak's `pkg.cran_metadata_url` keeps the slash, as pkgcache joins it without one (Q-CRAN-95) |
 | Token | the snippet `<client>.configure.netrc` | a line for `~/.netrc` by `printf`, only for a private repository with a credential; R 4.6, renv with `RENV_DOWNLOAD_METHOD=libcurl` and pak read it (Q-CRAN-90) |
 | Install | `<client>.install`, `<client>.remote.install` | a shell command `Rscript -e '…'`; R by `remotes::install_version`, the one call that takes a version (Q-CRAN-91); renv by `renv::install`, pak by `pak::pkg_install` |
 | Upload | `<client>.curl.publish` | `curl -T` below `src/contrib/` with the token of `~/.netrc` |
@@ -344,6 +344,8 @@ Migration `00327_cran.sql` (formats/cran.md R-CRAN-008):
 | Unit, `cran` | `TestR_CRAN_023_Snippets`: every class, a private and a public repository and the credential mode `none`, the token only on the `printf` line, an install with a version; `TestR_CRAN_023_TheGuideGivesACIJobItsLines`; under 0.01 s; the kit's check 8 renders every snippet and guide section | strings only |
 | Unit, `web` | `cran-facts.spec.ts`: a version's details, Requires, links, paragraphs, the five fields with a base package and an unreadable field, the files by platform, the MD5, Current and Archived; about 0.01 s | one metadata object written in the test |
 | Unit, `cran/pkgfile` | `TestR_CRAN_004_*`: each kind built in the test, the three files of R's own tools, the encodings, every refusal with its rule and member, `Built`; `FuzzR_CRAN_004_ReadTar` and `FuzzR_CRAN_004_ReadZip` | archives under 2 KB built in the test; `testdata/real/`, 13 KB |
+| Unit, `test/cranstub` | `TestR_CRAN_028_TheE2EStubServesItsPackageOnAnyHost`: the e2e stub's file and index entry under the name of its Service | one source package of a few hundred bytes |
+| e2e | [test/e2e/cran_test.go](../../test/e2e/cran_test.go): R 4.6.2 with renv, remotes and pak in their pod against a virtual over a local and a remote of the stub in the cluster ([e2e.md](e2e.md#the-cran-tests)) | two source packages of a few hundred bytes, two versions of one |
 
 To renew R's answers after an R release, raise the image in the `testdata/make.R` files and run them as their header says; a changed line of
 `answers.txt` is a change of R's rules to read before the leaf follows it. The `.rds` fixtures are written once by `rds/testdata/make.R` in

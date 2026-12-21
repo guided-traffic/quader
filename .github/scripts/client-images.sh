@@ -6,7 +6,7 @@
 #   client-images.sh load <set> <tar> [<note>]   loads the images from <tar>; without a loadable tar fails with a sentence that names
 #                                                the images and, from <note> (the builder's <tar>.failure), the fetch that failed
 #
-# <set> is npm, nuget, oci, apt, ansible, terraform, huggingface, ollama, pypi, maven, rpm, apk, conda, cargo, composer, rubygems, pub or conan: the images of `make <set>-clients-image`, under the names deploy/dev/e2e.sh loads
+# <set> is npm, nuget, oci, apt, ansible, terraform, huggingface, ollama, pypi, maven, rpm, apk, conda, cargo, composer, rubygems, pub, conan or cran: the images of `make <set>-clients-image`, under the names deploy/dev/e2e.sh loads
 # into kind. In CI the composite .github/actions/client-images runs `key`, then in the job `clients images` of the run (one
 # matrix row per set and runner kind, Q-ARCH-638) a lookup of the cache and on a miss `build` and the save, and in every leg the
 # restore and `load`. No workflow step builds a clients image another way, and no leg builds one (tests of
@@ -42,7 +42,7 @@
 # Writes built=true (`build`) and key=... (`key`) to GITHUB_OUTPUT when that is set.
 set -euo pipefail
 
-usage() { echo "usage: client-images.sh key <set> | build <set> <tar> | load <set> <tar> [<note>]   (set: npm, nuget, oci, apt, ansible, terraform, huggingface, ollama, pypi, maven, rpm, apk, conda, cargo, composer, rubygems, pub, conan)" >&2; exit 2; }
+usage() { echo "usage: client-images.sh key <set> | build <set> <tar> | load <set> <tar> [<note>]   (set: npm, nuget, oci, apt, ansible, terraform, huggingface, ollama, pypi, maven, rpm, apk, conda, cargo, composer, rubygems, pub, conan, cran)" >&2; exit 2; }
 [ "$#" -ge 2 ] || usage
 command="$1" set_name="$2"
 
@@ -187,6 +187,15 @@ case "$set_name" in
     pins=(E2E_PYPICLIENTS_IMAGE E2E_CONANCLIENTS_CONAN_VERSION)
     scripts=(.github/scripts/fetch.sh)
     build() { "$repo_root/test/e2e/conanclients/build.sh" quader-e2e-conanclients-; } ;;
+  cran)
+    dir=test/e2e/cranclients
+    images=("quader-e2e-cranclients-r:$tag")
+    # renv and remotes come as CRAN's source tarballs and pak as its binary of the base image's R, each checked against its SHA-256
+    pins=(E2E_CRANCLIENTS_IMAGE E2E_CRANCLIENTS_RENV_VERSION E2E_CRANCLIENTS_RENV_SHA256 E2E_CRANCLIENTS_REMOTES_VERSION
+      E2E_CRANCLIENTS_REMOTES_SHA256 E2E_CRANCLIENTS_PAK_VERSION E2E_CRANCLIENTS_PAK_SHA256_LINUX_AMD64
+      E2E_CRANCLIENTS_PAK_SHA256_LINUX_ARM64)
+    scripts=(.github/scripts/fetch.sh)
+    build() { "$repo_root/test/e2e/cranclients/build.sh" quader-e2e-cranclients-; } ;;
   *) usage ;;
 esac
 

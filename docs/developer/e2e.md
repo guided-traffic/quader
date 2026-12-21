@@ -5850,6 +5850,64 @@ make e2e SET=conan                # the stub, the pod and every TestR_CONAN_023_
 CI runs `conan` as the job `e2e (conan)` of Test and Release on every change of Conan's own files, and as `format-conan` in lane 2 of the
 nightly; it does not hold Semantic Release back.
 
+## The CRAN tests
+
+The CRAN format ([R-CRAN-022](../spec/formats/cran.md#r-cran-022--the-clients),
+[R-CRAN-028](../spec/formats/cran.md#r-cran-028--test-suites-and-their-cost)) has a set of its own, `cran`, with one client pod: R of
+the official `r-base` image with renv, remotes and pak. One installation holds `cran-local`, `cran-remote` (a remote of the CRAN test
+upstream [test/cranstub](../../test/cranstub) in the cluster) and `cran-all`, a virtual one over both whose deploy target is the local
+one; a service account reads and deploys on `cran-*`. Each case has a `HOME`, a library and a project of its own below
+`/tmp/quader-cran/` in the pod, and writes the netrc line and the R profiles that the client setup of `cran-all` renders. The token goes
+in `QUADER_TOKEN` from standard input; every output the test keeps has `<token>` in its place. What each client asked is read from
+Quader's request records of the `packages` replicas, not from the clients' words.
+
+```mermaid
+flowchart LR
+  C["R 4.6.2 · renv · remotes · pak<br/>HOME per case"] -- "https://localhost:&lt;edge port&gt;<br/>forwarder" --> E["edge"]
+  E --> V["cran-all (virtual)"]
+  V -- "member, deploy target" --> L["cran-local<br/>acmehello 1.0.0, 1.1.0"]
+  V -- "member" --> R["cran-remote"]
+  R -- "index, files" --> S["cranstub<br/>tinystub 0.2.0"]
+  T["the test"] -- "PUT src/contrib/" --> V
+```
+
+| Part | What it is |
+|---|---|
+| pins | `E2E_CRANCLIENTS_IMAGE` (`r-base` by the digest of its index), renv and remotes as CRAN's source tarballs and pak as its binary for the image's R, each with its SHA-256 (`E2E_CRANCLIENTS_*` of [tools/versions.env](../../tools/versions.env)). Renovate moves the image; a new R minor or major waits for review, as pak's binary is built for one R minor. renv, remotes and pak are moved by hand |
+| image | `make cran-clients-image` runs [build.sh](../../test/e2e/cranclients/build.sh): the [Dockerfile](../../test/e2e/cranclients/Dockerfile) fetches each file with [fetch.R](../../test/e2e/cranclients/fetch.R) (CRAN's `src/contrib` then `Archive/`; pak's blob from ghcr.io by its digest, the address pak's own repository names), checks it with `sha256sum --check`, installs the three and refuses a version other than the pin and a pak built for another R. `quader-e2e-cranclients-r:<tag>`, 995 MB on `linux/arm64`, of which the base 967 MB; a test image, never pushed |
+| reach and trust | the pod mounts the ConfigMap `quader-e2e-cran-ca` at `/etc/quader-ca` and names it in `CURL_CA_BUNDLE`, which R's libcurl reads; the [entrypoint](../../test/e2e/cranclients/entrypoint.sh) refuses to start without it and starts the forwarder on `127.0.0.1:<edge port>`. pak's worker carries its own bundle: the pak case names the file in `options(async_http_cainfo)`, as a site with a private CA would |
+| pod | [deploy/dev/cran-clients.yaml](../../deploy/dev/cran-clients.yaml), rendered by `e2e.sh` (`named_clients_up cran`): `quader-e2e-cran-r` in the namespace `quader-e2e-cran` under Pod Security `restricted`, user 1000, no capability, `HOME=/tmp`; a NetworkPolicy that admits DNS and the edge alone; `crandb.r-pkg.org` and `github.com` named `127.0.0.1` in `hostAliases`, so that renv's and pak's own requests there are refused at once instead of waiting out a dropped connection ([Q-CRAN-96](../spec/formats/cran.md#q-cran-96--the-client-pod-refuses-renvs-and-paks-outside-hosts-at-once)) |
+| stub | [deploy/dev/cranstub.yaml](../../deploy/dev/cranstub.yaml), marker `CRAN-12 cran` of `e2e.sh`, switch `QUADER_E2E_CRANSTUB=1`: one pod behind the Service `cranstub` on 443; `NewE2E` of [e2e.go](../../test/cranstub/e2e.go) serves `tinystub` 0.2.0 under `/cran/` on any host name. No control API |
+| tests | [cran_test.go](../../test/e2e/cran_test.go): `cranTry` and `cranMust` (a script through `kubectl exec`), `cranCase` (a case's `HOME`, library and project), `newCRANEnv` (the account, the three repositories, the snippets of `client-setup`), `upload` (a source package `PUT` from the test), `cranEverywhere` (a grant or a revocation seen by every `packages` replica), `cranRequests` (the records of the virtual's paths since a time) |
+
+| Test | What it proves |
+|---|---|
+| `TestR_CRAN_022_CRANClients` | R, renv, remotes and pak are the releases the pins name; R reaches the edge with the certificate verified and stops on Quader's `401`; CRAN's own host is out of reach |
+| `TestR_CRAN_022_CRANCases`, case 1 | the test uploads `acmehello` 1.0.0, which imports the stub's `tinystub`; `install.packages` reads `PACKAGES.rds` and both files with Basic from the netrc file and installs both; with a revoked token Quader answers the index `401` and R finds no package |
+| case 2 | `acmehello` 1.1.0 uploaded; `remotes::install_version` of 1.0.0 reads `Meta/archive.rds` and `Archive/`; `renv::snapshot` writes a lockfile whose repository is the virtual's URL without a credential; `renv::restore` from the lockfile alone, with an empty library and cache, installs 1.0.0 again |
+| case 3 | `pak::pkg_install` with the setup's options reads `PACKAGES.gz` with Basic, never `PACKAGES.rds`, and takes 1.1.0 and `tinystub` from Quader; `pak::meta_update` sends `If-None-Match` and gets `304` |
+
+Measured locally on `linux/arm64` on 2026-12-21 (`deploy/dev/e2e.sh cran` on the worktree's own cluster, beside other sessions' runs) [V]:
+the go test of the set 39.7 s: `TestR_CRAN_022_CRANClients` 6.0 s, `TestR_CRAN_022_CRANCases` 33.1 s (case 1 4.5 s, case 2 11.4 s,
+case 3 15.3 s, the rest the installation). The whole step 114 s on a new cluster, with the client image built from the build cache and
+loaded into the cluster and the stub's image built; `make dev-up` before it 178 s. Data: two source packages of one R function, a few hundred bytes each,
+and the stub's one.
+
+What the classes, the merge, `archive.rds` and every refusal do is tested once, in process, at the integration tier
+([test/integration/cranlocal](../../test/integration/cranlocal), [cranremote](../../test/integration/cranremote),
+[cranvirtual](../../test/integration/cranvirtual)); the set shows only what R and its clients do with Quader's answers. Not a case: pak's
+`<pkg>@<ver>` and the binary types (R-CRAN-028).
+
+```shell
+make image-e2e && make dev-up
+make e2e SET=cran-clients        # build the client image, start the pod, run TestR_CRAN_022_CRANClients (the pod stays up)
+make e2e SET=cran-clients-down   # remove the pod and its namespace
+make e2e SET=cran                # the stub, the pod and every TestR_CRAN_022_...
+```
+
+CI runs `cran` as the job `e2e (cran)` of Test and Release on every change of CRAN's own files, and as `format-cran` in lane 3 of the
+nightly; it does not hold Semantic Release back.
+
 ## The signed links' cases
 
 One case in the leg of each format whose route declares that its clients check a digest ([storage.md](../spec/storage.md) R-STOR-071,
