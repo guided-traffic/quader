@@ -19,9 +19,9 @@ import (
 // TestR_DEB_023_AParseWritesItsGenerationInBatchesWhileReadersSeeTheEarlierOne: a parse writes the new generation of an index path in
 // batches, each a transaction of its own, and swaps it in with one; between two batches the readers answer from the earlier generation
 // (the gate's digest, a client's package file, the rows a reader counts), and after the swap from the new one, whose generation number
-// rose, while the earlier generation's rows are gone. A run of the job yields to a parse outside the job, and supersedes what an attempt of
-// the job left. What a parse that stopped with its replica leaves (a pending generation without a
-// batch for longer than the bound, with its rows) the remote's housekeeping deletes (Q-DEB-175, Q-DEB-176, H-742). The stub's index of
+// rose, while the earlier generation's rows are gone. A run of the job yields to a parse outside the job, and takes over what an
+// earlier run of the job left. What a stopped parse leaves and nobody continues (a pending generation without a batch for longer than the
+// bound, with its rows) the remote's housekeeping deletes (Q-DEB-175, Q-DEB-176, Q-DEB-180). The stub's index of
 // stable's main/binary-amd64, a batch per row.
 func TestR_DEB_023_AParseWritesItsGenerationInBatchesWhileReadersSeeTheEarlierOne(t *testing.T) {
 	e := newEnv(t)
@@ -47,7 +47,7 @@ func TestR_DEB_023_AParseWritesItsGenerationInBatchesWhileReadersSeeTheEarlierOn
 	}
 	base, _ := url.Parse(e.srv.URL + "/debian/")
 	batches := 0
-	j := &debdata.RemoteJobs{Store: port, Background: backgroundOf{base: base}, BatchRows: 1, AfterBatch: func() {
+	j := &debdata.RemoteJobs{Store: port, Background: backgroundOf{base: base}, Tuning: debdata.ParseTuning{BatchRows: 1, AfterBatch: func(context.Context, string, int64) {
 		batches++
 		if got := live(); got != want {
 			t.Errorf("after batch %d a reader counts %d rows, want the earlier generation's %d", batches, got, want)
@@ -63,7 +63,7 @@ func TestR_DEB_023_AParseWritesItsGenerationInBatchesWhileReadersSeeTheEarlierOn
 				t.Errorf("a client's package file during the parse: %d", a.Status)
 			}
 		}
-	}}
+	}}}
 	args, _ := json.Marshal(debdata.ParseArgs{RepoID: id, Dir: "dists/stable", Path: packages})
 	parse := func() {
 		t.Helper()
@@ -75,24 +75,25 @@ func TestR_DEB_023_AParseWritesItsGenerationInBatchesWhileReadersSeeTheEarlierOn
 	sha := e.st.Text(`SELECT encode(sha256, 'hex') FROM deb_remote_indexes WHERE repo_id = $1 AND dir = 'dists/stable' AND path = $2`, id, packages)
 	e.st.Exec(`UPDATE deb_remote_indexes SET sha256 = decode(repeat('00', 32), 'hex') WHERE repo_id = $1 AND path = $2`, id, packages)
 	// A parse of the same file outside the job runs: the job writes nothing and leaves a job for later.
-	pending := func(gen int, job, age string) {
-		e.st.Exec(`INSERT INTO deb_remote_index_generations (repo_id, dir, path, generation, state, sha256, file, job, updated_at)
-			VALUES ($1, 'dists/stable', $2, $3, 'pending', decode($4, 'hex'), $2, $5, now() - $6::text::interval)`, id, packages, gen, sha, job, age)
+	pending := func(gen int, writer, age string) {
+		e.st.Exec(`UPDATE deb_remote_indexes SET last_generation = $3 WHERE repo_id = $1 AND dir = 'dists/stable' AND path = $2`, id, packages, gen)
+		e.st.Exec(`INSERT INTO deb_remote_index_generations (repo_id, dir, path, generation, state, sha256, file, writer, updated_at)
+			VALUES ($1, 'dists/stable', $2, $3, 'pending', decode($4, 'hex'), $2, $5, now() - $6::text::interval)`, id, packages, gen, sha, writer, age)
 	}
-	pending(900, "", "0 s")
+	pending(900, "read:01", "0 s")
 	parse()
 	if later := e.st.Number(`SELECT count(*) FROM job WHERE kind = 'deb-remote-parse' AND state = 'queued' AND run_at > now() + interval '30 s'
 		AND target_key = $1`, strconv.FormatInt(id, 10)); batches != 0 || later != 1 {
 		t.Errorf("beside a parse outside the job: %d batches, %d jobs for later, want 0 and 1", batches, later)
 	}
-	// What an earlier attempt of the job left has stopped, however fresh: the run supersedes it at once.
-	e.st.Exec(`UPDATE deb_remote_index_generations SET job = 'it' WHERE repo_id = $1`, id)
+	// What an earlier run of the job left has stopped, however fresh: the run takes it over at once, from its cursor.
+	e.st.Exec(`UPDATE deb_remote_index_generations SET writer = 'job:01' WHERE repo_id = $1`, id)
 	parse()
 	if batches != int(want) {
 		t.Errorf("%d batches for %d rows, want one each", batches, want)
 	}
-	if got := generation(); got <= first {
-		t.Errorf("the live generation is %d, was %d", got, first)
+	if got := generation(); got != 900 || got <= first {
+		t.Errorf("the live generation is %d, want 900, the one taken over (was %d)", got, first)
 	}
 	if live() != want || all() != want {
 		t.Errorf("after the swap: %d live rows, %d in the table, want %d", live(), all(), want)
@@ -101,8 +102,8 @@ func TestR_DEB_023_AParseWritesItsGenerationInBatchesWhileReadersSeeTheEarlierOn
 		t.Errorf("%d generations left", n)
 	}
 
-	// A parse that stopped with its replica: a pending generation whose last batch is an hour old, with a row.
-	pending(999, "stopped", "1 hour")
+	// A parse that stopped with its replica and that nobody continued: a pending generation whose last batch is two days old, with a row.
+	pending(999, "job:02", "2 days")
 	e.st.Exec(`INSERT INTO deb_remote_entries (repo_id, dir, index_path, generation, package, version, architecture, path, sha256, size)
 		VALUES ($1, 'dists/stable', $2, 999, 'stopped', '1.0-1', 'amd64', 'pool/s/stopped.deb', decode(repeat('11', 32), 'hex'), 1)`, id, packages)
 	if live() != want {

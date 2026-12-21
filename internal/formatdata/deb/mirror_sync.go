@@ -24,31 +24,43 @@ const (
 // indexVariants lists the compressions an index file is fetched in, as the release lists them: the plain file and each suffix.
 func indexVariants() []string { return []string{"", ".xz", ".gz", ".bz2", ".lzma", ".zst"} }
 
-// MirrorSync is the index step of a pass (R-DEB-024, Mirror discovery; Q-DEB-91). For each suite of the scope it asks the pass's
-// upstream for the release document (stored, revalidated once per attempt), checks it against the current keys and its Valid-Until, and
-// keeps the index files the scope names in every variant the release lists, by hash when the release says Acquire-By-Hash and at their
-// plain path otherwise; then it parses the Packages (and Sources) indexes and the English translation (the long descriptions,
-// Q-CUR-269) into rows in the pass, where the job of R-DEB-023 would have waited for a client or a queue. A suite the upstream does not
-// have is recorded absent and noted; a release no key verifies or that has expired plans nothing. A rate-limit answer or any other error of the upstream ends the call.
-func (s *Store) MirrorSync(ctx context.Context, up discover.Upstream, sc rows.MirrorScope) (suites, notes []string, err error) {
+// The index step of a pass (R-DEB-024, Mirror discovery; Q-DEB-91, Q-DEB-182) in two calls, which the engine makes before the first page
+// of names: MirrorIndexes judges the releases and says what there is to read, MirrorReadIndex reads one index of it.
+
+// mirrorJob is what both calls start with: the repository of the pass, its keys and the parse.
+func (s *Store) mirrorJob(ctx context.Context, sc rows.MirrorScope) (*RemoteJobs, repoInfo, []openpgp.Certificate, error) {
 	j := &RemoteJobs{Store: s, Log: s.o.Log}
 	info, ok, err := j.repo(ctx, sc.RepoID)
 	if err != nil {
-		return nil, nil, err
+		return nil, repoInfo{}, nil, err
 	}
 	if !ok || info.Class != "remote" {
-		return nil, nil, errs.E(errs.Internal, errs.CodeInternal, "The repository of the mirror pass is not a remote repository.")
+		return nil, repoInfo{}, nil, errs.E(errs.Internal, errs.CodeInternal, "The repository of the mirror pass is not a remote repository.")
 	}
 	certs, err := info.certs()
 	if err != nil {
-		return nil, nil, errs.E(errs.Internal, errs.CodeInternal, "The upstream keys of the repository do not read.", errs.WithCause(err))
+		return nil, repoInfo{}, nil, errs.E(errs.Internal, errs.CodeInternal, "The upstream keys of the repository do not read.", errs.WithCause(err))
 	}
 	if len(certs) == 0 {
-		return nil, nil, errs.E(errs.Unprocessable, errs.CodeDebUpstreamKeysRequired, "A mirror needs deb.upstreamKeys to verify the releases it keeps.")
+		return nil, repoInfo{}, nil, errs.E(errs.Unprocessable, errs.CodeDebUpstreamKeysRequired, "A mirror needs deb.upstreamKeys to verify the releases it keeps.")
 	}
+	return j, info, certs, nil
+}
+
+// MirrorIndexes asks the pass's upstream for the release document of each suite of the scope (stored, revalidated once per attempt),
+// checks it against the current keys and its Valid-Until, and lists the indexes the scope names that the releases list. The Packages and
+// Sources indexes come before the translations, so that the pass knows packages to store as soon as it can. A suite the upstream does
+// not have is recorded absent and noted; a release no key verifies or that has expired lists nothing. A rate-limit answer or any other
+// error of the upstream ends the call.
+func (s *Store) MirrorIndexes(ctx context.Context, up discover.Upstream, sc rows.MirrorScope) (list []rows.MirrorIndex, notes []string, err error) {
+	j, info, certs, err := s.mirrorJob(ctx, sc)
+	if err != nil {
+		return nil, nil, err
+	}
+	var translations []rows.MirrorIndex
 	for _, suite := range sc.Suites {
-		dir := "dists/" + suite
-		rel, note, err := j.mirrorRelease(ctx, up, info, certs, sc.RepoID, suite, dir)
+		dir := rows.MirrorIndex{Suite: suite}.Dir()
+		_, note, err := j.mirrorRelease(ctx, up, info, certs, sc.RepoID, suite, dir)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -56,16 +68,93 @@ func (s *Store) MirrorSync(ctx context.Context, up discover.Upstream, sc rows.Mi
 			notes = append(notes, note+": "+suite)
 			continue
 		}
-		unlisted, err := j.mirrorIndexes(ctx, up, info, sc, dir, rel)
+		files, err := s.Files(ctx, sc.RepoID, dir)
 		if err != nil {
 			return nil, nil, err
 		}
-		for _, p := range unlisted {
-			notes = append(notes, noteIndexUnlisted+": "+dir+"/"+p)
+		names, langs := scopeIndexes(sc)
+		for i, p := range append(names, langs...) {
+			ix := rows.MirrorIndex{Suite: suite, Path: p}
+			switch {
+			case len(variantsOf(files, p)) == 0:
+				notes = append(notes, noteIndexUnlisted+": "+dir+"/"+p)
+			case i < len(names):
+				list = append(list, ix)
+			default:
+				translations = append(translations, ix)
+			}
 		}
-		suites = append(suites, suite)
 	}
-	return suites, notes, nil
+	return append(list, translations...), notes, nil
+}
+
+// scopeIndexes are the canonical paths of the indexes a scope names in each of its suites: the Packages and Sources indexes, and the
+// translations.
+func scopeIndexes(sc rows.MirrorScope) (packages, translations []string) {
+	archs := slices.Clone(sc.Architectures)
+	if !slices.Contains(archs, "all") {
+		archs = append(archs, "all")
+	}
+	for _, comp := range sc.Components {
+		for _, arch := range archs {
+			packages = append(packages, comp+"/binary-"+arch+"/Packages")
+		}
+		if sc.Sources {
+			packages = append(packages, comp+"/source/Sources")
+		}
+		for _, lang := range sc.Translations {
+			translations = append(translations, comp+"/i18n/Translation-"+lang)
+		}
+	}
+	return packages, translations
+}
+
+// variantsOf are the files of a release that hold an index, one per compression.
+func variantsOf(files []rows.ReleaseFile, base string) []rows.ReleaseFile {
+	var out []rows.ReleaseFile
+	for _, suffix := range indexVariants() {
+		if f, ok := rows.FileOf(files, base+suffix); ok {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// MirrorReadIndex keeps an index in every variant the release lists, by hash when the release says Acquire-By-Hash and at the plain path
+// otherwise, and parses a Packages or Sources index and the English translation (the long descriptions, Q-CUR-269) into rows in the
+// pass, where the job of R-DEB-023 would have waited for a client or a queue. An index parsed at the listed digest is not parsed again; one
+// whose parse was cut is continued (Q-DEB-179). The release is judged again, from the stored document: it may have changed since the
+// list was made.
+func (s *Store) MirrorReadIndex(ctx context.Context, up discover.Upstream, sc rows.MirrorScope, ix rows.MirrorIndex) (string, error) {
+	j, info, certs, err := s.mirrorJob(ctx, sc)
+	if err != nil {
+		return "", err
+	}
+	rel, note, err := j.mirrorRelease(ctx, up, info, certs, sc.RepoID, ix.Suite, ix.Dir())
+	if err != nil {
+		return "", err
+	}
+	if note != "" {
+		return note + ": " + ix.Suite, nil
+	}
+	files, err := s.Files(ctx, sc.RepoID, ix.Dir())
+	if err != nil {
+		return "", err
+	}
+	variants := variantsOf(files, ix.Path)
+	if len(variants) == 0 {
+		return noteIndexUnlisted + ": " + ix.Dir() + "/" + ix.Path, nil
+	}
+	for _, f := range variants {
+		if err := j.fetchVariant(ctx, up, rel, ix.Dir(), f); err != nil {
+			return "", err
+		}
+	}
+	if _, _, parsed := rows.IndexBase(ix.Path); !parsed && !rows.IsTranslation(ix.Path) {
+		return "", nil // a translation into another language: kept for the clients, no rows
+	}
+	_, err = j.parseIndex(ctx, up, info, ParseArgs{RepoID: sc.RepoID, Dir: ix.Dir(), Path: ix.Path}, parseInPass)
+	return "", err
 }
 
 // mirrorRelease reads the release of a suite for a pass and judges it: a note names why it plans nothing.
@@ -111,61 +200,6 @@ func (j *RemoteJobs) mirrorRelease(ctx context.Context, up discover.Upstream, in
 		return nil, noteReleaseUnverified, nil //nolint:nilerr // the release is another suite's
 	}
 	return rel, "", nil
-}
-
-// mirrorIndexes fetches the index files of the scope in each listed variant and parses the Packages and Sources indexes. It returns the
-// indexes of the scope that the release does not list.
-func (j *RemoteJobs) mirrorIndexes(ctx context.Context, up discover.Upstream, info repoInfo, sc rows.MirrorScope, dir string, rel *release.Release) ([]string, error) {
-	files, err := j.Store.Files(ctx, sc.RepoID, dir)
-	if err != nil {
-		return nil, err
-	}
-	archs := slices.Clone(sc.Architectures)
-	if !slices.Contains(archs, "all") {
-		archs = append(archs, "all")
-	}
-	type want struct {
-		base  string
-		parse bool
-	}
-	var wants []want
-	for _, comp := range sc.Components {
-		for _, arch := range archs {
-			wants = append(wants, want{comp + "/binary-" + arch + "/Packages", true})
-		}
-		if sc.Sources {
-			wants = append(wants, want{comp + "/source/Sources", true})
-		}
-		// The English translation is parsed for the long descriptions the upstream catalogue searches (R-DEB-036, Q-CUR-269).
-		for _, lang := range sc.Translations {
-			base := comp + "/i18n/Translation-" + lang
-			wants = append(wants, want{base, rows.IsTranslation(base)})
-		}
-	}
-	var unlisted []string
-	for _, w := range wants {
-		listed := 0
-		for _, suffix := range indexVariants() {
-			f, ok := rows.FileOf(files, w.base+suffix)
-			if !ok {
-				continue
-			}
-			listed++
-			if err := j.fetchVariant(ctx, up, rel, dir, f); err != nil {
-				return nil, err
-			}
-		}
-		if listed == 0 {
-			unlisted = append(unlisted, w.base)
-			continue
-		}
-		if w.parse {
-			if _, err := j.parseIndex(ctx, up, info, ParseArgs{RepoID: sc.RepoID, Dir: dir, Path: w.base}, ""); err != nil {
-				return nil, err
-			}
-		}
-	}
-	return unlisted, nil
 }
 
 // fetchVariant keeps one listed file of an index the way a client asks for it: by its hash when the release says Acquire-By-Hash and at

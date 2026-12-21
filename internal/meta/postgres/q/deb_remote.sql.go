@@ -766,7 +766,7 @@ UPDATE deb_remote_index_generations
    SET paragraphs = $1::bigint, entries = $2::integer, skipped = $3::integer,
        description_bytes = $4::bigint, updated_at = now()
  WHERE repo_id = $5::bigint AND dir = $6::text AND path = $7::text
-   AND generation = $8::bigint AND state = 'pending'
+   AND generation = $8::bigint AND writer = $9::text AND state = 'pending'
 `
 
 type DebRemoteGenerationProgressParams struct {
@@ -778,10 +778,12 @@ type DebRemoteGenerationProgressParams struct {
 	Dir              string
 	Path             string
 	Generation       int64
+	Writer           string
 }
 
 // A batch of a pending generation commits with its progress: the paragraphs its batches cover, the rows and the skipped paragraphs,
-// and the long descriptions' bytes kept. No row: the generation was retired, a newer parse supersedes it (Q-DEB-176).
+// and the long descriptions' bytes kept. No row: the generation was retired, a newer parse supersedes it (Q-DEB-176), or another run took
+// it over (Q-DEB-179).
 func (q *Queries) DebRemoteGenerationProgress(ctx context.Context, arg DebRemoteGenerationProgressParams) (int64, error) {
 	result, err := q.db.Exec(ctx, debRemoteGenerationProgress,
 		arg.Paragraphs,
@@ -792,6 +794,7 @@ func (q *Queries) DebRemoteGenerationProgress(ctx context.Context, arg DebRemote
 		arg.Dir,
 		arg.Path,
 		arg.Generation,
+		arg.Writer,
 	)
 	if err != nil {
 		return 0, err
@@ -800,16 +803,24 @@ func (q *Queries) DebRemoteGenerationProgress(ctx context.Context, arg DebRemote
 }
 
 const debRemoteGenerationsDue = `-- name: DebRemoteGenerationsDue :many
-SELECT DISTINCT repo_id FROM deb_remote_index_generations
- WHERE (state = 'retired' AND updated_at < now() - make_interval(secs => $1::double precision))
-    OR (state = 'pending' AND updated_at < now() - make_interval(secs => $1::double precision))
- ORDER BY repo_id
+SELECT DISTINCT g.repo_id FROM deb_remote_index_generations g
+ WHERE g.updated_at < now() - make_interval(secs => $1::double precision)
+   AND (g.state = 'retired'
+        OR g.updated_at < now() - make_interval(secs => $2::double precision)
+        OR NOT EXISTS (SELECT 1 FROM deb_remote_files f
+                        WHERE f.repo_id = g.repo_id AND f.dir = g.dir AND f.path = g.file AND f.sha256 = g.sha256 AND f.current))
+ ORDER BY g.repo_id
 `
 
+type DebRemoteGenerationsDueParams struct {
+	StaleSeconds float64
+	KeepSeconds  float64
+}
+
 // Remote repositories with a retired generation whose rows are left (the parse that retired it did not delete them) or a pending one
-// whose parse wrote nothing for stale_seconds, for the periodic task: their housekeeping deletes the rows (Q-DEB-176).
-func (q *Queries) DebRemoteGenerationsDue(ctx context.Context, staleSeconds float64) ([]int64, error) {
-	rows, err := q.db.Query(ctx, debRemoteGenerationsDue, staleSeconds)
+// nobody continues (as DebRemoteRetiredGenerations judges it), for the periodic task: their housekeeping deletes the rows (Q-DEB-176).
+func (q *Queries) DebRemoteGenerationsDue(ctx context.Context, arg DebRemoteGenerationsDueParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, debRemoteGenerationsDue, arg.StaleSeconds, arg.KeepSeconds)
 	if err != nil {
 		return nil, err
 	}
@@ -1203,7 +1214,7 @@ func (q *Queries) DebRemoteParseStates(ctx context.Context, keys []string) ([]De
 }
 
 const debRemotePendingGeneration = `-- name: DebRemotePendingGeneration :many
-SELECT generation, sha256, file, paragraphs, job, (updated_at > now() - make_interval(secs => $1::double precision))::boolean AS alive
+SELECT generation, sha256, file, paragraphs, writer, (updated_at > now() - make_interval(secs => $1::double precision))::boolean AS alive
   FROM deb_remote_index_generations
  WHERE repo_id = $2::bigint AND dir = $3::text AND path = $4::text AND state = 'pending'
 `
@@ -1220,12 +1231,12 @@ type DebRemotePendingGenerationRow struct {
 	Sha256     []byte
 	File       string
 	Paragraphs int64
-	Job        string
+	Writer     string
 	Alive      bool
 }
 
-// The generation a parse of the index path is writing, if any, and whether its last batch committed within the seconds given
-// (Q-DEB-176): a parse that wrote nothing for longer has stopped.
+// The generation a parse of the index path is writing or left behind, if any, with its writer and cursor, and whether its last batch
+// committed within the seconds given (Q-DEB-176): a parse that wrote nothing for longer has stopped.
 func (q *Queries) DebRemotePendingGeneration(ctx context.Context, arg DebRemotePendingGenerationParams) ([]DebRemotePendingGenerationRow, error) {
 	rows, err := q.db.Query(ctx, debRemotePendingGeneration,
 		arg.AliveSeconds,
@@ -1245,7 +1256,7 @@ func (q *Queries) DebRemotePendingGeneration(ctx context.Context, arg DebRemoteP
 			&i.Sha256,
 			&i.File,
 			&i.Paragraphs,
-			&i.Job,
+			&i.Writer,
 			&i.Alive,
 		); err != nil {
 			return nil, err
@@ -1330,6 +1341,35 @@ type DebRemoteRaiseFloorParams struct {
 func (q *Queries) DebRemoteRaiseFloor(ctx context.Context, arg DebRemoteRaiseFloorParams) error {
 	_, err := q.db.Exec(ctx, debRemoteRaiseFloor, arg.FloorDate, arg.RepoID, arg.Dir)
 	return err
+}
+
+const debRemoteReleaseGeneration = `-- name: DebRemoteReleaseGeneration :execrows
+UPDATE deb_remote_index_generations SET writer = '', updated_at = now()
+ WHERE repo_id = $1::bigint AND dir = $2::text AND path = $3::text
+   AND generation = $4::bigint AND writer = $5::text AND state = 'pending'
+`
+
+type DebRemoteReleaseGenerationParams struct {
+	RepoID     int64
+	Dir        string
+	Path       string
+	Generation int64
+	Writer     string
+}
+
+// A parse that was cut lets its pending generation go: the next parse of the same file takes it over at once (Q-DEB-179).
+func (q *Queries) DebRemoteReleaseGeneration(ctx context.Context, arg DebRemoteReleaseGenerationParams) (int64, error) {
+	result, err := q.db.Exec(ctx, debRemoteReleaseGeneration,
+		arg.RepoID,
+		arg.Dir,
+		arg.Path,
+		arg.Generation,
+		arg.Writer,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const debRemoteReleases = `-- name: DebRemoteReleases :many
@@ -1505,7 +1545,7 @@ func (q *Queries) DebRemoteRepositoryName(ctx context.Context, repoID int64) (st
 const debRemoteRetirePending = `-- name: DebRemoteRetirePending :execrows
 UPDATE deb_remote_index_generations SET state = 'retired', updated_at = now()
  WHERE repo_id = $1::bigint AND dir = $2::text AND path = $3::text AND state = 'pending'
-   AND ($4::bigint = 0 OR generation = $4::bigint)
+   AND ($4::bigint = 0 OR (generation = $4::bigint AND writer = $5::text))
 `
 
 type DebRemoteRetirePendingParams struct {
@@ -1513,16 +1553,19 @@ type DebRemoteRetirePendingParams struct {
 	Dir        string
 	Path       string
 	Generation int64
+	Writer     string
 }
 
 // The pending generation of an index path is retired: a newer parse supersedes it, or its own parse failed. Its rows stay invisible
-// and are deleted in batches (DebRemoteDeleteGenerationEntries). generation 0 retires whichever generation is pending.
+// and are deleted in batches (DebRemoteDeleteGenerationEntries). generation 0 retires whichever generation is pending; a parse that
+// failed retires its own, and only while it is the writer.
 func (q *Queries) DebRemoteRetirePending(ctx context.Context, arg DebRemoteRetirePendingParams) (int64, error) {
 	result, err := q.db.Exec(ctx, debRemoteRetirePending,
 		arg.RepoID,
 		arg.Dir,
 		arg.Path,
 		arg.Generation,
+		arg.Writer,
 	)
 	if err != nil {
 		return 0, err
@@ -1532,15 +1575,18 @@ func (q *Queries) DebRemoteRetirePending(ctx context.Context, arg DebRemoteRetir
 
 const debRemoteRetiredGenerations = `-- name: DebRemoteRetiredGenerations :many
 WITH stale AS (
-  UPDATE deb_remote_index_generations SET state = 'retired', updated_at = now()
-   WHERE repo_id = $1::bigint AND state = 'pending' AND $2::double precision > 0
-     AND updated_at < now() - make_interval(secs => $2::double precision)
-     AND ($3::text = '' OR (dir = $4::text AND path = $3::text))
-  RETURNING dir, path, generation
+  UPDATE deb_remote_index_generations g SET state = 'retired', updated_at = now()
+   WHERE g.repo_id = $1::bigint AND g.state = 'pending' AND $2::double precision > 0
+     AND g.updated_at < now() - make_interval(secs => $2::double precision)
+     AND (g.updated_at < now() - make_interval(secs => $3::double precision)
+          OR NOT EXISTS (SELECT 1 FROM deb_remote_files f
+                          WHERE f.repo_id = g.repo_id AND f.dir = g.dir AND f.path = g.file AND f.sha256 = g.sha256 AND f.current))
+     AND ($4::text = '' OR (g.dir = $5::text AND g.path = $4::text))
+  RETURNING g.dir, g.path, g.generation
 )
 SELECT dir, path, generation FROM deb_remote_index_generations
  WHERE repo_id = $1::bigint AND state = 'retired'
-   AND ($3::text = '' OR (dir = $4::text AND path = $3::text))
+   AND ($4::text = '' OR (dir = $5::text AND path = $4::text))
 UNION
 SELECT dir, path, generation FROM stale
  ORDER BY 3, 1, 2
@@ -1549,6 +1595,7 @@ SELECT dir, path, generation FROM stale
 type DebRemoteRetiredGenerationsParams struct {
 	RepoID       int64
 	StaleSeconds float64
+	KeepSeconds  float64
 	Path         string
 	Dir          string
 }
@@ -1560,11 +1607,13 @@ type DebRemoteRetiredGenerationsRow struct {
 }
 
 // The retired generations of a remote, of one index path when path is not empty, oldest first: what the deletion of their rows works
-// through. With stale_seconds above 0 a pending generation whose last batch is older is retired first (Q-DEB-176): its parse stopped.
+// through. With stale_seconds above 0 a pending generation nobody continues is retired first (Q-DEB-176, Q-DEB-180): its last batch is
+// older than stale_seconds and the directory's release does not list its file any more, or it is older than keep_seconds.
 func (q *Queries) DebRemoteRetiredGenerations(ctx context.Context, arg DebRemoteRetiredGenerationsParams) ([]DebRemoteRetiredGenerationsRow, error) {
 	rows, err := q.db.Query(ctx, debRemoteRetiredGenerations,
 		arg.RepoID,
 		arg.StaleSeconds,
+		arg.KeepSeconds,
 		arg.Path,
 		arg.Dir,
 	)
@@ -1587,7 +1636,7 @@ func (q *Queries) DebRemoteRetiredGenerations(ctx context.Context, arg DebRemote
 }
 
 const debRemoteStartGeneration = `-- name: DebRemoteStartGeneration :exec
-INSERT INTO deb_remote_index_generations (repo_id, dir, path, generation, state, sha256, file, job)
+INSERT INTO deb_remote_index_generations (repo_id, dir, path, generation, state, sha256, file, writer)
 VALUES ($1::bigint, $2::text, $3::text, $4::bigint, 'pending',
         $5::bytea, $6::text, $7::text)
 `
@@ -1599,7 +1648,7 @@ type DebRemoteStartGenerationParams struct {
 	Generation int64
 	Sha256     []byte
 	File       string
-	Job        string
+	Writer     string
 }
 
 func (q *Queries) DebRemoteStartGeneration(ctx context.Context, arg DebRemoteStartGenerationParams) error {
@@ -1610,7 +1659,7 @@ func (q *Queries) DebRemoteStartGeneration(ctx context.Context, arg DebRemoteSta
 		arg.Generation,
 		arg.Sha256,
 		arg.File,
-		arg.Job,
+		arg.Writer,
 	)
 	return err
 }
@@ -1635,7 +1684,7 @@ const debRemoteSwapGeneration = `-- name: DebRemoteSwapGeneration :execrows
 WITH pending AS (
   DELETE FROM deb_remote_index_generations
    WHERE repo_id = $3::bigint AND dir = $4::text AND path = $5::text
-     AND generation = $6::bigint AND state = 'pending'
+     AND generation = $6::bigint AND writer = $7::text AND state = 'pending'
   RETURNING repo_id, dir, path, generation, sha256
 ), old AS (
   INSERT INTO deb_remote_index_generations (repo_id, dir, path, generation, state, sha256, file)
@@ -1657,10 +1706,11 @@ type DebRemoteSwapGenerationParams struct {
 	Dir        string
 	Path       string
 	Generation int64
+	Writer     string
 }
 
 // The swap (Q-DEB-175): the pending generation becomes the live one of its index path, the one it replaces is retired for the deletion of
-// its rows, and the pending row goes. No row: the generation was retired meanwhile, and nothing changes.
+// its rows, and the pending row goes. No row: the generation was retired or taken over meanwhile, and nothing changes.
 func (q *Queries) DebRemoteSwapGeneration(ctx context.Context, arg DebRemoteSwapGenerationParams) (int64, error) {
 	result, err := q.db.Exec(ctx, debRemoteSwapGeneration,
 		arg.Entries,
@@ -1669,11 +1719,42 @@ func (q *Queries) DebRemoteSwapGeneration(ctx context.Context, arg DebRemoteSwap
 		arg.Dir,
 		arg.Path,
 		arg.Generation,
+		arg.Writer,
 	)
 	if err != nil {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const debRemoteTakeGeneration = `-- name: DebRemoteTakeGeneration :one
+UPDATE deb_remote_index_generations SET writer = $1::text, updated_at = now()
+ WHERE repo_id = $2::bigint AND dir = $3::text AND path = $4::text
+   AND generation = $5::bigint AND state = 'pending'
+RETURNING paragraphs
+`
+
+type DebRemoteTakeGenerationParams struct {
+	Writer     string
+	RepoID     int64
+	Dir        string
+	Path       string
+	Generation int64
+}
+
+// A parse continues the pending generation of an index path (Q-DEB-179): it is the writer from here on, and the run that wrote it before
+// finds no row for its next batch. The cursor is read under the row's lock, after a batch of that run that commits now.
+func (q *Queries) DebRemoteTakeGeneration(ctx context.Context, arg DebRemoteTakeGenerationParams) (int64, error) {
+	row := q.db.QueryRow(ctx, debRemoteTakeGeneration,
+		arg.Writer,
+		arg.RepoID,
+		arg.Dir,
+		arg.Path,
+		arg.Generation,
+	)
+	var paragraphs int64
+	err := row.Scan(&paragraphs)
+	return paragraphs, err
 }
 
 const debRemoteUnverified = `-- name: DebRemoteUnverified :many

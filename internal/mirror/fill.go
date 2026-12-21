@@ -288,8 +288,24 @@ func (p *pass) count(st *pkgState, res FillResult) {
 	}
 	p.m.item(ResultStored)
 	p.m.bytes(res.Bytes)
+	p.firstStored()
 	st.items++
 	st.bytes += res.Bytes
+}
+
+// firstStored tells how long the pass took to its first stored artifact, once per pass: the counters of a pass an earlier attempt began
+// say that it stored one before.
+func (p *pass) firstStored() {
+	p.mu.Lock()
+	first := !p.stored && p.c.items == 0
+	p.stored = true
+	p.mu.Unlock()
+	if !first {
+		return
+	}
+	took := p.e.o.Clock.Now().Sub(p.state.PassStartedAt).Seconds()
+	p.m.firstItem(took)
+	p.log.Info("the pass stored its first artifact", "seconds", int64(took))
 }
 
 // keep leaves the package pending without a failure and adds what the attempt stored to the counters.

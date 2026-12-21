@@ -108,7 +108,7 @@ are expand steps; every table is export class `data` ([tables_deb.go](../../inte
 | `deb_tombstones` | a package file the journal replay withheld |
 | `deb_contents` | what the reader of a package file's data archive kept (R-DEB-039): the changelog's newest 64 KiB, the copyright and its licences, the target of a linked documentation directory, the file list as a JSON array, or the reason of a refusal; `reader` is the reader's version (`deb.ContentsReader`); the row goes with the file's row of `deb_binaries` by its foreign key |
 | `deb_remote_releases`, `deb_remote_files`, `deb_remote_indexes`, `deb_remote_entries` | a remote's cache rows: the stored release of a directory with `verified_by` and `floor_date`, the files it lists, the parsed indexes with their live `generation` and their entries |
-| `deb_remote_index_generations` | the generations of a parsed index that are not live: the one a parse writes, with its cursor, and those whose rows are still to be deleted (Q-DEB-175 to Q-DEB-177) |
+| `deb_remote_index_generations` | the generations of a parsed index that are not live: the one a parse writes, with its cursor and its `writer`, and those whose rows are still to be deleted (Q-DEB-175 to Q-DEB-180) |
 | `deb_remote_coordinates` | the suites and components a parsed index listed a cached package file in, with the digest it was stored with (R-DEB-025, Q-DEB-13); goes with the file's item by its foreign key, so it references no repository |
 | `deb_remote_signature_events` | when `deb.upstream_signature_invalid` was last written for a remote's directory: the cluster's claim of the hour (Q-DEB-146); transient |
 
@@ -390,7 +390,8 @@ the directory (`lockDir`, category 7 `cluster.LockDebRemoteDirectory`, keyed by 
 `byHashPath`, Q-DEB-162), and writes its rows as a new generation (below; bounds 1 GiB and 1,000,000
 paragraphs, `too_many_entries`); an empty path fetches the release of a directory (recording an absent suite) and enqueues the parses of its scope.
 Each run is counted in `quader_deb_remote_parse_total{outcome}` through `RemoteJobs.CountParse`, which `startDebRemote`
-([wire_deb_remote.go](../../internal/app/wire_deb_remote.go)) registers. The rows keep each paragraph's `Source:` field
+([wire_deb_remote.go](../../internal/app/wire_deb_remote.go)) registers; each index a parse takes on, also in a pass and in a person's
+read, in `quader_deb_remote_index_parses_total{result}` through `Store.CountIndexes`, bound in `wireFormatPorts`. The rows keep each paragraph's `Source:` field
 (`deb_remote_entries.source`), and a parse that recorded coordinates of cached files queues `vuln-rescan` of the repository
 (`enqueueVulnRescan`, coalesced): the vulnerability matching reads a file's source package and suites from them
 ([vulnerabilities.md](vulnerabilities.md#debian-keys-instead-of-names-q-deb-149)).
@@ -399,21 +400,24 @@ the by-hash copies, `SHA256` and `SHA512`, whose blob's SHA-256 no remaining row
 of `deb-index-refresh` enqueues it. The runtime is `RemoteJobs`; the composition root wires it as a late value on a replica that claims jobs
 ([wire_deb_remote.go](../../internal/app/wire_deb_remote.go), ADR-187) and implements `Background` over the mirror host.
 
-**The generations of a parse** ([remote_parse_generation.go](../../internal/formatdata/deb/remote_parse_generation.go), Q-DEB-175 to Q-DEB-177).
+**The generations of a parse** ([remote_parse_generation.go](../../internal/formatdata/deb/remote_parse_generation.go), Q-DEB-175 to Q-DEB-181).
 `parseIndex` runs rounds (`parseRound`) until the release it read is still the stored one; `writeGeneration` is one generation, each step a
 short transaction:
 
 | Step | What it does |
 |---|---|
-| `claim` | numbers the generation, retires a pending one it supersedes; answers that the file is parsed, that another parse writes it (`claimBusy`) or that the release lists another file (`claimOutdated`) |
-| `batch` | per 5,000 rows, at a paragraph's end: the cursor first (no row: superseded), then the rows |
+| `claim` | takes over the pending generation of the same file (`pendingFor` decides: let go, stalled, or left by an earlier run of a kind that runs alone) with its cursor, or numbers a new one and retires a pending one of another file; answers that the file is parsed, that another parse writes it (`claimBusy`) or that the release lists another file (`claimOutdated`) |
+| `batch` | per 5,000 rows, at a paragraph's end: the cursor first, for this writer (no row: superseded or taken over), then the rows |
+| `release` | a parse that is cut (a drain, a lost connection) has committed what it read within `cutGrace` (4 s) and empties `writer`; one whose file breaks a bound retires the generation instead (`stopGeneration`) |
 | `swap` | under `lockDir`: the generation becomes the live one, the coordinates of cached files are recorded, `vuln-rescan` is queued |
-| `drop` | deletes the rows of the retired generations, 5,000 per transaction (`dropRetired`; also from `housekeep`, with what stopped a minute ago) |
+| `drop` | deletes the rows of the retired generations, 5,000 per transaction (`dropRetired`; also from `housekeep`, with what nobody continues: Q-DEB-180) |
 
 **A statement that reads `deb_remote_entries` or `deb_remote_descriptions` joins `deb_remote_indexes` on the path and on
 `x.generation = e.generation`**: without it, it reads the rows a parse is still writing. A test that waits for rows counts the live ones
-(`liveRows` of [env_test.go](../../test/integration/debremote/env_test.go)). A resumed parse (H-746, not built) finds its place with
-`DebRemotePendingGeneration`: skip `paragraphs` paragraphs of the file `sha256` names and go on with `batch` of the same generation.
+(`liveRows` of [env_test.go](../../test/integration/debremote/env_test.go)). `fetchIndex` gives the parse the stored file as a stream
+(`discover.OpenArtifact`) and checks its digest in a pass of its own before the first row; only an index at its plain path and the merge of
+a virtual repository (`indexBytes`) hold the file in memory. `Store.TuneParses` lowers the batch and calls a hook after each batch, for the
+tests that cut a parse.
 
 **A package file's contents** (R-DEB-039, Q-DEB-140 to Q-DEB-145): the reader is `debfile.ReadContents`
 ([debfile/contents.go](../../internal/formats/deb/debfile/contents.go)): the ar headers, then the data member as a stream through `bufio` reads of 4 MiB
@@ -493,7 +497,9 @@ engine, the pass, the bounds and the throttling are the core's ([mirror.md](mirr
 | Step | Where |
 |---|---|
 | Methods: `listing` and `names`; no feed, so every pass is full | `MirrorMethods` |
-| The **index step** on the first page of a pass: the release of each suite through the pass's upstream, judged (signature, suite, `Valid-Until`), the index files of the scope kept in every listed variant (by `SHA256` and, when listed, `SHA512` hash with `Acquire-By-Hash`, at the plain path without), and the parse of Packages and Sources in the pass | `MirrorSync` ([mirror_sync.go](../../internal/formatdata/deb/mirror_sync.go)) over `RemoteJobs.parseIndex` |
+| The **index step** before the first page of names, part 1: the release of each suite through the pass's upstream, judged (signature, suite, `Valid-Until`), and the list of the scope's indexes, `Packages` and `Sources` first | `MirrorIndexes` ([mirror_sync.go](../../internal/formatdata/deb/mirror_sync.go)) |
+| Part 2, one call per index: the file kept in every listed variant (by `SHA256` and, when listed, `SHA512` hash with `Acquire-By-Hash`, at the plain path without), and its parse in the pass, continued where an earlier one was cut | `MirrorReadIndex` over `RemoteJobs.parseIndex` |
+| The names and the plan of one index that is read, which the engine stores while it reads the next one ([mirror.md](mirror.md#the-index-step)) | `MirrorIndexNames`, `MirrorIndexPlan` ([mirror.go](../../internal/formats/deb/mirror.go)), the scope narrowed by `MirrorScope.Index` |
 | The names: the distinct package names of the rows of the suites whose stored release a key verifies, in the indexes of the components and architectures (and `all`), in pages with the cursor `{"last": name}` | `MirrorNames`, [mirror_store.go](../../internal/formatdata/deb/mirror_store.go), [deb_mirror.sql](../../internal/meta/postgres/queries/deb_mirror.sql) |
 | The plan of a name: its files, one item per file, newest version first by dpkg order; the engine counts versions, so the files of one version are kept or dropped together | `MirrorPlan` |
 | The digests every stored file is verified against | the gate of R-DEB-022, from the same rows |
@@ -621,7 +627,7 @@ local part of the port ([twin_test.go](../../internal/formats/deb/twin_test.go))
 | [repokeys](../../test/integration/repokeys) | production composition root, repositories created through the API: the first key and its sealing, which repositories have keys, the import rules, the rotation with the signing path of the build, the permissions, concurrent changes, the sealed column's row binding, `signing-key.asc`, the replay in every case of the security page's table, and the reindex (`reindex_test.go`) |
 | [debremote](../../test/integration/debremote) | production composition root in the role `all` against [test/debstub](../../test/debstub) on loopback: the release and its verification cases, the pair, the absent suite, `signing-key.asc`, indexes as one snapshot, by-hash, the flat directory and the flat root, pool digests and the `require` policy, the parse rows and their follow-up by pdiff, the paragraph bound, the shadowing check, the key removal with its journal entry, the replay and the purge; the cases that wait for a period take a minute or two |
 | [debvirtual](../../test/integration/debvirtual) | the virtual class: the merge and its signature, the claim, the gate and the member paths, the shadowing check through a real virtual repository, the member rules; the bound of R-DEB-026 in the nightly only ([above](#the-virtual-class)) |
-| [mirror](../../test/integration/mirror/deb_test.go) | a pass with the defaults and the stub stopped, the version bound over two suites, a quiet second pass and a new generation, the byte bound with a pull-through install, an unknown key, sources; the pass runs on one of two worker processes with a third serving the clients |
+| [mirror](../../test/integration/mirror/deb_test.go) | a pass cut in its second index and continued on another worker, then the stub stopped, the version bound over two suites, a quiet second pass and a new generation, the byte bound with a pull-through install, an unknown key, sources; the pass runs on one of two worker processes with a third serving the clients |
 | [itempublish](../../test/integration/itempublish/publish_test.go), [coordination](../../test/integration/coordination/coalesce_test.go), [querybudget](../../test/integration/querybudget/deb_test.go), [postgres](../../test/integration/postgres/deb_test.go) | the publication port, the coalesce enqueue, the read budget of a download (one statement each), the schema and the sealed column |
 
 **Proven by hand.** `TestProofServer` and `TestProofMirrorServer` ([proof_test.go](../../test/integration/debremote/proof_test.go); set

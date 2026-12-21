@@ -250,7 +250,7 @@ func TestR_DEB_023_AnIndexOverTheBoundFailsItsRunAndTheEarlierRowsStay(t *testin
 	base, _ := url.Parse(e.srv.URL + "/debian/")
 	var outcomes []string
 	j := &debdata.RemoteJobs{
-		Store: port, Background: backgroundOf{base: base}, MaxParagraphs: 1000,
+		Store: port, Background: backgroundOf{base: base}, Tuning: debdata.ParseTuning{MaxParagraphs: 1000},
 		CountParse: func(outcome string) { outcomes = append(outcomes, outcome) },
 	}
 	args, _ := json.Marshal(debdata.ParseArgs{RepoID: id, Dir: "dists/bulk", Path: "main/binary-amd64/Packages"})

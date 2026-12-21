@@ -155,6 +155,19 @@ func (s *PGStore) SetMethod(ctx context.Context, f Fence, m discover.Method, k d
 	})
 }
 
+// IndexProgress stores the progress of the index step.
+func (s *PGStore) IndexProgress(ctx context.Context, f Fence, read, total int) error {
+	return s.write(ctx, func(qs *q.Queries) error {
+		n, err := qs.MirrorIndexProgress(ctx, q.MirrorIndexProgressParams{
+			IndexesRead: int32(read), IndexesTotal: int32(total), RepoID: f.RepoID, JobID: f.JobID, Holder: f.Holder, //nolint:gosec // a count of indexes
+		})
+		if err != nil {
+			return err
+		}
+		return fenced(n)
+	})
+}
+
 // maxAttempts is the bound of MirrorPendingCount and the pending queries.
 const maxAttempts = int32(MaxPackageAttempts)
 

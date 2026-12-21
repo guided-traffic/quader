@@ -5822,6 +5822,11 @@ Priority: **MVP** · Covers: quader-only
      client pre-empted is sent again after five seconds and is no failure of the pass (Q-REPO-184); a name the current patterns
      or claims refuse is never inserted, and one that was inserted under earlier patterns is dropped when a pass is claimed and
      before its package is taken (Q-REPO-188).
+     **A format that reads its names out of indexes** (an APT archive, `discover.IndexLister`) has a step before the first page
+     ([Q-ARCH-1483](architecture.md#q-arch-1483--the-engine-runs-the-index-step-of-a-pass-and-stores-early-what-the-read-indexes-list)):
+     the pass reads the indexes one by one, writes how many are read, and stores the packages of the ones read while it reads the next. The
+     names, the counts and the failures of the pass come from the pages after the last index. A pass that stops in the step runs it again
+     in its next attempt, which continues the index that was cut and finds the others read.
   3. **Fill.** It takes pending names in name order; for each package it asks the format's plan, fills the documents and the
      artifacts through the remote engine (R-REPO-025 steps 4 to 10, with the fetch priority of R-REPO-055: an artifact that
      is already stored costs no upstream request), and then, in one transaction, deletes the pending row and adds to the
@@ -5892,6 +5897,8 @@ CREATE TABLE mirror_state (
   pass_bytes_stored       bigint NOT NULL DEFAULT 0,
   pass_discovery_complete boolean NOT NULL DEFAULT true,
   pass_discovery_note     text CHECK (length(pass_discovery_note) <= 256),
+  pass_indexes_read       integer NOT NULL DEFAULT 0 CHECK (pass_indexes_read >= 0),  -- of the index step, migration 00335
+  pass_indexes_total      integer NOT NULL DEFAULT 0 CHECK (pass_indexes_total >= pass_indexes_read),  -- 0: the pass reads no index
   -- the last complete pass
   feed_cursor             jsonb CHECK (feed_cursor IS NULL OR octet_length(feed_cursor::text) <= 4096),
   feed_method             text CHECK (feed_method IN ('feed', 'listing', 'names')),
@@ -6090,7 +6097,7 @@ Priority: **MVP** · Covers: API-084, API-085
   "pass": {
     "kind": "incremental", "method": "feed", "startedAt": "2026-11-04T10:00:00Z",
     "namesDiscovered": 120, "packagesDone": 80, "packagesPending": 40, "packagesFailed": 0,
-    "itemsStored": 311, "bytesStored": 52428800, "discoveryDone": false,
+    "itemsStored": 311, "bytesStored": 52428800, "discoveryDone": false, "readingIndexes": null,
     "job": {"id": "0193f2c4-…", "kind": "mirror-pass", "state": "running", "href": "/api/v1/system/jobs/0193f2c4-…"}
   },
   "lastCompletePass": {
@@ -6114,6 +6121,8 @@ Priority: **MVP** · Covers: API-084, API-085
   PostgreSQL by whichever replica answers; a remote in mode `mirror` that has no `mirror_state` row yet answers `scheduled` with
   nulls (Q-REPO-165). `pass.job` is a job reference of R-API-015, `null` once the job row is removed; `lastCompletePass` is the
   stored `last_pass` document and `null` when there is none or it cannot be read (Q-API-197).
+- `pass.readingIndexes` is `{"read": 7, "total": 24}` while the pass reads the package indexes of its scope (R-REPO-053), `null`
+  otherwise. The screen says **Reading the package indexes: 7 of 24** with the spinner while the pass's job runs.
 - `bound.usedBytes` is the folded counter `repository_usage.logical_bytes` of [storage.md](storage.md) R-STOR-003, the base of the
   bound (R-REPO-052), read in the same statement as the rest of the document. It follows what a pass or a client stored by up to
   one fold interval (`storage.usage.fold_interval`, 5 s by default), so two reads on either side of a fold differ in it, from one
@@ -6210,6 +6219,7 @@ Priority: **MVP** · Covers: quader-only
 | `quader_mirror_rate_limit_wait_seconds_total` | counter | `repo` | Seconds the passes waited for rate limits |
 | `quader_mirror_concurrency` | gauge | `repo` | The running pass's window in the process that runs it |
 | `quader_mirror_preempted_total` | counter | `repo` | Background fetches pre-empted by clients (R-REPO-055) |
+| `quader_mirror_first_item_seconds` | gauge | `repo` | Seconds from the start of a pass to its first stored artifact, of the last pass that stored one, in the process that ran it |
 | `quader_mirror_pending_packages` | gauge | `repo` | Pending names of the pass in progress that a pass still takes, 0 without a pass (from PostgreSQL) |
 | `quader_mirror_last_complete_pass_timestamp_seconds` | gauge | `repo` | End of the last pass that ended `complete`, `partial` or `bound_reached` (`mirror_state.last_complete_pass_at`, Q-OPS-172); no series before the first |
 | `quader_mirror_interval_seconds` | gauge | `repo` | The configured `intervalSeconds` |

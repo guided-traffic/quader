@@ -102,6 +102,7 @@ UPDATE mirror_state
    SET pass_started_at = NULL, pass_kind = NULL, pass_method = NULL, pass_job_id = NULL, pass_holder = NULL,
        pass_cursor = NULL, pass_discovery_done = false, pass_names = 0, pass_packages_done = 0, pass_packages_failed = 0,
        pass_items_stored = 0, pass_bytes_stored = 0, pass_discovery_complete = true, pass_discovery_note = NULL,
+       pass_indexes_read = 0, pass_indexes_total = 0,
        pass_requested_at = NULL, pass_requested_by = NULL, pass_requested_full = false,
        rate_limited_until = NULL, bound_reached = NULL, bound_reached_at = NULL,
        feed_cursor = CASE WHEN sqlc.arg(forget_cursor)::boolean THEN NULL ELSE feed_cursor END,

@@ -84,6 +84,10 @@ type group struct {
 	o Options
 	// sigCount is the replica's counter of failed verifications of a remote's release, which the format binds (remote_audit.go).
 	sigCount atomic.Pointer[func(repo, reason string)]
+	// indexCount is the replica's counter of the indexes its parses took on (CountIndexes).
+	indexCount atomic.Pointer[func(result string)]
+	// parses is how the parses run where a test changed it (TuneParses).
+	parses atomic.Pointer[ParseTuning]
 	// sigClaims bounds how often this replica asks for the claim of a failed verification's security event (remote_audit.go).
 	sigClaims signatureClaims
 }

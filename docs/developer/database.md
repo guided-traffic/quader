@@ -2002,3 +2002,16 @@ erDiagram
 | `deb_remote_entries.generation`, `deb_remote_descriptions.generation` | the generation a row was parsed in; the rows that existed are generation 1; index `deb_remote_entries_generation` for the deletion |
 | `deb_remote_index_generations` | a generation that is not live: `pending` (at most one per path) with its cursor, or `retired`, whose rows go in batches. Export class `data`, a cache row that goes with its index |
 | `live_item` | the function of 00282, reading the digest of a remote's package file from the live generation only |
+
+## A cut parse of a Debian index is continued (00335)
+
+An expand migration (R-DEB-023, Q-DEB-179; R-REPO-053, Q-ARCH-1483).
+
+| Column | What |
+|---|---|
+| `deb_remote_index_generations.writer` | who writes the pending generation: `job:`, `pass:` or `read:` with a random token, empty once let go. `DebRemoteTakeGeneration` sets it; `DebRemoteGenerationProgress` and `DebRemoteSwapGeneration` match it, so a run that lost its generation writes nothing. It replaces `job` |
+| `mirror_state.pass_indexes_read`, `pass_indexes_total` | how many indexes of its index step the pass in progress has read; 0 of 0 outside the step. `MirrorIndexProgress` writes them under the pass's fence; a new pass, its end and a restore reset them |
+
+`DebRemoteRetiredGenerations` and `DebRemoteGenerationsDue` keep a stopped generation 24 hours while its file is the listed one
+(Q-DEB-180). Tested by the unit tests of [remote_parse_generation_test.go](../../internal/formatdata/deb/remote_parse_generation_test.go) and
+the integration areas `debremote` and `mirror`.

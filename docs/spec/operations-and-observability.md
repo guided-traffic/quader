@@ -1739,6 +1739,7 @@ HTTP duration histograms use the buckets 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.
 | `quader_mirror_rate_limit_wait_seconds_total` (6b) | counter | `repo` | Seconds the passes waited for rate limits (R-REPO-054) |
 | `quader_mirror_concurrency` (6b) | gauge | `repo` | The running pass's window in the process that runs it (R-REPO-054) |
 | `quader_mirror_preempted_total` (6b) | counter | `repo` | Background fetches pre-empted by clients (R-REPO-055) |
+| `quader_mirror_first_item_seconds` | gauge | `repo` | Seconds from the start of a pass to its first stored artifact (R-REPO-057) |
 | `quader_mirror_pending_packages` (6b) | gauge | `repo` | Pending names of the pass in progress; read from PostgreSQL (R-REPO-057) |
 | `quader_mirror_last_complete_pass_timestamp_seconds` (6b) | gauge | `repo` | End of the last complete pass; read from PostgreSQL (R-REPO-057) |
 | `quader_mirror_interval_seconds` (6b) | gauge | `repo` | The configured `remote.mirror.intervalSeconds`; read from the repository snapshot (R-REPO-057) |

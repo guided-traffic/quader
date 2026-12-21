@@ -180,6 +180,8 @@ type Store interface {
 	Claim(ctx context.Context, c Claim) (bool, error)
 	// SetMethod stores the method and the kind of the pass.
 	SetMethod(ctx context.Context, f Fence, method discover.Method, kind discover.PassKind) error
+	// IndexProgress stores how many of the indexes the pass reads before its names it has read, 0 of 0 once they are read.
+	IndexProgress(ctx context.Context, f Fence, read, total int) error
 
 	// PendingCount counts every pending row of the repository, the ones left after their attempts included: the bound of
 	// MaxPending counts the table.

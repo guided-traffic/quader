@@ -16,17 +16,22 @@ type fakeMirror struct {
 	Store
 	names   []string
 	entries map[string][]rows.Entry
-	synced  int
+	read    []rows.MirrorIndex
 	scope   rows.MirrorScope
 }
 
-func (f *fakeMirror) MirrorSync(_ context.Context, _ discover.Upstream, sc rows.MirrorScope) ([]string, []string, error) {
-	f.synced++
+func (f *fakeMirror) MirrorIndexes(_ context.Context, _ discover.Upstream, sc rows.MirrorScope) ([]rows.MirrorIndex, []string, error) {
 	f.scope = sc
-	return sc.Suites, []string{"suite_unavailable: testing"}, nil
+	return []rows.MirrorIndex{{Suite: "stable/updates", Path: "main/binary-arm64/Packages"}}, []string{"suite_unavailable: testing"}, nil
 }
 
-func (f *fakeMirror) MirrorNames(_ context.Context, _ rows.MirrorScope, after string, limit int) ([]string, error) {
+func (f *fakeMirror) MirrorReadIndex(_ context.Context, _ discover.Upstream, _ rows.MirrorScope, ix rows.MirrorIndex) (string, error) {
+	f.read = append(f.read, ix)
+	return "", nil
+}
+
+func (f *fakeMirror) MirrorNames(_ context.Context, sc rows.MirrorScope, after string, limit int) ([]string, error) {
+	f.scope = sc
 	var out []string
 	for _, n := range f.names {
 		if n > after && len(out) < limit {
@@ -89,52 +94,44 @@ func TestTheListerOffersListingAndNamesAndReadsTheScopeFromTheSettings(t *testin
 		!slices.Equal(sc.Architectures, []string{"arm64"}) || !slices.Equal(sc.Translations, []string{"de"}) || !sc.Sources {
 		t.Errorf("scope = %+v", sc)
 	}
-	if page.Note != "suite_unavailable: testing" {
-		t.Errorf("note = %q", page.Note)
-	}
 }
 
-// R-DEB-024: a page that carries a note of the index step says that the pass did not see everything, for both methods, so the
-// engine keeps the note and the status shows it (Q-DEB-94); a later page without a note says nothing of the kind.
-func TestR_DEB_024_ANoteOfTheIndexStepMarksTheDiscoveryAsIncomplete(t *testing.T) {
-	l := mirrorAdapter(t, &fakeMirror{names: []string{"a1", "a2", "a3"}})
-	up := fakeUpstream{`{}`}
-	rq := discover.PageRequest{Method: discover.MethodListing, Limit: 2, Scope: discover.Scope{Admits: admitAll}}
-	first, err := l.MirrorNames(context.Background(), up, rq)
-	if err != nil || !first.Truncated || first.Note == "" {
-		t.Fatalf("first = %+v, %v", first, err)
-	}
-	rq.Cursor = first.Cursor
-	if second, err := l.MirrorNames(context.Background(), up, rq); err != nil || second.Truncated || second.Note != "" {
-		t.Fatalf("second = %+v, %v", second, err)
-	}
-	names, err := l.MirrorNames(context.Background(), up, discover.PageRequest{
-		Method: discover.MethodNames, Limit: 10, Scope: discover.Scope{Include: []string{"alpha"}, Admits: admitAll},
-	})
-	if err != nil || !names.Truncated || names.Note == "" {
-		t.Fatalf("names = %+v, %v", names, err)
-	}
-}
-
-func TestTheIndexStepRunsOnTheFirstPageOnly(t *testing.T) {
+// TestR_DEB_024_TheListerNamesTheIndexesItReadsBeforeItsNames: the index step gives the engine an index by a name of the format's own, with
+// the notes of what the pass cannot read (Q-DEB-94), and reads, lists and plans exactly that index for it; the pages of names read no
+// index and have a cursor of their own. No I/O.
+func TestR_DEB_024_TheListerNamesTheIndexesItReadsBeforeItsNames(t *testing.T) {
 	st := &fakeMirror{names: []string{"a1", "a2", "a3"}}
-	l := mirrorAdapter(t, st)
-	up := fakeUpstream{`{}`}
+	l, ok := mirrorAdapter(t, st).(discover.IndexLister)
+	if !ok {
+		t.Fatal("the remote adapter is no discover.IndexLister")
+	}
+	ctx, up := context.Background(), fakeUpstream{`{}`}
+	list, err := l.MirrorIndexes(ctx, up)
+	if err != nil || len(list.List) != 1 || !slices.Equal(list.Notes, []string{"suite_unavailable: testing"}) {
+		t.Fatalf("indexes = %+v, %v", list, err)
+	}
+	want := rows.MirrorIndex{Suite: "stable/updates", Path: "main/binary-arm64/Packages"}
+	if _, err := l.MirrorReadIndex(ctx, up, list.List[0]); err != nil || len(st.read) != 1 || st.read[0] != want {
+		t.Errorf("read = %+v, %v", st.read, err)
+	}
+	if names, err := l.MirrorIndexNames(ctx, up, list.List[0], "a1", 1); err != nil || !slices.Equal(names, []string{"a2"}) || st.scope.Index == nil || *st.scope.Index != want {
+		t.Errorf("names = %v of %+v, %v", names, st.scope.Index, err)
+	}
+	if _, err := l.MirrorReadIndex(ctx, up, "nonsense"); err == nil {
+		t.Error("an index the format did not name was accepted")
+	}
 	rq := discover.PageRequest{Method: discover.MethodListing, Limit: 2, Scope: discover.Scope{Admits: admitAll}}
-	first, err := l.MirrorNames(context.Background(), up, rq)
-	if err != nil || first.Done || !slices.Equal(first.Names, []string{"a1", "a2"}) || len(first.Cursor) == 0 {
+	first, err := l.MirrorNames(ctx, up, rq)
+	if err != nil || first.Done || !slices.Equal(first.Names, []string{"a1", "a2"}) || len(first.Cursor) == 0 || st.scope.Index != nil {
 		t.Fatalf("first = %+v, %v", first, err)
 	}
 	rq.Cursor = first.Cursor
-	second, err := l.MirrorNames(context.Background(), up, rq)
-	if err != nil || !second.Done || !slices.Equal(second.Names, []string{"a3"}) {
+	second, err := l.MirrorNames(ctx, up, rq)
+	if err != nil || !second.Done || !slices.Equal(second.Names, []string{"a3"}) || len(st.read) != 1 {
 		t.Fatalf("second = %+v, %v", second, err)
-	}
-	if st.synced != 1 {
-		t.Errorf("the index step ran %d times", st.synced)
 	}
 	rq.Cursor = json.RawMessage(`{"last":`)
-	if _, err := l.MirrorNames(context.Background(), up, rq); err == nil {
+	if _, err := l.MirrorNames(ctx, up, rq); err == nil {
 		t.Error("a cursor the format did not write was accepted")
 	}
 }

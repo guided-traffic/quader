@@ -31,6 +31,17 @@ upstream URL and the mode as stored and may pause the pass (422 `mirror_restrict
 from a mirror's `deb.upstreamKeys` leaves it unverified: the validation refuses an update that would leave a mirror without keys, and the
 replay of a restore disables a mirror that a journaled removal would leave without them ([deb-remote.md](deb-remote.md#the-journal-and-the-restore)).
 
+## A pass that is stopped while it reads the indexes
+
+| Left behind | What the next attempt does | Why it is safe |
+|---|---|---|
+| Parsed indexes, live | looks at their digest and reads none of them again | the digest is the one the verified release lists |
+| The unfinished rows of one index, with a cursor | checks the whole file against the listed digest, skips what the cursor covers and writes the rest | no reader sees the rows before the swap; a batch of the stopped worker is refused, because the row names another writer (Q-DEB-179) |
+| Stored package files | finds them present and sends no request | each was checked against its index row when it was stored (R-DEB-022) |
+
+An index of another file than the listed one is never continued: its rows are deleted. Rows nobody continues go after 24 hours, or a minute
+once the release lists another file (Q-DEB-180).
+
 ## What stays out
 
 Index files of other suites, components and architectures, `Contents`, `dep11` and `cnf` files, other translation languages, pdiffs,
@@ -56,10 +67,9 @@ suites whose release has `verified_by`, without reading the release again, so a 
 pass keeps being planned until the pass ends. The next pass notes it `release_expired`. A client that reads the mirror refuses the expired
 release itself. Live for every mirror; real for passes longer than the remaining validity of a release.
 
-### H-746 · The index step parses every index of the scope before the first name of a pass
+### H-4630 · A mirror with a version bound stores its first package after its last index
 
-The first page of a pass fetches and parses the Packages and Sources indexes of all its suites, components and architectures in one call
-(Q-DEB-91), each a compressed index of up to 256 MiB read into memory and decompressed, up to 1 GiB.
-A mirror of several suites of a large archive keeps the worker busy and its memory high for minutes before the first package is stored.
-A drain during the step keeps the indexes parsed so far and starts the interrupted one over: its rows are committed in batches with a
-cursor ([Q-DEB-177](../spec/formats/debian.md#q-deb-177--the-unfinished-generation-of-an-index-carries-the-cursor-a-resumed-parse-continues-at)), which no parse continues at yet. Live for every mirror; real for mirrors of the well-known archives with several architectures.
+A mirror stores the packages of an index while it reads the next one (Q-DEB-182). Which versions `maxVersionsPerPackage` keeps shows only
+when every index of the scope is read, so a mirror with that bound stores nothing before: minutes for several suites of a large archive. A
+pass that is stopped in that time continues in the index it was reading and loses no parsed one. Live for every Debian mirror with
+`maxVersionsPerPackage` above 0; what is missing is time, not a check.

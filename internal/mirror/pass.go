@@ -78,6 +78,10 @@ type pass struct {
 	admitVersion int64
 	// incomplete says that discovery stopped before its end, with the reason in the state's discovery note.
 	incomplete bool
+	// indexNotes are the notes of the index step (readIndexes), which the first page of names carries.
+	indexNotes []string
+	// stored says that this attempt stored an artifact (firstStored).
+	stored bool
 }
 
 // RunPass is the handler of the job mirror-pass: one attempt of the pass of the repository the arguments name. A pass
@@ -303,6 +307,11 @@ func (p *pass) execute(ctx context.Context) error {
 		if holds {
 			p.setHalt(haltBound, nil)
 			return nil
+		}
+	}
+	if !p.done {
+		if err := p.beginDiscovery(ctx); err != nil {
+			return err
 		}
 	}
 	for !p.isHalted() {

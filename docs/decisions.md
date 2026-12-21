@@ -16402,6 +16402,32 @@ its code the same way.
 **Spec:** [architecture.md](spec/architecture.md) Q-ARCH-1465; [remote-curation.md](spec/remote-curation.md) Q-CUR-166, R-CUR-023;
 [formats/vsx.md](spec/formats/vsx.md) R-VSX-018.
 
+### ADR-893 · The contract gains the lister that reads its names out of indexes
+
+**Status:** Decided by the development agent on 2026-12-21 (package DEB-RESUME), building
+[Q-ARCH-1483](spec/architecture.md#q-arch-1483--the-engine-runs-the-index-step-of-a-pass-and-stores-early-what-the-read-indexes-list); it
+stands until the owner objects. An addition: `ContractVersion` stays 29.
+
+**Context.** A Debian mirror read every package index of its scope inside the call for the first page of names, for minutes, before the
+first package was stored. The engine could show no progress and store nothing meanwhile.
+
+**Decision.**
+
+- `discover.IndexLister`, an optional extension of the lister: `MirrorIndexes`, `MirrorReadIndex`, `MirrorIndexNames`, `MirrorIndexPlan`.
+  The engine finds it on the lister itself; the Debian format implements it.
+- `discover.Opening`, an optional interface of the upstream the engine lends: `Open` gives a stored artifact as a stream;
+  `discover.OpenArtifact` falls back to `Artifact`.
+- `internal/formats/testdata/contract.txt` records both.
+
+**Consequences.** A mirror stores its first package after its first index, and a pass that is stopped goes on in the index it was
+reading. A format that lists its packages page by page changes nothing.
+
+**Alternatives considered.** The format stores the packages itself (it would repeat the engine's bounds and counters). A page of names per
+index (a package's versions spread over several indexes).
+
+**Spec:** [architecture.md](spec/architecture.md) Q-ARCH-1483; [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-053;
+[formats/debian.md](spec/formats/debian.md) Q-DEB-182.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -16971,10 +16997,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-404 questions on [spec/architecture.md](spec/architecture.md).
+405 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 404 questions</summary>
+<summary>Q-ARCH: 405 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17382,6 +17408,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1465](spec/architecture.md#q-arch-1465--the-contract-gains-the-search-hint-vsxsearch) | The contract gains the search hint `vsxSearch` | Decided by the development agent on 2026-12-21 in building package VSX-8 | (a) The hint `vsxSearch` appended before `noSearch`: its sentence names a word of the ID, name or description and the exact ID first | [ADR-879](#adr-879--the-contract-gains-the-search-hint-vsxsearch) |
 | [Q-ARCH-1470](spec/architecture.md#q-arch-1470--a-name-servers-question-says-whether-the-remote-is-offline) | A name server's question says whether the remote is offline | Decided by the development agent on 2026-12-21 in building package CRAN-FIX | (a) `NameQuery.Offline`, set by the engine as the remote engine decides offline; the format answers what it knows | [ADR-881](#adr-881--a-name-servers-question-says-whether-the-remote-is-offline) |
 | [Q-ARCH-1475](spec/architecture.md#q-arch-1475--an-internal-error-may-show-a-sentence-its-caller-wrote-for-the-client) | An internal error may show a sentence its caller wrote for the client | Decided by the development agent on 2026-12-21 | (a) An option on the error, `WithShownDetail()`, set by the one caller that wrote the sentence for the client; a Bastion's forward keeps the generic sentence | [ADR-885](#adr-885--a-file-whose-every-stored-copy-is-damaged-says-why-and-a-remote-fetches-it-again) |
+| [Q-ARCH-1483](spec/architecture.md#q-arch-1483--the-engine-runs-the-index-step-of-a-pass-and-stores-early-what-the-read-indexes-list) | The engine runs the index step of a pass and stores early what the read indexes list | Decided by the development agent on 2026-12-21 | (a). | [ADR-893](#adr-893--the-contract-gains-the-lister-that-reads-its-names-out-of-indexes) |
 
 </details>
 
@@ -19119,10 +19146,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-DEB
 
-140 questions on [spec/formats/debian.md](spec/formats/debian.md).
+144 questions on [spec/formats/debian.md](spec/formats/debian.md).
 
 <details>
-<summary>Q-DEB: 140 questions</summary>
+<summary>Q-DEB: 144 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19266,6 +19293,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-DEB-175](spec/formats/debian.md#q-deb-175--a-parse-writes-a-new-generation-of-an-indexs-rows-in-short-batches-and-swaps-it-in-with-one-short-transaction) | A parse writes a new generation of an index's rows in short batches and swaps it in with one short transaction | Decided by the development agent on 2026-12-21 | (a). | — |
 | [Q-DEB-176](spec/formats/debian.md#q-deb-176--a-second-parse-of-an-index-yields-waits-for-the-swap-or-supersedes-and-the-housekeeping-removes-what-a-stopped-one-left) | A second parse of an index yields, waits for the swap or supersedes, and the housekeeping removes what a stopped one left | Decided by the development agent on 2026-12-21 | (a). | — |
 | [Q-DEB-177](spec/formats/debian.md#q-deb-177--the-unfinished-generation-of-an-index-carries-the-cursor-a-resumed-parse-continues-at) | The unfinished generation of an index carries the cursor a resumed parse continues at | Decided by the development agent on 2026-12-21 | (a). | — |
+| [Q-DEB-179](spec/formats/debian.md#q-deb-179--a-parse-takes-the-unfinished-generation-of-the-same-file-over-and-its-writer-is-a-token) | A parse takes the unfinished generation of the same file over, and its writer is a token | Decided by the development agent on 2026-12-21 | (a). | — |
+| [Q-DEB-180](spec/formats/debian.md#q-deb-180--a-stopped-generation-is-kept-24-hours-while-its-file-is-the-listed-one) | A stopped generation is kept 24 hours while its file is the listed one | Decided by the development agent on 2026-12-21 | (a). | — |
+| [Q-DEB-181](spec/formats/debian.md#q-deb-181--an-index-read-by-its-hash-is-streamed-and-its-digest-checked-before-the-first-row) | An index read by its hash is streamed, and its digest checked before the first row | Decided by the development agent on 2026-12-21 | (a). | — |
+| [Q-DEB-182](spec/formats/debian.md#q-deb-182--a-pass-lists-its-indexes-then-reads-them-one-by-one-while-the-packages-of-the-ones-read-are-stored) | A pass lists its indexes, then reads them one by one while the packages of the ones read are stored | Decided by the development agent on 2026-12-21 | (a). | [ADR-893](#adr-893--the-contract-gains-the-lister-that-reads-its-names-out-of-indexes) |
 
 </details>
 

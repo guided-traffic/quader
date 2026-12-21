@@ -90,6 +90,8 @@ type memStore struct {
 	beforeWrite func(op string)
 	writes      []string
 	lastPass    map[int64]json.RawMessage
+	// progress is every step of the index step a pass stored, "<read>/<total>".
+	progress []string
 }
 
 type memPending struct {
@@ -226,6 +228,16 @@ func (s *memStore) SetMethod(_ context.Context, f Fence, m discover.Method, k di
 		return err
 	}
 	st.PassMethod, st.PassKind = m, k
+	return nil
+}
+
+func (s *memStore) IndexProgress(_ context.Context, f Fence, read, total int) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, err := s.fence(f, "indexes"); err != nil {
+		return err
+	}
+	s.progress = append(s.progress, fmt.Sprintf("%d/%d", read, total))
 	return nil
 }
 
@@ -691,8 +703,10 @@ func (l *fakeLister) MirrorHosts(*url.URL) []string { return nil }
 
 // fakeHost is a scripted Host.
 type fakeHost struct {
-	lister   *fakeLister
-	noLists  bool
+	lister  *fakeLister
+	noLists bool
+	// indexed is the lister of a format that reads its names out of indexes; nil for the plain one.
+	indexed  discover.IndexLister
 	readyErr error
 	admit    func(string) bool
 	// fill returns the result of the n-th fill of a path (from 1); nil stores the item with its size.
@@ -713,6 +727,9 @@ func (h *fakeHost) Ready(context.Context) error { return h.readyErr }
 func (h *fakeHost) Lister(string) (discover.Lister, bool) {
 	if h.noLists {
 		return nil, false
+	}
+	if h.indexed != nil {
+		return h.indexed, true
 	}
 	return h.lister, true
 }

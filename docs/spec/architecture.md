@@ -4061,7 +4061,12 @@ type UploadSession struct {
 // an Upstream without it; ADR-319). discover.Keeping, Kept(ctx, path, variant string, parse KeepParse) (v any, found bool, err error), is
 // implemented by the catalogue's Upstream: an upstream's document the repository does not store, in the form parse makes of it, kept per
 // replica by the engine and revalidated with its validators (discover.Kept reads it; Document parsed at every call for an Upstream without
-// it; remote-curation.md Q-CUR-296).
+// it; remote-curation.md Q-CUR-296). discover.Opening, Open(ctx, path) (StoredArtifact, found bool, err error), gives an artifact as
+// a stream of its stored bytes (OpenArtifact reads it; Artifact's body for an Upstream without it; Q-ARCH-1483, ADR-893).
+//
+// discover.IndexLister extends the Lister of a format that reads its names out of indexes (an APT archive): MirrorIndexes lists them,
+// MirrorReadIndex reads one, MirrorIndexNames and MirrorIndexPlan give the packages of one that is read. The engine reads the indexes
+// one by one before the first page of names and stores the packages of the read ones meanwhile (R-REPO-053, Q-ARCH-1483, ADR-893).
 //
 // catalog.Facts gains RegistryRoot (the one format whose client address is the root of a host: ProtocolBasePath is
 // catalog.RegistryRootBasePath, "/v2/{project}/{key}/"; the catalog refuses a second format that declares it, Q-OCI-4) and
@@ -18446,6 +18451,33 @@ words of an extension's ID, display name and description, and answers an exact I
 | (c) No hint | No code | Kit check 22 refuses a search without a hint of the list |
 
 **Choice:** (a). **Applied in the spec:** [remote-curation.md](remote-curation.md) Q-CUR-166's table, R-CUR-023.
+
+### Q-ARCH-1483 · The engine runs the index step of a pass and stores early what the read indexes list
+
+Status: **Decided by the development agent on 2026-12-21** (package DEB-RESUME) — selected from the options below; it stands until the owner
+objects. **Built:** [indexes.go](../../internal/mirror/indexes.go), `discover.IndexLister` and `discover.Opening` of
+[discover.go](../../internal/mirror/discover/discover.go)
+([ADR-893](../decisions.md#adr-893--the-contract-gains-the-lister-that-reads-its-names-out-of-indexes)).
+
+Context: a format whose upstream lists its packages in a few large files (an APT archive) read all of them inside one call for the first
+page of names. The engine saw a call that ran for minutes: no package was stored, the status said nothing, and a place in the
+window was taken.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) An optional interface of the lister: the indexes by name, the read of one, the names and the plan of one; the engine reads them in order and stores what the read ones list (chosen)** | The engine keeps the window, the stops, the progress and the counts; another format with indexes takes part by four methods | Four methods in the contract |
+| (b) The format stores the packages itself during its call | No contract change | The bounds, the preemption by clients and the counters of R-REPO-052 to R-REPO-055 are the engine's |
+| (c) A page of names per index | No new method | A name's versions spread over several indexes, so its plan runs too early (Q-DEB-182) |
+
+**Choice:** (a).
+
+- The early fill is a head start: it writes no pending name, counts only what it stored, and leaves failures, absences and names to the
+  sweep, which finds a stored file present without a request.
+- Each request takes its own place in the window; a parse holds none, so clients and the early fill go on beside it.
+- A stop, a drain or the storage bound ends it as they end the sweep. It stops when the last index is read.
+- `mirror_state.pass_indexes_read` and `pass_indexes_total` hold the progress, written before each index and reset after the last one.
+
+**Applied in the spec:** R-REPO-053, R-REPO-056, R-REPO-057, R-ARCH-008.
 
 ## What this does not cover
 

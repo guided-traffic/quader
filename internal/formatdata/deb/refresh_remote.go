@@ -6,6 +6,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
 // Refresh is the remote part of the periodic task deb-index-refresh (R-DEB-021, Q-DEB-33): it enqueues the deb-index job of every
@@ -25,7 +26,9 @@ func (j *RemoteJobs) Refresh(ctx context.Context, _ *jobs.Run) error {
 		if due, err = qs.DebRemoteHousekeepingDue(ctx, stamp(j.now().Add(-j.ByHashKeep))); err != nil {
 			return err
 		}
-		left, err := qs.DebRemoteGenerationsDue(ctx, parseStalled.Seconds())
+		left, err := qs.DebRemoteGenerationsDue(ctx, q.DebRemoteGenerationsDueParams{
+			StaleSeconds: parseStalled.Seconds(), KeepSeconds: parseKept.Seconds(),
+		})
 		for _, id := range left {
 			if !slices.Contains(due, id) {
 				due = append(due, id)

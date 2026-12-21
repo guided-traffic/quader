@@ -71,22 +71,22 @@ func TestDecompressOpensTheFormsOfAnIndexUnderTheBound(t *testing.T) {
 	zw := gzip.NewWriter(&gz)
 	_, _ = zw.Write([]byte("Package: a\n"))
 	_ = zw.Close()
-	r, err := decompress("main/binary-amd64/Packages.gz", gz.Bytes())
+	r, err := decompress("main/binary-amd64/Packages.gz", &gz)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := io.ReadAll(r); string(got) != "Package: a\n" {
 		t.Errorf("gz = %q", got)
 	}
-	if r, err = decompress("Packages", []byte("plain")); err != nil {
+	if r, err = decompress("Packages", strings.NewReader("plain")); err != nil {
 		t.Fatal(err)
 	} else if got, _ := io.ReadAll(r); string(got) != "plain" {
 		t.Errorf("plain = %q", got)
 	}
-	if _, err := decompress("Packages.gz", []byte("not gzip")); err == nil {
+	if _, err := decompress("Packages.gz", strings.NewReader("not gzip")); err == nil {
 		t.Error("a file that is no gzip stream was opened")
 	}
-	if _, err := decompress("Packages.xz", []byte("not xz at all, not xz at all")); err == nil {
+	if _, err := decompress("Packages.xz", strings.NewReader("not xz at all, not xz at all")); err == nil {
 		t.Error("a file that is no xz stream was opened")
 	}
 	// A stream that expands beyond the bound fails with TooLarge and not quietly.
@@ -162,12 +162,16 @@ func TestR_DEB_023_TheParseReadsAnIndexByItsHashBesideTheFileWithoutADotSegment(
 		t.Run(c.name, func(t *testing.T) {
 			up := &pathUpstream{body: body}
 			ref := rows.IndexRef{Path: strings.TrimSuffix(c.file, ".gz"), File: c.file, SHA256: sum}
-			got, err := (&RemoteJobs{}).fetchIndex(context.Background(), up, rows.Release{ByHash: c.byHash}, c.dir, ref)
+			got, err := (&RemoteJobs{}).indexBytes(context.Background(), up, rows.Release{ByHash: c.byHash}, c.dir, ref)
 			if err != nil {
 				t.Fatalf("fetchIndex: %v (artifacts %q)", err, up.artifacts)
 			}
 			if !bytes.Equal(got, body) {
 				t.Errorf("body %q", got)
+			}
+			other := &pathUpstream{body: []byte("Package: other\n")}
+			if _, err := (&RemoteJobs{}).fetchIndex(context.Background(), other, rows.Release{ByHash: c.byHash}, c.dir, ref); !errors.Is(err, errOtherIndex) {
+				t.Errorf("a file the release does not list: %v", err)
 			}
 			if want := slices.DeleteFunc([]string{c.artifact}, func(s string) bool { return s == "" }); !slices.Equal(up.artifacts, want) {
 				t.Errorf("artifacts %q, want %q", up.artifacts, want)
@@ -187,7 +191,7 @@ func TestR_DEB_023_ARemoteThatPassesArtifactsThroughReadsAnIndexAtItsPlainPath(t
 	sum := sha256.Sum256(body)
 	up := &pathUpstream{body: body, passes: true}
 	ref := rows.IndexRef{Path: "main/binary-amd64/Packages", File: "main/binary-amd64/Packages.gz", SHA256: sum}
-	got, err := (&RemoteJobs{}).fetchIndex(context.Background(), up, rows.Release{ByHash: true}, "dists/stable", ref)
+	got, err := (&RemoteJobs{}).indexBytes(context.Background(), up, rows.Release{ByHash: true}, "dists/stable", ref)
 	if err != nil {
 		t.Fatalf("fetchIndex: %v", err)
 	}

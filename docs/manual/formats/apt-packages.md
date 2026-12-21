@@ -132,7 +132,7 @@ A new block replaces the stored keys; **Remove the keys** removes them.
 
 Compare each key's fingerprint, behind its button, with the archive's. When the archive adds a signing key, replace the keys with its new keyring first: a release no key verifies answers `502`. The cache periods are 600 seconds for metadata and 300 for "not found".
 
-In the mode **Mirror** ([Mirror](../administer/remote-repositories.md#mirror)) a remote copies the named suites, components and architectures, so `apt-get` works while the archive is away. Name what your clients ask for: `Contents`, `dep11`, installer indexes and `.udeb` files stay pull-through. A mirror of `deb.debian.org` needs package patterns that start with a literal part, or a storage limit. The installation's timings are the keys of [`deb`](../reference/configuration.md#deb).
+In the mode **Mirror** ([Mirror](../administer/remote-repositories.md#mirror)) a remote copies the named suites, components and architectures, so `apt-get` works while the archive is away. Name what clients need: `Contents`, `dep11`, installer indexes and `.udeb` files stay pull-through. An interrupted pass continues where it stopped. A mirror of `deb.debian.org` needs patterns starting with a literal part, or a storage limit. The timings are keys of [`deb`](../reference/configuration.md#deb).
 
 After a restore, a package file deleted or a key retired since the restore point is withheld until an administrator reinstates it or confirms the deletion ([Backup and restore](../operate/backup-and-restore.md)).
 

@@ -79,14 +79,19 @@ func parseEngineCursor(c json.RawMessage) (after string, done, ok bool) {
 	return "", false, false
 }
 
-// discover adds names to the pending table until 10,000 rows are pending or the discovery has ended (R-REPO-053 step 2). A
-// full pass first adds the exact include names and pages the held names, then asks the format for its pages.
-func (p *pass) discover(ctx context.Context) error {
+// beginDiscovery is what comes before the first name of a pass: the choice of its method, and the indexes a format reads its names out of.
+func (p *pass) beginDiscovery(ctx context.Context) error {
 	if p.method == "" {
 		if err := p.chooseMethod(ctx); err != nil || p.isHalted() {
 			return err
 		}
 	}
+	return p.readIndexes(ctx)
+}
+
+// discover adds names to the pending table until 10,000 rows are pending or the discovery has ended (R-REPO-053 step 2). A
+// full pass first adds the exact include names and pages the held names, then asks the format for its pages.
+func (p *pass) discover(ctx context.Context) error {
 	pending, err := p.e.o.Store.PendingCount(ctx, p.id)
 	if err != nil {
 		return &passError{code: CodeInternal, err: err}
@@ -216,6 +221,9 @@ func (p *pass) pageStep(ctx context.Context, pending int64, cursor json.RawMessa
 	})
 	if err != nil {
 		return 0, cursor, p.discoveryError(err)
+	}
+	if len(cursor) == 0 {
+		page = p.notedPage(page)
 	}
 	switch {
 	case len(page.Cursor) > discover.MaxCursorBytes:

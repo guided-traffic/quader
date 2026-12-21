@@ -636,28 +636,16 @@ func readDocument(ctx context.Context, doc *formats.RemoteDocument, err error, g
 // the call stored is reported to the package's tally (mirror.ReportStored), so that the pass counts it as an item it stored. Any other
 // error is the one Fill would return, and the engine treats it as it treats the error of a plan (mirror.Host).
 func (u *passUpstream) Artifact(ctx context.Context, path string, max int64) ([]byte, bool, error) {
-	f, err := u.m.fillPath(withBackground(ctx, u.facts()), u.repo, u.pass, formats.Path{Path: path})
-	if err != nil {
-		var refusal *mirror.RefusedError
-		if errors.As(err, &refusal) && refusal.Reason == mirror.RefusedNotFound {
-			return nil, false, nil
-		}
+	a, found, err := u.Open(ctx, path)
+	if err != nil || !found {
 		return nil, false, err
 	}
-	mirror.ReportStored(ctx, f.res)
-	it, cached, err := u.m.e.Cached(f.ctx, f.preq)
-	if err != nil {
-		return nil, false, mapBackground(err)
-	}
-	if !cached {
-		return nil, false, nil
-	}
-	if it.Size > max {
+	if a.Size > max {
 		return nil, true, nil
 	}
-	rc, err := u.m.h.Items().Open(f.ctx, itemOf(f.rq.RepoRef(), it))
+	rc, err := a.Open(ctx)
 	if err != nil {
-		return nil, false, mapBackground(err)
+		return nil, false, err
 	}
 	defer func() { _ = rc.Close() }()
 	body, err := io.ReadAll(io.LimitReader(rc, max+1))
@@ -668,6 +656,36 @@ func (u *passUpstream) Artifact(ctx context.Context, path string, max int64) ([]
 		return nil, true, nil
 	}
 	return body, true, nil
+}
+
+var _ discover.Opening = (*passUpstream)(nil)
+
+// Open implements [discover.Opening]: Artifact without reading the bytes, which the answer's Open streams from the store.
+func (u *passUpstream) Open(ctx context.Context, path string) (discover.StoredArtifact, bool, error) {
+	f, err := u.m.fillPath(withBackground(ctx, u.facts()), u.repo, u.pass, formats.Path{Path: path})
+	if err != nil {
+		var refusal *mirror.RefusedError
+		if errors.As(err, &refusal) && refusal.Reason == mirror.RefusedNotFound {
+			return discover.StoredArtifact{}, false, nil
+		}
+		return discover.StoredArtifact{}, false, err
+	}
+	mirror.ReportStored(ctx, f.res)
+	it, cached, err := u.m.e.Cached(f.ctx, f.preq)
+	if err != nil {
+		return discover.StoredArtifact{}, false, mapBackground(err)
+	}
+	if !cached {
+		return discover.StoredArtifact{}, false, nil
+	}
+	stored := itemOf(f.rq.RepoRef(), it)
+	return discover.StoredArtifact{Size: it.Size, Open: func(ctx context.Context) (io.ReadCloser, error) {
+		rc, err := u.m.h.Items().Open(ctx, stored)
+		if err != nil {
+			return nil, mapBackground(err)
+		}
+		return rc, nil
+	}}, true, nil
 }
 
 // mapBackground turns the outcomes of a background request into the errors the mirror engine reads (mirror.Host): a

@@ -108,7 +108,7 @@ func (j *RemoteJobs) reverify(ctx context.Context, up discover.Upstream, info re
 	return nil
 }
 
-// housekeep deletes the rows of index generations no parse finished or dropped (a parse that stopped with its replica, Q-DEB-176), forgets
+// housekeep deletes the rows of index generations no parse finished or dropped (a cut parse whose file the release lists no more, or that none continued for a day, Q-DEB-180), forgets
 // the files of releases replaced longer ago than deb.by_hash_keep and removes the by-hash files no remembered release names (R-DEB-021).
 // A by-hash file younger than the keep period is left whatever the rows say: it may belong to a release that a replica is about to
 // record.

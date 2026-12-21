@@ -116,6 +116,12 @@ func (a *App) wireFormatPorts(ctx context.Context, in infra) (formatPortsArea, e
 	if st, ok := ports[pypiformat.ID].(*pypidata.Store); ok {
 		st.BindBackground(pypiBackground{a})
 	}
+	// The indexes of a Debian remote are read by its job, by a mirror's pass and by a person's read of one: the counter is the store's.
+	if st, ok := ports[debformat.ID].(*debdata.Store); ok {
+		indexes := a.tele.metrics.NewCounterVec("quader_deb_remote_index_parses_total",
+			"Package indexes of Debian remotes a parse took on by result: read, continued or superseded (R-DEB-033).", "result")
+		st.CountIndexes(func(result string) { indexes.WithLabelValues(result).Inc() })
+	}
 	b, err := bindFormatPorts(formats.List(), ports)
 	if err != nil {
 		return formatPortsArea{}, err

@@ -431,7 +431,15 @@ type MirrorScope struct {
 	// AnyIndex widens the scope to every suite whose stored release a key verifies and every binary index parsed below it, whatever
 	// Suites, Components and Architectures say: the files of one version a download ahead looks for (remote-curation.md R-CUR-011).
 	AnyIndex bool
+	// Index narrows the scope to one of its indexes; nil is all of them.
+	Index *MirrorIndex
 }
+
+// MirrorIndex is one index of a mirror's scope: the canonical path (without a compression suffix) in the release of a suite.
+type MirrorIndex struct{ Suite, Path string }
+
+// Dir is the release directory of the suite.
+func (x MirrorIndex) Dir() string { return "dists/" + x.Suite }
 
 // VirtualInputs are what a build of a virtual repository reads in its snapshot (R-DEB-026): the repository's own suites with their
 // generations, and the published generations of its local members.

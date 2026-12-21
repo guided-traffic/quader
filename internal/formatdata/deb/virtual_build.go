@@ -1,6 +1,7 @@
 package deb
 
 import (
+	"bytes"
 	"compress/gzip"
 	"context"
 	"crypto/sha256"
@@ -662,14 +663,13 @@ func (x *Indexer) openMemberIndex(ctx context.Context, part memberInput, suite, 
 	if !ok {
 		return nil, false, nil
 	}
-	body, err := x.Remote.fetchIndex(ctx, part.up, part.rel, part.dir, ref)
+	// The merge reads the indexes of all members side by side for as long as it writes, so each is held in memory (compressed) and no
+	// stream of the store stays open.
+	body, err := x.Remote.indexBytes(ctx, part.up, part.rel, part.dir, ref)
 	if err != nil {
 		return nil, false, &memberError{reason: ReasonMemberUnavailable, member: part.m.Name, detail: err.Error()}
 	}
-	if sha256.Sum256(body) != ref.SHA256 {
-		return nil, false, &memberError{reason: ReasonMemberUnavailable, member: part.m.Name, detail: "the index is not the file its release names"}
-	}
-	r, err := decompress(ref.File, body)
+	r, err := decompress(ref.File, bytes.NewReader(body))
 	if err != nil {
 		return nil, false, &memberError{reason: ReasonMemberUnavailable, member: part.m.Name, detail: err.Error()}
 	}

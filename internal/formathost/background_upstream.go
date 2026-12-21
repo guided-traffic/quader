@@ -124,6 +124,17 @@ func (b *backgroundUpstream) Artifact(ctx context.Context, path string, max int6
 	return body, found, err
 }
 
+var _ discover.Opening = (*backgroundUpstream)(nil)
+
+// Open implements [discover.Opening]: the fill goes through the window, the read of the stored bytes is no request.
+func (b *backgroundUpstream) Open(ctx context.Context, path string) (a discover.StoredArtifact, found bool, err error) {
+	err = b.win.Do(ctx, func(c context.Context) (e error) {
+		a, found, e = b.passUpstream.Open(c, path)
+		return e
+	})
+	return a, found, err
+}
+
 // Background is [Host.BackgroundUpstream] for a repository named by its id: the form the jobs of a format data port call, which hold
 // no format types (internal/formatdata/deb).
 func (m *MirrorHost) Background(ctx context.Context, repoID int64) (discover.Upstream, error) {

@@ -4001,3 +4001,34 @@ the open transactions of the database sampled every 5 ms [V].
 | The whole parse | one transaction of its length | 2.2 to 2.5 s in 14 batches, a swap and the deletion of the earlier rows |
 | The longest open transaction | the parse's length, about 2 s [I: the same loop in one transaction] | 141 to 162 ms in two runs, 637 ms in the third |
 | Between two committed batches, the reading included | none committed before the end | at most 0.23 s: what a drain loses once a parse is resumed |
+
+## 129. What the resumed index step of a Debian mirror adds (DEB-RESUME, 2026-12-21)
+
+A cut parse continued at its cursor, the index read as a stream, the packages stored while the indexes are read (formats/debian.md Q-DEB-179 to
+Q-DEB-182, architecture.md Q-ARCH-1483). Measured on the development machine (`darwin/arm64`, beside other sessions' runs at a load
+average of 27 to 35) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formatdata/deb` | `TestR_DEB_023_ACutParseIsContinuedAtItsCursor` (three cases), `TestR_DEB_023_WhoContinuesAPendingGeneration` | under 0.01 s [V] | a few paragraphs in memory | none measurable |
+| Unit, `internal/mirror` | the four tests of [indexes_test.go](../../internal/mirror/indexes_test.go): early storing, its failure, a stop, the version bound | 0.01 s [V] | two or three scripted indexes | none measurable |
+| Unit, `internal/formats/deb` | `TestR_DEB_024_TheListerNamesTheIndexesItReadsBeforeItsNames` | under 0.01 s | none | none measurable |
+| Integration, `mirror` | `TestR_DEB_024_APassStoresTheScopeAndTheMirrorServesWithTheStubStopped` runs its pass over a shutdown and a second worker | 7.8 s, 4.8 s before [V] | the stub's two indexes of `stable`, a batch per paragraph | the job `integration`: 3.0 s |
+| Render | `repository-settings-deb-mirror-indexes`, the administrator, six pictures | 6.9 s, German 6.8 s [V] | answers in the browser | one leg of the renders: 6.9 s |
+
+No e2e leg and no client image. With 25 formats the cost stays the same: the engine's tests use a scripted lister, the rest is Debian's.
+
+Measured once, not a test: the parse of `main/binary-amd64` of Debian stable as of 2026-12-21, from the object store by its hash, into
+PostgreSQL [V]. The file has 9.2 MiB (54 MiB decompressed) and 68,829 paragraphs, in 14 batches.
+
+| | Before | With the cursor and the stream |
+|---|---|---|
+| The whole parse, three runs | 3.5 to 3.7 s | 3.8 to 4.1 s |
+| Live heap at a batch, over the idle process | 19.9 MiB, of which 9.2 MiB are the file | 14.7 MiB, of which 8 MiB are the xz window |
+| Highest heap with garbage, over the idle process | 84 to 120 MiB | 74 to 97 MiB |
+| Cut after 2.6 s, in batch 11 | nothing kept | 51,676 paragraphs kept, none of those read was lost |
+| The parse after the cut | 3.6 s | 2.8 s; 2.0 s of it until the first new batch |
+
+A cut therefore costs the time to decompress and skip what is done, here 1.6 s [I: the time to the first new batch less that of a parse
+from the start]. An index at the bound of 256 MiB took 256 MiB of memory before and takes what this one does now [I: from the code, no
+index of that size was parsed].

@@ -9,12 +9,12 @@ import (
 )
 
 // mirrorStore is the group of the data port that lists what the parsed indexes offer a mirror pass (R-DEB-024, Mirror discovery). The
-// index step that fills the rows is [Store.MirrorSync] (mirror_sync.go). The statements are queries/deb_mirror.sql.
+// index step that fills the rows is [Store.MirrorReadIndex] (mirror_sync.go). The statements are queries/deb_mirror.sql.
 type mirrorStore struct{ *group }
 
 // scopeKeys lists the indexes of the scope as the keys "<dir>|<index path>" the statements compare: the Packages indexes of the
 // components and architectures (and of "all") and, with sources, the Sources indexes of the components, of the suites whose stored
-// release a key verifies (Q-DEB-32).
+// release a key verifies (Q-DEB-32). With sc.Index it is that index alone.
 func (s mirrorStore) scopeKeys(ctx context.Context, sc rows.MirrorScope) ([]string, error) {
 	dirs := make([]string, 0, len(sc.Suites))
 	for _, suite := range sc.Suites {
@@ -41,7 +41,7 @@ func (s mirrorStore) scopeKeys(ctx context.Context, sc rows.MirrorScope) ([]stri
 			return err
 		}
 		for _, ix := range idx {
-			if rows.IsSources(ix.Path) && !sc.Sources {
+			if rows.IsSources(ix.Path) && !sc.Sources || sc.Index != nil && (ix.Dir != sc.Index.Dir() || ix.Path != sc.Index.Path) {
 				continue
 			}
 			if (sc.AnyIndex && !rows.IsSources(ix.Path) && !rows.IsTranslation(ix.Path)) || rows.InScope(ix.Path, sc.Components, sc.Architectures) {

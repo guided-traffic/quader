@@ -84,8 +84,9 @@ func archiveKeySettings(armored string) json.RawMessage {
 }
 
 // MaxDocumentBytes bounds an upstream document held in memory: a release document is at most 16 MiB (R-DEB-034) and the largest
-// index a remote stores as a metadata document is a compressed Contents file of a few tens of MiB; the parse of a Packages index
-// reads a stream (R-DEB-023) and is not bound by this.
+// index a remote stores as a metadata document is a compressed Contents file of a few tens of MiB. The parse of an index reads the file
+// as a stream when it is kept by its hash, and holds the decompressor's window and a batch of rows whatever the file's size (R-DEB-023,
+// Q-DEB-181); an index at its plain path is such a document, whole in memory and within this bound.
 const MaxDocumentBytes = 128 << 20
 
 // classes holds the classes that class_*.go files registered, with the setup that gives the format what the class needs (its

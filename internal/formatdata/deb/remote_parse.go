@@ -35,7 +35,8 @@ import (
 )
 
 // The bounds of the parse of an index (R-DEB-023, R-DEB-034): 1 GiB decompressed, 1,000,000 paragraphs, 1 MiB per field (the
-// reader's own bound). The compressed file is a metadata document held in memory, bounded by the repository's metadata limit.
+// reader's own bound). The compressed file is read as a stream from the store (fetchIndex), at most 256 MiB; one the archive serves at its
+// plain path only is a metadata document, held in memory within the format's MaxDocumentBytes.
 const (
 	maxIndexUncompressed = 1 << 30
 	maxIndexParagraphs   = 1_000_000
@@ -64,12 +65,8 @@ type RemoteJobs struct {
 	Log        *slog.Logger
 	// Now is the clock; nil is time.Now.
 	Now func() time.Time
-	// MaxParagraphs bounds the paragraphs of one index; 0 is the bound of R-DEB-034, 1,000,000. A test lowers it.
-	MaxParagraphs int
-	// BatchRows is how many rows one transaction of a parse writes or deletes (Q-DEB-175); 0 is 5,000. A test lowers it.
-	BatchRows int
-	// AfterBatch is called after each committed batch of a parse; nil calls nothing. A test reads the rows between two batches.
-	AfterBatch func()
+	// Tuning changes how the parses of this value run; a store's own (Store.TuneParses) wins. A test sets it.
+	Tuning ParseTuning
 	// gens replaces the store of the generations; nil is PostgreSQL's (pgGenerations). A unit test sets it.
 	gens generations
 	// CountParse counts a run of deb-remote-parse by its outcome, ParseParsed, ParseSkipped or ParseFailed
@@ -219,7 +216,7 @@ func (j *RemoteJobs) runParse(ctx context.Context, run *jobs.Run) (parsed bool, 
 	if a.Path == "" {
 		return false, j.fetchScope(ctx, up, info, a)
 	}
-	return j.parseIndex(ctx, up, info, a, run.ID)
+	return j.parseIndex(ctx, up, info, a, parseInJob)
 }
 
 // fetchScope is the job of the shadowing check for a suite the remote has no release of: it fetches the release documents, records
@@ -330,12 +327,11 @@ func (j *RemoteJobs) verifyPair(ctx context.Context, up discover.Upstream, info 
 	return err
 }
 
-// parseIndex parses one index into rows; parsed says whether it replaced or removed them. job is the ID of the job deb-remote-parse it
-// runs in, "" for a mirror pass and a read of the index. A round that ends with the file of a release that was replaced meanwhile is
+// parseIndex parses one index into rows; parsed says whether it replaced or removed them. kind is what it runs in. A round that ends with the file of a release that was replaced meanwhile is
 // followed by one that reads the new release.
-func (j *RemoteJobs) parseIndex(ctx context.Context, up discover.Upstream, info repoInfo, a ParseArgs, job string) (parsed bool, err error) {
+func (j *RemoteJobs) parseIndex(ctx context.Context, up discover.Upstream, info repoInfo, a ParseArgs, kind parseKind) (parsed bool, err error) {
 	for range parseRounds {
-		did, again, err := j.parseRound(ctx, up, info, a, job)
+		did, again, err := j.parseRound(ctx, up, info, a, kind)
 		parsed = parsed || did
 		if err != nil || !again {
 			return parsed, err
@@ -345,7 +341,7 @@ func (j *RemoteJobs) parseIndex(ctx context.Context, up discover.Upstream, info 
 }
 
 // parseRound is one round of parseIndex; again asks for another (writeGeneration).
-func (j *RemoteJobs) parseRound(ctx context.Context, up discover.Upstream, info repoInfo, a ParseArgs, job string) (parsed, again bool, err error) {
+func (j *RemoteJobs) parseRound(ctx context.Context, up discover.Upstream, info repoInfo, a ParseArgs, kind parseKind) (parsed, again bool, err error) {
 	rel, ok, err := j.usableRelease(ctx, up, info, a.RepoID, a.Dir)
 	if err != nil || !ok {
 		return false, false, err
@@ -378,14 +374,11 @@ func (j *RemoteJobs) parseRound(ctx context.Context, up discover.Upstream, info 
 	if sum32(have) == ref.SHA256 && len(have) == 32 {
 		return false, false, nil
 	}
-	body, err := j.fetchIndex(ctx, up, rel, a.Dir, ref)
+	file, err := j.fetchIndex(ctx, up, rel, a.Dir, ref)
 	if err != nil {
 		return false, false, err
 	}
-	if sha256.Sum256(body) != ref.SHA256 {
-		return false, false, errors.New("the index the upstream served is not the file its release names; the next attempt reads the release again")
-	}
-	return j.writeGeneration(ctx, a, ref, body, job)
+	return j.writeGeneration(ctx, a, ref, file, kind)
 }
 
 func (j *RemoteJobs) dropIndex(ctx context.Context, a ParseArgs) error {
@@ -401,23 +394,27 @@ func (j *RemoteJobs) dropIndex(ctx context.Context, a ParseArgs) error {
 	})
 }
 
-// fetchIndex reads the full index the release names: by its hash when the archive serves by-hash (byHashPath), else at its plain path
-// (Q-REPO-272). A by-hash file is an artifact, which a remote that passes artifacts through does not fetch in the background
-// (not_applicable, R-REPO-044): it reads the index at its plain path, a document such a remote keeps (Q-DEB-168).
-func (j *RemoteJobs) fetchIndex(ctx context.Context, up discover.Upstream, rel rows.Release, dir string, ref rows.IndexRef) ([]byte, error) {
+// errOtherIndex is the failure of an index file that is not the one the release lists.
+var errOtherIndex = errors.New("the index the upstream served is not the file its release names; the next attempt reads the release again")
+
+// fetchIndex fetches the full index the release names and checks it against the listed digest before a row of it is written: by its hash
+// when the archive serves by-hash (byHashPath), else at its plain path (Q-REPO-272). A by-hash file is an artifact, which is read from
+// the store as a stream, so that the parse holds a block of it and not the file (Q-DEB-181). A remote that passes artifacts through does
+// not fetch one in the background (not_applicable, R-REPO-044): it reads the index at its plain path, a document such a remote keeps
+// (Q-DEB-168).
+func (j *RemoteJobs) fetchIndex(ctx context.Context, up discover.Upstream, rel rows.Release, dir string, ref rows.IndexRef) (indexFile, error) {
 	if p, ok := byHashPath(rel, dir, ref); ok {
-		body, found, err := up.Artifact(ctx, p, maxIndexDownload)
+		art, found, err := discover.OpenArtifact(ctx, up, p, maxIndexDownload)
 		if e, pass := errs.As(err); pass && e.Code == errs.CodeNotApplicable {
 			found, err = false, nil
 		}
-		if err != nil {
+		switch {
+		case err != nil:
 			return nil, err
-		}
-		if found && body == nil {
+		case found && art.Open == nil:
 			return nil, jobs.Permanent(errors.New("the index is larger than the limit of the parse"))
-		}
-		if found {
-			return body, nil
+		case found:
+			return art.Open, checkIndex(ctx, art.Open, ref)
 		}
 	}
 	body, found, err := up.Document(ctx, join(dir, ref.File), "")
@@ -427,7 +424,40 @@ func (j *RemoteJobs) fetchIndex(ctx context.Context, up discover.Upstream, rel r
 	if !found {
 		return nil, fmt.Errorf("the upstream has no %s", join(dir, ref.File))
 	}
-	return body, nil
+	file := indexFile(func(context.Context) (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(body)), nil })
+	return file, checkIndex(ctx, file, ref)
+}
+
+// indexBytes is fetchIndex with the compressed file in memory.
+func (j *RemoteJobs) indexBytes(ctx context.Context, up discover.Upstream, rel rows.Release, dir string, ref rows.IndexRef) ([]byte, error) {
+	open, err := j.fetchIndex(ctx, up, rel, dir, ref)
+	if err != nil {
+		return nil, err
+	}
+	r, err := open(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = r.Close() }()
+	return io.ReadAll(r)
+}
+
+// checkIndex reads the file once and compares its digest with the one the release lists. The rows of a generation come from one run or
+// from several (Q-DEB-179), so each run checks the whole file before it adds rows to them.
+func checkIndex(ctx context.Context, open indexFile, ref rows.IndexRef) error {
+	r, err := open(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = r.Close() }()
+	h := sha256.New()
+	if _, err := io.Copy(h, r); err != nil {
+		return err
+	}
+	if [32]byte(h.Sum(nil)) != ref.SHA256 {
+		return errOtherIndex
+	}
+	return nil
 }
 
 // byHashPath is the path the parse reads an index at by its hash: by-hash/SHA256/<hex> beside the file, in a release directory below
@@ -498,8 +528,7 @@ func enqueueVulnRescan(ctx context.Context, tx meta.Tx, qs *q.Queries, repoID in
 }
 
 // decompress opens an index by the suffix of its file name, under the bound of 1 GiB decompressed (R-DEB-034).
-func decompress(file string, body []byte) (io.Reader, error) {
-	br := bytes.NewReader(body)
+func decompress(file string, br io.Reader) (io.Reader, error) {
 	switch {
 	case strings.HasSuffix(file, ".xz"):
 		return untrusted.NewXZReaderMax(br, maxIndexUncompressed)

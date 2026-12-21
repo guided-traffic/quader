@@ -14,7 +14,7 @@ import (
 // it as a client's apt update would be, it reads the release of the directory (stored and verified against deb.upstreamKeys as the fill
 // of a client's request does, R-DEB-020), then every Packages index of the components and architectures named that the release lists
 // (with the architecture all) and the English translation of each component, each parsed into rows in the run (R-DEB-023), as a mirror's
-// pass does (MirrorSync). An index parsed already at the hash the release names is not fetched again. So the row ends when the search
+// pass does (MirrorReadIndex). An index parsed already at the hash the release names is not fetched again. So the row ends when the search
 // finds what the indexes hold.
 func (s *Store) ReadIndex(ctx context.Context, up discover.Upstream, r rows.IndexRead) (rows.IndexReadResult, error) {
 	var res rows.IndexReadResult
@@ -47,7 +47,7 @@ func (s *Store) ReadIndex(ctx context.Context, up discover.Upstream, r rows.Inde
 	}
 	refs = append(refs, rows.TranslationsInScope(files, r.Components)...)
 	for _, ref := range refs {
-		parsed, err := j.parseIndex(ctx, up, info, ParseArgs{RepoID: r.RepoID, Dir: r.Dir, Path: ref.Path}, "")
+		parsed, err := j.parseIndex(ctx, up, info, ParseArgs{RepoID: r.RepoID, Dir: r.Dir, Path: ref.Path}, parseInRead)
 		if err != nil {
 			return res, err
 		}

@@ -15,12 +15,14 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
+	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
 	"github.com/guided-traffic/quader/internal/formats/deb/release"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/mirror"
@@ -188,19 +190,120 @@ func (r *debRig) install(rep *testenv.Replica, file string) []byte {
 	return a.Body
 }
 
+// parsedBatch is one committed batch of a parse on one replica: the index path and the paragraphs its batches cover.
+type parsedBatch struct {
+	path string
+	at   int64
+}
+
+// batches makes every parse of the replica commit one paragraph a time and returns what reads the batches so far; then is called after
+// each one with the parse's context.
+func (r *debRig) batches(rep *testenv.Replica, then func(ctx context.Context, b parsedBatch)) func() []parsedBatch {
+	r.t.Helper()
+	port := rep.App.DebStore()
+	if port == nil {
+		r.t.Fatal("the replica has no Debian data port")
+	}
+	var mu sync.Mutex
+	var seen []parsedBatch
+	port.TuneParses(debdata.ParseTuning{BatchRows: 1, AfterBatch: func(ctx context.Context, path string, at int64) {
+		mu.Lock()
+		seen = append(seen, parsedBatch{path, at})
+		mu.Unlock()
+		if then != nil {
+			then(ctx, parsedBatch{path, at})
+		}
+	}})
+	return func() []parsedBatch {
+		mu.Lock()
+		defer mu.Unlock()
+		return slices.Clone(seen)
+	}
+}
+
+// cutPass runs the repository's pass on the worker one until the first paragraph of the pass's second index is committed and a package of
+// the first one is stored, and then shuts the worker down as a rollout does. It returns the paths of the two indexes and when the pass
+// was made due.
+func (r *debRig) cutPass(one *testenv.Replica) (first, second string, t0 time.Time) {
+	r.t.Helper()
+	stopped := make(chan error, 1)
+	seen := r.batches(one, func(ctx context.Context, b parsedBatch) {
+		if first == "" {
+			first = b.path
+		}
+		if b.path == first || second != "" {
+			return
+		}
+		second = b.path
+		// The first index's packages are fetched beside this parse, which stands still until one of them is stored.
+		for ctx.Err() == nil && len(r.items("pool/")) == 0 {
+			time.Sleep(10 * time.Millisecond)
+		}
+		go func() { stopped <- one.Stop() }()
+		<-ctx.Done()
+	})
+	t0 = r.pass(one)
+	select {
+	case err := <-stopped:
+		if err != nil {
+			r.t.Fatal(err)
+		}
+	case <-time.After(passWithin):
+		r.t.Fatalf("the pass was not cut in its second index: %v", seen())
+	}
+	if got := seen(); got[len(got)-1] != (parsedBatch{second, 1}) {
+		r.t.Fatalf("the cut worker's batches are %v, want the last one the first paragraph of %s", got, second)
+	}
+	return first, second, t0
+}
+
 // R-DEB-024, Mirror discovery: a pass with the defaults keeps the release, the Packages indexes of main for amd64 and all and every
 // package file those indexes list, asks for nothing of contrib or arm64, and the repository then serves a client with the upstream
 // stopped. Stable lists no translation; testing's is asserted in TheVersionBoundKeepsTheNewestVersionOfEachNameAcrossTheSuites.
+//
+// R-DEB-023, R-REPO-053: the pass's worker is shut down in the middle of the second index. By then a package of the first one is stored,
+// and the worker that takes the pass over reads the first index no more and the second from the paragraph the cut parse had reached. Both
+// workers commit a batch per paragraph; the stub's two indexes hold a few paragraphs each.
 func TestR_DEB_024_APassStoresTheScopeAndTheMirrorServesWithTheStubStopped(t *testing.T) {
 	r := newDebRig(t, debOptions{})
-	one, _, web := r.workers()
-	t0 := r.pass(one)
+	web := r.web("web")
+	first, second, t0 := r.cutPass(r.runner("runner-1"))
+	atCut := len(r.items("pool/"))
+	cursor := r.number(`SELECT paragraphs FROM deb_remote_index_generations WHERE repo_id = $1 AND path = $2 AND state = 'pending' AND writer = ''`,
+		r.repoN, second)
+	const live = `SELECT generation FROM deb_remote_indexes WHERE repo_id = $1 AND path = $2`
+	generation, fetched := r.number(live, r.repoN, first), r.stubRequests(path.Dir(first)+"/") // by hash
+
+	two := r.runner("runner-2")
+	continued := r.batches(two, nil)
 	r.waitPass(t0, "full", "complete", passWithin)
+	refetched := r.stubRequests(path.Dir(first)+"/") - fetched
 
 	want := append(r.listed("stable", "main", "amd64"), r.listed("stable", "main", "all")...)
 	if len(want) == 0 {
 		t.Fatal("the stub lists no package of main")
 	}
+	t.Run("R-REPO-053 a package is stored while an index is unread", func(t *testing.T) {
+		if atCut == 0 || atCut >= len(want) {
+			t.Errorf("%d of %d packages are stored at the cut", atCut, len(want))
+		}
+	})
+	t.Run("R-DEB-023 the second worker reads the cut index from its cursor and the first one no more", func(t *testing.T) {
+		r := r.at(t)
+		got := continued()
+		if cursor != 1 || len(got) == 0 || got[0] != (parsedBatch{second, 2}) {
+			t.Errorf("the cursor of %s is %d and the second worker's batches are %v, want them to start at paragraph 2", second, cursor, got)
+		}
+		if slices.ContainsFunc(got, func(b parsedBatch) bool { return b.path == first }) || r.number(live, r.repoN, first) != generation {
+			t.Errorf("the second worker parsed %s again: %v", first, got)
+		}
+		if fetched == 0 || refetched != 0 {
+			t.Errorf("%d requests for %s before the cut and %d after it", fetched, first, refetched)
+		}
+		if !strings.Contains(two.Metrics(t), `quader_deb_remote_index_parses_total{result="continued"} 1`) {
+			t.Error("the second worker counts no continued index")
+		}
+	})
 	t.Run("R-DEB-024 every package file of main/binary-amd64 and binary-all is stored", func(t *testing.T) {
 		r := r.at(t)
 		got := r.items("pool/")
@@ -216,7 +319,7 @@ func TestR_DEB_024_APassStoresTheScopeAndTheMirrorServesWithTheStubStopped(t *te
 	})
 	t.Run("R-DEB-024 the rows of the parsed indexes exist", func(t *testing.T) {
 		r := r.at(t)
-		if n := r.st.Number(`SELECT count(*) FROM deb_remote_entries WHERE repo_id = $1`, r.repoN); n < int64(len(want)) {
+		if n := r.st.Number(`SELECT count(*) FROM deb_remote_entries WHERE repo_id = $1`, r.repoN); n != int64(len(want)) {
 			t.Errorf("%d rows for %d files", n, len(want))
 		}
 	})

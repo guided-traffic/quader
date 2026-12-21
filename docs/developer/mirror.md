@@ -157,6 +157,7 @@ PostgreSQL through `mirror.Store`.
 | [engine.go](../../internal/mirror/engine.go) | `Options`, `New`, `Dispatch` (the task `mirror-dispatch`), the summary shape, `background` (the share B of R-REPO-055 through `Options.Share`, which the composition root binds to `proxy.BackgroundShare`; the engine imports no proxy package, Q-ARCH-322) |
 | [pass.go](../../internal/mirror/pass.go) | `RunPass` (the job `mirror-pass`): `begin` (the checks before a claim, the claim), `run`, `prepare`, `execute`, the halts (`setHalt`, `checkStop`, `applySnapshot`) |
 | [discovery.go](../../internal/mirror/discovery.go) | the discovery step: the method, the held and exact names of a full pass, a page of names and its cursor, the codes of a failed attempt |
+| [indexes.go](../../internal/mirror/indexes.go) | the index step of a format whose lister is a `discover.IndexLister`, and the early fill beside it ([below](#the-index-step)) |
 | [fill.go](../../internal/mirror/fill.go) | the fill step: the feeder, the package workers, the plan and the artifacts of a package in one record of exchanges (`Describer.Attempt`), what an error of a request means; a failure described when it happens, with its retry decision (`retryOf`, R-REPO-086) |
 | [request.go](../../internal/mirror/request.go) | `call`: one request through the window, with the waits of a rate limit and of a `*WaitError`; the event of a rate limit; the long wait |
 | [throttle.go](../../internal/mirror/throttle.go) | the window: slow start, additive increase, one halving per wait, the ceiling, the wait itself |
@@ -164,7 +165,7 @@ PostgreSQL through `mirror.Store`.
 | [end.go](../../internal/mirror/end.go) | the ends of an attempt: complete, partial, bound reached, offline, stopped, deferred, fence lost, failed; the summary; `sanitize` |
 | [policy.go](../../internal/mirror/policy.go) | the pure rules: `Clock`, `Jitter`, the back-offs, `DecideKind`, `FinalKind`, `SelectItems`, `Fingerprint` |
 | [store.go](../../internal/mirror/store.go), [store_pg.go](../../internal/mirror/store_pg.go) | the port `Store` and its PostgreSQL implementation `PGStore` over [mirror.sql](../../internal/meta/postgres/queries/mirror.sql); `ClearAfterRestore` |
-| [metrics.go](../../internal/mirror/metrics.go) | the twelve families of R-REPO-057, the per-pass handle that `Forget` invalidates, and the database gauge source (every role) |
+| [metrics.go](../../internal/mirror/metrics.go) | the thirteen families of R-REPO-057, the per-pass handle that `Forget` invalidates, and the database gauge source (every role) |
 | [events_mirror.go](../../internal/audit/events_mirror.go) | the four asynchronous event types (`mirror.pass_requested` is the run operation's) |
 | [wire_mirror.go](../../internal/app/wire_mirror.go), [wire_mirror_host.go](../../internal/app/wire_mirror_host.go) | the area `mirror` (roles `worker`, `all`), the kinds and the task, `MirrorOverride`; the area `mirror-engine` (`worker`, `all`, and `api` and `web` for the upstream catalogue's lent upstream, Q-CUR-60) and the host's builder, which builds in stages and keeps what succeeded (Q-ARCH-316, Q-ARCH-319); on the role `api` its engine reads the state and the negative L1 through the caches of the read-only view of the virtual engine (`proxy.Options.View`, Q-CUR-163) |
 
@@ -211,6 +212,30 @@ PostgreSQL through `mirror.Store`.
 | released, shutting down | the job's context ended, or the host said `ErrShuttingDown` | not touched; the job is released | not touched | none | none |
 | fence lost | a write matched no row | not touched | not touched | none | `stopped` |
 | lease lost | the job's context ended | not touched | not touched | none | none |
+
+### The index step
+
+A format that reads its names out of indexes (Debian) implements `discover.IndexLister`; the pass runs `readIndexes`
+([indexes.go](../../internal/mirror/indexes.go)) before its first page of names (Q-ARCH-1483).
+
+```mermaid
+flowchart LR
+  L[MirrorIndexes: the list] --> I1[read index 1] --> I2[read index 2] --> I3[read index 3] --> N[pages of names, the sweep]
+  I1 --> E1[store its packages] --> E2[of index 2]
+  I2 --> E2
+  E2 -. stops with the last index .-> N
+```
+
+| Rule | Where |
+|---|---|
+| The early fill is a head start: no pending name, only stored files are counted (`keep`); a failure, an absence and every name are the sweep's | `earlyFill` |
+| It takes nothing under `maxVersionsPerPackage`, whose choice needs every index (H-4630), and in the method `names` only the exact names of the include | `stopped`, `startEarly` |
+| Every request takes its own place in the window; a parse holds none | `windowedUpstream` |
+| A halt cancels the read in progress, which keeps its cursor; files in flight end as in every halt | `readIndexes` |
+| How many indexes are read stands in `mirror_state` before each read, under the fence | `indexProgress`, `Store.IndexProgress` |
+| The notes of the step (a suite without a usable release) go with the first page of names | `notedPage` |
+
+The next attempt of a stopped pass runs the step again: no page of names is stored yet, so the cursor is empty.
 
 ### What D and the integration wave read
 
@@ -431,8 +456,8 @@ behind it. Specified in R-REPO-054, R-REPO-055 and R-REPO-057; the decisions are
   `BeforeArtifact` (its document requests are background requests of the pass), then the engine's fill. Offline, a negative entry, a
   refused populate check, a version blocked by the vulnerability scanning and a version the format's gate refuses are errors that
   are failures of the item (not a wait); the host does not check the repository's `mode` or `pausedAt`: that is the engine's.
-- **`Upstream.Artifact`** is `Fill` plus a read-back, for a plan that has to read an artifact before it can name what is below it (an image index's manifests; the APT builders'
-  indexes): the same gate, the same background request and populate event, found=false on an upstream 404, the stored bytes when they are at most `max`. What it stored is
+- **`Upstream.Open`** (`discover.Opening`) is `Fill` plus a stream of the stored bytes (a Debian index); **`Upstream.Artifact`** reads that stream into memory,
+  for a plan that has to read an artifact before it can name what is below it (an image index's manifests): the same gate, the same background request and populate event, found=false on an upstream 404, the stored bytes when they are at most `max`. What it stored is
   reported to the package's tally with `mirror.ReportStored` (read from the plan's context), so the pass counts it as an item (`maxBytes` reads it from the repository's bytes); an artifact that was stored costs
   nothing and is not reported. The Upstream also implements `discover.Bounded` (the version bounds) and `discover.Delivering` (what the delivery rules deliver: by the rules for a pass and a sync's row, every version for a download ahead; R-CUR-026, Q-CUR-226), which a plan whose versions cost a request each reads with `discover.BoundsOf` and `discover.DeliveredBy`
   (ADR-182, [oci.md](oci.md#the-mirror-r-oci-026)).

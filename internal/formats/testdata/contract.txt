@@ -1598,6 +1598,14 @@ discover.Hit: field Name string
 discover.Hit: field Updated time.Time
 discover.Holding: method Held(context.Context, string, string) ([]byte, bool, error)
 discover.Hosted: method ExtraHosts() []string
+discover.Index: type string
+discover.IndexLister: embedded Lister
+discover.IndexLister: method MirrorIndexNames(context.Context, Upstream, Index, string, int) ([]string, error)
+discover.IndexLister: method MirrorIndexPlan(context.Context, Upstream, Index, string) (Plan, error)
+discover.IndexLister: method MirrorIndexes(context.Context, Upstream) (Indexes, error)
+discover.IndexLister: method MirrorReadIndex(context.Context, Upstream, Index) (string, error)
+discover.Indexes: field List []Index
+discover.Indexes: field Notes []string
 discover.Item: field Path string
 discover.Item: field Pinned bool
 discover.Item: field Prerelease bool
@@ -1636,6 +1644,7 @@ discover.Method: type string
 discover.NameGuide: method Valid() bool
 discover.NameGuide: type string
 discover.NameRule: type string
+discover.Opening: method Open(context.Context, string) (StoredArtifact, bool, error)
 discover.PackageInfo: embedded Popularity
 discover.PackageInfo: field About About
 discover.PackageInfo: field CommitTags int
@@ -1711,6 +1720,8 @@ discover.SiteSearch: field Query string
 discover.SiteSearch: field URL string
 discover.Skip: field Reason string
 discover.Skip: field Version string
+discover.StoredArtifact: field Open func(context.Context) (io.ReadCloser, error)
+discover.StoredArtifact: field Size int64
 discover.Typed: field Name string
 discover.Typed: field Version string
 discover.UnavailableError: field Hint SearchHint

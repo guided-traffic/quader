@@ -1187,8 +1187,14 @@ Priority: **P2** · Covers: PKG-DEB-022
   Every row carries the generation of its index path it was parsed in, and every reader takes the rows of the live one only. The new
   rows are written in batches of 5,000, each a transaction of its own with the cursor it reaches; one short transaction makes them the
   live ones; the rows before stay what every reader sees until then. No transaction is open while an index is fetched, decompressed or
-  read. A failed parse removes what it wrote, and what a stopped replica leaves is removed by the remote's housekeeping. A second
-  parse of the same file never waits in a transaction ([Q-DEB-176](#q-deb-176--a-second-parse-of-an-index-yields-waits-for-the-swap-or-supersedes-and-the-housekeeping-removes-what-a-stopped-one-left)).
+  read. A second parse of the same file never waits in a transaction ([Q-DEB-176](#q-deb-176--a-second-parse-of-an-index-yields-waits-for-the-swap-or-supersedes-and-the-housekeeping-removes-what-a-stopped-one-left)).
+- **A parse that is cut is continued** ([Q-DEB-179](#q-deb-179--a-parse-takes-the-unfinished-generation-of-the-same-file-over-and-its-writer-is-a-token)).
+  A drain ends it within seconds with what it read committed, and the next parse of the same file, on whichever replica, starts after
+  the cursor: at most one batch and the time to decompress what is skipped are lost. An index whose file is parsed is never parsed
+  again. A file that breaks a bound or does not read is given up and its rows removed. What nobody continues goes with the remote's
+  housekeeping ([Q-DEB-180](#q-deb-180--a-stopped-generation-is-kept-24-hours-while-its-file-is-the-listed-one)).
+- **An index is read as a stream** ([Q-DEB-181](#q-deb-181--an-index-read-by-its-hash-is-streamed-and-its-digest-checked-before-the-first-row)):
+  a parse holds the decompressor's window and one batch, not the file.
 - **Rows follow the release, not the clients** (Q-DEB-36). APT applies pdiffs by default when a release lists a `*.diff/Index`,
   so a client may never fetch a full `Packages` again, and rows that waited for a client's fetch would stay stale indefinitely.
   When a new release document of a directory is stored, its `OnFill` therefore enqueues `deb-remote-parse` for every index path of
@@ -1228,7 +1234,7 @@ CREATE TABLE deb_remote_indexes (            -- a Packages or Sources index whos
   CHECK ((generation = 0) = (sha256 IS NULL))
 );
 
-CREATE TABLE deb_remote_index_generations (  -- the generations that are not live (migration 00334, Q-DEB-175 to Q-DEB-177)
+CREATE TABLE deb_remote_index_generations (  -- the generations that are not live (migrations 00334, 00335; Q-DEB-175 to Q-DEB-180)
   repo_id            bigint NOT NULL,
   dir                text COLLATE "C" NOT NULL,
   path               text COLLATE "C" NOT NULL,
@@ -1236,7 +1242,8 @@ CREATE TABLE deb_remote_index_generations (  -- the generations that are not liv
   state              text NOT NULL CHECK (state IN ('pending', 'retired')),  -- being written; or its rows are to be deleted
   sha256             bytea NOT NULL,         -- the digest of the file it is parsed from
   file               text COLLATE "C" NOT NULL,  -- the variant read: "main/binary-amd64/Packages.xz"
-  job                text NOT NULL DEFAULT '',   -- the ID of the deb-remote-parse job that writes it, '' outside that job
+  writer             text COLLATE "C" NOT NULL DEFAULT ''  -- 'job:<token>', 'pass:<token>' or 'read:<token>', '' once let go (Q-DEB-179)
+                       CHECK (writer ~ '^((job|pass|read):[0-9a-f]+)?$'),
   paragraphs         bigint NOT NULL DEFAULT 0,  -- the cursor: the paragraphs of the file the committed batches cover
   entries            integer NOT NULL DEFAULT 0,
   skipped            integer NOT NULL DEFAULT 0,
@@ -1321,9 +1328,14 @@ Acceptance criteria:
   the stub's paragraphs; after the stub adds a version, the rows of that index are replaced and list it.
 - A crafted `Packages` with 2,000,000 paragraphs fails its run with `too_many_entries` and the earlier rows stay.
 - Integration (`debremote`, about 1.3 s, the stub's index of a few rows): `TestR_DEB_023_AParseWritesItsGenerationInBatchesWhileReadersSeeTheEarlierOne`, the
-  readers and a client answered from the earlier generation after every batch, the swap, a run beside a parse outside the job, and the
-  housekeeping of a stopped parse. Unit (`formatdata/deb`, about 0.3 s): `TestR_DEB_023_ANewGenerationIsWrittenInBatchesAndSwappedInOnce`,
-  `TestR_DEB_023_AFailureMidParseLeavesTheEarlierGeneration`, `TestR_DEB_023_ASecondParseOfAnIndexYieldsWaitsOrStartsOver`.
+  readers and a client answered from the earlier generation after every batch, the swap, a run beside a parse outside the job, the
+  takeover of what a run left, and the housekeeping of a stopped parse. Unit (`formatdata/deb`, about 0.3 s):
+  `TestR_DEB_023_ANewGenerationIsWrittenInBatchesAndSwappedInOnce`, `TestR_DEB_023_AFailureMidParseLeavesTheEarlierGeneration`,
+  `TestR_DEB_023_ASecondParseOfAnIndexYieldsWaitsOrStartsOver`, `TestR_DEB_023_ACutParseIsContinuedAtItsCursor`,
+  `TestR_DEB_023_WhoContinuesAPendingGeneration`.
+- A mirror pass whose worker is shut down in its second index: the worker that takes the pass over parses no paragraph of the first index
+  and starts the second one after the cursor, and a package of the first index was stored before the shutdown (integration, area `mirror`,
+  `TestR_DEB_024_APassStoresTheScopeAndTheMirrorServesWithTheStubStopped`).
 - In `apt` (members `deb-local`, `debian`), a `deploy` holder's first upload of `quader-hello`, which the stub lists, answers 403
   `shadows_remote_package`; of `acme-tool`, which it does not list, 201.
 - With `apt` serving `main` and `contrib`, the first upload of `contrib-only`, which the stub lists only in `contrib`, answers 403
@@ -1341,7 +1353,7 @@ Acceptance criteria:
 Priority: **P2** · Covers: quader-only
 
 A remote repository of the format runs in either mode of R-REPO-050. What a mirror of an APT archive keeps is in
-[Mirror discovery](#mirror-discovery) (Q-DEB-17, built: Q-DEB-91); its own settings are `deb.mirror`, present in both modes and effective in mode
+[Mirror discovery](#mirror-discovery) (Q-DEB-17, built: Q-DEB-91, Q-DEB-182); its own settings are `deb.mirror`, present in both modes and effective in mode
 `mirror`:
 
 | Member (`deb.mirror.…`) | Meaning | Default (proposed) | Range |
@@ -1932,6 +1944,7 @@ Priority: **P2** · Covers: quader-only
 | `quader_deb_release_rollbacks_total` | counter | `repo` | Older release documents kept out (R-DEB-019) |
 | `quader_deb_unverified_fills_total` | counter | `repo` | Package files stored without an announced digest (R-DEB-022) |
 | `quader_deb_remote_parse_total` | counter | `outcome` (`parsed`, `skipped`, `failed`) | Runs of `deb-remote-parse`: `parsed` replaced or removed the rows of an index, `skipped` had nothing to parse (the rows match the release, no usable release, the repository gone, or a run of a directory's scope, which enqueues the parses), `failed` ended with an error; an attempt the queue retries counts again |
+| `quader_deb_remote_index_parses_total` | counter | `result` (`read`, `continued`, `superseded`) | Indexes a parse took on, in the job, a mirror's pass or an administrator's read of one: `read` from the first paragraph, `continued` from the cursor of a cut parse, `superseded` a pending generation given up because the release lists another file ([Q-DEB-179](#q-deb-179--a-parse-takes-the-unfinished-generation-of-the-same-file-over-and-its-writer-is-a-token)) |
 
 Acceptance criteria:
 
@@ -2037,7 +2050,12 @@ suites, components and architectures the operator names (Q-DEB-17).
   - `names`: the patterns of `remote.mirror.include` without a wildcard (and the names the delivery rules allow, [remote-curation.md](../remote-curation.md)
     R-CUR-017), read as package names and looked up in the same indexes.
   - As for every method, the names the repository holds are added (R-REPO-051).
-- **The index step** (the first page of a pass). For each mirrored suite: its release document through `discover.Upstream.Document`
+- **The index step** (before the first page of names; R-REPO-053, [Q-DEB-182](#q-deb-182--a-pass-lists-its-indexes-then-reads-them-one-by-one-while-the-packages-of-the-ones-read-are-stored)).
+  The pass first reads the release documents and lists the indexes of the scope, `Packages` and `Sources` of every suite before the
+  translations; then it reads the indexes one by one. The packages of an index that is read are stored while the next one is read; what
+  needs the whole scope (the names of the pass, their count, the end of the pass) waits for the last index. A pass that is stopped keeps
+  the indexes it parsed, the cursor in the one it was reading and the packages stored; its next attempt goes on there. For each mirrored
+  suite: its release document through `discover.Upstream.Document`
   (stored, revalidated when expired or when validated before the pass's attempt began, R-REPO-051), verified by a key of the
   current set and not expired (R-DEB-020, R-DEB-024); then each
   kept index file the way a client asks for it: by hash through `discover.Upstream.Artifact` when the release says
@@ -2049,7 +2067,7 @@ suites, components and architectures the operator names (Q-DEB-17).
   variant the release lists is kept, not only the one the parse reads (Q-DEB-95). A suite the upstream does
   not have is noted (`suite_unavailable: <suite>`) and skipped; a component or architecture its release does not list is noted and
   skipped. The notes are `suite_unavailable: <suite>`, `release_unverified: <suite>`, `release_expired: <suite>` and
-  `index_unlisted: <path>`, carried in the note of the first page, which then marks the discovery as incomplete so the status shows
+  `index_unlisted: <path>`, carried in the note of the first page of names, which then marks the discovery as incomplete so the status shows
   them (Q-DEB-94).
 - **Names.** The distinct package names of the pass's parsed indexes that the scope admits (patterns, claims, the name rule of
   R-DEB-002), in name order, in pages of the engine's limit, with the cursor `{"last": "<name>"}` within the pass (at most 4 KiB);
@@ -4095,10 +4113,13 @@ the format. The development agent revisits this when the dialog offers a variant
 ### Q-DEB-91 · The index step of a pass runs in its first page, through the data port, and the names and plans read the rows
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the Debian mirror (T-17 WP7).
+**Amended** on 2026-12-21 (package DEB-RESUME): the step runs before the first page, index by index, and the packages of the indexes read
+are stored meanwhile ([Q-DEB-182](#q-deb-182--a-pass-lists-its-indexes-then-reads-them-one-by-one-while-the-packages-of-the-ones-read-are-stored)); that
+the pass parses through the data port and that names and plans read the rows stands.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The first page of a pass calls `MirrorStore.MirrorSync`, which fetches the release of each suite through the pass's upstream, keeps the index files of the scope and parses the Packages and Sources indexes into the rows of R-DEB-023 in the pass; every page then reads the names, and every plan the files, from those rows (chosen) | The pass sees its own rows at once; no wait for the queue; the fill hooks and the gate are the pull-through's | One code path for the parse (`RemoteJobs.parseIndex`); a pass resumed on another worker finds the rows | A pass parses the indexes of its suites before its first name ([H-746](../../security/deb-mirror.md#h-746--the-index-step-parses-every-index-of-the-scope-before-the-first-name-of-a-pass)) |
+| (a) The first page of a pass calls `MirrorStore.MirrorSync`, which fetches the release of each suite through the pass's upstream, keeps the index files of the scope and parses the Packages and Sources indexes into the rows of R-DEB-023 in the pass; every page then reads the names, and every plan the files, from those rows (chosen) | The pass sees its own rows at once; no wait for the queue; the fill hooks and the gate are the pull-through's | One code path for the parse (`RemoteJobs.parseIndex`); a pass resumed on another worker finds the rows | A pass parsed the indexes of its suites before its first name (answered by Q-DEB-182) |
 | (b) Enqueue the parse jobs and wait for them | The job does it | Existing job | The pass has to poll rows another process writes, and a job that fails stalls the pass without an error of its own |
 | (c) Parse in the lister from memory | No rows | No tables | The plan of a name runs up to the pass's window at once and could not share the parse; the gate needs the rows for the digests anyway |
 
@@ -5151,10 +5172,12 @@ parse the same path outside it. At most one generation of a path is pending. Wha
 | The pending generation | A run of the job | A parse outside the job |
 |---|---|---|
 | Of the same file, written outside the job, its last batch less than a minute old | writes nothing and leaves a job that runs a minute later, for the case that the other one stops | waits for its swap, 250 ms between two looks, and parses nothing then |
-| Of the same file, written by the job, its last batch less than a minute old | supersedes it at once: an earlier attempt that stopped | waits, as above |
-| Of another file, or without a batch for a minute | supersedes it | supersedes it |
+| Of the same file, written by an earlier run of the job, its last batch less than a minute old | continues it at once: that run has stopped | waits, as above |
+| Of the same file, let go by its parse or without a batch for a minute | continues it (Q-DEB-179) | continues it |
+| Of another file | supersedes it | supersedes it |
 
-A superseded parse writes nothing at its next batch and starts over. A parse of a file the release does not list any more never
+A pass continues at once what an earlier pass of the repository left, as the job does: one pass of a repository runs at a time
+(R-REPO-053). A superseded parse, and one whose generation another run took over, writes nothing at its next batch and starts over. A parse of a file the release does not list any more never
 supersedes; it reads the release again.
 
 | Option | For | Against |
@@ -5163,22 +5186,22 @@ supersedes; it reads the release again.
 | (b) The newest parse always supersedes | One rule | A mirror pass loses its parse to the job a release enqueued, and two callers can take turns |
 | (c) The second one waits on a lock | No generation is dropped | A session lock for the length of a parse, which a pooled connection does not carry |
 
-**The remains.** A parse that fails retires its generation and deletes its rows at once, in batches, also when its own time ended. What it
-cannot delete, and a pending generation without a batch for a minute, the remote's `deb-index` job retires and deletes; the task
-`deb-index-refresh` enqueues that job for a remote that has such a generation. **Choice:** (a). **Applied:** `claim`, `writeGeneration` and
+**The remains.** A parse whose file breaks a bound or does not read retires its generation and deletes its rows at once, in batches; one
+that is cut leaves it for the next (Q-DEB-179). What cannot be deleted, and a stopped generation nobody continues (Q-DEB-180), the remote's
+`deb-index` job retires and deletes; the task `deb-index-refresh` enqueues that job for a remote that has such a generation. **Choice:** (a). **Applied:** `claim`, `writeGeneration` and
 `dropRetired` of [remote_parse_generation.go](../../../internal/formatdata/deb/remote_parse_generation.go), `housekeep` of
 [housekeeping.go](../../../internal/formatdata/deb/housekeeping.go), `Refresh` of [refresh_remote.go](../../../internal/formatdata/deb/refresh_remote.go).
 
 ### Q-DEB-177 · The unfinished generation of an index carries the cursor a resumed parse continues at
 
 Status: **Decided by the development agent on 2026-12-21** (package GAP-48), applying the owner's rule that a long run is built so that it
-is taken up again without much loss. The cursor is **built**; a parse that continues from it is **not** ([H-746](../../security/deb-mirror.md#h-746--the-index-step-parses-every-index-of-the-scope-before-the-first-name-of-a-pass)).
+is taken up again without much loss. **Built**, the parse that continues from it with package DEB-RESUME (Q-DEB-179).
 
 | The question of a resumed pass | Where the answer is |
 |---|---|
 | Is the index `path` of the suite `dir` parsed? | `deb_remote_indexes`: `sha256` is the digest the stored release lists; `generation` is its generation |
 | Is it parsed in part, and how far? | `deb_remote_index_generations` with `state = 'pending'`: `sha256` and `file` name what it is parsed from, `paragraphs` how many paragraphs the committed batches cover, `entries`, `skipped` and `description_bytes` what they counted |
-| May I continue it? | When `sha256` is the digest the release lists now and nobody writes it (`job` is this run's, or `updated_at` is a minute old); otherwise it is superseded |
+| May I continue it? | When `sha256` is the digest the release lists now and nobody writes it (`writer` is empty, an earlier run of a kind that runs alone, or `updated_at` is a minute old); a generation of another file is superseded |
 
 A batch ends at the end of a paragraph and commits its rows and the cursor together, so a resumed parse reads the file again, skips
 `paragraphs` paragraphs and writes the next batch into the same generation: what is lost is one batch of 5,000 rows, and the time to
@@ -5191,6 +5214,91 @@ decompress what is skipped.
 | (c) No cursor, the rows alone | No column | A skipped paragraph writes no row, so the count of rows does not name the place |
 
 **Choice:** (a). **Applied:** `parseCursor` and `DebRemoteGenerationProgress`; `DebRemotePendingGeneration` reads it.
+
+### Q-DEB-179 · A parse takes the unfinished generation of the same file over, and its writer is a token
+
+Status: **Decided by the development agent on 2026-12-21** (package DEB-RESUME) — selected from the options below; it stands until the owner
+objects. **Built.** R-DEB-023, R-ARCH-024.
+
+Context: a parse continues the rows another process wrote. That process may still run (a paused node, a lease it lost), so its late batch
+must not reach rows the new writer counts.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The row names its writer, a kind and a random token of the run; a takeover writes its own, and every batch and the swap ask for theirs (chosen)** | One conditional update fences the old writer; the kind says who runs alone, so a job or a pass continues at once what its predecessor left | A column |
+| (b) A number that a takeover raises | The same fence | The kind of the writer needs a column all the same |
+| (c) A new generation that copies the rows | No fence | The copy is the long transaction of Q-DEB-175 again |
+
+**Choice:** (a). The table of Q-DEB-176 says who continues what.
+
+- **A drain** (R-ARCH-024) cancels the parse at the release time of the jobs. The parse commits the paragraphs it has read since the last
+  batch, within 4 s, and lets its generation go (`writer` is empty), within 2 s; both end before the replica's deadline.
+- **A killed replica** loses the paragraphs since its last batch. The next pass continues at once what a pass left, the next run of the job
+  what the job left; any other parse waits until the generation is a minute old.
+- **A run that continues** reads the file from its start, counts the paragraphs of the cursor without writing them, and goes on.
+
+**Applied:** `pendingFor`, `claim` and `fillGeneration` of
+[remote_parse_generation.go](../../../internal/formatdata/deb/remote_parse_generation.go); migration `00335`. Tests: R-DEB-023's
+acceptance criteria.
+
+### Q-DEB-180 · A stopped generation is kept 24 hours while its file is the listed one
+
+Status: **Decided by the development agent on 2026-12-21** (package DEB-RESUME) — selected from the options below; it stands until the owner
+objects. **Built.** R-DEB-023.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) While the stored release lists the file, 24 hours after its last batch; once it lists another, a minute (chosen)** | A mirror whose next pass is hours away continues; a file nobody can ask for again frees its rows soon | The rows of a part of an index stay up to a day |
+| (b) A minute, as for every stopped parse before | The least space | The housekeeping can delete what a pass was about to continue |
+| (c) Without an end | Nothing is lost | A remote nobody reads keeps the rows for good |
+
+**Choice:** (a). The next pass or job continues within minutes in the common case; a day covers an outage of the workers.
+**Applied:** `parseKept` and `parseStalled`; `DebRemoteRetiredGenerations` and `DebRemoteGenerationsDue`.
+
+### Q-DEB-181 · An index read by its hash is streamed, and its digest checked before the first row
+
+Status: **Decided by the development agent on 2026-12-21** (package DEB-RESUME) — selected from the options below; it stands until the owner
+objects. **Built.** R-DEB-023, R-DEB-034.
+
+Context: the parse held the compressed file in memory, up to its bound of 256 MiB, and checked its digest over those bytes. A generation
+that several runs write needs each run to read the same file.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The stored bytes are read twice as a stream: once for the digest, once for the rows (chosen)** | No row of a wrong file is written; memory does not grow with the index | A second read from the object store: the compressed bytes, not decompressed |
+| (b) One stream, the digest compared at its end | One read | Rows of a wrong file stand in a generation another run may continue |
+| (c) The whole file in memory | As before | Memory grows with the index and with every parse that runs beside it |
+
+**Choice:** (a). An archive without `Acquire-By-Hash` offers an index at its plain path only, a metadata document of at most 128 MiB that
+stays in memory; the merge of a virtual repository reads its members' indexes in memory too (R-DEB-026). Measured with `main/binary-amd64`
+of Debian stable (9.2 MiB, 54 MiB decompressed, 68,829 paragraphs): a parse holds 15 MiB at a batch, 20 MiB before; the time is the same
+([test-cost.md](../../developer/test-cost.md#129-what-the-resumed-index-step-of-a-debian-mirror-adds-deb-resume-2026-12-21)).
+**Applied:** `fetchIndex` and `checkIndex` of [remote_parse.go](../../../internal/formatdata/deb/remote_parse.go); `discover.OpenArtifact`.
+
+### Q-DEB-182 · A pass lists its indexes, then reads them one by one while the packages of the ones read are stored
+
+Status: **Decided by the development agent on 2026-12-21** (package DEB-RESUME), building the owner's request that a long download is taken
+up again without much loss — selected from the options below; it stands until the owner objects. **Built.** R-DEB-024, R-REPO-053,
+[Q-ARCH-1483](../architecture.md#q-arch-1483--the-engine-runs-the-index-step-of-a-pass-and-stores-early-what-the-read-indexes-list).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The lister names the indexes and reads one per call; the engine stores the packages of the read ones meanwhile, as a head start that decides nothing (chosen)** | The first package follows the first index; every rule of a pass (order of names, counts, failures, bounds) stays with the sweep after the last index | A package's files are looked up twice: early and in the sweep, where a stored file costs no request |
+| (b) The names of each index go into the pending names as it is read | One path | A name's versions spread over several indexes, so its plan runs before all of them are known and must run again |
+| (c) A job per index | Indexes in parallel | The pass waits for rows other processes write (Q-DEB-91 (b)) |
+
+**Choice:** (a).
+
+- **Order:** the `Packages` and `Sources` indexes in the order of the suites, components and architectures of `deb.mirror`, then the
+  translations, which name no package.
+- **What waits for the last index:** the names of the pass and `namesDiscovered`, the failures and their attempts, and the choice of
+  versions under `maxVersionsPerPackage`; a mirror with that bound stores nothing early
+  ([H-4630](../../security/deb-mirror.md#h-4630--a-mirror-with-a-version-bound-stores-its-first-package-after-its-last-index)).
+- **What a stopped pass leaves:** parsed indexes, the cursor in the one being read, and stored packages. No name is pending, so the next
+  attempt runs the step again: a parsed index costs a look at its row, the cut one goes on at its cursor.
+
+**Applied:** `MirrorIndexes` and `MirrorReadIndex` of [mirror_sync.go](../../../internal/formatdata/deb/mirror_sync.go),
+[mirror.go](../../../internal/formats/deb/mirror.go), [indexes.go](../../../internal/mirror/indexes.go).
 
 ### Q-REPO-630 · Ubuntu's presets' test asks the release document of the LTS release
 

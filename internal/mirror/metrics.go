@@ -13,7 +13,7 @@ import (
 )
 
 // The metrics of the mirror (repositories-and-proxy.md R-REPO-057, operations-and-observability.md R-OPS-008, Q-OPS-158):
-// twelve families with the label repo and no package. The counters and quader_mirror_concurrency belong to the process that runs
+// thirteen families with the label repo and no package. The counters and quader_mirror_concurrency belong to the process that runs
 // the pass; the three gauges read from PostgreSQL are exported by every process that claims the queue mirror, through the
 // database gauge source of internal/observability (read once per metrics.db_gauge_interval, 30 s by default).
 const (
@@ -24,6 +24,7 @@ const (
 	MetricRateLimitWait       = "quader_mirror_rate_limit_wait_seconds_total"
 	MetricConcurrency         = "quader_mirror_concurrency"
 	MetricPreempted           = "quader_mirror_preempted_total"
+	MetricFirstItem           = "quader_mirror_first_item_seconds"
 	MetricPending             = "quader_mirror_pending_packages"
 	MetricLastComplete        = "quader_mirror_last_complete_pass_timestamp_seconds"
 	MetricInterval            = "quader_mirror_interval_seconds"
@@ -61,6 +62,7 @@ type Metrics struct {
 	RateLimitWait *prometheus.CounterVec
 	Concurrency   *prometheus.GaugeVec
 	Preempted     *prometheus.CounterVec
+	FirstItem     *prometheus.GaugeVec
 
 	mu      sync.RWMutex
 	handles map[string]map[*repoMetrics]struct{} // the passes in progress by the repository name they began with
@@ -97,8 +99,12 @@ func NewMetrics(reg prometheus.Registerer) (*Metrics, error) {
 			Name: MetricPreempted,
 			Help: "Background fetches pre-empted by clients (R-REPO-055).",
 		}, []string{"repo"}),
+		FirstItem: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Name: MetricFirstItem,
+			Help: "Seconds from the start of the last pass that stored anything to its first stored artifact (R-REPO-057).",
+		}, []string{"repo"}),
 	}
-	for _, c := range []prometheus.Collector{m.Passes, m.Items, m.Bytes, m.RateLimited, m.RateLimitWait, m.Concurrency, m.Preempted} {
+	for _, c := range []prometheus.Collector{m.Passes, m.Items, m.Bytes, m.RateLimited, m.RateLimitWait, m.Concurrency, m.Preempted, m.FirstItem} {
 		if err := reg.Register(c); err != nil {
 			return nil, fmt.Errorf("mirror metrics: %w", err)
 		}
@@ -122,7 +128,7 @@ func (m *Metrics) Forget(name string) {
 	delete(m.handles, name)
 	l := prometheus.Labels{"repo": name}
 	for _, c := range []interface{ DeletePartialMatch(prometheus.Labels) int }{
-		m.Passes, m.Items, m.Bytes, m.RateLimited, m.RateLimitWait, m.Concurrency, m.Preempted,
+		m.Passes, m.Items, m.Bytes, m.RateLimited, m.RateLimitWait, m.Concurrency, m.Preempted, m.FirstItem,
 	} {
 		c.DeletePartialMatch(l)
 	}
@@ -226,6 +232,10 @@ func (r *repoMetrics) waited(seconds float64) {
 
 func (r *repoMetrics) window(w int) {
 	r.record(func(m *Metrics, repo string) { m.Concurrency.WithLabelValues(repo).Set(float64(w)) })
+}
+
+func (r *repoMetrics) firstItem(seconds float64) {
+	r.record(func(m *Metrics, repo string) { m.FirstItem.WithLabelValues(repo).Set(seconds) })
 }
 
 func (r *repoMetrics) preempted() {

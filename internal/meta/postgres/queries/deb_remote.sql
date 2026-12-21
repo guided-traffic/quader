@@ -133,40 +133,56 @@ ON CONFLICT (repo_id, dir, path) DO UPDATE SET last_generation = deb_remote_inde
 RETURNING last_generation::bigint AS next, generation::bigint AS live, COALESCE(sha256, ''::bytea)::bytea AS live_sha256;
 
 -- name: DebRemotePendingGeneration :many
--- The generation a parse of the index path is writing, if any, and whether its last batch committed within the seconds given
--- (Q-DEB-176): a parse that wrote nothing for longer has stopped.
-SELECT generation, sha256, file, paragraphs, job, (updated_at > now() - make_interval(secs => sqlc.arg(alive_seconds)::double precision))::boolean AS alive
+-- The generation a parse of the index path is writing or left behind, if any, with its writer and cursor, and whether its last batch
+-- committed within the seconds given (Q-DEB-176): a parse that wrote nothing for longer has stopped.
+SELECT generation, sha256, file, paragraphs, writer, (updated_at > now() - make_interval(secs => sqlc.arg(alive_seconds)::double precision))::boolean AS alive
   FROM deb_remote_index_generations
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = sqlc.arg(dir)::text AND path = sqlc.arg(path)::text AND state = 'pending';
 
 -- name: DebRemoteRetirePending :execrows
 -- The pending generation of an index path is retired: a newer parse supersedes it, or its own parse failed. Its rows stay invisible
--- and are deleted in batches (DebRemoteDeleteGenerationEntries). generation 0 retires whichever generation is pending.
+-- and are deleted in batches (DebRemoteDeleteGenerationEntries). generation 0 retires whichever generation is pending; a parse that
+-- failed retires its own, and only while it is the writer.
 UPDATE deb_remote_index_generations SET state = 'retired', updated_at = now()
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = sqlc.arg(dir)::text AND path = sqlc.arg(path)::text AND state = 'pending'
-   AND (sqlc.arg(generation)::bigint = 0 OR generation = sqlc.arg(generation)::bigint);
+   AND (sqlc.arg(generation)::bigint = 0 OR (generation = sqlc.arg(generation)::bigint AND writer = sqlc.arg(writer)::text));
+
+-- name: DebRemoteTakeGeneration :one
+-- A parse continues the pending generation of an index path (Q-DEB-179): it is the writer from here on, and the run that wrote it before
+-- finds no row for its next batch. The cursor is read under the row's lock, after a batch of that run that commits now.
+UPDATE deb_remote_index_generations SET writer = sqlc.arg(writer)::text, updated_at = now()
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = sqlc.arg(dir)::text AND path = sqlc.arg(path)::text
+   AND generation = sqlc.arg(generation)::bigint AND state = 'pending'
+RETURNING paragraphs;
+
+-- name: DebRemoteReleaseGeneration :execrows
+-- A parse that was cut lets its pending generation go: the next parse of the same file takes it over at once (Q-DEB-179).
+UPDATE deb_remote_index_generations SET writer = '', updated_at = now()
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = sqlc.arg(dir)::text AND path = sqlc.arg(path)::text
+   AND generation = sqlc.arg(generation)::bigint AND writer = sqlc.arg(writer)::text AND state = 'pending';
 
 -- name: DebRemoteStartGeneration :exec
-INSERT INTO deb_remote_index_generations (repo_id, dir, path, generation, state, sha256, file, job)
+INSERT INTO deb_remote_index_generations (repo_id, dir, path, generation, state, sha256, file, writer)
 VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(dir)::text, sqlc.arg(path)::text, sqlc.arg(generation)::bigint, 'pending',
-        sqlc.arg(sha256)::bytea, sqlc.arg(file)::text, sqlc.arg(job)::text);
+        sqlc.arg(sha256)::bytea, sqlc.arg(file)::text, sqlc.arg(writer)::text);
 
 -- name: DebRemoteGenerationProgress :execrows
 -- A batch of a pending generation commits with its progress: the paragraphs its batches cover, the rows and the skipped paragraphs,
--- and the long descriptions' bytes kept. No row: the generation was retired, a newer parse supersedes it (Q-DEB-176).
+-- and the long descriptions' bytes kept. No row: the generation was retired, a newer parse supersedes it (Q-DEB-176), or another run took
+-- it over (Q-DEB-179).
 UPDATE deb_remote_index_generations
    SET paragraphs = sqlc.arg(paragraphs)::bigint, entries = sqlc.arg(entries)::integer, skipped = sqlc.arg(skipped)::integer,
        description_bytes = sqlc.arg(description_bytes)::bigint, updated_at = now()
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = sqlc.arg(dir)::text AND path = sqlc.arg(path)::text
-   AND generation = sqlc.arg(generation)::bigint AND state = 'pending';
+   AND generation = sqlc.arg(generation)::bigint AND writer = sqlc.arg(writer)::text AND state = 'pending';
 
 -- name: DebRemoteSwapGeneration :execrows
 -- The swap (Q-DEB-175): the pending generation becomes the live one of its index path, the one it replaces is retired for the deletion of
--- its rows, and the pending row goes. No row: the generation was retired meanwhile, and nothing changes.
+-- its rows, and the pending row goes. No row: the generation was retired or taken over meanwhile, and nothing changes.
 WITH pending AS (
   DELETE FROM deb_remote_index_generations
    WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = sqlc.arg(dir)::text AND path = sqlc.arg(path)::text
-     AND generation = sqlc.arg(generation)::bigint AND state = 'pending'
+     AND generation = sqlc.arg(generation)::bigint AND writer = sqlc.arg(writer)::text AND state = 'pending'
   RETURNING repo_id, dir, path, generation, sha256
 ), old AS (
   INSERT INTO deb_remote_index_generations (repo_id, dir, path, generation, state, sha256, file)
@@ -182,13 +198,17 @@ UPDATE deb_remote_indexes i
 
 -- name: DebRemoteRetiredGenerations :many
 -- The retired generations of a remote, of one index path when path is not empty, oldest first: what the deletion of their rows works
--- through. With stale_seconds above 0 a pending generation whose last batch is older is retired first (Q-DEB-176): its parse stopped.
+-- through. With stale_seconds above 0 a pending generation nobody continues is retired first (Q-DEB-176, Q-DEB-180): its last batch is
+-- older than stale_seconds and the directory's release does not list its file any more, or it is older than keep_seconds.
 WITH stale AS (
-  UPDATE deb_remote_index_generations SET state = 'retired', updated_at = now()
-   WHERE repo_id = sqlc.arg(repo_id)::bigint AND state = 'pending' AND sqlc.arg(stale_seconds)::double precision > 0
-     AND updated_at < now() - make_interval(secs => sqlc.arg(stale_seconds)::double precision)
-     AND (sqlc.arg(path)::text = '' OR (dir = sqlc.arg(dir)::text AND path = sqlc.arg(path)::text))
-  RETURNING dir, path, generation
+  UPDATE deb_remote_index_generations g SET state = 'retired', updated_at = now()
+   WHERE g.repo_id = sqlc.arg(repo_id)::bigint AND g.state = 'pending' AND sqlc.arg(stale_seconds)::double precision > 0
+     AND g.updated_at < now() - make_interval(secs => sqlc.arg(stale_seconds)::double precision)
+     AND (g.updated_at < now() - make_interval(secs => sqlc.arg(keep_seconds)::double precision)
+          OR NOT EXISTS (SELECT 1 FROM deb_remote_files f
+                          WHERE f.repo_id = g.repo_id AND f.dir = g.dir AND f.path = g.file AND f.sha256 = g.sha256 AND f.current))
+     AND (sqlc.arg(path)::text = '' OR (g.dir = sqlc.arg(dir)::text AND g.path = sqlc.arg(path)::text))
+  RETURNING g.dir, g.path, g.generation
 )
 SELECT dir, path, generation FROM deb_remote_index_generations
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND state = 'retired'
@@ -220,11 +240,14 @@ DELETE FROM deb_remote_index_generations
 
 -- name: DebRemoteGenerationsDue :many
 -- Remote repositories with a retired generation whose rows are left (the parse that retired it did not delete them) or a pending one
--- whose parse wrote nothing for stale_seconds, for the periodic task: their housekeeping deletes the rows (Q-DEB-176).
-SELECT DISTINCT repo_id FROM deb_remote_index_generations
- WHERE (state = 'retired' AND updated_at < now() - make_interval(secs => sqlc.arg(stale_seconds)::double precision))
-    OR (state = 'pending' AND updated_at < now() - make_interval(secs => sqlc.arg(stale_seconds)::double precision))
- ORDER BY repo_id;
+-- nobody continues (as DebRemoteRetiredGenerations judges it), for the periodic task: their housekeeping deletes the rows (Q-DEB-176).
+SELECT DISTINCT g.repo_id FROM deb_remote_index_generations g
+ WHERE g.updated_at < now() - make_interval(secs => sqlc.arg(stale_seconds)::double precision)
+   AND (g.state = 'retired'
+        OR g.updated_at < now() - make_interval(secs => sqlc.arg(keep_seconds)::double precision)
+        OR NOT EXISTS (SELECT 1 FROM deb_remote_files f
+                        WHERE f.repo_id = g.repo_id AND f.dir = g.dir AND f.path = g.file AND f.sha256 = g.sha256 AND f.current))
+ ORDER BY g.repo_id;
 
 -- name: DebRemoteInsertEntries :exec
 -- The Provides, the short description and the Description-md5 of a binary row are what the upstream catalogue searches (R-DEB-036), its

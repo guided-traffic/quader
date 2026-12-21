@@ -1219,13 +1219,13 @@ type DebRemoteIndexGeneration struct {
 	State            string
 	Sha256           []byte
 	File             string
-	Job              string
 	Paragraphs       int64
 	Entries          int32
 	Skipped          int32
 	DescriptionBytes int64
 	StartedAt        pgtype.Timestamptz
 	UpdatedAt        pgtype.Timestamptz
+	Writer           string
 }
 
 type DebRemoteRelease struct {
@@ -1806,6 +1806,8 @@ type MirrorState struct {
 	BoundReached          pgtype.Text
 	BoundReachedAt        pgtype.Timestamptz
 	UpdatedAt             pgtype.Timestamptz
+	PassIndexesRead       int32
+	PassIndexesTotal      int32
 }
 
 type NamespaceClaim struct {

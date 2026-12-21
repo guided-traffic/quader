@@ -24,9 +24,11 @@
 package discover
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -181,6 +183,38 @@ type Upstream interface {
 	Artifact(ctx context.Context, path string, max int64) (body []byte, found bool, err error)
 }
 
+// StoredArtifact is an artifact [Opening.Open] stored or found stored.
+type StoredArtifact struct {
+	Size int64
+	// Open starts a stream of the stored bytes; it sends no request to the upstream. nil for an artifact above the caller's bound.
+	Open func(ctx context.Context) (io.ReadCloser, error)
+}
+
+// Opening is implemented by the [Upstream] of the engine: [Upstream.Artifact] for a caller that reads the artifact as a stream and so
+// holds a block of it in memory, whatever its size (a Debian index of tens of megabytes). A format asks with [OpenArtifact].
+type Opening interface {
+	Open(ctx context.Context, path string) (a StoredArtifact, found bool, err error)
+}
+
+// OpenArtifact fills the artifact at path through u and gives its stored bytes as a stream, or a StoredArtifact without Open when it is
+// larger than max. An Upstream that does not implement [Opening] reads it whole.
+func OpenArtifact(ctx context.Context, u Upstream, path string, max int64) (StoredArtifact, bool, error) {
+	if o, ok := u.(Opening); ok {
+		a, found, err := o.Open(ctx, path)
+		if a.Size > max {
+			a.Open = nil
+		}
+		return a, found, err
+	}
+	body, found, err := u.Artifact(ctx, path, max)
+	if err != nil || !found || body == nil {
+		return StoredArtifact{}, found, err
+	}
+	return StoredArtifact{Size: int64(len(body)), Open: func(context.Context) (io.ReadCloser, error) {
+		return io.NopCloser(bytes.NewReader(body)), nil
+	}}, true, nil
+}
+
 // Header is implemented by the [Upstream] of the engine: a HEAD of u, with the rules of [Upstream.Get], whose answer has no body. A
 // registry counts the GET of a manifest against its pull limit and not a HEAD (signatures.md R-SIG-026), so a format that only needs to
 // know whether a resource is there asks with it. A format asks with [Head]; an Upstream that does not implement it answers with a GET.
@@ -295,6 +329,39 @@ type Lister interface {
 	// MirrorHosts names the hosts besides the upstream's and the extraHosts entries that MirrorNames may reach for this
 	// upstream URL; requests to them carry no credential (npm's replication host of the public registry, Q-NPM-72).
 	MirrorHosts(base *url.URL) []string
+}
+
+// Index is one document an [IndexLister] reads its names out of: an opaque name of the format.
+type Index string
+
+// Indexes are the documents one attempt of a pass reads before it takes names from them.
+type Indexes struct {
+	// List is every index of the pass's scope, in the order they are read. An index read already and unchanged is in it too: reading
+	// it again costs a look.
+	List []Index
+	// Notes say what of the scope cannot be read (a suite the upstream does not have), each in words for the status, as [Page.Note].
+	Notes []string
+}
+
+// IndexLister is a [Lister] whose upstream lists its packages in a few large documents (an APT archive's Packages indexes), which are
+// read into rows of the format before [Lister.MirrorNames] returns the first page. The engine reads them one after the other through
+// MirrorReadIndex before the first page, in every attempt of a pass that has not begun its pages, and stores the packages of the
+// indexes it has read while the next one is read (R-REPO-053). The pages follow once every index is read, over all of them together,
+// and stay what decides the pass: which names it has, which package failed and what is counted.
+//
+// Every call is idempotent; MirrorReadIndex ends soon after its context does and keeps what it read, so that the next call for the same
+// index continues there. MirrorIndexNames and MirrorIndexPlan run beside MirrorReadIndex of another index.
+type IndexLister interface {
+	Lister
+	// MirrorIndexes judges what the pass may read and lists the indexes of its scope.
+	MirrorIndexes(ctx context.Context, u Upstream) (Indexes, error)
+	// MirrorReadIndex reads one index into rows; a note says why it could not be read, and is no error.
+	MirrorReadIndex(ctx context.Context, u Upstream, ix Index) (note string, err error)
+	// MirrorIndexNames returns the names one read index lists, in order after a name, at most limit; none for an index without names.
+	// The caller checks each with Scope.Admits.
+	MirrorIndexNames(ctx context.Context, u Upstream, ix Index, after string, limit int) ([]string, error)
+	// MirrorIndexPlan returns what one read index lists of a package: a part of [Lister.MirrorPlan].
+	MirrorIndexPlan(ctx context.Context, u Upstream, ix Index, name string) (Plan, error)
 }
 
 // RateLimited is implemented by the error of an upstream's rate-limit answer (R-REPO-054, Q-REPO-137). The error of

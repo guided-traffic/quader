@@ -98,6 +98,8 @@ WITH old AS (
            pass_bytes_stored = CASE WHEN old.fresh THEN 0 ELSE s.pass_bytes_stored END,
            pass_discovery_complete = CASE WHEN old.fresh THEN true ELSE s.pass_discovery_complete END,
            pass_discovery_note = CASE WHEN old.fresh THEN NULL ELSE s.pass_discovery_note END,
+           pass_indexes_read = CASE WHEN old.fresh THEN 0 ELSE s.pass_indexes_read END,
+           pass_indexes_total = CASE WHEN old.fresh THEN 0 ELSE s.pass_indexes_total END,
            pass_requested_at = CASE WHEN old.fresh THEN NULL ELSE s.pass_requested_at END,
            pass_requested_by = CASE WHEN old.fresh THEN NULL ELSE s.pass_requested_by END,
            pass_requested_full = CASE WHEN old.fresh THEN false ELSE s.pass_requested_full END,
@@ -147,7 +149,8 @@ const mirrorClearInactivePasses = `-- name: MirrorClearInactivePasses :execrows
 UPDATE mirror_state s
    SET pass_started_at = NULL, pass_kind = NULL, pass_method = NULL, pass_job_id = NULL, pass_holder = NULL, pass_cursor = NULL,
        pass_discovery_done = false, pass_names = 0, pass_packages_done = 0, pass_packages_failed = 0, pass_items_stored = 0,
-       pass_bytes_stored = 0, pass_discovery_complete = true, pass_discovery_note = NULL, updated_at = now()
+       pass_bytes_stored = 0, pass_discovery_complete = true, pass_discovery_note = NULL,
+       pass_indexes_read = 0, pass_indexes_total = 0, updated_at = now()
  WHERE s.repo_id = ANY($1::bigint[]) AND s.pass_started_at IS NOT NULL
    AND NOT EXISTS (SELECT 1 FROM job j WHERE j.id = s.pass_job_id AND j.state IN ('queued', 'running', 'cancelling'))
 `
@@ -348,6 +351,8 @@ WITH f AS (
            pass_bytes_stored = CASE WHEN $10::boolean THEN s.pass_bytes_stored ELSE 0 END,
            pass_discovery_complete = CASE WHEN $10::boolean THEN s.pass_discovery_complete ELSE true END,
            pass_discovery_note = CASE WHEN $10::boolean THEN s.pass_discovery_note ELSE NULL END,
+           pass_indexes_read = CASE WHEN $10::boolean THEN s.pass_indexes_read ELSE 0 END,
+           pass_indexes_total = CASE WHEN $10::boolean THEN s.pass_indexes_total ELSE 0 END,
            consecutive_failures = CASE WHEN $11::boolean THEN 0 ELSE s.consecutive_failures END,
            rate_limited_until = NULL,
            next_pass_at = to_timestamp($12::bigint / 1000000.0),
@@ -579,6 +584,36 @@ func (q *Queries) MirrorHeldNames(ctx context.Context, arg MirrorHeldNamesParams
 		return nil, err
 	}
 	return items, nil
+}
+
+const mirrorIndexProgress = `-- name: MirrorIndexProgress :execrows
+UPDATE mirror_state
+   SET pass_indexes_read = $1::integer, pass_indexes_total = $2::integer, updated_at = now()
+ WHERE repo_id = $3::bigint
+   AND pass_job_id = $4::text::uuid AND pass_holder = $5::text::uuid
+`
+
+type MirrorIndexProgressParams struct {
+	IndexesRead  int32
+	IndexesTotal int32
+	RepoID       int64
+	JobID        string
+	Holder       string
+}
+
+// How many of the indexes the pass reads before it takes names from them it has read (R-REPO-056); 0 of 0 once they are read.
+func (q *Queries) MirrorIndexProgress(ctx context.Context, arg MirrorIndexProgressParams) (int64, error) {
+	result, err := q.db.Exec(ctx, mirrorIndexProgress,
+		arg.IndexesRead,
+		arg.IndexesTotal,
+		arg.RepoID,
+		arg.JobID,
+		arg.Holder,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const mirrorPackageDone = `-- name: MirrorPackageDone :one
@@ -860,7 +895,7 @@ const mirrorRestoreClear = `-- name: MirrorRestoreClear :execrows
 UPDATE mirror_state
    SET pass_started_at = NULL, pass_kind = NULL, pass_method = NULL, pass_job_id = NULL, pass_holder = NULL, pass_cursor = NULL,
        pass_discovery_done = false, pass_names = 0, pass_packages_done = 0, pass_packages_failed = 0, pass_items_stored = 0,
-       pass_bytes_stored = 0, pass_discovery_complete = true, pass_discovery_note = NULL,
+       pass_bytes_stored = 0, pass_discovery_complete = true, pass_discovery_note = NULL, pass_indexes_read = 0, pass_indexes_total = 0,
        pass_requested_at = NULL, pass_requested_by = NULL, pass_requested_full = false,
        rate_limited_until = NULL, bound_reached = NULL, bound_reached_at = NULL,
        next_pass_at = to_timestamp($1::bigint / 1000000.0),

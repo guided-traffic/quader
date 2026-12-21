@@ -6,7 +6,9 @@ import (
 	"net/http"
 
 	"github.com/guided-traffic/quader/internal/api/registry"
+	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
 	"github.com/guided-traffic/quader/internal/formathost"
+	debformat "github.com/guided-traffic/quader/internal/formats/deb"
 	"github.com/guided-traffic/quader/internal/httpserver"
 )
 
@@ -51,4 +53,14 @@ func (a *App) RegistryEnforcer(name string) *registry.Enforcer {
 func (a *App) FormatHost() *formathost.Host {
 	h, _ := part[formatHostArea](a.parts).host.(*formathost.Host)
 	return h
+}
+
+// DebStore returns the Debian data port of this process, on a worker too. Tests change how its parses run (Store.TuneParses).
+func (a *App) DebStore() *debdata.Store {
+	b := part[formatPortsArea](a.parts).bindings
+	if b == nil {
+		return nil
+	}
+	st, _ := b.Get(debformat.ID).(*debdata.Store)
+	return st
 }
