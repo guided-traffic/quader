@@ -151,13 +151,15 @@ func (s *Store) Keys(ctx context.Context, repoID int64) ([]rows.KeyFile, error) 
 }
 
 // Signers opens the keys that sign a repository's indexes, the primary first and the next key during a rotation (R-APK-010, R-APK-012):
-// a local repository's build and a virtual repository's merge (R-APK-018). None when the repository has no primary key.
+// a local repository's build and a virtual repository's merge (R-APK-018). None when the repository has no primary key. Each key is
+// handed out as repokeys.Opaque: apk's writers take a crypto.Signer, and this one signs and shows its public part, never its private
+// numbers (Q-ARCH-1503).
 func (s *Store) Signers(ctx context.Context, repoID int64) ([]dirindex.Signer, error) {
 	out, _, err := s.signers(ctx, repoID)
 	return out, err
 }
 
-// signers is Signers with the keys' fingerprints. The secrets are cleared once parsed.
+// signers is Signers with the keys' fingerprints. The secrets are cleared once read.
 func (s *Store) signers(ctx context.Context, repoID int64) ([]dirindex.Signer, []string, error) {
 	if s.o.Keys == nil {
 		return nil, nil, errors.New("apk: the signing keys are read from a custody the data port was not given")
@@ -168,14 +170,18 @@ func (s *Store) signers(ctx context.Context, repoID int64) ([]dirindex.Signer, [
 	}
 	out := make([]dirindex.Signer, 0, len(keys))
 	fps := make([]string, 0, len(keys))
+	defer func() {
+		for _, k := range keys {
+			clear(k.Secret)
+		}
+	}()
 	for _, k := range keys {
-		priv, perr := repokeys.ParseRSASecret(k.Secret)
-		clear(k.Secret)
+		key, perr := repokeys.OpenRSASigner(k.Secret)
 		name, nerr := keyNameOf(k)
 		if err := errors.Join(perr, nerr); err != nil {
 			return nil, nil, fmt.Errorf("apk: a signing key cannot be read back: %w", err)
 		}
-		out = append(out, dirindex.Signer{KeyName: name, Key: priv})
+		out = append(out, dirindex.Signer{KeyName: name, Key: key})
 		fps = append(fps, k.Fingerprint)
 	}
 	return out, fps, nil

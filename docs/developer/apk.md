@@ -62,7 +62,7 @@ sequenceDiagram
   H->>D: DirsChanged: change_seq + 1 (same transaction)
   H->>J: enqueue after index_delay
   J->>D: due directories (REPEATABLE READ snapshot)
-  J->>C: Signers: primary, then next
+  J->>C: Signers: primary, then next (opened in the port)
   J->>I: publish APKINDEX.tar.gz, Packages.adb
   J->>D: built_seq, generation, signed_by
 ```
@@ -70,7 +70,7 @@ sequenceDiagram
 | File | Responsibility |
 |---|---|
 | [formatdata/apk/index.go](../../internal/formatdata/apk/index.go) | `DirsChanged`, `KeysChanged` (every directory, built at once), `Reindex`, `EnqueueFullBuilds` of a restore, the state of `GET …/index` (`Dirs`, `WaitDir`), `Keys` for `-/keys/`, `RegisterJobs` |
-| [formatdata/apk/build.go](../../internal/formatdata/apk/build.go) | `Indexer.Build`: per due directory its live packages, `dirindex.Render` with the custody's signers, the publication of both files; a directory without packages loses its files and its row; no primary key fails the directory with `no_signing_key` |
+| [formatdata/apk/build.go](../../internal/formatdata/apk/build.go) | `Indexer.Build`: per due directory its live packages, `dirindex.Render` with the custody's signers as `repokeys.Opaque`, the publication of both files; a directory without packages loses its files and its row; no primary key fails the directory with `no_signing_key` |
 | [wire_apk_index.go](../../internal/app/wire_apk_index.go) | The indexer's start and the index state service of R-API-090 |
 | [backup/fixup/apk.go](../../internal/backup/fixup/apk.go) | A restore rebuilds every directory |
 
@@ -208,7 +208,7 @@ sequenceDiagram
 |---|---|
 | [virtual.go](../../internal/formats/apk/virtual.go) | The virtual adapter (no core merge), `handleVirtualIndex`, `serveVirtualPackage`; per request the plan, the members' files, the key of the kept merge and its claim decisions (`unpack`, `valid`), what a member lets in (`keep`: the endpoint's view, the claims, the delivery rules, what a restricted member stored), the left-out members (`Cache-Status: quader; detail=partial`), the dating of a merge (`stampBook`, Q-APK-47) |
 | [merge.go](../../internal/formats/apk/merge.go) | `mergeDirectory`: the winner per name and version across both files (Q-APK-46), per file the winners' entries; one whole file signed again byte for byte (`Resign` of [apkindex](../../internal/formats/apk/apkindex/apkindex.go) and [adb](../../internal/formats/apk/adb/write.go)), any other written anew with the virtual's description; `Packages.adb` keeps the first holder's `pkgname-spec` |
-| [formatdata/apk/index.go](../../internal/formatdata/apk/index.go) | `Signers` (the custody's signers of a repository, shared with the indexer) and `DirPackages` (what a restricted remote member stored, Q-APK-49) |
+| [formatdata/apk/index.go](../../internal/formatdata/apk/index.go) | `Signers` (the custody's signers of a repository, shared with the indexer, each a `repokeys.Opaque` that signs and shows its public part and is no key type, Q-ARCH-1503) and `DirPackages` (what a restricted remote member stored, Q-APK-49) |
 
 An upload through the virtual repository reaches its deploy target by the dispatcher (the PUT route serves the class `local` only). The
 virtual's key is the custody's, created with the repository like a local's; `-/keys/` serves it.
@@ -300,7 +300,7 @@ Each fixture is committed beside the script that made it; the scripts pin their 
 |---|---|---|---|
 | Unit, the leaves | `apkfile`, `adb`, `apkindex`, `version` | about 1, most of it the RSA test keys (2,048 bits, once per test binary) | the fixtures above |
 | Unit and kit, the format | [internal/formats/apk](../../internal/formats/apk): the kit (`TestR_APK_001_R_APK_026_Conformance`) over an in-memory twin of the data port ([mem_test.go](../../internal/formats/apk/mem_test.go)), the routes, the upload's answers, exposure and an endpoint's cut ([exposed_test.go](../../internal/formats/apk/exposed_test.go), checks 29 and 35) | about 1 | `apktest` packages of about 575 bytes, OpenWrt's `464xlat-13.apk` |
-| Unit, the indexes | `dirindex` (both indexes, co-signing, the empty v2 index), [repokeys](../../internal/repokeys/rsa_test.go) (the kind `rsa`) | about 1.5, most of it 4,096-bit keys | `apktest` packages, `464xlat-13.apk`, `adb/testdata/test-rsa.pub` |
+| Unit, the indexes | `dirindex` (both indexes, co-signing, the empty v2 index), [repokeys](../../internal/repokeys/rsa_test.go) (the kind `rsa`), [formatdata/apk](../../internal/formatdata/apk/index_test.go) (`TestR_APK_012_ThePortsSignersSignTheIndexesAsTheKeysDid`: the port's signers are no key type and sign both indexes byte for byte as the keys themselves, 0.1 s) | about 1.5, most of it 4,096-bit keys | `apktest` packages, `464xlat-13.apk`, `adb/testdata/test-rsa.pub` |
 | Unit, the remote | [internal/formats/apk](../../internal/formats/apk): the kit's remote, delivery and catalogue checks, [remote_test.go](../../internal/formats/apk/remote_test.go) (the signature, the identity, the key change, the stage), [probe_test.go](../../internal/formats/apk/probe_test.go), the keys of `adb` and `alpinekeys`; [validate_apk_test.go](../../internal/repository/validate_apk_test.go) and [upstream_settings_test.go](../../internal/repository/upstream_settings_test.go) | about 1, most of it two RSA keys made once | `apktest` packages, indexes of up to three packages |
 | Unit, the advisories | [vuln_test.go](../../internal/formats/apk/vuln_test.go) (the real record `ALPINE-CVE-2026-143862`, R-VULN-009's table in apk's order), [advisorykey_test.go](../../internal/formats/apk/advisorykey/advisorykey_test.go) (the key of every path shape) | milliseconds | one trimmed OSV record of 2.3 KB ([testdata/osv](../../internal/formats/apk/testdata/osv)) |
 | Unit, OpenWrt | [remote_openwrt_test.go](../../internal/formats/apk/remote_openwrt_test.go) (a feed signed with an ECDSA key, its packages in a feed's directory, the preset's probe), the merge of a feed in [merge_test.go](../../internal/formats/apk/merge_test.go), the keys of `openwrtkeys` | milliseconds | `464xlat-13.apk`, one `apktest` package, an ECDSA key made once |

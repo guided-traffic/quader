@@ -42,7 +42,8 @@ type Store interface {
 	// (R-APK-011); none when the repository has neither.
 	Keys(ctx context.Context, repoID int64) ([]rows.KeyFile, error)
 	// Signers opens the keys that sign a repository's indexes, the primary first and the next key during a rotation (R-APK-010,
-	// R-APK-012); none when the repository has no primary key. A virtual repository signs its merged indexes with them (R-APK-018).
+	// R-APK-012); none when the repository has no primary key. A virtual repository signs its merged indexes with them (R-APK-018). Each
+	// Key signs and shows its public part and is no key type (Q-ARCH-1503): the format's code never holds a private key.
 	Signers(ctx context.Context, repoID int64) ([]dirindex.Signer, error)
 	// DirPackages are the live package rows of a directory: what a remote member stored of it, for a caller who may not fill the member
 	// (R-APK-018).

@@ -29,8 +29,8 @@ const (
 	MediaV3 = "application/octet-stream"
 )
 
-// Signer is a key that signs the indexes: its RSA private key and the file name of its public key in /etc/apk/keys (R-APK-010,
-// R-APK-011).
+// Signer is a key that signs the indexes: the file name of its public key in /etc/apk/keys (R-APK-010, R-APK-011) and the key as the
+// data port hands it out, a crypto.Signer that signs and shows its public part and is no key type (Q-ARCH-1503).
 type Signer struct {
 	KeyName string
 	Key     crypto.Signer

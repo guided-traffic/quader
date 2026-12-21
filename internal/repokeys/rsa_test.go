@@ -100,7 +100,7 @@ func TestR_APK_010_AGeneratedKeySignsWhatItsPublicPartVerifies(t *testing.T) {
 	if !regexp.MustCompile(`^alpine-local-[0-9a-f]{8}\.rsa\.pub$`).MatchString(m.KeyName) {
 		t.Errorf("key name %q", m.KeyName)
 	}
-	priv, err := ParseRSASecret(m.Secret)
+	priv, err := OpenRSASigner(m.Secret)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +110,7 @@ func TestR_APK_010_AGeneratedKeySignsWhatItsPublicPartVerifies(t *testing.T) {
 		t.Fatal(err)
 	}
 	sum := sha256.Sum256([]byte("an index member"))
-	sig, err := rsa.SignPKCS1v15(rand.Reader, priv, crypto.SHA256, sum[:])
+	sig, err := priv.Sign(rand.Reader, sum[:], crypto.SHA256)
 	if err != nil {
 		t.Fatal(err)
 	}
