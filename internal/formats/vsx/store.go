@@ -43,6 +43,31 @@ type Store interface {
 	// whose version names the key the remote has just stored and that read No key (H-4580, Q-VSX-70).
 	KeyStored(ctx context.Context, tx formats.Tx, repoID int64, keyID string) error
 
+	// HeldFile reads the .vsix the repository stores of a version and platform, the live one before one in the trash; found is false for
+	// none (Q-VSX-26).
+	HeldFile(ctx context.Context, tx formats.Tx, repoID int64, folded, version, platform string) (h rows.Held, found bool, err error)
+	// PutPublished records a .vsix a local repository took, in the transaction that commits its item: the version's row, the file's, and
+	// the extension's as its newest live version says it.
+	PutPublished(ctx context.Context, tx formats.Tx, repoID int64, folded string, v rows.Version, f rows.File) error
+	// FileByItem reads the row of a live .vsix by its item; found is false for none.
+	FileByItem(ctx context.Context, tx formats.Tx, repoID, itemID int64) (s rows.Source, found bool, err error)
+	// LiveFiles lists the live .vsix files of an extension.
+	LiveFiles(ctx context.Context, tx formats.Tx, repoID int64, folded string) ([]rows.LiveFile, error)
+	// VersionCounts counts the live .vsix files of a version and those in the trash.
+	VersionCounts(ctx context.Context, tx formats.Tx, repoID int64, folded, version string) (live, trashed int64, err error)
+	// RemoveFiles follows the removal of .vsix files of an extension by their items, trashed or removed for good: a version of which no
+	// file is left and that no page lists goes, an extension left with neither goes, and a local extension is what its newest live
+	// version says.
+	RemoveFiles(ctx context.Context, tx formats.Tx, repoID int64, local bool, folded string, items []int64, trashed bool) error
+	// RestoreFiles follows the restore of .vsix files of an extension from the trash, by their items.
+	RestoreFiles(ctx context.Context, tx formats.Tx, repoID int64, local bool, folded string, items []int64) error
+	// Search finds a local repository's extensions with a live .vsix, in no order (R-VSX-030).
+	Search(ctx context.Context, repoID int64, s rows.Search) ([]rows.Hit, error)
+	// Malicious lists the folded IDs of the extensions whose every live version carries an open malicious finding, in order (R-VSX-023).
+	Malicious(ctx context.Context, repoID int64) ([]string, error)
+	// RecordPublished writes the audit events of a publish or a copy in its transaction.
+	RecordPublished(ctx context.Context, tx formats.Tx, p rows.Published) error
+
 	// ViewFiles reads every live .vsix of the given versions by their generic ids, one per target platform (R-VSX-025).
 	ViewFiles(ctx context.Context, versionIDs []int64) ([]rows.ViewFile, error)
 	// ViewAssets reads, out of a stored .vsix, the members its manifest names for the asset types of want, each at most its bound (only

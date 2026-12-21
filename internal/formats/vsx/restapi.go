@@ -29,31 +29,13 @@ const mediaText = "text/plain; charset=utf-8"
 // handleFile is GET and HEAD of api/<ns>/<ext>[/<tp>]/<v>/file/<name>.vsix: the .vsix of the version and platform, fetched and checked
 // once by a remote; a version the delivery rules hold back is refused before anything is asked of the upstream. A .vsix not yet stored
 // is prepared here (prepareVSIX): its listing, its .sha256 and its signature's files, so the engine holds the bytes to the digest. A HEAD
-// names its version without fetching more of it: a probe (R-REPO-065), whose download the host decides.
+// names its version without fetching more of it: a probe (R-REPO-065), whose download the host decides. A local serves its stored .vsix.
 func (f *Format) handleFile(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	l, ok := vsixOf(rq.Params)
 	if !ok {
 		return notFound("file " + short(rq.Params.Get(paramName)))
 	}
-	p := formats.Path{Path: l.stored()}
-	if err := readable(ctx, rq, l, rules.KindArtifact); err != nil {
-		return err
-	}
-	var d formats.Digests
-	if _, cached, err := rq.Host.Remote().Cached(ctx, rq, p); err != nil {
-		return err
-	} else if !cached && !rq.CacheView {
-		if d, err = prepareVSIX(ctx, rq.Host, rq, l); err != nil {
-			return err
-		}
-	}
-	if err := rq.Host.Remote().Artifact(ctx, rq, p, d, immutableWriter{w}); err != nil {
-		return err
-	}
-	if rq.Method == http.MethodHead {
-		rq.Host.Remote().Probed(ctx, rq, formats.Probe{Name: l.ext.id(), Version: l.version, Files: []formats.Path{p}})
-	}
-	return nil
+	return serveVSIX(ctx, rq, w, l)
 }
 
 // handleFileDocument is GET and HEAD of another file of a version: a remote answers the .sha256 and the .sigzip as the upstream wrote
@@ -70,6 +52,12 @@ func (f *Format) handleFileDocument(ctx context.Context, rq *formats.Request, w 
 	if err := readable(ctx, rq, l, rules.KindDocument); err != nil {
 		return err
 	}
+	if rq.RepoRef().Class == formats.Local {
+		if l.kind == fileSigzip {
+			return notFound("file " + l.fileName())
+		}
+		return serveHeldSHA256(ctx, rq, w, l)
+	}
 	media := mediaText
 	if l.kind == fileSigzip {
 		media = mediaZip
@@ -77,15 +65,15 @@ func (f *Format) handleFileDocument(ctx context.Context, rq *formats.Request, w 
 	return serveDocument(ctx, rq, w, l.stored(), media, l.fileName())
 }
 
-// readable is what every file of a version asks before the remote is read: that the caller may read it, that the repository is a remote,
-// that the delivery rules and the endpoint's view deliver the version.
+// readable is what every file of a version asks before it is read: that the caller may read it, that the class serves it, that the
+// delivery rules and the endpoint's view deliver the version.
 func readable(ctx context.Context, rq *formats.Request, l location, kind rules.RefusalKind) error {
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{
 		Package: l.ext.id(), Version: l.version, Path: l.stored(), Actions: []formats.Action{formats.ActionRead},
 	}); err != nil {
 		return err
 	}
-	if rq.RepoRef().Class != formats.Remote {
+	if !served(rq) {
 		return notFound("file " + l.fileName())
 	}
 	if err := formats.Undelivered(rq, l.ext.id(), l.version, kind); err != nil {
@@ -162,7 +150,7 @@ func (w immutableWriter) WriteHeader(code int) {
 func (w immutableWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 // handlePublicKey is GET and HEAD of api/-/public-key/<id>: on a remote the upstream's key as stored, which ovsx verify reads beside a
-// .sigzip (R-VSX-015). A key belongs to no extension.
+// .sigzip (R-VSX-015); a local holds none. A key belongs to no extension.
 func (f *Format) handlePublicKey(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	id := rq.Params.Get(paramKey)
 	p := keyPath(id)

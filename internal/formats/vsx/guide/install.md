@@ -1,19 +1,19 @@
-{{if eq .Client "vscodium"}}Install from the extensions view, or from the command line:
+{{$id := "redhat.vscode-yaml"}}{{$v := "1.18.0"}}{{if eq .Class "local"}}{{$id = "acme.hello"}}{{$v = "1.0.0"}}{{end}}{{if eq .Client "vscodium"}}Install from the extensions view, or from the command line:
 
 ```sh
-codium --install-extension redhat.vscode-yaml          # the newest version
-codium --install-extension redhat.vscode-yaml@1.18.0   # a pinned one
+codium --install-extension {{$id}}          # the newest version
+codium --install-extension {{$id}}@{{$v}}   # a pinned one
 ```{{else if eq .Client "code-server"}}Install from the extensions view, or from the command line:
 
 ```sh
-code-server --install-extension redhat.vscode-yaml          # the newest version
-code-server --install-extension redhat.vscode-yaml@1.18.0   # a pinned one
+code-server --install-extension {{$id}}          # the newest version
+code-server --install-extension {{$id}}@{{$v}}   # a pinned one
 ```{{else if eq .Client "ovsx"}}`ovsx get` downloads the `.vsix` into the current folder:
 
 ```sh
-ovsx get redhat.vscode-yaml --registryUrl {{trimslash .RegistryURL}}                          # the newest version
-ovsx get redhat.vscode-yaml --registryUrl {{trimslash .RegistryURL}} --versionRange 1.18.0    # a pinned one
-ovsx get redhat.vscode-yaml --registryUrl {{trimslash .RegistryURL}} --target linux-x64       # one target platform
-```{{else}}Search the extensions view for the extension's ID, such as `redhat.vscode-yaml`, and choose **Install**.{{end}}
+ovsx get {{$id}} --registryUrl {{trimslash .RegistryURL}}                          # the newest version
+ovsx get {{$id}} --registryUrl {{trimslash .RegistryURL}} --versionRange {{$v}}    # a pinned one
+ovsx get {{$id}} --registryUrl {{trimslash .RegistryURL}} --target linux-x64       # one target platform
+```{{else}}Search the extensions view for the extension's ID, such as `{{$id}}`, and choose **Install**.{{end}}
 
-The editor picks the `.vsix` of its own platform, and the universal one where the extension has no other. A version younger than the repository's minimum release age is not offered: the editor installs the one before.
+The editor picks the `.vsix` of its own platform, and the universal one where the extension has no other.{{if eq .Class "remote"}} A version younger than the repository's minimum release age is not offered: the editor installs the one before.{{end}}

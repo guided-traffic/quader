@@ -3597,6 +3597,8 @@ type VsxFile struct {
 	Platform  string
 	Signature string
 	KeyID     string
+	Contents  json.RawMessage
+	Assets    []string
 }
 
 type VsxVersion struct {

@@ -37,11 +37,16 @@ const (
 )
 
 // handleVersion is GET api/version: the release of Open VSX whose API the repository answers as, which a client reads to know what it
-// may ask.
+// may ask, and the largest .vsix a repository that takes a publish stores (R-VSX-027).
 func (f *Format) handleVersion(_ context.Context, rq *formats.Request, w http.ResponseWriter) error {
-	return writeJSON(rq, w, struct {
-		Version string `json:"version"`
-	}{registryVersion})
+	a := struct {
+		Version          string `json:"version"`
+		MaxExtensionSize int64  `json:"maxExtensionSize,omitempty"`
+	}{Version: registryVersion}
+	if rq.RepoRef().Class == formats.Local {
+		a.MaxExtensionSize = maxVSIXBytes
+	}
+	return writeJSON(rq, w, a)
 }
 
 // handleExtension is GET api/<ns>/<ext>[/<tp>][/<v>]: one version of the extension as Open VSX's ExtensionJson, rendered from the rows
@@ -63,7 +68,7 @@ func (f *Format) handleExtension(ctx context.Context, rq *formats.Request, w htt
 	}); err != nil {
 		return err
 	}
-	if rq.RepoRef().Class != formats.Remote {
+	if !served(rq) {
 		return notFound("extension " + e.id())
 	}
 	if err := formats.Undelivered(rq, e.id(), exact, rules.KindDocument); err != nil {
@@ -88,7 +93,7 @@ func (f *Format) handleExtension(ctx context.Context, rq *formats.Request, w htt
 	if !ok {
 		return notFound("version " + short(cmp.Or(want, aliasLatest)) + " of " + e.id())
 	}
-	r, err := newRESTRenderer(ctx, rq, st, documentPaths(l, []rows.Version{v}))
+	r, err := newRESTRenderer(ctx, rq, st, l, []rows.Version{v})
 	if err != nil {
 		return err
 	}
@@ -115,13 +120,14 @@ func pick(vs []rows.Version, want string) (rows.Version, bool) {
 	return rows.Version{}, false
 }
 
-// readListed reads an extension through the engine, then its rows; found is false where the upstream has no such extension.
+// readListed reads an extension through a remote's engine, then its rows; found is false where the upstream has no such extension, or a
+// local no live version of it.
 func readListed(ctx context.Context, rq *formats.Request, st Store, e extension) (rows.Listed, bool, error) {
 	if found, err := readExtension(ctx, rq, e); err != nil || !found {
 		return rows.Listed{}, false, err
 	}
 	ls, err := st.Extensions(ctx, nil, rq.RepoRef().ID, []string{e.id()})
-	if err != nil || len(ls) == 0 {
+	if err != nil || len(ls) == 0 || rq.RepoRef().Class == formats.Local && len(ls[0].Versions) == 0 {
 		return rows.Listed{}, false, err
 	}
 	return ls[0], true, nil
@@ -140,20 +146,10 @@ func keptVersions(rq *formats.Request, l rows.Listed) []rows.Version {
 	return out
 }
 
-// newRESTRenderer is the renderer of one answer, the URL map read once for the stored paths of the documents its versions may list.
-func newRESTRenderer(ctx context.Context, rq *formats.Request, st Store, paths []string) (restRenderer, error) {
-	r := restRenderer{repo: rq.Host.Links(rq).Repository(), mapped: map[string]bool{}}
-	if len(paths) == 0 {
-		return r, nil
-	}
-	mapped, err := st.Mapped(ctx, nil, rq.RepoRef().ID, paths)
-	if err != nil {
-		return restRenderer{}, err
-	}
-	for _, p := range mapped {
-		r.mapped[p] = true
-	}
-	return r, nil
+// newRESTRenderer is the renderer of an answer that names the versions given of one extension, with the documents each may list.
+func newRESTRenderer(ctx context.Context, rq *formats.Request, st Store, l rows.Listed, vs []rows.Version) (restRenderer, error) {
+	docs, err := listedDocuments(ctx, rq, st, []selection{{Listed: l, versions: vs}}, listedKinds())
+	return restRenderer{repo: rq.Host.Links(rq).Repository(), mapped: docs}, err
 }
 
 // The values of includeAllVersions in a query of v2: every version, the newest of each platform, or the newest of each platform with
@@ -303,7 +299,7 @@ func (f *Format) answerQuery(ctx context.Context, rq *formats.Request, w http.Re
 	if err != nil {
 		return err
 	}
-	if rq.RepoRef().Class != formats.Remote {
+	if !served(rq) {
 		return notFound("extension of the query")
 	}
 	st, err := portOf(rq.Host.FormatData(ID))
@@ -327,7 +323,7 @@ func (f *Format) answerQuery(ctx context.Context, rq *formats.Request, w http.Re
 	kept := keptVersions(rq, l)
 	selected := q.selected(kept)
 	page := selected[min(q.offset, len(selected)):min(q.offset+q.size, len(selected))]
-	r, err := newRESTRenderer(ctx, rq, st, documentPaths(l, page))
+	r, err := newRESTRenderer(ctx, rq, st, l, page)
 	if err != nil {
 		return err
 	}

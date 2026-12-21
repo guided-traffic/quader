@@ -92,6 +92,9 @@ func serveVSIX(ctx context.Context, rq *formats.Request, w http.ResponseWriter, 
 	if err := readable(ctx, rq, l, rules.KindArtifact); err != nil {
 		return err
 	}
+	if rq.RepoRef().Class == formats.Local {
+		return serveHeld(ctx, rq, w, l)
+	}
 	var d formats.Digests
 	if _, cached, err := rq.Host.Remote().Cached(ctx, rq, p); err != nil {
 		return err
@@ -111,10 +114,17 @@ func serveVSIX(ctx context.Context, rq *formats.Request, w http.ResponseWriter, 
 
 // serveVersionDocument answers a document of a version the upstream lists: the stored copy, or, where none is stored, the copy fetched
 // now from the address the version's page names, once the pages say the upstream lists it. A manifest the upstream does not list is read
-// from the .vsix.
+// from the .vsix. A local's is read out of its stored .vsix. The readme is the repository's wiki: a caller who may not read it is answered
+// as if the version had none (R-AUTHZ-034, Q-VSX-73).
 func (f *Format) serveVersionDocument(ctx context.Context, rq *formats.Request, w http.ResponseWriter, l location) error {
 	if err := readable(ctx, rq, l, rules.KindDocument); err != nil {
 		return err
+	}
+	if l.kind == fileReadme && !wikiReadable(ctx, rq, l.ext) {
+		return notFound(l.kind.upstreamFile() + " of " + l.ext.id() + " " + l.version)
+	}
+	if rq.RepoRef().Class == formats.Local {
+		return f.serveHeldDocument(ctx, rq, w, l)
 	}
 	p := formats.Path{Path: l.stored()}
 	state, err := rq.Host.Remote().EntryState(ctx, rq, p)
@@ -194,7 +204,8 @@ func documentMedia(k fileKind, body []byte) string {
 }
 
 // serveMember answers a member of the .vsix below extension/: the checks of a download of the .vsix decide it, as it is read from the
-// .vsix; a member that is not there, a folder and one above maxWebResourceBytes are not answered.
+// .vsix; a member that is not there, a folder and one above maxWebResourceBytes are not answered, and neither is the readme for a caller
+// who may not read the repository's wiki (Q-VSX-73).
 func (f *Format) serveMember(ctx context.Context, rq *formats.Request, w http.ResponseWriter, l location, member string) error {
 	what := "file " + short(member) + " in " + l.fileName()
 	if !strings.HasPrefix(member, memberPrefix) || strings.HasSuffix(member, "/") {
@@ -209,6 +220,13 @@ func (f *Format) serveMember(ctx context.Context, rq *formats.Request, w http.Re
 	}
 	if err := rq.Host.Items().Check(ctx, rq, it); err != nil {
 		return err
+	}
+	if !wikiReadable(ctx, rq, l.ext) {
+		if readme, err := f.readmeMember(ctx, rq, it, member); err != nil {
+			return err
+		} else if readme {
+			return notFound(what)
+		}
 	}
 	body, err := f.readMember(ctx, rq, it, member)
 	if err != nil {
@@ -233,10 +251,7 @@ func (f *Format) readMember(ctx context.Context, rq *formats.Request, it formats
 		return nil, err
 	}
 	defer release()
-	ra := &blockReader{ctx: ctx, size: it.Size, blocks: map[int64][]byte{}, open: func(ctx context.Context, off, n int64) (io.ReadCloser, error) {
-		return rq.Host.Items().OpenRange(ctx, it, off, n)
-	}}
-	z, err := untrusted.NewZip(ctx, ra, it.Size, f.limits())
+	z, err := untrusted.NewZip(ctx, itemReader(ctx, rq, it), it.Size, f.limits())
 	if err != nil {
 		return nil, err
 	}
@@ -248,9 +263,19 @@ func (f *Format) readMember(ctx context.Context, rq *formats.Request, it formats
 	return nil, nil
 }
 
-// storedVSIX is the stored .vsix of a version and platform, filled first where none is: the listing, the .sha256 and the signature as
-// the file route reads them, then the fetch of a GET whose bytes go to the store alone. The cache view fills nothing.
+// itemReader reads a stored .vsix by ranges.
+func itemReader(ctx context.Context, rq *formats.Request, it formats.Item) *blockReader {
+	return &blockReader{ctx: ctx, size: it.Size, blocks: map[int64][]byte{}, open: func(ctx context.Context, off, n int64) (io.ReadCloser, error) {
+		return rq.Host.Items().OpenRange(ctx, it, off, n)
+	}}
+}
+
+// storedVSIX is the stored .vsix of a version and platform, filled first by a remote that has none: the listing, the .sha256 and the
+// signature as the file route reads them, then the fetch of a GET whose bytes go to the store alone. The cache view fills nothing.
 func storedVSIX(ctx context.Context, rq *formats.Request, l location) (formats.Item, error) {
+	if rq.RepoRef().Class == formats.Local {
+		return heldVSIX(ctx, rq, l)
+	}
 	p := formats.Path{Path: l.stored()}
 	it, found, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), p)
 	if err != nil || found && !it.Folder {

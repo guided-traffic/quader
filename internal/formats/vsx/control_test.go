@@ -67,7 +67,7 @@ func TestR_VSX_023_TheManifestOfThreeRules(t *testing.T) {
 // TestR_VSX_023_TheControlRouteAnswersTheManifestOfTheRemotesRules: GET vscode/control of a remote with a publisher's and an extension's
 // block names both, with Quader's pages, kept five minutes privately.
 func TestR_VSX_023_TheControlRouteAnswersTheManifestOfTheRemotesRules(t *testing.T) {
-	o := hostOptions()
+	o := remoteOptions()
 	o.Delivery = &formattest.DeliveryRules{Mode: rc.AllExceptBlocked, Rules: []rules.Rule{blockSection("badpub.*"), blockPackage("evil.tool")}}
 	h := formattest.NewHost(New(), o)
 	rq, err := h.NewRequest(context.Background(), http.MethodGet, "vscode/control", nil)

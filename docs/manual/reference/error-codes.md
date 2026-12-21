@@ -7,7 +7,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 400 Bad Request
 
 <details>
-<summary>153 codes</summary>
+<summary>154 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -161,6 +161,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `visibility_above_project` | **Level above the project.** The artifacts level of a repository is never above its project's level. |
 | `visibility_wiki_above_artifacts` | **Wiki above the artifacts.** The wiki level of a repository is never above its artifacts level. |
 | `vsx_invalid_name` | **Invalid extension ID.** An extension ID is \<namespace\>.\<name\>, each part 1 to 255 characters of ASCII letters, digits, \_, -, +, $ and ~, the namespace not - alone, as Open VSX accepts them; case does not matter. Nothing was asked of the upstream. |
+| `vsx_invalid_package` | **Invalid extension package.** The body is not a .vsix Quader reads: no zip with extension/package.json and extension.vsixmanifest, a member that does not read, a package.json and a manifest that name another publisher, name or version, or more dependencies than an extension may name. The detail names what is wrong. Nothing was stored. |
 | `vsx_invalid_platform` | **Invalid target platform.** A target platform is one Open VSX knows: universal, web, win32-x64, win32-ia32, win32-arm64, linux-x64, linux-arm64, linux-armhf, alpine-x64, alpine-arm64, darwin-x64 or darwin-arm64. |
 | `vsx_invalid_query` | **Invalid extension query.** The body of extensionquery is not the JSON an editor sends: an object with filters of criteria, each criterion a filterType number and a value string, a page number and size of zero or more, and flags. The detail names what is wrong. |
 | `vsx_invalid_version` | **Invalid extension version.** An extension version is a Semantic Versioning 2.0 version of at most 128 bytes, MAJOR.MINOR.PATCH without a leading v or zero and each number at most 2147483647, then an optional pre-release and build metadata, as Open VSX accepts it. |
@@ -283,7 +284,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>141 codes</summary>
+<summary>142 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -428,6 +429,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `token_already_issued` | **Token already issued.** The secret of this request was issued by an earlier identical request and is not shown again. |
 | `token_limit_reached` | **Token limit reached.** The principal holds the maximum number of active tokens; revoke one first. |
 | `upstream_retired` | **Upstream retired.** Quader no longer offers this well-known repository, so it is not switched on. A virtual repository that lists it keeps it as a member that takes no part; remove it from the members. |
+| `vsx_version_exists` | **Extension version published.** The repository holds this version for this target platform with other bytes, or holds it in the trash: a published .vsix is never replaced. Publish a new version, or restore the one in the trash. |
 
 </details>
 

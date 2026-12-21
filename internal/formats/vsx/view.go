@@ -82,7 +82,7 @@ func (viewAdapter) Prerelease(v string) bool {
 	return err == nil && p.IsPreRelease()
 }
 
-// Stored lists the versions a remote serves of an extension: those with a live .vsix, newest first.
+// Stored lists the versions a repository serves of an extension: those with a live .vsix, newest first.
 func (a viewAdapter) Stored(ctx context.Context, ports formats.DataPorts, q formats.StoredQuery) (formats.Stored, error) {
 	if q.Repo.Class == formats.Virtual || q.Limit <= 0 {
 		return formats.Stored{}, nil

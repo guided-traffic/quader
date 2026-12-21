@@ -4082,3 +4082,19 @@ Measured once, not a test: the memory one slot holds at its peak, the live heap 
 
 With the defaults 64 + 4 × 46 + 2 × 32 + 2 × 46 + 4 × 70 = 684 MiB of the 870 MiB a worker of 1 GiB may use. With 25 formats the cost stays the
 same: the slots, the share and the screen are the same for every format and are tested once, without a format's client.
+
+## 132. What the class local of VS Code extensions adds (VSX-11, 2026-12-21)
+
+A local repository takes `ovsx publish` and answers the gallery, the search and Open VSX's API from its own rows, and a readme asks the
+repository's wiki level (formats/vsx.md R-VSX-008, R-VSX-013, R-VSX-027 to R-VSX-030, Q-VSX-85 to Q-VSX-88). Measured on the development
+machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/vsx` | `TestR_VSX_027_AVSIXPastTheBoundIsRefusedBeforeItIsRead`, `TestR_VSX_028_APublishRefusesWhatIsNoExtension`, `TestR_VSX_028_AVersionIsPublishedOncePerPlatform`, `TestR_VSX_028_ARowKeepsWhatTheVSIXSays`, `TestR_VSX_008_TheReadmeIsReadByWhoReadsTheWiki`, `TestR_VSX_030_TheOrderOfASearch` | each at most 0.01 s [V] | `.vsix` files of about 1 KB built in memory; the bound by a declared length, no body | none measurable |
+| Kit, `internal/formats/vsx` | `TestR_VSX_001_Conformance` over the classes local and remote: the write checks 9, 18 and 31, the wiki's check 15 and the guide's check 8 now run for the class | 0.7 s (0.6 s before the class) [V] | the kit's samples, under 10 KB | the job `unit tests`: under 1 s [I] |
+| Integration in process, new area `vsxlocal` | `TestR_VSX_027_R_VSX_028_ALocalRepositoryTakesOvsxPublish`, `TestR_VSX_029_UnpublishRestoreCopyAndMove`, `TestR_VSX_030_R_AUTHZ_034_WhatALocalRepositoryServes`, one stack each | 8.2 s, the three stacks' start included [V] | about twenty `.vsix` files of about 1 KB; no upstream | the shard that runs `vsxlocal`: about 8 s [I] |
+| Integration, `vsxremote` | one subtest: a public remote with a private wiki gives a caller without a credential no readme | 0.3 s of the package's 21.5 s [V] | the stub's version already served | the shard that runs `vsxremote`: 0.3 s |
+
+No e2e case and no client image: a local's gallery has the shape a remote's has, which the set `vsx` shows with code-server (R-VSX-026),
+and ovsx's requests are sent as they were logged. With 25 formats the cost stays the format's own.

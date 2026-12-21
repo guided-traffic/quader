@@ -117645,5 +117645,68 @@
         <target>Hier wird noch nichts gezeigt.</target>
       </segment>
     </unit>
+    <unit id="guide.title.vsx.local.what">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:282</note>
+      </notes>
+      <segment>
+        <source>What a local repository is</source>
+        <target>Was ein lokales Repository ist</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.vsx.publish">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:287</note>
+      </notes>
+      <segment>
+        <source>Publish extensions</source>
+        <target>Erweiterungen veröffentlichen</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.vsx.maintain">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:288</note>
+      </notes>
+      <segment>
+        <source>Delete and restore versions</source>
+        <target>Versionen löschen und wiederherstellen</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.vsx-version-exists">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:329</note>
+      </notes>
+      <segment>
+        <source>The target holds this version of the extension with another file, or held it.</source>
+        <target>Das Ziel enthält diese Version der Erweiterung mit einer anderen Datei oder hat sie enthalten.</target>
+      </segment>
+    </unit>
+    <unit id="downloads.bound.vsix-bytes">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:313</note>
+      </notes>
+      <segment>
+        <source>bytes of a .vsix</source>
+        <target>Bytes in einer .vsix</target>
+      </segment>
+    </unit>
+    <unit id="downloads.bound.vsix-engine-bytes">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:314</note>
+      </notes>
+      <segment>
+        <source>bytes of the editor version a .vsix asks for</source>
+        <target>Bytes in der Editorversion, die eine .vsix verlangt</target>
+      </segment>
+    </unit>
+    <unit id="downloads.bound.vsix-references">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:315</note>
+      </notes>
+      <segment>
+        <source>extensions a .vsix depends on or bundles</source>
+        <target>Erweiterungen, von denen eine .vsix abhängt oder die sie mitbringt</target>
+      </segment>
+    </unit>
   </file>
 </xliff>

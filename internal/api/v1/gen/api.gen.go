@@ -2407,6 +2407,7 @@ const (
 	CopyCodeTerraformVersionDeleted   CopyCode = "terraform_version_deleted"
 	CopyCodeTerraformVersionExists    CopyCode = "terraform_version_exists"
 	CopyCodeTypeConflict              CopyCode = "type_conflict"
+	CopyCodeVsxVersionExists          CopyCode = "vsx_version_exists"
 )
 
 // Valid indicates whether the value is a known member of the CopyCode enum.
@@ -2545,6 +2546,8 @@ func (e CopyCode) Valid() bool {
 	case CopyCodeTerraformVersionExists:
 		return true
 	case CopyCodeTypeConflict:
+		return true
+	case CopyCodeVsxVersionExists:
 		return true
 	default:
 		return false
@@ -4721,6 +4724,7 @@ const (
 	LocalFormatNameRpm         LocalFormatName = "rpm"
 	LocalFormatNameRubygems    LocalFormatName = "rubygems"
 	LocalFormatNameTerraform   LocalFormatName = "terraform"
+	LocalFormatNameVsx         LocalFormatName = "vsx"
 )
 
 // Valid indicates whether the value is a known member of the LocalFormatName enum.
@@ -4771,6 +4775,8 @@ func (e LocalFormatName) Valid() bool {
 	case LocalFormatNameRubygems:
 		return true
 	case LocalFormatNameTerraform:
+		return true
+	case LocalFormatNameVsx:
 		return true
 	default:
 		return false
@@ -6780,7 +6786,10 @@ const (
 	TestedFileBytes          RemoteDownloadBoundKey = "tested_file_bytes"
 	TokenBytes               RemoteDownloadBoundKey = "token_bytes"
 	UpstreamDocumentBytes    RemoteDownloadBoundKey = "upstream_document_bytes"
+	VsixBytes                RemoteDownloadBoundKey = "vsix_bytes"
+	VsixEngineBytes          RemoteDownloadBoundKey = "vsix_engine_bytes"
 	VsixMemberBytes          RemoteDownloadBoundKey = "vsix_member_bytes"
+	VsixReferences           RemoteDownloadBoundKey = "vsix_references"
 )
 
 // Valid indicates whether the value is a known member of the RemoteDownloadBoundKey enum.
@@ -6870,7 +6879,13 @@ func (e RemoteDownloadBoundKey) Valid() bool {
 		return true
 	case UpstreamDocumentBytes:
 		return true
+	case VsixBytes:
+		return true
+	case VsixEngineBytes:
+		return true
 	case VsixMemberBytes:
+		return true
+	case VsixReferences:
 		return true
 	default:
 		return false

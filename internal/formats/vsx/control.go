@@ -18,6 +18,7 @@ import (
 //
 //	the remote's rule set ─▶ BlockedNames ─┬▶ a package rule that blocks <id>, the package not delivered by a version's allow ─▶ "<id>"
 //	                                       └▶ a section that blocks <ns>.*, no allow below <ns>. (Set.Names)             ─▶ "<ns>"
+//	a local's open malicious findings over every live version (R-VSX-020) ─▶ "<id>", with the extension's page
 //	                                       ─▶ {"malicious": [...], "learnMoreLinks": {entry: the Upstream tab}, "deprecated": {}, "search": []}
 //
 // A version's block, another section's pattern and the mode name nothing here (Q-VSX-20, Q-VSX-60): an editor removes what the manifest
@@ -35,8 +36,8 @@ type controlManifest struct {
 	Search         []any             `json:"search"`
 }
 
-// handleControl is GET vscode/control: the manifest of the repository's delivery rules; a repository that is no remote has none and
-// answers an empty one (R-VSX-023).
+// handleControl is GET vscode/control: the manifest of a remote's delivery rules, or of a local's extensions whose every version carries
+// an open malicious finding (R-VSX-023).
 func (f *Format) handleControl(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{Path: pathControl, Actions: []formats.Action{formats.ActionRead}}); err != nil {
 		return err
@@ -44,6 +45,9 @@ func (f *Format) handleControl(ctx context.Context, rq *formats.Request, w http.
 	var set *rules.Set
 	if rq.RepoRef().Class == formats.Remote {
 		set = formats.Delivery(rq)
+	}
+	if rq.RepoRef().Class == formats.Local {
+		return f.localControl(ctx, rq, w)
 	}
 	repo := rq.RepoRef().Name
 	links := rq.Host.Links(rq)
@@ -55,6 +59,42 @@ func (f *Format) handleControl(ctx context.Context, rq *formats.Request, w http.
 		return links.Page("projects/" + url.PathEscape(repo.Project) + "/repositories/" + url.PathEscape(repo.Key) + "/upstream?" + q.Encode())
 	})
 	return writeAnswer(rq, w, m, controlCacheControl)
+}
+
+// localControl answers a local's manifest: the extensions the caller may read whose every live version carries an open malicious finding,
+// each with its page in Quader.
+func (f *Format) localControl(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	st, err := portOf(rq.Host.FormatData(ID))
+	if err != nil {
+		return err
+	}
+	ids, err := st.Malicious(ctx, rq.RepoRef().ID)
+	if err != nil {
+		return err
+	}
+	var es []extension
+	for _, id := range ids {
+		ns, name, _ := strings.Cut(id, ".")
+		if e, ok := parseFolded(ns, name); ok {
+			es = append(es, e)
+		}
+	}
+	if es, err = readableExtensions(ctx, rq, es); err != nil {
+		return err
+	}
+	m := controlManifest{Malicious: []string{}, LearnMoreLinks: map[string]string{}, Deprecated: map[string]any{}, Search: []any{}}
+	for _, e := range es {
+		m.Malicious = append(m.Malicious, e.id())
+		if l := extensionPage(rq, e); l != "" {
+			m.LearnMoreLinks[e.id()] = l
+		}
+	}
+	return writeAnswer(rq, w, m, controlCacheControl)
+}
+
+// extensionPage is the address of an extension's page in Quader's UI, "" for an address that can link to none.
+func extensionPage(rq *formats.Request, e extension) string {
+	return rq.Host.Links(rq).Page("projects/" + url.PathEscape(rq.RepoRef().Name.Project) + "/packages/" + string(ID) + "/" + url.PathEscape(e.id()))
 }
 
 // manifestOf is the manifest of a rule set (Q-VSX-20, Q-VSX-60): every extension a package rule blocks that no version's allow delivers,

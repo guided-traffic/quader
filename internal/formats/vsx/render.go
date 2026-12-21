@@ -48,7 +48,7 @@ func assetKind(asset string) (fileKind, bool) {
 	return 0, false
 }
 
-// listedAssets are the asset types an answer lists where the upstream lists the document, in the order Open VSX writes them. The .vsix
+// listedAssets are the asset types an answer lists where the version has the document, in the order Open VSX writes them. The .vsix
 // and its manifest are listed for every version: the manifest is read from the .vsix where the upstream lists none (assets.go).
 func listedAssets() []string {
 	return []string{assetIcon, assetDetails, assetLicense, assetChangelog, assetVSIXManifest}
@@ -155,7 +155,7 @@ type renderer struct {
 	repo string
 	// keep says whether an answer may name a version: the delivery rules, the endpoint's view and the minimum release age (filter.go).
 	keep func(id string, v rows.Version) bool
-	// mapped are the stored paths of the versions' documents the upstream lists (the URL map, R-REPO-043).
+	// mapped are the stored paths of the versions' documents an answer lists (listedDocuments).
 	mapped map[string]bool
 	// asked are the UUIDs the query named extensions by, by folded ID: the answer names an extension by the UUID it was asked with.
 	asked map[string]string
@@ -372,23 +372,4 @@ func stamp(t time.Time) string {
 		return ""
 	}
 	return t.UTC().Format("2006-01-02T15:04:05.000Z")
-}
-
-// documentPaths are the stored paths of the documents the chosen versions may list, for one read of the URL map.
-func (r renderer) documentPaths(cs []chosen) []string {
-	if !r.flags.Has(query.IncludeFiles) {
-		return nil
-	}
-	var out []string
-	for _, c := range cs {
-		ns, name, _ := strings.Cut(c.Folded, ".")
-		e := extension{ns: ns, name: name}
-		for _, v := range c.sel {
-			loc := location{ext: e, version: v.Version, platform: platform.Platform(v.Platform)}
-			for _, asset := range listedAssets() {
-				out = append(out, loc.as(listedKind(asset)).stored())
-			}
-		}
-	}
-	return out
 }

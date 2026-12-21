@@ -80,7 +80,7 @@ func TestR_VSX_022_AYoungVersionIsNotListedNotFetchedAndAnswers404(t *testing.T)
 		setting int
 		want    string
 	}{{DefaultMinimumReleaseAge, kitKept}, {0, kitRefused}} {
-		o := hostOptions()
+		o := remoteOptions()
 		o.Remote, o.Document = up, map[string]any{"vsx": map[string]any{"minimumReleaseAge": c.setting}}
 		h := formattest.NewHost(New(), o)
 		if err := listedUpstream(h, up); err != nil {

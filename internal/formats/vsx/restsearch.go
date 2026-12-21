@@ -30,18 +30,21 @@ func searchSort(s string) bool {
 // through the caller's view, as the gallery's search renders them (R-VSX-007): each hit read through the engine, the caller's right
 // and the view decided once for all of them before the upstream is asked for any, a hit left out that the caller may not read, the view
 // hides or the upstream no longer has. allVersions are rendered from the rows where asked, the upstream is asked without them. A remote
-// that may not ask its upstream finds nothing (H-4440).
+// that may not ask its upstream finds nothing (H-4440). A local searches its rows (localsearch.go).
 func (f *Format) handleSearch(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	params, tp, all, err := restSearchParams(rq.URL.Query())
 	if err != nil {
 		return err
 	}
-	if rq.RepoRef().Class != formats.Remote {
+	if !served(rq) {
 		return notFound("extension of the search")
 	}
 	st, err := portOf(rq.Host.FormatData(ID))
 	if err != nil {
 		return err
+	}
+	if rq.RepoRef().Class == formats.Local {
+		return f.answerLocalSearch(ctx, rq, w, st, params, tp, all)
 	}
 	offset, _ := strconv.Atoi(params.Get("offset"))
 	empty := restPage[restSearchEntry]{Offset: offset, Extensions: []restSearchEntry{}}
@@ -152,19 +155,19 @@ func searchHits(ctx context.Context, rq *formats.Request, st Store, order []exte
 	}
 	byID := make(map[string]rows.Listed, len(ls))
 	kept := make(map[string][]rows.Version, len(ls))
-	var icons []string
+	var icons []selection
 	for _, l := range ls {
 		byID[l.Folded] = l
 		kept[l.Folded] = keptVersions(rq, l)
 		if vs := scope(kept[l.Folded], tp); len(vs) > 0 {
-			loc := location{ext: folded(l), version: vs[0].Version, platform: platform.Platform(vs[0].Platform), kind: fileIcon}
-			icons = append(icons, loc.stored())
+			icons = append(icons, selection{Listed: l, versions: vs[:1]})
 		}
 	}
-	r, err := newRESTRenderer(ctx, rq, st, icons)
+	docs, err := listedDocuments(ctx, rq, st, icons, []fileKind{fileIcon})
 	if err != nil {
 		return nil, err
 	}
+	r := restRenderer{repo: rq.Host.Links(rq).Repository(), mapped: docs}
 	for _, id := range ids {
 		if l, ok := byID[id]; ok {
 			if e, ok := r.searchEntry(l, kept[id], tp, all); ok {

@@ -7,6 +7,7 @@ package vsxtest
 import (
 	"archive/zip"
 	"bytes"
+	"cmp"
 	"crypto/ed25519"
 	"crypto/sha256"
 	"crypto/x509"
@@ -26,6 +27,10 @@ type Spec struct {
 	PreRelease bool
 	// Pack and Dependencies are the IDs of the extensions the version bundles and depends on, as its object lists them.
 	Pack, Dependencies []string
+	// DisplayName, Description, Tags and Categories are the manifest's texts, and Readme the bytes of extension/readme.md, which the
+	// manifest names as its details; a spec without one writes the .vsix it wrote before.
+	DisplayName, Description, Readme string
+	Tags, Categories                 []string
 }
 
 // ID is the extension's ID as written.
@@ -63,12 +68,28 @@ func VSIX(s Spec) []byte { return VSIXWith(s, []byte("exports.activate = () => {
 // archive.
 func VSIXWith(s Spec, script []byte) []byte {
 	pkg := string(PackageJSON(s))
-	return zipOf(
-		member{"extension.vsixmanifest", string(VSIXManifest(s))},
-		member{"[Content_Types].xml", `<?xml version="1.0" encoding="utf-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>`},
-		member{"extension/package.json", pkg},
-		member{"extension/extension.js", string(script)},
-	)
+	members := []member{
+		{"extension.vsixmanifest", string(VSIXManifest(s))},
+		{"[Content_Types].xml", `<?xml version="1.0" encoding="utf-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>`},
+		{"extension/package.json", pkg},
+		{"extension/extension.js", string(script)},
+	}
+	if s.Readme != "" {
+		members = append(members, member{"extension/readme.md", s.Readme})
+	}
+	return zipOf(members...)
+}
+
+// VSIXOf is a .vsix of the members given, for one that contradicts itself or lacks a member.
+func VSIXOf(manifest, packageJSON []byte) []byte {
+	var members []member
+	if manifest != nil {
+		members = append(members, member{"extension.vsixmanifest", string(manifest)})
+	}
+	if packageJSON != nil {
+		members = append(members, member{"extension/package.json", string(packageJSON)})
+	}
+	return zipOf(members...)
 }
 
 // VSIXManifest is the spec's extension.vsixmanifest, as its .vsix holds it and Open VSX serves it as the version's vsixmanifest.
@@ -81,21 +102,34 @@ func VSIXManifest(s Spec) []byte {
 	if s.PreRelease {
 		pre = `<Property Id="Microsoft.VisualStudio.Code.PreRelease" Value="true" />`
 	}
+	texts, readme := "", ""
+	if s.Description != "" {
+		texts += "\n\t\t" + `<Description xml:space="preserve">` + s.Description + `</Description>`
+	}
+	if len(s.Tags) > 0 {
+		texts += "\n\t\t<Tags>" + strings.Join(s.Tags, ",") + "</Tags>"
+	}
+	if len(s.Categories) > 0 {
+		texts += "\n\t\t<Categories>" + strings.Join(s.Categories, ",") + "</Categories>"
+	}
+	if s.Readme != "" {
+		readme = `<Asset Type="Microsoft.VisualStudio.Services.Content.Details" Path="extension/readme.md" Addressable="true" />`
+	}
 	manifest := `<?xml version="1.0" encoding="utf-8"?>
 <PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011">
 	<Metadata>
 		<Identity Language="en-US" Id="` + s.Name + `" Version="` + s.Version + `" Publisher="` + s.Namespace + `"` + platform + `/>
-		<DisplayName>` + s.Name + `</DisplayName>
+		<DisplayName>` + cmp.Or(s.DisplayName, s.Name) + `</DisplayName>` + texts + `
 		<Properties>
 			<Property Id="Microsoft.VisualStudio.Code.Engine" Value="^1.90.0" />
-			<Property Id="Microsoft.VisualStudio.Code.ExtensionDependencies" Value="" />
-			<Property Id="Microsoft.VisualStudio.Code.ExtensionPack" Value="" />
+			<Property Id="Microsoft.VisualStudio.Code.ExtensionDependencies" Value="` + strings.Join(s.Dependencies, ",") + `" />
+			<Property Id="Microsoft.VisualStudio.Code.ExtensionPack" Value="` + strings.Join(s.Pack, ",") + `" />
 			<Property Id="Microsoft.VisualStudio.Code.ExtensionKind" Value="workspace" />
 			` + pre + `
 		</Properties>
 	</Metadata>
 	<Installation><InstallationTarget Id="Microsoft.VisualStudio.Code"/></Installation>
-	<Assets><Asset Type="Microsoft.VisualStudio.Code.Manifest" Path="extension/package.json" Addressable="true" /></Assets>
+	<Assets><Asset Type="Microsoft.VisualStudio.Code.Manifest" Path="extension/package.json" Addressable="true" />` + readme + `</Assets>
 </PackageManifest>`
 	return []byte(manifest)
 }

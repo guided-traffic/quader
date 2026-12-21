@@ -254,6 +254,7 @@ export interface DocPages {
     | 'create-a-repository'
     | 'fetch-a-file'
     | 'minimum-release-age'
+    | 'publish-an-extension'
     | 'read-it-with-ovsx-or-theia'
     | 'refusals'
     | 'search-and-mirror'
@@ -261,7 +262,8 @@ export interface DocPages {
     | 'signature-advisories-and-malware'
     | 'the-extensions-page'
     | 'what-a-remote-checks'
-    | 'what-works-today';
+    | 'what-works-today'
+    | 'who-reads-the-readme';
   'formats/hex':
     | 'create-a-repository'
     | 'delete-and-restore'

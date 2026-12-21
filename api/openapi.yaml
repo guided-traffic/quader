@@ -36597,6 +36597,7 @@ components:
             - rubygems_version_exists
             - terraform_version_deleted
             - terraform_version_exists
+            - vsx_version_exists
     CopyMessage:
       type: object
       description: The outcome of one item of a copy or a move that did not simply succeed.
@@ -43355,7 +43356,7 @@ components:
       description: |
         The formats whose classes contain `local`, without a system-only format (`systemOnly`, R-CLAMAV-001), of which no repository
         is created. The create form offers these for a local repository.
-      enum: [ansible, apk, cargo, composer, conan, conda, cran, deb, generic, go, helm, hex, huggingface, maven, npm, nuget, oci, ollama, pub, pypi, rpm, rubygems, terraform]
+      enum: [ansible, apk, cargo, composer, conan, conda, cran, deb, generic, go, helm, hex, huggingface, maven, npm, nuget, oci, ollama, pub, pypi, rpm, rubygems, terraform, vsx]
     RemoteFormatName:
       type: string
       description: The formats whose classes contain `remote`. The create form offers these for a remote repository.
@@ -57739,6 +57740,9 @@ components:
           - helm_index_versions
           - json_document_bytes
           - checksum_or_key_bytes
+          - vsix_bytes
+          - vsix_engine_bytes
+          - vsix_references
           - vsix_member_bytes
           - sigzip_member_bytes
           - extension_page_items

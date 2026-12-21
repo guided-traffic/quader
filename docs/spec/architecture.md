@@ -828,7 +828,7 @@ quader/
 │   │   ├── rpm/                 # RPM (YUM/DNF) repositories: the routes, the upload by PUT, the key files (formats/rpm.md); rpmfile/ rpmver/ repodata/ rpmtest/ rpm's file format, order and metadata, rows/ the data port's row types (leaf layer)
 │   │   ├── rubygems/            # RubyGems gem sources: the compact and the classic index rendered from rows, push, yank, deploy by path (formats/rubygems.md); names/ gemver/ gemfile/ marshal/ index/ RubyGems' rules, the .gem, the Marshal writer and the index lines, rows/ the data port's row types (leaf layer), gemtest/ gems for the tests
 │   │   ├── terraform/           # the Terraform module and provider registry (formats/terraform.md); version/ the version grammar and order, moduledoc/ the README at a module's root (leaf layer)
-│   │   └── vsx/                 # VS Code extensions for the editors that read an Open VSX registry: a remote's documents, pages of versions and fills with the identity and the signature checked, every route declared (formats/vsx.md); names/ version/ platform/ query/ vsix/ sigzip/ Open VSX's rules and readers, rows/ the data port's row types (leaf layer), vsxtest/ extensions, keys and an upstream for the tests
+│   │   └── vsx/                 # VS Code extensions for the editors that read an Open VSX registry: a remote's documents, pages of versions and fills with the identity and the signature checked, a local's publish, removal, copy and answers from its rows (formats/vsx.md); names/ version/ platform/ query/ vsix/ sigzip/ Open VSX's rules and readers, rows/ the data port's row types (leaf layer), vsxtest/ extensions, keys and an upstream for the tests
 │   ├── proxy/                   # remote fetch engine
 │   │   ├── upstream/            # per-remote HTTP clients, credentials, hop policy
 │   │   └── invalidation/        # invalidation set, fold task
@@ -872,7 +872,7 @@ quader/
 │   │   ├── pypi/                # pypi_files, a row per distribution file and the tombstone of a deleted name (formats/pypi.md R-PYPI-010)
 │   │   ├── rubygems/            # rubygems_gems, a row per gem name with its spelling and info MD5, and rubygems_files, a row per .gem with its info line, kept specification, yank and tombstone (formats/rubygems.md R-GEMS-005, R-GEMS-010)
 │   │   ├── terraform/           # tf_versions, tf_module_views, tf_files, tf_tombstones, tf_signing_keys and the job terraform-reindex (formats/terraform.md R-TF-008, R-TF-011)
-│   │   └── vsx/                 # vsx_extensions, a row per extension, vsx_versions, a row per version and target platform with its signature's check, and vsx_files, a row per stored file (formats/vsx.md R-VSX-013)
+│   │   └── vsx/                 # vsx_extensions, a row per extension, vsx_versions, a row per version and target platform with its signature's check, and vsx_files, a row per stored file with what a .vsix says of itself (formats/vsx.md R-VSX-013)
 │   ├── blob/                    # BlobStore interface, spool, digests
 │   │   ├── object/              # the object-store port (Store, its values and error kinds)
 │   │   ├── s3/                  # the S3 client; s3target/ the backup target and the restore's blob sink over it

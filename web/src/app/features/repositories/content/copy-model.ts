@@ -326,6 +326,7 @@ export function copyRefusals(): Record<CopyCode, string> {
     rubygems_version_exists: $localize`:@@copy.refusal.rubygems-version-exists:The target holds this gem version's file with other content, or held it.`,
     terraform_version_deleted: $localize`:@@copy.refusal.terraform-version-deleted:This module or provider version was deleted in the target; its number is never taken again.`,
     terraform_version_exists: $localize`:@@copy.refusal.terraform-version-exists:The target holds this version with other files.`,
+    vsx_version_exists: $localize`:@@copy.refusal.vsx-version-exists:The target holds this version of the extension with another file, or held it.`,
   };
 }
 

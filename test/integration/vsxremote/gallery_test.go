@@ -203,6 +203,31 @@ func TestR_VSX_007_And_R_VSX_008_TheGalleryAnswersAsCodeServerAsks(t *testing.T)
 		}
 	})
 
+	t.Run("R_AUTHZ_034 the readme of a public remote whose wiki is private is its members' alone", func(t *testing.T) {
+		e := e.at(t)
+		details := "vscode/asset/acme/hello/1.0.0/Microsoft.VisualStudio.Services.Content.Details"
+		if a := e.get(public, details, e.admin); a.Status != http.StatusOK {
+			t.Errorf("the readme of an administrator: %d %.200s", a.Status, a.Body)
+		}
+		if a := e.get(public, details, ""); a.Status != http.StatusNotFound {
+			t.Errorf("the readme without a credential: %d %.200s", a.Status, a.Body)
+		}
+		// The remote's copy of the readme, stored by that read, is no file of the repository either.
+		raw := "/files/" + project + "/" + public + "/api/acme/hello/1.0.0/file/"
+		if a := e.st.Do(e.r, http.MethodGet, raw+"acme.hello-1.0.0.readme", "", nil); a.Status != http.StatusNotFound {
+			t.Errorf("the readme below /files/ without a credential: %d %.200s", a.Status, a.Body)
+		}
+		if a := e.st.Do(e.r, http.MethodGet, raw, "", nil); strings.Contains(strings.ToLower(string(a.Body)), "readme") {
+			t.Errorf("the folder below /files/ without a credential: %d %.400s", a.Status, a.Body)
+		}
+		if a := e.get(public, "api/acme/hello/1.0.0", ""); a.Status != http.StatusOK || strings.Contains(string(a.Body), `"readme"`) {
+			t.Errorf("the version's document names the readme: %d %.900s", a.Status, a.Body)
+		}
+		if a := e.get(remote, "api/acme/hello/1.0.0", e.alice); a.Status != http.StatusOK || !strings.Contains(string(a.Body), `"readme"`) {
+			t.Errorf("the version's document of a reader: %d %.900s", a.Status, a.Body)
+		}
+	})
+
 	t.Run("a web resource of a version not yet stored fills its .vsix first; a member outside extension/ is none", func(t *testing.T) {
 		e := e.at(t)
 		a := e.get(remote, "vscode/unpkg/acme/other/0.1.0/extension/extension.js", e.alice)

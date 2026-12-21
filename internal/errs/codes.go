@@ -1432,6 +1432,12 @@ const (
 	// CodeVSXUpstreamSignatureInvalid: vsx_upstream_signature_invalid (UpstreamFailed), a .vsix whose upstream lists a signature that
 	// does not verify it, or a .sigzip that holds none (R-VSX-015, Q-VSX-40).
 	CodeVSXUpstreamSignatureInvalid = "vsx_upstream_signature_invalid"
+	// CodeVSXInvalidPackage: vsx_invalid_package (Invalid), a publish whose body is no .vsix Quader reads, or whose package.json and
+	// manifest name another extension or version (R-VSX-028).
+	CodeVSXInvalidPackage = "vsx_invalid_package"
+	// CodeVSXVersionExists: vsx_version_exists (Conflict), a publish or a copy of a version and platform the repository holds with other
+	// bytes or in the trash; a published .vsix is never replaced (R-VSX-028, Q-VSX-26).
+	CodeVSXVersionExists = "vsx_version_exists"
 )
 
 // Codes of the Maven format (formats/maven.md R-MVN-005 to R-MVN-008, R-MVN-028). A deploy answers each as one line of text,
@@ -2094,6 +2100,8 @@ var registry = []CodeInfo{
 	{CodeVSXInvalidQuery, Invalid, "Invalid extension query", "The body of extensionquery is not the JSON an editor sends: an object with filters of criteria, each criterion a filterType number and a value string, a page number and size of zero or more, and flags. The detail names what is wrong."},
 	{CodeVSXQueryTooLarge, TooLarge, "Extension query too large", "The body of extensionquery is past one of its bounds: 64 KiB, 10 filters, 1,024 criteria in a filter, a page size of 1,024, a value of 511 characters. The detail names the bound."},
 	{CodeVSXUpstreamSignatureInvalid, UpstreamFailed, "Upstream signature invalid", "The upstream lists a signature of the extension's .vsix that does not verify it, or a .sigzip that holds no signature of 64 bytes. Nothing was stored; the version is not served until the upstream serves a .vsix its signature verifies."},
+	{CodeVSXInvalidPackage, Invalid, "Invalid extension package", "The body is not a .vsix Quader reads: no zip with extension/package.json and extension.vsixmanifest, a member that does not read, a package.json and a manifest that name another publisher, name or version, or more dependencies than an extension may name. The detail names what is wrong. Nothing was stored."},
+	{CodeVSXVersionExists, Conflict, "Extension version published", "The repository holds this version for this target platform with other bytes, or holds it in the trash: a published .vsix is never replaced. Publish a new version, or restore the one in the trash."},
 	{CodeMavenFileExists, Conflict, "Maven file exists", "The file is stored with other bytes, or was stored with other bytes and removed. A release file never changes, since every client keeps it for good once it read it, and neither does a snapshot build's file: deploy a new version or a new build."},
 	{CodePOMCoordinates, Conflict, "POM coordinates differ from the path", "The groupId, artifactId and version of the POM, its parent's applied, are not those of the path it is deployed to; the detail names both. Deploy the POM at its own coordinates."},
 	{CodeInvalidPOM, Invalid, "Invalid POM", "The POM is not one Quader reads: not the XML of a project, an element of its coordinates or its parent given twice, a coordinate missing, or a property reference the POM alone does not resolve. Nothing was stored."},

@@ -50,6 +50,9 @@ var (
 	// VS Code extensions.
 	BoundJSONDocumentBytes  = BoundKey{"json_document_bytes", "bytes of a JSON document of the upstream"}
 	BoundChecksumOrKeyBytes = BoundKey{"checksum_or_key_bytes", "bytes of a .sha256 or a key of the upstream"}
+	BoundVsixBytes          = BoundKey{"vsix_bytes", "bytes of a .vsix"}
+	BoundVsixEngineBytes    = BoundKey{"vsix_engine_bytes", "bytes of the editor version a .vsix asks for"}
+	BoundVsixReferences     = BoundKey{"vsix_references", "extensions a .vsix depends on or bundles"}
 	BoundVsixMemberBytes    = BoundKey{"vsix_member_bytes", "bytes of a member of a .vsix"}
 	BoundSigzipMemberBytes  = BoundKey{"sigzip_member_bytes", "bytes of a member of a .sigzip"}
 	BoundExtensionPageItems = BoundKey{"extension_page_items", "versions and platforms of an extension's pages"}
@@ -89,8 +92,8 @@ func BoundKeys() []BoundKey {
 		BoundRoleDocumentBytes,
 		BoundSumsLines, BoundSumsSignatureBytes,
 		BoundHelmIndexBytes, BoundHelmIndexVersions,
-		BoundJSONDocumentBytes, BoundChecksumOrKeyBytes, BoundVsixMemberBytes, BoundSigzipMemberBytes,
-		BoundExtensionPageItems,
+		BoundJSONDocumentBytes, BoundChecksumOrKeyBytes, BoundVsixBytes, BoundVsixEngineBytes, BoundVsixReferences,
+		BoundVsixMemberBytes, BoundSigzipMemberBytes, BoundExtensionPageItems,
 		BoundCRANDocumentBytes, BoundCRANIndexInflatedBytes, BoundCRANIndexEntries, BoundCRANIndexFieldNames, BoundCRANIndexCells,
 		BoundRDSInflatedBytes, BoundRDSItems, BoundRDSLevels, BoundTestedFileBytes,
 		BoundHexTarballBytes, BoundHexTarballDeclaredBytes, BoundHexTarballMemberBytes, BoundHexMetadataLevels,

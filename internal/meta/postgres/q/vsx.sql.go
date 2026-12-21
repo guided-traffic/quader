@@ -28,6 +28,24 @@ func (q *Queries) VsxDropBareExtensions(ctx context.Context, arg VsxDropBareExte
 	return err
 }
 
+const vsxDropUnheld = `-- name: VsxDropUnheld :exec
+DELETE FROM vsx_versions v
+ WHERE v.repo_id = $1::bigint AND v.folded = $2::text AND v.page = ''
+   AND NOT EXISTS (SELECT 1 FROM vsx_files f
+                    WHERE f.repo_id = v.repo_id AND f.folded = v.folded AND f.version = v.version AND f.platform = v.platform)
+`
+
+type VsxDropUnheldParams struct {
+	RepoID int64
+	Folded string
+}
+
+// The versions of an extension that no page lists and of which no .vsix is stored, live or in the trash: gone with their file.
+func (q *Queries) VsxDropUnheld(ctx context.Context, arg VsxDropUnheldParams) error {
+	_, err := q.db.Exec(ctx, vsxDropUnheld, arg.RepoID, arg.Folded)
+	return err
+}
+
 const vsxDropUnlisted = `-- name: VsxDropUnlisted :exec
 DELETE FROM vsx_versions v
  WHERE v.repo_id = $1::bigint AND v.page = ANY ($2::text[])
@@ -121,6 +139,55 @@ func (q *Queries) VsxExtensionsOf(ctx context.Context, arg VsxExtensionsOfParams
 	return items, nil
 }
 
+const vsxFileByItem = `-- name: VsxFileByItem :many
+SELECT f.folded, f.version, f.platform, f.contents, f.assets, i.blob_sha256
+  FROM vsx_files f
+  JOIN items i ON i.id = f.item_id AND i.trashed_at IS NULL
+ WHERE f.repo_id = $1::bigint AND f.item_id = $2::bigint
+`
+
+type VsxFileByItemParams struct {
+	RepoID int64
+	ItemID int64
+}
+
+type VsxFileByItemRow struct {
+	Folded     string
+	Version    string
+	Platform   string
+	Contents   json.RawMessage
+	Assets     []string
+	BlobSha256 []byte
+}
+
+// What the live .vsix of an item says of itself, for a copy of it (R-VSX-029).
+func (q *Queries) VsxFileByItem(ctx context.Context, arg VsxFileByItemParams) ([]VsxFileByItemRow, error) {
+	rows, err := q.db.Query(ctx, vsxFileByItem, arg.RepoID, arg.ItemID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []VsxFileByItemRow{}
+	for rows.Next() {
+		var i VsxFileByItemRow
+		if err := rows.Scan(
+			&i.Folded,
+			&i.Version,
+			&i.Platform,
+			&i.Contents,
+			&i.Assets,
+			&i.BlobSha256,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const vsxFolded = `-- name: VsxFolded :many
 SELECT folded FROM vsx_extensions WHERE repo_id = $1::bigint
 `
@@ -139,6 +206,53 @@ func (q *Queries) VsxFolded(ctx context.Context, repoID int64) ([]string, error)
 			return nil, err
 		}
 		items = append(items, folded)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const vsxHeldFile = `-- name: VsxHeldFile :many
+SELECT i.blob_sha256, (i.trashed_at IS NOT NULL)::boolean AS trashed
+  FROM vsx_files f
+  JOIN items i ON i.id = f.item_id
+ WHERE f.repo_id = $1::bigint AND f.folded = $2::text AND f.version = $3::text
+   AND f.platform = $4::text
+ ORDER BY (i.trashed_at IS NULL) DESC, i.id DESC
+`
+
+type VsxHeldFileParams struct {
+	RepoID   int64
+	Folded   string
+	Version  string
+	Platform string
+}
+
+type VsxHeldFileRow struct {
+	BlobSha256 []byte
+	Trashed    bool
+}
+
+// The stored .vsix of a version and platform, live or in the trash, with its digest (the once-rule, Q-VSX-26). No row: none is stored.
+func (q *Queries) VsxHeldFile(ctx context.Context, arg VsxHeldFileParams) ([]VsxHeldFileRow, error) {
+	rows, err := q.db.Query(ctx, vsxHeldFile,
+		arg.RepoID,
+		arg.Folded,
+		arg.Version,
+		arg.Platform,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []VsxHeldFileRow{}
+	for rows.Next() {
+		var i VsxHeldFileRow
+		if err := rows.Scan(&i.BlobSha256, &i.Trashed); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -229,6 +343,78 @@ func (q *Queries) VsxListedVersion(ctx context.Context, arg VsxListedVersionPara
 	return i, err
 }
 
+const vsxLiveFiles = `-- name: VsxLiveFiles :many
+SELECT f.version, f.platform, i.path
+  FROM vsx_files f
+  JOIN items i ON i.id = f.item_id AND i.trashed_at IS NULL
+ WHERE f.repo_id = $1::bigint AND f.folded = $2::text
+ ORDER BY f.version, f.platform
+`
+
+type VsxLiveFilesParams struct {
+	RepoID int64
+	Folded string
+}
+
+type VsxLiveFilesRow struct {
+	Version  string
+	Platform string
+	Path     string
+}
+
+// The live .vsix files of an extension: the version, the platform and the path of each (R-VSX-029).
+func (q *Queries) VsxLiveFiles(ctx context.Context, arg VsxLiveFilesParams) ([]VsxLiveFilesRow, error) {
+	rows, err := q.db.Query(ctx, vsxLiveFiles, arg.RepoID, arg.Folded)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []VsxLiveFilesRow{}
+	for rows.Next() {
+		var i VsxLiveFilesRow
+		if err := rows.Scan(&i.Version, &i.Platform, &i.Path); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const vsxMalicious = `-- name: VsxMalicious :many
+SELECT p.name
+  FROM packages p
+  JOIN package_versions pv ON pv.package_id = p.id AND pv.trashed_at IS NULL
+ WHERE p.repo_id = $1::bigint
+ GROUP BY p.id, p.name
+HAVING bool_and(EXISTS (SELECT 1 FROM vuln_finding vf
+                         WHERE vf.version_id = pv.id AND vf.kind = 'malicious' AND vf.status IN ('needs_triage', 'confirmed', 'blocked')))
+ ORDER BY p.name
+`
+
+// The extensions of a repository whose every live version carries an open finding of a malicious package (R-VSX-023).
+func (q *Queries) VsxMalicious(ctx context.Context, repoID int64) ([]string, error) {
+	rows, err := q.db.Query(ctx, vsxMalicious, repoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		items = append(items, name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const vsxMapped = `-- name: VsxMapped :many
 SELECT path FROM remote_url_map WHERE repo_id = $1::bigint AND path = ANY ($2::text[])
 `
@@ -295,6 +481,42 @@ func (q *Queries) VsxMirrorExtension(ctx context.Context, arg VsxMirrorExtension
 	return err
 }
 
+const vsxNewestContents = `-- name: VsxNewestContents :many
+SELECT f.contents
+  FROM vsx_files f
+  JOIN items i ON i.id = f.item_id AND i.trashed_at IS NULL
+  JOIN vsx_versions v ON v.repo_id = f.repo_id AND v.folded = f.folded AND v.version = f.version AND v.platform = f.platform
+ WHERE f.repo_id = $1::bigint AND f.folded = $2::text
+ ORDER BY v.sort_key DESC, (f.platform = 'universal') DESC, f.platform
+ LIMIT 1
+`
+
+type VsxNewestContentsParams struct {
+	RepoID int64
+	Folded string
+}
+
+// What the newest live .vsix of an extension says: of the highest version, the universal platform before the others.
+func (q *Queries) VsxNewestContents(ctx context.Context, arg VsxNewestContentsParams) ([]json.RawMessage, error) {
+	rows, err := q.db.Query(ctx, vsxNewestContents, arg.RepoID, arg.Folded)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []json.RawMessage{}
+	for rows.Next() {
+		var contents json.RawMessage
+		if err := rows.Scan(&contents); err != nil {
+			return nil, err
+		}
+		items = append(items, contents)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const vsxPagesExtensions = `-- name: VsxPagesExtensions :many
 SELECT DISTINCT folded FROM vsx_versions WHERE repo_id = $1::bigint AND page = ANY ($2::text[])
 `
@@ -326,12 +548,12 @@ func (q *Queries) VsxPagesExtensions(ctx context.Context, arg VsxPagesExtensions
 }
 
 const vsxPutFile = `-- name: VsxPutFile :exec
-INSERT INTO vsx_files (item_id, repo_id, folded, version, platform, signature, key_id)
+INSERT INTO vsx_files (item_id, repo_id, folded, version, platform, signature, key_id, contents, assets)
 VALUES ($1::bigint, $2::bigint, $3::text, $4::text, $5::text,
-        $6::text, $7::text)
+        $6::text, $7::text, $8::jsonb, $9::text[])
 ON CONFLICT (item_id) DO UPDATE
    SET folded = EXCLUDED.folded, version = EXCLUDED.version, platform = EXCLUDED.platform, signature = EXCLUDED.signature,
-       key_id = EXCLUDED.key_id
+       key_id = EXCLUDED.key_id, contents = EXCLUDED.contents, assets = EXCLUDED.assets
 `
 
 type VsxPutFileParams struct {
@@ -342,6 +564,8 @@ type VsxPutFileParams struct {
 	Platform  string
 	Signature string
 	KeyID     string
+	Contents  json.RawMessage
+	Assets    []string
 }
 
 // A stored .vsix with its signature's check, in the transaction that commits its item.
@@ -354,6 +578,8 @@ func (q *Queries) VsxPutFile(ctx context.Context, arg VsxPutFileParams) error {
 		arg.Platform,
 		arg.Signature,
 		arg.KeyID,
+		arg.Contents,
+		arg.Assets,
 	)
 	return err
 }
@@ -412,6 +638,69 @@ func (q *Queries) VsxPutVersion(ctx context.Context, arg VsxPutVersionParams) er
 	return err
 }
 
+const vsxSearch = `-- name: VsxSearch :many
+SELECT e.folded, e.display_name, (extract(epoch FROM max(v.published_at)) * 1000000)::bigint AS published_at_us
+  FROM vsx_extensions e
+  JOIN vsx_files f ON f.repo_id = e.repo_id AND f.folded = e.folded
+  JOIN items i ON i.id = f.item_id AND i.trashed_at IS NULL
+  JOIN vsx_versions v ON v.repo_id = f.repo_id AND v.folded = f.folded AND v.version = f.version AND v.platform = f.platform
+ WHERE e.repo_id = $1::bigint
+   AND ($2::text = '' OR f.platform = $2::text)
+   AND ($3::text = '' OR e.folded ~ $3::text OR e.display_name ~ $3::text
+        OR COALESCE(e.facts ->> 'description', '') ~ $3::text
+        OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(COALESCE(e.facts -> 'tags', '[]')) t (word) WHERE t.word ~ $3::text))
+   AND ($4::text = ''
+        OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(COALESCE(e.facts -> 'categories', '[]')) c (word)
+                    WHERE c.word ~ ('^(' || $4::text || ')$')))
+   AND ($5::text = ''
+        OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(COALESCE(e.facts -> 'tags', '[]')) t (word)
+                    WHERE t.word ~ ('^(' || $5::text || ')$')))
+ GROUP BY e.folded, e.display_name
+`
+
+type VsxSearchParams struct {
+	RepoID   int64
+	Platform string
+	Text     string
+	Category string
+	Tag      string
+}
+
+type VsxSearchRow struct {
+	Folded        string
+	DisplayName   string
+	PublishedAtUs int64
+}
+
+// The extensions of a repository with a live .vsix (of the platform given, any for ”) that a search finds (R-VSX-030): the text in the
+// ID, the display name, the description or a tag, the category and the tag as a whole, each in any case; ” asks for none of them. The
+// patterns are textfold.Pattern's. The caller orders them.
+func (q *Queries) VsxSearch(ctx context.Context, arg VsxSearchParams) ([]VsxSearchRow, error) {
+	rows, err := q.db.Query(ctx, vsxSearch,
+		arg.RepoID,
+		arg.Platform,
+		arg.Text,
+		arg.Category,
+		arg.Tag,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []VsxSearchRow{}
+	for rows.Next() {
+		var i VsxSearchRow
+		if err := rows.Scan(&i.Folded, &i.DisplayName, &i.PublishedAtUs); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const vsxStoredDocument = `-- name: VsxStoredDocument :one
 SELECT e.blob_sha256, b.size
   FROM remote_cache_entries e
@@ -437,12 +726,43 @@ func (q *Queries) VsxStoredDocument(ctx context.Context, arg VsxStoredDocumentPa
 	return i, err
 }
 
+const vsxVersionCounts = `-- name: VsxVersionCounts :one
+SELECT count(*) FILTER (WHERE i.trashed_at IS NULL)::bigint AS live, count(*) FILTER (WHERE i.trashed_at IS NOT NULL)::bigint AS trashed
+  FROM vsx_files f
+  JOIN items i ON i.id = f.item_id
+ WHERE f.repo_id = $1::bigint AND f.folded = $2::text AND f.version = $3::text
+`
+
+type VsxVersionCountsParams struct {
+	RepoID  int64
+	Folded  string
+	Version string
+}
+
+type VsxVersionCountsRow struct {
+	Live    int64
+	Trashed int64
+}
+
+// How many .vsix files of a version, one per platform, are live and how many lie in the trash.
+func (q *Queries) VsxVersionCounts(ctx context.Context, arg VsxVersionCountsParams) (VsxVersionCountsRow, error) {
+	row := q.db.QueryRow(ctx, vsxVersionCounts, arg.RepoID, arg.Folded, arg.Version)
+	var i VsxVersionCountsRow
+	err := row.Scan(&i.Live, &i.Trashed)
+	return i, err
+}
+
 const vsxVersionsOf = `-- name: VsxVersionsOf :many
-SELECT folded, version, platform, sort_key, COALESCE((extract(epoch FROM published_at) * 1000000)::bigint, 0)::bigint AS published_at_us,
-       (extract(epoch FROM seen_at) * 1000000)::bigint AS seen_at_us, pre_release, engine, dependencies, pack, web, signature_listed,
-       sha256_listed, key_id, page
-  FROM vsx_versions
- WHERE repo_id = $1::bigint AND folded = ANY ($2::text[])
+SELECT v.folded, v.version, v.platform, v.sort_key,
+       COALESCE((extract(epoch FROM v.published_at) * 1000000)::bigint, 0)::bigint AS published_at_us,
+       (extract(epoch FROM v.seen_at) * 1000000)::bigint AS seen_at_us, v.pre_release, v.engine, v.dependencies, v.pack, v.web,
+       v.signature_listed, v.sha256_listed, v.key_id, v.page, COALESCE(held.assets, '{}')::text[] AS assets
+  FROM vsx_versions v
+  LEFT JOIN LATERAL (SELECT f.assets
+                       FROM vsx_files f JOIN items i ON i.id = f.item_id AND i.trashed_at IS NULL
+                      WHERE f.repo_id = v.repo_id AND f.folded = v.folded AND f.version = v.version AND f.platform = v.platform
+                      LIMIT 1) held ON true
+ WHERE v.repo_id = $1::bigint AND v.folded = ANY ($2::text[]) AND (v.page <> '' OR held.assets IS NOT NULL)
 `
 
 type VsxVersionsOfParams struct {
@@ -466,9 +786,11 @@ type VsxVersionsOfRow struct {
 	Sha256Listed    bool
 	KeyID           string
 	Page            string
+	Assets          []string
 }
 
-// Every version and platform of the extensions of the folded IDs given.
+// Every version and platform of the extensions of the folded IDs given that a page lists or whose .vsix the repository holds live, with
+// the documents that .vsix holds: a version whose .vsix lies in the trash is none (R-VSX-029).
 func (q *Queries) VsxVersionsOf(ctx context.Context, arg VsxVersionsOfParams) ([]VsxVersionsOfRow, error) {
 	rows, err := q.db.Query(ctx, vsxVersionsOf, arg.RepoID, arg.Folded)
 	if err != nil {
@@ -494,6 +816,7 @@ func (q *Queries) VsxVersionsOf(ctx context.Context, arg VsxVersionsOfParams) ([
 			&i.Sha256Listed,
 			&i.KeyID,
 			&i.Page,
+			&i.Assets,
 		); err != nil {
 			return nil, err
 		}

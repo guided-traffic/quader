@@ -8,12 +8,17 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
-// The asset types of the manifest an extension's page reads (formats/vsx.md R-VSX-025): vsce writes the readme as the details and the
-// icon of package.json as the default icon.
+// The asset types of the manifest that name a document of the extension (formats/vsx.md R-VSX-008, R-VSX-025): vsce writes the readme as
+// the details and the icon of package.json as the default icon.
 const (
-	AssetDetails = "Microsoft.VisualStudio.Services.Content.Details"
-	AssetIcon    = "Microsoft.VisualStudio.Services.Icons.Default"
+	AssetDetails   = "Microsoft.VisualStudio.Services.Content.Details"
+	AssetChangelog = "Microsoft.VisualStudio.Services.Content.Changelog"
+	AssetLicense   = "Microsoft.VisualStudio.Services.Content.License"
+	AssetIcon      = "Microsoft.VisualStudio.Services.Icons.Default"
 )
+
+// Documents are the asset types above.
+func Documents() []string { return []string{AssetDetails, AssetChangelog, AssetLicense, AssetIcon} }
 
 // Asset is a member of a .vsix that its manifest names for an asset type, as ReadAssets read it.
 type Asset struct {

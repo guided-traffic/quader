@@ -2,6 +2,7 @@ package vsx
 
 import (
 	"context"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -11,14 +12,73 @@ import (
 
 // OnCommit runs in the transaction that wrote an item (R-VSX-013). A remote's fill of a .vsix records the version with the .vsix of its
 // platform, the file's property and row with its signature's check, so that the screens, the search and the cleanup rules see a remote's
-// versions; nothing is claimed and no event is recorded, as no one in Quader published anything. Anything else is refused: until the
-// class local (VSX-11) a .vsix enters a repository of the format through a remote's fill alone.
+// versions; nothing is claimed and no event is recorded, as no one in Quader published anything. A local's publish records the same rows
+// and the package.published event, after the checks that need the name's lock (commitPublish). Anything else is refused: a .vsix enters
+// through a remote's fill or a publish, never by a path (R-VSX-029).
 func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
 	if c.Origin == formats.OriginFill && c.Repo.Class == formats.Remote {
 		return commitFill(ctx, tx, c)
 	}
+	if up, ok := c.Payload.(*upload); ok && c.Repo.Class == formats.Local {
+		return commitPublish(ctx, tx, c, up)
+	}
 	return errs.E(errs.Conflict, errs.CodeConflict,
-		"A VS Code extension reaches this repository through its upstream; a write of another kind is not accepted.")
+		"A VS Code extension reaches a repository through its upstream or through a publish (POST "+pathPublish+"); a write of another kind is not accepted.")
+}
+
+// commitPublish records a published .vsix (R-VSX-028). It takes the package row's lock, so that the checks after it run alone among the
+// commits that could break them: the once-rule and the name's first version. It writes the version, the .vsix of its platform, the
+// format's rows and package.published.
+func commitPublish(ctx context.Context, tx formats.Tx, c formats.CommitEvent, up *upload) error {
+	st, err := portOf(c.Data)
+	if err != nil {
+		return err
+	}
+	id := up.loc.ext.id()
+	pkg, _, err := c.Packages.EnsureLocked(ctx, c.Repo, id, up.contents.Namespace+"."+up.contents.Name)
+	if err != nil {
+		return err
+	}
+	var sum [32]byte
+	copy(sum[:], c.Digests.SHA256)
+	if repeat, err := admit(ctx, st, tx, c.Repo.ID, up.loc, sum); err != nil {
+		return err
+	} else if repeat {
+		return versionExists(up.loc) // stored meanwhile: the publish finds the repeat when it asks again
+	}
+	live, err := c.Packages.Versions(ctx, pkg)
+	if err != nil {
+		return err
+	}
+	first := len(live) == 0
+	if first && up.shadowSkipped {
+		return retryLater(id)
+	}
+	if err := c.Packages.Claim(ctx, deployTarget(up.loc), formats.OwnershipWrite{Publish: true, FirstVersion: first}); err != nil {
+		return err
+	}
+	pub := rows.Published{RepoKey: up.repoKey, Name: id, Version: up.loc.version, Path: c.Path.Path, SHA256: sum, Size: c.Size, Actor: c.Actor}
+	if first {
+		res, err := c.Packages.AutoClaim(ctx, id)
+		if err != nil {
+			return err
+		}
+		pub.Claim, pub.ShadowUndetermined, pub.Shadowed = res.String(), up.shadowing.undetermined, up.shadowing.shadowed
+	}
+	if err := joinVersion(ctx, c, pkg, live, up.loc.version); err != nil {
+		return err
+	}
+	if err := c.Packages.SetProperties(ctx, c.Item, c.Inspection.Properties); err != nil {
+		return err
+	}
+	if err := st.PutPublished(ctx, tx, c.Repo.ID, id, up.versionRow(time.Now().UTC()), up.fileRow(c.Item.ID)); err != nil {
+		return err
+	}
+	if err := st.RecordPublished(ctx, tx, pub); err != nil {
+		return err
+	}
+	_, _, err = c.Packages.BumpRevision(ctx, pkg)
+	return err
 }
 
 // commitFill records a .vsix a remote stored: the version of its extension, created with it as its lead or joined by it as the file of
@@ -55,6 +115,7 @@ func commitFill(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error
 		return err
 	}
 	f := rows.File{ItemID: c.Item.ID, Version: l.version, Platform: string(l.platform), Signature: fa.signature, KeyID: fa.keyID}
+	f.Contents, f.Assets = contentsOf(fa.info)
 	if err := st.PutFile(ctx, tx, c.Repo.ID, l.ext.id(), f); err != nil {
 		return err
 	}

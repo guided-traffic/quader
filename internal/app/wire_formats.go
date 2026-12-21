@@ -681,8 +681,11 @@ func recordedPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue 
 		return nil, fmt.Errorf("formats: cran data port: %w", err)
 	}
 	// A remote's fill of a .vsix reads the .sigzip and the key it stored (formats/vsx.md R-VSX-015); a key it stores later makes the
-	// signatures that waited for it due again (Q-VSX-70).
-	vsx, err := vsxdata.New(vsxdata.Options{DB: db, Blobs: vsxBlobs(blobs), Ranges: vsxRanges(blobs), Signatures: sigstore.New(sig.storeOptions(db))})
+	// signatures that waited for it due again (Q-VSX-70). A publish is recorded as package.published in its transaction (R-VSX-028).
+	vsx, err := vsxdata.New(vsxdata.Options{
+		DB: db, Blobs: vsxBlobs(blobs), Ranges: vsxRanges(blobs), Signatures: sigstore.New(sig.storeOptions(db)), Recorder: rec,
+		Source: caller.SourceFrom, Actor: actor,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("formats: vsx data port: %w", err)
 	}

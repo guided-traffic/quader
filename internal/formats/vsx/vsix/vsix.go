@@ -48,6 +48,9 @@ type Package struct {
 	Dependencies, Pack []string
 	// Browser is the web entry point; vsce marks a .vsix with one as a web extension.
 	Browser string
+	// DisplayName, Description, License and Homepage are the members of those names; Repository and Bugs the member's URL, written as a
+	// string or as an object with a url.
+	DisplayName, Description, License, Homepage, Repository, Bugs string
 }
 
 // Manifest is what extension.vsixmanifest says, as written.
@@ -64,6 +67,12 @@ type Manifest struct {
 	PreRelease bool
 	// Web is the web-extension flag: the tag __web_extension, which VS Code reads, or the kind web, which Open VSX reads.
 	Web bool
+	// DisplayName and Description are the texts of those elements; Categories and Tags their lists, split at commas, without the tags
+	// that begin with __, which vsce writes for the editors.
+	DisplayName, Description string
+	Categories, Tags         []string
+	// Homepage, Repository and Bugs are the properties Microsoft.VisualStudio.Services.Links.Learn, .Source and .Support.
+	Homepage, Repository, Bugs string
 }
 
 // Platform is the target platform the manifest means: its TargetPlatform, Universal when it names none.
@@ -78,6 +87,9 @@ func (m Manifest) Platform() string {
 type Info struct {
 	Package  Package
 	Manifest Manifest
+	// Documents are the members the manifest names for the asset types of Documents() that the archive holds within MaxMember, by asset
+	// type: the documents ReadAssets reads.
+	Documents map[string]string
 }
 
 // Read opens the .vsix in ra, size bytes long, within l and reads its two members, each at most MaxMember. An archive the zip reader
@@ -100,9 +112,11 @@ func Read(ctx context.Context, ra io.ReaderAt, size int64, l untrusted.Limits) (
 	if info.Package, err = readPackage(pkg, l); err != nil {
 		return Info{}, err
 	}
-	if info.Manifest, err = readManifest(man, l); err != nil {
+	var raw rawManifest
+	if err := untrusted.UnmarshalXML(man, l, &raw); err != nil {
 		return Info{}, err
 	}
+	info.Manifest, info.Documents = raw.manifest(), raw.documents(z)
 	return info, nil
 }
 
@@ -131,6 +145,12 @@ type rawPackage struct {
 	ExtensionDependencies json.RawMessage            `json:"extensionDependencies"`
 	ExtensionPack         json.RawMessage            `json:"extensionPack"`
 	Browser               json.RawMessage            `json:"browser"`
+	DisplayName           json.RawMessage            `json:"displayName"`
+	Description           json.RawMessage            `json:"description"`
+	License               json.RawMessage            `json:"license"`
+	Homepage              json.RawMessage            `json:"homepage"`
+	Repository            json.RawMessage            `json:"repository"`
+	Bugs                  json.RawMessage            `json:"bugs"`
 }
 
 func readPackage(data []byte, l untrusted.Limits) (Package, error) {
@@ -144,7 +164,27 @@ func readPackage(data []byte, l untrusted.Limits) (Package, error) {
 		Dependencies: jsonStrings(raw.ExtensionDependencies),
 		Pack:         jsonStrings(raw.ExtensionPack),
 		Browser:      jsonString(raw.Browser),
+		DisplayName:  jsonString(raw.DisplayName),
+		Description:  jsonString(raw.Description),
+		License:      jsonString(raw.License),
+		Homepage:     jsonString(raw.Homepage),
+		Repository:   jsonURL(raw.Repository),
+		Bugs:         jsonURL(raw.Bugs),
 	}, nil
+}
+
+// jsonURL is raw as a string, or the url of an object as package.json writes a repository and its bugs; empty when it is neither.
+func jsonURL(raw json.RawMessage) string {
+	if s := jsonString(raw); s != "" {
+		return s
+	}
+	var o struct {
+		URL json.RawMessage `json:"url"`
+	}
+	if len(raw) == 0 || json.Unmarshal(raw, &o) != nil {
+		return ""
+	}
+	return jsonString(o.URL)
 }
 
 // jsonString is raw as a string, empty when it is none.
@@ -175,8 +215,11 @@ type rawManifest struct {
 			Publisher      string `xml:"Publisher,attr"`
 			TargetPlatform string `xml:"TargetPlatform,attr"`
 		} `xml:"Identity"`
-		Tags       string `xml:"Tags"`
-		Properties struct {
+		DisplayName string `xml:"DisplayName"`
+		Description string `xml:"Description"`
+		Categories  string `xml:"Categories"`
+		Tags        string `xml:"Tags"`
+		Properties  struct {
 			Property []struct {
 				ID    string `xml:"Id,attr"`
 				Value string `xml:"Value,attr"`
@@ -192,8 +235,8 @@ type rawManifest struct {
 }
 
 // asset is the path of the first asset of that type, "" for none.
-func (m *rawManifest) asset(kind string) string {
-	for _, a := range m.Assets.Asset {
+func (raw *rawManifest) asset(kind string) string {
+	for _, a := range raw.Assets.Asset {
 		if a.Type == kind {
 			return a.Path
 		}
@@ -202,8 +245,8 @@ func (m *rawManifest) asset(kind string) string {
 }
 
 // property is the value of the first property of that ID, as Open VSX's findByIdInArray takes it.
-func (m *rawManifest) property(id string) string {
-	for _, p := range m.Metadata.Properties.Property {
+func (raw *rawManifest) property(id string) string {
+	for _, p := range raw.Metadata.Properties.Property {
 		if p.ID == id {
 			return p.Value
 		}
@@ -211,11 +254,26 @@ func (m *rawManifest) property(id string) string {
 	return ""
 }
 
-func readManifest(data []byte, l untrusted.Limits) (Manifest, error) {
-	var raw rawManifest
-	if err := untrusted.UnmarshalXML(data, l, &raw); err != nil {
-		return Manifest{}, err
+// documents are the members the manifest names for the asset types of Documents that ReadAssets reads.
+func (raw *rawManifest) documents(z *untrusted.ZipReader) map[string]string {
+	out := map[string]string{}
+	for _, kind := range Documents() {
+		name := strings.TrimPrefix(raw.asset(kind), "/")
+		if name == "" {
+			continue
+		}
+		for _, e := range z.Entries() {
+			if e.Name == name && !e.Dir && e.Size <= MaxMember {
+				out[kind] = name
+				break
+			}
+		}
 	}
+	return out
+}
+
+// manifest is what the manifest says.
+func (raw *rawManifest) manifest() Manifest {
 	id := raw.Metadata.Identity
 	m := Manifest{
 		Publisher: id.Publisher, Name: id.ID, Version: id.Version, TargetPlatform: id.TargetPlatform,
@@ -224,10 +282,18 @@ func readManifest(data []byte, l untrusted.Limits) (Manifest, error) {
 		Pack:          split(raw.property("Microsoft.VisualStudio.Code.ExtensionPack"), ","),
 		ExtensionKind: split(raw.property("Microsoft.VisualStudio.Code.ExtensionKind"), ","),
 		// Jackson's asBoolean of a text node: "true" after trimming.
-		PreRelease: strings.TrimSpace(raw.property("Microsoft.VisualStudio.Code.PreRelease")) == "true",
+		PreRelease:  strings.TrimSpace(raw.property("Microsoft.VisualStudio.Code.PreRelease")) == "true",
+		DisplayName: strings.TrimSpace(raw.Metadata.DisplayName),
+		Description: strings.TrimSpace(raw.Metadata.Description),
+		Categories:  split(raw.Metadata.Categories, ","),
+		Homepage:    raw.property("Microsoft.VisualStudio.Services.Links.Learn"),
+		Repository:  raw.property("Microsoft.VisualStudio.Services.Links.Source"),
+		Bugs:        raw.property("Microsoft.VisualStudio.Services.Links.Support"),
 	}
-	m.Web = slices.Contains(split(raw.Metadata.Tags, ","), webTag) || slices.Contains(m.ExtensionKind, "web")
-	return m, nil
+	tags := split(raw.Metadata.Tags, ",")
+	m.Web = slices.Contains(tags, webTag) || slices.Contains(m.ExtensionKind, "web")
+	m.Tags = slices.DeleteFunc(tags, func(t string) bool { return strings.HasPrefix(t, "__") })
+	return m
 }
 
 // split cuts s at sep and drops the entries that are empty after trimming spaces.

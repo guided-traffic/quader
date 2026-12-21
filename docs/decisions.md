@@ -16462,6 +16462,40 @@ sets it, and a killed replica gains nothing.
 **Spec:** [storage.md](spec/storage.md) R-STOR-118; [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-055, R-REPO-078;
 [architecture.md](spec/architecture.md) R-ARCH-024; [operations-and-observability.md](spec/operations-and-observability.md) R-OPS-049.
 
+### ADR-896 · A stored `.vsix`'s row keeps what the file says of itself
+
+**Status:** Decided by the development agent on 2026-12-21, building package VSX-11
+([Q-VSX-85](spec/formats/vsx.md#q-vsx-85--a-stored-vsixs-row-keeps-what-the-file-says-of-itself)); it stands until the owner objects.
+
+**Context.** A VS Code extension repository answers editors from rows. A remote takes them from its upstream's documents; a local has only
+the `.vsix` a publisher sent. Its answers name texts, links, tags and the documents of a version, a search reads them for every extension,
+and a copy into a local may come from a remote, whose version rows hold less than the file does.
+
+**Decision.**
+
+- `vsx_files` gains `contents` (the ID as written, the names, texts, links, categories, tags, engine, dependencies and pack of
+  `package.json` and `extension.vsixmanifest`) and `assets` (the documents the archive holds), written when a `.vsix` is stored, by a
+  publish, a copy and a remote's fill (migration `00338_vsx_file_contents.sql`).
+- The rows of a local's versions, and its extension's own facts, are written from `contents`; the extension's follow its newest live
+  version, in the transaction of each publish, delete, restore and copy.
+- What an answer compares is held whole or refuses the publish; what is only shown is cut to a bound.
+
+```mermaid
+flowchart LR
+  P[publish] --> F[(vsx_files<br/>contents, assets)]
+  R[a remote's fill] --> F
+  F -->|copy into a local| F
+  F --> V[(vsx_versions,<br/>vsx_extensions of a local)] --> A[answers and search]
+```
+
+**Consequences.** No answer, no search and no copy of a local opens a `.vsix` to learn a fact; a document's own bytes are still read from
+the file. The plan of the package expected no migration.
+
+**Alternatives considered.** Reading the `.vsix` per answer (a search would open every file). The facts on the version's row of a local
+alone (a copy from a remote would read the file inside its transaction).
+
+**Spec:** [formats/vsx.md](spec/formats/vsx.md) R-VSX-013, R-VSX-028, R-VSX-029, Q-VSX-85.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -23917,10 +23951,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VSX
 
-79 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
+83 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
 
 <details>
-<summary>Q-VSX: 79 questions</summary>
+<summary>Q-VSX: 83 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23995,7 +24029,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VSX-70](spec/formats/vsx.md#q-vsx-70--a-key-the-remote-stores-has-its-no-key-signatures-checked-again) | A key the remote stores has its No key signatures checked again | Decided by the development agent on 2026-12-21 in building package VSX-8 | (a) The fill of a key document whose bytes are new makes that remote's `no_key` signatures of `openvsx-ed25519` whose `.vsix` names the key due, in the fill's transaction, and wakes `signature-verify` | — |
 | [Q-VSX-71](spec/formats/vsx.md#q-vsx-71--the-setups-snippets-each-editors-own-place-the-token-line-first-the-gui-editors-by-the-extensions-view) | The setup's snippets: each editor's own place, the token line first, the GUI editors by the Extensions view | Decided by the development agent on 2026-12-21 in building package VSX-9 | (a) One snippet per editor at its place; code-server's JSON in a here-document with `authorizationHeaderToken` on its first line; the GUI editors' install step the ID for the Extensions view; a version page offers VSCodium, code-server and ovsx | — |
 | [Q-VSX-72](spec/formats/vsx.md#q-vsx-72--the-readme-and-the-icon-are-read-out-of-the-stored-vsix-by-ranged-reads) | The readme and the icon are read out of the stored `.vsix` by ranged reads | Decided by the development agent on 2026-12-21 in building package VSX-9 | (a) The members of the universal `.vsix`, else the first platform's, read through the store's ranged blob reads: the readme up to 64 KiB, the icon up to 1 MiB | — |
-| [Q-VSX-73](spec/formats/vsx.md#q-vsx-73--the-readme-stays-in-the-artifacts-part-until-the-gallerys-routes-ask-the-wiki-check) | The readme stays in the artifacts part until the gallery's routes ask the wiki check | Decided by the development agent on 2026-12-21 in building package VSX-9 | (a) `Wiki` false: the readme is read by who reads the artifacts, on the page and in the gallery alike | — |
+| [Q-VSX-73](spec/formats/vsx.md#q-vsx-73--the-readme-stays-in-the-artifacts-part-until-the-gallerys-routes-ask-the-wiki-check) | The readme stays in the artifacts part until the gallery's routes ask the wiki check | Decided by the development agent on 2026-12-21 in building package VSX-9 | (a) with package VSX-9; **(c) since package VSX-11** (the same day), which asks the wiki check at every route that hands out a readme (Q-VSX-86) and closes H-4608. | — |
 | [Q-VSX-74](spec/formats/vsx.md#q-vsx-74--a-deprecated-extension-is-shown-with-the-pages-own-words) | A deprecated extension is shown with the page's own words | Decided by the development agent on 2026-12-21 in building package VSX-9 | (a) The whole extension deprecated, the replacement only where the address is an extension's page; the banner's sentence the UI's, in the reader's language | — |
 | [Q-VSX-76](spec/formats/vsx.md#q-vsx-76--the-mirrors-versions-per-package-says-what-0-means-here) | The mirror's Versions per package says what 0 means here | Decided by the development agent on 2026-12-21 in building package VSX-9 | (a) A hint of the format's own: the newest versions, each with every platform's file, 0 the newest alone | — |
 | [Q-VSX-77](spec/formats/vsx.md#q-vsx-77--the-members-decisions-are-asked-of-the-remote-that-holds-the-version-the-blocks-are-its-rules) | The members' decisions are asked of the remote that holds the version; the blocks are its rules | Decided by the development agent on 2026-12-21 in building package VSX-9 | (a) Per named ID the delivery check `POST …/delivery-rules/check` of the first remote that holds the version; the blocks a `package` rule of the ID and a `section` rule `<namespace>.*` of that remote, confirmed, for a holder of `manage` | — |
@@ -24003,6 +24037,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VSX-79](spec/formats/vsx.md#q-vsx-79--code-servers-release-archive-on-debian-slim-is-the-e2e-sets-client-image) | code-server's release archive on Debian slim is the e2e set's client image | Decided by the development agent on 2026-12-21 in building package VSX-10 | (a) The project's `code-server-<v>-linux-<arch>.tar.gz` of GitHub's release, checked against its SHA-256, unpacked on the pinned `debian:13-slim` in a first stage | — |
 | [Q-VSX-80](spec/formats/vsx.md#q-vsx-80--the-e2e-set-blocks-a-publisher-by-a-delivery-rule-and-keeps-the-release-ages-default) | The e2e set blocks a publisher by a delivery rule and keeps the release age's default | Decided by the development agent on 2026-12-21 in building package VSX-10 | (a) The test writes the section rule `badpub.*` with `block` through the management API; the stub's versions carry timestamps of April to June 2026, signed with one key, so the default of 7 days holds nothing back | — |
 | [Q-VSX-81](spec/formats/vsx.md#q-vsx-81--the-scheme-of-open-vsxs-signature-starts-no-vsx-leg) | The scheme of Open VSX's signature starts no vsx leg | Decided by the development agent on 2026-12-21 in building package VSX-10 | (a) The scheme stays shared code, as Conan's signing plugin does | — |
+| [Q-VSX-85](spec/formats/vsx.md#q-vsx-85--a-stored-vsixs-row-keeps-what-the-file-says-of-itself) | A stored `.vsix`'s row keeps what the file says of itself | Decided by the development agent on 2026-12-21 in building package VSX-11 | (a) Two columns of `vsx_files`, `contents` and `assets`, written when a `.vsix` is stored, by every class | [ADR-896](#adr-896--a-stored-vsixs-row-keeps-what-the-file-says-of-itself) |
+| [Q-VSX-86](spec/formats/vsx.md#q-vsx-86--what-the-wiki-level-holds-back-the-readme-on-every-route-asked-once-per-extension) | What the wiki level holds back: the readme on every route, asked once per extension | Decided by the development agent on 2026-12-21 in building package VSX-11 | (a) One question per extension (`Host.WikiReadable`); without it the readme is not listed, its routes are `404`, and a member is the readme when the manifest names it or it is `extension/readme` with any ending, in any case; a manifest that does not read holds the member back | — |
+| [Q-VSX-87](spec/formats/vsx.md#q-vsx-87--a-local-versions-documents-are-the-members-its-manifest-names) | A local version's documents are the members its manifest names | Decided by the development agent on 2026-12-21 in building package VSX-11 | (a) `Content.Details` and its like answer the member `extension.vsixmanifest` names for the type, the two manifests by their fixed names, read from the stored `.vsix` once its item's checks hold | — |
+| [Q-VSX-88](spec/formats/vsx.md#q-vsx-88--a-locals-search-counts-and-pages-what-the-caller-may-read) | A local's search counts and pages what the caller may read | Decided by the development agent on 2026-12-21 in building package VSX-11 | (a) The store finds the matches, the format orders them, leaves out what the caller may not read, then counts and cuts the page | — |
 
 </details>
 

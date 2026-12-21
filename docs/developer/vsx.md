@@ -2,11 +2,13 @@
 
 Status: the rule leaves (package VSX-1 of [vsx-plan.md](../projektplan/plans/vsx-plan.md)), the readers of a `.vsix` and its signature
 (VSX-2), the format with the class remote (VSX-3), the gallery (VSX-4), Open VSX's read API (VSX-5), the signatures and advisories (VSX-6),
-the curation (VSX-7), the connection test, the catalogue and the mirror (VSX-8), and the screens and the setup (VSX-9) are built: every route declared, a remote's documents, pages of versions and fills with their checks, the query,
+the curation (VSX-7), the connection test, the catalogue and the mirror (VSX-8), the screens and the setup (VSX-9), and the class local
+(VSX-11) are built: every route declared, a remote's documents, pages of versions and fills with their checks, the query,
 `latest`, `item`, the assets and `unpkg`, the extension's documents, the REST queries and search, a version's files, the store's check of
 Open VSX's signature, OSV's `VSCode` records, the malware gate's answers, the minimum release age, the control manifest, the connection
-test's stages, the upstream search, the mirror, the setup, the extension's page and the e2e set `vsx`. The classes local and virtual
-(VSX-11, VSX-12) come later. The requirements are in [spec/formats/vsx.md](../spec/formats/vsx.md).
+test's stages, the upstream search, the mirror, the setup, the extension's page and the e2e set `vsx`; a local's publish, removal,
+restore, copy, answers and search, and the wiki level of a readme. The class virtual (VSX-12) and the local's screens (VSX-13) come
+later. The requirements are in [spec/formats/vsx.md](../spec/formats/vsx.md).
 
 Three facts to have in your head first:
 
@@ -91,6 +93,38 @@ flowchart LR
 
 A version the upstream drops stays served from what is stored: a first page that holds every version speaks for every version, a longer
 list's page names only the versions it lists (`Partial`), and the 404 of the extension's document names the extension as gone.
+
+## The class local
+
+```mermaid
+flowchart LR
+  o["ovsx publish,<br/>the page's upload"] --> s["spool, at most 256 MiB<br/>413 vsix_bytes"]
+  s --> i["vsix.Read, identify<br/>400 vsx_invalid_package"]
+  i --> a["deploy on the name"] --> n["admit: once per version<br/>and platform, 409"]
+  n --> c["ownership, shadowing"] --> h["OnCommit under the name's lock:<br/>admit again, rows, claim, event"]
+  h --> r["201 with the version's document"]
+  t["trash, delete, purge,<br/>move, restore"] --> d["OnItemsRemoved,<br/>OnItemsRestored"] --> w[(rows)]
+  y["copy"] --> z["OnItemsCopied: rows from<br/>vsx_files.contents"] --> w
+  h --> w
+```
+
+| File | Responsibility |
+|---|---|
+| [publish.go](../../internal/formats/vsx/publish.go) | `api/-/size-limit`, `api/-/publish`: the bounded body, the checks in R-VSX-028's order, the commit, the answer; the shadowing check of a name's first publish (R-VSX-027) |
+| [checks.go](../../internal/formats/vsx/checks.go) | `identify`: what the two members must agree on and what a row takes; `contentsOf`: the facts a row keeps, cut to their bounds (Q-VSX-85); `admit`: the once-rule, asked before the commit and in it (Q-VSX-26) |
+| [delete.go](../../internal/formats/vsx/delete.go) | `api/<ns>/<ext>/delete` as `ovsx unpublish` sends it; the removal and the restore hooks: rows stay in the trash and go with the item, a generic version goes with its last live `.vsix`, the extension's row follows its newest live version (R-VSX-029) |
+| [copy.go](../../internal/formats/vsx/copy.go) | `OnItemsCopied`: a copy from a local or a remote, held to what a publish is held to, without reading the `.vsix` |
+| [namespace.go](../../internal/formats/vsx/namespace.go) | `api/-/namespace/create`: a success without effect (Q-VSX-27) |
+| [local.go](../../internal/formats/vsx/local.go) | A local's file, `.sha256` and documents out of the stored `.vsix` (Q-VSX-87); `wikiReadable`, `listedDocuments`, `readmeMember`: the readme by the wiki level, for a remote too (Q-VSX-86) |
+| [localsearch.go](../../internal/formats/vsx/localsearch.go) | `orderHits`, `localHits`: the matches ordered, those the caller may not read left out, then counted and cut (Q-VSX-88); the gallery's search and `api/-/search` |
+| [control.go](../../internal/formats/vsx/control.go) | `localControl`: the extensions whose every version carries an open malicious finding |
+| [formatdata/vsx/local.go](../../internal/formatdata/vsx/local.go) | The statements of a local's rows, the once-rule's look, the search, the audit event of a publish |
+
+- One renderer serves both classes: a handler asks `served(rq)` and `rq.RepoRef().Class` where the source differs, never where the shape
+  does.
+- The once-rule runs twice: before the commit for the client's answer, under the name's lock for the truth. A publish that lost the race
+  reads the winner: the same bytes are a repeat, other bytes `409`.
+- Who asks for a readme is asked `Host.WikiReadable` once per extension, never per version.
 
 ## Curation: rules, release age, control manifest
 
@@ -220,3 +254,7 @@ taken whole (Q-VSX-36). Each refusal's detail names the bound or the member.
 | Integration | `test/integration/vsxremote` (`catalogue_test.go`, `fill_test.go`): the connection test's stages against the stub, a search and a lookup through the management API, a mirror pass of two extensions; a `no_key` signature checked again once the key is stored | six versions of a few hundred bytes |
 | Unit, `test/vsxstub` | `TestR_VSX_026_TheE2EStubServesItsExtensionsOnAnyHost`: the e2e stub's document, page, files and signatures under the name of its Service | three `.vsix` of about 1.2 KB |
 | e2e | [test/e2e/vsx_test.go](../../test/e2e/vsx_test.go): code-server 4.151.0 in its pod against a remote of the stub in the cluster, with the setup's lines ([e2e.md](e2e.md#the-vs-code-extension-tests)) | the stub's three `.vsix` of about 1.2 KB |
+| Unit | `TestR_VSX_027_*`, `TestR_VSX_028_*`, `TestR_VSX_008_TheReadmeIsReadByWhoReadsTheWiki` ([checks_test.go](../../internal/formats/vsx/checks_test.go)): what a publish refuses, the once-rule per platform, what a row keeps, the readme's routes without the wiki; `TestR_VSX_030_TheOrderOfASearch` ([localsearch_test.go](../../internal/formats/vsx/localsearch_test.go)); the kit over the class local | `vsxtest.VSIXOf`, `.vsix` files of about 1 KB |
+| Integration | [test/integration/vsxlocal](../../test/integration/vsxlocal): `publish_test.go` (the requests of `ovsx publish`, the claim, the refusals, the page's upload), `delete_test.go` (unpublish, the trash, a copy and a move), `reads_test.go` (code-server's queries, the searches, Theia and `ovsx get`, the control manifest, the wiki level) | about twenty `.vsix` files of about 1 KB |
+
+The class local has no e2e case: a local's gallery has the shape a remote's has.

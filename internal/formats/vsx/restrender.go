@@ -161,7 +161,7 @@ type restPage[T any] struct {
 type restRenderer struct {
 	// repo is the repository's base URL, "<base>/api/vsx/<project>/<key>/".
 	repo string
-	// mapped are the stored paths of the versions' documents the upstream lists (the URL map, R-REPO-043).
+	// mapped are the stored paths of the versions' documents an answer lists (listedDocuments).
 	mapped map[string]bool
 }
 
@@ -201,8 +201,7 @@ func (r restRenderer) fileURL(ns, name string, v rows.Version, k fileKind) strin
 }
 
 // files are a version's files as Open VSX lists them: the .vsix and its manifest always (the manifest is read from the .vsix where the
-// upstream lists none, R-VSX-008), the .sha256 and the .sigzip with its key where the upstream lists them, and the documents the URL map
-// holds (Q-VSX-52).
+// upstream lists none, R-VSX-008), the .sha256 and the .sigzip with its key where the version has them, and its documents (Q-VSX-52).
 func (r restRenderer) files(l rows.Listed, v rows.Version) map[string]string {
 	ns, name := spelled(l)
 	fs := map[string]string{
@@ -218,24 +217,12 @@ func (r restRenderer) files(l rows.Listed, v rows.Version) map[string]string {
 		}
 	}
 	loc := location{ext: folded(l), version: v.Version, platform: platform.Platform(v.Platform)}
-	for _, k := range []fileKind{fileVSIXManifest, fileReadme, fileChangelog, fileLicense, fileIcon} {
+	for _, k := range listedKinds() {
 		if r.mapped[loc.as(k).stored()] {
 			fs[k.upstreamFile()] = r.fileURL(ns, name, v, k)
 		}
 	}
 	return fs
-}
-
-// documentPaths are the stored paths of the documents the versions given may list, for one read of the URL map.
-func documentPaths(l rows.Listed, vs []rows.Version) []string {
-	var out []string
-	for _, v := range vs {
-		loc := location{ext: folded(l), version: v.Version, platform: platform.Platform(v.Platform)}
-		for _, k := range []fileKind{fileVSIXManifest, fileReadme, fileChangelog, fileLicense, fileIcon} {
-			out = append(out, loc.as(k).stored())
-		}
-	}
-	return out
 }
 
 // engines is a version's engines as Open VSX writes them: the rows hold the vscode engine alone.

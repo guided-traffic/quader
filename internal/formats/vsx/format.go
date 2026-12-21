@@ -1,16 +1,18 @@
 // Package vsx is the format of VS Code extension registries (formats/vsx.md R-VSX-001 to R-VSX-034): a repository is an Open VSX
 // registry that VSCodium, code-server, Theia and the other editors of R-VSX-004 install extensions from, through the gallery API VS Code
-// speaks and through Open VSX's REST API. This package holds the class remote; the classes local and virtual come with VSX-11 and VSX-12.
+// speaks and through Open VSX's REST API. This package holds the classes local and remote; the class virtual comes with VSX-12.
 //
 //	editor ─▶ POST <repo>vscode/gallery/extensionquery          ─▶ the gallery's answer, rendered from rows (gallery.go)
 //	       ─▶ GET  <repo>vscode/asset/<ns>/<ext>/<v>/<type>      ─▶ a file of the version (assets.go)
 //	ovsx   ─▶ GET  <repo>api/<ns>/<ext>[/<tp>]/<v>/file/<name>   ─▶ the .vsix, fetched and checked once (remote.go, fill.go)
+//	       ─▶ POST <repo>api/-/publish                           ─▶ the .vsix, checked and stored by a local (publish.go, checks.go)
 //	Theia  ─▶ GET  <repo>api/<ns>/<ext>, api/v2/-/query, …       ─▶ Open VSX's documents, rendered from rows (restquery.go, restsearch.go)
 //
 // The leaves names, version, platform, query, vsix and sigzip hold Open VSX's rules and readers; rows holds the values that cross the data
 // port. This package holds the routes (routes.go) and the stored layout (paths.go), the errors (errors.go) and the Bastion's facts
-// (bastion.go), the class remote (remote.go) with its documents (documents.go), its checked files (fill.go), the commit of a stored .vsix
-// (hooks.go) and its catalogue (catalogue.go), what a caller is shown (filter.go), the handlers (gallery.go, assets.go, restapi.go,
+// (bastion.go), the class remote (remote.go) with its documents (documents.go), its checked files (fill.go) and its catalogue
+// (catalogue.go), the class local's publish (publish.go, checks.go), reads (local.go, localsearch.go), removal and restore (delete.go), copy
+// (copy.go) and namespaces (namespace.go), the commit of a stored .vsix (hooks.go), what a caller is shown (filter.go), the handlers (gallery.go, assets.go, restapi.go,
 // restquery.go, restsearch.go, control.go) and the shapes they render (render.go, restrender.go), the signatures (signatures.go), the settings (settings.go) and the data port (store.go) that internal/formatdata/vsx
 // implements.
 package vsx
@@ -58,19 +60,27 @@ func New() *Format {
 	return f
 }
 
-// Descriptor returns the catalog entry of R-VSX-001 for the class remote (remoteFacts). The routes name no class, so they serve every
-// class the descriptor lists.
+// Descriptor returns the catalog entry of R-VSX-001 for the classes local and remote (remoteFacts). A read route names no class, so it
+// serves every class the descriptor lists; the publisher's routes are a local's.
 func (f *Format) Descriptor() formats.Descriptor {
 	d := formats.Descriptor{
 		Facts: catalog.Facts{
 			Bastion:          bastionFacts(),
 			ID:               ID,
 			DisplayName:      "VS Code extensions",
+			Classes:          []formats.Class{formats.Local},
 			Layout:           Layout,
 			ProtocolBasePath: "/api/vsx/{project}/{key}/",
 			// Patterns, claims and rules act on the extension's ID, <namespace>.<name>, folded (R-VSX-003).
 			PatternSubject: formats.SubjectName,
 			PackageNames:   true,
+			// An extension's namespace has a page of its own (R-UI-220).
+			Namespaces: &catalog.NamespaceRule{Kind: catalog.NamespaceNamespace, Separator: "."},
+			// A local ID keeps remotes away from it, and a publish passes the ownership check with the ID as the package.
+			PinsAndClaims:    true,
+			OwnershipDefault: catalog.OwnershipEnforce,
+			// The readme is the repository's wiki, which has a level of its own (Q-VSX-73, R-AUTHZ-034).
+			Wiki:           true,
 			SettingsSchema: settingsSchema,
 		},
 		ContractVersion: formats.ContractVersion,

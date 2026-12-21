@@ -1,8 +1,10 @@
 package vsx
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -162,6 +164,154 @@ func heldRefused(h *formattest.Host) error {
 	return nil
 }
 
+// publish sends a .vsix to a local repository as ovsx does and wants the status.
+func publish(h *formattest.Host, file []byte, status int) (*formattest.Response, error) {
+	rq, err := h.NewRequest(context.Background(), http.MethodPost, pathPublish, bytes.NewReader(file))
+	if err != nil {
+		return nil, err
+	}
+	rq.Header.Set("Content-Type", mediaVSIX)
+	resp := h.ServeRequest(rq, false)
+	if resp.Code != status {
+		return resp, fmt.Errorf("the publish answers %d, want %d: %s", resp.Code, status, resp.Body)
+	}
+	return resp, nil
+}
+
+// publishedSpecs publishes the versions given into a local repository.
+func publishedSpecs(specs ...vsxtest.Spec) func(h *formattest.Host) error {
+	return func(h *formattest.Host) error {
+		for _, s := range specs {
+			if _, err := publish(h, vsxtest.VSIX(s), http.StatusCreated); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+}
+
+// holdVSIX stores a version's .vsix as the class of the host's repository does: by a publish, or by a fill.
+func holdVSIX(s vsxtest.Spec) func(h *formattest.Host) error {
+	return func(h *formattest.Host) error {
+		if h.Ref().Class == formats.Local {
+			return publishedSpecs(s)(h)
+		}
+		return filledVSIX(s)(h)
+	}
+}
+
+// kitReadme is the readme of the kit's local extension, a text no other member holds.
+const kitReadme = "# Kit core\n\nThe wiki of the kit's extension.\n"
+
+// localSpec is the kit's local extension with every text a .vsix has.
+func localSpec(v, tp string) vsxtest.Spec {
+	s := kitSpec(v, tp)
+	s.DisplayName, s.Description, s.Readme = "Kit Core", "The kit's extension.", kitReadme
+	s.Tags, s.Categories = []string{"kit"}, []string{"Linters"}
+	return s
+}
+
+// localContent are the content cases of a local repository: every read route from its rows and its .vsix files, the readme's among them.
+func localContent() []formattest.ContentCase {
+	universal, linux := localSpec(kitKept, ""), localSpec(kitKept, "linux-x64")
+	held := publishedSpecs(universal, linux)
+	e := extension{ns: kitNamespace, name: kitName}
+	serves := func(name, path string) formattest.ContentCase {
+		return formattest.ContentCase{Name: "a local's " + name, Path: path, Seed: held}
+	}
+	whole := func(name, path string) formattest.ContentCase {
+		c := serves(name, path)
+		c.WikiInArtifact = "the readme inside the .vsix is a file of the artifact and read with it (H-880)"
+		return c
+	}
+	refuses := func(name, path string) formattest.ContentCase {
+		return formattest.ContentCase{Name: "a local's " + name, Path: path, Seed: held, Status: http.StatusNotFound}
+	}
+	return []formattest.ContentCase{
+		serves("latest", "vscode/gallery/kit/core/latest"),
+		whole(".vsix asset", assetPath(universal, assetVSIX)),
+		serves("manifest asset", assetPath(universal, assetManifest)),
+		serves("readme asset", assetPath(universal, assetDetails)),
+		serves("member of a .vsix", "vscode/unpkg/kit/core/"+kitKept+"/extension/package.json"),
+		serves("readme as a member of the .vsix", "vscode/unpkg/kit/core/"+kitKept+"/extension/readme.md"),
+		serves("readme as a web resource", assetPath(universal, assetWebResources)+"/extension/readme.md"),
+		serves("control manifest", "vscode/control"),
+		serves("document", e.document()),
+		serves("version's document", e.document()+"/"+kitKept),
+		serves("search", "api/-/search?query=kit"),
+		serves("query", "api/v2/-/query?extensionId=kit.core&includeAllVersions=true"),
+		whole(".vsix", universal.VSIXPath()),
+		whole(".vsix of a platform", linux.VSIXPath()),
+		serves(".sha256", universal.Dir()+universal.FileName(".sha256")),
+		serves("manifest", universal.Dir()+universal.FileName(".manifest")),
+		serves("readme", universal.Dir()+universal.FileName(".readme")),
+		serves("version of the registry", "api/version"),
+		serves("size limit", pathSizeLimit+"?namespace=kit&extension=core"),
+		refuses("changelog, which the .vsix does not hold", assetPath(universal, assetChangelog)),
+		refuses(".sigzip, which a local version has none of", universal.Dir()+universal.FileName(".sigzip")),
+		refuses("key, which a local has none of", kitKey.Path()),
+		refuses("version it does not hold", e.document()+"/9.9.9"),
+		refuses(".vsix it does not hold", kitSpec("9.9.9", "").VSIXPath()),
+	}
+}
+
+// localChanges are the writes of a local repository: the publish, the unpublish, the trash and the restore.
+func localChanges() []formattest.ChangeCase {
+	one, two, linux := localSpec("1.0.0", ""), localSpec("1.1.0", ""), localSpec("1.0.0", "linux-x64")
+	stored := func(s vsxtest.Spec) string {
+		l, _ := parseStored(s.VSIXPath())
+		return l.stored()
+	}
+	do := func(fn func(h *formattest.Host) error) func(context.Context, *formattest.Host) error {
+		return func(_ context.Context, h *formattest.Host) error { return fn(h) }
+	}
+	unpublish := func(query, body string) func(context.Context, *formattest.Host) error {
+		return func(ctx context.Context, h *formattest.Host) error {
+			resp, err := h.Serve(ctx, http.MethodPost, "api/kit/core/delete"+query, strings.NewReader(body), false)
+			if err == nil && (resp.Code != http.StatusOK || !strings.Contains(resp.Body.String(), "Deleted kit.core 1.0.0")) {
+				err = fmt.Errorf("the unpublish answers %d: %s", resp.Code, resp.Body)
+			}
+			return err
+		}
+	}
+	remove := func(reason string, specs ...vsxtest.Spec) func(ctx context.Context, h *formattest.Host) error {
+		return func(ctx context.Context, h *formattest.Host) error {
+			var paths []string
+			for _, s := range specs {
+				paths = append(paths, stored(s))
+			}
+			rq, err := h.NewRequest(ctx, http.MethodGet, "api/version", nil)
+			if err != nil {
+				return err
+			}
+			return h.Remove(ctx, rq, reason, paths...)
+		}
+	}
+	all := publishedSpecs(one, linux, two)
+	return []formattest.ChangeCase{
+		{Name: "a first publish (OnCommit)", Package: "kit.core", Do: do(publishedSpecs(one))},
+		{Name: "the publish of another platform (OnCommit)", Package: "kit.core", Seed: publishedSpecs(one), Do: do(publishedSpecs(linux))},
+		{Name: "the publish of a second version (OnCommit)", Package: "kit.core", Seed: publishedSpecs(one), Do: do(publishedSpecs(two))},
+		{Name: "an unpublish of one platform", Package: "kit.core", Seed: all, Do: unpublish("", `[{"version":"1.0.0","targetPlatform":"universal"}]`)},
+		{Name: "an unpublish of a version", Package: "kit.core", Seed: all, Do: unpublish("", `[{"version":"1.0.0"}]`)},
+		{Name: "an unpublish of the extension", Package: "kit.core", Seed: all, Do: unpublish("?allVersions=true", "")},
+		{Name: "a version deleted for good (OnItemsRemoved)", Package: "kit.core", Seed: all, Do: remove("delete", one, linux)},
+		{Name: "a version to the trash (OnItemsRemoved)", Package: "kit.core", Seed: all, Do: remove("trash", one, linux)},
+		{
+			Name: "the restore of a version (OnItemsRestored)", Package: "kit.core",
+			Seed: func(h *formattest.Host) error {
+				if err := all(h); err != nil {
+					return err
+				}
+				return remove("trash", one, linux)(context.Background(), h)
+			},
+			Do: func(ctx context.Context, h *formattest.Host) error {
+				return h.Restore(ctx, nil, stored(one), stored(linux))
+			},
+		},
+	}
+}
+
 // filledDocument stores a document as the engine stores what it fetched.
 func filledDocument(path string, doc []byte) func(h *formattest.Host) error {
 	return func(h *formattest.Host) error {
@@ -181,7 +331,7 @@ var kitLists = []string{
 	"api/v2/-/query?extensionId=kit.core&includeAllVersions=true",
 }
 
-// conformance is the fixture of the kit over the class remote, the only class of the format until VSX-11 and VSX-12.
+// conformance is the fixture of the kit: the reads of a remote over the kit's upstream and of a local, and the writes of a local.
 func conformance() formattest.Fixture {
 	up := kitRemote(kitKept, kitRefused)
 	e := extension{ns: kitNamespace, name: kitName}
@@ -194,7 +344,7 @@ func conformance() formattest.Fixture {
 	}
 	other := vsxtest.Spec{Namespace: kitNamespace, Name: "other", Version: "0.1.0"}
 	return formattest.Fixture{
-		Host:        hostOptions,
+		Host:        localOptions,
 		OptionNames: optionNames(),
 		Rejects:     []string{"api", "api/kit", "api/kit/core/1.0.0/files/kit.core-1.0.0.vsix", "vscode/gallery", "vscode/unpkg/kit"},
 		Paths: []formattest.PathCase{
@@ -217,8 +367,12 @@ func conformance() formattest.Fixture {
 			},
 			Identity: "a remote reads the upstream's documents and never serves them: its answers are rendered from the rows (R-VSX-012)",
 		},
-		Inspect: formattest.InspectZip(universal.VSIXPath(), "extension.vsixmanifest"),
-		Content: []formattest.ContentCase{
+		Inspect:     formattest.InspectZip(universal.VSIXPath(), "extension.vsixmanifest"),
+		WikiSamples: []string{"The wiki of the kit's extension."},
+		Actions: map[string]formattest.RouteAction{
+			routeSizeLimit: {Own: formats.ActionDeploy, Why: "the bound is a publisher's question before it uploads (R-VSX-027): who may not deploy is refused before the .vsix is sent"},
+		},
+		Content: append(localContent(), []formattest.ContentCase{
 			{Name: "a query that is no JSON", Method: http.MethodPost, Path: "vscode/gallery/extensionquery", Body: []byte(`[]`), Remote: remote, Status: http.StatusBadRequest},
 			refuses("a member outside the extension's folder", "vscode/unpkg/kit/core/"+kitKept+"/extension.vsixmanifest"),
 			{Name: "the gallery's latest", Path: "vscode/gallery/kit/core/latest", Remote: remote, Seed: storedUpstream(up)},
@@ -266,24 +420,16 @@ func conformance() formattest.Fixture {
 			refuses("a file of the version under Open VSX's own name", universal.Dir()+"package.json"),
 			refuses("a .sigzip the upstream does not list", linux.Dir()+linux.FileName(".sigzip")),
 			{Name: "the registry's version", Path: "api/version", Remote: remote},
-		},
+		}...),
 		NoContent: map[string]string{
-			routeQuery: "a POST, which checks 7 and 12 do not send; the integration area vsxremote holds the answers of the query as " +
-				"code-server sends it (gallery_test.go)",
+			routeQuery: "a POST, which checks 7 and 12 do not send; the integration areas vsxremote and vsxlocal hold the answers of the " +
+				"query as code-server sends it",
 		},
-		Changes: []formattest.ChangeCase{
-			{Name: "a remote's fill of a .vsix (OnCommit)", Package: "kit.core", Do: func(_ context.Context, h *formattest.Host) error {
-				return filledVSIX(universal)(h)
-			}},
-			{
-				Name: "a remote's fill of the .vsix of another platform (OnCommit)", Package: "kit.core", Seed: filledVSIX(universal),
-				Do: func(_ context.Context, h *formattest.Host) error { return filledVSIX(linux)(h) },
-			},
-		},
+		Changes: localChanges(),
 		NoRevision: map[string]string{
-			"OnItemsRemoved": "a removed .vsix leaves the version to the core's rows; the format keeps no rows of its own that a removal changes",
+			routeNamespaceCreate: "a repository keeps no namespaces, so the command of Open VSX's client creates nothing (Q-VSX-27)",
 		},
-		OtherPackage: &formattest.OtherPackage{Name: "kit.other", Seed: filledVSIX(other)},
+		OtherPackage: &formattest.OtherPackage{Name: "kit.other", Seed: holdVSIX(other)},
 		View: &formattest.ViewFixture{
 			Versions: viewVersions, Package: "kit.core", Prereleases: []string{"1.3.0-beta.1"},
 			NoVersionLine: "the format reads no release line: a cleanup rule names no condition over one (formats/vsx.md R-VSX-003)",
@@ -291,7 +437,7 @@ func conformance() formattest.Fixture {
 				"and no Used by is built (formats/vsx.md R-VSX-025, H-4582)",
 			Seed: func(h *formattest.Host) error {
 				for _, v := range viewVersions {
-					if err := filledVSIX(kitSpec(v, ""))(h); err != nil {
+					if err := holdVSIX(kitSpec(v, ""))(h); err != nil {
 						return err
 					}
 				}
@@ -308,6 +454,10 @@ func conformance() formattest.Fixture {
 		GateCases: []formattest.GateCase{
 			{
 				Name: "a .vsix is attested and judged by no gate", Class: formats.Remote, Seed: filledVSIX(universal), Path: universal.VSIXPath(),
+				Want: formats.GateNone, Attested: true,
+			},
+			{
+				Name: "a local's .vsix is attested and judged by no gate", Class: formats.Local, Seed: publishedSpecs(universal), Path: universal.VSIXPath(),
 				Want: formats.GateNone, Attested: true,
 			},
 			{
@@ -334,10 +484,6 @@ func conformance() formattest.Fixture {
 		Probes: []string{kitSpec(kitRefused, "linux-x64").VSIXPath()},
 		Skip: map[formattest.Check]string{
 			formattest.CheckMerge: "no virtual class yet: the merge of the gallery's and Open VSX's answers comes with VSX-12",
-			formattest.CheckWiki: "no wiki content yet: an extension's readme is read by who reads the artifacts, on the page and through " +
-				"the gallery's routes, until those ask the wiki check (formats/vsx.md Q-VSX-73, H-4608)",
-			formattest.CheckWriteRefusals: "no write yet: a .vsix enters a repository through a remote's fill alone until the class local's " +
-				"publish (VSX-11)",
 		},
 	}
 }

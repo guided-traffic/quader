@@ -277,7 +277,7 @@ func gone(what string) error {
 }
 
 // Inspect reads a .vsix by its stored path alone, within the bounds given, and holds it to the path's extension, version and platform as
-// a remote's fill does (R-VSX-014). No route of the format reaches it before the class local's publish (VSX-11). A path that is no .vsix
+// a remote's fill does (R-VSX-014). No route of the format reaches it: a publish reads its .vsix itself (checks.go). A path that is no .vsix
 // and a .vsix that does not read or names another identity are 422 content_refused; one past a bound is 413.
 func (f *Format) Inspect(ctx context.Context, in formats.InspectInput) (*formats.Inspection, error) {
 	l, ok := fetchedVSIX(in.Path)

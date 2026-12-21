@@ -35,6 +35,10 @@ const (
 	routeQueryV2          = "vsx.query.v2"
 	routePublicKey        = "vsx.publickey.get"
 	routeVersion          = "vsx.version.get"
+	routeSizeLimit        = "vsx.publish.size-limit"
+	routePublish          = "vsx.extension.publish"
+	routeDelete           = "vsx.extension.delete"
+	routeNamespaceCreate  = "vsx.namespace.create"
 )
 
 // The params of a matched route: the extension's namespace and name as the path spells them, its ID (the package param), the version,
@@ -107,6 +111,9 @@ const (
 	resQueryV2
 	resPublicKey
 	resVersion
+	resSizeLimit
+	resPublish
+	resNamespaceCreate
 )
 
 // literal is what a path of no extension addresses, resNone for any other.
@@ -126,6 +133,12 @@ func literal(path string) resource {
 		return resQueryV2
 	case pathVersion:
 		return resVersion
+	case pathSizeLimit:
+		return resSizeLimit
+	case pathPublish:
+		return resPublish
+	case pathNamespaceCreate:
+		return resNamespaceCreate
 	}
 	return resNone
 }
@@ -255,6 +268,15 @@ func matches(want resource) func(string) (formats.Params, bool) {
 	}
 }
 
+// matchDelete is the matcher of an unpublish, POST api/<ns>/<ext>/delete, a path a GET reads as the document of a version.
+func matchDelete(escaped string) (formats.Params, bool) {
+	parts, ok := segments(escaped)
+	if !ok || len(parts) != 4 || parts[0] != segAPI || parts[1] == segDash || parts[3] != segDelete {
+		return nil, false
+	}
+	return extensionParams(parts[1], parts[2]), true
+}
+
 // refusing answers a path whose namespace, name, target platform or version Open VSX's rule refuses with 400 and the part's code
 // (R-VSX-003), before the handler and so before any upstream request; it hands every other request to h.
 func refusing(h formats.HandlerFunc) formats.HandlerFunc {
@@ -306,7 +328,7 @@ func (f *Format) buildRoutes() []formats.Route {
 		}
 		return r
 	}
-	return []formats.Route{
+	routes := []formats.Route{
 		route(routeQuery, http.MethodPost, "/vscode/gallery/extensionquery", formats.Metadata, resQuery, f.handleQuery,
 			"vscode/gallery/extensionquery"),
 		route(routeGalleryLatest, http.MethodGet, "/vscode/gallery/{ns}/{ext}/latest", formats.Metadata, resGalleryLatest,
@@ -343,6 +365,32 @@ func (f *Format) buildRoutes() []formats.Route {
 		route(routePublicKey, http.MethodGet, "/"+pathKeyPrefix+"{key}", formats.Metadata, resPublicKey, f.handlePublicKey,
 			pathKeyPrefix+exKey),
 		route(routeVersion, http.MethodGet, "/"+pathVersion, formats.Computed, resVersion, f.handleVersion, pathVersion),
+	}
+	return append(routes, f.writeRoutes()...)
+}
+
+// writeRoutes are the routes of a publisher (R-VSX-027, R-VSX-029), which a local repository serves.
+func (f *Format) writeRoutes() []formats.Route {
+	local := []formats.Class{formats.Local}
+	return []formats.Route{
+		{
+			Name: routeSizeLimit, Method: http.MethodGet, Template: "/" + pathSizeLimit, Action: formats.ActionDeploy, Kind: formats.Computed,
+			Classes: local, Examples: []string{pathSizeLimit}, Match: matches(resSizeLimit), Handler: f.handleSizeLimit,
+		},
+		{
+			Name: routePublish, Method: http.MethodPost, Template: "/" + pathPublish, Action: formats.ActionDeploy, Kind: formats.Upload,
+			Classes: local, Examples: []string{pathPublish}, Match: matches(resPublish), Handler: f.handlePublish,
+		},
+		{
+			Name: routeDelete, Method: http.MethodPost, Template: "/api/{ns}/{ext}/" + segDelete, Action: formats.ActionDelete,
+			Kind: formats.Delete, Classes: local, Examples: []string{exBase + "/" + segDelete}, Match: matchDelete, PackageParam: paramID,
+			Handler: refusing(f.handleDelete),
+		},
+		{
+			Name: routeNamespaceCreate, Method: http.MethodPost, Template: "/" + pathNamespaceCreate, Action: formats.ActionDeploy,
+			Kind: formats.Admin, Classes: local, Examples: []string{pathNamespaceCreate}, Match: matches(resNamespaceCreate),
+			Handler: f.handleNamespaceCreate,
+		},
 	}
 }
 

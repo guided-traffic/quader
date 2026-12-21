@@ -9,7 +9,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/vsx/version"
 )
 
-// The stored layout of a remote (R-VSX-012, R-VSX-013): Open VSX's own paths, with the namespace and the name folded, so that one
+// The stored layout (R-VSX-012, R-VSX-013), of which a local holds the .vsix files alone: Open VSX's own paths, with the namespace and the name folded, so that one
 // extension is one set of paths whatever spelling a client asks with. The upstream is asked at the same path below its URL, or at the
 // address its document names (the URL map, R-REPO-043), which keeps the upstream's spelling.
 //
@@ -31,6 +31,7 @@ const (
 	segQuery  = "query"
 	segSearch = "search"
 	segKey    = "public-key"
+	segDelete = "delete"
 
 	pathVersion   = "api/version"
 	pathSearch    = "api/-/search"

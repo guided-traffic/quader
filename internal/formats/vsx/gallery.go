@@ -24,8 +24,8 @@ import (
 )
 
 // The gallery API the editors speak (R-VSX-007, R-VSX-008): the query, an extension's newest version and its page in Quader. Every answer
-// is rendered from the rows (render.go); what an answer names is read through the remote's engine first, so the rows are those of the
-// upstream's documents within their metadata period:
+// is rendered from the rows (render.go); what an answer names is read through a remote's engine first, so the rows are those of the
+// upstream's documents within their metadata period. A local's rows are its publishes', and its search is localsearch.go's:
 //
 //	POST extensionquery ─┬▶ a lookup (ExtensionName 7, ExtensionId 4): each named extension once, in the order named
 //	                     │     ExtensionId ─▶ ids.go: Quader's UUID from the rows' IDs, another through the upstream once
@@ -70,13 +70,16 @@ func (f *Format) handleQuery(ctx context.Context, rq *formats.Request, w http.Re
 	return writeJSON(rq, w, answer)
 }
 
-// answerFilter answers one filter: nothing for a repository that is no remote, for a Target other than VS Code's and for Featured.
+// answerFilter answers one filter: nothing for a Target other than VS Code's and for Featured.
 func (f *Format) answerFilter(ctx context.Context, rq *formats.Request, flt query.Filter, flags query.Flags) (galleryResult, error) {
-	if rq.RepoRef().Class != formats.Remote || !forVSCode(flt) || flt.Has(query.Featured) && !flt.Lookup() {
+	if !served(rq) || !forVSCode(flt) || flt.Has(query.Featured) && !flt.Lookup() {
 		return result(nil, 0), nil
 	}
 	if flt.Lookup() {
 		return f.lookup(ctx, rq, flt, flags)
+	}
+	if rq.RepoRef().Class == formats.Local {
+		return f.searchLocal(ctx, rq, flt, flags)
 	}
 	return f.search(ctx, rq, flt, flags)
 }
@@ -140,7 +143,8 @@ func (f *Format) lookup(ctx context.Context, rq *formats.Request, flt query.Filt
 }
 
 // resolveUUIDs maps the UUIDs of ExtensionId criteria to their extensions (R-VSX-009): Quader's from the rows, every other through the
-// upstream's stored answer. A UUID that resolves to nothing, or whose answer cannot be read, is left out.
+// upstream's stored answer; a local asks no upstream (R-VSX-030). A UUID that resolves to nothing, or whose answer cannot be read, is
+// left out.
 func (f *Format) resolveUUIDs(ctx context.Context, rq *formats.Request, st Store, values []string) (map[string]extension, error) {
 	var uuids []string
 	seen := map[string]bool{}
@@ -151,8 +155,8 @@ func (f *Format) resolveUUIDs(ctx context.Context, rq *formats.Request, st Store
 		}
 	}
 	out, err := ownUUIDs(ctx, st, rq.RepoRef().ID, uuids)
-	if err != nil {
-		return nil, err
+	if err != nil || rq.RepoRef().Class == formats.Local {
+		return out, err
 	}
 	var foreign []string
 	for _, u := range uuids {
@@ -350,14 +354,13 @@ func (f *Format) chosen(ctx context.Context, rq *formats.Request, st Store, ids 
 			}
 		}
 	}
-	if paths := r.documentPaths(cs); len(paths) > 0 {
-		mapped, err := st.Mapped(ctx, nil, rq.RepoRef().ID, paths)
-		if err != nil {
-			return renderer{}, nil, err
+	if flags.Has(query.IncludeFiles) {
+		sel := make([]selection, 0, len(cs))
+		for _, c := range cs {
+			sel = append(sel, selection{Listed: c.Listed, versions: c.sel})
 		}
-		r.mapped = make(map[string]bool, len(mapped))
-		for _, p := range mapped {
-			r.mapped[p] = true
+		if r.mapped, err = listedDocuments(ctx, rq, st, sel, listedKinds()); err != nil {
+			return renderer{}, nil, err
 		}
 	}
 	return r, cs, nil
@@ -389,8 +392,11 @@ func readableExtensions(ctx context.Context, rq *formats.Request, es []extension
 
 // readExtension reads an extension's document and every page of its versions through the engine, so that its rows are those of the
 // upstream's documents within their metadata period; a fresh document asks the upstream nothing. found is false where the upstream has no
-// such extension.
+// such extension. A local's rows are its own, so there is nothing to read first: they say whether it holds the extension.
 func readExtension(ctx context.Context, rq *formats.Request, e extension) (bool, error) {
+	if rq.RepoRef().Class == formats.Local {
+		return true, nil
+	}
 	_, found, err := document(ctx, rq.Host, rq, e.document())
 	if errs.KindOf(err) == errs.NotFound {
 		return false, nil
@@ -434,7 +440,7 @@ func (f *Format) handleGalleryLatest(ctx context.Context, rq *formats.Request, w
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: e.id(), Path: e.document(), Actions: []formats.Action{formats.ActionRead}}); err != nil {
 		return err
 	}
-	if rq.RepoRef().Class != formats.Remote {
+	if !served(rq) {
 		return notFound("extension " + e.id())
 	}
 	if err := formats.Undelivered(rq, e.id(), "", rules.KindDocument); err != nil {
@@ -474,7 +480,7 @@ func (f *Format) handleItem(ctx context.Context, rq *formats.Request, w http.Res
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: e.id(), Path: e.document(), Actions: []formats.Action{formats.ActionRead}}); err != nil {
 		return err
 	}
-	page := rq.Host.Links(rq).Page("projects/" + url.PathEscape(rq.RepoRef().Name.Project) + "/packages/" + string(ID) + "/" + url.PathEscape(e.id()))
+	page := extensionPage(rq, e)
 	if page == "" {
 		return notFound("page of " + e.id() + " this address can link to")
 	}

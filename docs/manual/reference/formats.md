@@ -33,7 +33,7 @@ The classes are explained in [Repositories](../use/repositories.md). **Upload** 
 | RPM (YUM/DNF) | local, remote, virtual | yes | yes |
 | RubyGems | local, remote, virtual | yes | – |
 | Terraform | local, remote, virtual | – | – |
-| VS Code extensions | remote | – | yes |
+| VS Code extensions | local, remote | – | yes |
 
 ## Remote repositories
 
@@ -94,7 +94,7 @@ The actions of a package's page ([Packages](../use/packages.md)), and whether a 
 | RPM (YUM/DNF) | – | – | – | – | yes |
 | RubyGems | yes | – | yes | yes | yes |
 | Terraform | yes | – | – | – | yes |
-| VS Code extensions | – | – | – | – | – |
+| VS Code extensions | yes | – | – | – | – |
 
 ## Security and access
 
@@ -125,6 +125,6 @@ The actions of a package's page ([Packages](../use/packages.md)), and whether a 
 | RPM (YUM/DNF) | by name and version, in repositories of some upstreams | yes | yes | yes | – |
 | RubyGems | by name and version | yes | – | yes | – |
 | Terraform | – | yes | – | – | yes |
-| VS Code extensions | by name and version | yes | – | – | – |
+| VS Code extensions | by name and version | yes | – | – | yes |
 
 This page is generated from the code of the formats by `go generate ./internal/manual`; change the source, not the page.

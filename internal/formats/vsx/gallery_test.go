@@ -142,9 +142,6 @@ func TestR_VSX_007_AnAnswerNamesWhatTheFiltersKeep(t *testing.T) {
 	if got.ExtensionID != "5f8e1f42-0000-4000-8000-000000000001" {
 		t.Errorf("extensionId %s, want the UUID asked with", got.ExtensionID)
 	}
-	if paths := r.documentPaths([]chosen{c}); !slices.Contains(paths, readme) || len(paths) != len(listedAssets()) {
-		t.Errorf("document paths %v", paths)
-	}
 	var assets []string
 	for _, f := range got.Versions[0].Files {
 		assets = append(assets, f.AssetType)

@@ -1,17 +1,19 @@
-// Package vsx is the data port of the VS Code extension format (Q-ARCH-193, formats/vsx.md R-VSX-013 to R-VSX-015): the statements on
-// vsx_extensions, vsx_versions and vsx_files (internal/meta/postgres/queries/vsx.sql) behind the Store interface that internal/formats/vsx
-// declares, and the documents a remote stores. The format runs no SQL; this package holds it, and the composition root binds one value per
+// Package vsx is the data port of the VS Code extension format (Q-ARCH-193, formats/vsx.md R-VSX-013 to R-VSX-015, R-VSX-027 to
+// R-VSX-030): the statements on vsx_extensions, vsx_versions and vsx_files (internal/meta/postgres/queries/vsx.sql) behind the Store
+// interface that internal/formats/vsx declares, the audit events of a publish, and the documents a remote stores. The format runs no SQL; this package holds it, and the composition root binds one value per
 // replica. The values that cross it are those of internal/formats/vsx/rows, a leaf.
 package vsx
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"slices"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/backup/tables"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/vsx/rows"
@@ -53,6 +55,12 @@ type Options struct {
 	Ranges BlobRanges
 	// Signatures makes the signatures of a key a remote has just stored due again (formats/vsx.md Q-VSX-70); nil checks none again.
 	Signatures KeyRechecker
+	// Recorder writes the audit events of a publish in its transaction; nil records nothing.
+	Recorder audit.Recorder
+	// Source and Actor describe the client and the actor of the request of an event; nil leaves the source empty and names the actor by
+	// its principal's ID.
+	Source func(ctx context.Context) audit.Source
+	Actor  func(ctx context.Context) audit.Actor
 }
 
 // KeyRechecker makes due again, in tx, the no_key signatures of openvsx-ed25519 a remote attaches whose .vsix names the key, and wakes
@@ -237,7 +245,7 @@ func (s *Store) Extensions(ctx context.Context, tx meta.Tx, repoID int64, folded
 		v := rows.Version{
 			Version: r.Version, Platform: r.Platform, SortKey: r.SortKey, PreRelease: r.PreRelease, Engine: r.Engine,
 			Dependencies: slices.Clip(r.Dependencies), Pack: slices.Clip(r.Pack), Web: r.Web, SignatureListed: r.SignatureListed,
-			SHA256Listed: r.Sha256Listed, KeyID: r.KeyID, Page: r.Page,
+			SHA256Listed: r.Sha256Listed, KeyID: r.KeyID, Page: r.Page, Assets: r.Assets,
 		}
 		if r.PublishedAtUs != 0 {
 			v.PublishedAt = time.UnixMicro(r.PublishedAtUs).UTC()
@@ -283,9 +291,14 @@ func (s *Store) KeyStored(ctx context.Context, tx meta.Tx, repoID int64, keyID s
 
 // PutFile implements the port.
 func (s *Store) PutFile(ctx context.Context, tx meta.Tx, repoID int64, folded string, f rows.File) error {
+	contents, err := json.Marshal(f.Contents)
+	if err != nil {
+		return err
+	}
 	return s.run(ctx, tx, func(qs *q.Queries) error {
 		return qs.VsxPutFile(ctx, q.VsxPutFileParams{
 			ItemID: f.ItemID, RepoID: repoID, Folded: folded, Version: f.Version, Platform: f.Platform, Signature: f.Signature, KeyID: f.KeyID,
+			Contents: contents, Assets: textArray(f.Assets),
 		})
 	})
 }

@@ -14,7 +14,7 @@ import (
 // one platform; a GET of the .vsix and a HEAD of its .sha256 do not (R-VSX-018). In-memory host, .vsix files of under a kilobyte.
 func TestR_REPO_065_WhatAProbeOfVSXIs(t *testing.T) {
 	up := kitRemote(kitKept, kitRefused)
-	o := hostOptions()
+	o := remoteOptions()
 	o.Remote = up
 	h := formattest.NewHost(New(), o)
 	if err := storedUpstream(up)(h); err != nil {

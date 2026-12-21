@@ -32,7 +32,7 @@ The source of a column is the format's `Descriptor`, its `Facts`, the optional i
 | `rpm` | RPM (YUM/DNF) | local, remote, virtual | `/api/rpm/{project}/{key}/` | `rpm.` | DNF (dnf, yum) 4.7, 4.14, 4.20, 5.4; zypper 1.14 | yes | `enforce` | – | – |
 | `rubygems` | RubyGems | local, remote, virtual | `/api/rubygems/{project}/{key}/` | `gem.` | Bundler; RubyGems (gem) | – | `enforce` | – | – |
 | `terraform` | Terraform | local, remote, virtual | `/api/terraform/{project}/{key}/` | `terraform.` | Terraform; OpenTofu | – | `enforce` | namespace | – |
-| `vsx` | VS Code extensions | remote | `/api/vsx/{project}/{key}/` | `vsx.` | VSCodium 1; code-server 4; Kiro 1; Devin Desktop; Theia 1; ovsx 1 | yes | – | – | – |
+| `vsx` | VS Code extensions | local, remote | `/api/vsx/{project}/{key}/` | `vsx.` | VSCodium 1; code-server 4; Kiro 1; Devin Desktop; Theia 1; ovsx 1 | yes | `enforce` | namespace | – |
 
 Settings: `SettingsSchema`, the member of the repository document named after the format.
 
@@ -171,7 +171,7 @@ Names for a mirror: `discover.Lister`; which of the methods feed, listing and na
 | `rpm` | – | – | – | – | yes | – | – | – |
 | `rubygems` | yes | – | – | yes | yes | – | yes | – |
 | `terraform` | yes | – | – | – | yes | – | – | – |
-| `vsx` | – | – | – | – | – | – | – | – |
+| `vsx` | yes | – | – | – | – | – | – | – |
 
 Version line: major and minor for the cleanup conditions over them. Dependency ranges: **Used by** and the dependents. Deletion journaled: `RemovalJournal`, what a restore replays.
 
@@ -217,7 +217,7 @@ Version line: major and minor for the cleanup conditions over them. Dependency r
 | `rpm` | yes | yes | – | – | – |
 | `rubygems` | yes | yes | yes | – | – |
 | `terraform` | – | – | – | – | – |
-| `vsx` | – | – | – | – | – |
+| `vsx` | – | yes | – | – | – |
 
 Upload on its page: the set `UPLOAD_FORMATS` of the UI, and the generic format's folders. Upload token: `formats.ScreenPublisher`, the operation `createUploadToken`.
 
@@ -249,7 +249,7 @@ Upload on its page: the set `UPLOAD_FORMATS` of the UI, and the generic format's
 | `rpm` | packages, versions, documents cut to the view | remote | – | – | yes | – | – | yes | yes | – |
 | `rubygems` | packages, versions, documents cut to the view | – | – | yes | – | – | – | yes | yes | – |
 | `terraform` | – | – | yes | yes | – | – | – | yes | yes | shasum of the download answer and the zip's line of SHA256SUMS, whose signature the clients verify with the answer's key |
-| `vsx` | – | – | – | yes | – | – | – | – | – | – |
+| `vsx` | – | – | yes | yes | – | – | – | – | yes | – |
 
 Exposure rules: a dash refuses a rule on the format, and an endpoint with `exposure: rules` shows none of it. Wiki content: the README or the documentation has a visibility level of its own. Path patterns: a dash takes only `**` in a grant, a token scope or a rule.
 
