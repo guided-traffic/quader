@@ -225,6 +225,22 @@ func TestR_CUR_002_TheSearchGuard(t *testing.T) {
 	}
 }
 
+// TestR_CUR_001_TheSetListsTheRulesThatBlockANameWhole holds the listing of a set's block rules a client's list of blocked names reads
+// (formats/vsx.md R-VSX-023, Q-ARCH-1464): the package rules and the sections that block, sorted, as the store holds them; no allow, no version rule.
+// Unit, microseconds.
+func TestR_CUR_001_TheSetListsTheRulesThatBlockANameWhole(t *testing.T) {
+	s := compile(t, rc.AllExceptBlocked, nugetCanon, pkg("zeta.tool", rc.Block), sec("contoso.*", rc.Block), pkg("alpha.lib", rc.Block),
+		sec("fabrikam.*", rc.Allow), pkg("newtonsoft.json", rc.Allow), ver("serilog", "3.0.0", rc.Block), sec("contoso.*", rc.Block))
+	pkgs, secs := s.BlockedNames()
+	if strings.Join(pkgs, ",") != "alpha.lib,zeta.tool" || strings.Join(secs, ",") != "contoso.*" {
+		t.Errorf("BlockedNames = %v, %v", pkgs, secs)
+	}
+	var none *Set
+	if p, q := none.BlockedNames(); p != nil || q != nil {
+		t.Errorf("a nil set lists %v, %v", p, q)
+	}
+}
+
 // TestR_CUR_004_TheRefusalsText holds the text of a refusal and its error (R-CUR-004): the page to ask on is the one the request's
 // page builder names, on the web interface's origin, which a further endpoint's own base URL is not (Q-CUR-285, Q-EP-111).
 func TestR_CUR_004_TheRefusalsText(t *testing.T) {

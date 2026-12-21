@@ -520,6 +520,30 @@ func (s *Set) Names() []string {
 	return out
 }
 
+// BlockedNames lists the set's rules that block a name whole (R-CUR-001): the names of the packages whose package rule blocks and the
+// patterns of the sections that block, each sorted and in the set's canonical forms; none for a nil set. A version rule blocks no name and
+// is not listed. A listed package may still be delivered by a version rule that allows ([Set.Package]), and a listed section may cover a
+// name a package's allow delivers: the caller that names them to a client decides with [Set.Package] and [Set.Names] (formats/vsx.md
+// R-VSX-023, Q-ARCH-1464).
+func (s *Set) BlockedNames() (packages, sections []string) {
+	if s == nil {
+		return nil, nil
+	}
+	for n, p := range s.pkgs {
+		if p.effect == rc.Block {
+			packages = append(packages, n)
+		}
+	}
+	for _, sec := range s.sections {
+		if sec.effect == rc.Block {
+			sections = append(sections, sec.pattern)
+		}
+	}
+	slices.Sort(packages)
+	slices.Sort(sections)
+	return packages, slices.Compact(sections)
+}
+
 // HasBlock reports whether a package or section rule of the set blocks: whether the set can protect a name from the upstream at all
 // (remote-curation.md Q-CUR-279); a version rule protects no name. False for a nil set.
 func (s *Set) HasBlock() bool { return s != nil && s.nameBlocks > 0 }
