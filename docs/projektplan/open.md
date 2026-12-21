@@ -16,18 +16,21 @@ order: Conan to CONAN-11, DL-WHY, then CRAN, editor extensions, Hex.
    chain 57 (v0.374.0: PUB-11, CONAN-6, CONAN-5, DOCS-GEN, the upload fix, Renovate's Syft and Grype group); README-1 (`ff50493763`);
    SW-14 in the owner's Flux repository (`3b683cc`); chain 58 (v0.375.0: CONAN-7, CONAN-8); chain 59 (v0.376.0: CONAN-9, OLL-FACTS,
    UI-SMALL, FOLLOW-1); chain 60 (v0.377.0: CRAN-1 to CRAN-3, DEB-QUAD, CONAN-11, HEX-2); chain 61 (v0.378.0: CONAN-10, CRAN-4,
-   RED-59; every job green, the render checks included). Conan is built whole. The owner's MLX model can be downloaded again from v0.376.0 (its first try ran out of
-   attempts on the layer bound OLL-FACTS raised).
-2. **Red jobs after a release:** chain 59's `UI layout checks` (`admin-lists`) and `e2e (oci)` (`ClientsCheckALink`) were both test
-   causes, fixed by RED-59 in chain 61: the render check `field-apart` counted an open list of suggestions as part of the field above,
-   and the test clusters ran the hourly scrub, which marked a layer the test had just altered as corrupt at minute 7.
+   RED-59); chain 62 (v0.379.0: DL-WHY-1, DL-WHY-4, HEX-4, CRAN-5: a failed download says whose failure it is and is retried only where
+   another attempt can help; a format's own bound is Quader's; R installs from a local CRAN repository). Conan is built whole. The
+   owner's MLX model can be downloaded again from v0.376.0.
+2. **Red jobs after a release:** chain 59's `UI layout checks` and `e2e (oci)`, test causes, fixed by RED-59 in chain 61. Chain 62's
+   `integration (shard b)`: `TestR_REPO_053_ASwitchToPullThroughClearsThePass` did not see its pass end `stopped` within 30 s, the
+   first failure in twelve runs; the area `mirror` passed on the same code in two builders' runs. RED-62 finds the cause on the next
+   free slot.
 3. **DL-WHY** ([plans/dl-why-plan.md](plans/dl-why-plan.md), ordered by the owner on 2026-12-20: "Es muss möglich sein, am Fehler zu
    erkennen, was das Problem war … wichtige und hilfreiche technische details zu downloads von Remote-Servern in Browser zu erfahren"):
-   DL-WHY-1 (the side, the retry decision, the attempt record) and DL-WHY-4 (the formats' bounds marked, kit check 28 asserts
-   `integrity`) are built and in chain 62; DL-WHY-2 in work, then DL-WHY-3. Built on the owner's standing line of Q-CUR-268 until he answers H-4480.
-4. **Chain 62** (worktree `landing62`, being picked): DL-WHY-1, DL-WHY-4, HEX-4, CRAN-5 (R 4.6.2 installed from a local repository,
-   an older version through `Archive/` included). **Built, not landed:** VSX-1 to VSX-3 (branch `vsx-3`; land with VSX-4). **In work:**
-   VSX-4, DL-WHY-2, CRAN-6. **Next:** DL-WHY-3, -5, -6, -7; CRAN-7, -10; VSX-5, -6, -7; HEX-1, -3, -5.
+   DL-WHY-1 and DL-WHY-4 landed (chain 62); DL-WHY-2 (an attempt's exchanges, trace and earlier attempts) and DL-WHY-3 (the API) in
+   chain 63; DL-WHY-7 (a mirror's failed packages) built; DL-WHY-5 (the tab **Downloads**) in work; DL-WHY-6 after it. Built on the
+   owner's standing line of Q-CUR-268 until he answers H-4480.
+4. **Chain 63** (worktree `landing63`, in the gate): DL-WHY-2, DL-WHY-3, CRAN-6, VSX-1 to VSX-5 (a remote of Open VSX for VS Code and
+   its relatives: code-server installed, pinned and searched; `ovsx get` read the Open VSX API). **Built, not landed:** DL-WHY-7.
+   **In work:** DL-WHY-5, CRAN-7, CRAN-10. **Next:** RED-62; DL-WHY-6; CRAN-8, -9, -11; VSX-6, -7, -8; HEX-1, -3, -5.
 5. **For the owner, one at a time:** the project switcher with and without its visibility icon (a private page of renders); the editor
    extensions' questions 3 (an eligible account for one VS Code run; recommended: VS Code not offered until such a run) and 4 (no
    registry signature on a local repository for now); VSX-2's streaming Ed25519 check, ported from Go's own onto `filippo.io/edwards25519`
