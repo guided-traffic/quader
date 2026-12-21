@@ -126,8 +126,12 @@ func TestR_ARCH_016_AnAdministratorChoosesTheSlotsOfRunningWorkers(t *testing.T)
 		testenv.WaitFor(t, "both workers on four slots", 10*time.Second, func() bool {
 			return slotsOf(workers[0]) == 4 && slotsOf(workers[1]) == 4
 		})
+		// The first two are held long enough to meet on a busy host; a third over the share would show beside them.
+		hold(2000)
 		r.traf.resetPeak()
 		queue(t, 7)
+		testenv.WaitFor(t, "two tarballs in flight", 10*time.Second, func() bool { return r.traf.inflight() == 2 })
+		hold(100)
 		if n := r.st.Number(`SELECT count(*) FROM remote_download WHERE state = 'running'`); n > 2 {
 			t.Errorf("%d rows of the repository run, its share is 2", n)
 		}
