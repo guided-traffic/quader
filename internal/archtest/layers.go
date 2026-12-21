@@ -384,6 +384,12 @@ func layerTable() []layerRule {
 		{"internal/formats/vsx/version", layerLeaf},
 		{"internal/formats/vsx/platform", layerLeaf},
 		{"internal/formats/vsx/query", layerLeaf},
+		// The vsx readers of a .vsix and its signature import only errs, internal/formats/untrusted, filippo.io/edwards25519 (sigzip
+		// alone, for the streaming Ed25519 check), the standard library and each other: the two members that say what a .vsix is, both
+		// as written with their disagreements (vsix), and Open VSX's .sigzip with its check against a PEM key (sigzip). Leaves so that a
+		// remote's fill and a local's publish read and check a .vsix one way (formats/vsx.md R-VSX-014, R-VSX-015, Q-VSX-39).
+		{"internal/formats/vsx/vsix", layerLeaf},
+		{"internal/formats/vsx/sigzip", layerLeaf},
 		{"internal/auth/scope", layerLeaf},
 		// The CI federation's pure parts (R-CI-004, R-CI-010 to R-CI-014): reason names, the claim engine
 		// and the subject-token validation import only the standard library and each other, so that the

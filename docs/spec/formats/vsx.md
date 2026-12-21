@@ -437,7 +437,10 @@ Acceptance criteria:
 ### R-VSX-014 · A `.vsix` is read as untrusted input and checked at the fill
 Priority: **P2** · Covers: PKG-AI-018
 
-Status: **Not built** (packages VSX-2 and VSX-3).
+Status: **Partly built** (VSX-2: the reads of the two members within the untrusted readers' bounds, both members as written, their
+disagreements reported and each fact compared with the identity asked for, `Read`, `Info.Disagreements` and `Info.Against` of
+[vsix.go](../../../internal/formats/vsx/vsix/vsix.go) and [compare.go](../../../internal/formats/vsx/vsix/compare.go); not built: the fill
+that calls them, the digest, the refusal `502` `upstream_mismatch` and its event, VSX-3).
 
 At a remote's fill of a `.vsix`, before the item is stored (`PrepareFill`, `OnFill`):
 
@@ -448,6 +451,9 @@ At a remote's fill of a `.vsix`, before the item is stored (`PrepareFill`, `OnFi
 - **The identity**: `publisher`, `name` and `version` of `package.json` and `Identity` (`Publisher`, `Id`, `Version`, `TargetPlatform`) of
   `extension.vsixmanifest` equal the requested extension, version and platform; another answer is `502` `upstream_mismatch` and nothing is
   stored.
+- **Both members as written**: each fact is kept as each member states it (the engine, the dependencies, the pack and the web flag
+  besides the identity), and a fact they state differently is reported with both values, never resolved; the caller decides which member
+  it takes a fact from (Open VSX takes the engine from `package.json` and the rest from the manifest [V-doc]).
 - **The digest**: the SHA-256 of the bytes equals the upstream's `.sha256` file of the version when the document lists one.
 - **The size**: open-vsx.org takes a `.vsix` of up to 256 MiB (`maxExtensionSize` of `api/version`, its ceiling 1 GiB) [V-live]; the
   remote stores what the storage's bounds take and reads no more than the two members of it into memory.
@@ -462,18 +468,22 @@ Acceptance criteria:
 ### R-VSX-015 · Open VSX's signature
 Priority: **P2** · Covers: PKG-AI-018
 
-Status: **Not built** (packages VSX-2, VSX-3 and VSX-6).
+Status: **Partly built** (VSX-2: the `.sigzip`'s reader and the streaming Ed25519 check against a PEM key, `Read`, `ParseKey`,
+`Verifier`, `Invalid` and `KeyUnavailable` of [sigzip.go](../../../internal/formats/vsx/sigzip/sigzip.go); not built: the fetch of the
+`.sigzip` and the key at the fill with **Not signed** and **Key unavailable**, VSX-3; the scheme `openvsx-ed25519` in the store and on the
+version page, VSX-6).
 
 - **What Open VSX signs** [V-doc]: the whole `.vsix` with Ed25519 (RFC 8032, not the pre-hashed variant); the signature is the 64 bytes of
   the member `.signature.sig` of the version's `.sigzip`, beside `.signature.manifest` and an empty `.signature.p7s`; the key is a PEM
   `SubjectPublicKeyInfo` at `api/-/public-key/<uuid>` [V-live], named by the version's `files.publicKey`.
 - **At the fill** the remote fetches the `.sigzip` (zip reader, members at most 64 KiB) and the key (a document of the metadata period) and
-  checks the signature over the bytes before the item is stored; a signature that does not verify refuses the fill (`502`
-  `upstream_signature_invalid`). A version whose document lists no signature is stored and shown **Not signed**; a key that is no Ed25519
-  key, or that cannot be fetched, stores the version as **Key unavailable** and retries the check with the next fill of a document
-  (Q-VSX-14).
+  checks the signature over the bytes before the item is stored, as they stream to storage (Q-VSX-39); a signature that does not verify
+  refuses the fill (`502` `upstream_signature_invalid`), and so does a `.sigzip` that does not read, lacks `.signature.sig` or holds a
+  signature of another length than 64 bytes (Q-VSX-40). A version whose document lists no signature is stored and shown **Not signed**; a
+  key that is no Ed25519 key, or that cannot be read or fetched, stores the version as **Key unavailable** and retries the check with the
+  next fill of a document (Q-VSX-14).
 - **What it proves**: that the `.vsix` is the one the upstream's API host signed, though open-vsx.org serves the file from another host
-  [V-live]; the key comes from the same upstream, so it proves nothing against that upstream itself.
+  [V-live]; the key comes from the same upstream, so it proves nothing against that upstream itself (H-4511).
 - **The store**: a signature object of the new scheme `openvsx-ed25519`, role `registry`, subject the `.vsix` by its SHA-256 (R-SIG-003),
   shown on the version page as "Signed by the upstream registry, verified" with the key's ID in the details (R-UI-283); R-SIG-002's row.
 - **What the editors get**: the REST answers carry `signature` and `publicKey` as stored; the gallery's answers list neither (Q-VSX-13),
@@ -1562,6 +1572,55 @@ no `win32-ia32` (`extensionManagement.ts` [V-doc]).
 
 **Choice:** (a). **Applied in the spec:** R-VSX-003.
 
+### Q-VSX-39 · The signature is checked while the `.vsix` streams, on filippo.io/edwards25519
+
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until the owner objects.
+
+Context: pure Ed25519 signs the whole `.vsix` [V-doc]; Go's `crypto/ed25519.Verify` takes the message as one slice, and Open VSX and ovsx
+read the file into memory to check it [V-doc]. A `.vsix` may be 256 MiB (R-VSX-014), and the fill streams it to storage. The verifier's
+side of pure Ed25519 hashes the message once: `k = SHA-512(R || A || M)`. `filippo.io/edwards25519` v1.2.0 is already in the module graph
+(through the MySQL driver of sqlc), and Go's own verification runs on a copy of it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A `Verifier` that is written beside the storage and hashes as the bytes pass, then checks `[k](-A) + [S]B = R` as `crypto/ed25519` does, on `filippo.io/edwards25519` (chosen) | Constant memory per fill; the bytes are read once; a module already in the graph, now a direct one | Twenty lines of verification outside the standard library, held to it by a test that compares both on good and damaged signatures |
+| (b) The whole `.vsix` in memory, `crypto/ed25519.Verify` | The standard library alone | Up to 256 MiB per fill held at once, against R-VSX-014's "no more than the two members" |
+| (c) The `.vsix` read back from storage into memory after the stream | The standard library; the stream unchanged | The same memory as (b) and a second read of the object |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-014, R-VSX-015. Built: `Verifier` of
+[sigzip.go](../../../internal/formats/vsx/sigzip/sigzip.go) (ADR-856).
+
+### Q-VSX-40 · A `.sigzip` that does not read refuses the fill; a key that does not read leaves the key unavailable
+
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until the owner objects.
+
+Context: R-VSX-015 named the signature that does not verify and the key of another type; it did not name a `.sigzip` that is no zip,
+lacks `.signature.sig` or holds a signature of another length, nor a key that is no PEM. Open VSX answers `false` for a signature of
+another length [V-doc]; ovsx fails without `.signature.sig` [V-doc].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Each `.sigzip` that does not yield a 64-byte signature counts as a signature that does not verify and refuses the fill; a key that does not read counts as one of another type, **Key unavailable** (chosen) | The upstream listed a signature and served none that checks: nothing unchecked is stored; a key is fetched again, a stored `.vsix` is not | A `.sigzip` the upstream damaged blocks the version until it serves it whole |
+| (b) Such a `.sigzip` stores the version as **Not signed** | The version is installable | A listed signature that is replaced by junk passes as "never signed" |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-015. Built: `Invalid` and `KeyUnavailable` of
+[sigzip.go](../../../internal/formats/vsx/sigzip/sigzip.go).
+
+### Q-VSX-41 · An optional fact of `package.json` of another type reads as none
+
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until the owner objects.
+
+Context: `package.json` is written by a publisher; vsce copies `engines.vscode`, `extensionDependencies` and `extensionPack` into the
+manifest (vsce 4.1.1's `out/package.js`, read and run on 2026-12-21). Open VSX reads `package.json` as a tree and takes an engine that is
+not a string as none [V-doc].
+
+| Option | For | Against |
+|---|---|---|
+| (a) `engines.vscode`, `extensionDependencies`, `extensionPack` and `browser` of another type read as none; the identity's members must be strings (chosen) | A real extension with an odd optional member is still read; the difference to the manifest is reported as a disagreement | A wrong type is not named as such |
+| (b) Any member of another type refuses the `.vsix` | Strict | Refuses what Open VSX serves |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-014. Built: `readPackage` of [vsix.go](../../../internal/formats/vsx/vsix/vsix.go).
+
 ## What this does not cover
 
 ### H-4430 · VS Code itself is not served
@@ -1669,3 +1728,10 @@ reader, the identity's checks and, after the commit, the malware gate and OSV's 
 Component: R-VSX-031 (Q-VSX-31). Subject: a search of an editor's extensions view through a virtual. **Dormant** until VSX-12, then
 **live**: the local members' hits stand before the remote's whatever their match; a remote hit that a claim keeps away or that a local
 member also holds is left out of its page, which is then shorter, and `TotalCount` counts it.
+
+### H-4511 · Open VSX's key comes from the upstream it vouches for
+
+Component: signatures (R-VSX-015). Subject: the key of `api/-/public-key/<id>`, fetched from the same upstream as the `.vsix` and its
+`.sigzip`. **Dormant** until VSX-3 checks a fill, then **live** for every remote: the check proves that the `.vsix` is the one the
+upstream's API host signed, though another host serves it; an upstream whose API host is taken over signs and serves what it likes, and
+no key is pinned in the repository's settings.

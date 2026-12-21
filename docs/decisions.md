@@ -16116,6 +16116,33 @@ no value of the API's enum and no word of the screens.
 **Spec:** [architecture.md](spec/architecture.md) R-ARCH-008, Q-ARCH-1453; [formats/cran.md](spec/formats/cran.md) R-CRAN-027, Q-CRAN-61;
 [signatures.md](spec/signatures.md) R-SIG-002.
 
+### ADR-856 · Open VSX's Ed25519 signature is checked while the `.vsix` streams
+
+**Status:** Decided by the development agent on 2026-12-21, building package VSX-2
+([Q-VSX-39](spec/formats/vsx.md#q-vsx-39--the-signature-is-checked-while-the-vsix-streams-on-filippoioedwards25519)); it stands until
+the owner objects.
+
+**Context.** Open VSX signs the whole `.vsix` with pure Ed25519. Go's `crypto/ed25519.Verify` takes the message as one slice; a `.vsix`
+may be 256 MiB, and a remote's fill streams it to storage and reads no more than two members into memory
+([formats/vsx.md](spec/formats/vsx.md) R-VSX-014).
+
+**Decision.**
+
+- `sigzip.Verifier` of [sigzip.go](../internal/formats/vsx/sigzip/sigzip.go) is an `io.Writer` placed beside the storage: it hashes
+  `R || A` and then the bytes as they pass, and `Verify` checks `[k](-A) + [S]B = R` step for step as Go 1.27's `crypto/ed25519` does.
+- The group arithmetic is `filippo.io/edwards25519` v1.2.0, the library Go's internal copy was taken from; it was in the module graph
+  already and is now a direct dependency. The Bastion does not link it.
+- A unit test compares the check with `crypto/ed25519.Verify` over good signatures and each kind of damage; the one-off check of a real
+  open-vsx.org signature is recorded in the package's `testdata/README.md`.
+
+**Consequences.** A fill's memory does not grow with the `.vsix`. A signature that cannot verify (wrong length, non-canonical `S`) is
+refused before a byte of the `.vsix` is read.
+
+**Alternatives considered.** The whole `.vsix` in memory: up to 256 MiB per fill. Reading it back from storage after the stream: the
+same memory and a second read.
+
+**Spec:** [formats/vsx.md](spec/formats/vsx.md) R-VSX-014, R-VSX-015, Q-VSX-39.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -23476,10 +23503,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VSX
 
-38 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
+41 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
 
 <details>
-<summary>Q-VSX: 38 questions</summary>
+<summary>Q-VSX: 41 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23521,6 +23548,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VSX-36](spec/formats/vsx.md#q-vsx-36--a-querys-bounds-take-an-editors-update-check-whole) | A query's bounds take an editor's update check whole | Decided by the development agent on 2026-12-21 | (a) 64 KiB kept; 1,024 criteria in a filter, pages of 1,024, values of 511 characters | — |
 | [Q-VSX-37](spec/formats/vsx.md#q-vsx-37--an-unknown-filter-type-is-kept-absent-paging-takes-open-vsxs-defaults) | An unknown filter type is kept; absent paging takes Open VSX's defaults | Decided by the development agent on 2026-12-21 | (a) An unknown type kept and narrowing nothing; an absent or zero page number the first page, an absent or zero page size 20; negative numbers refused | — |
 | [Q-VSX-38](spec/formats/vsx.md#q-vsx-38--names-versions-and-platforms-as-open-vsxs-server-takes-them) | Names, versions and platforms as Open VSX's server takes them | Decided by the development agent on 2026-12-21 | (a) Open VSX's server rules; versions at most 128 bytes, Quader's bound | — |
+| [Q-VSX-39](spec/formats/vsx.md#q-vsx-39--the-signature-is-checked-while-the-vsix-streams-on-filippoioedwards25519) | The signature is checked while the `.vsix` streams, on filippo.io/edwards25519 | Decided by the development agent on 2026-12-21 | (a) A `Verifier` that is written beside the storage and hashes as the bytes pass, then checks `[k](-A) + [S]B = R` as `crypto/ed25519` does, on `filippo.io/edwards25519` | [ADR-856](#adr-856--open-vsxs-ed25519-signature-is-checked-while-the-vsix-streams) |
+| [Q-VSX-40](spec/formats/vsx.md#q-vsx-40--a-sigzip-that-does-not-read-refuses-the-fill-a-key-that-does-not-read-leaves-the-key-unavailable) | A `.sigzip` that does not read refuses the fill; a key that does not read leaves the key unavailable | Decided by the development agent on 2026-12-21 | (a) Each `.sigzip` that does not yield a 64-byte signature counts as a signature that does not verify and refuses the fill; a key that does not read counts as one of another type, **Key unavailable** | — |
+| [Q-VSX-41](spec/formats/vsx.md#q-vsx-41--an-optional-fact-of-packagejson-of-another-type-reads-as-none) | An optional fact of `package.json` of another type reads as none | Decided by the development agent on 2026-12-21 | (a) `engines.vscode`, `extensionDependencies`, `extensionPack` and `browser` of another type read as none; the identity's members must be strings | — |
 
 </details>
 

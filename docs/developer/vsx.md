@@ -25,6 +25,19 @@ They import nothing of Quader but `errs`, `versionkey` and each other:
 
 Open VSX's source is tag `v1.5.0`, commit `a2dd0d02439d`; VS Code's tag `1.151.1`, commit `5333c1dd6782`.
 
+## The readers of a `.vsix`
+
+They import nothing of Quader but `errs`, `untrusted` and each other; `sigzip` adds `filippo.io/edwards25519`:
+
+| File | Responsibility |
+|---|---|
+| [vsix/vsix.go](../../internal/formats/vsx/vsix/vsix.go), [compare.go](../../internal/formats/vsx/vsix/compare.go) | `Read`: `extension/package.json` and `extension.vsixmanifest` through the untrusted zip, JSON and XML readers, 1 MiB each, both as written (`Info.Package`, `Info.Manifest`); `Disagreements` reports what they state differently, never resolves it; `Against` names each field of either member that differs from the requested publisher, name, version and platform (R-VSX-014, R-VSX-028, Q-VSX-41) |
+| [sigzip/sigzip.go](../../internal/formats/vsx/sigzip/sigzip.go) | `Read`: `.signature.sig` of Open VSX's `.sigzip` (at most 16 members of 64 KiB); `ParseKey`: a PEM Ed25519 SubjectPublicKeyInfo; `Verifier`: an `io.Writer` beside the storage that checks pure Ed25519 while the `.vsix` streams, on `filippo.io/edwards25519`; `Invalid` refuses a fill, `KeyUnavailable` stores **Key unavailable** (R-VSX-015, Q-VSX-39, Q-VSX-40) |
+
+Which member a fact comes from is the caller's choice: Open VSX takes the engine from `package.json` and the identity, platform, pre-release
+flag, dependencies and pack from the manifest. The fixtures are real `vsce package` output (vsce 4.1.1) and one real open-vsx.org `.sigzip`
+with its key; their versions, URLs and hashes are in each package's `testdata/README.md`.
+
 ## The gallery query's bounds
 
 ```mermaid

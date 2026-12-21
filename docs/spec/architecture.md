@@ -502,6 +502,11 @@ Normative rules:
      The Hex leaves are leaves by list entry: `formats/hex/etf` and `formats/hex/erlterm` (the external term format of the API's bodies
      and `metadata.config` read as hex_core reads it, [formats/hex.md](formats/hex.md) R-HEX-005, R-HEX-008), and `formats/hex/registry`
      (the registry's messages, the signature with one RSA key, root keys, key lists and the freshness header, R-HEX-004, R-HEX-016).
+     The vsx rule libraries and readers are leaves by list entry: `formats/vsx/names`, `formats/vsx/version`, `formats/vsx/platform` and
+     `formats/vsx/query` (extension IDs and the gallery's UUIDs, versions, target platforms and the gallery query with its bounds,
+     [formats/vsx.md](formats/vsx.md) R-VSX-003, R-VSX-007, R-VSX-009), and `formats/vsx/vsix` and `formats/vsx/sigzip` (the two members
+     that say what a `.vsix` is, both as written with their disagreements, and Open VSX's `.sigzip` with the streaming Ed25519 check
+     against a PEM key, R-VSX-014, R-VSX-015).
 
   No lower layer imports a higher one. Format packages reach storage only through the host interface
   (R-ARCH-009), so the diagram has no arrow from `formats` to `blob`.

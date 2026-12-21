@@ -3554,3 +3554,17 @@ on the development machine (`darwin/arm64`, beside other sessions' runs at a loa
 | Unit, `internal/formats/vsx/{names,version,platform,query}` | ten tests `TestR_VSX_003_*`, `TestR_VSX_007_*`, `TestR_VSX_009_*` | under 5 ms each; each package 0.19 to 0.20 s, most of it the test binary's start [V] | four captured query bodies of 235 bytes; the bound cases build bodies of up to 64 KiB in memory | the job `unit tests`: nothing measurable [I] |
 
 No integration area, render or e2e leg is added. With 25 formats the cost stays the same: the tests are the format's own leaves.
+
+## 103. What the readers of a `.vsix` and its signature add (VSX-2, 2026-12-21)
+
+The two members of a `.vsix` read as written, their disagreements, and Open VSX's `.sigzip` with the streaming Ed25519 check
+(formats/vsx.md R-VSX-014, R-VSX-015). Measured on the development machine (`darwin/arm64`, beside other sessions' runs) [V] unless
+marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/vsx/vsix` | `TestR_VSX_014_*` (six), the seeds of `FuzzR_VSX_014_Read` | each under 0.01 s; the package with race and coverage 1.3 s [V] | two `.vsix` files vsce packaged, 3,529 bytes; `.vsix` files under 2 KB built in the test; the bounds by declared sizes, nothing inflated | the job `unit tests`: about 1 s [I] |
+| Unit, `internal/formats/vsx/sigzip` | `TestR_VSX_015_*` (six), the seeds of `FuzzR_VSX_015_Read` | each under 0.01 s, the comparison with `crypto/ed25519` 0.01 s; the package with race and coverage 1.4 s [V] | keys generated in the test; open-vsx.org's `.sigzip` and key, 1,089 bytes; messages up to 4 KiB | the job `unit tests`: about 1 s [I] |
+
+No client runs in a test: vsce packaged the fixtures once, and the check of a real open-vsx.org signature ran once (the packages'
+`testdata/README.md`). No integration case, no e2e leg and no render. With 25 formats the cost stays the format's own.
