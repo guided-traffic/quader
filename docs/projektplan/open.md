@@ -10,7 +10,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 alles fertig, Fragen klären wir morgen. Arbeit die sich evtl darauß ergibt, wird dann nachgeholt. Ich gehe off und überprüfe morgen
 deine Arbeit." Read as: everything planned is built, CRAN, editor extensions and Hex included (the questions he defers are theirs), each
 open question on its recommended answer, and what his answer changes is done afterwards; item 9 still starts only on his word. The
-order: Conan to CONAN-11, DL-WHY, then CRAN, editor extensions, Hex.
+order: Conan to CONAN-11, DL-WHY, then CRAN, editor extensions, Hex. On 2026-12-21 from about 08:00 the owner answered every
+question of the night (item 5) and started item 9's planning (item 6).
 
 1. **Landed and checked** (each released, its images built, the owner's installation on it with every Deployment ready and no error):
    chain 57 (v0.374.0) to chain 61 (v0.378.0): Conan whole, CRAN-1 to CRAN-4, OLL-FACTS, DEB-QUAD, HEX-2, RED-59, README-1; SW-14 in
@@ -25,21 +26,33 @@ order: Conan to CONAN-11, DL-WHY, then CRAN, editor extensions, Hex.
    step of its own. It lands with chain 64. Chain 63's run had no red job.
 3. **DL-WHY** ([plans/dl-why-plan.md](plans/dl-why-plan.md), ordered by the owner on 2026-12-20: "Es muss möglich sein, am Fehler zu
    erkennen, was das Problem war … wichtige und hilfreiche technische details zu downloads von Remote-Servern in Browser zu erfahren"):
-   DL-WHY-1 to DL-WHY-4 landed; DL-WHY-5 (the tab **Downloads**: one sentence, the stages, attempts, trace and **Copy report** on
-   demand) and DL-WHY-7 (a mirror's failed packages) in chain 64; DL-WHY-6 (the other places) in work. DL-WHY-8 follows the owner's answer of
-   2026-12-21 that a failure's address follows the consumer view (H-4480, "Option A"); it is built after chain 65.
-4. **Chain 64** (worktree `landing64`, being picked): DL-WHY-7, DL-WHY-5, CRAN-7 (a remote of CRAN: R installed `here` with its
-   dependency from the real CRAN through it, MD5 checked; an announced MD5 is now held for every format, Q-ARCH-1458), CRAN-10
-   (an R package's facts, dependencies and advisories), RED-62. **In work:** DL-WHY-6, CRAN-8, CRAN-9. **Next:** DL-WHY-8 (the owner's "Option A" on H-4480); SWITCH-1 (the owner's "Option A" of 2026-12-21: the project switcher
-   in the sidebar loses its visibility icon, so the name stands whole; the visibility stays in the project list, the start page and the
-   settings); CRAN-11, VSX-6,
-   -7, -8; HEX-1, -3, -5.
-5. **For the owner, one at a time:** VSX-2's streaming Ed25519 check, ported from Go's own onto `filippo.io/edwards25519`
-   and tested against the standard library (Q-VSX-39; to know, not to decide); whether to ask support@nuget.org about H-4475; the Conda upload's success sentence shows the build string `h1234567_0` (recommended: it
-   stays); Conan's version page names its tab **Revisions** and deletes an unfinished upload through its folder
-   (Q-CONAN-72, Q-CONAN-73; to know); whether an integrity refusal of a blob gets an answer of its own for an OCI client instead of
-   `UNKNOWN`/500 (RED-59's finding).
-6. **Follow-ups found tonight:** `UPLOAD_FORMATS` hand-kept in `repository-content.ts` (a refdocs unit test that every ScreenPublisher
+   DL-WHY-1 to DL-WHY-5 and DL-WHY-7 landed (chains 62 to 64); DL-WHY-6 lands with chain 65; DL-WHY-8 (the owner's "Option A" on
+   H-4480: a failure's address goes only to who manages the repository, started the download or reads its settings; Q-CUR-325) with
+   chain 66. DL-WHY-9 is next, with H-4583 (the tab **Upstream** names a non-preset upstream's host to every reader).
+4. **Chains 64 to 66.** Chain 64 (DL-WHY-7, DL-WHY-5, CRAN-7, CRAN-10, RED-62) is on main, with the owner's security review report
+   [SECURITY_REPORT.md](SECURITY_REPORT.md), brought from its branch unedited on his word: it is worked in a run of its own later,
+   not by the builders of this plan. Chain 65 (DL-WHY-6, CRAN-9, CRAN-8) passed its gate; chain 66 (VSX-7, VSX-6, DL-WHY-8, SWITCH-1) is
+   being picked. **In work:** CRAN-11; SIG-WORDS (the owner, 2026-12-21: "SIG-WORDS mit einplanen": a file or version whose only
+   signature is a registry's or this installation's never reads "no signature" above it, in every format; Q-SIG-530). **Next:**
+   DL-WHY-9; BLOB-WHY (the owner's "Option A" of 2026-12-21: find out what a client gets for a blob whose stored copies are all
+   damaged; the answer says why in the format's own error form, OCI's `message` or a problem code, with the request ID; a remote
+   fetches the blob again from its upstream instead of failing; about 1 to 2 builder-days [I]); VSX-8 to VSX-13 (the local and
+   virtual class after VSX-10); HEX-1, -3, -5; CRAN-12.
+5. **The owner's answers of 2026-12-21**, every question of the night answered: a failure's address follows the consumer view
+   (H-4480, "Option A", DL-WHY-8); the project switcher loses its visibility icon ("Option A", SWITCH-1); VS Code is not offered until
+   a run with an eligible account shows it works, and a local extension gets no registry signature for now
+   ([vsx-plan.md](plans/vsx-plan.md)); Hex's organisation repositories are deferred ([hex-plan.md](plans/hex-plan.md)); nobody
+   writes to support@nuget.org, H-4475 stays a documented gap ("Option B"); the Conda upload's success sentence keeps the build string
+   `h1234567_0` ("Option A"); BLOB-WHY ("Option A", item 4); CRAN's search keeps byte order after the exact name, as Conda and RPM
+   ("Option A"). Shown to him to know: VSX-2's streaming Ed25519 check on `filippo.io/edwards25519` (Q-VSX-39), Conan's version page
+   with its tab **Revisions** and the deletion of an unfinished upload through its folder (Q-CONAN-72, Q-CONAN-73).
+6. **Item 9, the open gaps, in planning** (the owner, 2026-12-21: "Starte die Planung für die H-Lücken", and: "Das Ergebnis der
+   H-Lücken muss unbedingt in einer seperaten Datei dokumentiert werden, damit es in einer seperaten Session weiter bearbeitet weren
+   kann."): six read-only triagers decided all 1,410 open headings at `05ce724f4`, one file per group; a consolidating planner turns
+   them into packages and the owner's questions. The record lives on the branch `gaps-plan` (`docs/projektplan/plans/gaps-plan.md`
+   and `docs/projektplan/plans/gaps-triage/`) until the plan is complete, then on main; a separate session continues from that file
+   alone.
+7. **Follow-ups found tonight:** `UPLOAD_FORMATS` hand-kept in `repository-content.ts` (a refdocs unit test that every ScreenPublisher
    format is in it); the render check `field-apart` passes 8 px where the rhythm is 12 px; the New user dialog's body scrolls inside
    the dialog at 1440 and its request ID wraps one letter; the switcher's project mark is accent-filled in some renders and dark in
    others; the render check `hash-primary` missed Conan's hash link text (fixed on the screen by CONAN-10, not in the check);
@@ -47,7 +60,9 @@ order: Conan to CONAN-11, DL-WHY, then CRAN, editor extensions, Hex.
    streams; R-CONAN-015's **Delete** of a revision or binary on the screen and R-CONAN-029's mark on a single revision are not built though
    the spec names CONAN-10; a changelog shown as Markdown (FOLLOW-1's item 3, its own package); the duplicate pre-release flags in seven
    formats' catalogues; the editor extensions' plural display name in a sentence and a title ("Neues VS Code extensions-Repository",
-   VSX-9).
+   VSX-9; the settings heading "VS Code extensions-Einstellungen" comes from the same pattern); a web resource's first read of a
+   `.vsix` fills the whole file under the metadata limits (H-4578, measured with VSX-9 or VSX-10); an upstream's deprecation in the
+   control manifest goes to the owner with VSX-9's screens; the manual's page of remote downloads is at its word limit.
 
 **The session before.** The session that started on 2026-12-17 at 23:20 ended on 2026-12-20 at about 17:30, on the owner's word ("Wir
 wollen diese Session jetzt gleich schließen"), with chain 54 landed (the themes Cold and Warm; v0.371.0). In this order:
@@ -1439,7 +1454,8 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
    the next topic once the RPM, Alpine, Conda and Cargo plans of item 8 are built. On 2026-12-17 the spec and security pages held
    1177 open `H-…` headings: 958 live, 160 dormant, 59 without a mark; 620 on the security pages, 557 on the spec pages; 75 of them
    numbered H-4000 and above. Until then a builder still closes the gaps its own package names, and a new gap is written on its page
-   as before; only the sweep over all of them waits.
+   as before; only the sweep over all of them waits. **Planning started on 2026-12-21** on the owner's word: 1,410 open headings on
+   `05ce724f4`, the record on the branch `gaps-plan` (§1, item 6).
 10. **The formats of 2026-12-18: NuGet v2, Composer, RubyGems, sbt** ([decisions.md](decisions.md#2026-12-18--the-next-formats-nuget-v2-composer-rubygems-sbt)):
    planned the same evening by one planner each, about 85 builder-days in all, no question for the owner:
    [nuget2-plan.md](plans/nuget2-plan.md) (NV2-1 to NV2-8, 23.5 days; v2 a second protocol of `nuget`),

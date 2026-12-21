@@ -5,6 +5,27 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
+## 2026-12-21 · The night's questions answered; item 9's planning starts
+
+Asked one at a time on the morning of 2026-12-21, each with options and a recommendation, the owner chose:
+
+- **NuGet, H-4475** (whether §3 of nuget.org's terms covers a repository that serves its packages): "Option B": nobody writes to
+  support@nuget.org; H-4475 stays a documented gap on its page.
+- **Conda's upload**: "Option A": the success sentence keeps the build string (`h1234567_0`).
+- **BLOB-WHY**: "Option A": a package finds out what a client gets for a blob whose stored copies are all damaged; the answer says
+  why in the format's own error form with the request ID, and a remote fetches the blob again from its upstream instead of failing
+  ([open.md](open.md#1--next-in-this-order), item 4).
+- **CRAN's search order**: "Option A": after the exact name, byte order stays, as Conda's and RPM's.
+
+His other answers of the morning stand in the spec and the plans they decide (H-4480 in Q-CUR-325, the switcher in Q-UI-2495, VS Code
+and the local extension's signature in [vsx-plan.md](plans/vsx-plan.md), Hex's organisations in [hex-plan.md](plans/hex-plan.md)).
+
+Then: "Starte die Planung für die H-Lücken" (item 9), and: "Das Ergebnis der H-Lücken muss unbedingt in einer seperaten Datei
+dokumentiert werden, damit es in einer seperaten Session weiter bearbeitet weren kann." The plan is its own file,
+`plans/gaps-plan.md`, with one triage file per group, written so that a session that has not seen this one continues from it. And:
+"SIG-WORDS mit einplanen" (a file with only a registry's signature never reads "no signature" above it). And of the security review's
+report on the branch `security-review`: it moves to main unedited and is worked in a run of its own later; the branch is deleted.
+
 ## 2026-12-20 · The next formats: CRAN, editor extensions, Hex; and four small items
 
 Asked which registries to plan next, the development agent recommended CRAN first (R packages, an index in the Debian control format
