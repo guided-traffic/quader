@@ -475,7 +475,7 @@ the engine's (R-REPO-024) and was not run against a vsx upstream).
 
 - **The upstream's protocol is Open VSX's REST API** (Q-VSX-7), at the remote's URL (`https://open-vsx.org/` for the preset): the
   extension's document `api/{ns}/{ext}` and its versions `api/v2/-/query?namespaceName=<ns>&extensionName=<ext>&includeAllVersions=true`
-  (paged by `size` and `offset`) as documents with the metadata period (R-REPO-024), an absence with the negative period (R-REPO-028); the
+  (paged by `size` and `offset`, at most 50 pages of 100, a list past them refused with its bound, R-CUR-034) as documents with the metadata period (R-REPO-024), an absence with the negative period (R-REPO-028); the
   search `api/-/search` passed through (UpstreamQuery); the files `api/{ns}/{ext}/[{tp}/]{v}/file/{name}` as content.
 - The upstream's gallery adapter (`vscode/gallery`) is never read, so no upstream that speaks only the gallery API can be a remote's
   upstream (R-VSX-016).

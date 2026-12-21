@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -222,9 +223,10 @@ func readSHA256(doc []byte) ([]byte, bool) {
 }
 
 // eachPage reads an extension's pages of versions in order through read, which answers found false for a page the upstream does not
-// have, and hands each object to visit until visit answers true or the list ends; at most maxPages are read.
+// have, and hands each object to visit until visit answers true or the list ends. At most maxPages are read: a list that goes on past
+// them is refused with pagesPastBound.
 func eachPage(e extension, read func(path string) ([]byte, bool, error), visit func(upstreamObject) bool) error {
-	for offset := 0; offset < pageSize*maxPages; offset += pageSize {
+	for offset := 0; ; offset += pageSize {
 		doc, found, err := read(e.page(offset))
 		if err != nil || !found {
 			return err
@@ -241,6 +243,17 @@ func eachPage(e extension, read func(path string) ([]byte, bool, error), visit f
 		if len(pg.Extensions) == 0 || offset+pageSize >= pg.TotalSize {
 			return nil
 		}
+		if offset+pageSize >= pageSize*maxPages {
+			return pagesPastBound(e, pg.TotalSize)
+		}
 	}
-	return nil
+}
+
+// pagesPastBound is the 502 of an extension whose pages list more versions and platforms than maxPages hold. The bound is Quader's,
+// which a download names as Quader's and does not retry (remote-curation.md R-CUR-034).
+func pagesPastBound(e extension, total int) error {
+	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed,
+		"The upstream lists "+strconv.Itoa(total)+" versions and platforms of "+e.id()+", more than the "+
+			strconv.Itoa(pageSize*maxPages)+" a VS Code extension remote reads.",
+		errs.WithBound("versions and platforms of an extension's pages", pageSize*maxPages, int64(total)))
 }

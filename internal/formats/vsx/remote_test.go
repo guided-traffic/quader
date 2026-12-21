@@ -142,6 +142,37 @@ func TestR_VSX_012_ADocumentOfAnotherKindIsRefusedAndNotStored(t *testing.T) {
 	}
 }
 
+// TestR_VSX_012_AListPastItsPagesIsRefusedWithItsBound: an extension whose pages list more versions and platforms than maxPages hold is
+// refused once the last page is read, marked with the count the upstream named, so that a download names the refusal as Quader's
+// (remote-curation.md R-CUR-034); a list that ends on the last page is read whole. Unit, 50 pages of one object each.
+func TestR_VSX_012_AListPastItsPagesIsRefusedWithItsBound(t *testing.T) {
+	e := extension{ns: kitNamespace, name: kitName}
+	own := vsxtest.Object(kitUpstream, kitSpec(kitKept, ""), nil, kitPublished)
+	for _, c := range []struct {
+		name  string
+		total int
+		bound bool
+	}{
+		{"a list that ends on the last page", pageSize * maxPages, false},
+		{"a list past the last page", pageSize*maxPages + 1, true},
+	} {
+		pages := 0
+		err := eachPage(e, func(string) ([]byte, bool, error) {
+			pages++
+			return vsxtest.Page((pages-1)*pageSize, c.total, own), true, nil
+		}, func(upstreamObject) bool { return false })
+		b, ok := errs.BoundOf(err)
+		switch {
+		case pages != maxPages:
+			t.Errorf("%s: %d pages read, want %d", c.name, pages, maxPages)
+		case !c.bound && err != nil:
+			t.Errorf("%s: %v", c.name, err)
+		case c.bound && (codeOf(err) != errs.CodeUpstreamFailed || !ok || b.Limit != pageSize*maxPages || b.Value != int64(c.total)):
+			t.Errorf("%s: %v (bound %+v, %v)", c.name, err, b, ok)
+		}
+	}
+}
+
 // TestR_VSX_013_APageWritesItsVersionsAndAVersionHeldStays: a page's fill writes its versions' rows; a later page that no longer names a
 // version deletes its row unless its .vsix is stored, whose row stays without its page (R-REPO-079). Unit over the twin, documents of
 // bytes.
