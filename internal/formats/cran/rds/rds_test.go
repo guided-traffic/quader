@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
@@ -206,10 +207,15 @@ func stream(parts ...any) []byte {
 	return b
 }
 
+// wantTooLarge also asks the bound's mark (errs.WithBound), which a remote's download names as Quader's refusal (R-CUR-034); a nil cause
+// is the byte bound of the inflated stream.
 func wantTooLarge(t *testing.T, err, cause error) {
 	t.Helper()
 	if !untrusted.IsTooLarge(err) || cause != nil && !errors.Is(err, cause) {
 		t.Fatalf("err = %v, want TooLarge with %v", err, cause)
+	}
+	if b, ok := errs.BoundOf(err); !ok || b.Value <= b.Limit {
+		t.Fatalf("err = %v carries no bound past its limit (%+v, %v)", err, b, ok)
 	}
 }
 

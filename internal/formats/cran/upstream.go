@@ -45,6 +45,11 @@ const (
 	maxIndexCells = 8_000_000
 )
 
+// indexBounds are the bounds one read of an index is held to: indexLimits in the product, smaller ones in a unit test.
+type indexBounds struct{ bytes, entries, fields, cells int64 }
+
+var indexLimits = indexBounds{bytes: maxIndexBytes, entries: maxIndexEntries, fields: maxIndexFields, cells: maxIndexCells}
+
 // The fields of an entry the remote reads.
 const (
 	fieldPackage = "Package"
@@ -114,11 +119,12 @@ func indexRefused(dir string, err error) error {
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, detail+".", errs.WithCause(err))
 }
 
-// indexTooLarge is the 502 of an index past one of its bounds; the last argument is the count past it. DL-WHY-4: the bound is the
-// format's own and is to carry errs.WithBound(what, limit, count) once the base has it.
-func indexTooLarge(dir, what string, limit, _ int64) error {
+// indexTooLarge is the 502 of an index past one of its bounds; count is the count past it, exact where known, else where the reader
+// stopped. The bound is the format's own, marked so that a download names it as Quader's refusal and does not retry it
+// (remote-curation.md R-CUR-034).
+func indexTooLarge(dir, what string, limit, count int64) error {
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The upstream's index of "+dir+" holds more than "+
-		strconv.FormatInt(limit, 10)+" "+what+", the most a CRAN remote reads.")
+		strconv.FormatInt(limit, 10)+" "+what+", the most a CRAN remote reads.", errs.WithBound(what+" of an index", limit, count))
 }
 
 // readIndexCost is the work memory of reading an index of size bytes as stored: what it inflates to at CRAN's 1:4 and the parsed
@@ -132,6 +138,11 @@ func readIndexCost(size int64, gz bool) int64 {
 
 // readUpstreamIndex reads an index of the directory as the upstream sent it, gzip-compressed or plain, within its bounds.
 func readUpstreamIndex(ctx context.Context, body io.Reader, gz bool, dir contribDir) (*upstreamIndex, error) {
+	return readIndexWithin(ctx, body, gz, dir, indexLimits)
+}
+
+// readIndexWithin is readUpstreamIndex held to the bounds b.
+func readIndexWithin(ctx context.Context, body io.Reader, gz bool, dir contribDir, b indexBounds) (*upstreamIndex, error) {
 	r := body
 	if gz {
 		zr, err := gzip.NewReader(body)
@@ -142,8 +153,7 @@ func readUpstreamIndex(ctx context.Context, body io.Reader, gz bool, dir contrib
 		r = zr
 	}
 	x := &upstreamIndex{dir: dir, files: map[string]int{}, newest: map[string]version.Version{}}
-	// DL-WHY-4: a read past maxIndexBytes is the format's bound: errs.WithBound("bytes of an inflated index", maxIndexBytes, n).
-	dr := dcf.NewReader(untrusted.WithContext(ctx, untrusted.Limit(r, maxIndexBytes)), dcf.Options{})
+	dr := dcf.NewReader(untrusted.WithContext(ctx, untrusted.Limit(r, b.bytes)), dcf.Options{})
 	columns := map[string]bool{}
 	for n := 0; ; n++ {
 		rec, err := dr.Next()
@@ -152,26 +162,23 @@ func readUpstreamIndex(ctx context.Context, body io.Reader, gz bool, dir contrib
 		}
 		if err != nil {
 			if e, ok := errs.As(err); ok && e.Kind == errs.TooLarge {
-				return nil, indexTooLarge(dir.String(), "bytes inflated", maxIndexBytes, maxIndexBytes+1)
+				return nil, indexTooLarge(dir.String(), "bytes inflated", b.bytes, b.bytes+1)
 			}
 			return nil, indexRefused(dir.String(), err)
 		}
-		if n >= maxIndexEntries {
-			// DL-WHY-4: the bound of entries, errs.WithBound("entries of an index", maxIndexEntries, n+1).
-			return nil, indexTooLarge(dir.String(), "entries", maxIndexEntries, int64(n)+1)
+		if int64(n) >= b.entries {
+			return nil, indexTooLarge(dir.String(), "entries", b.entries, int64(n)+1)
 		}
 		for _, fd := range rec.Fields {
 			columns[fd.Name] = true
 		}
-		if len(columns) > maxIndexFields {
-			// DL-WHY-4: the bound of field names, errs.WithBound("field names of an index", maxIndexFields, len(columns)).
-			return nil, indexTooLarge(dir.String(), "distinct field names", maxIndexFields, int64(len(columns)))
+		if int64(len(columns)) > b.fields {
+			return nil, indexTooLarge(dir.String(), "distinct field names", b.fields, int64(len(columns)))
 		}
 		x.take(rec)
 	}
-	if cells := int64(len(x.entries)) * int64(len(columns)+len(entryFields(dir.binary()))); cells > maxIndexCells {
-		// DL-WHY-4: the bound of cells, errs.WithBound("cells of an index", maxIndexCells, cells).
-		return nil, indexTooLarge(dir.String(), "cells of entries times fields", maxIndexCells, cells)
+	if cells := int64(len(x.entries)) * int64(len(columns)+len(entryFields(dir.binary()))); cells > b.cells {
+		return nil, indexTooLarge(dir.String(), "cells of entries times fields", b.cells, cells)
 	}
 	return x, nil
 }
@@ -301,8 +308,8 @@ func (a *upstreamArchive) has(name, file string) bool {
 }
 
 // archiveRefused is the 502 of an upstream's archive.rds the strict reader does not take (Q-CRAN-21): the stored copy stays. A bound
-// crossed keeps its cause. DL-WHY-4: rds.ErrBytes, rds.ErrNodes and rds.ErrDepth are the format's bounds, to carry errs.WithBound once
-// the base has it.
+// crossed keeps its cause, which the reader marked with the bound (rds.ErrBytes, rds.ErrNodes, rds.ErrDepth), so that a download
+// names it as Quader's refusal (remote-curation.md R-CUR-034).
 func archiveRefused(err error) error {
 	detail := "The upstream's " + dirSources + "/" + segMeta + "/" + FileArchiveRDS + " is not one Quader reads"
 	if e, ok := errs.As(err); ok && e.Detail != "" {

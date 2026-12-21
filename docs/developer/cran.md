@@ -3,7 +3,7 @@
 Status: the leaves and the class `local` are built (packages CRAN-1 to CRAN-6 of
 [cran-plan.md](../projektplan/plans/cran-plan.md)): R's DCF, names, versions and dependencies, R's serialization, the reader of a package
 file, every path classified, the upload by `PUT` and from the screen with its checks, the three indexes, `Meta/archive.rds` and `Archive/`
-rendered from the rows for the caller's view, delete, restore, copy and move, and R 4.6's package signature. CRAN-10 adds what the
+rendered from the rows for the caller's view, delete, restore, copy and move, and R 4.6's package signature. Built too is what the
 screens and the scanners know of a package: a version's facts, its dependencies, its ranges and release lines, an endpoint's exposure
 and OSV's `CRAN` advisories. The class `remote` with its presets, probe and catalogue is built (CRAN-7); the connection test's later
 stages, the mirror (CRAN-8) and the virtual (CRAN-9) are not. The requirements are in
@@ -141,8 +141,8 @@ flowchart TB
   stored at its directory whichever address asked (`src/contrib/`, `Archive/`, a `Path`).
 - **The parsed forms** (`remoteCaches` of [upstream.go](../../internal/formats/cran/upstream.go)) are kept per document digest; the
   catalogue's lists (`catalogueList`) are kept by `discover.Kept` when nothing is stored (Q-CRAN-67).
-- **DL-WHY-4.** The bounds a CRAN upstream can cross are marked `// DL-WHY-4:` where they will carry `errs.WithBound`: `indexTooLarge`
-  and its four callers of `readUpstreamIndex`, `archiveRefused` (rds's byte, node and depth bounds) and `AcceptResponse`.
+- **Bounds are Quader's refusals** (R-CUR-034): `indexTooLarge` (an index's bytes, entries, field names and cells), `AcceptResponse`
+  (a document's 64 MiB) and the rds reader (bytes, items, depth, kept as the cause by `archiveRefused`) mark each with `errs.WithBound`.
 
 ## A package file through the leaves
 

@@ -171,9 +171,9 @@ func (remoteAdapter) AcceptResponse(p formats.Path, resp *http.Response) error {
 		return nil
 	}
 	if l, ok := parsePath(p.Path); ok && (l.kind == kindIndex || l.kind == kindArchiveIndex) {
-		// DL-WHY-4: the format's bound, errs.WithBound("bytes of an index", MaxDocumentBytes, resp.ContentLength).
 		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The upstream's "+l.path()+" is larger than 64 MiB, the most "+
-			"a CRAN remote reads; the copy it stored before, if any, is served.")
+			"a CRAN remote reads; the copy it stored before, if any, is served.",
+			errs.WithBound("bytes of an index or archive.rds of the upstream", MaxDocumentBytes, resp.ContentLength))
 	}
 	return nil
 }
