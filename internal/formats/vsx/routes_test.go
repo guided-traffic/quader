@@ -25,6 +25,9 @@ func TestR_VSX_002_EveryPathOfTheTableIsOneRoute(t *testing.T) {
 		{http.MethodGet, "vscode/gallery/vscode/Redhat/vscode-yaml/latest", routeGalleryVSCode, formats.Params{paramID: "Redhat.vscode-yaml"}},
 		{http.MethodGet, "vscode/gallery/vscode/vscode-yaml/latest", routeGalleryLatest, formats.Params{paramID: "vscode.vscode-yaml"}},
 		{http.MethodGet, "vscode/asset/redhat/vscode-yaml/1.15.0/" + assetVSIX, routeAsset, formats.Params{paramAsset: assetVSIX}},
+		{http.MethodGet, "vscode/asset/redhat/vscode-yaml/1.15.0/" + assetVSIX + "/x", routeAssetDocument, formats.Params{paramPath: "x"}},
+		{http.MethodGet, "vscode/asset/redhat/vscode-yaml/1.15.0/Microsoft.VisualStudio.Code.Manifest", routeAssetDocument, nil},
+		{http.MethodGet, "vscode/asset/redhat/vscode-yaml/1.15.0/" + assetWebResources + "/extension/a.js", routeAssetDocument, formats.Params{paramPath: "extension/a.js"}},
 		{http.MethodGet, "vscode/unpkg/redhat/vscode-yaml/latest/extension/package.json", routeUnpkg, formats.Params{paramPath: "extension/package.json"}},
 		{http.MethodGet, "api/redhat/vscode-yaml", routeExtension, formats.Params{paramNS: "redhat", paramExt: "vscode-yaml"}},
 		{http.MethodGet, "api/redhat/vscode-yaml/pre-release", routeExtensionVersion, formats.Params{paramVersion: "pre-release"}},
@@ -83,16 +86,17 @@ func TestR_VSX_002_EveryPathOfTheTableIsOneRoute(t *testing.T) {
 	}
 }
 
-// TestR_VSX_012_AClientsPathIsStoredInTheFoldedLayout: a .vsix asked in any spelling of its ID, its gallery asset and a web resource are
-// stored at one folded path; the .sha256 and the .sigzip at theirs; a file whose name is not the version's, an alias and a file read from
-// the .vsix at none. Unit, no data.
+// TestR_VSX_012_AClientsPathIsStoredInTheFoldedLayout: a .vsix asked in any spelling of its ID and its gallery asset are stored at one
+// folded path; the .sha256 and the .sigzip at theirs; a file whose name is not the version's, an alias, a web resource and a file read
+// from the .vsix at none. Unit, no data.
 func TestR_VSX_012_AClientsPathIsStoredInTheFoldedLayout(t *testing.T) {
 	f := New()
 	const vsix = "api/redhat/vscode-yaml/1.15.0/file/redhat.vscode-yaml-1.15.0.vsix"
 	for _, c := range []struct{ path, want string }{
 		{"api/RedHat/VSCode-YAML/1.15.0/file/RedHat.VSCode-YAML-1.15.0.vsix", vsix},
 		{"vscode/asset/RedHat/vscode-yaml/1.15.0/" + assetVSIX, vsix},
-		{"vscode/unpkg/redhat/vscode-yaml/1.15.0/extension/package.json", vsix},
+		{"vscode/unpkg/redhat/vscode-yaml/1.15.0/extension/package.json", ""},
+		{"vscode/asset/redhat/vscode-yaml/1.15.0/" + assetWebResources + "/extension/package.json", ""},
 		{"api/redhat/vscode-yaml/1.15.0/file/redhat.vscode-yaml-1.15.0.sha256", "api/redhat/vscode-yaml/1.15.0/file/redhat.vscode-yaml-1.15.0.sha256"},
 		{"api/redhat/vscode-yaml/1.15.0/file/redhat.vscode-yaml-1.15.1.vsix", ""},
 		{"api/redhat/vscode-yaml/latest/file/redhat.vscode-yaml-latest.vsix", ""},

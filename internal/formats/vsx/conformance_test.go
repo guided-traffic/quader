@@ -218,6 +218,12 @@ func conformance() formattest.Fixture {
 			{Name: "the gallery's item", Path: "vscode/item?itemName=Kit.Core", Remote: remote, Status: http.StatusFound},
 			{Name: "the gallery's .vsix asset", Path: assetPath(universal, assetVSIX), Remote: remote, Seed: filledVSIX(universal)},
 			{Name: "the gallery's .vsix asset of a platform", Path: assetPath(universal, assetVSIX) + "?targetPlatform=linux-x64", Remote: remote, Seed: filledVSIX(linux)},
+			{Name: "the gallery's manifest asset", Path: assetPath(universal, assetManifest), Remote: remote, Seed: storedUpstream(up)},
+			{
+				Name: "the gallery's web resource of a stored .vsix", Path: assetPath(universal, assetWebResources) + "/extension/package.json",
+				Remote: remote, Seed: filledVSIX(universal),
+			},
+			{Name: "a member of a stored .vsix", Path: "vscode/unpkg/kit/core/" + kitKept + "/extension/package.json", Remote: remote, Seed: filledVSIX(universal)},
 			refuses("an asset the upstream does not list", assetPath(universal, assetChangelog)),
 			refuses("the signature asset, which the gallery does not answer", assetPath(universal, "Microsoft.VisualStudio.Services.VsixSignature")),
 			{Name: "the control manifest", Path: "vscode/control", Remote: remote},
@@ -256,8 +262,6 @@ func conformance() formattest.Fixture {
 		NoContent: map[string]string{
 			routeQuery: "a POST, which checks 7 and 12 do not send; the integration area vsxremote holds the answers of the query as " +
 				"code-server sends it (gallery_test.go)",
-			routeUnpkg: "a member of the stored .vsix is written by the format after the checks of a download of the .vsix (Items.Check), " +
-				"counted and neither admitted nor paced (R-LIM-036, H-4540); the integration area vsxremote holds its answers",
 		},
 		Changes: []formattest.ChangeCase{
 			{Name: "a remote's fill of a .vsix (OnCommit)", Package: "kit.core", Do: func(_ context.Context, h *formattest.Host) error {

@@ -374,14 +374,16 @@ func TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T
 			"cran.file.put":     formats.Upload,
 		},
 		// A .vsix never changes under its path, as Open VSX takes a version once (R-VSX-012); the gallery's query is a read with a body
-		// and a document; the item and the version answer for the request, the search for its query (formats/vsx.md R-VSX-002).
+		// and a document; the item and the version answer for the request, the search for its query (formats/vsx.md R-VSX-002). Only the
+		// .vsix is a download: a version's documents and the members of its .vsix are documents (Q-VSX-64).
 		"vsx": {
 			"vsx.gallery.query":              formats.Metadata,
 			"vsx.gallery.latest":             formats.Metadata,
 			"vsx.gallery.latest.vscode":      formats.Metadata,
 			"vsx.gallery.item":               formats.Computed,
 			"vsx.gallery.asset":              formats.Download,
-			"vsx.gallery.unpkg":              formats.Download,
+			"vsx.gallery.asset.document":     formats.Metadata,
+			"vsx.gallery.unpkg":              formats.Metadata,
 			"vsx.control.get":                formats.Computed,
 			"vsx.extension.get":              formats.Metadata,
 			"vsx.extension.version":          formats.Metadata,

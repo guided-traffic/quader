@@ -19,6 +19,7 @@ const (
 	routeGalleryVSCode    = "vsx.gallery.latest.vscode"
 	routeItem             = "vsx.gallery.item"
 	routeAsset            = "vsx.gallery.asset"
+	routeAssetDocument    = "vsx.gallery.asset.document"
 	routeUnpkg            = "vsx.gallery.unpkg"
 	routeControl          = "vsx.control.get"
 	routeExtension        = "vsx.extension.get"
@@ -90,6 +91,7 @@ const (
 	resGalleryVSCode
 	resItem
 	resAsset
+	resAssetDocument
 	resUnpkg
 	resControl
 	resExtension
@@ -205,7 +207,9 @@ func fileOrDocument(tail []string, p formats.Params, document, vsixFile, otherFi
 }
 
 // parseGallery reads what follows vscode/: gallery/<ns>/<ext>/latest, gallery/vscode/<ns>/<ext>/latest (the form VS Code builds from
-// the resource template of its gallery's manifest, Q-VSX-59), asset/<ns>/<ext>/<v>/<type>[/<path>], unpkg/<ns>/<ext>/<v>/<path>.
+// the resource template of its gallery's manifest, Q-VSX-59), asset/<ns>/<ext>/<v>/<type>[/<path>], unpkg/<ns>/<ext>/<v>/<path>. The
+// asset of the type VSIXPackage is the .vsix, a download; every other asset is a document of the version or a member of its .vsix
+// (Q-VSX-64).
 func parseGallery(tail []string) (resource, formats.Params) {
 	if tail[0] == "gallery" && len(tail) == 5 && tail[1] == "vscode" && tail[4] == aliasLatest {
 		return resGalleryVSCode, extensionParams(tail[2], tail[3])
@@ -223,7 +227,10 @@ func parseGallery(tail []string) (resource, formats.Params) {
 	case "asset":
 		p[paramAsset] = tail[4]
 		p[paramPath] = strings.Join(tail[5:], "/")
-		return resAsset, p
+		if p[paramAsset] == assetVSIX && p[paramPath] == "" {
+			return resAsset, p
+		}
+		return resAssetDocument, p
 	case "unpkg":
 		p[paramPath] = strings.Join(tail[4:], "/")
 		return resUnpkg, p
@@ -307,10 +314,12 @@ func (f *Format) buildRoutes() []formats.Route {
 		route(routeGalleryVSCode, http.MethodGet, "/vscode/gallery/vscode/{ns}/{ext}/latest", formats.Metadata, resGalleryVSCode,
 			f.handleGalleryLatest, "vscode/gallery/vscode/"+exNS+"/"+exExt+"/latest"),
 		route(routeItem, http.MethodGet, "/vscode/item", formats.Computed, resItem, f.handleItem, "vscode/item"),
-		route(routeAsset, http.MethodGet, "/vscode/asset/{ns}/{ext}/{version}/{asset}/{path...}", formats.Download, resAsset, f.handleAsset,
-			"vscode/asset/"+exNS+"/"+exExt+"/"+exV+"/"+assetVSIX,
-			"vscode/asset/"+exNS+"/"+exExt+"/"+exV+"/"+assetWebResources+"/extension/package.json"),
-		route(routeUnpkg, http.MethodGet, "/vscode/unpkg/{ns}/{ext}/{version}/{path...}", formats.Download, resUnpkg, f.handleUnpkg,
+		route(routeAsset, http.MethodGet, "/vscode/asset/{ns}/{ext}/{version}/"+assetVSIX, formats.Download, resAsset, f.handleAsset,
+			"vscode/asset/"+exNS+"/"+exExt+"/"+exV+"/"+assetVSIX),
+		route(routeAssetDocument, http.MethodGet, "/vscode/asset/{ns}/{ext}/{version}/{asset}/{path...}", formats.Metadata, resAssetDocument,
+			f.handleAsset, "vscode/asset/"+exNS+"/"+exExt+"/"+exV+"/"+assetWebResources+"/extension/package.json",
+			"vscode/asset/"+exNS+"/"+exExt+"/"+exV+"/Microsoft.VisualStudio.Services.Content.Details"),
+		route(routeUnpkg, http.MethodGet, "/vscode/unpkg/{ns}/{ext}/{version}/{path...}", formats.Metadata, resUnpkg, f.handleUnpkg,
 			"vscode/unpkg/"+exNS+"/"+exExt+"/"+exV+"/extension/package.json"),
 		route(routeControl, http.MethodGet, "/vscode/control", formats.Computed, resControl, f.handleControl, "vscode/control"),
 		route(routeExtension, http.MethodGet, ext, formats.Metadata, resExtension, f.handleExtension, exBase),
@@ -383,9 +392,9 @@ const (
 )
 
 // StoredPath implements formats.StoredPather: the stored path of the file a client's path is answered from (R-VSX-008, R-VSX-012), in the
-// folded layout: a file route's .vsix, .sha256, .sigzip or document of the version (Q-VSX-57), and the gallery's .vsix asset, web
-// resource and unpkg member, which are read from the universal .vsix of their version (a gallery request's targetPlatform travels in its
-// query, which the handler reads). ok is false for every other path.
+// folded layout: a file route's .vsix, .sha256, .sigzip or document of the version (Q-VSX-57), and the gallery's .vsix asset, which is
+// the universal .vsix of its version (a gallery request's targetPlatform travels in its query, which the handler reads). ok is false for
+// every other path: a web resource and an unpkg member are read out of the stored .vsix and are no stored file (Q-VSX-64).
 func (f *Format) StoredPath(escaped string) (string, bool) {
 	res, p := parseClient(escaped)
 	var l location
@@ -396,10 +405,6 @@ func (f *Format) StoredPath(escaped string) (string, bool) {
 	case resFileDocument, resTargetDocument:
 		l, ok = fileOf(p)
 	case resAsset:
-		if a := p.Get(paramAsset); a == assetVSIX && p.Get(paramPath) == "" || a == assetWebResources && p.Get(paramPath) != "" {
-			l, ok = versionVSIX(p)
-		}
-	case resUnpkg:
 		l, ok = versionVSIX(p)
 	}
 	if !ok {
