@@ -2847,7 +2847,7 @@ decides them per caller, `withheldDetail` composes the sentence again where it n
 ([Q-CUR-325](#q-cur-325--the-address-a-failure-names-follows-the-configurations-consumer-view)). Since DL-WHY-9 (2026-12-21) the
 version row (`versionFailed` of [upstream_catalogue_api.go](../../internal/api/v1/upstream_catalogue_api.go)) and the top bar's list
 (`finishedFailure` and `panelReaders` of [upstream_downloads_api.go](../../internal/api/v1/upstream_downloads_api.go)) answer the
-failure through `failureView`; the overview keeps a unit's failure as `upstream_download.failure` (`jsonb`, migration 00342), the
+failure through `failureView`; the overview keeps a unit's failure as `upstream_download.failure` (`jsonb`, migration 00331), the
 queue's `Failure.Brief`; `catalogueUpstream` names a level's upstream
 ([Q-CUR-331](#q-cur-331--the-version-row-and-the-top-bar-answer-a-failure-as-the-queues-list-does),
 [Q-CUR-332](#q-cur-332--the-tab-upstream-names-an-upstream-that-is-no-preset-as-a-failure-does)).
@@ -6944,7 +6944,7 @@ its path), so they said a coarser sentence than the tab **Downloads** of the sam
 | (c) Keep class and code | Nothing to build | Three sentences for one failure |
 
 **Choice:** (a). `Failure.Brief` of [contracts.go](../../internal/remotecuration/contracts.go) drops what the list does not answer; the
-queue's `Failed` and the overview's unit (`upstream_download.failure`, migration 00342, which empties the table: pre-alpha) keep it. The
+queue's `Failed` and the overview's unit (`upstream_download.failure`, migration 00331, which empties the table: pre-alpha) keep it. The
 panel's reader is per repository: who manages it reads what the queue answers a manager, who reads its configuration the addresses, and
 who started the queue row the download ran for what its starter reads. **Applied in the spec:** R-CUR-009, R-CUR-036;
 [operations-and-observability.md](operations-and-observability.md) R-OPS-051, R-OPS-052; [api-and-ui.md](api-and-ui.md) R-UI-299.

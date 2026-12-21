@@ -1510,7 +1510,7 @@ million events, measured in [developer/audit.md](audit.md#the-rows-of-the-screen
 [00140_upstream_download_units](../../internal/meta/postgres/migrations/00140_upstream_download_units.sql) makes a row of
 `upstream_download_finished` one download of one replica, the unit a person asked for, not one file
 ([operations-and-observability.md](../spec/operations-and-observability.md) R-OPS-049, R-OPS-051, ADR-295): the columns `unit` (the
-unit's key, the rows of one key are merged at the read), `parts` (its files) and `failure_path` (the file that failed it; since 00342
+unit's key, the rows of one key are merged at the read), `parts` (its files) and `failure_path` (the file that failed it; since 00331
 the failure's `file`), and the index
 `upstream_download_finished_unit` (`unit`, `finished_at DESC`) that the trim and the read by unit use. The table is transient (R-BAK-004)
 and its rows were files: the step removes them first, so that every row the columns describe is a unit, and adds `unit` and `parts`
@@ -1959,9 +1959,9 @@ bulk or a sync reads it (`OllamaListedTags`); nothing else reads the table. The 
 stays transient. Pre-alpha, the dropped texts are not carried over (Q-ARCH-340). Tested by
 `TestR_REPO_086_TheMirrorsFailedPackagesAreListed` ([failures_test.go](../../test/integration/mirrorapi/failures_test.go)).
 
-## A finished download keeps its failure (00342)
+## A finished download keeps its failure (00331)
 
-[00342_upstream_download_failure](../../internal/meta/postgres/migrations/00342_upstream_download_failure.sql) replaces
+[00331_upstream_download_failure](../../internal/meta/postgres/migrations/00331_upstream_download_failure.sql) replaces
 `upstream_download_finished.failure_class`, `failure_code` and `failure_path` by `failure` (`jsonb`), the unit's failure in the
 download queue's form without the upstream's answer, its headers and the earlier attempts (`remotecuration.Failure.Brief`), at most
 16 KiB as text (a check) ([Q-CUR-331](../spec/remote-curation.md#q-cur-331--the-version-row-and-the-top-bar-answer-a-failure-as-the-queues-list-does)).

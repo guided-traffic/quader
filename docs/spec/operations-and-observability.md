@@ -1205,7 +1205,7 @@ Priority: **P1** · Covers: quader-only
 
 - **The table** ([Q-OPS-422](#q-ops-422--the-last-100-are-a-table-trimmed-to-100-not-backed-up-a-stopped-replicas-downloads-end-interrupted)),
   one row per unit and replica (migrations `00118_upstream_downloads.sql`, `00140_upstream_download_units.sql` and
-  `00342_upstream_download_failure.sql`):
+  `00331_upstream_download_failure.sql`):
 
   ```sql
   CREATE TABLE upstream_download_finished (
@@ -1222,7 +1222,7 @@ Priority: **P1** · Covers: quader-only
     finished_at   timestamptz NOT NULL,
     duration_ms   bigint      NOT NULL,
     outcome       text        NOT NULL CHECK (outcome IN ('completed', 'failed', 'cancelled', 'interrupted')),
-    failure       jsonb       NULL,                 -- the queue's failure without the upstream's answer (00342, Q-CUR-331), at most 16 KiB
+    failure       jsonb       NULL,                 -- the queue's failure without the upstream's answer (00331, Q-CUR-331), at most 16 KiB
     origin        text        NOT NULL CHECK (origin IN ('client', 'queue', 'mirror', 'scanner_database')),
     queue_origin  text        NULL CHECK (queue_origin IN ('person', 'request', 'allow', 'bulk', 'sync', 'probe')),
     queue_row     uuid        NULL,                 -- no reference: the queue's retention is its own
@@ -1235,7 +1235,7 @@ Priority: **P1** · Covers: quader-only
 
   Export class `transient`: a backup holds neither table, and a restored installation starts with both empty. A name or a version
   longer than the bounds is cut to them; a download of a repository that was removed before its end is not written, and a principal
-  that was removed before it reads as nobody. Migration 00140 removed the rows of single files that 00118's table held; 00342 replaced the
+  that was removed before it reads as nobody. Migration 00140 removed the rows of single files that 00118's table held; 00331 replaced the
   failure's class, code and path by the failure and emptied the table.
 - **Writing and trimming.** A replica keeps each ended unit in a buffer. Its next publication inserts them (at most 100, the newest;
   `ON CONFLICT (id) DO UPDATE`), then removes the rows of every unit older than the 100th newest unit by the newest end of its rows, or
