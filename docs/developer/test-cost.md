@@ -4230,3 +4230,19 @@ Measured on the development machine (`darwin/arm64`, beside other sessions' runs
 The two subtests reuse the area's remote: a new one costs about 1.3 s for its key of 4,096 bits [V], more than both cases together. No
 e2e case and no render: no screen changed. With 25 formats nothing grows: the declaration is a format's own, and a format without it
 adds no statement to a fill.
+
+## 141. What signing a Hex registry document once per content adds (HEX-CACHE, 2026-12-21)
+
+`names`, `versions` and `packages/<name>` signed once per input and kept in the replica's rendition cache
+([formats/hex.md](../spec/formats/hex.md) R-HEX-012, Q-HEX-117 to Q-HEX-119). Measured on the development machine (`darwin/arm64`, beside
+other sessions' runs, load average 50 to 60) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/hex` | `TestR_HEX_012_AResourceIsSignedOncePerInput`, `TestR_HEX_012_EachViewIsAnInputOfItsOwn`, `TestR_HEX_012_AKeyPromotedDuringTheReadSignsNothing`, `TestR_HEX_016_ARemotesResourceFollowsItsRows`, `TestR_HEX_019_AVirtualsResourceFollowsItsMembers` | 0.28 s, 0.03 s, under 0.01 s, 0.01 s, 0.06 s [V] | tarballs of a few hundred bytes; the twin's 2,048-bit keys, none made in the test | the job `unit tests`: under 0.5 s [I] |
+| Unit, `internal/formathost` | `TestR_ARCH_012_TheBudgetEvictsTheLeastRecentlyUsedRendition` | under 0.01 s [V] | seven documents of 900 bytes | none measurable |
+| Integration `hexlocal` | the subtest "a resource is signed once per input" of `TestR_HEX_006_To_R_HEX_012_ALocalRepository`, counted by the rendition cache's misses in `/metrics` | 0.18 s; the test 3.3 s, the package 14.5 s with the stack's start [V] | two tarballs of about 5 KB; no new repository | the shard that draws it: about 0.2 s [I] |
+
+Measured, not a test: a signed read of `packages/acme_tiny` (three releases, a 4,096-bit key, in process over the twin, 200 reads) took
+16.2 ms before and 24 µs after; a `304` 15.7 ms before and 35 µs after [V]. Neither number holds the database or the custody's opening of
+the key, which the cache spares too. No e2e case and no render: no screen changed. With 25 formats nothing grows: the cases are Hex's own.
