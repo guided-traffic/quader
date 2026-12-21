@@ -288,6 +288,8 @@ export function copyRefusals(): Record<CopyCode, string> {
     composer_version_exists: $localize`:@@copy.refusal.composer-version-exists:The target holds this package version with another archive, or held it.`,
     conan_not_cached: $localize`:@@copy.refusal.conan-not-cached:The remote lacks a file of a revision and could not fetch it; copy the folder of a revision it holds whole.`,
     conan_recipe_missing: $localize`:@@copy.refusal.conan-recipe-missing:The target does not hold this binary's recipe revision; copy the folder of the recipe revision with its binaries.`,
+    cran_name_taken: $localize`:@@copy.refusal.cran-name-taken:The target holds this R package under another spelling of its name.`,
+    cran_version_exists: $localize`:@@copy.refusal.cran-version-exists:The target holds this package version, or one R holds equal, with other content, or in its trash.`,
     deb_distribution_required: $localize`:@@copy.refusal.deb-distribution:The target needs a distribution to put the package in.`,
     deb_filename_conflict: $localize`:@@copy.refusal.deb-filename:The target holds another version of the package under the same file name.`,
     deb_version_exists: $localize`:@@copy.refusal.deb-version-exists:The target holds this package version with other content.`,

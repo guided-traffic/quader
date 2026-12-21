@@ -28,6 +28,7 @@ import { cargoRepos, seedCargo } from './cargo';
 import { apkRepos, seedApk } from './apk';
 import { composerRepos, seedComposer } from './composer';
 import { condaRepos, seedConda } from './conda';
+import { cranRepos, seedCran } from './cran';
 import { rubygemsRepos, seedRubygems } from './rubygems';
 import { pubRepos, seedPub } from './pub';
 import { conanCenterRepos } from './upstream';
@@ -56,7 +57,7 @@ export type Kind = keyof typeof kinds | 'anonymous';
 export interface RepoSeed {
   readonly project: string;
   readonly key: string;
-  readonly format: 'npm' | 'nuget' | 'generic' | 'oci' | 'deb' | 'ansible' | 'terraform' | 'huggingface' | 'ollama' | 'pypi' | 'helm' | 'go' | 'maven' | 'rpm' | 'cargo' | 'apk' | 'conda' | 'composer' | 'rubygems' | 'pub' | 'conan';
+  readonly format: 'npm' | 'nuget' | 'generic' | 'oci' | 'deb' | 'ansible' | 'terraform' | 'huggingface' | 'ollama' | 'pypi' | 'helm' | 'go' | 'maven' | 'rpm' | 'cargo' | 'apk' | 'conda' | 'composer' | 'rubygems' | 'pub' | 'conan' | 'cran';
   readonly class: 'local' | 'remote' | 'virtual';
   readonly description?: string;
   /** The members of a virtual repository, the first local one its deploy target. */
@@ -351,6 +352,8 @@ export const repositories: readonly RepoSeed[] = [
   { project: otherProject, key: condaRepos.local, format: 'conda', class: 'local', description: 'Conda packages of the platform team.', visibility: { artifacts: 'public', wiki: 'public' } },
   { project: otherProject, key: condaRepos.remote, format: 'conda', class: 'remote', description: 'conda-forge, cached.', downloadOnProbe: false, visibility: { artifacts: 'public', wiki: 'public' } },
   { project: otherProject, key: condaRepos.virtual, format: 'conda', class: 'virtual', members: [condaRepos.local, condaRepos.remote], description: 'Conda packages of the platform team and conda-forge in one place.', visibility: { artifacts: 'internal', wiki: 'internal' } },
+  // The R packages of the platform team (formats/cran.md R-CRAN-013, cran.ts), at Public: the page of Upload R package.
+  { project: otherProject, key: cranRepos.local, format: 'cran', class: 'local', description: 'R packages of the platform team.', visibility: { artifacts: 'public', wiki: 'public' } },
   // A remote of Packagist (formats/composer.md R-COMPOSER-018): it fetches nothing in the profile; its tab Upstream is answered in the browser.
   // The PHP packages of the platform team (formats/composer.md R-COMPOSER-025, composer.ts), uploaded by its pipelines, and the virtual
   // over them and Packagist, the local one its deploy target (R-COMPOSER-019, R-COMPOSER-020).
@@ -1093,6 +1096,7 @@ export async function seedContent(ctx: APIRequestContext, edge: string, token: s
   await seedComposer(ctx, otherProject, token);
   await seedApk(ctx, otherProject, token);
   await seedConda(ctx, otherProject, token);
+  await seedCran(ctx, otherProject, token);
   await seedRubygems(ctx, otherProject, token);
   await seedPub(ctx, otherProject, token);
   await seedConan(ctx, otherProject, token);

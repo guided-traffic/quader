@@ -41890,9 +41890,27 @@
         <target>Im Ziel fehlt die Rezeptrevision dieses Binärpakets; kopieren Sie den Ordner der Rezeptrevision mit ihren Binärpaketen.</target>
       </segment>
     </unit>
-    <unit id="copy.refusal.deb-distribution">
+    <unit id="copy.refusal.cran-name-taken">
       <notes>
         <note category="location">src/app/features/repositories/content/copy-model.ts:291</note>
+      </notes>
+      <segment>
+        <source>The target holds this R package under another spelling of its name.</source>
+        <target>Das Ziel enthält dieses R-Paket unter einer anderen Schreibweise seines Namens.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.cran-version-exists">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:292</note>
+      </notes>
+      <segment>
+        <source>The target holds this package version, or one R holds equal, with other content, or in its trash.</source>
+        <target>Das Ziel enthält diese Paketversion oder eine, die R für gleich hält, mit anderem Inhalt oder in seinem Papierkorb.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.deb-distribution">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:293</note>
       </notes>
       <segment>
         <source>The target needs a distribution to put the package in.</source>
@@ -41901,7 +41919,7 @@
     </unit>
     <unit id="copy.refusal.deb-filename">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:292</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:294</note>
       </notes>
       <segment>
         <source>The target holds another version of the package under the same file name.</source>
@@ -41910,7 +41928,7 @@
     </unit>
     <unit id="copy.refusal.deb-version-exists">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:293</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:295</note>
       </notes>
       <segment>
         <source>The target holds this package version with other content.</source>
@@ -41919,7 +41937,7 @@
     </unit>
     <unit id="copy.refusal.deb-withheld">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:294</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:296</note>
       </notes>
       <segment>
         <source>The target withholds these bytes since their deletion; an administrator reinstates them first.</source>
@@ -41928,7 +41946,7 @@
     </unit>
     <unit id="copy.refusal.go-not-cached">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:295</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:297</note>
       </notes>
       <segment>
         <source>The source&apos;s cache holds only part of this module version; download it through the remote first.</source>
@@ -41937,7 +41955,7 @@
     </unit>
     <unit id="copy.refusal.go-path-confused">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:296</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:298</note>
       </notes>
       <segment>
         <source>The target holds a module whose path differs from this one only by case.</source>
@@ -41946,7 +41964,7 @@
     </unit>
     <unit id="copy.refusal.go-version-exists">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:297</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:299</note>
       </notes>
       <segment>
         <source>The target holds this module version with other files, or held it.</source>
@@ -41955,7 +41973,7 @@
     </unit>
     <unit id="copy.refusal.helm-name-confused">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:298</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:300</note>
       </notes>
       <segment>
         <source>The target holds a chart whose name differs from this one only by case.</source>
@@ -41964,7 +41982,7 @@
     </unit>
     <unit id="copy.refusal.helm-provenance">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:299</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:301</note>
       </notes>
       <segment>
         <source>The target holds a provenance file for this chart version already.</source>
@@ -41973,7 +41991,7 @@
     </unit>
     <unit id="copy.refusal.helm-provenance-unavailable">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:300</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:302</note>
       </notes>
       <segment>
         <source>The upstream could not be asked for this chart&apos;s provenance file; copy it again once it answers.</source>
@@ -41982,7 +42000,7 @@
     </unit>
     <unit id="copy.refusal.helm-version-exists">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:301</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:303</note>
       </notes>
       <segment>
         <source>The target holds this chart version, or held it with other content.</source>
@@ -41991,7 +42009,7 @@
     </unit>
     <unit id="copy.refusal.maven-file-exists">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:302</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:304</note>
       </notes>
       <segment>
         <source>The target holds this file with other content, or held it.</source>
@@ -42000,7 +42018,7 @@
     </unit>
     <unit id="copy.refusal.npm-invalid-name">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:303</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:305</note>
       </notes>
       <segment>
         <source>The target takes no new package of this name.</source>
@@ -42009,7 +42027,7 @@
     </unit>
     <unit id="copy.refusal.npm-version-exists">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:304</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:306</note>
       </notes>
       <segment>
         <source>The target holds this version with another tarball.</source>
@@ -42018,7 +42036,7 @@
     </unit>
     <unit id="copy.refusal.npm-version-unpublished">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:305</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:307</note>
       </notes>
       <segment>
         <source>This version was unpublished in the target; its number is never taken again.</source>
@@ -42027,7 +42045,7 @@
     </unit>
     <unit id="copy.refusal.nuget-symbols">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:306</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:308</note>
       </notes>
       <segment>
         <source>The target holds other symbols for this version.</source>
@@ -42036,7 +42054,7 @@
     </unit>
     <unit id="copy.refusal.nuget-version-deleted">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:307</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:309</note>
       </notes>
       <segment>
         <source>This version was deleted in the target; its number is never taken again.</source>
@@ -42045,7 +42063,7 @@
     </unit>
     <unit id="copy.refusal.nuget-version-exists">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:308</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:310</note>
       </notes>
       <segment>
         <source>The target holds this version already.</source>
@@ -42054,7 +42072,7 @@
     </unit>
     <unit id="copy.refusal.nuget-version-reserved">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:309</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:311</note>
       </notes>
       <segment>
         <source>The target keeps this version&apos;s number for the package a backup restored.</source>
@@ -42063,7 +42081,7 @@
     </unit>
     <unit id="copy.refusal.oci-manifest-unknown">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:310</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:312</note>
       </notes>
       <segment>
         <source>A manifest the image needs is missing in the source.</source>
@@ -42072,7 +42090,7 @@
     </unit>
     <unit id="copy.refusal.oci-name-invalid">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:311</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:313</note>
       </notes>
       <segment>
         <source>The image name is not valid in the target.</source>
@@ -42081,7 +42099,7 @@
     </unit>
     <unit id="copy.refusal.not-cached">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:312</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:314</note>
       </notes>
       <segment>
         <source>The source&apos;s cache does not hold every part of the image.</source>
@@ -42090,7 +42108,7 @@
     </unit>
     <unit id="copy.refusal.oci-referenced">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:313</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:315</note>
       </notes>
       <segment>
         <source>Another image in the source still uses it, so the move cannot take it out of the source.</source>
@@ -42099,7 +42117,7 @@
     </unit>
     <unit id="copy.refusal.oci-tag-invalid">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:314</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:316</note>
       </notes>
       <segment>
         <source>The tag is not valid in the target.</source>
@@ -42108,7 +42126,7 @@
     </unit>
     <unit id="copy.refusal.oci-unsupported">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:315</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:317</note>
       </notes>
       <segment>
         <source>The target does not take this kind of image content.</source>
@@ -42117,7 +42135,7 @@
     </unit>
     <unit id="copy.refusal.ollama-manifest-unknown">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:316</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:318</note>
       </notes>
       <segment>
         <source>A manifest the model needs is missing in the source.</source>
@@ -42126,7 +42144,7 @@
     </unit>
     <unit id="copy.refusal.ollama-not-cached">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:317</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:319</note>
       </notes>
       <segment>
         <source>The source&apos;s cache does not hold every part of the model; pull it through the remote first.</source>
@@ -42135,7 +42153,7 @@
     </unit>
     <unit id="copy.refusal.ollama-referenced">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:318</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:320</note>
       </notes>
       <segment>
         <source>Another model in the source still uses it, so the move cannot take it out of the source.</source>
@@ -42144,7 +42162,7 @@
     </unit>
     <unit id="copy.refusal.pub-name-taken">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:319</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:321</note>
       </notes>
       <segment>
         <source>The target holds this package, or held it, under another spelling of its name.</source>
@@ -42153,7 +42171,7 @@
     </unit>
     <unit id="copy.refusal.pub-version-exists">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:320</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:322</note>
       </notes>
       <segment>
         <source>The target holds this package version with other content, or held it.</source>
@@ -42162,7 +42180,7 @@
     </unit>
     <unit id="copy.refusal.pypi-file-exists">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:321</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:323</note>
       </notes>
       <segment>
         <source>The target holds a file of this name with other content, or held it.</source>
@@ -42171,7 +42189,7 @@
     </unit>
     <unit id="copy.refusal.pypi-page-stale">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:322</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:324</note>
       </notes>
       <segment>
         <source>The upstream did not answer, so whether it yanked this release since is not known; copy it again once it answers.</source>
@@ -42180,7 +42198,7 @@
     </unit>
     <unit id="copy.refusal.rubygems-name-taken">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:323</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:325</note>
       </notes>
       <segment>
         <source>The target holds this gem, or held it, under another spelling of its name.</source>
@@ -42189,7 +42207,7 @@
     </unit>
     <unit id="copy.refusal.rubygems-version-exists">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:324</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:326</note>
       </notes>
       <segment>
         <source>The target holds this gem version&apos;s file with other content, or held it.</source>
@@ -42198,7 +42216,7 @@
     </unit>
     <unit id="copy.refusal.terraform-version-deleted">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:325</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:327</note>
       </notes>
       <segment>
         <source>This module or provider version was deleted in the target; its number is never taken again.</source>
@@ -42207,7 +42225,7 @@
     </unit>
     <unit id="copy.refusal.terraform-version-exists">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:326</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:328</note>
       </notes>
       <segment>
         <source>The target holds this version with other files.</source>
@@ -42216,11 +42234,344 @@
     </unit>
     <unit id="copy.refusal.other">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:333</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:335</note>
       </notes>
       <segment>
         <source>The target refused it.</source>
         <target>Das Ziel hat es abgewiesen.</target>
+      </segment>
+    </unit>
+    <unit id="cran.upload.title">
+      <notes>
+        <note category="location">src/app/features/repositories/content/cran-upload-dialog.ts:53,54</note>
+      </notes>
+      <segment>
+        <source>Upload R package</source>
+        <target>R-Paket hochladen</target>
+      </segment>
+    </unit>
+    <unit id="cran.upload.repository">
+      <notes>
+        <note category="location">src/app/features/repositories/content/cran-upload-dialog.ts:56,57</note>
+      </notes>
+      <segment>
+        <source>Repository</source>
+        <target>Repository</target>
+      </segment>
+    </unit>
+    <unit id="cran.upload.completed">
+      <notes>
+        <note category="location">src/app/features/repositories/content/cran-upload-dialog.ts:62</note>
+      </notes>
+      <segment>
+        <source>The package is uploaded:</source>
+        <target>Das Paket ist hochgeladen:</target>
+      </segment>
+    </unit>
+    <unit id="cran.upload.at">
+      <notes>
+        <note category="location">src/app/features/repositories/content/cran-upload-dialog.ts:64</note>
+      </notes>
+      <segment>
+        <source>at</source>
+        <target>unter</target>
+      </segment>
+    </unit>
+    <unit id="cran.upload.index">
+      <notes>
+        <note category="location">src/app/features/repositories/content/cran-upload-dialog.ts:66,68</note>
+      </notes>
+      <segment>
+        <source>The directory&apos;s index lists it at once.</source>
+        <target>Der Index des Verzeichnisses listet es sofort.</target>
+      </segment>
+    </unit>
+    <unit id="cran.upload.choose-other">
+      <notes>
+        <note category="location">src/app/features/repositories/content/cran-upload-dialog.ts:81,83</note>
+      </notes>
+      <segment>
+        <source>Choose another file</source>
+        <target>Andere Datei auswählen</target>
+      </segment>
+    </unit>
+    <unit id="cran.upload.drop">
+      <notes>
+        <note category="location">src/app/features/repositories/content/cran-upload-dialog.ts:84,85</note>
+      </notes>
+      <segment>
+        <source>Drop the package file here, or</source>
+        <target>Paketdatei hierher ziehen, oder</target>
+      </segment>
+    </unit>
+    <unit id="cran.upload.choose">
+      <notes>
+        <note category="location">src/app/features/repositories/content/cran-upload-dialog.ts:85,87</note>
+      </notes>
+      <segment>
+        <source>Choose file</source>
+        <target>Datei auswählen</target>
+      </segment>
+    </unit>
+    <unit id="cran.upload.reading">
+      <notes>
+        <note category="location">src/app/features/repositories/content/cran-upload-dialog.ts:99,100</note>
+      </notes>
+      <segment>
+        <source>Reading the package&apos;s DESCRIPTION.</source>
+        <target>Die DESCRIPTION des Pakets wird gelesen.</target>
+      </segment>
+    </unit>
+    <unit id="cran.upload.not-a-package">
+      <notes>
+        <note category="location">src/app/features/repositories/content/cran-upload-dialog.ts:102,104</note>
+      </notes>
+      <segment>
+        <source> An R package file is a source package .tar.gz, a Windows binary .zip, a macOS binary .tgz, or an R 4.6 binary .tar.xz, .tar.bz2 or .tar.zst, as R CMD build and R CMD INSTALL --build write them. </source>
+        <target> Eine R-Paketdatei ist ein Quellpaket .tar.gz, ein Windows-Binärpaket .zip, ein macOS-Binärpaket .tgz oder ein Binärpaket für R 4.6 als .tar.xz, .tar.bz2 oder .tar.zst, wie R CMD build und R CMD INSTALL --build sie schreiben. </target>
+      </segment>
+    </unit>
+    <unit id="cran.upload.unread">
+      <notes>
+        <note category="location">src/app/features/repositories/content/cran-upload-dialog.ts:107,108</note>
+      </notes>
+      <segment>
+        <source> The screen could not read the package&apos;s DESCRIPTION, and the file is not named &lt;package&gt;_&lt;version&gt; as R names a package file. </source>
+        <target> Die DESCRIPTION des Pakets ließ sich hier nicht lesen, und die Datei heißt nicht &lt;Paket&gt;_&lt;Version&gt;, wie R eine Paketdatei benennt. </target>
+      </segment>
+    </unit>
+    <unit id="cran.upload.package">
+      <notes>
+        <note category="location">src/app/features/repositories/content/cran-upload-dialog.ts:112,113</note>
+      </notes>
+      <segment>
+        <source>Package</source>
+        <target>Paket</target>
+      </segment>
+    </unit>
+    <unit id="cran.upload.minor">
+      <notes>
+        <note category="location">src/app/features/repositories/content/cran-upload-dialog.ts:119,121</note>
+      </notes>
+      <segment>
+        <source>R version</source>
+        <target>R-Version</target>
+      </segment>
+    </unit>
+    <unit id="cran.upload.minor-hint">
+      <notes>
+        <note category="location">src/app/features/repositories/content/cran-upload-dialog.ts:133,135</note>
+      </notes>
+      <segment>
+        <source> The R version the binary was built for, major and minor, such as 4.6. </source>
+        <target> Die R-Version, für die das Binärpaket gebaut ist, Haupt- und Nebenversion, etwa 4.6. </target>
+      </segment>
+    </unit>
+    <unit id="cran.upload.system">
+      <notes>
+        <note category="location">src/app/features/repositories/content/cran-upload-dialog.ts:139,141</note>
+      </notes>
+      <segment>
+        <source>System</source>
+        <target>System</target>
+      </segment>
+    </unit>
+    <unit id="cran.upload.system-hint">
+      <notes>
+        <note category="location">src/app/features/repositories/content/cran-upload-dialog.ts:153,154</note>
+      </notes>
+      <segment>
+        <source> The system of R&apos;s binary type &lt;system&gt;.binary.&lt;build&gt;, in lower case, such as linux. </source>
+        <target> Das System des Binärtyps &lt;System&gt;.binary.&lt;Build&gt; von R, in Kleinbuchstaben, etwa linux. </target>
+      </segment>
+    </unit>
+    <unit id="cran.upload.build">
+      <notes>
+        <note category="location">src/app/features/repositories/content/cran-upload-dialog.ts:159,161</note>
+      </notes>
+      <segment>
+        <source>Build</source>
+        <target>Build</target>
+      </segment>
+    </unit>
+    <unit id="cran.upload.build-macos">
+      <notes>
+        <note category="location">src/app/features/repositories/content/cran-upload-dialog.ts:181,183</note>
+      </notes>
+      <segment>
+        <source>The macOS build R installs binaries of, by the R version and the processor.</source>
+        <target>Der macOS-Build, dessen Binärpakete R installiert, nach R-Version und Prozessor.</target>
+      </segment>
+    </unit>
+    <unit id="cran.upload.build-custom">
+      <notes>
+        <note category="location">src/app/features/repositories/content/cran-upload-dialog.ts:185,187</note>
+      </notes>
+      <segment>
+        <source>The build of R&apos;s binary type, as R_PLATFORM_PKGTYPE names it, such as noble-x86_64.</source>
+        <target>Der Build des Binärtyps von R, wie R_PLATFORM_PKGTYPE ihn nennt, etwa noble-x86_64.</target>
+      </segment>
+    </unit>
+    <unit id="cran.upload.path">
+      <notes>
+        <note category="location">src/app/features/repositories/content/cran-upload-dialog.ts:192,193</note>
+      </notes>
+      <segment>
+        <source>Path</source>
+        <target>Pfad</target>
+      </segment>
+    </unit>
+    <unit id="cran.upload.path-open">
+      <notes>
+        <note category="location">src/app/features/repositories/content/cran-upload-dialog.ts:196,198</note>
+      </notes>
+      <segment>
+        <source>Given once the fields above are filled.</source>
+        <target>Steht fest, sobald die Felder oben ausgefüllt sind.</target>
+      </segment>
+    </unit>
+    <unit id="cran.upload.hint">
+      <notes>
+        <note category="location">src/app/features/repositories/content/cran-upload-dialog.ts:204,206</note>
+      </notes>
+      <segment>
+        <source> A source package or a binary, as R CMD build and R CMD INSTALL --build write it. Quader reads its DESCRIPTION and puts it where R reads it; a version is uploaded once. </source>
+        <target> Ein Quellpaket oder ein Binärpaket, wie R CMD build und R CMD INSTALL --build es schreiben. Quader liest seine DESCRIPTION und legt es dort ab, wo R es liest; eine Version wird einmal hochgeladen. </target>
+      </segment>
+    </unit>
+    <unit id="cran.upload.close">
+      <notes>
+        <note category="location">src/app/features/repositories/content/cran-upload-dialog.ts:216,217</note>
+      </notes>
+      <segment>
+        <source>Close</source>
+        <target>Schließen</target>
+      </segment>
+    </unit>
+    <unit id="cran.upload.open">
+      <notes>
+        <note category="location">src/app/features/repositories/content/cran-upload-dialog.ts:217,219</note>
+      </notes>
+      <segment>
+        <source>Open version</source>
+        <target>Version öffnen</target>
+      </segment>
+    </unit>
+    <unit id="cran.upload.cancel">
+      <notes>
+        <note category="location">src/app/features/repositories/content/cran-upload-dialog.ts:220,222</note>
+      </notes>
+      <segment>
+        <source>Cancel upload</source>
+        <target>Upload abbrechen</target>
+      </segment>
+    </unit>
+    <unit id="cran.upload.cancel-dialog">
+      <notes>
+        <note category="location">src/app/features/repositories/content/cran-upload-dialog.ts:222,225</note>
+      </notes>
+      <segment>
+        <source>Cancel</source>
+        <target>Abbrechen</target>
+      </segment>
+    </unit>
+    <unit id="cran.upload.start">
+      <notes>
+        <note category="location">src/app/features/repositories/content/cran-upload-dialog.ts:232,234</note>
+      </notes>
+      <segment>
+        <source> Upload </source>
+        <target> Hochladen </target>
+      </segment>
+    </unit>
+    <unit id="cran.upload.kind.source">
+      <notes>
+        <note category="location">src/app/features/repositories/content/cran-upload-dialog.ts:361</note>
+      </notes>
+      <segment>
+        <source>source package</source>
+        <target>Quellpaket</target>
+      </segment>
+    </unit>
+    <unit id="cran.upload.kind.windows">
+      <notes>
+        <note category="location">src/app/features/repositories/content/cran-upload-dialog.ts:363</note>
+      </notes>
+      <segment>
+        <source>Windows binary for R <ph id="0" equiv="minor" disp="minor"/></source>
+        <target>Windows-Binärpaket für R <ph id="0" equiv="minor" disp="minor"/></target>
+      </segment>
+    </unit>
+    <unit id="cran.upload.kind.windows-any">
+      <notes>
+        <note category="location">src/app/features/repositories/content/cran-upload-dialog.ts:363</note>
+      </notes>
+      <segment>
+        <source>Windows binary</source>
+        <target>Windows-Binärpaket</target>
+      </segment>
+    </unit>
+    <unit id="cran.upload.kind.macos">
+      <notes>
+        <note category="location">src/app/features/repositories/content/cran-upload-dialog.ts:365</note>
+      </notes>
+      <segment>
+        <source>macOS binary for R <ph id="0" equiv="minor" disp="minor"/></source>
+        <target>macOS-Binärpaket für R <ph id="0" equiv="minor" disp="minor"/></target>
+      </segment>
+    </unit>
+    <unit id="cran.upload.kind.macos-any">
+      <notes>
+        <note category="location">src/app/features/repositories/content/cran-upload-dialog.ts:365</note>
+      </notes>
+      <segment>
+        <source>macOS binary</source>
+        <target>macOS-Binärpaket</target>
+      </segment>
+    </unit>
+    <unit id="cran.upload.kind.custom">
+      <notes>
+        <note category="location">src/app/features/repositories/content/cran-upload-dialog.ts:367</note>
+      </notes>
+      <segment>
+        <source>binary for R <ph id="0" equiv="minor" disp="minor"/></source>
+        <target>Binärpaket für R <ph id="0" equiv="minor" disp="minor"/></target>
+      </segment>
+    </unit>
+    <unit id="cran.upload.kind.custom-any">
+      <notes>
+        <note category="location">src/app/features/repositories/content/cran-upload-dialog.ts:367</note>
+      </notes>
+      <segment>
+        <source>binary</source>
+        <target>Binärpaket</target>
+      </segment>
+    </unit>
+    <unit id="cran.upload.progress">
+      <notes>
+        <note category="location">src/app/features/repositories/content/cran-upload-dialog.ts:379</note>
+      </notes>
+      <segment>
+        <source>Upload progress</source>
+        <target>Fortschritt des Uploads</target>
+      </segment>
+    </unit>
+    <unit id="cran.upload.announce.completed">
+      <notes>
+        <note category="location">src/app/features/repositories/content/cran-upload-dialog.ts:462</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="package" disp="n.name"/> <ph id="1" equiv="version" disp="n.version"/> is uploaded.</source>
+        <target><ph id="0" equiv="package" disp="n.name"/> <ph id="1" equiv="version" disp="n.version"/> ist hochgeladen.</target>
+      </segment>
+    </unit>
+    <unit id="cran.upload.announce.refused">
+      <notes>
+        <note category="location">src/app/features/repositories/content/cran-upload-dialog.ts:470</note>
+      </notes>
+      <segment>
+        <source>The upload was refused.</source>
+        <target>Der Upload wurde abgelehnt.</target>
       </segment>
     </unit>
     <unit id="deb.upload.title">
@@ -44119,7 +44470,7 @@
     </unit>
     <unit id="repo.content.sentence.remote">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:267</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:269</note>
       </notes>
       <segment>
         <source>A cache of another registry. It lists what clients have fetched through it.</source>
@@ -44128,7 +44479,7 @@
     </unit>
     <unit id="repo.content.sentence.virtual">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:269</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:271</note>
       </notes>
       <segment>
         <source>Combines other repositories behind one address. It lists what they resolve to.</source>
@@ -44137,7 +44488,7 @@
     </unit>
     <unit id="repo.content.sentence.local2">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:271</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:273</note>
       </notes>
       <segment>
         <source>Holds what is published to it.</source>
@@ -44146,7 +44497,7 @@
     </unit>
     <unit id="repo.badge.bound-host.tip">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:350</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:352</note>
       </notes>
       <segment>
         <source>Bound host: clients read this repository at the root of this host, without its project and key in the address.</source>
@@ -44155,7 +44506,7 @@
     </unit>
     <unit id="repo.badge.no-host.tip">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:351</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:353</note>
       </notes>
       <segment>
         <source>Terraform and OpenTofu read a registry only at the root of a host. An operator binds a host to this repository in the installation&apos;s endpoints; publishing works without one.</source>
@@ -44164,7 +44515,7 @@
     </unit>
     <unit id="repo.content.files-address">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:454</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:456</note>
       </notes>
       <segment>
         <source>Address for downloads by path (curl, wget)</source>
@@ -44173,7 +44524,7 @@
     </unit>
     <unit id="repo.content.copy-files-address">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:455</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:457</note>
       </notes>
       <segment>
         <source>Copy address for downloads by path</source>
@@ -44182,7 +44533,7 @@
     </unit>
     <unit id="repo.content.more">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:468</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:470</note>
       </notes>
       <segment>
         <source>More actions</source>
@@ -44191,7 +44542,7 @@
     </unit>
     <unit id="repo.item.invalid-path">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:500</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:502</note>
       </notes>
       <segment>
         <source>The address of this page names no file or folder: its path is not one a repository can hold. Open the repository&apos;s files and choose one.</source>
@@ -44200,7 +44551,7 @@
     </unit>
     <unit id="repo.content.upload-collection">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:590</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:592</note>
       </notes>
       <segment>
         <source>Upload collection</source>
@@ -44209,7 +44560,7 @@
     </unit>
     <unit id="repo.content.upload-chart">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:592</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:594</note>
       </notes>
       <segment>
         <source>Upload chart</source>
@@ -44218,7 +44569,7 @@
     </unit>
     <unit id="repo.content.upload-module">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:594</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:596</note>
       </notes>
       <segment>
         <source>Upload module</source>
@@ -44227,7 +44578,7 @@
     </unit>
     <unit id="repo.content.upload-model-files">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:596</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:598</note>
       </notes>
       <segment>
         <source>Upload files</source>
@@ -44236,7 +44587,7 @@
     </unit>
     <unit id="repo.content.upload-gem">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:598</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:600</note>
       </notes>
       <segment>
         <source>Upload gem</source>
@@ -44245,7 +44596,7 @@
     </unit>
     <unit id="repo.content.upload-package">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:599</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:601</note>
       </notes>
       <segment>
         <source>Upload package</source>
@@ -44254,7 +44605,7 @@
     </unit>
     <unit id="repo.content.gem-push">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:618</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:620</note>
       </notes>
       <segment>
         <source>Push command</source>
@@ -44263,7 +44614,7 @@
     </unit>
     <unit id="repo.content.gem-push-copy">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:619</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:621</note>
       </notes>
       <segment>
         <source>Copy the push command</source>
@@ -44272,7 +44623,7 @@
     </unit>
     <unit id="repo.content.pub-publish-to">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:625</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:627</note>
       </notes>
       <segment>
         <source>Line for pubspec.yaml</source>
@@ -44281,7 +44632,7 @@
     </unit>
     <unit id="repo.content.pub-publish-to-copy">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:626</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:628</note>
       </notes>
       <segment>
         <source>Copy the line for pubspec.yaml</source>
@@ -44290,7 +44641,7 @@
     </unit>
     <unit id="repo.content.cargo-publish">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:627</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:629</note>
       </notes>
       <segment>
         <source>Publish command</source>
@@ -44299,7 +44650,7 @@
     </unit>
     <unit id="repo.content.cargo-publish-copy">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:628</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:630</note>
       </notes>
       <segment>
         <source>Copy the publish command</source>
@@ -44308,7 +44659,7 @@
     </unit>
     <unit id="files.file-actions">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:685</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:690</note>
       </notes>
       <segment>
         <source>More actions for this file</source>
@@ -44317,7 +44668,7 @@
     </unit>
     <unit id="files.copy.pending">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:701</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:706</note>
       </notes>
       <segment>
         <source>The operation goes on in the background.</source>
@@ -44326,7 +44677,7 @@
     </unit>
     <unit id="files.moved">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:703</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:708</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="path" disp="path"/> moved to <ph id="1" equiv="target" disp="to"/>.</source>
@@ -44335,7 +44686,7 @@
     </unit>
     <unit id="files.copied">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:706</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:711</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="path" disp="path"/> copied to <ph id="1" equiv="target" disp="to"/>.</source>
@@ -44344,7 +44695,7 @@
     </unit>
     <unit id="files.delete.progress">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:716</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:721</note>
       </notes>
       <segment>
         <source>Deleting items</source>
@@ -44353,7 +44704,7 @@
     </unit>
     <unit id="files.delete.folder-many-count">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:829</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:834</note>
       </notes>
       <segment>
         <source>The folder holds more than <ph id="0" equiv="limit" disp="TYPE_TO_CONFIRM_ABOVE"/> items.</source>
@@ -44362,7 +44713,7 @@
     </unit>
     <unit id="files.delete.folder-one-count">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:831</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:836</note>
       </notes>
       <segment>
         <source>The folder holds 1 item.</source>
@@ -44371,7 +44722,7 @@
     </unit>
     <unit id="files.delete.folder-count">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:832</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:837</note>
       </notes>
       <segment>
         <source>The folder holds <ph id="0" equiv="count" disp="count"/> items.</source>
@@ -44380,7 +44731,7 @@
     </unit>
     <unit id="files.delete.mirror">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:849</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:854</note>
       </notes>
       <segment>
         <source>This repository mirrors its upstream: the mirror&apos;s next pass fetches again what it covers. To keep it out, narrow what the mirror covers.</source>
@@ -44389,7 +44740,7 @@
     </unit>
     <unit id="files.delete.title">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:854</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:859</note>
       </notes>
       <segment>
         <source>Delete <ph id="0" equiv="path" disp="path"/>?</source>
@@ -44398,7 +44749,7 @@
     </unit>
     <unit id="files.delete.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:856</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:861</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -44407,7 +44758,7 @@
     </unit>
     <unit id="files.delete.mirror-settings">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:859</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:864</note>
       </notes>
       <segment>
         <source>Change what the mirror covers</source>
@@ -44416,8 +44767,8 @@
     </unit>
     <unit id="files.deleted">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:867</note>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:877</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:872</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:882</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="path" disp="path"/> deleted.</source>
@@ -44426,7 +44777,7 @@
     </unit>
     <unit id="files.delete.failed">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:878</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:883</note>
       </notes>
       <segment>
         <source>The deletion failed. Some items may be gone.</source>

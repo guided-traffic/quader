@@ -234,8 +234,11 @@ export interface DocPages {
     | 'what-works-today';
   'formats/cran':
     | 'create-a-repository'
+    | 'delete-restore-copy-and-move'
     | 'install-from-the-repository'
+    | 'on-the-screen'
     | 'refusals'
+    | 'signatures'
     | 'upload-a-package'
     | 'what-works-today';
   'formats/files':

@@ -144,6 +144,7 @@ import { composerAbandoned, composerPackage, composerRepos, composerUploadArchiv
 import { conanCachedPackage, conanChannel, conanDeprecated, conanLocalPackage, conanNativeRepos, conanRecipe, conanRepos, conanRevisionsWalk, conanTrash, conanUnchecked } from './conan';
 import { pubArchive, pubDiscontinued, pubLongName, pubPackage, pubPath, pubRepos, pubUpload } from './pub';
 import { condaPackage, condaRepos, condaUnverified, condaUpload, condaUploadBytes } from './conda';
+import { cranLinuxBytes, cranMacBytes, cranRepos, cranSourceBytes, cranUpload } from './cran';
 import { apkIndex, apkKeys, apkPackage, apkRemoteForm, apkRepos, apkUpload, apkUploadBytes } from './apk';
 import {
   capacityConnections,
@@ -1057,6 +1058,52 @@ async function* condaUploadWalk(page: Page): AsyncGenerator<string> {
   );
   await dialog.locator('.dialog-actions .btn-confirm').click();
   await expect(dialog.locator('[data-testid="conda-upload-outcome"]')).toBeVisible();
+  yield 'completed';
+  await page.unroute(deploy);
+  await tokenEnds();
+  await page.keyboard.press('Escape');
+}
+
+/**
+ * Upload R package on a local CRAN repository (formats/cran.md R-CRAN-013, Q-CRAN-62): the page with the act in the toolbar of its
+ * packages, the dialog as it opens, a source package read with its path proposed, a macOS binary with its build chosen, an R 4.6 binary
+ * of Linux with its build typed, and the source package uploaded (the walk answers the upload token and the deploy, so the seed's
+ * repository stays as it is).
+ */
+async function* cranUploadWalk(page: Page): AsyncGenerator<string> {
+  const act = page.locator('quader-repository-items .files-actions > button');
+  await expect(act).toBeVisible();
+  yield '';
+  await act.click();
+  const dialog = page.locator('quader-cran-upload-dialog');
+  await expect(dialog.locator('.drop')).toBeVisible();
+  yield 'open';
+  const file = dialog.locator('input[type=file]');
+  const stem = `${cranUpload.name}_${cranUpload.version}`;
+  await file.setInputFiles({ name: `${stem}.tgz`, mimeType: 'application/octet-stream', buffer: cranMacBytes() });
+  await expect(dialog.locator('#cran-upload-build')).toHaveValue('sonoma-arm64');
+  yield 'macos';
+  await file.setInputFiles({ name: `${stem}_R_x86_64-pc-linux-gnu.tar.xz`, mimeType: 'application/octet-stream', buffer: cranLinuxBytes() });
+  await expect(dialog.locator('#cran-upload-system')).toBeVisible();
+  yield 'linux-open';
+  await dialog.locator('#cran-upload-build').fill('noble-x86_64');
+  await expect(dialog.locator('[data-testid="cran-upload-path"] code')).toBeVisible();
+  yield 'linux';
+  await file.setInputFiles({ name: `${stem}.tar.gz`, mimeType: 'application/gzip', buffer: cranSourceBytes() });
+  await expect(dialog.locator('[data-testid="cran-upload-path"] code')).toHaveText(`src/contrib/${stem}.tar.gz`);
+  yield 'source';
+  const tokenEnds = await answerUploadToken(page, `/files/${otherProject}/${cranRepos.local}/`);
+  const deploy = `**/files/${otherProject}/${cranRepos.local}/**`;
+  const path = `src/contrib/${stem}.tar.gz`;
+  await page.route(deploy, (r) =>
+    r.request().method() === 'PUT'
+      ? answer<'Item'>(r, uploadedItem(new URL(`/api/v1/projects/${otherProject}/repositories/${cranRepos.local}/content/${path}`, r.request().url())), {
+          status: 201,
+        })
+      : r.fallback(),
+  );
+  await dialog.locator('.dialog-actions .btn-confirm').click();
+  await expect(dialog.locator('[data-testid="cran-upload-outcome"]')).toBeVisible();
   yield 'completed';
   await page.unroute(deploy);
   await tokenEnds();
@@ -3545,6 +3592,8 @@ const rpmScreens: Screen[] = [
   // Upload package of a local apk and a local Conda repository (formats/alpine.md R-APK-022, formats/conda.md R-CONDA-022).
   { id: 'repository-apk-upload', path: `/ui/projects/${otherProject}/repositories/${apkRepos.local}`, kinds: ['power'], walk: apkUploadWalk, de: true },
   { id: 'repository-conda-upload', path: `/ui/projects/${otherProject}/repositories/${condaRepos.local}`, kinds: ['power'], walk: condaUploadWalk, de: true },
+  // Upload R package of a local CRAN repository (formats/cran.md R-CRAN-013, Q-CRAN-62): the dialog with each kind of package file.
+  { id: 'repository-cran-upload', path: `/ui/projects/${otherProject}/repositories/${cranRepos.local}`, kinds: ['power'], walk: cranUploadWalk, de: true },
   { id: 'repository-rpm-upload', path: `${rpmBase}/repositories/${rpmRepos.local}`, kinds: ['power'], walk: rpmUpload, de: true },
   { id: 'repository-settings-rpm', path: `${rpmBase}/repositories/${rpmRepos.local}/settings`, kinds: ['admin'], walk: allSections, de: true },
   {
