@@ -111,10 +111,15 @@ config:
   # upstream/scanner-grype at minute 53 of every sixth hour (R-VULN-057), or Trivy's, about 142 MB from mirror.gcr.io at minute 23
   # (R-VULN-044), which a leg that runs across that minute would pull. No test needs either (the scanner's case uploads its fixture,
   # Q-VULN-205); a disabled task still runs when it is triggered.
+  # Nor does the scrub run on its schedule (minute 7 of every hour, R-STOR-027): it reads every copy not yet verified, and the links
+  # cases of six formats alter a stored object behind Quader's back to show that the client refuses it (R-STOR-071, `driver overwrite`);
+  # a scrub that fired in that second marked the copy corrupt first, and the client got Quader's refusal instead (2026-12-21). The
+  # scrub's own tests run it in process (test/integration/blob).
   maintenance:
     tasks:
       vuln-sync-grype-db: {enabled: false, schedule: "53 */6 * * *"}
       vuln-sync-trivy-db: {enabled: false, schedule: "23 */6 * * *"}
+      scrub: {enabled: false, schedule: "7 * * * *"}
   # The malware scanning is off in every profile but `vuln` (values-vuln.yaml): no other leg pulls the ClamAV image or runs clamd,
   # and no test cluster runs the updater malware-updater-freshclam, which would fetch ClamAV's real database from ClamAV's network
   # (R-MAL-030, Q-MAL-90).

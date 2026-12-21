@@ -5866,7 +5866,10 @@ every client to refuse. `driver overwrite` flips the header time of a gzip strea
 header (a provider), which lies outside the CRC: the altered bytes unpack to the same files, so only a check of the digest refuses them,
 never the unpacking. Each attempt must raise
 `quader_storage_download_links_total` of the format over the serving replicas, so a refusal is the client's and never Quader's stream,
-which would abort on the digest as well. The harness is [links_env_test.go](../../test/e2e/links_env_test.go). The clients reach the dev
+which would abort on the digest as well. The test clusters run no scrub on its schedule
+([values-dev.yaml](../../deploy/dev/values-dev.yaml), held by `TestR_STOR_071_TheTestClustersRunNoScrubOnItsSchedule` of `make chart-test`):
+the scrub reads a copy an upload session wrote, which no write verified, and marked the altered layer corrupt in the second before the pull
+on 2026-12-21, so that both clients met Quader's 500 instead of their own check. The harness is [links_env_test.go](../../test/e2e/links_env_test.go). The clients reach the dev
 profile's store at its endpoint `https://quader-s3.quader.svc:9000`, whose certificate is issued by the dev CA they trust.
 
 Run once on 2026-11-22 on a kind cluster of their own: the OCI case 36 s (Docker and Podman pulled through links and refused the altered
