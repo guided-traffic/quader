@@ -2,7 +2,8 @@
 
 > **State (2026-12-21):** specified; VSX-1 to VSX-5, the rule leaves, the readers of a `.vsix` and its signature, the remote, the
 > editors' gallery and Open VSX's read API, landed with chain 63; VSX-6 and VSX-7, the store's check of the signature, OSV's `VSCode`
-> records, the malware gate's answers and the curation (the delivery rules, the minimum release age, the control manifest), with chain 66; the second format of the owner's order of 2026-12-20 ("CRAN,
+> records, the malware gate's answers and the curation (the delivery rules, the minimum release age, the control manifest), with chain 66;
+> VSX-8, the connection test, the upstream's search and lookup and the mirror by IDs and patterns, with chain 69; the second format of the owner's order of 2026-12-20 ("CRAN,
 > Editor-Erweiterungen und Hex so einplanen"), built after Conan and after the next week's open security gaps; the local and the virtual
 > class follow the remote by the owner's word of the same day ("Ja, lokal und virtuell nach VSX-10 einplanen"). Specified:
 > [formats/vsx.md](../../spec/formats/vsx.md) (R-VSX-001 to R-VSX-034, Q-VSX-1 to Q-VSX-34, H-4430 to H-4449) and on the owning pages the

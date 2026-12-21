@@ -1,11 +1,12 @@
 # CRAN · R packages in the local, remote and virtual class
 
-> **State (2026-12-21):** built whole once CRAN-12, the e2e set `cran`, lands; CRAN-1 to CRAN-3, the leaves of R's rules, landed
+> **State (2026-12-21):** built whole; CRAN-1 to CRAN-3, the leaves of R's rules, landed
 > with chain 60; CRAN-4, the format with its local class and its uploads, with chain 61; CRAN-5, the local's reads, with chain 62; CRAN-6, the screen's upload, the removal, the copy and the
 > signature, with chain 63; CRAN-7, the remote with its presets, probe and catalogue, and CRAN-10, a version's facts, dependencies,
 > advisories and exposure, with chain 64; CRAN-9, the virtual, and CRAN-8, the connection test's stages, the shadowing check over the
 > source index and the mirror, with chain 65; CRAN-11, the client setup and the package and version pages, with chain 67; CRAN-FIX (an
-> offline remote with nothing stored is not served to the shadowing check, Q-ARCH-1470) with chain 68; the owner's order of 2026-12-20,
+> offline remote with nothing stored is not served to the shadowing check, Q-ARCH-1470) with chain 68; CRAN-12, the setup's repository
+> without its trailing slash and the e2e set `cran`, with chain 69; the owner's order of 2026-12-20,
 > "CRAN, Editor-Erweiterungen und Hex so einplanen". Specified
 > in this change:
 > [formats/cran.md](../../spec/formats/cran.md) (R-CRAN-001 to R-CRAN-028, Q-CRAN-1 to Q-CRAN-37, H-4410 to H-4427) and on the owning
@@ -100,7 +101,7 @@ change):
 
 ## Packages
 
-Every package is built once CRAN-12 lands (CRAN-1 to CRAN-12); what each built is in [formats/cran.md](../../spec/formats/cran.md)
+Every package is built (CRAN-1 to CRAN-12); what each built is in [formats/cran.md](../../spec/formats/cran.md)
 and the git history.
 
 **Follow-up.** A remote's version is marked Current only when it equals the stored index's current entry, otherwise no mark: H-4590's

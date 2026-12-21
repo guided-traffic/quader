@@ -179,7 +179,7 @@ All start after chain 59 lands. Each package updates the spec's "Built" lines, `
 
 Every package of the table is built and landed.
 
-BLOB-WHY (the owner's "Option A" of 2026-12-21) is built as a package of its own beside this plan.
+BLOB-WHY and BLOB-WHY-2 (the owner's "Option A" of 2026-12-21), built as packages of their own beside this plan, landed with chain 69.
 
 DL-WHY: 16.5 builder-days [I]. At most two builders, and no two at once in the same file:
 
