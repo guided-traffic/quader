@@ -662,7 +662,8 @@ func (c conn) tcp() (Stage, bool) {
 }
 
 // tls is the handshake with the target: its version, the certificate and the trust store that verified it, a client certificate
-// presented; skipped for plain http.
+// presented; skipped for plain http. Of several handshakes the one that ended last decides, unless the stage passed over an earlier one
+// or ran out of time in a later one.
 func (c conn) tls() (Stage, bool) {
 	p := c.p
 	st := Stage{Name: StageTLS, State: StagePassed}
@@ -670,23 +671,20 @@ func (c conn) tls() (Stage, bool) {
 		st.State, st.Reason, st.Detail = StageSkipped, ReasonPlainHTTP, "plain http: no TLS"
 		return st, true
 	}
-	if p.tlsStart.IsZero() {
+	if p.tlsBegin.IsZero() {
 		if p.gotConn {
 			return st, true
 		}
 		st.Reason, st.Detail = c.t.reasonOf(c.err, c.bound)
 		return st, false
 	}
-	end := p.tlsDone
-	if end.IsZero() {
-		end = time.Now()
-	}
-	st.Duration = end.Sub(p.tlsStart)
-	if p.tlsDone.IsZero() {
+	if p.tlsDone.IsZero() || (p.tlsBegin.After(p.tlsDone) && c.timedOut()) {
+		st.Duration = time.Since(p.tlsBegin)
 		st.Reason, st.Detail = ReasonTimeout, "no handshake within "+c.bound.String()
 		return st, false
 	}
-	if p.tlsErr != nil {
+	st.Duration = p.tlsDone.Sub(p.tlsStart)
+	if p.tlsErr != nil && (c.err != nil || p.tlsState == nil) {
 		st.Facts = append(st.Facts, certificateFacts(leafOf(p.tlsErr))...)
 		st.Facts = append(st.Facts, Fact{Name: "trustStore", Value: c.t.trustStore()})
 		st.Reason, st.Detail = c.t.reasonOf(p.tlsErr, c.bound)
@@ -718,6 +716,15 @@ func (c conn) tls() (Stage, bool) {
 		st.Facts = append(st.Facts, Fact{Name: "clientCertificate", Value: v})
 	}
 	return st, true
+}
+
+// timedOut reports whether the stage ended at its bound.
+func (c conn) timedOut() bool {
+	if c.err == nil {
+		return false
+	}
+	reason, _ := c.t.reasonOf(c.err, c.bound)
+	return reason == ReasonTimeout
 }
 
 // certificateFacts are the names a certificate holds, its issuer and the day it ends.

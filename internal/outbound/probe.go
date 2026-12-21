@@ -41,9 +41,10 @@ type probe struct {
 	connStart          time.Time
 	connDone           time.Time
 	dialed             []dialed
-	tlsStart, tlsDone  time.Time
-	tlsState           *tls.ConnectionState
-	tlsErr             error
+	tlsBegin           time.Time            // the handshake begun last, ended or not
+	tlsStart, tlsDone  time.Time            // the handshake that ended last
+	tlsState           *tls.ConnectionState // of the last handshake that succeeded
+	tlsErr             error                // of the handshake that ended last
 	gotConn            bool
 	clientCert         string // the subject of the client certificate a handshake presented
 	clientCertAsked    bool
@@ -111,12 +112,14 @@ func (p *probe) trace() *httptrace.ClientTrace {
 		},
 		TLSHandshakeStart: func() {
 			p.mu.Lock()
-			p.tlsStart, p.tlsState, p.tlsErr = time.Now(), nil, nil
+			// What the handshake before it learned stays: a stage of two requests has the transport open a second connection beside the
+			// first, and its handshake may still run when the stage has its answer.
+			p.tlsBegin = time.Now()
 			p.mu.Unlock()
 		},
 		TLSHandshakeDone: func(st tls.ConnectionState, err error) {
 			p.mu.Lock()
-			p.tlsDone, p.tlsErr = time.Now(), err
+			p.tlsStart, p.tlsDone, p.tlsErr = p.tlsBegin, time.Now(), err
 			if err == nil {
 				p.tlsState = &st
 			}

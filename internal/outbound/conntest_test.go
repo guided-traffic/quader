@@ -147,6 +147,49 @@ func TestR_UI_288_TheStagesOfAConnection(t *testing.T) {
 		}
 	})
 
+	t.Run("a redirect to a server that never ends its handshake fails TLS with timeout", func(t *testing.T) {
+		silent, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = silent.Close() })
+		srv, _ := tlsServer(t, ca)
+		srv.Config.Handler = http.RedirectHandler("https://"+silent.Addr().String()+"/", http.StatusFound)
+		cfg := allowLoopback()
+		cfg.TLS.CAFiles = []string{ca.WriteCA(t, t.TempDir(), "ca.crt")}
+		r := runGet(t, New(cfg).Client(PurposeAgentModel), srv.URL, 300*time.Millisecond)
+		wantStates(t, r, StagePassed, StageSkipped, StagePassed, StageFailed, StageNotReached)
+		if s := stageOf(t, r, StageTLS); s.Reason != ReasonTimeout || s.Detail != "no handshake within 300ms" {
+			t.Fatalf("tls: %+v", s)
+		}
+	})
+
+	t.Run("a second handshake beside the answered connection changes nothing", func(t *testing.T) {
+		srv, _ := tlsServer(t, ca)
+		cfg := allowLoopback()
+		cfg.TLS.CAFiles = []string{ca.WriteCA(t, t.TempDir(), "ca.crt")}
+		for name, then := range map[string]func(p *probe){
+			"still running": func(p *probe) { p.trace().TLSHandshakeStart() },
+			"failed": func(p *probe) {
+				p.trace().TLSHandshakeStart()
+				p.trace().TLSHandshakeDone(tls.ConnectionState{}, errors.New("the server closed it"))
+			},
+		} {
+			ct := NewConnectionTest(New(cfg).Client(PurposeAgentModel), []string{"http"})
+			t.Cleanup(ct.Close)
+			if !ct.Run(t.Context(), "http", 5*time.Second, func(ctx context.Context, s *Step) error {
+				err := getStage(ct, srv.URL)(ctx, s)
+				then(probeFrom(ctx))
+				return err
+			}) {
+				t.Fatalf("%s: %+v", name, ct.Result())
+			}
+			if s := stageOf(t, ct.Result(), StageTLS); s.State != StagePassed || factOf(s, "version") == "" {
+				t.Fatalf("%s: tls: %+v", name, s)
+			}
+		}
+	})
+
 	t.Run("the client certificate a server asks for is named", func(t *testing.T) {
 		srv := httptest.NewUnstartedServer(http.NotFoundHandler())
 		srv.TLS = &tls.Config{
