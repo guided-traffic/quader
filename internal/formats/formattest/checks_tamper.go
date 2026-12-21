@@ -115,7 +115,7 @@ func integrityCodes() []string {
 	return []string{
 		errs.CodeUpstreamIntegrityMismatch, errs.CodeUpstreamDigestMissing, errs.CodeOCIDigestInvalid, errs.CodeOCISizeInvalid,
 		errs.CodeDebUpstreamSignatureInvalid, errs.CodeAPKUpstreamSignatureInvalid, errs.CodeAPKIdentityMismatch,
-		errs.CodeRPMUpstreamSignatureInvalid, errs.CodeDebIndexMismatch, errs.CodeTerraformUpstreamUnverified,
+		errs.CodeRPMUpstreamSignatureInvalid, errs.CodeDebIndexMismatch, errs.CodeTerraformUpstreamUnverified, errs.CodeVSXUpstreamSignatureInvalid,
 	}
 }
 
