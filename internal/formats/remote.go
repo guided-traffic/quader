@@ -429,18 +429,22 @@ type DocumentNamedArtifacts interface {
 // repositories-and-proxy.md R-REPO-048 asks it instead of probing a package document (ADR-172, Q-REPO-270, Q-DEB-37). It reads the
 // rows of the indexes the remote repository holds through h, in the scope of the virtual repository whose exposure the check decides.
 // known is false when an index of that scope is not parsed yet; the format then enqueues its parse, and the engine asks again while the
-// parse runs, at most 10 seconds (R-REPO-048).
+// parse runs, at most 10 seconds (R-REPO-048). A remote that may not contact its upstream (NameQuery.Offline) serves only what it
+// stores: a format whose unread scope means that nothing of it is stored answers it known and not served, and queues no fill (R-REPO-048
+// step 3, Q-ARCH-1470).
 type NameServer interface {
 	ServesName(ctx context.Context, h Host, q NameQuery) (served, known bool, err error)
 }
 
 // NameQuery names the remote member, the virtual repository through which it would serve the name (its reference and its format
-// settings, from which the format reads the suites, components and architectures it serves) and the normalized name.
+// settings, from which the format reads the suites, components and architectures it serves) and the normalized name. Offline says that
+// the remote may not contact its upstream now: its offline mode or the global switch (R-REPO-030, R-REPO-031).
 type NameQuery struct {
 	Remote      RepoRef
 	Via         RepoRef
 	ViaSettings json.RawMessage
 	Name        string
+	Offline     bool
 }
 
 // FolderDocument is the optional interface of a [RemoteAdapter] whose package document is the folder of the version entries below it

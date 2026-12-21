@@ -210,7 +210,7 @@ func searchTheIndex(t *testing.T, stored bool) {
 }
 
 // TestR_HELM_015_TheShadowingCheckReadsTheIndexRows: a remote that holds no index answers unknown and queues the fill of its index once
-// per call; once it holds one, a chart its index lists is served, a name that differs by case or that the index does not list is not, and
+// per call, and an offline one answers not served and queues nothing (Q-ARCH-1470); once it holds one, a chart its index lists is served, a name that differs by case or that the index does not list is not, and
 // a version the remote holds that the upstream dropped is served (R-HELM-015, Q-HELM-20, R-REPO-029). Microseconds.
 func TestR_HELM_015_TheShadowingCheckReadsTheIndexRows(t *testing.T) {
 	h := namesHost(t)
@@ -223,6 +223,10 @@ func TestR_HELM_015_TheShadowingCheckReadsTheIndexRows(t *testing.T) {
 			t.Fatal(err)
 		}
 		return served, known
+	}
+	if served, known, err := (remoteAdapter{}).ServesName(ctx, h, formats.NameQuery{Remote: h.Ref(), Name: "dropped", Offline: true}); err != nil ||
+		served || !known || tw.fills != 0 {
+		t.Fatalf("an offline remote without an index: served %v known %v %v, %d fills queued, want not served and none", served, known, err, tw.fills)
 	}
 	if served, known := ask("dropped"); served || known || tw.fills != 1 {
 		t.Fatalf("a remote without an index: served %v known %v, %d fills queued, want unknown and one fill", served, known, tw.fills)

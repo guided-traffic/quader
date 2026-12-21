@@ -78,7 +78,8 @@ Everything a remote knows by chart name is read from the rows of its stored inde
 ```mermaid
 flowchart LR
   SC["shadowing check (R-REPO-048)"] -->|"asked again while the fill runs, at most 10 s"| NS["names_server.go ServesName:<br/>HelmRemoteServesName"]
-  NS -->|no index stored| Q["QueueIndexFill → job helm-remote-index<br/>(queue index, one per repository)"]
+  NS -->|no index stored, online| Q["QueueIndexFill → job helm-remote-index<br/>(queue index, one per repository)"]
+  NS -->|no index stored, NameQuery.Offline| NO["not served, no job"]
   Q --> FI["FillIndex: Document(index.yaml)<br/>through the background upstream"]
   FI --> R[("helm_remote_entries")]
   NS --> R

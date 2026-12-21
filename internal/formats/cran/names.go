@@ -17,11 +17,13 @@ import (
 // The shadowing check of a remote member (repositories-and-proxy.md R-REPO-048, formats/cran.md R-CRAN-019, Q-CRAN-77): a repository root
 // has no document per package, so the check reads the source index the remote stores and the names it holds files of. A remote that
 // stores no source index yet is unknown: the fill of its index is queued (the job cran-remote-index), and the engine asks again until the
-// fill has stored it, at most 10 s.
+// fill has stored it, at most 10 s. An offline remote fetches nothing and serves only what it stores, so without a stored index it does
+// not serve the name (R-REPO-048 step 3, Q-CRAN-77). A remote online whose upstream fails stays unknown: the upstream may list the name (H-4591).
 //
 //	ServesName ─▶ a live file of the name the remote holds ─▶ served
 //	           ─▶ the stored PACKAGES.gz, else PACKAGES, parsed once per content ─▶ lists the name: served; else not served
-//	           ─▶ neither stored ─▶ QueueIndexFill ─▶ job cran-remote-index ─▶ FillIndex ─▶ unknown until it is stored
+//	           ─▶ neither stored, offline ─▶ not served
+//	           ─▶ neither stored, online ─▶ QueueIndexFill ─▶ job cran-remote-index ─▶ FillIndex ─▶ unknown until it is stored
 
 var _ formats.NameServer = remoteAdapter{}
 
@@ -40,7 +42,10 @@ func (a remoteAdapter) ServesName(ctx context.Context, h formats.Host, q formats
 	if err != nil {
 		return false, false, err
 	}
-	if !found {
+	switch {
+	case !found && q.Offline:
+		return false, true, nil
+	case !found:
 		return false, false, st.QueueIndexFill(ctx, q.Remote.ID)
 	}
 	x, err := a.f.storedSourceIndex(ctx, st, q.Remote.ID, d)

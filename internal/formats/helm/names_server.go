@@ -12,15 +12,20 @@ var _ formats.NameServer = remoteAdapter{}
 // ServesName answers the shadowing check of repositories-and-proxy.md R-REPO-048 for a remote member (R-HELM-015, Q-HELM-20): a chart
 // repository has no document per chart, so the check reads the rows of the remote's stored index, and the versions the remote holds that
 // the upstream no longer lists (R-REPO-029). A name is compared as written, case and all (R-HELM-003). A remote that holds no index yet
-// is unknown: the fill of its index is queued, and the engine asks again until the fill has read it (R-REPO-048, at most 10 s).
+// is unknown: the fill of its index is queued, and the engine asks again until the fill has read it (R-REPO-048, at most 10 s). An offline
+// remote fetches nothing and serves only what it stores: without an index it does not serve the name, and nothing is queued
+// (Q-ARCH-1470).
 func (remoteAdapter) ServesName(ctx context.Context, h formats.Host, q formats.NameQuery) (served, known bool, err error) {
 	st, err := portOf(h.FormatData(ID))
 	if err != nil {
 		return false, false, err
 	}
 	served, known, err = st.RemoteServesName(ctx, q.Remote.ID, q.Name)
-	if err != nil || known || served {
+	switch {
+	case err != nil || known || served:
 		return served, known, err
+	case q.Offline:
+		return false, true, nil
 	}
 	return false, false, st.QueueIndexFill(ctx, q.Remote.ID)
 }

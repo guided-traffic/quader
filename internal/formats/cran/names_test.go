@@ -3,6 +3,7 @@ package cran
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/url"
 	"slices"
 	"strings"
@@ -54,6 +55,61 @@ func TestR_CRAN_019_TheShadowingCheckReadsTheSourceIndex(t *testing.T) {
 	}
 	if served, known := ask(held.Name); !served || !known {
 		t.Errorf("a name the remote holds a file of: served %v known %v, want served", served, known)
+	}
+}
+
+// failingUpstream is an upstream that cannot be reached: every document fails.
+type failingUpstream struct{ mirrorUpstream }
+
+func (failingUpstream) Document(context.Context, string, string) ([]byte, bool, error) {
+	return nil, false, errors.New("dial tcp: connection refused")
+}
+
+// TestR_CRAN_019_AnOfflineRemoteServesOnlyWhatItStores: an offline remote that stores no source index does not serve a name and queues
+// no fill, one that holds a file of the name or stores an index that lists it does; an online remote whose upstream cannot be reached
+// stays unknown, its fill failing, so the check fails closed (R-CRAN-019, R-REPO-048 step 3, Q-CRAN-77, H-4591). Milliseconds; an index
+// of one entry.
+func TestR_CRAN_019_AnOfflineRemoteServesOnlyWhatItStores(t *testing.T) {
+	h := remoteHost(&formattest.MemRemote{})
+	tw := h.FormatData(ID).(*twin)
+	ra := h.Format().Remote().(remoteAdapter)
+	ctx := context.Background()
+	ask := func(name string, offline bool) (bool, bool) {
+		t.Helper()
+		served, known, err := ra.ServesName(ctx, h, formats.NameQuery{Remote: h.Ref(), Name: name, Offline: offline})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return served, known
+	}
+	if served, known := ask(kitPackage, true); served || !known || len(tw.fills) != 0 {
+		t.Fatalf("offline without an index: served %v known %v, fills %v, want not served, known and no fill", served, known, tw.fills)
+	}
+	if err := FillIndex(ctx, failingUpstream{}); err == nil {
+		t.Fatal("a fill through an upstream that cannot be reached succeeded")
+	}
+	if served, known := ask(kitPackage, false); served || known || len(tw.fills) != 1 {
+		t.Fatalf("online, the upstream unreachable: served %v known %v, fills %v, want unknown and the fill queued", served, known, tw.fills)
+	}
+	held := rows.File{
+		ItemID: 99, RepoID: h.Ref().ID, Dir: dirSources, File: "heldonly_1.0.tar.gz", Name: "heldonly", Version: "1.0",
+		Canon: "1.0", State: rows.StateLive,
+	}
+	if err := tw.PutFile(ctx, nil, held); err != nil {
+		t.Fatal(err)
+	}
+	if served, known := ask(held.Name, true); !served || !known {
+		t.Errorf("offline, a name the remote holds a file of: served %v known %v, want served", served, known)
+	}
+	a := crantest.Source(kitPackage, kitKept)
+	tw.indexes[h.Ref().ID] = twinIndex{path: dirSources + "/" + FilePackages, body: crantest.Index(crantest.Entry(a, crantest.Build(a), ""))}
+	for name, want := range map[string]bool{kitPackage: true, "absent": false} {
+		if served, known := ask(name, true); served != want || !known {
+			t.Errorf("offline with a stored index, %s: served %v known %v, want served %v and known", name, served, known, want)
+		}
+	}
+	if len(tw.fills) != 1 {
+		t.Errorf("fills %v, want only the online question's", tw.fills)
 	}
 }
 

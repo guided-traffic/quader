@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/virtual"
 )
 
@@ -35,6 +36,9 @@ type nameServers struct {
 	of func(formats.ID) formats.NameServer
 	// wait bounds the wait for an unread scope's fill (nameServersWait in the product).
 	wait time.Duration
+	// globalOffline says that no remote repository may contact its upstream now (R-REPO-031, the remote engine's GlobalOffline); nil
+	// is never.
+	globalOffline func() bool
 }
 
 // bindingHost is the Host a NameServer is handed when the shadowing check runs: the data ports of the formats and nothing else. The
@@ -47,9 +51,10 @@ type bindingHost struct {
 
 func (h bindingHost) FormatData(id formats.ID) any { return h.b.Get(id) }
 
-// NewNameServers returns the virtual engine's name servers over the data ports of the formats.
-func NewNameServers(b *Bindings) virtual.NameServers {
-	return nameServers{h: bindingHost{b: b}, of: registeredNameServer, wait: nameServersWait}
+// NewNameServers returns the virtual engine's name servers over the data ports of the formats. globalOffline is the remote engine's
+// global offline mode (R-REPO-031), which the question passes on as NameQuery.Offline with a remote's own offline mode.
+func NewNameServers(b *Bindings, globalOffline func() bool) virtual.NameServers {
+	return nameServers{h: bindingHost{b: b}, of: registeredNameServer, wait: nameServersWait, globalOffline: globalOffline}
 }
 
 func registeredNameServer(id formats.ID) formats.NameServer {
@@ -58,7 +63,9 @@ func registeredNameServer(id formats.ID) formats.NameServer {
 
 // ServesName implements [virtual.NameServers]. A scope the remote has not read yet is asked again until the fill the format queued has
 // settled it, within the bound of nameServersWait (R-REPO-048, Q-REPO-270). A remote whose format has no NameServer, whose answer fails,
-// or whose scope is still unread after the bound is undetermined: the caller without manage gets 503 shadow_check_unavailable.
+// or whose scope is still unread after the bound is undetermined: the caller without manage gets 503 shadow_check_unavailable. The
+// question says whether the remote is offline (step 3, Q-ARCH-1470): it serves only what it stores, and no fill would ever settle its
+// scope.
 func (n nameServers) ServesName(ctx context.Context, _ virtual.Caller, x virtual.Exposure, name string) (virtual.ProbeResult, error) {
 	ns := n.of(formats.ID(x.Remote.Format))
 	if ns == nil {
@@ -66,6 +73,7 @@ func (n nameServers) ServesName(ctx context.Context, _ virtual.Caller, x virtual
 	}
 	q := formats.NameQuery{
 		Remote: repoRef(x.Remote), Via: repoRef(x.Virtual), ViaSettings: memberOf(x.Virtual.Config, x.Virtual.Format), Name: name,
+		Offline: n.offline(x.Remote),
 	}
 	deadline := time.Now().Add(n.wait)
 	pause := nameServersPoll
@@ -92,6 +100,14 @@ func (n nameServers) ServesName(ctx context.Context, _ virtual.Caller, x virtual
 		}
 		pause = min(2*pause, nameServersPollMax)
 	}
+}
+
+// offline reports whether the remote may not contact its upstream now, as the remote engine decides it (R-REPO-030, R-REPO-031).
+func (n nameServers) offline(r repository.Repository) bool {
+	if s, ok := r.Remote(); ok && s.Availability.Mode == repository.AvailabilityOffline {
+		return true
+	}
+	return n.globalOffline != nil && n.globalOffline()
 }
 
 // memberOf is the member of a repository's stored document that holds the settings of a format ("deb" for the Debian format).

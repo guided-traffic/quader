@@ -1949,7 +1949,10 @@ indexes R holds ([Q-REPO-270](#q-repo-270--a-format-without-a-package-document-a
 A scope R has not read yet enqueues its fill through the background path, and the check asks again while the fill runs (after
 50 ms, each pause doubled up to 1 s) until it has settled the scope, at most 10 s: the first publish waits for one fill, as a format
 with a package document waits for its one probe. A scope still unread after that, and a failing answer, is undetermined with
-`Retry-After: 10`.
+`Retry-After: 10`. The question says whether R is offline (step 3,
+[Q-ARCH-1470](architecture.md#q-arch-1470--a-name-servers-question-says-whether-the-remote-is-offline)): CRAN and Helm answer an offline
+R that stores no index "not served" and queue no fill; Debian and RPM still wait for a fill that cannot run offline
+([H-4592](../security/repository-model.md#h-4592--an-offline-debian-or-rpm-remote-that-stored-no-index-of-a-scope-refuses-a-first-upload-beside-it)).
 
 The probes of one publish run concurrently. They run after the format has read the declared
 identity and fine-grained authorization has passed (R-ARCH-014 steps 4 and 5), because the outcome

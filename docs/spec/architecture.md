@@ -2194,18 +2194,22 @@ type DocumentNamedArtifacts interface {
 // NameServer: an optional interface of a RemoteAdapter whose upstream has no document per package (an APT archive): the shadowing
 // check of repositories-and-proxy.md R-REPO-048 asks it instead of probing a package document (ADR-172, Q-REPO-270, Q-DEB-37). It reads
 // the rows of the indexes the remote repository holds through h, in the scope of the virtual repository whose exposure the check
-// decides. known is false when an index of that scope is not parsed yet; the format then enqueues its parse.
+// decides. known is false when an index of that scope is not parsed yet; the format then enqueues its parse. A remote that may not
+// contact its upstream (Offline) serves only what it stores: a format whose unread scope means that nothing of it is stored answers it
+// known and not served, and queues no fill (Q-ARCH-1470).
 type NameServer interface {
 	ServesName(ctx context.Context, h Host, q NameQuery) (served, known bool, err error)
 }
 
 // NameQuery names the remote member, the virtual repository through which it would serve the name (its reference and its format
-// settings, from which the format reads the suites, components and architectures it serves) and the normalized name.
+// settings, from which the format reads the suites, components and architectures it serves), the normalized name, and whether the remote
+// may not contact its upstream now: its offline mode or the global switch.
 type NameQuery struct {
 	Remote      RepoRef
 	Via         RepoRef
 	ViaSettings json.RawMessage
 	Name        string
+	Offline     bool
 }
 
 // FolderDocument: an optional interface of a RemoteAdapter whose package document is the folder of the version entries below it
@@ -18372,6 +18376,32 @@ but no rule it blocks; a virtual's manifest needs the same listing per member (R
 | (c) The set exports every compiled rule | General | Every consumer learns the set's inner form; the canonical names and patterns are the set's to keep |
 
 **Choice:** (a). No contract type changes: `rules.Set` is not a block of R-ARCH-008.
+
+### Q-ARCH-1470 · A name server's question says whether the remote is offline
+
+Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-FIX — selected from the options below; it stands
+until the owner objects. Built: `NameQuery.Offline` of [remote.go](../../internal/formats/remote.go), set by `ServesName` of
+[name_servers.go](../../internal/formathost/name_servers.go) from the remote's offline mode and the remote engine's global switch, read by
+CRAN and Helm; the regenerated [contract.txt](../../internal/formats/testdata/contract.txt)
+([ADR-881](../decisions.md#adr-881--a-name-servers-question-says-whether-the-remote-is-offline)). Tests:
+`TestR_REPO_048_TheQuestionSaysWhetherTheRemoteIsOffline` (`formathost`), `TestR_CRAN_019_AnOfflineRemoteServesOnlyWhatItStores`,
+`TestR_HELM_015_TheShadowingCheckReadsTheIndexRows`, the integration area `cranremote`.
+
+Context: R-REPO-048 step 3 answers an offline remote with nothing stored "not served", without a request. A format without a package
+document answers through its `NameServer`, which did not know the remote's mode: a CRAN or Helm remote in offline mode that stored no
+index queued a fill that failed with `not_cached_offline`, stayed unknown, and a first upload beside it was `503 shadow_check_unavailable`
+for as long as it stayed offline (formats/cran.md H-4591, seen in the render seed on 2026-12-21).
+
+| Option | For | Against |
+|---|---|---|
+| (a) `NameQuery.Offline`, set by the engine as the remote engine decides offline; the format answers what it knows (chosen) | Each format decides what its unread scope means: CRAN and Helm store nothing then, Debian and RPM may hold an index not parsed yet that a parse settles offline | One more field in the contract's surface |
+| (b) The engine answers "not served" for an offline remote whose format said unknown | No contract change | Wrong for Debian and RPM: a stored release not parsed yet may list the name, and the check would let it be shadowed |
+| (c) The format reads the remote's settings and the switch through its data port | The format decides alone | The global switch is the engine's; a second reading of the same state that can disagree with the engine's |
+
+**Choice:** (a). An addition: `ContractVersion` stays 29. Debian and RPM leave it unread (H-4592 of
+[repository-model.md](../security/repository-model.md)). An online remote whose upstream cannot be reached stays unknown: the check
+fails closed (R-REPO-048). **Applied in the spec:** R-ARCH-008's contract block; [repositories-and-proxy.md](repositories-and-proxy.md)
+R-REPO-048; [formats/cran.md](formats/cran.md) Q-CRAN-77, H-4591; [formats/helm.md](formats/helm.md) R-HELM-015.
 
 ## What this does not cover
 

@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -23,9 +24,10 @@ import (
 // a mirror pass of the name its include names; the shadowing check of a local's first upload of a name a remote's index lists, with the
 // remote's index filled by the job cran-remote-index; the connection test's stages index and file over a root that serves its files from a
 // second host, and over a root whose file differs from its entry; and a remote that fetches a file a redirect serves from that second
-// host without an extra host. The repositories are written before the replica starts (catalogueRepos). The hints, the stages' verdicts,
-// the names and the plan's reading are the unit tests' (internal/formats/cran). Packages of 300 to 700 bytes; seven requests to the stub
-// for the mirror, three for the shadowing check, three per connection test.
+// host without an extra host; a local's first upload beside an offline remote that stores no index, which passes without a request to
+// its upstream. The repositories are written before the replica starts (catalogueRepos). The hints, the stages' verdicts, the names and
+// the plan's reading are the unit tests' (internal/formats/cran). Packages of 300 to 700 bytes; seven requests to the stub for the
+// mirror, three for the shadowing check, three per connection test, none for the offline remote.
 
 // The stub's roots of these cases.
 const (
@@ -33,12 +35,14 @@ const (
 	rootShadow   = "shadow"   // the remote member of the virtual
 	rootFiles    = "files"    // files served from cranstub.FileHost, entries named by SHA256, as an R-universe
 	rootTampered = "tampered" // a file whose bytes differ from its entry
+	rootOffline  = "offline"  // the upstream of the offline remote member, never asked
 )
 
 // catalogueRepos writes the repositories of these cases: a mirror of acmehello alone, whose first pass the test starts; a local beside a
 // remote of the stub in a virtual repository, whose rows are written as data because CRAN's virtual class is not built yet (the shadowing
-// check reads the stored members alone, R-REPO-048); and a remote of the root whose files come from the second host, with no extra host.
-// It returns the token of a user who may upload to the local.
+// check reads the stored members alone, R-REPO-048); a remote of the root whose files come from the second host, with no extra host; and
+// a second local beside an offline remote of the stub in a virtual repository of their own. It returns the token of a user who may
+// upload to the two locals and holds no manage.
 func catalogueRepos(e *tenv) (uploader string) {
 	e.t.Helper()
 	e.stub.SetRoot(rootMirrored, cranstub.Options{}, cranstub.Root{Current: []crantest.Spec{hello11, tool}})
@@ -57,8 +61,17 @@ func catalogueRepos(e *tenv) (uploader string) {
 			SELECT v.id, $2, m.id FROM repositories v, repositories m WHERE v.key = $1 AND m.key = $3`, "cran-v", i, m)
 	}
 	e.repo("cran-files", rootFiles)
+	e.stub.SetRoot(rootOffline, cranstub.Options{}, cranstub.Root{Current: []crantest.Spec{tool}})
+	e.st.Repository("cran-local-off", "local", "cran", "")
+	e.repo("cran-offline", rootOffline)
+	e.st.Exec(`UPDATE repositories SET config = jsonb_set(config, '{remote,availability,mode}', '"offline"') WHERE key = $1`, "cran-offline")
+	e.st.Repository("cran-v-off", "virtual", "cran", "")
+	for i, m := range []string{"cran-local-off", "cran-offline"} {
+		e.st.Exec(`INSERT INTO virtual_members (virtual_id, position, member_id)
+			SELECT v.id, $2, m.id FROM repositories v, repositories m WHERE v.key = $1 AND m.key = $3`, "cran-v-off", i, m)
+	}
 	bob := e.st.User("bob")
-	e.st.Policy("bob-uploads", []string{"read", "deploy"}, []string{"cran-local"}, bob)
+	e.st.Policy("bob-uploads", []string{"read", "deploy"}, []string{"cran-local", "cran-local-off"}, bob)
 	return e.st.Token(bob, scope.Default())
 }
 
@@ -147,6 +160,22 @@ func catalogueCases(t *testing.T, e *tenv, uploader string) {
 		}
 		if a := up(crantest.Source("acmeown", "0.1.0")); a.Status != http.StatusCreated {
 			t.Errorf("a first upload of a name no remote lists: %d %s, want 201", a.Status, snippet(a.Body))
+		}
+	})
+
+	t.Run("R-CRAN-019 R-REPO-048 a first upload beside an offline remote that stores no index passes", func(t *testing.T) {
+		e := e.at(t)
+		s := crantest.Source(tool.Name, "0.1.0")
+		a := e.st.Do(e.r, http.MethodPut, "/api/cran/"+project+"/cran-local-off/"+src+"/"+crantest.SourceFile(s), uploader, crantest.Build(s))
+		if a.Status != http.StatusCreated {
+			t.Errorf("a deployer's first upload beside the offline remote: %d %s, want 201", a.Status, snippet(a.Body))
+		}
+		if n := e.stub.Counts().Sum(func(en stubkit.Entry) bool { return strings.HasPrefix(en.Path, "/"+rootOffline+"/") }); n != 0 {
+			t.Errorf("the offline remote's upstream was asked %d times, want never", n)
+		}
+		if n := e.st.Number(`SELECT count(*) FROM job WHERE kind = 'cran-remote-index' AND dedup_key = $1`,
+			"cran-remote-index:"+strconv.FormatInt(e.repoID("cran-offline"), 10)); n != 0 {
+			t.Errorf("%d fills of the offline remote's index queued, want none", n)
 		}
 	})
 

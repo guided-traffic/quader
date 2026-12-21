@@ -155,7 +155,8 @@ flowchart TB
   ix -->|"Carry: probeFile (rel, sums)"| fl["own stage file: probePackageFile<br/>Fetch through the test's client, countingHash (≤ 64 MiB)"]
   sc["ServesName (shadowing)"] --> held["StoredVersions: a held file → served"]
   sc --> si["RemoteSourceIndex → OpenDocument → storedSourceIndex<br/>parsed once per digest"]
-  si -->|none stored| q["QueueIndexFill → job cran-remote-index<br/>→ FillIndex: up.Document"]
+  si -->|none stored, online| q["QueueIndexFill → job cran-remote-index<br/>→ FillIndex: up.Document"]
+  si -->|none stored, NameQuery.Offline| ns["not served, no job"]
   mp["mirror pass"] --> mn["MirrorNames: literal R names of the include"]
   mp --> pl["MirrorPlan: mirrorIndex via u.Document,<br/>the name's source entries newest first"]
 ```
@@ -167,6 +168,7 @@ flowchart TB
   `PACKAGES.gz` before `PACKAGES` among the remote's metadata entries, including one the upstream deleted. The parsed form shares
   `caches.indexes` with the routes, keyed by repository, path and digest. The job `cran-remote-index` (`formatdata/cran/remote_index.go`,
   wired in `internal/app/wire_cran_remote.go`) runs `FillIndex` through the remote's background upstream; it coalesces per repository.
+  An offline remote (`NameQuery.Offline`, architecture.md Q-ARCH-1470) queues none: without a stored index it serves no name.
 - **The mirror** (`mirror.go`) offers `names` alone; its plan reads the index through the pass's `u.Document`, so the mirror's fetch is
   the engine's own document fetch, cached as the remote's.
 

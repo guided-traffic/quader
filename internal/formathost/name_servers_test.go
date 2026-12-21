@@ -3,6 +3,7 @@ package formathost
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -81,4 +82,42 @@ func TestR_REPO_048_TheCheckWaitsForTheFillOfAnUnreadIndex(t *testing.T) {
 			t.Errorf("%+v %v", pr, err)
 		}
 	})
+}
+
+// offlineSeen is a format's NameServer that records whether the question named the remote offline.
+type offlineSeen struct{ offline []bool }
+
+func (s *offlineSeen) ServesName(_ context.Context, _ formats.Host, q formats.NameQuery) (served, known bool, err error) {
+	s.offline = append(s.offline, q.Offline)
+	return false, true, nil
+}
+
+// TestR_REPO_048_TheQuestionSaysWhetherTheRemoteIsOffline: the question to a format's NameServer names the remote offline in its own
+// offline mode and while the global switch is on, and online otherwise, as the remote engine decides it (R-REPO-048 step 3, R-REPO-030,
+// R-REPO-031, Q-ARCH-1470). Microseconds, no data.
+func TestR_REPO_048_TheQuestionSaysWhetherTheRemoteIsOffline(t *testing.T) {
+	remote := func(mode string) repository.Repository {
+		doc := `{"remote":{"url":"https://upstream.example.org/","availability":{"mode":"` + mode + `"}}}`
+		repo, err := repository.Build(7, 1, qr("cran-remote"), repository.Remote, "cran", []byte(doc), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return repo
+	}
+	global := false
+	s := &offlineSeen{}
+	n := nameServers{of: func(formats.ID) formats.NameServer { return s }, wait: time.Second, globalOffline: func() bool { return global }}
+	virt := repository.Repository{Format: "cran", Class: repository.Virtual}
+	for _, c := range []struct {
+		mode   string
+		global bool
+	}{{repository.AvailabilityOnline, false}, {repository.AvailabilityOffline, false}, {repository.AvailabilityOnline, true}} {
+		global = c.global
+		if _, err := n.ServesName(t.Context(), virtual.Caller{}, virtual.Exposure{Virtual: virt, Remote: remote(c.mode)}, "acmehello"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if want := []bool{false, true, true}; !slices.Equal(s.offline, want) {
+		t.Errorf("offline %v, want %v (online, its own mode, the global switch)", s.offline, want)
+	}
 }

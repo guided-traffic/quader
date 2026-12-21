@@ -16315,6 +16315,33 @@ that sign nothing). Raising `ContractVersion` for the field (every format would 
 **Spec:** [formats/hex.md](spec/formats/hex.md) R-HEX-006, Q-HEX-4; [repositories-and-proxy.md](spec/repositories-and-proxy.md)
 R-REPO-080; [architecture.md](spec/architecture.md) R-ARCH-008; [api-and-ui.md](spec/api-and-ui.md) R-API-089, R-UI-290.
 
+### ADR-881 · A name server's question says whether the remote is offline
+
+**Status:** Decided by the development agent on 2026-12-21 (package CRAN-FIX), building
+[Q-ARCH-1470](spec/architecture.md#q-arch-1470--a-name-servers-question-says-whether-the-remote-is-offline).
+An addition: `ContractVersion` stays 29.
+
+**Context.** R-REPO-048 step 3 answers an offline remote that stores nothing "not served". A format without a package document answers
+through its `NameServer`, which did not know the remote's mode: an offline CRAN or Helm remote without a stored index queued a fill that
+could never run, and a first upload beside it was `503 shadow_check_unavailable` while the remote stayed offline.
+
+**Decision.**
+
+- `formats.NameQuery` gains `Offline`: the remote's offline mode or the remote engine's global switch (R-REPO-030, R-REPO-031), set by
+  `formathost.NewNameServers`, which takes the engine's `GlobalOffline`.
+- CRAN and Helm answer an offline remote without a stored index known and not served, and queue no fill. Debian and RPM leave it unread.
+- `internal/formats/testdata/contract.txt` records the field.
+
+**Consequences.** An offline remote serves only what it stores, in the check as in a client's request. An online remote whose upstream
+cannot be reached stays unknown: the check fails closed. Debian and RPM keep the 503 for an offline remote with an unstored scope
+([H-4592](security/repository-model.md#h-4592--an-offline-debian-or-rpm-remote-that-stored-no-index-of-a-scope-refuses-a-first-upload-beside-it)).
+
+**Alternatives considered.** The engine answering "not served" for every unknown offline answer (wrong where a stored index waits for its
+parse). The format reading the remote's settings itself (the global switch is the engine's).
+
+**Spec:** [architecture.md](spec/architecture.md) Q-ARCH-1470, R-ARCH-008; [repositories-and-proxy.md](spec/repositories-and-proxy.md)
+R-REPO-048; [formats/cran.md](spec/formats/cran.md) Q-CRAN-77, H-4591; [formats/helm.md](spec/formats/helm.md) R-HELM-015.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -16884,10 +16911,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-401 questions on [spec/architecture.md](spec/architecture.md).
+402 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 401 questions</summary>
+<summary>Q-ARCH: 402 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17292,6 +17319,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1458](spec/architecture.md#q-arch-1458--a-remotes-file-is-held-to-an-announced-md5-and-the-search-hint-cranindex-is-added) | A remote's file is held to an announced MD5, and the search hint `cranIndex` is added | Decided by the development agent on 2026-12-21 in building package CRAN-7 | (a) The engine compares an announced MD5 as every other digest, and it never counts as SHA-256 or stronger for `require`; the hint `cranIndex` appended | [ADR-873](#adr-873--the-engine-compares-an-announced-md5-and-the-contract-gains-crans-search-hint) |
 | [Q-ARCH-1462](spec/architecture.md#q-arch-1462--a-format-adds-stages-of-its-own-to-the-upstream-test-and-a-second-probe-path) | A format adds stages of its own to the upstream test, and a second probe path | Decided by the development agent on 2026-12-21 in building package CRAN-8 | (a) An optional interface `ProbeStager`: named stages after Signature, each handed the answer up to its own bound, the carry of the stage before and a `Fetch` through the test's client; `Facts.ProbeFallbackPath` asked on a 404 or 410 of the probe path | [ADR-876](#adr-876--the-format-contract-gains-the-formats-own-stages-of-the-upstream-test) |
 | [Q-ARCH-1464](spec/architecture.md#q-arch-1464--a-rule-set-lists-the-rules-that-block-a-name-whole) | A rule set lists the rules that block a name whole | Decided by the development agent on 2026-12-21 in building package VSX-7 | (a) A method of the compiled set that lists its `package` blocks and its `section` blocks' patterns | — |
+| [Q-ARCH-1470](spec/architecture.md#q-arch-1470--a-name-servers-question-says-whether-the-remote-is-offline) | A name server's question says whether the remote is offline | Decided by the development agent on 2026-12-21 in building package CRAN-FIX | (a) `NameQuery.Offline`, set by the engine as the remote engine decides offline; the format answers what it knows | [ADR-881](#adr-881--a-name-servers-question-says-whether-the-remote-is-offline) |
 
 </details>
 
@@ -18807,7 +18835,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CRAN-74](spec/formats/cran.md#q-cran-74--one-release-line-the-first-three-numbers) | One release line, the first three numbers | Decided by the development agent on 2026-12-21 in building package CRAN-10 | (a) One line per package, the first three numbers as major, minor and patch, a missing one `0`, whatever separates them | — |
 | [Q-CRAN-75](spec/formats/cran.md#q-cran-75--the-search-reads-the-title-of-the-stored-descriptions) | The search reads the Title of the stored DESCRIPTIONs | Decided by the development agent on 2026-12-21 in building package CRAN-10 | (a) The `Title` of every live file's DESCRIPTION, in any case, within the repositories asked | — |
 | [Q-CRAN-76](spec/formats/cran.md#q-cran-76--the-connection-test-reads-the-whole-index-and-fetches-one-file-held-to-its-sum) | The connection test reads the whole index and fetches one file held to its sum | Decided by the development agent on 2026-12-21 in building package CRAN-8 | (a) Two stages of the format's own: `index` reads the whole index as the remote does (64 MiB); `file` fetches the first entry's file through the test's client, hashed as it streams, held to its `SHA256`, else its `MD5sum`; a file past 64 MiB passes unchecked; `PACKAGES` asked after a `404` of `PACKAGES.gz` | [ADR-876](#adr-876--the-format-contract-gains-the-formats-own-stages-of-the-upstream-test) |
-| [Q-CRAN-77](spec/formats/cran.md#q-cran-77--the-shadowing-check-reads-the-source-index-the-remote-stores-filled-by-a-job) | The shadowing check reads the source index the remote stores, filled by a job | Decided by the development agent on 2026-12-21 in building package CRAN-8 | (a) A file the remote holds, else the stored `PACKAGES.gz` or `PACKAGES`, parsed once per content; none stored: the job `cran-remote-index` fills it and the engine asks again for up to 10 s, as Helm's | — |
+| [Q-CRAN-77](spec/formats/cran.md#q-cran-77--the-shadowing-check-reads-the-source-index-the-remote-stores-filled-by-a-job) | The shadowing check reads the source index the remote stores, filled by a job | Decided by the development agent on 2026-12-21 in building package CRAN-8, the offline case added in package CRAN-FIX | (a) A file the remote holds, else the stored `PACKAGES.gz` or `PACKAGES`, parsed once per content; none stored: the job `cran-remote-index` fills it and the engine asks again for up to 10 s, as Helm's | [ADR-881](#adr-881--a-name-servers-question-says-whether-the-remote-is-offline) |
 | [Q-CRAN-78](spec/formats/cran.md#q-cran-78--no-hint-names-a-file-host-a-remote-follows-a-redirect-to-any-host) | No hint names a file host: a remote follows a redirect to any host | Decided by the development agent on 2026-12-21 in building package CRAN-8 | (a) No hint; the stage `file` names the host a redirect served the file from | — |
 | [Q-CRAN-81](spec/formats/cran.md#q-cran-81--a-caller-who-may-not-fill-a-remote-member-sees-the-entries-of-its-stored-files) | A caller who may not fill a remote member sees the entries of its stored files | Decided by the development agent on 2026-12-21 in building package CRAN-9 | (a) The upstream entries whose files the remote stores; a name with none of them, its newest stored version rendered from its DESCRIPTION, as a held name (R-CRAN-016) | — |
 | [Q-CRAN-82](spec/formats/cran.md#q-cran-82--the-choice-is-the-same-for-every-caller-the-callers-read-applies-after-it) | The choice is the same for every caller; the caller's read applies after it | Decided by the development agent on 2026-12-21 in building package CRAN-9 | (a) The member of each name is chosen over the members' parts; a name the caller may not read in that member is left out | — |

@@ -360,3 +360,15 @@ repository holds beside such a remote; an administrator whose configuration chan
   claims and pin rules hold as for every format.
 - What makes it real: a team that pushes a model under a public name of ollama.com's library without `latest`, before anyone pulled it
   through the remote.
+
+### H-4592 · An offline Debian or RPM remote that stored no index of a scope refuses a first upload beside it
+
+Component: the shadowing check's `NameServer` of Debian and RPM (R-REPO-048, formats/debian.md R-DEB-023, formats/rpm.md R-RPM-018,
+[Q-ARCH-1470](../spec/architecture.md#q-arch-1470--a-name-servers-question-says-whether-the-remote-is-offline)). Subject: a writer without
+`manage` who uploads the first version of a name into a local repository that a virtual repository shares with such a remote.
+
+- **Live, fail-closed.** Both formats leave `NameQuery.Offline` unread: their unknown scope may be a stored index not parsed yet, which a
+  parse settles offline. A scope of which nothing is stored queues a fetch that cannot run offline, so the upload is
+  `503 shadow_check_unavailable` for as long as the remote stays offline; a member with **manage** passes. Derived from the code, not run.
+- What makes it real: an offline Debian or RPM remote that no client read through before it went offline. CRAN and Helm answer such a
+  remote "not served" (Q-ARCH-1470).

@@ -454,6 +454,7 @@ formats.ModuleLayout: method VersionLine(string) (string, string, string, string
 formats.ModuleLayouter: method ModuleLayout(json.RawMessage) ModuleLayout
 formats.MoveKeeper: method KeptByMove(context.Context, Tx, DataPorts, RepoRef, []string) ([]string, error)
 formats.NameQuery: field Name string
+formats.NameQuery: field Offline bool
 formats.NameQuery: field Remote RepoRef
 formats.NameQuery: field Via RepoRef
 formats.NameQuery: field ViaSettings json.RawMessage

@@ -228,4 +228,4 @@ with other content; upload a new version.`
 | `payload_too_large` | the file is larger than the repository takes |
 | `shadows_remote_package` | a remote repository serves a package of this name |
 | `no_deploy_target` | the virtual repository takes no upload: upload to a local repository |
-| `shadow_check_unavailable` | whether a remote member of a virtual serves the name is not known yet; retry, or upload with **manage** |
+| `shadow_check_unavailable` | an online remote member has no index yet and its upstream does not answer; retry, or upload with **manage** |

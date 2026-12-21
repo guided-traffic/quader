@@ -696,8 +696,8 @@ the hints and the test's stages `index` and `file`, [probe_hint.go](../../../int
 shadowing check, [names.go](../../../internal/formats/cran/names.go) and the job `cran-remote-index` of
 [remote_index.go](../../../internal/formatdata/cran/remote_index.go) (Q-CRAN-77); the mirror, [mirror.go](../../../internal/formats/cran/mirror.go).
 Tests: unit `TestR_CRAN_019_TheHintsNameAMistypedAddress`, `…_TheIndexStageCountsTheEntries`, `…_TheFileStageHoldsTheFileToItsSum`,
-`…_TheRegistrationCarriesThePresetsAndTheTest`, `…_TheShadowingCheckReadsTheSourceIndex`, `…_TheMirrorFetchesTheNamedSourcePackages`; the
-kit's check 28; the integration area `cranremote` (its four cases of R-CRAN-019).
+`…_TheRegistrationCarriesThePresetsAndTheTest`, `…_TheShadowingCheckReadsTheSourceIndex`, `…_AnOfflineRemoteServesOnlyWhatItStores`,
+`…_TheMirrorFetchesTheNamedSourcePackages`; the kit's check 28; the integration area `cranremote` (its five cases of R-CRAN-019).
 
 - **The presets** (R-REPO-062, Q-CRAN-23), switched-off repositories of the project `upstream` from the release that brings the format
   (R-REPO-066):
@@ -745,8 +745,13 @@ flowchart LR
   term, ignoring case, the name the term spells first, then by name, 50 to a page (the search hint `cranIndex`); `VersionProbe` names
   the source package's path of the version.
 - **The shadowing check** (R-REPO-048, Q-CRAN-77) asks whether the remote holds a file of the name, else whether the source index it
-  stores (`PACKAGES.gz`, else `PACKAGES`) lists it, compared as written. A remote that stores neither index answers unknown and queues the
-  job `cran-remote-index`, which fetches the index through the remote; the check asks again until the index is stored, for up to 10 s.
+  stores (`PACKAGES.gz`, else `PACKAGES`) lists it, compared as written. Without a stored index:
+
+| The remote | Answer | Why |
+|---|---|---|
+| offline (its mode or the global switch) | not served, no job | it serves only what it stores (R-REPO-048 step 3) |
+| online | unknown; the job `cran-remote-index` fetches the index, the check asks again for up to 10 s | its upstream may list the name |
+| online, the upstream unreachable | unknown after 10 s: `503 shadow_check_unavailable`, a member with **manage** passes | fails closed (H-4591) |
 - **The mirror** (R-REPO-051, Q-CRAN-26): `names` only, the names the include patterns name literally that are R package names; a pass's
   plan is each source package the upstream's index lists of the name, newest first (CRAN lists one, the current); binaries and archived
   versions are fetched by clients, not by the mirror (H-4426).
@@ -754,10 +759,11 @@ flowchart LR
 Acceptance criteria:
 
 - Unit (`cran`): the hint for a web page and a missing index; the stages index and file (a pass, a mismatch, a missing file, a file host,
-  a file past the bound); the presets' and the stages' registration; the shadowing check; the mirror's names and plan.
+  a file past the bound); the presets' and the stages' registration; the shadowing check, online and offline; the mirror's names and plan.
 - Kit: the probe, the catalogue's cases and the mirror's plan (check 28). Integration (`cranremote`): a mirror pass with
   `include: ["acmehello"]` stores its source and fetches no other name's file; a first upload of a name the remote's index lists
-  `403 shadows_remote_package`, after the job filled the index; the connection test of a root whose files come from a second host, and of
+  `403 shadows_remote_package`, after the job filled the index; a deployer's first upload beside an offline remote that stores no index
+  `201`, without a request upstream; the connection test of a root whose files come from a second host, and of
   a file that differs from its entry; a remote that fetches a file a redirect serves from another host, without an extra host.
 
 ## The virtual class
@@ -900,9 +906,9 @@ Priority: **P2** · Covers: PKG-CRAN-001, PKG-CRAN-011
 Status: **Built** (2026-12-21, packages CRAN-6, CRAN-8 and CRAN-11): the creation flows with the presets and the connection test (CRAN-8),
 the local's upload (CRAN-6), the package and version pages ([cran-facts.ts](../../../web/src/app/views/packages/cran-facts.ts), the
 blocks of `package-version-view` and `package-detail-view`) over the view data of CRAN-10 (R-CRAN-025); the client setup's clients in
-`clients.ts`; renders `new-cran-*`, `setup-cran-*`, `repository-cran-upload`, `package-cran-versions`, `package-version-cran*` and
-`cleanup-editor-cran`. **Current** marks the highest version the package holds, which in a remote may be one its upstream archived
-(H-4590).
+`clients.ts`; renders `new-cran-*`, `setup-cran-*`, `repository-cran-upload`, `package-cran-versions`, `package-cran-cached` (the one
+version the remote of CRAN's cloud mirror holds), `package-version-cran*` and `cleanup-editor-cran`. **Current** marks the highest
+version the package holds, which in a remote may be one its upstream archived (H-4590).
 
 By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-user-the-plain-user-the-power-user-and-the-administrator)):
 
@@ -1051,7 +1057,7 @@ By the owner's rule "Tests stay runnable" of 2026-11-20 ([test-cost.md](../../de
 |---|---|---|---|
 | Unit and kit | names, versions and dependencies (R 4.6.2's answers as a table), R's DCF, the RDS writer and the strict reader, the package files of each kind, the index's three forms, the served index of a remote, the merges, the hints, the snippets, the signature; the kit's checks | package files of a few hundred bytes built in the test; R 4.6.2's RDS fixtures (under 2 KB each, made once by `testdata/make.R`); CRAN's first 30 index entries and its 15 `Path` entries (11,661 bytes); OSV's `CRAN/all.zip` (11,944 bytes) | about 6 |
 | Integration `cranlocal` | R-CRAN-002 to R-CRAN-014, R-CRAN-025 to R-CRAN-027 | package files under 1 KB built in the test | about 8 |
-| Integration `cranremote` | R-CRAN-015 to R-CRAN-018 (CRAN-7), R-CRAN-019's mirror, shadowing, connection test and file host (CRAN-8) | the counting stub `test/cranstub` (Q-CRAN-37) with two names, one archived version and one binary, each file under 1 KB, and a second host name for files | 5.0, of which CRAN-8's four cases 0.32 [M, CRAN-8, one local run] |
+| Integration `cranremote` | R-CRAN-015 to R-CRAN-018 (CRAN-7), R-CRAN-019's mirror, shadowing, connection test and file host (CRAN-8), the upload beside an offline remote (CRAN-FIX) | the counting stub `test/cranstub` (Q-CRAN-37) with two names, one archived version and one binary, each file under 1 KB, and a second host name for files | 5.0, of which CRAN-8's four cases 0.32 [M, CRAN-8, one local run] and CRAN-FIX's case 0.08 [M, CRAN-FIX, one local run] |
 | Integration `cranvirtual` | R-CRAN-020, R-CRAN-021 (CRAN-9) | the counting stub with five names and one archived version, and a local; three uploads under 1 KB | about 4 |
 | e2e `e2e (cran)` | three cases, one per thing a client does differently (R-CRAN-022) | the client image (R 4.6.2 with renv, remotes and pak); two source packages of one R function, built by the test (a few hundred bytes each); the stub as upstream | the step about 70 s; the leg about 10 runner-minutes |
 
@@ -2217,10 +2223,11 @@ test (H-4571). **Applied in the spec:** R-CRAN-019's connection test.
 
 ### Q-CRAN-77 · The shadowing check reads the source index the remote stores, filled by a job
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-8 — selected from the options below; it stands until
-the owner objects. Built: [names.go](../../../internal/formats/cran/names.go), `RemoteSourceIndex`, `OpenDocument` and the job
-`cran-remote-index` of [formatdata/cran](../../../internal/formatdata/cran/remote_index.go), the query `CranRemoteSourceIndex`. Tests:
-`TestR_CRAN_019_TheShadowingCheckReadsTheSourceIndex`, the integration area `cranremote`.
+Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-8, the offline case added in package CRAN-FIX —
+selected from the options below; it stands until the owner objects. Built: [names.go](../../../internal/formats/cran/names.go),
+`RemoteSourceIndex`, `OpenDocument` and the job `cran-remote-index` of [formatdata/cran](../../../internal/formatdata/cran/remote_index.go),
+the query `CranRemoteSourceIndex`. Tests: `TestR_CRAN_019_TheShadowingCheckReadsTheSourceIndex`, `…_AnOfflineRemoteServesOnlyWhatItStores`,
+the integration area `cranremote`.
 
 Context: a CRAN root has no document per package, so the check needs a `NameServer` (R-REPO-048, Q-ARCH-1342). A remote stores its source
 index when a client or the catalogue reads it; a remote nobody read yet stores none.
@@ -2231,8 +2238,10 @@ index when a client or the catalogue reads it; a remote nobody read yet stores n
 | (b) The stored index only, as Conda's | No job | A remote nobody read never shadows a name: the first upload of a public name passes |
 | (c) The upstream asked in the check | No stored state | A request upstream inside an upload's transaction |
 
-**Choice:** (a). **Applied in the spec:** R-CRAN-019's shadowing check; [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-048's
-list of formats.
+**Choice:** (a). An offline remote (`NameQuery.Offline`, [Q-ARCH-1470](../architecture.md#q-arch-1470--a-name-servers-question-says-whether-the-remote-is-offline))
+fetches nothing, so the job could never fill its index: without a stored index it answers not served and queues nothing, as R-REPO-048
+step 3 answers a format with a package document. An online remote whose upstream fails stays unknown (H-4591). **Applied in the spec:**
+R-CRAN-019's shadowing check; [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-048's list of formats.
 
 ### Q-CRAN-78 · No hint names a file host: a remote follows a redirect to any host
 
@@ -2549,16 +2558,19 @@ Windows-1252 leaves undefined refuse the file.
 
 Component: the package page's mark (R-CRAN-024, `cranVersionMark` of [cran-facts.ts](../../../web/src/app/views/packages/cran-facts.ts)).
 Subject: a package a remote holds. **Live** for a remote that stored only older versions: the highest stored version is marked **Current**
-though the upstream's index lists a newer one. The page lists stored versions; the upstream's current one is the tab Upstream's.
+though the upstream's index lists a newer one, and its tip says `install.packages` installs it, where R installs the upstream's current
+one through the remote. The page lists stored versions; the upstream's current one is the tab Upstream's. The render
+`package-cran-cached` shows it: ggplot2 3.5.2 **Current** in the remote of CRAN's cloud mirror, whose tab Upstream lists 4.0.5.
 
-### H-4591 · An offline remote that stores no source index refuses a first upload beside it
+### H-4591 · A remote whose upstream cannot be reached refuses a first upload beside it until it has stored its index
 
 Component: the shadowing check (R-REPO-048, R-CRAN-019, Q-CRAN-77, `ServesName` of [names.go](../../../internal/formats/cran/names.go)).
-Subject: a local repository that a virtual shares with a CRAN remote in offline mode, or with one whose upstream cannot be reached, before
-the remote stored a source index. **Live**: the job `cran-remote-index` fails with `not_cached_offline`, the check stays unknown, and the
-first upload of a name by a member without **manage** is `503 shadow_check_unavailable` for as long as the remote stays so (seen
-on 2026-12-21: the render seed's upload into a local beside the offline `platform/cran-cloud`). A member with **manage** passes.
-conda answers "not served" in this case (H-4110); an offline remote that has read no index serves no name it could be asked for.
+Subject: a local repository that a virtual shares with an online CRAN remote whose upstream cannot be reached, before the remote stored a
+source index. **Live**, accepted: the job `cran-remote-index` fails, the check stays unknown, and the first upload of a name by a member
+without **manage** is `503 shadow_check_unavailable` until the upstream answers; a member with **manage** passes. The upstream may list
+the name the moment it is back, so "not served" would let the upload shadow it, the dependency confusion the check exists to stop
+(R-REPO-048: an unreachable upstream fails closed). conda answers "not served" here (H-4110); CRAN does not. An offline remote is not
+affected: it serves only what it stores (Q-CRAN-77).
 
 ### H-4571 · The connection test fetches one package file
 
