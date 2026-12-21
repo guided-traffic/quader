@@ -7,6 +7,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/errs"
+	terraformdata "github.com/guided-traffic/quader/internal/formatdata/terraform"
 	"github.com/guided-traffic/quader/internal/formats/terraform/rows"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
@@ -23,7 +24,7 @@ import (
 // port is the only place that opens one, to sign.
 type TerraformKeyStore interface {
 	Keys(ctx context.Context, repoID int64) ([]rows.SigningKey, error)
-	CreateNext(ctx context.Context, in rows.NewKey) (rows.SigningKey, error)
+	CreateNext(ctx context.Context, in terraformdata.NewKey) (rows.SigningKey, error)
 	Resign(ctx context.Context, repoID int64, actor string) (jobs.Job, error)
 	Promote(ctx context.Context, repoID int64, actor string) (rows.SigningKey, error)
 	RetireNext(ctx context.Context, repoID int64, fingerprint, actor string) error
@@ -87,7 +88,7 @@ func (s *Server) CreateTerraformSigningKey(w http.ResponseWriter, r *http.Reques
 		httpserver.Problem(w, r, errs.E(errs.Invalid, errs.CodeInvalid, `Give either {"generate": true} or a "privateKey" to import, not both and not neither (R-TF-021).`))
 		return
 	}
-	in := rows.NewKey{RepoID: id, Generate: generate, Actor: terraformKeyActor(r)}
+	in := terraformdata.NewKey{RepoID: id, Generate: generate, Actor: terraformKeyActor(r)}
 	if imported {
 		in.Armored = []byte(*body.PrivateKey)
 		if body.Passphrase != nil {
