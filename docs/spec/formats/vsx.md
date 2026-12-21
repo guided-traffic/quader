@@ -2,8 +2,8 @@
 
 Status: specified on 2026-12-20 for the second of the formats of the owner's order of that day (CRAN, editor extensions, Hex); the rule
 leaves of VSX-1 (R-VSX-003, R-VSX-007, R-VSX-009 in part), the readers of VSX-2, the class remote of VSX-3, the gallery of VSX-4,
-Open VSX's read API of VSX-5, the curation of VSX-7 and the connection test, the catalogue and the mirror of VSX-8 are built (R-VSX-001,
-R-VSX-002, R-VSX-006 to R-VSX-018 in part, R-VSX-021 to R-VSX-023 in part). Every requirement names the package of [vsx-plan.md](../../projektplan/plans/vsx-plan.md) that builds it (`VSX-<n>`); no
+Open VSX's read API of VSX-5, the curation of VSX-7, the connection test, the catalogue and the mirror of VSX-8, the screens and the setup of
+VSX-9 and the e2e set of VSX-10 are built (R-VSX-001, R-VSX-002, R-VSX-006 to R-VSX-018 in part, R-VSX-021 to R-VSX-026 in part). Every requirement names the package of [vsx-plan.md](../../projektplan/plans/vsx-plan.md) that builds it (`VSX-<n>`); no
 package changes the platform's contract, and the plan's table says what each shared mechanism already offers. Facts marked [V] were read
 in the code at `37bcc113f` (2026-12-20), those of the local and the virtual class (R-VSX-027 to R-VSX-034) at `ec7ff7d1b` the same day.
 
@@ -207,7 +207,7 @@ can name, without a change to the installed program (Q-VSX-4):
 | Editor or tool | Where the URL goes | Credential it sends | Reads the control manifest |
 |---|---|---|---|
 | VSCodium | `VSCODE_GALLERY_*` in the environment, or `product.json` in the user's configuration folder [V-run] | none [V-run] | yes, `VSCODE_GALLERY_CONTROL_URL` [V-doc] |
-| code-server | `EXTENSIONS_GALLERY`, a JSON of `product.json`'s `extensionsGallery` [V-run] | `Bearer` from `authorizationHeaderToken` [V-run] | yes, its `controlUrl` [V-doc] |
+| code-server | `EXTENSIONS_GALLERY`, a JSON of `product.json`'s `extensionsGallery` [V-run] | `Bearer` from `authorizationHeaderToken` [V-run] | yes, its `controlUrl`, but without the `Bearer` [V-run]: of a private repository it reads Quader's `401` (H-4626) |
 | Kiro | the policy `ExtensionGalleryServiceUrl` [V-doc] | none [V-doc] | no: its `controlUrl` is empty and no policy sets it [V-doc] |
 | Devin Desktop | the user settings `devin.marketplaceExtensionGalleryServiceURL` and `devin.marketplaceGalleryItemURL` [V-live] | not known: not run (H-4443) | not known |
 | Theia | `VSX_REGISTRY_URL` of its backend [V-doc] | none [V-doc] | no |
@@ -1017,7 +1017,7 @@ an open malicious finding, with the malware gate of VSX-6; a local's manifest, V
   the repository's Upstream tab in Quader, filtered to it. A version-level block is not listed: the manifest names extensions and
   publishers only, and an editor removes what it lists (Q-VSX-20). `deprecated` and `search` stay empty (Q-VSX-62).
 - The setup of VSCodium and code-server sets the control URL (R-VSX-024): an editor then refuses the install of a listed extension and removes
-  an installed one [V-doc]. Kiro, Devin Desktop and Theia read no control URL Quader's setup can set (H-4436).
+  an installed one [V-doc]. code-server reads it without its token, so only where the repository is readable without a credential (H-4626). Kiro, Devin Desktop and Theia read no control URL Quader's setup can set (H-4436).
 - Computed per request from the rules of the replica's snapshot, `Cache-Control: private, max-age=300` (Q-VSX-62); the anonymous subject
   reads it wherever it reads the repository.
 - A local repository has no delivery rules (R-CUR-001): its manifest lists only its extensions whose every version carries an open
@@ -1114,7 +1114,10 @@ Acceptance criteria:
 ### R-VSX-026 · Test suites and their cost
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (each package lands its own cases).
+Status: **Built** for the e2e set (VSX-10: the client image [test/e2e/vsxclients](../../../test/e2e/vsxclients/Dockerfile), the stub's
+e2e process `NewE2E` of [e2e.go](../../../test/vsxstub/e2e.go) and [cmd/vsxstub](../../../test/vsxstub/cmd/vsxstub/main.go),
+`TestR_VSX_026_VSXClients` and `TestR_VSX_026_VSXCases` of [vsx_test.go](../../../test/e2e/vsx_test.go), the job `e2e (vsx)` and the
+nightly's `format-vsx`; Q-VSX-79 to Q-VSX-81). The unit, kit and integration rows are each package's own cases.
 
 By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
 
@@ -1124,13 +1127,15 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 | Integration `vsxremote` | R-VSX-002, R-VSX-006 to R-VSX-023 | the counting stub `test/vsxstub`: three extensions of one or two versions, one for two platforms, signed with a key the stub generates | about 8 |
 | Integration `vsxlocal` | R-VSX-027 to R-VSX-030, with ovsx's and code-server's requests as logged | `.vsix` files of under 2 KB built in the test | about 4 |
 | Integration `vsxvirtual` | R-VSX-031 to R-VSX-033 | a local and a remote of the stub, two extensions each | about 4 |
-| e2e `e2e (vsx)` | two cases (Q-VSX-24) | the client image with code-server 4.151.0; the stub as upstream | the step about 60 s; the leg about 8 runner-minutes |
+| e2e `e2e (vsx)` | two cases (Q-VSX-24) | the client image with code-server 4.151.0, 712 MB (Q-VSX-79); the stub as upstream, three `.vsix` of under 2 KB | go test 16.5 s [V]; the step 87 s [V]; the leg about 9 runner-minutes [I] |
 
 - **The e2e cases**, in the client pod with the stack's CA: (1) a `private` remote of the stub and `EXTENSIONS_GALLERY` with the token:
   `code-server --install-extension acme.hello` takes the newest version, `acme.hello@0.9.0` the pinned one, a blocked publisher's extension
   fails; (2) the same remote at `public`, without the token: the install succeeds, and at `private` again it fails as "not found".
-- The set is `vsx`; it runs on a push only when the format's own files change (the word rule of `.github/scripts/e2e-legs.sh`; `vsx` matches
-  no tracked file below `internal/` and `cmd/` today [V]), and in the nightly as `format-vsx`.
+- The set is `vsx`; it runs on a push only when the format's own files or its pins change (the word rule of `.github/scripts/e2e-legs.sh`;
+  the scheme `openvsx` stays shared code, Q-VSX-81), and in the nightly as `format-vsx` in lane 2.
+- code-server's CLI asks no host but the gallery's [V-run: every name its Node looked up during an install, 2026-12-21], so the pod needs
+  no `hostAliases`; it reads the control manifest without its `Bearer` (H-4626), which the case asserts of no other request.
 - **No e2e case for the local and the virtual class**: the gallery a virtual answers has the shape a remote's has, which the e2e cases
   show with code-server; the publish is ovsx's requests as logged, proven in `vsxlocal` and `vsxvirtual`; ovsx is not in the client image.
   The leg gains no second and no image.
@@ -2427,6 +2432,55 @@ signature".
 [vsx-extension.ts](../../../web/src/app/views/packages/vsx-extension.ts); web unit `vsx-facts.spec.ts`, renders
 `package-version-vsx-details`, `package-version-vsx-keyless`, `package-version-vsx-unsigned`.
 
+### Q-VSX-79 · code-server's release archive on Debian slim is the e2e set's client image
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-10 — selected from the options below; it stands until
+the owner objects.
+
+Context: the plan measured `codercom/code-server:4.151.0` at 1.02 GB unpacked on `linux/arm64` [V-run] and left the build from the release
+archive to be measured; every kind leg loads its client image into the cluster ("A format adds a constant", CLAUDE.md).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The project's `code-server-<v>-linux-<arch>.tar.gz` of GitHub's release, checked against its SHA-256, unpacked on the pinned `debian:13-slim` in a first stage (chosen) | 712 MB on `linux/arm64` [V]: about 300 MB less to save, restore and load in every leg; the archive carries its own Node, and the image holds nothing else but the forwarder | Two SHA-256s to move by hand with a release |
+| (b) `codercom/code-server:<v>` by digest | One pin that Renovate moves | 1.02 GB; `sudo`, `git`, `dumb-init` and a user of the image's that the pod does not need |
+
+**Choice:** (a). The build refuses an archive of another digest and a release that prints another version. **Applied in the spec:**
+R-VSX-026. Built: [test/e2e/vsxclients](../../../test/e2e/vsxclients/Dockerfile), the pins `E2E_VSXCLIENTS_*` of
+[versions.env](../../../tools/versions.env).
+
+### Q-VSX-80 · The e2e set blocks a publisher by a delivery rule and keeps the release age's default
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-10 — selected from the options below; it stands until
+the owner objects.
+
+Context: case one shows that code-server does not install a blocked publisher's extension (R-VSX-021); the remote's minimum release age
+is 7 days in the field (Q-VSX-19).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The test writes the section rule `badpub.*` with `block` through the management API; the stub's versions carry timestamps of April to June 2026, signed with one key, so the default of 7 days holds nothing back (chosen) | The repository is what a plain user creates; the rule is the one **Block this publisher** writes | The release age is not shown by the client (it is the integration tier's) |
+| (b) The remote created with `minimumReleaseAge: 0` | Independent of timestamps | A setting no plain repository has |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-026. Built: `newVSXEnv` of [vsx_test.go](../../../test/e2e/vsx_test.go), `NewE2E` of
+[e2e.go](../../../test/vsxstub/e2e.go).
+
+### Q-VSX-81 · The scheme of Open VSX's signature starts no vsx leg
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-10 — selected from the options below; it stands until
+the owner objects.
+
+Context: the leg selector's word rule takes every file of a shared package whose name holds `vsx` as a word; the store's check of
+`openvsx-ed25519` lives in `internal/signatures/scheme/openvsx`, where the word stands after `open` without a separator.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The scheme stays shared code, as Conan's signing plugin does (chosen) | The set asserts nothing of a stored signature: the check runs in the worker after the install, and its cases are the unit and integration tiers' | A change of it starts npm's leg, which shows nothing of it either |
+| (b) The scheme on vsx's list | The format's own file starts its leg | The leg would run without showing the change |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-026. Built: the comment and the list `vsx` of `format_paths` in
+[e2e-legs.sh](../../../.github/scripts/e2e-legs.sh); `TestE2ELegsOfAPush`.
+
 ## What this does not cover
 
 ### H-4430 · VS Code itself is not served
@@ -2634,3 +2688,11 @@ alone.
 Component: the facts' `Wiki` and the gallery's routes (R-VSX-008, R-VSX-025, Q-VSX-73). Subject: a version's readme. **Live** for every
 repository: the readme is read by every caller who reads the artifacts, on the page and through the gallery's asset, `unpkg`,
 `WebResources` and Open VSX's file route; a repository cannot keep its extensions' readmes from a caller who may install them.
+
+### H-4626 · code-server reads a private repository's control manifest without its token
+
+Component: the control manifest (R-VSX-023) and code-server's setup (R-VSX-024). Subject: code-server 4.151.0 against a `private` or
+`internal` repository. **Live** for every such repository: code-server sends `authorizationHeaderToken` with the gallery's requests but not
+with its read of `controlUrl` [V-run: the e2e set's records, `GET vscode/control` `401` without a credential], so it never learns of a
+blocked extension and does not remove one it installed before the block. Its downloads and updates of the extension are refused all the
+same (R-VSX-021).

@@ -1675,6 +1675,7 @@ jobs:
       pub: ${{ steps.decide.outputs.pub }}
       conan: ${{ steps.decide.outputs.conan }}
       cran: ${{ steps.decide.outputs.cran }}
+      vsx: ${{ steps.decide.outputs.vsx }}
       bastion: ${{ steps.decide.outputs.bastion }}
       vuln: ${{ steps.decide.outputs.vuln }}
       screens: ${{ steps.decide.outputs.screens }}
@@ -1696,7 +1697,7 @@ jobs:
 
       # The rows of the job client-images (Q-ARCH-638): each set of clients images on each runner kind whose legs run. npm and NuGet
       # on the GitHub-hosted runners always, for e2e-ci, which runs on every push (and e2e-nuget, e2e-bastion and e2e-vuln there);
-      # npm on the self-hosted runners for e2e-npm; OCI, APT, Ansible, Terraform, Hugging Face, Ollama, PyPI, Maven, RPM, apk, conda, Cargo, Composer, RubyGems, pub, Conan and CRAN there for their own legs. A leg runs unless its output says
+      # npm on the self-hosted runners for e2e-npm; OCI, APT, Ansible, Terraform, Hugging Face, Ollama, PyPI, Maven, RPM, apk, conda, Cargo, Composer, RubyGems, pub, Conan, CRAN and VS Code extensions there for their own legs. A leg runs unless its output says
       # false, and so does its row; without a decision (a failed step) every row runs.
       - name: The clients images the legs need
         id: images
@@ -1720,6 +1721,7 @@ jobs:
           PUB: ${{ steps.decide.outputs.pub }}
           CONAN: ${{ steps.decide.outputs.conan }}
           CRAN: ${{ steps.decide.outputs.cran }}
+          VSX: ${{ steps.decide.outputs.vsx }}
         run: |
           set -euo pipefail
           rows='{"images":"npm","runner":"ubuntu-24.04"},{"images":"nuget","runner":"ubuntu-24.04"}'
@@ -1741,6 +1743,7 @@ jobs:
           [ "$PUB" = false ] || rows="$rows"',{"images":"pub","runner":"self-hosted"}'
           [ "$CONAN" = false ] || rows="$rows"',{"images":"conan","runner":"self-hosted"}'
           [ "$CRAN" = false ] || rows="$rows"',{"images":"cran","runner":"self-hosted"}'
+          [ "$VSX" = false ] || rows="$rows"',{"images":"vsx","runner":"self-hosted"}'
           echo "rows=[$rows]" >> "$GITHUB_OUTPUT"
           echo "clients images of this run: [$rows]"
 
@@ -2619,6 +2622,32 @@ jobs:
       DOCKERHUB_READ_TOKEN: ${{ secrets.DOCKERHUB_READ_TOKEN }}
   # <<< CRAN-12 e2e-cran
 
+  # >>> VSX-10 e2e-vsx
+  # The VS Code extension acceptance suite (formats/vsx.md R-VSX-026) on a kind cluster: code-server of its pin, one client pod in the
+  # namespace quader-e2e-vsx, against the default profile and a remote of the counting Open VSX test upstream
+  # (docs/developer/e2e.md#the-vs-code-extension-tests). The leg vsx runs every TestR_VSX_026_... when the push changed the format's own
+  # paths or its pins (job e2e-scope), and on every dispatch; the nightly runs it too (job format-vsx of performance.yml). The job does not
+  # hold Semantic Release back (docs/developer/releasing.md, until the first stable release). Port 8137 is free in both workflows.
+  e2e-vsx:
+    name: e2e (${{ matrix.set }})
+    needs: [image, client-images, e2e-scope]
+    if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.vsx == 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - set: vsx
+            port: "8137"
+    uses: ./.github/workflows/e2e-leg.yml
+    with:
+      set: ${{ matrix.set }}
+      port: ${{ matrix.port }}
+      format: vsx
+      clients: vsx
+    secrets:
+      DOCKERHUB_READ_TOKEN: ${{ secrets.DOCKERHUB_READ_TOKEN }}
+  # <<< VSX-10 e2e-vsx
+
   # The GitLab CI OIDC suite (R-CI-028, roadmap M4 E4.1 and E4.4 to E4.6) on a kind cluster: the steps of the reference pipeline run with
   # the real npm and .NET clients of the client pods against the issuer double (test/oidcstub), in the scatter profile
   # (docs/developer/e2e.md#the-ci-tests). The long legs (the drained node, Valkey stopped, the failover, the deleted pod, E4.7) are the
@@ -3430,7 +3459,7 @@ jobs:
   # failed image skips every leg, and each is then carried like a leg the change did not start.
   coverage-evidence:
     name: coverage evidence (implemented.txt)
-    needs: [unit, web, ui-layout-fixtures, integration, chart, e2e, e2e-npm, e2e-nuget, e2e-oci, e2e-deb, e2e-ansible, e2e-terraform, e2e-huggingface, e2e-ollama, e2e-pypi, e2e-helm, e2e-go, e2e-maven, e2e-rpm, e2e-apk, e2e-conda, e2e-cargo, e2e-composer, e2e-rubygems, e2e-pub, e2e-conan, e2e-cran, e2e-ci, e2e-bastion, e2e-vuln]
+    needs: [unit, web, ui-layout-fixtures, integration, chart, e2e, e2e-npm, e2e-nuget, e2e-oci, e2e-deb, e2e-ansible, e2e-terraform, e2e-huggingface, e2e-ollama, e2e-pypi, e2e-helm, e2e-go, e2e-maven, e2e-rpm, e2e-apk, e2e-conda, e2e-cargo, e2e-composer, e2e-rubygems, e2e-pub, e2e-conan, e2e-cran, e2e-vsx, e2e-ci, e2e-bastion, e2e-vuln]
     if: ${{ !cancelled() && needs.unit.result == 'success' && needs.web.result == 'success' && needs.ui-layout-fixtures.result == 'success' && needs.integration.result == 'success' && needs.chart.result == 'success' }}
     runs-on: self-hosted
     timeout-minutes: 15

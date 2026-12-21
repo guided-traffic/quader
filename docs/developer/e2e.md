@@ -5908,6 +5908,63 @@ make e2e SET=cran                # the stub, the pod and every TestR_CRAN_022_..
 CI runs `cran` as the job `e2e (cran)` of Test and Release on every change of CRAN's own files, and as `format-cran` in lane 3 of the
 nightly; it does not hold Semantic Release back.
 
+## The VS Code extension tests
+
+The VS Code extension format ([R-VSX-026](../spec/formats/vsx.md#r-vsx-026--test-suites-and-their-cost)) has a set of its own, `vsx`, with
+one client pod: code-server 4.151.0 from the project's release archive. One installation holds `vsx-remote`, a remote of the Open VSX test
+upstream [test/vsxstub](../../test/vsxstub) in the cluster with the block rule `badpub.*`; a service account reads `vsx-*`. Each case runs
+in a `HOME` of its own below `/tmp/quader-vsx/` in the pod and runs the lines that the client setup of `vsx-remote` renders for
+code-server: `EXTENSIONS_GALLERY` with the token as `${QUADER_TOKEN}`, then `code-server --install-extension`. The token goes in
+`QUADER_TOKEN` from standard input; every output the test keeps has `<token>` in its place. What code-server asked is read from Quader's
+request records of the `packages` replicas.
+
+```mermaid
+flowchart LR
+  C["code-server 4.151.0<br/>HOME per case"] -- "https://localhost:&lt;edge port&gt;<br/>forwarder, Bearer" --> E["edge"]
+  E --> R["vsx-remote<br/>block badpub.*"]
+  R -- "document, page, .vsix, .sigzip" --> S["vsxstub<br/>acme.hello 0.9.0, 1.0.0 · badpub.tool 1.0.0"]
+```
+
+| Part | What it is |
+|---|---|
+| pins | `E2E_VSXCLIENTS_BASE_IMAGE` (`debian:13-slim` by digest), code-server's version and the SHA-256 of its archive per architecture (`E2E_VSXCLIENTS_*` of [tools/versions.env](../../tools/versions.env)). Renovate moves the base; code-server is moved by hand |
+| image | `make vsx-clients-image` runs [build.sh](../../test/e2e/vsxclients/build.sh): the [Dockerfile](../../test/e2e/vsxclients/Dockerfile) fetches `code-server-<v>-linux-<arch>.tar.gz` of GitHub's release, checks it with `sha256sum --check` and refuses a release that prints another version ([Q-VSX-79](../spec/formats/vsx.md#q-vsx-79--code-servers-release-archive-on-debian-slim-is-the-e2e-sets-client-image)). `quader-e2e-vsxclients-code-server:<tag>`, 712 MB on `linux/arm64`; a test image, never pushed |
+| reach and trust | the pod mounts the ConfigMap `quader-e2e-vsx-ca` at `/etc/quader-ca` and names it in `NODE_EXTRA_CA_CERTS`, which code-server's Node reads; the [entrypoint](../../test/e2e/vsxclients/entrypoint.sh) refuses to start without it and starts the forwarder on `127.0.0.1:<edge port>` |
+| pod | [deploy/dev/vsx-clients.yaml](../../deploy/dev/vsx-clients.yaml), rendered by `e2e.sh` (`named_clients_up vsx`): `quader-e2e-vsx-code-server` in the namespace `quader-e2e-vsx` under Pod Security `restricted`, user 1000, no capability, `HOME=/tmp`; a NetworkPolicy that admits DNS and the edge alone. No `hostAliases`: code-server's CLI looked up no name but the gallery's [V] |
+| stub | [deploy/dev/vsxstub.yaml](../../deploy/dev/vsxstub.yaml), marker `VSX-10 vsx` of `e2e.sh`, switch `QUADER_E2E_VSXSTUB=1`: one pod behind the Service `vsxstub` on 443; `NewE2E` of [e2e.go](../../test/vsxstub/e2e.go) serves the registry `e2e`, its URLs on the Service's name, each version signed and published months ago, so the release age's default holds nothing back ([Q-VSX-80](../spec/formats/vsx.md#q-vsx-80--the-e2e-set-blocks-a-publisher-by-a-delivery-rule-and-keeps-the-release-ages-default)) |
+| tests | [vsx_test.go](../../test/e2e/vsx_test.go): `vsxTry` and `vsxMust` (a script through `kubectl exec`), `vsxCase` (a case's `HOME`), `newVSXEnv` (the account, the remote, the block rule), `setup` (the snippets of `client-setup`), `vsxEverywhere` (a grant or a level seen by every `packages` replica), `vsxRequests` (the records of the remote's paths since a time) |
+
+| Test | What it proves |
+|---|---|
+| `TestR_VSX_026_VSXClients` | code-server is the release the pin names; its Node reaches the edge with the certificate verified and reads Quader's `401`; `open-vsx.org` is out of reach |
+| `TestR_VSX_026_VSXCases`, case 1 | at `private`, with the setup's token: `--install-extension acme.hello` takes 1.0.0, `acme.hello@0.9.0` the pinned one, the query and the `.vsix` each with the `Bearer`; `badpub.tool` fails and nothing is installed |
+| case 2 | at `public`, the setup's lines without a token: the install succeeds, the query and the `.vsix` read without a credential; at `private` again Quader answers the query `401` and code-server reports "not found" |
+
+code-server reads the control manifest without its token: of a private repository it gets `401`
+([H-4626](../spec/formats/vsx.md#h-4626--code-server-reads-a-private-repositorys-control-manifest-without-its-token)). Case 1 checks the
+`Bearer` on every other request.
+
+Measured locally on `linux/arm64` on 2026-12-21 (`deploy/dev/e2e.sh vsx` on the worktree's own new cluster, beside other sessions'
+runs) [V]: the go test of the set 16.5 s: `TestR_VSX_026_VSXClients` 7.2 s (5 s of it the timeout towards `open-vsx.org`),
+`TestR_VSX_026_VSXCases` 8.3 s (case 1 3.5 s, case 2 3.3 s, the rest the installation). The whole step 87 s, with the client image loaded
+into the cluster and the stub's image built; `make dev-up` before it 197 s, `make dev-down` 4 s. The client image 78 s to build without
+the cache, 712,451,303 bytes; the stub's 9,319,666 bytes, 3 s. Data: the stub's three `.vsix` of about 1.2 KB and their
+signatures.
+
+What the gallery, the signatures, the rules and the release age do is tested once, in process, at the integration tier
+([test/integration/vsxremote](../../test/integration/vsxremote)); the set shows only what code-server does with Quader's answers. Not a
+case: the local and the virtual class (R-VSX-026), the other editors (their requests are the integration tier's).
+
+```shell
+make image-e2e && make dev-up
+make e2e SET=vsx-clients        # build the client image, start the pod, run TestR_VSX_026_VSXClients (the pod stays up)
+make e2e SET=vsx-clients-down   # remove the pod and its namespace
+make e2e SET=vsx                # the stub, the pod and every TestR_VSX_026_...
+```
+
+CI runs `vsx` as the job `e2e (vsx)` of Test and Release on every change of the format's own files or its pins, and as `format-vsx` in
+lane 2 of the nightly; it does not hold Semantic Release back.
+
 ## The signed links' cases
 
 One case in the leg of each format whose route declares that its clients check a digest ([storage.md](../spec/storage.md) R-STOR-071,

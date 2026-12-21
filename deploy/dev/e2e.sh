@@ -229,6 +229,14 @@
 #   e2e.sh cran-clients  the smoke test of the CRAN client pod (R and its clients are the releases the pins name, the CA is trusted, the edge
 #                       answers, nothing else is reached); builds the image and starts the pod, which stays up
 #   e2e.sh cran-clients-down  removes the CRAN client pod and its namespace
+#   e2e.sh vsx          the VS Code extension acceptance tests (every TestR_VSX_026_...): the counting Open VSX test upstream and one client
+#                       pod (code-server in the namespace quader-e2e-vsx, which only reaches the edge); the default profile; a remote of the
+#                       stub: code-server's install of the newest version and of a pinned one with the token, a blocked publisher's
+#                       extension refused, an install without a credential from the remote at public and its refusal at private; CI: job
+#                       e2e-vsx
+#   e2e.sh vsx-clients  the smoke test of the VS Code extension client pod (code-server is the release the pin names, the CA is trusted,
+#                       the edge answers, nothing else is reached); builds the image and starts the pod, which stays up
+#   e2e.sh vsx-clients-down  removes the VS Code extension client pod and its namespace
 #   e2e.sh backup    the backup and restore suite (R-BAK-029, E5.11, E5.12): a backup during a publishing, deleting and collecting load restored into
 #                       the namespace quader-restore, the drain and kill -9 of a backup and of a restore, the journal across a restore with E5.12's CI
 #                       bullets (the issuer double, QUADER_E2E_OIDCSTUB=1) (nightly, dispatch, locally)
@@ -253,10 +261,10 @@
 # QUADER_E2E_CLIENTS_IMAGE_BUILD=0: the clients images the set loads are in the local Docker already (the pipeline's legs, a rerun);
 # without it the set builds them. QUADER_E2E_REUSE_CLIENTS=1 keeps client pods that already run in the right number (a test under
 # development). The client pods of a format: QUADER_E2E_<KIND>_CLIENTS_TARGET (host:port the forwarder in each pod relays to, default the
-# in-cluster HAProxy Ingress HTTPS port) for KIND NPM, NUGET, OCI, APT, ANSIBLE, TERRAFORM, HUGGINGFACE, PYPI, MAVEN, RPM, APK, CONDA, CARGO, COMPOSER, RUBYGEMS, PUB, CONAN and CRAN, and for OLLAMA the CONNECT
+# in-cluster HAProxy Ingress HTTPS port) for KIND NPM, NUGET, OCI, APT, ANSIBLE, TERRAFORM, HUGGINGFACE, PYPI, MAVEN, RPM, APK, CONDA, CARGO, COMPOSER, RUBYGEMS, PUB, CONAN, CRAN and VSX, and for OLLAMA the CONNECT
 # proxy its server's HTTPS_PROXY names (default the Ollama test upstream's); QUADER_E2E_<KIND>_CLIENTS_PODS (how many)
 # for NPM, NUGET and OCI (default the set's, 1 without one). The counting test upstream of a format: QUADER_E2E_<NAME>STUB=1 for NPM, NUGET, OCI,
-# DEB, ANSIBLE, TERRAFORM, HF, OLLAMA, PYPI, HELM, GO, MAVEN, RPM, APK, CONDA, CARGO, COMPOSER, RUBYGEMS, PUB, CONAN and CRAN.
+# DEB, ANSIBLE, TERRAFORM, HF, OLLAMA, PYPI, HELM, GO, MAVEN, RPM, APK, CONDA, CARGO, COMPOSER, RUBYGEMS, PUB, CONAN, CRAN and VSX.
 set -euo pipefail
 # shellcheck source=deploy/dev/lib.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
@@ -525,6 +533,13 @@ case "$set_name" in
   cran-clients-down) CRAN_CLIENTS=down ;;
   cran) run='^TestR_CRAN_022_'; CRAN_CLIENTS=1; export QUADER_E2E_CRANSTUB=1 ;;
   # <<< CRAN-12 cran
+  # >>> VSX-10 vsx
+  # The VS Code extension acceptance tests (formats/vsx.md R-VSX-026, docs/developer/e2e.md#the-vs-code-extension-tests): the counting Open
+  # VSX test upstream, one client pod (code-server in the namespace quader-e2e-vsx), the default profile. CI runs `vsx` as the job e2e-vsx.
+  vsx-clients) run='^TestR_VSX_026_VSXClients$'; VSX_CLIENTS=1 ;;
+  vsx-clients-down) VSX_CLIENTS=down ;;
+  vsx) run='^TestR_VSX_026_'; VSX_CLIENTS=1; export QUADER_E2E_VSXSTUB=1 ;;
+  # <<< VSX-10 vsx
   # >>> M6a upgrade
   # The upgrade tests (R-HA-020, docs/developer/e2e.md#the-upgrade-tests): the release is removed, the database, Valkey and the
   # installation's object-store locations are emptied, a release is installed, upgraded to the chart of the working tree and the image under test under npm ci, npm publish
@@ -1114,7 +1129,8 @@ fi
 
 # ── the client pods of a format with one image per release ──────────────────
 # named_clients_up <client> <title> <name...> starts one client pod per name for the set of a format whose clients are one image per release
-# (deb's apt, ansible's, terraform's, huggingface's, ollama's, pypi's, apk's, conda's, cargo's, composer's, rubygems', pub's, conan's, cran's): the namespace quader-e2e-<client> of deploy/dev/<client>-clients.yaml (it creates the namespace with the first pod, which
+# (deb's apt, ansible's, terraform's, huggingface's, ollama's, pypi's, apk's, conda's, cargo's, composer's, rubygems', pub's, conan's, cran's,
+# vsx's): the namespace quader-e2e-<client> of deploy/dev/<client>-clients.yaml (it creates the namespace with the first pod, which
 # waits for the ConfigMap quader-e2e-<client>-ca of the dev CA), the pods quader-e2e-<client>-<name> of the images quader-e2e-<client>clients-<name>
 # built by test/e2e/<client>clients/build.sh, forwarding to QUADER_E2E_<CLIENT>_CLIENTS_TARGET; QUADER_E2E_REUSE_CLIENTS=1 keeps pods that run.
 # The tests read QUADER_E2E_<CLIENT>_CLIENTS_POD_PREFIX and QUADER_E2E_<CLIENT>_CLIENTS_NAMESPACE. named_clients_down <client> deletes the namespace.
@@ -1598,6 +1614,29 @@ if [ "${CRAN_CLIENTS:-}" = 1 ]; then
   export QUADER_E2E_CRAN_CLIENTS_POD_PREFIX="quader-e2e-cran-" QUADER_E2E_CRAN_CLIENTS_NAMESPACE="quader-e2e-cran"
 fi
 # <<< CRAN-12 cran
+
+# >>> VSX-10 vsx
+# ── the counting Open VSX test upstream ──────────────────────────────────────
+# QUADER_E2E_VSXSTUB=1 builds the image of test/vsxstub (make vsx-stub-image), loads it into kind and (re)starts the stub of
+# deploy/dev/vsxstub.yaml: the Service vsxstub.<ns>.svc on 443, TLS from the dev CA. The tests read QUADER_E2E_VSXSTUB_HOST (the upstream
+# URL of a remote repository is https://$QUADER_E2E_VSXSTUB_HOST/e2e/). Nothing here runs without the switch.
+if [ "${QUADER_E2E_VSXSTUB:-0}" = "1" ]; then
+  stub_up vsxstub "Open VSX test upstream"
+  export QUADER_E2E_VSXSTUB_HOST="vsxstub.$NS.svc"
+fi
+
+# ── the VS Code extension client pod ─────────────────────────────────────────
+# The client pod of the VS Code extension acceptance tests (formats/vsx.md R-VSX-026, docs/developer/e2e.md#the-vs-code-extension-tests):
+# code-server of its pinned release and the forwarder, in the namespace quader-e2e-vsx (Pod Security level restricted, a NetworkPolicy that
+# admits DNS and the edge alone, deploy/dev/vsx-clients.yaml). Its forwarder listens on 127.0.0.1:<edge port> and relays to the in-cluster
+# edge, so `https://localhost:<edge port>/api/vsx/...` is the repository URL and the certificate is verified for `localhost`; the dev CA is
+# mounted from a ConfigMap, never baked into the image. The tests run the client through `kubectl -n quader-e2e-vsx exec <pod> -- ...`.
+if [ "${VSX_CLIENTS:-}" = down ]; then named_clients_down vsx; log "VS Code extension client pod removed"; exit 0; fi
+if [ "${VSX_CLIENTS:-}" = 1 ]; then
+  named_clients_up vsx "VS Code extension" code-server
+  export QUADER_E2E_VSX_CLIENTS_POD_PREFIX="quader-e2e-vsx-" QUADER_E2E_VSX_CLIENTS_NAMESPACE="quader-e2e-vsx"
+fi
+# <<< VSX-10 vsx
 
 REPORT_REL="${QUADER_E2E_REPORT:-.out/test-e2e.json}"
 log "go test -tags e2e -run '$run' (report: $REPORT_REL, artifacts: $OUT)"

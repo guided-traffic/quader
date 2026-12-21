@@ -1,0 +1,10 @@
+# The image of the counting Open VSX test upstream (test/vsxstub/cmd/vsxstub): a static binary on the release image's base, with the
+# extensions of the e2e set made in memory at start (vsxstub.NewE2E). It is not the release image and is never pushed; `make vsx-stub-image`
+# builds it. It serves TLS only: a certificate (or -self-signed) must be given at start.
+ARG RUNTIME_BASE_IMAGE
+FROM ${RUNTIME_BASE_IMAGE}
+ARG TARGETARCH
+COPY vsxstub-linux-${TARGETARCH} /vsxstub
+USER 65532:65532
+EXPOSE 8443
+ENTRYPOINT ["/vsxstub"]

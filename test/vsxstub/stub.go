@@ -3,7 +3,7 @@
 // that signs them (internal/formats/vsx/vsxtest). Every request is counted by its kind, path and status (test/stubkit), so a test asserts
 // what the remote asked. It runs on TLS in the test process of the integration area vsxremote, where a client reaches its two hosts
 // through DialOverride: the registry's and the content host its files redirect to, as open-vsx.org's redirect to
-// openvsx.eclipsecontent.org.
+// openvsx.eclipsecontent.org; and as a process of its own in the cluster of the e2e set vsx (NewE2E, cmd/vsxstub), named by its Service.
 //
 //	GET https://open-vsx.localhost/<reg>/api/version                       ─▶ {"version": …}
 //	GET https://open-vsx.localhost/<reg>/api/<ns>/<ext>                     ─▶ the newest version's object
@@ -96,6 +96,9 @@ type Server struct {
 	regs   map[string]*registry
 	counts stubkit.Counter
 	port   string
+	// public is the host[:port] the objects' URLs name in place of Host and the listener's port (NewE2E): in the cluster the stub is
+	// named by its Service.
+	public string
 }
 
 // New creates a stub without registries.
@@ -194,6 +197,9 @@ func (r *Running) Close() error { return r.srv.Close() }
 
 // base is a registry's URL as its objects name it.
 func (s *Server) base(reg string) string {
+	if s.public != "" {
+		return "https://" + s.public + "/" + reg + "/"
+	}
 	return "https://" + net.JoinHostPort(Host, s.port) + "/" + reg + "/"
 }
 

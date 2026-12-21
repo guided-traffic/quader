@@ -2,12 +2,16 @@ package vsxstub
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats/vsx/vsxtest"
+	"github.com/guided-traffic/quader/test/stubkit"
 )
 
 // TestTheStubAnswersAsOpenVSX: the version, the document, a page, the files of a signed and an unsigned version, the key, the redirect
@@ -95,5 +99,69 @@ func TestTheStubAnswersAsOpenVSX(t *testing.T) {
 	}
 	if c := s.Counts(); c.OfKind(KindFile, "") != 9 || c.OfKind(KindKey, "") != 2 || c.OfKind(KindPage, "") != 1 {
 		t.Errorf("the counts %+v", c.Entries)
+	}
+}
+
+// TestR_VSX_026_TheE2EStubServesItsExtensionsOnAnyHost: NewE2E answers on the Service's name, names its files below that name, lists the
+// extension's two versions newest first, and serves each .vsix with its .sigzip. Milliseconds; three .vsix files of about 1.2 KB.
+func TestR_VSX_026_TheE2EStubServesItsExtensionsOnAnyHost(t *testing.T) {
+	const public = "vsxstub.ns.svc"
+	ss, err := stubkit.NewSelfSigned("vsxstub", public)
+	if err != nil {
+		t.Fatal(err)
+	}
+	run, err := NewE2E(public).Start("127.0.0.1:0", ss.ServerConfig())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = run.Close() })
+	tr := &http.Transport{TLSClientConfig: ss.ClientConfig(), DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, network, run.Addr)
+	}}
+	t.Cleanup(tr.CloseIdleConnections)
+	c := &http.Client{Transport: tr}
+	base := "https://" + public + "/" + E2ERegistry + "/"
+	get := func(u string) []byte {
+		t.Helper()
+		req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, u, nil)
+		resp, err := c.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = resp.Body.Close() }()
+		b, _ := io.ReadAll(resp.Body)
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("GET %s: %d, want 200", u, resp.StatusCode)
+		}
+		return b
+	}
+	var doc struct {
+		Version string
+		Files   map[string]string
+	}
+	if err := json.Unmarshal(get(base+"api/"+E2ENamespace+"/"+E2EName), &doc); err != nil || doc.Version != E2ENew {
+		t.Fatalf("the document: %v %+v", err, doc)
+	}
+	newest := vsxtest.Spec{Namespace: E2ENamespace, Name: E2EName, Version: E2ENew}
+	if doc.Files["download"] != base+newest.VSIXPath() || doc.Files["signature"] == "" {
+		t.Errorf("the document's files name %v, want the .vsix and its signature below %s", doc.Files, base)
+	}
+	var page struct {
+		TotalSize  int
+		Extensions []struct{ Version string }
+	}
+	if err := json.Unmarshal(get(base+"api/v2/-/query?"+vsxtest.PageQuery(E2ENamespace, E2EName, 0)), &page); err != nil ||
+		page.TotalSize != 2 || len(page.Extensions) != 2 || page.Extensions[0].Version != E2ENew || page.Extensions[1].Version != E2EOld {
+		t.Errorf("the page of %s.%s: %v %+v", E2ENamespace, E2EName, err, page)
+	}
+	key := vsxtest.NewKey(e2eKeySeed)
+	for _, spec := range E2ESpecs() {
+		vsix := get(base + spec.VSIXPath())
+		if !bytes.Equal(vsix, vsxtest.VSIX(spec)) {
+			t.Errorf("the .vsix of %s %s: %d bytes, not its spec's", spec.ID(), spec.Version, len(vsix))
+		}
+		if sig := get(base + spec.Dir() + spec.FileName(".sigzip")); !bytes.Equal(sig, key.Sigzip(vsix)) {
+			t.Errorf("the .sigzip of %s %s does not sign its .vsix", spec.ID(), spec.Version)
+		}
 	}
 }

@@ -1072,7 +1072,7 @@ nightly-load-guard: ## Before a dispatch that measures: exit 1 while load legs o
 	tools/nightly-load-guard.sh
 
 .PHONY: e2e
-e2e: ## End-to-end tests on the dev cluster (deploy/dev/e2e.sh); SET=push|failover|access-long|access|full|drain|drain-roles|npm|npm-closing|npm-ha|npm-ha-crash|npm-ha-soak|npm-ha-closing|ha-suite|ha-faults|ha-pooler|nuget-clients|nuget|nuget-closing|nuget-ha|drain-load|drain-load-b|drain-load-c|drain-load-e|drain-load-pooler|cold-crash|oci-clients|oci|oci-closing|oci-long|apt-clients|deb|deb-closing|ansible-clients|ansible|ansible-closing|terraform-clients|terraform|huggingface-clients|huggingface|ollama-clients|ollama|pypi-clients|pypi|helm|go|maven-clients|maven|rpm-clients|rpm|apk-clients|apk|conda-clients|conda|cargo-clients|cargo|composer-clients|composer|rubygems-clients|rubygems|pub-clients|pub|conan-clients|conan|cran-clients|cran|ci|ci-ha|bastion|bastion-long|vuln|vuln-long|vuln-pooler|upgrade|backup|backup-pitr|<go test -run regexp>, default: all but the profile switch
+e2e: ## End-to-end tests on the dev cluster (deploy/dev/e2e.sh); SET=push|failover|access-long|access|full|drain|drain-roles|npm|npm-closing|npm-ha|npm-ha-crash|npm-ha-soak|npm-ha-closing|ha-suite|ha-faults|ha-pooler|nuget-clients|nuget|nuget-closing|nuget-ha|drain-load|drain-load-b|drain-load-c|drain-load-e|drain-load-pooler|cold-crash|oci-clients|oci|oci-closing|oci-long|apt-clients|deb|deb-closing|ansible-clients|ansible|ansible-closing|terraform-clients|terraform|huggingface-clients|huggingface|ollama-clients|ollama|pypi-clients|pypi|helm|go|maven-clients|maven|rpm-clients|rpm|apk-clients|apk|conda-clients|conda|cargo-clients|cargo|composer-clients|composer|rubygems-clients|rubygems|pub-clients|pub|conan-clients|conan|cran-clients|cran|vsx-clients|vsx|ci|ci-ha|bastion|bastion-long|vuln|vuln-long|vuln-pooler|upgrade|backup|backup-pitr|<go test -run regexp>, default: all but the profile switch
 	deploy/dev/e2e.sh '$(SET)'
 
 # >>> M2 npm-clients
@@ -1502,6 +1502,19 @@ cran-stub-image: ## Build the counting CRAN-like test upstream image (CRAN_STUB_
 	-docker image prune --force --filter dangling=true --filter label=$(E2E_IMAGE_BUILD_LABEL) >/dev/null
 # <<< CRAN-12 cran-stub
 
+# >>> VSX-10 vsx-stub
+# The counting Open VSX test upstream of the e2e set vsx (test/vsxstub, formats/vsx.md R-VSX-026, Q-VSX-24): the registry `e2e` of
+# vsxstub.NewE2E, one extension in two versions and one of a publisher the set blocks, each signed. Edit only between the markers.
+VSX_STUB_IMAGE ?= quader-e2e-vsxstub:$(DEV_TAG)
+.PHONY: vsx-stub-image
+vsx-stub-image: ## Build the counting Open VSX test upstream image (VSX_STUB_IMAGE, IMAGE_ARCH) on the release base image
+	@mkdir -p .out/vsxstub
+	CGO_ENABLED=0 GOOS=linux GOARCH=$(IMAGE_ARCH) go build -trimpath -ldflags '-s -w' -o .out/vsxstub/vsxstub-linux-$(IMAGE_ARCH) ./test/vsxstub/cmd/vsxstub
+	$(FETCH) "the build of $(VSX_STUB_IMAGE) on $(RUNTIME_BASE_IMAGE)" 120 3 docker buildx build --load --platform linux/$(IMAGE_ARCH) --build-arg RUNTIME_BASE_IMAGE=$(RUNTIME_BASE_IMAGE) --label $(E2E_IMAGE_BUILD_LABEL) \
+	  -f test/vsxstub/Containerfile -t $(VSX_STUB_IMAGE) .out/vsxstub
+	-docker image prune --force --filter dangling=true --filter label=$(E2E_IMAGE_BUILD_LABEL) >/dev/null
+# <<< VSX-10 vsx-stub
+
 # >>> T16 oci-conformance
 # The OCI distribution conformance suite (R-OCI-035, docs/developer/oci.md): the module at the pinned tag is downloaded into
 # .out/oci-conformance/mod, its test package is compiled with the repository's Go toolchain (GOTOOLCHAIN=local, so no second Go is
@@ -1676,6 +1689,15 @@ conan-clients-image: ## Build the Conan client image (conan of its pin on the Py
 cran-clients-image: ## Build the CRAN client image (R of the pinned r-base image with renv, remotes and pak, with the forwarder) into the local Docker; CRAN_CLIENTS_IMAGE_PREFIX, default quader-e2e-cranclients-
 	test/e2e/cranclients/build.sh $(or $(CRAN_CLIENTS_IMAGE_PREFIX),quader-e2e-cranclients-)
 # <<< CRAN-12 cran-clients-image
+
+# >>> VSX-10 vsx-clients-image
+# The client image of the e2e set `vsx` (formats/vsx.md R-VSX-026, Q-VSX-24, Q-VSX-79: code-server's release archive of its pin, checked
+# against its SHA-256, on the pinned Debian 13 slim image, and the forwarder; docs/developer/e2e.md#the-vs-code-extension-tests). Edit only
+# between the markers.
+.PHONY: vsx-clients-image
+vsx-clients-image: ## Build the VS Code extension client image (code-server of its pin on Debian 13 slim, with the forwarder) into the local Docker; VSX_CLIENTS_IMAGE_PREFIX, default quader-e2e-vsxclients-
+	test/e2e/vsxclients/build.sh $(or $(VSX_CLIENTS_IMAGE_PREFIX),quader-e2e-vsxclients-)
+# <<< VSX-10 vsx-clients-image
 
 # >>> fuzz-stored-format
 # The fuzz targets of the readers of the stored format of an encrypted connection (storage.md R-STOR-079, R-STOR-091,

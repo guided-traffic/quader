@@ -23830,10 +23830,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VSX
 
-76 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
+79 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
 
 <details>
-<summary>Q-VSX: 76 questions</summary>
+<summary>Q-VSX: 79 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23913,6 +23913,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VSX-76](spec/formats/vsx.md#q-vsx-76--the-mirrors-versions-per-package-says-what-0-means-here) | The mirror's Versions per package says what 0 means here | Decided by the development agent on 2026-12-21 in building package VSX-9 | (a) A hint of the format's own: the newest versions, each with every platform's file, 0 the newest alone | — |
 | [Q-VSX-77](spec/formats/vsx.md#q-vsx-77--the-members-decisions-are-asked-of-the-remote-that-holds-the-version-the-blocks-are-its-rules) | The members' decisions are asked of the remote that holds the version; the blocks are its rules | Decided by the development agent on 2026-12-21 in building package VSX-9 | (a) Per named ID the delivery check `POST …/delivery-rules/check` of the first remote that holds the version; the blocks a `package` rule of the ID and a `section` rule `<namespace>.*` of that remote, confirmed, for a holder of `manage` | — |
 | [Q-VSX-78](spec/formats/vsx.md#q-vsx-78--each-platforms-file-names-its-signature-in-words-of-the-registry) | Each platform's file names its signature in words of the registry | Decided by the development agent on 2026-12-21 in building package VSX-9 | (a) Per platform: **Registry signature verified**, **Registry signature, key unavailable**, **Not signed** (none listed), **Not stored yet**; the key ID in the details | — |
+| [Q-VSX-79](spec/formats/vsx.md#q-vsx-79--code-servers-release-archive-on-debian-slim-is-the-e2e-sets-client-image) | code-server's release archive on Debian slim is the e2e set's client image | Decided by the development agent on 2026-12-21 in building package VSX-10 | (a) The project's `code-server-<v>-linux-<arch>.tar.gz` of GitHub's release, checked against its SHA-256, unpacked on the pinned `debian:13-slim` in a first stage | — |
+| [Q-VSX-80](spec/formats/vsx.md#q-vsx-80--the-e2e-set-blocks-a-publisher-by-a-delivery-rule-and-keeps-the-release-ages-default) | The e2e set blocks a publisher by a delivery rule and keeps the release age's default | Decided by the development agent on 2026-12-21 in building package VSX-10 | (a) The test writes the section rule `badpub.*` with `block` through the management API; the stub's versions carry timestamps of April to June 2026, signed with one key, so the default of 7 days holds nothing back | — |
+| [Q-VSX-81](spec/formats/vsx.md#q-vsx-81--the-scheme-of-open-vsxs-signature-starts-no-vsx-leg) | The scheme of Open VSX's signature starts no vsx leg | Decided by the development agent on 2026-12-21 in building package VSX-10 | (a) The scheme stays shared code, as Conan's signing plugin does | — |
 
 </details>
 

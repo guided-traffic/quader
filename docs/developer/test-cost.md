@@ -3948,3 +3948,30 @@ unless marked [I].
 
 Measured, not a test: none. With 25 formats the cost stays the same: the status, the bar and the figures are the same for every format and
 are tested once without a format's client; the probes' sizes are each one subtest in their own format's package.
+
+## 127. What the VS Code extension format's e2e leg adds (VSX-10, 2026-12-21)
+
+The format's leg with one client image (code-server 4.151.0 from its release archive on `debian:13-slim`), the Open VSX test upstream in
+the cluster and the nightly's `format-vsx` (formats/vsx.md R-VSX-026; Q-VSX-79 to Q-VSX-81). Measured on the development machine (the
+cluster `linux/arm64` in kind on a new cluster, the unit tests `darwin/arm64`, beside other sessions' runs at a load average of 13 to 30)
+[V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `test/vsxstub` | `TestR_VSX_026_TheE2EStubServesItsExtensionsOnAnyHost`: the e2e stub's document, page, files and signatures under its Service's name | the package 0.24 s [V] | three `.vsix` of about 1.2 KB | none measurable |
+| Unit, `internal/tools/ciworkflows` | the format in `e2eFormats`, the formats without a leg down to generic, clamav and hex; push cases (the stub, the e2e test, the client and the manifests, and the format's files of shared packages start `vsx`; the scheme `openvsx`, `untrusted` and a name that only holds `vsx` start npm's leg alone, no vsx leg), a pin case (code-server's pin starts `vsx`) and one screens case; its job and its minutes in the lanes | the package 27.7 s [V], the cases under a second of it [I] | none | the job `unit tests`: under a second [I] |
+| Integration, unchanged | the area `vsxremote` | as sections 112 and 121 | as there | nothing: no case is added |
+| e2e, set `vsx` | `TestR_VSX_026_VSXClients` (the pin's release, the edge with its certificate, the `401`, no host outside), `TestR_VSX_026_VSXCases` (case 1 the newest, a pinned and a blocked install with the setup's token; case 2 the install at `public` without a credential and the refusal at `private`) | go test 16.5 s: 7.2 s (5 s of it a timeout) and 8.3 s (case 1 3.5 s, case 2 3.3 s, the rest the installation) [V] | the stub's three `.vsix` of about 1.2 KB, two versions of one extension | no other leg: `e2e (vsx)` starts only on a change of the format's own files or of its pins (`e2e-legs.sh`) |
+| e2e, the step | `deploy/dev/e2e.sh vsx` on a new cluster: the driver, the stub's image and pod, the client image loaded into kind, the go test, the evidence | 87 s [V] | as above | as above |
+| e2e, the leg as a whole | `make dev-up`, the step, `make dev-down` | `make dev-up` 197 s, the step 87 s, `make dev-down` 4 s [V]; in CI about 9 runner minutes [I: the three measured, the cache's restore of both images and the artifacts' upload, as `format-cran` with a client image of 995 MB] | the client image of 712 MB unpacked | a push that changes the format or its pins: about 9 runner minutes [I] |
+| Client image | `quader-e2e-vsxclients-code-server`: the release archive checked against its SHA-256 on the pinned base, the forwarder and the entrypoint | 78 s without the build cache [V]; in CI only when the key of the set `vsx` changes [I] | 712,451,303 bytes on `linux/arm64` [V], against 1.02 GB of `codercom/code-server` | the job `clients images`, row `vsx`: a lookup of about a minute on a hit [I], only on a run whose leg runs |
+| Test upstream image | `quader-e2e-vsxstub`: the stub as its own process | 3 s to build [V], built by `e2e.sh` in the leg | 9,319,666 bytes [V] | `e2e (vsx)` only |
+| Nightly, `format-vsx` | the same leg in lane 2 after `format-conan`: lane 2 ended at 216 minutes, lane 3 at 225, lane 1 at 260 (Q-ARCH-545) | 9 min [I] in `nightlyMinutes` | as above | lane 2: 216 to 225 minutes, still below lane 1's 260 |
+
+Measured, not a test: code-server's CLI looked up no host name but the gallery's during an install [V: a hook on Node's `dns.lookup` in
+the pod], so the pod needs no `hostAliases`; it reads the control manifest without its `Bearer` (H-4626). The plan's step of about 60 s
+was an estimate; the measured 87 s are the driver's, the stub's and the image's start, of which the go test is 16.5 s. No render and no
+web unit is added: the screens' format list named vsx before, and `e2e-legs.sh` now renders its screens by its leg's list instead of
+the formats without a leg. With 25 formats the cost stays a constant of the format's own: one leg started by its own files and its pins
+alone, one image that no other leg loads, and one job in the nightly's lane that ended first. Not measured: the leg on an amd64 runner,
+the client image for `linux/amd64` and its minutes in CI; they come with its first runs.
