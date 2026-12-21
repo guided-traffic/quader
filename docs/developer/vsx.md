@@ -1,9 +1,10 @@
 # The VS Code extension format
 
 Status: the rule leaves (package VSX-1 of [vsx-plan.md](../projektplan/plans/vsx-plan.md)), the readers of a `.vsix` and its signature
-(VSX-2), the format with the class remote (VSX-3), the gallery (VSX-4) and Open VSX's read API (VSX-5) are built: every route declared, a
-remote's documents, pages of versions and fills with their checks, the query, `latest`, `item`, the assets and `unpkg`, the extension's
-documents, the REST queries and search, a version's files. The rules (VSX-7), the screens and the setup (VSX-9) and the classes local and virtual (VSX-11, VSX-12) come later. The requirements are in [spec/formats/vsx.md](../spec/formats/vsx.md).
+(VSX-2), the format with the class remote (VSX-3), the gallery (VSX-4), Open VSX's read API (VSX-5) and the curation (VSX-7) are built:
+every route declared, a remote's documents, pages of versions and fills with their checks, the query, `latest`, `item`, the assets and
+`unpkg`, the extension's documents, the REST queries and search, a version's files, the minimum release age and the control manifest. The
+screens and the setup (VSX-9) and the classes local and virtual (VSX-11, VSX-12) come later. The requirements are in [spec/formats/vsx.md](../spec/formats/vsx.md).
 
 Three facts to have in your head first:
 
@@ -60,7 +61,7 @@ flowchart LR
 | [remote.go](../../internal/formats/vsx/remote.go) | `remoteFacts` (preset, probe path, periods, the `.sha256` always held, probes, catalogue, download unit); the adapter: the upstream's request per stored path, the bounds and types of the answers (each bound marked with `errs.WithBound`, as are the members of a `.vsix` and a `.sigzip`, R-CUR-034), `PrepareFill`, `OnFill`, `ListedVersions`, `DeletedVersions`, `DropDocumentRows` (R-VSX-012) |
 | [documents.go](../../internal/formats/vsx/documents.go) | The upstream's extension document and pages of versions as read: members typed, the files' addresses for the URL map (R-VSX-012) |
 | [paths.go](../../internal/formats/vsx/paths.go) | The stored layout: Open VSX's paths with the ID folded, a page as `api/v2/-/query/<ns>/<ext>/<offset>`, a key below `api/-/public-key/` |
-| [routes.go](../../internal/formats/vsx/routes.go) | Every route of R-VSX-002 with its kind and examples; the match through the format's own parser; `refusing` answers a refused name, version or platform `400` before the handler (Q-VSX-47) |
+| [routes.go](../../internal/formats/vsx/routes.go) | Every route of R-VSX-002 with its kind and examples; the match through the format's own parser; `refusing` answers a refused name, version or platform `400` before the handler (Q-VSX-47); the `.vsix` asset a Download, the other assets and `unpkg` Metadata (Q-VSX-64) |
 | [restapi.go](../../internal/formats/vsx/restapi.go) | The `.vsix` (`handleFile`, a `HEAD` a probe), its `.sha256` and `.sigzip` (`handleFileDocument`) and a key, as stored (Q-VSX-46); a version's documents below `file/` under the names `files` gives them (Q-VSX-57) |
 | [restquery.go](../../internal/formats/vsx/restquery.go) | `api/{ns}/{ext}[/{tp}][/{v}]` (`handleExtension`), `api/v2/-/query` and `api/-/query` (`answerQuery`: one extension, by ID or UUID, Q-VSX-55; pages of at most 100, Q-VSX-58), `api/version` (R-VSX-010) |
 | [restsearch.go](../../internal/formats/vsx/restsearch.go) | `api/-/search`: the parameters checked as Open VSX checks them, passed to the upstream without versions, each hit read as a lookup and rendered from the rows (R-VSX-010) |
@@ -69,23 +70,37 @@ flowchart LR
 | [render.go](../../internal/formats/vsx/render.go) | The answer's shape from the rows: the flags' versions, files (only those the URL map holds, Q-VSX-52), properties, Quader's URLs and IDs |
 | [ids.go](../../internal/formats/vsx/ids.go) | The `ExtensionId` criterion: Quader's UUIDs from the rows' IDs, a foreign one through the stored answer `api/v2/-/query/-/uuid/<uuid>` (Q-VSX-51) |
 | [assets.go](../../internal/formats/vsx/assets.go) | `vscode/asset`: the `.vsix` as `handleFile` serves it, a version's documents (Q-VSX-52), a web resource; `vscode/unpkg`: a member of the stored `.vsix` read in ranged blocks, filled first (Q-VSX-53) |
-| [control.go](../../internal/formats/vsx/control.go) | The control manifest of VSX-7, `404` "This repository does not answer this request yet." until then |
+| [control.go](../../internal/formats/vsx/control.go) | `vscode/control`: the manifest of the remote's rules from `rules.Set.BlockedNames`, an extension or a publisher only while the set delivers nothing of it (Q-VSX-60), `private, max-age=300` (Q-VSX-62) |
 | [fill.go](../../internal/formats/vsx/fill.go) | `prepareVSIX` (the version listed, its `.sha256` as the digest the engine holds the bytes to, the `.sigzip` and the key stored first); `InspectFill`: `vsix.Read` and `Against`, then `checkSignature` over the spool (Q-VSX-43); `Inspect` of a stored `.vsix` |
 | [hooks.go](../../internal/formats/vsx/hooks.go) | `OnCommit`: the version's row per platform with the file and its signature's result (R-VSX-013) |
 | [signatures.go](../../internal/formats/vsx/signatures.go) | The declaration (`openvsx-ed25519`, role `registry`, `Attests` every `.vsix`), `Detect` of the `.sigzip` beside its `.vsix`, `AttestationSubjects` (Q-VSX-45) |
 | [catalogue.go](../../internal/formats/vsx/catalogue.go) | The lookup by exact ID over the pages, the guide `vsx` (Q-ARCH-1443); no search before VSX-8 |
 | [errors.go](../../internal/formats/vsx/errors.go) | `WriteError`: `{"error", "code"}` as Open VSX's `ResultJson`; the challenge; the refusals of a fill (Q-VSX-44) |
-| [filter.go](../../internal/formats/vsx/filter.go) | `delivered`: the one filter every offered version passes, a pass-through until VSX-7 |
-| [settings.go](../../internal/formats/vsx/settings.go), [settings.schema.json](../../internal/formats/vsx/settings.schema.json) | `minimumReleaseAge`, 7 days, kept and not applied (Q-VSX-49) |
+| [filter.go](../../internal/formats/vsx/filter.go) | `versionFilter`: the release age every listed version passes beside `DocumentView` (the delivery rules and the endpoint's exposure) |
+| [releaseage.go](../../internal/formats/vsx/releaseage.go) | `releaseAge` of the remote's setting; `heldBack` at a clock, from the upstream's `timestamp`, else the row's `seen_at` (Q-VSX-61); `objectHeldBack` before a fill of a `.vsix` or a version's document |
+| [settings.go](../../internal/formats/vsx/settings.go), [settings.schema.json](../../internal/formats/vsx/settings.schema.json) | `minimumReleaseAge`: 7 days in the field, 0 to 365, a remote's alone; a value out of range or malformed reads as 7 |
 | [bastion.go](../../internal/formats/vsx/bastion.go), [presets.go](../../internal/formats/vsx/presets.go) | The Bastion's facts (`npm`'s error shape, the query a read with a body); the preset `open-vsx` with its content host |
 | [store.go](../../internal/formats/vsx/store.go), [rows/rows.go](../../internal/formats/vsx/rows/rows.go) | The data port and its row types (leaf layer) |
-| [formatdata/vsx/store.go](../../internal/formatdata/vsx/store.go) | The statements of [queries/vsx.sql](../../internal/meta/postgres/queries/vsx.sql) over the tables of [00328_vsx.sql](../../internal/meta/postgres/migrations/00328_vsx.sql) ([database.md](database.md#the-vs-code-extension-tables-00328)) |
+| [formatdata/vsx/store.go](../../internal/formatdata/vsx/store.go) | The statements of [queries/vsx.sql](../../internal/meta/postgres/queries/vsx.sql) over the tables of [00328_vsx.sql](../../internal/meta/postgres/migrations/00328_vsx.sql) and the column `seen_at` of [00330_vsx_seen_at.sql](../../internal/meta/postgres/migrations/00330_vsx_seen_at.sql) ([database.md](database.md#the-vs-code-extension-tables-00328)) |
 | [wire_vsx_remote.go](../../internal/app/wire_vsx_remote.go), [fixup/vsx.go](../../internal/backup/fixup/vsx.go) | The blob reader the data port reads a stored `.sigzip` and key with; the purge of a remote's cache after a restore |
 | [vsxtest/vsxtest.go](../../internal/formats/vsx/vsxtest/vsxtest.go), [test/vsxstub](../../test/vsxstub/stub.go) | A `.vsix` of a few hundred bytes with its `.sha256`, `.sigzip` and key; the counting upstream on `test/stubkit` that answers as open-vsx.org, its files behind a `302` to a content host |
 
 A version the upstream drops stays served from what is stored: a first page that holds every version speaks for every version, a longer
-list's page names only the versions it lists (`Partial`), and the 404 of the extension's document names the extension as gone. The
-release age and the delivery rules' effect on the rendered answers are VSX-7's.
+list's page names only the versions it lists (`Partial`), and the 404 of the extension's document names the extension as gone.
+
+## Curation: rules, release age, control manifest
+
+```mermaid
+flowchart LR
+  a["any answer that lists versions"] --> v["DocumentView:<br/>rules + exposure"] --> f["versionFilter:<br/>timestamp or seen_at ≥ age"] --> r["render"]
+  g["asset, file, document"] --> u["Undelivered: 403<br/>not_allowed_in_repository"] --> h["objectHeldBack: 404<br/>before the upstream is asked"]
+  c["vscode/control"] --> b["rules.Set.BlockedNames"] --> m["malicious + learnMoreLinks"]
+```
+
+- Each request is decided alone: a pack is delivered while its blocked member is refused, and the pack's answer names the member as the
+  upstream wrote it (Q-VSX-63).
+- A stored young version stays served at its files and is listed once old enough (Q-VSX-61); the clock is read once per request.
+- `seen_at` is set by the row's first insert and never by `VsxPutVersion`'s upsert; the twin of the unit tests keeps it the same way.
 
 ## The gallery
 
@@ -97,7 +112,7 @@ flowchart LR
   f -- "SearchText, Tag, Category" --> s["upstream api/-/search<br/>Volatile, ≤100 hits"]
   u --> r["read each extension:<br/>document + page (engine, fresh = no request)"]
   s --> r
-  r --> v["exposure, delivered"] --> x["render from rows:<br/>flags, Quader's URLs and UUIDs"]
+  r --> v["DocumentView, versionFilter"] --> x["render from rows:<br/>flags, Quader's URLs and UUIDs"]
 ```
 
 An answer is rendered per request and stored nowhere; a fresh extension costs no upstream request, so an update check of known
@@ -118,7 +133,7 @@ flowchart LR
   q["api/v2/-/query, api/-/query"] --> p["parse: one extension<br/>by ID or UUID"] --> g
   g --> r["readExtension: document + pages<br/>(engine, fresh = no request)"]
   s["api/-/search"] --> u["upstream api/-/search<br/>every time, no versions"] --> h["each hit read as a lookup"]
-  r --> k["keptVersions: view, delivered"] --> o["restRenderer: objects,<br/>Quader's URLs"]
+  r --> k["keptVersions: view, release age"] --> o["restRenderer: objects,<br/>Quader's URLs"]
   h --> k
 ```
 
@@ -154,5 +169,7 @@ taken whole (Q-VSX-36). Each refusal's detail names the bound or the member.
 | Integration | `test/integration/vsxremote` (`gallery_test.go`, `ids_test.go`): the bodies code-server sends, an update check of fresh rows without an upstream request, a search, each asset, a web resource filled first, `latest` and `item`; a foreign UUID asked once and kept | the stub's search and `extensionUuid` answers; four versions of a few hundred bytes |
 | Unit | `TestR_VSX_010_*` in `internal/formats/vsx` ([restapi_test.go](../../internal/formats/vsx/restapi_test.go)): an object over rows, the query's parameters and selection, the documents, queries and search through the kit's host, a version's documents below `file/`; `TestR_VSX_008_VSCodesFormOfTheLatestPathAnswersAsTheGallerys` | `vsxtest` extensions of a few hundred bytes |
 | Integration | `test/integration/vsxremote` (`rest_test.go`): Theia's resolve and search and `ovsx get`'s reads as they send them; a remote of a repository of the installation, reached through a forwarder that stands for another installation | three versions of a few hundred bytes |
+| Unit | `TestR_VSX_022_*` ([releaseage_test.go](../../internal/formats/vsx/releaseage_test.go)): the bound at a fixed clock, the setting's reading, a young version through the kit's host; `TestR_VSX_023_*` ([control_test.go](../../internal/formats/vsx/control_test.go)): the manifest of three rules and of rules it must not name, the route | `vsxtest` extensions of a few hundred bytes |
+| Integration | `test/integration/vsxremote` (`rules_test.go`): a blocked publisher, a pack's blocked member, a version one day old with the default and with 0, the manifest before and after a block, through the management API's rules | six versions of a few hundred bytes |
 
 The format has no e2e leg yet (R-VSX-026, VSX-10).

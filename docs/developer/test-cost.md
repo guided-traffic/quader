@@ -3679,3 +3679,19 @@ marked [I].
 | Render, `new-cran-remote` | two more states: the test failing at the package file, and failing Format with the hint | 10.8 s for both schemes and three widths, was about 7 s [I] | answered in the browser | no leg of a push but CRAN's own; the nightly's pass [I] |
 
 No e2e leg is added. With 25 formats the cost stays CRAN's own: a format's stages run only in its own tests.
+
+## 111. What the curation of VS Code extensions adds (VSX-7, 2026-12-21)
+
+The minimum release age, the control manifest, the packs' decisions and the asset route split in two (formats/vsx.md R-VSX-021 to
+R-VSX-023, Q-VSX-60 to Q-VSX-64). Measured on the development machine (`darwin/arm64`, beside other sessions' runs and this package's
+renders) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/vsx` | `TestR_VSX_022_TheReleaseAgeHoldsBackAYoungVersionAtAFixedClock` (nine cases at a fixed clock, seven settings), `TestR_VSX_022_AYoungVersionIsNotListedNotFetchedAndAnswers404` (two hosts), `TestR_VSX_023_TheManifestOfThreeRules`, `TestR_VSX_023_TheControlRouteAnswersTheManifestOfTheRemotesRules`; the kit gains four content cases (the control manifest, a document asset, a web resource, an `unpkg` member) and loses three `NoContent` entries | each under 0.01 s, the kit 0.51 s (0.47 s in §106); the package 0.9 s, with race and coverage 13.3 s (11.9 s in §106) [V] | `.vsix` files of a few hundred bytes from `vsxtest`; rule sets of three to six rules | the job `unit tests`: about 1.5 s [I] |
+| Unit, `internal/remotecuration/rules` | `TestR_CUR_001_TheSetListsTheRulesThatBlockANameWhole` | under 0.01 s [V] | seven rules | none measurable |
+| Integration, `test/integration/vsxremote` | `TestR_VSX_021_To_R_VSX_023_TheRemotesRulesAndReleaseAgeDecideWhatAnEditorGets` (four cases); the area's stack gains a remote and a user | 1.07 s, of which the four cases 0.49 s, the rest the stack and its replica; 4.8 s to 7.4 s in runs beside this package's renders; the package 16.3 s (15.6 s in §106) [V] | the counting stub: six versions of five extensions, a few hundred bytes each; two rules seeded, one written through the API; no request to open-vsx.org | the job `integration`: about 1 s [I] |
+
+No editor ran: the control manifest's effect in VSCodium and code-server is their documentation's [V-doc], not a run. No e2e leg, no
+client image. One render screen, `repository-settings-vsx-remote` (admin, both schemes, three widths, English and German; 15.8 s in the English
+pass [V]), and one seeded remote; the 99 docs shots the change reached were compared and none changed [V]. With 25 formats the cost stays the format's own.

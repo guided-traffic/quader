@@ -248,8 +248,10 @@ export interface DocPages {
     | 'use-cran-through-quader'
     | 'what-works-today';
   'formats/vsx':
+    | 'block-a-publisher-or-an-extension'
     | 'create-a-repository'
     | 'fetch-a-file'
+    | 'minimum-release-age'
     | 'point-an-editor-at-the-gallery'
     | 'read-it-with-ovsx-or-theia'
     | 'refusals'

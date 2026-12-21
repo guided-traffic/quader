@@ -16243,6 +16243,37 @@ of the format's own). The index alone (an upstream whose files are missing passe
 **Spec:** [architecture.md](spec/architecture.md) Q-ARCH-1462, R-ARCH-008; [repositories-and-proxy.md](spec/repositories-and-proxy.md)
 R-REPO-024; [formats/cran.md](spec/formats/cran.md) R-CRAN-019, Q-CRAN-76.
 
+### ADR-878 · A VSX remote holds back a young version by the upstream's timestamp, else by its row's first write
+
+**Status:** Decided by the development agent on 2026-12-21, building package VSX-7
+([Q-VSX-61](spec/formats/vsx.md#q-vsx-61--the-release-age-counts-from-the-upstreams-timestamp-else-from-the-rows-first-write)); it
+stands until the owner objects.
+
+**Context.** The owner set a minimum release age of 7 days for a VS Code extension remote (Q-VSX-19): a version younger than that is not
+offered, and the editor sees the one before. Open VSX writes a `timestamp` per version; another registry of its API may write none, and
+the rows of `vsx_versions` are written again with every page the remote reads.
+
+**Decision.**
+
+- The format holds the setting itself: `releaseAge` reads `minimumReleaseAge` of the remote's document (default 7, 0 switches it off);
+  a read of the system and a repository of another class hold nothing back.
+- `versionFilter` of `filter.go` joins the delivery rules' view in every answer that lists versions (the gallery's query and `latest`, the
+  REST documents and queries, the search); the check before a fill of a `.vsix` and of a version's document answers `404` for a young
+  version, before the upstream is asked for it.
+- A version's age counts from its `timestamp`, else from `seen_at`, a column of `vsx_versions` set by the row's first insert and kept by
+  every later write (migration `00330_vsx_seen_at.sql`, `NOT NULL DEFAULT now()`).
+- A version already stored stays served at its files; it is listed once it is old enough.
+
+**Consequences.** Every list of a remote names the same versions for every caller of a period, as the rows decide it. The release age is
+the upstream's word where it writes a `timestamp` (H-4579). A virtual applies each remote member's setting to what the member contributes
+(R-VSX-033) with the same filter.
+
+**Alternatives considered.** The platform's minimum release age for every format: parked by the owner. The stored time of the page's
+document: replaced each period, so a version would never age. No age for a version without a timestamp: such an upstream passes every
+update at once.
+
+**Spec:** [formats/vsx.md](spec/formats/vsx.md) R-VSX-013, R-VSX-022, Q-VSX-19, Q-VSX-61.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -16812,10 +16843,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-400 questions on [spec/architecture.md](spec/architecture.md).
+401 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 400 questions</summary>
+<summary>Q-ARCH: 401 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17219,6 +17250,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1453](spec/architecture.md#q-arch-1453--the-contract-gains-the-signature-content-r-sha256-an-r-packages-sha256-file) | The contract gains the signature content `r-sha256`, an R package's `SHA256` file | Decided by the development agent on 2026-12-21 in building package CRAN-6 | (a) A locator `r-sha256` beside the others; the OpenPGP scheme reads it | [ADR-868](#adr-868--the-contract-gains-the-signature-content-r-sha256) |
 | [Q-ARCH-1458](spec/architecture.md#q-arch-1458--a-remotes-file-is-held-to-an-announced-md5-and-the-search-hint-cranindex-is-added) | A remote's file is held to an announced MD5, and the search hint `cranIndex` is added | Decided by the development agent on 2026-12-21 in building package CRAN-7 | (a) The engine compares an announced MD5 as every other digest, and it never counts as SHA-256 or stronger for `require`; the hint `cranIndex` appended | [ADR-873](#adr-873--the-engine-compares-an-announced-md5-and-the-contract-gains-crans-search-hint) |
 | [Q-ARCH-1462](spec/architecture.md#q-arch-1462--a-format-adds-stages-of-its-own-to-the-upstream-test-and-a-second-probe-path) | A format adds stages of its own to the upstream test, and a second probe path | Decided by the development agent on 2026-12-21 in building package CRAN-8 | (a) An optional interface `ProbeStager`: named stages after Signature, each handed the answer up to its own bound, the carry of the stage before and a `Fetch` through the test's client; `Facts.ProbeFallbackPath` asked on a 404 or 410 of the probe path | [ADR-876](#adr-876--the-format-contract-gains-the-formats-own-stages-of-the-upstream-test) |
+| [Q-ARCH-1464](spec/architecture.md#q-arch-1464--a-rule-set-lists-the-rules-that-block-a-name-whole) | A rule set lists the rules that block a name whole | Decided by the development agent on 2026-12-21 in building package VSX-7 | (a) A method of the compiled set that lists its `package` blocks and its `section` blocks' patterns | — |
 
 </details>
 
@@ -23627,10 +23659,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VSX
 
-58 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
+63 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
 
 <details>
-<summary>Q-VSX: 58 questions</summary>
+<summary>Q-VSX: 63 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23652,7 +23684,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VSX-16](spec/formats/vsx.md#q-vsx-16--no-token-in-the-gallery-url) | No token in the gallery URL | Decided by the development agent on 2026-12-20 | (a) Refused: Bearer where the editor sends one, the level `public` where it does not | — |
 | [Q-VSX-17](spec/formats/vsx.md#q-vsx-17--which-osv-records-match) | Which OSV records match | Decided by the development agent on 2026-12-20 | (a) A remote of open-vsx.org matches both spellings; another upstream the plain records | — |
 | [Q-VSX-18](spec/formats/vsx.md#q-vsx-18--the-error-shape) | The error shape | Decided by the development agent on 2026-12-20 | (a) `{"error": <text>}`, the Bastion's `npm` shape | — |
-| [Q-VSX-19](spec/formats/vsx.md#q-vsx-19--a-minimum-release-age-of-7-days) | A minimum release age of 7 days | Decided by the owner on 2026-12-20 | (a) A setting of the remote, 7 days in the field, in the details (chosen by the owner) | — |
+| [Q-VSX-19](spec/formats/vsx.md#q-vsx-19--a-minimum-release-age-of-7-days) | A minimum release age of 7 days | Decided by the owner on 2026-12-20 | (a) A setting of the remote, 7 days in the field, in the details (chosen by the owner) | [ADR-878](#adr-878--a-vsx-remote-holds-back-a-young-version-by-the-upstreams-timestamp-else-by-its-rows-first-write) |
 | [Q-VSX-20](spec/formats/vsx.md#q-vsx-20--the-control-manifest-lists-extensions-and-publishers-never-versions) | The control manifest lists extensions and publishers, never versions | Decided by the development agent on 2026-12-20 | (a) `block` rules of an extension or a publisher, and extensions whose every version carries a malicious finding | — |
 | [Q-VSX-21](spec/formats/vsx.md#q-vsx-21--ids-compared-without-case) | IDs compared without case | Decided by the development agent on 2026-12-20 | (a) Folded to lower case for every comparison, kept in the upstream's spelling | — |
 | [Q-VSX-22](spec/formats/vsx.md#q-vsx-22--no-statistics) | No statistics | Decided by the development agent on 2026-12-20 | (a) No install count, rating or review | — |
@@ -23692,6 +23724,11 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VSX-57](spec/formats/vsx.md#q-vsx-57--a-versions-documents-are-served-below-file-under-quaders-names) | A version's documents are served below `file/` under Quader's names | Decided by the development agent on 2026-12-21 in building package VSX-5 | (a) `files` names each document by its stored name, `<ns>.<ext>-<v>[@<tp>].readme` and so on, and the file route answers that name as the gallery's asset does | — |
 | [Q-VSX-58](spec/formats/vsx.md#q-vsx-58--a-rest-page-holds-at-most-100-objects) | A REST page holds at most 100 objects | Decided by the development agent on 2026-12-21 in building package VSX-5 | (a) `size` checked as Open VSX checks it, the page cut to 100; `totalSize` counts all, so a client pages on | — |
 | [Q-VSX-59](spec/formats/vsx.md#q-vsx-59--vs-codes-form-of-latest-is-a-route) | VS Code's form of `latest` is a route | Decided by the development agent on 2026-12-21 in building package VSX-5 | (a) The path a route of its own, answered by the handler of `latest` | — |
+| [Q-VSX-60](spec/formats/vsx.md#q-vsx-60--the-control-manifest-names-only-what-the-repository-delivers-nothing-of) | The control manifest names only what the repository delivers nothing of | Decided by the development agent on 2026-12-21 in building package VSX-7 | (a) An extension's `block` only while no `version` rule's `allow` delivers a version of it; a publisher only by `<ns>.*` and only while no `allow` names an extension below `<ns>.` | — |
+| [Q-VSX-61](spec/formats/vsx.md#q-vsx-61--the-release-age-counts-from-the-upstreams-timestamp-else-from-the-rows-first-write) | The release age counts from the upstream's timestamp, else from the row's first write | Decided by the development agent on 2026-12-21 in building package VSX-7 | (a) A column `seen_at` of `vsx_versions`, set by the row's first insert and kept by each later write; read by the release age alone | [ADR-878](#adr-878--a-vsx-remote-holds-back-a-young-version-by-the-upstreams-timestamp-else-by-its-rows-first-write) |
+| [Q-VSX-62](spec/formats/vsx.md#q-vsx-62--the-control-manifest-is-kept-five-minutes-privately-and-names-nothing-deprecated) | The control manifest is kept five minutes, privately, and names nothing deprecated | Decided by the development agent on 2026-12-21 in building package VSX-7 | (a) `Cache-Control: private, max-age=300`; `deprecated` and `search` empty | — |
+| [Q-VSX-63](spec/formats/vsx.md#q-vsx-63--a-pack-and-a-dependent-are-answered-as-the-upstream-wrote-them) | A pack and a dependent are answered as the upstream wrote them | Decided by the development agent on 2026-12-21 in building package VSX-7 | (a) Each request decided on its own; the pack's and the dependent's answers name every member as the upstream wrote it | — |
+| [Q-VSX-64](spec/formats/vsx.md#q-vsx-64--the-vsix-is-the-gallerys-one-download-its-documents-and-members-are-metadata) | The `.vsix` is the gallery's one download; its documents and members are metadata | Decided by the development agent on 2026-12-21 in building package VSX-7 | (a) `vsx.gallery.asset` (Download) for `Microsoft.VisualStudio.Services.VSIXPackage` alone; `vsx.gallery.asset.document` and `vsx.gallery.unpkg` (Metadata) for the rest | — |
 
 </details>
 

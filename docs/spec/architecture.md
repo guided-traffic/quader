@@ -3652,7 +3652,9 @@ view is missing exposes nothing), and `DocumentFingerprint` names both in a rend
 the rules of a remote member of the request's virtual repository (`MemberRules`); the reason of a package refused whole whose own
 decision delivers it is the rule set's `EmptyReason` (`outsideRange` under a range of its allow, else the mode's; `ModeReason` left with
 contract version 14, [remote-curation.md](remote-curation.md) R-CUR-026, ADR-283). `Host.RecordRefusal` is the core's record of a refusal that reaches the client, which
-`ServeRoute` calls (R-CUR-004). These are additions of services: the contract version stays 11 (R-ARCH-025).
+`ServeRoute` calls (R-CUR-004). These are additions of services: the contract version stays 11 (R-ARCH-025). A format that names what
+the rules block whole asks the set itself: `BlockedNames` lists the names of its `package` blocks and the patterns of its `section`
+blocks, sorted (Q-ARCH-1464; the control manifest of [formats/vsx.md](formats/vsx.md) R-VSX-023).
 
 The blocks above are held equal to the code: `TestR_ARCH_008_TheWrittenContractEqualsTheCode`
 (`internal/formats/contract_spec_test.go`) parses the Go blocks of R-ARCH-008 and R-ARCH-009 and compares every type
@@ -18347,6 +18349,24 @@ flowchart LR
 **Choice:** (a). The bound of a stage's fetch is `maxStageFetchBytes` (1 GiB) of `probe_own.go`, so a file of any size the index names is
 read once and hashed while it streams; its first 64 KiB is kept for the stage's exchange. **Applied in the spec:** R-ARCH-008's contract
 block and its table of optional interfaces; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-024.
+
+### Q-ARCH-1464 · A rule set lists the rules that block a name whole
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-7 — selected from the options below; it stands
+until the owner objects. Built: `BlockedNames` of [rules.go](../../internal/remotecuration/rules/rules.go); unit
+`TestR_CUR_001_TheSetListsTheRulesThatBlockANameWhole`.
+
+Context: VS Code's control manifest names the extensions and publishers a repository blocks ([formats/vsx.md](formats/vsx.md)
+R-VSX-023). `rules.Set` decided a name or a version (`Decide`, `Package`, `HasBlock`) and listed the names its rules allow (`Names`),
+but no rule it blocks; a virtual's manifest needs the same listing per member (R-VSX-033).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A method of the compiled set that lists its `package` blocks and its `section` blocks' patterns (chosen) | Read from the replica's snapshot, as every decision is; no store read per request; the format decides what an entry means with `Package` and `Names` | A method the set serves one format with today |
+| (b) The format reads the rule rows through the store | No change of the set | A query per request, past the snapshot, and a second reading of the rules beside the compiled one |
+| (c) The set exports every compiled rule | General | Every consumer learns the set's inner form; the canonical names and patterns are the set's to keep |
+
+**Choice:** (a). No contract type changes: `rules.Set` is not a block of R-ARCH-008.
 
 ## What this does not cover
 

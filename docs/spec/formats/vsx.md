@@ -1,9 +1,9 @@
 # VS Code extension repositories
 
 Status: specified on 2026-12-20 for the second of the formats of the owner's order of that day (CRAN, editor extensions, Hex); the rule
-leaves of VSX-1 (R-VSX-003, R-VSX-007, R-VSX-009 in part), the readers of VSX-2, the class remote of VSX-3, the gallery of VSX-4 and
-Open VSX's read API of VSX-5 are built (R-VSX-001, R-VSX-002, R-VSX-006 to R-VSX-016 in part); the control manifest answers `404` and the
-rules keep every version until VSX-7. Every requirement names the package of [vsx-plan.md](../../projektplan/plans/vsx-plan.md) that builds it (`VSX-<n>`); no
+leaves of VSX-1 (R-VSX-003, R-VSX-007, R-VSX-009 in part), the readers of VSX-2, the class remote of VSX-3, the gallery of VSX-4,
+Open VSX's read API of VSX-5 and the curation of VSX-7 are built (R-VSX-001, R-VSX-002, R-VSX-006 to R-VSX-016 in part, R-VSX-021 to
+R-VSX-023 in part). Every requirement names the package of [vsx-plan.md](../../projektplan/plans/vsx-plan.md) that builds it (`VSX-<n>`); no
 package changes the platform's contract, and the plan's table says what each shared mechanism already offers. Facts marked [V] were read
 in the code at `37bcc113f` (2026-12-20), those of the local and the virtual class (R-VSX-027 to R-VSX-034) at `ec7ff7d1b` the same day.
 
@@ -130,9 +130,9 @@ Priority: **P2** · Covers: PKG-AI-018
 
 Status: **Built in part** (VSX-3: every route of the remote declared in [routes.go](../../../internal/formats/vsx/routes.go); the
 `.vsix`, its `.sha256`, its `.sigzip` and a key answered (Q-VSX-46); VSX-4: the gallery's routes; VSX-5: Open VSX's read routes and
-VS Code's form of `latest` (Q-VSX-59); the four routes of the class local `405` with `Allow`; integration `vsxremote` (`routes_test.go`).
-Not built: `vscode/control` answers `404` "This repository does not answer this request yet." until VSX-7; VSX-11 declares and answers
-the last four of the table).
+VS Code's form of `latest` (Q-VSX-59); the four routes of the class local `405` with `Allow`; integration `vsxremote` (`routes_test.go`);
+VSX-7: `vscode/control` (R-VSX-023) and the asset route split into a download and a metadata route (Q-VSX-64). Not built: VSX-11 declares
+and answers the last four of the table).
 
 The routes are Open VSX's own paths below the repository URL (Q-VSX-3), so every tool that takes an Open VSX URL takes `<repo>` as it is:
 
@@ -141,8 +141,9 @@ The routes are Open VSX's own paths below the repository URL (Q-VSX-3), so every
 | `vscode/gallery/extensionquery` | `POST` | Metadata, a read with a body | The gallery's query (R-VSX-007) |
 | `vscode/gallery/{ns}/{ext}/latest`, `vscode/gallery/vscode/{ns}/{ext}/latest` | `GET` | Metadata | The extension with its newest version, in the query's shape (R-VSX-008, Q-VSX-59) |
 | `vscode/item?itemName=<id>` | `GET` | Computed | `302` to the extension's page in Quader (R-VSX-008) |
-| `vscode/asset/{ns}/{ext}/{v}/{assetType}` | `GET` | Download or Metadata | A file of the version (R-VSX-008) |
-| `vscode/unpkg/{ns}/{ext}/{v}/{path...}` | `GET` | Download | A file inside the `.vsix`, the editor's web resources (R-VSX-008) |
+| `vscode/asset/{ns}/{ext}/{v}/Microsoft.VisualStudio.Services.VSIXPackage` | `GET` | Download | The `.vsix` (R-VSX-008) |
+| `vscode/asset/{ns}/{ext}/{v}/{assetType}[/{path...}]` | `GET` | Metadata | Another file of the version, or a file inside its `.vsix` (R-VSX-008, Q-VSX-64) |
+| `vscode/unpkg/{ns}/{ext}/{v}/{path...}` | `GET` | Metadata | A file inside the `.vsix`, the editor's web resources (R-VSX-008, Q-VSX-64) |
 | `vscode/control` | `GET` | Computed | The control manifest (R-VSX-023) |
 | `api/{ns}/{ext}`, `api/{ns}/{ext}/{v}`, `api/{ns}/{ext}/{tp}`, `api/{ns}/{ext}/{tp}/{v}` | `GET` | Metadata | Open VSX's extension document (R-VSX-010) |
 | `api/{ns}/{ext}/{v}/file/{name}`, `api/{ns}/{ext}/{tp}/{v}/file/{name}` | `GET` | Download or Metadata | A file of the version (R-VSX-010) |
@@ -270,7 +271,8 @@ Status: **Built in part** (VSX-1: the parser [query](../../../internal/formats/v
 sent; VSX-4: the lookups, the search, the flags and the answer with each caller's exposure, `handleQuery` of
 [gallery.go](../../../internal/formats/vsx/gallery.go) and the renderer of [render.go](../../../internal/formats/vsx/render.go), unit
 `TestR_VSX_007_*` against the in-memory twin, integration `vsxremote` (`gallery_test.go`); code-server 4.151.0 installed, pinned and
-searched through it once [V-run]). Not built: the delivery rules and the release age in every answer (package VSX-7).
+searched through it once [V-run]; VSX-7: the minimum release age in every answer beside the delivery rules, `versionFilter` of
+[filter.go](../../../internal/formats/vsx/filter.go), unit `TestR_VSX_022_*`, integration `vsxremote` (`rules_test.go`)).
 
 `POST <gallery>/extensionquery` with a JSON body `{"filters": [{"criteria": [{"filterType", "value"}], "pageNumber", "pageSize",
 "sortBy", "sortOrder"}], "flags"}`:
@@ -320,8 +322,10 @@ Priority: **P2** · Covers: PKG-AI-018
 
 Status: **Built in part** (VSX-4: `latest` and `item` of [gallery.go](../../../internal/formats/vsx/gallery.go), the assets and `unpkg`
 of [assets.go](../../../internal/formats/vsx/assets.go), unit `TestR_VSX_008_*`, integration `vsxremote` (`gallery_test.go`); VSX-5: VS
-Code's form of `latest`, unit `TestR_VSX_008_VSCodesFormOfTheLatestPathAnswersAsTheGallerys`). Not built:
-the release age and the delivery rules (VSX-7), the malware gate and the vulnerability block (VSX-6) of every asset.
+Code's form of `latest`, unit `TestR_VSX_008_VSCodesFormOfTheLatestPathAnswersAsTheGallerys`; VSX-7: the release age at every asset,
+[releaseage.go](../../../internal/formats/vsx/releaseage.go), and the route `vsx.gallery.asset` split in two (Q-VSX-64), kit
+`TestR_VSX_001_Conformance` with a content case of each metadata route). Not built: the malware gate and the vulnerability block of
+the `.vsix` (VSX-6).
 
 - `vscode/gallery/{ns}/{ext}/latest` answers one extension with its newest delivered version, in the shape of R-VSX-007 with flags `950`.
   VS Code 1.151 builds `<gallery>/vscode/{publisher}/{name}/latest` from `serviceUrl` and reads it before its query [V-run]; that path
@@ -343,9 +347,12 @@ the release age and the delivery rules (VSX-7), the malware gate and the vulnera
   VS Code's web extensions do (Q-VSX-53), read through the untrusted zip reader, at most 16 MiB, with the type of its extension; a member
   that is not there or lies outside `extension/` is `404`; a version not yet stored is filled first, and a member is read only from a
   `.vsix` whose stored check holds.
-- The `.vsix` passes the gates of a download: delivery rules, release age, the malware gate, the vulnerability block (R-VSX-019 to
-  R-VSX-022). A version's documents and the members of `unpkg` are written by the format: counted, not admitted or paced as a download
-  (H-4540).
+- The `.vsix` alone is a download and passes a download's gates: delivery rules, release age, the malware gate, the vulnerability block
+  (R-VSX-019 to R-VSX-022). A version's documents, its web resources and the members of `unpkg` are metadata (Q-VSX-64): admitted and
+  counted as metadata. A member is read only from a stored `.vsix` whose item checks hold, so a `.vsix` the malware gate or the
+  vulnerability block refuses gives no member either; a document only at an address the upstream's version lists. Both answer only for a
+  version the delivery rules deliver and, until it is stored, the release age lets through. A member's first read fills the `.vsix` as
+  metadata (H-4578).
 
 Acceptance criteria:
 
@@ -380,7 +387,8 @@ Priority: **P2** · Covers: PKG-AI-018
 Status: **Built** (VSX-5: the extension's documents and the queries of [restquery.go](../../../internal/formats/vsx/restquery.go), the
 search of [restsearch.go](../../../internal/formats/vsx/restsearch.go), the shapes of [restrender.go](../../../internal/formats/vsx/restrender.go),
 the version's documents below `file/` of [restapi.go](../../../internal/formats/vsx/restapi.go); unit `TestR_VSX_010_*`, kit
-`TestR_VSX_001_Conformance`, integration `vsxremote` (`rest_test.go`); ovsx 1.5.0 run once against the stack, 2026-12-21 [V-run]).
+`TestR_VSX_001_Conformance`, integration `vsxremote` (`rest_test.go`); ovsx 1.5.0 run once against the stack, 2026-12-21 [V-run]; VSX-7:
+the release age in every answer, `versionFilter` of [filter.go](../../../internal/formats/vsx/filter.go)).
 
 The REST reads Theia and `ovsx get` send [V-doc, V-run], and that a remote of another Quader reads (R-VSX-012), each answered from the rows
 after the remote read the extension through its engine, through the caller's view (delivery, exposure, VSX-7's filter):
@@ -493,10 +501,13 @@ Status: **Built in part** (VSX-3: the rows `vsx_extensions`, `vsx_versions` and 
 [00328_vsx.sql](../../../internal/meta/postgres/migrations/00328_vsx.sql), written by `OnFill` and `OnCommit`
 ([hooks.go](../../../internal/formats/vsx/hooks.go)) through [formatdata/vsx](../../../internal/formatdata/vsx/store.go); unit
 `TestR_VSX_013_*` against the in-memory twin, integration `vsxremote` against PostgreSQL; VSX-4: the gallery's answers rendered from the
-rows, `render.go`; VSX-5: Open VSX's REST answers rendered from the rows, `restrender.go`. Not built: a local's rows, VSX-11).
+rows, `render.go`; VSX-5: Open VSX's REST answers rendered from the rows, `restrender.go`; VSX-7: the column `seen_at` of
+`vsx_versions`, [00330_vsx_seen_at.sql](../../../internal/meta/postgres/migrations/00330_vsx_seen_at.sql) (Q-VSX-61). Not built: a
+local's rows, VSX-11).
 
 - The remote writes rows from the upstream's documents (R-ARCH-012): per extension its ID, display name, namespace, the upstream's facts
-  of R-VSX-025; per version and target platform its timestamp (the upstream's `timestamp`, never Quader's clock), the pre-release flag, the
+  of R-VSX-025; per version and target platform its timestamp (the upstream's `timestamp`, never Quader's clock), when the remote first
+  wrote the version's row (`seen_at`, read by the release age alone, Q-VSX-61), the pre-release flag, the
   engine, the dependencies and the pack, the web-extension flag, whether the upstream lists a signature, and once stored the `.vsix`'s
   item and its check (R-VSX-014, R-VSX-015). A foreign UUID of R-VSX-009 is no row: the upstream's answer is kept as the remote's
   document (Q-VSX-51).
@@ -904,13 +915,18 @@ Acceptance criteria:
 ### R-VSX-021 · Blocking by publisher and by name; packs and dependencies
 Priority: **P2** · Covers: PKG-AI-021
 
-Status: **Not built** (package VSX-7).
+Status: **Built in part** (VSX-3 to VSX-5: the delivery rules in every answer and at every asset, `Undelivered` and `DocumentView` in
+[gallery.go](../../../internal/formats/vsx/gallery.go), [restquery.go](../../../internal/formats/vsx/restquery.go),
+[restapi.go](../../../internal/formats/vsx/restapi.go) and [assets.go](../../../internal/formats/vsx/assets.go), kit check 23; VSX-7:
+each member of a pack and each dependency decided on its own request (Q-VSX-63), integration `vsxremote` (`rules_test.go`). Not built:
+the screens' "Block this publisher" and "Block this extension" and the version page's members with their decisions, VSX-9).
 
 - **The delivery rules** of R-CUR-001 decide every extension and version, with the folded `<id>` as the package name: a `section` rule of
   `<ns>.*` blocks or allows a publisher, a `package` rule an extension, a `version` rule a version; the mode `onlyAllowed` makes the gallery
   an allow list. The screens offer "Block this publisher" and "Block this extension" on the extension's page (R-VSX-025).
 - **Packs and dependencies**: an editor installs an extension's `extensionPack` members and `extensionDependencies` by asking the gallery
-  for each [V-doc]; each request is decided on its own, so a blocked member is not delivered while the pack is. The version page lists both
+  for each [V-doc]; each request is decided on its own, so a blocked member is not delivered while the pack is, and the pack's answer names
+  its members as the upstream wrote them (Q-VSX-63). The version page lists both
   with each member's decision, and a pack or a dependency that is not delivered is marked there (H-4437). The campaign of March 2026 that
   delivered its payload through such members (Socket, below) is why the list is on the page.
 
@@ -922,19 +938,23 @@ Acceptance criteria:
 ### R-VSX-022 · A minimum release age
 Priority: **P2** · Covers: PKG-AI-021
 
-Status: **Not built** (package VSX-7; the owner's decision of 2026-12-20, Q-VSX-19). VSX-3 declares the setting with its default and
-keeps it; nothing applies it yet (Q-VSX-49, H-4518).
+Status: **Built** (VSX-3: the setting with its default, [settings.schema.json](../../../internal/formats/vsx/settings.schema.json);
+VSX-7: `releaseAge`, `heldBack` and `objectHeldBack` of [releaseage.go](../../../internal/formats/vsx/releaseage.go), `versionFilter` of
+[filter.go](../../../internal/formats/vsx/filter.go) in every answer that lists versions, the check before a fill of the `.vsix` and of
+a version's document, the column `seen_at` (Q-VSX-61); unit `TestR_VSX_022_*`, integration `vsxremote` (`rules_test.go`)). The owner's
+decision of 2026-12-20, Q-VSX-19.
 
 - The format setting `minimumReleaseAge` of a remote, in days, **7** in the field when a repository is created (Q-VSX-19), 0 to 365, in the
   details of the repository, not in its creation flow: a version whose upstream `timestamp` is younger is not listed, not filled and
-  answers `404` at its asset, as a version the upstream does not hold. A version already stored stays served.
+  answers `404` at its asset, as a version the upstream does not hold. A version already stored stays served at its files and is listed
+  once it is old enough (Q-VSX-61). The age is the upstream's word (H-4579).
 - It is a setting of the remote alone: a local repository has none, as its versions are the organization's own, and a virtual repository
   has none of its own; each remote member holds back what it contributes by its own setting (R-VSX-033, Q-VSX-33).
 - It holds back the newest version of an extension an editor would update to: VS Code family editors update extensions automatically by
   default, so a compromised release reaches every editor on the next update check; the takeovers of 2026 shipped as updates of
   established extensions (R-VSX-019). The value 7 is a judgement, not a measurement, which the owner took on 2026-12-20 (Q-VSX-19).
-- A version whose document carries no `timestamp` counts, for the release age alone, as published when the remote first saw it; the page
-  shows no date for it (R-VSX-013).
+- A version whose document carries no `timestamp` counts, for the release age alone, as published when the remote first wrote its row
+  (`seen_at`, Q-VSX-61); the page shows no date for it (R-VSX-013).
 
 Acceptance criteria:
 
@@ -944,16 +964,22 @@ Acceptance criteria:
 ### R-VSX-023 · The control manifest
 Priority: **P2** · Covers: PKG-AI-021
 
-Status: **Not built** (package VSX-7).
+Status: **Built in part** (VSX-7: `handleControl` and `manifestOf` of [control.go](../../../internal/formats/vsx/control.go), the
+rule set's listing `BlockedNames` of [rules.go](../../../internal/remotecuration/rules/rules.go) (Q-ARCH-1464), the entries of Q-VSX-60
+and the answer's period of Q-VSX-62; unit `TestR_VSX_023_*` and `TestR_CUR_001_TheSetListsTheRulesThatBlockANameWhole`, kit
+`TestR_VSX_001_Conformance` with a content case of the route, integration `vsxremote` (`rules_test.go`). Not built: the extensions of
+an open malicious finding, with the malware gate of VSX-6; a local's manifest, VSX-11).
 
 - `GET <repo>/vscode/control` answers the control manifest VS Code's code reads [V-doc]: `{"malicious": [...], "learnMoreLinks": {...},
-  "deprecated": {}, "search": []}`. `malicious` lists each extension a `block` rule of kind `package` names and each publisher a `block` rule
-  `<ns>.*` names, and each extension whose every listed version carries an open malicious finding; `learnMoreLinks` links each entry to its
-  page in Quader. A version-level block is not listed: the manifest names extensions and publishers only, and an editor removes what it
-  lists (Q-VSX-20).
+  "deprecated": {}, "search": []}`. `malicious` lists each extension a `block` rule of kind `package` names while no `version` rule's
+  `allow` delivers a version of it, each publisher a `block` rule `<ns>.*` names while no rule's `allow` names an extension below `<ns>.`
+  (Q-VSX-60, H-4577), and each extension whose every listed version carries an open malicious finding; `learnMoreLinks` links each entry to
+  the repository's Upstream tab in Quader, filtered to it. A version-level block is not listed: the manifest names extensions and
+  publishers only, and an editor removes what it lists (Q-VSX-20). `deprecated` and `search` stay empty (Q-VSX-62).
 - The setup of VSCodium and code-server sets the control URL (R-VSX-024): an editor then refuses the install of a listed extension and removes
   an installed one [V-doc]. Kiro, Devin Desktop and Theia read no control URL Quader's setup can set (H-4436).
-- Computed per request from the rules, `Cache-Control: max-age=300`; the anonymous subject reads it wherever it reads the repository.
+- Computed per request from the rules of the replica's snapshot, `Cache-Control: private, max-age=300` (Q-VSX-62); the anonymous subject
+  reads it wherever it reads the repository.
 - A local repository has no delivery rules (R-CUR-001): its manifest lists only its extensions whose every version carries an open
   malicious finding (R-VSX-030). A virtual repository's manifest is R-VSX-033's.
 
@@ -1068,7 +1094,8 @@ the page's rows in [spec/README.md](../README.md); with the local class, R-SIG-0
 ([signatures.md](../signatures.md)). Made by VSX-3: R-ARCH-003's tree, R-ARCH-005's route row, R-API-079's row, R-AUTH-033's rows for
 code-server and the editors without a credential, R-STOR-071's row (no editor checks a digest of a `.vsix` it downloads [I]), and, ahead
 of the plan, the scheme `openvsx-ed25519` in R-SIG-001's list (Q-VSX-45), R-REPO-065's probe row, R-REPO-066's preset repository,
-R-REPO-079's row, R-OPS-049's row, the guide `vsx` of R-CUR-029 (Q-ARCH-1443). Made by the packages that follow (the plan's checklist):
+R-REPO-079's row, R-OPS-049's row, the guide `vsx` of R-CUR-029 (Q-ARCH-1443). Made by VSX-7: R-STOR-071's row without
+`vsx.gallery.unpkg` (Q-VSX-64), the rule set's listing in R-ARCH-008's text (Q-ARCH-1464). Made by the packages that follow (the plan's checklist):
 R-MAL-016's row and R-SIG-003's check of the scheme (VSX-6); R-CUR-023's row (VSX-8); R-VULN-038's list of formats without a runtime
 (VSX-6); R-AUTH-033's row for `ovsx publish` (VSX-11).
 
@@ -1826,11 +1853,12 @@ the value 7 and serves every version.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The field with its default, in the details; its description says it is kept and not applied yet (chosen) | A remote created now holds the owner's value when VSX-7 lands; the screen says what it does today | A field without an effect for a while (H-4518) |
+| (a) The field with its default, in the details; its description says it is kept and not applied yet (chosen) | A remote created now holds the owner's value when VSX-7 lands; the screen says what it does today | A field without an effect until VSX-7 |
 | (b) No field before VSX-7 | No field without an effect | A remote created before VSX-7 has no value, and the default would have to be written into it later |
 
 **Choice:** (a). **Applied in the spec:** R-VSX-022. Built: [settings.schema.json](../../../internal/formats/vsx/settings.schema.json);
-unit `TestR_VSX_022_TheMinimumReleaseAgeIsAValueInTheField`.
+unit `TestR_VSX_022_TheMinimumReleaseAgeIsAValueInTheField`. Since VSX-7 the value applies, and the field's description says what it
+does (R-VSX-022, Q-VSX-61).
 
 ### Q-VSX-50 · A lookup answers what its criteria name and leaves out what names nothing
 
@@ -2008,6 +2036,102 @@ Context: VS Code 1.151 builds `<serviceUrl>/vscode/{publisher}/{name}/latest` fr
 [routes.go](../../../internal/formats/vsx/routes.go); unit `TestR_VSX_002_EveryPathOfTheTableIsOneRoute`,
 `TestR_VSX_008_VSCodesFormOfTheLatestPathAnswersAsTheGallerys`.
 
+### Q-VSX-60 · The control manifest names only what the repository delivers nothing of
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-7 — selected from the options below; it stands until
+the owner objects.
+
+Context: an editor removes every installed extension the manifest names, and of a publisher every extension [V-doc]. A rule set can
+block an extension and allow one of its versions, or block `<ns>.*` and allow one extension below it; a section's pattern can also be
+of another shape (`acme.legacy-*`, `*`).
+
+| Option | For | Against |
+|---|---|---|
+| (a) An extension's `block` only while no `version` rule's `allow` delivers a version of it; a publisher only by `<ns>.*` and only while no `allow` names an extension below `<ns>.` (chosen) | An editor never removes an extension the repository still delivers | A publisher blocked but for one extension is not removed where installed (H-4577) |
+| (b) Every `block` of kind `package` and `section` as written | Removes more | Removes extensions the repository serves, which the editor then installs and removes again |
+| (c) Every name the rules keep from delivery, the mode `onlyAllowed` included | Complete | The manifest of an allow list would have to name every extension of the upstream |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-023. Built: `manifestOf` of [control.go](../../../internal/formats/vsx/control.go);
+unit `TestR_VSX_023_TheManifestOfThreeRules`.
+
+### Q-VSX-61 · The release age counts from the upstream's timestamp, else from the row's first write
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-7 — selected from the options below; it stands until
+the owner objects.
+
+Context: R-VSX-022 counts a version's age from the upstream's `timestamp` and, where none is written, from when the remote first saw it.
+The rows held no such time: `vsx_versions` is written again with each page the remote reads.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A column `seen_at` of `vsx_versions`, set by the row's first insert and kept by each later write; read by the release age alone (chosen) | Survives every re-read of the pages and every replica; no clock of a request decides it | A migration, `00330_vsx_seen_at.sql` |
+| (b) The stored time of the page's document | No migration | A page's document is replaced with each period, so a version would never age |
+| (c) A version without a timestamp is never held back | Nothing to store | An upstream that writes none passes every update at once |
+
+A version already stored stays served at its files whatever its age (the spec's "a version already stored stays served"), and every
+answer that lists versions leaves it out until it is old enough: a list names the same versions for every request of a period.
+
+**Choice:** (a). **Applied in the spec:** R-VSX-013, R-VSX-022. Built: `heldBack` and `objectHeldBack` of
+[releaseage.go](../../../internal/formats/vsx/releaseage.go), the column in
+[00330_vsx_seen_at.sql](../../../internal/meta/postgres/migrations/00330_vsx_seen_at.sql) (ADR-878); unit
+`TestR_VSX_022_TheReleaseAgeHoldsBackAYoungVersionAtAFixedClock`.
+
+### Q-VSX-62 · The control manifest is kept five minutes, privately, and names nothing deprecated
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-7 — selected from the options below; it stands until
+the owner objects.
+
+Context: whether a caller may read the manifest is the repository's policy, and the rules change at a manager's word. VS Code's
+`deprecated` member marks an extension as deprecated, with a replacement or a setting [V-doc]; the rows hold no deprecation, and the
+upstream's mark is its own opinion.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `Cache-Control: private, max-age=300`; `deprecated` and `search` empty (chosen) | A shared cache never hands a private repository's manifest to another caller; a block reaches an editor within five minutes; nothing is listed that no rule of the organization says | An upstream's deprecation is not shown in the editor |
+| (b) `max-age=300` as the spec wrote it | Shared caches may keep it | A proxy between editors and Quader serves it to callers the repository does not admit |
+| (c) `deprecated` from the upstream's `deprecated` flag | The editor shows the upstream's advice | A column and a fill of its own; only extensions the remote has read; the upstream's word in Quader's list |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-023. Built: `controlCacheControl` of
+[control.go](../../../internal/formats/vsx/control.go); unit `TestR_VSX_023_TheControlRouteAnswersTheManifestOfTheRemotesRules`.
+
+### Q-VSX-63 · A pack and a dependent are answered as the upstream wrote them
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-7 — selected from the options below; it stands until
+the owner objects.
+
+Context: an editor installs the members of a pack and the dependencies of an extension by asking the gallery for each [V-doc]. The
+gallery's property `Microsoft.VisualStudio.Code.ExtensionPack` and `ExtensionDependencies`, and Open VSX's `bundledExtensions` and
+`dependencies`, name them.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Each request decided on its own; the pack's and the dependent's answers name every member as the upstream wrote it (chosen) | The editor reports the member it could not install by name; the answer is the same for every caller and does not leak which rules apply | The pack installs in part (H-4437); a dependent installs and fails to activate without its dependency |
+| (b) The blocked members left out of the lists | The pack installs without an error | The editor installs a pack silently in part and a dependent without its dependency, and nobody sees why |
+| (c) The pack and the dependent refused with their member | Nothing installs in part | One block reaches every pack and every extension that names it; the decision of one name depends on others' |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-021. Built: no code of its own; the renderers pass the lists on
+([render.go](../../../internal/formats/vsx/render.go), [restrender.go](../../../internal/formats/vsx/restrender.go)); integration
+`vsxremote` (`rules_test.go`): the pack delivered with its blocked member named, the member refused.
+
+### Q-VSX-64 · The `.vsix` is the gallery's one download; its documents and members are metadata
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-7 — selected from the options below; it stands until
+the owner objects.
+
+Context: VSX-4 declared one asset route of the kind Download for the `.vsix`, a version's documents and the web resources, and `unpkg`
+as a Download (H-4540 of VSX-4). The kind decides the admission, the download limits and the malware gate of a request (R-LIM-036,
+R-MAL-013).
+
+| Option | For | Against |
+|---|---|---|
+| (a) `vsx.gallery.asset` (Download) for `Microsoft.VisualStudio.Services.VSIXPackage` alone; `vsx.gallery.asset.document` and `vsx.gallery.unpkg` (Metadata) for the rest (chosen) | Every route has one kind; a README is metadata as every format's document is; the `.vsix`'s gates stay the download's | A member's first read fills the `.vsix` under the metadata admission (H-4578) |
+| (b) One route of the kind Download, as VSX-4 left it | One route | Documents counted and paced as downloads and not gated as one, the gap VSX-4 named |
+| (c) Members as a Download route, documents as metadata | A member's fill admitted as a download | A web extension's every file counted as a download of the `.vsix` |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-002, R-VSX-008. Built: the routes `vsx.gallery.asset`, `vsx.gallery.asset.document` and
+`vsx.gallery.unpkg` of [routes.go](../../../internal/formats/vsx/routes.go); unit `TestR_VSX_002_EveryPathOfTheTableIsOneRoute`,
+`TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind` of [limits_kinds_test.go](../../../internal/formats/all/limits_kinds_test.go), kit `TestR_VSX_001_Conformance`.
+
 ## What this does not cover
 
 ### H-4430 · VS Code itself is not served
@@ -2123,11 +2247,6 @@ Component: signatures (R-VSX-015). Subject: the key of `api/-/public-key/<id>`, 
 upstream's API host signed, though another host serves it; an upstream whose API host is taken over signs and serves what it likes, and
 no key is pinned in the repository's settings.
 
-### H-4518 · The minimum release age is kept, not applied
-
-Component: R-VSX-022 (Q-VSX-49). Subject: every remote until package VSX-7. **Live**: the field shows 7 days, and a version published an
-hour ago is listed, fetched and served.
-
 ### H-4519 · The store shows no verdict for a signature the fill checked
 
 Component: the store's check of the scheme `openvsx-ed25519` (R-VSX-015, Q-VSX-45). Subject: every `.sigzip` a remote stores until
@@ -2147,14 +2266,6 @@ Component: the IDs (R-VSX-009). Subject: an editor that installed an extension f
 another that never read it. **Live** there: the UUID is no row, so it is asked the upstream as a foreign one, which knows no Quader UUID;
 the empty answer is kept for the metadata period and the UUID left out. VS Code then asks by name for the extensions its UUIDs did not
 find [V-doc] (`extensionGalleryService.ts` of 1.151.1), so the update is found; an editor that does not would miss it.
-
-### H-4540 · A version's documents and web resources are not admitted as downloads
-
-Component: the assets and `unpkg` (R-VSX-008, R-LIM-036). Subject: the manifest, the `.vsixmanifest`, the details, the changelog, the
-license, the icon and the members of a stored `.vsix`, on routes of the kind Download. **Live** for every remote: their bytes are written
-by the format, counted and neither admitted nor paced by the download limits, and the malware gate does not see them; a member is read
-only from a `.vsix` whose check holds, within 16 MiB, and a document only at a path the upstream's version lists. The route's split into
-a Download for the `.vsix` and a Metadata route for the rest would close it; routes.go declares one asset route.
 
 ### H-4541 · A web resource reads the stored `.vsix`'s directory each time
 
@@ -2185,3 +2296,24 @@ Component: the REST answers (R-VSX-010, Q-VSX-56). Subject: Theia's extension vi
 that sends none (the stub of the integration tier) leaves Theia's check to log that the publisher is unknown and to show the extension
 as not verified; the statistics and the reviews are not shown (Q-VSX-22); `extensionKind`, `replacement` and the trusted-publishing
 mark are not passed on.
+
+### H-4577 · A publisher blocked but for one extension stays installed
+
+Component: the control manifest (R-VSX-023, Q-VSX-60). Subject: a remote whose rules block `<ns>.*` and allow an extension below
+`<ns>.`, an extension blocked whose one version is allowed, and a section of another shape than `<ns>.*` (`acme.legacy-*`, `*`), and the
+mode `onlyAllowed`. **Live** for such a remote: the manifest names neither the publisher nor the extensions the pattern or the mode keeps
+from delivery, so VSCodium and code-server do not remove what they installed of them; their downloads and updates are refused.
+
+### H-4578 · A web resource's first read fills the `.vsix` as metadata
+
+Component: the asset's metadata route and `unpkg` (R-VSX-008, Q-VSX-64). Subject: a member of a version whose `.vsix` is not yet
+stored, read by VS Code for the Web. **Live** for every remote: the `.vsix`, at most 256 MiB (Q-VSX-28), is fetched and stored under the
+metadata admission and limits of the request, not the download's; its checks, the malware gate's and the vulnerability block's marks
+included, decide the member before a byte of it is served.
+
+### H-4579 · The release age is the upstream's word
+
+Component: R-VSX-022 (Q-VSX-61). Subject: a version whose upstream `timestamp` lies in the past. **Live** for every remote: an upstream
+that is taken over, or a registry that writes an old `timestamp` for a new version, passes the version at once; the release age counts
+from `seen_at` only where no `timestamp` is written. A `timestamp` in the future holds the version back until it is past and then the
+setting's days.

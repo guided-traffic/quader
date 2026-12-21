@@ -1028,6 +1028,11 @@ changes the state raise it; a run (`RemoteDownloadSyncRan`) does not.
 The step adds `openvsx-ed25519` to `signature_objects`' scheme `CHECK` (R-SIG-006) and redefines `upstream_repository_purge` as 00323's
 with the deletes of `vsx_files` and `vsx_extensions` (R-REPO-067); the area `conventions` checks both lists.
 
+[00330_vsx_seen_at](../../internal/meta/postgres/migrations/00330_vsx_seen_at.sql) is an expand step of R-VSX-022
+([Q-VSX-61](../spec/formats/vsx.md#q-vsx-61--the-release-age-counts-from-the-upstreams-timestamp-else-from-the-rows-first-write)):
+`vsx_versions.seen_at` (`timestamptz NOT NULL DEFAULT now()`), when the remote first wrote the version's row. `VsxPutVersion`'s upsert
+leaves it; the release age reads it where the upstream wrote no `timestamp`.
+
 ## The upstream CVEs of an advisory (00309)
 
 [00309_vulnerability_upstream](../../internal/meta/postgres/migrations/00309_vulnerability_upstream.sql) is an expand step of R-VULN-006

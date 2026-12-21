@@ -18,6 +18,7 @@ per target platform (`universal`, `linux-x64`, `darwin-arm64`, …).
 | a version's `.vsix`, `.sha256` and `.sigzip` at Open VSX's file paths, and the registry's public key | works |
 | the editors' gallery: install, a pinned version, updates, search, an extension's details and icon | works; tried with code-server 4.151.0 |
 | Open VSX's documents, queries and search below `api/` (`ovsx get`, Theia, another Quader's remote) | works; tried with ovsx 1.5.0 |
+| blocking a publisher or an extension; the list of blocked extensions the editors read; the minimum release age | works |
 | **Set up client**, the extension's page, local and virtual repositories | not yet |
 
 ## Create a repository
@@ -28,8 +29,7 @@ per target platform (`universal`, `linux-x64`, `darwin-arm64`, …).
 
 ![New VS Code extensions repository with the class Remote; Local and Virtual are not offered yet](../shots/new-vsx.light.png)
 
-The details hold **Minimum release age**, 7 days by default. The value is kept, but not applied yet: a version younger than it is
-still served.
+The details hold **Minimum release age** under **Advanced settings** ([below](#minimum-release-age)).
 
 ## Fetch a file
 
@@ -52,7 +52,7 @@ The gallery is `<repository URL>/vscode/gallery`. **Set up client** does not sho
 ```sh
 # example: the repository platform/open-vsx, readable without a token
 R=https://quader.example.com/api/vsx/platform/open-vsx
-export EXTENSIONS_GALLERY="{\"serviceUrl\":\"$R/vscode/gallery\",\"itemUrl\":\"$R/vscode/item\",\"resourceUrlTemplate\":\"$R/vscode/unpkg/{publisher}/{name}/{version}/{path}\"}"
+export EXTENSIONS_GALLERY="{\"serviceUrl\":\"$R/vscode/gallery\",\"itemUrl\":\"$R/vscode/item\",\"resourceUrlTemplate\":\"$R/vscode/unpkg/{publisher}/{name}/{version}/{path}\",\"controlUrl\":\"$R/vscode/control\"}"
 code-server --install-extension redhat.vscode-yaml          # the newest version
 code-server --install-extension redhat.vscode-yaml@1.18.0   # a pinned one
 ```
@@ -84,6 +84,42 @@ Quader takes the URL as its upstream, as it takes Open VSX.
 
 Every answer names only what the reader may see and the repository's rules let through. Download counts and ratings are not shown.
 
+## Block a publisher or an extension
+
+The repository's delivery rules decide every extension by its ID ([Delivery of a remote repository](../administer/remote-repositories.md#delivery-of-a-remote-repository)):
+
+| Rule | Blocks |
+|---|---|
+| section `badpub.*` | every extension of the publisher `badpub` |
+| package `badpub.tool` | the extension, every version |
+| version `badpub.tool` `1.2.0` | that version; the editor gets the one before |
+
+What an editor sees of a blocked extension:
+
+| Act | Answer |
+|---|---|
+| install or search | the extension is not in the gallery's answer, so the editor reports it as not found |
+| a download of its `.vsix` | `403 not_allowed_in_repository` with a link to the tab **Upstream** |
+| an extension pack with a blocked member | the pack and its other members install; the blocked member does not |
+| an extension that depends on a blocked one | it installs, but does not start without its dependency |
+| an installed extension that is blocked later | VSCodium and code-server with `controlUrl` remove it and refuse to install it again |
+
+`<repository URL>/vscode/control` lists the blocked extensions and publishers for the editors, kept five minutes by each. It names a
+whole extension or publisher only, never a version, and nothing of which the repository still delivers a version.
+
+## Minimum release age
+
+A version the upstream published fewer days ago than **Minimum release age** is not offered: the editor installs and updates to the
+version before, and a download of the young version answers `404`. **7** days is the value in the field; 0 offers every version at once.
+
+| Case | Answer |
+|---|---|
+| the newest version is 1 day old, the setting 7 | the version before is the newest |
+| the version was stored before the setting was raised | its `.vsix` stays served; it is listed once old enough |
+| the upstream names no publication date | the age counts from when the repository first read the version |
+
+The age is the date the upstream writes; Quader cannot check it.
+
 ## What a remote checks
 
 The first request for a `.vsix` fetches it from Open VSX. Before it is stored:
@@ -110,6 +146,7 @@ whose key Open VSX does not serve, as **Key unavailable**.
 |---|---|
 | `unauthenticated`, `invalid_token` | no token, or one that is unknown, expired or revoked |
 | `vsx_invalid_name`, `vsx_invalid_version`, `vsx_invalid_platform` | the path names no ID, version or target platform Open VSX accepts; nothing was asked of the upstream |
+| `not_allowed_in_repository` | the repository's delivery rules block the extension or the version |
 | `malformed_request` | a query or search parameter Open VSX does not accept, or a query that names no extension |
 | `upstream_integrity_mismatch`, `upstream_package_mismatch`, `vsx_upstream_signature_invalid` | the upstream's file failed a check above; nothing was stored |
 | `upstream_error` | Open VSX answered with an error or not at all, and the file was not stored before |
