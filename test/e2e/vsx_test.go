@@ -155,8 +155,10 @@ func TestR_VSX_026_VSXClients(t *testing.T) {
 		}
 	})
 	t.Run("R-VSX-026 the pod reaches nothing outside the cluster", func(t *testing.T) {
-		// open-vsx.org, code-server's own default gallery: the policy drops the connection, so the request ends at its timeout.
-		out := vsxMust(t, "", vsxNode(`require("https").get("https://open-vsx.org/api/version", {timeout: 5000}, r => { console.log("status " + r.statusCode); process.exit(0); }).on("timeout", function () { console.log("timeout"); this.destroy(); }).on("error", e => console.log("error " + e.code))`))
+		// open-vsx.org, code-server's own default gallery: the policy drops the connection, so the request ends at its timeout. One IPv4
+		// address alone: Node tries every address of a name in turn, a quarter of a second each, and where the last is an IPv6 address the
+		// pod has no route to, it ends with ETIMEDOUT before the request's own timeout.
+		out := vsxMust(t, "", vsxNode(`require("https").get("https://open-vsx.org/api/version", {timeout: 5000, family: 4, autoSelectFamily: false}, r => { console.log("status " + r.statusCode); process.exit(0); }).on("timeout", function () { console.log("timeout"); this.destroy(); }).on("error", e => console.log("error " + e.code))`))
 		if !strings.HasPrefix(strings.TrimSpace(out), "timeout") {
 			t.Errorf("Node's read of open-vsx.org printed %q, want its timeout: the pod's network policy admits the edge alone", tailLines(out, 10))
 		}
