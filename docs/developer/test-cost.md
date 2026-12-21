@@ -3715,7 +3715,7 @@ handed, microseconds for the tests' archives. The render `files-vsx-signatures` 
 **Signatures** in three states, 8.7 s as plain in one pass [V] (a stub of a registry in the seed, two `.vsix` of about 1.2 KB). No e2e
 leg, no client image. With 25 formats the cost stays the format's own.
 
-## 111. What the client setup and the package pages of CRAN add (CRAN-11, 2026-12-21)
+## 113. What the client setup and the package pages of CRAN add (CRAN-11, 2026-12-21)
 
 The snippets of R, renv and pak for the three classes and a public repository, the guide with its CI lines, the facts of a version's page
 and the marks Current and Archived (formats/cran.md R-CRAN-023, R-CRAN-024, Q-CRAN-90, Q-CRAN-91). Measured on the development machine
@@ -3730,7 +3730,7 @@ and the marks Current and Archived (formats/cran.md R-CRAN-023, R-CRAN-024, Q-CR
 
 No e2e leg is added. With 25 formats the cost stays CRAN's own: every case is in the format's package, its spec file or its screens.
 
-## 109. What the leaf of Hex's names, versions and requirements adds (HEX-3, 2026-12-21)
+## 114. What the leaf of Hex's names, versions and requirements adds (HEX-3, 2026-12-21)
 
 hex.pm's name rules, Elixir's `Version` and `Version.Requirement` (formats/hex.md R-HEX-003). Measured on the development machine
 (`darwin/arm64`, at a load average of about 20 from other sessions) [V] unless marked [I].
@@ -3742,8 +3742,7 @@ hex.pm's name rules, Elixir's `Version` and `Version.Requirement` (formats/hex.m
 No Elixir runs in a test: `testdata/elixir.exs` wrote the verdicts once in the pinned image. No integration case, no e2e leg and no
 render. With 25 formats the cost stays Hex's own.
 
-
-## 110. What the leaf of the Hex package tarball adds (HEX-5, 2026-12-21)
+## 115. What the leaf of the Hex package tarball adds (HEX-5, 2026-12-21)
 
 The tarball's members, both checksums, the fields of `metadata.config` and the README of `contents.tar.gz` (formats/hex.md R-HEX-005).
 Measured on the development machine (`darwin/arm64`, at a load average of about 29 from other sessions) [V] unless marked [I].
@@ -3755,7 +3754,7 @@ Measured on the development machine (`darwin/arm64`, at a load average of about 
 The `erlterm` test gained one assertion (`ErrTooDeep`), no case. No integration case, no e2e leg and no render. With 25 formats the
 cost stays Hex's own.
 
-## 113. What the signing key of a remote adds (HEX-1, 2026-12-21)
+## 116. What the signing key of a remote adds (HEX-1, 2026-12-21)
 
 A remote of a format that declares `SigningKeys.Remotes` gets its key (R-REPO-080, formats/hex.md R-HEX-006, Q-HEX-4). Measured on the
 development machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
