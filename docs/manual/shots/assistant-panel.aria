@@ -13,9 +13,7 @@
   - button "Switch to dark mode temporarily (not saved)"
   - button "priya User menu"
 - complementary:
-  - button "Internal Web frontend Switch project":
-    - img "Internal": shield
-    - text: Web frontend Switch project
+  - button "Web frontend Switch project"
   - navigation "Main navigation":
     - group "Web frontend":
       - list:
