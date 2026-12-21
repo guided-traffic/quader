@@ -7,9 +7,10 @@ import (
 	"testing"
 )
 
-// Integration, area vsxremote: the routes of R-VSX-002 through the endpoint and the chain. A route the remote does not answer yet (the
-// REST documents and searches) is 404 in Open VSX's shape; a query that is no JSON 400 with its code; an ID, a version or a platform outside Open VSX's rule is 400
-// with its code; a path outside the table 404 and a method a path does not take 405 with Allow. None of them asks the upstream.
+// Integration, area vsxremote: the routes of R-VSX-002 through the endpoint and the chain. A gallery query that is no JSON and a REST
+// query or search whose parameters Open VSX refuses are 400 with their code; a file of a version under a name its object does not give
+// 404 in Open VSX's shape; an ID, a version or a platform outside Open VSX's rule is 400 with its code; a path outside the table 404 and
+// a method a path does not take 405 with Allow. None of them asks the upstream.
 func TestR_VSX_002_And_R_VSX_011_TheRoutesAnswerThroughTheEndpoint(t *testing.T) {
 	e := newEnv(t)
 	for _, c := range []struct {
@@ -18,9 +19,10 @@ func TestR_VSX_002_And_R_VSX_011_TheRoutesAnswerThroughTheEndpoint(t *testing.T)
 		code         string
 	}{
 		{http.MethodPost, "vscode/gallery/extensionquery", http.StatusBadRequest, "vsx_invalid_query"},
-		{http.MethodGet, "api/acme/core", http.StatusNotFound, "not_found"},
-		{http.MethodGet, "api/-/search?query=core", http.StatusNotFound, "not_found"},
-		{http.MethodGet, "api/version", http.StatusNotFound, "not_found"},
+		{http.MethodGet, "api/v2/-/query?namespaceName=acme", http.StatusBadRequest, "malformed_request"},
+		{http.MethodGet, "api/-/query?extensionId=acme.core&includeAllVersions=links", http.StatusBadRequest, "malformed_request"},
+		{http.MethodGet, "api/-/search?query=core&sortBy=name", http.StatusBadRequest, "malformed_request"},
+		{http.MethodGet, "api/v2/-/query?extensionId=acme.core&targetPlatform=plan9-x64", http.StatusBadRequest, "vsx_invalid_platform"},
 		{http.MethodGet, "api/acme/core/1.0.0/file/package.json", http.StatusNotFound, "not_found"},
 		{http.MethodGet, "api/acme/co!re/1.0.0/file/acme.co!re-1.0.0.vsix", http.StatusBadRequest, "vsx_invalid_name"},
 		{http.MethodGet, "api/acme/core/v1/file/acme.core-v1.vsix", http.StatusBadRequest, "vsx_invalid_version"},
