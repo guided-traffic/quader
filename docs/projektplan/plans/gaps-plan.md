@@ -1677,6 +1677,14 @@ VS Code for the Web (a web resource's first read fills the `.vsix` under the met
 from the upstream's own timestamp), H-4580 PLANNED by VSX-8 (re-check a stored `no_key` signature when its key arrives), H-4583
 PLANNED by DL-WHY-9 (the tab **Upstream** names an internal upstream's host to every reader). The count is 1,411.
 
+Chain 67 (CRAN-11, HEX-3, HEX-5, HEX-1) and chain 68 (CRAN-FIX, DL-WHY-9) change six headings [V]. Removed, its row deleted:
+H-4583 (DL-WHY-9 withholds an internal upstream's host from a plain reader). Added, triaged into [G6.md](gaps-triage/G6.md) and
+[G4.md](gaps-triage/G4.md): H-4590 PLANNED (CRAN's Current mark on a remote, a follow-up in CRAN's plan), H-4591 ACCEPT (an online
+remote that cannot reach its upstream fails closed beside a first upload, R-REPO-048), H-4592 PLANNED by OFFLINE-NAMES (an offline
+Debian or RPM remote with no stored index still refuses a first upload beside it), H-4600 PLANNED (HEX-11 decides whether an
+exposure by requirement admits Mix's pre-releases), H-4601 PLANNED (HEX-8 measures hard links and devices in real tarballs before
+the refusal is kept or eased). None of the six belongs to a GAP package. The count is 1,415.
+
 Headings otherwise added, removed or retitled: none [V]. The first package's builder takes the count again
 ([step 5](#continue-in-a-separate-session)).
 
