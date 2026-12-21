@@ -145,7 +145,7 @@ import { composerAbandoned, composerPackage, composerRepos, composerUploadArchiv
 import { conanCachedPackage, conanChannel, conanDeprecated, conanLocalPackage, conanNativeRepos, conanRecipe, conanRepos, conanRevisionsWalk, conanTrash, conanUnchecked } from './conan';
 import { hexPackage, hexRepos } from './hex';
 import { pubArchive, pubDiscontinued, pubLongName, pubPackage, pubPath, pubRepos, pubUpload } from './pub';
-import { vsxDeprecated, vsxExtension, vsxFile, vsxRepos } from './vsx';
+import { vsxDeprecated, vsxExtension, vsxFile, vsxOwn, vsxOwnFile, vsxRepos } from './vsx';
 import { condaPackage, condaRepos, condaUnverified, condaUpload, condaUploadBytes } from './conda';
 import { cranAdvisoryPackage, cranCloudPackage, cranLinuxBytes, cranMacBytes, cranRepos, cranSourceBytes, cranStatsPackage, cranUpload, cranVersionsPackage } from './cran';
 import { apkIndex, apkKeys, apkPackage, apkRemoteForm, apkRepos, apkUpload, apkUploadBytes } from './apk';
@@ -1051,6 +1051,43 @@ async function* apkUploadWalk(page: Page): AsyncGenerator<string> {
   await expect(dialog.locator('[data-testid="apk-upload-outcome"]')).toBeVisible();
   yield 'completed';
   await page.unroute(deploy);
+  await tokenEnds();
+  await page.keyboard.press('Escape');
+}
+
+/**
+ * Upload extension on a local VS Code extension repository (formats/vsx.md R-VSX-029, R-VSX-034): the page with the act in the toolbar of its
+ * extensions and ovsx's publish line, the dialog as it opens, the refusal of a version the repository holds, and the next version published
+ * (the walk answers the upload token and the publish, so the seed's repository stays as it is).
+ */
+async function* vsxUploadWalk(page: Page): AsyncGenerator<string> {
+  const act = page.locator('quader-repository-items .files-actions > button');
+  await expect(act).toBeVisible();
+  await expect(page.locator('[data-testid="vsx-publish"] quader-address-field')).toBeVisible();
+  yield '';
+  await act.click();
+  const dialog = page.locator('quader-vsx-upload-dialog');
+  await expect(dialog.locator('.drop')).toBeVisible();
+  yield 'open';
+  const choose = (version: string) =>
+    dialog.locator('input[type=file]').setInputFiles({ name: `${vsxOwn.extension}-${version}.vsix`, mimeType: 'application/octet-stream', buffer: vsxOwnFile(version) });
+  const publish = `/api/vsx/${otherProject}/${vsxRepos.local}/api/-/publish`;
+  const tokenEnds = await answerUploadToken(page, publish);
+  const stored = { namespace: vsxExtension.namespace, name: vsxOwn.extension, version: vsxOwn.next, targetPlatform: 'universal' };
+  let refuse = true;
+  const refusal = { error: `Extension ${vsxOwn.name} ${vsxOwn.version} is already published.`, code: 'vsx_version_exists' };
+  // answer-untyped: the format's own publish route answers in Open VSX's shape, which no schema of the API describes.
+  await page.route(`**${publish}`, (r) => r.fulfill(refuse ? { status: 409, json: refusal } : { status: 201, json: stored }));
+  await choose(vsxOwn.version);
+  await dialog.locator('.dialog-actions .btn-confirm').click();
+  await expect(dialog.locator('quader-error-notice')).toBeVisible();
+  yield 'refused';
+  refuse = false;
+  await choose(vsxOwn.next);
+  await dialog.locator('.dialog-actions .btn-confirm').click();
+  await expect(dialog.locator('[data-testid="vsx-upload-outcome"]')).toBeVisible();
+  yield 'completed';
+  await page.unroute(`**${publish}`);
   await tokenEnds();
   await page.keyboard.press('Escape');
 }
@@ -3673,6 +3710,8 @@ const terraformCreate: Screen[] = [
   // A new VS Code extension remote (formats/vsx.md R-VSX-016, R-VSX-017): Open VSX, the one preset, in the field, its
   // connection test passed and failed at the registry's version, and the minimum release age in the advanced settings (R-VSX-022).
   { id: 'new-vsx-remote', path: `/ui/projects/${mainProject}/repositories/new/vsx`, kinds: ['power'], walk: vsxRemoteForm, de: true },
+  // A VS Code extension local asks its key alone (formats/vsx.md R-VSX-034).
+  { id: 'new-vsx-local', path: `/ui/projects/${mainProject}/repositories/new/vsx`, kinds: ['power'], walk: createForm('Local'), de: true },
   // A VS Code extension virtual (formats/vsx.md R-VSX-031, R-VSX-032): its members and its deploy target, in the project of the seeded
   // remotes, the members it offers.
   { id: 'new-vsx-virtual', path: `/ui/projects/${otherProject}/repositories/new/vsx`, kinds: ['admin'], walk: createForm('Virtual'), de: true },
@@ -3759,6 +3798,10 @@ const rpmScreens: Screen[] = [
   { id: 'repository-conda-upload', path: `/ui/projects/${otherProject}/repositories/${condaRepos.local}`, kinds: ['power'], walk: condaUploadWalk, de: true },
   // Upload R package of a local CRAN repository (formats/cran.md R-CRAN-013, Q-CRAN-62): the dialog with each kind of package file.
   { id: 'repository-cran-upload', path: `/ui/projects/${otherProject}/repositories/${cranRepos.local}`, kinds: ['power'], walk: cranUploadWalk, de: true },
+  // Upload extension of a local VS Code extension repository (formats/vsx.md R-VSX-034), refused and published; the virtual's page, whose upload
+  // goes to its deploy target.
+  { id: 'repository-vsx-upload', path: `/ui/projects/${otherProject}/repositories/${vsxRepos.local}`, kinds: ['power'], walk: vsxUploadWalk, expected: [{ match: /^POST \/api\/vsx\/[^/]+\/vsx-own\/api\/-\/publish answered 409$/, why: 'the walk uploads another file of a published version' }], de: true },
+  { id: 'repository-vsx-virtual', path: `/ui/projects/${otherProject}/repositories/${vsxRepos.virtual}`, kinds: ['power'], de: true },
   { id: 'repository-rpm-upload', path: `${rpmBase}/repositories/${rpmRepos.local}`, kinds: ['power'], walk: rpmUpload, de: true },
   { id: 'repository-settings-rpm', path: `${rpmBase}/repositories/${rpmRepos.local}/settings`, kinds: ['admin'], walk: allSections, de: true },
   {
@@ -5188,6 +5231,32 @@ async function* vsxSetupWalk(page: Page): AsyncGenerator<string> {
     yield client;
   }
   if (await openExplanation(page)) yield 'guide';
+}
+
+/**
+ * Set up client of a local or a virtual VS Code extension repository (formats/vsx.md R-VSX-034): the editor it opens with, which publishes
+ * nothing, then ovsx with its publish, the token's row beside the level line and the line about the publisher's name opened.
+ */
+async function* vsxPublishSetupWalk(page: Page): AsyncGenerator<string> {
+  await expect(page.locator('main [data-testid="setup-vsx-level"]')).toBeVisible();
+  yield '';
+  await page.locator('main select#setup-client').selectOption('ovsx');
+  await expect(page.locator('main section[aria-labelledby="step-publish"] pre')).toBeVisible();
+  await page.locator('main [data-testid="setup-vsx-claim"] button.inline-toggle').click();
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+  yield 'ovsx';
+}
+
+/**
+ * A version of the team's own extension (formats/vsx.md R-VSX-034, vsx.ts): the details of the newest, which the local repository holds, with
+ * No signature, who uploaded it and the member the virtual has it from; then the version the remote stored, whose member is the remote.
+ */
+async function* vsxOwnWalk(page: Page): AsyncGenerator<string> {
+  await expect(page.locator('main [data-testid="vsx-member"]')).toBeVisible();
+  yield '';
+  await page.goto(`${ver(O, vsxOwn, vsxOwn.cached)}?tab=details`);
+  await expect(page.locator('main [data-testid="vsx-member"]')).toBeVisible();
+  yield 'cached';
 }
 
 /**
@@ -7114,6 +7183,9 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-vsx-unsigned', path: `${ver(O, vsxExtension, vsxExtension.unsigned)}?tab=details`, kinds: ['plain'], de: true },
   { id: 'package-version-vsx-prerelease', path: ver(O, vsxExtension, vsxExtension.preRelease), kinds: ['plain'], de: true },
   { id: 'package-version-vsx-deprecated', path: ver(O, vsxDeprecated, vsxDeprecated.version), kinds: ['plain'], de: true },
+  // The team's own extension (formats/vsx.md R-VSX-034): its versions of the local and of the remote member of the virtual, and one of each.
+  { id: 'package-vsx-own', path: pkg(O, vsxOwn), kinds: ['plain'], de: true, tables: versionList },
+  { id: 'package-version-vsx-own', path: `${ver(O, vsxOwn, vsxOwn.version)}?tab=details`, kinds: ['plain'], walk: vsxOwnWalk, de: true },
   { id: 'files-vsx-signatures', path: `${O}/repositories/${vsxRepos.remote}/files/${vsxFile(vsxExtension.signed)}`, kinds: ['plain'], de: true, walk: vsxSignatures },
   // A Conan version of each member of the virtual (formats/conan.md R-CONAN-021, conan.ts): the local member's, and the one the remote
   // member fetched through the virtual.
@@ -7824,6 +7896,8 @@ export const screens: readonly Screen[] = [
   // Set up client of a VS Code extension remote (formats/vsx.md R-VSX-024, R-VSX-005): the public remote with each editor and the guide; a
   // remote that is not public, whose level line is a warning.
   { id: 'setup-vsx-remote', path: `${O}/repositories/${vsxRepos.remote}/setup`, kinds: ['power'], walk: vsxSetupWalk, de: true },
+  { id: 'setup-vsx-local', path: `${O}/repositories/${vsxRepos.local}/setup`, kinds: ['power'], walk: vsxPublishSetupWalk, de: true },
+  { id: 'setup-vsx-virtual', path: `${O}/repositories/${vsxRepos.virtual}/setup`, kinds: ['power'], walk: vsxPublishSetupWalk, de: true },
   { id: 'setup-vsx-private', path: `${O}/repositories/open-vsx/setup`, kinds: ['power'], de: true },
   { id: 'setup-conan-virtual', path: `${O}/repositories/${conanRepos.virtual}/setup`, kinds: ['power'], de: true },
   // A public Conan local, the remote's upstream (conan.ts): install without a login, the upload with one (formats/conan.md R-CONAN-025).

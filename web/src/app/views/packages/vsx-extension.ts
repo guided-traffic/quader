@@ -1,25 +1,34 @@
 import { NgComponentOutlet } from '@angular/common';
-import { Component, computed, inject, input, output } from '@angular/core';
+import { Component, computed, inject, input, output, resource } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { PackageVersion } from '../../api/packages-api';
+import { SignatureReads } from '../../api/signature-reads';
+import { repositoryCommands } from '../../core/project-links';
+import { REPOSITORIES_SHOWN } from '../../core/repositories-shown';
 import { CopyButton } from '../../shared/copy-button';
+import { valueOf } from '../../shared/paged-resource';
 import { TimePipe } from '../../shared/time-pipe';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { Disclosure } from '../../shared/ui/disclosure';
+import { Loading } from '../../shared/ui/loading';
 import { NoValue } from '../../shared/ui/no-value';
 import { Tooltip } from '../../shared/ui/tooltip';
 import { VSX_BLOCK_ACT, VsxBlockActInputs } from '../acts';
-import { VsxExtension, VsxSignature } from './vsx-facts';
+import { originWords } from '../signatures/signature-words';
+import { VsxExtension, VsxHolder, VsxSignature, vsxHolders } from './vsx-facts';
 
 /**
  * The block of a VS Code extension's version (formats/vsx.md R-VSX-025): its display name, the publisher with Open VSX's
  * verified mark as the upstream's claim, who published it, the categories and the VS Code engine; **Platforms**, each target platform with
  * its date and the signature of its stored .vsix (R-VSX-015, Q-VSX-78); the extension's UUID and the signatures' key IDs in the details,
- * with their copy action (R-UI-283). Block this extension and Block this publisher are the act at `VSX_BLOCK_ACT` (Q-VSX-77), given the
+ * with their copy action (R-UI-283). A version a local repository holds says who uploaded it, and one a virtual repository serves names the
+ * member that holds it, where the caller may read that member (R-VSX-034, Q-VSX-103): both of the version's signature report, whose
+ * failure the tab Signatures shows. Block this extension and Block this publisher are the act at `VSX_BLOCK_ACT` (Q-VSX-77), given the
  * remote repository that holds the version.
  */
 @Component({
   selector: 'quader-vsx-extension',
-  imports: [NgComponentOutlet, CopyButton, DataTable, Disclosure, NoValue, TimePipe, Tooltip],
+  imports: [NgComponentOutlet, RouterLink, CopyButton, DataTable, Disclosure, Loading, NoValue, TimePipe, Tooltip],
   template: `
     @let x = extension();
     <dl class="facts" data-testid="vsx-extension">
@@ -56,6 +65,30 @@ import { VsxExtension, VsxSignature } from './vsx-facts';
       @if (x.engine) {
         <dt i18n="@@vsx.fact.engine">VS Code engine</dt>
         <dd><code translate="no">{{ x.engine }}</code></dd>
+      }
+      @if (reading()) {
+        <dt i18n="@@sig.origin">Origin</dt>
+        <dd><quader-loading [inline]="true" i18n="@@vsx.origin.loading">Loading the origin.</quader-loading></dd>
+      }
+      @for (h of holders(); track h.repository) {
+        @if (h.origin; as o) {
+          <dt i18n="@@sig.origin">Origin</dt>
+          <dd data-testid="vsx-origin">
+            {{ words(o) }}
+            @if (several()) {
+              &ngsp;<span class="muted" translate="no">{{ h.repository }}</span>
+            }
+          </dd>
+        }
+        @if (h.members.length > 0) {
+          <dt i18n="@@vsx.fact.member">Member</dt>
+          <dd data-testid="vsx-member">
+            @for (m of h.members; track m) {
+              <a [routerLink]="link(m)" translate="no">{{ m }}</a>&ngsp;
+            }
+            <span class="muted" i18n="@@vsx.member.of">of {{ h.repository }}</span>
+          </dd>
+        }
       }
     </dl>
 
@@ -161,6 +194,26 @@ export class VsxExtensionView {
     return repository ? { repository, id: x.id, namespace: x.namespace, changed: () => this.changed.emit() } : null;
   });
 
+  // ---- Who uploaded the version, and the member a virtual repository has it from (R-VSX-034) ----
+
+  private readonly signatures = inject(SignatureReads);
+  /** A local or a virtual repository holds the version, and the page may name repositories (a Bastion that hides them does not). */
+  private readonly shown = inject(REPOSITORIES_SHOWN);
+  private readonly asked = computed(
+    () => {
+      const v = this.version();
+      return this.shown() && v.repositories.some((r) => r.class !== 'remote') ? { id: v.packageId, version: v.version } : undefined;
+    },
+    { equal: (a, b) => a?.id === b?.id && a?.version === b?.version },
+  );
+  private readonly report = resource({ params: this.asked, loader: ({ params }) => this.signatures.version(params.id, params.version) });
+  protected readonly reading = computed(() => this.report.isLoading() && valueOf(this.report) === undefined);
+  protected readonly holders = computed<readonly VsxHolder[]>(() => vsxHolders(valueOf(this.report)));
+  /** Several local repositories hold the version: each origin then names its repository. */
+  protected readonly several = computed(() => this.holders().filter((h) => h.origin !== null).length > 1);
+  protected readonly words = originWords;
+  protected readonly link = repositoryCommands;
+
   protected signatureWord(s: VsxSignature): string {
     switch (s) {
       case 'verified':
@@ -168,7 +221,7 @@ export class VsxExtensionView {
       case 'key_unavailable':
         return $localize`:@@vsx.signature.key-unavailable:Registry signature, key unavailable`;
       default:
-        return $localize`:@@vsx.signature.not-signed:Not signed`;
+        return $localize`:@@sig.state.none:No signature`;
     }
   }
 
@@ -179,7 +232,7 @@ export class VsxExtensionView {
       case 'key_unavailable':
         return $localize`:@@vsx.signature.key-unavailable.tip:The upstream lists a signature, but does not serve the key to check it. It is checked once the remote stores the key.`;
       default:
-        return $localize`:@@vsx.signature.not-signed.tip:The upstream lists no signature of this file.`;
+        return $localize`:@@vsx.signature.not-signed.tip:No registry signed this file: its upstream lists no signature, or it was uploaded to a local repository.`;
     }
   }
 

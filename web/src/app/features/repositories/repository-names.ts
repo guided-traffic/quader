@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute } from '@angular/router';
 import { ClaimsApi, RepositoryClaim, RepositoryClaims } from '../../api/claims-api';
 import { ApiError, FieldProblem } from '../../api/problem';
 import { Versioned } from '../../api/repositories-api';
@@ -77,7 +79,7 @@ export function ownerProblemText(problem: FieldProblem): string {
  * The closed section **Names** of a local repository's settings (R-UI-087, Q-UI-1730), after **Access details**, for every format with
  * claims: the manual claims of the repository as rows, each its pattern, where it applies and **Reserved for**, the people, groups,
  * service accounts and CI mappings that alone may start a new name under it (R-AUTHZ-018 rule 1, Q-AUTHZ-344); one line with the
- * number of names a first publish claimed. It reads the claims when first opened and again while open (R-UI-213); one save writes
+ * number of names a first publish claimed. The address's fragment `#names` opens it. It reads the claims when first opened and again while open (R-UI-213); one save writes
  * every manual claim with the loaded `ETag`, through the shadowing confirmation (R-REPO-048) and recent authentication. A 412 that only
  * a publish's automatic claim caused is written again on the new tag; any other opens the conflict dialog. Editable for a holder of
  * `manage`, and only by a holder of `repositories:write-config` while a claim applies in every virtual repository.
@@ -374,12 +376,23 @@ export class RepositoryNamesSection {
     return items;
   });
 
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly fragment = toSignal(inject(ActivatedRoute).fragment, { initialValue: null });
+
   constructor() {
     // The section reads its claims when it is first opened (R-UI-087: a closed section whose content is read from the server).
     effect(() => {
       if (!this.expanded()) return;
       untracked(() => {
         if (this.claims() === null && this.loadFailure() === null && !this.loading()) void this.load();
+      });
+    });
+    // The client setup's line about a publisher's name leads here with `#names` (formats/vsx.md R-VSX-034): the section opens and comes into view.
+    effect(() => {
+      if (this.fragment() !== 'names') return;
+      untracked(() => {
+        this.expanded.set(true);
+        queueMicrotask(() => this.host.nativeElement.scrollIntoView?.({ block: 'start' }));
       });
     });
     // A publish claims a name, another person changes the claims: read again while the section is open (R-UI-213).

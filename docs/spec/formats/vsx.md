@@ -3,7 +3,7 @@
 Status: specified on 2026-12-20 for the second of the formats of the owner's order of that day (CRAN, editor extensions, Hex); the rule
 leaves of VSX-1 (R-VSX-003, R-VSX-007, R-VSX-009 in part), the readers of VSX-2, the class remote of VSX-3, the gallery of VSX-4,
 Open VSX's read API of VSX-5, the curation of VSX-7, the connection test, the catalogue and the mirror of VSX-8, the setup and the page of
-VSX-9, the e2e set of VSX-10, the class local of VSX-11 and the class virtual of VSX-12 are built (each requirement's status line says what of it). Every requirement names the package of [vsx-plan.md](../../projektplan/plans/vsx-plan.md) that builds it (`VSX-<n>`); no
+VSX-9, the e2e set of VSX-10, the class local of VSX-11, the class virtual of VSX-12 and the screens and the setup of both of VSX-13 are built (each requirement's status line says what of it). Every requirement names the package of [vsx-plan.md](../../projektplan/plans/vsx-plan.md) that builds it (`VSX-<n>`); no
 package changes the platform's contract, and the plan's table says what each shared mechanism already offers. Facts marked [V] were read
 in the code at `37bcc113f` (2026-12-20), those of the local and the virtual class (R-VSX-027 to R-VSX-034) at `ec7ff7d1b` the same day.
 
@@ -107,7 +107,7 @@ Status: **Built in part** (VSX-3: the format `vsx` with the class remote and eve
 of [format.go](../../../internal/formats/vsx/format.go) and [remote.go](../../../internal/formats/vsx/remote.go), kit
 `TestR_VSX_001_Conformance`; VSX-6: the OSV ecosystem `VSCode` declared and matched, R-VSX-019; VSX-11: the class local and its facts,
 VSX-12: the class virtual, `virtualFacts` of [virtual.go](../../../internal/formats/vsx/virtual.go); kit `TestR_VSX_001_Conformance` over the
-three classes). Not built: the setup of a local and a virtual (R-VSX-034, VSX-13).
+three classes; VSX-13: their setup, R-VSX-034).
 
 - **The format** `vsx` (Q-VSX-1), named **VS Code extensions** where a person reads it: repositories of the classes `remote`, `local` and
   `virtual` (the owner, 2026-12-20, Q-VSX-2; local and virtual built after the remote), served at `/api/vsx/<p>/<r>/`. The repository URL is
@@ -581,7 +581,7 @@ Priority: **P2** · Covers: PKG-AI-018
 
 Status: **Partly built** (VSX-2: the `.sigzip`'s reader and the streaming Ed25519 check against a PEM key, `Read`, `ParseKey`,
 `Verifier`, `Invalid` and `KeyUnavailable` of [sigzip.go](../../../internal/formats/vsx/sigzip/sigzip.go); VSX-3: the fetch of the
-`.sigzip` and the key before the fill, the check over the spooled bytes and the result **Verified**, **Not signed** or **Key unavailable**
+`.sigzip` and the key before the fill, the check over the spooled bytes and the result **Verified**, **No signature** or **Key unavailable**
 in the version's row, `checkSignature` of [fill.go](../../../internal/formats/vsx/fill.go) (Q-VSX-43), the scheme `openvsx-ed25519`
 admitted by the store (Q-VSX-45); integration `vsxremote` (`fill_test.go`). VSX-6: the store's check of `openvsx-ed25519` with the key
 the remote stored, `Check` of [openvsx.go](../../../internal/signatures/scheme/openvsx/openvsx.go) and the query
@@ -594,7 +594,7 @@ integration `signatures` and `vsxremote` (`remote_test.go`)).
 - **At the fill** the remote fetches the `.sigzip` (zip reader, members at most 64 KiB) and the key (a document of the metadata period) and
   checks the signature over the bytes before the item is stored, in constant memory (Q-VSX-39, Q-VSX-43); a signature that does not
   verify refuses the fill (`502` `vsx_upstream_signature_invalid`, Q-VSX-44), and so does a `.sigzip` that does not read, lacks `.signature.sig` or holds a
-  signature of another length than 64 bytes (Q-VSX-40). A version whose document lists no signature is stored and shown **Not signed**; a
+  signature of another length than 64 bytes (Q-VSX-40). A version whose document lists no signature is stored and shown with **No signature**; a
   key that is no Ed25519 key, or that cannot be read or fetched, stores the version as **Key unavailable** and retries the check with the
   next fill of a document (Q-VSX-14).
 - **What it proves**: that the `.vsix` is the one the upstream's API host signed, though open-vsx.org serves the file from another host
@@ -606,7 +606,7 @@ integration `signatures` and `vsxremote` (`remote_test.go`)).
   key the remote has not stored says that no key of the signer is known, until the remote stores the key, which has the signature checked
 again (Q-VSX-70). The version page's tab **Signatures** shows the same
   report, and its table **Platforms** names each platform's file **Registry signature verified**, **Registry signature, key
-  unavailable**, **Not signed** or **Not stored yet**, never "no signature" for a file the registry signed (Q-VSX-78). R-SIG-002's row.
+  unavailable**, **No signature** or **Not stored yet** (Q-VSX-78, Q-VSX-102). R-SIG-002's row.
 - **What the editors get**: the REST answers carry `signature` and `publicKey` as stored; the gallery's answers list neither (Q-VSX-13),
   so no editor asks the user to install a `.vsix` its own check refuses [V-doc].
 
@@ -614,7 +614,7 @@ Acceptance criteria:
 
 - Unit `vsx/sigzip`: a key pair generated in the test, a good and an altered `.vsix`, a short signature, a key of another type; kit check 18
   (the declaration equals R-SIG-002's row); integration `vsxremote` (`fill_test.go`): a signed fill, an altered one refused, an unsigned one
-  stored as **Not signed**.
+  stored with **No signature**.
 
 ### R-VSX-016 · The upstream preset and the Visual Studio Marketplace
 Priority: **P2** · Covers: PKG-AI-018
@@ -780,7 +780,7 @@ Before the commit, in this order:
   publishes at once store one file.
 - **After the commit**, as for every format: the malware gate before the first delivery (R-MAL-013, R-VSX-020), OSV's records by the
   folded ID in both spellings (Q-VSX-34), the receipt attestation of stage 2 (R-SIG-044). Quader adds **no registry signature** to a
-  local `.vsix` (Q-VSX-29, H-4446): the version shows **Not signed** with its uploader as the origin (R-SIG-010), and its REST document
+  local `.vsix` (Q-VSX-29, H-4446): the version shows **No signature** with its uploader as the origin (R-SIG-010), and its REST document
   lists no `signature` and no `publicKey`.
 - Open VSX's own publish checks for secrets, similar names, namespace ownership and blocklists are not run (H-4448).
 
@@ -794,10 +794,11 @@ Acceptance criteria:
 ### R-VSX-029 · The page's upload, deleting, copying and namespaces
 Priority: **P2** · Covers: quader-only
 
-Status: **Built in part** (2026-12-21, package VSX-11: [delete.go](../../../internal/formats/vsx/delete.go),
+Status: **Built** (2026-12-21, package VSX-11: [delete.go](../../../internal/formats/vsx/delete.go),
 [copy.go](../../../internal/formats/vsx/copy.go), [namespace.go](../../../internal/formats/vsx/namespace.go), the server's side of the
-page's upload; kit `TestR_VSX_001_Conformance`, integration `vsxlocal` (`delete_test.go`, `publish_test.go`)).
-Not built: the upload dialog (R-VSX-034, VSX-13).
+page's upload; kit `TestR_VSX_001_Conformance`, integration `vsxlocal` (`delete_test.go`, `publish_test.go`); VSX-13: the upload dialog,
+[vsx-upload-dialog.ts](../../../web/src/app/features/repositories/content/vsx-upload-dialog.ts) over
+[vsx-api.ts](../../../web/src/app/api/vsx-api.ts); web unit `vsx-upload-dialog.spec.ts`, `vsx-api.spec.ts`, render `repository-vsx-upload`).
 
 - **The page's upload** (`ScreenPublisher`, Q-VSX-25): **Upload extension** on a local repository and on a virtual one with a deploy
   target sends the chosen `.vsix` to `api/-/publish` with the short-lived token the management API issues for it
@@ -813,7 +814,7 @@ Not built: the upload dialog (R-VSX-034, VSX-13).
   `RemovalLocker` keeps a delete and a publish of one version apart.
 - **A copy or a move** into another local vsx repository (`ItemsCopier`, R-STOR-019) carries the version's rows and runs R-VSX-028's
   checks in the target: the once-rule, the claims, the shadowing check. A remote's stored `.vsix` may be copied into a local, so a vetted
-  public version becomes the organization's; it is **Not signed** there, as the registry's signature stays with the remote (Q-VSX-29).
+  public version becomes the organization's; it has **No signature** there, as the registry's signature stays with the remote (Q-VSX-29).
 - **Namespaces** (Q-VSX-27): Quader keeps none. `POST api/-/namespace/create` (`ovsx create-namespace`) answers `201` `{"success": "<p>/<r>
   keeps no namespaces; <ns> needs none."}` to a caller who may deploy, so a script written for Open VSX runs on; ovsx prints "Created
   namespace <ns>" for any success [V-doc]. Who may publish new names under a namespace is a claim of `<ns>.*` with a reservation of its
@@ -947,7 +948,7 @@ Status: **Built** (2026-12-21, package VSX-12): `readRemotePart` of [virtual.go]
 - **What the editors see**: the gallery of R-VSX-007 to R-VSX-010 with the organization's extensions beside the public ones, through the
   setup of R-VSX-024 with the virtual's URL. An editor without a credential reads the virtual only when it and every member are `public`
   (R-REPO-019 step 1, R-VSX-006), so the organization's extensions are then readable by whoever reaches the endpoint; the setup says so
-  (R-VSX-034). A version's signature is its member's: the upstream's from a remote, **Not signed** from a local (Q-VSX-29).
+  (R-VSX-034). A version's signature is its member's: the upstream's from a remote, **No signature** from a local (Q-VSX-29).
 
 Acceptance criteria:
 
@@ -1141,26 +1142,35 @@ Acceptance criteria:
 ### R-VSX-034 · The screens and the setup of a local and a virtual repository
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package VSX-13).
+Status: **Built** (2026-12-21, package VSX-13): the snippet `ovsx.publish` of [setup.go](../../../internal/formats/vsx/setup.go), the level
+line, the address and the claim's line of [client-setup.html](../../../web/src/app/features/setup/client-setup.html) (Q-VSX-101),
+[vsx-upload-dialog.ts](../../../web/src/app/features/repositories/content/vsx-upload-dialog.ts), the refusals of
+[problem-messages-vsx.ts](../../../web/src/app/core/http/problem-messages-vsx.ts) (Q-VSX-104), the uploader and the member of
+[vsx-extension.ts](../../../web/src/app/views/packages/vsx-extension.ts) (Q-VSX-102, Q-VSX-103); unit
+`TestR_VSX_034_ALocalAndAVirtualArePublishedToWithOvsx`, web unit `vsx-upload-dialog.spec.ts`, `vsx-api.spec.ts`, `client-setup.spec.ts`,
+`vsx-facts.spec.ts`, renders below.
 
 - **New VS Code extension repository** offers local, remote and virtual (R-UI-067). The local's plain path is the key; the virtual's the
-  key, **Members** and **Deploy target**. Claims, pin rules and reservations stay in the details.
-- **Upload extension** on a local and on a virtual with a deploy target (R-VSX-029), beside the setup's `ovsx publish` line.
-- **The setup** of a local and a virtual gains the tab **ovsx publish**: `export OVSX_PAT="$QUADER_TOKEN"`, then `npx ovsx@1.5.0 publish
-  <file>.vsix --registryUrl <repo>`, with `--skip-duplicate` named for a pipeline that may publish a version again; no token's value and
-  no `--pat` on a command line, which a process list shows. The editors' tabs of R-VSX-024 stand with the repository's URL; the virtual's
-  setup says it is the URL to give the editors, and the level line names the members as well: "These editors send no credential: this
-  repository and every member must be Public" (R-VSX-033). One line in the details: "To keep your publisher name from public extensions,
-  claim `<ns>.*` in the repository's settings", linking the claims (R-REPO-023).
-- **An extension's page** of a local shows **Not signed** and who uploaded each version (Q-VSX-29); of a virtual, each version's member
-  where the caller may read it (R-REPO-019).
+  key, **Members** and **Deployment target**. Claims, pin rules and reservations stay in the details.
+- **Upload extension** on a local and on a virtual with a deploy target (R-VSX-029), with the setup's `ovsx publish` line under it. The
+  dialog takes one `.vsix`, says which version it published with a link to it, and says a refusal in words that name what to do.
+- **The setup** of a local and a virtual gains the step **Publish** on ovsx's tab (Q-VSX-101): `export OVSX_PAT="${QUADER_TOKEN}"`, then
+  `npx ovsx@1.5.0 publish <file>.vsix --registryUrl <repo>`, with `--skip-duplicate` named for a pipeline that may publish a version again;
+  no token's value and no `--pat` on a command line, which a process list shows. A virtual without a deploy target has no publish. The
+  editors' tabs of R-VSX-024 stand with the repository's URL; the virtual's setup says it is the address to give the editors, and its level
+  line names the members as well: "This editor sends no credential: this repository and every member must be Public" (R-VSX-033). One line in
+  the details: "To keep your publisher name from public extensions, claim `<publisher>.*` in the settings of" the local repository a publish
+  goes to, linking its section **Names** (R-REPO-023).
+- **An extension's page** of a local shows **No signature** (Q-VSX-102) and who uploaded each version (Q-VSX-29); of a virtual, each
+  version's member where the caller may read it (R-REPO-019, Q-VSX-103).
 - Rendered before landing as R-VSX-025 says, with the three creation flows, a local extension of three versions, the upload dialog with a
   refusal, and a virtual's extension with versions from a local and a remote member.
 
 Acceptance criteria:
 
-- Unit (`vsx`, `setup_test.go`): the ovsx tab and the virtual's level line; web unit: the upload dialog; renders `new-vsx-*`,
-  `repository-vsx-*`, `setup-vsx-*`.
+- Unit (`vsx`, `setup_test.go`): the ovsx tab and the virtual's guide; web unit: the level line, the upload dialog, the version page's two
+  facts; renders `new-vsx-local`, `new-vsx-virtual`, `repository-vsx-upload`, `repository-vsx-virtual`, `setup-vsx-local`,
+  `setup-vsx-virtual`, `package-vsx-own`, `package-version-vsx-own`.
 
 ## Tests
 
@@ -1458,7 +1468,7 @@ refuses the fill (R-VSX-015).
 
 | Option | For | Against |
 |---|---|---|
-| (a) Stored and shown **Not signed**; a key that cannot be read shown **Key unavailable** and checked again later (chosen) | Older versions stay installable; the page says what is true | An unsigned `.vsix` is checked by identity and digest alone |
+| (a) Stored and shown with **No signature**; a key that cannot be read shown **Key unavailable** and checked again later (chosen) | Older versions stay installable; the page says what is true | An unsigned `.vsix` is checked by identity and digest alone |
 | (b) Refused | Only signed content | Refuses versions an editor pins today |
 
 **Choice:** (a). **Applied in the spec:** R-VSX-015.
@@ -1660,7 +1670,7 @@ VSX's form [V-doc].
 
 | Option | For | Against |
 |---|---|---|
-| (a) None; the receipt attestation of stage 2 for every `.vsix`; the version shows **Not signed** and its uploader (chosen) | Nothing made that no editor reads; no key per repository | `ovsx verify` against Quader fails for a local version (H-4446), and a remote of this repository stores it **Not signed** |
+| (a) None; the receipt attestation of stage 2 for every `.vsix`; the version shows **No signature** and its uploader (chosen) | Nothing made that no editor reads; no key per repository | `ovsx verify` against Quader fails for a local version (H-4446), and a remote of this repository stores it **Not signed** |
 | (b) A key per repository, Ed25519, in Open VSX's form | `ovsx verify` and a remote of another Quader check it | A key per repository with its rotation, a new scheme and the worker's signing, for one command and no editor |
 | (c) The installation's identity | One key | Its key types are not Ed25519, and Open VSX's form knows no other |
 
@@ -1824,7 +1834,7 @@ another length [V-doc]; ovsx fails without `.signature.sig` [V-doc].
 | Option | For | Against |
 |---|---|---|
 | (a) Each `.sigzip` that does not yield a 64-byte signature counts as a signature that does not verify and refuses the fill; a key that does not read counts as one of another type, **Key unavailable** (chosen) | The upstream listed a signature and served none that checks: nothing unchecked is stored; a key is fetched again, a stored `.vsix` is not | A `.sigzip` the upstream damaged blocks the version until it serves it whole |
-| (b) Such a `.sigzip` stores the version as **Not signed** | The version is installable | A listed signature that is replaced by junk passes as "never signed" |
+| (b) Such a `.sigzip` stores the version with **No signature** | The version is installable | A listed signature that is replaced by junk passes as "never signed" |
 
 **Choice:** (a). **Applied in the spec:** R-VSX-015. Built: `Invalid` and `KeyUnavailable` of
 [sigzip.go](../../../internal/formats/vsx/sigzip/sigzip.go).
@@ -2480,8 +2490,10 @@ signature".
 
 | Option | For | Against |
 |---|---|---|
-| (a) Per platform: **Registry signature verified**, **Registry signature, key unavailable**, **Not signed** (none listed), **Not stored yet**; the key ID in the details (chosen) | Says whose signature it is; the hash-like ID is a detail (R-UI-283) | Four words |
+| (a) Per platform: **Registry signature verified**, **Registry signature, key unavailable**, **No signature** (none listed; the word is Q-VSX-102's), **Not stored yet**; the key ID in the details (chosen) | Says whose signature it is; the hash-like ID is a detail (R-UI-283) | Four words |
 | (b) One badge for the version | Short | Platforms differ |
+
+The word for a file without one is **No signature** since Q-VSX-102.
 
 **Choice:** (a). **Applied in the spec:** R-VSX-015, R-VSX-025. Built:
 [vsx-extension.ts](../../../web/src/app/views/packages/vsx-extension.ts); web unit `vsx-facts.spec.ts`, renders
@@ -2697,6 +2709,84 @@ virtual without a target answered `403` in place of `405`.
 **Choice:** (a). **Applied in the spec:** R-VSX-002, R-VSX-027, R-VSX-032. Built: `writeRoutes` of
 [routes.go](../../../internal/formats/vsx/routes.go); integration `vsxvirtual` (`publish_test.go`).
 
+### Q-VSX-101 · ovsx's publish is a step of ovsx's tab, with a token of its own
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-13 — selected from the options below; it stands until
+the owner objects.
+
+Context: R-VSX-034 named a tab **ovsx publish**. The setup page has one tab per client and the steps Configure, Install and Publish in it
+(R-UI-121); ovsx has its tab since VSX-9. Its reads send no token (R-VSX-006), its publish does.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The step **Publish** on the tab **ovsx**; there the token's row stands beside the level line, its token may always publish, and no value can be written into the snippet; an editor's tab has no Publish (chosen) | One place per client, as every format has it; the one token of the page is for the one thing that needs it | Who reads VSCodium's tab first finds the publish one choice further; the repository's page shows its line under **Upload extension** |
+| (b) A seventh client "ovsx publish" | The words of the requirement | One tool twice in the list; the version page would offer it as a way to install |
+| (c) The step on every editor's tab | Found at once | An editor publishes nothing |
+
+A virtual without a deploy target has no Publish. Who may read its configuration sees on ovsx's tab why, with the link to the settings
+(R-UI-123), as for every format. The setup page takes no pasted token on ovsx's tab: R-VSX-034 wants the value in no snippet.
+
+**Choice:** (a). **Applied in the spec:** R-VSX-034, R-VSX-024. Built: `ovsx.publish` of [setup.go](../../../internal/formats/vsx/setup.go),
+`vsxPublishes` of [client-setup.ts](../../../web/src/app/features/setup/client-setup.ts); web unit `client-setup.spec.ts`.
+
+### Q-VSX-102 · A file no registry signed reads "No signature"
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-13 — selected from the options below; it stands until
+the owner objects.
+
+Context: Q-VSX-78 and R-VSX-034 said **Not signed**; the signature badge of every format, the tab **Signatures** and the status badge say
+**No signature** (Q-SIG-423), on the same page.
+
+| Option | For | Against |
+|---|---|---|
+| (a) **No signature** everywhere, the same text unit as the badge (chosen) | One word for one thing, one German word | Q-VSX-78's table changes a word |
+| (b) **Not signed** in the table of platforms | Nothing changes | Two words for one state on one page |
+
+A file the registry signed keeps **Registry signature verified** or **Registry signature, key unavailable** (Q-VSX-78). The word's tooltip
+says both ways a file comes to have none: its upstream lists none, or it was uploaded to a local repository.
+
+**Choice:** (a). **Applied in the spec:** R-VSX-015, R-VSX-028, R-VSX-034. Built: `signatureWord` of
+[vsx-extension.ts](../../../web/src/app/views/packages/vsx-extension.ts); web unit `vsx-facts.spec.ts`.
+
+### Q-VSX-103 · The version's block names the uploader and the member from the signature report
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-13 — selected from the options below; it stands until
+the owner objects.
+
+Context: the page of a version is a project's, not a repository's: its table **Repositories** lists every holder the caller may read, a
+virtual and its members beside each other, and does not say which member a virtual has the version from. The version's signature report
+(R-SIG-034) carries both facts already: a local's origin, and the members of a virtual that hold the version **and** that the caller may
+read.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The block of the extension reads the report where a local or a virtual holds the version: **Origin** "Uploaded by …", **Member** "`p/own` of `p/all`" (chosen) | No new server path; the member's permission is decided where it is already | One request more on that page, the one the tab **Signatures** makes |
+| (b) A new member of the version document | One read | An API change for every format, asked for by one |
+| (c) The table **Repositories** alone | Nothing to build | It does not say which of two members a virtual serves from |
+
+A version only a remote holds keeps its block as it was. While Quader hides its repositories (a Bastion, R-UI-274) the block asks nothing.
+
+**Choice:** (a). **Applied in the spec:** R-VSX-034. Built: `vsxHolders` of
+[vsx-facts.ts](../../../web/src/app/views/packages/vsx-facts.ts); web unit `vsx-facts.spec.ts`, render `package-version-vsx-own`.
+
+### Q-VSX-104 · A refused upload says what to do, and the server's sentence names what
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-13 — selected from the options below; it stands until
+the owner objects.
+
+Context: the publish route answers Open VSX's shape, `{"error", "code"}` (R-VSX-011), which the screens did not read as a refusal with a
+code.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The upload's API turns the answer into the screens' problem; each code has a sentence in the reader's language that ends in what helps; the server's own stands under it (chosen) | The dialog reads as every other upload; the English detail names the version, the field or the bound | Six sentences |
+| (b) The server's sentence alone | No text to keep | English only, and it names no way out |
+
+A bound's refusal (`payload_too_large`) of any upload now says that the server's message names the limit.
+
+**Choice:** (a). **Applied in the spec:** R-VSX-029, R-VSX-034. Built: `vsxFailure` of [vsx-api.ts](../../../web/src/app/api/vsx-api.ts),
+[problem-messages-vsx.ts](../../../web/src/app/core/http/problem-messages-vsx.ts); web unit `vsx-upload-dialog.spec.ts`, `vsx-api.spec.ts`.
+
 ## What this does not cover
 
 ### H-4430 · VS Code itself is not served
@@ -2717,7 +2807,7 @@ SHA-256 in storage, and no editor checks it again.
 ### H-4433 · Versions from before Open VSX signed are unsigned
 
 Component: the fill (Q-VSX-14). Subject: older versions on open-vsx.org. **Live**: they are checked by identity and digest alone and shown
-**Not signed**.
+with **No signature**.
 
 ### H-4434 · A Marketplace UUID is resolved by nobody
 
@@ -2782,7 +2872,7 @@ of a namespace's owner.
 
 Component: R-VSX-028 (Q-VSX-29). Subject: every version of a local repository. **Live** since
 VSX-11: `ovsx verify <id> --registryUrl <repo>` answers "is not signed by the registry - there is nothing to verify." [V-doc], and a remote
-of another Quader stores the version **Not signed**. The receipt attestation of stage 2 is the evidence of what Quader received; no editor
+of another Quader stores the version with **No signature**. The receipt attestation of stage 2 is the evidence of what Quader received; no editor
 checks either (H-4432).
 
 ### H-4447 · A publisher blocked in a remote member stays installed where a local member uses its namespace

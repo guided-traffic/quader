@@ -2,14 +2,14 @@
 
 ```sh
 export OVSX_PAT="${{.TokenEnvVar}}"
-ovsx publish acme.hello-1.0.0.vsix --registryUrl {{trimslash .RegistryURL}}
+npx ovsx@1.5.0 publish acme.hello-1.0.0.vsix --registryUrl {{trimslash .RegistryURL}}
 ```
 
 {{else}}An editor publishes nothing. Package the extension with vsce and publish the `.vsix` with ovsx, which reads the token from `OVSX_PAT`. The token needs **deploy** on {{if eq .Class "virtual"}}the deploy target of this repository{{else}}the repository{{end}}:
 
 ```sh
 export OVSX_PAT="${{.TokenEnvVar}}"
-npx ovsx publish acme.hello-1.0.0.vsix --registryUrl {{trimslash .RegistryURL}}
+npx ovsx@1.5.0 publish acme.hello-1.0.0.vsix --registryUrl {{trimslash .RegistryURL}}
 ```
 
 {{end}}Do not pass the token with `--pat`: a command line is visible to every user of the machine.

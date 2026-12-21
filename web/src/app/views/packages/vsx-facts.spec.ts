@@ -1,7 +1,11 @@
 import { Component, input, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { PackageDeliveryDecision, PackageVersion } from '../../api/packages-api';
-import { settle } from '../../testing/screen';
+import { SignatureReads } from '../../api/signature-reads';
+import { SignatureVersionReport } from '../../api/signatures-api';
+import { repositoryReport } from '../../api/testing/fakes-signatures';
+import { provideRouter } from '@angular/router';
+import { settle, text } from '../../testing/screen';
 import { VSX_BLOCK_ACT } from '../acts';
 import { VsxExtensionView } from './vsx-extension';
 import { VsxExtension, vsxDependencies, vsxExtension, vsxLinks, vsxNamed } from './vsx-facts';
@@ -87,11 +91,18 @@ describe("A VS Code extension's version page (formats/vsx.md R-VSX-025)", () => 
   @Component({ imports: [VsxExtensionView], template: `<quader-vsx-extension [extension]="x()" [version]="v" />` })
   class Host {
     readonly x = signal<VsxExtension>(vsxExtension(metadata())!);
-    readonly v = { repositories: [{ key: 'platform/vsx-remote', class: 'remote' }] } as unknown as PackageVersion;
+    v = { repositories: [{ key: 'platform/vsx-remote', class: 'remote' }] } as unknown as PackageVersion;
   }
 
-  it("R-VSX-025 R-VSX-015 a stored file reads the registry's signature, never Not signed, and the key ID is a detail; the blocks are the act's", async () => {
-    TestBed.configureTestingModule({ providers: [{ provide: VSX_BLOCK_ACT, useValue: { component: BlockStub, offered: signal(true) } }] });
+  /** The block's surroundings: the act, a router for its links, and the signature report of the version. */
+  const providers = (repositories: SignatureVersionReport['repositories'] = []) => [
+    provideRouter([]),
+    { provide: VSX_BLOCK_ACT, useValue: { component: BlockStub, offered: signal(true) } },
+    { provide: SignatureReads, useValue: { version: async (packageId: string, version: string) => ({ packageId, version, repositories }) } },
+  ];
+
+  it("R-VSX-025 R-VSX-015 a stored file reads the registry's signature, never No signature, and the key ID is a detail; the blocks are the act's", async () => {
+    TestBed.configureTestingModule({ providers: providers() });
     const fixture = TestBed.createComponent(Host);
     await settle(fixture);
     const el = fixture.nativeElement as HTMLElement;
@@ -103,7 +114,7 @@ describe("A VS Code extension's version page (formats/vsx.md R-VSX-025)", () => 
       ['linux-x64', 'Registry signature verified'],
       ['win32-x64', 'Not stored yet'],
     ]);
-    expect(el.textContent).not.toContain('Not signed');
+    expect(el.textContent).not.toContain('No signature');
     expect(el.querySelector('[data-testid="vsx-verified"]')?.textContent?.trim()).toContain('Verified by the upstream');
     // The key ID stands in the details, not in the table (R-UI-283).
     expect(el.querySelector('[data-testid="vsx-platforms"]')?.textContent).not.toContain('k-1');
@@ -112,10 +123,34 @@ describe("A VS Code extension's version page (formats/vsx.md R-VSX-025)", () => 
 
     // A version no remote holds has nobody's rules to change.
     TestBed.resetTestingModule();
-    TestBed.configureTestingModule({ providers: [{ provide: VSX_BLOCK_ACT, useValue: { component: BlockStub, offered: signal(true) } }] });
+    TestBed.configureTestingModule({ providers: providers() });
     const local = TestBed.createComponent(Host);
     (local.componentInstance as { v: unknown }).v = { repositories: [{ key: 'platform/vsx-local', class: 'local' }] };
     await settle(local);
     expect((local.nativeElement as HTMLElement).querySelector('[data-testid="block-act"]')).toBeNull();
+  });
+
+  it('R-VSX-034 a local version says No signature and who uploaded it; a virtual names the member the caller may read, and none it may not', async () => {
+    const own = { ...metadata(), platforms: [{ platform: 'universal', published: '2026-12-01T10:00:00Z', stored: true, signature: 'not_signed' }] };
+    const show = async (repositories: SignatureVersionReport['repositories']) => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({ providers: providers(repositories) });
+      const fixture = TestBed.createComponent(Host);
+      fixture.componentInstance.x.set(vsxExtension(own)!);
+      fixture.componentInstance.v = { packageId: 'p1', version: '1.2.0', repositories: repositories.map((r) => ({ key: r.repository, class: r.class })) } as unknown as PackageVersion;
+      await settle(fixture);
+      const el = fixture.nativeElement as HTMLElement;
+      return { el, all: (id: string) => [...el.querySelectorAll(`[data-testid="${id}"]`)].map((e) => text(e)) };
+    };
+    const local = repositoryReport({ repository: 'web/vsx-own', signatures: [] });
+    const virtual = repositoryReport({ repository: 'web/vsx-all', class: 'virtual', origin: null, members: ['web/vsx-own'], signatures: [] });
+    const both = await show([local, virtual]);
+    expect(text(both.el.querySelector('[data-testid="vsx-platforms"] tbody td:last-child')!)).toContain('No signature');
+    expect(both.all('vsx-origin')).toEqual(['Uploaded by priya']);
+    expect(both.all('vsx-member')).toEqual(['web/vsx-own of web/vsx-all']);
+    expect(both.el.querySelector('[data-testid="vsx-member"] a')?.getAttribute('href')).toBe('/projects/web/repositories/vsx-own');
+
+    const hidden = await show([{ ...virtual, members: [] }]);
+    expect([hidden.all('vsx-origin'), hidden.all('vsx-member')]).toEqual([[], []]);
   });
 });

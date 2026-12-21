@@ -189,6 +189,32 @@
     </quader-disclosure>
   </ng-template>
 
+  <!-- An editor of VS Code extensions that sends no token, and ovsx's download, read only a public repository (formats/vsx.md R-VSX-024,
+       R-VSX-006), a virtual one only where its members are public too (R-VSX-033). -->
+  @if (vsxSendsNoCredential() && !anonymous()) {
+    <p [class]="vsxNotPublic() ? 'banner-warning credential-line' : 'credential-line'" data-testid="setup-vsx-level">
+      @if (vsxNotPublic()) {
+        <span class="material-icons inline warn" aria-hidden="true">public</span>
+      }
+      <span>
+        @if (activeClient() === 'ovsx') {
+          @if (vsxVirtual()) {
+            <ng-container i18n="@@setup.vsx.level-ovsx-virtual">ovsx downloads without a credential: this repository and every member must be Public.</ng-container>
+          } @else {
+            <ng-container i18n="@@setup.vsx.level-ovsx">ovsx downloads without a credential: the repository's level must be Public.</ng-container>
+          }
+        } @else if (vsxVirtual()) {
+          <ng-container i18n="@@setup.vsx.level-virtual">This editor sends no credential: this repository and every member must be Public.</ng-container>
+        } @else {
+          <ng-container i18n="@@setup.vsx.level">This editor sends no credential: the repository's level must be Public.</ng-container>
+        }
+        @if (exposureDoc; as doc) {
+          &ngsp;<a [href]="doc" target="_blank" rel="noopener" i18n="@@setup.vsx.exposure">Keep it within your organization's network</a>
+        }
+      </span>
+    </p>
+  }
+
   <!-- The credential in one framed row, a token created in place without leaving the page (R-UI-122). -->
   @if (anonymous()) {
     <p class="credential-line" i18n="@@setup.anonymous">You are not signed in: the snippets hold no credentials.</p>
@@ -197,19 +223,8 @@
     <p class="credential-line" data-testid="setup-key-credential">
       <span i18n="@@setup.cred.ollama-key">Ollama sends no token: it signs with the Ollama server's key, which you register once under <a routerLink="/user-settings/ollama-keys">User settings, Ollama keys</a>.</span>
     </p>
-  } @else if (vsxSendsNoCredential()) {
-    <!-- An editor of VS Code extensions that sends no token reads only a public repository (formats/vsx.md R-VSX-024, R-VSX-006). -->
-    <p [class]="vsxNotPublic() ? 'banner-warning credential-line' : 'credential-line'" data-testid="setup-vsx-level">
-      @if (vsxNotPublic()) {
-        <span class="material-icons inline warn" aria-hidden="true">public</span>
-      }
-      <span>
-        <ng-container i18n="@@setup.vsx.level">This editor sends no credential: the repository's level must be Public.</ng-container>
-        @if (exposureDoc; as doc) {
-          &ngsp;<a [href]="doc" target="_blank" rel="noopener" i18n="@@setup.vsx.exposure">Keep it within your organization's network</a>
-        }
-      </span>
-    </p>
+  } @else if (vsxSendsNoCredential() && !vsxPublishes()) {
+    <!-- The level line above is all: nothing here sends a token. -->
   } @else if (!ref()) {
     <p class="credential-line">
       <span i18n="@@setup.cred.line-class">The snippets read your token from the variable QUADER_TOKEN.</span>&ngsp;
@@ -232,7 +247,7 @@
             <button class="btn btn-confirm on-line" type="button" [disabled]="creating() || !setup()" [quaderBusy]="creating()" (click)="createToken()" i18n="@@setup.token.create">
               Create a token
             </button>
-            @if (publishTarget()) {
+            @if (publishTarget() && !vsxPublishes()) {
               <label class="check-row">
                 <input type="checkbox" [checked]="withPublish()" (change)="withPublish.set($any($event.target).checked)" />
                 <span i18n="@@setup.token.with-publish">It may also publish</span>
@@ -248,7 +263,7 @@
         <div class="once" role="status">
           <p>
             <strong i18n="@@setup.token.once">This token is shown once.</strong>&ngsp;
-            @if (publishTarget() && withPublish()) {
+            @if (publishTarget() && tokenPublishes()) {
               <span i18n="@@setup.token.scope-publish">It may read this repository and publish to {{ publishTarget() }}.</span>
             } @else {
               <span i18n="@@setup.token.scope-read">It may read this repository.</span>
@@ -306,6 +321,12 @@
     </p>
   }
 
+  @if (vsxVirtual()) {
+    <p class="hint vsx-line" data-testid="setup-vsx-address" i18n="@@setup.vsx.address">
+      Give your editors this repository's address: one gallery with the extensions of all its members.
+    </p>
+  }
+
   <!-- The job first (R-UI-121): the steps on one rail (the view of views/setup/, which the Bastion's page composes too). -->
   @if (snippets().length > 0) {
     <quader-setup-steps [snippets]="snippets()" [anonymous]="anonymous()" [publish]="offerPublish()" [note]="bastionNote">
@@ -318,6 +339,19 @@
           <p><a [routerLink]="link" i18n="@@setup.publish.members">Open the repository's settings to see its members</a></p>
         }
       </div>
+      @if (vsxPublishes()) {
+        <!-- An expert's step, on demand (R-VSX-034): the claim that keeps a public extension from taking the publisher's name. -->
+        <quader-disclosure publishMore [inline]="true" [heading]="claimHeading" data-testid="setup-vsx-claim">
+          <p>
+            <ng-container i18n="@@setup.vsx.claim">To keep your publisher name from public extensions, claim <code translate="no">&lt;publisher&gt;.*</code> in the settings of</ng-container>&ngsp;
+            @if (vsxClaims(); as link) {
+              <a [routerLink]="link" fragment="names" translate="no">{{ publishTarget() }}</a>.
+            } @else {
+              <span translate="no">{{ publishTarget() }}</span>.
+            }
+          </p>
+        </quader-disclosure>
+      }
     </quader-setup-steps>
   } @else if (!loadFailure() && (setupAnswer.isLoading() || guideAnswer.isLoading() || loaded.isLoading())) {
     <quader-loading size="page" i18n="@@setup.loading.client">Loading the client setup.</quader-loading>

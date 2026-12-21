@@ -1,3 +1,5 @@
+import { ActivatedRoute } from '@angular/router';
+import { of } from 'rxjs';
 import { ApiError } from '../../api/problem';
 import { ProjectsApi } from '../../api/projects-api';
 import { RepositoriesApi, Repository } from '../../api/repositories-api';
@@ -303,5 +305,22 @@ describe('The section Names of a repository (R-UI-087)', () => {
     expect(section.querySelector('quader-principal-field')).toBeNull();
     expect(section.querySelector('[data-testid="names-add"]')).toBeNull();
     expect([...section.querySelectorAll('button')].some((b) => /Save changes/.test(b.textContent ?? ''))).toBe(false);
+  });
+
+  it('R-VSX-034 the address #names, where the client setup of VS Code extensions leads, opens the section and reads its claims', async () => {
+    const r = await renderScreen(RepositoryDetail, {
+      inputs: { project: 'web', key: 'npm-internal' },
+      providers: [{ provide: ActivatedRoute, useValue: { fragment: of('names'), snapshot: { fragment: 'names' } } }],
+      setup: (get) => {
+        const repos = get(RepositoriesApi) as FakeRepositoriesApi;
+        repos.formatsResult = [GENERIC_FORMAT, NPM];
+        repos.repositories.push(NPM_LOCAL);
+        (get(ClaimsApi) as FakeClaimsApi).claims.set(REF, []);
+      },
+    });
+    await settle(r.fixture);
+    const section = r.root.querySelector<HTMLElement>('quader-repository-names')!;
+    expect(section.querySelector('.toggle')!.getAttribute('aria-expanded')).toBe('true');
+    expect(section.querySelector('[data-testid="names-none"]')).not.toBeNull();
   });
 });

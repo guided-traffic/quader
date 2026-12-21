@@ -212,10 +212,22 @@ export class ClientSetupPage {
   /**
    * VS Code extensions (formats/vsx.md R-VSX-024, R-VSX-005, R-VSX-006): in the token's place, the level an editor without a credential
    * needs, for every client but code-server, which sends the token; a warning while the repository is not public. Above the snippets, why
-   * VS Code is not among the clients.
+   * VS Code is not among the clients. A virtual repository's says that every member must be public too (R-VSX-033).
    */
   protected readonly vsx = computed(() => this.formatName() === 'vsx');
   protected readonly vsxSendsNoCredential = computed(() => this.vsx() && !!this.ref() && this.activeClient() !== 'code-server');
+  /**
+   * ovsx alone publishes, and only where the caller may (R-VSX-034): its token row stands beside the level line, its token is for the
+   * publish, and it is read from the environment only, for the snippet names `OVSX_PAT` and never a value.
+   */
+  protected readonly vsxPublishes = computed(() => this.vsx() && this.activeClient() === 'ovsx' && this.publishTarget() !== null);
+  protected readonly claimHeading = $localize`:@@setup.vsx.claim-heading:Protect your publisher name`;
+  protected readonly vsxVirtual = computed(() => this.vsx() && this.activeClass() === 'virtual');
+  /** The settings of the local repository a publish goes to, whose section Names holds the claims (R-REPO-023); null for who may not read them. */
+  protected readonly vsxClaims = computed(() => {
+    const target = this.vsxPublishes() && this.canReadConfig() ? this.publishTarget() : null;
+    return target ? [...repositoryCommands(target), 'settings'] : null;
+  });
   protected readonly vsxNotPublic = computed(() => !!this.ref() && this.visibility() !== null && this.visibility() !== 'public');
   protected readonly exposureDoc = inject(DOCS_SERVED) ? docHref('operate/endpoints', 'exposure-rules') : null;
   protected readonly disabled = computed(() => {
@@ -319,7 +331,7 @@ export class ClientSetupPage {
   protected readonly mode = signal<CredentialMode>('env');
   /** Whether More options is open; a choice inside it keeps it open while the page lives. */
   protected readonly moreOpen = signal(false);
-  protected readonly offerMore = computed(() => this.ref() !== null && !this.anonymous());
+  protected readonly offerMore = computed(() => this.ref() !== null && !this.anonymous() && !this.vsxPublishes());
 
   protected readonly credentials = computed<'none' | 'env' | 'placeholder'>(() =>
     this.anonymous() ? 'none' : this.mode() === 'paste' ? 'placeholder' : 'env',
@@ -413,6 +425,8 @@ export class ClientSetupPage {
   private readonly pastedToken = computed(() => (this.pasteShape() === 'ok' ? this.pasted().trim() : null));
   protected readonly createdToken = signal<string | null>(null);
   protected readonly withPublish = signal(false);
+  /** The created token may publish: where the reader ticks it, and always for ovsx, whose reads send none. */
+  protected readonly tokenPublishes = computed(() => this.withPublish() || this.vsxPublishes());
   protected readonly creating = signal(false);
   protected readonly createFailure = signal<ApiError | null>(null);
   private idempotencyKey = newIdempotencyKey();
@@ -445,12 +459,13 @@ export class ClientSetupPage {
   protected readonly canReadConfig = computed(() => this.session.has('repositories:read-config'));
   /**
    * Publish is a step for who may publish (R-UI-123): the answer holds publish snippets only then (R-API-030). A virtual
-   * repository without a deployment target keeps the step, with the reason, for who can read its configuration and so change it.
+   * repository without a deployment target keeps the step, with the reason, for who can read its configuration and so change it; an
+   * editor of VS Code extensions publishes nothing, so there only ovsx keeps it (R-VSX-034).
    */
   protected readonly offerPublish = computed(
     () =>
       this.byStep().publish.length > 0 ||
-      (this.ref() !== null && this.activeClass() === 'virtual' && this.canReadConfig() && this.activeBastion() === null && this.setup() !== undefined),
+      (this.ref() !== null && this.activeClass() === 'virtual' && !(this.vsx() && this.activeClient() !== 'ovsx') && this.canReadConfig() && this.activeBastion() === null && this.setup() !== undefined),
   );
   protected readonly settingsLink = computed(() => {
     const link = this.repositoryLink();
@@ -467,6 +482,10 @@ export class ClientSetupPage {
     // Going back to the variable drops a pasted token.
     effect(() => {
       if (this.mode() === 'env') untracked(() => this.pasted.set(''));
+    });
+    // A client whose token is read from the environment only takes no pasted one.
+    effect(() => {
+      if (!this.offerMore()) untracked(() => this.mode.set('env'));
     });
     inject(DestroyRef).onDestroy(() => this.forgetTokens());
   }
@@ -510,7 +529,7 @@ export class ClientSetupPage {
     this.creating.set(true);
     this.createFailure.set(null);
     const target = setup.publishTarget;
-    const publish = this.withPublish() && target !== null;
+    const publish = this.tokenPublishes() && target !== null;
     const grants: NonNullable<NonNullable<CreateTokenRequest['scope']>['repositories']> = [
       { repositories: [repository], actions: ['read'] },
       ...(publish && target ? [{ repositories: [target], actions: ['read' as const, 'deploy' as const] }] : []),

@@ -76,6 +76,7 @@ import { provideAnsibleFakes } from './fakes-ansible';
 import { provideComposerFakes } from './fakes-composer';
 import { provideGoFakes } from './fakes-go';
 import { providePubFakes } from './fakes-pub';
+import { provideVsxFakes } from './fakes-vsx';
 import { provideRubygemsFakes } from './fakes-rubygems';
 import { provideHuggingFaceFakes } from './fakes-huggingface';
 import { provideHelmFakes } from './fakes-helm';
@@ -753,6 +754,7 @@ export function provideFakeApis(): Provider[] {
     ...providePypiFakes(),
     ...provideMavenFakes(),
     ...providePubFakes(),
+    ...provideVsxFakes(),
     ...provideRubygemsFakes(),
     // <<< F0 ansible
     // >>> T17 deb

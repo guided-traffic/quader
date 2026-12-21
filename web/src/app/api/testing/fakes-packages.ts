@@ -1774,6 +1774,7 @@ export class FakeClientSetupReads extends ClientSetupReads {
     if (query.client === 'cargo') return cargoSetup(repository, query, this.ttl, this.baseOf(query));
     if (query.client === 'dart') return dartSetup(repository, query, this.ttl, this.baseOf(query));
     if (query.client === 'gem') return gemSetup(repository, query, this.ttl, this.baseOf(query));
+    if (query.client === 'vscodium' || query.client === 'ovsx') return vsxSetup(repository, query, this.ttl, this.baseOf(query), this.noTarget.has(repository));
     const repo = NPM_REPOSITORIES.find((r) => refOf(r) === repository);
     if (!repo) throw notFound();
     const credentials = query.credentials ?? 'placeholder';
@@ -1932,6 +1933,40 @@ function gemSetup(repository: string, query: ClientSetupQuery, ttl: number, base
     snippets: [
       { id: 'gem.publish', tab: 'publish', fileName: null, language: 'shell', content: `${key}gem push acme-billing-2.4.0.gem --host ${registryUrl.replace(/\/$/, '')}\n` },
     ],
+  };
+}
+
+/**
+ * VSCodium's and ovsx's setup as the server renders it (internal/formats/vsx/setup.go, formats/vsx.md R-VSX-034), cut to one line of each
+ * step: ovsx's publish with the token in `OVSX_PAT`, for the repository or for the local one a virtual repository stores in.
+ */
+function vsxSetup(repository: string, query: ClientSetupQuery, ttl: number, base: string, noTarget: boolean): RawSetup {
+  const registryUrl = `${base}/api/vsx/${repository}/`;
+  const url = registryUrl.replace(/\/$/, '');
+  const credentials = query.credentials ?? 'placeholder';
+  const pat = credentials === 'none' ? '' : `export OVSX_PAT="${credentials === 'env' ? '${QUADER_TOKEN}' : '{{token}}'}"\n`;
+  const shell = (id: string, tab: ClientSnippet['tab'], content: string) => ({ id, tab, fileName: null, language: 'shell' as const, content });
+  return {
+    repository,
+    format: 'vsx',
+    client: query.client ?? 'vscodium',
+    credentials,
+    registryUrl,
+    endpointPath: registryUrl.replace(/^https?:/, ''),
+    username: null,
+    publishTarget: noTarget ? null : repository.replace(/-all$/, '-own'),
+    tokenTtlSeconds: ttl,
+    snippets:
+      query.client === 'ovsx'
+        ? [
+            shell('ovsx.configure.env', 'configure', `export OVSX_REGISTRY_URL=${url}\n`),
+            shell('ovsx.install', 'install', `ovsx get acme.hello --registryUrl ${url}\n`),
+            ...(noTarget ? [] : [shell('ovsx.publish', 'publish', `${pat}npx ovsx@1.5.0 publish acme.hello-1.0.0.vsix --registryUrl ${url}\n`)]),
+          ]
+        : [
+            shell('vscodium.configure.env', 'configure', `export VSCODE_GALLERY_SERVICE_URL=${url}/vscode/gallery\n`),
+            shell('vscodium.install', 'install', 'codium --install-extension acme.hello\n'),
+          ],
   };
 }
 

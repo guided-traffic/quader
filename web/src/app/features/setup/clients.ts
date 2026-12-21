@@ -594,6 +594,8 @@ export function snippetText(id: string, reader: SnippetReader = { anonymous: fal
       return text($localize`:@@setup.caption.extensions-view:Search the Extensions view for this ID and choose Install.`);
     case 'ovsx.install':
       return text($localize`:@@setup.caption.ovsx-get:Downloads the \`.vsix\` into the current folder.`);
+    case 'ovsx.publish':
+      return text($localize`:@@setup.caption.ovsx-publish:ovsx reads the token from \`OVSX_PAT\`. Add \`--skip-duplicate\` in a pipeline that may publish a version again.`, null, true);
     case 'conan.publish.upload':
       return text($localize`:@@setup.caption.conan-upload:Uploads the recipe and its binaries that \`conan create\` built; replace the marked reference.`);
     // R, renv and pak (formats/cran.md R-CRAN-023, Q-CRAN-35, Q-CRAN-90): the token in `~/.netrc` for all three, the repository named

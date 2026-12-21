@@ -67,9 +67,10 @@ export const BUDGET: Readonly<Record<Format, readonly string[]>> = {
     'package-version-conan-details',
     'trash-conan',
   ],
-  // The remote's form with its preset, a remote's settings, a stored .vsix's signatures, the setup, the extension with its versions and a version
-  // with its details; the other versions (key unavailable, unsigned, pre-release, deprecated) and the guide when the format's code changed
-  // (formats/vsx.md R-VSX-024, R-VSX-025).
+  // The remote's form with its preset, a remote's settings, a stored .vsix's signatures, the setup of a remote, of a local with ovsx's publish and
+  // of the virtual, the upload with a refusal, an extension with its versions and a version with its details, a local's version with its
+  // uploader and its member of the virtual; the other forms and versions and the guide when the format's code changed (formats/vsx.md
+  // R-VSX-024, R-VSX-025, R-VSX-034).
   vsx: [
     'new-vsx-remote',
     'repository-settings-vsx-remote',
@@ -78,6 +79,10 @@ export const BUDGET: Readonly<Record<Format, readonly string[]>> = {
     'package-vsx',
     'package-version-vsx',
     'package-version-vsx-details',
+    'repository-vsx-upload',
+    'setup-vsx-local',
+    'setup-vsx-virtual',
+    'package-version-vsx-own',
   ],
   // The local's and the remote's form and the local's page, empty and with releases; a retired release when the format's code changed; the other screens
   // of a package and a release come with the format's view (formats/hex.md R-HEX-023, package HEX-12).

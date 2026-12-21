@@ -58,7 +58,7 @@ func inspect(t *testing.T, rc formats.RemoteContext, spec vsxtest.Spec, file spo
 }
 
 // TestR_VSX_015_TheSignatureOfAFetchedVsixIsCheckedBeforeItIsStored: a signed version whose signature verifies is Verified, a version
-// listed without a signature Not signed, one whose key is not stored or does not read Key unavailable; a signature over other bytes and a
+// listed without a signature No signature, one whose key is not stored or does not read Key unavailable; a signature over other bytes and a
 // .sigzip that holds none refuse the fill with 502 vsx_upstream_signature_invalid. Unit over the twin, .vsix files of under a kilobyte and
 // a key of a seed.
 func TestR_VSX_015_TheSignatureOfAFetchedVsixIsCheckedBeforeItIsStored(t *testing.T) {

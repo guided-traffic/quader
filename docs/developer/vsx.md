@@ -3,13 +3,12 @@
 Status: the rule leaves (package VSX-1 of [vsx-plan.md](../projektplan/plans/vsx-plan.md)), the readers of a `.vsix` and its signature
 (VSX-2), the format with the class remote (VSX-3), the gallery (VSX-4), Open VSX's read API (VSX-5), the signatures and advisories (VSX-6),
 the curation (VSX-7), the connection test, the catalogue and the mirror (VSX-8), the screens and the setup (VSX-9), the class local
-(VSX-11) and the class virtual (VSX-12) are built: every route declared, a remote's documents, pages of versions and fills with their checks, the query,
+(VSX-11), the class virtual (VSX-12) and the screens and the setup of both (VSX-13) are built: every route declared, a remote's documents, pages of versions and fills with their checks, the query,
 `latest`, `item`, the assets and `unpkg`, the extension's documents, the REST queries and search, a version's files, the store's check of
 Open VSX's signature, OSV's `VSCode` records, the malware gate's answers, the minimum release age, the control manifest, the connection
 test's stages, the upstream search, the mirror, the setup, the extension's page and the e2e set `vsx`; a local's publish, removal,
 restore, copy, answers and search, the wiki level of a readme; a virtual's merge, search, control manifest and publish to its deploy
-target. The screens and the setup of a local and a virtual (VSX-13) come later. The requirements are in
-[spec/formats/vsx.md](../spec/formats/vsx.md).
+target; the page's upload. The requirements are in [spec/formats/vsx.md](../spec/formats/vsx.md).
 
 Three facts to have in your head first:
 
@@ -57,7 +56,7 @@ flowchart LR
   e --> d["held to the .sha256<br/>502 upstream_integrity_mismatch"]
   d --> i["InspectFill: identity<br/>502 upstream_package_mismatch"]
   i --> s["signature over the spool<br/>502 vsx_upstream_signature_invalid"]
-  s --> o["OnCommit: rows,<br/>Verified · Not signed · Key unavailable"]
+  s --> o["OnCommit: rows,<br/>Verified · No signature · Key unavailable"]
 ```
 
 | File | Responsibility |
@@ -242,11 +241,13 @@ file route answers as the gallery's asset does. To see a client against a stack:
 
 | File | Responsibility |
 |---|---|
-| [setup.go](../../internal/formats/vsx/setup.go) | `clients()` and the snippets of VSCodium, code-server, Kiro, Devin Desktop, Theia and ovsx; code-server's `EXTENSIONS_GALLERY` holds the token's line first, so a public repository's setup drops it and the JSON stays valid (R-VSX-024, Q-VSX-71) |
+| [setup.go](../../internal/formats/vsx/setup.go) | `clients()` and the snippets of VSCodium, code-server, Kiro, Devin Desktop, Theia and ovsx, and ovsx's publish of a local and a virtual (R-VSX-034); code-server's `EXTENSIONS_GALLERY` holds the token's line first, so a public repository's setup drops it and the JSON stays valid (R-VSX-024, Q-VSX-71) |
 | [guide.go](../../internal/formats/vsx/guide.go), [guide/](../../internal/formats/vsx/guide) | The guide's sections; `configure.md` names each editor's place per system and ends with why VS Code is not offered (R-VSX-005) |
 | [view.go](../../internal/formats/vsx/view.go) | The view: the facts of the extension's document, each platform's row with its signature, the pack and the dependencies, the deprecation (Q-VSX-74); the readme and the icon read out of the stored `.vsix` (Q-VSX-72) |
 | [vsix/asset.go](../../internal/formats/vsx/vsix/asset.go) | `ReadAssets`: the members the manifest names for the readme and the icon, each up to its bound, by ranged reads through the port's `Ranges` ([formatdata/vsx/view.go](../../internal/formatdata/vsx/view.go)) |
-| [vsx-facts.ts](../../web/src/app/views/packages/vsx-facts.ts), [vsx-extension.ts](../../web/src/app/views/packages/vsx-extension.ts) | The version page's block: publisher, categories, engine, **Platforms** with each file's signature (Q-VSX-78), the UUID and key IDs as details; the members with their decisions, read by `deliveryDecision` of `PackageReads` |
+| [vsx-facts.ts](../../web/src/app/views/packages/vsx-facts.ts), [vsx-extension.ts](../../web/src/app/views/packages/vsx-extension.ts) | The version page's block: publisher, categories, engine, **Platforms** with each file's signature (Q-VSX-78), the UUID and key IDs as details; the members with their decisions, read by `deliveryDecision` of `PackageReads`; who uploaded a local's version and the member a virtual has it from, `vsxHolders` over the signature report (Q-VSX-103) |
+| [client-setup.html](../../web/src/app/features/setup/client-setup.html), `vsx*` of [client-setup.ts](../../web/src/app/features/setup/client-setup.ts) | The level line per class, the address to give the editors, and on ovsx's tab the publish with its token's row and the claim's line (Q-VSX-101) |
+| [vsx-api.ts](../../web/src/app/api/vsx-api.ts), [vsx-upload-dialog.ts](../../web/src/app/features/repositories/content/vsx-upload-dialog.ts), [problem-messages-vsx.ts](../../web/src/app/core/http/problem-messages-vsx.ts) | **Upload extension**: one `.vsix` to `api/-/publish` with the upload's token of five minutes; Open VSX's error shape read as a problem, each code with its sentence (Q-VSX-104) |
 | [vsx-block-act.ts](../../web/src/app/features/packages/vsx-block-act.ts) | **Block this extension** and **Block this publisher**, the act at `VSX_BLOCK_ACT` for a holder of `manage` (Q-VSX-77) |
 
 ## The gallery query's bounds
@@ -282,7 +283,7 @@ taken whole (Q-VSX-36). Each refusal's detail names the bound or the member.
 | Integration | `test/integration/vsxremote` (`advisory_test.go`, `malware_test.go`, `remote_test.go`): a version a seeded record names refused before the upstream is asked, at the file and the gallery's asset; malware in one deflated member refused at the file, the asset and a web resource once scanned; a fill's signature read valid by the stored key | `test/osvstub`'s names, two rows each; the fake `clamd` with the malware scanner in process; one `.vsix` of about a kilobyte |
 | Integration | `test/integration/signatures` (`upstream_keys_test.go`): a remote's stored key checks its own `.vsix` and no other remote's | two `.vsix` of under a kilobyte |
 | Unit | `TestR_VSX_017_*` ([probe_hint_test.go](../../internal/formats/vsx/probe_hint_test.go)): each hint, each stage's verdict, the document's bound; `TestR_VSX_018_*` ([catalogue_test.go](../../internal/formats/vsx/catalogue_test.go)): the search's pinning, the sizes, the mirror's names and plan; `TestR_VSX_015_AKeyTheRemoteStoresRequeuesItsSignatures`; `TestR_VSX_015_AKeyStoredLaterWakesTheCheckOfItsSignatures` in `internal/signatures/store` | a fake upstream, answers of a few hundred bytes |
-| Unit | `TestR_VSX_024_*`, `TestR_VSX_005_*` ([setup_test.go](../../internal/formats/vsx/setup_test.go)): every snippet for a public and a private repository, the JSON parsed, the token only in code-server's private one; `TestR_VSX_025_ReadsTheAssetsTheManifestNames` in `vsix`; web unit `vsx-facts.spec.ts`, `clients.spec.ts` | templates rendered in memory; a zip of four members built in the test |
+| Unit | `TestR_VSX_024_*`, `TestR_VSX_005_*` ([setup_test.go](../../internal/formats/vsx/setup_test.go)): every snippet for a public and a private repository, the JSON parsed, the token only in code-server's private one; `TestR_VSX_034_ALocalAndAVirtualArePublishedToWithOvsx`; `TestR_VSX_025_ReadsTheAssetsTheManifestNames` in `vsix`; web unit `vsx-facts.spec.ts`, `clients.spec.ts`, `client-setup.spec.ts`, `vsx-upload-dialog.spec.ts`, `vsx-api.spec.ts` | templates rendered in memory; a zip of four members built in the test |
 | Integration | `test/integration/vsxremote` (`catalogue_test.go`, `fill_test.go`): the connection test's stages against the stub, a search and a lookup through the management API, a mirror pass of two extensions; a `no_key` signature checked again once the key is stored | six versions of a few hundred bytes |
 | Unit, `test/vsxstub` | `TestR_VSX_026_TheE2EStubServesItsExtensionsOnAnyHost`: the e2e stub's document, page, files and signatures under the name of its Service | three `.vsix` of about 1.2 KB |
 | e2e | [test/e2e/vsx_test.go](../../test/e2e/vsx_test.go): code-server 4.151.0 in its pod against a remote of the stub in the cluster, with the setup's lines ([e2e.md](e2e.md#the-vs-code-extension-tests)) | the stub's three `.vsix` of about 1.2 KB |

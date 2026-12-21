@@ -79,6 +79,7 @@ import { RubygemsUploadData, RubygemsUploadDialog } from './rubygems-upload-dial
 import { ApkUploadData, ApkUploadDialog } from './apk-upload-dialog';
 import { CondaUploadData, CondaUploadDialog } from './conda-upload-dialog';
 import { CranUploadData, CranUploadDialog } from './cran-upload-dialog';
+import { VsxUploadData, VsxUploadDialog } from './vsx-upload-dialog';
 import { CopyDialog, CopyDialogData, CopyDialogResult } from './copy-dialog';
 import { TrashApi, TrashSettings } from '../../../api/trash-api';
 import { conanAlsoDeleted, deleteFate, trashApplies } from '../trash/trash-model';
@@ -91,7 +92,7 @@ const SORTS: readonly ItemSort[] = ['name', '-name', 'updatedAt', '-updatedAt', 
 /**
  * The formats whose page has the screen's upload of a package (R-ANS-061, R-NUGET-006, R-NPM-036, R-DEB-006, R-GO-006, R-MVN-006, R-RPM-026,
  * formats/composer.md R-COMPOSER-025, formats/rubygems.md R-GEMS-011, formats/pub.md R-PUB-025, formats/alpine.md R-APK-022,
- * formats/conda.md R-CONDA-022, formats/cran.md R-CRAN-013). Every format here declares `formats.ScreenPublisher`, which issues the upload's token; refdocs reads this
+ * formats/conda.md R-CONDA-022, formats/cran.md R-CRAN-013, formats/vsx.md R-VSX-029). Every format here declares `formats.ScreenPublisher`, which issues the upload's token; refdocs reads this
  * set for the generated pages (format-capabilities.md, the manual's formats.md).
  */
 const UPLOAD_FORMATS: ReadonlySet<string> = new Set([
@@ -111,6 +112,7 @@ const UPLOAD_FORMATS: ReadonlySet<string> = new Set([
   'apk',
   'conda',
   'cran',
+  'vsx',
 ]);
 
 /** A delete of a folder with more items than this asks for the folder name (R-UI-011). */
@@ -580,7 +582,8 @@ export class RepositoryContent {
    * repository's (formats/helm.md R-HELM-011), **Upload module** in a Go repository's (formats/go.md R-GO-006), **Upload files** in a Hugging
    * Face repository's (formats/huggingface.md R-HF-037) and **Upload package** in a Composer repository's (formats/composer.md R-COMPOSER-025) and
    * a Dart and Flutter repository's (formats/pub.md R-PUB-025), an Alpine (apk) one's (formats/alpine.md R-APK-022), a Conda one's
-   * (formats/conda.md R-CONDA-022) and a CRAN one's (formats/cran.md R-CRAN-013), where a generic repository's folder has **Upload files**: a repository of these formats that takes a publish, local or virtual (the decision point refuses the deploy of a virtual one without
+   * (formats/conda.md R-CONDA-022) and a CRAN one's (formats/cran.md R-CRAN-013), and **Upload extension** in a VS Code extension repository's
+   * (formats/vsx.md R-VSX-029), where a generic repository's folder has **Upload files**: a repository of these formats that takes a publish, local or virtual (the decision point refuses the deploy of a virtual one without
    * a deployment target), for a caller who may deploy there; none in a disabled repository or a system one.
    */
   protected readonly collectionUpload = computed(() => {
@@ -598,7 +601,9 @@ export class RepositoryContent {
             ? { label: $localize`:@@repo.content.upload-model-files:Upload files`, icon: 'upload' }
             : r.format === 'rubygems'
               ? { label: $localize`:@@repo.content.upload-gem:Upload gem`, icon: 'upload' }
-              : { label: $localize`:@@repo.content.upload-package:Upload package`, icon: 'upload' };
+              : r.format === 'vsx'
+                ? { label: $localize`:@@repo.content.upload-extension:Upload extension`, icon: 'upload' }
+                : { label: $localize`:@@repo.content.upload-package:Upload package`, icon: 'upload' };
   });
 
   /**
@@ -620,6 +625,11 @@ export class RepositoryContent {
   protected readonly gemPushLabel = $localize`:@@repo.content.gem-push:Push command`;
   protected readonly gemPushCopy = $localize`:@@repo.content.gem-push-copy:Copy the push command`;
   /**
+   * A VS Code extension repository's `ovsx publish` lines beside its **Upload extension** (formats/vsx.md R-VSX-034): the server's publish
+   * snippet, which reads the token from the environment, for the readers the upload has.
+   */
+  protected readonly vsxPublish = computed(() => (this.repository()?.format === 'vsx' && this.collectionUpload() ? this.ref() : null));
+  /**
    * A Dart and Flutter repository's publish beside its **Upload package** (formats/pub.md R-PUB-025): the pubspec's `publish_to` line and
    * `dart pub publish`, the server's snippets without a credential, for the readers the upload has.
    */
@@ -634,7 +644,7 @@ export class RepositoryContent {
    * npm's (R-NPM-036, Q-UI-1879), Debian's (R-DEB-006, Q-DEB-152), PyPI's (R-PYPI-011) or Maven's (R-MVN-006), Upload chart (R-HELM-011)
    * Upload module (R-GO-006), a Hugging Face repository's Upload files (R-HF-037), a Composer repository's Upload package (R-COMPOSER-025)
    * a Dart and Flutter repository's (formats/pub.md R-PUB-025), an apk one's (R-APK-022), a Conda one's (R-CONDA-022) or a CRAN one's
-   * (R-CRAN-013), or Upload gem (formats/rubygems.md R-GEMS-011); a package published there reads the list again (R-UI-213).
+   * (R-CRAN-013), Upload gem (formats/rubygems.md R-GEMS-011) or Upload extension (formats/vsx.md R-VSX-029); a package published there reads the list again (R-UI-213).
    */
   protected async uploadCollection(): Promise<void> {
     const size = { width: '40rem', maxWidth: '95vw' };
@@ -669,6 +679,8 @@ export class RepositoryContent {
                           ? this.dialog.open<CondaUploadDialog, CondaUploadData, boolean>(CondaUploadDialog, { data: { repository: this.ref() }, ...size }).closed
                         : format === 'cran'
                           ? this.dialog.open<CranUploadDialog, CranUploadData, boolean>(CranUploadDialog, { data: { repository: this.ref() }, ...size }).closed
+                        : format === 'vsx'
+                          ? this.dialog.open<VsxUploadDialog, VsxUploadData, boolean>(VsxUploadDialog, { data: { repository: this.ref() }, ...size }).closed
                         : format === 'rubygems'
                           ? this.dialog.open<RubygemsUploadDialog, RubygemsUploadData, boolean>(RubygemsUploadDialog, { data: { repository: this.ref() }, ...size }).closed
                           : this.dialog.open<AnsibleUploadDialog, AnsibleUploadData, boolean>(AnsibleUploadDialog, { data: { repositories: [this.ref()] }, ...size }).closed;

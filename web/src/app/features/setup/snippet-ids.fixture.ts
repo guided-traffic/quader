@@ -438,6 +438,7 @@ export const RENDERED_SNIPPET_IDS: Readonly<Record<string, readonly string[]>> =
   'vsx:ovsx': [
     'ovsx.configure.env',
     'ovsx.install',
+    'ovsx.publish',
   ],
   'vsx:theia': [
     'theia.configure.env',

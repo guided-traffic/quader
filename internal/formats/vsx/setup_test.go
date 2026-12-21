@@ -3,6 +3,7 @@ package vsx
 import (
 	"bytes"
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 	"text/template"
@@ -89,6 +90,60 @@ func TestR_VSX_024_EverySnippetWithAPublicAndAPrivateRepository(t *testing.T) {
 		for id := range left {
 			t.Errorf("public %v: no template %s", public, id)
 		}
+	}
+}
+
+// TestR_VSX_034_ALocalAndAVirtualArePublishedToWithOvsx holds the setup of a local and a virtual repository (R-VSX-034): the snippets of a
+// remote, and ovsx's publish with the token from the environment and never by --pat, against the repository's own URL; a remote has none.
+// The guide for a virtual asks that the repository and every member be public, names --skip-duplicate, and the claim of a publisher's name.
+// Strings, under a millisecond.
+func TestR_VSX_034_ALocalAndAVirtualArePublishedToWithOvsx(t *testing.T) {
+	f := New()
+	d := formats.SetupData{RegistryURL: "https://q-1.example.com:8443/api/vsx/acme/tools/", Repository: "acme/tools", Project: "acme", Key: "tools", Anonymous: true}
+	want := "export OVSX_PAT=\"" + formats.SetupTokenRef + "\"\nnpx ovsx@1.5.0 publish acme.hello-1.0.0.vsix --registryUrl https://q-1.example.com:8443/api/vsx/acme/tools\n"
+	remote := len(formats.SetupTemplatesOf(f, formats.Remote))
+	for _, class := range []formats.Class{formats.Local, formats.Virtual, formats.Remote} {
+		var publishes []string
+		tpls := formats.SetupTemplatesOf(f, class)
+		for _, tpl := range tpls {
+			if got := renderSetup(t, tpl, d); tpl.Section == "publish" {
+				publishes = append(publishes, tpl.ID+"\n"+got)
+			}
+		}
+		if class == formats.Remote {
+			if len(publishes) != 0 {
+				t.Errorf("a remote offers a publish: %q", publishes)
+			}
+			continue
+		}
+		if len(tpls) != remote+1 || len(publishes) != 1 || publishes[0] != "ovsx.publish\n"+want {
+			t.Errorf("%s: %d snippets (a remote has %d), publish %q, want %q", class, len(tpls), remote, publishes, want)
+		}
+	}
+	guide := func(class formats.Class, client string) string {
+		var b strings.Builder
+		for _, s := range f.Guide() {
+			if len(s.Classes) > 0 && !slices.Contains(s.Classes, class) {
+				continue
+			}
+			out, err := formats.ExecuteGuide(s, formats.GuideData{SetupData: d, Class: class, Client: client, TokenEnvVar: "QUADER_TOKEN"})
+			if err != nil {
+				t.Fatalf("%s, %s: %v", class, client, err)
+			}
+			b.WriteString(out)
+		}
+		return b.String()
+	}
+	for _, client := range []string{ClientVSCodium, ClientOVSX} {
+		g := guide(formats.Virtual, client)
+		for _, part := range []string{"the level of every member must be **Public**", "`--skip-duplicate`", "claims `<publisher>.*`", "Do not pass the token with `--pat`"} {
+			if !strings.Contains(g, part) {
+				t.Errorf("a virtual's guide for %s does not say %q", client, part)
+			}
+		}
+	}
+	if g := guide(formats.Local, ClientOVSX); !strings.Contains(g, "**No signature**") || strings.Contains(g, "every member") {
+		t.Errorf("a local's guide: %s", g)
 	}
 }
 

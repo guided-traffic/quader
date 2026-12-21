@@ -31,6 +31,9 @@ func clients() []formats.Client {
 // credential to kit check 8 and is a name.
 const headerTokenMember = "authorizationHeaderToken" //nolint:gosec // the name of a JSON member, not a credential
 
+// exampleVSIX is the file of the publish's example, which the reader replaces with their own.
+const exampleVSIX = "acme.hello-1.0.0.vsix"
+
 func optionNames() []string { return []string{headerTokenMember} }
 
 // The addresses of the gallery below the repository (R-VSX-002, R-VSX-024): the service, an extension's page, the newest version of an
@@ -62,7 +65,9 @@ func galleryJSON(indent, first string) string {
 //	Kiro         the policy ExtensionGalleryServiceUrl in /etc/kiro/policy.json (https only, Kiro's rule)
 //	Devin        the two user settings, then a restart; not tested by Quader (H-4443)
 //	Theia        VSX_REGISTRY_URL of its backend
-//	ovsx         OVSX_REGISTRY_URL, and `ovsx get <id> --registryUrl <repo>`
+//	ovsx         OVSX_REGISTRY_URL, and `ovsx get <id> --registryUrl <repo>`; on a local and a virtual repository the publish, with the
+//	             token in OVSX_PAT from the reader's variable and never on the command line, which a process list shows (R-VSX-034); the
+//	             API leaves it out where the caller has nothing to publish to, a virtual without a deploy target among them
 //
 // The install of VSCodium and code-server is their CLI's `--install-extension <id>[@<version>]`, which reads the gallery they are set up
 // with [V-run]; Kiro's CLI ignores the policy and asks open-vsx.org [V-run], and Devin Desktop and Theia have no CLI that installs from
@@ -105,6 +110,11 @@ func (f *Format) SetupTemplates() []formats.SetupTemplate {
 			// ovsx 1.5.0's get takes the version as --versionRange, "an exact version or a version range" [V-doc] main.js.
 			ID: "ovsx.install", Client: ClientOVSX, Section: "install", Lang: "shell", VersionSpec: " --versionRange " + formats.SetupVersionRef,
 			Template: "ovsx get " + formats.SetupPackageRef + " --registryUrl {{shell (trimslash .RegistryURL)}}\n",
+		},
+		{
+			ID: "ovsx.publish", Client: ClientOVSX, Section: "publish", Lang: "shell", Classes: []formats.Class{formats.Local, formats.Virtual},
+			Template: "export OVSX_PAT=\"" + formats.SetupTokenRef + "\"\nnpx ovsx@1.5.0 publish " + exampleVSIX + " --registryUrl {{shell (trimslash .RegistryURL)}}\n",
+			Examples: []string{exampleVSIX},
 		},
 	}
 }

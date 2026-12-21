@@ -19,7 +19,7 @@ var _ formats.ItemsCopier = (*Format)(nil)
 // are the same in both layouts, so the platform has linked each file to the source's blob; the copier reads no byte of it and decides
 // what a publish decides under the name's lock: the once-rule for each platform, the ownership and, for the name's first version, the auto
 // claim, as the caller of the copy. The rows come from what the source's row keeps of the .vsix (Q-VSX-85); a remote's registry signature
-// stays with the remote, so the copy is Not signed (Q-VSX-29). A move's removal is the source's removal hook's (delete.go).
+// stays with the remote, so the copy has No signature (Q-VSX-29). A move's removal is the source's removal hook's (delete.go).
 func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.CopyEvent) error {
 	if e.Version == "" {
 		return errs.E(errs.Conflict, errs.CodeConflict, "A VS Code extension repository takes a copy of a version of an extension, with its .vsix files; this unit is none.")

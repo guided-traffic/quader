@@ -216,7 +216,7 @@ Version line: major and minor for the cleanup conditions over them. Dependency r
 | `rpm` | yes | yes | – | – | – |
 | `rubygems` | yes | yes | yes | – | – |
 | `terraform` | – | – | – | – | – |
-| `vsx` | – | yes | – | – | – |
+| `vsx` | yes | yes | – | – | – |
 
 Upload on its page: the set `UPLOAD_FORMATS` of the UI, and the generic format's folders. Upload token: `formats.ScreenPublisher`, the operation `createUploadToken`.
 

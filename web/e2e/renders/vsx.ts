@@ -5,7 +5,7 @@ import { crc32, deflateSync } from 'node:zlib';
 import { APIRequestContext } from '@playwright/test';
 import { zipArchive } from './advisories';
 import { edge } from './paths';
-import { patient } from './seed';
+import { Api, expectStatus, patient } from './seed';
 
 /*
  * The VS Code extensions of the renders (formats/vsx.md R-VSX-015, R-VSX-025): a stub of an Open VSX registry on this machine's loopback,
@@ -21,10 +21,14 @@ import { patient } from './seed';
  *     1.3.0             signed by a key the stub no longer serves: stored as Key unavailable, and the store's verdict is No key
  *     1.2.0             not signed: the upstream lists no signature
  *   acme.legacy-lint    one version of an extension the upstream deprecates, with portal-tools as its replacement
+ *   acme.deploy-hints   0.9.0 in the remote, as the team once published it to the public registry; 1.0.0, 1.1.0 and 1.2.0 published to the
+ *                       team's local repository (R-VSX-034), 1.2.0 for linux-x64 too. The name keeps no claim, so the virtual over both lists
+ *                       the versions of each member.
  */
 
-/** The remote, the project that holds it, and the extension it stores, by its folded ID (R-VSX-003). */
-export const vsxRepos = { remote: 'vsx-remote' } as const;
+/** The repositories: the remote, the team's local one, and the virtual over both, the local one its deploy target. */
+export const vsxRepos = { remote: 'vsx-remote', local: 'vsx-own', virtual: 'vsx-all' } as const;
+/** The extension the remote stores, by its folded ID (R-VSX-003). */
 export const vsxExtension = {
   format: 'vsx',
   name: 'acme.portal-tools',
@@ -37,6 +41,9 @@ export const vsxExtension = {
 } as const;
 /** The extension its upstream deprecates (R-VSX-025): its page's banner names portal-tools in its place. */
 export const vsxDeprecated = { format: 'vsx', name: 'acme.legacy-lint', extension: 'legacy-lint', version: '2.0.0' } as const;
+
+/** The team's extension: `version` is the newest of the three the local repository holds, `cached` the one the remote stores. */
+export const vsxOwn = { format: 'vsx', name: 'acme.deploy-hints', extension: 'deploy-hints', version: '1.2.0', cached: '0.9.0', next: '1.3.0' } as const;
 
 /** The stored path of a version's universal .vsix in the remote (formats/vsx.md R-VSX-012): Open VSX's path with the namespace and the name folded. */
 export const vsxFile = (version: string): string =>
@@ -204,7 +211,22 @@ const extensions: readonly Extension[] = [
       { ns: vsxExtension.namespace, name: vsxDeprecated.extension, version: vsxDeprecated.version, platform: 'universal', published: '2025-08-01T10:00:00.000000Z', preRelease: false, key: servedKey, pack: [], dependencies: [] },
     ],
   },
+  {
+    ns: vsxExtension.namespace,
+    name: vsxOwn.extension,
+    displayName: 'Deploy hints',
+    description: "Hints for the platform team's deployment files.",
+    assets: false,
+    facts: { license: 'MIT', verified: true, deprecated: false, namespaceDisplayName: 'Acme Corporation', categories: ['Linters'] },
+    releases: [tools(vsxOwn.cached, '2026-06-02T10:00:00.000000Z', { name: vsxOwn.extension })],
+  },
 ];
+
+/** The .vsix of a version of the team's extension, of a kilobyte: what the seed publishes and the upload's walk chooses. */
+export function vsxOwnFile(version: string, platform = 'universal'): Buffer {
+  const own = extensions.find((e) => e.name === vsxOwn.extension)!;
+  return vsix(own, { ...own.releases[0]!, version, platform, dependencies: ['redhat.vscode-yaml'] });
+}
 
 /** The .vsix of a release, as vsce writes it: its manifest, [Content_Types].xml, its package.json, its script, its readme and its icon. */
 function vsix(e: Extension, r: Release): Buffer {
@@ -350,4 +372,31 @@ export async function seedVsx(ctx: APIRequestContext, project: string, token: st
   } finally {
     await registry.close();
   }
+}
+
+/**
+ * Publishes the team's own extension to the local repository. The remote member serves the ID, so the first publish needs the name claimed
+ * (R-REPO-048); the claim is taken off afterwards, and the virtual lists the versions of both members (R-REPO-019).
+ */
+export async function seedVsxOwn(admin: Api, ctx: APIRequestContext, project: string, token: string): Promise<void> {
+  const path = `/api/v1/projects/${project}/repositories/${vsxRepos.local}/claims`;
+  const claim = async (claims: { pattern: string }[]): Promise<void> => {
+    let res = await admin.put(path, { claims }, { 'If-Match': '*' });
+    // Taking the claim off lets the remote member answer for the name again, which the write confirms (R-REPO-048).
+    if (res.status() === 409) {
+      const { confirmation } = (await res.json()) as { confirmation?: string };
+      res = await admin.put(`${path}?confirmShadowing=${confirmation}`, { claims }, { 'If-Match': '*' });
+    }
+    await expectStatus(res, [200], `the claims of ${vsxRepos.local}`);
+  };
+  await claim([{ pattern: vsxOwn.name }]);
+  for (const [version, platform] of [['1.0.0', 'universal'], ['1.1.0', 'universal'], [vsxOwn.version, 'universal'], [vsxOwn.version, 'linux-x64']] as const) {
+    const res = await ctx.post(`/api/vsx/${project}/${vsxRepos.local}/api/-/publish`, {
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/octet-stream' },
+      data: vsxOwnFile(version, platform),
+    });
+    // The same bytes again, of a database an earlier run filled, are answered as the first time (R-VSX-028).
+    await expectStatus(res, [201], `the publish of ${vsxOwn.name} ${version} ${platform}`);
+  }
+  await claim([]);
 }

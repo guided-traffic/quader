@@ -20,7 +20,7 @@ import (
 //	                                ├▶ the .sha256 it lists ─▶ the digest the engine holds the bytes to, whatever the checksum policy
 //	                                └▶ the .sigzip and the key it lists, stored as documents before a byte of the .vsix is fetched
 //	             ─▶ InspectFill: vsix.Read and Against (502 upstream_package_mismatch); the signature over the spooled bytes (502
-//	                vsx_upstream_signature_invalid; Not signed; Key unavailable)
+//	                vsx_upstream_signature_invalid; No signature; Key unavailable)
 //	             ─▶ OnCommit: the version, the file's row with its check (hooks.go)
 
 var (
@@ -203,7 +203,7 @@ func (a remoteAdapter) identity(ctx context.Context, l location, sp formats.Spoo
 }
 
 // checkSignature checks the signature the version's row lists over the spooled bytes, with the .sigzip and the key BeforeArtifact had
-// stored: verified, Not signed where the row lists none, Key unavailable where the key does not read or is not stored (Q-VSX-14). A
+// stored: verified, No signature where the row lists none, Key unavailable where the key does not read or is not stored (Q-VSX-14). A
 // .sigzip that yields no signature of 64 bytes, and a signature that does not verify, refuse the fill (Q-VSX-40).
 func (remoteAdapter) checkSignature(ctx context.Context, st Store, repoID int64, l location, sp formats.Spooled, fa *filled) error {
 	row, found, err := st.ListedVersion(ctx, nil, repoID, l.ext.id(), l.version, string(l.platform))

@@ -417,6 +417,10 @@ export const repositories: readonly RepoSeed[] = [
   // A remote of a stub of an Open VSX registry on this machine (vsx.ts, formats/vsx.md R-VSX-015): the two versions the seed fetched, one
   // signed by the key the stub serves, one by a key it no longer serves. Public, as the other formats' repositories of the platform team.
   { project: otherProject, key: vsxRepos.remote, format: 'vsx', class: 'remote', description: 'VS Code extensions of Open VSX, cached.', url: vsxStubUrl, downloadOnProbe: false, visibility: { artifacts: 'public', wiki: 'public' }, blockSections: vsxBlocked },
+  // The extensions the platform team publishes itself, and the one gallery over them and the remote (formats/vsx.md R-VSX-034), the local one
+  // its deploy target: all three Public, which the editors need.
+  { project: otherProject, key: vsxRepos.local, format: 'vsx', class: 'local', description: 'The editor extensions of the platform team.', visibility: { artifacts: 'public', wiki: 'public' } },
+  { project: otherProject, key: vsxRepos.virtual, format: 'vsx', class: 'virtual', members: [vsxRepos.local, vsxRepos.remote], description: "The platform team's extensions and Open VSX's in one gallery.", visibility: { artifacts: 'public', wiki: 'public' } },
   // Conan (formats/conan.md R-CONAN-021): the platform team's local repository, a public one that stands for ConanCenter, the remote over it
   // and the virtual over the local and the remote, the local one its deploy target (conan.ts).
   { project: otherProject, key: conanRepos.local, format: 'conan', class: 'local', description: 'C and C++ libraries of the platform team.' },

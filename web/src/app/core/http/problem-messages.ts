@@ -24,6 +24,7 @@ import { describeSignatureProblem } from './problem-messages-signatures';
 import { describeDownloadsProblem } from './problem-messages-downloads';
 // <<< T-24 downloads
 import { describeAnsibleProblem } from './problem-messages-ansible';
+import { describeVsxProblem } from './problem-messages-vsx';
 // <<< M4b vulnerabilities
 
 export interface ProblemText {
@@ -71,7 +72,10 @@ export function describeProblem(error: ApiError): ProblemText {
     case 'authz_epoch_unknown':
       return known($localize`:@@problem.authz_epoch_unknown:Your last change may not have been saved.`);
     case 'payload_too_large':
-      return known($localize`:@@problem.payload_too_large:The request is too large.`);
+      // An upload over a bound of Quader's: the server's own sentence names the bound, and the person can act on it only by knowing it.
+      return !error.isRead && error.problem?.detail
+        ? known($localize`:@@problem.payload_too_large-write:What you sent is larger than Quader takes. The server's message names the limit.`)
+        : known($localize`:@@problem.payload_too_large:The request is too large.`);
     case 'quota_exceeded':
       return known(quotaExceeded(error));
     case 'validation_failed':
@@ -154,7 +158,7 @@ export function describeProblem(error: ApiError): ProblemText {
     // <<< M2 ownership
     default:
       // >>> M1 ui-b
-      return accessProblem(error) ?? ciProblem(error) ?? bastionProblem(error) ?? vulnerabilityProblem(error) ?? limitsProblem(error) ?? malwareProblem(error) ?? signatureProblem(error) ?? downloadsProblem(error) ?? ansibleProblem(error) ?? fallback(error);
+      return accessProblem(error) ?? ciProblem(error) ?? bastionProblem(error) ?? vulnerabilityProblem(error) ?? limitsProblem(error) ?? malwareProblem(error) ?? signatureProblem(error) ?? downloadsProblem(error) ?? ansibleProblem(error) ?? vsxProblem(error) ?? fallback(error);
       // <<< M1 ui-b
   }
 }
@@ -217,6 +221,11 @@ function downloadsProblem(error: ApiError): ProblemText | null {
 
 function ansibleProblem(error: ApiError): ProblemText | null {
   const text = describeAnsibleProblem(error.code);
+  return text === null ? null : { text, known: true };
+}
+
+function vsxProblem(error: ApiError): ProblemText | null {
+  const text = describeVsxProblem(error.code);
   return text === null ? null : { text, known: true };
 }
 

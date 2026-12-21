@@ -1,5 +1,6 @@
 import { safeHttpUrl } from '../../features/packages/package-links';
 import { PackageDeliveryDecision } from '../../api/packages-api';
+import { SignatureOrigin, SignatureVersionReport } from '../../api/signatures-api';
 import { DependencyGroup, MetadataLink } from './version-metadata';
 
 /*
@@ -90,6 +91,25 @@ export function vsxExtension(m: Record<string, unknown>): VsxExtension | null {
       )
       .filter((p) => p.platform !== ''),
   };
+}
+
+/** A repository's part in a version (R-VSX-034): who uploaded it to a local one, the members a virtual one has it from. */
+export interface VsxHolder {
+  readonly repository: string;
+  readonly origin: SignatureOrigin | null;
+  readonly members: readonly string[];
+}
+
+/**
+ * The holders of a version whose block says something of them: a local repository's upload, and a virtual one's members that hold the
+ * version and that the caller may read (R-REPO-019). A remote's copy is the upstream's, which the block's other facts are of.
+ */
+export function vsxHolders(report: SignatureVersionReport | undefined): VsxHolder[] {
+  return (report?.repositories ?? []).flatMap((r): VsxHolder[] => {
+    if (r.class === 'local' && r.origin) return [{ repository: r.repository, origin: r.origin, members: [] }];
+    if (r.class === 'virtual' && r.members.length > 0) return [{ repository: r.repository, origin: null, members: r.members }];
+    return [];
+  });
 }
 
 /** The extension's addresses (R-VSX-025): its homepage, its source repository and its issue tracker, links where they are http or https. */

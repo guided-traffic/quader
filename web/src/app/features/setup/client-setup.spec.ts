@@ -141,6 +141,76 @@ describe('Set up client', () => {
     expect(r.root.querySelector('.credential')).toBeNull();
   });
 
+  describe('VS Code extensions (formats/vsx.md R-VSX-034)', () => {
+    const vsx = {
+      ...PACKAGE_FORMAT,
+      name: 'vsx',
+      displayName: 'VS Code extensions',
+      clients: [
+        { id: 'vscodium', displayName: 'VSCodium' },
+        { id: 'ovsx', displayName: 'ovsx' },
+      ],
+    };
+    const at = (key: 'vsx-own' | 'vsx-all', client: 'vscodium' | 'ovsx', options: { capabilities?: readonly string[]; noTarget?: boolean } = {}) =>
+      open(
+        { project: 'web', key, client },
+        {
+          ...(options.capabilities ? { capabilities: options.capabilities } : {}),
+          setup: (get) => {
+            const repos = get(RepositoriesApi) as FakeRepositoriesApi;
+            repos.formatsResult = [...repos.formatsResult, vsx];
+            const cls = key === 'vsx-all' ? 'virtual' : 'local';
+            repos.repositories = [...repos.repositories, { key, project: 'web', class: cls, format: 'vsx', visibility: { artifacts: 'public' } } as never];
+            if (options.noTarget) (get(ClientSetupReads) as FakeClientSetupReads).noTarget.add(`web/${key}`);
+          },
+        },
+      );
+    const level = (r: Opened) => text(r.root.querySelector('[data-testid="setup-vsx-level"]')!);
+
+    it('R-VSX-034 ovsx publishes to a local repository with a token of its own from the environment, and the claim is one line on demand', async () => {
+      const r = await at('vsx-own', 'ovsx');
+      expect(level(r)).toContain("ovsx downloads without a credential: the repository's level must be Public.");
+      expect(snippets(r, 'publish')).toEqual([
+        'export OVSX_PAT="${QUADER_TOKEN}"\nnpx ovsx@1.5.0 publish acme.hello-1.0.0.vsix --registryUrl https://quader.example.net/api/vsx/web/vsx-own',
+      ]);
+      expect(text(r.root)).toContain('--skip-duplicate');
+      // The token of the page is for the publish, and no value is written into a snippet: there is nothing to tick and nothing to paste.
+      expect(r.root.querySelector('.credential input')).toBeNull();
+      button(r.root, 'Create a token').click();
+      await settle(r.fixture);
+      expect(r.tokens.lastRequest?.scope?.repositories).toEqual([
+        { repositories: ['web/vsx-own'], actions: ['read'] },
+        { repositories: ['web/vsx-own'], actions: ['read', 'deploy'] },
+      ]);
+      const claim = r.root.querySelector<HTMLElement>('[data-testid="setup-vsx-claim"]')!;
+      expect(text(claim)).toContain('Protect your publisher name');
+      claim.querySelector('button')!.click();
+      await settle(r.fixture);
+      expect(text(claim)).toContain('claim <publisher>.* in the settings of web/vsx-own');
+      expect(claim.querySelector('a')?.getAttribute('href')).toBe('/projects/web/repositories/vsx-own/settings#names');
+      await expectAccessible(r.root);
+    });
+
+    it('R-VSX-034 R-VSX-033 a virtual repository is the address for the editors, whose members must be public too, and an editor publishes nothing', async () => {
+      const r = await at('vsx-all', 'vscodium');
+      expect(level(r)).toContain('this repository and every member must be Public');
+      expect(text(r.root.querySelector('[data-testid="setup-vsx-address"]')!)).toContain("Give your editors this repository's address");
+      expect(stepHeadings(r)).toEqual(['1Configure', '2Install']);
+      expect(r.root.querySelector('.credential')).toBeNull();
+
+      const publishes = await at('vsx-all', 'ovsx');
+      expect(level(publishes)).toContain('ovsx downloads without a credential: this repository and every member must be Public.');
+      expect(stepHeadings(publishes)).toEqual(['1Configure', '2Install', '3Publish']);
+    });
+
+    it('R-VSX-034 R-UI-123 a virtual repository without a deploy target has no publish, no token row and no claim', async () => {
+      const r = await at('vsx-all', 'ovsx', { capabilities: [], noTarget: true });
+      expect(stepHeadings(r)).toEqual(['1Configure', '2Install']);
+      expect(r.root.querySelector('.credential')).toBeNull();
+      expect(r.root.querySelector('[data-testid="setup-vsx-claim"]')).toBeNull();
+    });
+  });
+
   it('R-UI-121 the job comes first: Configure, Install and Publish with their snippets, then what the class is, then the rest folded', async () => {
     const r = await open();
     expect(stepHeadings(r)).toEqual(['1Configure', '2Install', '3Publish']);

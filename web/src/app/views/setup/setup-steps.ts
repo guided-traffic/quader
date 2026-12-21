@@ -12,8 +12,8 @@ type Step = 'configure' | 'install' | 'publish' | 'verify';
  * The steps of the page **Set up client** on one rail (R-UI-121, Q-UI-800, Q-UI-804): Configure where the answer holds its snippets,
  * Install, Publish where the page offers it, and Verify where the answer holds its snippets, each snippet a window with at most one short sentence, a second way of a step behind
  * an inline fold. A view (R-UI-223): the main installation's page and the Bastion's (bastion.md R-BAS-129, Q-UI-1469) compose it with the
- * snippets they read, and the main installation projects what its Publish step says without a target (`[publishWhy]`), which only it
- * has. A snippet that only makes sense with a credential is not shown to an anonymous reader (R-UI-123).
+ * snippets they read, and the main installation projects what its Publish step says without a target (`[publishWhy]`) and
+ * what it adds under the publish's snippets (`[publishMore]`), which only it has. A snippet that only makes sense with a credential is not shown to an anonymous reader (R-UI-123).
  */
 @Component({
   selector: 'quader-setup-steps',
@@ -49,6 +49,7 @@ type Step = 'configure' | 'install' | 'publish' | 'verify';
             <ng-content select="[publishWhy]" />
           }
           <ng-container [ngTemplateOutlet]="snippetList" [ngTemplateOutletContext]="{ $implicit: byStep().publish }" />
+          <ng-content select="[publishMore]" />
         </section>
       }
       @if (byStep().verify.length > 0) {
