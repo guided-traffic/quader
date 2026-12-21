@@ -8,7 +8,7 @@
 > preset's row of R-REPO-062 ([repositories-and-proxy.md](../../spec/repositories-and-proxy.md)), R-SIG-002's and R-SIG-044's rows
 > ([signatures.md](../../spec/signatures.md)) and the ecosystem `VSCode` in R-VULN-003
 > ([vulnerability-scanning.md](../../spec/vulnerability-scanning.md)). Thirteen packages, 33 builder-days; none changes the platform's
-> contract. Two of the four questions for the owner are answered, two are open (below). A package that lands is deleted here in the same
+> contract. All four questions for the owner are answered (below). A package that lands is deleted here in the same
 > commit.
 
 Written by the development agent on 2026-12-20 against `main` at `37bcc113f`, the local and the virtual class (VSX-11 to VSX-13) against
@@ -258,7 +258,7 @@ member where the caller may read it (R-VSX-034, VSX-13).
    One run with such an account would show what VS Code sends and whether it can be offered (about 1.5 builder-days for the gallery
    manifest and the setup [I]). **Recommendation: not offered until such a run; if you or a customer has such an account, a run of an hour
    settles it** (H-4430).
-4. **A registry signature of Quader's on a local extension, for `ovsx verify`?** Your rule of 2026-11-19 (R-SIG-044) brings a registry
+4. **Answered by the owner on 2026-12-21: "Option A", no for now.** A registry signature of Quader's on a local extension, for `ovsx verify`? Your rule of 2026-11-19 (R-SIG-044) brings a registry
    signature that a client checks with one command back to you. `ovsx verify <id> --registryUrl <repo>` is such a command, but only for
    Open VSX's own form: pure Ed25519 over the whole `.vsix`, a key at `api/-/public-key/<id>` [V-doc]. The installation's signing identity
    cannot make it (ECDSA or RSA only, R-SIG-045), so it would need a key per local repository with its rotation, a new scheme and the
