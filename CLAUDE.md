@@ -124,6 +124,14 @@ repository type, but allow detailed settings."
   the stages in order with the failed one's request and answer, the bytes, each attempt and why it is retried or not, the code and the
   trace ID, the upstream's own words to who acts on them. This holds wherever a download from a remote is shown
   ([R-UI-299](docs/spec/api-and-ui.md#r-ui-299--a-failed-download-from-a-remote-says-why-with-its-technical-details-on-demand)).
+- **A bare number says what it is** (owner, 2026-12-21, of a running download's "12.5 GiB of 30.1 GiB · 22.5 MiB/s · 9 min 7 s": "Diese
+  Werte brauchen Tooltips … Sonst weiß man nicht was sie bedeuten oder kann nur raten", and: "Das soll eine allgemeine Regel werden, wenn
+  die Zahl aber an anderer Stelle auf der gleichen Seite schon hinreichend erklärt wurde, muss es nicht wiederholt werden."): every number
+  the UI shows without a label (a size, a speed, a time, a count, a share) has a tooltip and an accessible name that say in a short
+  sentence what it is, with its value ("Downloaded so far: 12.5 GiB of 30.1 GiB", "Running for 9 min 7 s"), on hover, on keyboard focus
+  and by a tap; a number the same page already explains (its column's heading, a label beside it, a sentence of the same card) needs none,
+  and the explanation is not repeated ([R-UI-300](docs/spec/api-and-ui.md#r-ui-300--a-bare-number-says-what-it-is), `[quaderTooltip]`,
+  `<quader-transfer-figures>`).
 - **Every UI change is rendered and looked at before it lands** (hard rule 11 of [rules.md](docs/projektplan/rules.md#2--hard-rules)): both schemes, wide and
   narrow, realistic data. The renders are never committed.
 

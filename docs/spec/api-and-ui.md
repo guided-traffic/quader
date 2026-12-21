@@ -11872,12 +11872,18 @@ template, its words in [download-words.ts](../../web/src/app/shared/upstream-dow
     "Manifest of image …"). The digest the row was asked for by, or the file is named by, stands behind the row's checksums button
     (`<quader-hash-details>`, "Checksums of <name>"). The row's words are the line's title, with the whole version where it is no
     digest (the first file's path for a download of no package that no digest names); the filter matches them as well.
-  - Line 2, with a total: one progress bar across the row for the whole download (`<progress>` named "Progress of <name> <version>",
-    value and max in bytes): a queue row's run has the sizes it named, a download of one file its length. Without a total (a client's
-    pull of an image, R-OPS-049): no bar.
-  - Line 3, muted and small: "128.4 MiB of 286.9 MiB · 12.3 MiB/s · 42 s" (`formatSize`; the speed in the same unit per second; the
-    time as `elapsedText`: "< 1 s", "42 s", "1 min 12 s", "1 h 5 min"). Without a total: "128.4 MiB · 12.3 MiB/s · 42 s". Without a speed
-    yet (the first second): the en dash in its place.
+  - Line 2: one progress bar across the row for the whole download, on every running row (`<quader-progress-bar>` named "Progress of
+    <name> <version>", [Q-UI-2522](#q-ui-2522--one-progress-bar-for-a-running-download-moving-without-a-whole-size)). With a total its
+    share, value and max in bytes: a queue row's run has the sizes it named (an Ollama model's and an OCI tag's files name theirs,
+    [remote-curation.md](remote-curation.md) Q-CUR-338), a download of one file its length. Without a total (a client's pull of an image,
+    R-OPS-049): the bar moves without a share. Its tooltip and its value text say "42% of 286.9 MiB", without a total "128.4 MiB so far;
+    the whole size is not known yet" (R-UI-300).
+  - Line 3, muted and small: "128.4 MiB of 286.9 MiB · 12.3 MiB/s · 42 s · about 12 s left" (`formatSize`; the speed in the same unit per
+    second; the time as `elapsedText`: "< 1 s", "42 s", "1 min 12 s", "1 h 5 min"; the time left only where the total and a speed are
+    known). Without a total: "128.4 MiB · 12.3 MiB/s · 42 s". Without a speed yet (the first second): the en dash in its place. Each
+    figure is a focusable `<quader-transfer-figures>` part with a tooltip that says what it is (R-UI-300,
+    [Q-UI-2523](#q-ui-2523--a-running-downloads-figures-each-say-what-they-are-and-the-time-left-stands-beside-the-time-it-runs)):
+    "Downloaded so far: 128.4 MiB of 286.9 MiB", "Current speed: 12.3 MiB/s", "Running for 42 s", "About 12 s left at the current speed".
   - Line 4, muted and small: the format's name (R-UI-006), the repository `project/key` as a link to the repository's page, and the
     origin in words ([Q-UI-1072](#q-ui-1072--a-row-says-what-what-it-took-and-who-caused-it-a-queued-one-links-the-queue)):
     - **Client · sam**, or **Client** when `by` is null;
@@ -11896,8 +11902,8 @@ template, its words in [download-words.ts](../../web/src/app/shared/upstream-dow
   refreshed; Quader tries again.", over the sections and keeps the last rows; a `403` closes the panel and hides the button.
 
 Acceptance criteria (Vitest, [upstream-downloads-panel.spec.ts](../../web/src/app/shared/upstream-downloads/upstream-downloads-panel.spec.ts),
-about 0.5 s with R-UI-212's cases): a running download with a total shows the bar and "of"; one without a total shows no bar and its
-bytes; an image pulled by its digest shows `sha256:` and 12 digits, its whole digest in the title, and no file of it; each origin shows its words; a queued row links its queue with `?name=`;
+about 0.5 s with R-UI-212's cases): a running download with a total shows the bar, its share as its value text and "of"; one without a
+total shows a bar without a value and its bytes; each figure's tooltip says what it is; an image pulled by its digest shows `sha256:` and 12 digits, its whole digest in the title, and no file of it; each origin shows its words; a queued row links its queue with `?name=`;
 the filter narrows both sections and says "1 of 5"; `runningCount` above the listed rows shows "and n more running"; the poll is 2 s while
 open, keeps the rows when it fails, and stops when the panel closes. The tab Downloads' spec: `?name=` filters the queue and **Show every
 download** clears it.
@@ -11914,7 +11920,8 @@ Priority: **P1** · Covers: quader-only
     at ("connection_reset at the file library/ubuntu/_blobs/sha256:…"; the code alone where the failure names no file), **Cancelled**
     (neutral), **Interrupted** (warning, with its icon; its title says "A replica stopped while this download ran.").
   - Line 2, muted and small: "286.9 MiB · 1 min 12 s · 4.0 MiB/s": the size, the duration and the average. A duration below one second
-    reads "< 1 s", and the average is left out then.
+    reads "< 1 s", and the average is left out then. Each figure's tooltip says what it is (R-UI-300): "Downloaded: 286.9 MiB",
+    "Took 1 min 12 s", "Average speed: 4.0 MiB/s".
   - Line 3, muted and small: the format's name, the repository link, the origin as in R-UI-211, and the end as
     `<quader-time-ago absolute="title">` ("4 minutes ago", R-UI-103). A queued row links its queue as in R-UI-211.
 - **Hide all** ([Q-UI-1072](#q-ui-1072--a-row-says-what-what-it-took-and-who-caused-it-a-queued-one-links-the-queue)):
@@ -16048,12 +16055,30 @@ zugriff auf das Container-Log von Quader was man in einer produktiven Umgebung n
 arbeitslast auf dem dem jeweiligen Admin. Mach es bitte möglich wichtige und hilfreiche technische details zu downloads von Remote-Servern
 in Browser zu erfahren."
 
+On 2026-12-21 the owner watched a model download on the installation, whose row read an earlier attempt's failure: "Der Download hier
+läuft gerade auf der Installation. Das kann man aber nur im Download Menü erkennen. Fortschritt sollte hier einen Fortschrittsbalken
+zeigen. Und Das Feld Fehler, sollte "Status" heißen und jetzt aktuell zeigen: Download im Gange.." Of the top bar's panel: "So sieht das
+gerade in den Downloads aus. Hier fehlt leider auch der Fortschrittsbalken."
+
+- **One column Status says the row's present**
+  ([Q-UI-2521](#q-ui-2521--one-column-status-says-a-rows-present-and-a-running-row-never-its-earlier-failure)): the state's badge and
+  under it one sentence. Running: "Download in progress…" ("Download im Gange…"), with "Attempt 2 of 5" on a retry. Waiting for its turn:
+  "Waits for its turn.", or the limit that holds it. Waiting for a retry: the last failure's sentence and "Attempt 2 of 5 · next in 4
+  minutes". Failed: the failure's sentence and what follows. Done: the outcome. A running row never shows an earlier attempt's failure as
+  its present; that failure stays in its details ([remote-curation.md](remote-curation.md) Q-CUR-339). The state filters and the filter
+  **Failure** stay.
+- **A running row shows its progress**: the column **Progress** holds the bar of the bytes against the total, `<quader-progress-bar>` as
+  the top bar's panel draws it (R-UI-211, [Q-UI-2522](#q-ui-2522--one-progress-bar-for-a-running-download-moving-without-a-whole-size)),
+  and beside it the bytes, the speed, the time it runs and the time left, each with a tooltip of what it is (R-UI-300). Without a known
+  total the bar moves without a share and the bytes so far stand beside it; before the run's first figures: "Started; the first figures
+  follow in a moment." The figures are the row's `progress` ([remote-curation.md](remote-curation.md) Q-CUR-337), read again by the tab's
+  poll.
 - **The row says it in one sentence.** A failed or waiting row of the tab **Downloads** (a person's, a bulk's, a sync's, a probe's, a
-  client's failed fetch) shows in its failure's cell one plain sentence in the screen's language, written from the failure's code, side
+  client's failed fetch) shows in its column **Status** one plain sentence in the screen's language, written from the failure's code, side
   and members ([remote-curation.md](remote-curation.md) R-CUR-034, Q-CUR-169): what went wrong, whose it was, and what the reader can do.
   "Quader does not take this model: its manifest names 12,000 layers, more than the 10,000 Quader reads." "registry.npmjs.org answered
   503 Service Unavailable." "The connection to registry.example.com:443 failed: its certificate is not trusted here. An administrator
-  adds its CA in the remote's settings." The state's column says what follows: "Attempt 2 of 5 · next at 10:41", or "Not retried: every
+  adds its CA in the remote's settings." Under it the column says what follows: "Attempt 2 of 5 · next at 10:41", or "Not retried: every
   attempt would end the same" where the failure's retry decision is `none` with `repeats`.
 - **A file is named as a person knows it** (R-UI-283): "the model's third file (2.1 GiB)", "layer 4 of 12"; a path with a digest stands
   only in the details, with a copy action.
@@ -16091,7 +16116,7 @@ in Browser zu erfahren."
 - **One scrollbar** (R-UI-215): the stages, the attempts and the upstream's answer wrap in the row; nothing in it scrolls by itself.
 - **No reload** (R-UI-213): an opened row reads its details again while it is seen, as the tab reads its rows.
 
-Status: **Built** (packages DL-WHY-5, DL-WHY-6 and DL-WHY-9).
+Status: **Built** (packages DL-WHY-5, DL-WHY-6, DL-WHY-9 and DL-PROGRESS).
 
 Built (package DL-WHY-5): `<quader-stages>` in [stages.ts](../../web/src/app/shared/ui/stages.ts), taken out of
 [connection-test.ts](../../web/src/app/shared/ui/connection-test.ts); the sentence, the stages' and the attempts' words and **Copy
@@ -16130,6 +16155,17 @@ and the attempt's line wraps between its parts (Q-UI-2506).
 Renders: `remote-downloads-failed` (the bulk's stages), `upstream-version-failed`, `upstream-downloads-panel-failed`, `mirror-failures`,
 `repository-oci-upstream-unknown-host` (as an administrator and as a Reader).
 
+Built (package DL-PROGRESS): the columns **State** and **Failure** are one column **Status** (`rowStatus`, `rowAttemptText` of
+[download-words.ts](../../web/src/app/features/repositories/downloads/download-words.ts)); **Progress** draws a running row's
+`<quader-progress-bar>` ([progress-bar.ts](../../web/src/app/shared/ui/progress-bar.ts)) and `<quader-transfer-figures>`
+([transfer-figures.ts](../../web/src/app/shared/upstream-downloads/transfer-figures.ts)), the panel's figures and words
+(`runningFigures`, `barText` of [download-words.ts](../../web/src/app/shared/upstream-downloads/download-words.ts)). The list and a row
+answer `progress` ([remote-curation.md](remote-curation.md) Q-CUR-337); an Ollama model's and an OCI tag's content name their sizes, so
+their runs have a total (Q-CUR-338).
+Renders: `remote-downloads-running` (an Ollama remote: the owner's model running its second attempt, a run without a total, one just
+begun, a row waiting for its retry, one waiting, one failed, one done; a figure's tooltip; the running retry opened to its earlier
+failure), `upstream-downloads-panel-running`, `remote-downloads-failed`, `repository-npm-remote-downloads`, `topbar-downloads-panel`.
+
 Acceptance criteria:
 
 - Vitest ([download-words.spec.ts](../../web/src/app/features/repositories/downloads/download-words.spec.ts), milliseconds): each class,
@@ -16144,10 +16180,48 @@ Acceptance criteria:
   milliseconds): the version row's sentence and **Details** with `row=`; the panel's sentence and **Show in queue** with `row=`; the
   preview's notice with the three stages and without the raw `failure`; a mirror's packages with their sentence, what follows and the
   opened details, **Load more**, and the list hidden at `403`.
+- Vitest (`download-words.spec.ts` "A row's status", `remote-downloads.spec.ts`, `progress-bar.spec.ts`, milliseconds): the status
+  sentence of a running row, a running retry, a waiting row, one waiting for a retry, a failed and a done row; a running retry never shows
+  its earlier failure in the column **Status**; the bar with a total (its share) and without one (no value); each figure's tooltip.
 - Renders (about 9.7 s each): `remote-downloads-failed`, an Ollama remote with a model above the layer bound opened, a `503` row that waits
   for attempt 3, a TLS failure, a client's failed fetch and a bulk whose versions could not be read, as a Maintainer and as a Reader (the
   withheld line); `upstream-version-failed`, its **Details** followed; `download-preview-failed`; `upstream-downloads-panel-failed`;
   `mirror-failures`, in the settings and in the consumer view; each light and dark, at 1,440 and 390 px.
+
+### R-UI-300 · A bare number says what it is
+Priority: **P1** · Covers: quader-only
+
+Decided by the owner on 2026-12-21. Of the figures of a running download in the top bar's panel ("12.5 GiB of 30.1 GiB · 22.5 MiB/s ·
+9 min 7 s"): "Diese Werte brauchen Tooltips … Sonst weiß man nicht was sie bedeuten oder kann nur raten", and as the rule for every
+screen: "Das soll eine allgemeine Regel werden, wenn die Zahl aber an anderer Stelle auf der gleichen Seite schon hinreichend erklärt
+wurde, muss es nicht wiederholt werden."
+
+- **A number without a label says what it is.** Every number the UI shows without a label beside it (a size, a speed, a time, a count, a
+  share) has a tooltip and an accessible name that say in one short sentence what it is, with its value: "Downloaded so far: 12.5 GiB of
+  30.1 GiB" ("Bisher geladen: 12,5 GiB von 30,1 GiB"), "Current speed: 22.5 MiB/s", "Running for 9 min 7 s", "About 13 min 58 s left at
+  the current speed", "42% of 30.1 GiB" for a bar. A time says which time it is: the time it runs, the time it took, the time left.
+- **Once per page.** A number that the same page already explains sufficiently (its column's heading, a label beside it, a sentence of the
+  same card) needs none, and its explanation is not repeated in a tooltip.
+- **For every way of reading.** The tooltip is the repository's (`[quaderTooltip]` of [tooltip.ts](../../web/src/app/shared/ui/tooltip.ts),
+  R-UI-044): it shows on hover and on keyboard focus, a tap pins it on a phone (`quaderTooltipPin`, R-UI-267), and its sentence describes
+  the number for a screen reader whether the bubble shows or not. The number is focusable where it is no control itself.
+- **The figures of a transfer** stand in `<quader-transfer-figures>`
+  ([transfer-figures.ts](../../web/src/app/shared/upstream-downloads/transfer-figures.ts)), each figure a text and its sentence; a bar is
+  `<quader-progress-bar>` ([progress-bar.ts](../../web/src/app/shared/ui/progress-bar.ts)) with its share as its value text and tooltip.
+
+Status: **Built** for the top bar's downloads panel (R-UI-211, R-UI-212) and the tab **Downloads** of a remote (R-UI-299) in package
+DL-PROGRESS ([Q-UI-2523](#q-ui-2523--a-running-downloads-figures-each-say-what-they-are-and-the-time-left-stands-beside-the-time-it-runs)).
+The other screens follow; their bare numbers are listed in the package's report to the planning.
+
+Acceptance criteria:
+
+- Vitest ([progress-bar.spec.ts](../../web/src/app/shared/ui/progress-bar.spec.ts),
+  [upstream-downloads-panel.spec.ts](../../web/src/app/shared/upstream-downloads/upstream-downloads-panel.spec.ts),
+  [remote-downloads.spec.ts](../../web/src/app/features/repositories/downloads/remote-downloads.spec.ts), milliseconds): each figure of a
+  running and of a finished download carries its sentence with its value as its tooltip and description; the bar's value text and
+  tooltip say its share, without a total the bytes so far; a stored row's bytes on the tab say "Stored: …".
+- Renders: `upstream-downloads-panel-running` and `remote-downloads-running` with a figure's tooltip opened by the keyboard's focus,
+  light and dark, at 1,440, 1,024 and 390 px, in English and German.
 
 ## Decisions
 
@@ -46104,3 +46178,66 @@ ms: 3 of 3). The run settles a screen before each picture, not between a walk's 
 pays a wait at every act to cover two, and (c) is worth its cost only if the pattern returns. Local runs of the two screens, before and
 after: 0 of 20 each failed without provocation before (and `trash-deletion` 0 of 60 beside `make web-test`), 0 of 25 each after, beside
 `make web-test`; provoked as above, 3 of 3 each before, 0 of 3 each after.
+
+### Q-UI-2521 · One column Status says a row's present, and a running row never its earlier failure
+
+Status: **Decided by the development agent on 2026-12-21** (package DL-PROGRESS) — selected from the options below; it stands until the
+owner objects.
+
+Context: the owner's model ran its next attempt while its row read "attempt 1 of 5" and the earlier attempt's failure in the column
+**Failure** (R-UI-299, 2026-12-21: "Und Das Feld Fehler, sollte "Status" heißen und jetzt aktuell zeigen: Download im Gange.."). A row
+keeps its last failure while it runs again ([remote-curation.md](remote-curation.md) Q-CUR-339).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The columns State and Failure become one column Status: the badge, one sentence of the present, the attempt under it (chosen)** | One place for what the row is now; a narrower table; the owner's word | The failure's sentence of a waiting retry and its attempt stand in one cell |
+| (b) Rename Failure to Status, keep State | The smallest change | Two columns say the state |
+| (c) Hide the failure of a running row in the old column | No layout change | An empty column on every running row; "attempt 1 of 5" stays apart from its row's state |
+
+**Choice:** (a). `rowStatus` and `rowAttemptText` of
+[download-words.ts](../../web/src/app/features/repositories/downloads/download-words.ts), the cell `status-cell` of
+[remote-downloads.html](../../web/src/app/features/repositories/downloads/remote-downloads.html), the column 13 rem wide. The attempt of a
+running row stands only on a retry ("Attempt 2 of 5"); after a person's **Retry** the attempts start again at 1 and the row reads no
+attempt. **Applied in the spec:** R-UI-299; [remote-curation.md](remote-curation.md) R-CUR-018. Tested by `download-words.spec.ts` ("A
+row's status") and `remote-downloads.spec.ts`; render `remote-downloads-running`.
+
+### Q-UI-2522 · One progress bar for a running download, moving without a whole size
+
+Status: **Decided by the development agent on 2026-12-21** (package DL-PROGRESS) — selected from the options below; it stands until the
+owner objects.
+
+Context: the panel drew a bar only with a total, and the tab **Downloads** none at all (the owner, 2026-12-21: "Hier fehlt leider auch
+der Fortschrittsbalken."). The upload dialogs draw a bare `<progress>` of their own.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) `<quader-progress-bar>`: a native `<progress>` with its share, and without a total one that moves without a share; a name, a value text and a tooltip; both places use it (chosen)** | One look; a screen reader reads the native role and the value text; nothing moves under `prefers-reduced-motion` | A third bar style until the upload dialogs move to it |
+| (b) No bar without a total | Says only what is known | A run of a client's image or a model's child shows nothing that runs |
+| (c) A bar of the files done of the files named | Known early | A model's one large file holds the bar still for minutes |
+
+**Choice:** (a). [progress-bar.ts](../../web/src/app/shared/ui/progress-bar.ts); the stripe stops under reduced motion and shows still.
+On the tab **Downloads** the figures stand first and the bar under them, so the cell's first line stands on the row's (R-UI-175). The
+drawer waits on closing only for a motion that ends (`ends` of [drawer.ts](../../web/src/app/shared/ui/drawer.ts)): the stripe repeats
+without end, and the panel did not close while one ran.
+**Applied in the spec:** R-UI-211, R-UI-299. Tested by `progress-bar.spec.ts` and `drawer.spec.ts`; renders `remote-downloads-running`,
+`upstream-downloads-panel-running`, `topbar-downloads-panel`.
+
+### Q-UI-2523 · A running download's figures each say what they are, and the time left stands beside the time it runs
+
+Status: **Decided by the development agent on 2026-12-21** (package DL-PROGRESS) — selected from the options below; it stands until the
+owner objects.
+
+Context: the panel's line "12.5 GiB of 30.1 GiB · 22.5 MiB/s · 9 min 7 s" named none of its figures (the owner, 2026-12-21: "Diese Werte
+brauchen Tooltips … Sonst weiß man nicht was sie bedeuten oder kann nur raten"); its time was the time it runs.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Each figure a focusable part with its sentence as tooltip and description; the time it runs stays, the time left joins it where the total and a speed are known (chosen)** | Each value is read alone; a reader learns how long it still takes | One more figure on the line |
+| (b) Words in the line ("Downloaded 12.5 GiB of 30.1 GiB · Speed 22.5 MiB/s") | Readable without a tooltip | The line no longer fits the panel's row at 390 px |
+| (c) One tooltip for the whole line | One element | A screen reader hears every value at once; a tap cannot ask for one |
+
+**Choice:** (a). `runningFigures` and `finishedFigures` of
+[download-words.ts](../../web/src/app/shared/upstream-downloads/download-words.ts) return each figure with its sentence;
+[transfer-figures.ts](../../web/src/app/shared/upstream-downloads/transfer-figures.ts) draws them. The time left is the bytes still to
+come at the current speed, "about 13 min 58 s left". **Applied in the spec:** R-UI-211, R-UI-212, R-UI-299, R-UI-300. Tested by
+`progress-bar.spec.ts` and `upstream-downloads-panel.spec.ts`; render `upstream-downloads-panel-running`.

@@ -19,8 +19,7 @@ On the tab **Upstream** ([Curating a remote repository](../security/remote-curat
 | A lookup on a Debian, RPM or Alpine remote | No package: the unread indexes the remote names, one after the other until one lists the package; at once for a lookup you type, after **Read the package index of …** for one opened from a link. Charged to you |
 | **Try again** at a read that failed | A failed read waits an hour, for a lookup and anyone else; **Try again** starts it now. Charged to you |
 
-**Cache** says for a day why a download failed, in its row's words; **Details** opens that row, as **Show in queue** does in the
-top bar. **Size** says "about" for a rounded size.
+**Cache** says for a day why a download failed; **Details** opens its row on the tab **Downloads**. **Size** says "about" for a rounded size.
 
 Both bulk downloads preview versions, bytes, what is stored and what is not delivered, under bounds you may lower. A range follows the
 format's version order; a tag such as `latest` lies outside it. Pre-releases, marked **Pre-release** by the format's rule (Maven
@@ -80,13 +79,13 @@ settings.
 | Part | What it shows |
 |---|---|
 | **All**, **Waiting**, **Running**, **Failed**, **Done**; **Failure** | The rows of a state, or of one kind of failure such as **Repository settings** |
-| A row | Package and version; origin (**You**, a person, **Request**, **Allow**, **Bulk**, **Sync**, **Probe**, **Client** for a client's failed fetch); state with the attempt, or **Not retried** and why; files and bytes; the failure in one sentence |
-| A row opened | The run's stages, the failed one's facts and, folded, its request and answer; the attempts; code, address, trace ID; **Copy report** |
+| A row | Package and version; origin (**You**, a person, **Request**, **Allow**, **Bulk**, **Sync**, **Probe**, **Client** for a client's failed fetch); **Status**: the state now (**Download in progress…**, the failure, the attempt, **Not retried** and why); **Progress**: a running row's bar and figures, else files and bytes |
+| A row opened | The run's stages, the failed one's request and answer folded; the attempts; code, address, trace ID; **Copy report** |
 | **Kept in sync** | Each sync with its range, last run and next run; **Run now**, **Edit…**, **Pause**, **Remove…** |
 | **Bulk downloads** | Each bulk with its state (**Finding versions**, **Queued**, **Done**, **Stopped at a bound**, **Cancelled**, **Failed**, opened to its request's stages); **Start again**, **Cancel** |
 
-Quader retries only where that can help: not at its bound or a wrong digest. **Copy report**
-copies it as text; the trace ID finds the attempt in the log. The upstream's answer and headers go to Maintainers, Owners and the
+Point at or tap a figure for its meaning. Quader retries only where that can help: not at its bound or a wrong digest. The trace ID
+finds the attempt in the log. The upstream's answer and headers go to Maintainers, Owners and the
 row's starter, its address also to readers of the settings; others read its name, also on the tab **Upstream**.
 
 **Retry** and **Cancel** act on your own rows, on the rows of probes and clients for a version you could fetch, and on every row for

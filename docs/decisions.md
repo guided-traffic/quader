@@ -18912,10 +18912,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CUR
 
-192 questions on [spec/remote-curation.md](spec/remote-curation.md).
+195 questions on [spec/remote-curation.md](spec/remote-curation.md).
 
 <details>
-<summary>Q-CUR: 192 questions</summary>
+<summary>Q-CUR: 195 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19111,6 +19111,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-331](spec/remote-curation.md#q-cur-331--the-version-row-and-the-top-bar-answer-a-failure-as-the-queues-list-does) | The version row and the top bar answer a failure as the queue's list does | Decided by the development agent on 2026-12-21 | (a). | — |
 | [Q-CUR-332](spec/remote-curation.md#q-cur-332--the-tab-upstream-names-an-upstream-that-is-no-preset-as-a-failure-does) | The tab Upstream names an upstream that is no preset as a failure does | Decided by the development agent on 2026-12-21 | (a). | — |
 | [Q-CUR-334](spec/remote-curation.md#q-cur-334--the-previews-timeout-is-a-504-the-document-declares) | The preview's timeout is a 504 the document declares | Decided by the development agent on 2026-12-21 | (a). | — |
+| [Q-CUR-337](spec/remote-curation.md#q-cur-337--a-running-rows-progress-is-read-from-its-run) | A running row's progress is read from its run | Decided by the development agent on 2026-12-21 | (a). | — |
+| [Q-CUR-338](spec/remote-curation.md#q-cur-338--a-probes-content-names-every-files-size) | A probe's content names every file's size | Decided by the development agent on 2026-12-21 | (a). | — |
+| [Q-CUR-339](spec/remote-curation.md#q-cur-339--a-running-rows-kept-failure-is-an-earlier-attempts) | A running row's kept failure is an earlier attempt's | Decided by the development agent on 2026-12-21 | (a). | — |
 
 </details>
 
@@ -22604,10 +22607,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1208 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1211 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1208 questions</summary>
+<summary>Q-UI: 1211 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23819,6 +23822,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2510](spec/api-and-ui.md#q-ui-2510--the-web-says-blob_unreadable-in-its-own-words-and-the-storage-page-names-a-damaged-read-damaged) | The web says blob_unreadable in its own words, and the storage page names a damaged read Damaged | Decided by the development agent on 2026-12-21 | (a). | — |
 | [Q-UI-2513](spec/api-and-ui.md#q-ui-2513--a-format-whose-name-is-a-plural-stands-before-a-noun-in-the-singular) | A format whose name is a plural stands before a noun in the singular | Decided by the development agent on 2026-12-21 in building package VSX-9 | (a) A singular of the name for the place before a noun, a unit of its own for each such format; every other format's name as it is | — |
 | [Q-UI-2519](spec/api-and-ui.md#q-ui-2519--a-walk-acts-on-what-stands-still) | A walk acts on what stands still | Decided by the development agent on 2026-12-21 (RED-67) | (a). | — |
+| [Q-UI-2521](spec/api-and-ui.md#q-ui-2521--one-column-status-says-a-rows-present-and-a-running-row-never-its-earlier-failure) | One column Status says a row's present, and a running row never its earlier failure | Decided by the development agent on 2026-12-21 | (a). | — |
+| [Q-UI-2522](spec/api-and-ui.md#q-ui-2522--one-progress-bar-for-a-running-download-moving-without-a-whole-size) | One progress bar for a running download, moving without a whole size | Decided by the development agent on 2026-12-21 | (a). | — |
+| [Q-UI-2523](spec/api-and-ui.md#q-ui-2523--a-running-downloads-figures-each-say-what-they-are-and-the-time-left-stands-beside-the-time-it-runs) | A running download's figures each say what they are, and the time left stands beside the time it runs | Decided by the development agent on 2026-12-21 | (a). | — |
 
 </details>
 

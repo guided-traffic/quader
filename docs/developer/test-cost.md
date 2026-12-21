@@ -3930,3 +3930,21 @@ beside it) [V] unless marked [I].
 | Vitest, `web/` | the fact **Checked** and its title in the existing `R-SIG-017` case | milliseconds [V] | one settings answer | none |
 
 No e2e leg is added. With 25 formats nothing grows: the public root is one per installation.
+
+## 126. What a running download's bar, its column Status and the figures that say what they are add (DL-PROGRESS, 2026-12-21)
+
+The tab **Downloads** shows a running row's progress and one column **Status**, the top bar's panel draws a bar on every running row,
+and each figure of a transfer says what it is (api-and-ui.md R-UI-211, R-UI-299, R-UI-300; remote-curation.md R-CUR-012, R-CUR-018;
+Q-UI-2521 to Q-UI-2523, Q-CUR-337 to Q-CUR-339). Measured on the development machine (`darwin/arm64`, beside other sessions' runs) [V]
+unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/v1` | `TestR_CUR_012_ARunningRowCarriesItsRunsProgress`: a running row's bytes, total, speed and time from the overview's live row; an unpublished run none; one read per list, none for a list without a running row | under 0.01 s [V] | three queue rows, one live row | the job `unit tests`: none measurable |
+| Unit, `internal/formats/ollama`, `internal/formats/oci` | a subtest of `TestR_REPO_065_WhatAProbeOfOllamaIs` and `TestR_REPO_065_TheContentOfAProbedTagNamesItsSizes`: every file of a probed model and tag names its size | under 0.01 s each [V] | the packages' fixture manifests, a few hundred bytes | none measurable |
+| Web unit | `download-words.spec.ts` "A row's status" (3 cases), `progress-bar.spec.ts` (3), `drawer.spec.ts` (1), one case more of `remote-downloads.spec.ts`, the running case of `upstream-downloads-panel.spec.ts` extended | the six files 7.8 s together; the new cases 0 to 106 ms each, the panel's extended case 335 ms [V] | fixtures in memory | the job `web`: under a second [I] |
+| Integration, unchanged | none added: the answer's new member is read in process by the unit test above; `TestR_OPS_050_*` of `proxy` (the overview's read, now shared), `TestR_CUR_010_*` and `TestR_CUR_011_*` of `npm` and `TestR_ARCH_027_*` of `querybudget` (a list without a running row reads nothing more) pass unchanged | 7.5 s, 27.1 s and 26.3 s for the three packages' cases [V] | as before | nothing |
+| Renders | `remote-downloads-running` (admin; queue, a figure's tooltip, the running retry opened) and `upstream-downloads-panel-running` (admin; the panel, the bar's and the bytes' tooltips), each in English and German | 10.9 s and 7.4 s in English, 10.7 s and 7.0 s in German [V] | the walks' answers in the browser, no server data | the renders' legs: about 37 s [I: the four measured], spread over the parts |
+
+Measured, not a test: none. With 25 formats the cost stays the same: the status, the bar and the figures are the same for every format and
+are tested once without a format's client; the probes' sizes are each one subtest in their own format's package.

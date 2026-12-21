@@ -78,15 +78,14 @@
 - table "Downloads of this repository, running and waiting first":
   - caption: Downloads of this repository, running and waiting first
   - rowgroup:
-    - row "Package Origin State Progress Failure Actions":
+    - row "Package Origin Status Progress Actions":
       - columnheader "Package"
       - columnheader "Origin"
-      - columnheader "State"
+      - columnheader "Status"
       - columnheader "Progress"
-      - columnheader "Failure"
       - columnheader "Actions"
   - rowgroup:
-    - 'row "Details of @acme/design-tokens 5.4.2 @acme/design-tokens 5.4.2 Origin Bulk State Running Progress Files: 0 of 1 Attempt 1 of 5 Cancel @acme/design-tokens 5.4.2"':
+    - row "Details of @acme/design-tokens 5.4.2 @acme/design-tokens 5.4.2 Origin Bulk Status Running Download in progress… Progress · 1.1 MiB of 2.8 MiB · 512.0 KiB/s · 2 s · about 3 s left 39% of 2.8 MiB Cancel @acme/design-tokens 5.4.2":
       - rowheader "Details of @acme/design-tokens 5.4.2 @acme/design-tokens 5.4.2":
         - button "Details of @acme/design-tokens 5.4.2"
         - text: "@acme/design-tokens 5.4.2"
@@ -94,11 +93,13 @@
         - text: Origin
         - link "Bulk":
           - /url: /ui/projects/web-frontend/repositories/npmjs/downloads?bulk=<id>
-      - cell "State Running"
-      - 'cell "Progress Files: 0 of 1 Attempt 1 of 5"'
+      - cell "Status Running Download in progress…"
+      - cell "Progress · 1.1 MiB of 2.8 MiB · 512.0 KiB/s · 2 s · about 3 s left 39% of 2.8 MiB":
+        - text: Progress · 1.1 MiB of 2.8 MiB · 512.0 KiB/s · 2 s · about 3 s left
+        - progressbar "Progress of @acme/design-tokens 5.4.2"
       - cell "Cancel @acme/design-tokens 5.4.2":
         - button "Cancel @acme/design-tokens 5.4.2"
-    - 'row "Details of @customer-portal/release-candidates-for-the-frontend-design-system-components 12.0.0-rc.3+build.20261124.1842 @customer-portal/release-candidates-for-the-frontend-design-system-components 12.0.0-rc.3+build.20261124.1842 Origin Bulk State Running Progress Files: 2 of 3 · 46.0 MiB Attempt 2 of 5 Cancel @customer-portal/release-candidates-for-the-frontend-design-system-components 12.0.0-rc.3+build.20261124.1842"':
+    - row "Details of @customer-portal/release-candidates-for-the-frontend-design-system-components 12.0.0-rc.3+build.20261124.1842 @customer-portal/release-candidates-for-the-frontend-design-system-components 12.0.0-rc.3+build.20261124.1842 Origin Bulk Status Running Download in progress… Attempt 2 of 5 Progress · 7.0 MiB · 1.8 MiB/s · 4 s 7.0 MiB so far; the whole size is not known yet Cancel @customer-portal/release-candidates-for-the-frontend-design-system-components 12.0.0-rc.3+build.20261124.1842":
       - rowheader "Details of @customer-portal/release-candidates-for-the-frontend-design-system-components 12.0.0-rc.3+build.20261124.1842 @customer-portal/release-candidates-for-the-frontend-design-system-components 12.0.0-rc.3+build.20261124.1842":
         - button "Details of @customer-portal/release-candidates-for-the-frontend-design-system-components 12.0.0-rc.3+build.20261124.1842"
         - text: "@customer-portal/release-candidates-for-the-frontend-design-system-components 12.0.0-rc.3+build.20261124.1842"
@@ -106,66 +107,61 @@
         - text: Origin
         - link "Bulk":
           - /url: /ui/projects/web-frontend/repositories/npmjs/downloads?bulk=<id>
-      - cell "State Running"
-      - 'cell "Progress Files: 2 of 3 · 46.0 MiB Attempt 2 of 5"'
+      - cell "Status Running Download in progress… Attempt 2 of 5"
+      - cell "Progress · 7.0 MiB · 1.8 MiB/s · 4 s 7.0 MiB so far; the whole size is not known yet":
+        - text: Progress · 7.0 MiB · 1.8 MiB/s · 4 s
+        - progressbar "Progress of @customer-portal/release-candidates-for-the-frontend-design-system-components 12.0.0-rc.3+build.20261124.1842"
       - cell "Cancel @customer-portal/release-candidates-for-the-frontend-design-system-components 12.0.0-rc.3+build.20261124.1842":
         - button "Cancel @customer-portal/release-candidates-for-the-frontend-design-system-components 12.0.0-rc.3+build.20261124.1842"
-    - row "Details of lodash 4.17.21 lodash 4.17.21 Origin Request State Waiting Progress Attempt 2 of 5 · next <time> Failure The upstream limits how often Quader may ask it and asked to wait 240 s; the next attempt waits that long. Cancel lodash 4.17.21":
+    - row "Details of lodash 4.17.21 lodash 4.17.21 Origin Request Status Waiting The upstream limits how often Quader may ask it and asked to wait 240 s; the next attempt waits that long. Attempt 2 of 5 · next <time> Cancel lodash 4.17.21":
       - rowheader "Details of lodash 4.17.21 lodash 4.17.21":
         - button "Details of lodash 4.17.21"
         - text: lodash 4.17.21
       - cell "Origin Request"
-      - cell "State Waiting"
-      - cell "Progress Attempt 2 of 5 · next <time>":
-        - text: Progress Attempt 2 of 5 · next
+      - cell "Status Waiting The upstream limits how often Quader may ask it and asked to wait 240 s; the next attempt waits that long. Attempt 2 of 5 · next <time>":
+        - text: Status Waiting The upstream limits how often Quader may ask it and asked to wait 240 s; the next attempt waits that long. Attempt 2 of 5 · next
         - time: <time>
-      - cell "Failure The upstream limits how often Quader may ask it and asked to wait 240 s; the next attempt waits that long."
       - cell "Cancel lodash 4.17.21":
         - button "Cancel lodash 4.17.21"
-    - row "Details of react 19.0.0 react 19.0.0 Origin A person State Waiting Cancel react 19.0.0":
+    - row "Details of react 19.0.0 react 19.0.0 Origin A person Status Waiting Waits for its turn. Cancel react 19.0.0":
       - rowheader "Details of react 19.0.0 react 19.0.0":
         - button "Details of react 19.0.0"
         - text: react 19.0.0
       - cell "Origin A person"
-      - cell "State Waiting"
+      - cell "Status Waiting Waits for its turn."
       - cell "Cancel react 19.0.0":
         - button "Cancel react 19.0.0"
-    - row "Details of left-pad 1.3.0 left-pad 1.3.0 Origin Client 14 times State Failed Failure registry-cache-eu-west-1b.internal.example.com answered 503 Service Unavailable, an error of its own. A later attempt may succeed. Retry left-pad 1.3.0":
+    - row "Details of left-pad 1.3.0 left-pad 1.3.0 Origin Client 14 times Status Failed registry-cache-eu-west-1b.internal.example.com answered 503 Service Unavailable, an error of its own. A later attempt may succeed. Retry left-pad 1.3.0":
       - rowheader "Details of left-pad 1.3.0 left-pad 1.3.0":
         - button "Details of left-pad 1.3.0"
         - text: left-pad 1.3.0
       - cell "Origin Client 14 times"
-      - cell "State Failed"
-      - cell "Failure registry-cache-eu-west-1b.internal.example.com answered 503 Service Unavailable, an error of its own. A later attempt may succeed.":
-        - text: Failure
+      - cell "Status Failed registry-cache-eu-west-1b.internal.example.com answered 503 Service Unavailable, an error of its own. A later attempt may succeed.":
+        - text: Status Failed
         - code: registry-cache-eu-west-1b.internal.example.com
         - text: answered 503 Service Unavailable, an error of its own. A later attempt may succeed.
       - cell "Retry left-pad 1.3.0":
         - button "Retry left-pad 1.3.0"
-    - row "Details of @internal/build-tooling-and-release-automation-scripts 2.0.0 @internal/build-tooling-and-release-automation-scripts 2.0.0 Origin Probe State Failed Progress Attempt 5 of 5 Failure This installation does not trust the certificate of registry.example.com:8443. An administrator adds the certificate authority that signed it. Retry @internal/build-tooling-and-release-automation-scripts 2.0.0":
+    - row "Details of @internal/build-tooling-and-release-automation-scripts 2.0.0 @internal/build-tooling-and-release-automation-scripts 2.0.0 Origin Probe Status Failed This installation does not trust the certificate of registry.example.com:8443. An administrator adds the certificate authority that signed it. Attempt 5 of 5 Retry @internal/build-tooling-and-release-automation-scripts 2.0.0":
       - rowheader "Details of @internal/build-tooling-and-release-automation-scripts 2.0.0 @internal/build-tooling-and-release-automation-scripts 2.0.0":
         - button "Details of @internal/build-tooling-and-release-automation-scripts 2.0.0"
         - text: "@internal/build-tooling-and-release-automation-scripts 2.0.0"
       - cell "Origin Probe"
-      - cell "State Failed"
-      - cell "Progress Attempt 5 of 5"
-      - cell "Failure This installation does not trust the certificate of registry.example.com:8443. An administrator adds the certificate authority that signed it.":
-        - text: Failure This installation does not trust the certificate of
+      - cell "Status Failed This installation does not trust the certificate of registry.example.com:8443. An administrator adds the certificate authority that signed it. Attempt 5 of 5":
+        - text: Status Failed This installation does not trust the certificate of
         - code: registry.example.com:8443
-        - text: . An administrator adds the certificate authority that signed it.
+        - text: . An administrator adds the certificate authority that signed it. Attempt 5 of 5
       - cell "Retry @internal/build-tooling-and-release-automation-scripts 2.0.0":
         - button "Retry @internal/build-tooling-and-release-automation-scripts 2.0.0"
-    - row "Details of chalk 5.4.1 chalk 5.4.1 Origin A person State Failed Progress Attempt 1 of 5 Failure The upstream's document of the package is not valid; nothing was stored. A later attempt succeeds once the upstream corrects it. Retry chalk 5.4.1":
+    - row "Details of chalk 5.4.1 chalk 5.4.1 Origin A person Status Failed The upstream's document of the package is not valid; nothing was stored. A later attempt succeeds once the upstream corrects it. Attempt 1 of 5 Retry chalk 5.4.1":
       - rowheader "Details of chalk 5.4.1 chalk 5.4.1":
         - button "Details of chalk 5.4.1"
         - text: chalk 5.4.1
       - cell "Origin A person"
-      - cell "State Failed"
-      - cell "Progress Attempt 1 of 5"
-      - cell "Failure The upstream's document of the package is not valid; nothing was stored. A later attempt succeeds once the upstream corrects it."
+      - cell "Status Failed The upstream's document of the package is not valid; nothing was stored. A later attempt succeeds once the upstream corrects it. Attempt 1 of 5"
       - cell "Retry chalk 5.4.1":
         - button "Retry chalk 5.4.1"
-    - row "Details of @acme/private-sdk 3.1.0 @acme/private-sdk 3.1.0 Origin Bulk State Failed Progress Attempt 1 of 5 Failure The repository's credential for the upstream cannot be read on this replica. A Maintainer or Owner enters it again in the repository's settings. Retry @acme/private-sdk 3.1.0":
+    - row "Details of @acme/private-sdk 3.1.0 @acme/private-sdk 3.1.0 Origin Bulk Status Failed The repository's credential for the upstream cannot be read on this replica. A Maintainer or Owner enters it again in the repository's settings. Attempt 1 of 5 Retry @acme/private-sdk 3.1.0":
       - rowheader "Details of @acme/private-sdk 3.1.0 @acme/private-sdk 3.1.0":
         - button "Details of @acme/private-sdk 3.1.0"
         - text: "@acme/private-sdk 3.1.0"
@@ -173,12 +169,10 @@
         - text: Origin
         - link "Bulk":
           - /url: /ui/projects/web-frontend/repositories/npmjs/downloads?bulk=<id>
-      - cell "State Failed"
-      - cell "Progress Attempt 1 of 5"
-      - cell "Failure The repository's credential for the upstream cannot be read on this replica. A Maintainer or Owner enters it again in the repository's settings."
+      - cell "Status Failed The repository's credential for the upstream cannot be read on this replica. A Maintainer or Owner enters it again in the repository's settings. Attempt 1 of 5"
       - cell "Retry @acme/private-sdk 3.1.0":
         - button "Retry @acme/private-sdk 3.1.0"
-    - 'row "Details of typescript 5.9.3 typescript 5.9.3 Origin Bulk State Done Progress Files: 1 of 1 · 22.0 MiB Attempt 1 of 5"':
+    - 'row "Details of typescript 5.9.3 typescript 5.9.3 Origin Bulk Status Done Downloaded and stored. Progress · Files: 1 of 1 · 22.0 MiB"':
       - rowheader "Details of typescript 5.9.3 typescript 5.9.3":
         - button "Details of typescript 5.9.3"
         - text: typescript 5.9.3
@@ -186,21 +180,21 @@
         - text: Origin
         - link "Bulk":
           - /url: /ui/projects/web-frontend/repositories/npmjs/downloads?bulk=<id>
-      - cell "State Done"
-      - 'cell "Progress Files: 1 of 1 · 22.0 MiB Attempt 1 of 5"'
-    - 'row "Details of webpack 5.98.0 webpack 5.98.0 Origin A person State Done Progress Files: 1,000 of 1,000 · 1.0 GiB Attempt 1 of 5 Stopped at a bound"':
+      - cell "Status Done Downloaded and stored."
+      - 'cell "Progress · Files: 1 of 1 · 22.0 MiB"'
+    - 'row "Details of webpack 5.98.0 webpack 5.98.0 Origin A person Status Done Stopped at a bound Progress · Files: 1,000 of 1,000 · 1.0 GiB"':
       - rowheader "Details of webpack 5.98.0 webpack 5.98.0":
         - button "Details of webpack 5.98.0"
         - text: webpack 5.98.0
       - cell "Origin A person"
-      - cell "State Done"
-      - 'cell "Progress Files: 1,000 of 1,000 · 1.0 GiB Attempt 1 of 5 Stopped at a bound"'
-    - row "Details of moment 2.30.1 moment 2.30.1 Origin Allow State Cancelled Retry moment 2.30.1":
+      - cell "Status Done Stopped at a bound"
+      - 'cell "Progress · Files: 1,000 of 1,000 · 1.0 GiB"'
+    - row "Details of moment 2.30.1 moment 2.30.1 Origin Allow Status Cancelled The download was cancelled. Retry moment 2.30.1":
       - rowheader "Details of moment 2.30.1 moment 2.30.1":
         - button "Details of moment 2.30.1"
         - text: moment 2.30.1
       - cell "Origin Allow"
-      - cell "State Cancelled"
+      - cell "Status Cancelled The download was cancelled."
       - cell "Retry moment 2.30.1":
         - button "Retry moment 2.30.1"
 - paragraph:

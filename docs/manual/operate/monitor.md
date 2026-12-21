@@ -142,10 +142,10 @@ in a backup). A number on the button counts the running ones.
 | List | Shows |
 |---|---|
 | **Waiting for an upstream** | Repositories whose queue an upstream's rate limit holds, how many wait and until when; **Show in queue** |
-| **Running** | Package and version, bytes against size where known, speed, duration, repository, and what caused it (**Client** and who, a queue row, **Mirror pass**, **Vulnerability database**) |
+| **Running** | Package and version, progress bar, bytes against size, speed, time running and left, repository, and what caused it (**Client** and who, a queue row, **Mirror pass**, **Vulnerability database**) |
 | **Finished** | Size, duration, average speed, and **Failed** with its class, **Cancelled** or **Interrupted** |
 
-**Hide all** hides the finished rows on this device only. Every replica writes its running downloads every
+Point at or tap a figure for its meaning. **Hide all** hides finished rows on this device only. Every replica writes its running downloads every
 `proxy.upstream_downloads.publish_interval`; the upstream's address, headers and the client's address are never kept.
 
 ## Alerts

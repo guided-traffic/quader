@@ -1284,8 +1284,13 @@ Below `/api/v1/projects/{projectKey}/repositories/{repoKey}` (tag `remote-curati
   alone).
 - A row's representation: `{"id", "name", "version", "origin", "state", "outcome", "attempts", "maxAttempts", "nextAttemptAt",
   "startedBy": {"id", "name"} | null, "bulk", "request", "files", "stored", "present", "refused", "bytes", "failure", "createdAt",
-  "startedAt", "finishedAt", "delivery"}` (`delivery` as in R-CUR-009, so an examined row says it is not delivered). `startedBy` names a
+  "startedAt", "finishedAt", "delivery", "progress"}` (`delivery` as in R-CUR-009, so an examined row says it is not delivered). `startedBy` names a
   person to those who may set rules and to that person; to other readers it reads `{"id": null, "name": null}` with `origin`.
+  `progress` is a running row's run as it goes, `{"bytes", "total", "bytesPerSecond", "elapsedSeconds"}` (`total` and `bytesPerSecond`
+  `null` while unknown), read from the running downloads' overview (R-OPS-049); `null` for any other row and for a running row whose run
+  has not published its first figures ([Q-CUR-337](#q-cur-337--a-running-rows-progress-is-read-from-its-run)). The counters `files`,
+  `stored` and `bytes` settle at an attempt's end. A waiting or running row keeps the failure of its last attempt: a running row's is an
+  earlier attempt's ([Q-CUR-339](#q-cur-339--a-running-rows-kept-failure-is-an-earlier-attempts)).
 - What the upstream wrote into a failure draws the same line
   ([Q-CUR-268](#q-cur-268--what-an-upstream-wrote-into-a-failure-is-shown-to-who-manages-the-repository-or-started-the-row)):
 
@@ -1735,8 +1740,9 @@ style guide's; every screen is rendered in both schemes, wide and narrow, with r
   (pattern) with its effect; the sentence "The narrowest rule decides; at equal width a block wins.".
 - **The tab Downloads** (`…/downloads`): the counts by state as filters (**Waiting 12**, **Running 4**, **Failed 2**, **Done**), the filter
   **Failure** by class, and a table: subject (name and version), origin (**You**, a person's name for those who may see it, **Request**,
-  **Allow**, **Bulk** with a link to its bulk, **Sync**, **Probe**, **Client**), state, progress (files stored of files, bytes), attempts ("Attempt
-  2 of 5, next at 10:41"), and for a failed row the failure in one line ("TLS · `registry.example.com:443` · certificate not trusted");
+  **Allow**, **Bulk** with a link to its bulk, **Sync**, **Probe**, **Client**), status (the state and what it means now: "Download in
+  progress…", the failure in one line for a failed row, "TLS · `registry.example.com:443` · certificate not trusted"; the attempt,
+  "Attempt 2 of 5, next at 10:41"), progress (a running row's bar with its bytes, speed and time; else files stored of files, bytes);
   the row opens to the whole failure: step, code, address (with "query removed"), status, the excerpt in a code block, the detail, and
   **Retry**; **Retry all failed** (with the class filter) and **Cancel** for those who may. A bulk's line shows its counters and
   **Cancel bulk**. The tab refreshes every 5 s while something waits or runs and the window is seen, at once when it is seen again
@@ -1753,10 +1759,17 @@ style guide's; every screen is rendered in both schemes, wide and narrow, with r
     ([api-and-ui.md](api-and-ui.md) R-UI-211): a line "Only the downloads of <name>." with **Show every download** stands above the
     rows until it is cleared.
     The table: **Package** (name and version, a row that fetches what the rules do not deliver marked "Not delivered here: stored for
-    examination"), **Origin**, **State** (the badge, a done row's outcome, "Attempt 2 of 5 · next in 4 minutes", or "Not retried: every
-    attempt would end the same"), **Progress** ("2 of 3 files · 46.0 MiB", the files a gate refused), **Failure** (one sentence of what
-    went wrong and what helps, R-UI-299:
-    "registry.npmjs.org answered 503 Service Unavailable, an error of its own. A later attempt may succeed."). A row opens in place to its
+    examination"), **Origin**, **Status** (the badge and under it one sentence of the row's present
+    ([Q-UI-2521](api-and-ui.md#q-ui-2521--one-column-status-says-a-rows-present-and-a-running-row-never-its-earlier-failure), the
+    owner's report of 2026-12-21): running "Download in progress…", with "Attempt 2 of 5" on a retry; waiting its turn "Waits for its
+    turn.", or the limit that holds it; waiting for a retry the last failure's sentence and "Attempt 2 of 5 · next in 4 minutes"; failed
+    the failure's sentence, R-UI-299, "registry.npmjs.org answered 503 Service Unavailable, an error of its own. A later attempt may
+    succeed.", and "Not retried: every attempt would end the same" where it is not; done the outcome. A running row never shows an
+    earlier attempt's failure as its present ([Q-CUR-339](#q-cur-339--a-running-rows-kept-failure-is-an-earlier-attempts)): that failure
+    stays in its details. **Progress**: a running row's bar of its bytes against its total with its bytes, speed, time and time left
+    beside it, each with a tooltip of what it is (`progress`, [Q-CUR-337](#q-cur-337--a-running-rows-progress-is-read-from-its-run);
+    [api-and-ui.md](api-and-ui.md) R-UI-300); without a total the bar moves without a share and the bytes so far stand beside it; any
+    other row "2 of 3 files · 46.0 MiB", the files a gate refused. A row opens in place to its
     whole failure, read with `GET downloads/{id}` (R-CUR-036, [Q-UI-2461](api-and-ui.md#q-ui-2461--the-failures-cell-is-one-sentence-and-the-opened-row-shows-the-stages-the-attempts-and-the-trace)):
     its stages (R-CUR-035), the failed one with the server's English `detail` under **Technical details** and its exchange
     ([Q-CUR-169](#q-cur-169--a-download-failure-is-said-in-the-screens-language-from-its-code-the-servers-english-sentence-folds-under-it)); its attempts and what follows; the class and the step
@@ -1800,7 +1813,7 @@ style guide's; every screen is rendered in both schemes, wide and narrow, with r
     Where `accountRaisesLimit` holds, a sentence after the limit's says that the upstream allows more requests with an account and where
     this reader adds one: an administrator of a well-known registry on its page or in the Helm values, with the link **Add an account**;
     the writer of a project's remote in its settings; every other reader whom to ask ([Q-UI-1160](api-and-ui.md#q-ui-1160--a-limit-an-account-would-lift-offers-one-to-each-reader-where-that-reader-adds-it)).
-    A waiting row reads "Rate limit until 06:47" under its state's column of progress, and a bulk whose rows wait reads "Waits for Docker
+    A waiting row reads "Rate limit until 06:47" in its column Status, and a bulk whose rows wait reads "Waits for Docker
     Hub's rate limit until 06:47" under its versions, in the list of bulks and on its own line. A row that met the limit shows its
     failure, the headers of the limit among its facts.
     The screen shows what the API answers: where the API withholds the upstream's answer from the reader (`upstreamWithheld`, R-CUR-012),
@@ -6983,6 +6996,64 @@ Context: the preview of a download answers `504` with the extension `failure` wh
 | (b) Answer `502` for a timeout too | One status | A timeout is a gateway timeout; a script loses the difference |
 
 **Choice:** (a). **Applied in the spec:** R-CUR-036. Tested by `TestR_CUR_036_APreviewThatCouldNotReadTheVersionsSaysWhy`.
+
+### Q-CUR-337 · A running row's progress is read from its run
+
+Status: **Decided by the development agent on 2026-12-21** (package DL-PROGRESS) — selected from the options below; it stands until the
+owner objects.
+
+Context: the owner saw a model download on the installation only in the top bar's panel; the tab **Downloads** showed its row without any
+progress (2026-12-21: "Der Download hier läuft gerade auf der Installation. Das kann man aber nur im Download Menü erkennen. Fortschritt
+sollte hier einen Fortschrittsbalken zeigen."). A row's counters settle at an attempt's end; the bytes as they go live in the running
+downloads' overview (R-OPS-049), which the panel reads.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The list and `GET downloads/{id}` answer `progress` of a running row, joined from the overview's live rows by `queueRow` (chosen)** | One source for both places; no write per chunk to the queue's table; one read per list that holds a running row | The figures are as fresh as the overview's publication (every two seconds by default, `proxy.upstream_downloads.publish_interval`) |
+| (b) The run writes its bytes into the queue's row as it goes | The row alone answers | A write per interval on the queue's table, a second copy of the overview's numbers |
+| (c) The screen reads the panel's list and joins it | No API change | The tab reads every running download of the instance; a reader of one repository is not a reader of the overview |
+
+**Choice:** (a). `ReadRunningDownloads` of [store_pg.go](../../internal/fills/store_pg.go) reads the live rows alone; `runningProgress` of
+[remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go) merges them (`fills.Merge`) and keeps a row's newest run. A list
+without a running row reads nothing. **Applied in the spec:** R-CUR-012, R-CUR-018; [api-and-ui.md](api-and-ui.md) R-UI-299. Tested by
+`TestR_CUR_012_ARunningRowCarriesItsRunsProgress`.
+
+### Q-CUR-338 · A probe's content names every file's size
+
+Status: **Decided by the development agent on 2026-12-21** (package DL-PROGRESS) — selected from the options below; it stands until the
+owner objects.
+
+Context: a queue run's total is the sum of the sizes its content named (R-OPS-049); while one named file has no size and has not begun,
+the total is unknown. An Ollama model's content named no size at all, and an OCI tag's lost the sizes of a file it met twice, so the
+panel drew no bar for the owner's model.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The probe names each file's size where the manifest gives it: a manifest by the bytes read, a layer by its descriptor; a size learned later fills a 0 (chosen)** | The total is known from the run's start; the queue's byte bound refuses before a file is fetched, as R-REPO-065 says ("what goes beyond is not fetched") | A model above the remote's `maxArtifactBytes` (Ollama's default 150 GiB) is refused before its first byte, not during it |
+| (b) The total grows as files begin | No probe change | The bar jumps back with every file; no time left |
+
+**Choice:** (a). `probeBuilder.add` of [ollama/probe.go](../../internal/formats/ollama/probe.go) and `itemBuilder.add` of
+[oci/mirror_plan.go](../../internal/formats/oci/mirror_plan.go). **Applied in the spec:** R-CUR-018; [api-and-ui.md](api-and-ui.md)
+R-UI-211. Tested by `TestR_REPO_065_WhatAProbeOfOllamaIs` and `TestR_REPO_065_TheContentOfAProbedTagNamesItsSizes`.
+
+### Q-CUR-339 · A running row's kept failure is an earlier attempt's
+
+Status: **Decided by the development agent on 2026-12-21** (package DL-PROGRESS) — selected from the options below; it stands until the
+owner objects.
+
+Context: the owner's running model read "attempt 1 of 5" with a failure's sentence. A row keeps its last failure when it starts again and
+when a person retries it (`RemoteDownloadStart`, `RemoteDownloadRetry`; a retry also sets the attempts back to 0), and the list showed
+`failure` in its own column whatever the state.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Keep the failure; the screen says a running row's present and leaves the earlier failure to its details (chosen)** | The details keep why the last attempt failed; the API stays one row's history | Each reader of the API reads the state before the failure |
+| (b) Clear the failure when an attempt starts | The row holds only the present | The reason of the attempt before is gone while the next one runs, which is when it is asked for |
+
+**Choice:** (a). `rowStatus` and `rowAttemptText` of
+[download-words.ts](../../web/src/app/features/repositories/downloads/download-words.ts); the document's `failure` says it. **Applied in
+the spec:** R-CUR-012, R-CUR-018; [api-and-ui.md](api-and-ui.md) R-UI-299. Tested by `download-words.spec.ts` ("A row's status") and
+`remote-downloads.spec.ts`.
 
 ## What this does not cover
 

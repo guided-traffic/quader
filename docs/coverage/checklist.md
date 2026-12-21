@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,208 catalog features on 58 pages: 1,075 specified, 1,133 open. 2,097 spec
-requirements: 1,256 cover catalog features, 841 cover none (`quader-only`, [listed at the
+**Totals.** 2,208 catalog features on 58 pages: 1,075 specified, 1,133 open. 2,098 spec
+requirements: 1,256 cover catalog features, 842 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -2922,7 +2922,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>841 requirements</summary>
+<summary>842 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3134,6 +3134,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-UI-293 | Two themes, Cold and Warm, are colours only, and every reader picks theirs | P1 | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-UI-294 | The installation's theme, Warm unless set | P1 | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-UI-299 | A failed download from a remote says why, with its technical details on demand | P1 | [api-and-ui.md](../spec/api-and-ui.md) |
+| R-UI-300 | A bare number says what it is | P1 | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-ARCH-037 | The scan listener of `packages` | P1 | [architecture.md](../spec/architecture.md) |
 | R-ARCH-003 | Go module and package layout | MVP | [architecture.md](../spec/architecture.md) |
 | R-ARCH-004 | Angular workspace layout | MVP | [architecture.md](../spec/architecture.md) |
