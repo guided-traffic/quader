@@ -1,7 +1,7 @@
 # The Hex format
 
-Status: the leaves of the term formats and of the registry are built (packages HEX-2 and HEX-4 of
-[hex-plan.md](../projektplan/plans/hex-plan.md)); the format itself, its classes and the tarball come with HEX-1, HEX-3 and HEX-5 to
+Status: the leaves of the term formats, the registry and the names, versions and requirements are built (packages HEX-2, HEX-3 and
+HEX-4 of [hex-plan.md](../projektplan/plans/hex-plan.md)); the format itself, its classes and the tarball come with HEX-1 and HEX-5 to
 HEX-13. The requirements are in [spec/formats/hex.md](../spec/formats/hex.md).
 
 Two facts to have in your head first:
@@ -74,13 +74,33 @@ the time; the remote (HEX-8) fetches, keeps the lists, retries once after an upd
 | Why constant-time comparisons of public keys? | No secret is compared; one rule for every comparison of a key (R-AUTH-023's check) |
 | What does the leaf not check? | The upstream's `name` and `repository`, the names and versions as strings, and where the lists are kept (HEX-8; H-4533) |
 
+## Names, versions and requirements
+
+`hexver` imports the standard library alone. Its rules are hex.pm's for names and Elixir 1.20.5's `Version` for the rest, ported function
+by function.
+
+| Function | What |
+|---|---|
+| `ValidName`, `CheckNewName`, `Reserved` | hex.pm's rule for a new name; `CheckNewName` refuses its 107 reserved names too (a publish, Q-HEX-52) |
+| `ValidLegacyName` | The older names hex.pm still lists (`addressBook`, `wax_`): what a route and a remote read (Q-HEX-53) |
+| `Parse`, `Compare`, `Precedence` | Elixir's `Version.parse` and `compare`; `Precedence` is hex.pm's `sort_key`, bytes in `Compare`'s order |
+| `CheckRelease` | A release's version: no build metadata, a pre-release of at most 64 bytes (Q-HEX-50) |
+| `ParseRequirement`, `Requirement.Match` | Elixir's lexer and `match_op?/3`; `!=`, `!` and more than 255 bytes refused (Q-HEX-51); `Match(v, false)` is Hex's `allow_pre` |
+
+| Question | Answer |
+|---|---|
+| Why not `vsx/version` or another SemVer reader? | Elixir orders pre-release identifiers as Erlang orders lists, caps numbers at 14 digits, and reads `~>` without a patch |
+| Why two name rules? | hex.pm still serves 17 packages of an older rule; a remote must read them, a publish must not make new ones |
+| Does `Match` decide what Mix resolves? | No: it is Elixir's `Version.match?`; Hex 2.8.0's solver admits a pre-release a range covers and prefers releases (H-4600) |
+
 ## Tests
 
 | Tier | Where | Data |
 |---|---|---|
 | Unit, `etf` | `TestR_HEX_008_*` (six) and `FuzzR_HEX_008_Decode` in [etf_test.go](../../internal/formats/hex/etf/etf_test.go): every shape against OTP 29.2's bytes, the retire body, Latin-1 atoms, the refused kinds, the bounds | [testdata](../../internal/formats/hex/etf/testdata/README.md): `term_to_binary/1` of 14 terms, of the Latin-1 atoms of older releases and of 10 refused terms, 2.7 KB |
 | Unit, `erlterm` | `TestR_HEX_005_*` (five) and `FuzzR_HEX_005_Parse` in [erlterm_test.go](../../internal/formats/hex/erlterm/erlterm_test.go): 37 cases against hex_core 0.22.0's verdict and terms, jason's and hex_core's metadata, the bounds | [testdata](../../internal/formats/hex/erlterm/testdata/README.md): two `metadata.config` from real tarballs, one hex_core wrote, 34 written for the test; each under 2 KB |
+| Unit, `hexver` | `TestR_HEX_003_*` (six) and `FuzzR_HEX_003_ParseRequirement` in [hexver_test.go](../../internal/formats/hex/hexver/hexver_test.go): Elixir's verdicts, hex.pm's release and requirement rules, the names at their bounds, reserved and older | [testdata](../../internal/formats/hex/hexver/testdata/README.md): 305 cases ported from Elixir 1.20.5's `version_test.exs` and beyond, with Elixir's recorded verdict, 19 KB |
 | Unit, `registry` | `TestR_HEX_004_*` (five), `TestR_HEX_016_*` (four) and `FuzzR_HEX_004_Decode` in [registry_test.go](../../internal/formats/hex/registry/registry_test.go) and [hexpm_test.go](../../internal/formats/hex/registry/hexpm_test.go): hex.pm's files read, written again and verified both ways; hex_core's encoding and its signed repository; unknown fields; the refusals and bounds; root keys made in the test | [testdata](../../internal/formats/hex/registry/testdata/README.md): hex.pm's `packages/jason`, key lists, freshness header and RSA key, 4.2 KB; hex_core 0.22.0's payloads and a signed repository, 6.7 KB |
 
-No test runs Erlang: the escripts in each `testdata` wrote the answers once in the pinned image. The format has no kit, integration or e2e
+No test runs Erlang or Elixir: the scripts in each `testdata` wrote the answers once in the pinned image. The format has no kit, integration or e2e
 case yet (HEX-6, HEX-13).

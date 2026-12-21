@@ -89,6 +89,9 @@ stand-in repository that signed its registry with an RSA key of its own, served 
 | rebar3 3.27.0, the version `erlang:29.2-slim` ships, vendors a hex_core without root keys; 3.28.1 vendors the one of this page | [V-doc] the diff of the two tags | R-HEX-021 |
 | Gleam 1.19.2 reads `https://repo.hex.pm/` and `https://hex.pm/api/` from constants and verifies with hex.pm's RSA key compiled in; it reads no variable for another repository | [V-doc] `hexpm/src/lib.rs`, `compiler-core/src/hex.rs` | R-HEX-021, H-4453 |
 | A package name is 2 to 63 bytes of `\A[a-z][a-z0-9_]*\z` and does not end with `_` (hex.pm's server) | [V-doc] hex.pm `package.ex` | R-HEX-003 |
+| hex.pm refuses 107 reserved names for a new package; it still lists 17 names of an older rule (`addressBook`, `yEnc`, `wax_`, `t__`) and 3 reserved ones (`elixirc`, `search`, `stats`) among 23,947; every one of its 190,005 versions is read by Elixir's `Version` and has no build metadata | [V-doc] hex.pm `package.ex`; [V-live] `versions` on 2026-12-21 | R-HEX-003 |
+| hex.pm refuses a release's version with build metadata or a pre-release over 64 bytes, and a requirement over 255 bytes or with `!=` | [V-doc] hex.pm `lib/hexpm/ecto/{version,changeset}.ex`, `requirement.ex` | R-HEX-003 |
+| Hex 2.8.0 resolves with hex_solver 0.3.2: its requirement reader is Elixir's without `!=` and `!`; a range admits a pre-release and the solver prefers releases (`Version.prioritize/2`) | [V-doc] `lib/hex/solver/{requirement,constraints/range,constraints/version}.ex` | R-HEX-003, H-4600 |
 | hex.pm's `packages/jason`: 2,275 bytes gzipped, 2,851 decoded; `Signed` with the RSA `signature` (256 bytes) and one `signatures` entry (ECDSA, key id `3a82e611…`); `Package` with `name` "jason", `repository` "hexpm", 20 releases with the fields 1, 2, 3, 5 and 7; `Cache-Control: public, max-age=3600`; `x-hex-freshness: expires=…; key=…; sig=…` about 23 hours ahead | [V-live] | R-HEX-016, Q-HEX-21 |
 | hex.pm's `names` 390,492 bytes gzipped (682,731 decoded), `versions` 409,402 (1,818,760), both with `x-hex-freshness`; `keys/intermediate` 775 bytes, `keys/signing` 418; `public_key` hex.pm's RSA key of 2,048 bits (the one Gleam compiles in) | [V-live] | R-HEX-016, R-HEX-018 |
 | hex.pm's `tarballs/jason-1.4.4.tar`: 26,112 bytes, `Cache-Control: max-age=604800`; its outer SHA-256 `c5eb0cab…` and its `CHECKSUM` `B9226785…` are the two checksums Mix wrote into `mix.lock` | [V-live]; [V-run] | R-HEX-005, R-HEX-017 |
@@ -155,26 +158,33 @@ Acceptance criteria:
 ### R-HEX-003 · Package names, versions and requirements
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package HEX-3).
+Status: **Partly built** (HEX-3: the rules, [hexver](../../../internal/formats/hex/hexver/hexver.go), unit `TestR_HEX_003_*`; the `422`
+of a publish and a deploy and the `404` of a route are package HEX-6's).
 
-- **A name** (Q-HEX-15) is hex.pm's rule: 2 to 63 bytes of `[a-z][a-z0-9_]*`, not ending with `_` [V-doc]. A publish or a deploy of any
-  other name answers `422`; a route with another name answers `404`. Names are compared as written; hex.pm's reserved names are not
-  Quader's.
+- **A new name** (Q-HEX-15, Q-HEX-52) is hex.pm's rule: 2 to 63 bytes of `[a-z][a-z0-9_]*`, not ending with `_`, and none of hex.pm's 107
+  reserved names (`elixir`, `kernel`, `rebar3`, `con`, `www`, …) [V-doc]. A publish or a deploy of any other name answers `422`.
+- **A name already published** may be of hex.pm's older rule, upper-case letters and a `_` at the end included (`addressBook`, `wax_`;
+  17 of hex.pm's 23,947 names [V-live 2026-12-21]): a route and a remote read `[a-z][a-zA-Z0-9_]*` of 2 to 63 bytes (Q-HEX-53); a route
+  with another name answers `404`. Names are compared as written.
 - **A version** is a Semantic Version 2.0 as Elixir's `Version` reads it ([package_metadata.md](https://github.com/hexpm/specifications/blob/main/package_metadata.md)):
-  `<major>.<minor>.<patch>`, an optional pre-release after `-` and build metadata after `+`. Versions are ordered by Elixir's
-  `Version.compare`: the three numbers, a pre-release before its release, pre-release identifiers compared numerically or by bytes;
-  build metadata does not order. Two versions that differ only in build metadata are two versions, ordered by their bytes.
-- **A requirement** is Elixir's `Version.Requirement`: comparisons `==`, `!=`, `>`, `>=`, `<`, `<=` and `~>` joined by `and` and `or`, at
-  most 512 bytes; `~> 1.4` admits `>= 1.4.0 and < 2.0.0`, `~> 1.4.2` admits `>= 1.4.2 and < 1.5.0`; a pre-release is admitted only by a
-  requirement that names a pre-release of the same `<major>.<minor>.<patch>` (Elixir's rule).
-- The leaf `internal/formats/hex/hexver` holds the name rule, the version, the order and the requirement; nothing else in the format
-  parses them.
+  `<major>.<minor>.<patch>` of at most 14 digits each, an optional pre-release after `-` and build metadata after `+`. Versions are
+  ordered by Elixir's `Version.compare`: the three numbers, a pre-release before its release, pre-release identifiers one by one, a
+  number before text, numbers by value, text by bytes; build metadata does not order. **A release's version** carries no build metadata
+  and a pre-release of at most 64 bytes (hex.pm's rule, Q-HEX-50), so no two releases of a package differ in build metadata alone.
+- **A requirement** is Elixir's `Version.Requirement`: comparisons `==`, `>`, `>=`, `<`, `<=` and `~>` joined by `and` and `or`, `and`
+  binding first, `==` when no operator is written; at most 255 bytes; `!=` and `!` refused (Q-HEX-51). `~> 1.4` admits `>= 1.4.0 and
+  < 2.0.0`, `~> 1.4.2` admits `>= 1.4.2 and < 1.5.0`, and neither a pre-release of its upper bound. With Hex's `allow_pre: false` a
+  `>`, `>=` or `~>` admits a pre-release only when its own operand is one; `==`, `<` and `<=` decide by the order alone (Elixir's
+  `match_op?/3`).
+- The leaf `internal/formats/hex/hexver` holds the name rules, the version, the order, hex.pm's sort key and the requirement; nothing
+  else in the format parses them.
 
 Acceptance criteria:
 
-- Unit (`hex/hexver`): Elixir's own table of `Version.compare` and `Version.match?` cases (written down from the Elixir 1.20.5 tests, a
-  few hundred bytes); `~>` with two and three parts; `and`/`or`; a pre-release admitted and not; a name of 1, 2, 63 and 64 bytes, with an
-  upper-case letter, ending with `_`.
+- Unit (`hex/hexver`): Elixir 1.20.5's own cases of `Version.parse`, `Version.compare`, `Version.parse_requirement` and `Version.match?`
+  (`version_test.exs` at `v1.20.5`) and cases beyond them, 305 lines with Elixir's recorded verdict; `~>` with two and three parts;
+  `and`/`or`; a pre-release admitted and not; `!=` and a requirement past 255 bytes; a release's version with build metadata; a name of
+  1, 2, 63 and 64 bytes, with an upper-case letter, ending with `_`, reserved, and hex.pm's older names.
 
 ### R-HEX-004 · The registry resources
 Priority: **P2** · Covers: PKG-HEX-003
@@ -675,7 +685,7 @@ Priority: **P2** · Covers: PKG-HEX-018
 Status: **Not built** (package HEX-11).
 
 - **Exposure** (R-EP-018, Q-HEX-37): `packages` globs over the name; `versions` globs over the version and `range`, a requirement of
-  R-HEX-003 at most 256 bytes; `prereleases` a version with a pre-release; no `distTags`. Filtered: every registry resource (a hidden
+  R-HEX-003; `prereleases` a version with a pre-release; no `distTags`. Filtered: every registry resource (a hidden
   release is absent, a package without a visible one `404`), every tarball and documentation and the API's package information.
 - **Permissions by package**: a permission's name pattern (R-AUTHZ-006) applies to the package name in every route, so one pattern
   (`abc*`) hides a package from `names`, `versions`, `packages/<name>`, its tarballs and its documentation; the catalog's three folder
@@ -977,7 +987,8 @@ Status: **Decided by the development agent** on 2026-12-20 — selected from the
 | (a) hex.pm's name rule without its reserved names; Elixir's order and requirements (chosen) | What the clients and hex.pm accept; a package moves between hex.pm and Quader | — |
 | (b) Plain SemVer 2.0 | Shared code | Elixir orders pre-releases and reads `~>` its own way |
 
-**Choice:** (a). **Applied in the spec:** R-HEX-003.
+**Choice:** (a). **Applied in the spec:** R-HEX-003. Refined in building HEX-3 (2026-12-21): a publish refuses hex.pm's reserved names
+(Q-HEX-52); a route and a remote read its older names (Q-HEX-53).
 
 ### Q-HEX-16 · The registry rendered from rows per request, filtered per caller, with an `ETag`
 
@@ -1390,6 +1401,72 @@ key lists, files signed by signing keys and freshness headers.
 
 **Choice:** (a). **Applied in the spec:** R-HEX-016, R-HEX-027.
 
+### Q-HEX-50 · A release's version is hex.pm's: no build metadata, a pre-release of at most 64 bytes
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-3 — selected from the options below; it stands until
+the owner objects. Built: [version.go](../../../internal/formats/hex/hexver/version.go) (`CheckRelease`).
+
+Context: Elixir's `Version` reads build metadata and ignores it in the order, so `1.0.0+a` and `1.0.0+b` compare equal. Hex 2.8.0's
+solver drops it (`to_constraint!/1` of a version sets `build: nil`) and hex.pm refuses it in a release with "build number not allowed",
+and a pre-release over 64 bytes [V-doc `lib/hexpm/ecto/version.ex`]. None of hex.pm's 190,005 versions has build metadata [V-live
+2026-12-21].
+
+| Option | For | Against |
+|---|---|---|
+| (a) hex.pm's rule for a release (chosen) | Two releases a client cannot tell apart never exist; a package moves to hex.pm | A version Elixir reads is refused at a publish |
+| (b) Every version Elixir reads, two that differ in build metadata ordered by bytes (the spec before) | Takes what Mix builds | The client resolves both to one version and fetches either |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-003.
+
+### Q-HEX-51 · A requirement is what Hex's client reads: no `!=` and `!`, at most 255 bytes
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-3 — selected from the options below; it stands until
+the owner objects. Built: [requirement.go](../../../internal/formats/hex/hexver/requirement.go) (`ParseRequirement`).
+
+Context: Elixir 1.20.5 reads `!=` and `!` with a deprecation warning. Hex 2.8.0's requirement reader (hex_solver 0.3.2) knows neither,
+and hex.pm refuses `!=` and a requirement over 255 bytes [V-doc]. The spec had named `!=` and 512 bytes.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Elixir's grammar without `!=` and `!`, at most 255 bytes (chosen) | Every requirement Quader takes, the client resolves and hex.pm takes | — |
+| (b) Elixir's grammar whole, 512 bytes | One rule with Elixir | A package whose dependency the client cannot read |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-003, R-HEX-025.
+
+### Q-HEX-52 · A publish refuses hex.pm's reserved names
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-3 — selected from the options below; it stands until
+the owner objects; it changes Q-HEX-15's "without its reserved names". Built: [name.go](../../../internal/formats/hex/hexver/name.go)
+(`CheckNewName`, `Reserved`).
+
+Context: hex.pm refuses 107 names for a new package: Elixir's and Erlang/OTP's applications, the build tools, Windows device names and
+names of its own site [V-doc `package.ex`]. A dependency named like an OTP or Elixir application clashes with that application in the
+client's build; one named `con` or `lpt1` cannot be checked out on Windows.
+
+| Option | For | Against |
+|---|---|---|
+| (a) hex.pm's list whole (chosen) | No package that breaks a client's build; a name Quader takes, hex.pm takes; one list kept as hex.pm keeps it | A private package cannot be named `www` or `docs` |
+| (b) No reserved names (Q-HEX-15 before) | Any name of the rule | `logger` or `con` is taken and breaks the clients that depend on it |
+| (c) The names that break a build only | Fewer refusals | A list of Quader's own to keep beside hex.pm's |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-003.
+
+### Q-HEX-53 · A route and a remote read hex.pm's older names
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-3 — selected from the options below; it stands until
+the owner objects. Built: [name.go](../../../internal/formats/hex/hexver/name.go) (`ValidLegacyName`).
+
+Context: 17 of hex.pm's 23,947 names were published under an older rule and fail today's: upper-case letters (`addressBook`,
+`kavaCosmosApiClient`, `yEnc`) and a `_` at the end (`wax_`, `t__`); 3 are reserved today (`elixirc`, `search`, `stats`) [V-live
+2026-12-21].
+
+| Option | For | Against |
+|---|---|---|
+| (a) A route and a remote read `[a-z][a-zA-Z0-9_]*` of 2 to 63 bytes; a publish the rule of Q-HEX-52 (chosen) | Every package of hex.pm reads through a remote; no new name of the older rule is made | Two rules |
+| (b) Today's rule everywhere | One rule | 17 packages of hex.pm answer `404` through a remote |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-003.
+
 ## What this does not cover
 
 ### H-4450 · A Mix setup without `--no-oauth-exchange` sends the token to hex.pm
@@ -1485,3 +1562,10 @@ Component: R-HEX-016 (Q-HEX-45). Subject: a remote whose stored lists are lost o
 remote keeps them: `UpdateKeyLists` rejects a rollback only against the stored lists and `RootKeys.MinVersion` it is given, so whoever
 controls the connection to the upstream could hand a remote without them a list that revokes nothing, until that list expires (the
 specification's limit for a client without state).
+
+### H-4600 · An exposure by requirement admits no pre-release that Mix would resolve to
+
+Component: R-HEX-003, R-HEX-025. Subject: an endpoint with a `range` (HEX-11). **Dormant** until HEX-11: `Match` decides as
+Elixir's `Version.match?/3` with Hex's `allow_pre: false`, so `~> 1.0` exposes no `1.1.0-rc.1`; Hex 2.8.0's solver admits a pre-release a
+range covers and only prefers releases [V-doc hex_solver 0.3.2], so a client whose dependency has no release in the range resolves to a
+pre-release the endpoint hides, and fails.

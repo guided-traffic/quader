@@ -19752,10 +19752,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HEX
 
-46 questions on [spec/formats/hex.md](spec/formats/hex.md).
+50 questions on [spec/formats/hex.md](spec/formats/hex.md).
 
 <details>
-<summary>Q-HEX: 46 questions</summary>
+<summary>Q-HEX: 50 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19805,6 +19805,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HEX-45](spec/formats/hex.md#q-hex-45--key-lists-checked-as-hex_core-0220-checks-them-the-caller-keeps-them) | Key lists checked as hex_core 0.22.0 checks them; the caller keeps them | Decided by the development agent on 2026-12-21 in building package HEX-4 | (a) The same functions: fetched and stored files and the time given; the remote of HEX-8 fetches, stores and retries | — |
 | [Q-HEX-46](spec/formats/hex.md#q-hex-46--a-registry-files-bounds-16-mib-16-signatures-2000000-fields) | A registry file's bounds: 16 MiB, 16 signatures, 2,000,000 fields | Decided by the development agent on 2026-12-21 in building package HEX-4 | (a) hex_core's bounds and at most 2,000,000 fields per message, nested ones counted | — |
 | [Q-HEX-47](spec/formats/hex.md#q-hex-47--the-leaf-also-writes-a-repository-with-root-keys) | The leaf also writes a repository with root keys | Decided by the development agent on 2026-12-21 in building package HEX-4 | (a) The builders in the leaf beside the verifier | — |
+| [Q-HEX-50](spec/formats/hex.md#q-hex-50--a-releases-version-is-hexpms-no-build-metadata-a-pre-release-of-at-most-64-bytes) | A release's version is hex.pm's: no build metadata, a pre-release of at most 64 bytes | Decided by the development agent on 2026-12-21 in building package HEX-3 | (a) hex.pm's rule for a release | — |
+| [Q-HEX-51](spec/formats/hex.md#q-hex-51--a-requirement-is-what-hexs-client-reads-no--and--at-most-255-bytes) | A requirement is what Hex's client reads: no `!=` and `!`, at most 255 bytes | Decided by the development agent on 2026-12-21 in building package HEX-3 | (a) Elixir's grammar without `!=` and `!`, at most 255 bytes | — |
+| [Q-HEX-52](spec/formats/hex.md#q-hex-52--a-publish-refuses-hexpms-reserved-names) | A publish refuses hex.pm's reserved names | Decided by the development agent on 2026-12-21 in building package HEX-3 | (a) hex.pm's list whole | — |
+| [Q-HEX-53](spec/formats/hex.md#q-hex-53--a-route-and-a-remote-read-hexpms-older-names) | A route and a remote read hex.pm's older names | Decided by the development agent on 2026-12-21 in building package HEX-3 | (a) A route and a remote read `[a-z][a-zA-Z0-9_]*` of 2 to 63 bytes; a publish the rule of Q-HEX-52 | — |
 
 </details>
 

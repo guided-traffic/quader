@@ -3729,3 +3729,16 @@ and the marks Current and Archived (formats/cran.md R-CRAN-023, R-CRAN-024, Q-CR
 | Docs shot | `setup-cran` for the manual's format page; `advisory-sources` taken again for its row OSV CRAN | 2.8 s [V] | — | the shots a change reaches, as before |
 
 No e2e leg is added. With 25 formats the cost stays CRAN's own: every case is in the format's package, its spec file or its screens.
+
+## 109. What the leaf of Hex's names, versions and requirements adds (HEX-3, 2026-12-21)
+
+hex.pm's name rules, Elixir's `Version` and `Version.Requirement` (formats/hex.md R-HEX-003). Measured on the development machine
+(`darwin/arm64`, at a load average of about 20 from other sessions) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/hex/hexver` | `TestR_HEX_003_*` (six), the seeds of `FuzzR_HEX_003_ParseRequirement` | each under 0.01 s; the package 0.09 s, with race and coverage 1.2 s [V] | 305 cases ported from Elixir 1.20.5's `version_test.exs` and beyond, with Elixir's verdicts, 19 KB | the job `unit tests`: under 1 s [I] |
+
+No Elixir runs in a test: `testdata/elixir.exs` wrote the verdicts once in the pinned image. No integration case, no e2e leg and no
+render. With 25 formats the cost stays Hex's own.
+

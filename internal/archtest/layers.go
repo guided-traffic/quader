@@ -375,6 +375,10 @@ func layerTable() []layerRule {
 		// freshness header of an upstream like hex.pm. A leaf so that the format's renderer, its remote and the stub of an upstream
 		// sign and verify one way (formats/hex.md R-HEX-004, R-HEX-016).
 		{"internal/formats/hex/registry", layerLeaf},
+		// Hex's names, versions and requirements import only the standard library: hex.pm's name rule, Elixir's Version with its
+		// order, and Version.Requirement with its match. A leaf so that the format, its tarball's reader, its remote and its exposure
+		// read a name, a version and a requirement one way (formats/hex.md R-HEX-003).
+		{"internal/formats/hex/hexver", layerLeaf},
 		// The VS Code extension rule libraries import only errs, internal/formats/versionkey (version alone, for the sort key), the
 		// standard library and each other: extension IDs, their fold and the gallery's UUIDs (names), SemVer 2.0 as Open VSX holds it
 		// (version), the target platforms (platform) and the gallery query's body with its bounds (query). Leaves so that the format
