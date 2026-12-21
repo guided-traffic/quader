@@ -50,8 +50,7 @@ A repository keeps at most 100 syncs ([`proxy.downloads`](../reference/configura
 
 ## Downloads a client only asked about
 
-A client that asks about exactly one version without downloading it likely pulls it next, so the remote downloads it in
-the background:
+A client that asks about one version without downloading it likely pulls it next, so the remote downloads it ahead:
 
 | Format | The request | What is downloaded |
 |---|---|---|
@@ -67,8 +66,8 @@ the background:
 | Every other format | A `HEAD` of a package file (`.deb`, `.rpm`, `.apk`, chart, `.crate`, archive, `.gem`, conda file, provider zip, generic file) | That file |
 
 A request for a whole package or an index (`npm install`, `dotnet restore`, `apt-get update`) starts nothing. The download starts only while the client
-that asked is within its download limits, in the queue with the origin **Probe**. Quader bears it: it is not charged to the
-client, also not for the platforms of an image the client did not pull. It counts in the remote's ceiling of the client's kind, anonymous
+that asked is within its download limits, in the queue with the origin **Probe**. Quader bears it, not the
+client, also for the platforms of an image the client did not pull. It counts in the remote's ceiling of the client's kind, anonymous
 or signed in, so a ceiling set to an upstream's allowance holds the downloads ahead too. Untick **Start the download when a version is asked for** for an upstream that
 counts every request: Docker Hub counts each manifest download as a pull. Through a virtual repository, the remote member that serves the
 version downloads it under its own settings.
@@ -85,9 +84,8 @@ version downloads it under its own settings.
 | **Kept in sync** | Each sync with its range, last run and next run; **Run now**, **Edit…**, **Pause**, **Remove…** |
 | **Bulk downloads** | Each bulk with its state (**Finding versions**, **Queued**, **Done**, **Stopped at a bound**, **Cancelled**, **Failed**); **Start again**, **Cancel** |
 
-A failure names its side, upstream, connection or Quader, and is retried only where another attempt can help. Through the API,
-`GET …/downloads/{id}` also answers its stages, its exchanges with the upstream, the attempts before it and the trace ID by which an
-administrator finds its log lines.
+A failure names its side, upstream, connection or Quader, and is retried only where that can help. `GET …/downloads/{id}` adds its
+stages, attempts and trace ID.
 
 **Retry** and **Cancel** act on your own rows, on the rows of probes and clients for a version you could fetch, and on every row for
 Maintainers, Owners and administrators, who also get **Retry all failed**.
