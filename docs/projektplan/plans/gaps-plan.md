@@ -1,0 +1,48 @@
+# Item 9 · The open H gaps, planned as one effort
+
+**State: in planning since 2026-12-21.** The owner, 2026-12-21: "Starte die Planung für die H-Lücken", and the same hour: "Das
+Ergebnis der H-Lücken muss unbedingt in einer seperaten Datei dokumentiert werden, damit es in einer seperaten Session weiter
+bearbeitet weren kann." This file and the folder [gaps-triage/](gaps-triage/) are that record: a session that starts here needs
+nothing from the session that wrote them. Item 9 of [open.md](../open.md) points here; its origin is the owner's decision of
+2026-12-17 ([decisions.md](../decisions.md#2026-12-17--two-gaps-of-the-cargo-remote-now-every-other-gap-later-as-one-effort-after-the-new-registries)).
+
+## Continue in a separate session
+
+1. Read [CLAUDE.md](../../../CLAUDE.md), [rules.md](../rules.md) and this file whole. The triage files are read per package, not
+   whole.
+2. The state line above says where the work stands. While it says **in planning**, the triage of the six groups is not complete:
+   the table below shows which group file exists.
+3. Once planned, the packages below are built in their order, at most four builders at a time, by the rules of
+   [rules.md](../rules.md) (briefs, landing, gate). A package that lands deletes its row here, the closed gaps' headings on their
+   spec and security pages, and their rows in the triage files, in the same change.
+4. The owner's questions are put to him one at a time, each with options and a recommendation; his answer is written here and in
+   [decisions.md](../decisions.md) before it is built.
+
+## Count
+
+On `05ce724f4` (main of 2026-12-21) the spec and security pages hold **1,410** open `H-…` headings: 775 on spec pages, 635 on
+security pages, 311 numbered H-4000 and above (75 on 2026-12-17). On 2026-12-17 there were 1,177.
+
+## Triage
+
+Six read-only triagers read one group of pages each at `05ce724f4` and decide every heading: STALE (the code already closes it),
+CLOSE (it needs code), PLANNED (an open package of another plan closes it), ACCEPT (a limit worth keeping), DORMANT (it cannot
+happen today; the trigger is named), DUP (another heading names the same mechanism) or OWNER (only the owner can decide it). Every
+STALE row and every CLOSE row of class security or data carries the `file:line` that shows it [V].
+
+| Group | Pages | Headings | Triage file |
+|---|---|---|---|
+| G1 | Access edges: the bastion, CI federation, Terraform, delegated administration, SCIM | 222 | pending |
+| G2 | Supply chain: malware and vulnerability scanning, signatures, curation | 205 | pending |
+| G3 | Platform core: data, secrets, storage, transport, identity, authorization | 201 | pending |
+| G4 | Platform features and surfaces: API and UI, endpoints, downloads, links, uploads, search, usage, the agent, repositories and proxy, operations, HA | 260 | pending |
+| G5 | Formats built before 2026-12-17 (Ansible, Debian, generic, Go, Helm, Hugging Face, Maven, npm, NuGet, OCI, Ollama, pub, PyPI, Terraform registry) and their security pages | 285 | pending |
+| G6 | Formats of 2026-12-17 onward (Alpine, Cargo, Composer, Conan, Conda, CRAN, Hex, RPM, RubyGems, VS Code extensions) | 237 | pending |
+
+## Packages
+
+Written by the consolidating planner once the six triage files are complete.
+
+## Questions for the owner
+
+Written by the consolidating planner once the six triage files are complete.
