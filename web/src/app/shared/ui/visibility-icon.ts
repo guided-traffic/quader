@@ -4,8 +4,8 @@ import { isUpstreamProject } from '../../core/upstream-project';
 import { Tooltip } from './tooltip';
 
 /*
- * A visibility level's name, icon and short meaning, apart from the level controls of visibility-level.ts: the top bar's project
- * switcher shows the icon, and the controls' long sentences load with the pages that choose a level, not with the first page.
+ * A visibility level's name, icon and short meaning, apart from the level controls of visibility-level.ts: the lists and headers
+ * show the icon, and the controls' long sentences load with the pages that choose a level, not with every page that lists one.
  */
 
 /** A visibility level (R-AUTHZ-033), from the most restrictive. */

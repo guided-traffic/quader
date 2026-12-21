@@ -109,6 +109,7 @@ A project has one level; a repository one for its **artifacts** and one for its 
 - Never more open than the container: artifacts at most as open as the project, the wiki at most as the artifacts.
 - An administrator sets a project's level; its Owner or a holder of `repositories:write-config` a repository's. A level never
   allows a write.
+- A project's level shows as an icon in the project list, and in the project's **Settings**. The project switcher shows none.
 - **Public** needs `auth.anonymous: true` on the default endpoint (`409 public_not_allowed` otherwise).
 - A public remote repository lets anyone fill its cache from the upstream; `cacheFillAction: deploy` closes that.
 - External users: [Sign-in and identities](sign-in-and-identity.md#internal-and-external-users).

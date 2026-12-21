@@ -11,7 +11,6 @@ import { SessionStore } from '../../core/session-store';
 import { expectAccessible, renderScreen, sectionHeadings, settle, text } from '../../testing/screen';
 import { BrowserStorage } from '../../core/storage';
 import { ProjectSwitcher } from '../projects/project-switcher';
-import { UPSTREAM_PROJECT } from '../../core/upstream-project';
 import { ProjectsHome } from '../projects/projects-home';
 import { RepositoryCreate } from '../repositories/repository-create';
 import { RepositoryDetail } from '../repositories/repository-detail';
@@ -94,7 +93,7 @@ describe('The project upstream in the main area (R-UI-190)', () => {
     expect(switcher.root.querySelector('.switcher-empty')).toBeNull();
   });
 
-  it('R-UI-190 its level is the en dash, heard as each registry having its own, with no level icon in the lists or the switcher', async () => {
+  it('R-UI-190 its level is the en dash, heard as each registry having its own, with no level icon in the lists', async () => {
     const home = await renderScreen(ProjectsHome, { setup: projects });
     const cell = home.root.querySelector('tbody tr td.level')!;
     expect(cell.querySelector('quader-visibility-icon')).toBeNull();
@@ -103,17 +102,6 @@ describe('The project upstream in the main area (R-UI-190)', () => {
     // Every other project keeps its level.
     expect(home.root.querySelectorAll('tbody tr')[1]!.querySelector('td.level quader-visibility-icon')).not.toBeNull();
     await expectAccessible(home.root);
-
-
-    const switcher = await renderScreen(ProjectSwitcher, {
-      inputs: { label: 'Upstream' },
-      setup: async (get) => {
-        projects(get);
-        await get(Router).navigateByUrl(`/projects/${UPSTREAM_PROJECT}/repositories`);
-      },
-    });
-    await settle(switcher.fixture);
-    expect(switcher.root.querySelector('.switcher-button quader-visibility-icon')).toBeNull();
   });
 
   it('R-UI-190 its side bar has the content and no Access group and no Settings', async () => {

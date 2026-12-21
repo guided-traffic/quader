@@ -67,6 +67,8 @@ describe('The project is the context of the content (R-UI-041)', () => {
     expect(root.querySelector('.project-switcher .switcher-name')?.textContent).toContain('Web platform');
     // A name longer than the side bar is cut with an ellipsis: its title offers it whole (R-UI-171).
     expect(root.querySelector('.project-switcher .switcher-name')?.getAttribute('title')).toBe('Web platform');
+    // The button names the project without its visibility icon, so the name keeps the side bar's room (Q-UI-2495).
+    expect(root.querySelector('.project-switcher .switcher-button quader-visibility-icon')).toBeNull();
     expect(navLabels(root)).toEqual([
       'Repositories',
       'Packages',

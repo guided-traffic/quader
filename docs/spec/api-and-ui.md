@@ -4617,7 +4617,7 @@ Priority: **MVP** · Covers: UI-001, UI-004
   through the user menu's **Settings**, R-UI-029) and the **Admin area** (`/admin/…`, reached through the Admin button; shown
   when the caller may use one of its entries,
   [Q-UI-621](#q-ui-621--the-admin-button-is-shown-when-the-admin-area-has-an-entry-for-the-caller)). The project's side bar starts with the **project switcher**
-  (the project's mark and name as a button; a panel with a search field, the recently visited projects and the matches,
+  (the project's mark and name as a button, without the project's visibility icon, [Q-UI-2495](#q-ui-2495--the-project-switcher-shows-no-visibility-level); a panel with a search field, the recently visited projects and the matches,
   a name or a key longer than its line cut with an ellipsis and offered whole as its title in the button and in the panel,
   [Q-UI-2416](#q-ui-2416--the-checks-clipped-and-label-cut-measure-the-whole-page-and-a-cut-link-or-option-offers-its-whole-text);
   opened and closed like a disclosure, closed by Escape with the focus back on the button) and lists the project's
@@ -7531,10 +7531,11 @@ Priority: **MVP** · Covers: quader-only
 - The create dialog of a project (R-UI-041) has the same radio group, preset to the installation's `defaultLevel`. A level the
   caller cannot choose is disabled with its reason, a restricted level is marked for an administrator (R-UI-141); both dialogs read
   the levels from `GET /api/v1/visibility-choices` (R-API-076).
-- The project list (`/projects`) and the project's header show the level's icon before the project's name,
+- The project list (`/projects`) shows the level's icon before the project's name,
   with the level's name as its accessible label ([Q-UI-230](#q-ui-230--a-level-is-shown-as-an-icon-before-a-name-as-gitlab-shows-it)) and,
   as its tooltip and description, the name with who finds the project: "Internal — everyone signed in can find it; external users
-  cannot." ([Q-UI-2268](#q-ui-2268--a-visibility-icons-tooltip-says-what-its-level-means)).
+  cannot." ([Q-UI-2268](#q-ui-2268--a-visibility-icons-tooltip-says-what-its-level-means)). The project switcher shows no level, so
+  the project's name keeps the side bar's room ([Q-UI-2495](#q-ui-2495--the-project-switcher-shows-no-visibility-level)).
 - The start page lists the caller's projects first with the role, then the other projects it may read with no role; a filter
   "Your projects" shows the first group alone (`membership=true`). An anonymous visitor has no role and no projects of its own: its
   list is "Public projects", without the role column.
@@ -11507,7 +11508,7 @@ Priority: **MVP** · Covers: quader-only
   carries an arrow pointing up where every other project's carries its initial
   ([Q-UI-837](#q-ui-837--the-project-upstream-stands-first-in-a-list-of-projects-and-its-mark-is-an-arrow-pointing-up)). It shows no
   level of its own: its Visibility cell is the en dash, heard as "Each registry has its own visibility.", and no level icon stands
-  beside its name in the lists, the switcher or a header ([Q-UI-844](#q-ui-844--the-project-upstream-shows-no-level-of-its-own-each-registry-has-one)).
+  beside its name in the lists ([Q-UI-844](#q-ui-844--the-project-upstream-shows-no-level-of-its-own-each-registry-has-one)).
 - **Its side bar**: the switcher, **Repositories**, **Packages**, **Vulnerabilities**; no **Access** group (it has no members,
   policies, service accounts or CI mappings) and no **Settings** entry. Its repository list is the project list of R-UI-020 of the
   registries that are switched on, for every caller, an administrator included, and no badge of a state: a registry that is not switched
@@ -21193,15 +21194,15 @@ Context: the default level is read with `settings:read`; a project Owner creatin
 
 **Applied in the spec:** R-UI-054, R-UI-055, R-UI-056.
 
-### Q-UI-237 · The levels of a repository are not part of its edit form, and the project header carries the level icon in the switcher
+### Q-UI-237 · The levels of a repository are not part of its edit form, and a level icon stands outside a page's heading
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: R-UI-055 gives the block Visibility its own Save changes inside the tabbed form that has one Save changes at the bottom; R-UI-054 shows the level before the project's name in its header.
+Context: R-UI-055 gives the block Visibility its own Save changes inside the tabbed form that has one Save changes at the bottom; R-UI-054 showed the level before the project's name in its header, the switcher, until the owner took it out on 2026-12-21 ([Q-UI-2495](#q-ui-2495--the-project-switcher-shows-no-visibility-level)).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The block saves its own patch (the changed parts only) with the loaded `ETag` and takes the stored document without touching the form, as the member editor of a virtual repository does; the project's icon stands in the switcher button before the name, and a repository's before its name outside the heading, so the heading keeps its text (chosen) | Two saves that never carry each other's edits | A level cannot be saved by accident with an unsaved description; the heading stays the page's name for assistive technology and the title | The block has its own conflict handling (412: the same dialog) |
+| (a) The block saves its own patch (the changed parts only) with the loaded `ETag` and takes the stored document without touching the form, as the member editor of a virtual repository does; a repository's icon stands before its name outside the heading, so the heading keeps its text; the project switcher shows no project's icon ([Q-UI-2495](#q-ui-2495--the-project-switcher-shows-no-visibility-level)) (chosen) | Two saves that never carry each other's edits | A level cannot be saved by accident with an unsaved description; the heading stays the page's name for assistive technology and the title | The block has its own conflict handling (412: the same dialog) |
 | (b) The levels in `RepositoryForm` and the one Save changes | One save | Fewer states | Raising a level would travel with unrelated edits; the spec asks for its own save |
 
 **Choice:** (a).
@@ -23457,7 +23458,7 @@ name a project are decided by the development agent from the options below; they
 
 **Choice:** (a). The project column of the admin area's repository list and of the search's repositories and packages is 11 rem, so
 **Platform engineering** stands beside its mark on one line; a longer name breaks inside itself beside the mark (Q-UI-425). The
-switcher's button and its lists use the same component. **Rationale:** one icon of a project makes a project recognisable in every
+switcher's button and its lists use the same component, the mark without a level ([Q-UI-2495](#q-ui-2495--the-project-switcher-shows-no-visibility-level)). **Rationale:** one icon of a project makes a project recognisable in every
 place. The development agent revisits the 11 rem if a project's name is usually longer.
 
 **The mark's colours (decided by the owner, 2026-11-18):** "ich hätte gerne, dass diese Projekticons weiß sind und bei Hover über
@@ -28888,12 +28889,12 @@ signing in.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The en dash in the Visibility cell, heard as "Each registry has its own visibility.", and no level icon beside the project's name (chosen) | The lists, the switcher's head and a header show no level for it | Says nothing false; the reader learns where the levels are | One project of the list without a level |
+| (a) The en dash in the Visibility cell, heard as "Each registry has its own visibility.", and no level icon beside the project's name (chosen) | The lists show no level for it | Says nothing false; the reader learns where the levels are | One project of the list without a level |
 | (b) The stored level, **Public** | As stored | One rule for every project | Public means "anyone, also without signing in", which is false here |
 | (c) The highest level among the registries that are on | Derived | A level that is true of one registry | Says nothing of the others, changes when one is switched; the list does not read the registries |
 
 **Choice:** (a). `<quader-project-level>` of [project-mark.ts](../../web/src/app/shared/ui/project-mark.ts) draws a project's level in
-the start page, the admin area's projects and the search's **Projects**; the switcher leaves the icon out of its head for the project.
+the start page, the admin area's projects and the search's **Projects**. The switcher shows no project's level ([Q-UI-2495](#q-ui-2495--the-project-switcher-shows-no-visibility-level)).
 
 **Rationale:** a level shown is a promise of who reads; the project makes none, its registries do. The development agent would
 revisit this if the project ever has a level that decides something.
@@ -45126,7 +45127,7 @@ now offers its whole text as its title.
 
 | Option | For | Against |
 |---|---|---|
-| (d) A name longer than its line stays on one line, cut with an ellipsis, its whole text the title of the cut text (chosen) | R-UI-171's rule for a control's name longer than its room; the switcher, a suggestion and an option keep their height; on the text, the title adds no description to the control's name | Read whole only on hover: beside the switcher's mark, level and chevron about 130 px of the sidebar's 15 rem are left, and "Platform engineering" needs 15 px more |
+| (d) A name longer than its line stays on one line, cut with an ellipsis, its whole text the title of the cut text (chosen) | R-UI-171's rule for a control's name longer than its room; the switcher, a suggestion and an option keep their height; on the text, the title adds no description to the control's name | Read whole only on hover: beside the switcher's mark and chevron the name has the rest of the sidebar's 15 rem; with the level's icon, before [Q-UI-2495](#q-ui-2495--the-project-switcher-shows-no-visibility-level), about 130 px were left, and "Platform engineering" needed 15 px more |
 | (e) The name wrapped onto two lines | More names read whole | A button's label in two lines, which `broken` holds to one; a name of 128 characters needs a cut and the title anyway |
 
 **Choice:** (a) and (d). **Applied in the spec:** R-UI-002, R-UI-171.
@@ -45937,3 +45938,23 @@ steps `resolve`, `connect`, `tls` and Quader's `request` fail the connection; th
 `parse` and `verify` the content; `plan`, `gate` and `store` the content when an answer came, otherwise no stages. The stages before the
 failed one passed, with the host or the status they learned; the failed one has the sentence, the received, expected and bound facts and
 its exchange folded; the ones after it were not reached. **Applied in the spec:** R-UI-299, R-REPO-086. Built (package DL-WHY-6).
+
+### Q-UI-2495 · The project switcher shows no visibility level
+
+Status: **Decided by the owner on 2026-12-21** (package SWITCH-1), at renders of the side bar's project switcher with and without the
+project's visibility icon before its name: "Option A". Built: the button of
+[project-switcher.ts](../../web/src/app/features/projects/project-switcher.ts). Test: the R-UI-041 case of `app.projects.spec.ts` (web
+unit, milliseconds).
+
+Context: the switcher's button showed the project's level icon (a lock, a shield or a globe) between the mark and the name
+([Q-UI-237](#q-ui-237--the-levels-of-a-repository-are-not-part-of-its-edit-form-and-a-level-icon-stands-outside-a-pages-heading)). At
+1440 px the 20 characters of "Platform engineering" were cut to "Platform engine…". The open panel showed no icon.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) No icon in the button, for any project (chosen)** | The name stands whole in the side bar's room; the built-in project needs no case of its own there | The level is not seen while working inside a project |
+| (b) The icon before the name | The level always in sight | A common name is cut; the level is seen where the project is chosen or managed anyway |
+
+**Choice:** (a). **Rationale:** the switcher names the project the screens are in; the level matters where a project is chosen or
+managed, and it is shown there: the project list, the start page and the project's settings. The panel stays as it is. **Applied in
+the spec:** R-UI-002, R-UI-054, R-UI-190.

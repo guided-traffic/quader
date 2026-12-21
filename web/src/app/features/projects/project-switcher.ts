@@ -4,7 +4,6 @@ import { Project } from '../../api/projects-api';
 import { ProjectContext } from '../../core/project-context';
 import { isUpstreamProject } from '../../core/upstream-project';
 import { ProjectMark } from '../../shared/ui/project-mark';
-import { VisibilityIcon } from '../../shared/ui/visibility-icon';
 
 /** How many matches the switcher lists at once; a longer list is narrowed by typing. */
 const SHOWN = 20;
@@ -17,7 +16,7 @@ const SHOWN = 20;
  */
 @Component({
   selector: 'quader-project-switcher',
-  imports: [ProjectMark, RouterLink, VisibilityIcon],
+  imports: [ProjectMark, RouterLink],
   host: {
     '(document:click)': 'outside($event)',
     '(keydown.escape)': 'escape($event)',
@@ -35,15 +34,9 @@ const SHOWN = 20;
       <span class="switcher-text">
         <!-- A name longer than the side bar is cut with an ellipsis; the title offers it whole (R-UI-171). On the name, not the button:
              the button's title would be its accessible description and repeat the name its content gives. -->
-        <span class="switcher-name" translate="no" [attr.title]="label()">
-          <!-- The built-in project has no level of its own: each registry has one (Q-UI-844). -->
-          @if (context.current(); as project) {
-            @if (!builtIn(project.key)) {
-              <quader-visibility-icon [level]="project.visibility" subject="project" />
-            }
-          }
-          {{ label() }}
-        </span>
+        <!-- No visibility icon before the name, for any project: the name stands whole in the side bar's room, and the level is shown
+             where a project is chosen or managed (Q-UI-2495). -->
+        <span class="switcher-name" translate="no" [attr.title]="label()">{{ label() }}</span>
         <span class="visually-hidden">&ngsp;<ng-container i18n="@@switcher.button">Switch project</ng-container></span>
       </span>
       <span class="material-icons switcher-chevron" aria-hidden="true">unfold_more</span>
@@ -124,14 +117,13 @@ export class ProjectSwitcher {
   /** The name shown in the button: the project's display name, else its key. */
   readonly label = input.required<string>();
 
-  protected readonly context = inject(ProjectContext);
+  private readonly context = inject(ProjectContext);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
 
   protected readonly open = signal(false);
   protected readonly query = signal('');
   protected readonly current = this.context.key;
-  protected readonly builtIn = isUpstreamProject;
 
   /** The recently visited projects that still exist, newest first, without the current one. */
   protected readonly recent = computed<readonly Project[]>(() => {
