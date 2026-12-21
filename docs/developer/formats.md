@@ -158,7 +158,7 @@ latest-version lookup ranks a module's (generic's `moduleLayout`, R-GENERIC-012)
 | RubyGems | the first three numbers of the release, a missing one `0` | none | the `.gem` of every platform |
 | pub | the three numbers, one line; a pre-release and a build count in their release's ([cleanup.go](../../internal/formats/pub/cleanup.go)) | none | the archive (lead) |
 | CRAN | the first three numbers, a missing one `0`, one line ([cleanup.go](../../internal/formats/cran/cleanup.go), Q-CRAN-74) | none | every package file of the version, the first stored the lead |
-| Hex | none until package HEX-11 (`VersionLiner`, formats/hex.md R-HEX-024) | none | the tarball (lead) |
+| Hex | the three numbers, one line; a pre-release counts in its release's ([cleanup.go](../../internal/formats/hex/cleanup.go)) | none | the tarball (lead) |
 | Conan | the first three numbers of the version part, one line per user and channel (`1.2.3@acme/stable` is line `acme/stable`); a version whose first item is no number has none ([cleanup.go](../../internal/formats/conan/cleanup.go), Q-CONAN-65) | none | every file of every recipe revision and binary, the newest recipe revision's `conanfile.py` the lead |
 
 The files of a version are the items linked to it (`items.version_id`); removing all of them in one `RemoveIn` keeps each format's

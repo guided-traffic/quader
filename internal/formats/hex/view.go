@@ -2,6 +2,7 @@ package hex
 
 import (
 	"context"
+	"encoding/hex"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/hex/hexver"
@@ -9,8 +10,15 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/versionkey"
 )
 
-// The package screens of the format (R-HEX-023): a version row is keyed by the release's version and ordered by Elixir's order
-// (R-HEX-003). The facts of metadata.config, the dependencies and the advisories are package HEX-11's.
+// The package screens of the format (R-HEX-023, R-HEX-024): a version row is keyed by the release's version and ordered by Elixir's order
+// (R-HEX-003), and described by its row, what the publish read of metadata.config.
+//
+//	summary  the description, the licenses; the retirement as the version's yank (R-API-085, R-HEX-014)
+//	details  + kind "hex-package"; package (name, version, description, app, elixir, buildTools, links, whose addresses the
+//	         publisher wrote and nobody checked); dependencies (the requirements in the tarball's order: name, requirement, optional,
+//	         app where it is not the name); documentation, whether it is stored; outerChecksum and innerChecksum (details, R-UI-283); the content key, the outer checksum
+//
+// The README a release keeps is not described: it is wiki content, whose level the format does not have yet (Q-HEX-66, H-4640).
 
 // View is the format's part of the package screens.
 func (f *Format) View() formats.ViewAdapter { return viewAdapter{} }
@@ -82,35 +90,99 @@ func (viewAdapter) Withheld(context.Context, formats.DataPorts, []string) ([]for
 	return nil, nil
 }
 
-// Find has nothing to search beyond the name until the view data of package HEX-11.
-func (viewAdapter) Find(context.Context, formats.DataPorts, formats.ViewFind, int) ([]formats.VersionID, error) {
-	return nil, nil
+// Find returns the versions whose description contains the text in any case (R-HEX-024, R-API-062); a package names no keywords, so a
+// keyword finds none.
+func (viewAdapter) Find(ctx context.Context, ports formats.DataPorts, f formats.ViewFind, limit int) ([]formats.VersionID, error) {
+	if f.Text == "" || len(f.Repos) == 0 {
+		return nil, nil
+	}
+	st, err := hostPort(ports)
+	if err != nil {
+		return nil, err
+	}
+	ids, err := st.ViewFind(ctx, f.Repos, f.Text, limit+1)
+	out := make([]formats.VersionID, len(ids))
+	for i, id := range ids {
+		out[i] = formats.VersionID(id)
+	}
+	return out, err
 }
 
-// Describe adds a version's retirement to the generic rows, as the platform's yank (R-API-085, R-HEX-014); the rest is the view data of
-// package HEX-11.
-func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []formats.ViewVersion, _ formats.ViewFields, _ func(string) bool) (map[formats.VersionID]formats.ViewData, error) {
+// Describe reads what the screens show of versions (the table at the top of this file) in one statement, for a local's and a remote's
+// version alike. A version without a row (a virtual's) describes nothing.
+func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []formats.ViewVersion, want formats.ViewFields, _ func(string) bool) (map[formats.VersionID]formats.ViewData, error) {
 	out := make(map[formats.VersionID]formats.ViewData, len(vs))
-	keys := make([]rows.VersionKey, 0, len(vs))
+	ids := make([]int64, 0, len(vs))
 	for _, v := range vs {
-		out[v.ID] = formats.ViewData{}
 		if v.Repo.Class != formats.Virtual {
-			keys = append(keys, rows.VersionKey{ID: int64(v.ID), RepoID: v.Repo.ID, Name: v.Package, Version: v.Version})
+			ids = append(ids, int64(v.ID))
 		}
 	}
-	if len(keys) == 0 {
+	if len(ids) == 0 {
 		return out, nil
 	}
 	st, err := hostPort(ports)
 	if err != nil {
 		return nil, err
 	}
-	retired, err := st.Retirements(ctx, keys)
+	rs, err := st.ViewVersions(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
-	for id, r := range retired {
-		out[formats.VersionID(id)] = formats.ViewData{Yanked: &formats.Yank{Reason: yankText(r)}}
+	for _, r := range rs {
+		out[formats.VersionID(r.ID)] = describe(r, want)
 	}
 	return out, nil
+}
+
+// The members of a version's metadata (R-HEX-024).
+const (
+	memberKind          = "kind"
+	memberPackage       = "package"
+	memberDependencies  = "dependencies"
+	memberDocumentation = "documentation"
+	memberOuterChecksum = "outerChecksum"
+	memberInnerChecksum = "innerChecksum"
+	viewPackage         = "hex-package"
+)
+
+// packageView is the member package: the release as its metadata.config names it.
+type packageView struct {
+	Name        string      `json:"name"`
+	Version     string      `json:"version"`
+	Description string      `json:"description,omitempty"`
+	App         string      `json:"app,omitempty"`
+	Elixir      string      `json:"elixir,omitempty"`
+	BuildTools  []string    `json:"buildTools,omitempty"`
+	Links       []rows.Link `json:"links,omitempty"`
+}
+
+// describe is what the screens show of one version from its row.
+func describe(r rows.ViewVersion, want formats.ViewFields) formats.ViewData {
+	d := formats.ViewData{Description: r.Meta.Description, Licenses: r.Meta.Licenses}
+	if r.Retired != nil {
+		d.Yanked = &formats.Yank{Reason: yankText(*r.Retired)}
+	}
+	if !want.Has(formats.ViewDetails) {
+		return d
+	}
+	outer := hex.EncodeToString(r.OuterChecksum[:])
+	d.ContentKey = "sha256 " + outer
+	deps := make([]rows.Requirement, len(r.Requirements))
+	for i, q := range r.Requirements {
+		q.App = appOf(q)
+		deps[i] = q
+	}
+	d.Metadata = map[string]any{
+		memberKind: viewPackage,
+		memberPackage: packageView{
+			Name: r.Name, Version: r.Version, Description: r.Meta.Description, App: r.Meta.App, Elixir: r.Meta.Elixir,
+			BuildTools: r.Meta.BuildTools, Links: r.Meta.Links,
+		},
+		memberDependencies:  deps,
+		memberDocumentation: r.HasDocs,
+		memberOuterChecksum: outer,
+		memberInnerChecksum: hex.EncodeToString(r.InnerChecksum[:]),
+	}
+	return d
 }

@@ -69,6 +69,8 @@ func TestR_VULN_003_SourceOf(t *testing.T) {
 		{"DRUPAL-CONTRIB-2025-071", "Drupal security advisories", "MIT", "https://www.drupal.org/sa-contrib-2025-071"},
 		// The R Consortium's records of OSV's CRAN, linked at osv.dev (formats/cran.md R-CRAN-025).
 		{"RSEC-2023-0", "R Consortium R advisory database", "Apache-2.0", "https://osv.dev/vulnerability/RSEC-2023-0"},
+		// The Erlang Ecosystem Foundation's records of OSV's Hex, linked at osv.dev (formats/hex.md R-HEX-024).
+		{"EEF-CVE-2026-8468", "Erlang Ecosystem Foundation CNA", "CC-BY 4.0", "https://osv.dev/vulnerability/EEF-CVE-2026-8468"},
 	}
 	for _, c := range cases {
 		got := SourceOf(c.id)

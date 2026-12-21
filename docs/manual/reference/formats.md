@@ -84,7 +84,7 @@ The actions of a package's page ([Packages](../use/packages.md)), and whether a 
 | Generic | – | – | – | – | – |
 | Go | yes | – | – | yes | yes |
 | Helm | yes | a version | – | yes | yes |
-| Hex | yes | – | yes | – | – |
+| Hex | yes | – | yes | yes | yes |
 | Hugging Face | – | – | – | – | – |
 | Maven | yes | – | – | yes | yes |
 | npm | yes | a version | – | yes | yes |
@@ -115,7 +115,7 @@ The actions of a package's page ([Packages](../use/packages.md)), and whether a 
 | Generic | – | yes | – | yes | – |
 | Go | by name and version | – | – | yes | yes |
 | Helm | – | yes | – | – | yes |
-| Hex | – | – | yes | – | – |
+| Hex | by name and version | – | yes | yes | – |
 | Hugging Face | – | – | – | – | yes |
 | Maven | by name and version | yes | – | yes | – |
 | npm | by name and version | yes | – | yes | yes |

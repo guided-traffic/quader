@@ -372,6 +372,7 @@ describe('advisoryIdOf (R-UI-159)', () => {
     expect(advisoryIdOf('go-2022-0001')).toBe('GO-2022-0001');
     expect(advisoryIdOf('rustsec-2021-0001')).toBe('RUSTSEC-2021-0001');
     expect(advisoryIdOf('rsec-2023-0')).toBe('RSEC-2023-0');
+    expect(advisoryIdOf('eef-cve-2026-8468')).toBe('EEF-CVE-2026-8468');
     expect(advisoryIdOf('osv-2020-111')).toBe('OSV-2020-111');
     expect(advisoryIdOf('CVE-2021')).toBeNull();
     expect(advisoryIdOf('GHSA-35jh')).toBeNull();

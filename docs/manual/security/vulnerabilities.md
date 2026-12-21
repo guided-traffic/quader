@@ -6,7 +6,7 @@ See which stored versions a known advisory or a malicious-package report affects
 
 | What | Checked how | Against |
 |---|---|---|
-| npm, NuGet, PyPI, Go, Maven, Cargo, Composer, RubyGems, pub, CRAN and [VS Code extension](../formats/vsx.md#signature-advisories-and-malware) versions | By name and version, files unopened, on storing and whenever advisory data changes | The advisories of osv.dev (GitHub, OpenSSF malicious-packages, RustSec, Drupal, R Consortium), the CISA list of exploited vulnerabilities ([Advisory sources](vulnerability-sources.md)) |
+| npm, NuGet, PyPI, Go, Maven, Cargo, Composer, RubyGems, pub, CRAN, Hex and [VS Code extension](../formats/vsx.md#signature-advisories-and-malware) versions | By name and version, files unopened, on storing and whenever advisory data changes | The advisories of osv.dev (GitHub, OpenSSF malicious-packages, RustSec, Drupal, R Consortium, Erlang Ecosystem Foundation), the CISA list of exploited vulnerabilities ([Advisory sources](vulnerability-sources.md)) |
 | Debian packages | By source package and version in the suite's release, at the same times ([Debian](../formats/apt-packages.md#vulnerabilities)) | Debian's advisories through osv.dev, the CISA list |
 | Alpine packages | By origin and version in the release the directory names ([apk](../formats/apk-packages.md#vulnerabilities)) | Alpine's SecDB through osv.dev, the CISA list |
 | RPM packages of a remote of Rocky Linux or AlmaLinux | By name and version in the major release ([RPM](../formats/rpm.md#vulnerabilities-and-cleanup)) | The distribution's errata through osv.dev, the CISA list |
@@ -96,7 +96,7 @@ uncapped; its card says so.
 
 An image's details name the scanner and its version, the scan's database and today's, and **How current** it is; of a multi-platform
 image, the platform scanned longest ago decides. A package's grade is computed from today's advisories when shown.
-A version in several repositories shows the worst grade; a package in a list shows its latest version's: check the versions table
+A version in several repositories shows the worst grade; a package in a list shows its latest version's: check the table
 before pinning an old one.
 
 ## A version's tab Vulnerabilities

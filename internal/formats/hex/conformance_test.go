@@ -1,8 +1,12 @@
 package hex
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
+	"io"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats"
@@ -121,8 +125,27 @@ func conformance() formattest.Fixture {
 		Inspect: formattest.InspectTarGz(TarballPath("acme_tiny", "0.1.0"), "metadata.config"),
 		View: &formattest.ViewFixture{
 			Versions: versions, Package: "acme_tiny", Prereleases: []string{"0.2.0-rc.1", "0.2.0-rc.10"},
-			NoVersionLine:  "the version line of the cleanup rules is R-HEX-024's (package HEX-11)",
-			NoDependencies: "a release's dependencies are read for the screens with the view data (R-HEX-024, package HEX-11)",
+			// The three numbers, a pre-release in its release's line (R-HEX-024).
+			Lines: map[string]formattest.Line{
+				"0.1.0": {Major: "0", Minor: "1", Patch: "0"}, "0.2.0-rc.1": {Major: "0", Minor: "2", Patch: "0"},
+				"0.2.0-rc.10": {Major: "0", Minor: "2", Patch: "0"}, "0.2.0": {Major: "0", Minor: "2", Patch: "0"},
+				"1.0.0": {Major: "1", Minor: "0", Patch: "0"}, "10.0.0": {Major: "10", Minor: "0", Patch: "0"},
+			},
+			// A requirement by the order alone, as Mix's solver reads it (Q-HEX-80): a pre-release within the bounds is a candidate, one of
+			// the bound ~> leaves out is not; "" any version, what Hex does not read unknown.
+			Ranges: []formattest.RangeCase{
+				{Range: "~> 1.4", Version: "1.9.0", Want: formats.RangeHolds},
+				{Range: "~> 1.4", Version: "2.0.0", Want: formats.RangeOutside},
+				{Range: "~> 1.4", Version: "1.5.0-rc.1", Want: formats.RangeHolds},
+				{Range: "~> 1.4", Version: "1.4.0-rc.1", Want: formats.RangeOutside},
+				{Range: "~> 1.4", Version: "2.0.0-rc.1", Want: formats.RangeOutside},
+				{Range: ">= 1.0.0 and < 2.0.0 or ~> 3.0", Version: "3.2.0", Want: formats.RangeHolds},
+				{Range: ">= 1.0.0 and < 2.0.0 or ~> 3.0", Version: "2.5.0", Want: formats.RangeOutside},
+				{Range: ">= 1.0.0 and < 2.0.0 or ~> 3.0", Version: "2.0.0-rc.1", Want: formats.RangeHolds},
+				{Range: "", Version: "0.1.0", Want: formats.RangeHolds},
+				{Range: "^1.0", Version: "1.0.0", Want: formats.RangeUnknown},
+				{Range: "~> 1.0", Version: "latest", Want: formats.RangeUnknown},
+			},
 			Seed: func(h *formattest.Host) error {
 				for _, v := range versions {
 					if err := seedRelease("acme_tiny", v)(h); err != nil {
@@ -132,6 +155,18 @@ func conformance() formattest.Fixture {
 				return nil
 			},
 		},
+		// An endpoint's range is a requirement read by the order alone (Q-HEX-80); every registry resource and the package's information
+		// name what the rule leaves (R-HEX-025).
+		Exposure: &formattest.ExposureFixture{
+			Ranges: []formattest.ExposureRange{
+				{Range: "~> 0.1", In: []string{"0.1.0", "0.2.0", "0.2.0-rc.1"}, Out: []string{"1.0.0", "1.0.0-rc.1", "10.0.0"}},
+				{Range: ">= 0.2.0 and < 1.0.0 or == 10.0.0", In: []string{"0.2.0", "10.0.0"}, Out: []string{"0.1.0", "0.2.0-rc.1", "1.0.0"}},
+			},
+			Refused:   []string{"", " ", "~>", "1.0", "^1.0.0", "!= 1.0.0", ">= 1.0.0, < 2.0.0", "~> 1.0" + strings.Repeat(" or ~> 1.0", 30)},
+			Documents: []string{"packages/acme_tiny", "versions", "api/packages/acme_tiny"},
+			Hidden:    "10.0.0",
+			Reach:     reach,
+		},
 		Skip: map[formattest.Check]string{
 			formattest.CheckMerge: "no class virtual yet: it joins with R-HEX-019 (package HEX-10)",
 			formattest.CheckWiki:  "no wiki content: a package's documentation is a tarball, stored and not rendered (R-HEX-013, H-4458)",
@@ -140,6 +175,20 @@ func conformance() formattest.Fixture {
 	}
 	remoteConformance(&fx)
 	return fx
+}
+
+// reach reads the versions a document of check 35 names: a registry resource is gzipped, its payload holds them as text; the package's
+// information holds them as text itself.
+func reach(p string, doc []byte, _ func(string) (*formattest.Response, error)) (string, error) {
+	if strings.HasPrefix(p, "api/") {
+		return string(doc), nil
+	}
+	z, err := gzip.NewReader(bytes.NewReader(doc))
+	if err != nil {
+		return "", err
+	}
+	b, err := io.ReadAll(io.LimitReader(z, maxRendered))
+	return string(b), err
 }
 
 // TestR_HEX_001_Conformance runs the conformance kit over the format (R-HEX-001, R-HEX-002, R-HEX-026, R-ARCH-010): the routes and their

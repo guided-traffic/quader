@@ -22,7 +22,8 @@ import (
 // token without a scheme, Bearer and Basic read the same caller, an empty Authorization and no credential are anonymous and hear the
 // challenge for a name that exists and one that does not (R-HEX-007); each registry resource verifies with the repository's public_key
 // and not with another repository's, answers 304 to its ETag (R-HEX-006, R-HEX-012); three releases with one in the trash list two, and a
-// caller whose permission excludes the name gets 404 and names without it (R-HEX-012); the installs file is an empty 200 to a reader
+// caller whose permission excludes the name gets 404 for it, its tarball and its documentation, and names and versions without it
+// (R-HEX-012, R-HEX-025); the installs file is an empty 200 to a reader
 // (R-HEX-009, Q-HEX-56); a tarball answers with its ETag and 304 (R-HEX-004); paths that are no route answer 404 and the reindex 405
 // (R-HEX-002). One installation, about fifty requests
 // of tarballs of about 5 KB.
@@ -176,8 +177,18 @@ func TestR_HEX_006_To_R_HEX_012_ALocalRepository(t *testing.T) {
 		if a := e.publish(e.alice, "acme_trash", hextest.Build(hextest.Spec{Name: "acme_trash", Version: "1.1.0"}), ""); a.Status != http.StatusUnprocessableEntity {
 			t.Fatalf("a publish of the trashed version: %d %v", a.Status, term(t, a))
 		}
-		if a := e.get(repo, e.dave, "packages/acme_trash"); a.Status != http.StatusNotFound {
-			t.Fatalf("a caller who reads acme_tiny alone, packages/acme_trash: %d", a.Status)
+		// A permission of one name hides every other from all five resources (R-HEX-025).
+		if a := e.api(http.MethodPost, e.alice, "packages/acme_trash/releases/1.0.0/docs", hextest.Docs([2]string{"index.html", "<h1>one</h1>"})); a.Status != http.StatusCreated {
+			t.Fatalf("the documentation: %d %s", a.Status, a.Body)
+		}
+		for _, p := range []string{"packages/acme_trash", "tarballs/acme_trash-1.0.0.tar", "docs/acme_trash-1.0.0.tar.gz"} {
+			if r, h := e.get(repo, e.carol, p).Status, e.get(repo, e.dave, p).Status; r != http.StatusOK || h != http.StatusNotFound {
+				t.Fatalf("%s: %d to a reader of the repository, %d to one of acme_tiny alone; want 200 and 404", p, r, h)
+			}
+		}
+		if vs, err = registry.DecodeVersions(open(t, e.get(repo, e.dave, "versions"), pub), registry.DefaultLimits()); err != nil ||
+			len(vs.Packages) != 1 || vs.Packages[0].Name != "acme_tiny" {
+			t.Fatalf("dave's versions: %+v %v", vs, err)
 		}
 		names, err := registry.DecodeNames(open(t, e.get(repo, e.dave, "names"), pub), registry.DefaultLimits())
 		if err != nil || len(names.Packages) != 1 || names.Packages[0].Name != "acme_tiny" {

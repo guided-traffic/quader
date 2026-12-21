@@ -46,8 +46,8 @@ func (f *Format) handleNames(ctx context.Context, rq *formats.Request, w http.Re
 	return f.writeSigned(ctx, rq, w, pathNames, msg.Marshal())
 }
 
-// handleVersions is GET and HEAD of versions (R-HEX-012): the packages the caller may read with their releases in Elixir's order and
-// the indexes of the retired ones. The indexes of releases with advisories come with package HEX-11.
+// handleVersions is GET and HEAD of versions (R-HEX-012): the packages the caller may read with their releases in Elixir's order,
+// the indexes of the retired ones and those of the releases an advisory affects (R-HEX-024).
 func (f *Format) handleVersions(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	listed, err := f.listed(ctx, rq)
 	if err != nil {
@@ -65,6 +65,9 @@ func (f *Format) handleVersions(ctx context.Context, rq *formats.Request, w http
 			p.Retired = append(p.Retired, int32(len(p.Versions))) //nolint:gosec // G115: a package's releases are rows of one name, far below 2^31
 		}
 		p.Versions = append(p.Versions, l.Version)
+	}
+	if err := f.withAdvisories(ctx, rq, &msg); err != nil {
+		return err
 	}
 	return f.writeSigned(ctx, rq, w, pathVersions, msg.Marshal())
 }
@@ -101,8 +104,8 @@ func (f *Format) listed(ctx context.Context, rq *formats.Request) ([]rows.Listed
 }
 
 // handlePackage is GET and HEAD of packages/<name> (R-HEX-004, R-HEX-012): the releases of the name the caller may read, oldest first,
-// with both checksums, the dependencies without a repository (Q-HEX-7), the retirement and the time of the publish. A name without a
-// release the caller may read is 404 (the anonymous caller of a private repository was challenged before).
+// with both checksums, the dependencies without a repository (Q-HEX-7), the retirement, the time of the publish and the advisories
+// (R-HEX-024). A name without a release the caller may read is 404 (the anonymous caller of a private repository was challenged before).
 func (f *Format) handlePackage(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	name := parsePath(rq.Path.Path).name
 	target := formats.Target{Package: name, Path: rq.Path.Path, Actions: []formats.Action{formats.ActionRead}}
@@ -117,15 +120,16 @@ func (f *Format) handlePackage(ctx context.Context, rq *formats.Request, w http.
 	if err != nil {
 		return err
 	}
-	msg, err := visiblePackage(ctx, rq, name, served)
+	msg, err := f.visiblePackage(ctx, rq, name, served)
 	if err != nil {
 		return err
 	}
 	return f.writeSigned(ctx, rq, w, PackagePath(name), msg.Marshal())
 }
 
-// visiblePackage is the Package of the releases the caller may read; 404 for none.
-func visiblePackage(ctx context.Context, rq *formats.Request, name string, served []rows.Served) (registry.Package, error) {
+// visiblePackage is the Package of the releases the caller may read, with the advisories that affect them (R-HEX-024), of every class; 404
+// for none.
+func (f *Format) visiblePackage(ctx context.Context, rq *formats.Request, name string, served []rows.Served) (registry.Package, error) {
 	msg := registry.Package{Name: name, Repository: repoName}
 	served, err := visible(ctx, rq, name, served, func(s rows.Served) string { return s.Version })
 	if err != nil {
@@ -134,7 +138,7 @@ func visiblePackage(ctx context.Context, rq *formats.Request, name string, serve
 	for _, s := range served {
 		msg.Releases = append(msg.Releases, releaseOf(s))
 	}
-	return msg, nil
+	return msg, f.advise(ctx, rq, &msg)
 }
 
 // releaseOf is a release as Package writes it (R-HEX-004). An upstream's release may name no time and carry fields Quader does not know,

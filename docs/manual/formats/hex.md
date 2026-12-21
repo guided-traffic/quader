@@ -23,7 +23,8 @@ such as `1.2.0` or `1.0.0-rc.1`.
 | `mix hex.retire`, `mix hex.info` | works |
 | `mix hex.publish --revert`, delete, restore, copy and move | works |
 | a remote of hex.pm or of another Hex repository: packages, tarballs, documentation tarballs, a package by its exact name on the tab **Upstream** | works |
-| **Set up client**, the package's and the release's pages, advisories, a remote's search and mirror, virtual repositories | not yet |
+| advisories, dependencies, cleanup rules by release line, customer endpoints | works |
+| **Set up client**, the package's and the release's pages, a remote's search and mirror, virtual repositories | not yet |
 
 ## Create a repository
 
@@ -145,6 +146,24 @@ On the version's page the same act is **Retire version** in the menu, and the ve
 
 `mix hex.info acme_billing` prints its description, releases and the line for `mix.exs`; `mix hex.info acme_billing 1.2.0` one release
 with its requirements. Both show what your token may read.
+
+## Advisories
+
+Quader checks every stored release against the advisories of the Erlang Ecosystem Foundation and GitHub from osv.dev
+([Vulnerabilities](../security/vulnerabilities.md)). `mix deps.get` prints a package's advisories from Quader's data, and `mix hex.audit`
+fails on them. A package published to a local repository counts as internal and gets none, unless the repository's settings match
+**Every package**. Without Quader's advisory data for Hex, Mix prints none; the report says why.
+
+## Dependencies and cleanup
+
+Each requirement of a release is a dependency with its range, such as `~> 1.4`; an optional one is marked. A cleanup rule's release line is
+the version's three numbers; `2.0.0-rc.1` counts as `2.0.0`.
+
+## On a customer endpoint
+
+An [exposure rule](../operate/endpoints.md#exposure-rules) narrows by names, versions and a range as `mix.exs` writes it: `~> 1.2` or
+`>= 1.0.0 and < 2.0.0`. The registry, tarballs, documentation and `mix hex.info` show only what the rules expose. If a package has only
+pre-releases in the range, Mix takes one: let the rule expose pre-releases, or `mix deps.get` fails.
 
 ## Delete, restore, copy and move
 

@@ -1,9 +1,8 @@
 // Package hex is the data port of the Hex format (Q-ARCH-193, formats/hex.md R-HEX-006, R-HEX-010 to R-HEX-016): the statements on
-// hex_releases, hex_packages and hex_key_lists (internal/meta/postgres/queries/{hex,hex_remote}.sql, migration 00332) behind the Store
-// interface that internal/formats/hex declares, the repository's signing key read from the platform's custody, and the events
-// package.published of a publish and package.metadata_changed of a retirement. The format runs no SQL;
-// this package holds it, and the composition root binds one value per replica. The values that cross it are those of
-// internal/formats/hex/rows, a leaf.
+// hex_releases, hex_packages and hex_key_lists (internal/meta/postgres/queries/{hex,hex_remote,hex_view}.sql, migration 00332) behind the
+// Store interface that internal/formats/hex declares, the repository's signing key read from the platform's custody, and the events
+// package.published of a publish and package.metadata_changed of a retirement. The format runs no SQL; this package holds it, and the
+// composition root binds one value per replica. The values that cross it are those of internal/formats/hex/rows, a leaf.
 package hex
 
 import (
@@ -246,23 +245,6 @@ func (s *Store) SetRetirement(ctx context.Context, tx meta.Tx, c rows.RetireChan
 		return err
 	}
 	return s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventPackageMetadataChanged, c.RepoKey, c.Name, c.Actor, raw))
-}
-
-// Retirements implements the port.
-func (s *Store) Retirements(ctx context.Context, keys []rows.VersionKey) (map[int64]rows.Retirement, error) {
-	ids := make([]int64, len(keys))
-	for i, k := range keys {
-		ids[i] = k.ID
-	}
-	out := map[int64]rows.Retirement{}
-	err := s.run(ctx, nil, func(qs *q.Queries) error {
-		rs, err := qs.HexRetirements(ctx, ids)
-		for _, r := range rs {
-			out[r.ID] = rows.Retirement{Reason: int32(r.RetiredReason), Message: r.RetiredMsg}
-		}
-		return err
-	})
-	return out, err
 }
 
 // CopyRelease implements the port.

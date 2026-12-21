@@ -75,6 +75,11 @@ const (
 	// plain ecosystem VSCode or under VSCode:https://open-vsx.org (formats/vsx.md R-VSX-019, Q-VSX-65). A repository stores them folded.
 	VSXMal    = "Quader-Test.VSX-Mal"    // every version malicious (a range from 0), plain VSCode
 	VSXListed = "quader-test.vsx-listed" // 1.0.0 malicious (versions[] only), VSCode:https://open-vsx.org
+
+	// The Hex test package, as an advisory names it: the name as written (formats/hex.md R-HEX-024). Two records of one CVE name it, the
+	// Erlang Ecosystem Foundation's and GitHub's, as most of osv.dev's Hex records do.
+	HexVuln = "quader_test_hexvuln" // before 1.0.1 affected, 1.0.1 fixed
+
 	// Record identifiers.
 	IDVuln        = "GHSA-aaaa-aaaa-0001"
 	IDMal         = "MAL-2026-1234"
@@ -112,6 +117,9 @@ const (
 	IDCRAN        = "RSEC-2023-0"
 	IDVSXMal      = "MAL-2026-1401"
 	IDVSXListed   = "MAL-2026-1402"
+	IDHex         = "GHSA-aaaa-aaaa-0901"
+	IDHexEEF      = "EEF-CVE-2026-9003"
+	IDHexCVE      = "CVE-2026-9003"
 
 	// Toggles: groups of records that are off at start.
 	ToggleLate        = "late"         // IDLate (npm), IDNuGetLate (NuGet): an advisory that appears after a first sync
@@ -201,6 +209,8 @@ func pubPkg(name string) Package { return Package{Ecosystem: "Pub", Name: name} 
 
 func cranPkg(name string) Package { return Package{Ecosystem: "CRAN", Name: name} }
 
+func hexPkg(name string) Package { return Package{Ecosystem: "Hex", Name: name} }
+
 // vsxPkg is a VS Code extension, under the plain ecosystem or Open VSX's qualified one.
 func vsxPkg(name string, openVSX bool) Package {
 	if openVSX {
@@ -231,7 +241,7 @@ func malicious(id, name string, pkg Package, versions ...string) Advisory {
 	}
 }
 
-// DefaultFixture is the dataset for the test packages of test/npmstub and test/nugetstub, one Debian source package, one PyPI project, one Go module, one Maven artifact, one crate, one RPM package of Rocky Linux and AlmaLinux, one apk source package of Alpine, one Composer package, one Drupal module, one gem, two pub packages, one CRAN package and two VS Code extensions. Every call builds the
+// DefaultFixture is the dataset for the test packages of test/npmstub and test/nugetstub, one Debian source package, one PyPI project, one Go module, one Maven artifact, one crate, one RPM package of Rocky Linux and AlmaLinux, one apk source package of Alpine, one Composer package, one Drupal module, one gem, two pub packages, one CRAN package, two VS Code extensions and one Hex package. Every call builds the
 // same set. The ids are synthetic (GHSA-aaaa-…, MAL-2026-…): none is a real advisory, but for the copy of the CRAN record RSEC-2023-0.
 func DefaultFixture() *Fixture {
 	vuln := ghsa(IDVuln, "quader-test-vuln before 1.0.1", []Severity{{Type: "CVSS_V3", Score: cvssHigh}},
@@ -311,6 +321,12 @@ func DefaultFixture() *Fixture {
 		References: []Reference{{Type: "WEB", URL: "https://github.com/tidyverse/readxl/issues/441"}},
 	}
 
+	hexVuln := ghsa(IDHex, "quader_test_hexvuln before 1.0.1", []Severity{{Type: "CVSS_V3", Score: cvssHigh}},
+		Affected{Package: hexPkg(HexVuln), Ranges: semver(Introduced("0"), Fixed("1.0.1"))})
+	hexVuln.Aliases = []string{IDHexCVE, IDHexEEF}
+	hexEEF := hexVuln
+	hexEEF.ID, hexEEF.Aliases, hexEEF.References, hexEEF.DatabaseSpecific = IDHexEEF, []string{IDHexCVE, IDHex}, ref(IDHexEEF), nil
+
 	late := ghsa(IDLate, "quader-test-late 2.0.0", []Severity{{Type: "CVSS_V3", Score: cvssHigh}},
 		Affected{Package: npmPkg(NPMLate), Ranges: semver(Introduced("2.0.0"), Fixed("2.0.1"))})
 	nugetLate := ghsa(IDNuGetLate, "Contoso.Util 2.1.0", []Severity{{Type: "CVSS_V3", Score: cvssHigh}},
@@ -349,6 +365,7 @@ func DefaultFixture() *Fixture {
 			"Pub":         {rec(pubVuln), rec(pubListed)},
 			"CRAN":        {rec(cran)},
 			"VSCode":      {rec(vsxMal), rec(malicious(IDVSXListed, VSXListed, vsxPkg(VSXListed, true), "1.0.0"))},
+			"Hex":         {rec(hexVuln), rec(hexEEF)},
 		},
 		Toggles: map[string]map[string][]Record{
 			ToggleLate:        {"npm": {rec(late)}, "NuGet": {rec(nugetLate)}},

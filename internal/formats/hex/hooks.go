@@ -62,11 +62,15 @@ func (f *Format) commitRelease(ctx context.Context, tx formats.Tx, c formats.Com
 		return err
 	}
 	nv := formats.NewVersion{Version: r.Version, DisplayVersion: r.Version, LeadItem: &c.Item, CreatedBy: c.Actor}
-	if _, err := c.Packages.InsertVersion(ctx, pkg, nv); err != nil {
+	ver, err := c.Packages.InsertVersion(ctx, pkg, nv)
+	if err != nil {
 		return err
 	}
 	r.RepoID, r.ItemID = c.Repo.ID, c.Item.ID
 	if err := st.PutRelease(ctx, tx, r); err != nil {
+		return err
+	}
+	if err := st.PutDependencies(ctx, tx, int64(ver)); err != nil {
 		return err
 	}
 	pub := rows.Published{RepoKey: p.repoKey, Name: r.Name, Version: r.Version, Path: c.Path.Path, Size: c.Size, Actor: c.Actor}

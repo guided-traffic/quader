@@ -15,6 +15,7 @@ import (
 	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
 	gomoddata "github.com/guided-traffic/quader/internal/formatdata/go"
 	helmdata "github.com/guided-traffic/quader/internal/formatdata/helm"
+	hexdata "github.com/guided-traffic/quader/internal/formatdata/hex"
 	mavendata "github.com/guided-traffic/quader/internal/formatdata/maven"
 	npmdata "github.com/guided-traffic/quader/internal/formatdata/npm"
 	nugetdata "github.com/guided-traffic/quader/internal/formatdata/nuget"
@@ -33,6 +34,7 @@ import (
 	debformat "github.com/guided-traffic/quader/internal/formats/deb"
 	gomodformat "github.com/guided-traffic/quader/internal/formats/go"
 	helmformat "github.com/guided-traffic/quader/internal/formats/helm"
+	hexformat "github.com/guided-traffic/quader/internal/formats/hex"
 	mavenformat "github.com/guided-traffic/quader/internal/formats/maven"
 	npmformat "github.com/guided-traffic/quader/internal/formats/npm"
 	nugetformat "github.com/guided-traffic/quader/internal/formats/nuget"
@@ -261,5 +263,6 @@ func dependencySources() map[string]dependents.Source {
 		string(pubformat.ID):      pubdata.DependencySource,
 		string(conanformat.ID):    conandata.DependencySource,
 		string(cranformat.ID):     crandata.DependencySource,
+		string(hexformat.ID):      hexdata.DependencySource,
 	}
 }

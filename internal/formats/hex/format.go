@@ -54,7 +54,7 @@ func New() *Format {
 }
 
 // Descriptor returns the catalog entry of R-HEX-001 for the classes local and remote (remoteFacts, remote.go). The class virtual comes
-// with package HEX-10, the OSV ecosystem with HEX-11, the clients with HEX-12.
+// with package HEX-10, the clients with HEX-12.
 func (f *Format) Descriptor() formats.Descriptor {
 	d := formats.Descriptor{
 		Facts: catalog.Facts{

@@ -266,11 +266,14 @@ export interface DocPages {
     | 'what-works-today'
     | 'who-reads-the-readme';
   'formats/hex':
+    | 'advisories'
     | 'create-a-repository'
     | 'delete-restore-copy-and-move'
+    | 'dependencies-and-cleanup'
     | 'documentation'
     | 'look-at-a-package'
     | 'not-served'
+    | 'on-a-customer-endpoint'
     | 'packages-from-hexpm'
     | 'point-mix-at-the-repository'
     | 'publish-a-package'

@@ -42,14 +42,14 @@ export function findingCommands(f: Pick<VulnerabilityFinding, 'project' | 'id' |
 /**
  * A whole advisory identifier as it is typed or pasted into the dashboard's search (Q-UI-623), in its canonical spelling, or
  * null for any other text. The API compares identifiers and aliases exactly, the prefix of every family is upper case
- * (`CVE-2021-23337`, `MAL-2026-1234`, `OSV-2026-12`, `PYSEC-2021-1`, `GO-2022-0001`, `RUSTSEC-2021-0001`, `RSEC-2023-0`) and a GitHub
- * advisory carries its three groups of four in lower case (`GHSA-35jh-r3h4-6jhm`). A part of one (`CVE-2021`) is no
- * identifier: it stays a text that the search finds inside identifiers, aliases, names and summaries.
+ * (`CVE-2021-23337`, `MAL-2026-1234`, `OSV-2026-12`, `PYSEC-2021-1`, `GO-2022-0001`, `RUSTSEC-2021-0001`, `RSEC-2023-0`,
+ * `EEF-CVE-2026-8468`) and a GitHub advisory carries its three groups of four in lower case (`GHSA-35jh-r3h4-6jhm`). A part of one
+ * (`CVE-2021`) is no identifier: it stays a text that the search finds inside identifiers, aliases, names and summaries.
  */
 export function advisoryIdOf(input: string): string | null {
   const text = input.trim();
   if (/^ghsa(-[0-9a-z]{4}){3}$/i.test(text)) return `GHSA-${text.slice(5).toLowerCase()}`;
-  if (/^cve-\d{4}-\d{4,}$/i.test(text)) return text.toUpperCase();
+  if (/^(eef-)?cve-\d{4}-\d{4,}$/i.test(text)) return text.toUpperCase();
   if (/^(mal|osv|pysec|go|rustsec|rsec)-\d{4}-\d+$/i.test(text)) return text.toUpperCase();
   return null;
 }

@@ -119,7 +119,7 @@ In mode `rules` the rules cap what anyone may read there; they never grant a rea
 |---|---|
 | Generic | paths |
 | npm | names, versions, a range, pre-releases, dist-tags |
-| NuGet, Go, OCI, Maven, Cargo, Composer, RubyGems, pub, Conan | names, versions, a range, pre-releases; Go also relays its checksum database |
+| NuGet, Go, OCI, Maven, Cargo, Composer, RubyGems, pub, Conan, [Hex](../formats/hex.md#on-a-customer-endpoint) | names, versions, a range, pre-releases; Go also relays its checksum database |
 | RPM, Alpine, CRAN | names, versions, a range ([RPM](../formats/rpm.md#on-a-customer-endpoint), [Alpine](../formats/apk-packages.md#on-a-customer-endpoint), [CRAN](../formats/cran.md#on-a-customer-endpoint)) |
 | ClamAV definitions | nothing: one rule for `upstream/clamav` serves all |
 

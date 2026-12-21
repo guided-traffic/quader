@@ -83,19 +83,19 @@ func TestR_VULN_025_TheSectionDefaults(t *testing.T) {
 		!slices.Equal(pu["pypi"], []string{"pypi.org", "files.pythonhosted.org"}) ||
 		!slices.Equal(pu["pub"], []string{"pub.dev", "pub.dartlang.org"}) ||
 		!slices.Equal(pu["cran"], []string{"cloud.r-project.org", "cran.r-project.org"}) ||
-		!slices.Equal(pu["vsx"], []string{"open-vsx.org"}) || len(pu) != 14 {
+		!slices.Equal(pu["vsx"], []string{"open-vsx.org"}) || !slices.Equal(pu["hex"], []string{"repo.hex.pm"}) || len(pu) != 15 {
 		t.Errorf("public_upstreams %v", pu)
 	}
 	if v.Findings.ResolvedRetention != 9600*time.Hour || v.Export.MaxRows != 100000 {
 		t.Errorf("findings %+v export %+v", v.Findings, v.Export)
 	}
-	if got := o.EffectiveEcosystems(); !slices.Equal(got, []string{"npm", "NuGet", "Debian", "PyPI", "Go", "Maven", "crates.io", "Rocky Linux", "AlmaLinux", "Alpine", "Packagist", "RubyGems", "Pub", "CRAN", "VSCode"}) {
+	if got := o.EffectiveEcosystems(); !slices.Equal(got, []string{"npm", "NuGet", "Debian", "PyPI", "Go", "Maven", "crates.io", "Rocky Linux", "AlmaLinux", "Alpine", "Packagist", "RubyGems", "Pub", "CRAN", "VSCode", "Hex"}) {
 		t.Errorf("EffectiveEcosystems = %v", got)
 	}
 }
 
-// R-VULN-025 acceptance: `quader admin config validate` refuses max_shrink: 1.5, ecosystems: [Hex] on a release without a
-// Hex adapter, and mode: repository without repository.
+// R-VULN-025 acceptance: `quader admin config validate` refuses max_shrink: 1.5, ecosystems: [Hackage] on a release without an
+// adapter of it, and mode: repository without repository.
 func TestR_VULN_025_TheRefusals(t *testing.T) {
 	cases := []struct {
 		name, file string
@@ -104,7 +104,7 @@ func TestR_VULN_025_TheRefusals(t *testing.T) {
 	}{
 		{"max_shrink above 1", "vulnerabilities:\n  sources:\n    osv:\n      max_shrink: 1.5\n", nil, []string{"vulnerabilities.sources.osv.max_shrink"}},
 		{"max_shrink below 0", "vulnerabilities:\n  sources:\n    osv:\n      max_shrink: -0.1\n", nil, []string{"vulnerabilities.sources.osv.max_shrink"}},
-		{"an ecosystem without an adapter", "vulnerabilities:\n  sources:\n    osv:\n      ecosystems: [npm, Hex]\n", nil, []string{"vulnerabilities.sources.osv.ecosystems", "Hex"}},
+		{"an ecosystem without an adapter", "vulnerabilities:\n  sources:\n    osv:\n      ecosystems: [npm, Hackage]\n", nil, []string{"vulnerabilities.sources.osv.ecosystems", "Hackage"}},
 		{"the ecosystem is spelled as OSV spells it", "vulnerabilities:\n  sources:\n    osv:\n      ecosystems: [nuget]\n", nil, []string{"vulnerabilities.sources.osv.ecosystems"}},
 		{"mode repository without repository", "vulnerabilities:\n  sources:\n    osv:\n      mode: repository\n", nil, []string{"vulnerabilities.sources.osv.repository"}},
 		{"kev mode repository without repository", "vulnerabilities:\n  sources:\n    kev:\n      mode: repository\n", nil, []string{"vulnerabilities.sources.kev.repository"}},

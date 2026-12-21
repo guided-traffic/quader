@@ -19,7 +19,7 @@ func TestR_VULN_024_VulnerabilityDataFacts(t *testing.T) {
 	old, fresh := now.Add(-48*time.Hour), now
 	rows := []store.SourceRow{
 		{Source: "osv", Ecosystem: "npm", State: "complete", SyncedAt: &old, Failures: 3},
-		{Source: "osv", Ecosystem: "Hex", State: "complete", SyncedAt: &fresh},
+		{Source: "osv", Ecosystem: "Hackage", State: "complete", SyncedAt: &fresh},
 	}
 	got := vulnFactsFrom(v, rows, now)
 	if got.Enforcement != gen.VulnerabilityDataFactsEnforcement("enforce") {
@@ -29,8 +29,8 @@ func TestR_VULN_024_VulnerabilityDataFacts(t *testing.T) {
 	for _, s := range got.Sources {
 		by[string(s.Source)+"/"+s.Ecosystem] = s
 	}
-	if len(by) != 19 {
-		t.Fatalf("sources = %d, want npm, NuGet, Debian, PyPI, Go, Maven, crates.io, Rocky Linux, AlmaLinux, Alpine, Packagist, RubyGems, Pub, CRAN, VSCode, Hex, kev, eol, epss: %+v", len(by), got.Sources)
+	if len(by) != 20 {
+		t.Fatalf("sources = %d, want npm, NuGet, Debian, PyPI, Go, Maven, crates.io, Rocky Linux, AlmaLinux, Alpine, Packagist, RubyGems, Pub, CRAN, VSCode, Hex, Hackage, kev, eol, epss: %+v", len(by), got.Sources)
 	}
 	if s := by["epss/"]; s.Mode != gen.VulnerabilityDataFactsSourcesModeOff {
 		t.Errorf("epss (R-VULN-030) = %+v", s)
@@ -44,7 +44,7 @@ func TestR_VULN_024_VulnerabilityDataFacts(t *testing.T) {
 	if s := by["osv/NuGet"]; s.State != "empty" || s.Stale || s.SyncedAt != nil {
 		t.Errorf("NuGet without a row = %+v", s)
 	}
-	if s := by["osv/Hex"]; s.Mode != gen.VulnerabilityDataFactsSourcesModeOff {
+	if s := by["osv/Hackage"]; s.Mode != gen.VulnerabilityDataFactsSourcesModeOff {
 		t.Errorf("a stored ecosystem the configuration does not name has mode %q, want off", s.Mode)
 	}
 	if s := by["kev/"]; s.Mode != gen.VulnerabilityDataFactsSourcesModeRepository {

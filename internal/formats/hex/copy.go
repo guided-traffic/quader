@@ -72,10 +72,11 @@ func storeCopied(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEve
 	if err != nil {
 		return err
 	}
-	if _, err := e.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
+	ver, err := e.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
 		Version: version, DisplayVersion: e.SourceVersion.DisplayVersion, LeadItem: &lead.Target, Attributes: e.SourceVersion.Attributes,
 		CreatedBy: e.Actor,
-	}); err != nil {
+	})
+	if err != nil {
 		return err
 	}
 	found, err := st.CopyRelease(ctx, tx, e.Source.ID, e.Target.ID, name, version, lead.Target.ID)
@@ -84,6 +85,9 @@ func storeCopied(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEve
 	}
 	if !found {
 		return errs.E(errs.Conflict, errs.CodeConflict, e.Package+" "+e.Version+" is not described in the source; it is not copied.")
+	}
+	if err := st.PutDependencies(ctx, tx, int64(ver)); err != nil {
+		return err
 	}
 	pub := rows.Published{
 		RepoKey: e.Target.Name.String(), Name: name, Version: version, Path: lead.Target.Path, Size: lead.Size, Actor: e.Actor, Claim: claim,

@@ -77,14 +77,6 @@ UPDATE hex_releases SET docs_item_id = sqlc.arg(docs_item_id)::bigint
 UPDATE hex_releases SET retired_reason = sqlc.narg(retired_reason)::smallint, retired_msg = sqlc.arg(retired_msg)::text, changed_at = now()
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND version = sqlc.arg(version)::text;
 
--- name: HexRetirements :many
--- The retirements of package versions by their ids, for the package screens (R-API-085): a version that is not retired has no row.
-SELECT pv.id, r.retired_reason::smallint AS retired_reason, r.retired_msg
-FROM package_versions pv
-JOIN packages p ON p.id = pv.package_id
-JOIN hex_releases r ON r.repo_id = p.repo_id AND r.name = p.name AND r.version = pv.version
-WHERE pv.id = ANY(sqlc.arg(ids)::bigint[]) AND r.retired_reason IS NOT NULL;
-
 -- name: HexCopyRelease :execrows
 -- Records a release a copy stored in the target repository (R-HEX-014): the source's row with its checksums, requirements, metadata,
 -- README and retirement, under the target and the copied tarball, published now. A row of the version without a held tarball is

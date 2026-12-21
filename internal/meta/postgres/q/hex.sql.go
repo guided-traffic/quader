@@ -376,41 +376,6 @@ func (q *Queries) HexRelease(ctx context.Context, arg HexReleaseParams) ([]HexRe
 	return items, nil
 }
 
-const hexRetirements = `-- name: HexRetirements :many
-SELECT pv.id, r.retired_reason::smallint AS retired_reason, r.retired_msg
-FROM package_versions pv
-JOIN packages p ON p.id = pv.package_id
-JOIN hex_releases r ON r.repo_id = p.repo_id AND r.name = p.name AND r.version = pv.version
-WHERE pv.id = ANY($1::bigint[]) AND r.retired_reason IS NOT NULL
-`
-
-type HexRetirementsRow struct {
-	ID            int64
-	RetiredReason int16
-	RetiredMsg    string
-}
-
-// The retirements of package versions by their ids, for the package screens (R-API-085): a version that is not retired has no row.
-func (q *Queries) HexRetirements(ctx context.Context, ids []int64) ([]HexRetirementsRow, error) {
-	rows, err := q.db.Query(ctx, hexRetirements, ids)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []HexRetirementsRow{}
-	for rows.Next() {
-		var i HexRetirementsRow
-		if err := rows.Scan(&i.ID, &i.RetiredReason, &i.RetiredMsg); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const hexSetDocs = `-- name: HexSetDocs :execrows
 UPDATE hex_releases SET docs_item_id = $1::bigint
  WHERE repo_id = $2::bigint AND name = $3::text AND version = $4::text

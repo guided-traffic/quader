@@ -181,12 +181,12 @@ func TestR_UI_052_TheFormatListSaysWhichFormatsAreScanned(t *testing.T) {
 	// package by its name in lower case (formats/composer.md R-COMPOSER-026); a gem is matched by its name as written
 	// (formats/rubygems.md R-GEMS-025); a pub package by its name as written (formats/pub.md R-PUB-021); OSV holds
 	// no data of Conan (formats/conan.md Q-CONAN-32); a CRAN package is matched by its name as written (formats/cran.md R-CRAN-025);
-	// a VS Code extension by its ID folded (formats/vsx.md R-VSX-019); a Hex package is matched by its name from package HEX-11
+	// a VS Code extension by its ID folded (formats/vsx.md R-VSX-019); a Hex package by its name as written
 	// (formats/hex.md R-HEX-024).
 	want := map[string]bool{
 		"npm": true, "nuget": true, "oci": true, "deb": true, "generic": false, "ansible": false, "clamav": false, "terraform": false,
 		"huggingface": false, "ollama": false, "pypi": true, "helm": false, "go": true, "maven": true, "apk": true, "conda": false, "rpm": true,
-		"cargo": true, "composer": true, "rubygems": true, "pub": true, "conan": false, "cran": true, "vsx": true, "hex": false,
+		"cargo": true, "composer": true, "rubygems": true, "pub": true, "conan": false, "cran": true, "vsx": true, "hex": true,
 	}
 	seen := 0
 	for _, f := range body.Formats {

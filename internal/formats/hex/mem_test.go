@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -37,9 +38,18 @@ type twinRow struct {
 	rows.Release
 	at time.Time
 	// What an upstream says of the release, and its documentation. A remote's row without an item holds no tarball.
-	retired *rows.Retirement
-	unknown []byte
-	docs    int64
+	retired   *rows.Retirement
+	unknown   []byte
+	docs      int64
+	versionID int64
+}
+
+// detail is the release as the package's information and the screens read it.
+func (r twinRow) detail() rows.Detail {
+	return rows.Detail{
+		Version: r.Version, OuterChecksum: r.OuterChecksum, Requirements: r.Requirements, Meta: r.Meta, Retired: r.retired,
+		HasDocs: r.docs != 0, PublishedAt: r.at, ChangedAt: r.at,
+	}
 }
 
 // packageKey names a package of a repository.
@@ -249,10 +259,7 @@ func (t *twin) PackageDetails(_ context.Context, repoID int64, name string) ([]r
 	var out []rows.Detail
 	for _, r := range t.sorted(repoID) {
 		if r.Name == name {
-			out = append(out, rows.Detail{
-				Version: r.Version, OuterChecksum: r.OuterChecksum, Requirements: r.Requirements, Meta: r.Meta, Retired: r.retired,
-				HasDocs: r.docs != 0, PublishedAt: r.at, ChangedAt: r.at,
-			})
+			out = append(out, r.detail())
 		}
 	}
 	return out, nil
@@ -278,16 +285,36 @@ func (t *twin) SetRetirement(_ context.Context, _ formats.Tx, c rows.RetireChang
 	return nil
 }
 
-func (t *twin) Retirements(_ context.Context, keys []rows.VersionKey) (map[int64]rows.Retirement, error) {
+// ViewVersions reads the versions' rows by the ids PutDependencies was told of, which name the release written last before it.
+func (t *twin) ViewVersions(_ context.Context, ids []int64) ([]rows.ViewVersion, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	out := map[int64]rows.Retirement{}
-	for _, k := range keys {
-		if i := t.find(k.RepoID, k.Name, k.Version); i >= 0 && t.releases[i].retired != nil {
-			out[k.ID] = *t.releases[i].retired
+	var out []rows.ViewVersion
+	for _, r := range t.releases {
+		if slices.Contains(ids, r.versionID) {
+			out = append(out, rows.ViewVersion{ID: r.versionID, Name: r.Name, InnerChecksum: r.InnerChecksum, Detail: r.detail()})
 		}
 	}
 	return out, nil
+}
+
+func (t *twin) ViewFind(_ context.Context, _ []string, text string, limit int) ([]int64, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []int64
+	for _, r := range t.releases {
+		if strings.Contains(strings.ToLower(r.Meta.Description), strings.ToLower(text)) && len(out) < limit {
+			out = append(out, r.versionID)
+		}
+	}
+	return out, nil
+}
+
+func (t *twin) PutDependencies(_ context.Context, _ formats.Tx, versionID int64) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.releases[len(t.releases)-1].versionID = versionID
+	return nil
 }
 
 func (t *twin) CopyRelease(ctx context.Context, tx formats.Tx, from, to int64, name, version string, itemID int64) (bool, error) {

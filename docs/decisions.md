@@ -20022,10 +20022,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HEX
 
-72 questions on [spec/formats/hex.md](spec/formats/hex.md).
+76 questions on [spec/formats/hex.md](spec/formats/hex.md).
 
 <details>
-<summary>Q-HEX: 72 questions</summary>
+<summary>Q-HEX: 76 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20101,6 +20101,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HEX-74](spec/formats/hex.md#q-hex-74--a-held-release-keeps-the-checksums-and-dependencies-its-tarball-was-checked-with) | A held release keeps the checksums and dependencies its tarball was checked with | Decided by the development agent on 2026-12-21 in building package HEX-8 | (a) The row of a held release takes the upstream's retirement, publication time and unknown fields, never its checksums or dependencies | — |
 | [Q-HEX-75](spec/formats/hex.md#q-hex-75--one-code-hex_upstream_unverified-for-every-failed-check-with-a-sentence-per-check) | One code `hex_upstream_unverified` for every failed check, with a sentence per check | Decided by the development agent on 2026-12-21 in building package HEX-8 | (a) One code of the class integrity; the sentence names the file, the check and what helps | — |
 | [Q-HEX-76](spec/formats/hex.md#q-hex-76--a-release-quader-cannot-list-is-left-out-the-package-is-not-refused) | A release Quader cannot list is left out, the package is not refused | Decided by the development agent on 2026-12-21 in building package HEX-8 | (a) That release left out of the rows | — |
+| [Q-HEX-80](spec/formats/hex.md#q-hex-80--a-range-is-read-by-the-order-alone-as-mixs-solver-reads-it) | A range is read by the order alone, as Mix's solver reads it | Decided by the development agent on 2026-12-21 in building package HEX-11 | (a) By the order alone, `Match(v, true)`; the rule's `prereleases` decides whether an endpoint exposes a pre-release | — |
+| [Q-HEX-81](spec/formats/hex.md#q-hex-81--a-records-version-without-its-patch-is-read-with-zeros) | A record's version without its patch is read with zeros | Decided by the development agent on 2026-12-21 in building package HEX-11 | (a) `3.0` is `3.0.0` | — |
+| [Q-HEX-82](spec/formats/hex.md#q-hex-82--an-eef--record-names-the-erlang-ecosystem-foundations-cna-cc-by-40) | An `EEF-` record names the Erlang Ecosystem Foundation's CNA, CC-BY 4.0 | Decided by the development agent on 2026-12-21 in building package HEX-11 | (a) `Erlang Ecosystem Foundation CNA`, CC-BY 4.0, linked at osv.dev by the identifier | — |
+| [Q-HEX-83](spec/formats/hex.md#q-hex-83--the-records-of-one-cve-are-one-advisory-of-the-registry) | The records of one CVE are one advisory of the registry | Decided by the development agent on 2026-12-21 in building package HEX-11 | (a) One advisory per canonical identifier: the record published under it first, the other identifiers its aliases, a release affected when any of its records says so | — |
 
 </details>
 

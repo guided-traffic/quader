@@ -119,11 +119,13 @@ type RetireChange struct {
 	Text    string
 }
 
-// VersionKey names a version of the package screens: its row's id, its repository, package and version.
-type VersionKey struct {
+// ViewVersion is a release as the package screens show it (R-HEX-023, R-HEX-024): the row of the generic version with the id. The
+// registry's order and the item's state are not asked: a release in the trash describes itself too.
+type ViewVersion struct {
 	ID            int64
-	RepoID        int64
-	Name, Version string
+	Name          string
+	InnerChecksum [32]byte
+	Detail
 }
 
 // Listed is a live release as names and versions list it (R-HEX-012).

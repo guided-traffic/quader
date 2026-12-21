@@ -4,8 +4,8 @@ Status: specified on 2026-12-20, the owner's order of that day ("CRAN, Editor-Er
 Conan, after the open security gaps of the following week, after CRAN and the editor extensions). Built: the leaves of the term formats
 (HEX-2, 2026-12-21: R-HEX-005's term reader, R-HEX-008's encoder and decoder), the leaf of the registry (HEX-4, 2026-12-21:
 R-HEX-004's messages and signature, R-HEX-016's verification), the platform's keys for a remote (HEX-1, 2026-12-21: R-HEX-006 in
-part), the class local (HEX-6 and HEX-7, 2026-12-21: R-HEX-007 to R-HEX-015) and the class remote (HEX-8, 2026-12-21: R-HEX-016,
-R-HEX-017); the rest is not built. Every
+part), the class local (HEX-6 and HEX-7, 2026-12-21: R-HEX-007 to R-HEX-015), the class remote (HEX-8, 2026-12-21: R-HEX-016, R-HEX-017) and
+what the scanners, the cleanup and an endpoint know of both (HEX-11, 2026-12-21: R-HEX-024 to R-HEX-026); the rest is not built. Every
 requirement names the package of [hex-plan.md](../../projektplan/plans/hex-plan.md) that builds it (`HEX-<n>`); one package changes the
 platform (HEX-1: a remote repository of a format that declares it gets a signing key, R-HEX-006), and the plan's table says why. Facts
 marked [V] were read in the code at `d489f5349` (2026-12-20).
@@ -93,11 +93,11 @@ stand-in repository that signed its registry with an RSA key of its own, served 
 | A package name is 2 to 63 bytes of `\A[a-z][a-z0-9_]*\z` and does not end with `_` (hex.pm's server) | [V-doc] hex.pm `package.ex` | R-HEX-003 |
 | hex.pm refuses 107 reserved names for a new package; it still lists 17 names of an older rule (`addressBook`, `yEnc`, `wax_`, `t__`) and 3 reserved ones (`elixirc`, `search`, `stats`) among 23,947; every one of its 190,005 versions is read by Elixir's `Version` and has no build metadata | [V-doc] hex.pm `package.ex`; [V-live] `versions` on 2026-12-21 | R-HEX-003 |
 | hex.pm refuses a release's version with build metadata or a pre-release over 64 bytes, and a requirement over 255 bytes or with `!=` | [V-doc] hex.pm `lib/hexpm/ecto/{version,changeset}.ex`, `requirement.ex` | R-HEX-003 |
-| Hex 2.8.0 resolves with hex_solver 0.3.2: its requirement reader is Elixir's without `!=` and `!`; a range admits a pre-release and the solver prefers releases (`Version.prioritize/2`) | [V-doc] `lib/hex/solver/{requirement,constraints/range,constraints/version}.ex` | R-HEX-003, H-4600 |
+| Hex 2.8.0 resolves with hex_solver 0.3.2: its requirement reader is Elixir's without `!=` and `!`; a range admits a pre-release and the solver prefers releases (`Version.prioritize/2`) | [V-doc] `lib/hex/solver/{requirement,constraints/range,constraints/version}.ex`; [V-run] ten cases on 2026-12-21 ([Q-HEX-80](#q-hex-80--a-range-is-read-by-the-order-alone-as-mixs-solver-reads-it)) | R-HEX-003, R-HEX-024, R-HEX-025 |
 | hex.pm's `packages/jason`: 2,275 bytes gzipped, 2,851 decoded; `Signed` with the RSA `signature` (256 bytes) and one `signatures` entry (ECDSA, key id `3a82e611…`); `Package` with `name` "jason", `repository` "hexpm", 20 releases with the fields 1, 2, 3, 5 and 7; `Cache-Control: public, max-age=3600`; `x-hex-freshness: expires=…; key=…; sig=…` about 23 hours ahead | [V-live] | R-HEX-016, Q-HEX-21 |
 | hex.pm's `names` 390,492 bytes gzipped (682,731 decoded), `versions` 409,402 (1,818,760), both with `x-hex-freshness`; `keys/intermediate` 775 bytes, `keys/signing` 418; `public_key` hex.pm's RSA key of 2,048 bits (the one Gleam compiles in) | [V-live] | R-HEX-016, R-HEX-018 |
 | hex.pm's `tarballs/jason-1.4.4.tar`: 26,112 bytes, `Cache-Control: max-age=604800`; its outer SHA-256 `c5eb0cab…` and its `CHECKSUM` `B9226785…` are the two checksums Mix wrote into `mix.lock` | [V-live]; [V-run] | R-HEX-005, R-HEX-017 |
-| OSV's `ecosystems.txt` names `Hex`; `Hex/all.zip` was 1,509,436 bytes with 553 records (427 of the EEF's CNA, 126 GitHub advisories, 2 withdrawn) over 131 package names; 464 `affected` entries carry no `package` (ranges of a source repository, for Erlang/OTP itself); `purl` `pkg:hex/<name>`, ranges `SEMVER` | [V-live] | R-HEX-024, Q-HEX-34 |
+| OSV's `ecosystems.txt` names `Hex`; `Hex/all.zip` was 1,509,436 bytes with 553 records (427 of the EEF's CNA, 126 GitHub advisories, 2 withdrawn) over 131 package names, and 1,518,096 bytes with 556 records on 2026-12-21; 464 `affected` entries carry no `package` (ranges of a source repository, for Erlang/OTP itself); `purl` `pkg:hex/<name>`, ranges `SEMVER` | [V-live] | R-HEX-024, Q-HEX-34 |
 | `builds.hex.pm/installs/hex-1.x.csv` lists the Hex client's releases with a SHA-512 and the Elixir versions each supports (2.8.0 for Elixir 1.12.0 and later) | [V-live] | R-HEX-027 |
 
 ## The format
@@ -107,8 +107,8 @@ Priority: **P2** · Covers: PKG-HEX-001
 
 Status: **Built in part** (2026-12-21, package HEX-6): the format `hex` with the class local, its descriptor with every fact known
 before a remote exists, [format.go](../../../internal/formats/hex/format.go), and `Yanker`, `ItemsCopier` and `ItemsRestorer` (package HEX-7);
-package HEX-8: the class remote and its facts, [remote.go](../../../internal/formats/hex/remote.go); kit `TestR_HEX_001_Conformance` of
-both classes. The virtual comes with HEX-10, `VersionLiner`, `DependencyRanges` and `Exposure` with HEX-11.
+package HEX-8: the class remote and its facts, [remote.go](../../../internal/formats/hex/remote.go); package HEX-11: the OSV ecosystem,
+`VersionLiner`, `DependencyRanges` and `Exposure`; kit `TestR_HEX_001_Conformance` of both classes. The virtual comes with HEX-10.
 
 - **The format** `hex` (Q-HEX-1): repositories of the classes `local`, `remote` and `virtual`, served at `/api/hex/<p>/<r>/`, for Mix
   with the Hex client and for rebar3 (Q-HEX-30). Every class is a Hex repository a client configures as its `hexpm` (Q-HEX-6).
@@ -753,40 +753,73 @@ Acceptance criteria:
 ### R-HEX-024 · Advisories, dependencies, cleanup, quotas, malware; no runtime
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package HEX-11).
+Status: **Built** (2026-12-21, package HEX-11) for the class local: [advisories.go](../../../internal/formats/hex/advisories.go),
+[dependencies.go](../../../internal/formats/hex/dependencies.go), [cleanup.go](../../../internal/formats/hex/cleanup.go),
+[view.go](../../../internal/formats/hex/view.go), [facts.go](../../../internal/formatdata/hex/facts.go) and the source `EEF-` of
+[source.go](../../../internal/vuln/advisory/source.go); unit `TestR_HEX_024_*`, kit, integration
+`TestR_HEX_024_R_HEX_025_AdvisoriesFactsDependentsAndAnEndpoint` ([scan_test.go](../../../test/integration/hexlocal/scan_test.go)). The remote
+answers through the same functions with HEX-8, the virtual with HEX-10; the blocks of the release's page are HEX-12's.
+
+```mermaid
+flowchart LR
+  osv[("Quader's OSV data<br/>Hex/all.zip")] --> m["matched by name and version"]
+  m --> f["findings, grade,<br/>the vulnerability block"]
+  m --> g["one advisory per CVE<br/>EEF's and GitHub's records joined"]
+  g --> p["packages/&lt;name&gt;: advisories,<br/>each release's advisory_indexes"]
+  g --> v["versions: with_advisories"]
+  p --> mix["mix deps.get warns,<br/>mix hex.audit fails"]
+```
 
 - **Advisories** (Q-HEX-34): the format's `VulnerabilityAdapter` matches OSV's `Hex` records by `affected[].package.name` and their
-  `SEMVER` ranges and versions in R-HEX-003's order; an `affected` entry without a `package` is skipped [V-live]. `Hex` joins
-  `vulnerabilityEcosystems()` ([vulnerabilities.go](../../../internal/config/vulnerabilities.go) [V]).
+  `SEMVER` ranges and versions in R-HEX-003's order, a record's version without a patch read with zeros
+  ([Q-HEX-81](#q-hex-81--a-records-version-without-its-patch-is-read-with-zeros)); an `affected` entry without a `package` is skipped [V-live].
+  `Hex` is in `vulnerabilityEcosystems()` ([vulnerabilities.go](../../../internal/config/vulnerabilities.go)), `repo.hex.pm` a public upstream
+  (R-VULN-010). An `EEF-` record names the Erlang Ecosystem Foundation's CNA
+  ([Q-HEX-82](#q-hex-82--an-eef--record-names-the-erlang-ecosystem-foundations-cna-cc-by-40)).
 - **In the registry**: while the installation answers from its own data (R-VULN-017) and `Hex` is complete, `packages/<name>` carries
-  `advisories` (`id`, `summary`, `html_url` `https://github.com/advisories/<GHSA>` for a GitHub record and `https://osv.dev/vulnerability/<id>`
-  else, `api_url` `https://api.osv.dev/v1/vulns/<id>`, `severity` from the record's CVSS score, `cvss_score`, `aliases`) and each
-  affected release's `advisory_indexes`, for every class; a name internal for the repository has none (R-VULN-010). A remote copies none
-  of hex.pm's; a virtual renders its own (H-4464). Mix shows them and `mix hex.audit` fails on them [V-doc]; the download policy and the
-  vulnerability block decide what Quader serves (R-VULN-015).
-- **Dependencies** (R-API-086): a release's requirements with `optional` marked; `DependencyRanges` answers `RangeHolds` for a candidate
-  the requirement admits.
-- **Cleanup**: `VersionLiner` gives major, minor and patch and the line `<major>.<minor>`; a rule removes a release with its
-  documentation. Quotas count the tarball and the documentation.
+  `advisories` and each affected release's `advisory_indexes`, and `versions` each package's `with_advisories`, for every class. The records of
+  one CVE are one advisory ([Q-HEX-83](#q-hex-83--the-records-of-one-cve-are-one-advisory-of-the-registry)); one that affects no release the
+  caller sees is left out, and a name internal for the repository has none (R-VULN-010). A remote copies none of hex.pm's; a virtual renders
+  its own (H-4464). Mix shows them, and `mix hex.audit` fails on them [V-run]; the download policy and the vulnerability block decide what
+  Quader serves (R-VULN-015).
+
+  | Member | Value |
+  |---|---|
+  | `id`, `aliases` | the first record's identifier; every other identifier of the CVE's records |
+  | `summary` | the record's; `Malicious code in <name>` for a malicious-package record without one, else the identifier |
+  | `html_url` | `https://github.com/advisories/<GHSA>` when one of the identifiers is GitHub's, else `https://osv.dev/vulnerability/<id>` |
+  | `api_url` | `https://api.osv.dev/v1/vulns/<id>`, as hex.pm writes it [V-live] |
+  | `severity`, `cvss_score` | the record's level and score; none where the record has none |
+
+- **Dependencies** (R-API-086): a release's requirements, `optional` ones as a kind of their own; `RangeHolds` answers for a candidate by the
+  order alone, as Mix's solver does ([Q-HEX-80](#q-hex-80--a-range-is-read-by-the-order-alone-as-mixs-solver-reads-it)).
+- **The search** finds a release by its description (R-API-062, H-4650).
+- **Cleanup**: `VersionLiner` gives major, minor and patch, one line per package, a pre-release in the numbers of its release; a rule removes a
+  release with its documentation. Quotas count the tarball and the documentation.
 - **Malware**: the tarball is scanned and gated as every stored file (R-MAL-013), the scanner unpacking `contents.tar.gz`; a held release
   answers `403` with R-HEX-008's body.
 - **No runtime** (Q-HEX-35): `elixir` in `metadata.config` constrains the consumer's Elixir, as pub's SDK constraint does.
 
 Acceptance criteria:
 
-- Unit (`hex`): the adapter over two records of the EEF's CNA and GitHub (fixtures of a few hundred bytes), one with an `affected` entry
-  without a package; the rendering of `advisories` and `advisory_indexes`; `DependencyRanges` over `~> 1.4`, `>= 1.0.0 and < 2.0.0 or
-  ~> 3.0`.
-- Integration (`hexlocal`, the scanning's test source with two `Hex` records): `advisories` of an affected release in a remote and in a
-  local with `matchPublicAdvisories: always`; none when the data is off.
+- Unit (`hex`): the adapter over the EEF's and GitHub's records of one CVE of `plug` (5.6 and 4.9 KB, as osv.dev serves them), an `affected`
+  entry without a package skipped; the rendering of `advisories`, `advisory_indexes` and `with_advisories`; none while the data is off or not
+  complete and none for an internal name; `RangeHolds` over `~> 1.4`, `>= 1.0.0 and < 2.0.0 or ~> 3.0`.
+- Integration (`hexlocal`, the scanning's test source with `Hex` records): `advisories` of an affected release in a local with
+  `matchPublicAdvisories: always`, the finding of the same version, the packages that depend on it, the search. The remote's case is
+  `hexremote`'s, with HEX-8.
 
 ### R-HEX-025 · Endpoint exposure and permissions by package
 Priority: **P2** · Covers: PKG-HEX-018
 
-Status: **Not built** (package HEX-11).
+Status: **Built** (2026-12-21, package HEX-11) for the class local: [exposure.go](../../../internal/formats/hex/exposure.go),
+[auth.go](../../../internal/formats/hex/auth.go); kit, integration `TestR_HEX_024_R_HEX_025_AdvisoriesFactsDependentsAndAnEndpoint` (the endpoint)
+and `TestR_HEX_006_To_R_HEX_012_ALocalRepository` (the permission).
 
 - **Exposure** (R-EP-018, Q-HEX-37): `packages` globs over the name; `versions` globs over the version and `range`, a requirement of
-  R-HEX-003; `prereleases` a version with a pre-release; no `distTags`. Filtered: every registry resource (a hidden
+  R-HEX-003 of at most 255 bytes, read by the order alone
+  ([Q-HEX-80](#q-hex-80--a-range-is-read-by-the-order-alone-as-mixs-solver-reads-it)); `prereleases` alone decides on a version with a
+  pre-release; no `distTags`. Filtered: every registry resource (a hidden
   release is absent, a package without a visible one `404`), every tarball and documentation and the API's package information.
 - **Permissions by package**: a permission's name pattern (R-AUTHZ-006) applies to the package name in every route, so one pattern
   (`abc*`) hides a package from `names`, `versions`, `packages/<name>`, its tarballs and its documentation; the catalog's three folder
@@ -800,8 +833,8 @@ Acceptance criteria:
 ### R-HEX-026 · Signatures and the Bastion
 Priority: **P2** · Covers: quader-only
 
-Status: **Built in part** (2026-12-21, package HEX-6): the signature declaration ([signatures.go](../../../internal/formats/hex/signatures.go)) and the Bastion facts
-([bastion.go](../../../internal/formats/hex/bastion.go)), kit. A tarball's route declares no client digest (Q-HEX-57). The rest comes with HEX-11.
+Status: **Built** (2026-12-21, package HEX-6): the signature declaration ([signatures.go](../../../internal/formats/hex/signatures.go)) and the Bastion facts
+([bastion.go](../../../internal/formats/hex/bastion.go)), kit. A tarball's route declares no client digest (Q-HEX-57).
 
 - **Signatures** (R-SIG-022): a Hex package carries none; the registry is signed by the repository (R-HEX-006), which R-SIG-002's row
   states (made with this page). `Attests` "every tarball and documentation": Quader's receipt attestation of each (R-SIG-044's row).
@@ -826,7 +859,7 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 | Tier | Cases | Data | Seconds [I] |
 |---|---|---|---|
 | Unit and kit | names, versions and requirements (Elixir's tables), the term reader and the term format, the registry's messages, signatures and key lists, the tarball and its checksums, the renderers, the merge, the snippets, the adapter, the Mix fingerprint; the kit's checks | strings and tarballs of a few hundred bytes built in the test; hex.pm's `packages/jason` (2,275 bytes) and `jason-1.4.4.tar` (26,112 bytes) as fixtures | about 6 |
-| Integration `hexlocal` | R-HEX-002 to R-HEX-015, R-HEX-024 to R-HEX-026 | tarballs of one module, under 6 KB, built in the test | about 10 |
+| Integration `hexlocal` | R-HEX-002 to R-HEX-015, R-HEX-024, R-HEX-025 | tarballs of one module, under 6 KB, built in the test; four advisories of the scanning's test source | about 10 |
 | Integration `hexremote` | R-HEX-016 to R-HEX-018 | the stub `test/hexstub`: three packages of one release each, signed with test root keys of its own and an RSA key | about 6 |
 | Integration `hexvirtual` | R-HEX-019, R-HEX-020 | the same | about 4 |
 | e2e `e2e (hex)` | two cases, one per client (R-HEX-021) | the client image; two packages of one module; the stub as upstream | the step about 60 s; the leg about 9 runner-minutes |
@@ -846,13 +879,14 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 
 ## Changes to other pages
 
-Made in this change: the preset's row in R-REPO-062's table and the sentence on its probe
+Made with this page: the preset's row in R-REPO-062's table and the sentence on its probe
 ([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's row ([signatures.md](../signatures.md)); `Hex` in R-VULN-003's
 list of ecosystems ([vulnerability-scanning.md](../vulnerability-scanning.md)); the page's rows in [spec/README.md](../README.md). Made by
 the packages that build the format (the plan's checklist): R-REPO-080's text that a declaring format's remotes have keys, ADR-835 (HEX-1);
 R-ARCH-003's tree, R-ARCH-005's route row, R-API-079's row and R-AUTH-033's row (HEX-6); R-MAL-016's row, R-SIG-044's row, R-STOR-071's
 row (HEX-6); R-REPO-065's probe row, R-REPO-066's preset, R-REPO-079's row, R-OPS-049's row and R-CUR-029's guide (HEX-8); R-VULN-038's
-list of formats without a runtime and the formats R-EP-018 names (HEX-11).
+list of formats without a runtime, the source `EEF-` of R-VULN-003, the public upstream of R-VULN-010, the formats R-EP-018 names and the rows
+of R-API-086 and R-API-087 (HEX-11).
 
 ## Deferred
 
@@ -1914,6 +1948,83 @@ name or texts are none.
 
 **Choice:** (a). **Applied in the spec:** R-HEX-016.
 
+### Q-HEX-80 · A range is read by the order alone, as Mix's solver reads it
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-11 — selected from the options below; it stands until
+the owner objects. Built: [exposure.go](../../../internal/formats/hex/exposure.go),
+[dependencies.go](../../../internal/formats/hex/dependencies.go); unit `TestR_HEX_024_*`, kit.
+
+Context: Elixir's `Version.match?` with Hex's `allow_pre: false` says `~> 1.0` admits no `1.1.0-rc.1`. The solver of Hex 2.8.0 takes one where
+no release fits. An endpoint's `range` read the first way hides the version the client resolves to, and its `deps.get` fails. Measured with
+Mix 1.20.5, Hex 2.8.0 and OTP 29.2 against signed static repositories, 2026-12-21 [V-run]:
+
+| Requirement | Releases offered | Mix takes |
+|---|---|---|
+| `~> 1.0` | `1.0.0`, `1.1.0-rc.1` | `1.0.0` |
+| `~> 1.0` | `1.1.0-rc.1` | `1.1.0-rc.1` |
+| `~> 1.0`, and `~> 1.1` of a dependency | `1.0.0`, `1.1.0-rc.1`, `1.2.0-rc.1` | `1.2.0-rc.1` |
+| `>= 1.0.0` | `1.1.0-rc.1` | `1.1.0-rc.1` |
+| `~> 1.1` | `1.0.0`, `1.1.0-rc.1` | none: it sorts before `1.1.0` |
+| `~> 1.1-rc` | the same | `1.1.0-rc.1` |
+| `~> 1.0` | `2.0.0-rc.1` | none |
+| `< 2.0.0` | `2.0.0-rc.1` | `2.0.0-rc.1` |
+| `~> 1.1.0-rc.1` | `1.1.0-rc.1`, `1.1.0` | `1.1.0` |
+| `>= 1.0.0 and < 2.0.0` | `2.0.0-rc.1` | `2.0.0-rc.1` |
+
+| Option | For | Against |
+|---|---|---|
+| (a) By the order alone, `Match(v, true)`; the rule's `prereleases` decides whether an endpoint exposes a pre-release (chosen) | Agrees with all ten; one switch, whose name says what it does; the same reading for "who depends on this version" | `< 2.0.0` covers `2.0.0-rc.1`, which a reader may not expect; Mix does the same |
+| (b) Elixir's `allow_pre: false` | What `Version.match?` prints | A pre-release is hidden though the rule exposes pre-releases, and the client that resolves to it fails |
+| (c) By the order where no release fits, else releases alone | The solver's result | An exposure would change with every publish, and one package's rule cannot know another's requirement |
+
+**Choice:** (a). `Match(v, false)` stays in the leaf as Elixir's reading. **Applied in the spec:** R-HEX-024, R-HEX-025.
+
+### Q-HEX-81 · A record's version without its patch is read with zeros
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-11 — selected from the options below; it stands until
+the owner objects. Built: `AdvisoryVersion` of [advisories.go](../../../internal/formats/hex/advisories.go); unit `TestR_HEX_024_*`.
+
+Context: One of the 556 records of `Hex/all.zip` (`GHSA-h3gh-978r-747w`, 2026-12-21) has the events `3.0` and `5.0`, which Elixir does not read.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `3.0` is `3.0.0` (chosen) | The record is matched as OSV's own order reads it | A string no release can have is accepted in a record, never in a publish |
+| (b) The version is refused | Elixir's rule everywhere | The range has no readable end: the record matches nothing, or everything |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-024.
+
+### Q-HEX-82 · An `EEF-` record names the Erlang Ecosystem Foundation's CNA, CC-BY 4.0
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-11 — selected from the options below; it stands until
+the owner objects. Built: [source.go](../../../internal/vuln/advisory/source.go); unit `TestR_VULN_003_SourceOf`.
+
+Context: 430 of the 556 records are the foundation's (`EEF-CVE-…`). osv.dev's list of its data sources and cna.erlef.org both state CC-BY 4.0
+[V-live 2026-12-21].
+
+| Option | For | Against |
+|---|---|---|
+| (a) `Erlang Ecosystem Foundation CNA`, CC-BY 4.0, linked at osv.dev by the identifier (chosen) | The licence's attribution; a link that works for every record | — |
+| (b) `osv.dev`, as every other prefix | No entry | The licence asks for the author's name |
+| (c) Linked at cna.erlef.org | The author's own page | One more form of address to keep for the same text |
+
+**Choice:** (a). **Applied in the spec:** R-VULN-003, R-HEX-024.
+
+### Q-HEX-83 · The records of one CVE are one advisory of the registry
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-11 — selected from the options below; it stands until
+the owner objects. Built: `groupAdvisories` of [advisories.go](../../../internal/formats/hex/advisories.go); unit `TestR_HEX_024_*`.
+
+Context: The foundation and GitHub both publish a record of most CVEs. hex.pm lists both; Quader's report counts one finding per canonical
+identifier (R-VULN-006).
+
+| Option | For | Against |
+|---|---|---|
+| (a) One advisory per canonical identifier: the record published under it first, the other identifiers its aliases, a release affected when any of its records says so (chosen) | The same number as Quader's report; Mix prints the CVE once with every alias, by which `ignore_advisories` matches [V-doc] | Differs from hex.pm's count |
+| (b) One per record | hex.pm's own form | Two entries for one hole; Mix folds them by their aliases itself |
+
+**Choice:** (a). Mix 1.20.5 with Hex 2.8.0 reads the result: `mix deps.get` prints
+`plug 1.15.3 VULNERABLE! GHSA-468c-vq7p-gh64 (HIGH)` with both aliases, and `mix hex.audit` ends with 1 [V-run]. **Applied in the spec:** R-HEX-024.
+
 ## What this does not cover
 
 ### H-4450 · A Mix setup without `--no-oauth-exchange` sends the token to hex.pm
@@ -1987,7 +2098,8 @@ Quader; single-key mode has no freshness header.
 ### H-4464 · No advisories without the installation's `Hex` data
 
 Component: R-HEX-024. Subject: an installation whose OSV source is off or narrowed without `Hex`. **Live** there: the client sees no
-advisory, although hex.pm publishes them.
+advisory, although hex.pm publishes them. The release's page and the project's report say why (`ecosystem_not_imported`, or that the data is
+not there yet); the registry has no field for a reason, so Mix prints nothing.
 
 ### H-4465 · No hint of a new Hex client
 
@@ -2003,13 +2115,6 @@ Component: R-HEX-005 (Q-HEX-41). Subject: a tarball made by hand. **Dormant**: H
 Component: R-HEX-016 (Q-HEX-45). Subject: a remote of hex.pm. **Dormant**: every key of hex.pm's lists is ECDSA P-384 [V-live
 2026-12-21], and the specifications name no other family. A list that adds keys of a stronger family is verified with its ECDSA keys,
 as a client released before the family is (registry-signing-keys.md, "Algorithm families"), until the leaf implements it.
-
-### H-4600 · An exposure by requirement admits no pre-release that Mix would resolve to
-
-Component: R-HEX-003, R-HEX-025. Subject: an endpoint with a `range` (HEX-11). **Dormant** until HEX-11: `Match` decides as
-Elixir's `Version.match?/3` with Hex's `allow_pre: false`, so `~> 1.0` exposes no `1.1.0-rc.1`; Hex 2.8.0's solver admits a pre-release a
-range covers and only prefers releases [V-doc hex_solver 0.3.2], so a client whose dependency has no release in the range resolves to a
-pre-release the endpoint hides, and fails.
 
 ### H-4601 · A tarball with a hard link or a device is refused, which the client unpacks
 
@@ -2048,3 +2153,9 @@ hex.pm later names another. Deleting the release from the remote takes the new o
 Component: R-HEX-016. Subject: a remote. **Live**: rows verified with a key that was revoked since, or before the settings' keys were
 changed, are served until their period ends (600 s by default); while the upstream does not answer, a stale copy is served for
 `remote.cache.maxStaleSeconds` also past the freshness it was checked with.
+
+### H-4650 · The search by description reads the releases without an index
+
+Component: the search (R-HEX-024, R-API-062). Subject: a search of Hex repositories by a text. **Live**: the statement reads the description of
+every live release of the repositories the caller searches, bounded by them; a repository of tens of thousands of releases reads that many
+rows per search. What makes it end: a column of the description with an index, when a measurement shows the cost.

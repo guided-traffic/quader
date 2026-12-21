@@ -4150,3 +4150,21 @@ The class remote of the format `hex` with hex.pm as its preset: the upstream's f
 
 Measured, not a test: the hard links and devices in 85 tarballs of hex.pm (formats/hex.md H-4601), each fetched once. With 25 formats
 nothing grows: the stub and the area are Hex's own.
+
+## 136. What the advisories, dependencies, release lines and exposure of Hex add (HEX-11, 2026-12-21)
+
+OSV's `Hex` in the registry and the report, a release's facts, its dependents, the cleanup's release lines and an endpoint's exposure of a local
+Hex repository ([formats/hex.md](../spec/formats/hex.md) R-HEX-024, R-HEX-025). Measured on the development machine (`darwin/arm64`, beside
+other sessions' runs, load average 40 to 65) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/hex`, `internal/formatdata/hex` | five cases `TestR_HEX_024_*`: the adapter over both sources' records, the advisories of a `Package` and of `Versions`, a record without a summary or a score, a release's facts, its dependencies; the kit now runs its ranges, lines and exposure | 0.13 s the slowest, the others under 0.01 s; the kit 0.9 s | the two records of `CVE-2026-8468`, 5.6 and 4.9 KB; tarballs of about 5 KB | the job `unit tests`: under 0.5 s [I] |
+| Unit, `internal/vuln/advisory`, `test/osvstub` | an `EEF-` case of `TestR_VULN_003_SourceOf`; two records in the stub's dataset | none measurable | about 2 KB | none measurable |
+| Web unit | the sources of a Hex grade in `grade-details.spec.ts`, `EEF-` in `security-dashboard.spec.ts` | none is slow enough for the reporter to print it (300 ms) | none | none measurable |
+| Integration, area `hexlocal` | `TestR_HEX_024_R_HEX_025_AdvisoriesFactsDependentsAndAnEndpoint` (three subtests); a pattern on names in the case of a reader of one name | the subtests 0.4 s together; 7.3 s with the repository, its key of 4,096 bits and a second replica; the area 23.1 s | eight tarballs of about 5 KB, two advisory rows, about 30 requests | the shard that runs `hexlocal`: about 7 s [I: the measured] |
+| Integration, area `vulnsync` | `Hex/all.zip` among the archives the test source serves and imports | unchanged within noise | two records of about 1 KB | none measurable |
+
+No e2e case and no screen of the render pass: the clients' cases are HEX-13's, the screens HEX-12's; the version page, the grade's sources, the
+repository's list and the cleanup editor were rendered once by hand. How Mix resolves a pre-release (Q-HEX-80) was measured once and is
+written down there. With 25 formats nothing grows: one archive of two records in the shared test source, every other case Hex's own.

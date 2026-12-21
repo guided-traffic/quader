@@ -90,9 +90,9 @@ const CAPS: Readonly<Record<FormatName, ConditionCaps>> = {
   // A version with a SemVer pre-release part is a pre-release; Open VSX's pre-release flag is another fact (formats/vsx.md R-VSX-003).
   // The format reads no release line.
   vsx: { versioned: true, lines: false, prereleases: true },
-  // A version with a SemVer pre-release part is a pre-release (formats/hex.md R-HEX-003); the release line comes with package HEX-11
-  // (formats/hex.md R-HEX-024).
-  hex: { versioned: true, lines: false, prereleases: true },
+  // A version with a SemVer pre-release part is a pre-release (formats/hex.md R-HEX-003); one release line per package, the three numbers
+  // of the version, a pre-release in its release's line (formats/hex.md R-HEX-024).
+  hex: { versioned: true, lines: true, prereleases: true },
 };
 
 export function capsOf(format: string): ConditionCaps {

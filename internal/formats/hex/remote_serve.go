@@ -83,7 +83,7 @@ func (f *Format) handleRemotePackage(ctx context.Context, rq *formats.Request, w
 	if err != nil {
 		return err
 	}
-	msg, err := visiblePackage(ctx, rq, name, l.releases)
+	msg, err := f.visiblePackage(ctx, rq, name, l.releases)
 	if err != nil {
 		return err
 	}

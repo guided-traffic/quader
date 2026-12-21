@@ -1498,7 +1498,7 @@ type ExposureView interface {
   route answers the `404` of a missing resource and every write the `403` `endpoint_read_only` of
   R-EP-013, the order of Q-EP-21
   ([Q-EP-57](#q-ep-57--a-write-to-a-format-that-cannot-be-exposed)), and rules for its repositories
-  are refused with `422` `format_not_exposable` (fail closed). npm, NuGet, OCI, Go, Maven, Cargo, RPM, apk, RubyGems, Composer, pub, Conan and CRAN implement it
+  are refused with `422` `format_not_exposable` (fail closed). npm, NuGet, OCI, Go, Maven, Cargo, RPM, apk, RubyGems, Composer, pub, Conan, CRAN and Hex implement it
   ([formats/npm.md](formats/npm.md) R-NPM-048, [formats/nuget.md](formats/nuget.md) R-NUGET-034,
   [formats/oci.md](formats/oci.md) R-OCI-057: tags by a range over the tag order, digests by what an exposed tag reaches;
   [formats/go.md](formats/go.md) R-GO-021: module paths, versions and a range of Go's comparisons;
@@ -1516,7 +1516,9 @@ type ExposureView interface {
   [formats/conan.md](formats/conan.md) R-CONAN-028: recipe names, versions and a range of Conan's on the version part, the search, the
   revision lists, `latest` and every file of a version;
   [formats/cran.md](formats/cran.md) R-CRAN-026: package names, versions and R's conditions without the name, every index with a name's
-  newest admitted version as its entry, `Meta/archive.rds`, `Archive/` and every file);
+  newest admitted version as its entry, `Meta/archive.rds`, `Archive/` and every file;
+  [formats/hex.md](formats/hex.md) R-HEX-025: package names, versions and Elixir's requirements by the order alone, the signed registry,
+  every tarball and documentation and the package's information);
   a later format page states its filter before its repositories can be exposed.
 - **What is filtered.** Every document that lists versions, files or tags: package documents,
   version lists, registrations, single-version and tag documents, search and autocomplete results.

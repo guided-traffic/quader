@@ -62,8 +62,8 @@ const CLIENTS: Readonly<Record<FormatName, string | null>> = {
   cran: 'R',
   // An extension's dependencies and pack name IDs without a range (formats/vsx.md R-VSX-003): no range is left unread.
   vsx: null,
-  // A requirement's ranges are read with package HEX-11 (formats/hex.md R-HEX-024).
-  hex: null,
+  // Mix's requirements decide a package's dependents (formats/hex.md R-HEX-003, R-HEX-024).
+  hex: 'Mix',
 };
 
 /**

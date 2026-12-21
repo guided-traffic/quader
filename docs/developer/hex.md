@@ -3,8 +3,9 @@
 Status: the leaves of the term formats, the registry, the names, versions and requirements and the package tarball (packages HEX-2 to
 HEX-5 of [hex-plan.md](../projektplan/plans/hex-plan.md)), the format with the class local (HEX-6, HEX-7) and the class remote (HEX-8) are
 built: every route, the publish and the deploy by path, the registry rendered from rows and signed with the repository's key, `public_key`,
-the installs file, documentation, retirement, revert, the package's information, copies. The remote's search and mirror (HEX-9), the
-virtual (HEX-10), advisories and exposure (HEX-11), the screens and the setup (HEX-12) and the clients' cases (HEX-13) come later. The requirements are in [spec/formats/hex.md](../spec/formats/hex.md).
+the installs file, documentation, retirement, revert, the package's information, copies; advisories, dependents, release lines and
+exposure (HEX-11) for both classes. The remote's search and mirror (HEX-9), the virtual (HEX-10), the screens and the setup (HEX-12) and the
+clients' cases (HEX-13) come later. The requirements are in [spec/formats/hex.md](../spec/formats/hex.md).
 
 Two facts to have in your head first:
 
@@ -94,7 +95,7 @@ by function.
 |---|---|
 | Why not `vsx/version` or another SemVer reader? | Elixir orders pre-release identifiers as Erlang orders lists, caps numbers at 14 digits, and reads `~>` without a patch |
 | Why two name rules? | hex.pm still serves 17 packages of an older rule; a remote must read them, a publish must not make new ones |
-| Does `Match` decide what Mix resolves? | No: it is Elixir's `Version.match?`; Hex 2.8.0's solver admits a pre-release a range covers and prefers releases (H-4600) |
+| Does `Match` decide what Mix resolves? | `Match(v, true)` does, but for the preference: Hex's solver takes a release where one fits. `Match(v, false)` is Elixir's `Version.match?` with Hex's `allow_pre: false`, which hides a version Mix would take (Q-HEX-80) |
 
 ## The package tarball
 
@@ -219,6 +220,33 @@ flowchart LR
 | What if the upstream drops a release, or the package? | A release whose tarball is stored stays listed; a package the upstream deleted is listed as it was last read (R-REPO-029) |
 | Does the bound of `erlterm`'s quoted text ever end a read? | No: a character is visited at most twice, where the bound allows four a byte, so it carries no key of `errs`; a test shows it |
 
+## What screens, scanners and endpoints know
+
+```mermaid
+flowchart LR
+  rel[("hex_releases")] --> vw["view.go Describe<br/>package, dependencies, checksums"]
+  rel --> fd["facts.go PutDependencies<br/>&quot;&quot; and optional"] --> ub["Used by, dependsOn"]
+  osv[("the installation's OSV data<br/>Hex")] --> ad["advisories.go<br/>one advisory per CVE"]
+  ad --> pk["packages/&lt;name&gt;, versions"]
+  osv --> sc["findings and the block<br/>(the platform's)"]
+  ex["exposure.go<br/>names, versions, a requirement"] --> rd["readable (auth.go)"] --> pk
+```
+
+| Piece | Where | Rule |
+|---|---|---|
+| A release's facts | `describe` of [view.go](../../internal/formats/hex/view.go) | what the publish read of `metadata.config`; links as the publisher wrote them, so a screen checks their scheme; both checksums as details; `documentation` a boolean |
+| The search | `Find`, query `HexViewFind` | the description, without an index (H-4650) |
+| Dependencies | `Dependencies` of [facts.go](../../internal/formatdata/hex/facts.go) | a row per requirement; whoever writes a row of `hex_releases` calls `PutDependencies` in the same transaction |
+| Ranges and exposure | [dependencies.go](../../internal/formats/hex/dependencies.go), [exposure.go](../../internal/formats/hex/exposure.go) | the order alone, as Mix's solver (Q-HEX-80); the rule's `prereleases` decides on a pre-release |
+| Release lines | [cleanup.go](../../internal/formats/hex/cleanup.go) | the three numbers, one line per package |
+| Advisories | [advisories.go](../../internal/formats/hex/advisories.go) | `advise` for a `Package`, `withAdvisories` for `Versions`, over the releases the caller sees; nothing while the data is off or not complete, nothing for an internal name (H-4464) |
+
+| Question | Answer |
+|---|---|
+| Why one advisory where hex.pm lists two? | The foundation's and GitHub's records of a CVE are one finding in Quader's report (Q-HEX-83) |
+| Why does a new advisory change the `ETag`? | It is part of the signed bytes; Mix asks again with `If-None-Match` and gets the new file |
+| Why does a local repository answer none by default? | A package published to it counts as internal; `matchPublicAdvisories: always` matches it (R-VULN-010) |
+
 ## Tests
 
 | Tier | Where | Data |
@@ -230,6 +258,7 @@ flowchart LR
 | Unit, `registry` | `TestR_HEX_004_*` (five), `TestR_HEX_016_*` (four) and `FuzzR_HEX_004_Decode` in [registry_test.go](../../internal/formats/hex/registry/registry_test.go) and [hexpm_test.go](../../internal/formats/hex/registry/hexpm_test.go): hex.pm's files read, written again and verified both ways; hex_core's encoding and its signed repository; unknown fields; the refusals and bounds; root keys made in the test | [testdata](../../internal/formats/hex/registry/testdata/README.md): hex.pm's `packages/jason`, key lists, freshness header and RSA key, 4.2 KB; hex_core 0.22.0's payloads and a signed repository, 6.7 KB |
 | Unit, `hex` | `TestR_HEX_010_*`, `TestR_HEX_005_*`, `TestR_HEX_012_*` in [publish_test.go](../../internal/formats/hex/publish_test.go): the publish's answers and refusals with their fields, the bound before the spool, the registry verified and rendered twice to the same bytes | tarballs of [hextest](../../internal/formats/hex/hextest/hextest.go), about 5 KB |
 | Unit, `hex` | `TestR_HEX_013_*`, `TestR_HEX_014_*` (two), `TestR_HEX_015_*` in [api_test.go](../../internal/formats/hex/api_test.go): the information's terms, a retirement's body at its bounds, the yank's text both ways, the refusals of a documentation; `TestR_HEX_013_*` in [tarball_test.go](../../internal/formats/hex/tarball/tarball_test.go): its five bounds with their keys | terms and gzipped tars of a few hundred bytes; 64 KiB of one byte, zeros packed into about 1 KiB |
+| Unit, `hex`, `formatdata/hex` | `TestR_HEX_024_*` in [advisories_test.go](../../internal/formats/hex/advisories_test.go), [view_test.go](../../internal/formats/hex/view_test.go) and [facts_test.go](../../internal/formatdata/hex/facts_test.go): two records of one CVE as one advisory, the releases they affect, when none is answered, a release's facts, the dependencies | [testdata/osv](../../internal/formats/hex/testdata/README.md): the foundation's and GitHub's record of `CVE-2026-8468`, 5.6 and 4.9 KB |
 | Kit | `TestR_HEX_001_Conformance` and `FuzzR_ARCH_028_Match` in [conformance_test.go](../../internal/formats/hex/conformance_test.go), over an in-memory twin of the port ([mem_test.go](../../internal/formats/hex/mem_test.go)) | the same |
 | Unit, the remote | `TestR_HEX_016_*`, `TestR_HEX_017_*` and `TestR_REPO_065_WhatAProbeOfHexIs` in [remote_test.go](../../internal/formats/hex/remote_test.go): each failed check stores nothing, hex.pm's `packages/jason` served under Quader's key, a tarball held to its release; `TestR_HEX_016_ARemotesKeysAreRequiredAndRead` in [validate_hex_test.go](../../internal/repository/validate_hex_test.go) | the registry's fixtures and `hextest`'s signer |
 | Kit, the remote | the same test's fixtures in [remote_conformance_test.go](../../internal/formats/hex/remote_conformance_test.go) | an upstream in memory |
@@ -237,6 +266,7 @@ flowchart LR
 | Integration | `TestR_HEX_016_And_R_HEX_017_ARemoteReadsAHexRepository` in [hexremote](../../test/integration/hexremote/remote_test.go): one read per period, a tarball once, a held release, a changed tarball, a `HEAD`, eight broken checks, an upstream with one key, the purge of a restore | five packages; about 8 s |
 | Integration | `TestR_HEX_006_To_R_HEX_012_ALocalRepository` in [hexlocal](../../test/integration/hexlocal/repository_test.go): Mix's request, every refusal, the deploy, the credentials, the key of each repository, the trash, a reader of one name | the same; about 6 s |
 | Integration | [docs_test.go](../../test/integration/hexlocal/docs_test.go) (`TestR_HEX_013_*`): documentation published, served, replaced, deleted and gone with its release; [retire_test.go](../../test/integration/hexlocal/retire_test.go) (`TestR_HEX_014_R_HEX_015_*`): a retirement in the next `Package`, the platform's yank, revert and restore, the information, copy and move with documentation | the same tarballs and a documentation of two pages under 2 KB; about 0.4 s and 0.9 s beside the repositories they create |
+| Integration | [scan_test.go](../../test/integration/hexlocal/scan_test.go) (`TestR_HEX_024_R_HEX_025_*`): a finding and the registry's advisories on a replica with Quader's data and none on one without, the version's facts, the search, dependents, an endpoint's requirement with and without pre-releases | eight tarballs of about 5 KB, two advisories; the subtests 0.4 s, a second replica |
 
 No test runs Erlang or Elixir: the scripts in each `testdata` wrote the answers once in the pinned image. The clients' e2e cases come with
 HEX-13.

@@ -161,7 +161,7 @@ Names for a mirror: `discover.Lister`; which of the methods feed, listing and na
 | `generic` | – | – | – | – | – | – | – | – |
 | `go` | yes | – | yes | – | yes | – | yes | – |
 | `helm` | yes | version | yes | – | yes | – | yes | – |
-| `hex` | yes | – | – | yes | – | – | – | – |
+| `hex` | yes | – | – | yes | yes | – | yes | – |
 | `huggingface` | – | – | – | – | – | yes | – | – |
 | `maven` | yes | – | – | – | yes | – | yes | – |
 | `npm` | yes | version | yes | – | yes | yes | yes | yes |
@@ -238,7 +238,7 @@ Upload on its page: the set `UPLOAD_FORMATS` of the UI, and the generic format's
 | `generic` | the repository or paths | – | – | yes | – | yes | – | – | – | – |
 | `go` | packages, versions, paths of the whole repository | – | yes | yes | – | – | – | yes | yes | – |
 | `helm` | – | – | yes | – | – | – | – | yes | yes | – |
-| `hex` | – | – | – | yes | – | – | – | yes | yes | – |
+| `hex` | packages, versions, documents cut to the view | – | – | yes | – | – | – | yes | yes | – |
 | `huggingface` | – | – | yes | yes | – | – | – | – | yes | – |
 | `maven` | packages, versions | – | – | yes | – | – | – | yes | yes | – |
 | `npm` | packages, versions, tags | – | yes | yes | – | – | – | yes | yes | – |
@@ -342,7 +342,7 @@ Exposure rules: a dash refuses a rule on the format, and an endpoint with `expos
 | `generic` | – |
 | `go` | Go |
 | `helm` | – |
-| `hex` | – |
+| `hex` | Hex |
 | `huggingface` | – |
 | `maven` | Maven |
 | `npm` | npm |
