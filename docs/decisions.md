@@ -21264,10 +21264,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-353 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+354 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 353 questions</summary>
+<summary>Q-REPO: 354 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21624,6 +21624,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-699](spec/repositories-and-proxy.md#q-repo-699--a-mirrors-failure-is-answered-without-stages) | A mirror's failure is answered without stages | Decided by the development agent on 2026-12-21 | (a). | — |
 | [Q-REPO-700](spec/repositories-and-proxy.md#q-repo-700--the-dispatch-leaves-a-running-pass-of-a-repository-that-left-the-mode-to-its-job) | The dispatch leaves a running pass of a repository that left the mode to its job | Decided by the development agent on 2026-12-21 | (a). | — |
 | [Q-REPO-701](spec/repositories-and-proxy.md#q-repo-701--a-lost-items-answer-names-the-damage-and-whose-the-failed-fetch-was) | A lost item's answer names the damage and whose the failed fetch was | Decided by the development agent on 2026-12-21 | (a) The `503` names the damage, the failed fetch with its side (the upstream's, the connection's, Quader's, as the download queue's failure, [remote-curation.md](spec/remote-curation.md) R-CUR-034) and the request ID; the queue's failure begins with why the file was fetched | [ADR-885](#adr-885--a-file-whose-every-stored-copy-is-damaged-says-why-and-a-remote-fetches-it-again) |
+| [Q-REPO-702](spec/repositories-and-proxy.md#q-repo-702--a-background-refetch-names-its-cause-and-the-backoffs-answer-the-request-id) | A background refetch names its cause, and the backoff's answer the request ID | Decided by the development agent on 2026-12-21 | (a) The engine marks the error of a background fill of a lost item with its cause, and `Describe` begins the failure with "Quader fetched this file again because every stored copy of it is damaged." (or "… no stored copy of it was there."); the backoff's sentence ends with the request ID, a flight's follower answering its own | — |
 
 </details>
 
@@ -22040,10 +22041,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-370 questions on [spec/storage.md](spec/storage.md).
+371 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 370 questions</summary>
+<summary>Q-STOR: 371 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22417,6 +22418,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-846](spec/storage.md#q-stor-846--a-file-whose-every-stored-copy-is-damaged-answers-500-blob_unreadable) | A file whose every stored copy is damaged answers 500 blob_unreadable | Decided by the owner on 2026-12-21 | (a) A code of its own, `500 blob_unreadable`, whose sentence the answer shows; `content_unavailable` keeps the missing file | [ADR-885](#adr-885--a-file-whose-every-stored-copy-is-damaged-says-why-and-a-remote-fetches-it-again) |
 | [Q-STOR-847](spec/storage.md#q-stor-847--the-sentence-of-a-lost-file-says-whose-and-names-the-request-id) | The sentence of a lost file says whose and names the request ID | Decided by the development agent on 2026-12-21 | (a) One sentence per case, with the request ID at its end: "Every stored copy of this file is damaged in Quader's storage, through no fault of the client or of an upstream; an administrator of the installation restores it, or it is uploaded again (request ID …)." | [ADR-885](#adr-885--a-file-whose-every-stored-copy-is-damaged-says-why-and-a-remote-fetches-it-again) |
 | [Q-STOR-848](spec/storage.md#q-stor-848--a-read-whose-every-copy-is-damaged-is-counted-as-a-read-no-copy-served) | A read whose every copy is damaged is counted as a read no copy served | Decided by the development agent on 2026-12-21 | (a) Count it, with the reason `corrupt`, on the connection of the last copy tried | [ADR-885](#adr-885--a-file-whose-every-stored-copy-is-damaged-says-why-and-a-remote-fetches-it-again) |
+| [Q-STOR-849](spec/storage.md#q-stor-849--the-two-answers-of-a-file-without-a-readable-copy-are-built-in-one-place) | The two answers of a file without a readable copy are built in one place | Decided by the development agent on 2026-12-21 | (a) The constructors move into `errs`, which both may import; the item store adds the request ID of its context | — |
 
 </details>
 
@@ -22569,10 +22571,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1205 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1206 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1205 questions</summary>
+<summary>Q-UI: 1206 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23781,6 +23783,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2495](spec/api-and-ui.md#q-ui-2495--the-project-switcher-shows-no-visibility-level) | The project switcher shows no visibility level | Decided by the owner on 2026-12-21 | (a). | — |
 | [Q-UI-2505](spec/api-and-ui.md#q-ui-2505--a-bulks-failure-shows-the-stages-of-its-one-request) | A bulk's failure shows the stages of its one request | Decided by the development agent on 2026-12-21 | (a). | — |
 | [Q-UI-2506](spec/api-and-ui.md#q-ui-2506--the-german-list-of-downloads-stays-a-table-at-1440-px) | The German list of downloads stays a table at 1,440 px | Decided by the development agent on 2026-12-21 | (a). | — |
+| [Q-UI-2510](spec/api-and-ui.md#q-ui-2510--the-web-says-blob_unreadable-in-its-own-words-and-the-storage-page-names-a-damaged-read-damaged) | The web says blob_unreadable in its own words, and the storage page names a damaged read Damaged | Decided by the development agent on 2026-12-21 | (a). | — |
 
 </details>
 

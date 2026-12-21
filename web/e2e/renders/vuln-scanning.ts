@@ -53,8 +53,23 @@ function inUse(b: Schema<'VulnerabilityDatabase'>): Schema<'VulnerabilityDatabas
   return { ...b, scanner: 'vuln-scanner-grype', digest: DIGEST, builtAt: hoursAgo(5), syncedAt: hoursAgo(4), stale: false };
 }
 
-/** The database's row among the sources: in use, confirmed four hours ago, imported yesterday; or failing twice with its long text. */
-function sources(failing: boolean): (b: Schema<'VulnerabilitySourceList'>) => Schema<'VulnerabilitySourceList'> {
+/**
+ * The database's row among the sources: in use, confirmed four hours ago, imported yesterday; or failing twice, with the upstream's long
+ * text, or because every stored copy of the mirrored database in its repository is damaged (blob_unreadable, Q-STOR-846, Q-UI-2510).
+ */
+function sources(failing: 'upstream' | 'unreadable' | null): (b: Schema<'VulnerabilitySourceList'>) => Schema<'VulnerabilitySourceList'> {
+  const errors = {
+    upstream: {
+      type: 'about:blank', title: 'Bad Gateway', status: 502, code: 'upstream_error',
+      detail:
+        'the listing of Grype\'s database: Get "https://grype.anchore.io/databases/v6/latest.json": dial tcp 203.0.113.17:443: connect: connection refused',
+    },
+    unreadable: {
+      type: '/api/v1/problems/blob_unreadable', title: 'Stored copies damaged', status: 500, code: 'blob_unreadable',
+      detail:
+        "Every stored copy of this file is damaged in Quader's storage, through no fault of the client or of an upstream; an administrator of the installation restores it, or it is uploaded again (request ID 4bf92f3577b34da6a3ce929d0e0e4736).",
+    },
+  };
   return (b) => ({
     ...b,
     items: b.items.map((s) =>
@@ -62,18 +77,13 @@ function sources(failing: boolean): (b: Schema<'VulnerabilitySourceList'>) => Sc
         ? s
         : {
             ...s,
+            ...(failing === 'unreadable' ? { mode: 'repository' as const, repository: 'security/grype-db', repositoryClass: 'local' as const } : {}),
             state: failing ? 'empty' : 'complete',
             syncedAt: failing ? null : hoursAgo(4),
             fullSyncedAt: failing ? null : hoursAgo(26),
             attemptedAt: hoursAgo(0.2),
             failures: failing ? 2 : 0,
-            lastError: failing
-              ? {
-                  type: 'about:blank', title: 'Bad Gateway', status: 502, code: 'upstream_error',
-                  detail:
-                    'the listing of Grype\'s database: Get "https://grype.anchore.io/databases/v6/latest.json": dial tcp 203.0.113.17:443: connect: connection refused',
-                }
-              : null,
+            lastError: failing ? errors[failing] : null,
           },
     ),
   });
@@ -104,7 +114,7 @@ export async function* vulnScanningSettings(page: Page): AsyncGenerator<string> 
   yield '';
   await change<'VulnerabilityImageScans'>(page, '**/api/v1/vulnerabilities/image-scans', atWork);
   await change<'VulnerabilityDatabase'>(page, '**/api/v1/vulnerabilities/database', inUse);
-  await change<'VulnerabilitySourceList'>(page, '**/api/v1/vulnerabilities/sources', sources(false));
+  await change<'VulnerabilitySourceList'>(page, '**/api/v1/vulnerabilities/sources', sources(null));
   await change<'ScannerList'>(page, '**/api/v1/system/scanners', imageScannerDatabases('current'));
   await reload(page);
   await expect(page.locator('main [data-testid="vuln-last-failure"]')).toBeVisible();
@@ -132,10 +142,15 @@ export async function* vulnScanningSettings(page: Page): AsyncGenerator<string> 
   yield 'no-scanner';
   await page.unroute('**/api/v1/system/scanners');
   await page.unroute('**/api/v1/vulnerabilities/database');
-  await change<'VulnerabilitySourceList'>(page, '**/api/v1/vulnerabilities/sources', sources(true));
+  await change<'VulnerabilitySourceList'>(page, '**/api/v1/vulnerabilities/sources', sources('upstream'));
   await reload(page);
   await expect(page.locator('main [data-testid="vuln-db-error"]')).toBeVisible();
   yield 'import-failing';
+  // The mirrored database's file in its repository has no readable copy: the sentence of blob_unreadable (Q-UI-2510).
+  await change<'VulnerabilitySourceList'>(page, '**/api/v1/vulnerabilities/sources', sources('unreadable'));
+  await reload(page);
+  await expect(page.locator('main [data-testid="vuln-db-error"]')).toBeVisible();
+  yield 'import-unreadable';
   await change<'VulnerabilityImageScans'>(page, '**/api/v1/vulnerabilities/image-scans', (b) => ({ ...b, enabled: false, waiting: 0, scanning: 0, scanned: 0, failed: 0, reasons: [], lastFailure: null }));
   await reload(page);
   await expect(blocker(page)).toHaveAttribute('data-blocker', 'off');

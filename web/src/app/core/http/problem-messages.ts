@@ -123,6 +123,9 @@ export function describeProblem(error: ApiError): ProblemText {
       return known($localize`:@@problem.not_admitted:The include and exclude patterns of this repository do not admit this path.`);
     case 'content_unavailable':
       return known($localize`:@@problem.content_unavailable:The content is temporarily unavailable. Try again later.`);
+    case 'blob_unreadable':
+      // Quader's own storage holds no readable copy (storage.md Q-STOR-846): whose it is and what helps, since retrying does not (Q-UI-2510).
+      return known($localize`:@@problem.blob_unreadable:Every stored copy of this file is damaged in Quader's storage. This is not your fault, and trying again does not help: give the request ID to an administrator, who restores the file or has it uploaded again.`);
     case 'endpoint_not_configured':
       return known($localize`:@@problem.endpoint_not_configured:This endpoint is no longer configured, so its rules cannot be created or replaced.`);
     case 'exposure_rule_limit_reached':

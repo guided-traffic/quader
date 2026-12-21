@@ -46020,3 +46020,22 @@ two units that break only between them, "Not retried" and why is a sentence that
 [remote-downloads.scss](../../web/src/app/features/repositories/downloads/remote-downloads.scss). Measured on the render
 `remote-downloads-failed` at 1,440, 1,024 and 390 px: German 1,090 px needed, English 932 to 943; both are tables at 1,440 and cards at
 1,024 and 390. **Applied in the spec:** R-UI-299. Render `remote-downloads-failed` (English and German).
+
+### Q-UI-2510 · The web says blob_unreadable in its own words, and the storage page names a damaged read Damaged
+
+Status: **Decided by the development agent on 2026-12-21** (package BLOB-WHY-2) — selected from the options below; it stands until the
+owner objects. Built: the case `blob_unreadable` of [problem-messages.ts](../../web/src/app/core/http/problem-messages.ts), the cases
+`corrupt` and `no_copy` of `reasonWord` in [storage-history.ts](../../web/src/app/features/settings/storage/storage-history.ts); web
+unit, the R-UI-299 case of `problem-messages.spec.ts` and "The words of a reason" of `timeline.spec.ts` (milliseconds).
+
+Context: a file whose every stored copy is damaged answers `500 blob_unreadable` ([storage.md](storage.md) Q-STOR-846). The web knew no
+such code, so a screen that read it (the vulnerability database's last import from a mirror repository) said only "The server failed to
+answer this request."; the storage page's problems named the reason `corrupt` of a read no copy served (Q-STOR-848) "Digest", though a
+size marks it as well, and showed `no_copy` raw.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A sentence of the code in the reader's language: what went wrong, that it is Quader's storage and not the reader's fault, that retrying does not help and to give the request ID to an administrator; `corrupt` is "Damaged", `no_copy` "No copy" (chosen)** | The product rule's three parts in the reader's language; the request ID stands in the notice's facts | Two more units to translate |
+| (b) Show the server's English sentence | No translation | English in a German screen (R-UI-042) |
+
+**Choice:** (a). **Applied in the spec:** R-UI-042, R-UI-265, R-UI-299.

@@ -111,8 +111,13 @@ export function reasonWord(reason: string): string {
     case 'size':
       return $localize`:@@storage.reason.size:Size`;
     case 'digest':
-    case 'corrupt':
       return $localize`:@@storage.reason.digest:Digest`;
+    case 'corrupt':
+      // A read no copy served because every copy it tried was damaged, by its size or its digest (storage.md Q-STOR-848, Q-UI-2510).
+      return $localize`:@@storage.reason.corrupt:Damaged`;
+    case 'no_copy':
+      // A read no copy served because no connection of the replica held a present copy (R-STOR-055).
+      return $localize`:@@storage.reason.no-copy:No copy`;
     case 'record':
       return $localize`:@@storage.reason.record:Record`;
     case 'commitment':

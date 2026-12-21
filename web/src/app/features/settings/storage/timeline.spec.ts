@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PERIOD_CELLS, sampleHistory } from '../../../api/testing/fakes-storage';
 import { STORAGE_PERIODS } from '../../../api/storage-api';
 import { expectAccessible, renderScreen, settle, text } from '../../../testing/screen';
-import { cellSummary, durationText, stripSummary } from './storage-history';
+import { cellSummary, durationText, reasonWord, stripSummary } from './storage-history';
 import { Timeline } from './timeline';
 
 /**
@@ -65,5 +65,14 @@ describe('The strip of a period (R-UI-265)', () => {
     const day = sampleHistory('30d', ['default'], { default: { 0: { damagedCopies: 3, damagedBytes: 3 * 1024 ** 2 } } });
     expect(cellSummary(day.connections[0]!.buckets[0]!, day.bucketSeconds)).toMatch(/^\d\d\.\d\d\.2026 \(\w+\.\): 3\u00a0copies damaged \(3\.0\u00a0MiB\)$/);
     expect(stripSummary(day.connections[0]!.buckets)).toBe('Nothing happened in this period.');
+  });
+});
+
+describe('The words of a reason (R-UI-265)', () => {
+  it('R-STOR-110 a read no copy served because every copy was damaged says Damaged, since a size marks it as well as a digest', () => {
+    expect(reasonWord('corrupt')).toBe('Damaged');
+    expect(reasonWord('digest')).toBe('Digest');
+    expect(reasonWord('size')).toBe('Size');
+    expect(reasonWord('no_copy')).toBe('No copy');
   });
 });

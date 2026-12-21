@@ -33,6 +33,15 @@ describe('describeProblem', () => {
     }
   });
 
+  it('R-UI-299 a file whose every stored copy is damaged says what went wrong, that it is Quader\'s storage and what helps, not the bare 500', () => {
+    const e = new ApiError(500, { code: 'blob_unreadable', detail: 'Every stored copy of this file is damaged in Quader\'s storage (request ID 4bf9).' }, '4bf9');
+    const p = describeProblem(e);
+    expect(p.known).toBe(true);
+    expect(p.text).toContain("damaged in Quader's storage");
+    expect(p.text).toContain('request ID');
+    expect(p.text).not.toBe(describeProblem(new ApiError(500, null, null)).text);
+  });
+
   // >>> M1 ui-b
   it('R-UI-042 the codes of the identity and permission screens are translated and known', () => {
     const e = new ApiError(409, { code: 'auto_join_admin_conflict', detail: 'English detail' }, 'rid-1');

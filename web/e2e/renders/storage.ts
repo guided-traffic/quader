@@ -475,7 +475,7 @@ export function problemsSeveral(): Change<Schema<'StorageProblemList'>> {
     problem({ kind: 'copies_damaged', connection: 'default', startedAt: at(31), endedAt: null, seconds: 1_860, tone: 'error', replicas: 0, occurrences: 0,
       count: 3, bytes: 5_262_225, open: 2, acknowledged: 1, unavailable: 2, codes: ['not_found', 'digest'], sources: ['download', 'scrub'] }),
     problem({ kind: 'reads_unavailable', connection: 'default', startedAt: at(40), endedAt: null, seconds: 2_400, tone: 'error', replicas: 0, occurrences: 0,
-      count: 14, bytes: 74_448, codes: ['not_found'] }),
+      count: 14, bytes: 74_448, codes: ['corrupt', 'no_copy'] }),
     problem({ kind: 'uploads_refused', connection: 'aws-frankfurt-backup-copy', startedAt: at(60), endedAt: at(0), seconds: 3_600, tone: 'error', replicas: 0,
       occurrences: 0, count: 2, bytes: 18_874_368, codes: ['timeout'] }),
     problem({ connection: 'aws-frankfurt-backup-copy', startedAt: at(90), endedAt: null, seconds: 5_400, replicas: 1, occurrences: 7, codes: ['timeout', 'http_5xx'] }),
