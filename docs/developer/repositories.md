@@ -204,7 +204,10 @@ The `remote` section of a remote repository (R-REPO-024) is validated in the sam
   `authMode`, `username`, `clientCertificate`, `headers` or a secret changed (R-REPO-011), with the caller of the update. `wireProxy` binds it
   to `invalidation.Service.InvalidateTx`, which records the invalidation of scope `all` and an empty prefix, its change-log row and its audit
   event in that transaction: the cached answers of the old upstream are never in force with the new settings, and a failure of the
-  invalidation rolls the update back.
+  invalidation rolls the update back. It runs as well, with `UpstreamChange.Evidence`, when a setting of the format's member changed that
+  the format names in `Facts.UpstreamEvidence` (`upstreamEvidenceChanged`); the hook then also drops every metadata document of the
+  remote and the format's rows of them (`remotecache.DropDocuments`, Q-REPO-720). `quader migrate` binds the same hook over format hooks
+  of its own session (`migrationDocuments`).
 - **Upstream test.** `UpstreamTest(ctx, name)` reads the saved repository from PostgreSQL and hands it to the prober;
   `UpstreamTestUnsaved(ctx, body)` runs the whole validation for `{format, remote}` and hands the result, with the inline password
   apart, to the prober. The prober is `upstream.Clients` ([proxy.md](proxy.md)).

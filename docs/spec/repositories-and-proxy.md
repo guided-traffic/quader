@@ -660,6 +660,11 @@ Priority: **MVP** · Covers: REPO-054, RMT-002, API-054
   or `headers` MUST invalidate all metadata and negative entries of the repository (scope `all`,
   path empty, R-REPO-045): what the old upstream said is no evidence about the new one. Cached
   artifacts are kept.
+- A change of a setting of the format's member that the format declares as what its remote's documents are checked with
+  (`UpstreamEvidence` of its facts; Hex's keys and repository name) MUST, in the same transaction, also drop every metadata document of
+  the repository and the rows the format read from them (Q-REPO-720). The next request reads the upstream anew; while it fails, nothing
+  checked with the old value is served, also not stale. Cached artifacts are kept. Debian's, RPM's and apk's keys need no drop: each
+  stored index is checked again with the keys in force (Q-REPO-721).
 - `PUT` never creates a repository; a missing key answers 404.
 - A repository of the project `upstream` takes a merge patch of the members an administrator sets (R-REPO-069) and answers 422
   with `managed_by_product` at every other member it changes; its `PUT` answers 409 `managed_by_product`.
@@ -675,6 +680,8 @@ Acceptance criteria:
   `ETag`; the same call with `-H 'If-Match: *'` returns 200.
 - After a change of `remote.url`, the next `npm view lodash` through the repository causes an
   upstream request although the cached document was fresh.
+- After a change of a Hex remote's keys, its stored packages, `names` and key lists are gone, and a request while the upstream fails
+  answers `502` (integration `hexremote`).
 
 ### R-REPO-012 · List repositories
 Priority: **MVP** · Covers: REPO-007, REPO-057, REPO-058, API-060, API-061
@@ -4904,6 +4911,8 @@ Priority: **MVP** · Covers: RMT-022
   different bytes for the same version; an operator resolves the case by deleting the cached item.
   Package clients assume that one package ID and version always stand for the same content
   ([NuGet implementation guide](https://learn.microsoft.com/en-us/nuget/api/implementation-guide)).
+  One exception, the owner's decision: a Hex remote takes a release its upstream replaced, as the upstream's verified `Package` proves,
+  removes the held file and writes `proxy.upstream_replaced` ([formats/hex.md](formats/hex.md) Q-HEX-74).
 
 Acceptance criteria:
 
@@ -6512,7 +6521,8 @@ L covers the name) is not counted (Q-REPO-115).
   `repository.cache_invalidated`, `repository.claims_changed` (journaled, R-REPO-061), `proxy.global_offline_changed`,
   `proxy.client_certificate_changed`, `proxy.outbound_proxy_changed`. Security events:
   `proxy.integrity_mismatch`, `proxy.upstream_digest_changed`, `proxy.tls_untrusted`,
-  `proxy.egress_denied`, `proxy.upstream_gone`, `repository.remote_package_shadowed` (R-REPO-048).
+  `proxy.egress_denied`, `proxy.upstream_gone`, `proxy.upstream_replaced` ([formats/hex.md](formats/hex.md) Q-HEX-112),
+  `repository.remote_package_shadowed` (R-REPO-048).
   Shadowing-check probes write `upstream` log records with `flight_role: probe`.
 
 Acceptance criteria:
@@ -14979,6 +14989,61 @@ answer, and the backoff's `503` of an unrepaired item (Q-REPO-205) had no reques
 **Choice:** (a). The failure's class, side and code stay the fetch's own. The cause names no address, so a reader whose sentence is
 composed again without the addresses (Q-CUR-325) reads it too, client's or background's. **Applied in the spec:** R-REPO-025 ("Lost
 content"), R-REPO-086.
+
+### Q-REPO-720 · A format declares the settings its remote's documents are checked with; their change drops the documents
+
+Status: **Decided by the development agent on 2026-12-21** (package HEX-REPLACE) — selected from the options below; it stands until the
+owner objects. It carries the owner's decision for Hex ([formats/hex.md](formats/hex.md) Q-HEX-110) to every format. Built:
+`Facts.UpstreamEvidence` of [catalog.go](../../internal/formats/catalog/catalog.go), `upstreamEvidenceChanged` of
+[remote.go](../../internal/repository/remote.go), `DropDocuments` of [drop.go](../../internal/remotecache/drop.go),
+[upstream_evidence.go](../../internal/app/upstream_evidence.go); unit `TestR_REPO_011_UpstreamEvidenceNamesTopLevelSettingsOfARemote`,
+integration `hexremote`.
+
+Context: a remote's stored documents are evidence of the upstream checked with the settings in force when they were read. A change of
+the upstream's identity only invalidates (R-REPO-045), and an invalidated document is served stale while the upstream fails.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The format names the members of its settings in its facts; an update that changes one drops every metadata document and the format's rows of them in its transaction, beside the invalidation (chosen) | One mechanism; checked at registration against the settings schema; the catalogue's pages and parsed documents are kept under the values too, so a change misses there as well | A format must declare it |
+| (b) An annotation in the settings schema | Seen by the form | The form has no use for it; a schema keyword the validator must skip |
+| (c) A hook of each format in the update | Each format decides | The same lines in every format, and none when it is forgotten |
+
+**Choice:** (a). The remote-cache cleanup's hook drops the rows (`RemovedDocuments.Evidence`), and the format drops what it keeps beside
+the documents that the old value checked (Hex's key lists). **Applied in the spec:** R-REPO-011.
+
+### Q-REPO-721 · Only Hex declares settings its documents are checked with
+
+Status: **Decided by the development agent on 2026-12-21** (package HEX-REPLACE) — selected from the options below; it stands until the
+owner objects. Built: the descriptor of [hex/remote.go](../../internal/formats/hex/remote.go).
+
+Context: the formats with a key or trust setting for their upstream, read in the code: Debian (`deb.upstreamKeys`), RPM
+(`rpm.upstreamKeys`), apk (`apk.upstreamKeys`), Go (`go.checksumDatabase`), Hex (its three settings). Conda, CRAN, pub, Terraform and
+Helm have no settings of their own; the editor extensions' `vsx.minimumReleaseAge` checks no signature.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Hex alone (chosen) | Debian's index records the key it was verified by and a removed key clears it (formats/debian.md Q-DEB-42); apk's and RPM's indexes are checked again with the keys in force when served; Go checks each lookup against the checksum database's key in force | — |
+| (b) Every format with a key setting | One rule | Debian, RPM and apk would read every index anew for nothing |
+
+**Choice:** (a). A format that adds a key setting and does not check a stored document again declares it. **Applied in the spec:**
+R-REPO-011.
+
+### Q-REPO-722 · The fill of such a format takes the repository's row before the entry
+
+Status: **Decided by the development agent on 2026-12-21** (package HEX-REPLACE) — selected from the options below; it stands until the
+owner objects. Built: `SettingsChecked` of [types.go](../../internal/proxy/types.go), `fillLink` of
+[metadata.go](../../internal/proxy/metadata.go), `ProxyRepositoryKeyShare` of [proxy.sql](../../internal/meta/postgres/queries/proxy.sql).
+
+Context: the update locks the repository's row and then deletes the entries; a fill locks its entry and then re-reads the settings
+(Q-HEX-110). In that order each could wait for the other.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The fill of a format that declares `UpstreamEvidence` takes the row `FOR KEY SHARE` before it locks the entry (chosen) | One order of locks; it does not wait for the download queue's lock or for another fill | One statement per fill of such a format |
+| (b) The update skips locked entries | No new lock | A fill that is then refused leaves the old document in place |
+| (c) Every fill of every format | Uniform | A statement per fill where nothing needs it |
+
+**Choice:** (a). **Applied in the spec:** R-REPO-011.
 
 ## What this does not cover
 

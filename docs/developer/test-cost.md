@@ -4214,3 +4214,19 @@ sessions' runs, load average about 35) [V] unless marked [I].
 
 No e2e case: a virtual's `Package` has the shape a local's has, and the clients' case over a virtual is HEX-13's. With 25 formats nothing
 grows: the area and the screen are Hex's own.
+
+## 140. What a replaced release and a change of the keys of a Hex remote add (HEX-REPLACE, 2026-12-21)
+
+A remote takes a release its upstream replaced, and a change of its keys drops what the old keys checked
+([formats/hex.md](../spec/formats/hex.md) Q-HEX-74, Q-HEX-110; [repositories-and-proxy.md](../spec/repositories-and-proxy.md) Q-REPO-720).
+Measured on the development machine (`darwin/arm64`, beside other sessions' runs, load average about 15 to 20) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/hex` | `TestR_HEX_017_AReleaseTheUpstreamReplacedGoesWithItsTarball`, `TestR_HEX_016_AChangeOfTheKeysDropsTheKeyLists`, `TestR_HEX_015_AReleaseWithoutAPublicationTimeHasNoDate` | 0.01 s, 0.00 s and 0.04 s [V] | two tarballs of a few hundred bytes | the job `unit tests`: under 0.1 s [I] |
+| Unit, `internal/formats/catalog` | `TestR_REPO_011_UpstreamEvidenceNamesTopLevelSettingsOfARemote` | under 0.01 s [V] | the page's test schema | none measurable |
+| Integration `hexremote` | two subtests of `TestR_HEX_016_And_R_HEX_017_ARemoteReadsAHexRepository`: a release the stub replaces; a change of the keys of the existing remote, with an outage before and after it | 0.27 to 0.43 s and 0.21 to 0.26 s over four runs; the test 8.9 to 14.5 s, as before within its spread [V] | one release of about 5 KB built twice; no new repository | the shard that draws it: about 0.6 s [I] |
+
+The two subtests reuse the area's remote: a new one costs about 1.3 s for its key of 4,096 bits [V], more than both cases together. No
+e2e case and no render: no screen changed. With 25 formats nothing grows: the declaration is a format's own, and a format without it
+adds no statement to a fill.

@@ -149,7 +149,11 @@ stored entry.
 
 **Immutable stays immutable.** When refreshed metadata announces another digest for an artifact that is cached, the cached artifact is served
 unchanged and the event `proxy.upstream_digest_changed` names both digests, at most once an hour per item and pair of digests on a replica
-(`checkAnnounced`). A client then fails its own integrity check instead of receiving other bytes for the same version.
+(`checkAnnounced`). A client then fails its own integrity check instead of receiving other bytes for the same version. One exception, the
+owner's: a Hex remote whose upstream's verified `Package` names another outer checksum for a held release removes the held tarball for good
+in the transaction that stores the `Package`, writes `proxy.upstream_replaced` with both checksums, and fetches the new file at the next
+request, held to the new checksum ([formats/hex.md](../spec/formats/hex.md) Q-HEX-74, Q-HEX-108). Only a signature checked with the remote's
+keys can make it do that; a fetch of the old file that runs meanwhile is refused.
 
 Fetched artifacts become items of the remote through the commit of an upload (origin `fill`, the final URL without user info as
 `upstream_url`); documents are cache entries whose bytes are blobs. While the object store is unavailable a verified artifact is streamed to the
@@ -318,6 +322,29 @@ every path a populating caller asks for, bounded per item by the size limit and 
 removed through the item operations, which decide `delete` on every path ([files/delete.go](../../internal/files/delete.go)); its cache entry
 goes with it. An invalidation needs `manage`, makes metadata or negative entries count as expired, and deletes nothing.
 
+**A change of the keys a format checks its upstream with** deletes, unlike an invalidation, every metadata document of the remote and the
+rows the format read from them, in the transaction of the update (R-REPO-011,
+[Q-REPO-720](../spec/repositories-and-proxy.md#q-repo-720--a-format-declares-the-settings-its-remotes-documents-are-checked-with-their-change-drops-the-documents)):
+Hex's `upstreamRootKeys`, `upstreamPublicKey` and `upstreamRepositoryName`, the settings its descriptor names as `UpstreamEvidence`. A
+failing upstream then answers its failure instead of a stale answer the old key checked; the cached artifacts stay. A fill checked with the
+old keys that commits after the update is refused: its transaction takes the repository's row before the entry and reads the keys again
+([Q-REPO-722](../spec/repositories-and-proxy.md#q-repo-722--the-fill-of-such-a-format-takes-the-repositorys-row-before-the-entry)). The
+catalogue keeps its pages under the keys' values, so its search misses after the change too. Debian's, RPM's and apk's keys check every
+stored index again instead ([Q-REPO-721](../spec/repositories-and-proxy.md#q-repo-721--only-hex-declares-settings-its-documents-are-checked-with)).
+
+```mermaid
+sequenceDiagram
+  participant A as Administrator
+  participant U as Update (one transaction)
+  participant F as Fill of a document
+  A->>U: PATCH hex.upstreamPublicKey
+  U->>U: lock the repository's row
+  U->>U: invalidate (scope all), delete the documents and the format's rows
+  F->>F: take the repository's row (waits for the update)
+  F->>F: keys read again differ from those it checked with
+  F-->>A: 503, try again; the next fetch checks with the new key
+```
+
 ## The fetch slots
 
 Every upstream request of a fetch, a `HEAD`, a probe or a pass-through query takes a fetch slot of the replica it runs on
@@ -436,6 +463,7 @@ freshness without a body or makes the engine fetch ([Q-OCI-81](../spec/formats/o
 - [H-3574](#h-3574--the-offline-switch-stops-the-remotes-not-the-installations-other-outbound-clients): the global offline switch stops the remotes, not the installation's other outbound clients.
 - [H-3610](malware-scanning.md#h-3610--an-artifact-passed-through-is-never-scanned): an artifact passed through is never scanned.
 - [H-3611](#h-3611--a-remote-that-passes-through-sends-the-upstream-one-request-per-download): a remote that passes through sends the upstream one request per download.
+- [H-4645](../spec/formats/hex.md#h-4645--a-package-served-stale-during-an-outage-is-not-checked-against-a-key-the-upstream-revoked-since): a Hex package served stale while the upstream is down is not checked against a key the upstream revoked since; a change of the settings' keys ends it.
 - [H-3920](#h-3920--a-version-the-upstream-deleted-shows-no-mark-until-something-else-fetches-its-document): a version the upstream deleted shows no mark until something else fetches its document.
 
 ### H-610 · A hostile upstream can direct the credential to every `sendCredentials` host

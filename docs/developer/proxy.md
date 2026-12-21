@@ -25,6 +25,7 @@ Capabilities only some formats have are optional interfaces of the adapter, read
 
 | Interface | The format says | The engine does |
 |---|---|---|
+| `catalog.Facts.UpstreamEvidence` (through `proxy.SettingsChecked`) | the settings its documents are checked with (Hex's keys) | `fillLink` in [metadata.go](../../internal/proxy/metadata.go) takes the repository's row `FOR KEY SHARE` before the entry, so an update of those settings, which drops the documents, and a fill wait for each other in one order (Q-REPO-722) |
 | `formats.Discoverer` | `DiscoveryDocument()` names a metadata document (NuGet's service index); `ParseDiscovery` parses it | `fetcher.discover` resolves it with `Engine.Metadata` before the fetch takes its slot (also for a `HEAD` and a probe), `Adapter.Discover` returns the adapter bound to the parsed data, and every call of the fetch gets it as `RemoteContext.Discovery`; the request for the document itself has none |
 | `formats.FillInspector` | `InspectsFill(p)` declares the hook for a path; `InspectFill` reads the spooled artifact | no stream for the leader's client; the hook runs after the digest check and before the commit; its result is `CommitSpec.Payload`, which `formathost` turns into `CommitEvent.Inspection`, and the digests the check held the body to are `CommitSpec.Verified`, the hook's `CommitEvent.Verified` (Q-ARCH-1381); its error is the answer of every request of the flight, 502, and nothing is stored |
 | `formats.FillStreamer` | `StreamsFill(p)`: the hooked artifact may be large (a Debian package file, a Go module zip) | the leader's client is streamed to as without a hook (`proxy.StreamedFill`, `inspectedHeld` in [artifact.go](../../internal/proxy/artifact.go)); the hook runs before the withheld tail goes out, and its refusal aborts that client's response as a digest mismatch does |
@@ -449,7 +450,7 @@ flowchart TD
 
 | File | Responsibility |
 |---|---|
-| [types.go](../../internal/proxy/types.go) | `Request`, `Remote`, `Document`, `Adapter`, `Populate`, the URL builder `UpstreamBase` (every segment encoded again) |
+| [types.go](../../internal/proxy/types.go) | `Request`, `Remote`, `Document`, `Adapter`, `SettingsChecked`, `Populate`, the URL builder `UpstreamBase` (every segment encoded again) |
 | [engine.go](../../internal/proxy/engine.go) | `Options`, `New`, `Drain`/`Quiesce`, the cheap steps (offline, fill check), the gone-package gate, `EntryState`, `CachedArtifacts` |
 | [metadata.go](../../internal/proxy/metadata.go) | `Metadata`, `EnsureCurrent`, freshness, the document answer, the metadata fill transaction and the URL map |
 | [artifact.go](../../internal/proxy/artifact.go) | `Artifact`, `Cached`, `HEAD`, the artifact fetch, the entry written in the item commit (`entryWriter`), the immutability checks |

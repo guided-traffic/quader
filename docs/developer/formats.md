@@ -310,12 +310,17 @@ The task `remote-cache-cleanup` removes metadata entries without the item store,
 task itself ([cleanup.go](../../internal/remotecache/cleanup.go), `cleanEntries`): once per batch of at most 500 removed entries of one
 repository, in the batch's transaction, it binds the writer and the data port as above and calls the remote adapter's `DropDocumentRows`
 when the format has one (storage.md R-STOR-045, Q-STOR-787). A Debian index stored as a by-hash file reaches the same drop through
-`OnItemsRemoved` of the file part ([deb/remote_rows.go](../../internal/formats/deb/remote_rows.go)).
+`OnItemsRemoved` of the file part ([deb/remote_rows.go](../../internal/formats/deb/remote_rows.go)). An update that changes a setting the
+format names in `Facts.UpstreamEvidence` reaches it too, through `remotecache.DropDocuments` in the update's transaction, with every
+document of the remote and `RemovedDocuments.Evidence` set: the format drops as well what it keeps beside the documents that the old value
+checked (Hex's key lists), and the fills of such a format take the repository's row before the entry (`proxy.SettingsChecked`,
+repositories-and-proxy.md Q-REPO-720, Q-REPO-722).
 
 ```mermaid
 flowchart LR
     T[remote-cache-cleanup] -->|files, batch tx| I[items.Store.RemoveIn] --> R[OnItemsRemoved]
     T -->|entries, batch tx| E[RemoteCacheUnusedEntriesDelete] --> D[Hooks.OnDocumentsRemoved] --> F[DropDocumentRows]
+    U[update of an UpstreamEvidence setting] -->|update tx| X[RemoteCacheDocumentsDrop] --> D
 ```
 
 **One request, one transaction.** Everything one client request writes commits in one transaction (R-ARCH-009). A request that stores more than one file passes the lead to

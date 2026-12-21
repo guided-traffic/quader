@@ -6,7 +6,9 @@ Conan, after the open security gaps of the following week, after CRAN and the ed
 R-HEX-004's messages and signature, R-HEX-016's verification), the platform's keys for a remote (HEX-1, 2026-12-21: R-HEX-006 in
 part), the class local (HEX-6 and HEX-7, 2026-12-21: R-HEX-007 to R-HEX-015), the class remote (HEX-8, 2026-12-21: R-HEX-016, R-HEX-017; HEX-9,
 2026-12-21: R-HEX-018), what the scanners, the cleanup and an endpoint know of both (HEX-11, 2026-12-21: R-HEX-024 to R-HEX-026) and the
-class virtual (HEX-10, 2026-12-21: R-HEX-019, R-HEX-020); the rest is not built. Every requirement names the package of [hex-plan.md](../../projektplan/plans/hex-plan.md) that builds it (`HEX-<n>`); one package changes the
+class virtual (HEX-10, 2026-12-21: R-HEX-019, R-HEX-020) and a remote's following of a release the upstream replaced and of a change of
+its keys (HEX-REPLACE, 2026-12-21: R-HEX-016, R-HEX-017); the rest is not built. Every requirement names the package of
+[hex-plan.md](../../projektplan/plans/hex-plan.md) that builds it (`HEX-<n>`); one package changes the
 platform (HEX-1: a remote repository of a format that declares it gets a signing key, R-HEX-006), and the plan's table says why. Facts
 marked [V] were read in the code at `d489f5349` (2026-12-20).
 
@@ -523,13 +525,13 @@ Status: **Built** (2026-12-21, packages HEX-7, HEX-8 and HEX-10) for every class
   |---|---|
   | `name`, `repository`, `url`, `html_url` | the name, `hexpm`, the API's address, the package's page |
   | `meta` | `description`, `licenses`, `links` of the newest release that is no pre-release, else of the newest |
-  | `releases` | the releases the caller may read, newest first: `version`, `url`, `inserted_at`, `has_docs` |
+  | `releases` | the releases the caller may read, newest first: `version`, `url`, `inserted_at` (`nil` where the upstream named no publication time, Q-HEX-111), `has_docs` |
   | `retirements` | version → `{reason, message}` |
   | `configs` | `mix.exs`: `{:<name>, "~> <version>"}`, `rebar.config`: `{<name>, "<version>"}`, of the release `meta` is of; with an OTP application of another name `{:<app>, "~> <version>", hex: :<name>}` and `{<app>, "<version>", {pkg, <name>}}` |
   | `downloads` | `{}`: Quader counts downloads on its own pages, not here |
 
 - **`GET <api>/packages/<name>/releases/<version>`** (Q-HEX-64), what `mix hex.info <name> <version>` prints: `version`, `checksum` (the
-  outer one), `inserted_at`, `updated_at`, `has_docs`, `retirement` (always there, `nil` for none), `url`, `html_url`, `requirements`,
+  outer one), `inserted_at` (`nil` as above), `updated_at`, `has_docs`, `retirement` (always there, `nil` for none), `url`, `html_url`, `requirements`,
   `configs`, `meta` (`app`, `build_tools`, `elixir`).
 - **`GET <api>/users/me`**: `{"username", "email", "organizations": []}` of the caller; anonymous `401`. An empty organization list keeps
   Mix from asking whom to publish for [V-doc]. A service account is `sa:<name>`, a CI identity `ci:<name>`, both without an address
@@ -550,7 +552,9 @@ Status: **Built** (HEX-4: the verification, [keylists.go](../../../internal/form
 ([verify.go](../../../internal/formats/hex/verify.go)) and kept as rows ([remote.go](../../../internal/formats/hex/remote.go), the data port
 [remote.go](../../../internal/formatdata/hex/remote.go)), the settings' keys checked at a save
 ([validate_hex.go](../../../internal/repository/validate_hex.go)); unit `TestR_HEX_016_*`, kit, integration `hexremote`
-([remote_test.go](../../../test/integration/hexremote/remote_test.go))).
+([remote_test.go](../../../test/integration/hexremote/remote_test.go)); 2026-12-21, package HEX-REPLACE: a replaced release taken
+(`replaceHeld` of [remote.go](../../../internal/formats/hex/remote.go)), a change of the keys drops what they checked (the descriptor's
+`UpstreamEvidence`, R-REPO-011)).
 
 - **The upstream** is a Hex repository URL (`https://repo.hex.pm/` by the preset, R-HEX-018). The remote reads `packages/<name>` when a
   client asks it and the stored rows are older than the metadata period (R-REPO-025), and a tarball when a client asks one the remote
@@ -567,12 +571,16 @@ Status: **Built** (HEX-4: the verification, [keylists.go](../../../internal/form
 - **The keys of the settings** (Q-HEX-72): a remote needs root keys or a public key (field code `hex_upstream_key_required`); the root keys are
   used where both are set. A create from the preset's URL gets hex.pm's. A threshold is 2, or 1 for a single root key; the lowest version 3
   is hex.pm's keys' alone.
+- **A change of the keys** (`hex.upstreamRootKeys`, `hex.upstreamPublicKey`, `hex.upstreamRepositoryName`) drops every package, `names`
+  and key list the remote stored, in the update's transaction (Q-HEX-110, R-REPO-011). The next request reads them anew; while the upstream
+  fails, it answers the failure (R-UI-299), never what the old key checked. The held tarballs stay.
 - **The periods** (Q-HEX-71): a package and the key lists are fresh for 600 s, an absence for 600 s; no request is conditional. A key the
   upstream changed within the period answers `502` until the lists are read again.
 - **Stored as rows** (Q-HEX-22): each release of the verified `Package` with its checksums, dependencies, retirement and publication
   time; the remote renders its own `Package` from them as R-HEX-012 does and signs it with its own key (R-HEX-006). A release the upstream
   no longer lists stays listed while the remote holds its tarball (R-REPO-079, Q-REPO-494); a release it does not hold is dropped with the
-  upstream's listing. A held release keeps the checksums and dependencies its tarball was checked with (Q-HEX-74). A requirement is
+  upstream's listing. Where the verified `Package` names another outer checksum for a held release, the upstream replaced it: its row
+  wins and the held tarball goes, in the same transaction (Q-HEX-74, Q-HEX-108, R-HEX-017). A requirement is
   kept as written, one Hex does not read included. A release Quader cannot list is left out (Q-HEX-76). hex.pm's advisories are not
   copied (R-HEX-024); the fields Quader does not know are kept and served.
 - **`names` and `versions`** of a remote list the packages and releases it holds (Q-HEX-24, H-4455).
@@ -587,21 +595,26 @@ Acceptance criteria:
 - Integration (`hexremote`, the stub of R-HEX-027 with test root keys): a package read, verified, rendered under the remote's key; a
   resource signed by an unknown key, one with an expired freshness header, one whose `repository` is another and one whose name is
   another are `502` and store nothing; a release the stub drops stays listed while its tarball is held; an upstream with `hex.upstreamPublicKey`
-  read the same way.
+  read the same way; a release the stub replaces listed with its new checksum; a change of the keys drops the lists and the search's
+  names, an upstream that is down then answers `502`, and an outage without a change serves the stored package.
 
 ### R-HEX-017 · Remote: tarballs held to the outer checksum
 Priority: **P2** · Covers: PKG-HEX-016
 
-Status: **Built** (2026-12-21, package HEX-8): [fill.go](../../../internal/formats/hex/fill.go),
-[remote.go](../../../internal/formats/hex/remote.go) (`BeforeArtifact`, `ProbeContent`); unit `TestR_HEX_017_*`, `TestR_REPO_065_WhatAProbeOfHexIs`,
-kit, integration `hexremote`.
+Status: **Built** (2026-12-21, package HEX-8; the replaced release, package HEX-REPLACE): [fill.go](../../../internal/formats/hex/fill.go),
+[remote.go](../../../internal/formats/hex/remote.go) (`BeforeArtifact`, `ProbeContent`, `replaceHeld`); unit `TestR_HEX_017_*`,
+`TestR_REPO_065_WhatAProbeOfHexIs`, kit, integration `hexremote`.
 
 - A tarball is fetched from `<upstream>/tarballs/<name>-<version>.tar` only for a release the verified `Package` lists, and the
   remote announces its outer checksum before the fetch (`ChecksumAlwaysVerified`, R-REPO-041): a tarball whose SHA-256 differs is `502`
   and not stored (Q-HEX-23). The tarball is then read within R-HEX-005's bounds, as the client reads it and not by the rules of a publish
   (Q-HEX-73), and its inner checksum held to the release's; one that does not hold is `502` `upstream_package_mismatch`, not stored.
 - `docs/<name>-<version>.tar.gz` of a remote is fetched from the upstream the same way, without a checksum to hold it to, and stored as the
-  documentation of the release (R-HEX-013). It is not asked for again (H-4644).
+  documentation of the release (R-HEX-013). It is not asked for again while the release is held (Q-HEX-109, H-4669).
+- **A release the upstream replaced** (R-HEX-016) loses its tarball for good, as every removed file of a remote, and with it its version,
+  documentation, dependencies and counts (R-HEX-012); `proxy.upstream_replaced` names the release and both checksums (Q-HEX-112). The next
+  request fetches the new tarball, held to the new checksum and scanned as a new file. A fetch of the old file that runs meanwhile is
+  refused (Q-HEX-108). A copy in a local repository stays as it is.
 - The release's dependencies are written with its tarball (R-API-086), so what a remote holds counts among a package's dependents.
 - **The probe** (R-REPO-065) is a `HEAD` of a tarball, as Cargo's, pub's and RubyGems' are [V]: it downloads that tarball. Mix and
   rebar3 read `packages/<name>`, which names every release, and fetch the tarball themselves [V-run]; `packages/<name>` is no probe.
@@ -609,7 +622,8 @@ kit, integration `hexremote`.
 Acceptance criteria:
 
 - Integration (`hexremote`): a tarball fetched once for two clients; one whose bytes the stub changes is `502` and the cache stays empty;
-  a `HEAD` of a tarball the remote does not hold answers and stores it in the background.
+  a `HEAD` of a tarball the remote does not hold answers and stores it in the background; a release the stub replaces loses its tarball and
+  version, the event is written, and the new tarball is fetched.
 
 ### R-HEX-018 · Remote: the preset, the connection test, the catalogue, the mirror
 Priority: **P2** · Covers: PKG-HEX-016
@@ -964,7 +978,9 @@ R-ARCH-003's tree, R-ARCH-005's route row, R-API-079's row and R-AUTH-033's row 
 row (HEX-6); R-REPO-065's probe row, R-REPO-066's preset, R-REPO-079's row, R-OPS-049's row and R-CUR-029's guide (HEX-8); R-VULN-038's
 list of formats without a runtime, the source `EEF-` of R-VULN-003, the public upstream of R-VULN-010, the formats R-EP-018 names and the rows
 of R-API-086 and R-API-087 (HEX-11). Made by HEX-9: R-REPO-065's rows of the hints and R-REPO-024's stages, R-CUR-023's row,
-Q-CUR-166's hint `hexNames`, R-OPS-049's mirror cell, R-ARCH-008's `ProbeRun` (Q-ARCH-1492).
+Q-CUR-166's hint `hexNames`, R-OPS-049's mirror cell, R-ARCH-008's `ProbeRun` (Q-ARCH-1492). Made by HEX-REPLACE: R-REPO-011's settings a remote's documents
+are checked with (Q-REPO-720 to Q-REPO-722), R-ARCH-008's `RemovedDocuments.Evidence` (Q-ARCH-1498, ADR-905), the event
+`proxy.upstream_replaced` of R-OPS-016's table.
 
 ## Deferred
 
@@ -1982,20 +1998,22 @@ Context: the publish's reader refused 11 of the 85 tarballs of H-4601's measurem
 
 **Choice:** (a). **Applied in the spec:** R-HEX-017.
 
-### Q-HEX-74 · A held release keeps the checksums and dependencies its tarball was checked with
+### Q-HEX-74 · The upstream's replacement of a held release wins; the held tarball goes
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-8 — selected from the options below; it stands until
-the owner objects. Built: `HexPutUpstreamReleases` of [hex_remote.sql](../../../internal/meta/postgres/queries/hex_remote.sql).
+Status: **Decided by the owner on 2026-12-21**: "Option C", the third of the options he was shown (leave it; leave it and show it; take
+the new file by itself). It replaces option (a), which the development agent had chosen in building package HEX-8. Built:
+[Q-HEX-108](#q-hex-108--a-replacement-is-taken-in-the-fill-of-the-package-through-the-item-store).
 
 Context: hex.pm lets a publisher replace a release within an hour; the remote may hold the first tarball by then.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The row of a held release takes the upstream's retirement, publication time and unknown fields, never its checksums or dependencies (chosen) | What is listed is what is served; a `mix.lock` stays valid | The replaced tarball stays (H-4644) |
-| (b) The upstream's row wins and the tarball is dropped | The upstream's state | A lock file breaks; a stored artifact vanishes |
+| (a) The row of a held release takes the upstream's retirement, publication time and unknown fields, never its checksums or dependencies | A `mix.lock` written against the first file stays valid | The remote serves a file the upstream no longer has |
+| (b) The upstream's row wins and the tarball is dropped (chosen) | The upstream's state; a new lock file matches | A lock file written against the first file no longer matches: Mix refuses the new tarball until the lock is updated |
 | (c) The upstream's checksums over the held tarball | — | Every client refuses the tarball |
 
-**Choice:** (a). **Applied in the spec:** R-HEX-016.
+**Choice:** (b). What it costs: a `mix.lock` that names the first checksum fails on the next `mix deps.get`; `proxy.upstream_replaced`
+explains it to an administrator (Q-HEX-112). **Applied in the spec:** R-HEX-016, R-HEX-017.
 
 ### Q-HEX-75 · One code `hex_upstream_unverified` for every failed check, with a sentence per check
 
@@ -2216,6 +2234,91 @@ remote answers it of the releases it holds, whose metadata its tarballs brought 
 
 **Choice:** (a). **Applied in the spec:** R-HEX-015, R-HEX-019.
 
+### Q-HEX-108 · A replacement is taken in the fill of the package, through the item store
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-REPLACE — selected from the options below; it stands
+until the owner objects. Built: `replaceHeld` of [remote.go](../../../internal/formats/hex/remote.go), `HexHeldReplaced` of
+[hex_remote.sql](../../../internal/meta/postgres/queries/hex_remote.sql), `FillEvent.DropFiles` of the contract.
+
+Context: Q-HEX-74 wants the upstream's row and the end of the held file at one moment, and a fetch of the old file that runs meanwhile must
+not bring it back.
+
+| Option | For | Against |
+|---|---|---|
+| (a) In the transaction that stores the verified `Package`: under the package's lock, the held tarball removed through the item store as the system, then the upstream's rows written (chosen) | No moment lists a checksum the served tarball lacks; the storage hook takes version, documentation and dependencies as for every removal; a tarball's fill of the old file finds the new checksum and is refused | The fill of a `Package` removes files |
+| (b) The row marked, the tarball removed by a task later | The fill writes rows only | Between the two the `Package` lists a checksum the tarball does not have |
+| (c) The tarball kept until a client asks for it | Nothing removed unasked | The same gap, and a removal on a read |
+
+**Choice:** (a). The removal is for good, as every removal of a remote's file (a remote's cache has no trash can). **Applied in the spec:**
+R-HEX-016, R-HEX-017.
+
+### Q-HEX-109 · Documentation goes with its replaced release; replaced alone, it is not followed
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-REPLACE — selected from the options below; it stands
+until the owner objects. Built: the cascade of `OnItemsRemoved` of [hooks.go](../../../internal/formats/hex/hooks.go).
+
+Context: hex.pm replaces a release's documentation on its own at any time (Q-HEX-61). The verified `Package` names no checksum of it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) It goes with the replaced tarball; documentation replaced alone stays as fetched (chosen) | Follows what the signed `Package` proves; no extra request | A newer documentation of the same release is not seen (H-4669) |
+| (b) Asked for again each metadata period | Follows hex.pm | A request per read of a release's documentation, and nothing signed to compare |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-017.
+
+### Q-HEX-110 · A change of the keys drops what they checked, in the update; a fill checked with the old ones is refused
+
+Status: **Decided by the owner on 2026-12-21**: "Neuer Schlüssel verwirft die alten Listen sofort", of: leave it; the new key drops the
+lists at once; also bound a stale list by its signed freshness. How it is built was decided by the development agent in building package
+HEX-REPLACE. Built: the descriptor's `UpstreamEvidence` and `sameKeys` of [remote.go](../../../internal/formats/hex/remote.go),
+[upstream_evidence.go](../../../internal/app/upstream_evidence.go).
+
+Context: a package and the key lists are kept 600 s and served stale while the upstream fails (H-4645 before). A new key in the settings
+left them served.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The platform drops every stored document of the remote and the format's rows of them, the key lists included, in the update's transaction; a fill re-reads the keys before it stores and refuses a file checked with others (chosen) | Nothing checked with the old key is served again, not even stale; one mechanism for every format that declares it (Q-REPO-720) | Every package is read anew once |
+| (b) The stored documents marked expired | Fewer statements | A failing upstream serves them stale |
+| (c) Each served document checked again with the new key | No drop | Hex's stored files are rows, not signed files; a check per read |
+
+**Choice:** (a). The held tarballs stay: each is held to a checksum, and the newly checked `Package` decides whether it still fits
+(Q-HEX-74). **Applied in the spec:** R-HEX-016.
+
+### Q-HEX-111 · A release without a publication time answers `inserted_at` as `nil`
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-REPLACE — selected from the options below; it stands
+until the owner objects. Built: `timeOrNil` of [info.go](../../../internal/formats/hex/info.go); unit
+`TestR_HEX_015_AReleaseWithoutAPublicationTimeHasNoDate`.
+
+Context: a `Package` may name no publication time; the row keeps Unix time 0 for it, and the API answered 1970. Mix's `hex.info`
+prints `nil` as no date (`format_release_date(nil)` and `print_release_published_at(nil)` of the client's `Mix.Tasks.Hex.Info` [V]).
+
+| Option | For | Against |
+|---|---|---|
+| (a) `nil` (chosen) | Mix prints nothing; the key stays where a client expects it | — |
+| (b) The key left out | The same for Mix | A client that reads the map by key finds none |
+| (c) The time of the fetch | A date | A date that is not the publication's |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-015.
+
+### Q-HEX-112 · The replacement has an event of its own, `proxy.upstream_replaced`
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-REPLACE — selected from the options below; it stands
+until the owner objects. Built: `EventProxyUpstreamReplaced` of [events_proxy.go](../../../internal/audit/events_proxy.go),
+`RecordReplaced` of [remote.go](../../../internal/formatdata/hex/remote.go).
+
+Context: an administrator must be able to explain a `mix.lock` that no longer matches. `proxy.upstream_digest_changed` says that the
+upstream changed a cached file's digest and that Quader kept its copy (R-REPO-041).
+
+| Option | For | Against |
+|---|---|---|
+| (a) An event of its own: path, package, version, the held and the announced SHA-256, written in the fill's transaction (chosen) | Says that Quader took the new file and removed its own; commits with the removal | One more event type |
+| (b) `proxy.upstream_digest_changed` | No new type | Says the opposite of what happened |
+
+**Choice:** (a). The version's page shows no events; the event stands in the audit log, beside `artifact.deleted` of the old file.
+**Applied in the spec:** R-HEX-017.
+
 ## What this does not cover
 
 ### H-4450 · A Mix setup without `--no-oauth-exchange` sends the token to hex.pm
@@ -2333,18 +2436,18 @@ Component: the facts' `Wiki` (R-HEX-013, Q-HEX-66). Subject: a release's documen
 install a package may read its documentation; a repository cannot keep the one from a caller who has the other. HEX-12 decides it with the
 README on the release's page.
 
-### H-4644 · A release its publisher replaced within hex.pm's hour stays as it was first fetched
+### H-4645 · A package served stale during an outage is not checked against a key the upstream revoked since
 
-Component: R-HEX-016 (Q-HEX-74). Subject: a remote that held the release before it was replaced. **Live, rare**: hex.pm lets a publisher
-replace a release for an hour [V-doc]. The remote goes on serving the first tarball under its checksum, and a `mix.lock` written against
-hex.pm later names another. Deleting the release from the remote takes the new one at the next request. Documentation, which a publisher
-may replace at any time (Q-HEX-61), is stored once too: a remote serves the first copy until it is deleted.
+Component: R-HEX-016 (Q-HEX-110). Subject: a remote whose settings did not change. **Live**: while the upstream does not answer, a stale
+package is served for `remote.cache.maxStaleSeconds`, past the freshness it was checked with; a key the upstream revoked meanwhile is not
+known until its key lists are read again. A change of the settings' keys ends it at once.
 
-### H-4645 · A revoked key takes effect at the next read, and a copy served stale is not checked again
+### H-4669 · Documentation hex.pm replaces alone is not followed
 
-Component: R-HEX-016. Subject: a remote. **Live**: rows verified with a key that was revoked since, or before the settings' keys were
-changed, are served until their period ends (600 s by default); while the upstream does not answer, a stale copy is served for
-`remote.cache.maxStaleSeconds` also past the freshness it was checked with.
+Component: R-HEX-017 (Q-HEX-109). Subject: a remote that holds a release's documentation. **Live, rare**: a publisher may replace it at
+any time (Q-HEX-61), and the signed `Package` names no checksum of it, so the remote serves the first copy until the release is replaced
+or the documentation is deleted. What would end it: a request for the documentation once per metadata period with its `ETag`, when a
+measurement shows the cost.
 
 ### H-4650 · The search by description reads the releases without an index
 

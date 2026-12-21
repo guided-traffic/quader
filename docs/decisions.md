@@ -16378,6 +16378,34 @@ its own for the shown sentence (every switch over the kinds learns it).
 [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-025, Q-REPO-701; [architecture.md](spec/architecture.md) R-ARCH-023,
 Q-ARCH-1475.
 
+### ADR-905 · A format declares the settings its remote's documents are checked with, and a fill may remove files the upstream replaced
+
+**Status:** Decided by the development agent on 2026-12-21 (package HEX-REPLACE), building
+[Q-ARCH-1498](spec/architecture.md#q-arch-1498--the-contract-carries-the-settings-a-remotes-documents-are-checked-with-and-the-removal-of-replaced-files);
+it stands until the owner objects. An addition: `ContractVersion` stays 29.
+
+**Context.** The owner decided on 2026-12-21 that a Hex remote takes a release its upstream replaced and removes the held file, and that
+a new key drops at once what the old key checked. The platform's update did not know which settings a format checks its upstream with,
+and a fill could not remove a stored file.
+
+**Decision.**
+
+- `catalog.Facts.UpstreamEvidence` names members of the format's settings schema; `Register` refuses one the schema lacks, one twice, or
+  any on a format without the class remote. `Entry.UpstreamEvidenceChanged` and `Entry.UpstreamEvidenceKey` compare and name their values.
+- `formats.RemovedDocuments.Evidence` tells the format's `DropDocumentRows` that every document went because such a setting changed.
+- `formats.FillEvent.DropFiles` removes stored files of the remote for good in the fill's transaction, as the system.
+- `internal/formats/testdata/contract.txt` records the four.
+
+**Consequences.** An update that changes such a setting drops the remote's metadata documents and the format's rows of them in its
+transaction, and the fills of such a format take the repository's row before the entry (Q-REPO-722). Only Hex declares settings today
+(Q-REPO-721). The catalogue keeps its pages under the values, so a change misses there too.
+
+**Alternatives considered.** An annotation in the settings schema (the form has no use for it). A hook of each format in the update (the
+same lines in every format). A task that removes replaced files later (a gap in which the listed checksum is not the served file's).
+
+**Spec:** [architecture.md](spec/architecture.md) Q-ARCH-1498, R-ARCH-008; [repositories-and-proxy.md](spec/repositories-and-proxy.md)
+R-REPO-011, Q-REPO-720 to Q-REPO-722; [formats/hex.md](spec/formats/hex.md) Q-HEX-74, Q-HEX-108, Q-HEX-110.
+
 ### ADR-902 · A format's own stage of the upstream test is handed the settings, and Hex's search hint
 
 **Status:** Decided by the development agent on 2026-12-21 (package HEX-9), building
@@ -17111,10 +17139,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-408 questions on [spec/architecture.md](spec/architecture.md).
+409 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 408 questions</summary>
+<summary>Q-ARCH: 409 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17526,6 +17554,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1485](spec/architecture.md#q-arch-1485--a-worker-takes-the-chosen-slots-over-from-the-change-log-with-a-read-a-minute-as-its-net) | A worker takes the chosen slots over from the change log, with a read a minute as its net | Decided by the development agent on 2026-12-21 | (a), `sysstate.WorkerSlotsFollower` ([worker_slots.go](../internal/sysstate/worker_slots.go)), which hands the choice to `jobs.Worker.SetSlots`. | — |
 | [Q-ARCH-1488](spec/architecture.md#q-arch-1488--the-contract-gains-the-guide-hex) | The contract gains the guide `hex` | Decided by the development agent on 2026-12-21 in building package HEX-8 | (a) The guide `hex`: the name in the heading of the package's page on hex.pm | [ADR-898](#adr-898--the-name-guides-gain-hex) |
 | [Q-ARCH-1492](spec/architecture.md#q-arch-1492--a-formats-own-stage-of-the-upstream-test-is-handed-the-settings-and-the-search-hint-hexnames-is-added) | A format's own stage of the upstream test is handed the settings, and the search hint `hexNames` is added | Decided by the development agent on 2026-12-21 in building package HEX-9 | (a) A field `Settings` of `ProbeRun`: the format's settings as the test's body carries them; the hint `hexNames` before `noSearch` | [ADR-902](#adr-902--a-formats-own-stage-of-the-upstream-test-is-handed-the-settings-and-hexs-search-hint) |
+| [Q-ARCH-1498](spec/architecture.md#q-arch-1498--the-contract-carries-the-settings-a-remotes-documents-are-checked-with-and-the-removal-of-replaced-files) | The contract carries the settings a remote's documents are checked with, and the removal of replaced files | Decided by the development agent on 2026-12-21 in building package HEX-REPLACE | (a) A list in the facts, a flag on the removed documents, a removal function on the fill's event | [ADR-905](#adr-905--a-format-declares-the-settings-its-remotes-documents-are-checked-with-and-a-fill-may-remove-files-the-upstream-replaced) |
 
 </details>
 
@@ -20049,10 +20078,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HEX
 
-83 questions on [spec/formats/hex.md](spec/formats/hex.md).
+88 questions on [spec/formats/hex.md](spec/formats/hex.md).
 
 <details>
-<summary>Q-HEX: 83 questions</summary>
+<summary>Q-HEX: 88 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20125,7 +20154,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HEX-71](spec/formats/hex.md#q-hex-71--a-package-and-the-key-lists-are-fresh-for-600-s-and-no-request-is-conditional) | A package and the key lists are fresh for 600 s, and no request is conditional | Decided by the development agent on 2026-12-21 in building package HEX-8 | (a); the metadata period of a remote is a setting. | — |
 | [Q-HEX-72](spec/formats/hex.md#q-hex-72--a-remote-needs-a-key-the-root-keys-win-over-the-public-key-the-threshold-is-two-or-one-for-a-single-key) | A remote needs a key; the root keys win over the public key; the threshold is two, or one for a single key | Decided by the development agent on 2026-12-21 in building package HEX-8 | (a) One of the two required; the root keys used where both are set; a threshold of `min(2, n)`; hex.pm's lowest list version for hex.pm's keys alone | — |
 | [Q-HEX-73](spec/formats/hex.md#q-hex-73--a-tarball-the-upstream-published-is-read-as-the-client-reads-it-not-as-a-publish) | A tarball the upstream published is read as the client reads it, not as a publish | Decided by the development agent on 2026-12-21 in building package HEX-8 | (a) The bounds, the checksums and the paths as at a publish; the metadata's members read where they have the shape and left out else; `name` and `version` held to the release where they are written | — |
-| [Q-HEX-74](spec/formats/hex.md#q-hex-74--a-held-release-keeps-the-checksums-and-dependencies-its-tarball-was-checked-with) | A held release keeps the checksums and dependencies its tarball was checked with | Decided by the development agent on 2026-12-21 in building package HEX-8 | (a) The row of a held release takes the upstream's retirement, publication time and unknown fields, never its checksums or dependencies | — |
+| [Q-HEX-74](spec/formats/hex.md#q-hex-74--the-upstreams-replacement-of-a-held-release-wins-the-held-tarball-goes) | The upstream's replacement of a held release wins; the held tarball goes | Decided by the owner on 2026-12-21 | (b) The upstream's row wins and the tarball is dropped | [ADR-905](#adr-905--a-format-declares-the-settings-its-remotes-documents-are-checked-with-and-a-fill-may-remove-files-the-upstream-replaced) |
 | [Q-HEX-75](spec/formats/hex.md#q-hex-75--one-code-hex_upstream_unverified-for-every-failed-check-with-a-sentence-per-check) | One code `hex_upstream_unverified` for every failed check, with a sentence per check | Decided by the development agent on 2026-12-21 in building package HEX-8 | (a) One code of the class integrity; the sentence names the file, the check and what helps | — |
 | [Q-HEX-76](spec/formats/hex.md#q-hex-76--a-release-quader-cannot-list-is-left-out-the-package-is-not-refused) | A release Quader cannot list is left out, the package is not refused | Decided by the development agent on 2026-12-21 in building package HEX-8 | (a) That release left out of the rows | — |
 | [Q-HEX-80](spec/formats/hex.md#q-hex-80--a-range-is-read-by-the-order-alone-as-mixs-solver-reads-it) | A range is read by the order alone, as Mix's solver reads it | Decided by the development agent on 2026-12-21 in building package HEX-11 | (a) By the order alone, `Match(v, true)`; the rule's `prereleases` decides whether an endpoint exposes a pre-release | — |
@@ -20139,6 +20168,11 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HEX-101](spec/formats/hex.md#q-hex-101--the-member-of-a-version-is-the-one-the-resolution-of-its-tarball-picks) | The member of a version is the one the resolution of its tarball picks | Decided by the development agent on 2026-12-21 in building package HEX-10 | (a) The tiers local, stored in a remote, listed by a remote, each in member order; rules before the choice, the caller's permission on the package after it | — |
 | [Q-HEX-102](spec/formats/hex.md#q-hex-102--the-unknown-fields-of-a-merged-package-are-the-first-contributing-remotes) | The unknown fields of a merged `Package` are the first contributing remote's | Decided by the development agent on 2026-12-21 in building package HEX-10 | (a) The first remote in the resolution order that contributes a served release | — |
 | [Q-HEX-103](spec/formats/hex.md#q-hex-103--the-packages-information-of-a-virtual-is-of-what-its-members-hold) | The package's information of a virtual is of what its members hold | Decided by the development agent on 2026-12-21 in building package HEX-10 | (a) Of the releases the members hold, no request upstream, a member's rule told as `404` | — |
+| [Q-HEX-108](spec/formats/hex.md#q-hex-108--a-replacement-is-taken-in-the-fill-of-the-package-through-the-item-store) | A replacement is taken in the fill of the package, through the item store | Decided by the development agent on 2026-12-21 in building package HEX-REPLACE | (a) In the transaction that stores the verified `Package`: under the package's lock, the held tarball removed through the item store as the system, then the upstream's rows written | [ADR-905](#adr-905--a-format-declares-the-settings-its-remotes-documents-are-checked-with-and-a-fill-may-remove-files-the-upstream-replaced) |
+| [Q-HEX-109](spec/formats/hex.md#q-hex-109--documentation-goes-with-its-replaced-release-replaced-alone-it-is-not-followed) | Documentation goes with its replaced release; replaced alone, it is not followed | Decided by the development agent on 2026-12-21 in building package HEX-REPLACE | (a) It goes with the replaced tarball; documentation replaced alone stays as fetched | — |
+| [Q-HEX-110](spec/formats/hex.md#q-hex-110--a-change-of-the-keys-drops-what-they-checked-in-the-update-a-fill-checked-with-the-old-ones-is-refused) | A change of the keys drops what they checked, in the update; a fill checked with the old ones is refused | Decided by the owner on 2026-12-21 | (a) The platform drops every stored document of the remote and the format's rows of them, the key lists included, in the update's transaction; a fill re-reads the keys before it stores and refuses a file checked with others | [ADR-905](#adr-905--a-format-declares-the-settings-its-remotes-documents-are-checked-with-and-a-fill-may-remove-files-the-upstream-replaced) |
+| [Q-HEX-111](spec/formats/hex.md#q-hex-111--a-release-without-a-publication-time-answers-inserted_at-as-nil) | A release without a publication time answers `inserted_at` as `nil` | Decided by the development agent on 2026-12-21 in building package HEX-REPLACE | (a) `nil` | — |
+| [Q-HEX-112](spec/formats/hex.md#q-hex-112--the-replacement-has-an-event-of-its-own-proxyupstream_replaced) | The replacement has an event of its own, `proxy.upstream_replaced` | Decided by the development agent on 2026-12-21 in building package HEX-REPLACE | (a) An event of its own: path, package, version, the held and the announced SHA-256, written in the fill's transaction | — |
 
 </details>
 
@@ -21485,10 +21519,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-354 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+357 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 354 questions</summary>
+<summary>Q-REPO: 357 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21846,6 +21880,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-700](spec/repositories-and-proxy.md#q-repo-700--the-dispatch-leaves-a-running-pass-of-a-repository-that-left-the-mode-to-its-job) | The dispatch leaves a running pass of a repository that left the mode to its job | Decided by the development agent on 2026-12-21 | (a). | — |
 | [Q-REPO-701](spec/repositories-and-proxy.md#q-repo-701--a-lost-items-answer-names-the-damage-and-whose-the-failed-fetch-was) | A lost item's answer names the damage and whose the failed fetch was | Decided by the development agent on 2026-12-21 | (a) The `503` names the damage, the failed fetch with its side (the upstream's, the connection's, Quader's, as the download queue's failure, [remote-curation.md](spec/remote-curation.md) R-CUR-034) and the request ID; the queue's failure begins with why the file was fetched | [ADR-885](#adr-885--a-file-whose-every-stored-copy-is-damaged-says-why-and-a-remote-fetches-it-again) |
 | [Q-REPO-702](spec/repositories-and-proxy.md#q-repo-702--a-background-refetch-names-its-cause-and-the-backoffs-answer-the-request-id) | A background refetch names its cause, and the backoff's answer the request ID | Decided by the development agent on 2026-12-21 | (a) The engine marks the error of a background fill of a lost item with its cause, and `Describe` begins the failure with "Quader fetched this file again because every stored copy of it is damaged." (or "… no stored copy of it was there."); the backoff's sentence ends with the request ID, a flight's follower answering its own | — |
+| [Q-REPO-720](spec/repositories-and-proxy.md#q-repo-720--a-format-declares-the-settings-its-remotes-documents-are-checked-with-their-change-drops-the-documents) | A format declares the settings its remote's documents are checked with; their change drops the documents | Decided by the development agent on 2026-12-21 | (a) The format names the members of its settings in its facts; an update that changes one drops every metadata document and the format's rows of them in its transaction, beside the invalidation | [ADR-905](#adr-905--a-format-declares-the-settings-its-remotes-documents-are-checked-with-and-a-fill-may-remove-files-the-upstream-replaced) |
+| [Q-REPO-721](spec/repositories-and-proxy.md#q-repo-721--only-hex-declares-settings-its-documents-are-checked-with) | Only Hex declares settings its documents are checked with | Decided by the development agent on 2026-12-21 | (a) Hex alone | [ADR-905](#adr-905--a-format-declares-the-settings-its-remotes-documents-are-checked-with-and-a-fill-may-remove-files-the-upstream-replaced) |
+| [Q-REPO-722](spec/repositories-and-proxy.md#q-repo-722--the-fill-of-such-a-format-takes-the-repositorys-row-before-the-entry) | The fill of such a format takes the repository's row before the entry | Decided by the development agent on 2026-12-21 | (a) The fill of a format that declares `UpstreamEvidence` takes the row `FOR KEY SHARE` before it locks the entry | [ADR-905](#adr-905--a-format-declares-the-settings-its-remotes-documents-are-checked-with-and-a-fill-may-remove-files-the-upstream-replaced) |
 
 </details>
 

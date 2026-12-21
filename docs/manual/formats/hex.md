@@ -80,6 +80,10 @@ URL and the remote's own `public_key`.
 | a retired release | as the upstream retired it; Quader retires no release of a remote |
 | `names`, `versions` | what the remote stores, not all of hex.pm |
 | the upstream is down, or dropped a release | what Quader stored is still listed and installed |
+| the upstream replaced a release | the new file replaces the stored one; the audit log names both checksums (`proxy.upstream_replaced`) |
+| you change the upstream's keys | everything the old keys checked is read again; while the upstream is down, requests fail |
+
+A `mix.lock` written against a replaced file no longer matches; `mix deps.update <name>` takes the new one.
 
 Quader stores nothing it could not check. A failed check answers `502` with the reason, such as a proxy that removed hex.pm's
 `x-hex-freshness` header. Mix shows the status only; the reason stands in the answer.

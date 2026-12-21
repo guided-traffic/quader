@@ -2308,6 +2308,7 @@ type RemovedDocuments struct {
 	Documents []RemovedDocument
 	Packages  PackageWriter
 	Data      any
+	Evidence  bool // a setting of catalog.Facts.UpstreamEvidence changed: every document went, and what was checked with the old value goes too (R-REPO-011, ADR-905)
 }
 
 type RemovedDocument struct {
@@ -18521,6 +18522,28 @@ words of an extension's ID, display name and description, and answers an exact I
 | (c) No hint | No code | Kit check 22 refuses a search without a hint of the list |
 
 **Choice:** (a). **Applied in the spec:** [remote-curation.md](remote-curation.md) Q-CUR-166's table, R-CUR-023.
+
+### Q-ARCH-1498 · The contract carries the settings a remote's documents are checked with, and the removal of replaced files
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-REPLACE — selected from the options below; it stands
+until the owner objects. Built: `Facts.UpstreamEvidence`, `Entry.UpstreamEvidenceChanged` and `Entry.UpstreamEvidenceKey` of
+[catalog.go](../../internal/formats/catalog/catalog.go) and [settings.go](../../internal/formats/catalog/settings.go);
+`RemovedDocuments.Evidence` and `FillEvent.DropFiles` of [remote.go](../../internal/formats/remote.go); the regenerated
+[contract.txt](../../internal/formats/testdata/contract.txt) ([ADR-905](../decisions.md#adr-905--a-format-declares-the-settings-its-remotes-documents-are-checked-with-and-a-fill-may-remove-files-the-upstream-replaced)).
+Tests: `TestR_REPO_011_UpstreamEvidenceNamesTopLevelSettingsOfARemote`, `TestR_HEX_016_AChangeOfTheKeysDropsTheKeyLists`,
+`TestR_HEX_017_AReleaseTheUpstreamReplacedGoesWithItsTarball`, integration `hexremote`.
+
+Context: a Hex remote takes a release its upstream replaced and removes the held file in the fill of the `Package`, and a change of its
+keys drops what they checked ([formats/hex.md](formats/hex.md) Q-HEX-74, Q-HEX-110). Neither the update nor a fill could do that through
+the contract.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A list in the facts, a flag on the removed documents, a removal function on the fill's event (chosen) | Additions; a format that declares nothing sees no change | Four names more in the contract's surface |
+| (b) An optional interface per need | Found by type assertion | The update would need the format before it knows a setting changed |
+
+**Choice:** (a). An addition: `ContractVersion` stays 29. **Applied in the spec:** R-ARCH-008's contract block;
+[repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-011, Q-REPO-720.
 
 ### Q-ARCH-1483 · The engine runs the index step of a pass and stores early what the read indexes list
 
