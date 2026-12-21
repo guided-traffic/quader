@@ -404,6 +404,15 @@ type FillEvent struct {
 	LastModified time.Time
 }
 
+// SettingsChecked is an optional interface of an [Adapter] whose fills check a document with settings of the repository that an update
+// may change (catalog.Facts.UpstreamEvidence, repositories-and-proxy.md R-REPO-011, Q-REPO-720). Where ChecksWithSettings is true, the
+// fill's transaction takes the repository's row FOR KEY SHARE before it locks the cache entry: the update of such a setting locks the row
+// FOR UPDATE and then drops the remote's entries, so a fill and the update wait for each other in one order and never each for the other,
+// and a fill that read the settings before the update committed has either stored before the drop or reads the new ones in OnFill.
+type SettingsChecked interface {
+	ChecksWithSettings() bool
+}
+
 // Adapter is what the engine needs from a format. internal/formathost adapts a
 // formats.RemoteAdapter to it for one request (Q-ARCH-200).
 type Adapter interface {

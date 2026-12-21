@@ -108,8 +108,20 @@ type RemoteDeps struct {
 	// username, password, clientCertificate or headers (R-REPO-011). The cache
 	// invalidation of R-REPO-045 binds it to record an invalidation of scope all
 	// and an empty prefix. repo is the repository as it was before the update; its
-	// key, class and format cannot change. Nil does nothing.
-	OnUpstreamChanged func(ctx context.Context, tx meta.Tx, c Caller, repo Repository) error
+	// key, class and format cannot change. It runs as well when a setting of the
+	// format changed that the stored documents were checked with (UpstreamChange).
+	// Nil does nothing.
+	OnUpstreamChanged func(ctx context.Context, tx meta.Tx, c Caller, repo Repository, change UpstreamChange) error
+}
+
+// UpstreamChange is what an update changed of a remote's upstream, beside what
+// OnUpstreamChanged always invalidates.
+type UpstreamChange struct {
+	// Evidence is true when a setting of the format's member changed that what the
+	// remote stored of its upstream was checked with (catalog.Facts.UpstreamEvidence,
+	// R-REPO-011, Q-REPO-720): the stored documents are dropped in the update's
+	// transaction, so that none is served again, not even while the upstream fails.
+	Evidence bool
 }
 
 // Bind sets the dependencies of the remote settings. It is called once, before

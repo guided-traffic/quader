@@ -4,9 +4,8 @@ import (
 	"context"
 
 	v1 "github.com/guided-traffic/quader/internal/api/v1"
-	"github.com/guided-traffic/quader/internal/meta"
-	"github.com/guided-traffic/quader/internal/proxy/invalidation"
 	"github.com/guided-traffic/quader/internal/proxy/upstream"
+	"github.com/guided-traffic/quader/internal/remotecache"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -46,10 +45,7 @@ func (a *App) wireProxy(ctx context.Context, in infra, repo repositoryArea, inv 
 	}
 	repo.service.Bind(repository.RemoteDeps{
 		Ring: in.ring, Prober: clients,
-		OnUpstreamChanged: func(ctx context.Context, tx meta.Tx, c repository.Caller, r repository.Repository) error {
-			_, err := inv.svc.InvalidateTx(ctx, tx, c, r, "", invalidation.ScopeAll)
-			return err
-		},
+		OnUpstreamChanged: upstreamChanged(inv.svc, func() (remotecache.Documents, error) { return a.DocumentRows(), nil }),
 	})
 	check := clients.SecretCheck(upstream.SecretCheckOptions{Repos: repo.snapshot, Metrics: a.tele.metrics.Registry(), Replica: a.id.Instance})
 	a.tele.metrics.Repos().OnForget(check.Forget)

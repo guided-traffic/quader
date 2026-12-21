@@ -277,6 +277,7 @@ formats.FileHandover: method ServeFile(http.ResponseWriter, *Request, string, st
 formats.FillDecision: type uint8
 formats.FillEvent: field Data any
 formats.FillEvent: field Digest [32]byte
+formats.FillEvent: field DropFiles func(context.Context, ...string) error
 formats.FillEvent: field ETag string
 formats.FillEvent: field FetchedAt time.Time
 formats.FillEvent: field LastModified time.Time
@@ -665,6 +666,7 @@ formats.RemovedDocument: field Path Path
 formats.RemovedDocument: field Variant string
 formats.RemovedDocuments: field Data any
 formats.RemovedDocuments: field Documents []RemovedDocument
+formats.RemovedDocuments: field Evidence bool
 formats.RemovedDocuments: field Packages PackageWriter
 formats.RemovedDocuments: field Repo RepoRef
 formats.RemovedItem: field Item ItemRef
@@ -1292,6 +1294,8 @@ catalog.Entry: field VersionCanon VersionCanon
 catalog.Entry: field VersionOrder VersionOrder
 catalog.Entry: method EcosystemOf(Class, string) string
 catalog.Entry: method HasSettings() bool
+catalog.Entry: method UpstreamEvidenceChanged(json.RawMessage, json.RawMessage) bool
+catalog.Entry: method UpstreamEvidenceKey(json.RawMessage) string
 catalog.Entry: method ValidateSettings(Class, json.RawMessage) []SettingViolation
 catalog.ErrorShape: type string
 catalog.Exposure: field Documents bool
@@ -1337,6 +1341,7 @@ catalog.Facts: field SettingsSchema []byte
 catalog.Facts: field SourceAccess bool
 catalog.Facts: field SystemOnly bool
 catalog.Facts: field Unlistable bool
+catalog.Facts: field UpstreamEvidence []string
 catalog.Facts: field UpstreamPresets []UpstreamPreset
 catalog.Facts: field WholeIndex bool
 catalog.Facts: field Wiki bool

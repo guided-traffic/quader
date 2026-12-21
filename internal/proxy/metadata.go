@@ -714,6 +714,11 @@ func (f *fetcher) fillLink(resp *http.Response, sp *items.Spooled, prepared Prep
 		if err != nil {
 			return err
 		}
+		if sc, ok := rq.Adapter.(SettingsChecked); ok && sc.ChecksWithSettings() {
+			if _, err := qs.ProxyRepositoryKeyShare(ctx, rem.id); err != nil {
+				return err
+			}
+		}
 		locked, err := qs.ProxyEntryLock(ctx, q.ProxyEntryLockParams{RepoID: rem.id, Path: rq.Path, Variant: rq.Variant})
 		if err != nil {
 			return err

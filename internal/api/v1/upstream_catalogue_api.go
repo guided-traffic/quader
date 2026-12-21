@@ -110,7 +110,7 @@ func (s *Server) catalogueSetup(r *http.Request, projectKey, repoKey string) (ca
 	}
 	return catalogueCall{
 		ctx: ctx, key: key, acc: acc, repo: repo, manager: downloadManager(ctx, acc, key),
-		t: catalogue.Target{RepoID: id, Repo: key.String(), Format: repo.Format, Upstream: rs.URL, Person: callerID(ctx)},
+		t: catalogue.Target{RepoID: id, Repo: key.String(), Format: repo.Format, Upstream: rs.URL, Evidence: repo.UpstreamEvidence(), Person: callerID(ctx)},
 	}, nil
 }
 

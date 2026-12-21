@@ -58,6 +58,42 @@ func (q *Queries) RemoteCacheDeletable(ctx context.Context, arg RemoteCacheDelet
 	return items, nil
 }
 
+const remoteCacheDocumentsDrop = `-- name: RemoteCacheDocumentsDrop :many
+DELETE FROM remote_cache_entries
+ WHERE repo_id = $1::bigint AND kind = 'metadata'
+RETURNING path::text AS path, variant::text AS variant
+`
+
+type RemoteCacheDocumentsDropRow struct {
+	Path    string
+	Variant string
+}
+
+// Deletes every metadata entry of a remote repository in the transaction of an update that changed a setting its documents were checked
+// with (repositories-and-proxy.md R-REPO-011, Q-REPO-720, catalog.Facts.UpstreamEvidence) and returns their paths and variants, whose
+// rows the format then drops in the same transaction. Unlike the cleanup it skips no row: it waits for a fill that holds one, so that no
+// document checked with the old value outlives the update. The cached artifacts stay. The blob's reference is released by the table's
+// trigger.
+func (q *Queries) RemoteCacheDocumentsDrop(ctx context.Context, repoID int64) ([]RemoteCacheDocumentsDropRow, error) {
+	rows, err := q.db.Query(ctx, remoteCacheDocumentsDrop, repoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RemoteCacheDocumentsDropRow{}
+	for rows.Next() {
+		var i RemoteCacheDocumentsDropRow
+		if err := rows.Scan(&i.Path, &i.Variant); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const remoteCacheStored = `-- name: RemoteCacheStored :one
 SELECT (COALESCE((SELECT ru.files FROM repository_usage ru WHERE ru.repo_id = $1::bigint), 0)
         + COALESCE((SELECT sum(d.files) FROM storage_usage_deltas d WHERE d.repo_id = $1::bigint), 0))::bigint AS files,

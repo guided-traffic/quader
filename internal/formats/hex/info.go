@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -38,7 +39,7 @@ func (f *Format) handlePackageInfo(ctx context.Context, rq *formats.Request, w h
 		releases = append(releases, etf.Map{
 			{Key: "version", Value: d.Version},
 			{Key: "url", Value: releaseURL(links, name, d.Version)},
-			{Key: "inserted_at", Value: d.PublishedAt.UTC().Format(timeLayout)},
+			{Key: "inserted_at", Value: timeOrNil(d.PublishedAt)},
 			{Key: "has_docs", Value: d.HasDocs},
 		})
 		if d.Retired != nil {
@@ -89,7 +90,7 @@ func (f *Format) handleReleaseInfo(ctx context.Context, rq *formats.Request, w h
 		return writeTerm(w, http.StatusOK, etf.Map{
 			{Key: "version", Value: d.Version},
 			{Key: "checksum", Value: hex.EncodeToString(d.OuterChecksum[:])},
-			{Key: "inserted_at", Value: d.PublishedAt.UTC().Format(timeLayout)},
+			{Key: "inserted_at", Value: timeOrNil(d.PublishedAt)},
 			{Key: "updated_at", Value: d.ChangedAt.UTC().Format(timeLayout)},
 			{Key: "has_docs", Value: d.HasDocs},
 			{Key: "retirement", Value: retirementTerm(d.Retired)},
@@ -174,6 +175,15 @@ func texts(ss []string) etf.List {
 		out[i] = s
 	}
 	return out
+}
+
+// timeOrNil is a publication time as hex.pm writes it, nil where the upstream named none (Q-HEX-111): the row keeps Unix time 0 for it, and
+// Mix prints nil as no date where it would print 1970 of the time.
+func timeOrNil(t time.Time) etf.Term {
+	if t.Unix() == 0 {
+		return nil
+	}
+	return t.UTC().Format(timeLayout)
 }
 
 // orNil is a text, nil for the empty one, which Mix prints as missing.

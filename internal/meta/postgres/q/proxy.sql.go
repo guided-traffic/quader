@@ -793,6 +793,34 @@ func (q *Queries) ProxyMetadataUsed(ctx context.Context, arg ProxyMetadataUsedPa
 	return result.RowsAffected(), nil
 }
 
+const proxyRepositoryKeyShare = `-- name: ProxyRepositoryKeyShare :many
+SELECT id FROM repositories WHERE id = $1::bigint FOR KEY SHARE
+`
+
+// The repository's row FOR KEY SHARE, taken by the fill of an adapter whose documents are checked with settings an update may change
+// (proxy.SettingsChecked, repositories-and-proxy.md R-REPO-011, Q-REPO-720) before it locks the entry: the update locks the row FOR UPDATE
+// and then drops the entries, so the two wait for each other in one order. It does not conflict with an update that takes the row FOR NO
+// KEY UPDATE (the download queue) or with another fill.
+func (q *Queries) ProxyRepositoryKeyShare(ctx context.Context, repoID int64) ([]int64, error) {
+	rows, err := q.db.Query(ctx, proxyRepositoryKeyShare, repoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const proxyUrlMapDelete = `-- name: ProxyUrlMapDelete :exec
 DELETE FROM remote_url_map
  WHERE repo_id = $1::bigint AND path = $2::text COLLATE "C"

@@ -723,7 +723,10 @@ func TestUpstreamChangeHook(t *testing.T) {
 	ctx := context.Background()
 	var calls []string
 	var failNext bool
-	r.svc.Bind(repository.RemoteDeps{Ring: r.ring, OnUpstreamChanged: func(_ context.Context, _ meta.Tx, _ repository.Caller, repo repository.Repository) error {
+	r.svc.Bind(repository.RemoteDeps{Ring: r.ring, OnUpstreamChanged: func(_ context.Context, _ meta.Tx, _ repository.Caller, repo repository.Repository, change repository.UpstreamChange) error {
+		if change.Evidence {
+			t.Errorf("an npm remote has no setting its documents are checked with, and the hook was told of one")
+		}
 		calls = append(calls, repo.Name.Key)
 		if failNext {
 			return errors.New("invalidation store unavailable")

@@ -123,7 +123,15 @@ type Repository struct {
 	// delivery_rules_revision.
 	delivery         *rules.Set
 	deliveryRevision int64
+	// evidence names the values of the format's settings that a remote's documents are checked with (catalog.Facts.UpstreamEvidence);
+	// "" for a format that declares none and for every other class.
+	evidence string
 }
+
+// UpstreamEvidence names the values of the settings a remote's stored documents were checked with, as the format declares them
+// (catalog.Entry.UpstreamEvidenceKey, repositories-and-proxy.md Q-REPO-720): what is kept of the upstream beside the cache, as the
+// catalogue's pages, is kept under it, so that a change of a key is a miss there. "" where nothing is checked with a setting.
+func (r Repository) UpstreamEvidence() string { return r.evidence }
 
 // Delivery is the repository's compiled delivery mode and rules as the replica's snapshot holds them (remote-curation.md R-CUR-003,
 // R-CUR-006): the one place every serve point, document and pass of a remote asks, with no statement. Nil delivers everything and

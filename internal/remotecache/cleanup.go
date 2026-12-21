@@ -48,10 +48,10 @@ type Remover interface {
 }
 
 // Documents drops, in the transaction that removed metadata entries of a repository, the rows the repository's format parsed from the
-// removed documents (storage.md R-STOR-045, Q-STOR-787): paths and variants are the removed entries', in the same order.
-// *formathost.Hooks implements it.
+// removed documents (storage.md R-STOR-045, Q-STOR-787): paths and variants are the removed entries', in the same order; evidence is true
+// when a setting the documents were checked with changed (DropDocuments). *formathost.Hooks implements it.
 type Documents interface {
-	OnDocumentsRemoved(ctx context.Context, tx meta.Tx, repo items.RepoRef, paths, variants []string) error
+	OnDocumentsRemoved(ctx context.Context, tx meta.Tx, repo items.RepoRef, paths, variants []string, evidence bool) error
 }
 
 // Lister lists every repository with its resolved settings.
@@ -282,7 +282,7 @@ func (c *Cleaner) cleanEntries(ctx context.Context, docs Documents, repo reposit
 			for i, g := range gone {
 				paths[i], variants[i] = g.Path, g.Variant
 			}
-			return docs.OnDocumentsRemoved(ctx, tx, items.RepoOf(repo), paths, variants)
+			return docs.OnDocumentsRemoved(ctx, tx, items.RepoOf(repo), paths, variants, false)
 		})
 		if err != nil || paused {
 			return removed, paused, err

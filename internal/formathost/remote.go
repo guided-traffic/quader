@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/api/edge"
+	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -581,7 +582,7 @@ func (a *adapter) OnFill(ctx context.Context, tx meta.Tx, f proxy.FillEvent) (pr
 	d, err := a.ra.OnFill(ctx, tx, formats.FillEvent{
 		Repo: a.ref, Path: formats.Path{Path: f.Path}, Variant: f.Variant, Digest: f.Digest, Replaces: f.Replaces,
 		Prepared: prepared, StoredAt: f.StoredAt, FetchedAt: f.FetchedAt, StoredDigest: f.StoredDigest, ETag: f.ETag, LastModified: f.LastModified,
-		Packages: w, Data: a.deps.Bindings.Get(a.f.Descriptor().ID),
+		Packages: w, Data: a.deps.Bindings.Get(a.f.Descriptor().ID), DropFiles: a.dropFiles(tx),
 	})
 	switch d {
 	case formats.FillKeepStored:
@@ -591,6 +592,28 @@ func (a *adapter) OnFill(ctx context.Context, tx meta.Tx, f proxy.FillEvent) (pr
 	}
 	return proxy.FillByFetchTime, err
 }
+
+// dropFiles is the fill's [formats.FillEvent.DropFiles]: the remote's files go for good through the item store in the fill's transaction, as
+// the system's proxy, so that the storage hook and artifact.deleted follow as for every removal of a remote's file; nil without an item store.
+func (a *adapter) dropFiles(tx meta.Tx) func(ctx context.Context, paths ...string) error {
+	if a.deps.Remover == nil {
+		return nil
+	}
+	return func(ctx context.Context, paths ...string) error {
+		rm := a.deps.Remover()
+		if rm == nil {
+			return errs.E(errs.Internal, errs.CodeInternal, "The item store is not wired on this replica; the fill is refused.")
+		}
+		return rm.RemoveIn(ctx, tx, items.RemoveSpec{
+			Repo:  items.RepoRef{ID: a.ref.ID, Name: a.ref.Name, Class: string(a.ref.Class), Format: string(a.ref.Format)},
+			Paths: paths, Actor: audit.Actor{Kind: "system", Name: "proxy"},
+		})
+	}
+}
+
+// ChecksWithSettings implements [proxy.SettingsChecked]: a format that declares the settings its documents are checked with
+// (catalog.Facts.UpstreamEvidence) has its fills take the repository's row before the entry.
+func (a *adapter) ChecksWithSettings() bool { return len(a.f.Descriptor().UpstreamEvidence) > 0 }
 
 // ExpectsType implements [proxy.ExpectedTypes] over the format's [formats.RemoteAdapter].
 func (a *adapter) ExpectsType(path, mediaType string) bool {

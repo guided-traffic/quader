@@ -196,7 +196,7 @@ func (l catalogueLookup) Exists(ctx context.Context, repoID int64, name, version
 	}
 	rs, _ := repo.Remote()
 	t := catalogue.Target{
-		RepoID: repoID, Repo: repo.Name.String(), Format: repo.Format, Upstream: rs.URL,
+		RepoID: repoID, Repo: repo.Name.String(), Format: repo.Format, Upstream: rs.URL, Evidence: repo.UpstreamEvidence(),
 		Person: principal.IDOrEmpty(caller.PrincipalFrom(ctx).ID), Explicit: true,
 	}
 	rq := discover.VersionsRequest{Limit: 1}

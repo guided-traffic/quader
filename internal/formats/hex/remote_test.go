@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"io"
 	"maps"
 	"net/http"
@@ -18,7 +19,6 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/hex/hextest"
 	"github.com/guided-traffic/quader/internal/formats/hex/registry"
-	"github.com/guided-traffic/quader/internal/formats/hex/rows"
 )
 
 // remoteHost is a remote of the kit's upstream, its Package filled.
@@ -44,6 +44,8 @@ func fillOf(h *formattest.Host, settings string, path string, header http.Header
 	if err != nil {
 		return formats.Prepared{}, err
 	}
+	// The remote holds the settings the file is checked with, which OnFill reads again (Q-HEX-110).
+	h.FormatData(ID).(*twin).settings = json.RawMessage(settings)
 	rc := formats.RemoteContext{Repo: h.Repo(), Settings: []byte(settings), Data: h.FormatData(ID)}
 	return ra.PrepareFill(context.Background(), rc, p, "", bytes.NewReader(doc), int64(len(doc)))
 }
@@ -60,6 +62,12 @@ func put(t *testing.T, h *formattest.Host, prep formats.Prepared) {
 	if err != nil {
 		t.Fatal(err)
 	}
+}
+
+// isNames says that a fill's Data is the one of names, which writes no row.
+func isNames(data any) bool {
+	_, ok := data.(*namesFill)
+	return ok
 }
 
 func jsonText(s string) string { return `"` + strings.ReplaceAll(s, "\n", `\n`) + `"` }
@@ -178,14 +186,14 @@ func TestR_HEX_016_NothingOfAPackageIsStoredBeforeEveryCheckPassed(t *testing.T)
 		header   http.Header
 	}{"root keys": {rooted, fresh(payload)}, "one public key, which has no freshness": {keyed, http.Header{}}} {
 		prep, err := fillOf(h, c.settings, path, c.header, file(payload))
-		if got, ok := prep.Data.(*rows.Upstream); err != nil || !ok || got.Name != kitPackage || len(got.Releases) != 2 {
+		if got, ok := prep.Data.(*packageFill); err != nil || !ok || got.up.Name != kitPackage || len(got.up.Releases) != 2 {
 			t.Errorf("with %s: %+v, %v", what, prep.Data, err)
 		}
 	}
 
 	// names is held to the same checks and leaves nothing for a row (R-HEX-018).
 	list, away := kitNames(), (&registry.Names{Repository: "acme"}).Marshal()
-	if prep, err := fillOf(h, rooted, pathNames, fresh(list), up.File(registry.ResourceNames, list)); err != nil || prep.Data != nil {
+	if prep, err := fillOf(h, rooted, pathNames, fresh(list), up.File(registry.ResourceNames, list)); err != nil || !isNames(prep.Data) {
 		t.Errorf("names: %+v, %v", prep.Data, err)
 	} else {
 		put(t, h, prep)

@@ -2,9 +2,11 @@ package hex
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 
+	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/formats/hex/rows"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -122,6 +124,61 @@ func (s *Store) HoldRelease(ctx context.Context, tx meta.Tx, r rows.Release) (bo
 		return err
 	})
 	return n > 0, err
+}
+
+// HeldReplaced implements the port.
+func (s *Store) HeldReplaced(ctx context.Context, tx meta.Tx, up rows.Upstream) ([]rows.Replaced, error) {
+	versions, sums := make([]string, len(up.Releases)), make([][]byte, len(up.Releases))
+	for i, r := range up.Releases {
+		versions[i], sums[i] = r.Version, r.OuterChecksum[:]
+	}
+	var out []rows.Replaced
+	err := s.run(ctx, tx, func(qs *q.Queries) error {
+		rs, err := qs.HexHeldReplaced(ctx, q.HexHeldReplacedParams{RepoID: up.RepoID, Name: up.Name, Versions: versions, OuterChecksums: sums})
+		for _, r := range rs {
+			out = append(out, rows.Replaced{Version: r.Version, Held: [32]byte(r.OuterChecksum), Listed: [32]byte(r.ListedChecksum), ItemID: r.ItemID})
+		}
+		return err
+	})
+	return out, err
+}
+
+// RecordReplaced implements the port: proxy.upstream_replaced, transactional, the system's proxy as its actor.
+func (s *Store) RecordReplaced(ctx context.Context, tx meta.Tx, e rows.ReplacedEvent) error {
+	if s.o.Recorder == nil {
+		return nil
+	}
+	raw, err := json.Marshal(map[string]string{
+		"path": e.Path, "package": e.Name, "version": e.Version,
+		"cachedSha256": hex.EncodeToString(e.Held[:]), "announcedSha256": hex.EncodeToString(e.Listed[:]),
+	})
+	if err != nil {
+		return err
+	}
+	ev := audit.Event{
+		Type: audit.EventProxyUpstreamReplaced, Outcome: audit.Success, Actor: audit.Actor{Kind: "system", Name: "proxy"},
+		Subject: audit.Subject{Kind: "package", Name: e.RepoKey + "/" + e.Name}, Repository: e.RepoKey, Path: e.Path, Details: raw,
+	}
+	if s.o.Source != nil {
+		ev.Source = s.o.Source(ctx)
+	}
+	return s.o.Recorder.RecordTx(ctx, tx, ev)
+}
+
+// RemoteSettings implements the port.
+func (s *Store) RemoteSettings(ctx context.Context, tx meta.Tx, repoID int64) (json.RawMessage, error) {
+	var out json.RawMessage
+	err := s.run(ctx, tx, func(qs *q.Queries) error {
+		v, err := qs.HexRemoteSettings(ctx, repoID)
+		out = json.RawMessage(v)
+		return err
+	})
+	return out, err
+}
+
+// DropKeyLists implements the port.
+func (s *Store) DropKeyLists(ctx context.Context, tx meta.Tx, repoID int64) error {
+	return s.run(ctx, tx, func(qs *q.Queries) error { return qs.HexDropKeyLists(ctx, repoID) })
 }
 
 // DropUpstream implements the port.

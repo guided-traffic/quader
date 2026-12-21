@@ -43,6 +43,13 @@ SELECT e.kind,
    AND e.path = sqlc.arg(path)::text COLLATE "C"
    AND e.variant = sqlc.arg(variant)::text;
 
+-- name: ProxyRepositoryKeyShare :many
+-- The repository's row FOR KEY SHARE, taken by the fill of an adapter whose documents are checked with settings an update may change
+-- (proxy.SettingsChecked, repositories-and-proxy.md R-REPO-011, Q-REPO-720) before it locks the entry: the update locks the row FOR UPDATE
+-- and then drops the entries, so the two wait for each other in one order. It does not conflict with an update that takes the row FOR NO
+-- KEY UPDATE (the download queue) or with another fill.
+SELECT id FROM repositories WHERE id = sqlc.arg(repo_id)::bigint FOR KEY SHARE;
+
 -- name: ProxyEntryLock :many
 -- The entry of a fill under its row lock: the fill transaction decides on what is
 -- stored now (the stale-copy rule of the format, an artifact's digest), not on what

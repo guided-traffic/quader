@@ -351,6 +351,8 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.proxy.tls_untrusted:Upstream certificate not trusted`;
     case 'proxy.upstream_digest_changed':
       return $localize`:@@audit.action.proxy.upstream_digest_changed:Upstream changed a cached file's digest`;
+    case 'proxy.upstream_replaced':
+      return $localize`:@@audit.action.proxy.upstream_replaced:Upstream replaced a cached release`;
     case 'proxy.upstream_gone':
       return $localize`:@@audit.action.proxy.upstream_gone:Upstream no longer has a file`;
     case 'remote.delivery.refused':

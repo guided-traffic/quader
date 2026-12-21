@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/x509"
+	"encoding/json"
 	"encoding/pem"
 	"fmt"
 	"net/http"
@@ -72,6 +73,54 @@ type twin struct {
 	lists     map[int64]rows.KeyLists
 	// written is the release PutRelease or HoldRelease wrote last, whose version PutDependencies is told of next.
 	written int
+	// settings is the hex member of the remote's settings, nil for the kit's; replaced the proxy.upstream_replaced events recorded.
+	settings json.RawMessage
+	replaced []rows.ReplacedEvent
+}
+
+// HeldReplaced lists the held releases of up's package whose outer checksum up names otherwise.
+func (t *twin) HeldReplaced(_ context.Context, _ formats.Tx, up rows.Upstream) ([]rows.Replaced, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []rows.Replaced
+	for _, r := range up.Releases {
+		if i := t.find(up.RepoID, up.Name, r.Version); i >= 0 && t.releases[i].ItemID != 0 && t.releases[i].OuterChecksum != r.OuterChecksum {
+			out = append(out, rows.Replaced{Version: r.Version, Held: t.releases[i].OuterChecksum, Listed: r.OuterChecksum, ItemID: t.releases[i].ItemID})
+		}
+	}
+	return out, nil
+}
+
+func (t *twin) RecordReplaced(_ context.Context, _ formats.Tx, e rows.ReplacedEvent) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.replaced = append(t.replaced, e)
+	return nil
+}
+
+func (t *twin) RemoteSettings(context.Context, formats.Tx, int64) (json.RawMessage, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.settings != nil {
+		return t.settings, nil
+	}
+	return json.Marshal(kitSettings())
+}
+
+func (t *twin) DropKeyLists(_ context.Context, _ formats.Tx, repoID int64) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	delete(t.lists, repoID)
+	return nil
+}
+
+// release drops the tarball of a held release, as the removal of its item does (the foreign key's SET NULL).
+func (t *twin) release(repoID int64, name, version string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if i := t.find(repoID, name, version); i >= 0 {
+		t.releases[i].ItemID = 0
+	}
 }
 
 var _ Store = (*twin)(nil)

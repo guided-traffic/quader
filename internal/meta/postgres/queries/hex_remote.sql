@@ -1,7 +1,8 @@
 -- The statements of the class remote of the Hex format (internal/formatdata/hex; formats/hex.md R-HEX-016, R-HEX-017): the releases of
 -- the upstream's verified Package, the package itself, the tarballs and documentation the remote stored, and the upstream's key lists.
--- A release whose tarball the remote holds has an item_id; it keeps its checksums and dependencies, whatever the upstream lists for its
--- version since, because the tarball it was read from is the one the remote serves (Q-HEX-74).
+-- A release whose tarball the remote holds has an item_id; its checksums and dependencies are those the tarball was read with. When the
+-- upstream's verified Package names another outer checksum for it, the fill removes the tarball first (HexHeldReplaced, Q-HEX-108), and
+-- the row then takes the upstream's.
 
 -- name: HexPutPackage :many
 -- Records that an upstream's Package was read and verified; changed is true for a first read and for other fields Quader does not know.
@@ -23,9 +24,35 @@ DELETE FROM hex_releases
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND item_id IS NULL
    AND version <> ALL(sqlc.arg(versions)::text[]);
 
+-- name: HexHeldReplaced :many
+-- The releases of a package whose tarball the remote holds and for whose version an upstream's verified Package names another outer
+-- checksum (Q-HEX-108): the upstream replaced the release since the remote stored it. Read in the fill's transaction after the package's
+-- lock, with the row's lock, so that a tarball's fill of the same release waits for the replacement and then finds the new checksum.
+SELECT r.version, r.outer_checksum, ((sqlc.arg(outer_checksums)::bytea[])[i])::bytea AS listed_checksum, r.item_id::bigint AS item_id
+  FROM hex_releases r
+  JOIN generate_series(1, cardinality(sqlc.arg(versions)::text[])) AS i ON r.version = (sqlc.arg(versions)::text[])[i]
+ WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.name = sqlc.arg(name)::text AND r.item_id IS NOT NULL
+   AND r.outer_checksum <> (sqlc.arg(outer_checksums)::bytea[])[i]
+ ORDER BY r.precedence
+   FOR UPDATE OF r;
+
+-- name: HexRemoteSettings :one
+-- The hex member of a remote's settings, read in a fill's transaction (Q-HEX-110). The engine took the repository's row FOR KEY SHARE
+-- before the entry (proxy.SettingsChecked): an update of the settings, which locks the row FOR UPDATE, committed before and is read here,
+-- or waits for the fill and then drops what it recorded.
+SELECT COALESCE(config -> 'hex', '{}'::jsonb)::text AS hex
+  FROM repositories
+ WHERE id = sqlc.arg(repo_id)::bigint;
+
+-- name: HexDropKeyLists :exec
+-- Drops the upstream's key lists a remote keeps, after a change of the keys they were checked with (Q-HEX-110).
+DELETE FROM hex_key_lists WHERE repo_id = sqlc.arg(repo_id)::bigint;
+
 -- name: HexPutUpstreamReleases :execrows
 -- Writes the releases of an upstream's Package, one statement for all of them, and touches no row that says the same already. A reason
--- below 0 is no retirement; a publication time is in microseconds of Unix time, 0 for none.
+-- below 0 is no retirement; a publication time is in microseconds of Unix time, 0 for none. A row that holds no tarball takes the
+-- upstream's checksums and dependencies; where its outer checksum changes, the metadata and the README its former tarball brought go with
+-- it, and the next tarball's fill writes them anew.
 INSERT INTO hex_releases AS r (repo_id, name, version, precedence, inner_checksum, outer_checksum, requirements, retired_reason,
                                retired_msg, unknown, published_at)
 SELECT sqlc.arg(repo_id)::bigint, sqlc.arg(name)::text, (sqlc.arg(versions)::text[])[i], (sqlc.arg(precedences)::bytea[])[i],
@@ -39,7 +66,11 @@ ON CONFLICT (repo_id, name, version) DO UPDATE
        unknown = EXCLUDED.unknown, published_at = EXCLUDED.published_at, changed_at = now(),
        inner_checksum = CASE WHEN r.item_id IS NULL THEN EXCLUDED.inner_checksum ELSE r.inner_checksum END,
        outer_checksum = CASE WHEN r.item_id IS NULL THEN EXCLUDED.outer_checksum ELSE r.outer_checksum END,
-       requirements = CASE WHEN r.item_id IS NULL THEN EXCLUDED.requirements ELSE r.requirements END
+       requirements = CASE WHEN r.item_id IS NULL THEN EXCLUDED.requirements ELSE r.requirements END,
+       meta = CASE WHEN r.item_id IS NULL AND r.outer_checksum <> EXCLUDED.outer_checksum THEN '{}'::jsonb ELSE r.meta END,
+       readme_name = CASE WHEN r.item_id IS NULL AND r.outer_checksum <> EXCLUDED.outer_checksum THEN '' ELSE r.readme_name END,
+       readme = CASE WHEN r.item_id IS NULL AND r.outer_checksum <> EXCLUDED.outer_checksum THEN ''::bytea ELSE r.readme END,
+       readme_cut = CASE WHEN r.item_id IS NULL AND r.outer_checksum <> EXCLUDED.outer_checksum THEN false ELSE r.readme_cut END
  WHERE (r.retired_reason, r.retired_msg, r.unknown, r.published_at)
        IS DISTINCT FROM (EXCLUDED.retired_reason, EXCLUDED.retired_msg, EXCLUDED.unknown, EXCLUDED.published_at)
     OR r.item_id IS NULL AND (r.inner_checksum, r.outer_checksum, r.requirements)

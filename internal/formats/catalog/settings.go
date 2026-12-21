@@ -2,9 +2,13 @@ package catalog
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
+	"slices"
 	"sort"
 	"strings"
 
@@ -211,4 +215,105 @@ func joinClasses(list []Class) string {
 		names[i] = string(c)
 	}
 	return strings.Join(names, " and ")
+}
+
+// checkUpstreamEvidence refuses a [Facts.UpstreamEvidence] that names a member SettingsSchema does not declare at its top level, one
+// twice, or any on a format without the class remote.
+func checkUpstreamEvidence(f Facts) error {
+	if len(f.UpstreamEvidence) == 0 {
+		return nil
+	}
+	if !slices.Contains(f.Classes, Remote) {
+		return fmt.Errorf("%q: UpstreamEvidence names settings a remote checks its upstream with, and the format has no class remote", f.ID)
+	}
+	var decl struct {
+		Properties map[string]json.RawMessage `json:"properties"`
+	}
+	if err := json.Unmarshal(f.SettingsSchema, &decl); err != nil {
+		return fmt.Errorf("%q: UpstreamEvidence needs a settings schema: %w", f.ID, err)
+	}
+	for i, name := range f.UpstreamEvidence {
+		if _, ok := decl.Properties[name]; !ok {
+			return fmt.Errorf("%q: UpstreamEvidence names %q, which the settings schema does not declare", f.ID, name)
+		}
+		if slices.Contains(f.UpstreamEvidence[:i], name) {
+			return fmt.Errorf("%q: UpstreamEvidence names %q twice", f.ID, name)
+		}
+	}
+	return nil
+}
+
+// UpstreamEvidenceChanged reports whether a member of [Facts.UpstreamEvidence] differs between two values of the format's settings member
+// (repositories-and-proxy.md R-REPO-011): a member set in one and absent from the other differs, two values that decode to the same JSON do
+// not. A value that does not decode differs from every other.
+func (e Entry) UpstreamEvidenceChanged(before, after json.RawMessage) bool {
+	if len(e.UpstreamEvidence) == 0 {
+		return false
+	}
+	b, okB := settingMembers(before)
+	a, okA := settingMembers(after)
+	if !okB || !okA {
+		return true
+	}
+	for _, name := range e.UpstreamEvidence {
+		if !jsonEqual(b[name], a[name]) {
+			return true
+		}
+	}
+	return false
+}
+
+// UpstreamEvidenceKey names the values of the format's [Facts.UpstreamEvidence] in a value of its settings member: "" for a format that
+// declares none, else a digest that differs between two values exactly where UpstreamEvidenceChanged reports a change. What a remote read
+// from its upstream and keeps beside its cache (the catalogue's pages and parsed documents) is kept under it, so that a change of a key
+// is a miss there too (repositories-and-proxy.md Q-REPO-720).
+func (e Entry) UpstreamEvidenceKey(member json.RawMessage) string {
+	if len(e.UpstreamEvidence) == 0 {
+		return ""
+	}
+	h := sha256.New()
+	m, ok := settingMembers(member)
+	if !ok {
+		h.Write([]byte("undecodable\x00"))
+		h.Write(member)
+	}
+	for _, name := range e.UpstreamEvidence {
+		v := canonicalJSON(m[name])
+		fmt.Fprintf(h, "%s=%d:%s\x00", name, len(v), v)
+	}
+	return hex.EncodeToString(h.Sum(nil)[:16])
+}
+
+// canonicalJSON is a JSON value re-encoded with its object members sorted; "" for an absent value or one that does not decode.
+func canonicalJSON(raw json.RawMessage) string {
+	var v any
+	if len(raw) == 0 || json.Unmarshal(raw, &v) != nil {
+		return ""
+	}
+	b, err := json.Marshal(v)
+	if err != nil {
+		return ""
+	}
+	return string(b)
+}
+
+// settingMembers decodes the members of a settings value; an absent value has none.
+func settingMembers(raw json.RawMessage) (map[string]json.RawMessage, bool) {
+	out := map[string]json.RawMessage{}
+	if len(bytes.TrimSpace(raw)) == 0 || bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+		return out, true
+	}
+	return out, json.Unmarshal(raw, &out) == nil
+}
+
+// jsonEqual compares two JSON values by what they decode to; an absent value equals only an absent one.
+func jsonEqual(a, b json.RawMessage) bool {
+	if len(a) == 0 || len(b) == 0 {
+		return len(a) == len(b)
+	}
+	var va, vb any
+	if json.Unmarshal(a, &va) != nil || json.Unmarshal(b, &vb) != nil {
+		return false
+	}
+	return reflect.DeepEqual(va, vb)
 }

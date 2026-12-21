@@ -297,16 +297,18 @@ func (h *Hooks) formatRestored(ctx context.Context, tx meta.Tx, f formats.Format
 	return r.OnItemsRestored(ctx, tx, ev)
 }
 
-// OnDocumentsRemoved is the format's [formats.DocumentRowsDropper] for the metadata entries the task remote-cache-cleanup removed, in
-// the transaction that removed them (storage.md R-STOR-045, Q-STOR-787): paths and variants are the entries', in the same order. A
-// repository whose format is not registered, or whose remote adapter writes no row of a document, has nothing to drop.
-func (h *Hooks) OnDocumentsRemoved(ctx context.Context, tx meta.Tx, repo items.RepoRef, paths, variants []string) error {
+// OnDocumentsRemoved is the format's [formats.DocumentRowsDropper] for the metadata entries the task remote-cache-cleanup removed, or an
+// update of a setting of the format's UpstreamEvidence dropped (evidence, repositories-and-proxy.md R-REPO-011), in the transaction that
+// removed them (storage.md R-STOR-045, Q-STOR-787): paths and variants are the entries', in the same order, none for an evidence drop of a
+// remote that stored no document. A repository whose format is not registered, or whose remote adapter writes no row of a document, has
+// nothing to drop.
+func (h *Hooks) OnDocumentsRemoved(ctx context.Context, tx meta.Tx, repo items.RepoRef, paths, variants []string, evidence bool) error {
 	f, ok := h.d.lookup(repo.Format)
 	if !ok {
 		return nil
 	}
 	rd := formats.CapabilitiesOf(f).Remote.Rows
-	if rd == nil || len(paths) == 0 {
+	if rd == nil || len(paths) == 0 && !evidence {
 		return nil
 	}
 	if len(variants) != len(paths) {
@@ -321,7 +323,7 @@ func (h *Hooks) OnDocumentsRemoved(ctx context.Context, tx meta.Tx, repo items.R
 		docs[i] = formats.RemovedDocument{Path: formats.Path{Path: p}, Variant: variants[i]}
 	}
 	return rd.DropDocumentRows(ctx, tx, formats.RemovedDocuments{
-		Repo: refOf(repo), Documents: docs, Packages: w, Data: h.d.Bindings.Get(f.Descriptor().ID),
+		Repo: refOf(repo), Documents: docs, Packages: w, Data: h.d.Bindings.Get(f.Descriptor().ID), Evidence: evidence,
 	})
 }
 

@@ -90,6 +90,11 @@ type FillEvent struct {
 	// Packages: a remote fill is a rev_seq trigger (R-ARCH-012).
 	Packages PackageWriter
 	Data     any
+	// DropFiles removes the remote's stored files at the canonical paths for good, in the fill's transaction, as the system: what the
+	// verified document says the upstream replaced (formats/hex.md Q-HEX-108). The format's storage hook runs for them and artifact.deleted
+	// is written per file, as for every removal of a remote's file. Nil where the host binds no item store; a format that needs it refuses
+	// the fill then.
+	DropFiles func(ctx context.Context, paths ...string) error
 }
 
 // RemoteAdapter is what a format contributes to the remote engine (R-ARCH-008).
@@ -605,6 +610,10 @@ type RemovedDocuments struct {
 	Documents []RemovedDocument
 	Packages  PackageWriter
 	Data      any
+	// Evidence is true when the documents went because a setting of [catalog.Facts.UpstreamEvidence] changed (R-REPO-011, Q-REPO-720):
+	// every metadata document of the remote went, and the format drops as well what it keeps of the upstream beside them that was
+	// checked with the old value (Hex's key lists). False for the cleanup, which keeps such rows.
+	Evidence bool
 }
 
 // RemovedDocument is one removed metadata entry.

@@ -3,6 +3,7 @@ package hex
 import (
 	"context"
 	"crypto"
+	"encoding/json"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/hex/rows"
@@ -54,6 +55,15 @@ type Store interface {
 	// HoldRelease records in tx the tarball a remote stored of a listed release; held is false when the remote lists no release of the
 	// version with the tarball's outer checksum.
 	HoldRelease(ctx context.Context, tx formats.Tx, r rows.Release) (held bool, err error)
+	// HeldReplaced lists in tx, with their rows locked, the releases of up's package whose tarball the remote holds and whose outer checksum
+	// up lists otherwise (Q-HEX-108).
+	HeldReplaced(ctx context.Context, tx formats.Tx, up rows.Upstream) ([]rows.Replaced, error)
+	// RecordReplaced records proxy.upstream_replaced of a release whose held tarball went because its upstream replaced it, in tx.
+	RecordReplaced(ctx context.Context, tx formats.Tx, e rows.ReplacedEvent) error
+	// RemoteSettings reads the hex member of a remote's settings in tx, the fill's, which holds the repository's row (Q-HEX-110).
+	RemoteSettings(ctx context.Context, tx formats.Tx, repoID int64) (json.RawMessage, error)
+	// DropKeyLists drops in tx the upstream's key lists a remote keeps (Q-HEX-110).
+	DropKeyLists(ctx context.Context, tx formats.Tx, repoID int64) error
 	// DropUpstream drops in tx what the upstream's Packages of the names wrote; the releases whose tarballs the remote holds stay.
 	DropUpstream(ctx context.Context, tx formats.Tx, repoID int64, names []string) error
 	// KeyLists reads the upstream's key lists a remote keeps; PutKeyList keeps in tx one that passed its checks (rows.ListIntermediate,

@@ -75,6 +75,9 @@ type Target struct {
 	Repo string
 	// Format is the repository's format, Upstream its normalized remote.url (part of the cache's key: a changed URL is another upstream).
 	Format, Upstream string
+	// Evidence names the settings the upstream's documents are checked with (repository.Repository.UpstreamEvidence, Q-REPO-720), part of
+	// the cache's key: a page read before a change of a key is not answered after it. "" for a format that declares none.
+	Evidence string
 	// Person is the caller's principal ID, the bucket of the person's budget; "" for a call that no person makes.
 	Person string
 	// Explicit marks a person's explicit act that asks the upstream for what the rules keep from it, so the search guard holds back
@@ -960,13 +963,13 @@ func cutHits(hits []discover.Hit, limit int) []discover.Hit {
 
 func cut(s string) string { return discover.CutText(s) }
 
-// cacheKey is the key of a page: the repository, its upstream, the call and its arguments.
+// cacheKey is the key of a page: the repository, its upstream and the settings its documents are checked with, the call and its arguments.
 func cacheKey(t Target, call string, args any) (string, error) {
 	b, err := json.Marshal(args)
 	if err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("%d\x00%s\x00%s\x00%s", t.RepoID, t.Upstream, call, b), nil
+	return fmt.Sprintf("%d\x00%s\x00%s\x00%s\x00%s", t.RepoID, t.Upstream, t.Evidence, call, b), nil
 }
 
 // assign hands a page to the caller: the cache holds values of the call's own type.

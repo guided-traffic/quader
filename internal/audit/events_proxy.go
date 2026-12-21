@@ -3,7 +3,9 @@ package audit
 // The events of the remote engine (R-REPO-047, R-REPO-041, R-REPO-029, R-OPS-016).
 //
 // proxy.upstream_gone is transactional: the transaction that marks the document
-// writes it, so a mark and its event commit together. The other four are security
+// writes it, so a mark and its event commit together. proxy.upstream_replaced is
+// too: a format whose upstream may replace a release (Hex, formats/hex.md
+// Q-HEX-108) writes it in the fill that removes the held file. The other four are security
 // events about a request that stored nothing, so there is no transaction to join:
 // they go through the asynchronous buffer, and the log copy keeps what a full buffer
 // drops (R-OPS-015). tls_untrusted and egress_denied are written at most once per
@@ -24,6 +26,7 @@ package audit
 const (
 	EventProxyUpstreamGone          = "proxy.upstream_gone"
 	EventProxyUpstreamDigestChanged = "proxy.upstream_digest_changed"
+	EventProxyUpstreamReplaced      = "proxy.upstream_replaced"
 	EventProxyIntegrityMismatch     = "proxy.integrity_mismatch"
 	EventProxyTLSUntrusted          = "proxy.tls_untrusted"
 	EventProxyEgressDenied          = "proxy.egress_denied"
@@ -52,6 +55,14 @@ func init() {
 			`"sha256":{"type":"string"},"sha512":{"type":"string"},"sha1":{"type":"string"}},"additionalProperties":false},` +
 			`"fetchedSha256":{"type":"string","pattern":"^[0-9a-f]{64}$"}},` +
 			`"required":["path","cachedSha256"],"additionalProperties":false}`,
+	})
+	Register(EventType{
+		Name: EventProxyUpstreamReplaced, Category: CategoryRepository, Mode: Transactional,
+		Schema: `{"type":"object","properties":{` +
+			`"path":{"type":"string"},"package":{"type":"string"},"version":{"type":"string"},` +
+			`"cachedSha256":{"type":"string","pattern":"^[0-9a-f]{64}$"},` +
+			`"announcedSha256":{"type":"string","pattern":"^[0-9a-f]{64}$"}},` +
+			`"required":["path","package","version","cachedSha256","announcedSha256"],"additionalProperties":false}`,
 	})
 	Register(EventType{
 		Name: EventProxyIntegrityMismatch, Category: CategoryRepository, Mode: Async,

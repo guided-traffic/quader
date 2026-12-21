@@ -26,7 +26,7 @@ func TestUpstreamChangeInvalidatesTheCache(t *testing.T) {
 	}
 	r.svc.Bind(repository.RemoteDeps{
 		Ring: r.ring,
-		OnUpstreamChanged: func(ctx context.Context, tx meta.Tx, c repository.Caller, repo repository.Repository) error {
+		OnUpstreamChanged: func(ctx context.Context, tx meta.Tx, c repository.Caller, repo repository.Repository, _ repository.UpstreamChange) error {
 			_, err := svc.InvalidateTx(ctx, tx, c, repo, "", invalidation.ScopeAll)
 			return err
 		},

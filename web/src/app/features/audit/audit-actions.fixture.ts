@@ -183,6 +183,7 @@ export const REGISTERED_AUDIT_ACTIONS: readonly string[] = [
   'proxy.tls_untrusted',
   'proxy.upstream_digest_changed',
   'proxy.upstream_gone',
+  'proxy.upstream_replaced',
   'remote.delivery.refused',
   'remote.download.cancelled',
   'remote.download.retried',

@@ -193,6 +193,21 @@ type UpstreamRelease struct {
 	PublishedAt time.Time
 }
 
+// Replaced is a release whose tarball a remote holds and whose upstream's verified Package names another outer checksum since
+// (formats/hex.md Q-HEX-108): the publisher replaced it.
+type Replaced struct {
+	Version string
+	// Held is the outer checksum of the tarball the remote holds, Listed the one the upstream lists now.
+	Held, Listed [32]byte
+	ItemID       int64
+}
+
+// ReplacedEvent is the audit event of a release whose held tarball a remote removed because its upstream replaced it.
+type ReplacedEvent struct {
+	RepoKey, Name, Version, Path string
+	Held, Listed                 [32]byte
+}
+
 // UpstreamPackage is what a remote keeps of an upstream's Package besides its releases.
 type UpstreamPackage struct {
 	ReadAt  time.Time

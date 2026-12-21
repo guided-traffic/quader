@@ -92,3 +92,13 @@ SELECT (COALESCE((SELECT ru.files FROM repository_usage ru WHERE ru.repo_id = sq
         + COALESCE((SELECT sum(d.files) FROM storage_usage_deltas d WHERE d.repo_id = sqlc.arg(repo_id)::bigint), 0))::bigint AS files,
        (COALESCE((SELECT ru.logical_bytes FROM repository_usage ru WHERE ru.repo_id = sqlc.arg(repo_id)::bigint), 0)
         + COALESCE((SELECT sum(d.logical_bytes) FROM storage_usage_deltas d WHERE d.repo_id = sqlc.arg(repo_id)::bigint), 0))::bigint AS logical_bytes;
+
+-- name: RemoteCacheDocumentsDrop :many
+-- Deletes every metadata entry of a remote repository in the transaction of an update that changed a setting its documents were checked
+-- with (repositories-and-proxy.md R-REPO-011, Q-REPO-720, catalog.Facts.UpstreamEvidence) and returns their paths and variants, whose
+-- rows the format then drops in the same transaction. Unlike the cleanup it skips no row: it waits for a fill that holds one, so that no
+-- document checked with the old value outlives the update. The cached artifacts stay. The blob's reference is released by the table's
+-- trigger.
+DELETE FROM remote_cache_entries
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND kind = 'metadata'
+RETURNING path::text AS path, variant::text AS variant;

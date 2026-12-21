@@ -2,8 +2,9 @@
 
 // Package hexremote tests the remote class of the Hex format against the integration stack and the counting upstream of test/hexstub
 // (formats/hex.md R-HEX-016, R-HEX-017): a package read once per period and signed with the remote's own key, each check of the upstream's
-// file that fails refused and nothing stored, a release the upstream dropped that stays, a tarball held to its release, a HEAD that
-// downloads its release, an upstream with one public key, and the connection test, the search and a mirror's pass over the upstream's signed
+// file that fails refused and nothing stored, a release the upstream dropped that stays, a release it replaced whose held tarball goes, a
+// tarball held to its release, a HEAD that downloads its release, an upstream with one public key, a change of the keys that drops what
+// was checked with the old ones, and the connection test, the search and a mirror's pass over the upstream's signed
 // names (R-HEX-018, catalogue_test.go). The rules of the checks, the rows' reading and every bound are the unit
 // tests' and the kit's (internal/formats/hex). The stub runs in the test process on TLS as hex.localhost; the replica reaches it through
 // app.Options.DialOverride, and the egress rules admit the loopback address it listens on, as an operator would. Tarballs of one module,

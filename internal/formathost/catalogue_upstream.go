@@ -240,8 +240,18 @@ func (c *catalogueUpstream) Kept(ctx context.Context, path, variant string, pars
 		v, _, err := parse(a.Doc)
 		return v, err == nil, err
 	}
-	key := strconv.FormatInt(c.pu.RepositoryID(), 10) + "\x00" + c.pu.Base().String() + "\x00" + path + "\x00" + variant
+	key := strconv.FormatInt(c.pu.RepositoryID(), 10) + "\x00" + c.pu.Base().String() + "\x00" + path + "\x00" + variant + c.evidence()
 	return c.keep.Keep(ctx, key, read, parse)
+}
+
+// evidence is the part of a keeper's key that names the settings the form was checked with, where the format declares them
+// (repository.Repository.UpstreamEvidence, repositories-and-proxy.md Q-REPO-720): a form a fill would no longer accept after a change of the
+// keys is not answered from the keeper either. "" for every other format.
+func (c *catalogueUpstream) evidence() string {
+	if e := c.pu.repo.UpstreamEvidence(); e != "" {
+		return "\x00" + e
+	}
+	return ""
 }
 
 // Gathered implements [discover.Gathering]: the list of key through the engine's keeper, keyed by the repository, its upstream and key
@@ -250,7 +260,7 @@ func (c *catalogueUpstream) Gathered(ctx context.Context, key string, step disco
 	if c.keep == nil {
 		return step(ctx, nil)
 	}
-	return c.keep.Gather(ctx, strconv.FormatInt(c.pu.RepositoryID(), 10)+"\x00"+c.pu.Base().String()+"\x00gather\x00"+key, step)
+	return c.keep.Gather(ctx, strconv.FormatInt(c.pu.RepositoryID(), 10)+"\x00"+c.pu.Base().String()+"\x00gather\x00"+key+c.evidence(), step)
 }
 
 // readIf reads a document from the upstream without storing it, conditionally when v names a validator: a 304 answers Unchanged.

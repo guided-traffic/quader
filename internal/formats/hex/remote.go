@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -67,6 +68,8 @@ func remoteFacts(d *formats.Descriptor) {
 	// documents itself (R-REPO-020).
 	d.DocumentRows = true
 	d.NotifyAreas = []string{catalog.MetadataChangedArea}
+	// What a remote stores of its upstream was checked with these keys; a change of one drops it at once (Q-HEX-110).
+	d.UpstreamEvidence = []string{"upstreamRootKeys", "upstreamPublicKey", "upstreamRepositoryName"}
 }
 
 // Remote returns the format's remote adapter.
@@ -185,10 +188,33 @@ func (remoteAdapter) ExpectsType(p formats.Path, mediaType string) bool {
 	return false
 }
 
-// keyListFill is a key list's fill Data: the list and the file to keep.
+// keyListFill is a key list's fill Data: the list and the file to keep, and the settings it was checked with.
 type keyListFill struct {
 	list string
 	file []byte
+	keys Settings
+}
+
+// packageFill is a package's fill Data: the rows its verified file writes, and the settings it was checked with.
+type packageFill struct {
+	up   *rows.Upstream
+	keys Settings
+}
+
+// namesFill is the fill Data of names, which writes no row: the settings it was checked with.
+type namesFill struct{ keys Settings }
+
+// checkedWith names the settings a fill's file was checked with (Q-HEX-110).
+func checkedWith(data any) (Settings, bool) {
+	switch d := data.(type) {
+	case *keyListFill:
+		return d.keys, true
+	case *packageFill:
+		return d.keys, true
+	case *namesFill:
+		return d.keys, true
+	}
+	return Settings{}, false
 }
 
 // PrepareFill checks a file of the upstream's registry before anything of it is stored (R-HEX-016, verify.go): a key list against the root
@@ -229,48 +255,112 @@ func (remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext, 
 		if err != nil {
 			return formats.Prepared{}, err
 		}
+		list.keys = settings
 		return formats.Prepared{Data: list}, nil
 	case fileNames:
 		// The list writes no row: a pass reads it from the stored file (mirror.go).
-		return formats.Prepared{}, checkNames(ctx, st, repoID, settings, doc)
+		if err := checkNames(ctx, st, repoID, settings, doc); err != nil {
+			return formats.Prepared{}, err
+		}
+		return formats.Prepared{Data: &namesFill{keys: settings}}, nil
 	}
 	up, err := readUpstreamPackage(ctx, st, repoID, settings, name, doc)
 	if err != nil {
 		return formats.Prepared{}, err
 	}
-	return formats.Prepared{Data: up}, nil
+	return formats.Prepared{Data: &packageFill{up: up, keys: settings}}, nil
 }
 
 // decodeCost is the work memory of a registry file of size bytes: the file, what it decompresses to and what is decoded of it.
 func decodeCost(size int64) int64 { return min(64*size, 3*MaxDocumentBytes) }
 
 // OnFill writes what a checked file says as rows, in the transaction that stores the file (R-HEX-016): the key list, or the package's
-// releases. A package that changed is announced to the merges of virtual repositories (R-REPO-020). A fetch older than the stored file
-// writes nothing, as the engine keeps the newer (R-REPO-026).
+// releases, after the releases the upstream replaced (replaceHeld). A package that changed is announced to the merges of virtual
+// repositories (R-REPO-020). A fetch older than the stored file writes nothing, as the engine keeps the newer (R-REPO-026). A file checked
+// with other keys than the repository holds now is refused: an update of them committed while it was read, and dropped what was stored
+// (Q-HEX-110).
 func (remoteAdapter) OnFill(ctx context.Context, tx formats.Tx, ev formats.FillEvent) (formats.FillDecision, error) {
 	if ev.StoredAt.After(ev.FetchedAt) {
 		return formats.FillByFetchTime, nil
 	}
-	if ev.Prepared.Data == nil {
-		return formats.FillByFetchTime, nil // names, which writes no row
+	keys, checked := checkedWith(ev.Prepared.Data)
+	if !checked {
+		return formats.FillByFetchTime, nil
 	}
 	st, err := portOf(ev.Data)
 	if err != nil {
 		return formats.FillByFetchTime, err
 	}
+	if err := sameKeys(ctx, tx, st, ev.Repo.ID, keys, ev.Path.Path); err != nil {
+		return formats.FillByFetchTime, err
+	}
 	switch d := ev.Prepared.Data.(type) {
 	case *keyListFill:
 		return formats.FillByFetchTime, st.PutKeyList(ctx, tx, ev.Repo.ID, d.list, d.file)
-	case *rows.Upstream:
-		up := *d
+	case *packageFill:
+		up := *d.up
 		up.RepoID = ev.Repo.ID
+		replaced, err := replaceHeld(ctx, tx, st, ev, up)
+		if err != nil {
+			return formats.FillByFetchTime, err
+		}
 		changed, err := st.PutUpstream(ctx, tx, up)
-		if err != nil || !changed || ev.Packages == nil {
+		if err != nil || !changed && !replaced || ev.Packages == nil {
 			return formats.FillByFetchTime, err
 		}
 		return formats.FillByFetchTime, ev.Packages.Notify(catalog.MetadataChangedArea, catalog.PackageChanged(ev.Repo.ID, up.Name))
 	}
 	return formats.FillByFetchTime, nil
+}
+
+// sameKeys refuses a file checked with other keys than the repository holds now (Q-HEX-110). The engine took the repository's row before
+// the entry (proxy.SettingsChecked, the descriptor's UpstreamEvidence): an update of the keys committed before and is read here, or it
+// waits for this fill and then drops what the fill stored.
+func sameKeys(ctx context.Context, tx formats.Tx, st Store, repoID int64, used Settings, path string) error {
+	raw, err := st.RemoteSettings(ctx, tx, repoID)
+	if err != nil {
+		return err
+	}
+	if SettingsOf(raw) == used {
+		return nil
+	}
+	return errs.E(errs.Unavailable, errs.CodeUnavailable, "The keys this remote checks its upstream with changed while the upstream's "+
+		short(path)+" was read, so it was not stored; try again.", errs.WithRetryAfter(time.Second))
+}
+
+// replaceHeld takes the upstream's replacement of a release the remote holds (Q-HEX-108, the owner's decision of 2026-12-21): where the
+// verified Package names another outer checksum for it, the held tarball goes, in this transaction, with what hangs on it (its version,
+// its documentation, its dependencies; the storage hook's cascade), proxy.upstream_replaced names both checksums, and PutUpstream then
+// writes the upstream's row. The next request for the tarball fetches the new one, held to the new checksum. Taken under the package's
+// lock, the order of a publish and of a tarball's fill, which then finds the new checksum and refuses the old bytes.
+func replaceHeld(ctx context.Context, tx formats.Tx, st Store, ev formats.FillEvent, up rows.Upstream) (bool, error) {
+	if ev.Packages == nil {
+		return false, nil
+	}
+	if _, _, err := ev.Packages.EnsureLocked(ctx, ev.Repo, up.Name, up.Name); err != nil {
+		return false, err
+	}
+	gone, err := st.HeldReplaced(ctx, tx, up)
+	if err != nil || len(gone) == 0 {
+		return false, err
+	}
+	if ev.DropFiles == nil {
+		return false, errs.E(errs.Internal, errs.CodeInternal, "hex: the upstream replaced a held release, and this fill cannot remove its tarball")
+	}
+	paths := make([]string, len(gone))
+	for i, r := range gone {
+		paths[i] = TarballPath(up.Name, r.Version)
+	}
+	if err := ev.DropFiles(ctx, paths...); err != nil {
+		return false, err
+	}
+	for i, r := range gone {
+		e := rows.ReplacedEvent{RepoKey: ev.Repo.Name.String(), Name: up.Name, Version: r.Version, Path: paths[i], Held: r.Held, Listed: r.Listed}
+		if err := st.RecordReplaced(ctx, tx, e); err != nil {
+			return false, err
+		}
+	}
+	return true, nil
 }
 
 // Rewrite is the identity and serves nothing: a stored file of the upstream's registry is signed by the upstream and reaches no client;
@@ -366,10 +456,11 @@ func (remoteAdapter) ProbeContent(_ context.Context, _ discover.Upstream, p form
 // ListedVersions implements [formats.VersionLister] (repositories-and-proxy.md R-REPO-079): a Package names every release the upstream
 // offers that the remote lists.
 func (remoteAdapter) ListedVersions(_ formats.Path, _ string, data any) (formats.VersionListing, bool) {
-	up, ok := data.(*rows.Upstream)
+	fill, ok := data.(*packageFill)
 	if !ok {
 		return formats.VersionListing{}, false
 	}
+	up := fill.up
 	vs := make([]string, len(up.Releases))
 	for i, r := range up.Releases {
 		vs[i] = r.Version
@@ -386,7 +477,8 @@ func (remoteAdapter) DeletedVersions(p formats.Path, _ string) (string, string, 
 
 // DropDocumentRows implements [formats.DocumentRowsDropper] (storage.md R-STOR-045): the cleanup took Packages, and the releases they
 // listed go with them but for those whose tarballs the remote holds. A key list's row stays when its file goes: it is no copy of the
-// file, it is the version the upstream's next list is held to (R-HEX-016).
+// file, it is the version the upstream's next list is held to (R-HEX-016). When the keys of the settings changed (e.Evidence, Q-HEX-110),
+// the key lists go too: they were checked with the old root keys, and the next ones are read and held to the new.
 func (remoteAdapter) DropDocumentRows(ctx context.Context, tx formats.Tx, e formats.RemovedDocuments) error {
 	var names []string
 	for _, d := range e.Documents {
@@ -394,12 +486,20 @@ func (remoteAdapter) DropDocumentRows(ctx context.Context, tx formats.Tx, e form
 			names = append(names, name)
 		}
 	}
-	if len(names) == 0 {
+	if len(names) == 0 && !e.Evidence {
 		return nil
 	}
 	st, err := portOf(e.Data)
 	if err != nil {
 		return err
+	}
+	if e.Evidence {
+		if err := st.DropKeyLists(ctx, tx, e.Repo.ID); err != nil {
+			return err
+		}
+		if len(names) == 0 {
+			return nil
+		}
 	}
 	if err := st.DropUpstream(ctx, tx, e.Repo.ID, names); err != nil {
 		return err

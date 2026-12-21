@@ -12,6 +12,16 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const hexDropKeyLists = `-- name: HexDropKeyLists :exec
+DELETE FROM hex_key_lists WHERE repo_id = $1::bigint
+`
+
+// Drops the upstream's key lists a remote keeps, after a change of the keys they were checked with (Q-HEX-110).
+func (q *Queries) HexDropKeyLists(ctx context.Context, repoID int64) error {
+	_, err := q.db.Exec(ctx, hexDropKeyLists, repoID)
+	return err
+}
+
 const hexDropUnheldReleases = `-- name: HexDropUnheldReleases :exec
 DELETE FROM hex_releases
  WHERE repo_id = $1::bigint AND name = ANY($2::text[]) AND item_id IS NULL
@@ -62,6 +72,63 @@ type HexDropUpstreamPackagesParams struct {
 func (q *Queries) HexDropUpstreamPackages(ctx context.Context, arg HexDropUpstreamPackagesParams) error {
 	_, err := q.db.Exec(ctx, hexDropUpstreamPackages, arg.RepoID, arg.Names)
 	return err
+}
+
+const hexHeldReplaced = `-- name: HexHeldReplaced :many
+SELECT r.version, r.outer_checksum, (($1::bytea[])[i])::bytea AS listed_checksum, r.item_id::bigint AS item_id
+  FROM hex_releases r
+  JOIN generate_series(1, cardinality($2::text[])) AS i ON r.version = ($2::text[])[i]
+ WHERE r.repo_id = $3::bigint AND r.name = $4::text AND r.item_id IS NOT NULL
+   AND r.outer_checksum <> ($1::bytea[])[i]
+ ORDER BY r.precedence
+   FOR UPDATE OF r
+`
+
+type HexHeldReplacedParams struct {
+	OuterChecksums [][]byte
+	Versions       []string
+	RepoID         int64
+	Name           string
+}
+
+type HexHeldReplacedRow struct {
+	Version        string
+	OuterChecksum  []byte
+	ListedChecksum []byte
+	ItemID         int64
+}
+
+// The releases of a package whose tarball the remote holds and for whose version an upstream's verified Package names another outer
+// checksum (Q-HEX-108): the upstream replaced the release since the remote stored it. Read in the fill's transaction after the package's
+// lock, with the row's lock, so that a tarball's fill of the same release waits for the replacement and then finds the new checksum.
+func (q *Queries) HexHeldReplaced(ctx context.Context, arg HexHeldReplacedParams) ([]HexHeldReplacedRow, error) {
+	rows, err := q.db.Query(ctx, hexHeldReplaced,
+		arg.OuterChecksums,
+		arg.Versions,
+		arg.RepoID,
+		arg.Name,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []HexHeldReplacedRow{}
+	for rows.Next() {
+		var i HexHeldReplacedRow
+		if err := rows.Scan(
+			&i.Version,
+			&i.OuterChecksum,
+			&i.ListedChecksum,
+			&i.ItemID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const hexHoldRelease = `-- name: HexHoldRelease :execrows
@@ -205,8 +272,9 @@ type HexPutPackageParams struct {
 
 // The statements of the class remote of the Hex format (internal/formatdata/hex; formats/hex.md R-HEX-016, R-HEX-017): the releases of
 // the upstream's verified Package, the package itself, the tarballs and documentation the remote stored, and the upstream's key lists.
-// A release whose tarball the remote holds has an item_id; it keeps its checksums and dependencies, whatever the upstream lists for its
-// version since, because the tarball it was read from is the one the remote serves (Q-HEX-74).
+// A release whose tarball the remote holds has an item_id; its checksums and dependencies are those the tarball was read with. When the
+// upstream's verified Package names another outer checksum for it, the fill removes the tarball first (HexHeldReplaced, Q-HEX-108), and
+// the row then takes the upstream's.
 // Records that an upstream's Package was read and verified; changed is true for a first read and for other fields Quader does not know.
 func (q *Queries) HexPutPackage(ctx context.Context, arg HexPutPackageParams) ([]bool, error) {
 	rows, err := q.db.Query(ctx, hexPutPackage, arg.RepoID, arg.Name, arg.Unknown)
@@ -242,7 +310,11 @@ ON CONFLICT (repo_id, name, version) DO UPDATE
        unknown = EXCLUDED.unknown, published_at = EXCLUDED.published_at, changed_at = now(),
        inner_checksum = CASE WHEN r.item_id IS NULL THEN EXCLUDED.inner_checksum ELSE r.inner_checksum END,
        outer_checksum = CASE WHEN r.item_id IS NULL THEN EXCLUDED.outer_checksum ELSE r.outer_checksum END,
-       requirements = CASE WHEN r.item_id IS NULL THEN EXCLUDED.requirements ELSE r.requirements END
+       requirements = CASE WHEN r.item_id IS NULL THEN EXCLUDED.requirements ELSE r.requirements END,
+       meta = CASE WHEN r.item_id IS NULL AND r.outer_checksum <> EXCLUDED.outer_checksum THEN '{}'::jsonb ELSE r.meta END,
+       readme_name = CASE WHEN r.item_id IS NULL AND r.outer_checksum <> EXCLUDED.outer_checksum THEN '' ELSE r.readme_name END,
+       readme = CASE WHEN r.item_id IS NULL AND r.outer_checksum <> EXCLUDED.outer_checksum THEN ''::bytea ELSE r.readme END,
+       readme_cut = CASE WHEN r.item_id IS NULL AND r.outer_checksum <> EXCLUDED.outer_checksum THEN false ELSE r.readme_cut END
  WHERE (r.retired_reason, r.retired_msg, r.unknown, r.published_at)
        IS DISTINCT FROM (EXCLUDED.retired_reason, EXCLUDED.retired_msg, EXCLUDED.unknown, EXCLUDED.published_at)
     OR r.item_id IS NULL AND (r.inner_checksum, r.outer_checksum, r.requirements)
@@ -264,7 +336,9 @@ type HexPutUpstreamReleasesParams struct {
 }
 
 // Writes the releases of an upstream's Package, one statement for all of them, and touches no row that says the same already. A reason
-// below 0 is no retirement; a publication time is in microseconds of Unix time, 0 for none.
+// below 0 is no retirement; a publication time is in microseconds of Unix time, 0 for none. A row that holds no tarball takes the
+// upstream's checksums and dependencies; where its outer checksum changes, the metadata and the README its former tarball brought go with
+// it, and the next tarball's fill writes them anew.
 func (q *Queries) HexPutUpstreamReleases(ctx context.Context, arg HexPutUpstreamReleasesParams) (int64, error) {
 	result, err := q.db.Exec(ctx, hexPutUpstreamReleases,
 		arg.RepoID,
@@ -283,6 +357,22 @@ func (q *Queries) HexPutUpstreamReleases(ctx context.Context, arg HexPutUpstream
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const hexRemoteSettings = `-- name: HexRemoteSettings :one
+SELECT COALESCE(config -> 'hex', '{}'::jsonb)::text AS hex
+  FROM repositories
+ WHERE id = $1::bigint
+`
+
+// The hex member of a remote's settings, read in a fill's transaction (Q-HEX-110). The engine took the repository's row FOR KEY SHARE
+// before the entry (proxy.SettingsChecked): an update of the settings, which locks the row FOR UPDATE, committed before and is read here,
+// or waits for the fill and then drops what it recorded.
+func (q *Queries) HexRemoteSettings(ctx context.Context, repoID int64) (string, error) {
+	row := q.db.QueryRow(ctx, hexRemoteSettings, repoID)
+	var hex string
+	err := row.Scan(&hex)
+	return hex, err
 }
 
 const hexUpstreamReleases = `-- name: HexUpstreamReleases :many

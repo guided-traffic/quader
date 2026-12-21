@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
@@ -130,6 +131,21 @@ func TestR_HEX_015_ThePackagesInformationIsWhatMixPrints(t *testing.T) {
 	anonymous := formattest.NewHost(New(), formattest.HostOptions{Data: newTwin()})
 	if r := apiCall(t, anonymous, http.MethodGet, "api/users/me", nil); r.Code != http.StatusUnauthorized || r.Header().Get("WWW-Authenticate") == "" {
 		t.Errorf("an anonymous users/me: %d", r.Code)
+	}
+}
+
+// TestR_HEX_015_AReleaseWithoutAPublicationTimeHasNoDate: a release whose upstream named no publication time (the row's Unix time 0)
+// answers inserted_at as nil, which Mix prints as no date, in the package's information and in the release's. Under 0.1 s, one tarball.
+func TestR_HEX_015_AReleaseWithoutAPublicationTimeHasNoDate(t *testing.T) {
+	h := seeded(t, hextest.Spec{Name: "acme_tiny", Version: "0.1.0"})
+	tw := h.FormatData(ID).(*twin)
+	tw.releases[tw.find(h.Ref().ID, "acme_tiny", "0.1.0")].at = time.Unix(0, 0)
+	releases, _ := term(t, apiCall(t, h, http.MethodGet, "api/packages/acme_tiny", nil)).Get("releases")
+	if at, ok := releases.(etf.List)[0].(etf.Map).Get("inserted_at"); !ok || at != etf.Atom("nil") {
+		t.Errorf("the package's release inserted_at %v %v, want the atom nil", at, ok)
+	}
+	if at, ok := term(t, apiCall(t, h, http.MethodGet, "api/packages/acme_tiny/releases/0.1.0", nil)).Get("inserted_at"); !ok || at != etf.Atom("nil") {
+		t.Errorf("the release's inserted_at %v %v, want the atom nil", at, ok)
 	}
 }
 

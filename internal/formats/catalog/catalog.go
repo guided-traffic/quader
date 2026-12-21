@@ -252,6 +252,15 @@ type Facts struct {
 	// x-quader-classes. [Entry.ValidateSettings] checks a document against it, and
 	// GET /api/v1/formats serves it to the create form.
 	SettingsSchema []byte
+	// UpstreamEvidence are the members of the format's settings member that a remote's stored documents were checked with: the keys
+	// its fill verifies the upstream's signatures by (Hex's hex.upstreamRootKeys, hex.upstreamPublicKey and hex.upstreamRepositoryName,
+	// formats/hex.md Q-HEX-110). An update that changes one of them drops every metadata document of the remote and the rows its fill
+	// wrote of them in the update's transaction, and invalidates its negative entries, so that the next request reads the upstream anew
+	// and no answer checked with the old value is served, also not stale while the upstream cannot be reached
+	// (repositories-and-proxy.md R-REPO-011, Q-REPO-720). The cached artifacts stay. Nil for a format whose remote checks nothing with
+	// its settings, or that holds a stored document to the value now in force itself (Debian's, RPM's and apk's keys, Q-REPO-721).
+	// Register refuses a name that is no member of SettingsSchema, and the list on a format without the class remote.
+	UpstreamEvidence []string
 	// RefusedKeys are the repository keys the format's clients read as a part of its protocol, so that a repository of the format
 	// cannot carry one: Conda's subdirs ("noarch", "linux-64"), which conda strips from the end of a channel URL (formats/conda.md
 	// Q-CONDA-18). A repository of the format is not created with one: 422 reserved_name with RefusedKeysReason (R-REPO-002).
@@ -747,6 +756,9 @@ func (r *Registry) Register(e Entry) {
 	if err := checkPresetSettings(Entry{Facts: e.Facts, settings: compiled}); err != nil {
 		panic(fmt.Sprintf("catalog: %v", err))
 	}
+	if err := checkUpstreamEvidence(e.Facts); err != nil {
+		panic(fmt.Sprintf("catalog: %v", err))
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.frozen {
@@ -775,6 +787,7 @@ func (r *Registry) Register(e Entry) {
 	e.Classes = append([]Class(nil), e.Classes...)
 	e.BoundPaths = slices.Clone(e.BoundPaths)
 	e.RefusedKeys = slices.Clone(e.RefusedKeys)
+	e.UpstreamEvidence = slices.Clone(e.UpstreamEvidence)
 	e.UpstreamPresets = clonePresets(e.UpstreamPresets)
 	e.Bastion.ReplayHeaders = slices.Clone(e.Bastion.ReplayHeaders)
 	e.Bastion.ReadWithBody = slices.Clone(e.Bastion.ReadWithBody)

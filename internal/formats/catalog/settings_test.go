@@ -148,3 +148,54 @@ func TestSettingsSchemaRegistration(t *testing.T) {
 		})
 	}
 }
+
+// TestR_REPO_011_UpstreamEvidenceNamesTopLevelSettingsOfARemote: a format declares as UpstreamEvidence only members of its settings schema,
+// each once, and only with the class remote; a change of one of them, a member set or cleared, is a change, the same value written
+// otherwise and a change of another member are none; the key the catalogue keeps its pages under differs exactly then.
+func TestR_REPO_011_UpstreamEvidenceNamesTopLevelSettingsOfARemote(t *testing.T) {
+	entry := func(classes []Class, evidence ...string) Entry {
+		e := valid("fmt")
+		e.Classes, e.SettingsSchema, e.UpstreamEvidence = classes, []byte(testSchema), evidence
+		return e
+	}
+	for name, e := range map[string]Entry{
+		"a member the schema lacks": entry([]Class{Local, Remote}, "key"),
+		"a nested member":           entry([]Class{Local, Remote}, "mode"),
+		"a member twice":            entry([]Class{Local, Remote}, "limit", "limit"),
+		"no class remote":           entry([]Class{Local}, "limit"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			defer func() {
+				if recover() == nil {
+					t.Fatal("Register accepted the declaration")
+				}
+			}()
+			NewRegistry().Register(e)
+		})
+	}
+	r := NewRegistry()
+	r.Register(entry([]Class{Local, Remote}, "limit", "audit"))
+	e, _ := r.Lookup("fmt")
+	for _, c := range []struct {
+		before, after string
+		want          bool
+	}{
+		{`{"limit":1}`, `{"limit":2}`, true},
+		{`{"limit":1}`, `{}`, true},
+		{``, `{"audit":{"mode":"local"}}`, true},
+		{`{"audit":{"mode":"local","provider":"x"}}`, `{"audit":{"provider":"x","mode":"local"}}`, false},
+		{`{"limit":1}`, `{"limit":1,"guard":true}`, false},
+		{``, `{}`, false},
+	} {
+		if got := e.UpstreamEvidenceChanged([]byte(c.before), []byte(c.after)); got != c.want {
+			t.Errorf("%s → %s: %t, want %t", c.before, c.after, got, c.want)
+		}
+		if got := e.UpstreamEvidenceKey([]byte(c.before)) != e.UpstreamEvidenceKey([]byte(c.after)); got != c.want {
+			t.Errorf("the keys of %s and %s differ: %t, want %t", c.before, c.after, got, c.want)
+		}
+	}
+	other := valid("other")
+	if other.UpstreamEvidenceChanged([]byte(`{"limit":1}`), []byte(`{"limit":2}`)) || other.UpstreamEvidenceKey([]byte(`{"limit":1}`)) != "" {
+		t.Error("a format without UpstreamEvidence reports a change or names a key")
+	}
+}

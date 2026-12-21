@@ -540,11 +540,27 @@ func upstreamIdentityChanged(before, after Document, secretWritten bool) bool {
 		!reflect.DeepEqual(b.Headers, a.Headers) || !reflect.DeepEqual(b.Password, a.Password)
 }
 
+// upstreamEvidenceChanged reports whether an update changed a setting of the format's member that what the remote stored of its upstream
+// was checked with (R-REPO-011, Q-REPO-720): a key or the name an upstream's signed files must carry, as the format declares them
+// (catalog.Facts.UpstreamEvidence).
+func (s *Service) upstreamEvidenceChanged(before, after Document) bool {
+	e, known := s.cat.Lookup(after.Format)
+	m, member := formatMemberOf(after.Format)
+	if !known || !member {
+		return false
+	}
+	return e.UpstreamEvidenceChanged(m.read(&before.Settings), m.read(&after.Settings))
+}
+
 // upstreamChanged calls the invalidation hook inside the transaction of an update.
 func (s *Service) upstreamChanged(ctx context.Context, tx meta.Tx, c Caller, before, after Document, repo Repository) error {
 	hook := s.remoteDeps().OnUpstreamChanged
-	if hook == nil || (c.product.account == nil && !upstreamIdentityChanged(before, after, hasUpstreamSecretWrites(after.pending))) {
+	if hook == nil {
 		return nil
 	}
-	return hook(ctx, tx, c, repo)
+	change := UpstreamChange{Evidence: s.upstreamEvidenceChanged(before, after)}
+	if c.product.account == nil && !change.Evidence && !upstreamIdentityChanged(before, after, hasUpstreamSecretWrites(after.pending)) {
+		return nil
+	}
+	return hook(ctx, tx, c, repo, change)
 }

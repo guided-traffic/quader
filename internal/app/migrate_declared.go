@@ -121,10 +121,7 @@ func ReconcileUpstream(ctx context.Context, s *postgres.MigrationSession, change
 	if err != nil {
 		return err
 	}
-	svc.Bind(repository.RemoteDeps{OnUpstreamChanged: func(ctx context.Context, tx meta.Tx, c repository.Caller, r repository.Repository) error {
-		_, err := inv.InvalidateTx(ctx, tx, c, r, "", invalidation.ScopeAll)
-		return err
-	}})
+	svc.Bind(repository.RemoteDeps{OnUpstreamChanged: upstreamChanged(inv, migrationDocuments(s, recorder, log))})
 	var res wellknown.Result
 	if err := s.InTx(ctx, func(tx meta.Tx) error {
 		var err error

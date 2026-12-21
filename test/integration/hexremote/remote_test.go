@@ -5,6 +5,7 @@ package hexremote
 import (
 	"bytes"
 	"context"
+	"encoding/hex"
 	"net/http"
 	"reflect"
 	"slices"
@@ -24,8 +25,8 @@ import (
 	"github.com/guided-traffic/quader/test/osvstub"
 )
 
-// Integration, area hexremote: one installation, three remotes over the stub, seven packages of one or two releases of about 5 KB; a second
-// replica for the case that answers from Quader's advisory data.
+// Integration, area hexremote: one installation, three remotes over the stub, eight packages of one or two releases of about 5 KB, one of
+// them replaced by the upstream; a second replica for the case that answers from Quader's advisory data.
 func TestR_HEX_016_And_R_HEX_017_ARemoteReadsAHexRepository(t *testing.T) {
 	e := newEnv(t)
 	tiny1, tiny2 := release("acme_tiny", "0.1.0"), release("acme_tiny", "0.2.0")
@@ -218,6 +219,41 @@ func TestR_HEX_016_And_R_HEX_017_ARemoteReadsAHexRepository(t *testing.T) {
 			t.Errorf("mix hex.retire --unretire on a remote: %d %.300s, want 405", a.Status, a.Body)
 		}
 	})
+	t.Run("a release the upstream replaced is listed with the upstream's checksum and its held tarball is fetched anew", func(t *testing.T) {
+		e := e.at(t)
+		const key, name = remote, "acme_swap"
+		first, rebuilt := release(name, "1.0.0"), release(name, "1.0.0")
+		rebuilt.Note = "rebuilt"
+		e.stub.Add("main", first)
+		p := tarball(name, "1.0.0")
+		if a := e.get(key, p); a.Status != http.StatusOK || e.items(key, p) != 1 {
+			t.Fatalf("the first tarball: %d, %d items", a.Status, e.items(key, p))
+		}
+		e.stub.Add("main", rebuilt)
+		e.expire(key)
+		want := hextest.ReleaseOf(hextest.Build(rebuilt.Spec), hexstub.Published()).OuterChecksum
+		if r := e.pkg(key, name).Releases; len(r) != 1 || !bytes.Equal(r[0].OuterChecksum, want) {
+			t.Fatalf("the package lists %+v, want the upstream's checksum %x", r, want)
+		}
+		versionsOf := func() int64 {
+			return e.st.Number(`SELECT count(*) FROM package_versions v JOIN packages p ON p.id = v.package_id WHERE p.repo_id = $1 AND p.name = $2`,
+				e.repoID(key), name)
+		}
+		if n, v := e.items(key, p), versionsOf(); n != 0 || v != 0 {
+			t.Errorf("%d items and %d versions of the replaced tarball, want none", n, v)
+		}
+		if n := e.st.Number(`SELECT count(*) FROM audit_event WHERE action = 'proxy.upstream_replaced' AND details->>'version' = '1.0.0'
+			AND details->>'announcedSha256' = $1`, hex.EncodeToString(want)); n != 1 {
+			t.Errorf("%d events of the replacement, want one", n)
+		}
+		if a := e.get(key, p); a.Status != http.StatusOK || !bytes.Equal(a.Body, hextest.Build(rebuilt.Spec)) || e.asked("main", p) != 2 {
+			t.Errorf("the new tarball: %d, %d bytes, asked %d times; want it fetched anew", a.Status, len(a.Body), e.asked("main", p))
+		}
+		if v := versionsOf(); v != 1 {
+			t.Errorf("%d versions after the new tarball, want one", v)
+		}
+	})
+
 	catalogueCases(t, e)
 
 	t.Run("the purge of a restore leaves the key lists alone and the remote reads anew", func(t *testing.T) {
@@ -231,6 +267,49 @@ func TestR_HEX_016_And_R_HEX_017_ARemoteReadsAHexRepository(t *testing.T) {
 		e.stub.Add("main", tiny1)
 		if a := e.get(remote, tarball("acme_tiny", "0.1.0")); a.Status != http.StatusOK {
 			t.Errorf("the tarball asked first after the purge: %d %.300s", a.Status, a.Body)
+		}
+	})
+
+	t.Run("a change of the keys drops what was checked with the old ones, and an outage alone keeps serving it", func(t *testing.T) {
+		e := e.at(t)
+		const key, name = remote, "acme_tiny"
+		pkgPath, p := "packages/"+name, tarball(name, "0.1.0")
+		e.pkg(key, name)
+		if n := e.count("hex_key_lists", key); n != 2 || e.items(key, p) != 1 {
+			t.Fatalf("%d key lists and %d held tarballs before the change, want 2 and 1", n, e.items(key, p))
+		}
+		search := repos + "/" + key + "/upstream/search?q=tiny"
+		if a := e.st.Do(e.r, http.MethodGet, search, e.admin, nil); a.Status != http.StatusOK || !strings.Contains(string(a.Body), name) {
+			t.Fatalf("the search before the change: %d %.300s", a.Status, a.Body)
+		}
+		e.expire(key)
+		e.stub.Fail("main", http.StatusServiceUnavailable)
+		if a := e.get(key, pkgPath); a.Status != http.StatusOK {
+			t.Errorf("the package during an outage without a change of the keys: %d %.300s, want the stored one", a.Status, a.Body)
+		}
+		patch := map[string]any{"hex": map[string]any{"upstreamRootKeys": nil, "upstreamPublicKey": e.stub.Keys.PublicKeyPEM()}}
+		if a := e.st.Do(e.r, http.MethodPatch, repos+"/"+key, e.admin, patch, "Content-Type", "application/merge-patch+json", "If-Match", "*"); a.Status != http.StatusOK {
+			t.Fatalf("the change of the keys: %d %s", a.Status, a.Body)
+		}
+		for table, want := range map[string]int64{"hex_key_lists": 0, "hex_packages": 0} {
+			if n := e.count(table, key); n != want {
+				t.Errorf("%d rows of %s after the change of the keys, want %d", n, table, want)
+			}
+		}
+		if n := e.st.Number(`SELECT count(*) FROM remote_cache_entries WHERE repo_id = $1 AND kind <> 'artifact'`, e.repoID(key)); n != 0 {
+			t.Errorf("%d documents stored after the change of the keys, want none", n)
+		}
+		if a := e.st.Do(e.r, http.MethodGet, search, e.admin, nil); a.Status == http.StatusOK {
+			t.Errorf("the search while the upstream fails after the change answered the names checked with the old keys: %.300s", a.Body)
+		}
+		if a := e.get(key, pkgPath); a.Status != http.StatusBadGateway || !strings.Contains(string(a.Body), "answered 503") {
+			t.Errorf("the package while the upstream fails after the change: %d %.300s, want the 502 that says the upstream answered 503", a.Status, a.Body)
+		}
+		e.stub.Fail("main", 0)
+		// A replica reads the new keys when the update's change reaches it; a fill checked with the old ones before is refused (503).
+		testenv.WaitFor(t, "the package read anew with the new key", 10*time.Second, func() bool { return e.get(key, pkgPath).Status == http.StatusOK })
+		if got := versions(e.pkg(key, name)); len(got) == 0 || e.items(key, p) != 1 {
+			t.Errorf("read anew: %v, %d held tarballs; want the release and its tarball", got, e.items(key, p))
 		}
 	})
 }
