@@ -57,13 +57,17 @@ func (s Spec) Dir() string {
 func (s Spec) VSIXPath() string { return s.Dir() + s.FileName(".vsix") }
 
 // VSIX is the .vsix of the spec: its manifest, [Content_Types].xml, its package.json and one script, deflated, as vsce writes them.
-func VSIX(s Spec) []byte {
+func VSIX(s Spec) []byte { return VSIXWith(s, []byte("exports.activate = () => {};\n")) }
+
+// VSIXWith is the spec's .vsix whose one script, extension/extension.js, holds script: a member the malware scanning reads inside the
+// archive.
+func VSIXWith(s Spec, script []byte) []byte {
 	pkg := string(PackageJSON(s))
 	return zipOf(
 		member{"extension.vsixmanifest", string(VSIXManifest(s))},
 		member{"[Content_Types].xml", `<?xml version="1.0" encoding="utf-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>`},
 		member{"extension/package.json", pkg},
-		member{"extension/extension.js", "exports.activate = () => {};\n"},
+		member{"extension/extension.js", string(script)},
 	)
 }
 

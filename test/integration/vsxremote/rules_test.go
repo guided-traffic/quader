@@ -43,10 +43,10 @@ func vsixAsset(s vsxtest.Spec) string {
 // file a few hundred bytes. What each answer leaves out is the kit's (check 23) and the unit tests'; this test shows it through the
 // stack, with the snapshot's rules.
 func TestR_VSX_021_To_R_VSX_023_TheRemotesRulesAndReleaseAgeDecideWhatAnEditorGets(t *testing.T) {
-	e := newEnv(t, func(e *env) {
+	e := newEnvWith(t, options{seed: func(e *env) {
 		e.st.DeliveryRule(remote, testenv.SectionRule("badpub.*", "block"))
 		e.st.DeliveryRule(remote, testenv.PackageRule("acme.member", "block"))
-	})
+	}})
 	young := time.Now().Add(-24 * time.Hour).UTC().Format(time.RFC3339)
 	good := vsxtest.Spec{Namespace: "good", Name: "tool", Version: "1.0.0"}
 	bad := vsxtest.Spec{Namespace: "badpub", Name: "tool", Version: "1.0.0"}

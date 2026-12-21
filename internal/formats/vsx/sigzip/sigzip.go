@@ -135,8 +135,17 @@ func ParseKey(data []byte) (*Key, error) {
 	if !ok {
 		return nil, fmt.Errorf("%w: it is a %T", ErrKeyType, pub)
 	}
+	return KeyOf(edKey)
+}
+
+// KeyOf takes an Ed25519 key another reader parsed (an anchor's, signatures.md R-SIG-006): 32 bytes that are a point of the curve, else
+// ErrKeyUnreadable.
+func KeyOf(pub ed25519.PublicKey) (*Key, error) {
+	if len(pub) != ed25519.PublicKeySize {
+		return nil, fmt.Errorf("%w: it is %d bytes", ErrKeyUnreadable, len(pub))
+	}
 	k := &Key{}
-	copy(k.raw[:], edKey)
+	copy(k.raw[:], pub)
 	if _, err := k.a.SetBytes(k.raw[:]); err != nil {
 		return nil, fmt.Errorf("%w: it is no point of the curve", ErrKeyUnreadable)
 	}

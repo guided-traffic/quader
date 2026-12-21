@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/apk/alpinekeys"
 	"github.com/guided-traffic/quader/internal/formats/apk/apkfile"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmfile"
+	"github.com/guided-traffic/quader/internal/formats/vsx/vsxtest"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/signatures"
@@ -25,11 +26,12 @@ import (
 )
 
 // TestR_SIG_006_ARemotesUpstreamKeysCheckOnlyItsOwnPackagesSignatures: the keys an RPM remote's rpm.upstreamKeys and an apk remote's
-// apk.upstreamKeys hold verify the signatures of the packages that remote attaches, which read valid and untrusted, as a Debian remote's
-// release does (Q-SIG-31, Q-SIG-515); a package signed by the same key that only another remote attaches is not checked with them and
-// stays no_key. Driven in this process: the store's records, the jobs signature-verify and signature-trust against the stack's
-// database, no anchor. Integration, about 1 s beside the stack's start; the committed fixtures quader-hello (9.4 KB) and quader-six
-// (6.6 KB) of RPM and libjpeg and kea (1.3 KB each) of Alpine.
+// apk.upstreamKeys hold, and the key a VS Code extension remote stored for a version (formats/vsx.md Q-VSX-66), verify the signatures
+// of the packages that remote attaches, which read valid and untrusted, as a Debian remote's release does (Q-SIG-31, Q-SIG-515); a
+// package signed by the same key that only another remote attaches is not checked with them and stays no_key. Driven in this process:
+// the store's records, the jobs signature-verify and signature-trust against the stack's database, no anchor. Integration, about 1 s
+// beside the stack's start; the committed fixtures quader-hello (9.4 KB) and quader-six (6.6 KB) of RPM and libjpeg and kea (1.3 KB
+// each) of Alpine, and two .vsix files of under a kilobyte built in the test.
 func TestR_SIG_006_ARemotesUpstreamKeysCheckOnlyItsOwnPackagesSignatures(t *testing.T) {
 	ctx := context.Background()
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "sigupstream"})
@@ -41,8 +43,9 @@ func TestR_SIG_006_ARemotesUpstreamKeysCheckOnlyItsOwnPackagesSignatures(t *test
 	if n := st.Number(`SELECT count(*) FROM signature_anchors`); n != 0 {
 		t.Fatalf("%d anchors before the test, want none: an anchor would decide what only the upstream keys are to decide here", n)
 	}
-	s := sigstore.New(sigstore.Options{Runner: db})
+	// The store reads a remote's stored keys document from the blobs the check reads.
 	blobs := pkitest.NewBlobs()
+	s := sigstore.New(sigstore.Options{Runner: db, Blobs: blobs})
 	j, err := job.New(job.Options{DB: db, Store: s, Blobs: blobs})
 	if err != nil {
 		t.Fatal(err)
@@ -141,6 +144,59 @@ func TestR_SIG_006_ARemotesUpstreamKeysCheckOnlyItsOwnPackagesSignatures(t *test
 					t.Errorf("quader-six's signature by %s in rocky-b reads %q, want %s: only rocky-b's own keys check it", key, v, state)
 				}
 			}
+		}
+	})
+
+	t.Run("a VS Code extension remote's stored key verifies its .vsix and no other remote's", func(t *testing.T) {
+		st := st.For(t)
+		key := vsxtest.NewKey(5)
+		pem := key.PEM()
+		// vsx-a stored the key of its version, as a fill stores it beside the .sigzip; vsx-b names the same key and never stored it.
+		vsxRemote := func(repo string) int64 {
+			t.Helper()
+			st.Repository("web/"+repo, "remote", "vsx", "")
+			return st.Number(`SELECT id FROM repositories WHERE key = $1`, repo)
+		}
+		a, b := vsxRemote("vsx-a"), vsxRemote("vsx-b")
+		storeBlob := func(data []byte) [32]byte {
+			t.Helper()
+			st.Exec(`INSERT INTO blobs (sha256, sha1, md5, sha512, size)
+				SELECT sha256(v), substring(sha512(v) FROM 1 FOR 20), decode(md5(v), 'hex'), sha512(v), octet_length(v) FROM (SELECT $1::bytea AS v) c
+				ON CONFLICT DO NOTHING`, data)
+			return blobs.Put(data)
+		}
+		keyBlob := storeBlob(pem)
+		st.Exec(`INSERT INTO remote_cache_entries (repo_id, path, variant, kind, blob_sha256, upstream_url, fetched_at, validated_at, expires_at, last_used_at)
+			VALUES ($1, $2, '', 'metadata', $3, 'https://open-vsx.localhost/', now(), now(), now() + interval '1 hour', now())`, a, key.Path(), keyBlob[:])
+		// fill stores a version's .vsix as the remote's fill commits it, its row naming the key, and records the .sigzip beside it as
+		// the format's detector names it.
+		fill := func(repo int64, v vsxtest.Spec) []byte {
+			t.Helper()
+			vsix, sigzip := vsxtest.VSIX(v), key.Sigzip(vsxtest.VSIX(v))
+			sum := storeBlob(vsix)
+			path := strings.ToLower(v.VSIXPath())
+			st.Exec(`INSERT INTO items (repo_id, path, parent_path, kind, blob_sha256, size) VALUES ($1, $2, $3, 'file', $4, $5)`,
+				repo, path, path[:strings.LastIndex(path, "/")], sum[:], len(vsix))
+			st.Exec(`INSERT INTO vsx_files (item_id, repo_id, folded, version, platform, signature, key_id)
+				SELECT id, repo_id, $3, $4, 'universal', 'verified', $5 FROM items WHERE repo_id = $1 AND path = $2`,
+				repo, path, strings.ToLower(v.ID()), v.Version, key.ID)
+			b := signatures.Batch{RepoID: repo, Priority: signatures.PriorityFill, Candidates: []signatures.Candidate{{
+				Object:  signatures.Object{SHA256: sha256.Sum256(sigzip), Scheme: signatures.SchemeOpenVSXEd25519, Raw: sigzip, Size: int64(len(sigzip))},
+				Subject: sum, Role: signatures.RoleRegistry, Source: "sibling", Location: strings.TrimSuffix(path, ".vsix") + ".sigzip",
+			}}}
+			if err := db.InTx(ctx, func(tx meta.Tx) error { return s.Record(ctx, tx, b) }); err != nil {
+				t.Fatal(err)
+			}
+			return vsix
+		}
+		core := fill(a, vsxtest.Spec{Namespace: "acme", Name: "core", Version: "1.0.0"})
+		other := fill(b, vsxtest.Spec{Namespace: "acme", Name: "other", Version: "1.0.0"})
+
+		if got := verdicts(core); len(got) != 1 || !strings.HasPrefix(got[0], "valid untrusted ") || !strings.Contains(got[0], key.ID) {
+			t.Fatalf("acme.core in vsx-a: %q, want one signature valid by the stored key, untrusted, named by Open VSX's ID %s", got, key.ID)
+		}
+		if got := verdicts(other); len(got) != 1 || !strings.HasPrefix(got[0], "no_key untrusted") {
+			t.Fatalf("acme.other in vsx-b: %q, want no_key: vsx-a's key does not check a .vsix only vsx-b holds", got)
 		}
 	})
 

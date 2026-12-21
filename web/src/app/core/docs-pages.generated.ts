@@ -255,6 +255,7 @@ export interface DocPages {
     | 'point-an-editor-at-the-gallery'
     | 'read-it-with-ovsx-or-theia'
     | 'refusals'
+    | 'signature-advisories-and-malware'
     | 'what-a-remote-checks'
     | 'what-works-today';
   'formats/files':

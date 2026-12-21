@@ -21,6 +21,10 @@ import (
 // npmKeysPath is the path of an npm remote's stored keys document (R-SIG-028): another package's endpoint stores it there.
 const npmKeysPath = "-/npm/v1/keys"
 
+// vsxKeyPrefix is the path below which a VS Code extension remote stores Open VSX's keys by their ID (formats/vsx.md R-VSX-015): the
+// format's path api/-/public-key/<id>.
+const vsxKeyPrefix = "api/-/public-key/"
+
 // maxKeysDocument bounds an npm remote's stored keys document as the store reads it.
 const maxKeysDocument = 256 << 10
 
@@ -157,9 +161,11 @@ func (s *Store) RecordInvalid(ctx context.Context, tx meta.Tx, id int64) error {
 
 // UpstreamKeys answers, per signature, the keys the upstreams of the remote repositories that attach it announce, for the integrity
 // check alone (R-SIG-006, Q-SIG-24): a Debian remote's deb.upstreamKeys and an RPM remote's rpm.upstreamKeys, an apk remote's
-// apk.upstreamKeys (Q-SIG-515), an npm remote's stored keys document at -/npm/v1/keys converted with shipped.NPMKeys, and the OpenPGP
-// keys a Terraform remote's stored download answer of the signed version names (Q-SIG-499). A repository's keys reach only the
-// signatures it attaches. Keys that do not parse are left out; an error of the blob store is an error (the check spends an attempt).
+// apk.upstreamKeys (Q-SIG-515), an npm remote's stored keys document at -/npm/v1/keys converted with shipped.NPMKeys, the OpenPGP
+// keys a Terraform remote's stored download answer of the signed version names (Q-SIG-499), and the Ed25519 key a VS Code extension
+// remote stored for the version whose .vsix the signature covers, named by Open VSX's ID of it (formats/vsx.md Q-VSX-66). A
+// repository's keys reach only the signatures it attaches. Keys that do not parse are left out; an error of the blob store is an error
+// (the check spends an attempt).
 func (s *Store) UpstreamKeys(ctx context.Context, signatureIDs []int64) (map[int64]scheme.Keys, error) {
 	out := map[int64]scheme.Keys{}
 	if len(signatureIDs) == 0 {
@@ -167,7 +173,9 @@ func (s *Store) UpstreamKeys(ctx context.Context, signatureIDs []int64) (map[int
 	}
 	var rows []q.SignatureUpstreamKeysRow
 	if err := s.in(ctx, func(qs *q.Queries, _ meta.Tx) (err error) {
-		rows, err = qs.SignatureUpstreamKeys(ctx, q.SignatureUpstreamKeysParams{SignatureIds: signatureIDs, KeysPath: npmKeysPath})
+		rows, err = qs.SignatureUpstreamKeys(ctx, q.SignatureUpstreamKeysParams{
+			SignatureIds: signatureIDs, KeysPath: npmKeysPath, VsxKeyPrefix: vsxKeyPrefix,
+		})
 		return err
 	}); err != nil {
 		return nil, err
@@ -189,6 +197,13 @@ func (s *Store) UpstreamKeys(ctx context.Context, signatureIDs []int64) (map[int
 				return nil, err
 			}
 			k.OpenPGP = append(k.OpenPGP, keys...)
+		}
+		if len(r.VsxKeyBlob) == 32 {
+			keys, err := s.vsxKey(ctx, digest(r.VsxKeyBlob), r.VsxKeyID)
+			if err != nil {
+				return nil, err
+			}
+			k.Public = append(k.Public, keys...)
 		}
 		out[r.SignatureID] = k
 	}
@@ -243,6 +258,20 @@ func terraformAnswerKeys(doc []byte) []anchors.OpenPGPCertificate {
 		}
 	}
 	return out
+}
+
+// vsxKey reads a VS Code extension remote's stored key, a PEM SubjectPublicKeyInfo, and names it by Open VSX's ID; a key that is gone or
+// does not parse names none.
+func (s *Store) vsxKey(ctx context.Context, blob [32]byte, id string) ([]anchors.ParsedKey, error) {
+	doc, err := s.keysDocument(ctx, blob, "a VS Code extension remote's key")
+	if err != nil || doc == nil {
+		return nil, err
+	}
+	keys := pemKeys(string(doc))
+	for i := range keys {
+		keys[i].KeyID = id
+	}
+	return keys, nil
 }
 
 // npmKeys reads a stored keys document and parses its keys; a document that is gone or does not parse names none.

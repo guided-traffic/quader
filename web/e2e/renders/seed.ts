@@ -31,6 +31,7 @@ import { condaRepos, seedConda } from './conda';
 import { cranRepos, seedCran } from './cran';
 import { rubygemsRepos, seedRubygems } from './rubygems';
 import { pubRepos, seedPub } from './pub';
+import { seedVsx, vsxRepos, vsxStubUrl } from './vsx';
 import { conanCenterRepos, cranCloudRepos } from './upstream';
 import { conanNativeRepos, conanRepos, seedConan, seedConanRecipes } from './conan';
 import { seedNugetOutsideLimits } from './nuget-limits';
@@ -383,6 +384,9 @@ export const repositories: readonly RepoSeed[] = [
   { project: otherProject, key: pubRepos.empty, format: 'pub', class: 'local', description: 'Trials of the mobile team.' },
   { project: otherProject, key: pubRepos.remote, format: 'pub', class: 'remote', description: 'pub.dev, cached.', downloadOnProbe: false },
   { project: otherProject, key: pubRepos.virtual, format: 'pub', class: 'virtual', members: [pubRepos.local, pubRepos.remote], description: 'Dart and Flutter packages of the platform team and pub.dev in one place.', visibility: { artifacts: 'internal', wiki: 'internal' } },
+  // A remote of a stub of an Open VSX registry on this machine (vsx.ts, formats/vsx.md R-VSX-015): the two versions the seed fetched, one
+  // signed by the key the stub serves, one by a key it no longer serves. Public, as the other formats' repositories of the platform team.
+  { project: otherProject, key: vsxRepos.remote, format: 'vsx', class: 'remote', description: 'VS Code extensions of Open VSX, cached.', url: vsxStubUrl, downloadOnProbe: false, visibility: { artifacts: 'public', wiki: 'public' } },
   // Conan (formats/conan.md R-CONAN-021): the platform team's local repository, a public one that stands for ConanCenter, the remote over it
   // and the virtual over the local and the remote, the local one its deploy target (conan.ts).
   { project: otherProject, key: conanRepos.local, format: 'conan', class: 'local', description: 'C and C++ libraries of the platform team.' },
@@ -1103,6 +1107,7 @@ export async function seedContent(ctx: APIRequestContext, edge: string, token: s
   await seedCran(ctx, otherProject, token);
   await seedRubygems(ctx, otherProject, token);
   await seedPub(ctx, otherProject, token);
+  await seedVsx(ctx, otherProject, token);
   await seedConan(ctx, otherProject, token);
   await seedConanRecipes(ctx, mainProject, token);
   await seedNugetOutsideLimits(ctx, token);

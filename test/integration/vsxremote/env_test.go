@@ -69,8 +69,19 @@ func (e *env) at(t *testing.T) *env {
 	return &c
 }
 
-// newEnv starts the stub, the stack and its replica; seed writes rows before the replica starts, so its first snapshot holds them.
-func newEnv(t *testing.T, seed ...func(e *env)) *env {
+// options shape an env: what its stack's environment adds, the role and the environment of its replica, and what is written to the
+// database before the replica starts, so its first snapshot holds it.
+type options struct {
+	stackEnv, replicaEnv []string
+	// role is the replica's role; empty is all.
+	role string
+	seed func(e *env)
+}
+
+// newEnv starts the stub, the stack and its replica.
+func newEnv(t *testing.T) *env { return newEnvWith(t, options{}) }
+
+func newEnvWith(t *testing.T, o options) *env {
 	t.Helper()
 	ss, err := stubkit.NewSelfSigned("vsxremote", vsxstub.LoopbackHosts()...)
 	if err != nil {
@@ -83,13 +94,13 @@ func newEnv(t *testing.T, seed ...func(e *env)) *env {
 	}
 	t.Cleanup(func() { _ = run.Close() })
 	ca := testenv.WriteFile(t, t.TempDir(), "stub-ca.pem", string(ss.CAPEM))
-	e.st = testenv.NewStack(t, testenv.StackOptions{Name: "vsxremote", Env: []string{
+	e.st = testenv.NewStack(t, testenv.StackOptions{Name: "vsxremote", Env: append([]string{
 		"QUADER_PROXY_OUTBOUND_TLS_CA_FILES=[" + strconv.Quote(filepath.ToSlash(ca)) + "]",
 		`QUADER_PROXY_OUTBOUND_ADDRESS_POLICY_ALLOW_CIDRS=["127.0.0.1/32"]`,
 		"QUADER_PROXY_LOCK_POLL_INTERVAL_MS=50",
 		"QUADER_API_RATE_LIMITS_ENABLED=false",
 		"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off", "QUADER_MALWARE_ENABLED=false",
-	}})
+	}, o.stackEnv...)})
 	e.repo(remote, run.URL("hub"))
 	e.repo(public, run.URL("hub"))
 	e.repo(chain, "http://"+testenv.DefaultHost+"/api/vsx/"+project+"/"+public+"/")
@@ -102,12 +113,16 @@ func newEnv(t *testing.T, seed ...func(e *env)) *env {
 	lead := e.st.User("lead")
 	e.st.Policy("vsx-remote-managers", []string{"read", "manage"}, []string{remote}, lead)
 	e.lead = e.st.Token(lead, scope.Scope{Inherit: true})
-	for _, fn := range seed {
-		fn(e)
-	}
 	dial := run.DialOverride()
 	dial[testenv.DefaultHost+":80"] = e.forwarder(t)
-	e.r = e.st.Start(t, testenv.ReplicaOptions{Name: "all-1", Role: "all", DialOverride: dial})
+	if o.seed != nil {
+		o.seed(e)
+	}
+	role := o.role
+	if role == "" {
+		role = "all"
+	}
+	e.r = e.st.Start(t, testenv.ReplicaOptions{Name: role + "-1", Role: role, DialOverride: dial, Env: o.replicaEnv})
 	e.self.Store(e.r.Addr("default"))
 	return e
 }

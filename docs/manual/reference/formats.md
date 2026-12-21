@@ -122,6 +122,6 @@ The actions of a package's page ([Packages](../use/packages.md)), and whether a 
 | RPM (YUM/DNF) | by name and version, in repositories of some upstreams | yes | yes | yes | – |
 | RubyGems | by name and version | yes | – | yes | – |
 | Terraform | – | yes | – | – | yes |
-| VS Code extensions | – | yes | – | – | – |
+| VS Code extensions | by name and version | yes | – | – | – |
 
 This page is generated from the code of the formats by `go generate ./internal/manual`; change the source, not the page.

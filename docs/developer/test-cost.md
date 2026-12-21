@@ -3695,3 +3695,22 @@ renders) [V] unless marked [I].
 No editor ran: the control manifest's effect in VSCodium and code-server is their documentation's [V-doc], not a run. No e2e leg, no
 client image. One render screen, `repository-settings-vsx-remote` (admin, both schemes, three widths, English and German; 15.8 s in the English
 pass [V]), and one seeded remote; the 99 docs shots the change reached were compared and none changed [V]. With 25 formats the cost stays the format's own.
+
+## 112. What the signatures and advisories of VS Code extensions add (VSX-6, 2026-12-21)
+
+The store's check of `openvsx-ed25519`, OSV's `VSCode` and the malware gate's answers (formats/vsx.md R-VSX-015, R-VSX-019, R-VSX-020).
+Measured on the development machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/vsx` | two `TestR_VSX_019_*`: four real records of OSV decoded with the adapter, both spellings, the fold, the versions; the adapter's edges | each under 0.01 s; the package 1.4 s (0.7 s in §106, a run beside other sessions) [V] | four records of OSV's `VSCode`, 0.8 to 2.2 KB, in `testdata/osv` | the job `unit tests`: well under 1 s [I] |
+| Unit, `internal/signatures/scheme/openvsx` | `TestR_SIG_006_OpenVSXSignatureIsCheckedOverTheWholeVsix`, ten cases through the dispatch | under 0.01 s, the package 0.5 s [V] | `.vsix` files of a few hundred bytes and two keys from `vsxtest` | about 0.5 s [I] |
+| Unit, `test/osvstub` | two records more in the default fixture | unchanged, 2.7 s [V] | two records of under 1 KB | none |
+| Integration, `test/integration/vsxremote` | `TestR_VSX_019_AMaliciousRecordRefusesAVersionBeforeItIsFetched` (two cases and the asset), `TestR_VSX_020_AVsixWithMalwareInOneMemberIsRefusedOnceScanned` (a web replica, the malware scanner in process with the fake `clamd`, a worker), a case of `TestR_VSX_012_To_R_VSX_016_*` that waits for the signature's verdict | 3.2 s to 5.5 s, 2.0 s to 3.9 s and 0.1 s in several runs, each with its stack's start; the package 16.9 s (15.6 s in §106) before the asset and web-resource requests were added, 37.8 s after, in a run beside other sessions' where the earlier tests took longer too (`TestR_VSX_010_*` 12.2 s) [V] | `test/osvstub`'s names in two rows of each table; one `.vsix` of about 1.3 KB; no request to open-vsx.org or osv.dev | the job `integration`: about 6 s to 9 s [I] |
+| Integration, `test/integration/signatures` | a case of `TestR_SIG_006_ARemotesUpstreamKeysCheckOnlyItsOwnPackagesSignatures` | the test 2.9 s with its stack [V] | two `.vsix` of under 1 KB | under 0.5 s [I] |
+| Integration, `test/integration/vulnsync` | `TestR_VULN_003_*` asks the stub's `VSCode` archive and reads its two entries | the test 16.7 s, as before within noise [V] | two records of under 1 KB | none measurable |
+
+The fake `clamd` now reads the members of a zip, as ClamAV does: every malware case of every format pays a `zip.NewReader` on a zip it is
+handed, microseconds for the tests' archives. The render `files-vsx-signatures` joins the renders: the stored `.vsix`'s section
+**Signatures** in three states, 8.7 s as plain in one pass [V] (a stub of a registry in the seed, two `.vsix` of about 1.2 KB). No e2e
+leg, no client image. With 25 formats the cost stays the format's own.

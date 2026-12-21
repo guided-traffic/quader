@@ -1,10 +1,11 @@
 # The VS Code extension format
 
 Status: the rule leaves (package VSX-1 of [vsx-plan.md](../projektplan/plans/vsx-plan.md)), the readers of a `.vsix` and its signature
-(VSX-2), the format with the class remote (VSX-3), the gallery (VSX-4), Open VSX's read API (VSX-5) and the curation (VSX-7) are built:
-every route declared, a remote's documents, pages of versions and fills with their checks, the query, `latest`, `item`, the assets and
-`unpkg`, the extension's documents, the REST queries and search, a version's files, the minimum release age and the control manifest. The
-screens and the setup (VSX-9) and the classes local and virtual (VSX-11, VSX-12) come later. The requirements are in [spec/formats/vsx.md](../spec/formats/vsx.md).
+(VSX-2), the format with the class remote (VSX-3), the gallery (VSX-4), Open VSX's read API (VSX-5), the signatures and advisories (VSX-6)
+and the curation (VSX-7) are built: every route declared, a remote's documents, pages of versions and fills with their checks, the query,
+`latest`, `item`, the assets and `unpkg`, the extension's documents, the REST queries and search, a version's files, the store's check of
+Open VSX's signature, OSV's `VSCode` records, the malware gate's answers, the minimum release age and the control manifest. The screens and
+the setup (VSX-9) and the classes local and virtual (VSX-11, VSX-12) come later. The requirements are in [spec/formats/vsx.md](../spec/formats/vsx.md).
 
 Three facts to have in your head first:
 
@@ -102,6 +103,31 @@ flowchart LR
 - A stored young version stays served at its files and is listed once old enough (Q-VSX-61); the clock is read once per request.
 - `seen_at` is set by the row's first insert and never by `VsxPutVersion`'s upsert; the twin of the unit tests keeps it the same way.
 
+## Signatures, advisories and malware
+
+```mermaid
+flowchart LR
+  f["fill: .sigzip + key stored,<br/>vsx_files.key_id"] --> d["Detect: candidate<br/>openvsx-ed25519, registry"]
+  d --> v["signature-verify:<br/>SignatureUpstreamKeys"]
+  k["remote_cache_entries<br/>api/-/public-key/&lt;id&gt;"] --> v
+  a["anchors' Ed25519 keys"] --> v
+  v --> r["valid untrusted · no_key"]
+```
+
+| File | Responsibility |
+|---|---|
+| [scheme/openvsx/openvsx.go](../../internal/signatures/scheme/openvsx/openvsx.go) | `Check`: the `.sigzip` read with `sigzip.Read`, one `sigzip.Verifier` per known Ed25519 key, the `.vsix` streamed once; `valid` with the key's SHA-256 and Open VSX's ID, else `no_key`; no `signed_digest` (Q-VSX-66) |
+| [store/checks.go](../../internal/signatures/store/checks.go), [signature_trust.sql](../../internal/meta/postgres/queries/signature_trust.sql) | `UpstreamKeys`: a vsx remote's key is the stored document at `api/-/public-key/<id>` of the `.vsix`'s `vsx_files.key_id`, read by `vsxKey`; only for the signatures that remote attaches |
+| [sigzip/sigzip.go](../../internal/formats/vsx/sigzip/sigzip.go) | `KeyOf`: an anchor's parsed Ed25519 key as a `Key` the `Verifier` takes |
+| [vulnerability.go](../../internal/formats/vsx/vulnerability.go) | The adapter of OSV's `VSCode`: the plain ecosystem and `VSCode:https://open-vsx.org`, the ID folded by `names.ParseID`, versions by SemVer's precedence (R-VSX-019, Q-VSX-65) |
+
+The malware gate and the vulnerability block need nothing of the format: the `.vsix`, the gallery's `VSIXPackage` asset and a web resource
+pass `Items().Check` or the item store's `Serve`, and a remote miss is gated by the `Package` and `Version` that `Classify` gives the
+stored path (R-VSX-020). `WriteError` writes their codes in Open VSX's shape.
+
+The verdict shows in the section **Signatures** of the stored `.vsix`'s page (render `files-vsx-signatures`, seeded by
+[vsx.ts](../../web/e2e/renders/vsx.ts) with a stub of a registry); an extension has no version page before its view (VSX-9).
+
 ## The gallery
 
 ```mermaid
@@ -171,5 +197,8 @@ taken whole (Q-VSX-36). Each refusal's detail names the bound or the member.
 | Integration | `test/integration/vsxremote` (`rest_test.go`): Theia's resolve and search and `ovsx get`'s reads as they send them; a remote of a repository of the installation, reached through a forwarder that stands for another installation | three versions of a few hundred bytes |
 | Unit | `TestR_VSX_022_*` ([releaseage_test.go](../../internal/formats/vsx/releaseage_test.go)): the bound at a fixed clock, the setting's reading, a young version through the kit's host; `TestR_VSX_023_*` ([control_test.go](../../internal/formats/vsx/control_test.go)): the manifest of three rules and of rules it must not name, the route | `vsxtest` extensions of a few hundred bytes |
 | Integration | `test/integration/vsxremote` (`rules_test.go`): a blocked publisher, a pack's blocked member, a version one day old with the default and with 0, the manifest before and after a block, through the management API's rules | six versions of a few hundred bytes |
+| Unit | `TestR_VSX_019_*` in `internal/formats/vsx` ([vulnerability_test.go](../../internal/formats/vsx/vulnerability_test.go)): both spellings, the fold, a record's versions and every version; `TestR_SIG_006_OpenVSXSignatureIsCheckedOverTheWholeVsix` in `internal/signatures/scheme/openvsx` | four records of OSV's `VSCode` in [testdata/osv](../../internal/formats/vsx/testdata/osv), 0.8 to 2.2 KB; `vsxtest` keys |
+| Integration | `test/integration/vsxremote` (`advisory_test.go`, `malware_test.go`, `remote_test.go`): a version a seeded record names refused before the upstream is asked, at the file and the gallery's asset; malware in one deflated member refused at the file, the asset and a web resource once scanned; a fill's signature read valid by the stored key | `test/osvstub`'s names, two rows each; the fake `clamd` with the malware scanner in process; one `.vsix` of about a kilobyte |
+| Integration | `test/integration/signatures` (`upstream_keys_test.go`): a remote's stored key checks its own `.vsix` and no other remote's | two `.vsix` of under a kilobyte |
 
 The format has no e2e leg yet (R-VSX-026, VSX-10).

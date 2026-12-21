@@ -6,7 +6,7 @@ See which stored versions a known advisory or a malicious-package report affects
 
 | What | Checked how | Against |
 |---|---|---|
-| npm, NuGet, PyPI, Go, Maven, Cargo, Composer, RubyGems, pub and CRAN versions | By name and version, files unopened, on storing and whenever advisory data changes | The advisories of osv.dev (GitHub, OpenSSF malicious-packages, RustSec, Drupal, R Consortium), the CISA list of exploited vulnerabilities ([Advisory sources](vulnerability-sources.md)) |
+| npm, NuGet, PyPI, Go, Maven, Cargo, Composer, RubyGems, pub, CRAN and [VS Code extension](../formats/vsx.md#signature-advisories-and-malware) versions | By name and version, files unopened, on storing and whenever advisory data changes | The advisories of osv.dev (GitHub, OpenSSF malicious-packages, RustSec, Drupal, R Consortium), the CISA list of exploited vulnerabilities ([Advisory sources](vulnerability-sources.md)) |
 | Debian packages | By source package and version in the suite's release, at the same times ([Debian](../formats/apt-packages.md#vulnerabilities)) | Debian's advisories through osv.dev, the CISA list |
 | Alpine packages | By origin and version in the release the directory names ([apk](../formats/apk-packages.md#vulnerabilities)) | Alpine's SecDB through osv.dev, the CISA list |
 | RPM packages of a remote of Rocky Linux or AlmaLinux | By name and version in the major release ([RPM](../formats/rpm.md#vulnerabilities-and-cleanup)) | The distribution's errata through osv.dev, the CISA list |
@@ -34,7 +34,7 @@ Select **Vulnerabilities** in a project's side bar.
 | **Filter findings**, **Filters** | Search name, identifier, summary or CVE; filter by severity, status, repository, format, advisory or alias, fix, block and dates |
 | **Export CSV** | The current filter's rows, CVEs included; refused above the installation's size bound |
 
-Filters, sort and the trend's period stand in the address: a link shows the same list.
+A link keeps the filters, sort and the trend's period.
 
 A finding's page shows its history and the advisory (aliases, CVEs, CVSS vector, affected ranges, references, source, licence),
 rendered inert. **Where else is it used?** lists its findings you may read. An advisory with no finding you read opens only if you

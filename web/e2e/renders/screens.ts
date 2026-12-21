@@ -143,6 +143,7 @@ import { gemFile, rubygemsGem, rubygemsRails, rubygemsRepos, rubygemsTeamGem, ru
 import { composerAbandoned, composerPackage, composerRepos, composerUploadArchive } from './composer';
 import { conanCachedPackage, conanChannel, conanDeprecated, conanLocalPackage, conanNativeRepos, conanRecipe, conanRepos, conanRevisionsWalk, conanTrash, conanUnchecked } from './conan';
 import { pubArchive, pubDiscontinued, pubLongName, pubPackage, pubPath, pubRepos, pubUpload } from './pub';
+import { vsxExtension, vsxFile, vsxRepos } from './vsx';
 import { condaPackage, condaRepos, condaUnverified, condaUpload, condaUploadBytes } from './conda';
 import { cranLinuxBytes, cranMacBytes, cranRepos, cranSourceBytes, cranUpload } from './cran';
 import { apkIndex, apkKeys, apkPackage, apkRemoteForm, apkRepos, apkUpload, apkUploadBytes } from './apk';
@@ -4941,6 +4942,37 @@ async function* pypiSignatures(page: Page): AsyncGenerator<string> {
 }
 
 /**
+ * A VS Code extension's stored .vsix (formats/vsx.md R-VSX-015): the signed version's file with its section **Signatures** opened, then
+ * its technical details, then the version whose key the registry no longer serves. An extension has no version page before its view, so
+ * the stored file's page is where its signature shows. The signature job checks a fill's signature after the seed: each waits until the
+ * file's report names no signature that is not checked yet, read as the page reads it, so that a render shows the verdict.
+ */
+async function* vsxSignatures(page: Page): AsyncGenerator<string> {
+  const checked = async (version: string): Promise<void> => {
+    const path = vsxFile(version);
+    const report = `/api/v1/projects/${otherProject}/repositories/${vsxRepos.remote}/signatures?path=${encodeURIComponent(path)}`;
+    await expect
+      .poll(async () => {
+        const res = await page.request.get(report);
+        if (!res.ok()) return false;
+        const body = (await res.json()) as { signatures: { state: string }[] };
+        return body.signatures.length > 0 && body.signatures.every((e) => e.state !== 'pending');
+      }, { timeout: 30_000 })
+      .toBe(true);
+    await page.goto(`${O}/repositories/${vsxRepos.remote}/files/${path}`);
+    await sectionHeaded(page, ui('files.signatures', locale)).toggle.click();
+    await expect(page.locator('main [data-testid="signature-entry"]').first()).toBeVisible();
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+  };
+  await checked(vsxExtension.signed);
+  yield '';
+  await openTechnical(page);
+  yield 'technical';
+  await checked(vsxExtension.keyless);
+  yield 'keyless';
+}
+
+/**
  * The version a PyPI remote fetched and its upstream yanked (formats/pypi.md Q-PYPI-63, Q-UI-2148): as the seed holds it, where the local
  * repository holds it longest and its banner says **Yanked.**; then as a version only the remote holds, its details' arrival and holders
  * narrowed to the remote's, whose banner says **Yanked upstream.** The seed's remote fetches from the local repository, which always
@@ -6781,6 +6813,10 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-pub-discontinued', path: ver(O, pubDiscontinued, pubDiscontinued.version), kinds: ['plain'], walk: asOpened, de: true },
   { id: 'package-version-pub-long', path: ver(O, pubLongName, pubLongName.version), kinds: ['plain'], walk: asOpened, de: true },
   { id: 'package-pub-versions', path: table(O, pubPackage), kinds: ['plain'], de: true, tables: versionList },
+  // A VS Code extension's version a remote stored with Open VSX's signature (formats/vsx.md R-VSX-015, vsx.ts): Origin confirmed by registry
+  // and the sentence of a signature that matches its content by the key the remote stored, no trust anchor knowing it; the key's ID and
+  // fingerprint in the technical details; the version whose key the registry no longer serves, No key.
+  { id: 'files-vsx-signatures', path: `${O}/repositories/${vsxRepos.remote}/files/${vsxFile(vsxExtension.signed)}`, kinds: ['plain'], de: true, walk: vsxSignatures },
   // A Conan version of each member of the virtual (formats/conan.md R-CONAN-021, conan.ts): the local member's, and the one the remote
   // member fetched through the virtual.
   { id: 'package-version-conan-local', path: ver(O, conanLocalPackage, conanLocalPackage.version), kinds: ['power'], de: true },

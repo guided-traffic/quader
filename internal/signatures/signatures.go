@@ -54,6 +54,7 @@ const (
 	SchemePEP740         = "pep740"
 	SchemeAPKRSA         = "apk-rsa"
 	SchemeGemX509        = "gem-x509"
+	SchemeOpenVSXEd25519 = "openvsx-ed25519"
 	SchemeUnknown        = "unknown"
 )
 

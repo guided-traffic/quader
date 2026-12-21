@@ -12,6 +12,7 @@
 //	rawkey     npm-registry and public-key: an ECDSA, RSA or Ed25519 signature over a digest (the standard library)
 //	apkrsa     apk-rsa: a v2 apk package's RSA signature over its control member, the data held to the control member's datahash
 //	gemx509    gem-x509: a .gem's <entry>.sig signatures by the key of the last certificate of its specification's cert_chain
+//	openvsx    openvsx-ed25519: Open VSX's pure Ed25519 signature over a whole .vsix, the .vsix streamed once per check
 //	conanplugin  a Conan package signing plugin's file: the name of each signature, nothing verified
 //	all        Check: the dispatch by scheme, with the bounds and the recovery of a panic around every verifier
 //

@@ -1886,16 +1886,26 @@ SELECT DISTINCT a.signature_id, r.id AS repo_id, r.format,
        (SELECT e.blob_sha256 FROM remote_cache_entries e
          WHERE r.format = 'terraform' AND e.repo_id = r.id AND e.kind = 'metadata'
            AND starts_with(e.path, regexp_replace(a.location, '[^/]*$', '') || 'download/')
-         ORDER BY e.fetched_at DESC LIMIT 1)::bytea AS terraform_answer_blob
+         ORDER BY e.fetched_at DESC LIMIT 1)::bytea AS terraform_answer_blob,
+       vk.blob_sha256::bytea AS vsx_key_blob, COALESCE(vk.key_id, '')::text AS vsx_key_id
   FROM signature_attachments a
   JOIN repositories r ON r.id = a.repo_id
- WHERE a.signature_id = ANY($2::bigint[]) AND r.class = 'remote'
-   AND r.format IN ('deb', 'rpm', 'apk', 'npm', 'terraform')
+  LEFT JOIN LATERAL (
+       SELECT e.blob_sha256, f.key_id
+         FROM signatures s
+         JOIN items i ON i.repo_id = r.id AND i.blob_sha256 = s.subject_sha256 AND i.kind = 'file'
+         JOIN vsx_files f ON f.item_id = i.id AND f.key_id <> ''
+         JOIN remote_cache_entries e ON e.repo_id = r.id AND e.kind = 'metadata' AND e.path = $2::text || f.key_id
+        WHERE r.format = 'vsx' AND s.id = a.signature_id
+        ORDER BY e.fetched_at DESC LIMIT 1) vk ON true
+ WHERE a.signature_id = ANY($3::bigint[]) AND r.class = 'remote'
+   AND r.format IN ('deb', 'rpm', 'apk', 'npm', 'terraform', 'vsx')
  ORDER BY a.signature_id, r.id
 `
 
 type SignatureUpstreamKeysParams struct {
 	KeysPath     string
+	VsxKeyPrefix string
 	SignatureIds []int64
 }
 
@@ -1907,6 +1917,8 @@ type SignatureUpstreamKeysRow struct {
 	PemKeys             string
 	NpmKeysBlob         []byte
 	TerraformAnswerBlob []byte
+	VsxKeyBlob          []byte
+	VsxKeyID            string
 }
 
 // The keys the upstreams of the remote repositories that attach the signatures announce, for the integrity check alone (R-SIG-006),
@@ -1914,9 +1926,11 @@ type SignatureUpstreamKeysRow struct {
 // deb.upstreamKeys or an RPM remote's rpm.upstreamKeys, the PEM keys of an apk remote's apk.upstreamKeys (Q-SIG-515), the blob of an
 // npm remote's stored keys document at keys_path, and the blob of a Terraform remote's latest stored download answer of the version
 // whose SHA256SUMS.sig the attachment's location names (the answer lies at <version folder>/download/<os>/<arch> and names the keys in
-// signing_keys, Q-SIG-499).
+// signing_keys, Q-SIG-499), and the blob and the ID of the key a VS Code extension remote stored at <vsx_key_prefix><id> for the .vsix the
+// signature covers, the key its version names (formats/vsx.md R-VSX-015, Q-VSX-66).
+// trash: a trashed .vsix keeps the key its version names, so a check while it lies in the trash reads the verdict its fill proved (R-STOR-022).
 func (q *Queries) SignatureUpstreamKeys(ctx context.Context, arg SignatureUpstreamKeysParams) ([]SignatureUpstreamKeysRow, error) {
-	rows, err := q.db.Query(ctx, signatureUpstreamKeys, arg.KeysPath, arg.SignatureIds)
+	rows, err := q.db.Query(ctx, signatureUpstreamKeys, arg.KeysPath, arg.VsxKeyPrefix, arg.SignatureIds)
 	if err != nil {
 		return nil, err
 	}
@@ -1932,6 +1946,8 @@ func (q *Queries) SignatureUpstreamKeys(ctx context.Context, arg SignatureUpstre
 			&i.PemKeys,
 			&i.NpmKeysBlob,
 			&i.TerraformAnswerBlob,
+			&i.VsxKeyBlob,
+			&i.VsxKeyID,
 		); err != nil {
 			return nil, err
 		}

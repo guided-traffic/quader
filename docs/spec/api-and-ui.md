@@ -3181,7 +3181,7 @@ werden, dass dafür beim Ausliefern nicht jedes mal viel Rechenzeit gebraucht wi
   `check` is `vulnerabilities`, `malware` or `signature`; the package as its format stores it, a NuGet ID in any casing; without `version`
   the newest visible version in the repository (R-API-029's `latestVersion`, an image's highest release tag). Exactly one of `package`
   and `path`; any other parameter, a second value or a version with a path is `400`. Every format is addressed (`package` for npm, NuGet,
-  OCI, Debian, Ansible Galaxy and ClamAV, `path` for generic files) and reads the same members:
+  OCI, Debian, Ansible Galaxy and ClamAV, `path` for generic files and for VS Code extensions until their page) and reads the same members:
 
 | Format | Vulnerabilities | Malware scan | Signature |
 |---|---|---|---|
@@ -3198,6 +3198,7 @@ werden, dass dafür beim Ausliefern nicht jedes mal viel Rechenzeit gebraucht wi
 | apk | graded from Alpine's advisories by `<branch>/<origin>` ([formats/alpine.md](formats/alpine.md) R-APK-023); a version in no branch's directory **N/A · Not checked**, a remote of OpenWrt **N/A · Not scanned** (H-4022) | yes | yes |
 | Ansible Galaxy, ClamAV, Conan, generic files | **N/A · Not scanned** | yes | yes |
 | CRAN | graded from the R Consortium's advisories by the package's name ([formats/cran.md](formats/cran.md) R-CRAN-025); a package declares no runtime (Q-CRAN-32) | yes | yes |
+| VS Code extensions | a `.vsix` is addressed by `path` until the extension has its page, and answers **N/A · Not scanned** there, though its version is matched against advisories by the ID folded ([formats/vsx.md](formats/vsx.md) R-VSX-019) | yes | yes |
 
 - **Who reads it.** The operation declares `x-quader-credentials: ignored`: the authentication stage reads no token, cookie or certificate
   on it, so every caller is the endpoint's anonymous one, a presented credential is neither checked nor a `401`, and it falls in the

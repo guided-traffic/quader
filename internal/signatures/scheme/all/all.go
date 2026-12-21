@@ -19,6 +19,7 @@ import (
 	"github.com/guided-traffic/quader/internal/signatures/scheme/notation"
 	"github.com/guided-traffic/quader/internal/signatures/scheme/nugetcms"
 	"github.com/guided-traffic/quader/internal/signatures/scheme/openpgp"
+	"github.com/guided-traffic/quader/internal/signatures/scheme/openvsx"
 	"github.com/guided-traffic/quader/internal/signatures/scheme/rawkey"
 	"github.com/guided-traffic/quader/internal/signatures/scheme/sigstore"
 )
@@ -43,6 +44,8 @@ func verifierOf(name string) (verifier, bool) {
 		return apkrsa.Check, true
 	case signatures.SchemeGemX509:
 		return gemx509.Check, true
+	case signatures.SchemeOpenVSXEd25519:
+		return openvsx.Check, true
 	}
 	return nil, false
 }

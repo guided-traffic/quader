@@ -343,7 +343,7 @@ Exposure rules: a dash refuses a rule on the format, and an endpoint with `expos
 | `rpm` | Rocky Linux, AlmaLinux, by the repository's upstream |
 | `rubygems` | RubyGems |
 | `terraform` | – |
-| `vsx` | – |
+| `vsx` | VSCode |
 
 ## Upstream presets
 

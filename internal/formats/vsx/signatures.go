@@ -8,8 +8,8 @@ import (
 
 // The signatures of the format (R-VSX-015, signatures.md R-SIG-002, R-SIG-044): Open VSX's registry signature over the whole .vsix, which a
 // remote checks at the fill and refuses a .vsix it does not verify (fill.go). The store keeps the .sigzip as the signature object of its
-// .vsix; the scheme's check in the store is VSX-6's, so until then the store's verdict is unsupported and the fill's check is the one that
-// counts (Q-VSX-45). The gate judges nothing. Quader's receipt attestation is made of every .vsix a repository receives, a remote's
+// .vsix and checks it with the key the remote stored (Q-VSX-66), an upstream's key no trust anchor knows: valid, the signer not trusted.
+// The gate judges nothing. Quader's receipt attestation is made of every .vsix a repository receives, a remote's
 // fill included.
 
 // Signatures implements formats.Format.

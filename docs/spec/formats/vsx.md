@@ -105,8 +105,8 @@ Priority: **P2** · Covers: PKG-AI-018
 
 Status: **Built in part** (VSX-3: the format `vsx` with the class remote and every fact of its descriptor, `remoteFacts` and `Descriptor`
 of [format.go](../../../internal/formats/vsx/format.go) and [remote.go](../../../internal/formats/vsx/remote.go), kit
-`TestR_VSX_001_Conformance`). Not built: the classes local and virtual (VSX-11, VSX-12); the OSV ecosystem is declared and matched with
-VSX-6.
+`TestR_VSX_001_Conformance`; VSX-6: the OSV ecosystem `VSCode` declared and matched, R-VSX-019). Not built: the classes local and
+virtual (VSX-11, VSX-12).
 
 - **The format** `vsx` (Q-VSX-1), named **VS Code extensions** where a person reads it: repositories of the classes `remote`, `local` and
   `virtual` (the owner, 2026-12-20, Q-VSX-2; local and virtual built after the remote), served at `/api/vsx/<p>/<r>/`. The repository URL is
@@ -324,8 +324,8 @@ Status: **Built in part** (VSX-4: `latest` and `item` of [gallery.go](../../../i
 of [assets.go](../../../internal/formats/vsx/assets.go), unit `TestR_VSX_008_*`, integration `vsxremote` (`gallery_test.go`); VSX-5: VS
 Code's form of `latest`, unit `TestR_VSX_008_VSCodesFormOfTheLatestPathAnswersAsTheGallerys`; VSX-7: the release age at every asset,
 [releaseage.go](../../../internal/formats/vsx/releaseage.go), and the route `vsx.gallery.asset` split in two (Q-VSX-64), kit
-`TestR_VSX_001_Conformance` with a content case of each metadata route). Not built: the malware gate and the vulnerability block of
-the `.vsix` (VSX-6).
+`TestR_VSX_001_Conformance` with a content case of each metadata route). The malware gate and the vulnerability block of the `.vsix` asset
+and of a web resource are the file route's (VSX-6, integration `vsxremote`, `advisory_test.go` and `malware_test.go`).
 
 - `vscode/gallery/{ns}/{ext}/latest` answers one extension with its newest delivered version, in the shape of R-VSX-007 with flags `950`.
   VS Code 1.151 builds `<gallery>/vscode/{publisher}/{name}/latest` from `serviceUrl` and reads it before its query [V-run]; that path
@@ -446,8 +446,8 @@ Priority: **P2** · Covers: quader-only
 
 Status: **Built in part** (VSX-3: the body `{"error", "code"}` of `WriteError` in [errors.go](../../../internal/formats/vsx/errors.go),
 the Bastion's facts of [bastion.go](../../../internal/formats/vsx/bastion.go) with `ReadWithBody`; unit
-`TestR_VSX_011_ErrorsAreOpenVSXsResultJSON`, integration `vsxremote`. Not built: R-MAL-016's answers at the `.vsix` and at a web
-resource, VSX-6).
+`TestR_VSX_011_ErrorsAreOpenVSXsResultJSON`, integration `vsxremote`; VSX-6: R-MAL-016's answers and the vulnerability block at the
+`.vsix`, the gallery's asset and a web resource, kit check 17, integration `vsxremote`, `malware_test.go` and `advisory_test.go`).
 
 - Every refusal is `{"error": "<text>"}` of `application/json`, the member Open VSX's `ResultJson` writes and ovsx prints [V-doc], with
   `code` beside it where the platform names one (`{"error": <text>, "code": "malware_found"}`); the Bastion's shape is `npm`
@@ -562,8 +562,10 @@ Status: **Partly built** (VSX-2: the `.sigzip`'s reader and the streaming Ed2551
 `Verifier`, `Invalid` and `KeyUnavailable` of [sigzip.go](../../../internal/formats/vsx/sigzip/sigzip.go); VSX-3: the fetch of the
 `.sigzip` and the key before the fill, the check over the spooled bytes and the result **Verified**, **Not signed** or **Key unavailable**
 in the version's row, `checkSignature` of [fill.go](../../../internal/formats/vsx/fill.go) (Q-VSX-43), the scheme `openvsx-ed25519`
-admitted by the store (Q-VSX-45); integration `vsxremote` (`fill_test.go`). Not built: the signature object's verdict and the version
-page, VSX-6, H-4519).
+admitted by the store (Q-VSX-45); integration `vsxremote` (`fill_test.go`). VSX-6: the store's check of `openvsx-ed25519` with the key
+the remote stored, `Check` of [openvsx.go](../../../internal/signatures/scheme/openvsx/openvsx.go) and the query
+`SignatureUpstreamKeys` (Q-VSX-66), shown in the section **Signatures** of the stored `.vsix`'s page; unit `TestR_SIG_006_OpenVSXSignatureIsCheckedOverTheWholeVsix`,
+integration `signatures` and `vsxremote` (`remote_test.go`)).
 
 - **What Open VSX signs** [V-doc]: the whole `.vsix` with Ed25519 (RFC 8032, not the pre-hashed variant); the signature is the 64 bytes of
   the member `.signature.sig` of the version's `.sigzip`, beside `.signature.manifest` and an empty `.signature.p7s`; the key is a PEM
@@ -576,8 +578,12 @@ page, VSX-6, H-4519).
   next fill of a document (Q-VSX-14).
 - **What it proves**: that the `.vsix` is the one the upstream's API host signed, though open-vsx.org serves the file from another host
   [V-live]; the key comes from the same upstream, so it proves nothing against that upstream itself (H-4511).
-- **The store**: a signature object of the new scheme `openvsx-ed25519`, role `registry`, subject the `.vsix` by its SHA-256 (R-SIG-003),
-  shown on the version page as "Signed by the upstream registry, verified" with the key's ID in the details (R-UI-283); R-SIG-002's row.
+- **The store**: a signature object of the scheme `openvsx-ed25519`, role `registry`, subject the `.vsix` by its SHA-256 (R-SIG-003). The
+  store's check reads it with the key the remote stored for the version, an upstream's key: **Valid**, no trust anchor knowing it
+  (Q-VSX-66). The section **Signatures** of the stored `.vsix`'s page shows it as **Origin confirmed by registry**, **Signed**, "signer
+  not trusted", with the sentence of its verdict, and the key's ID and fingerprint in the technical details (R-UI-283); a version whose
+  key the remote never stored says that no key of the signer is known (H-4580). The version page's tab **Signatures** shows the same
+  report once the extension has its page (VSX-9). R-SIG-002's row.
 - **What the editors get**: the REST answers carry `signature` and `publicKey` as stored; the gallery's answers list neither (Q-VSX-13),
   so no editor asks the user to install a `.vsix` its own check refuses [V-doc].
 
@@ -877,13 +883,18 @@ Acceptance criteria:
 ### R-VSX-019 · Advisories from OSV's `VSCode` ecosystem
 Priority: **P2** · Covers: PKG-AI-021
 
-Status: **Not built** (package VSX-6).
+Status: **Built** (VSX-6: the adapter of [vulnerability.go](../../../internal/formats/vsx/vulnerability.go), `VSCode` in
+`vulnerabilityEcosystems()` of [vulnerabilities.go](../../../internal/config/vulnerabilities.go) and `open-vsx.org` in its
+`public_upstreams`; unit `TestR_VSX_019_RealVSCodeRecordsMatchBothSpellingsByTheFoldedID` against four records of OSV's in
+[testdata/osv](../../../internal/formats/vsx/testdata/osv), integration `vsxremote` (`advisory_test.go`)).
 
 - OSV publishes the ecosystem `VSCode` [V-live]: `VSCode/all.zip` was 22,596 bytes with 21 records on 2026-12-20, every one an OpenSSF
   malicious-packages record (`MAL-`), named `<ns>.<ext>` with the versions it affects; a record of an extension on open-vsx.org carries the
   ecosystem `VSCode:https://open-vsx.org`, the others plain `VSCode`, read as the Marketplace's [I].
-- The format's adapter imports `VSCode` (R-VULN-003) and matches both spellings to a version of a remote of open-vsx.org, the folded
-  `<id>` and `<v>`; a remote of another upstream matches the plain records alone (Q-VSX-17). The records of 2026 name established
+- The format's adapter imports `VSCode` (R-VULN-003) and matches both spellings to a version of every repository, the folded `<id>` and
+  `<v>`, the ID read by Open VSX's rule whatever case the record writes it in (Q-VSX-17, Q-VSX-65); an entry of another qualifier is left
+  out. A remote of open-vsx.org is matched by default, a remote of another upstream once its `matchPublicAdvisories` is `always`
+  (R-VULN-010). The records of 2026 name established
   publishers' extensions as well as clones: `aquasecurityofficial.trivy-vulnerability-scanner` 1.8.12 and 1.8.13, `checkmarx.ast-results`
   and `checkmarx.cx-dev-assist` on open-vsx.org (MAL-2026-2230 to MAL-2026-2232, 26 March 2026), `nrwl.angular-console` 18.95.0
   (MAL-2026-5161 and MAL-2026-5162, 1 June 2026) [V-live].
@@ -901,16 +912,19 @@ Acceptance criteria:
 ### R-VSX-020 · The malware gate
 Priority: **P2** · Covers: PKG-AI-021
 
-Status: **Not built** (package VSX-6).
+Status: **Built** (VSX-6: the gate of the platform at the `.vsix`, the gallery's asset and a web resource, the answers of
+`WriteError` in [errors.go](../../../internal/formats/vsx/errors.go); kit check 17, integration `vsxremote` (`malware_test.go`)).
 
-- Every `.vsix` passes the gate before its first delivery (R-MAL-013): the scanner reads the zip's members itself. The answers are R-MAL-016's
+- Every `.vsix` passes the gate before its first delivery (R-MAL-013): the scanner hands the `.vsix` to `clamd` whole, which reads the zip's
+  members itself (R-MAL-007). A web resource is a member of the stored `.vsix` and passes the `.vsix`'s gate. The answers are R-MAL-016's
   row (R-VSX-011).
 - What the gate finds is known malware by signature; the loaders of the campaigns of 2025 and 2026 (obfuscated JavaScript, invisible
   Unicode, a second stage fetched at run time) are found by advisories after the fact and held back by the release age before (H-4444).
 
 Acceptance criteria:
 
-- Kit check 17; integration `vsxremote` (`malware_test.go`): a `.vsix` with the EICAR string in one member refused.
+- Kit check 17; integration `vsxremote` (`malware_test.go`): a `.vsix` with the stand-in of the EICAR string (`clamdtest.Malware`, as no file
+  of the tree may hold EICAR itself, R-MAL-031) in one deflated member refused once scanned.
 
 ### R-VSX-021 · Blocking by publisher and by name; packs and dependencies
 Priority: **P2** · Covers: PKG-AI-021
@@ -1095,9 +1109,9 @@ the page's rows in [spec/README.md](../README.md); with the local class, R-SIG-0
 code-server and the editors without a credential, R-STOR-071's row (no editor checks a digest of a `.vsix` it downloads [I]), and, ahead
 of the plan, the scheme `openvsx-ed25519` in R-SIG-001's list (Q-VSX-45), R-REPO-065's probe row, R-REPO-066's preset repository,
 R-REPO-079's row, R-OPS-049's row, the guide `vsx` of R-CUR-029 (Q-ARCH-1443). Made by VSX-7: R-STOR-071's row without
-`vsx.gallery.unpkg` (Q-VSX-64), the rule set's listing in R-ARCH-008's text (Q-ARCH-1464). Made by the packages that follow (the plan's checklist):
-R-MAL-016's row and R-SIG-003's check of the scheme (VSX-6); R-CUR-023's row (VSX-8); R-VULN-038's list of formats without a runtime
-(VSX-6); R-AUTH-033's row for `ovsx publish` (VSX-11).
+`vsx.gallery.unpkg` (Q-VSX-64), the rule set's listing in R-ARCH-008's text (Q-ARCH-1464). Made by VSX-6: R-MAL-016's row, R-SIG-003's
+list and R-SIG-006's row of the scheme, R-VULN-003's list of ecosystems imported and R-VULN-038's list of formats without a runtime. Made
+by the packages that follow (the plan's checklist): R-CUR-023's row (VSX-8); R-AUTH-033's row for `ovsx publish` (VSX-11).
 
 ## Deferred
 
@@ -1388,7 +1402,7 @@ another publisher's on each registry (the counterfeit namespaces of August 2026)
 | (a) A remote of open-vsx.org matches both spellings; another upstream the plain records (chosen) | A record of the same ID and version on either registry is worth a finding a triager can dismiss | A Marketplace record may name an extension that differs on Open VSX |
 | (b) Only the upstream's own spelling | No finding from the other registry | `nrwl.angular-console` 18.95.0 would be missed where only one record existed |
 
-**Choice:** (a). **Applied in the spec:** R-VSX-019.
+**Choice:** (a), amended by Q-VSX-65: every repository matches both spellings. **Applied in the spec:** R-VSX-019.
 
 ### Q-VSX-18 · The error shape
 
@@ -1783,7 +1797,7 @@ not list. Without the scheme, the first fill of a signed `.vsix` fails in the st
 
 | Option | For | Against |
 |---|---|---|
-| (a) `Detect` names the `.sigzip` with the scheme `openvsx-ed25519`; the format's migration admits it; the store's verdict stays **Scheme not supported** until VSX-6 checks it (chosen) | The store keeps the signature from the first fill; VSX-6 adds the check and nothing else | The store shows a verdict for a signature the fill already checked (H-4519) |
+| (a) `Detect` names the `.sigzip` with the scheme `openvsx-ed25519`; the format's migration admits it; the store's verdict stays **Scheme not supported** until VSX-6 checks it (chosen) | The store keeps the signature from the first fill; VSX-6 adds the check and nothing else | Until VSX-6 the store shows no verdict for a signature the fill already checked (H-4519, closed by VSX-6: Q-VSX-66) |
 | (b) `Detect` finds nothing until VSX-6 | No scheme before its check | The declaration names a signature that nothing detects; kit check 18 wants a candidate |
 | (c) The scheme `unknown` until VSX-6 | No migration of the list | A wrong row VSX-6 has to rewrite |
 
@@ -2132,6 +2146,50 @@ R-MAL-013).
 `vsx.gallery.unpkg` of [routes.go](../../../internal/formats/vsx/routes.go); unit `TestR_VSX_002_EveryPathOfTheTableIsOneRoute`,
 `TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind` of [limits_kinds_test.go](../../../internal/formats/all/limits_kinds_test.go), kit `TestR_VSX_001_Conformance`.
 
+### Q-VSX-65 · Every repository matches OSV's records in both spellings
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-6 — selected from the options below; it stands until
+the owner objects.
+
+Context: Q-VSX-17 (a) let a remote of another upstream than open-vsx.org match the plain records alone. The adapter declares one
+ecosystem and reads an entry by its name; which spellings a version matches would have to be chosen per repository. A remote of another
+upstream is `not_covered` until its `matchPublicAdvisories` is `always` (R-VULN-010), and such an upstream is in practice a mirror of
+open-vsx.org or another installation of Quader.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Both spellings for every repository, the name folded (chosen) | One adapter; a mirror of open-vsx.org is checked as open-vsx.org is; a remote of another upstream matches only where its owner chose `always` | A remote of a Marketplace mirror gets Open VSX's records of the same ID, which a triager dismisses |
+| (b) Per repository, by the upstream's host, as apk's keys of a remote are read | Q-VSX-17 as written | A key of the evaluation per repository for 21 records; a mirror of open-vsx.org misses its own records |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-019, Q-VSX-17. Built: `AdvisoryName` and `AdvisoryQualifiedName` of
+[vulnerability.go](../../../internal/formats/vsx/vulnerability.go); unit `TestR_VSX_019_RealVSCodeRecordsMatchBothSpellingsByTheFoldedID`.
+
+### Q-VSX-66 · The store checks the signature with the key the remote stored, as an upstream's key
+
+Status: **Decided by the development agent** on 2026-12-21 in building package VSX-6 — selected from the options below; it stands until
+the owner objects.
+
+Context: the fill checks the signature with the key of the version's `files.publicKey` and stores the key as a document at
+`api/-/public-key/<id>` (R-VSX-015); the version's row names the key's ID (`vsx_files.key_id`). The store's check of a signature runs
+later, in the job `signature-verify`, and reads keys from the trust anchors and from what a remote announces (R-SIG-006, as npm's keys
+document). Pure Ed25519 hashes the signature's point and the key with the whole message, so no digest of the `.vsix` can be kept for a
+later check with another key.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The key the remote stored for the version is an upstream's key: **Valid**, untrusted; the anchors' Ed25519 keys are tried too; no key that verifies is **No key** (chosen) | The store says what the fill proved, with the same key; the remote's own key, not another remote's | A key the remote stores after the check does not decide it again (H-4580) |
+| (b) The store copies the fill's result | No second read of the `.vsix` | Two verdicts of one signature, one of them unchecked by the store |
+| (c) The store checks with anchors only | No key from the upstream in the store | Every signature of Open VSX reads **No key** unless an administrator copies the registry's key into an anchor |
+
+**Choice:** (a). A signature no key verifies is **No key**, not **Invalid**: with a key of the scheme alone the check cannot tell another
+key from other content, as `public-key`'s (Q-SIG-115). The scheme's migration is 00328's (Q-VSX-45): the plan's migration 00341 is not
+needed. **Applied in the spec:** R-VSX-015; [signatures.md](../signatures.md) R-SIG-003, R-SIG-006. Built: `Check` of
+[openvsx.go](../../../internal/signatures/scheme/openvsx/openvsx.go), `KeyOf` of
+[sigzip.go](../../../internal/formats/vsx/sigzip/sigzip.go), the query `SignatureUpstreamKeys` of
+[signature_trust.sql](../../../internal/meta/postgres/queries/signature_trust.sql) and `vsxKey` of
+[checks.go](../../../internal/signatures/store/checks.go); unit `TestR_SIG_006_OpenVSXSignatureIsCheckedOverTheWholeVsix`, integration
+`signatures` (`upstream_keys_test.go`) and `vsxremote` (`remote_test.go`).
+
 ## What this does not cover
 
 ### H-4430 · VS Code itself is not served
@@ -2247,12 +2305,6 @@ Component: signatures (R-VSX-015). Subject: the key of `api/-/public-key/<id>`, 
 upstream's API host signed, though another host serves it; an upstream whose API host is taken over signs and serves what it likes, and
 no key is pinned in the repository's settings.
 
-### H-4519 · The store shows no verdict for a signature the fill checked
-
-Component: the store's check of the scheme `openvsx-ed25519` (R-VSX-015, Q-VSX-45). Subject: every `.sigzip` a remote stores until
-package VSX-6. **Live**: the fill refuses a `.vsix` its signature does not verify and records **Verified** in the version's row, while
-the signature object's verdict is **Scheme not supported**; the version page shows the signature with VSX-6.
-
 ### H-4520 · A remote follows a redirect to any host
 
 Component: the remote's reads (R-VSX-012, Q-VSX-48, R-REPO-039). Subject: an upstream that answers `302` to a host that is not its own
@@ -2317,3 +2369,10 @@ Component: R-VSX-022 (Q-VSX-61). Subject: a version whose upstream `timestamp` l
 that is taken over, or a registry that writes an old `timestamp` for a new version, passes the version at once; the release age counts
 from `seen_at` only where no `timestamp` is written. A `timestamp` in the future holds the version back until it is past and then the
 setting's days.
+
+### H-4580 · A signature whose key arrives after its check stays No key
+
+Component: the store's check of `openvsx-ed25519` (R-VSX-015, Q-VSX-66). Subject: a `.vsix` a remote stored while its key was
+**Key unavailable**. **Live** for every remote: the job `signature-verify` checks the signature once, with the keys there then, and
+reads **No key**; a key the remote stores with a later fill, or an anchor added later, does not decide it again, since pure Ed25519 keeps
+no digest for the trust step to check against (R-SIG-012).

@@ -19,10 +19,10 @@ A signed version carries a badge beside its number and in its page's head; a sig
 | **Invalid signature** | The only signatures do not match the content or the named publisher |
 
 Without a badge the details say **Not checked yet** (seconds), **Scheme not supported** or **No signature**. A registry's own signature
-(npm's, nuget.org's countersignature) reads "Origin confirmed by registry" and never carries the badge.
+(npm's, nuget.org's, Open VSX's) reads "Origin confirmed by registry", never a badge.
 
 The tab **Signatures** names where the artifact came from, then each signature with signer, time, certificate, anchor and an
-attestation's CI job (**Published from**). Repositories stand apart, a virtual one with each member you may read.
+attestation's CI job (**Published from**). Repositories stand apart; a virtual one lists each readable member.
 
 | Format | What is checked |
 |---|---|
@@ -36,6 +36,7 @@ attestation's CI job (**Published from**). Repositories stand apart, a virtual o
 | Maven | A file's OpenPGP signature `.asc` |
 | RubyGems | The `.gem`'s X.509 signature; `gem push --attestation`'s Sigstore attestation |
 | Terraform | A provider's `SHA256SUMS` signature, the publisher's and the registry's |
+| [VS Code extensions](../formats/vsx.md#signature-advisories-and-malware) | Open VSX's signature |
 | Alpine, CRAN, RPM | The package's own signature |
 | Generic | A file beside the file (`.asc`, `.sig`, `.sigstore.json`, `.jws.sig`, `.cose.sig`); the signed file carries the badge |
 | Conan | Nothing: its signing plugin checks on the client (**Scheme not supported**) |
@@ -114,8 +115,8 @@ cosign 3 with your CA's certificate writes a format neither `cosign verify` nor 
 
 **Project owners may add trust anchors for their project** (off by default) lets each Owner add anchors for the project's repositories under
 its **Settings › Trust anchors**. **Block signer** (fingerprint, issuer and serial, key ID or Sigstore
-identity, with a reason) makes every signature of that signer **Signed · signer not trusted** at once. Tick **Withdraw these
-releases** to withdraw its artifacts' releases too. Removing an anchor, blocking a signer or switching project anchors off first counts what it would refuse.
+identity, with a reason) makes every signature of that signer **Signed · signer not trusted** at once. **Withdraw these
+releases** withdraws its artifacts' releases too. Removing an anchor, blocking a signer or switching project anchors off first counts what it would refuse.
 
 ## Signing identity
 
@@ -140,4 +141,4 @@ names a mirror.
 A remote asks its upstream in the background for the signatures of what it fetched, at most 600 requests an hour. For an
 image these are its referrers and cosign's `.sig` and `.att` tags, at most four manifests, asked by `HEAD`, which Docker Hub does not count
 as pulls. A tag pulled again is asked at most daily; a mirror asks for every tag it keeps. Switch **Fetch the upstream's
-signatures** in the repository's **Settings › Signatures** off for an upstream with tight rate limits.
+signatures** in the repository's **Settings › Signatures** off for an upstream with tight limits.

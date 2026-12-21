@@ -19,6 +19,7 @@ per target platform (`universal`, `linux-x64`, `darwin-arm64`, …).
 | the editors' gallery: install, a pinned version, updates, search, an extension's details and icon | works; tried with code-server 4.151.0 |
 | Open VSX's documents, queries and search below `api/` (`ovsx get`, Theia, another Quader's remote) | works; tried with ovsx 1.5.0 |
 | blocking a publisher or an extension; the list of blocked extensions the editors read; the minimum release age | works |
+| Open VSX's signature on the stored `.vsix`'s page, malicious-extension reports of osv.dev, the malware scan | works |
 | **Set up client**, the extension's page, local and virtual repositories | not yet |
 
 ## Create a repository
@@ -133,6 +134,15 @@ The first request for a `.vsix` fetches it from Open VSX. Before it is stored:
 A refused file is not stored and is asked for again on the next request. A file without a listed signature is stored as not signed; one
 whose key Open VSX does not serve, as **Key unavailable**.
 
+## Signature, advisories and malware
+
+| What | What you see |
+|---|---|
+| Open VSX's signature | The stored `.vsix`'s page, section **Signatures**: **Origin confirmed by registry**, "signer not trusted", and "The signature matches the content" by the key the remote stored. No trust anchor knows Open VSX's key, so the file carries no badge. The key's ID and fingerprint are under **Technical details**. A version whose key Open VSX did not serve says that no key of the signer is known ([Signatures](../security/signatures.md)) |
+| Malicious extensions | osv.dev's reports of OpenSSF's malicious-packages, of Open VSX's extensions and of the Marketplace's, matched by ID in any case and version. A remote of open-vsx.org is matched; a remote of another registry once its `vulnerabilities.matchPublicAdvisories` is `always` ([Management API](../reference/api.md#repositories)). A malicious version is refused before it is fetched ([Vulnerabilities](../security/vulnerabilities.md)) |
+| Malware | Every `.vsix` is scanned with the files inside it. Malware found refuses the `.vsix`, its gallery asset and a web resource read from it ([Malware scanning](../security/malware-scanning.md)) |
+
+
 | What | How a remote answers |
 |---|---|
 | A `.vsix`, `.sha256`, `.sigzip`, an extension's README, changelog, license and icon | fetched once, then served from Quader |
@@ -150,3 +160,6 @@ whose key Open VSX does not serve, as **Key unavailable**.
 | `malformed_request` | a query or search parameter Open VSX does not accept, or a query that names no extension |
 | `upstream_integrity_mismatch`, `upstream_package_mismatch`, `vsx_upstream_signature_invalid` | the upstream's file failed a check above; nothing was stored |
 | `upstream_error` | Open VSX answered with an error or not at all, and the file was not stored before |
+| `vulnerability_blocked` | a malicious-extension report names the version; nothing was asked of the upstream |
+| `malware_found` | the scan found malware in the `.vsix` |
+| `malware_check_pending`, `malware_not_checked` | only checked artifacts may be downloaded here and the scan has not cleared it |

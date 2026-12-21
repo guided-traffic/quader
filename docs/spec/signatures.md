@@ -130,7 +130,7 @@ The words of this page:
 | Signature object | The bytes of one signature as its format carries it: a Sigstore bundle, a Notation envelope, the layer and annotations of an older cosign signature, a CMS `SignedData`, an OpenPGP signature packet, an npm registry signature `{keyid, sig}` |
 | Subject | What a signature covers, by its digest: a blob (an OCI manifest, an npm tarball, a NuGet package, an Ansible collection archive, a generic file, a Debian release document), or, for npm's registry signature, the string `<name>@<version>:<integrity>` together with the tarball it names |
 | Role | `publisher` (the publisher or its build: a signature that proves the origin of the content), `provenance` (a signed attestation of how the content was built), `registry` (a registry's own signature: npm's registry signature and publish attestation, nuget.org's repository countersignature, a Debian archive's signed index, a Galaxy signing service), `attestation` (any other attached statement: an SBOM, a scan result, an unsigned build attestation) |
-| Scheme | `sigstore-bundle`, `cosign-legacy`, `notation-jws`, `notation-cose`, `nuget-cms`, `openpgp`, `npm-registry`, `public-key` (a raw signature with a key and no certificate), `pep740` (a PEP 740 attestation object, R-SIG-080), `apk-rsa` (a v2 apk package's RSA signature member), `gem-x509` (a `.gem`'s `<entry>.sig` signatures), `openvsx-ed25519` (Open VSX's Ed25519 signature of a whole `.vsix`, its `.sigzip` beside it; stored since the class remote of [formats/vsx.md](formats/vsx.md) R-VSX-015, checked with package VSX-6, Q-VSX-45), or `unknown` |
+| Scheme | `sigstore-bundle`, `cosign-legacy`, `notation-jws`, `notation-cose`, `nuget-cms`, `openpgp`, `npm-registry`, `public-key` (a raw signature with a key and no certificate), `pep740` (a PEP 740 attestation object, R-SIG-080), `apk-rsa` (a v2 apk package's RSA signature member), `gem-x509` (a `.gem`'s `<entry>.sig` signatures), `openvsx-ed25519` (Open VSX's Ed25519 signature of a whole `.vsix`, its `.sigzip` beside it; stored since the class remote of [formats/vsx.md](formats/vsx.md) R-VSX-015, Q-VSX-45, checked by the store since package VSX-6, Q-VSX-66), or `unknown` |
 | Attachment | Where a signature reaches a subject in one repository: the item or the place in a document that carries it (R-SIG-004) |
 | Trust anchor | What the installation trusts a signer by: a CA certificate, an OpenPGP key, a public key or a Sigstore identity (R-SIG-015) |
 | Scope | The set of anchors that judges a signature: the installation's (shipped, from the Helm values, the administrator's), or a project's (the installation's plus the project's own while the switch allows them, R-SIG-019) |
@@ -194,7 +194,8 @@ blob against the collection, [storage.md](storage.md) R-STOR-024):
 CREATE TABLE signature_objects (                     -- the original of a signature, once per its own SHA-256
   sha256        bytea  PRIMARY KEY CHECK (octet_length(sha256) = 32),  -- an OCI signature's: the manifest that carries it (Q-SIG-48)
   scheme        text   NOT NULL CHECK (scheme IN ('sigstore-bundle', 'cosign-legacy', 'notation-jws', 'notation-cose', 'nuget-cms',
-                                                    'openpgp', 'npm-registry', 'public-key', 'pep740', 'unknown')),
+                                                    'openpgp', 'npm-registry', 'public-key', 'pep740', 'apk-rsa', 'gem-x509',
+                                                    'openvsx-ed25519', 'unknown')),
   media_type    text   NULL CHECK (length(media_type) <= 255),
   raw           bytea  NULL CHECK (octet_length(raw) <= 262144),  -- the bytes, when no item of their own keeps them (Q-SIG-22)
   item_blob     bytea  NULL CHECK (octet_length(item_blob) = 32), -- the blob of the item that is the original, when one is
@@ -345,6 +346,7 @@ integrity check and the trust step confirm it; the screens say which (R-SIG-035)
 | `public-key` | the signature and the algorithm; the key's hint where the format gives one |
 | `pep740` | as `sigstore-bundle`, from the bundle of version 0.3 its attestation object is converted into (R-SIG-080); the publisher statement the format keeps beside it, as `signer.publisher` |
 | `gem-x509` | the specification's `cert_chain` (PEM, root first), the signer its last certificate: its subject, its key's SHA-256 and algorithm; the signature of `data.tar.gz` and its committed digest as `signed_digest`; a chain that does not sign itself or a signer's certificate not valid at the receipt as details, not judged ([formats/rubygems.md](formats/rubygems.md) H-4233) |
+| `openvsx-ed25519` | the 64 bytes of the `.sigzip`'s `.signature.sig`; once a key verifies it, the key's SHA-256, its algorithm Ed25519 and its ID of Open VSX (the last segment of `api/-/public-key/<id>`), else the key's SHA-256; no `signed_digest`, as pure Ed25519 hashes the whole `.vsix` with the key ([formats/vsx.md](formats/vsx.md) Q-VSX-66) |
 
 - `key_ids` holds every identifier a trust anchor or a block can match: the SHA-256 fingerprint of each certificate of the chain, the issuer
   and serial of the leaf (`<issuer DN>|<serial>`), an OpenPGP fingerprint and key ID, an npm `keyid`, the SHA-256 of a raw public key.
@@ -378,18 +380,22 @@ The integrity check runs in the worker with libraries in process (R-SIG-014), on
 | `public-key` | the signature verifies with a known key over the subject's digest | none |
 | `apk-rsa` | the RSA PKCS #1 v1.5 signature of the member `.SIGN.<type>.<key>` verifies with a known RSA key over the hash its type names (`RSA` SHA-1, `RSA256` SHA-256, `RSA512` SHA-512; `DSA` is `unsupported`, `scheme_unknown`) of the package's compressed control member, and the data member's SHA-256 equals the control member's `datahash` (else `invalid`, `digest_mismatch`); the key name of the member is a hint, every known RSA key is tried ([Q-SIG-512](#q-sig-512--an-apk-packages-signature-is-checked-over-its-control-member-with-the-data-held-to-its-datahash)) | the package once |
 | `gem-x509` | every `<entry>.sig` of the `.gem` verifies with the signer's RSA or ECDSA key over the SHA-256 of the SHA-256 of its entry (RubyGems signs the entry's digest [V-run]), `metadata.gz` and `data.tar.gz` are signed (else `malformed`), and each entry's digest equals `checksums.yaml.gz`'s (else `invalid`, `digest_mismatch`); an Ed25519 signer is `unsupported`, `version_unsupported`; trust by a public-key anchor of the signer's key, since no CA anchor knows a RubyGems certificate ([Q-SIG-117](#q-sig-117--a-ca-anchors-leaf-carries-codesigning-explicitly), [formats/rubygems.md](formats/rubygems.md) Q-GEMS-27) | the `.gem` once, under the format's size limits |
+| `openvsx-ed25519` | the Ed25519 signature (RFC 8032, not pre-hashed) of the `.sigzip`'s `.signature.sig` verifies with a known Ed25519 key over the whole `.vsix`, every key tried while the `.vsix` streams once; no key verifies it: `no_key`, as `public-key`'s; a signature of 64 bytes whose S is not canonical: `invalid`, `signature_mismatch`; a `.sigzip` that does not read or holds no signature of 64 bytes: `malformed` ([formats/vsx.md](formats/vsx.md) Q-VSX-66) | the `.vsix` once, under `signatures.max_content_size` |
 | `pep740` | as `sigstore-bundle` for the converted bundle; the statement is an in-toto v1 statement of the predicate `https://docs.pypi.org/attestations/publish/v1` or SLSA provenance v1 with one subject, whose SHA-256 is the subject's and whose name is the `subject_name`, compared as the format parses its file names; the certificate carries what a publisher statement requires (R-SIG-080) | none |
 
-- **Known keys of a keyless scheme** (`openpgp`, `npm-registry`, `public-key`, `apk-rsa`): the keys of the anchors of any scope, and, for the
+- **Known keys of a keyless scheme** (`openpgp`, `npm-registry`, `public-key`, `apk-rsa`, `openvsx-ed25519`): the keys of the anchors of any scope, and, for the
   integrity check alone, a key the upstream itself announces (npm's `-/npm/v1/keys` of a remote, a Galaxy signing service's key, Debian's
   `deb.upstreamKeys`, R-SIG-030, the keys a Terraform remote's stored download answer names, Q-SIG-499, an RPM remote's `rpm.upstreamKeys`
-  and an apk remote's `apk.upstreamKeys`, [Q-SIG-515](#q-sig-515--an-rpm-or-apk-remotes-upstream-keys-check-its-packages-signatures-and-are-no-anchor)),
+  and an apk remote's `apk.upstreamKeys`, [Q-SIG-515](#q-sig-515--an-rpm-or-apk-remotes-upstream-keys-check-its-packages-signatures-and-are-no-anchor),
+  the key a VS Code extension remote stored for the version, [formats/vsx.md](formats/vsx.md) Q-VSX-66),
   each only for the signatures that remote attaches. A key that only the upstream announces makes the signature `valid` and leaves it untrusted
   ([Q-SIG-24](#q-sig-24--a-signature-without-a-key-or-with-a-blocked-signer-reads-signed--signer-not-trusted)).
 - **The committed digest is kept** ([Q-SIG-23](#q-sig-23--a-keyless-scheme-keeps-the-digest-its-signature-commits-to)). For a keyless
   scheme the read computes the digest the signature commits to (for OpenPGP the hash of the content and the packet's trailer, for npm the
   hash of the message, for `apk-rsa` the hash of the control member) and stores it in `signed_digest`; an anchor added later checks the signature against it without reading the
-  content again. A `no_key` signature becomes `valid` or `invalid` by the trust job (R-SIG-012).
+  content again. A `no_key` signature becomes `valid` or `invalid` by the trust job (R-SIG-012). `openvsx-ed25519` keeps none: pure
+  Ed25519 hashes the whole `.vsix` with the key, so its `no_key` stays until the signature is checked again ([formats/vsx.md](formats/vsx.md)
+  H-4580).
 - **Closed reasons:** `digest_mismatch`, `subject_mismatch` (a payload, a target descriptor or an attestation's subject names other
   content), `signature_mismatch`, `chain_broken`, `log_entry_invalid`, `timestamp_invalid`, `attribute_missing`, `weak_algorithm`,
   `scheme_unknown`, `version_unsupported`, `limits_exceeded`, `subject_missing`, `content_unreadable`, `publisher_mismatch` (the
@@ -805,6 +811,7 @@ that calls each verifier, outside the repository:
 | NuGet's CMS `SignedData` and its RFC 3161 timestamp | code of this repository on `encoding/asn1` since the measurement's defect 1 ([Q-SIG-216](#q-sig-216--quader-reads-nugets-cms-itself-and-a-signer-named-by-its-key)): the reader of both forms of a signer, the countersignature, the timestamp's TSTInfo, the attribute checks and the unsigned-package hash. `github.com/digitorus/pkcs7` (MIT) and `github.com/digitorus/timestamp` (BSD-2-Clause), measured here first, read a signer named by issuer and serial number only; they stay in the build for sigstore-go's timestamps and Quader's reading of a bundle's timestamp ([proofs.go](../../internal/signatures/scheme/sigstore/proofs.go)) | BSD-3-Clause (the standard library) | none |
 | OpenPGP | `github.com/ProtonMail/go-crypto` v1.5.2, already in the build (Debian) | BSD-3-Clause | 0.04 MiB |
 | npm's ECDSA and a raw public key | the standard library | BSD-3-Clause | none |
+| Open VSX's Ed25519 over a streamed `.vsix` | `filippo.io/edwards25519` v1.2.0, already in the build for the remote's fill ([formats/vsx.md](formats/vsx.md) Q-VSX-39) | BSD-3-Clause | none |
 
 - Together they add **4.76 MiB (6.6 %)** and 52 modules, all under Apache-2.0, MIT, BSD-2-Clause or BSD-3-Clause, and one under MPL-2.0
   (`go-cose`, file-level copyleft: its unmodified source stays available upstream). The repository has no list of third-party licences to

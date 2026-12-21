@@ -4,11 +4,14 @@ package vsxremote
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/formats/vsx/vsxtest"
+	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/stubkit"
 	"github.com/guided-traffic/quader/test/vsxstub"
 )
@@ -56,6 +59,20 @@ func TestR_VSX_012_To_R_VSX_016_ARemoteReadsAnOpenVSXRegistry(t *testing.T) {
 		}
 		if n := e.st.Number(`SELECT count(*) FROM vsx_versions WHERE repo_id = $1 AND folded = 'acme.core' AND page <> ''`, e.repoID(remote)); n != 3 {
 			t.Errorf("the page wrote %d versions and platforms, want 3", n)
+		}
+	})
+
+	t.Run("the store checks the fill's signature with the key the remote stored: valid, untrusted, by Open VSX's key ID", func(t *testing.T) {
+		e := e.at(t)
+		sum := sha256.Sum256(vsxtest.VSIX(signed))
+		verdict := func() string {
+			return e.st.Text(`SELECT coalesce(string_agg(o.scheme || ' ' || s.state || ' ' || coalesce(t.state, '-') || ' ' || array_to_string(s.key_ids, ','), ';'), '')
+				FROM signatures s JOIN signature_objects o ON o.sha256 = s.object_sha256
+				LEFT JOIN signature_trust t ON t.signature_id = s.id AND t.project_id IS NULL WHERE s.subject_sha256 = $1`, sum[:])
+		}
+		testenv.WaitFor(t, "the signature's verdict", 30*time.Second, func() bool { return strings.Contains(verdict(), "untrusted") })
+		if got := verdict(); !strings.HasPrefix(got, "openvsx-ed25519 valid untrusted ") || !strings.Contains(got, e.key.ID) {
+			t.Errorf("the .vsix's signature %q, want valid by the stored key %s and untrusted (formats/vsx.md Q-VSX-66)", got, e.key.ID)
 		}
 	})
 

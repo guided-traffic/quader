@@ -23659,10 +23659,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VSX
 
-63 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
+65 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
 
 <details>
-<summary>Q-VSX: 63 questions</summary>
+<summary>Q-VSX: 65 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23682,7 +23682,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VSX-14](spec/formats/vsx.md#q-vsx-14--a-version-without-a-signature-is-served) | A version without a signature is served | Decided by the development agent on 2026-12-20 | (a) Stored and shown **Not signed**; a key that cannot be read shown **Key unavailable** and checked again later | — |
 | [Q-VSX-15](spec/formats/vsx.md#q-vsx-15--the-fills-checks) | The fill's checks | Decided by the development agent on 2026-12-20 | (a) The `.vsix`'s identity against the request, the upstream's `.sha256`, the signature; nothing stored on a mismatch | — |
 | [Q-VSX-16](spec/formats/vsx.md#q-vsx-16--no-token-in-the-gallery-url) | No token in the gallery URL | Decided by the development agent on 2026-12-20 | (a) Refused: Bearer where the editor sends one, the level `public` where it does not | — |
-| [Q-VSX-17](spec/formats/vsx.md#q-vsx-17--which-osv-records-match) | Which OSV records match | Decided by the development agent on 2026-12-20 | (a) A remote of open-vsx.org matches both spellings; another upstream the plain records | — |
+| [Q-VSX-17](spec/formats/vsx.md#q-vsx-17--which-osv-records-match) | Which OSV records match | Decided by the development agent on 2026-12-20 | (a), amended by Q-VSX-65: every repository matches both spellings. | — |
 | [Q-VSX-18](spec/formats/vsx.md#q-vsx-18--the-error-shape) | The error shape | Decided by the development agent on 2026-12-20 | (a) `{"error": <text>}`, the Bastion's `npm` shape | — |
 | [Q-VSX-19](spec/formats/vsx.md#q-vsx-19--a-minimum-release-age-of-7-days) | A minimum release age of 7 days | Decided by the owner on 2026-12-20 | (a) A setting of the remote, 7 days in the field, in the details (chosen by the owner) | [ADR-878](#adr-878--a-vsx-remote-holds-back-a-young-version-by-the-upstreams-timestamp-else-by-its-rows-first-write) |
 | [Q-VSX-20](spec/formats/vsx.md#q-vsx-20--the-control-manifest-lists-extensions-and-publishers-never-versions) | The control manifest lists extensions and publishers, never versions | Decided by the development agent on 2026-12-20 | (a) `block` rules of an extension or a publisher, and extensions whose every version carries a malicious finding | — |
@@ -23729,6 +23729,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VSX-62](spec/formats/vsx.md#q-vsx-62--the-control-manifest-is-kept-five-minutes-privately-and-names-nothing-deprecated) | The control manifest is kept five minutes, privately, and names nothing deprecated | Decided by the development agent on 2026-12-21 in building package VSX-7 | (a) `Cache-Control: private, max-age=300`; `deprecated` and `search` empty | — |
 | [Q-VSX-63](spec/formats/vsx.md#q-vsx-63--a-pack-and-a-dependent-are-answered-as-the-upstream-wrote-them) | A pack and a dependent are answered as the upstream wrote them | Decided by the development agent on 2026-12-21 in building package VSX-7 | (a) Each request decided on its own; the pack's and the dependent's answers name every member as the upstream wrote it | — |
 | [Q-VSX-64](spec/formats/vsx.md#q-vsx-64--the-vsix-is-the-gallerys-one-download-its-documents-and-members-are-metadata) | The `.vsix` is the gallery's one download; its documents and members are metadata | Decided by the development agent on 2026-12-21 in building package VSX-7 | (a) `vsx.gallery.asset` (Download) for `Microsoft.VisualStudio.Services.VSIXPackage` alone; `vsx.gallery.asset.document` and `vsx.gallery.unpkg` (Metadata) for the rest | — |
+| [Q-VSX-65](spec/formats/vsx.md#q-vsx-65--every-repository-matches-osvs-records-in-both-spellings) | Every repository matches OSV's records in both spellings | Decided by the development agent on 2026-12-21 in building package VSX-6 | (a) Both spellings for every repository, the name folded | — |
+| [Q-VSX-66](spec/formats/vsx.md#q-vsx-66--the-store-checks-the-signature-with-the-key-the-remote-stored-as-an-upstreams-key) | The store checks the signature with the key the remote stored, as an upstream's key | Decided by the development agent on 2026-12-21 in building package VSX-6 | (a) The key the remote stored for the version is an upstream's key: **Valid**, untrusted; the anchors' Ed25519 keys are tried too; no key that verifies is **No key** | — |
 
 </details>
 
