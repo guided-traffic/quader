@@ -2,7 +2,8 @@
 
 > **State (2026-12-21):** specified; DL-WHY-1 (the side, the retry decision, the attempt record) and DL-WHY-4 (the formats'
 > bounds) landed with chain 62, DL-WHY-2 (what an attempt keeps, a job's trace) and DL-WHY-3 (the API) with chain 63, DL-WHY-5 (the tab **Downloads**) and
-> DL-WHY-7 (a mirror's failed packages, migration `00329_mirror_pending_failure.sql`) with chain 64; ordered by the owner on 2026-12-20 and built after chain 59 (CONAN-9, OLL-FACTS,
+> DL-WHY-7 (a mirror's failed packages, migration `00329_mirror_pending_failure.sql`) with chain 64, DL-WHY-6 (the other places) with
+> chain 65: DL-WHY is built whole but DL-WHY-8, which waits for the owner's answer on H-4480 (below); ordered by the owner on 2026-12-20 and built after chain 59 (CONAN-9, OLL-FACTS,
 > UI-SMALL) lands. Specified in this change: [api-and-ui.md](../../spec/api-and-ui.md) R-UI-299, Q-UI-2460, Q-UI-2461;
 > [remote-curation.md](../../spec/remote-curation.md) R-CUR-034 to R-CUR-036, Q-CUR-311 to Q-CUR-316, H-4483;
 > [repositories-and-proxy.md](../../spec/repositories-and-proxy.md) R-REPO-086, Q-REPO-696;
@@ -175,9 +176,7 @@ All start after chain 59 lands. Each package updates the spec's "Built" lines, `
 [remote-downloads.md](../../manual/administer/remote-downloads.md) (and its shot where the screen changes) and the generated
 [error-codes.md](../../manual/reference/error-codes.md) where it adds a code, in the same change.
 
-| ID | Content | Requirements | Files | Tests: tier, data, seconds [I] | Builder-days [I] | Depends on |
-|---|---|---|---|---|---|---|
-| DL-WHY-6 | The other places: the tab **Upstream**'s version row (the sentence, **Details** to the row), the top bar's panel (the sentence), the previews' error notice showing the problem's `failure` as stages, the remote's **Mirror** section with its failed packages | R-UI-299 (the other places), R-REPO-086 (the screen) | `web/src/app/features/repositories/upstream/{upstream-package.ts,upstream-package.html,download-preview-dialog.ts}`, `web/src/app/shared/upstream-downloads/{upstream-downloads-panel.ts,download-words.ts}`, `web/src/app/shared/error-notice.ts`, the mirror section's component, `web/src/locale/messages*.xlf`, `web/e2e/renders/` | Vitest of each (milliseconds); renders `upstream-downloads-panel-failed`, `mirror-failures`, `download-preview-failed`, `upstream-version-failed` (4 render tests, about 40 s) | 2 | DL-WHY-5 (landed), DL-WHY-7 (landed) |
+Every package of the table is built and landed.
 
 **The owner's answer** (2026-12-21, "Option A"): the address follows the consumer view, so **DL-WHY-8** (0.5 builder-days, after DL-WHY-5, landed): the
 address and the exchanges' addresses withheld from a reader who neither manages, started the row nor reads the configuration, the
