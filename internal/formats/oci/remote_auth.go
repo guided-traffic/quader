@@ -193,7 +193,8 @@ func (remoteAdapter) ReadToken(_ context.Context, _ formats.RemoteContext, _ int
 	case tok == "":
 		return "", 0, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's token service answered without a token.")
 	case len(tok) > MaxTokenBytes:
-		return "", 0, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's token is longer than 16 KiB.")
+		return "", 0, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's token is longer than 16 KiB.",
+			errs.WithBound("bytes of a token of the upstream's token service", MaxTokenBytes, int64(len(tok))))
 	}
 	for i := 0; i < len(tok); i++ {
 		if tok[i] <= ' ' || tok[i] >= 0x7f {

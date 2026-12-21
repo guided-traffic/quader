@@ -215,7 +215,8 @@ func (b *itemBuilder) indexBlobs(m *manifest.Manifest) {
 // it names is selected. An entry with neither is not.
 func selectChildren(doc []byte, m *manifest.Manifest, platforms []string) ([]manifest.Descriptor, error) {
 	if len(m.Manifests) > maxIndexChildren {
-		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "too_many_children: an index names more than 1000 manifests")
+		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "too_many_children: an index names more than 1000 manifests",
+			errs.WithBound("manifests of an index a mirror takes", maxIndexChildren, int64(len(m.Manifests))))
 	}
 	entries := make([]manifest.Descriptor, 0, len(m.Manifests))
 	for _, d := range m.Manifests {

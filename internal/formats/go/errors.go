@@ -80,7 +80,8 @@ func invalidModule(detail string) error { return errs.E(errs.Invalid, errs.CodeI
 
 // refusal maps what the leaves refuse to its one line (Q-GO-8): a sentinel error of a module path, a version or a go.mod, or a zip's
 // *modzip.Error naming the file and the rule, is 400 invalid_module; a bound of the reader is the same refusal, as the go command's
-// zip rules refuse a zip past them; a cancelled request is a failure to retry; anything else passes through.
+// zip rules refuse a zip past them; a cancelled request is a failure to retry; anything else passes through. The leaf's error stays the
+// cause, so a bound of Quader's it carries is found where a remote's fill wraps the refusal again (remote-curation.md R-CUR-034).
 func refusal(err error) error {
 	var ze *modzip.Error
 	switch {
@@ -89,15 +90,20 @@ func refusal(err error) error {
 			errs.WithCause(err), errs.WithRetryAfter(time.Second))
 	case errors.As(err, &ze):
 		if ze.File == "" {
-			return invalidModule("The zip is refused: " + ze.Rule + ".")
+			return refused("The zip is refused: "+ze.Rule+".", err)
 		}
-		return invalidModule("The zip is refused: " + ze.File + ": " + ze.Rule + ".")
+		return refused("The zip is refused: "+ze.File+": "+ze.Rule+".", err)
 	case errors.Is(err, modpath.ErrInvalid), errors.Is(err, version.ErrInvalid), errors.Is(err, gomodfile.ErrInvalid):
-		return invalidModule("The module is refused: " + err.Error() + ".")
+		return refused("The module is refused: "+err.Error()+".", err)
 	case untrusted.IsTooLarge(err), untrusted.IsRefused(err):
-		return invalidModule("The zip is refused: " + err.Error() + ".")
+		return refused("The zip is refused: "+err.Error()+".", err)
 	}
 	return err
+}
+
+// refused is the 400 invalid_module of refusal, with the leaf's error as its cause.
+func refused(detail string, cause error) error {
+	return errs.E(errs.Invalid, errs.CodeInvalidModule, detail, errs.WithCause(cause))
 }
 
 // notFound is the 404 of a module or a version the repository does not have (Q-GO-8): a GOPROXY list with "," moves on to its next

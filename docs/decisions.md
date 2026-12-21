@@ -16638,10 +16638,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-395 questions on [spec/architecture.md](spec/architecture.md).
+396 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 395 questions</summary>
+<summary>Q-ARCH: 396 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17040,6 +17040,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1407](spec/architecture.md#q-arch-1407--the-contract-gains-the-fetch-rule-fetchleadname-every-file-under-the-lead-files-name) | The contract gains the fetch rule `FetchLeadName`: every file under the lead file's name | Decided by the development agent on 2026-12-20 in building package CONAN-9 | (a) ([ADR-821](#adr-821--the-contract-gains-the-fetch-rule-fetchleadname)). | [ADR-821](#adr-821--the-contract-gains-the-fetch-rule-fetchleadname) |
 | [Q-ARCH-1426](spec/architecture.md#q-arch-1426--the-catalogues-engine-flags-a-pre-release-by-the-formats-view-adapter) | The catalogue's engine flags a pre-release by the format's view adapter | Decided by the development agent on 2026-12-20 in building package FOLLOW-1 | (a) The engine adds the flag to every version of a lookup's answer by the view adapter's `Prerelease`, where the catalogue did not | — |
 | [Q-ARCH-1445](spec/architecture.md#q-arch-1445--trimslash-is-one-of-the-setup-functions-a-guides-as-a-snippets) | `trimslash` is one of the setup functions, a guide's as a snippet's | Decided by the development agent on 2026-12-21 in building package CONAN-10 | (a) `SetupFuncs` holds `trimslash`, the API and the kit take it from there | — |
+| [Q-ARCH-1450](spec/architecture.md#q-arch-1450--kit-check-28-holds-a-refusal-of-other-bytes-to-the-class-integrity) | Kit check 28 holds a refusal of other bytes to the class integrity | Decided by the development agent on 2026-12-21 in building package DL-WHY-4 | (a). | — |
 
 </details>
 
@@ -18541,10 +18542,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CUR
 
-180 questions on [spec/remote-curation.md](spec/remote-curation.md).
+181 questions on [spec/remote-curation.md](spec/remote-curation.md).
 
 <details>
-<summary>Q-CUR: 180 questions</summary>
+<summary>Q-CUR: 181 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18728,6 +18729,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-314](spec/remote-curation.md#q-cur-314--what-quader-knows-of-an-attempt-goes-to-every-reader-what-the-upstream-wrote-to-who-acts-on-it) | What Quader knows of an attempt goes to every reader, what the upstream wrote to who acts on it | Decided by the development agent on 2026-12-20 | (a). | — |
 | [Q-CUR-315](spec/remote-curation.md#q-cur-315--a-failed-attempt-writes-no-audit-event-and-sends-no-notification) | A failed attempt writes no audit event and sends no notification | Decided by the development agent on 2026-12-20 | (a). | — |
 | [Q-CUR-316](spec/remote-curation.md#q-cur-316--a-downloads-stages-are-the-runs-five-steps-composed-from-what-the-row-keeps) | A download's stages are the run's five steps, composed from what the row keeps | Decided by the development agent on 2026-12-20 | (a). | [ADR-845](#adr-845--a-failure-of-a-download-says-whose-it-is-keeps-what-its-attempt-saw-and-is-retried-only-where-another-attempt-can-end-otherwise) |
+| [Q-CUR-317](spec/remote-curation.md#q-cur-317--a-bounds-value-is-the-count-where-it-is-known-and-where-the-reader-stopped-where-it-is-not) | A bound's value is the count where it is known, and where the reader stopped where it is not | Decided by the development agent on 2026-12-21 | (a). | — |
 
 </details>
 

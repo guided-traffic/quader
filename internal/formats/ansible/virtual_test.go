@@ -950,6 +950,15 @@ func TestR_ANS_022_ARoleIdNamesItsMember(t *testing.T) {
 			t.Errorf("%s missing in %s", want, got)
 		}
 	}
+	// R-CUR-034: a member's role document past the bound held for the rewrite is refused as Quader's bound.
+	c := &capture{}
+	if _, err := c.Write(make([]byte, maxRoleAnswer)); err != nil {
+		t.Fatal(err)
+	}
+	_, err := c.Write([]byte("x"))
+	if b, ok := errs.BoundOf(err); !ok || b.Limit != maxRoleAnswer || b.Value != maxRoleAnswer+1 {
+		t.Errorf("a role document of %d bytes: %v, the bound %+v (%t)", maxRoleAnswer+1, err, b, ok)
+	}
 }
 
 func roleWorld(t *testing.T) (*world, *[]string) {

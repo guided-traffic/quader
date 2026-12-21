@@ -96,6 +96,14 @@ func parse(t *testing.T, doc, ct string) (*Manifest, error) {
 	return Parse([]byte(doc), ct, limits())
 }
 
+// wantBound asserts the bound of Quader's an error carries (remote-curation.md R-CUR-034): a remote's download names it as Quader's.
+func wantBound(t *testing.T, err error, want errs.Bound) {
+	t.Helper()
+	if b, ok := errs.BoundOf(err); !ok || b != want {
+		t.Errorf("the bound of %v is %+v (%t), want %+v", err, b, ok, want)
+	}
+}
+
 func wantCode(t *testing.T, err error, kind errs.Kind, code string) {
 	t.Helper()
 	e, ok := errs.As(err)
@@ -339,6 +347,7 @@ func TestR_OCI_020_CraftedBounds(t *testing.T) {
 		doc = `{"schemaVersion":2,"config":` + desc + `,"layers":[` + strings.TrimSuffix(strings.Repeat(desc+",", MaxDescriptors), ",") + `]}`
 		_, err := parse(t, doc, tImage)
 		wantCode(t, err, errs.TooLarge, errs.CodeOCISizeInvalid)
+		wantBound(t, err, errs.Bound{Name: "descriptors of an image manifest", Limit: MaxDescriptors, Value: MaxDescriptors + 1})
 	})
 	t.Run("a 5 MiB index", func(t *testing.T) {
 		pad := strings.Repeat("a", 5<<20)
@@ -359,6 +368,7 @@ func TestR_OCI_020_CraftedBounds(t *testing.T) {
 		}
 		_, err := parse(t, doc+" ", tIndex)
 		wantCode(t, err, errs.TooLarge, errs.CodeOCISizeInvalid)
+		wantBound(t, err, errs.Bound{Name: "bytes of an image manifest", Limit: 4 << 20, Value: 4<<20 + 1})
 	})
 	t.Run("a descriptor digest that climbs out of the layout", func(t *testing.T) {
 		doc := `{"schemaVersion":2,"config":{"mediaType":"a/b","digest":"sha256:../../x","size":1},"layers":[]}`

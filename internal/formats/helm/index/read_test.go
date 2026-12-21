@@ -85,8 +85,18 @@ func TestR_HELM_013_AnIndexOutsideTheBoundsIsRefusedWhole(t *testing.T) {
 		"100,001 entries": []byte("apiVersion: v1\nentries:\n  a:\n" + strings.Repeat("  - {}\n", MaxUpstreamVersions+1)),
 		"32 MiB + 1":      make([]byte, MaxUpstreamBytes+1),
 	} {
-		if up, err := Read(doc, testBase); !errors.Is(err, ErrUpstream) {
+		up, err := Read(doc, testBase)
+		if !errors.Is(err, ErrUpstream) {
 			t.Errorf("%s: Read = %+v, %v, want ErrUpstream", name, up, err)
+		}
+		// R-CUR-034: the two bounds are Quader's, which a remote's fill marks; the other refusals are the upstream's document.
+		var b *BoundError
+		want := map[string]BoundError{
+			"100,001 entries": {Name: "versions of an index.yaml", Limit: MaxUpstreamVersions, Value: MaxUpstreamVersions + 1},
+			"32 MiB + 1":      {Name: "bytes of an index.yaml", Limit: MaxUpstreamBytes, Value: MaxUpstreamBytes + 1},
+		}[name]
+		if bounded := errors.As(err, &b); bounded != (want.Name != "") || bounded && (b.Name != want.Name || b.Limit != want.Limit || b.Value != want.Value) {
+			t.Errorf("%s: the bound %+v (%t), want %+v", name, b, bounded, want)
 		}
 	}
 	if up, err := Read([]byte("apiVersion: v1\nentries:\n  a:\n"+strings.Repeat("  - {}\n", 1000)), testBase); err != nil || up.Skipped != 1000 {

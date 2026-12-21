@@ -102,12 +102,12 @@ func remoteConformance(fx *formattest.Fixture) {
 		},
 	}
 	fx.Download = []string{kitPath(kindMod, kitRefused)}
-	// Check 28 (R-REPO-041): the kit's remote names no checksum database, so the h1: hash a fill records is the first fetch's and a .mod of
-	// other bytes that is still a go.mod of the module is stored. The kit's other bytes of the zip break its own CRC and are refused for
-	// that, not by a hash: a well-formed zip of other content would be stored under the same gap.
-	fx.Unchecked = map[string]string{
-		kitPath(kindMod, kitRefused): "a remote without checksumDatabase checks the h1: hash against nothing but what it stored before (H-3386)",
-	}
+	// Check 28 (R-REPO-041, R-CUR-034): the kit's remote names no checksum database, so no digest binds the version's files: the h1: hash
+	// a fill records is the first fetch's, and a .mod of other bytes that is still a go.mod of the module is stored. The kit's other bytes
+	// of the zip break its own CRC and are refused for that, as no zip Go reads (upstream_invalid), not by a hash: a well-formed zip of
+	// other content would be stored under the same gap.
+	gap := "a remote without checksumDatabase checks the h1: hash against nothing but what it stored before (H-3386)"
+	fx.Unchecked = map[string]string{kitPath(kindMod, kitRefused): gap, kitPath(kindZip, kitRefused): gap}
 	// The checksum database's relay (R-GO-014) is a remote's alone: a remote that names a database relays it, the kit's own names none.
 	relay := &formattest.ContentRemote{
 		URL: kitUpstream, Document: map[string]any{"go": map[string]any{"checksumDatabase": "sum.golang.org"}},

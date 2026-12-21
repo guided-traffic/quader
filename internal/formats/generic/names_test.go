@@ -155,6 +155,13 @@ func TestR_GENERIC_021_ANameIsAFileOfTheRepository(t *testing.T) {
 	if err := prep("", "anything, a file's bytes"); err != nil {
 		t.Errorf("a file's fill was read as a name: %v", err)
 	}
+	// R-CUR-034: a name longer than a path, and a chain of names past maxNameHops, are Quader's bounds.
+	if b, ok := errs.BoundOf(prep(nameVariant, strings.Repeat("a", maxNameBytes+1))); !ok || b.Limit != maxNameBytes || b.Value != maxNameBytes+1 {
+		t.Errorf("a name of %d bytes: the bound %+v (%t)", maxNameBytes+1, b, ok)
+	}
+	if b, ok := errs.BoundOf(tooManyNames()); !ok || b.Limit != maxNameHops || b.Value != maxNameHops+1 {
+		t.Errorf("a chain of names past %d: the bound %+v (%t)", maxNameHops, b, ok)
+	}
 	if !ra.NamesByRedirect(formats.Path{Path: "x"}, nameVariant) || ra.NamesByRedirect(formats.Path{Path: "x"}, "") {
 		t.Error("NamesByRedirect does not name the variant of a name alone")
 	}

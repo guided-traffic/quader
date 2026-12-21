@@ -467,8 +467,9 @@ func (r *run) fillPlanned(ctx context.Context, w *planWorld, what, p string) {
 	held := r.heldTo(w.h, formats.Path{Path: p}, announced)
 	switch step, err := r.fillAt(ctx, w, p, data, held); step {
 	case stepDigest:
+		e, _ := errs.As(err)
 		fail("the gate announces the %s and the upstream's file has another: the engine holds the fill to it and stores nothing "+
-			"(R-REPO-041); the fixture's documents announce the digests of the files its upstream serves", err)
+			"(R-REPO-041); the fixture's documents announce the digests of the files its upstream serves", e.Detail)
 	case stepFillCheck:
 		fail("the format's fill inspection refuses it: %v", err)
 	case stepCommit:
@@ -490,7 +491,8 @@ const (
 // nil for a fill that stored it.
 func (r *run) fillAt(ctx context.Context, w *planWorld, p string, data []byte, held formats.Digests) (fillStep, error) {
 	if alg, want := differs(held, data); alg != "" {
-		return stepDigest, fmt.Errorf("%s %x", alg, want)
+		// The engine's code (proxy integrityMismatch, R-REPO-041); the detail names the digest for the kit's messages.
+		return stepDigest, errs.E(errs.UpstreamFailed, errs.CodeUpstreamIntegrityMismatch, fmt.Sprintf("%s %x", alg, want))
 	}
 	path := formats.Path{Path: p}
 	var ins *formats.Inspection

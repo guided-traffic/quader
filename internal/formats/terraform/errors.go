@@ -50,7 +50,7 @@ func docsError(err error) error {
 	case untrusted.IsTooLarge(err):
 		return err
 	case asErr(err, &e) && e.Kind == errs.Unprocessable:
-		return errs.E(errs.Unprocessable, CodeInvalidDocs, "The documentation's archive is refused: "+e.Detail)
+		return errs.E(errs.Unprocessable, CodeInvalidDocs, "The documentation's archive is refused: "+e.Detail, errs.WithCause(err))
 	case asErr(err, &e):
 		return err
 	}

@@ -28,7 +28,11 @@ func (a remoteAdapter) InspectsFill(p formats.Path) bool {
 func (a remoteAdapter) InspectFill(_ context.Context, _ formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
 	want, _ := a.built(p)
 	if sum := sha256.Sum256(want); sp.Size() != int64(len(want)) || !bytes.Equal(sp.Digests().SHA256, sum[:]) {
-		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamIntegrityMismatch, "The upstream's file "+p.Path+" is not the one its name names; it is not stored.")
+		code := errs.CodeUpstreamIntegrityMismatch
+		if a.f.has(string(FillRefusesAsUpstream)) {
+			code = errs.CodeUpstreamError
+		}
+		return nil, errs.E(errs.UpstreamFailed, code, "The upstream's file "+p.Path+" is not the one its name names; it is not stored.")
 	}
 	return nil, nil //nolint:nilnil // accepted, nothing to record
 }

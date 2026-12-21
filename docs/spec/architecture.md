@@ -4443,7 +4443,8 @@ Check 28 is specified with the download ahead, the mirror pass and the probes ([
 [Q-ARCH-1093](#q-arch-1093--a-later-download-is-the-delivery-fixtures-file-and-the-requests-the-fixture-names),
 [Q-ARCH-1388](#q-arch-1388--check-28-holds-each-planned-file-to-the-digests-its-gate-announced-as-the-engine-does),
 [Q-ARCH-1389](#q-arch-1389--check-28-holds-a-format-that-admits-require-to-a-sha-256-for-each-planned-file),
-[Q-ARCH-1390](#q-arch-1390--check-28-serves-each-planned-file-with-other-bytes-of-its-size-and-wants-them-refused)):
+[Q-ARCH-1390](#q-arch-1390--check-28-serves-each-planned-file-with-other-bytes-of-its-size-and-wants-them-refused),
+[Q-ARCH-1450](#q-arch-1450--kit-check-28-holds-a-refusal-of-other-bytes-to-the-class-integrity)):
 
 28. Version plan, for a format with the class remote, over check 23's fixture and its version `Refused`, on a remote repository of the
     in-memory host whose upstream is the fixture's: what a download ahead plans for the version (`VersionProbe`, then `ProbeContent`)
@@ -4457,9 +4458,11 @@ Check 28 is specified with the download ahead, the mirror pass and the probes ([
     those files and nothing of another version, and raises no version but this one; with `VersionFetch` `FetchLeadFile` or
     `FetchAnyFile` the version is listed after it. Other bytes: the download ahead stored once more, each planned file first served with
     one byte of its own changed, at its start, its middle and its end, each alone (`checks_tamper.go`); each such fill is refused, by the
-    digests the engine holds it to, the format's fill inspection or the commit, and stores no item and no version. A file
-    `Fixture.Unchecked` names with the `H-<n>` of the documented gap that lets other bytes through is held to the opposite: one of them
-    is stored, so the entry fails once the gap is closed. A later download of the version (the fixture's `Artifact` and
+    digests the engine holds it to, the format's fill inspection or the commit, stores no item and no version, and carries a code the
+    download queue classifies `integrity` and no bound of Quader's ([remote-curation.md](remote-curation.md) R-CUR-034; the failure
+    "R-CUR-034 a tampered file is integrity"). A file `Fixture.Unchecked` names with the `H-<n>` of the documented gap is one no digest
+    binds: its other bytes may be stored or refused for what the format reads of them, and a refusal of them as `integrity` fails the
+    entry, since the gap is then closed. A later download of the version (the fixture's `Artifact` and
     `Fixture.Download`, a GET each) answers `200` from what was stored, the upstream's files out of reach. The download ahead and the
     mirror pass store the same; `VersionProbe` of a version the upstream does not have answers not found and no error. The probe hand-off: a GET and a HEAD of
     the version's file and of each `Fixture.Probes` request and a GET of each of the package's documents hand the host one probe of the
@@ -18205,6 +18208,26 @@ not defined".
 | (b) Conan's guide writes the address with its slash | Nothing moves | The guide's line differs from the snippet's |
 
 **Choice:** (a). **Applied in the spec:** the contract's list of functions above.
+
+### Q-ARCH-1450 · Kit check 28 holds a refusal of other bytes to the class integrity
+
+Status: **Decided by the development agent** on 2026-12-21 in building package DL-WHY-4 — selected from the options below; it stands
+until the owner objects. Built: `integrity` and `integrityCodes` of [checks_tamper.go](../../internal/formats/formattest/checks_tamper.go),
+`TestR_CUR_034_TheKitsIntegrityCodesAreTheQueues`, the test format's defect `FillRefusesAsUpstream`; Go's `.zip` joins `Fixture.Unchecked`.
+
+Context: R-CUR-034 asks that other bytes under a file's name are `integrity` in the download queue (bytes that do not match, side
+upstream, not retried). Measured on the kit's version of every format with check 28 on 2026-12-21: the engine's held digests and the
+format's fill checks refuse with an integrity code, but Go's fill check refused its `.mod` and `.zip` as `upstream_error` (a parse of what
+no digest binds without a checksum database, H-3386), and the kit's own digest step of the fill refused without a code. The kit cannot
+import the engine (`internal/proxy`), which holds the classification.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The kit keeps the list of integrity codes, a test beside it holds the list to the queue's rows; a refusal is integrity where it carries no bound and one of those codes; `Unchecked` means that no digest binds the file, so a refusal of its bytes as anything but integrity passes and one as integrity fails the entry (chosen)** | Every format at once, microseconds; the kit stays free of the engine; a gap's file that a parse refuses stays a gap, as H-3386 says | Two lists, held equal by a test |
+| (b) Hand the kit a classifier from the conformance test | One list | Every format's test wires the engine in, and the next one forgets it |
+| (c) Make Go's parse refusals integrity | No change of `Unchecked` | A parse cannot tell other bytes from a broken module; without a checksum database the file is unbound, which is what the gap says |
+
+**Choice:** (a). **Applied in the spec:** check 28 of R-ARCH-010; [remote-curation.md](remote-curation.md) R-CUR-034.
 
 ## What this does not cover
 

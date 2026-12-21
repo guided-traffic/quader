@@ -209,7 +209,8 @@ func archiveError(err error) error {
 	case asErr(err, &e) && (e.Code == CodeInvalidArchive || e.Code == CodeInvalidDocs):
 		return err
 	case asErr(err, &e) && e.Kind == errs.Unprocessable:
-		return invalidArchive("The archive is refused: " + e.Detail)
+		// The reader's error stays the cause: a bound of Quader's it carries is found by a download (remote-curation.md R-CUR-034).
+		return errs.E(errs.Unprocessable, CodeInvalidArchive, "The archive is refused: "+e.Detail, errs.WithCause(err))
 	case asErr(err, &e):
 		return err
 	}

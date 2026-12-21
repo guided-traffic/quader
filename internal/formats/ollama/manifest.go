@@ -123,14 +123,22 @@ func invalidf(format string, args ...any) error {
 	return errManifestInvalid("The manifest is not valid: " + fmt.Sprintf(format, args...) + ".")
 }
 
-func tooLarge() error {
-	return errs.E(errs.TooLarge, errs.CodeOllamaSizeInvalid, "The manifest is larger than 4 MiB or holds more than 100,000 JSON values.")
+func tooLarge(opts ...errs.Option) error {
+	return errs.E(errs.TooLarge, errs.CodeOllamaSizeInvalid, "The manifest is larger than 4 MiB or holds more than 100,000 JSON values.", opts...)
+}
+
+// overBound is the refusal of a manifest that names more than MaxDescriptors descriptors, n of what: a client still reads
+// MANIFEST_INVALID, and the error carries the bound, so a download from a remote names the refusal as Quader's and does not retry it
+// (remote-curation.md R-CUR-034).
+func overBound(subject, what string, n int) error {
+	return errs.E(errs.Invalid, errs.CodeOllamaManifestInvalid, fmt.Sprintf("The manifest is not valid: %s names more than %d %s.", subject, MaxDescriptors, what),
+		errs.WithBound(what+" of "+subject+"'s manifest", MaxDescriptors, int64(n)))
 }
 
 // Parse reads data as a manifest of the type mediaType names (R-OLL-004).
 func Parse(data []byte, mediaType string) (*Manifest, error) {
 	if len(data) > MaxManifestBytes {
-		return nil, tooLarge()
+		return nil, tooLarge(errs.WithBound("bytes of a model's manifest", MaxManifestBytes, int64(len(data))))
 	}
 	if mediaType != TypeModel && mediaType != TypeList {
 		return nil, errManifestInvalid("The manifest is neither a model (" + TypeModel + ") nor a model list (" + TypeList + ").")
@@ -185,7 +193,7 @@ func (m *Manifest) readModel(obj fields) error {
 		return err
 	}
 	if len(layers) > MaxDescriptors {
-		return invalidf("a model names more than %d layers", MaxDescriptors)
+		return overBound("a model", "layers", len(layers))
 	}
 	for i, l := range layers {
 		d, err := descriptorOf(l, fmt.Sprintf("layer %d", i))
@@ -203,7 +211,7 @@ func (m *Manifest) readList(obj fields) error {
 		return err
 	}
 	if len(children) > MaxDescriptors {
-		return invalidf("a model list names more than %d children", MaxDescriptors)
+		return overBound("a model list", "children", len(children))
 	}
 	for i, n := range children {
 		what := fmt.Sprintf("child %d", i)

@@ -417,6 +417,11 @@ func TestATokenAnswerIsReadWithinItsBounds(t *testing.T) {
 		if (err != nil) != c.bad || auth != c.auth || ttl != c.ttl {
 			t.Errorf("%.40s: %q %v %v", c.body, auth, ttl, err)
 		}
+		// R-CUR-034: the token's length is Quader's bound; every other refusal is the upstream's answer.
+		long := len(c.body) > MaxTokenBytes
+		if b, ok := errs.BoundOf(err); ok != long || long && (b.Limit != MaxTokenBytes || b.Value != MaxTokenBytes+1) {
+			t.Errorf("%.40s: the bound %+v (%t), want the bound of %d bytes only for the token over it", c.body, b, ok, MaxTokenBytes)
+		}
 	}
 }
 
@@ -475,6 +480,8 @@ func TestATagsListIsReadWithinItsBounds(t *testing.T) {
 	big := `{"name":"app","tags":[` + strings.Repeat(`"t",`, MaxTaglistEntries) + `"t"]}`
 	if err := p(big); err == nil {
 		t.Error("more than 100,000 entries")
+	} else if b, ok := errs.BoundOf(err); !ok || b.Limit != MaxTaglistEntries || b.Value != MaxTaglistEntries+1 {
+		t.Errorf("more than 100,000 entries: the bound %+v (%t), want %d of %d (R-CUR-034)", b, ok, MaxTaglistEntries+1, MaxTaglistEntries)
 	}
 	st, _ := parseTaglist([]byte(`{"name":"a","tags":["b","a","../x","a","B"]}`))
 	if strings.Join(st.Tags, ",") != "B,a,b" {

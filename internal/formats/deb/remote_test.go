@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/hex"
+	"io"
 	"net/http"
 	"net/url"
 	"slices"
@@ -187,6 +188,20 @@ func TestPrepareFillChecksAReleaseBeforeItIsStored(t *testing.T) {
 	// A document that is no release is refused with or without keys; one that is longer than 16 MiB too.
 	if _, err := prepare(t, "", "dists/stable/InRelease", []byte("garbage")); codeOf(err) != errs.CodeDebReleaseInvalid {
 		t.Errorf("garbage: %v", err)
+	}
+	// R-CUR-034: the 16 MiB are Quader's bound, by the Content-Length or, without one, where the read passed them; nothing is held.
+	rp := formats.Path{Path: "dists/stable/InRelease"}
+	long := &http.Response{StatusCode: http.StatusOK, ContentLength: release.MaxBytes + 1, Body: http.NoBody}
+	if b, ok := errs.BoundOf(remoteAdapter{}.AcceptResponse(rp, long)); !ok || b.Limit != release.MaxBytes || b.Value != release.MaxBytes+1 {
+		t.Errorf("a release announced at 16 MiB and a byte: the bound %+v (%t)", b, ok)
+	}
+	unannounced := &http.Response{StatusCode: http.StatusOK, ContentLength: -1, Body: io.NopCloser(io.LimitReader(zeroReader{}, release.MaxBytes+1))}
+	if err := (remoteAdapter{}).AcceptResponse(rp, unannounced); err != nil {
+		t.Fatalf("a release without a length: %v", err)
+	}
+	_, err = io.Copy(io.Discard, unannounced.Body)
+	if b, ok := errs.BoundOf(err); codeOf(err) != errs.CodeDebReleaseInvalid || !ok || b.Limit != release.MaxBytes || b.Value <= release.MaxBytes {
+		t.Errorf("a release without a length read past 16 MiB: %v, the bound %+v (%t)", err, b, ok)
 	}
 	expired, k2 := signedBy(t, append(releaseText(now.Add(-time.Minute), "stable"), []byte("Valid-Until: Mon, 02 Jan 2006 15:04:05 UTC\n")...))
 	if _, err := prepare(t, k2, "dists/stable/InRelease", expired); codeOf(err) != errs.CodeDebReleaseInvalid {

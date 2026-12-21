@@ -141,6 +141,9 @@ func TestR_HELM_013_AnIndexAboveTheBoundIsRefusedUnread(t *testing.T) {
 	if e, ok := errs.As(err); !ok || e.Code != errs.CodeUpstreamItemTooLarge || body.reads.Load() != 0 {
 		t.Errorf("PrepareFill of 32 MiB + 1 = %v after %d reads, want 502 upstream_item_too_large unread", err, body.reads.Load())
 	}
+	if b, ok := errs.BoundOf(err); !ok || b.Limit != MaxDocumentBytes || b.Value != MaxDocumentBytes+1 {
+		t.Errorf("PrepareFill of 32 MiB + 1 carries the bound %+v (%t), want its size over %d (R-CUR-034)", b, ok, MaxDocumentBytes)
+	}
 	doc := []byte("entries: {}\n")
 	_, err = ra.PrepareFill(context.Background(), rc, remoteIndexPath(), "", bytes.NewReader(doc), int64(len(doc)))
 	if e, ok := errs.As(err); !ok || e.Code != errs.CodeUpstreamError {

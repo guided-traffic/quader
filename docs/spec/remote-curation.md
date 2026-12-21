@@ -2715,7 +2715,7 @@ Decided by the owner on 2026-12-20, after a model's download failed on Quader's 
   more than the 10,000 it reads. Another attempt ends the same." It never says "the upstream answered with an error" of a refusal of
   Quader's.
 
-Status: built in part by DL-WHY-1 on 2026-12-21: the classes `upstream_invalid` and `configuration`, the step `parse`, the members `side`, `retry`, `bound`, `received` and `expected`, the engine's record of each answer of an attempt ([attemptlog.go](../../internal/proxy/attemptlog.go)), `errs.WithBound` found through the cause chain, `upstream_body_short`, every row of the table but the formats' bounds, the census of the codes (36 on 2026-12-21), the retry decision of a run and of a bulk's expansion, Quader's sentence by side. An answer a format refused while it was read (no success read whole) takes the class of its status; a rate-limit answer that is no limit of the queue (a client's pre-emption) is retried with `may_pass`, as R-CUR-011 had it. Not built: the formats' bounds and wrappers (the rows "a format's bound raised under an unspecific code" and `deb_release_invalid`'s `bound`), `TestR_CUR_034_AModelAboveTheLayerBoundIsQuadersBound` and the kit's subtest (DL-WHY-4); until then a format's unmarked bound after a success is `upstream_invalid`, side `upstream`, not retried.
+Status: built in part by DL-WHY-1 on 2026-12-21: the classes `upstream_invalid` and `configuration`, the step `parse`, the members `side`, `retry`, `bound`, `received` and `expected`, the engine's record of each answer of an attempt ([attemptlog.go](../../internal/proxy/attemptlog.go)), `errs.WithBound` found through the cause chain, `upstream_body_short`, every row of the table but the formats' bounds, the census of the codes (36 on 2026-12-21), the retry decision of a run and of a bulk's expansion, Quader's sentence by side. An answer a format refused while it was read (no success read whole) takes the class of its status; a rate-limit answer that is no limit of the queue (a client's pre-emption) is retried with `may_pass`, as R-CUR-011 had it. The formats' bounds and wrappers built by DL-WHY-4 on 2026-12-21: Ollama (a model's layers, a list's children, a manifest's bytes, the cause kept through `manifestRefused`), OCI (a manifest's descriptors and bytes, a document's bytes, a tags list's entries, a token's bytes, an index a mirror takes), Debian (a release document's bytes), Go (a `go.mod`'s and a module zip's bytes, the cause kept in `refusal`), PyPI (a provenance's bytes), generic (a name's bytes and redirects), Ansible (a role document held for the rewrite), Terraform (the lines of a SHA256SUMS, its signature's bytes, the cause kept in `archiveError` and `docsError`) and Helm (an `index.yaml`'s bytes and versions); each value is the count where it is known, else where the reader stopped ([Q-CUR-317](#q-cur-317--a-bounds-value-is-the-count-where-it-is-known-and-where-the-reader-stopped-where-it-is-not)). Kit check 28 holds that other bytes of a fetched file are refused as `integrity` ([Q-ARCH-1450](architecture.md#q-arch-1450--kit-check-28-holds-a-refusal-of-other-bytes-to-the-class-integrity)). Not marked, by reason: conda's merge bounds, which no download reads (an index build and a virtual listing); a bound of a client's upload; a code that is already class `bound` (`item_too_large`, `catalogue_answer_too_large`); and the shared readers' bounds of `internal/formats/untrusted`, which stay `upstream_invalid` ([H-4538](#h-4538--a-bound-of-the-shared-readers-carries-no-mark)).
 
 Acceptance criteria:
 
@@ -2730,8 +2730,9 @@ Acceptance criteria:
   decision and reason; `download_timeout` with and without progress; the end at `max_attempts` says `attempts_spent`.
 - Unit (`internal/formats/ollama`, `TestR_CUR_034_AModelAboveTheLayerBoundIsQuadersBound`, milliseconds, a manifest of one more
   descriptor than the bound built in memory): `bound` with the bound's name, limit and count, not retried.
-- Kit (check 28's tampered file, every remote format, microseconds; the subtest "R-CUR-034 a tampered file is integrity"): the class is
-  `integrity`.
+- Kit (check 28's tampered file, every remote format, microseconds; the failure "R-CUR-034 a tampered file is integrity"): the class is
+  `integrity`; `TestR_CUR_034_TheKitsIntegrityCodesAreTheQueues` (`internal/formats/formattest`, milliseconds) holds the kit's list of
+  integrity codes to the queue's rows.
 
 ### R-CUR-035 · An attempt keeps what it saw, and the row its attempts
 Priority: **P1** · Covers: quader-only
@@ -6705,6 +6706,23 @@ admits each file through the gates, transfers it, verifies it and stores it ([ba
 **Choice:** (a). The connection's own stages stay the connection test's, which the failed stage's reason points to where the connection
 broke ("Test connection" in the remote's settings). **Applied in the spec:** R-CUR-035, R-UI-299.
 
+### Q-CUR-317 · A bound's value is the count where it is known, and where the reader stopped where it is not
+
+Status: **Decided by the development agent on 2026-12-21** (building package DL-WHY-4) — selected from the options below; it stands
+until the owner objects.
+
+Context: R-CUR-034 says a bound carries `{"name", "limit", "value"}`, and Quader's sentence shows the value ("12,000 layers, more than
+the 10,000 it reads"). Some bounds know the whole count (a parsed manifest's layers, a declared `Content-Length`, a spooled file's size);
+others stop reading at the bound, so the true count is never seen (a body read through a limit, a capture of a role document).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The exact count where it is known; else the count where the reader stopped, which is just over the limit (chosen)** | Every bound carries a value; the sentence stays true ("more than"); no extra read | A stopped reader's value is a lower bound, not the size |
+| (b) Read on to the end to learn the count | The true size | Reads what the bound exists to refuse: the bound costs what it should save |
+| (c) No value where the count is unknown | Never a partial number | The member and the sentence then have two shapes |
+
+**Choice:** (a). **Applied in the spec:** R-CUR-034 (its status line).
+
 ## What this does not cover
 
 - [H-1720](../security/remote-curation.md#h-1720--a-search-tells-the-upstreams-operator-what-people-look-for) to
@@ -6859,3 +6877,14 @@ Component: the classification of R-CUR-034 (Q-CUR-311). Subject: a row of a remo
 HTTP client: a Terraform remote's module from an SSH host, a Go remote's module from a version control system. Live for those formats.
 The engine records no exchange of such a fetch, so an unspecific code of the format stays `upstream_error` and is retried; the bound mark
 and the explicit rows still apply. What makes it real: a module source on an SSH host that answers something the format does not read.
+
+
+### H-4538 · A bound of the shared readers carries no mark
+
+Component: the classification of R-CUR-034 (Q-CUR-311). Subject: a row of a remote whose format reads an upstream's document or archive
+through `internal/formats/untrusted` (JSON values and depth, archive entries and the compression ratio, `ReadAll`), among them Ollama's
+manifest past 100,000 JSON values or 32 levels and a Go module zip past its entries. Live. Those bounds raise `payload_too_large` without
+`errs.WithBound`: where it reaches the queue as it is, the class is `bound` but the failure carries no name, limit or value; where a format
+wraps it under an unspecific code (Ollama's `manifestRefused`), a success that meets one is `upstream_invalid`, side `upstream`: not
+retried, but the sentence names the upstream for a bound of Quader's. What makes it real: an upstream document larger in values or entries than the shared reader's
+default, which the format's own bounds do not reach first. What closes it: the mark set once in `untrusted`, with the count it stopped at.

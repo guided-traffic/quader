@@ -1,6 +1,7 @@
 package terraform
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -91,6 +92,21 @@ func TestR_TF_016_AReleaseThatDoesNotVerifyIsRefused(t *testing.T) {
 		case !strings.Contains(e.Detail, tc.reason):
 			t.Errorf("%s: %q does not say %q", tc.name, e.Detail, tc.reason)
 		}
+		if b, bounded := errs.BoundOf(err); bounded {
+			t.Errorf("%s: a release that does not verify carries the bound %+v; it is the upstream's (R-CUR-034)", tc.name, b)
+		}
+	}
+	// R-CUR-034: a SHA256SUMS of more lines than Quader reads, and a signature larger than it reads, are Quader's bounds: integrity is
+	// not what refused them.
+	_, err = parseSums([]byte(strings.Repeat(hex.EncodeToString(other[:])+"  a.zip\n", maxSumsLines+1)))
+	if b, ok := errs.BoundOf(err); !ok || b.Limit != maxSumsLines || b.Value != maxSumsLines+1 {
+		t.Errorf("a SHA256SUMS of %d lines: %v, the bound %+v (%t)", maxSumsLines+1, err, b, ok)
+	}
+	sigPath := formats.Path{Path: "mirror/registry.upstream.test/acme/inventory/0.3.0/terraform-provider-inventory_0.3.0_SHA256SUMS.sig"}
+	big := make([]byte, maxSignatureBytes+1)
+	_, err = remoteAdapter{}.PrepareFill(context.Background(), formats.RemoteContext{}, sigPath, "", bytes.NewReader(big), int64(len(big)))
+	if b, ok := errs.BoundOf(err); !ok || b.Limit != maxSignatureBytes || b.Value != maxSignatureBytes+1 {
+		t.Errorf("a signature of %d bytes: %v, the bound %+v (%t)", len(big), err, b, ok)
 	}
 }
 

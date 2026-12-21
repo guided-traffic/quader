@@ -184,7 +184,8 @@ func (remoteAdapter) PrepareFill(_ context.Context, rc formats.RemoteContext, p 
 		_, err := parseSums(doc)
 		return formats.Prepared{}, err
 	case s.Kind == providerFileSumsSig && len(doc) > maxSignatureBytes:
-		return formats.Prepared{}, verifyRefused("the upstream's signature over SHA256SUMS is larger than 64 KiB")
+		return formats.Prepared{}, verifyRefused("the upstream's signature over SHA256SUMS is larger than 64 KiB",
+			errs.WithBound("bytes of a signature over SHA256SUMS", maxSignatureBytes, int64(len(doc))))
 	}
 	return formats.Prepared{}, nil
 }

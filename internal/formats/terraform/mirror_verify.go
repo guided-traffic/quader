@@ -55,7 +55,7 @@ func verifyRelease(dl upstreamDownload, sums, sig []byte, now time.Time) (verifi
 }
 
 // verifyRefused is the 502 of a version that did not verify: nothing of it is stored or served (R-TF-016).
-func verifyRefused(detail string) error {
+func verifyRefused(detail string, opts ...errs.Option) error {
 	return errs.E(errs.UpstreamFailed, errs.CodeTerraformUpstreamUnverified,
-		"Quader did not take the provider version from the upstream: "+detail+".")
+		"Quader did not take the provider version from the upstream: "+detail+".", opts...)
 }

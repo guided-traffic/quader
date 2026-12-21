@@ -173,7 +173,7 @@ func (a remoteAdapter) UpstreamQuery(ctx context.Context, rc formats.RemoteConte
 func (remoteAdapter) AcceptResponse(p formats.Path, resp *http.Response) error {
 	if rp := analyzeRemote(p.Path); rp.kind == rkRelease {
 		if resp.ContentLength > release.MaxBytes {
-			return errs.E(errs.UpstreamFailed, errs.CodeDebReleaseInvalid, "The upstream's release document is longer than 16 MiB.")
+			return releaseTooLong(resp.ContentLength)
 		}
 		resp.Body = &boundedBody{rc: resp.Body, left: release.MaxBytes}
 	}
@@ -191,12 +191,20 @@ func (b *boundedBody) Read(p []byte) (int, error) {
 	n, err := b.rc.Read(p)
 	b.left -= int64(n)
 	if b.left < 0 {
-		return n, errs.E(errs.UpstreamFailed, errs.CodeDebReleaseInvalid, "The upstream's release document is longer than 16 MiB.")
+		return n, releaseTooLong(release.MaxBytes - b.left)
 	}
 	return n, err
 }
 
 func (b *boundedBody) Close() error { return b.rc.Close() }
+
+// releaseTooLong is the refusal of a release document of n bytes, past release.MaxBytes: n is its Content-Length or, for an answer
+// without one, the bytes read when the bound stopped it. The bound is Quader's, which a download names as Quader's and does not retry
+// (remote-curation.md R-CUR-034).
+func releaseTooLong(n int64) error {
+	return errs.E(errs.UpstreamFailed, errs.CodeDebReleaseInvalid, "The upstream's release document is longer than 16 MiB.",
+		errs.WithBound("bytes of a release document", release.MaxBytes, n))
+}
 
 // ExpectsType declares that the files of an archive are not web pages: whatever type an upstream gives them (text/plain for a Release,
 // application/x-xz for an index, octet-stream or a CDN's own for a package) the engine does not block, however

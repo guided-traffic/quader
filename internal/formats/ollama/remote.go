@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
 	"mime"
 	"net/http"
@@ -178,10 +179,16 @@ func (remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteConte
 // errRefused is the cause of every refusal of an upstream's manifest, which tells it from an upstream that does not answer.
 var errRefused = errors.New("ollama: the upstream's manifest is refused")
 
-// manifestRefused is the refusal of an upstream's manifest: a bad upstream document, 502, nothing stored (R-OLL-012).
-func manifestRefused(why string) error {
+// manifestRefused is the refusal of an upstream's manifest: a bad upstream document, 502, nothing stored (R-OLL-012). The reader's own
+// error (nil where the answer's type refused it) stays in the cause beside errRefused, so a bound it carries is found
+// (remote-curation.md R-CUR-034).
+func manifestRefused(why string, reader error) error {
+	cause := errRefused
+	if reader != nil {
+		cause = fmt.Errorf("%w: %w", errRefused, reader)
+	}
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "The upstream served a manifest the registry does not accept (MANIFEST_INVALID): "+why+".",
-		errs.WithCause(errRefused))
+		errs.WithCause(cause))
 }
 
 // documentType is the mediaType member of a manifest's document, "" when it has none or is no JSON object.
@@ -207,15 +214,15 @@ func fetchedType(contentType string, data []byte) (string, error) {
 	switch {
 	case ct == TypeModel || ct == TypeList:
 		if doc != "" && doc != ct {
-			return "", manifestRefused("the document reads as " + strconv.Quote(cut(doc)) + " and was served as " + ct)
+			return "", manifestRefused("the document reads as "+strconv.Quote(cut(doc))+" and was served as "+ct, nil)
 		}
 		return ct, nil
 	case ct == "application/json" && (doc == TypeModel || doc == TypeList):
 		return doc, nil
 	case ct == "application/json":
-		return "", manifestRefused("it was served as application/json and its mediaType names neither a model nor a model list")
+		return "", manifestRefused("it was served as application/json and its mediaType names neither a model nor a model list", nil)
 	}
-	return "", manifestRefused("it was served as " + strconv.Quote(cut(contentType)) + ", neither a model, a model list nor JSON")
+	return "", manifestRefused("it was served as "+strconv.Quote(cut(contentType))+", neither a model, a model list nor JSON", nil)
 }
 
 // cut bounds an upstream's string before a person reads it.
@@ -323,7 +330,7 @@ func readFetched(name string, data []byte, mediaType string) (*fillManifest, err
 		if e, ok := errs.As(err); ok && e.Detail != "" {
 			detail = strings.TrimSuffix(e.Detail, ".")
 		}
-		return nil, manifestRefused(detail)
+		return nil, manifestRefused(detail, err)
 	}
 	return &fillManifest{name: name, m: m}, nil
 }
@@ -339,7 +346,8 @@ func (remoteAdapter) PrepareFill(_ context.Context, _ formats.RemoteContext, p f
 		return formats.Prepared{}, errs.E(errs.Internal, errs.CodeInternal, "The Ollama remote fills tag documents as metadata.")
 	}
 	if size > MaxManifestBytes {
-		return formats.Prepared{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The upstream manifest is larger than the limit of 4 MiB.")
+		return formats.Prepared{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The upstream manifest is larger than the limit of 4 MiB.",
+			errs.WithBound("bytes of a model's manifest", MaxManifestBytes, size))
 	}
 	data, err := io.ReadAll(io.NewSectionReader(body, 0, size))
 	if err != nil {

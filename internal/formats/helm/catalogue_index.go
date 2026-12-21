@@ -99,7 +99,7 @@ func keepIndex(remoteURL *url.URL) discover.KeepParse {
 		up, err := index.Read(doc, base)
 		if err != nil {
 			return nil, 0, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's index.yaml is no chart repository index Helm reads.",
-				errs.WithCause(err))
+				indexRefusal(err)...)
 		}
 		ki := &keptIndex{charts: map[string]keptChart{}}
 		var size int64

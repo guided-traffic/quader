@@ -12,6 +12,8 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
+	"github.com/guided-traffic/quader/internal/proxy"
+	"github.com/guided-traffic/quader/internal/remotecuration"
 )
 
 // tensorModel is a model as `ollama create --experimental` writes one: a config and n layers, one per tensor, of a few bytes each. The
@@ -82,6 +84,52 @@ func TestR_OLL_004_AModelOfALayerPerTensorIsTakenWhole(t *testing.T) {
 				t.Fatalf("the download names %d files (%v), want %d", len(items), err, tc.want)
 			}
 		})
+	}
+}
+
+// TestR_CUR_034_AModelAboveTheLayerBoundIsQuadersBound: an upstream's model of one layer more than MaxDescriptors is refused by the fill
+// as the client reads it (MANIFEST_INVALID, 502), and its failure in the download queue is Quader's bound, with the bound's name, limit
+// and count, which another attempt meets the same: never the upstream's error, never retried. So are a model list of one child more and
+// a manifest of one byte more than MaxManifestBytes, each carrying its bound through the fill's wrapper. Milliseconds; a manifest of
+// 10,001 layers (about 1.4 MB), a list of 10,001 children and 4 MiB and a byte, built in memory.
+func TestR_CUR_034_AModelAboveTheLayerBoundIsQuadersBound(t *testing.T) {
+	const name, tag = "library/muse", "30b"
+	cfg, layers := tensorModel("over", MaxDescriptors+1)
+	body := manifestOf(cfg, layers)
+	h := remoteHost(t, &formattest.MemRemote{})
+	_, err := h.Format().Remote().PrepareFill(t.Context(), formats.RemoteContext{}, formats.Path{Path: TagPath(name, tag)}, "", bytes.NewReader(body), int64(len(body)))
+	if e, ok := errs.As(err); !ok || e.Code != errs.CodeUpstreamFailed || !strings.Contains(e.Detail, "MANIFEST_INVALID") ||
+		!strings.Contains(e.Detail, fmt.Sprintf("more than %d layers", MaxDescriptors)) {
+		t.Fatalf("the fill answers %v, want the client's MANIFEST_INVALID naming the bound", err)
+	}
+	f := proxy.Describe(proxy.WithAttemptLog(t.Context()), err)
+	want := remotecuration.FailureBound{Name: "layers of a model's manifest", Limit: MaxDescriptors, Value: MaxDescriptors + 1}
+	if f.Class != remotecuration.ClassBound || f.Side != remotecuration.SideQuader || f.Bound == nil || *f.Bound != want {
+		t.Errorf("the failure is class %s, side %s, bound %+v; want bound, quader, %+v", f.Class, f.Side, f.Bound, want)
+	}
+	if r := f.Recourse(false); r != remotecuration.RetryRepeats {
+		t.Errorf("the retry's reason is %s, want %s: every attempt meets the same bound", r, remotecuration.RetryRepeats)
+	}
+	if !strings.Contains(f.Detail, "10,001 layers of a model's manifest, more than the 10,000") {
+		t.Errorf("Quader's sentence is %q, want it to name the bound", f.Detail)
+	}
+
+	children := make([][]byte, MaxDescriptors+1)
+	for i := range children {
+		children[i] = body[:1]
+	}
+	for _, c := range []struct {
+		what string
+		doc  []byte
+		want errs.Bound
+	}{
+		{"a model list", listOf(children...), errs.Bound{Name: "children of a model list's manifest", Limit: MaxDescriptors, Value: MaxDescriptors + 1}},
+		{"a manifest of 4 MiB and a byte", bytes.Repeat([]byte(" "), MaxManifestBytes+1), errs.Bound{Name: "bytes of a model's manifest", Limit: MaxManifestBytes, Value: MaxManifestBytes + 1}},
+	} {
+		_, err := readFetched(name, c.doc, "")
+		if b, ok := errs.BoundOf(err); !ok || b != c.want {
+			t.Errorf("%s: the fill's error %v carries the bound %+v (%t), want %+v", c.what, err, b, ok, c.want)
+		}
 	}
 }
 

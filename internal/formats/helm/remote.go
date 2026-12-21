@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"io"
 	"maps"
 	"net/http"
@@ -122,18 +123,19 @@ func (remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteConte
 	return req, nil
 }
 
-// indexTooLarge is the 502 of an index above the bound (Q-HELM-14, H-3304): nothing is stored, the stored index stays.
-func indexTooLarge() error {
+// indexTooLarge is the 502 of an index of size bytes, above the bound (Q-HELM-14, H-3304): nothing is stored, the stored index stays.
+// It carries the bound, so a download names its numbers (remote-curation.md R-CUR-034).
+func indexTooLarge(size int64) error {
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
 		"The upstream's index is larger than "+strconv.Itoa(MaxDocumentBytes>>20)+" MiB, the most a Helm remote reads; the index it stored "+
-			"before, if any, is served.")
+			"before, if any, is served.", errs.WithBound("bytes of an index.yaml", MaxDocumentBytes, size))
 }
 
 // AcceptResponse refuses an index that announces more than MaxDocumentBytes before a byte is read (Q-HELM-14); one of unknown length is
 // held to the bound as it arrives, by the engine's bound of the document.
 func (remoteAdapter) AcceptResponse(p formats.Path, resp *http.Response) error {
 	if isIndex(p) && resp.StatusCode == http.StatusOK && resp.ContentLength > MaxDocumentBytes {
-		return indexTooLarge()
+		return indexTooLarge(resp.ContentLength)
 	}
 	return nil
 }
@@ -180,7 +182,7 @@ func (remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext, 
 		return formats.Prepared{}, errs.E(errs.Internal, errs.CodeInternal, "helm: a remote fills its index only")
 	}
 	if size > MaxDocumentBytes {
-		return formats.Prepared{}, indexTooLarge()
+		return formats.Prepared{}, indexTooLarge(size)
 	}
 	st, err := portOf(rc.Data)
 	if err != nil {
@@ -219,6 +221,17 @@ func (remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext, 
 	return formats.Prepared{Mappings: maps, Data: fill}, nil
 }
 
+// indexRefusal are the options of the error of an index index.Read refused: its cause, and the bound of Quader's it crossed, if it did
+// (remote-curation.md R-CUR-034).
+func indexRefusal(err error) []errs.Option {
+	opts := []errs.Option{errs.WithCause(err)}
+	var b *index.BoundError
+	if errors.As(err, &b) {
+		opts = append(opts, errs.WithBound(b.Name, b.Limit, b.Value))
+	}
+	return opts
+}
+
 // readUpstream reads and parses the fetched index against the repository's URL.
 func readUpstream(rc formats.RemoteContext, body io.ReaderAt, size int64) (*index.Upstream, error) {
 	if rc.Upstream == nil {
@@ -235,7 +248,7 @@ func readUpstream(rc formats.RemoteContext, body io.ReaderAt, size int64) (*inde
 	up, err := index.Read(doc, base)
 	if err != nil {
 		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's index.yaml is no chart repository index Helm reads: "+
-			strings.TrimPrefix(err.Error(), index.ErrUpstream.Error()+": ")+".", errs.WithCause(err))
+			strings.TrimPrefix(err.Error(), index.ErrUpstream.Error()+": ")+".", indexRefusal(err)...)
 	}
 	return up, nil
 }

@@ -67,12 +67,27 @@ func refused(format string, args ...any) error {
 	return fmt.Errorf("%w: %s", ErrUpstream, fmt.Sprintf(format, args...))
 }
 
+// BoundError is an index refused for a bound of Quader's (remote-curation.md R-CUR-034): what is counted, the bound and the count, to
+// the first version past it where the walk stops there. A remote's fill marks its refusal with it, so a download names the bound as
+// Quader's and does not retry it.
+type BoundError struct {
+	Name         string
+	Limit, Value int64
+	text         string
+}
+
+func (e *BoundError) Error() string { return e.text }
+
 // Read reads an upstream's index of at most MaxUpstreamBytes. An index that is no YAML, has no `apiVersion`, holds more than
 // MaxUpstreamVersions versions or more YAML nodes than half its bytes (aliases followed, which bounds an alias bomb) is refused whole.
 // base is the repository's URL with its trailing slash, against which a relative URL resolves.
 func Read(doc []byte, base *url.URL) (*Upstream, error) {
 	if len(doc) > MaxUpstreamBytes {
-		return nil, refused("it is larger than %d MiB", MaxUpstreamBytes>>20)
+		over := &BoundError{
+			Name: "bytes of an index.yaml", Limit: MaxUpstreamBytes, Value: int64(len(doc)),
+			text: fmt.Sprintf("it is larger than %d MiB", MaxUpstreamBytes>>20),
+		}
+		return nil, fmt.Errorf("%w: %w", ErrUpstream, over)
 	}
 	var root yaml.Node
 	if err := yaml.Unmarshal(doc, &root); err != nil {
@@ -107,7 +122,7 @@ func Read(doc []byte, base *url.URL) (*Upstream, error) {
 	}
 	read := upstreamRead{r: r, up: up, base: base, seen: map[string]bool{}}
 	if err := r.Map(entries, "entries", read.chart); err != nil {
-		return nil, refused("%v", err)
+		return nil, fmt.Errorf("%w: %w", ErrUpstream, err)
 	}
 	return up, nil
 }
@@ -127,7 +142,10 @@ func (u *upstreamRead) chart(name string, list *yaml.Node) error {
 	return u.r.List(list, "entries."+name, func(i int, e *yaml.Node) error {
 		u.versions++
 		if u.versions > MaxUpstreamVersions {
-			return fmt.Errorf("it holds more than %d versions", MaxUpstreamVersions)
+			return &BoundError{
+				Name: "versions of an index.yaml", Limit: MaxUpstreamVersions, Value: int64(u.versions),
+				text: fmt.Sprintf("it holds more than %d versions", MaxUpstreamVersions),
+			}
 		}
 		m, x, err := u.r.Entry(e, fmt.Sprintf("entries.%s[%d]", name, i))
 		switch {

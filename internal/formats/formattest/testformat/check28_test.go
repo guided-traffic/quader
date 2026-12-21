@@ -13,9 +13,9 @@ import (
 // TestR_CUR_011_KitCheck28: what a download ahead plans for a version names that version's files alone, storing it stores them and
 // lists the version, a later download of it asks the upstream for no file, and only a declared probe hands the host a probe
 // (remote-curation.md R-CUR-011, repositories-and-proxy.md R-REPO-065), and each file is held to what the gate announces for it, a
-// SHA-256 or stronger where the format admits checksumPolicy require, and other bytes under its name are refused (R-REPO-041). The test
-// format passes check 28, each of the seven defects fails it and no other check, a gap Fixture.Unchecked declares passes only while it
-// lets other bytes through, and a fixture that names a probe request the format does not declare, or exempts a probe it does not have,
+// SHA-256 or stronger where the format admits checksumPolicy require, and other bytes under its name are refused (R-REPO-041) as
+// integrity (R-CUR-034). The test format passes check 28, each of the eight defects fails it and no other check, a gap Fixture.Unchecked
+// declares passes only while no digest binds the file, and a fixture that names a probe request the format does not declare, or exempts a probe it does not have,
 // fails it. A HEAD of a tarball declared a probe of one file and one declared a probe of the version pass it over a version of two files,
 // and each fails it when its hand-off is the other's (ADR-552). That npm, NuGet, OCI, Debian and Ansible Galaxy pass it, and that generic and the ClamAV definitions skip it, is each
 // format's TestR_ARCH_010_Conformance.
@@ -76,6 +76,11 @@ func TestR_CUR_011_KitCheck28(t *testing.T) {
 			"R-REPO-041 a fill that stores other bytes under a planned file's name", testformat.FillTakesOtherBytes, fresh,
 			`the download ahead with other bytes stored left-pad/-/left-pad-2.0.0.tgz with its byte 0 of`,
 		},
+		{
+			"R-CUR-034 a fill that refuses other bytes as the upstream's failure", testformat.FillRefusesAsUpstream, fresh,
+			`R-CUR-034 a tampered file is integrity: the download ahead with other bytes: the format's fill check refused ` +
+				`left-pad/-/left-pad-2.0.0.tgz with its byte 0 changed as upstream_error`,
+		},
 	} {
 		t.Run(c.name+" fails check 28 and no other check", func(t *testing.T) {
 			rep := formattest.EvaluateChecks(testformat.With(c.defect), base, notInspect...)
@@ -93,12 +98,14 @@ func TestR_CUR_011_KitCheck28(t *testing.T) {
 			}
 		})
 	}
-	t.Run("R-REPO-041 a gap the fixture declares passes while other bytes get through and fails once they are refused", func(t *testing.T) {
+	t.Run("R-REPO-041 a gap the fixture declares passes while no digest binds the file and fails once one refuses it", func(t *testing.T) {
 		const tarball = "left-pad/-/left-pad-2.0.0.tgz"
 		declared := fresh
 		declared.Unchecked = map[string]string{tarball: "the test format's remote takes any bytes (H-0)"}
-		if got := check28(formattest.EvaluateChecks(testformat.With(testformat.FillTakesOtherBytes), declared, formattest.CheckVersionPlan)); got != "" {
-			t.Fatalf("a gap the fixture declares fails check 28:\n%s", got)
+		for _, d := range []testformat.Defect{testformat.FillTakesOtherBytes, testformat.FillRefusesAsUpstream} {
+			if got := check28(formattest.EvaluateChecks(testformat.With(d), declared, formattest.CheckVersionPlan)); got != "" {
+				t.Fatalf("a gap the fixture declares fails check 28 under %s:\n%s", d, got)
+			}
 		}
 		for _, c := range []struct {
 			name      string
@@ -107,8 +114,8 @@ func TestR_CUR_011_KitCheck28(t *testing.T) {
 		}{
 			{
 				"a gap that is closed", declared.Unchecked,
-				"Fixture.Unchecked says that a remote stores other bytes under " + tarball + " (the test format's remote takes any bytes (H-0)), " +
-					"and the kit's were refused (byte 0: the format's fill check: upstream_integrity_mismatch",
+				"Fixture.Unchecked says that no digest binds " + tarball + " (the test format's remote takes any bytes (H-0)), " +
+					"and the kit's other bytes were refused as integrity (byte 0: the format's fill check: upstream_integrity_mismatch",
 			},
 			{"an entry without its gap", map[string]string{tarball: "any bytes"}, "Fixture.Unchecked names " + tarball + " without the H-<n>"},
 			{

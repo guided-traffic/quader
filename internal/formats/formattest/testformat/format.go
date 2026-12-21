@@ -294,6 +294,10 @@ const (
 	// FillTakesOtherBytes drops the remote's fill check: a tarball or signature file the upstream changed under its name is stored.
 	// Check 28 (R-REPO-041).
 	FillTakesOtherBytes Defect = "fill-takes-other-bytes"
+	// FillRefusesAsUpstream lets the remote's fill check refuse other bytes under a file's name with upstream_error, a code the download
+	// queue reads as the upstream's failure, not as bytes that do not match: the tampered file is not integrity. Check 28
+	// (remote-curation.md R-CUR-034).
+	FillRefusesAsUpstream Defect = "fill-refuses-as-upstream"
 	// FileProbeTakesTheVersion lets the HEAD of a remote's tarball, declared a probe of one file (it implies ProbesAFile), hand the host
 	// the version's signature file beside the tarball: a request of one file downloads the whole version. Check 28 (R-REPO-065, ADR-552).
 	FileProbeTakesTheVersion Defect = "file-probe-takes-the-version"

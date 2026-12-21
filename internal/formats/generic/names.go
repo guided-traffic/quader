@@ -257,6 +257,9 @@ func lost(err error) bool {
 	return ok && e.Code == errs.CodeContentUnavailable
 }
 
+// tooManyNames is the refusal of a chain of names longer than maxNameHops: Quader's bound, which a download names as Quader's and does
+// not retry (remote-curation.md R-CUR-034); the chain is counted to the first name past the bound.
 func tooManyNames() error {
-	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream redirects the path through more than 5 of its paths.")
+	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream redirects the path through more than 5 of its paths.",
+		errs.WithBound("paths of the upstream one path is redirected through", maxNameHops, maxNameHops+1))
 }

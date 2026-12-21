@@ -350,8 +350,8 @@ func invalidf(format string, a ...any) error {
 	return errs.E(errs.Invalid, errs.CodeOCIManifestInvalid, fmt.Sprintf(format, a...))
 }
 
-func tooLarge(detail string) error {
-	return errs.E(errs.TooLarge, errs.CodeOCISizeInvalid, detail)
+func tooLarge(detail string, opts ...errs.Option) error {
+	return errs.E(errs.TooLarge, errs.CodeOCISizeInvalid, detail, opts...)
 }
 
 // quote shows an attacker-chosen string in an error message: bounded and escaped.
@@ -378,7 +378,8 @@ func Parse(data []byte, contentType string, lim untrusted.Limits) (*Manifest, er
 // parseTree is [Parse], and also returns the tree it read the manifest from.
 func parseTree(data []byte, contentType string, lim untrusted.Limits) (*Manifest, node, error) {
 	if int64(len(data)) > lim.Bound() {
-		return nil, node{}, tooLarge(fmt.Sprintf("the manifest is larger than %d bytes", lim.Bound()))
+		return nil, node{}, tooLarge(fmt.Sprintf("the manifest is larger than %d bytes", lim.Bound()),
+			errs.WithBound("bytes of an image manifest", lim.Bound(), int64(len(data))))
 	}
 	if err := untrusted.CheckJSON(data, lim); err != nil {
 		if untrusted.IsTooLarge(err) {
@@ -445,6 +446,16 @@ func MediaTypeOf(contentType string) (string, error) {
 }
 
 type parser struct{ descriptors int }
+
+// room refuses a manifest whose n more descriptors take it past MaxDescriptors before one of them is read, so that the refusal carries
+// the manifest's whole count: a remote's download names the bound as Quader's and does not retry it (remote-curation.md R-CUR-034).
+func (p *parser) room(n int) error {
+	if total := p.descriptors + n; total > MaxDescriptors {
+		return tooLarge(fmt.Sprintf("the manifest names more than %d descriptors", MaxDescriptors),
+			errs.WithBound("descriptors of an image manifest", MaxDescriptors, int64(total)))
+	}
+	return nil
+}
 
 // Keys that name the same thing under another case are ambiguous: a reader that compares without regard to case
 // (the standard decoder of most clients does) sees a field this reader does not. They are refused wherever a known key is read.
@@ -529,6 +540,9 @@ func (p *parser) image(root node, m *Manifest) error {
 	if !ok || layers.kind != kindArray {
 		return invalidf("the image manifest has no layers array")
 	}
+	if err := p.room(len(layers.arr)); err != nil {
+		return err
+	}
 	m.Layers = make([]Descriptor, 0, len(layers.arr))
 	for i, l := range layers.arr {
 		d, err := p.descriptor(l, "layer "+strconv.Itoa(i), false)
@@ -556,6 +570,9 @@ func (p *parser) index(root node, m *Manifest) error {
 	list, ok := obj["manifests"]
 	if !ok || list.kind != kindArray {
 		return invalidf("the index has no manifests array")
+	}
+	if err := p.room(len(list.arr)); err != nil {
+		return err
 	}
 	m.Manifests = make([]Descriptor, 0, len(list.arr))
 	for i, e := range list.arr {

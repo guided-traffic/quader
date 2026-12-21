@@ -12,6 +12,8 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/go/gomodfile"
+	"github.com/guided-traffic/quader/internal/formats/go/modzip"
 	"github.com/guided-traffic/quader/internal/formats/go/rows"
 )
 
@@ -28,6 +30,14 @@ func inspectFill(h *formattest.Host, p string, data []byte) (*formats.Inspection
 	rc := formats.RemoteContext{Repo: h.Repo(), Upstream: base, Data: h.FormatData(ID)}
 	return h.Format().Remote().(formats.FillInspector).InspectFill(context.Background(), rc, formats.Path{Path: p}, formattest.Spool(data))
 }
+
+// sizedSpool is a spool that says it holds size bytes, for a bound that is decided by the size alone.
+type sizedSpool struct {
+	formats.Spooled
+	size int64
+}
+
+func (s sizedSpool) Size() int64 { return s.size }
 
 // TestR_REPO_065_WhatAProbeOfGoIs: a HEAD of a module zip tells the host of a probe of its version with the version's .mod and zip; a GET
 // of the zip, a HEAD of its .mod, the list and a HEAD of a zip the upstream does not have do not (R-GO-013). Milliseconds; zips of a few
@@ -108,6 +118,19 @@ func TestR_GO_010_AFillIsStoredAsTheUpstreamSentItOrNotAtAll(t *testing.T) {
 		_, err := inspectFill(h, c.path, c.data)
 		if errs.KindOf(err) != errs.UpstreamFailed {
 			t.Errorf("%s: %v, want 502 upstream_error", name, err)
+		}
+	}
+	// R-CUR-034: a file over Quader's bound of its size carries the bound through the fill's wrappers, so a download names it as Quader's
+	// and does not retry it. The spool only says its size; nothing of it is held.
+	base, _ := url.Parse(kitUpstream)
+	rc := formats.RemoteContext{Repo: h.Repo(), Upstream: base, Data: h.FormatData(ID)}
+	for p, want := range map[string]errs.Bound{
+		mod: {Name: "bytes of a module's go.mod", Limit: gomodfile.MaxBytes, Value: gomodfile.MaxBytes + 1},
+		zip: {Name: "bytes of a module zip", Limit: modzip.MaxZipBytes, Value: modzip.MaxZipBytes + 1},
+	} {
+		_, err := caps.Fill.InspectFill(context.Background(), rc, formats.Path{Path: p}, sizedSpool{formattest.Spool(nil), want.Value})
+		if b, ok := errs.BoundOf(err); errs.KindOf(err) != errs.UpstreamFailed || !ok || b != want {
+			t.Errorf("%s of %d bytes: %v with the bound %+v (%t), want 502 with %+v", p, want.Value, err, b, ok, want)
 		}
 	}
 
