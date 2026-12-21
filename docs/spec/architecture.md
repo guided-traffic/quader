@@ -6798,7 +6798,10 @@ func (e *Error) Unwrap() error
 - Only an `*errs.Error` is rendered. Any other error becomes `Internal` with code `internal` and a
   generic detail. Its cause is logged with the request ID. An `Internal` error answers the generic detail as well, so the line of its
   log holds its own detail (`detail`) beside its cause: an `errs.E(errs.Internal, …)` built without a cause still says in the log what
-  failed (Q-ARCH-1070).
+  failed (Q-ARCH-1070). The one exception is an `Internal` error built with `errs.WithShownDetail()`, whose detail its caller wrote
+  for the client and which names nothing of the installation: its own answer shows that detail, a Bastion's forward still the generic
+  one; today only a file whose every stored copy is damaged (`blob_unreadable`, [storage.md](storage.md) Q-STOR-846,
+  [Q-ARCH-1475](#q-arch-1475--an-internal-error-may-show-a-sentence-its-caller-wrote-for-the-client)).
 - Codes are listed in `internal/errs/codes.go`, the single registry from which the problem catalog
   served under `/api/v1/problems/<code>` is generated ([api-and-ui.md](api-and-ui.md)). A code is
   never reused or renamed within an API major version (R-ARCH-025).
@@ -18402,6 +18405,26 @@ for as long as it stayed offline (formats/cran.md H-4591, seen in the render see
 [repository-model.md](../security/repository-model.md)). An online remote whose upstream cannot be reached stays unknown: the check
 fails closed (R-REPO-048). **Applied in the spec:** R-ARCH-008's contract block; [repositories-and-proxy.md](repositories-and-proxy.md)
 R-REPO-048; [formats/cran.md](formats/cran.md) Q-CRAN-77, H-4591; [formats/helm.md](formats/helm.md) R-HELM-015.
+
+### Q-ARCH-1475 · An internal error may show a sentence its caller wrote for the client
+
+Status: **Decided by the development agent on 2026-12-21** (package BLOB-WHY) — selected from the options below; it stands until the
+owner objects. Built: `WithShownDetail` of [errs.go](../../internal/errs/errs.go), `ProblemOf` and `forwardDetail` of
+[problem.go](../../internal/errs/problem.go); unit, the case "500 whose sentence its own callers read" of
+`internal/errs/bastion_test.go`.
+
+Context: an `Internal` error always answered the generic sentence (R-ARCH-023), so that a detail written for the log never reaches a
+client. A file whose every stored copy is damaged is Quader's fault, `500`, and its answer must say why
+([storage.md](storage.md) Q-STOR-846, Q-STOR-847).
+
+| Option | For | Against |
+|---|---|---|
+| (a) An option on the error, `WithShownDetail()`, set by the one caller that wrote the sentence for the client; a Bastion's forward keeps the generic sentence (chosen) | Every other `Internal` error stays generic; the kind, the status and the log line stay those of a server fault | A second meaning of `Detail` for one kind |
+| (b) A kind of its own with status `500` | No flag | Every switch over the kinds (formats' error maps, the forward, the metrics) learns a kind for one code |
+| (c) Kind `Unavailable` (`503`) | The detail is shown already | A damaged copy does not come back by retrying; `503` invites the retries |
+
+**Choice:** (a). A Bastion's forward reads the generic sentence and marks it neutral: the sentence is about the installation that
+answered, not about the one the client asked. **Applied in the spec:** R-ARCH-023.
 
 ## What this does not cover
 

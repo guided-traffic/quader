@@ -192,12 +192,9 @@ func (c Caller) asAddressed(p *Plan, err error) error {
 
 // <<< WP2.9 exposure
 
-// contentLost reports whether an error refuses a stored item because its object is missing or failed verification
-// (content_unavailable, storage.md R-STOR-012).
-func contentLost(err error) bool {
-	e, ok := errs.As(err)
-	return ok && e.Code == errs.CodeContentUnavailable
-}
+// contentLost reports whether an error refuses a stored item because no stored copy of it can be read (content_unavailable or
+// blob_unreadable, storage.md R-STOR-012, Q-STOR-846).
+func contentLost(err error) bool { return errs.ContentLost(err) }
 
 // walkMisses is what the walk keeps of the members that did not serve: the first transient failure and the first refusal of a member's
 // delivery rules (step 7, Q-CUR-8).

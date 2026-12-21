@@ -40,11 +40,11 @@ type recheckItems struct {
 
 func (r *recheckItems) Usable(_ context.Context, it items.Item) (items.Item, error) {
 	if it.ContentStatus != "missing" {
-		return it, items.ContentError(it)
+		return it, items.ContentError(context.Background(), it)
 	}
 	r.asked++
 	if !r.back {
-		return it, items.ContentError(it)
+		return it, items.ContentError(context.Background(), it)
 	}
 	it.ContentStatus = "ok"
 	return it, nil
@@ -88,11 +88,11 @@ func TestR_REPO_025_ALostItemIsAMissAndItsAnswerIs503(t *testing.T) {
 	})
 
 	t.Run("the cache tier's answer for a lost item is a 503 that IsLost tells apart", func(t *testing.T) {
-		err := lostContent("the cache cannot serve it until its upstream fills it again", errLost)
+		err := lostContent(context.Background(), "missing", "the cache cannot serve it until its upstream fills it again", errLost)
 		if !IsLost(err) || !items.ContentLost(err) || err.Status() != 503 || err.RetryAfter != lostRetry {
 			t.Fatalf("%v: lost %v, status %d", err, IsLost(err), err.Status())
 		}
-		if IsLost(lostContent("x is offline", nil)) || IsLost(unrepairedError(time.Minute)) {
+		if IsLost(lostContent(context.Background(), "missing", "x is offline", nil)) || IsLost(unrepairedError(time.Minute)) {
 			t.Fatal("another 503 counts as the cache tier's")
 		}
 	})
@@ -124,11 +124,11 @@ func TestR_REPO_025_ALostItemIsAMissAndItsAnswerIs503(t *testing.T) {
 	})
 
 	t.Run("a client that cannot fill a lost item gets 503 content_unavailable with the cause's Retry-After, or 30 s", func(t *testing.T) {
-		e := lostContent("the upstream is assumed to be offline", assumedOffline(42*time.Second))
+		e := lostContent(context.Background(), "missing", "the upstream is assumed to be offline", assumedOffline(42*time.Second))
 		if e.Status() != 503 || e.Code != errs.CodeContentUnavailable || e.RetryAfter != 42*time.Second {
 			t.Fatalf("%d %s %s", e.Status(), e.Code, e.RetryAfter)
 		}
-		if e = lostContent("x is offline", nil); e.RetryAfter != lostRetry || e.Err != nil {
+		if e = lostContent(context.Background(), "corrupt", "x is offline", nil); e.RetryAfter != lostRetry || e.Err != nil {
 			t.Fatalf("Retry-After %s, cause %v", e.RetryAfter, e.Err)
 		}
 		if !items.ContentLost(e) {
@@ -138,27 +138,27 @@ func TestR_REPO_025_ALostItemIsAMissAndItsAnswerIs503(t *testing.T) {
 
 	t.Run("the answer of a miss stays for an item that is not lost and for a mirror's pass", func(t *testing.T) {
 		miss := offlineMiss(Remote{})
-		if got := lostOr(Request{}, false, "offline", miss); !errors.Is(got, miss) {
+		if got := lostOr(context.Background(), Request{}, "", "offline", miss); !errors.Is(got, miss) {
 			t.Fatalf("not lost: %v", got)
 		}
-		if got := lostOr(Request{Priority: PriorityBackground}, true, "offline", miss); !errors.Is(got, miss) {
+		if got := lostOr(context.Background(), Request{Priority: PriorityBackground}, "missing", "offline", miss); !errors.Is(got, miss) {
 			t.Fatalf("a pass: %v", got)
 		}
-		got := lostOr(Request{}, true, "offline", miss)
+		got := lostOr(context.Background(), Request{}, "missing", "offline", miss)
 		if ee, ok := errs.As(got); !ok || ee.Code != errs.CodeContentUnavailable || !errors.Is(got, miss) {
 			t.Fatalf("a client: %v", got)
 		}
 	})
 
-	t.Run("a document's missing object is 503 and a corrupt one 500, both content_unavailable; nothing else changes", func(t *testing.T) {
-		if ee, _ := errs.As(storedObjectError(object.ErrNotFound)); ee == nil || ee.Status() != 503 || ee.Code != errs.CodeContentUnavailable || ee.RetryAfter != lostRetry {
+	t.Run("a document's missing object is 503 content_unavailable and a damaged one 500 blob_unreadable; nothing else changes", func(t *testing.T) {
+		if ee, _ := errs.As(storedObjectError(context.Background(), object.ErrNotFound)); ee == nil || ee.Status() != 503 || ee.Code != errs.CodeContentUnavailable || ee.RetryAfter != lostRetry {
 			t.Fatalf("missing: %v", ee)
 		}
-		if ee, _ := errs.As(storedObjectError(blob.ErrCorrupt)); ee == nil || ee.Status() != 500 || ee.Code != errs.CodeContentUnavailable {
+		if ee, _ := errs.As(storedObjectError(context.Background(), blob.ErrCorrupt)); ee == nil || ee.Status() != 500 || ee.Code != errs.CodeBlobUnreadable || !items.ContentLost(ee) {
 			t.Fatalf("corrupt: %v", ee)
 		}
 		other := errs.E(errs.Unavailable, errs.CodeObjectStoreUnavail, "outage")
-		if got := storedObjectError(other); !errors.Is(got, other) {
+		if got := storedObjectError(context.Background(), other); !errors.Is(got, other) {
 			t.Fatalf("an outage became %v", got)
 		}
 	})

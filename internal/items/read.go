@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"strings"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/blob"
@@ -12,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/observability"
 )
 
 var errForeignTx = errors.New("items: the transaction is not one of internal/meta/postgres")
@@ -70,17 +72,69 @@ func liveItem(ctx context.Context, qs *q.Queries, repo RepoRef, path string) (It
 	return it, true, nil
 }
 
-// ContentError refuses a file whose blob is not ok: 503 with Retry-After for a
-// missing object, which can come back through a restore, and 500 for a corrupt
-// one (R-STOR-012). It is nil for a healthy file and for a folder.
-func ContentError(it Item) error {
+// ContentError refuses a file whose blob is not ok (R-STOR-012): [Missing] for a missing object, which can come back through a
+// restore or a repair, and [Unreadable] for one whose every stored copy is damaged (Q-STOR-846). Each names the request ID of ctx.
+// The cause, which only the log reads, names the digest and the state of each copy the lookup read. It is nil for a healthy file
+// and for a folder.
+func ContentError(ctx context.Context, it Item) error {
 	switch it.ContentStatus {
 	case "", "ok":
 		return nil
 	case "missing":
-		return errs.E(errs.Unavailable, errs.CodeContentUnavailable, "The stored object of this file is missing; retry later.", errs.WithRetryAfter(30*time.Second))
+		return Missing(ctx, copiesCause(it))
 	}
-	return errs.E(errs.Internal, errs.CodeContentUnavailable, "The stored object of this file failed verification.")
+	return Unreadable(ctx, copiesCause(it))
+}
+
+// copiesCause is what the log keeps of a refused file: its digest, the blob's state and the state of each copy the lookup read,
+// by connection. It never reaches the caller.
+func copiesCause(it Item) error {
+	var b strings.Builder
+	b.WriteString("blob ")
+	b.WriteString(it.Digest.Hex())
+	b.WriteString(" is ")
+	b.WriteString(it.ContentStatus)
+	if it.CopiesRead {
+		b.WriteString("; copies:")
+		for _, cp := range it.Copies {
+			b.WriteString(" ")
+			b.WriteString(cp.Connection)
+			b.WriteString("=")
+			b.WriteString(cp.State)
+		}
+	}
+	return errors.New(b.String())
+}
+
+// Missing is the answer for a file none of whose stored copies is there (R-STOR-012, R-STOR-055): 503 content_unavailable with the
+// Retry-After of the recheck (Q-STOR-153), in one sentence that says what went wrong, whose it is and what helps, with the request
+// ID of ctx (Q-STOR-847). cause is logged, never answered.
+func Missing(ctx context.Context, cause error) *errs.Error {
+	return errs.E(errs.Unavailable, errs.CodeContentUnavailable,
+		"No stored copy of this file is in Quader's storage just now, through no fault of the client or of an upstream; retry later, "+
+			"a restore or a repair can bring it back"+RequestRef(ctx)+".",
+		errs.WithRetryAfter(blob.MissingRecheckInterval), errs.WithCause(cause))
+}
+
+// Unreadable is the answer for a file whose every stored copy is damaged (Q-STOR-846): 500 blob_unreadable, whose sentence the
+// caller reads in its format's error shape ([errs.WithShownDetail]): what went wrong, whose it is, what helps, and the request ID
+// of ctx, by which an administrator finds the log line with the copies. No retry helps, so there is no Retry-After. It names no
+// connection, bucket, key or path. cause is logged, never answered.
+func Unreadable(ctx context.Context, cause error) *errs.Error {
+	return errs.E(errs.Internal, errs.CodeBlobUnreadable,
+		"Every stored copy of this file is damaged in Quader's storage, through no fault of the client or of an upstream; "+
+			"an administrator of the installation restores it, or it is uploaded again"+RequestRef(ctx)+".",
+		errs.WithShownDetail(), errs.WithCause(cause))
+}
+
+// RequestRef is " (request ID <id>)" for the request of ctx, the X-Request-Id of its answer and the trace_id of its log lines, or ""
+// outside a request: a sentence that ends with it lets a client's reader name the request to an administrator in a format whose
+// error shape has no member for it (Q-STOR-847).
+func RequestRef(ctx context.Context) string {
+	if id := observability.RequestID(ctx); id != "" {
+		return " (request ID " + id + ")"
+	}
+	return ""
 }
 
 // Usable is [ContentError] for a read that may ask the object store: a file whose blob is marked missing is looked for
@@ -89,7 +143,7 @@ func ContentError(it Item) error {
 // the answer is ContentError's 503 from PostgreSQL alone, so a lost object costs the store one request per interval, not one
 // per read (R-STOR-012). A corrupt blob is refused as before.
 func (s *Store) Usable(ctx context.Context, it Item) (Item, error) {
-	err := ContentError(it)
+	err := ContentError(ctx, it)
 	if err == nil || it.ContentStatus != "missing" || !s.blobs.RecheckMissing(ctx, it.Digest, it.Size) {
 		return it, err
 	}
@@ -98,20 +152,17 @@ func (s *Store) Usable(ctx context.Context, it Item) (Item, error) {
 	return it, nil
 }
 
-// ContentLost reports whether err refuses a file because its stored object is missing or failed verification: the
-// content_unavailable of [ContentError] and [Store.Open]. A remote repository treats such an item as a cache miss
+// ContentLost reports whether err refuses a file because no stored copy of its blob can be read: the content_unavailable of
+// [Missing] and the blob_unreadable of [Unreadable] ([errs.ContentLost]). A remote repository treats such an item as a cache miss
 // (R-STOR-027); a local repository answers the error.
-func ContentLost(err error) bool {
-	e, ok := errs.As(err)
-	return ok && e.Code == errs.CodeContentUnavailable
-}
+func ContentLost(err error) bool { return errs.ContentLost(err) }
 
 // Range is a byte range of a download; Length < 0 reads to the end.
 type Range struct{ Offset, Length int64 }
 
 // Open opens the content of a file for streaming: the whole file through the
 // verifying reader of R-STOR-013, or the byte range as stored (ranged reads
-// cannot be verified, H-11). An object that is missing is 503 content_unavailable.
+// cannot be verified, H-11). An object that is missing is [Missing]; one whose every copy the read tried is damaged, [Unreadable].
 func (s *Store) Open(ctx context.Context, it Item, rng *Range) (io.ReadCloser, error) {
 	o := blob.OpenOptions{Copies: it.Copies, CopiesRead: it.CopiesRead}
 	if rng != nil {
@@ -122,10 +173,9 @@ func (s *Store) Open(ctx context.Context, it Item, rng *Range) (io.ReadCloser, e
 	case err == nil:
 		return body, nil
 	case errors.Is(err, object.ErrNotFound):
-		return nil, errs.E(errs.Unavailable, errs.CodeContentUnavailable, "The stored object of this file is missing; retry later.",
-			errs.WithRetryAfter(30*time.Second), errs.WithCause(err))
+		return nil, Missing(ctx, err)
 	case errors.Is(err, blob.ErrCorrupt):
-		return nil, errs.E(errs.Internal, errs.CodeContentUnavailable, "The stored object of this file failed verification.", errs.WithCause(err))
+		return nil, Unreadable(ctx, err) // every copy the read tried was damaged before its first byte (Q-STOR-846)
 	}
 	return nil, err
 }

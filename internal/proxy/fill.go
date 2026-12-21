@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
-	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/vuln/enforce"
 )
 
@@ -146,7 +145,7 @@ func (e *Engine) filled(ctx context.Context, rq Request, collapsed, lost bool) (
 		return FillOutcome{}, err
 	case !found:
 		return FillOutcome{}, errs.NotFoundBecause("the item the fill stored does not exist")
-	case items.ContentError(it) != nil:
+	case !it.Readable():
 		e.noteUnrepaired(rq)
 		return FillOutcome{}, unrepairedError(unrepairedBackoff)
 	case collapsed:

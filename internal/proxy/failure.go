@@ -539,7 +539,8 @@ type ClientFailures interface {
 }
 
 // clientFailure records the failure of a client's fetch; a background request's failure is its run's, and a 404 is the negative
-// cache's (R-REPO-028).
+// cache's (R-REPO-028). A fetch that should restore a stored copy Quader could not read says so first: the damaged or missing copy
+// is why the upstream was asked (Q-REPO-701).
 func (f *fetcher) clientFailure(ctx context.Context, err error) {
 	rec := f.e.o.ClientFailures
 	if rec == nil || err == nil || f.rq.background() || f.rq.Remote.ID() == 0 {
@@ -548,5 +549,18 @@ func (f *fetcher) clientFailure(ctx context.Context, err error) {
 	if ee, ok := errs.As(err); ok && (ee.Code == errs.CodeShuttingDown || ee.Kind == errs.NotFound) {
 		return
 	}
-	rec.ClientFailure(context.WithoutCancel(ctx), f.rq.Remote.ID(), f.rq.Package, f.rq.Version, f.rq.Path, Describe(ctx, err))
+	fl := Describe(ctx, err)
+	if f.st != nil && f.st.damage != "" {
+		fl.Detail = refetchCause(f.st.damage) + " " + fl.Detail
+	}
+	rec.ClientFailure(context.WithoutCancel(ctx), f.rq.Remote.ID(), f.rq.Package, f.rq.Version, f.rq.Path, fl)
+}
+
+// refetchCause is the sentence a failed fetch of a client begins with when the fetch should restore a stored copy Quader could not
+// read (damage, its blob's content state).
+func refetchCause(damage string) string {
+	if damage == "corrupt" {
+		return "Quader fetched this file again because every stored copy of it is damaged."
+	}
+	return "Quader fetched this file again because no stored copy of it was there."
 }

@@ -118,12 +118,13 @@ func statusDetail(status int) string {
 
 // forwardDetail is the detail of e's problem for a forward of a Bastion (bastion.md R-BAS-099 rows 7 and 15, R-BAS-114): the
 // error's own forward detail where it was made, else the neutral detail of its code, else for a status of 500 or more that is no
-// rate limit the neutral detail of the status. neutral says that the detail was replaced by a text of no party, whose field errors
-// go with it.
+// rate limit the neutral detail of the status. An internal error reads DetailInternal, also one whose detail its own callers read
+// ([WithShownDetail]): that sentence is about this installation. neutral says that the detail was replaced by a text of no party,
+// whose field errors go with it.
 func forwardDetail(e *Error, status int, detail string) (text string, neutral bool) {
 	switch {
 	case e.Kind == Internal:
-		return detail, false
+		return DetailInternal, e.shown
 	case e.ForwardDetail != "":
 		return e.ForwardDetail, false
 	}
@@ -196,7 +197,7 @@ func ProblemOf(err error, requestID, instance string) (Problem, *Error) {
 		title = info.Title
 	}
 	detail := e.Detail
-	if e.Kind == Internal {
+	if e.Kind == Internal && !e.shown {
 		detail = DetailInternal
 	}
 	return Problem{

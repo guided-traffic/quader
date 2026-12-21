@@ -16342,6 +16342,42 @@ parse). The format reading the remote's settings itself (the global switch is th
 **Spec:** [architecture.md](spec/architecture.md) Q-ARCH-1470, R-ARCH-008; [repositories-and-proxy.md](spec/repositories-and-proxy.md)
 R-REPO-048; [formats/cran.md](spec/formats/cran.md) Q-CRAN-77, H-4591; [formats/helm.md](spec/formats/helm.md) R-HELM-015.
 
+### ADR-885 · A file whose every stored copy is damaged says why, and a remote fetches it again
+
+**Status:** Decided by the owner on 2026-12-21 ("Option A" of package BLOB-WHY); the code, the sentences and the counts by the development
+agent, building [Q-STOR-846](spec/storage.md#q-stor-846--a-file-whose-every-stored-copy-is-damaged-answers-500-blob_unreadable) to
+Q-STOR-848, [Q-REPO-701](spec/repositories-and-proxy.md#q-repo-701--a-lost-items-answer-names-the-damage-and-whose-the-failed-fetch-was)
+and [Q-ARCH-1475](spec/architecture.md#q-arch-1475--an-internal-error-may-show-a-sentence-its-caller-wrote-for-the-client); they stand
+until the owner objects.
+
+**Context.** A local file whose every stored copy was damaged answered `500 content_unavailable` with the generic sentence of a server
+fault, in every format's shape; the request ID stood only in a header. A remote already fetched such a file again in the request, but
+when that fetch failed its `503` called a damaged copy missing and did not say whose the failure was.
+
+**Decision.**
+
+- A code of its own, `blob_unreadable`, kind `Internal`, status `500`, no `Retry-After`; `content_unavailable` keeps the missing file
+  (`503` with `Retry-After`). `errs.ContentLost` takes both for a lost item, so a remote fetches again and a virtual walks on as before.
+- Every lost file's sentence says what went wrong, that it is Quader's storage, what helps, and ends with the request ID; the copies'
+  states go only into the log line under that ID. `errs.WithShownDetail()` lets an `Internal` error answer its caller's sentence; a
+  Bastion's forward keeps the generic one.
+- A remote whose fetch fails answers `503 content_unavailable` with the damage, the side of the failure (upstream, connection, Quader)
+  and the request ID; the download queue's failure begins with why the file was fetched.
+- A read whose every copy is damaged before its first byte counts as a read no copy served, reason `corrupt`.
+- The format kit's check 17 holds each format's answer of both cases to the format's declared error shape and the sentence.
+
+**Consequences.** A client, a script and an administrator tell a damaged file from one that comes back by itself, and the administrator
+finds the cause by the request ID. A damaged copy found only at the end of a read still cuts that read (R-STOR-013); a file no larger
+than `storage.download.hold_back` then closes the connection before its status line, and the next request gets the answer above.
+
+**Alternatives considered.** `content_unavailable` for both, told apart by the sentence (a client reads the code). `503 blob_unreadable`
+(retries that never succeed). The failed fetch answered as a miss's `502 upstream_failed` (the client would blame the upstream). A kind of
+its own for the shown sentence (every switch over the kinds learns it).
+
+**Spec:** [storage.md](spec/storage.md) R-STOR-012, R-STOR-013, R-STOR-055, Q-STOR-846, Q-STOR-847, Q-STOR-848;
+[repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-025, Q-REPO-701; [architecture.md](spec/architecture.md) R-ARCH-023,
+Q-ARCH-1475.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -16911,10 +16947,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-402 questions on [spec/architecture.md](spec/architecture.md).
+403 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 402 questions</summary>
+<summary>Q-ARCH: 403 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17320,6 +17356,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1462](spec/architecture.md#q-arch-1462--a-format-adds-stages-of-its-own-to-the-upstream-test-and-a-second-probe-path) | A format adds stages of its own to the upstream test, and a second probe path | Decided by the development agent on 2026-12-21 in building package CRAN-8 | (a) An optional interface `ProbeStager`: named stages after Signature, each handed the answer up to its own bound, the carry of the stage before and a `Fetch` through the test's client; `Facts.ProbeFallbackPath` asked on a 404 or 410 of the probe path | [ADR-876](#adr-876--the-format-contract-gains-the-formats-own-stages-of-the-upstream-test) |
 | [Q-ARCH-1464](spec/architecture.md#q-arch-1464--a-rule-set-lists-the-rules-that-block-a-name-whole) | A rule set lists the rules that block a name whole | Decided by the development agent on 2026-12-21 in building package VSX-7 | (a) A method of the compiled set that lists its `package` blocks and its `section` blocks' patterns | — |
 | [Q-ARCH-1470](spec/architecture.md#q-arch-1470--a-name-servers-question-says-whether-the-remote-is-offline) | A name server's question says whether the remote is offline | Decided by the development agent on 2026-12-21 in building package CRAN-FIX | (a) `NameQuery.Offline`, set by the engine as the remote engine decides offline; the format answers what it knows | [ADR-881](#adr-881--a-name-servers-question-says-whether-the-remote-is-offline) |
+| [Q-ARCH-1475](spec/architecture.md#q-arch-1475--an-internal-error-may-show-a-sentence-its-caller-wrote-for-the-client) | An internal error may show a sentence its caller wrote for the client | Decided by the development agent on 2026-12-21 | (a) An option on the error, `WithShownDetail()`, set by the one caller that wrote the sentence for the client; a Bastion's forward keeps the generic sentence | [ADR-885](#adr-885--a-file-whose-every-stored-copy-is-damaged-says-why-and-a-remote-fetches-it-again) |
 
 </details>
 
@@ -21227,10 +21264,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-352 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+353 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 352 questions</summary>
+<summary>Q-REPO: 353 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21586,6 +21623,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-698](spec/repositories-and-proxy.md#q-repo-698--a-mirrors-failure-is-ordered-by-a-column-of-its-time-and-stays-until-the-package-is-filled) | A mirror's failure is ordered by a column of its time, and stays until the package is filled | Decided by the development agent on 2026-12-21 | (a). | — |
 | [Q-REPO-699](spec/repositories-and-proxy.md#q-repo-699--a-mirrors-failure-is-answered-without-stages) | A mirror's failure is answered without stages | Decided by the development agent on 2026-12-21 | (a). | — |
 | [Q-REPO-700](spec/repositories-and-proxy.md#q-repo-700--the-dispatch-leaves-a-running-pass-of-a-repository-that-left-the-mode-to-its-job) | The dispatch leaves a running pass of a repository that left the mode to its job | Decided by the development agent on 2026-12-21 | (a). | — |
+| [Q-REPO-701](spec/repositories-and-proxy.md#q-repo-701--a-lost-items-answer-names-the-damage-and-whose-the-failed-fetch-was) | A lost item's answer names the damage and whose the failed fetch was | Decided by the development agent on 2026-12-21 | (a) The `503` names the damage, the failed fetch with its side (the upstream's, the connection's, Quader's, as the download queue's failure, [remote-curation.md](spec/remote-curation.md) R-CUR-034) and the request ID; the queue's failure begins with why the file was fetched | [ADR-885](#adr-885--a-file-whose-every-stored-copy-is-damaged-says-why-and-a-remote-fetches-it-again) |
 
 </details>
 
@@ -22002,10 +22040,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-367 questions on [spec/storage.md](spec/storage.md).
+370 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 367 questions</summary>
+<summary>Q-STOR: 370 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22376,6 +22414,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-815](spec/storage.md#q-stor-815--a-file-carries-its-versions-mark-only-where-the-versions-removal-takes-it) | A file carries its version's mark only where the version's removal takes it | Decided by the development agent on 2026-12-15 (package LO-48) | (a) The join of Q-STOR-803 gives the candidates; a version's mark stays on a file only when the execution's own statement names the file for the version | — |
 | [Q-STOR-816](spec/storage.md#q-stor-816--a-run-lists-its-kept-versions-up-to-a-bound-of-their-own-and-counts-the-rest) | A run lists its kept versions up to a bound of their own and counts the rest | Decided by the development agent on 2026-12-15 (package LO-48) | (a) A key of its own, `cleanup.max_kept_items_per_run` (default 10,000): the rows stop there, `kept` counts every one and `keptUnlisted` the ones past it | — |
 | [Q-STOR-829](spec/storage.md#q-stor-829--a-run-reads-the-formats-protections-once-per-page-of-packages) | A run reads the format's protections once per page of packages | Decided by the development agent on 2026-12-16 (package LO-58) | (b) One read of the format's protections per page of packages, for every package the rule matches a version of | [ADR-681](#adr-681--a-cleanup-run-reads-the-formats-protections-of-a-page-at-once-and-the-format-contract-rises-to-26) |
+| [Q-STOR-846](spec/storage.md#q-stor-846--a-file-whose-every-stored-copy-is-damaged-answers-500-blob_unreadable) | A file whose every stored copy is damaged answers 500 blob_unreadable | Decided by the owner on 2026-12-21 | (a) A code of its own, `500 blob_unreadable`, whose sentence the answer shows; `content_unavailable` keeps the missing file | [ADR-885](#adr-885--a-file-whose-every-stored-copy-is-damaged-says-why-and-a-remote-fetches-it-again) |
+| [Q-STOR-847](spec/storage.md#q-stor-847--the-sentence-of-a-lost-file-says-whose-and-names-the-request-id) | The sentence of a lost file says whose and names the request ID | Decided by the development agent on 2026-12-21 | (a) One sentence per case, with the request ID at its end: "Every stored copy of this file is damaged in Quader's storage, through no fault of the client or of an upstream; an administrator of the installation restores it, or it is uploaded again (request ID …)." | [ADR-885](#adr-885--a-file-whose-every-stored-copy-is-damaged-says-why-and-a-remote-fetches-it-again) |
+| [Q-STOR-848](spec/storage.md#q-stor-848--a-read-whose-every-copy-is-damaged-is-counted-as-a-read-no-copy-served) | A read whose every copy is damaged is counted as a read no copy served | Decided by the development agent on 2026-12-21 | (a) Count it, with the reason `corrupt`, on the connection of the last copy tried | [ADR-885](#adr-885--a-file-whose-every-stored-copy-is-damaged-says-why-and-a-remote-fetches-it-again) |
 
 </details>
 

@@ -166,6 +166,9 @@ type reqState struct {
 	// lost says that the request found its item lost (its object missing or damaged) before it entered the flight, and
 	// sawLost that a re-check under the flight found it lost still (Q-REPO-205).
 	lost, sawLost bool
+	// damage is the content state of the lost item of a client's request (missing or corrupt): the cause of its fetch, which a
+	// failure of the fetch names (Q-REPO-701); "" for every other request.
+	damage string
 	// fetched is set when this request's own fetch ran, as the flight's leader or outside a flight. A request that joined
 	// a flight and led a later round has collapsed and fetched; Fill repeats a client's failed flight only if it fetched nothing
 	// itself (Q-REPO-180).

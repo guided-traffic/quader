@@ -163,6 +163,13 @@ A finished response is not left half delivered by an exiting replica either: a c
 bytes the peer has not acknowledged is held until it has (at most the commit grace), and one that is cut or still overdue is reset,
 so the client never takes a truncated body for a complete one and learns of a cut at once (Q-ARCH-187).
 
+A file whose every stored copy is damaged is refused before its first byte with `500 blob_unreadable`, one whose copies are missing with
+`503 content_unavailable` (R-STOR-012). The refusal comes where it came before, after the read checks of the request, so only a caller
+who may read the file learns that its copies are damaged. Its sentence says whose the fault is and names the request ID, never the
+connection, the bucket, the key or the digest; the copies' states stand only in the log line under that ID
+([storage.md](../spec/storage.md) Q-STOR-846, Q-STOR-847). A remote fetches the file again and holds the upstream's bytes to the recorded
+digest, so a damaged copy is never replaced by other content (R-REPO-041, Q-REPO-701).
+
 ## Checksum files (R-STOR-010)
 
 A checksum file beside a file (`<file>.sha256`, `.sha512`, `.sha1`, `.md5`) is decided twice: on its own path and on the file's, so a

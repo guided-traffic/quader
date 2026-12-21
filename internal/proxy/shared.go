@@ -35,7 +35,7 @@ func (f *fetcher) linkShared(ctx context.Context) (res flightResult, linked bool
 		return flightResult{}, false
 	}
 	it, found, err := e.o.Items.Live(ctx, items.RepoOf(rq.Remote.Repo), src)
-	if err != nil || !found || it.Kind != items.KindFile || items.ContentError(it) != nil {
+	if err != nil || !found || it.Kind != items.KindFile || !it.Readable() {
 		return flightResult{}, false
 	}
 	d := blob.Digests{SHA256: it.Digest, Size: it.Size}

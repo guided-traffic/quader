@@ -84,7 +84,7 @@ var _ vsync.GrypeRepository = (*grypeRepo)(nil)
 // Stat implements [vsync.GrypeRepository].
 func (r *grypeRepo) Stat(ctx context.Context, path string) (*vsync.MirrorItem, error) {
 	it, found, err := r.items.Live(ctx, items.RepoOf(r.repo), path)
-	if err != nil || !found || it.Kind != items.KindFile || items.ContentError(it) != nil {
+	if err != nil || !found || it.Kind != items.KindFile || !it.Readable() {
 		return nil, err
 	}
 	st := r.items
@@ -183,7 +183,7 @@ func (a *App) grypeArchive(ctx context.Context, key, digest string) (items.Item,
 			continue
 		}
 		it, found, err := st.Live(ctx, items.RepoOf(repo), vsync.GrypeDir+"/"+f.Path)
-		if err != nil || !found || it.Kind != items.KindFile || items.ContentError(it) != nil {
+		if err != nil || !found || it.Kind != items.KindFile || !it.Readable() {
 			return items.Item{}, nil, false, err
 		}
 		if hex.EncodeToString(it.Digest[:]) != strings.ToLower(want) {

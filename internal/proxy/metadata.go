@@ -81,8 +81,9 @@ func (e *Engine) metadata(ctx context.Context, rq Request, restoredAt time.Time)
 	// A document whose object is missing or damaged serves nobody: it counts as absent in every later step and is filled
 	// again; a client's request that cannot fill it is answered 503 content_unavailable (R-STOR-027, Q-REPO-202).
 	lost := found && e.lostEntry(ctx, rq, &en)
+	damage := "" // the content state of a lost document: what its answer says went wrong (Q-STOR-847)
 	if lost {
-		found = false
+		found, damage = false, en.ContentStatus
 	}
 	if found && e.fresh(rem, rq.Path, en, restoredAt) {
 		e.m.lookup(rem.Repo.Name.String(), Metadata, resultHit)
@@ -101,7 +102,7 @@ func (e *Engine) metadata(ctx context.Context, rq Request, restoredAt time.Time)
 			return e.storedDocument(rq, restoredAt, en, e.storedStatus(en)), nil
 		}
 		e.m.lookup(rem.Repo.Name.String(), Metadata, resultMiss)
-		return nil, lostOr(rq, lost, "this request is answered from the cache alone", notStored(rq.Mode))
+		return nil, lostOr(ctx, rq, damage, "this request is answered from the cache alone", notStored(rq.Mode))
 	}
 	// Gone packages (R-REPO-029): a stored document of a package the upstream deleted is served without asking the upstream again,
 	// anything else of the package is 404.
@@ -118,7 +119,7 @@ func (e *Engine) metadata(ctx context.Context, rq Request, restoredAt time.Time)
 			e.m.lookup(rem.Repo.Name.String(), Metadata, resultStale)
 			return e.storedDocument(rq, restoredAt, en, servedStale()), nil
 		}
-		return nil, lostOr(rq, lost, rem.Repo.Name.String()+" is offline", offlineMiss(rem))
+		return nil, lostOr(ctx, rq, damage, rem.Repo.Name.String()+" is offline", offlineMiss(rem))
 	}
 	// Step 7: the circuit.
 	open, retry, err := e.circuitPeek(ctx, rem)
@@ -130,7 +131,7 @@ func (e *Engine) metadata(ctx context.Context, rq Request, restoredAt time.Time)
 			e.m.lookup(rem.Repo.Name.String(), Metadata, resultStale)
 			return e.storedDocument(rq, restoredAt, en, servedStale()), nil
 		}
-		return nil, withStatus(lostOr(rq, lost, "the upstream is assumed to be offline", circuitOpenError(rq, retry)), CacheStatus{})
+		return nil, withStatus(lostOr(ctx, rq, damage, "the upstream is assumed to be offline", circuitOpenError(rq, retry)), CacheStatus{})
 	}
 	// The stored copy that the answer may fall back on reads its bytes for the request as it came: the request the flight
 	// runs holds the pass's slot, which is released when this function returns.
@@ -143,7 +144,7 @@ func (e *Engine) metadata(ctx context.Context, rq Request, restoredAt time.Time)
 	if found && !rq.background() { // a pass waits for the refresh: it has no client to answer with the stored copy
 		st.refresh = time.Duration(rem.Settings.Cache.MetadataRefreshTimeoutSeconds) * time.Second
 	}
-	st.lost = lost
+	st.lost, st.damage = lost, damage
 	rq, sctx, release, err := e.holdBackground(ctx, rq)
 	if err != nil {
 		return nil, err
@@ -172,7 +173,7 @@ func (e *Engine) beforeFetch(ctx context.Context, rq Request, held heldCopy) (do
 		if held.lost && !rq.background() {
 			// The entry is stored, not gone, and lost, and a negative entry stands for the path (a 404 of another flight
 			// that did not see the entry): the item exists, so its loss is the answer, not the 404 (Q-REPO-205).
-			return nil, true, lostContent("the upstream answered that it does not have it", nil)
+			return nil, true, lostContent(ctx, held.en.ContentStatus, "the upstream answered that it does not have it", nil)
 		}
 		return negativeDocument(false), true, nil
 	}
@@ -183,7 +184,7 @@ func (e *Engine) beforeFetch(ctx context.Context, rq Request, held heldCopy) (do
 			return held.doc(servedStale()), true, nil
 		}
 		if held.lost && !rq.background() {
-			return nil, true, lostContent("the caller may not fill the cache of "+rem.Repo.Name.String(), nil)
+			return nil, true, lostContent(ctx, held.en.ContentStatus, "the caller may not fill the cache of "+rem.Repo.Name.String(), nil)
 		}
 		return nil, true, e.denyFill(ctx, rq)
 	}
@@ -191,6 +192,15 @@ func (e *Engine) beforeFetch(ctx context.Context, rq Request, held heldCopy) (do
 		return nil, true, unrepairedError(left) // the last fill could not restore it
 	}
 	return nil, false, nil
+}
+
+// refetchOr is the answer of a flight that failed: for a client's request of a lost document, the refetch's failure in Quader's
+// words (refetchFailed, Q-REPO-701); otherwise the failure.
+func (e *Engine) refetchOr(ctx context.Context, rq Request, held heldCopy, err error) error {
+	if !held.lost || rq.background() {
+		return err
+	}
+	return refetchFailed(ctx, held.en.ContentStatus, err)
 }
 
 // heldCopy is what a request read of the stored document before the flight: the entry, whether it serves (found), whether
@@ -259,7 +269,7 @@ func (e *Engine) metadataAnswer(ctx context.Context, rq Request, st *reqState, h
 			e.m.lookup(rem.Repo.Name.String(), Metadata, resultStale)
 			return held.doc(staleAfterFailure(res.status)), nil
 		}
-		return nil, withStatus(lostOr(rq, held.lost, "the upstream could not serve it again", res.err), CacheStatus{Forwarded: "uri-miss", FwdStatus: res.status})
+		return nil, withStatus(e.refetchOr(ctx, rq, held, res.err), CacheStatus{Forwarded: "uri-miss", FwdStatus: res.status})
 	case res.negative && held.found:
 		// The upstream deleted a document the cache holds: the stored copy is served, with the mark the 404 set (R-REPO-029,
 		// Q-REPO-494).
@@ -387,7 +397,7 @@ func (e *Engine) storedDocument(rq Request, restoredAt time.Time, en entry, cs C
 		if !again(ctx, err) {
 			return b, err
 		}
-		ctx, doc, err := e.refill(ctx, rq, restoredAt, en.Digest)
+		ctx, doc, err := e.refill(ctx, rq, restoredAt, en.Digest, damageOf(err))
 		if err != nil {
 			return nil, err
 		}
@@ -398,7 +408,7 @@ func (e *Engine) storedDocument(rq Request, restoredAt time.Time, en entry, cs C
 		if !again(ctx, err) {
 			return rc, err
 		}
-		ctx, doc, err := e.refill(ctx, rq, restoredAt, en.Digest)
+		ctx, doc, err := e.refill(ctx, rq, restoredAt, en.Digest, damageOf(err))
 		if err != nil {
 			return nil, err
 		}
@@ -409,7 +419,7 @@ func (e *Engine) storedDocument(rq Request, restoredAt time.Time, en entry, cs C
 		if !again(ctx, err) {
 			return rc, err
 		}
-		ctx, doc, err := e.refill(ctx, rq, restoredAt, en.Digest)
+		ctx, doc, err := e.refill(ctx, rq, restoredAt, en.Digest, damageOf(err))
 		if err != nil {
 			return nil, err
 		}
@@ -429,12 +439,12 @@ func (e *Engine) bytesOf(ctx context.Context, d [32]byte, size int64) ([]byte, e
 	}
 	rc, err := e.o.Blobs.Open(ctx, blob.Digest(d), size, blob.OpenOptions{})
 	if err != nil {
-		return nil, storedObjectError(err)
+		return nil, storedObjectError(ctx, err)
 	}
 	defer func() { _ = rc.Close() }()
 	b, err := io.ReadAll(io.LimitReader(rc, size+1))
 	if err != nil {
-		return nil, storedObjectError(err)
+		return nil, storedBytesError(ctx, err)
 	}
 	e.keepBytes(d, b)
 	return b, nil
@@ -451,9 +461,9 @@ func (e *Engine) openOf(ctx context.Context, d [32]byte, size int64) (io.ReadClo
 	}
 	rc, err := e.o.Blobs.Open(ctx, blob.Digest(d), size, blob.OpenOptions{})
 	if err != nil {
-		return nil, storedObjectError(err)
+		return nil, storedObjectError(ctx, err)
 	}
-	return &storedStream{rc: rc}, nil
+	return &storedStream{ctx: ctx, rc: rc}, nil
 }
 
 // openRangeOf opens n bytes of a stored document from off (formats/rubygems.md R-GEMS-016, Q-GEMS-44, ADR-763): from the replica's cache by digest
@@ -470,18 +480,21 @@ func (e *Engine) openRangeOf(ctx context.Context, d [32]byte, size, off, n int64
 	}
 	rc, err := e.o.Blobs.Open(ctx, blob.Digest(d), size, blob.OpenOptions{Range: &object.ByteRange{Offset: off, Length: n}})
 	if err != nil {
-		return nil, storedObjectError(err)
+		return nil, storedObjectError(ctx, err)
 	}
-	return &storedStream{rc: rc}, nil
+	return &storedStream{ctx: ctx, rc: rc}, nil
 }
 
-// storedStream maps the errors of a stored document's read as [Engine.bytesOf] does.
-type storedStream struct{ rc io.ReadCloser }
+// storedStream maps the errors of a stored document's read as [Engine.bytesOf] does, for the request of ctx.
+type storedStream struct {
+	ctx context.Context
+	rc  io.ReadCloser
+}
 
 func (s *storedStream) Read(p []byte) (int, error) {
 	n, err := s.rc.Read(p)
 	if err != nil && !errors.Is(err, io.EOF) {
-		err = storedObjectError(err)
+		err = storedBytesError(s.ctx, err)
 	}
 	return n, err
 }

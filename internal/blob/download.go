@@ -35,7 +35,9 @@ type OpenOptions struct {
 // the first byte, when its connection answers "no such object", fails transiently or answers with a size other than the
 // copy's stored size; a failure after the first byte aborts the response, and the client's retry or resume takes the next copy
 // (Q-STOR-232). With no copy to take the read answers 503: ErrNotFound (content_unavailable) when no configured connection
-// holds a present copy, the store's 503 when the copies' connections fail; neither marks anything.
+// holds a present copy, the store's 503 when the copies' connections fail; neither marks anything. When every copy it tried was
+// damaged (a size or a stored format's check) the read answers ErrCorrupt, which the caller answers 500 blob_unreadable
+// (Q-STOR-846). Each counts as a read no copy served.
 //
 // A full read is verified unless storage.download.verify is false
 // (R-STOR-013, Q-STOR-6): the SHA-256 of the bytes is computed while they are
@@ -145,14 +147,21 @@ func (s *Store) Open(ctx context.Context, d Digest, size int64, o OpenOptions) (
 		s.metrics.readUnavailable(readUnavailableConnection(last, copies), FailureCode(unavailable), size)
 		return nil, mapStoreErr(unavailable)
 	case corrupt != nil:
+		// Every copy the read tried was damaged before its first byte: a read no copy served, counted as such (R-STOR-110,
+		// Q-STOR-848); the caller answers it as a file whose stored copies are damaged (blob_unreadable, Q-STOR-846).
+		s.metrics.readUnavailable(readUnavailableConnection(last, copies), unavailableCorrupt, size)
 		return nil, corrupt
 	}
 	s.metrics.readUnavailable(readUnavailableConnection(last, copies), unavailableNoCopy, size)
 	return nil, fmt.Errorf("%w: no connection of this replica holds a present copy of %s", object.ErrNotFound, d.Hex())
 }
 
-// unavailableNoCopy is the reason of a read that no copy served because the blob had no present copy on a connection of this replica.
-const unavailableNoCopy = "no_copy"
+// The reasons of a read that no copy served besides a failure's code: the blob had no present copy on a connection of this replica,
+// or every copy it tried was damaged.
+const (
+	unavailableNoCopy  = "no_copy"
+	unavailableCorrupt = "corrupt"
+)
 
 // readUnavailableConnection is the connection a read that no copy served is counted on (R-STOR-110): the last copy it tried or left
 // for an open circuit, else the first copy of the blob, else none.

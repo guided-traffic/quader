@@ -10,7 +10,7 @@ import (
 )
 
 // TestR_STOR_012_KitCheck17LostContent: a download whose stored object is lost answers 503 with Retry-After while the object is missing
-// and 500 when it failed verification, on a local repository and on a remote whose engine cannot fill its lost copy, never the 404 of a
+// and 500 blob_unreadable when every stored copy is damaged, each with its code and sentence in the format's error shape, on a local repository and on a remote whose engine cannot fill its lost copy, never the 404 of a
 // file that does not exist and never a byte of the item (storage.md R-STOR-012, repositories-and-proxy.md R-REPO-025, Q-REPO-202). The
 // test format passes check 17, and a tarball route that answers a lost object 404 fails it and no other check. That npm, NuGet, OCI,
 // Debian, Ansible Galaxy, generic and the ClamAV definitions pass it is each format's TestR_ARCH_010_Conformance.
@@ -31,7 +31,7 @@ func TestR_STOR_012_KitCheck17LostContent(t *testing.T) {
 		got := strings.Join(rep.Result(formattest.CheckMalware).Failures, "\n")
 		for _, want := range []string{
 			`route tf.tarball.get answered 404 to a missing object, want 503`,
-			`route tf.tarball.get answered 404 to an object that failed verification, want 500`,
+			`route tf.tarball.get answered 404 to every stored copy damaged, want 500`,
 			`the remote's file left-pad/-/left-pad-1.0.0.tgz: route tf.tarball.get answered 404 to a lost copy the engine cannot fill, want 503`,
 		} {
 			if !strings.Contains(got, want) {
@@ -39,6 +39,28 @@ func TestR_STOR_012_KitCheck17LostContent(t *testing.T) {
 			}
 		}
 	})
+}
+
+// TestR_STOR_055_KitCheck17SaysWhyAStoredFileCannotBeRead: the answer for a file without a readable stored copy reaches a format's
+// client with its code and its sentence, which names the request ID, in the format's declared error shape (storage.md R-STOR-055,
+// Q-STOR-847). A tarball route that renders it with a sentence of its own fails check 17 and no other check. That every format passes
+// it is each format's TestR_ARCH_010_Conformance.
+func TestR_STOR_055_KitCheck17SaysWhyAStoredFileCannotBeRead(t *testing.T) {
+	notInspect := slices.DeleteFunc(formattest.Checks(), func(c formattest.Check) bool { return c == formattest.CheckInspect })
+	rep := formattest.EvaluateChecks(testformat.With(testformat.HidesLostReason), sharedFixture(), notInspect...)
+	if failed := rep.Failed(); !slices.Equal(failed, []formattest.Check{formattest.CheckMalware}) {
+		t.Fatalf("failed checks = %v, want [17]:\n%v", failed, rep)
+	}
+	got := strings.Join(rep.Result(formattest.CheckMalware).Failures, "\n")
+	for _, want := range []string{
+		`content case "tarball": route tf.tarball.get answered blob_unreadable with the code "blob_unreadable" and the detail "The download failed." in the shape problem, want "blob_unreadable" and "Every stored copy of this file is damaged in Quader's storage`,
+		`(request ID 4bf92f3577b34da6a3ce929d0e0e4736).`,
+		`route tf.tarball.get answered content_unavailable with the code "content_unavailable" and the detail "The download failed."`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("failures do not say %q:\n%s", want, got)
+		}
+	}
 }
 
 // TestR_VULN_016_KitCheck17RefusalsOfTheVulnerabilityBlock: the refusal of a version a finding blocks and of one whose advisory data

@@ -115,7 +115,8 @@ under its keys. The destruction cannot be undone, and a restore to before it des
 When objects are lost behind Quader's back (a lifecycle rule, a restore older than `storage.gc.grace_period`), a read marks the copy and
 reads another connection's. Only a blob no connection holds is marked `missing` and fires `QuaderBlobMissing`: a remote repository
 fetches it again from its upstream, a local one answers `503 content_unavailable` and looks again every 30 seconds. A gateway that
-answers `404` in front of the store looks the same: check it first.
+answers `404` in front of the store looks the same: check it first. A blob with only damaged copies is `corrupt`: a remote fetches it
+again, a local one answers `500 blob_unreadable`.
 
 Each replica caches sessions, tokens, permissions and package documents in memory; changes reach the other replicas through the change
 log within `cluster.epoch_poll_interval`. No cache needs clearing by hand.

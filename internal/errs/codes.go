@@ -737,6 +737,8 @@ const (
 	CodePathConflict        = "path_conflict"
 	CodeContentUnavailable  = "content_unavailable"
 	CodeRangeNotSatisfiable = "range_not_satisfiable"
+	// CodeBlobUnreadable: every stored copy of the file's blob is damaged (storage.md R-STOR-055, Q-STOR-846).
+	CodeBlobUnreadable = "blob_unreadable"
 )
 
 // <<< M1 files
@@ -1817,7 +1819,8 @@ var registry = []CodeInfo{
 	//
 	// >>> M1 files
 	{CodePathConflict, Conflict, "Path conflict", "A path names a file or a folder, never both: the deploy would put a file below an existing file, or a file or folder where the other kind exists."},
-	{CodeContentUnavailable, Unavailable, "Content unavailable", "The stored object of the file is missing (503, retry: it can come back through a restore or a replication) or failed verification (500)."},
+	{CodeContentUnavailable, Unavailable, "Content unavailable", "No stored copy of the file can be read now: it is missing (retry: it can come back through a restore or a repair), or a remote repository could not fetch its damaged or missing copy again from its upstream."},
+	{CodeBlobUnreadable, Internal, "Stored copies damaged", "Every stored copy of the file is damaged in Quader's storage, through no fault of the client or of an upstream: an administrator restores it, or it is uploaded again. A remote repository fetches it again from its upstream instead."},
 	{CodeRangeNotSatisfiable, RangeNotSatisfiable, "Range not satisfiable", "The Range header asks for bytes beyond the end of the file; Content-Range: bytes */<size> says how long it is."},
 	// <<< M1 files
 	//

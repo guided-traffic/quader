@@ -109,8 +109,8 @@ func (s *store) Open(context.Context, items.Item, *items.Range) (io.ReadCloser, 
 }
 
 // Usable never finds a missing object again.
-func (s *store) Usable(_ context.Context, it items.Item) (items.Item, error) {
-	return it, items.ContentError(it)
+func (s *store) Usable(ctx context.Context, it items.Item) (items.Item, error) {
+	return it, items.ContentError(ctx, it)
 }
 
 func (s *store) Children(context.Context, items.RepoRef, items.ChildrenQuery, items.Visibility) (items.ChildrenPage, error) {

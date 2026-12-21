@@ -68,7 +68,7 @@ func (e *Engine) Artifact(ctx context.Context, rq Request, w http.ResponseWriter
 	// stored copy is lost, is not asked of an upstream that no longer has its package.
 	if blocked, err := e.goneGate(ctx, rq); err != nil || blocked != nil {
 		if err == nil && state == hitDamaged {
-			return lostContent("the upstream no longer has its package", errLost)
+			return lostContent(ctx, it.ContentStatus, "the upstream no longer has its package", errLost)
 		}
 		return firstError(err, blocked)
 	}
@@ -336,7 +336,7 @@ func (e *Engine) Cached(ctx context.Context, rq Request) (items.Item, bool, erro
 	case err != nil:
 		return items.Item{}, false, err
 	case state == hitDamaged:
-		return items.Item{}, false, lostContent("the cache cannot serve it until its upstream fills it again", errLost)
+		return items.Item{}, false, lostContent(ctx, it.ContentStatus, "the cache cannot serve it until its upstream fills it again", errLost)
 	}
 	return it, state == hitStored, nil
 }

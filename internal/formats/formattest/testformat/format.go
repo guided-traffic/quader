@@ -340,6 +340,10 @@ const (
 	// of a download to one generic error: the client reads neither the gate's code nor why, for a blocked version neither the advisory
 	// nor the link to the finding. Check 17 (vulnerability-scanning.md R-VULN-016).
 	RewordsGateRefusals Defect = "rewords-gate-refusals"
+	// HidesLostReason answers a tarball whose stored copies Serve cannot read with the status it was given and a sentence of its own,
+	// as a format that renders every server error with one generic text: the client reads neither that Quader's storage holds no
+	// readable copy nor the request ID to name. Check 17 (storage.md Q-STOR-847).
+	HidesLostReason Defect = "hides-lost-reason"
 	// ProceedsWithoutRefusal returns the shadowing check's Refusal as the publish's error, so an outcome that refuses without a refusal
 	// of its own (Proceed false, Refusal nil) stores the first version. Check 27 (repositories-and-proxy.md R-REPO-048). It implies
 	// ChecksShadowing.
@@ -1645,8 +1649,13 @@ func (f Format) tarballGet(ctx context.Context, rq *formats.Request, w http.Resp
 	}
 	err = rq.Host.Items().Serve(ctx, rq, w, it, formats.ServeStored)
 	f.strip(w)
-	if e, ok := errs.As(err); ok && e.Code == errs.CodeContentUnavailable && f.has(string(LostAsNotFound)) {
+	if errs.ContentLost(err) && f.has(string(LostAsNotFound)) {
 		return errs.NotFoundBecause("the stored object of the file is lost")
+	}
+	if e, ok := errs.As(err); ok && errs.ContentLost(err) && f.has(string(HidesLostReason)) {
+		hidden := *e
+		hidden.Detail = "The download failed."
+		return &hidden
 	}
 	if e, ok := errs.As(err); ok && e.Kind == errs.Forbidden && f.has(string(RewordsGateRefusals)) {
 		// The status and the headers stay, so that only the reason is what the client loses.

@@ -85,6 +85,7 @@ func TestR_BAS_114_AForwardReadsATextOfTheInstallationOnlyWhereTheErrorVouchesFo
 		{"a forward detail", E(Forbidden, CodeForbidden, "Blocked. Details: https://quader.test/ui/x", WithForwardDetail("Blocked.")), "Blocked.", ""},
 		{"a member of the installation", E(Forbidden, CodeForbidden, "Blocked.", WithInstallationExtension("findingId", "0192"), WithExtension("advisory", "GHSA-1")), "Blocked.", "findingId"},
 		{"500", E(Internal, CodeInternal, "the replica r-7 lost its database"), DetailInternal, ""},
+		{"500 whose sentence its own callers read", E(Internal, CodeBlobUnreadable, "Every stored copy of this file is damaged in Quader's storage.", WithShownDetail()), DetailInternal, ""},
 		{"501", E(NotImplemented, CodeNotImplemented, "web/npm-remote forwards no audit"), DetailNotServedHere, ""},
 		{"502 with field errors", E(UpstreamFailed, "deb_upstream_signature_invalid", "not signed", WithFields(FieldError{Pointer: "/key", Code: "revoked", Detail: "the key ABCD is revoked"})), DetailBadGateway, ""},
 		{"503", E(Unavailable, CodeUnavailable, "The files service is not available on this replica."), DetailUnavailable, ""},
@@ -106,7 +107,7 @@ func TestR_BAS_114_AForwardReadsATextOfTheInstallationOnlyWhereTheErrorVouchesFo
 			}
 			own := render(context.Background(), c.err)
 			want := c.err.Detail
-			if c.err.Kind == Internal {
+			if c.err.Kind == Internal && !c.err.shown {
 				want = DetailInternal
 			}
 			if own.Detail != want || len(own.Errors) != len(c.err.Fields) || (c.gone != "" && own.Extensions[c.gone] == nil) {

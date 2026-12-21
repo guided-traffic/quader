@@ -609,10 +609,11 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 500 Internal Server Error
 
 <details>
-<summary>2 codes</summary>
+<summary>3 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
+| `blob_unreadable` | **Stored copies damaged.** Every stored copy of the file is damaged in Quader's storage, through no fault of the client or of an upstream: an administrator restores it, or it is uploaded again. A remote repository fetches it again from its upstream instead. |
 | `internal` | **Internal error.** The server failed in a way the client cannot fix. Quote the request ID when reporting it. |
 | `sync_panicked` | **Sync run panicked.** The sync run stopped on an internal fault of the worker; the log of the worker holds it. The records written before the stop stay; the next run of the ecosystem finishes their alias groups. |
 
@@ -701,7 +702,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `bastion_disabled` | **Bastion disabled.** An administrator has disabled the Bastion's registration: the main installation answers none of its forwards, checks and catalogue reads until it is enabled again. It concerns the Bastion, not the caller, and the Bastion never passes it on. |
 | `break_glass_rotating` | **The local administrator's password is being rotated.** The local administrator's password was rotated and the server that answered does not hold the new one yet; local login resumes once it does, so retry after the Retry-After period. |
 | `busy` | **Busy.** A Bastion's budget of concurrent requests behind it is used up; retry after the Retry-After. |
-| `content_unavailable` | **Content unavailable.** The stored object of the file is missing (503, retry: it can come back through a restore or a replication) or failed verification (500). |
+| `content_unavailable` | **Content unavailable.** No stored copy of the file can be read now: it is missing (retry: it can come back through a restore or a repair), or a remote repository could not fetch its damaged or missing copy again from its upstream. |
 | `database_timeout` | **Database timeout.** A statement exceeded its time limit (statement\_timeout or lock\_timeout); retry after the Retry-After period. |
 | `database_unavailable` | **Database unavailable.** PostgreSQL cannot be reached; retry after the Retry-After period. |
 | `fetch_queue_timeout` | **Fetch queue timeout.** All upstream fetch slots (proxy.max\_concurrent\_fetches, limits.maxConcurrentFetches) stayed busy for proxy.queue\_timeout\_seconds. Retry-After is 5 s. |

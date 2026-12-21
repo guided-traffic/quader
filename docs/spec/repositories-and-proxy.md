@@ -3515,9 +3515,12 @@ sequenceDiagram
   validators. An artifact keeps its recorded digest (R-REPO-041): an upstream that serves other bytes now repairs nothing. A
   client's request that cannot fill it (the cache view, `only-if-cached`, offline, an open circuit, a negative entry, the
   populate check, an upstream failure) is answered `503 content_unavailable` with `Retry-After`, never the `404` of an uncached
-  item and never `500`; a document the upstream answers 404 or 410 is marked gone as on any refresh (R-REPO-029), and its
-  lost object stays the 503. A document
-  whose object turns out to be lost when its bytes are read, or when it is opened as a stream (Q-REPO-649), is filled again once and
+  item and never `500`. Its sentence names the damage (every stored copy damaged, or none there just now), why the remote did not
+  fetch it, for a failed fetch whose failure it was (the upstream's, the connection's or Quader's), and the request ID; the download
+  queue's client failure names the damaged or missing copy as the cause of the fetch ([Q-REPO-701](#q-repo-701--a-lost-items-answer-names-the-damage-and-whose-the-failed-fetch-was),
+  [storage.md](storage.md) Q-STOR-847). A document the upstream answers 404 or 410 is marked gone as on any refresh (R-REPO-029), and its
+  lost object stays the 503. A document whose object turns out to be lost when its bytes are read, or when it is opened as a
+  stream (Q-REPO-649), is filled again once and
   served when the upstream's copy has the digest the request read, else answered `503` with `Retry-After: 1`; a stream that breaks
   after its first byte is not filled again. Through a virtual repository a remote member's lost
   cached copy is a miss of the cache tier and a transient failure of the member (R-REPO-019 step 7): the member's fetch tier
@@ -14891,6 +14894,32 @@ neither the `stopped` summary of Q-REPO-155 nor the event `mirror.pass_completed
 **Choice:** (a). The two statements of `ClearInactive` ([mirror.sql](../../internal/meta/postgres/queries/mirror.sql)) skip a pass whose
 fence names a live job. **Applied in the spec:** R-REPO-053 (stops), Q-REPO-162; [../security/mirror.md](../security/mirror.md). Test:
 `TestR_REPO_053_ASwitchToPullThroughClearsThePass`.
+
+### Q-REPO-701 · A lost item's answer names the damage and whose the failed fetch was
+
+Status: **Decided by the development agent on 2026-12-21** (package BLOB-WHY, by the owner's "Option A" of the same day) — selected
+from the options below; it stands until the owner objects. Its entry in the decision log:
+[ADR-885](../decisions.md#adr-885--a-file-whose-every-stored-copy-is-damaged-says-why-and-a-remote-fetches-it-again). Built:
+`lostContent`, `refetchFailed` and `damageWords` of [lost.go](../../internal/proxy/lost.go), `refetchCause` of
+[failure.go](../../internal/proxy/failure.go), `reqState.damage` of [flight.go](../../internal/proxy/flight.go); unit
+`TestR_REPO_025_ALostItemsAnswerSaysWhyWhoseAndTheRequestID`; integration
+`TestR_REPO_025_ARemoteFileWhoseEveryCopyIsDamagedIsFetchedAgain` (npm).
+
+Context: a remote already fetched a lost item again in the client's request (Q-REPO-202) and wrote its copy over the damaged row
+([storage.md](storage.md) Q-STOR-253). When that fetch failed, the answer read "The stored object of the item is missing and the
+upstream could not be reached; retry later." for a damaged copy as for a missing one, and did not say whose the failure was; the download
+queue's failure named only the upstream's answer, not why the file was fetched.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The `503` names the damage, the failed fetch with its side (the upstream's, the connection's, Quader's, as the download queue's failure, [remote-curation.md](remote-curation.md) R-CUR-034) and the request ID; the queue's failure begins with why the file was fetched (chosen) | Whoever reads either knows it was Quader's copy, not the upstream's file, that started it, and whom to ask | The `503`'s sentence grows; the stages stay in the queue's details, not in the client's answer |
+| (b) Answer the failure of the fetch as a miss's failure (`502 upstream_failed`) | The stages of R-UI-299 in the answer's code | The client thinks the upstream lost the file; the cause, Quader's damaged copy, is gone |
+| (c) Keep the sentence | Nothing changes | "missing" for a damaged copy; no whose |
+
+**Choice:** (a). A failure's own sentence follows in brackets where it is one a client of a miss reads too (never an `Internal` one, never
+the upstream's address). A request that may not fetch (the cache view, `only-if-cached`, offline, a negative entry) keeps its own
+reason after the damage. A local repository does not fetch (R-STOR-012). **Applied in the spec:** R-REPO-025 ("Lost content");
+[storage.md](storage.md) Q-STOR-847.
 
 ## What this does not cover
 

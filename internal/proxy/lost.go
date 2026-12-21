@@ -6,12 +6,14 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/vuln/enforce"
 )
 
@@ -50,7 +52,7 @@ func IsLost(err error) bool { return errors.Is(err, errLost) }
 // unrepairedError is the answer while the backoff of an unrepaired item lasts: 503 content_unavailable with the backoff's rest.
 func unrepairedError(left time.Duration) *errs.Error {
 	return errs.E(errs.Unavailable, errs.CodeContentUnavailable,
-		"The stored object of the item is missing, and the last fill from the upstream could not restore it; it is fetched again later.",
+		"The stored copy of this file cannot be read from Quader's storage, and the last fetch from the upstream could not restore it; it is fetched again later.",
 		errs.WithRetryAfter(max(left, time.Second)), errs.WithCause(errUnrepaired))
 }
 
@@ -93,10 +95,28 @@ func (e *Engine) backedOff(rq Request) (time.Duration, bool) {
 // filled a second time under it, and the documents the flight reads besides (a discovery document) still are.
 type refillKey struct{}
 
-// lostContent is the answer for a client's request of a cached item whose object is missing or damaged and that the request
-// could not fill again: 503 content_unavailable. why completes "The stored object of the item is missing and …"; the
-// Retry-After is that of cause when it has one (an open circuit), else lostRetry. cause stays the error's cause for the log.
-func lostContent(why string, cause error) *errs.Error {
+// damageWords is how a lost item's answer begins (Q-STOR-847): what went wrong, by the blob's content state (corrupt: every stored
+// copy damaged; anything else: none there), and whose it is.
+func damageWords(damage string) string {
+	if damage == "corrupt" {
+		return "Every stored copy of this file is damaged in Quader's storage"
+	}
+	return "No stored copy of this file is in Quader's storage just now"
+}
+
+// damageOf is the content state a read's refusal of a stored copy says: corrupt for blob_unreadable, missing for any other.
+func damageOf(err error) string {
+	if e, ok := errs.As(err); ok && e.Code == errs.CodeBlobUnreadable {
+		return "corrupt"
+	}
+	return "missing"
+}
+
+// lostContent is the answer for a client's request of a cached item whose object is missing or damaged (damage, the blob's content
+// state) and that the request could not fill again: 503 content_unavailable, a retry can find it filled (Q-REPO-202). why completes
+// "<what went wrong> and …", and the sentence ends with the request ID of ctx (Q-STOR-847); the Retry-After is that of cause when it
+// has one (an open circuit), else lostRetry. cause stays the error's cause for the log.
+func lostContent(ctx context.Context, damage, why string, cause error) *errs.Error {
 	retry := lostRetry
 	if ee, ok := errs.As(cause); ok && ee.RetryAfter > 0 {
 		retry = ee.RetryAfter
@@ -105,30 +125,63 @@ func lostContent(why string, cause error) *errs.Error {
 	if cause != nil {
 		opts = append(opts, errs.WithCause(cause))
 	}
-	return errs.E(errs.Unavailable, errs.CodeContentUnavailable, "The stored object of the item is missing and "+why+"; retry later.", opts...)
+	return errs.E(errs.Unavailable, errs.CodeContentUnavailable, damageWords(damage)+" and "+why+"; retry later"+items.RequestRef(ctx)+".", opts...)
+}
+
+// refetchFailed is the answer for a client's request of a cached item whose object is missing or damaged when the fetch from the
+// upstream that should restore it failed (Q-REPO-701): 503 content_unavailable that says why the item was fetched (Quader's stored
+// copy), whose the fetch's failure was (the upstream's, the connection's or Quader's own, as the download queue's failure says,
+// R-CUR-034) and the failure's own sentence where it is one a client of a miss reads too; never the upstream's address.
+func refetchFailed(ctx context.Context, damage string, cause error) *errs.Error {
+	why := "fetching it again from the upstream failed"
+	switch Describe(ctx, cause).Side {
+	case remotecuration.SideUpstream:
+		why += " on the upstream's side"
+	case remotecuration.SideConnection:
+		why += " on the connection to the upstream"
+	case remotecuration.SideQuader:
+		why += " in Quader"
+	}
+	if ee, ok := errs.As(cause); ok && ee.Kind != errs.Internal && ee.Detail != "" && !errs.ContentLost(ee) {
+		why += " (" + strings.TrimSuffix(ee.Detail, ".") + ")"
+	}
+	return lostContent(ctx, damage, why, cause)
 }
 
 // lostOr is the answer of a request that found nothing to serve and may not, or cannot, fetch: miss, the answer of an
-// uncached item, unless the stored item is lost and the request is a client's. A mirror's pass keeps miss, whose outcomes
-// it reads (an open circuit is a wait, R-REPO-054).
-func lostOr(rq Request, lost bool, why string, miss error) error {
-	if !lost || rq.background() {
+// uncached item, unless the stored item is lost (damage, its blob's content state, is not empty) and the request is a client's.
+// A mirror's pass keeps miss, whose outcomes it reads (an open circuit is a wait, R-REPO-054).
+func lostOr(ctx context.Context, rq Request, damage, why string, miss error) error {
+	if damage == "" || rq.background() {
 		return miss
 	}
-	return lostContent(why, miss)
+	return lostContent(ctx, damage, why, miss)
 }
 
-// storedObjectError maps an error of reading a stored document's object: a missing object is 503 content_unavailable,
-// one that failed verification 500 content_unavailable, as for a file (items.Store.Open). Any other error stays.
-func storedObjectError(err error) error {
+// storedObjectError maps an error of reading a stored document's object as for a file (items.Store.Open): a missing object is
+// [items.Missing], one whose every copy the read tried is damaged [items.Unreadable]. Any other error stays.
+func storedObjectError(ctx context.Context, err error) error {
 	switch {
 	case errors.Is(err, object.ErrNotFound):
-		return errs.E(errs.Unavailable, errs.CodeContentUnavailable, "The stored object of the document is missing; retry later.",
-			errs.WithRetryAfter(lostRetry), errs.WithCause(err))
+		return items.Missing(ctx, err)
 	case errors.Is(err, blob.ErrCorrupt):
-		return errs.E(errs.Internal, errs.CodeContentUnavailable, "The stored object of the document failed verification.", errs.WithCause(err))
+		return items.Unreadable(ctx, err)
 	}
 	return err
+}
+
+// storedBytesError maps an error of reading a stored document's bytes after its object was opened: a copy found damaged at the end
+// of its read (its digest, R-STOR-013) is marked, and another copy, or a fetch again of a remote, can serve the next request, so it
+// is 503 content_unavailable with Retry-After and not the blob_unreadable of a file whose every copy is damaged (Q-STOR-847). Any
+// other error is [storedObjectError]'s.
+func storedBytesError(ctx context.Context, err error) error {
+	if errors.Is(err, blob.ErrCorrupt) {
+		return errs.E(errs.Unavailable, errs.CodeContentUnavailable,
+			"A stored copy of this file turned out damaged in Quader's storage while it was read, through no fault of the client or of "+
+				"an upstream; retry, the next read takes another copy or fetches it again"+items.RequestRef(ctx)+".",
+			errs.WithRetryAfter(lostRetry), errs.WithCause(err))
+	}
+	return storedObjectError(ctx, err)
 }
 
 // noteDamaged writes the log line of a cached item whose object is lost, at most once a minute per item and replica: the
@@ -149,28 +202,28 @@ func (e *Engine) noteDamaged(rq Request, digest [32]byte, status string) {
 // repairs nothing, raises proxy.upstream_digest_changed, and the answer is the 503. Nothing streams to the leader's client
 // while the fetch runs, so that every outcome is a clean answer; the leader is served from the stored item like the others.
 func (e *Engine) refillArtifact(ctx context.Context, rq Request, w http.ResponseWriter, r *http.Request, it items.Item) error {
-	rem := rq.Remote
+	rem, damage := rq.Remote, it.ContentStatus
 	e.noteDamaged(rq, it.Digest, it.ContentStatus)
 	e.m.lookup(rem.Repo.Name.String(), Artifact, resultMiss)
 	switch rq.Mode {
 	case CacheView, OnlyIfCached:
-		return lostContent("this request is answered from the cache alone", nil)
+		return lostContent(ctx, damage, "this request is answered from the cache alone", nil)
 	}
 	if e.offline(rem) {
-		return lostContent(rem.Repo.Name.String()+" is offline", nil)
+		return lostContent(ctx, damage, rem.Repo.Name.String()+" is offline", nil)
 	}
 	open, retry, err := e.circuitPeek(ctx, rem)
 	if err != nil {
 		return err
 	}
 	if open {
-		return lostContent("the upstream is assumed to be offline", assumedOffline(retry))
+		return lostContent(ctx, damage, "the upstream is assumed to be offline", assumedOffline(retry))
 	}
 	if _, hit := e.neg.lookup(ctx, rem, rq.Path, rq.Variant); hit {
-		return lostContent("the upstream does not have it", nil)
+		return lostContent(ctx, damage, "the upstream does not have it", nil)
 	}
 	if !e.mayFill(ctx, rq) {
-		return lostContent("the caller may not fill the cache of "+rem.Repo.Name.String(), nil)
+		return lostContent(ctx, damage, "the caller may not fill the cache of "+rem.Repo.Name.String(), nil)
 	}
 	if err := e.o.Enforce.GateMiss(ctx, enforce.Miss{
 		Repo: rem.Repo, Addressed: rq.Addressed, Package: rq.Package, Version: rq.Version, Path: rq.Path,
@@ -183,17 +236,17 @@ func (e *Engine) refillArtifact(ctx context.Context, rq Request, w http.Response
 	}
 	if err := e.documentFirst(ctx, rq); err != nil {
 		if errs.KindOf(err) == errs.NotFound {
-			return lostContent("the upstream's document of the package no longer names it", nil)
+			return lostContent(ctx, damage, "the upstream's document of the package no longer names it", nil)
 		}
-		return lostContent("the upstream could not serve it again", err)
+		return refetchFailed(ctx, damage, err)
 	}
 	if r.Method == http.MethodHead {
 		if err := e.head(ctx, rq, w); err != nil {
-			return lostContent("the upstream could not serve it again", err)
+			return refetchFailed(ctx, damage, err)
 		}
 		return nil
 	}
-	st := &reqState{role: roleLeader, lost: true}
+	st := &reqState{role: roleLeader, lost: true, damage: damage}
 	res, end := e.collapse(ctx, rq, st)
 	if end == endGone {
 		return ctx.Err()
@@ -210,9 +263,9 @@ func (e *Engine) refillArtifact(ctx context.Context, rq Request, w http.Response
 		if errors.Is(res.err, errUnrepaired) {
 			return withStatus(res.err, fwd)
 		}
-		return withStatus(lostContent("the upstream could not serve it again", res.err), fwd)
+		return withStatus(refetchFailed(ctx, damage, res.err), fwd)
 	case res.negative:
-		return withStatus(lostContent("the upstream does not have it", nil), fwd)
+		return withStatus(lostContent(ctx, damage, "the upstream does not have it", nil), fwd)
 	case !res.stored:
 		return withStatus(errs.E(errs.Unavailable, errs.CodeObjectStoreUnavail,
 			"The artifact could not be stored again; retry.", errs.WithRetryAfter(5*time.Second)), fwd)
@@ -227,7 +280,7 @@ func (e *Engine) refillArtifact(ctx context.Context, rq Request, w http.Response
 		return err
 	case !found:
 		return errs.NotFoundBecause("the item the fill stored does not exist")
-	case items.ContentError(again) != nil:
+	case !again.Readable():
 		// The fill kept the recorded digest: the upstream serves other bytes now (R-REPO-041). This replica does not fetch
 		// it again for the backoff (Q-REPO-205).
 		e.noteUnrepaired(rq)
@@ -241,19 +294,20 @@ func (e *Engine) refillArtifact(ctx context.Context, rq Request, w http.Response
 // once. The filled document is served when the upstream's copy has the digest the request read (the document and its validators
 // stay one document); a copy with another digest is stored, and the request is answered 503 with a Retry-After of a second, after
 // which the next request reads the new document. A request that cannot fill it gets the 503 of [lostContent]. The caller reads the
-// document under the context refill returns, whose mark keeps that read from filling it again.
-func (e *Engine) refill(ctx context.Context, rq Request, restoredAt time.Time, want [32]byte) (context.Context, *Document, error) {
+// document under the context refill returns, whose mark keeps that read from filling it again. damage is the content state the
+// read found (damageOf).
+func (e *Engine) refill(ctx context.Context, rq Request, restoredAt time.Time, want [32]byte, damage string) (context.Context, *Document, error) {
 	ctx = context.WithValue(ctx, refillKey{}, want)
 	doc, err := e.metadata(ctx, rq, restoredAt)
 	switch {
 	case err != nil:
 		return ctx, nil, err
 	case doc == nil || doc.Status.Negative || doc.Bytes == nil || doc.Open == nil || !doc.GoneAt.IsZero():
-		return ctx, nil, lostContent("the upstream no longer has it", nil)
+		return ctx, nil, lostContent(ctx, damage, "the upstream no longer has it", nil)
 	case doc.Digest != want:
 		return ctx, nil, errs.E(errs.Unavailable, errs.CodeContentUnavailable,
-			"The stored object of the document was missing; the upstream's copy, which is stored now, differs from it; retry.",
-			errs.WithRetryAfter(changedRetry))
+			"The stored copy of this document could not be read from Quader's storage; the upstream's copy, which is stored now, differs from it; retry"+
+				items.RequestRef(ctx)+".", errs.WithRetryAfter(changedRetry))
 	}
 	return ctx, doc, nil
 }

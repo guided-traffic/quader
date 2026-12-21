@@ -169,3 +169,6 @@ func debRemoteFacts(r q.GetLiveItemRow) servefacts.DebRemoteFacts {
 	copy(f.SHA256[:], r.FactDebRemoteSha256)
 	return f
 }
+
+// Readable reports whether the file's blob has a stored copy to read: its content state is ok ([ContentError] is nil).
+func (it Item) Readable() bool { return it.ContentStatus == "" || it.ContentStatus == "ok" }

@@ -141,6 +141,8 @@ type Error struct {
 	Bound *Bound
 	// installationOnly are the extension members a caller of a Bastion does not read ([WithInstallationExtension]).
 	installationOnly map[string]bool
+	// shown says that the detail of an Internal error is written for its caller ([WithShownDetail]).
+	shown bool
 	// status, when set, replaces the status of the kind. It exists for the one
 	// case the kind cannot express: a 400 that lists the offending member of an
 	// unparsable body (R-API-003).
@@ -211,6 +213,12 @@ func WithInstallationExtension(name string, value any) Option {
 		e.installationOnly[name] = true
 	}
 }
+
+// WithShownDetail answers the detail of an Internal error to its caller instead of [DetailInternal] (architecture.md Q-ARCH-1475):
+// the error is no fault of the code but a state of the installation that Quader recognised and can say in a sentence written for
+// the caller, such as a file whose stored copies are all damaged (storage.md Q-STOR-846). A forward of a Bastion still reads
+// DetailInternal, and the sentence names nothing of the installation's storage: no connection, bucket, key or path.
+func WithShownDetail() Option { return func(e *Error) { e.shown = true } }
 
 // WithHeader adds a response header to the answer of the error. The headers the
 // writer sets for the problem itself (Content-Type, X-Content-Type-Options) cannot

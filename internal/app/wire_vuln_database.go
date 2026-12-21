@@ -158,7 +158,7 @@ func (r *databaseRepo) Holds(ctx context.Context, image, digest string) (bool, e
 	if err != nil || !found {
 		return false, err
 	}
-	return it.Kind == items.KindFile && items.ContentError(it) == nil, nil
+	return it.Kind == items.KindFile && it.Readable(), nil
 }
 
 // Store implements [vsync.DatabaseRepository]: a remote fills the layer through the gate and the engine (Host.ImageDatabaseUpstream);
@@ -324,7 +324,7 @@ func (a *App) databaseLayer(ctx context.Context, key, image, digest string) (ite
 		return items.Item{}, false, err
 	}
 	it, found, err := st.Live(ctx, items.RepoOf(repo), oci.BlobPath(image, digest))
-	if err != nil || !found || it.Kind != items.KindFile || items.ContentError(it) != nil {
+	if err != nil || !found || it.Kind != items.KindFile || !it.Readable() {
 		return items.Item{}, false, err
 	}
 	return it, true, nil

@@ -3801,3 +3801,22 @@ builds beside it) [V] unless marked [I].
 | Render, `remote-downloads-failed` | the bulk's stages, in the existing states | 26 to 29 s per kind, as before [V] | answered in the browser | none |
 
 No e2e leg is added. With 25 formats nothing grows: the bound's keys are one list, tested once, whatever format names them.
+
+## 119. What a file whose every stored copy is damaged adds (BLOB-WHY, 2026-12-21)
+
+The answer of a file without a readable copy, the remote's fetch again and the count of the read (storage.md Q-STOR-846 to Q-STOR-848,
+repositories-and-proxy.md Q-REPO-701). Measured on the development machine (`darwin/arm64`, beside other sessions' runs) [V] unless
+marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/items` | `TestR_STOR_055_AFileWithoutAReadableCopySaysWhy` (both answers, the cause, the request ID) | under 0.01 s [V] | none | none measurable |
+| Unit, `internal/proxy` | `TestR_REPO_025_ALostItemsAnswerSaysWhyWhoseAndTheRequestID` (three cases); `lost_test.go` follows the new answers | under 0.01 s [V] | none | none measurable |
+| Unit, `internal/formats/oci` | `TestR_STOR_055_ALayerWithoutAReadableCopyIsTheRegistrysError` | under 0.01 s [V] | none | none measurable |
+| Unit, `internal/blob` | a case of `TestR_STOR_110_TheStoreCountsWhatItAbsorbed`: two damaged copies, `ErrCorrupt`, both marked, the count | under 0.01 s [V] | two objects of 1 KiB in memory | none measurable |
+| Unit, `internal/errs` | a case of the forward's table (`bastion_test.go`) | under 0.01 s [V] | none | none measurable |
+| Unit, the format kit's check 17 | the same two lost cases per format, each answer now compared with the format's declared error shape and the sentence; `TestR_STOR_055_KitCheck17SaysWhyAStoredFileCannotBeRead` (the defect `HidesLostReason`) | 0.08 s for the new test [V]; no request more per format | the kit's fixtures | none measurable |
+| Integration, `test/integration/npm` | `TestR_STOR_055_ALocalFileWhoseEveryCopyIsDamagedSaysWhyWithTheRequestID` (two cases, two replicas), `TestR_REPO_025_ARemoteFileWhoseEveryCopyIsDamagedIsFetchedAgain` (two cases) | 1.69 s and 1.54 s with their stacks, the cases 0.17 s to 0.28 s; the package 185.5 s in a run of four areas [V] | one tarball of 185 bytes per local case, the stub's package of two versions; one object rewritten per case | the job `integration`: about 3 s [I] |
+
+No e2e leg, no client image, no render: no screen changed. The integration cases run in the npm area alone: what a format does
+differently is its error shape, which the kit's check 17 holds for every format in process. With 25 formats the cost stays the same.

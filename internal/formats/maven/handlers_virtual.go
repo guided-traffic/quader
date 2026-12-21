@@ -589,8 +589,5 @@ func (r walkResult) unserved(plan *formats.VirtualPlan, missing error) error {
 // isOffline reports whether a member's answer says that it may not ask its upstream for this caller (formats.ErrOffline).
 func isOffline(err error) bool { return errors.Is(err, formats.ErrOffline) }
 
-// lost reports whether a remote member's cached file is lost (content_unavailable, Q-REPO-205): passed over as the engine's walk passes it.
-func lost(err error) bool {
-	e, ok := errs.As(err)
-	return ok && e.Code == errs.CodeContentUnavailable
-}
+// lost reports whether a remote member's cached file is lost (content_unavailable or blob_unreadable, Q-REPO-205): passed over as the engine's walk passes it.
+func lost(err error) bool { return errs.ContentLost(err) }

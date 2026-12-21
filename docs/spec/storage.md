@@ -1572,13 +1572,17 @@ of R-STOR-055.
   replay withheld, and of a version removed upstream, on `/files` exactly as on its own tarball
   route ([formats/npm.md](formats/npm.md) R-NPM-003, R-NPM-015, R-NPM-026, R-NPM-047). The check
   runs before the `HEAD` and conditional answers, so neither a `200` to `HEAD` nor a `304` tells a
-  client that the refused bytes are still stored. Problem code
-  `content_unavailable` when the blob's `content_status` is not `ok`: `503` with `Retry-After` for
+  client that the refused bytes are still stored. A blob whose `content_status` is not `ok` is answered
+  in the format's own error form, before the first byte: `503 content_unavailable` with `Retry-After` for
   `missing`, because the object may come back through a version restore, replication or a restore
   ([ha-and-helm.md](ha-and-helm.md) R-HA-024, [backup-and-restore.md](backup-and-restore.md)
-  R-BAK-001), and `500` for `corrupt`; remote repositories instead treat the item as a cache miss
-  and refetch, and a request that cannot refetch it is answered `503 content_unavailable`
-  ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-025 "Lost content", Q-REPO-202). The first read
+  R-BAK-001), and `500 blob_unreadable` without `Retry-After` for `corrupt`
+  ([Q-STOR-846](#q-stor-846--a-file-whose-every-stored-copy-is-damaged-answers-500-blob_unreadable)). The answer's sentence says what
+  went wrong, that it is Quader's storage and not the client or an upstream, what helps, and ends with the request ID
+  ([Q-STOR-847](#q-stor-847--the-sentence-of-a-lost-file-says-whose-and-names-the-request-id)); it names no connection, bucket, key or
+  digest. Remote repositories instead treat the item as a cache miss and refetch, and a request that cannot refetch it is answered
+  `503 content_unavailable` whose sentence names the damage and whose failure the refetch was
+  ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-025 "Lost content", Q-REPO-202, Q-REPO-701). The first read
   that finds no object marks that copy `missing` and falls over to the next copy (R-STOR-055); the blob becomes `missing` when no
   copy is present any more ([ha-and-helm.md](ha-and-helm.md) R-HA-024, Q-STOR-151), so every later request is answered from
   PostgreSQL. The mark does not outlive the loss (Q-STOR-153): once the blob's last
@@ -1634,7 +1638,9 @@ Priority: **MVP** · Covers: quader-only
 - When the digest does not match, or the S3 body does not deliver exactly the blob's size, the
   server MUST NOT send the held-back bytes and MUST abort the response (HTTP/1.1: close the
   connection; HTTP/2 and HTTP/3: reset the stream). The client sees a truncated transfer, never a
-  complete corrupted file.
+  complete corrupted file. A file no larger than `hold_back` has sent no byte when its digest is checked: the abort closes the
+  connection before the status line, and the client reads no answer (measured in the npm integration test: `EOF` for a tarball
+  of 185 bytes). The next request takes another present copy, or, with none, is answered `500 blob_unreadable` (R-STOR-012).
 - Only evidence about the stored object changes its status: an S3 response whose
   `Content-Length` differs from the copy's `stored_size`, or a body read to its end whose SHA-256 differs,
   MUST set that copy's state to `corrupt` (R-STOR-055); the blob's `content_status` becomes `corrupt`, with an audit event and the
@@ -4892,7 +4898,8 @@ Priority: **P1** · Covers: STOR-012
 - **Order.** A read (a download, a range, an internal reader of [R-STOR-013](#r-stor-013--download-integrity-verification)) takes the
   copies of the blob in state `present` whose connection is in this replica's configuration, in list order, a `draining` connection's
   last, and leaves out a connection whose circuit is open on this replica. With no such copy it answers `503 content_unavailable` with
-  `Retry-After` and marks nothing. A download takes the copies from its item lookup, which reads them with the item, so that it costs the
+  `Retry-After` and marks nothing; when every copy it tried was damaged before its first byte, `500 blob_unreadable`
+  ([Q-STOR-846](#q-stor-846--a-file-whose-every-stored-copy-is-damaged-answers-500-blob_unreadable)). A download takes the copies from its item lookup, which reads them with the item, so that it costs the
   one statement of [architecture.md](architecture.md) R-ARCH-027
   ([Q-STOR-275](#q-stor-275--a-download-takes-its-blobs-copies-from-its-item-lookup)); a reader without an item reads them itself.
 - **Falling over.** A copy is left for the next one, before the first byte reached the client, when its connection answers "no such
@@ -4908,7 +4915,8 @@ Priority: **P1** · Covers: STOR-012
   ranged one) and its reason (`not_found`, `size`, `digest`, or the reason of a refusal of the stored format), which the copy's finding
   records. A fall-over counts `read_fallover`, a refusal of the stored format `encrypted_read_refused` (with `unknown_key`, which marks
   nothing), and a read that no copy served `quader_storage_reads_unavailable_total{connection}` and `read_unavailable` with its bytes, on
-  the connection of the last copy it tried; a blob that PostgreSQL already holds as missing is refused before a copy is tried and counts
+  the connection of the last copy it tried, with the reason `corrupt` when every copy it tried was damaged
+  ([Q-STOR-848](#q-stor-848--a-read-whose-every-copy-is-damaged-is-counted-as-a-read-no-copy-served)); a blob that PostgreSQL already holds as missing is refused before a copy is tried and counts
   nothing here, its finding says it.
 - **Verification as today.** A full read is verified with the hold-back of R-STOR-013 and compared with the copy's `stored_size`; a range
   is served as stored (H-11). A verified full read stamps the copy's `verified_at` and `checked_at` when `verified_at` is older than 24
@@ -15254,6 +15262,96 @@ matches a version of; a page it matches nothing of asks nothing. The answer for 
 kit's case holds for every protector. Selection, marks and removals are what they were. The format contract's method changes
 ([decisions.md](../decisions.md) ADR-681). **Applied in the spec:** R-STOR-038, R-STOR-042;
 [architecture.md](architecture.md) R-ARCH-008 (the contract's block).
+
+### Q-STOR-846 · A file whose every stored copy is damaged answers 500 blob_unreadable
+
+Status: **Decided by the owner on 2026-12-21** ("Option A": the answer says why in the format's own error form with the request ID,
+and a remote fetches the file again from its upstream instead of failing); the code, its status and the shape by the development agent
+(package BLOB-WHY), which stand until the owner objects. Its entry in the decision log:
+[ADR-885](../decisions.md#adr-885--a-file-whose-every-stored-copy-is-damaged-says-why-and-a-remote-fetches-it-again). Built: `Unreadable`,
+`Missing` and `ContentError` of [items/read.go](../../internal/items/read.go), `CodeBlobUnreadable` of
+[errs/codes.go](../../internal/errs/codes.go), `WithShownDetail` of [errs/errs.go](../../internal/errs/errs.go); unit
+`TestR_STOR_055_AFileWithoutAReadableCopySaysWhy`, `TestR_STOR_055_ALayerWithoutAReadableCopyIsTheRegistrysError`, the kit's check 17
+for every format; integration `TestR_STOR_055_ALocalFileWhoseEveryCopyIsDamagedSaysWhyWithTheRequestID` (npm).
+
+Context: what a client got for a file whose stored copies were all damaged, before this package. Read in the code of
+`blob.Store.Open`, `items.Store`, `edge.ServeItem`, `proxy` and each format's error writer, unless the row says measured.
+
+| Case | Answer | What an administrator saw |
+|---|---|---|
+| Local file, blob already `corrupt` in PostgreSQL (every format) | `500 content_unavailable`, whose sentence the kind `Internal` replaced with "The server failed to process the request."; OCI `500 UNKNOWN`, npm, Maven, PyPI and Helm the same sentence in their own shape; the request ID only in `X-Request-Id` (and `requestId` of a problem body); no `Retry-After` | The format's log line "request failed" with the code, without the cause; no metric, no event |
+| Local file, every copy found damaged before the first byte (size, a check of the stored format) | As above | Each copy `corrupt`, `quader_storage_copies_damaged_total`, `quader_storage_reads_fallen_over_total`, a finding; the blob `corrupt` with `quader_storage_blobs_damaged_total` and the audit event of R-STOR-027; the read not counted as one no copy served |
+| Local file, a copy of its length with other bytes (digest at the end) | `200` and a cut body (R-STOR-013); a file no larger than `hold_back` closes the connection before the status line (measured: `EOF` for an npm tarball of 185 bytes) | The copy `corrupt` as above; the log line "a download was aborted" |
+| Remote file (npm tarball, OCI layer, Maven jar, PyPI wheel) | Fetched again from the upstream in the request and its copy row overwritten (Q-REPO-202, Q-STOR-253, built); only when the fetch failed `503 content_unavailable` "The stored object of the item is missing and …", also for a `corrupt` blob, without whose failure or request ID | The client failure of the download queue, without the damage as its cause |
+| Remote document (Helm index, Debian `Release`) | Refilled once (Q-REPO-203); else `500 content_unavailable` with the generic sentence, or `503` | As for a remote file |
+| Local Helm index | Rendered from the rows; no blob is read | — |
+| Every copy missing | `503 content_unavailable` "The stored object of this file is missing; retry later." with `Retry-After: 30` | As today, counted as a read no copy served |
+
+```mermaid
+flowchart LR
+  R[read] --> S{blob state}
+  S -- ok --> C{a copy serves?}
+  C -- yes --> OK[200]
+  C -- "every copy damaged before the first byte" --> U
+  S -- corrupt --> U{remote?}
+  U -- no --> E500["500 blob_unreadable<br/>sentence + request ID"]
+  U -- yes --> F[fetch again from the upstream]
+  F -- ok --> OK2[200, copy overwritten]
+  F -- fails --> E503["503 content_unavailable<br/>damage + whose failure + request ID"]
+  S -- missing --> M["503 content_unavailable<br/>Retry-After"]
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) A code of its own, `500 blob_unreadable`, whose sentence the answer shows; `content_unavailable` keeps the missing file (chosen) | A client, a script and an administrator tell a damaged file from one that comes back by itself; a damaged file is not retried | A code more in the catalogue and in every format's error mapping |
+| (b) `content_unavailable` for both, the sentence telling them apart | No new code | A client reads the code, not the sentence; `503` would invite retries that never succeed |
+| (c) `503 blob_unreadable` with `Retry-After` | A client retries | A damaged copy does not come back by itself; only an administrator's restore or a new upload repairs it |
+
+**Choice:** (a). `500` stays the status of a `corrupt` blob (R-STOR-012); the kind stays `Internal`, so a Bastion's forward still
+carries the generic sentence (Q-ARCH-1475). A format's own shape carries the code as it carries every other: OCI `UNKNOWN`, the
+problem body `blob_unreadable`. A remote and a virtual take `blob_unreadable` for a lost item as they take `content_unavailable`
+(`errs.ContentLost`). **Applied in the spec:** R-STOR-012, R-STOR-055; [architecture.md](architecture.md) R-ARCH-023.
+
+### Q-STOR-847 · The sentence of a lost file says whose and names the request ID
+
+Status: **Decided by the development agent on 2026-12-21** (package BLOB-WHY) — selected from the options below; it stands until the
+owner objects. Built: `Missing`, `Unreadable` and `RequestRef` of [items/read.go](../../internal/items/read.go), `lostContent`,
+`storedObjectError` and `storedBytesError` of [proxy/lost.go](../../internal/proxy/lost.go); the kit's check 17 holds each format's
+answer to its declared error shape with the sentence ([formats.md](../developer/formats.md)).
+
+Context: every format renders a failure's sentence in its own shape (`errs.ProblemFor`), most without the request ID; the product rule
+"A failed download from a remote says why" asks for what went wrong, whose it was and what helps.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One sentence per case, with the request ID at its end: "Every stored copy of this file is damaged in Quader's storage, through no fault of the client or of an upstream; an administrator of the installation restores it, or it is uploaded again (request ID …)." (chosen) | Every format carries it in its own shape without a field of its own; an administrator finds the log line by the ID | The ID stands twice in a problem body (`requestId` and the sentence) |
+| (b) The ID in a field of each format's body | Machine-readable | No format's error shape has such a field; OCI's and npm's clients would not show it |
+| (c) Name the connection and the key | An administrator sees the copy at once | A storage detail to every reader of the repository; it stays in the log line and the finding |
+
+**Choice:** (a). The cause with the copies' states (`blob <digest> is corrupt; copies: <connection>=<state> …`) goes only into the log
+line of the request, under its ID. The missing file's sentence: "No stored copy of this file is in Quader's storage just now, through no
+fault of the client or of an upstream; retry later, a restore or a repair can bring it back (request ID …)." A remote's stored document
+whose copy turns out damaged at the end of its read, before the format answers, is `503 content_unavailable` with `Retry-After`, not
+`blob_unreadable`: the copy is marked, and another copy or a fetch again serves the next request (`storedBytesError`). **Applied in the
+spec:** R-STOR-012; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-025 ("Lost content").
+
+### Q-STOR-848 · A read whose every copy is damaged is counted as a read no copy served
+
+Status: **Decided by the development agent on 2026-12-21** (package BLOB-WHY) — selected from the options below; it stands until the
+owner objects. Built: `Open` of [blob/download.go](../../internal/blob/download.go); unit, the subtest "R-STOR-110 a read whose every
+copy is damaged before its first byte …" of `internal/blob/history_test.go`.
+
+Context: a read that found every copy damaged before its first byte marked each copy and the blob, but counted nothing as a read no
+copy served: `quader_storage_reads_unavailable_total` and the history's `read_unavailable` counted only missing copies and failing
+connections.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Count it, with the reason `corrupt`, on the connection of the last copy tried (chosen) | The storage page's problems show every read a client did not get | — |
+| (b) Leave the marks as its only record | Nothing changes | A read refused for damage is invisible beside the reads refused for a missing copy |
+
+**Choice:** (a). A later read of the blob, refused from PostgreSQL, counts nothing, as for a missing blob. **Applied in the spec:**
+R-STOR-055.
 
 ## What this does not cover
 

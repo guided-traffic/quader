@@ -251,11 +251,8 @@ func resolve(ctx context.Context, rq *formats.Request, p string, ask bool) (name
 	return name{}, tooManyNames()
 }
 
-// lost reports the refusal of a stored file whose object is missing (Q-REPO-205).
-func lost(err error) bool {
-	e, ok := errs.As(err)
-	return ok && e.Code == errs.CodeContentUnavailable
-}
+// lost reports the refusal of a stored file whose stored copies cannot be read (Q-REPO-205).
+func lost(err error) bool { return errs.ContentLost(err) }
 
 // tooManyNames is the refusal of a chain of names longer than maxNameHops: Quader's bound, which a download names as Quader's and does
 // not retry (remote-curation.md R-CUR-034); the chain is counted to the first name past the bound.

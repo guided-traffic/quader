@@ -171,6 +171,24 @@ func TestR_STOR_110_TheStoreCountsWhatItAbsorbed(t *testing.T) {
 			t.Fatalf("counted %v", got)
 		}
 	})
+	t.Run("R-STOR-110 a read whose every copy is damaged before its first byte answers ErrCorrupt, marks both and is counted as read_unavailable corrupt", func(t *testing.T) {
+		s := newTwoStores(t, 2)
+		sp, _ := s.commit(t, data)
+		for _, m := range []*blobtest.Store{s.one, s.two} {
+			k := blob.Key("quader", sp.SHA256)
+			b, _ := m.Data(k)
+			m.Set(k, b[:100], m.Now()) // another size: evidence before the first byte (R-STOR-055)
+		}
+		if err := s.read(sp, nil); !errors.Is(err, blob.ErrCorrupt) {
+			t.Fatalf("the read ended with %v", err)
+		}
+		if got := s.db.marked(); !slices.Contains(got, "one corrupt download size") || !slices.Contains(got, "two corrupt download size") {
+			t.Fatalf("marks %v", got)
+		}
+		if got := s.sink.counted(); !slices.Contains(got, "two read_unavailable corrupt 1024") {
+			t.Fatalf("counted %v", got)
+		}
+	})
 	t.Run("R-STOR-110 a write the next connection takes is counted as write_fallover with the failure's code", func(t *testing.T) {
 		s := newTwoStores(t, 1)
 		s.one.SetFault(func(op, _ string) error {
