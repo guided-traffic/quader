@@ -201,7 +201,17 @@ quader-technical-details.technical {
   font-size: var(--quader-text-muted-size);
 }
 
-// "Not retried" and why is a sentence: it wraps in the column that keeps its other lines whole (R-UI-299), as wide as its longest word.
-td.keep .not-retried {
+// The attempt's line wraps in the column that keeps its other lines whole (R-UI-299): "Attempt 2 of 5 · next in 4 minutes" between its
+// two parts, "Not retried" and why between its words. The column is then as wide as its widest whole line, so a German row needs no more
+// room than its other columns' words take, and the list stays a table at 1,440 px as the English one does (Q-UI-2506).
+td.keep .attempt-line {
+  white-space: normal;
+}
+
+td.keep .attempt-line .unit {
+  white-space: nowrap;
+}
+
+td.keep .attempt-line.sentence .unit {
   white-space: normal;
 }

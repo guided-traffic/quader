@@ -46359,8 +46359,8 @@
     <unit id="downloads.col.actions">
       <notes>
         <note category="location">src/app/features/repositories/downloads/download-syncs.ts:146</note>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:316</note>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:326</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:317</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:327</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -48641,7 +48641,7 @@
     <unit id="downloads.bulk.start-again">
       <notes>
         <note category="location">src/app/features/repositories/downloads/remote-downloads.html:176,178</note>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:727</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:728</note>
       </notes>
       <segment>
         <source>Start again</source>
@@ -48695,7 +48695,7 @@
     </unit>
     <unit id="downloads.next-attempt">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:330</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:332</note>
       </notes>
       <segment>
         <source>next</source>
@@ -48704,7 +48704,7 @@
     </unit>
     <unit id="downloads.progress.refused">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:337</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:339</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ count(r.refused) }}"/> refused by a gate</source>
@@ -48713,7 +48713,7 @@
     </unit>
     <unit id="downloads.failure.title">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:370</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:372</note>
       </notes>
       <segment>
         <source>Failure of attempt <ph id="0" equiv="INTERPOLATION" disp="{{ f.attempt }}"/></source>
@@ -48722,8 +48722,8 @@
     </unit>
     <unit id="downloads.fact.started-by">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:385,386</note>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:388,389</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:387,388</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:390,391</note>
       </notes>
       <segment>
         <source>Started by</source>
@@ -48732,7 +48732,7 @@
     </unit>
     <unit id="downloads.fact.started-by-you">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:387</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:389</note>
       </notes>
       <segment>
         <source>You</source>
@@ -48741,7 +48741,7 @@
     </unit>
     <unit id="downloads.fact.queued">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:391,392</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:393,394</note>
       </notes>
       <segment>
         <source>Queued</source>
@@ -48750,7 +48750,7 @@
     </unit>
     <unit id="downloads.fact.started">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:394,395</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:396,397</note>
       </notes>
       <segment>
         <source>Started</source>
@@ -48759,7 +48759,7 @@
     </unit>
     <unit id="downloads.fact.finished">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:398,399</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:400,401</note>
       </notes>
       <segment>
         <source>Finished</source>
@@ -48768,7 +48768,7 @@
     </unit>
     <unit id="downloads.fact.files">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:402,403</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:404,405</note>
       </notes>
       <segment>
         <source>Files</source>
@@ -48777,7 +48777,7 @@
     </unit>
     <unit id="downloads.fact.files-value">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:403,404</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:405,406</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ count(r.files) }}"/> named, <ph id="1" equiv="INTERPOLATION_1" disp="{{ count(r.stored) }}"/> stored, <ph id="2" equiv="INTERPOLATION_2" disp="{{ count(r.present) }}"/> already stored, <ph id="3" equiv="INTERPOLATION_3" disp="{{ count(r.refused) }}"/> refused</source>
@@ -48786,7 +48786,7 @@
     </unit>
     <unit id="downloads.fact.bytes">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:406,407</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:408,409</note>
       </notes>
       <segment>
         <source>Stored</source>
@@ -48858,7 +48858,7 @@
     </unit>
     <unit id="downloads.col.origin">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:311</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:312</note>
       </notes>
       <segment>
         <source>Origin</source>
@@ -48867,8 +48867,8 @@
     </unit>
     <unit id="downloads.col.state">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:312</note>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:323</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:313</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:324</note>
       </notes>
       <segment>
         <source>State</source>
@@ -48877,7 +48877,7 @@
     </unit>
     <unit id="downloads.col.progress">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:314</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:315</note>
       </notes>
       <segment>
         <source>Progress</source>
@@ -48886,8 +48886,8 @@
     </unit>
     <unit id="downloads.col.failure">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:315</note>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:325</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:316</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:326</note>
       </notes>
       <segment>
         <source>Failure</source>
@@ -48896,7 +48896,7 @@
     </unit>
     <unit id="downloads.bulks.col.bulk">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:322</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:323</note>
       </notes>
       <segment>
         <source>Bulk download</source>
@@ -48905,7 +48905,7 @@
     </unit>
     <unit id="downloads.bulks.col.versions">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:324</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:325</note>
       </notes>
       <segment>
         <source>Versions</source>
@@ -48914,7 +48914,7 @@
     </unit>
     <unit id="downloads.row.open">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:571</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:572</note>
       </notes>
       <segment>
         <source>Details of <ph id="0" equiv="subject" disp="downloadSubject(r)"/></source>
@@ -48923,7 +48923,7 @@
     </unit>
     <unit id="downloads.origin.you">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:578</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:579</note>
       </notes>
       <segment>
         <source>You</source>
@@ -48932,7 +48932,7 @@
     </unit>
     <unit id="downloads.attempt">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:619</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:620</note>
       </notes>
       <segment>
         <source>Attempt <ph id="0" equiv="attempt" disp="formatCount(r.attempts)"/> of <ph id="1" equiv="max" disp="formatCount(r.maxAttempts)"/></source>
@@ -48941,7 +48941,7 @@
     </unit>
     <unit id="downloads.progress.files">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:626</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:627</note>
       </notes>
       <segment>
         <source>Files: <ph id="0" equiv="done" disp="done"/> of <ph id="1" equiv="files" disp="formatCount(r.files)"/></source>
@@ -48950,7 +48950,7 @@
     </unit>
     <unit id="downloads.retried">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:659</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:660</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="subject" disp="downloadSubject(r)"/> waits for its download again.</source>
@@ -48959,7 +48959,7 @@
     </unit>
     <unit id="downloads.cancelled">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:660</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:661</note>
       </notes>
       <segment>
         <source>The download of <ph id="0" equiv="subject" disp="downloadSubject(r)"/> is cancelled.</source>
@@ -48968,7 +48968,7 @@
     </unit>
     <unit id="downloads.retry">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:675</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:676</note>
       </notes>
       <segment>
         <source>Retry</source>
@@ -48977,8 +48977,8 @@
     </unit>
     <unit id="downloads.cancel">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:675</note>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:728</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:676</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:729</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -48987,7 +48987,7 @@
     </unit>
     <unit id="downloads.retried-all">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:693</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:694</note>
       </notes>
       <segment>
         <source>Failed downloads that wait again: <ph id="0" equiv="count" disp="formatCount(n)"/>.</source>
@@ -48996,7 +48996,7 @@
     </unit>
     <unit id="downloads.bulk.cancelled">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:742</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:743</note>
       </notes>
       <segment>
         <source>The bulk download of <ph id="0" equiv="subject" disp="b.subject"/> is cancelled.</source>
@@ -49005,7 +49005,7 @@
     </unit>
     <unit id="downloads.bulk.started-again">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:746</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:747</note>
       </notes>
       <segment>
         <source>The bulk download of <ph id="0" equiv="subject" disp="b.subject"/> starts again: Quader reads its versions from the upstream.</source>
@@ -49014,7 +49014,7 @@
     </unit>
     <unit id="downloads.bulk.failed-versions-of">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:780</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:781</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="upstream" disp="name"/>&apos;s version list could not be read</source>
@@ -49023,7 +49023,7 @@
     </unit>
     <unit id="downloads.bulk.failed-versions">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:781</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:782</note>
       </notes>
       <segment>
         <source>The upstream&apos;s version list could not be read</source>
@@ -49032,7 +49032,7 @@
     </unit>
     <unit id="downloads.bulk.failed-section-of">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:784</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:785</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="upstream" disp="name"/>&apos;s list of the sub-section could not be read</source>
@@ -49041,7 +49041,7 @@
     </unit>
     <unit id="downloads.bulk.failed-section">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:785</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:786</note>
       </notes>
       <segment>
         <source>The upstream&apos;s list of the sub-section could not be read</source>
@@ -49050,7 +49050,7 @@
     </unit>
     <unit id="downloads.bulk.open">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:796</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:797</note>
       </notes>
       <segment>
         <source>The downloads of the bulk: <ph id="0" equiv="title" disp="this.bulkTitle(b)"/></source>
@@ -49059,7 +49059,7 @@
     </unit>
     <unit id="downloads.bulk.package">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:802</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:803</note>
       </notes>
       <segment>
         <source>Every version of <ph id="0" equiv="subject" disp="b.subject"/></source>
@@ -49068,7 +49068,7 @@
     </unit>
     <unit id="downloads.bulk.section">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:803</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:804</note>
       </notes>
       <segment>
         <source>The sub-section <ph id="0" equiv="subject" disp="b.subject"/></source>
@@ -49077,7 +49077,7 @@
     </unit>
     <unit id="downloads.bulk.state.expanding">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:827</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:828</note>
       </notes>
       <segment>
         <source>Finding versions</source>
@@ -49086,7 +49086,7 @@
     </unit>
     <unit id="downloads.bulk.state.queued">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:829</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:830</note>
       </notes>
       <segment>
         <source>Queued</source>
@@ -49095,7 +49095,7 @@
     </unit>
     <unit id="downloads.bulk.state.done">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:831</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:832</note>
       </notes>
       <segment>
         <source>Done</source>
@@ -49104,7 +49104,7 @@
     </unit>
     <unit id="downloads.bulk.state.bounded">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:833</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:834</note>
       </notes>
       <segment>
         <source>Stopped at a bound</source>
@@ -49113,7 +49113,7 @@
     </unit>
     <unit id="downloads.bulk.state.cancelled">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:835</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:836</note>
       </notes>
       <segment>
         <source>Cancelled</source>
@@ -49122,7 +49122,7 @@
     </unit>
     <unit id="downloads.bulk.state.failed">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:837</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:838</note>
       </notes>
       <segment>
         <source>Failed</source>
@@ -49131,7 +49131,7 @@
     </unit>
     <unit id="downloads.bulks.versions">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:843</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:844</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="queued" disp="formatCount(b.versionsQueued)"/> of <ph id="1" equiv="found" disp="formatCount(b.versionsFound)"/> queued</source>
@@ -49140,7 +49140,7 @@
     </unit>
     <unit id="downloads.bulk.found-one">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:850</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:851</note>
       </notes>
       <segment>
         <source>of 1 version found</source>
@@ -49149,7 +49149,7 @@
     </unit>
     <unit id="downloads.bulk.found">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:851</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:852</note>
       </notes>
       <segment>
         <source>of <ph id="0" equiv="found" disp="formatCount(b.versionsFound)"/> versions found</source>
@@ -49158,7 +49158,7 @@
     </unit>
     <unit id="downloads.bulk.counts-one">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:853</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:854</note>
       </notes>
       <segment>
         <source>1 <ph id="0" equiv="found" disp="found"/> is queued</source>
@@ -49167,7 +49167,7 @@
     </unit>
     <unit id="downloads.bulk.counts">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:854</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:855</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="queued" disp="formatCount(b.versionsQueued)"/> <ph id="1" equiv="found" disp="found"/> are queued</source>
@@ -49176,7 +49176,7 @@
     </unit>
     <unit id="downloads.bulk.bounds-one">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:866</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:867</note>
       </notes>
       <segment>
         <source>At most 1 version and <ph id="0" equiv="bytes" disp="bytes"/>, pre-releases included</source>
@@ -49185,7 +49185,7 @@
     </unit>
     <unit id="downloads.bulk.bounds-no-pre-one">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:867</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:868</note>
       </notes>
       <segment>
         <source>At most 1 version and <ph id="0" equiv="bytes" disp="bytes"/>, without pre-releases</source>
@@ -49194,7 +49194,7 @@
     </unit>
     <unit id="downloads.bulk.bounds">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:870</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:871</note>
       </notes>
       <segment>
         <source>At most <ph id="0" equiv="versions" disp="formatCount(b.bounds.maxVersions)"/> versions and <ph id="1" equiv="bytes" disp="bytes"/>, pre-releases included</source>
@@ -49203,7 +49203,7 @@
     </unit>
     <unit id="downloads.bulk.bounds-no-pre">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:871</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:872</note>
       </notes>
       <segment>
         <source>At most <ph id="0" equiv="versions" disp="formatCount(b.bounds.maxVersions)"/> versions and <ph id="1" equiv="bytes" disp="bytes"/>, without pre-releases</source>

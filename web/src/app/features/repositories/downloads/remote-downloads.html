@@ -326,8 +326,10 @@
           <span class="limit-line" [class.secondary]="!!p">{{ w }}</span>
         }
         @if (a) {
-          <span [class.secondary]="!!p" [class.not-retried]="r.state === 'failed'"
-            >{{ a }}@if (r.state === 'waiting' && r.nextAttemptAt; as next) {&ngsp;·&ngsp;<ng-container i18n="@@downloads.next-attempt">next</ng-container>&ngsp;<quader-time-ago [at]="next" absolute="title" />}</span
+          <!-- The attempt and the next one's time break only between them; "Not retried" and why is a sentence and wraps (Q-UI-2506). -->
+          <span class="attempt-line" [class.secondary]="!!p" [class.sentence]="r.state === 'failed'"
+            ><span class="unit">{{ a }}</span
+            >@if (r.state === 'waiting' && r.nextAttemptAt; as next) {&ngsp;·&ngsp;<span class="unit"><ng-container i18n="@@downloads.next-attempt">next</ng-container>&ngsp;<quader-time-ago [at]="next" absolute="title" /></span>}</span
           >
         }
         @if (o) {

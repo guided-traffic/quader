@@ -306,13 +306,14 @@ export class RemoteDownloads {
     {
       id: 'subject',
       label: this.byPath() ? $localize`:@@downloads.col.file:File` : $localize`:@@downloads.col.subject:Package`,
-      width: '14rem',
+      // 12 rem and 11 rem leave a German row the room an English one has at 1,440 px (Q-UI-2506).
+      width: '12rem',
     },
     { id: 'origin', label: $localize`:@@downloads.col.origin:Origin` },
     { id: 'state', label: $localize`:@@downloads.col.state:State` },
     ...(this.malware() ? [malwareColumn('version')] : []),
     { id: 'progress', label: $localize`:@@downloads.col.progress:Progress` },
-    { id: 'failure', label: $localize`:@@downloads.col.failure:Failure`, width: '14rem' },
+    { id: 'failure', label: $localize`:@@downloads.col.failure:Failure`, width: '11rem' },
     ...(this.hasActions() ? [{ id: 'actions', label: $localize`:@@downloads.col.actions:Actions`, hideLabel: true }] : []),
   ]);
 
