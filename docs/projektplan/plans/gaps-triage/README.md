@@ -1,8 +1,10 @@
 # Triage of the open H gaps, per group
 
 One file per group of [gaps-plan.md](../gaps-plan.md), written by a read-only triager against `05ce724f4` (main of 2026-12-21)
-and kept as written; the consolidating plan says where it disagrees. A package that closes gaps deletes their rows here in the
-same change, so these files show only what is open.
+and kept as written, except the rows the consolidating plan corrected on 2026-12-21: each says so in its evidence
+(`Consolidation, 2026-12-21: …`), each file says which below its title, and gaps-plan.md's
+[spot checks](../gaps-plan.md#spot-checks) say why. A package that closes gaps deletes their rows here in the same change, so these
+files show only what is open.
 
 Each file has five parts: a header (headings read against the group's total, counts per verdict, class and size), the triage
 table, candidate packages, questions for the owner, and notes.
