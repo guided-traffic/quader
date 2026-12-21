@@ -233,6 +233,7 @@ export interface DocPages {
     | 'use-conancenter-through-quader'
     | 'what-works-today';
   'formats/cran':
+    | 'a-packages-page'
     | 'advisories'
     | 'create-a-repository'
     | 'delete-restore-copy-and-move'
@@ -243,6 +244,7 @@ export interface DocPages {
     | 'on-the-screen'
     | 'one-url-for-r-a-virtual-repository'
     | 'refusals'
+    | 'set-up-client'
     | 'signatures'
     | 'upload-a-package'
     | 'use-cran-through-quader'
