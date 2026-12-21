@@ -33,7 +33,7 @@ STALE row and every CLOSE row of class security or data carries the `file:line` 
 | Group | Pages | Headings | Triage file |
 |---|---|---|---|
 | G1 | Access edges: the bastion, CI federation, Terraform, delegated administration, SCIM | 222 | [G1.md](gaps-triage/G1.md): 172 ACCEPT, 30 CLOSE (24 S, 6 M; ten candidate packages, about 20.5 builder-days [I]), 10 DORMANT, 8 DUP, 2 STALE, no OWNER |
-| G2 | Supply chain: malware and vulnerability scanning, signatures, curation | 205 | pending |
+| G2 | Supply chain: malware and vulnerability scanning, signatures, curation | 205 | [G2.md](gaps-triage/G2.md): 165 ACCEPT, 24 CLOSE (18 S, 4 M, 2 L; 11 candidate packages, about 19.5 builder-days [I]), 7 DUP, 6 DORMANT, 2 STALE (narrowings), 1 PLANNED (H-4480 by DL-WHY-8), no OWNER |
 | G3 | Platform core: data, secrets, storage, transport, identity, authorization | 201 | [G3.md](gaps-triage/G3.md): 145 ACCEPT, 21 CLOSE (20 S, 1 M; six candidate packages, about 11.5 builder-days [I]), 25 DORMANT, 6 DUP, 2 STALE, 2 OWNER (H-46, H-22: parked hardenings) |
 | G4 | Platform features and surfaces: API and UI, endpoints, downloads, links, uploads, search, usage, the agent, repositories and proxy, operations, HA | 260 | [G4.md](gaps-triage/G4.md): 200 ACCEPT, 35 CLOSE (29 S, 5 M, 1 L; 16 candidate packages, about 24.5 builder-days [I]), 24 DORMANT, 1 DUP, no STALE, PLANNED or OWNER |
 | G5 | Formats built before 2026-12-17 (Ansible, Debian, generic, Go, Helm, Hugging Face, Maven, npm, NuGet, OCI, Ollama, pub, PyPI, Terraform registry) and their security pages | 285 | pending |
