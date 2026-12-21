@@ -7,7 +7,8 @@ R-HEX-004's messages and signature, R-HEX-016's verification), the platform's ke
 part), the class local (HEX-6 and HEX-7, 2026-12-21: R-HEX-007 to R-HEX-015), the class remote (HEX-8, 2026-12-21: R-HEX-016, R-HEX-017; HEX-9,
 2026-12-21: R-HEX-018), what the scanners, the cleanup and an endpoint know of both (HEX-11, 2026-12-21: R-HEX-024 to R-HEX-026) and the
 class virtual (HEX-10, 2026-12-21: R-HEX-019, R-HEX-020) and a remote's following of a release the upstream replaced and of a change of
-its keys (HEX-REPLACE, 2026-12-21: R-HEX-016, R-HEX-017); the rest is not built. Every requirement names the package of
+its keys (HEX-REPLACE, 2026-12-21: R-HEX-016, R-HEX-017) and the signed registry resources kept by their input (HEX-CACHE, 2026-12-21:
+R-HEX-012); the rest is not built. Every requirement names the package of
 [hex-plan.md](../../projektplan/plans/hex-plan.md) that builds it (`HEX-<n>`); one package changes the
 platform (HEX-1: a remote repository of a format that declares it gets a signing key, R-HEX-006), and the plan's table says why. Facts
 marked [V] were read in the code at `d489f5349` (2026-12-20).
@@ -216,7 +217,8 @@ unit `TestR_HEX_012_*`, integration `hexlocal`).
   `repository` = `hexpm` and each package with its versions in order, the indexes of its retired ones and of those with advisories
   (`with_advisories`). Both list what the caller may read (Q-HEX-16).
 - **Headers**: `Content-Type: application/octet-stream`; `Cache-Control: private, no-cache` (the specifications ask a repository whose
-  resources differ per user to keep shared caches out; Q-HEX-16); a strong `ETag` and `304` to a matching `If-None-Match`; a tarball's
+  resources differ per user to keep shared caches out; Q-HEX-16); a strong `ETag`, the digest of the resource's input (Q-HEX-118), and
+  `304` to a matching `If-None-Match`; a tarball's
   `200` carries a strong `ETag` too, which rebar3 requires [V-run].
 - **Bounds** (hex_core's defaults, which a client applies [V-doc]): a decoded resource Quader renders stays below 16 MiB; a package with
   more releases than fit answers `500` with an error in the log, never a cut resource (Q-HEX-16).
@@ -423,21 +425,42 @@ Priority: **P2** · Covers: PKG-HEX-015
 
 Status: **Built** (2026-12-21, package HEX-6): the table `hex_releases` (migration `00332_hex.sql`), the data port
 [store.go](../../../internal/formatdata/hex/store.go), [render.go](../../../internal/formats/hex/render.go); unit `TestR_HEX_012_*`, kit, integration `hexlocal`.
-"Held by the malware gate" is a tarball found infected and not released (Q-HEX-59).
+2026-12-21, package HEX-CACHE: a resource signed once per input and kept in the replica's rendition cache (`writeSigned` of
+[render.go](../../../internal/formats/hex/render.go), Q-HEX-117 to Q-HEX-119); unit `TestR_HEX_012_AResourceIsSignedOncePerInput`,
+`TestR_HEX_012_EachViewIsAnInputOfItsOwn`, `TestR_HEX_012_AKeyPromotedDuringTheReadSignsNothing`, `TestR_HEX_016_ARemotesResourceFollowsItsRows`, `TestR_HEX_019_AVirtualsResourceFollowsItsMembers`,
+integration `hexlocal`. "Held by the malware gate" is a tarball found infected and not released (Q-HEX-59).
 
 - **Rows**: a release row per version (the name, the version, both checksums, the metadata R-HEX-005 reads, the dependencies, the
   retirement, the documentation's presence, the time of creation) in the format's tables; the tarball and the documentation are items of
   the repository's storage at `tarballs/<name>-<version>.tar` and `docs/<name>-<version>.tar.gz`.
-- **Rendered per request** (Q-HEX-16): `names`, `versions` and `packages/<name>` are rendered from the rows the caller may read (a
-  release whose name a permission pattern hides is absent; a package without a visible release answers `404`), signed with the primary
-  key and served with R-HEX-004's headers. The `ETag` is the SHA-256 of the gzipped bytes; the rendering of the same rows with the same
-  key gives the same bytes (gzip without a time and a name, the RSA signature deterministic).
+- **Rendered per request, signed once per input** (Q-HEX-16, Q-HEX-117): `names`, `versions` and `packages/<name>` are rendered from the
+  rows the caller may read (a release whose name a permission pattern hides is absent; a package without a visible release answers
+  `404`), signed with the primary key and served with R-HEX-004's headers. The input of a resource is its payload, the primary key's
+  public part, the render version and the toolchain; the same input gives the same bytes (gzip without a time and a name, the RSA
+  signature deterministic). The `ETag` is the input's SHA-256 (Q-HEX-118): a matching `If-None-Match` is `304` before anything is
+  signed. The signed file is kept in the replica's rendition cache under the input (Q-HEX-119), so a caller's view, a row, an advisory
+  or a key that changes is another input and never meets an entry of the old one:
+
+  | Event | What changes in the input |
+  |---|---|
+  | publish, copy, move | a release more in the payload |
+  | retirement, its new message, unretirement | the release's `retired` |
+  | revert, the trash, a deletion, the malware gate's hold, a cleanup | a release less |
+  | a remote's upstream replaced a release (Q-HEX-108) | the release's checksums |
+  | a change of a remote's keys (Q-HEX-110) | the rows are dropped; the next payload is of rows the new keys checked |
+  | a member of a virtual added, removed or failing | the merged releases |
+  | an advisory | `advisories` and the releases' indexes |
+  | a promotion of the repository's key | the key's public part |
+  | the caller's permissions or the endpoint's exposure rules | the releases the payload lists |
 - A release in the trash and one the malware gate holds are absent; a retired one is listed with its retirement (R-HEX-014).
 
 Acceptance criteria:
 
 - Integration (`hexlocal`): three releases of a package, one in the trash: `packages/<name>` lists two, `versions` names two, `names`
-  the package; a caller whose permission excludes the name gets `404` and a `names` without it.
+  the package; a caller whose permission excludes the name gets `404` and a `names` without it. Two reads of `packages/<name>` sign it
+  once, a retirement between them makes the next read sign again, and a caller whose permission excludes the name never gets it.
+- Unit: each event of the table gives a new `ETag` and one signature, an unrelated change (another package's publish, a documentation)
+  none; a `304` signs nothing, also after an eviction; two views get two inputs.
 
 ### R-HEX-013 · Documentation tarballs
 Priority: **P2** · Covers: quader-only
@@ -708,8 +731,8 @@ flowchart LR
 
 - **`packages/<name>`** (Q-HEX-28): the union by version of the members the caller may read. A name a local member claims (R-REPO-023)
   comes from the claiming members alone. A remote contributes what its upstream lists, read and verified as its own reader does
-  (R-HEX-016). The virtual renders the union at each request and signs it with its own key
-  ([Q-HEX-100](#q-hex-100--a-virtual-merges-in-the-formats-handlers-from-rows-at-each-request), R-HEX-006).
+  (R-HEX-016). The virtual renders the union at each request and signs it with its own key once per input
+  ([Q-HEX-100](#q-hex-100--a-virtual-merges-in-the-formats-handlers-from-rows-at-each-request), R-HEX-006, R-HEX-012).
 - **The member of a version** ([Q-HEX-101](#q-hex-101--the-member-of-a-version-is-the-one-the-resolution-of-its-tarball-picks)) is the first by R-REPO-019's tiers: a
   local, a remote that stores the tarball, a remote that lists it; within a tier by the virtual's order.
 
@@ -1002,7 +1025,7 @@ are checked with (Q-REPO-720 to Q-REPO-722), R-ARCH-008's `RemovedDocuments.Evid
 - **The token stays in Quader's hands.** The setup sends the token to Quader alone: `--no-oauth-exchange` keeps Mix from trading it at
   hex.pm (H-4450), `HEX_REPOS_KEY` keeps it out of `hex.config` (H-4462), and no snippet holds its value (R-HEX-022).
 - **A key's private part is a sealed secret** of R-ARCH-021 and never leaves the custody; a remote's key is generated in the remote's
-  creation like any other (Q-HEX-4).
+  creation like any other (Q-HEX-4). It is opened for one signature; the replica keeps the signed file, never the key (Q-HEX-119).
 - **A version never changes** once published (Q-HEX-12); a revert moves it to the trash, where its version stays held.
 - **Dependency confusion.** A virtual answers a name a local claims from the local alone (R-HEX-019, R-REPO-023), and the first publish of
   a name a remote serves is a `manage` holder's decision (R-REPO-048); the client asks Quader alone because Quader is its `hexpm`.
@@ -1236,7 +1259,7 @@ a tarball [V-doc, V-run].
 
 | Option | For | Against |
 |---|---|---|
-| (a) Rendered per request from rows, `Cache-Control: private, no-cache`, a strong `ETag` and `304` (chosen) | Permissions apply to every resource; a `304` costs a rendering, not a transfer | A rendering and a signature per uncached request |
+| (a) Rendered per request from rows, `Cache-Control: private, no-cache`, a strong `ETag` and `304` (chosen) | Permissions apply to every resource; a `304` costs a rendering, not a transfer | A rendering per request; the signature once per input on a replica (Q-HEX-117) |
 | (b) Stored files rebuilt at each change | Cheap reads | One file for every caller: a hidden package leaks |
 
 **Choice:** (a). **Applied in the spec:** R-HEX-004, R-HEX-012.
@@ -2195,7 +2218,7 @@ CRAN's, Conda's and deb's virtuals merge in their own handlers. A remote's reade
 | Option | For | Against |
 |---|---|---|
 | (a) The handlers merge the members' rows per request (chosen) | The remote's own reader with every check of it; a verdict, a retirement and a permission hold at once; the tarball's handler asks the same choice, so the checksum and the bytes agree | A request reads each member's rows of the name; no merged document is cached |
-| (b) The core merges encoded `Package`s | The merged document is cached | The core fetches one document per member and no key lists; permissions and exposure cut the merged document again; the signature is made per request anyway (H-4603) |
+| (b) The core merges encoded `Package`s | The merged document is cached | The core fetches one document per member and no key lists; permissions and exposure cut the merged document again, which is signed per input either way (Q-HEX-117) |
 
 **Choice:** (a). **Applied in the spec:** R-HEX-019.
 
@@ -2348,6 +2371,60 @@ repository: it names nothing of one.
 **Choice:** (a). The answer keeps its type and its `ETag` (the SHA-256 of the empty body). **Applied in the spec:** R-HEX-002's table,
 R-HEX-007, R-HEX-009, the security notes.
 
+### Q-HEX-117 · A signed resource's input is its payload, its key and its build
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-CACHE — selected from the options below; it stands
+until the owner objects. Built: `writeSigned` and `signedInput` of [render.go](../../../internal/formats/hex/render.go).
+
+Context: every read of `names`, `versions` and `packages/<name>` signed with the 4,096-bit key (16 ms of a read of 3 releases in process,
+measured 2026-12-21). The bytes depend on the rows the caller may read, the advisories, the key and the encoding alone; an entry kept
+for another view, or after a change, must never be served.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The SHA-256 of the rendered payload, the key's PEM, the render version and the toolchain (chosen) | The payload is everything the client verifies: any change of a row, an advisory, a permission, an exposure rule or a member is another input without an event to miss; two views are two inputs; a view another reader also has shares its file | The payload is rendered and hashed at every read (microseconds for a package; 16 MiB at most) |
+| (b) A revision of the rows, raised by each event, with the caller's view beside it | No rendering before the lookup | Every event of R-HEX-012's table, the advisories and the virtual's members must raise it; one missed is a stale signed file; the view has no small key |
+| (c) The rows hashed before they are rendered | No marshalling | A second canonical form of the rows beside the payload's, to be kept in step by hand |
+
+**Choice:** (a). An unretirement or a revert that brings back an earlier payload finds its file again. A virtual whose member fails
+(R-HEX-019) has an input of its own; the member's return is another. **Applied in the spec:** R-HEX-012.
+
+### Q-HEX-118 · The `ETag` of a registry resource is its input's digest
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-CACHE — selected from the options below; it stands
+until the owner objects. Built: `writeSigned` of [render.go](../../../internal/formats/hex/render.go); unit
+`TestR_HEX_012_AResourceIsSignedOncePerInput`.
+
+Context: Mix and rebar3 ask again with `If-None-Match` (R-HEX-004). The `ETag` was the SHA-256 of the signed bytes, so a `304` had to sign
+to know them, on a replica that did not keep them.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The input's digest (chosen) | A `304` signs nothing on any replica; one input has one set of bytes (Q-HEX-117), so the `ETag` stays strong | A new toolchain or render version is a new `ETag` for every resource: each client reads each resource once more |
+| (b) The SHA-256 of the signed bytes | The bytes name themselves | A `304` signs whenever the replica has no file of the input |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-004, R-HEX-012.
+
+### Q-HEX-119 · The signed files are kept in each replica's rendition cache
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-CACHE — selected from the options below; it stands
+until the owner objects. Built: `RenditionCache.Load` of `writeSigned` ([render.go](../../../internal/formats/hex/render.go)),
+[renditions.go](../../../internal/formathost/renditions.go).
+
+Context: the platform has a per-replica rendition cache: weighted by `cache.rendition_bytes` (256 MiB, shared by every format), least
+recently used first out, a document above an eighth of the budget not kept, an hour at most per entry, one render per key in flight
+(R-ARCH-012, Q-ARCH-1360). [architecture.md](../architecture.md) Q-ARCH-16 keeps every rendered document in process: nothing a client is
+served is read from Valkey.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The replica's rendition cache, the input as the key (chosen) | One bound for every format's documents, already in the chart's memory check; concurrent first reads sign once; nothing to share, as every replica gives one input the same bytes | Each replica signs each input once; an eviction signs again |
+| (b) A table shared by the replicas (Valkey is excluded by Q-ARCH-16) | One signature per input in the installation | A query per read and a write per new input on the system of record; rows to clean up |
+| (c) A cache of the format's own | A bound of Hex's own | A second budget beside `cache.rendition_bytes`, outside the chart's memory check |
+
+**Choice:** (a). The signing key is opened for one signature, as before (R-HEX-006); the cache holds the file. **Applied in the spec:**
+R-HEX-012, H-4675.
+
 ## What this does not cover
 
 ### H-4450 · A Mix setup without `--no-oauth-exchange` sends the token to hex.pm
@@ -2447,11 +2524,13 @@ Component: R-HEX-005, R-HEX-017. Subject: a tarball through a remote. **Live, no
 release of the 60 most downloaded packages, the oldest of 25 of the first 100): 2,555 entries, none a hard link, a device or a symbolic
 link. No case in 85 leaves a share of up to about 3.5 % unseen (derived, the rule of three).
 
-### H-4603 · Every registry read is signed anew
+### H-4675 · The first read of an input signs on each replica
 
-Component: R-HEX-012. Subject: a caller who may read the repository. **Live**: `names`, `versions` and `packages/<name>` are rendered
-and signed with the 4,096-bit key at each request, also for one that ends in `304`; a reader can make a replica sign as often as the
-limits of R-LIM-036 let it read documents. No answer is cached.
+Component: R-HEX-012 (Q-HEX-117 to Q-HEX-119). Subject: a caller who may read the repository. **Live**: a resource is signed at the first
+read of its input on a replica, again once the rendition cache evicted it (least recently used, `cache.rendition_bytes` shared with every
+format) or after its hour. A reader who reads every package of a repository through every replica makes one signature per package and
+replica; one who may publish or retire makes one per change and replica. A `304` never signs. The limits of R-LIM-036 bound the reads.
+What would end it: signing at the write and keeping the file with the rows, when a measurement shows the cost.
 
 ### H-4640 · A Hex repository offers no wiki level of its own
 

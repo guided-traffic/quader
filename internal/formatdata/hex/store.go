@@ -360,7 +360,7 @@ func (s *Store) Signer(ctx context.Context, repoID int64) (crypto.Signer, error)
 }
 
 // KeysChanged is the format's part of a change of a repository's keys, the custody's hook (repokeys.Format.Changed): nothing, as every
-// registry resource is rendered and signed per request with the key in force (R-HEX-012).
+// registry resource is rendered per request and kept by an input that names the key in force (R-HEX-012, Q-HEX-117).
 func (s *Store) KeysChanged(context.Context, meta.Tx, int64) error { return nil }
 
 // RecordPublished writes package.published of a stored release, with the guards of a first version (audit.PublishGuards: the auto

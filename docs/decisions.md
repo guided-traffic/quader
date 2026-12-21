@@ -20111,10 +20111,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HEX
 
-89 questions on [spec/formats/hex.md](spec/formats/hex.md).
+92 questions on [spec/formats/hex.md](spec/formats/hex.md).
 
 <details>
-<summary>Q-HEX: 89 questions</summary>
+<summary>Q-HEX: 92 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20207,6 +20207,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HEX-111](spec/formats/hex.md#q-hex-111--a-release-without-a-publication-time-answers-inserted_at-as-nil) | A release without a publication time answers `inserted_at` as `nil` | Decided by the development agent on 2026-12-21 in building package HEX-REPLACE | (a) `nil` | — |
 | [Q-HEX-112](spec/formats/hex.md#q-hex-112--the-replacement-has-an-event-of-its-own-proxyupstream_replaced) | The replacement has an event of its own, `proxy.upstream_replaced` | Decided by the development agent on 2026-12-21 in building package HEX-REPLACE | (a) An event of its own: path, package, version, the held and the announced SHA-256, written in the fill's transaction | — |
 | [Q-HEX-113](spec/formats/hex.md#q-hex-113--the-installs-file-is-the-routes-constant-answer) | The installs file is the route's constant answer | Decided by the development agent on 2026-12-21 in building package ANON-ROUTE | (a) The route declares a constant answer: the empty `text/csv` before the repository is looked up, no credential read | [ADR-907](#adr-907--a-format-route-may-declare-a-constant-answer-given-before-the-repository-is-looked-up) |
+| [Q-HEX-117](spec/formats/hex.md#q-hex-117--a-signed-resources-input-is-its-payload-its-key-and-its-build) | A signed resource's input is its payload, its key and its build | Decided by the development agent on 2026-12-21 in building package HEX-CACHE | (a) The SHA-256 of the rendered payload, the key's PEM, the render version and the toolchain | — |
+| [Q-HEX-118](spec/formats/hex.md#q-hex-118--the-etag-of-a-registry-resource-is-its-inputs-digest) | The `ETag` of a registry resource is its input's digest | Decided by the development agent on 2026-12-21 in building package HEX-CACHE | (a) The input's digest | — |
+| [Q-HEX-119](spec/formats/hex.md#q-hex-119--the-signed-files-are-kept-in-each-replicas-rendition-cache) | The signed files are kept in each replica's rendition cache | Decided by the development agent on 2026-12-21 in building package HEX-CACHE | (a) The replica's rendition cache, the input as the key | — |
 
 </details>
 

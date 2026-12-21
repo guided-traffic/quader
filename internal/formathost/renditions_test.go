@@ -182,3 +182,32 @@ func flightsOf(rc formats.RenditionCache) *flights {
 	}
 	panic("not a rendition cache of this package")
 }
+
+// TestR_ARCH_012_TheBudgetEvictsTheLeastRecentlyUsedRendition: renditions past the budget evict the one read least recently, never one
+// read since; a format whose keys are the digests of its inputs (Hex's signed resources, formats/hex.md Q-HEX-117) relies on it as its
+// only bound. Microseconds, nine documents of 900 bytes in a budget of 8,000.
+func TestR_ARCH_012_TheBudgetEvictsTheLeastRecentlyUsedRendition(t *testing.T) {
+	rc, err := NewRenditionCache(reg2(t), 8_000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := func(i int) formats.RenditionKey {
+		return formats.RenditionKey{Repo: formats.RepoRef{ID: 1, Name: qr("k")}, Variant: "packages/p", Settings: string(rune('a' + i))}
+	}
+	doc := bytes.Repeat([]byte("x"), 900)
+	for i := range 6 { // 6 × (900 + 256) = 6,936 bytes
+		rc.Put(key(i), doc)
+	}
+	if _, ok := rc.Get(key(0)); !ok {
+		t.Fatal("six renditions within the budget lost the first")
+	}
+	rc.Put(key(6), doc) // 8,092 bytes: the least recently read, key 1, goes
+	if _, ok := rc.Get(key(1)); ok {
+		t.Error("the least recently read rendition stayed past the budget")
+	}
+	for _, i := range []int{0, 6} {
+		if _, ok := rc.Get(key(i)); !ok {
+			t.Errorf("rendition %d, read or put since, was evicted", i)
+		}
+	}
+}

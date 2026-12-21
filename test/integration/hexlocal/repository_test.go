@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/hex/etf"
 	"github.com/guided-traffic/quader/internal/formats/hex/hextest"
 	"github.com/guided-traffic/quader/internal/formats/hex/registry"
+	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 // TestR_HEX_006_To_R_HEX_012_ALocalRepository: the publish as Mix 2.8.0 sends it answers 201 with its term, lists the release with both
@@ -25,7 +26,9 @@ import (
 // caller whose permission excludes the name gets 404 for it, its tarball and its documentation, and names and versions without it
 // (R-HEX-012, R-HEX-025); the installs file is the same empty 200 to a reader, to an anonymous caller of the private repository and of a
 // name that does not exist, and to a token that is no token, while the anonymous caller's next request hears the challenge (R-HEX-009,
-// Q-HEX-113, Q-ARCH-1500); a tarball answers with its ETag and 304 (R-HEX-004); paths that are no route answer 404 and the reindex 405
+// Q-HEX-113, Q-ARCH-1500); two reads of a package sign it once, a retirement between them makes the next read sign again, and a caller
+// whose permission excludes the name never gets it (Q-HEX-117); a tarball answers with its ETag and 304 (R-HEX-004); paths that are no
+// route answer 404 and the reindex 405
 // (R-HEX-002). One installation, about fifty requests
 // of tarballs of about 5 KB.
 func TestR_HEX_006_To_R_HEX_012_ALocalRepository(t *testing.T) {
@@ -193,6 +196,45 @@ func TestR_HEX_006_To_R_HEX_012_ALocalRepository(t *testing.T) {
 		}
 		names, err := registry.DecodeNames(open(t, e.get(repo, e.dave, "names"), pub), registry.DefaultLimits())
 		if err != nil || len(names.Packages) != 1 || names.Packages[0].Name != "acme_tiny" {
+			t.Fatalf("dave's names: %+v %v", names, err)
+		}
+	})
+
+	t.Run("a resource is signed once per input", func(t *testing.T) {
+		e := e.at(t)
+		e.put("acme_once", "0.1.0")
+		e.put("acme_once", "0.2.0")
+		// Every signature is a miss of the replica's rendition cache, which no other format uses here (Q-HEX-117).
+		signs := func() float64 {
+			return testenv.MetricValue(e.r.Metrics(t), `quader_cache_requests_total{cache="format_renditions",result="miss"}`)
+		}
+		before := signs()
+		first := e.get(repo, e.carol, "packages/acme_once")
+		second := e.get(repo, e.carol, "packages/acme_once")
+		if n := signs() - before; first.Status != http.StatusOK || n != 1 || !bytes.Equal(first.Body, second.Body) ||
+			second.Header.Get("ETag") != first.Header.Get("ETag") {
+			t.Fatalf("two reads: %d, %v signatures, the same bytes %v", first.Status, n, bytes.Equal(first.Body, second.Body))
+		}
+		if a := e.api(http.MethodPost, e.alice, "packages/acme_once/releases/0.1.0/retire", retirement(t, "deprecated", "use 0.2.0")); a.Status != http.StatusNoContent {
+			t.Fatalf("the retirement: %d %s", a.Status, a.Body)
+		}
+		before = signs()
+		a := e.send(http.MethodGet, base+"packages/acme_once", e.carol, nil, "If-None-Match", first.Header.Get("ETag"))
+		if n := signs() - before; a.Status != http.StatusOK || n != 1 || a.Header.Get("ETag") == first.Header.Get("ETag") {
+			t.Fatalf("the read after the retirement: %d, %v signatures", a.Status, n)
+		}
+		pkg, err := registry.DecodePackage(open(t, a, e.publicKey(repo)), registry.DefaultLimits())
+		if err != nil || len(pkg.Releases) != 2 || pkg.Releases[0].Retired == nil {
+			t.Fatalf("the Package after the retirement: %+v %v", pkg.Releases, err)
+		}
+		// dave reads acme_tiny alone: neither the cached resource nor its ETag gives him acme_once.
+		for _, etag := range []string{"", a.Header.Get("ETag")} {
+			if d := e.send(http.MethodGet, base+"packages/acme_once", e.dave, nil, "If-None-Match", etag); d.Status != http.StatusNotFound {
+				t.Fatalf("a caller whose permission excludes the name, If-None-Match %q: %d", etag, d.Status)
+			}
+		}
+		if names, err := registry.DecodeNames(open(t, e.get(repo, e.dave, "names"), e.publicKey(repo)), registry.DefaultLimits()); err != nil ||
+			slices.ContainsFunc(names.Packages, func(p registry.NamesPackage) bool { return p.Name == "acme_once" }) {
 			t.Fatalf("dave's names: %+v %v", names, err)
 		}
 	})

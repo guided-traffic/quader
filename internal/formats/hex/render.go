@@ -2,10 +2,11 @@ package hex
 
 import (
 	"context"
-	"crypto"
 	"crypto/sha256"
 	"encoding/hex"
+	"io"
 	"net/http"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -177,38 +178,84 @@ func timestamp(t time.Time) *registry.Timestamp {
 	return &registry.Timestamp{Seconds: t.Unix(), Nanos: int32(t.Nanosecond())} //nolint:gosec // G115: Nanosecond is below 10^9
 }
 
-// writeSigned signs the payload with the repository's primary key and answers it as a registry file (R-HEX-004, R-HEX-012): gzipped
-// without a time or a name, the RSA signature deterministic, so the same rows and key give the same bytes and the same ETag.
+// renderVersion is the version of how a registry file is built from its payload: the Signed message and its gzip. It is raised when
+// that changes, so that an ETag never names the bytes of an older build (Q-HEX-117).
+const renderVersion = 1
+
+// writeSigned answers the payload signed with the repository's primary key as a registry file (R-HEX-004, R-HEX-012, Q-HEX-117). The
+// file's bytes are a function of its input alone (the payload, the primary key's public part, renderVersion and the toolchain's gzip):
+// the RSA signature is deterministic and the gzip carries no time and no name. So the ETag is the digest of that input, and a matching
+// If-None-Match is 304 before anything is signed; the signed file is the replica's rendition under the same digest, signed once per
+// input while the cache keeps it. A change of any row a caller sees, of an advisory or of the key is another input, and a caller's own
+// view is in its payload, so no entry is ever another view's or out of date.
 func (f *Format) writeSigned(ctx context.Context, rq *formats.Request, w http.ResponseWriter, what string, payload []byte) error {
 	if len(payload) > maxRendered {
 		return errs.E(errs.Internal, errs.CodeInternal, "The registry resource "+short(what)+" is larger than a client reads.",
 			errs.WithBound(errs.BoundHexRegistryBytes, maxRendered, int64(len(payload))))
 	}
-	key, err := signer(ctx, rq)
-	if err != nil {
-		return err
-	}
-	file, err := registry.Build(payload, key)
-	if err != nil {
-		return err
-	}
-	return writeDoc(w, rq, MediaTarball, file)
-}
-
-// signer is the repository's primary key (R-HEX-006).
-func signer(ctx context.Context, rq *formats.Request) (crypto.Signer, error) {
 	st, err := hostPort(rq.Host)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	key, err := st.Signer(ctx, rq.RepoRef().ID)
+	repo := rq.RepoRef()
+	pem, err := st.PublicKey(ctx, repo.ID)
+	if err != nil {
+		return err
+	}
+	if len(pem) == 0 {
+		return errNoSigningKey()
+	}
+	in := hex.EncodeToString(signedInput(payload, pem))
+	etag := `"` + in + `"`
+	if notModified(w, rq, etag) {
+		return nil
+	}
+	// The input's digest beside the path is the whole key: it holds the payload, the key and renderVersion.
+	key := formats.RenditionKey{Repo: repo, Variant: what + "@" + in, Encoding: "gzip", RenderVersion: renderVersion}
+	file, err := rq.Host.Renditions().Load(ctx, key, func(ctx context.Context) ([]byte, error) {
+		return signFile(ctx, st, repo.ID, pem, payload)
+	})
+	if err != nil {
+		return err
+	}
+	return writeBody(w, rq, MediaTarball, file)
+}
+
+// signedInput is the digest of everything a registry file's bytes depend on (Q-HEX-117): renderVersion, the toolchain, whose compress/flate
+// promises no output across releases, the primary key's PEM and the payload. Two replicas of one build give one input the same bytes.
+func signedInput(payload, pem []byte) []byte {
+	key := sha256.Sum256(pem)
+	h := sha256.New()
+	_, _ = io.WriteString(h, "hex-registry\x00"+strconv.Itoa(renderVersion)+"\x00"+runtime.Version()+"\x00")
+	_, _ = h.Write(key[:])
+	_, _ = h.Write(payload)
+	return h.Sum(nil)
+}
+
+// signFile signs the payload with the repository's primary key, opened for this one call as before (R-HEX-006): the cache holds the signed
+// file, never the key. A key that is no longer the one the ETag named (a promotion between the two reads) signs nothing: the file would
+// carry another key's signature under this input's ETag.
+func signFile(ctx context.Context, st Store, repoID int64, pem, payload []byte) ([]byte, error) {
+	key, err := st.Signer(ctx, repoID)
 	if err != nil {
 		return nil, err
 	}
 	if key == nil {
-		return nil, errs.E(errs.Internal, errs.CodeInternal, "The repository has no signing key.")
+		return nil, errNoSigningKey()
 	}
-	return key, nil
+	pub, err := registry.ParseRSAPublicKey(pem)
+	if err != nil {
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "The repository's public key cannot be read.", errs.WithCause(err))
+	}
+	if !pub.Equal(key.Public()) {
+		return nil, errs.E(errs.Unavailable, errs.CodeUnavailable, "The repository's signing key changed while a registry resource was "+
+			"signed; try again.", errs.WithRetryAfter(time.Second))
+	}
+	return registry.Build(payload, key)
+}
+
+func errNoSigningKey() error {
+	return errs.E(errs.Internal, errs.CodeInternal, "The repository has no signing key.")
 }
 
 // handlePublicKey is GET and HEAD of public_key (R-HEX-006, Q-HEX-10): the primary key's PEM to a caller who may read the repository.
@@ -225,22 +272,35 @@ func (f *Format) handlePublicKey(ctx context.Context, rq *formats.Request, w htt
 		return err
 	}
 	if len(pem) == 0 {
-		return errs.E(errs.Internal, errs.CodeInternal, "The repository has no signing key.")
+		return errNoSigningKey()
 	}
 	return writeDoc(w, rq, mediaText, pem)
 }
 
-// writeDoc answers a rendered document with its strong ETag, the SHA-256 of its bytes, and 304 to a matching If-None-Match.
+// writeDoc answers a document with its strong ETag, the SHA-256 of its bytes, and 304 to a matching If-None-Match.
 func writeDoc(w http.ResponseWriter, rq *formats.Request, contentType string, body []byte) error {
 	sum := sha256.Sum256(body)
-	etag := `"` + hex.EncodeToString(sum[:]) + `"`
+	if notModified(w, rq, `"`+hex.EncodeToString(sum[:])+`"`) {
+		return nil
+	}
+	return writeBody(w, rq, contentType, body)
+}
+
+// notModified sets the ETag and the caching of a document and answers 304 when If-None-Match names the ETag.
+func notModified(w http.ResponseWriter, rq *formats.Request, etag string) bool {
 	h := w.Header()
 	h.Set("ETag", etag)
 	h.Set("Cache-Control", docCacheControl)
-	if ifNoneMatch(rq.Header.Get("If-None-Match"), etag) {
-		w.WriteHeader(http.StatusNotModified)
-		return nil
+	if !ifNoneMatch(rq.Header.Get("If-None-Match"), etag) {
+		return false
 	}
+	w.WriteHeader(http.StatusNotModified)
+	return true
+}
+
+// writeBody answers 200 with the body, without it to a HEAD.
+func writeBody(w http.ResponseWriter, rq *formats.Request, contentType string, body []byte) error {
+	h := w.Header()
 	h.Set("Content-Type", contentType)
 	h.Set("Content-Length", strconv.Itoa(len(body)))
 	w.WriteHeader(http.StatusOK)

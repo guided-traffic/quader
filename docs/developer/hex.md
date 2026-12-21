@@ -3,7 +3,7 @@
 Status: the leaves of the term formats, the registry, the names, versions and requirements and the package tarball (packages HEX-2 to
 HEX-5 of [hex-plan.md](../projektplan/plans/hex-plan.md)), the format with the classes local (HEX-6, HEX-7), remote (HEX-8; its
 connection test, search and mirror HEX-9) and virtual (HEX-10) are built: every route, the publish and the deploy by path, the registry
-rendered from rows and signed with the repository's key, `public_key`, the installs file, documentation, retirement, revert, the package's
+rendered from rows and signed with the repository's key once per input (HEX-CACHE), `public_key`, the installs file, documentation, retirement, revert, the package's
 information, copies; advisories, dependents, release lines and exposure (HEX-11) for every class. The screens and the setup (HEX-12) and
 the clients' cases (HEX-13) come later. The requirements are in [spec/formats/hex.md](../spec/formats/hex.md).
 
@@ -133,7 +133,9 @@ flowchart LR
   r --> a["Authorize deploy<br/>on name, version, path"]
   a --> o["ownership, shadowing"] --> cm["Commit CreateOnly<br/>same bytes 201, other 422"]
   cm --> h["OnCommit: version row,<br/>hex_releases row, audit"]
-  g["GET names, versions, packages/&lt;name&gt;"] --> rows[("hex_releases<br/>joined to live items")] --> sig["registry.Build<br/>the primary RSA key"] --> e["ETag, 304"]
+  g["GET names, versions, packages/&lt;name&gt;"] --> rows[("hex_releases<br/>joined to live items")] --> in["the input's digest<br/>payload, key, build"]
+  in --> e["ETag, 304"]
+  in --> rc{"rendition cache"} -- miss --> sig["registry.Build<br/>the primary RSA key"]
 ```
 
 | File | Responsibility |
@@ -141,7 +143,7 @@ flowchart LR
 | [format.go](../../internal/formats/hex/format.go), [routes.go](../../internal/formats/hex/routes.go), [paths.go](../../internal/formats/hex/paths.go) | The descriptor, every route of R-HEX-002 with its kind and the scheme `bare`, the path grammar and `Classify` |
 | [publish.go](../../internal/formats/hex/publish.go), [deploy.go](../../internal/formats/hex/deploy.go) | The publish as Mix sends it and the `RawDeployer`: the bound before the spool, the read, the checks, the commit (R-HEX-010, R-HEX-011) |
 | [hooks.go](../../internal/formats/hex/hooks.go) | `OnCommit` writes the version and the release row, or joins a documentation to its release, under the package's lock; a removal drops the row only when it is for good, a trash keeps it (Q-HEX-12), and takes the documentation along (`Cascade`); a restore joins it again (Q-HEX-67) |
-| [render.go](../../internal/formats/hex/render.go), [auth.go](../../internal/formats/hex/auth.go) | `names`, `versions`, `packages/<name>` from the rows the caller may read, signed per request; `public_key` |
+| [render.go](../../internal/formats/hex/render.go), [auth.go](../../internal/formats/hex/auth.go) | `names`, `versions`, `packages/<name>` from the rows the caller may read, signed once per input (`writeSigned`); `public_key` |
 | [errors.go](../../internal/formats/hex/errors.go) | The term body below `api/`, one line of text elsewhere, the challenge (R-HEX-008) |
 | [routes.go](../../internal/formats/hex/routes.go), `hex.installs.get` | The empty installs file as the route's constant answer: no handler, no lookup, no credential read, the same bytes for every name (Q-HEX-113, [A path answered without a credential](formats.md#a-path-answered-without-a-credential)) |
 | [docs.go](../../internal/formats/hex/docs.go) | A release's documentation: publish over the one found (`MayReplace`, Q-HEX-61), serve, delete (R-HEX-013) |
@@ -187,7 +189,9 @@ A trashed release keeps its row: the queries join live items, so it leaves the r
 
 | Question | Answer |
 |---|---|
-| Why is the registry not cached? | Each caller sees what its permissions show (Q-HEX-16); each read signs with the 4,096-bit key anew (H-4603) |
+| How is the registry cached? | The signed file is the replica's rendition under the digest of its input: the payload as rendered for the caller, the primary key's PEM, `renderVersion` and the toolchain (`signedInput`, Q-HEX-117). Each event that changes a row, an advisory or the key is another input; nothing is invalidated. The digest is the `ETag`, so a `304` signs nothing (Q-HEX-118). The bound is `cache.rendition_bytes`, shared with every format, least recently used out, an hour at most (Q-HEX-119) |
+| When do I raise `renderVersion`? | When the bytes of one payload change: the `Signed` message, its gzip, the signature's form |
+| Why may the key not change between the `ETag` and the signature? | The file would carry another key's signature under the input's `ETag`; `signFile` compares the opened key with the PEM read first and answers `503` with `Retry-After` |
 | Why does a token without a scheme fail on a path that is no route? | The dispatcher asks the matched route for its scheme; no route, no scheme (R-HEX-007) |
 | Why `ScreenPublisher` with no screen? | The contract asks a `RawDeployer` to declare it; the screen's dialog is HEX-12's |
 
@@ -284,7 +288,7 @@ flowchart LR
 | Question | Answer |
 |---|---|
 | Why one advisory where hex.pm lists two? | The foundation's and GitHub's records of a CVE are one finding in Quader's report (Q-HEX-83) |
-| Why does a new advisory change the `ETag`? | It is part of the signed bytes; Mix asks again with `If-None-Match` and gets the new file |
+| Why does a new advisory change the `ETag`? | It is part of the payload, so of the input whose digest the `ETag` is; Mix asks again with `If-None-Match` and gets the new file |
 | Why does a local repository answer none by default? | A package published to it counts as internal; `matchPublicAdvisories: always` matches it (R-VULN-010) |
 
 ## Tests
@@ -297,6 +301,7 @@ flowchart LR
 | Unit, `tarball` | `TestR_HEX_005_*` (seven) and `FuzzR_HEX_005_Read` in [tarball_test.go](../../internal/formats/hex/tarball/tarball_test.go): jason 1.4.4 with both checksums, its metadata and README; both requirement forms; the members in any order; 18 refusals; 7 bounds marked; the README's choice and cut; `Check` | [testdata](../../internal/formats/hex/tarball/testdata/README.md): hex.pm's `jason-1.4.4.tar`, 26 KB; the other tarballs built in the test, a few hundred bytes, the ratio's 1 MiB of zeros packed into about 1 KiB |
 | Unit, `registry` | `TestR_HEX_004_*` (five), `TestR_HEX_016_*` (four) and `FuzzR_HEX_004_Decode` in [registry_test.go](../../internal/formats/hex/registry/registry_test.go) and [hexpm_test.go](../../internal/formats/hex/registry/hexpm_test.go): hex.pm's files read, written again and verified both ways; hex_core's encoding and its signed repository; unknown fields; the refusals and bounds; root keys made in the test | [testdata](../../internal/formats/hex/registry/testdata/README.md): hex.pm's `packages/jason`, key lists, freshness header and RSA key, 4.2 KB; hex_core 0.22.0's payloads and a signed repository, 6.7 KB |
 | Unit, `hex` | `TestR_HEX_010_*`, `TestR_HEX_005_*`, `TestR_HEX_012_*` in [publish_test.go](../../internal/formats/hex/publish_test.go): the publish's answers and refusals with their fields, the bound before the spool, the registry verified and rendered twice to the same bytes | tarballs of [hextest](../../internal/formats/hex/hextest/hextest.go), about 5 KB |
+| Unit, `hex` | `TestR_HEX_012_*` (three), `TestR_HEX_016_ARemotesResourceFollowsItsRows`, `TestR_HEX_019_AVirtualsResourceFollowsItsMembers` in [render_cache_test.go](../../internal/formats/hex/render_cache_test.go): the twin counts its signatures; one per input, none for a `304` or after an eviction's `304`, one per event of R-HEX-012's table, none for an unrelated change, two views two inputs, a key promoted during the read `503` | tarballs of a few hundred bytes; 0.2 s |
 | Unit, `hex` | `TestR_HEX_013_*`, `TestR_HEX_014_*` (two), `TestR_HEX_015_*` in [api_test.go](../../internal/formats/hex/api_test.go): the information's terms, a retirement's body at its bounds, the yank's text both ways, the refusals of a documentation; `TestR_HEX_013_*` in [tarball_test.go](../../internal/formats/hex/tarball/tarball_test.go): its five bounds with their keys | terms and gzipped tars of a few hundred bytes; 64 KiB of one byte, zeros packed into about 1 KiB |
 | Unit, `hex`, `formatdata/hex` | `TestR_HEX_024_*` in [advisories_test.go](../../internal/formats/hex/advisories_test.go), [view_test.go](../../internal/formats/hex/view_test.go) and [facts_test.go](../../internal/formatdata/hex/facts_test.go): two records of one CVE as one advisory, the releases they affect, when none is answered, a release's facts, the dependencies | [testdata/osv](../../internal/formats/hex/testdata/README.md): the foundation's and GitHub's record of `CVE-2026-8468`, 5.6 and 4.9 KB |
 | Kit | `TestR_HEX_001_Conformance` and `FuzzR_ARCH_028_Match` in [conformance_test.go](../../internal/formats/hex/conformance_test.go), over an in-memory twin of the port ([mem_test.go](../../internal/formats/hex/mem_test.go)) | the same |
@@ -308,7 +313,7 @@ flowchart LR
 | Integration | three cases of the same test in [catalogue_test.go](../../test/integration/hexremote/catalogue_test.go): the connection test over the stub, a mirror pass of two patterns, a search and a lookup | the same packages; about 1.5 s |
 | Unit, the virtual | `TestR_HEX_019_*` (three), `TestR_HEX_020_*` and `TestR_REPO_065_WhatAProbeOfHexIsThroughAVirtualRepository` in [virtual_test.go](../../internal/formats/hex/virtual_test.go): each member's part in the choice, a remote that fails, the lists, every write without a deploy target; its `exposedVirtual` is the kit's case of an endpoint | a local and two remotes in memory, tarballs of a few hundred bytes; 0.2 s |
 | Integration | `TestR_HEX_019_And_R_HEX_020_OneRegistryOverALocalAndARemote` in [hexvirtual](../../test/integration/hexvirtual/virtual_test.go): each release and its bytes from its member under the virtual's key, a claimed name, a member and a name the caller may not read, an infected release, a remote that is down, every write on the deploy target | four releases of the stub and five tarballs; about 3 s beside the installation |
-| Integration | `TestR_HEX_006_To_R_HEX_012_ALocalRepository` in [hexlocal](../../test/integration/hexlocal/repository_test.go): Mix's request, every refusal, the deploy, the credentials, the key of each repository, the trash, a reader of one name | the same; about 6 s |
+| Integration | `TestR_HEX_006_To_R_HEX_012_ALocalRepository` in [hexlocal](../../test/integration/hexlocal/repository_test.go): Mix's request, every refusal, the deploy, the credentials, the key of each repository, the trash, a reader of one name, a resource signed once per input (the rendition cache's misses in `/metrics`) | the same; about 6 s |
 | Integration | [docs_test.go](../../test/integration/hexlocal/docs_test.go) (`TestR_HEX_013_*`): documentation published, served, replaced, deleted and gone with its release; [retire_test.go](../../test/integration/hexlocal/retire_test.go) (`TestR_HEX_014_R_HEX_015_*`): a retirement in the next `Package`, the platform's yank, revert and restore, the information, copy and move with documentation | the same tarballs and a documentation of two pages under 2 KB; about 0.4 s and 0.9 s beside the repositories they create |
 | Integration | [scan_test.go](../../test/integration/hexlocal/scan_test.go) (`TestR_HEX_024_R_HEX_025_*`): a finding and the registry's advisories on a replica with Quader's data and none on one without, the version's facts, the search, dependents, an endpoint's requirement with and without pre-releases | eight tarballs of about 5 KB, two advisories; the subtests 0.4 s, a second replica |
 

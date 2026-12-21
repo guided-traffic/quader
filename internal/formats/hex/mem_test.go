@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"fmt"
+	"io"
 	"net/http"
 	"slices"
 	"strings"
@@ -76,6 +77,40 @@ type twin struct {
 	// settings is the hex member of the remote's settings, nil for the kit's; replaced the proxy.upstream_replaced events recorded.
 	settings json.RawMessage
 	replaced []rows.ReplacedEvent
+	// key is the repositories' primary key, testKey when nil; a test promotes another by setting it. signs counts the signatures made
+	// with it (Q-HEX-117).
+	key   *rsa.PrivateKey
+	signs int
+}
+
+// primary is the key the twin's repositories sign with.
+func (t *twin) primary() *rsa.PrivateKey {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.key != nil {
+		return t.key
+	}
+	return testKey()
+}
+
+// signed is how many signatures the twin's keys made.
+func (t *twin) signed() int {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.signs
+}
+
+// countingKey is a primary key that counts its signatures in its twin.
+type countingKey struct {
+	*rsa.PrivateKey
+	t *twin
+}
+
+func (k countingKey) Sign(r io.Reader, digest []byte, o crypto.SignerOpts) ([]byte, error) {
+	k.t.mu.Lock()
+	k.t.signs++
+	k.t.mu.Unlock()
+	return k.PrivateKey.Sign(r, digest, o)
 }
 
 // HeldReplaced lists the held releases of up's package whose outer checksum up names otherwise.
@@ -416,14 +451,16 @@ func (t *twin) RecordPublished(_ context.Context, _ formats.Tx, p rows.Published
 }
 
 func (t *twin) PublicKey(context.Context, int64) ([]byte, error) {
-	der, err := x509.MarshalPKIXPublicKey(&testKey().PublicKey)
+	der, err := x509.MarshalPKIXPublicKey(&t.primary().PublicKey)
 	if err != nil {
 		return nil, err
 	}
 	return pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der}), nil
 }
 
-func (t *twin) Signer(context.Context, int64) (crypto.Signer, error) { return testKey(), nil }
+func (t *twin) Signer(context.Context, int64) (crypto.Signer, error) {
+	return countingKey{PrivateKey: t.primary(), t: t}, nil
+}
 
 // proceedResolver lets every first version through the shadowing check.
 type proceedResolver struct{ formattest.Resolver }

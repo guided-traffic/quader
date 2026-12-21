@@ -82,7 +82,11 @@ here: the migration that made this table took Debian's keys as retired
   root, not the bytes. The cut
   is signed with the key that signs the whole tree, so its signature does not name the endpoint
   ([H-4178](../spec/formats/rpm.md#h-4178--a-client-cannot-tell-an-endpoints-cut-from-the-whole-tree-by-its-signature),
-  for apk [H-4192](../spec/formats/alpine.md#h-4192--a-client-cannot-tell-an-endpoints-cut-from-the-whole-directory-by-its-signature)). The format plug-in never sees it: the contracts carry keys as armored bytes and fingerprints, and the
+  for apk [H-4192](../spec/formats/alpine.md#h-4192--a-client-cannot-tell-an-endpoints-cut-from-the-whole-directory-by-its-signature)).
+  A Hex repository signs `names`, `versions` and `packages/<name>` on the request path, each the caller's view rendered from rows, once
+  per input and replica: the replica keeps the signed file under the digest of the payload and the key, never the opened key, and a
+  `304` signs nothing ([R-HEX-012](../spec/formats/hex.md#r-hex-012--the-registry-rendered-from-rows), Q-HEX-117 to Q-HEX-119; the first
+  read of an input still signs, [H-4675](../spec/formats/hex.md#h-4675--the-first-read-of-an-input-signs-on-each-replica)). The format plug-in never sees it: the contracts carry keys as armored bytes and fingerprints, and the
   library is imported by the custody's kind alone. The secret is a byte slice that the API handler wipes after the call; see
   [H-735](#h-735--the-secret-key-of-an-import-and-its-passphrase-stay-in-process-memory-until-the-collector-frees-them).
 - **Where it never goes.** Not into an API answer (the schema has no such member), an audit event (details hold fingerprints and states),

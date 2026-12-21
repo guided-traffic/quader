@@ -4773,7 +4773,8 @@ Priority: **MVP** · Covers: FMT-011
   with one indexed query, so a cached rendering can never outlive a commit, whether or not a
   notification has arrived. Its `Load` renders a key once while it is in flight on a replica, and
   concurrent requests of the key share the result (Q-ARCH-1360). [formats/npm.md](formats/npm.md) and [formats/nuget.md](formats/nuget.md)
-  apply this rule.
+  apply this rule. A rendering that is the caller's view, rendered from the rows at every request, may be keyed by the
+  digest of its whole input in place of `rev_seq` (Hex's signed registry, [formats/hex.md](formats/hex.md) Q-HEX-117).
   - The rendering settings are the format's `quader.yaml` keys that change the bytes and the serving
     repository's `config_version`. The render version is a constant of the format that a release
     increments whenever it changes the rendered bytes (npm: `npmRenderVersion`).
