@@ -187,7 +187,7 @@ errors, 404 and other 4xx are answers, not failures; a cancelled caller is no ev
 another's. Metrics, each with the label `connection`: `quader_storage_s3_requests_total{connection,operation,outcome}`,
 `quader_storage_s3_request_duration_seconds`, `quader_storage_s3_bytes_total{connection,direction}`,
 `quader_storage_s3_circuit_open{connection}` (0 from the guard's construction); the reads add `quader_storage_copies_damaged_total{connection,status}`
-and `quader_storage_reads_fallen_over_total{connection,reason}` (`not_found`, `unavailable`, `size`,
+and `quader_storage_reads_fallen_over_total{connection,reason}` (`not_found`, `unavailable`, `size`, `digest`, `record`,
 [Q-STOR-254](../spec/storage.md#q-stor-254--the-names-the-start-check-and-the-reads-give-their-findings)). The guard's `Presign` refuses while
 the circuit is open (R-STOR-062), and `CopyFrom` passes the breaker. The guard forwards its store's `HTTPClient`, which the link check
 fetches with. The composition root builds `blob.NewMetrics(m)` once and passes it to
@@ -232,11 +232,13 @@ answers (R-STOR-055): the `present` copies on connections this replica configure
 connection with an open circuit left out. A copy is left for the next before the first byte when its connection answers "no such object",
 fails transiently or answers with a size other than the copy's `stored_size`; after the first byte a failure aborts the response. With no
 copy to take, the read is `ErrNotFound` (no present copy on a configured connection, which `items.Store.Open` answers `503
-content_unavailable`), the store's `503` (the copies' connections failed), or `ErrCorrupt` (the last copy had another size). A full read is
+content_unavailable`), the store's `503` (the copies' connections failed), or `ErrCorrupt` (every copy it tried was damaged, which
+`items.Store.Open` answers `500 blob_unreadable`). A full read is
 verified unless `storage.download.verify` is false and the caller did not set `OpenOptions.Verify` (the UI's shared asset store sets it,
 Q-UI-143): SHA-256 is computed while reading and the last `hold_back` bytes are not released before the body ended and the digest
 matched. On a mismatch the reader returns `ErrCorrupt` instead of the held bytes (the HTTP layer aborts the response) and marks that copy
-`corrupt`. A match stamps the copy's `verified_at` at most once a day (`VerifiedStampInterval`, Q-STOR-233). Only evidence about an object
+`corrupt`. A file no larger than `hold_back` is read and checked whole by `copyReader` before `Open` returns, so its mismatch falls over
+like a size (Q-STOR-232); the checked bytes are served from a buffer of the file's size, within the read's charge. A match stamps the copy's `verified_at` at most once a day (`VerifiedStampInterval`, Q-STOR-233). Only evidence about an object
 marks its copy; the blob's content state follows from its copies, so a copy's damage changes the blob only when no other copy is present.
 A transport error aborts the read but changes no state. `WithDamageHook` is where the audit event hangs: the composition root binds
 `blobDamaged` ([wire_storage_scrub.go](../../internal/app/wire_storage_scrub.go)), which writes the asynchronous `system.storage.blob_damaged`

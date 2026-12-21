@@ -290,18 +290,15 @@ func TestR_STOR_055_ReadsOverTheCopies(t *testing.T) {
 			t.Fatalf("blob %s", s)
 		}
 	})
-	t.Run("R-STOR-055 the first object replaced by other bytes of its length: the download is aborted at its end, the copy is corrupt, and the next serves the second whole", func(t *testing.T) {
+	t.Run("R-STOR-055 the first object replaced by other bytes of its length: a file no larger than the hold-back is checked before its first byte, the copy is corrupt, and the same download is served whole from the second", func(t *testing.T) {
 		x, d := both(t)
 		x.a.Set(key(d), content(1024, 99), time.Now())
-		if _, err := x.read(d, int64(len(data))); !errors.Is(err, blob.ErrCorrupt) {
-			t.Fatalf("first download: %v, want ErrCorrupt at its end", err)
+		got, err := x.read(d, int64(len(data)))
+		if err != nil || !bytes.Equal(got, data) {
+			t.Fatalf("download: %v, want the second copy whole (Q-STOR-232)", err)
 		}
 		if cp, _ := x.db.copyOf(d, "primary"); cp.State != blob.CopyCorrupt || x.db.status(d) != blob.StatusOK {
 			t.Fatalf("first copy %+v, blob %s", cp, x.db.status(d))
-		}
-		got, err := x.read(d, int64(len(data)))
-		if err != nil || !bytes.Equal(got, data) {
-			t.Fatalf("second download: %v", err)
 		}
 	})
 	t.Run("R-STOR-055 both objects deleted: 503 content_unavailable, the blob missing, and one HeadObject per copy within the recheck interval, not one per read", func(t *testing.T) {

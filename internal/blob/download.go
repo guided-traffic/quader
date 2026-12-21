@@ -1,6 +1,7 @@
 package blob
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"errors"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
 	"github.com/guided-traffic/quader/internal/blob/object"
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 )
 
@@ -44,8 +46,9 @@ type OpenOptions struct {
 // read and the last storage.download.hold_back bytes are not released before the
 // body has ended and the digest matched. On a mismatch the reader returns
 // ErrCorrupt instead of the held bytes, so the caller aborts the response and
-// the client sees a truncated transfer, never a complete corrupted file. A verified read stamps its copy's verified_at at
-// most once a day (Q-STOR-233).
+// the client sees a truncated transfer, never a complete corrupted file. A file no larger than the hold-back is read and checked
+// whole before Open returns (copyReader, Q-STOR-232): a mismatch takes the next copy like a size, and with none the read answers
+// ErrCorrupt. A verified read stamps its copy's verified_at at most once a day (Q-STOR-233).
 //
 // Only evidence about a stored object marks its copy: "no such object" marks it missing, a size other than its stored size
 // or a body read to its end with another digest corrupt; the blob's content state follows from its copies (R-STOR-052), so a
@@ -122,24 +125,29 @@ func (s *Store) Open(ctx context.Context, d Digest, size int64, o OpenOptions) (
 			unavailable = err
 			continue
 		}
-		if c.Encrypted() {
-			return &sealedDownload{body: body, store: s, ctx: ctx, digest: d, copy: cp, stamp: verify, undo: undo, source: source}, nil
-		}
-		if info.Size >= 0 && info.Size != cp.StoredSize { // -1: the response did not say; the digest check at the end decides
+		if !c.Encrypted() && info.Size >= 0 && info.Size != cp.StoredSize { // -1: the response did not say; the digest check at the end decides
 			_ = body.Close()
 			s.metrics.fellOver(c.ID(), fallOverSize)
 			s.markCopy(ctx, d, c.ID(), CopyCorrupt, Damage{Source: source, Reason: ReasonSize})
 			corrupt = fmt.Errorf("%w: the object on connection %s has %d bytes, its copy row says %d", ErrCorrupt, c.ID(), info.Size, cp.StoredSize)
 			continue
 		}
-		if !verify {
-			return &chargedBody{ReadCloser: body, undo: undo}, nil
+		r, err := s.copyReader(ctx, readOf{d: d, c: c, cp: cp, size: size, verify: verify, source: source}, body, undo)
+		if err == nil {
+			return r, nil
 		}
-		return &verifyReader{
-			src: body, store: s, ctx: ctx, digest: d, size: cp.StoredSize, copy: cp, undo: undo,
-			hash: sha256.New(), hold: int(s.cfg.Download.HoldBack),
-			capacity: verifyBuffer(int(s.cfg.Download.BufferSize), int(s.cfg.Download.HoldBack), cp.StoredSize),
-		}, nil
+		if ctx.Err() != nil {
+			undo()
+			return nil, err // the caller gave up
+		}
+		// A whole read checked before its first byte failed (copyReader): the next copy is taken, as before the first byte.
+		why, damaged := wholeReadFailure(err)
+		s.metrics.fellOver(c.ID(), why)
+		if damaged {
+			corrupt = err
+		} else {
+			unavailable = storeUnavailable(err)
+		}
 	}
 	undo()
 	switch {
@@ -162,6 +170,68 @@ const (
 	unavailableNoCopy  = "no_copy"
 	unavailableCorrupt = "corrupt"
 )
+
+// readOf is what copyReader reads: the blob d of size, its copy cp on the connection c, whether the read is verified, and the
+// source of a mark (a whole read or a ranged one).
+type readOf struct {
+	d      Digest
+	c      *Connection
+	cp     Copy
+	size   int64
+	verify bool
+	source string
+}
+
+// copyReader is the reader of a copy whose object answered with its size: the encrypted connection's reader, the verifying reader of
+// R-STOR-013, or the body as stored. A whole read of a file no larger than storage.download.hold_back that is checked (verified, or
+// on an encrypted connection) is read and checked whole here, before its first byte reaches the client (Q-STOR-232): the hold-back
+// keeps such a file back whole until its end anyway (on an encrypted connection, a file of one segment), so the check stays within
+// the read's charge (DownloadCost) and adds no wait before the first byte, and a damaged copy is found while the read can still take
+// the next one, or answer blob_unreadable, instead of closing the connection before the status line. Such a read returns the checked bytes; its failure is the copy's (ErrCorrupt, marked as its reader marks it, or a
+// transport error), and the memory stays charged until the returned reader is closed.
+func (s *Store) copyReader(ctx context.Context, o readOf, body io.ReadCloser, undo func()) (io.ReadCloser, error) {
+	whole := o.source == DamageDownload && o.size <= int64(s.cfg.Download.HoldBack) && (o.verify || o.c.Encrypted())
+	release := undo
+	if whole {
+		release = nil // given back with the reader of the checked bytes, or by Open after the last copy
+	}
+	var r io.ReadCloser
+	switch {
+	case o.c.Encrypted():
+		r = &sealedDownload{body: body, store: s, ctx: ctx, digest: o.d, copy: o.cp, stamp: o.verify, undo: release, source: o.source}
+	case !o.verify:
+		return &chargedBody{ReadCloser: body, undo: undo}, nil
+	default:
+		r = &verifyReader{
+			src: body, store: s, ctx: ctx, digest: o.d, size: o.cp.StoredSize, copy: o.cp, undo: release,
+			hash: sha256.New(), hold: int(s.cfg.Download.HoldBack),
+			capacity: verifyBuffer(int(s.cfg.Download.BufferSize), int(s.cfg.Download.HoldBack), o.cp.StoredSize),
+		}
+	}
+	if !whole {
+		return r, nil
+	}
+	b := bytes.NewBuffer(make([]byte, 0, o.size))
+	_, err := b.ReadFrom(r)
+	_ = r.Close()
+	if err != nil {
+		return nil, err
+	}
+	return &chargedBody{ReadCloser: io.NopCloser(b), undo: undo}, nil
+}
+
+// wholeReadFailure is the reason a whole read checked before its first byte fell over (copyReader), and whether its error is evidence
+// of a damaged copy, which its reader marked: a digest that did not match, or a check of the stored format that marks the copy. A
+// refusal that marks nothing (unknown_key, Q-STOR-311) and a transport error leave the copy as it is.
+func wholeReadFailure(err error) (reason string, damaged bool) {
+	if r, refused := blobcrypt.ReasonOf(err); refused {
+		return fallOverRecord, r.MarksCorrupt()
+	}
+	if errors.Is(err, ErrCorrupt) {
+		return fallOverDigest, true
+	}
+	return fallOverUnavailable, false
+}
 
 // readUnavailableConnection is the connection a read that no copy served is counted on (R-STOR-110): the last copy it tried or left
 // for an open circuit, else the first copy of the blob, else none.
@@ -223,7 +293,7 @@ func (s *Store) copyGone(ctx context.Context, d Digest, c *Connection, cp Copy, 
 // MissingRecheckInterval is how long a blob marked missing is answered from PostgreSQL alone before a read asks the object
 // store again (Q-STOR-153): the Retry-After a client is given for a missing object, so that the client that retries is the one
 // whose read looks. Per blob and across replicas, the store is asked at most once per interval.
-const MissingRecheckInterval = 30 * time.Second
+const MissingRecheckInterval = errs.ContentMissingRetryAfter
 
 // RecheckMissing looks for the objects of a blob marked missing once more, so that a mark does not outlive the loss it
 // records (Q-STOR-153, R-STOR-055): each missing copy on a connection of this replica whose circuit is closed is asked with

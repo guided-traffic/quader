@@ -156,7 +156,9 @@ after the same statements, and both count as a refused request ([visibility.md](
 ## Integrity of a download
 
 A whole body is verified against the blob's SHA-256 while it is streamed; the last `storage.download.hold_back` bytes are not
-released before the digest matched, and a mismatch cuts the connection (R-STOR-013). A range is served as stored and cannot be
+released before the digest matched, and a mismatch cuts the connection (R-STOR-013). A file no larger than `hold_back` is checked whole
+before its first byte, so its mismatch takes another copy or is answered like any damaged file, within the read's memory charge
+([storage.md](../spec/storage.md) Q-STOR-232). A range is served as stored and cannot be
 verified (H-11 in [storage.md](../spec/storage.md)). Only evidence about the object marks a blob `corrupt`; a transport error aborts
 the response and changes nothing. `Content-Length` is always declared, so a response that a shutdown deadline cut is detectable.
 A finished response is not left half delivered by an exiting replica either: a connection that closes during the shutdown with
@@ -168,7 +170,8 @@ A file whose every stored copy is damaged is refused before its first byte with 
 who may read the file learns that its copies are damaged. Its sentence says whose the fault is and names the request ID, never the
 connection, the bucket, the key or the digest; the copies' states stand only in the log line under that ID
 ([storage.md](../spec/storage.md) Q-STOR-846, Q-STOR-847). A remote fetches the file again and holds the upstream's bytes to the recorded
-digest, so a damaged copy is never replaced by other content (R-REPO-041, Q-REPO-701).
+digest, so a damaged copy is never replaced by other content (R-REPO-041, Q-REPO-701); a mirror's pass or the download queue that
+does so names the damage in its failure, which the readers of those lists see (Q-REPO-702).
 
 ## Checksum files (R-STOR-010)
 

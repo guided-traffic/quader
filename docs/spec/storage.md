@@ -1638,9 +1638,9 @@ Priority: **MVP** · Covers: quader-only
 - When the digest does not match, or the S3 body does not deliver exactly the blob's size, the
   server MUST NOT send the held-back bytes and MUST abort the response (HTTP/1.1: close the
   connection; HTTP/2 and HTTP/3: reset the stream). The client sees a truncated transfer, never a
-  complete corrupted file. A file no larger than `hold_back` has sent no byte when its digest is checked: the abort closes the
-  connection before the status line, and the client reads no answer (measured in the npm integration test: `EOF` for a tarball
-  of 185 bytes). The next request takes another present copy, or, with none, is answered `500 blob_unreadable` (R-STOR-012).
+  complete corrupted file. A file no larger than `hold_back` is read and checked whole before its first byte
+  ([Q-STOR-232](#q-stor-232--a-read-falls-over-only-before-its-first-byte)): a mismatch takes another present copy in the same
+  request, and with none the request is answered `500 blob_unreadable` (R-STOR-012), not a connection closed before the status line.
 - Only evidence about the stored object changes its status: an S3 response whose
   `Content-Length` differs from the copy's `stored_size`, or a body read to its end whose SHA-256 differs,
   MUST set that copy's state to `corrupt` (R-STOR-055); the blob's `content_status` becomes `corrupt`, with an audit event and the
@@ -1672,6 +1672,8 @@ Acceptance criteria:
 - A fault proxy that resets the connection between Quader and the S3 store in the middle of a download
   makes `curl` report a partial transfer, and the blob keeps `content_status = 'ok'`; the next
   download succeeds.
+- A file no larger than `hold_back` with other bytes of its length on its only copy answers `500 blob_unreadable` to the request
+  that finds it (integration, `TestR_STOR_055_ALocalFileWhoseEveryCopyIsDamagedSaysWhyWithTheRequestID`, npm).
 
 <a id="r-stor-014--presigned-download-redirect-per-repository"></a>
 
@@ -4903,14 +4905,16 @@ Priority: **P1** · Covers: STOR-012
   one statement of [architecture.md](architecture.md) R-ARCH-027
   ([Q-STOR-275](#q-stor-275--a-download-takes-its-blobs-copies-from-its-item-lookup)); a reader without an item reads them itself.
 - **Falling over.** A copy is left for the next one, before the first byte reached the client, when its connection answers "no such
-  object", a transient error, an open circuit or a `Content-Length` other than `stored_size`. A failure after the first byte aborts the
+  object", a transient error, an open circuit or a `Content-Length` other than `stored_size`, and for a file no larger than
+  `hold_back`, which is checked whole before its first byte, another digest or a refused segment. A failure after the first byte aborts the
   response as R-STOR-013 says, and the client's retry or resume (`Range` with `If-Range`, R-STOR-012) takes the next copy
   ([Q-STOR-232](#q-stor-232--a-read-falls-over-only-before-its-first-byte)).
 - **What is recorded.** "No such object" marks that copy `missing`, then looks once more with `HeadObject` on the same connection, as
   Q-STOR-151 does for the blob today, so that a concurrent repair stays; a size other than `stored_size`, or a digest mismatch at the end of
   a verified read, marks it `corrupt`. Each mark counts `quader_storage_copies_damaged_total{connection,status}`, queues the copy for
   repair (R-STOR-056) and, by the derivation of R-STOR-052, changes the blob's state only when no other copy is present. A transient error
-  marks nothing. Each fall-over counts `quader_storage_reads_fallen_over_total{connection,reason}`.
+  marks nothing. Each fall-over counts `quader_storage_reads_fallen_over_total{connection,reason}` (`not_found`, `unavailable`,
+  `size`, `digest`, `record`).
 - **The history beside the metrics** (R-STOR-108, R-STOR-110). Each mark names its reader (`download` for a whole read, `read` for a
   ranged one) and its reason (`not_found`, `size`, `digest`, or the reason of a refusal of the stored format), which the copy's finding
   records. A fall-over counts `read_fallover`, a refusal of the stored format `encrypted_read_refused` (with `unknown_key`, which marks
@@ -10299,7 +10303,10 @@ The owner's paper said: if its connection fails, the client starts again.
 
 ### Q-STOR-232 · A read falls over only before its first byte
 
-Status: **Decided by the planner in the owner's absence** — selected from the options below; the owner reviews it.
+Status: **Decided by the planner in the owner's absence** — selected from the options below; the owner reviews it. **Amended by the
+development agent on 2026-12-21** (package BLOB-WHY-2): a file no larger than `storage.download.hold_back` is checked whole before its
+first byte. Built: `copyReader` of [blob/download.go](../../internal/blob/download.go); unit
+`TestR_STOR_013_AFileNoLargerThanTheHoldBackIsCheckedBeforeItsFirstByte`.
 
 Its entry in the decision log: [ADR-239](../decisions.md#adr-239--several-object-store-connections-every-blob-on-every-connection-a-row-per-copy-one-reconciliation-and-a-scrub-per-copy).
 
@@ -10310,7 +10317,16 @@ Its entry in the decision log: [ADR-239](../decisions.md#adr-239--several-object
 
 **Choice:** (a). **Rationale:** resumption on any replica exists (R-STOR-012), and evidence must name one copy.
 
-**Applied in the spec:** R-STOR-055.
+**The amendment.** The hold-back keeps every byte of a file no larger than `hold_back` back until its digest matched, so its "first
+byte" came only after the check, and a mismatch closed the connection before the status line: the client read no answer at all
+(measured by BLOB-WHY: `EOF` for an npm tarball of 185 bytes). Such a file is now read and checked whole before the read returns, on
+an encrypted connection too (a file of one segment): a mismatch is found before the first byte and falls over like a size
+(`reads_fallen_over_total` reason `digest`, or `record` for a refused segment); with no copy left the request is answered
+`500 blob_unreadable`, a remote's fetches it again (Q-STOR-846). The check stays within the read's charge (`DownloadCost`) and adds no
+wait before the first byte. No client is worse off than with a closed connection, so no owner decision was needed. A larger file is
+streamed as before.
+
+**Applied in the spec:** R-STOR-013, R-STOR-055.
 
 ### Q-STOR-233 · A verified download stamps its copy at most once a day
 
@@ -15315,7 +15331,8 @@ problem body `blob_unreadable`. A remote and a virtual take `blob_unreadable` fo
 ### Q-STOR-847 · The sentence of a lost file says whose and names the request ID
 
 Status: **Decided by the development agent on 2026-12-21** (package BLOB-WHY) — selected from the options below; it stands until the
-owner objects. Built: `Missing`, `Unreadable` and `RequestRef` of [items/read.go](../../internal/items/read.go), `lostContent`,
+owner objects. Built: `ContentMissing`, `BlobUnreadable` and `RequestRef` of [errs/content.go](../../internal/errs/content.go)
+([Q-STOR-849](#q-stor-849--the-two-answers-of-a-file-without-a-readable-copy-are-built-in-one-place)), `lostContent`,
 `storedObjectError` and `storedBytesError` of [proxy/lost.go](../../internal/proxy/lost.go); the kit's check 17 holds each format's
 answer to its declared error shape with the sentence ([formats.md](../developer/formats.md)).
 
@@ -15352,6 +15369,23 @@ connections.
 
 **Choice:** (a). A later read of the blob, refused from PostgreSQL, counts nothing, as for a missing blob. **Applied in the spec:**
 R-STOR-055.
+
+### Q-STOR-849 · The two answers of a file without a readable copy are built in one place
+
+Status: **Decided by the development agent on 2026-12-21** (package BLOB-WHY-2) — selected from the options below; it stands until the
+owner objects. Built: `ContentMissing`, `BlobUnreadable` and `RequestRef` of [errs/content.go](../../internal/errs/content.go), which
+`items.Missing`, `items.Unreadable` and the kit's check 17 (`lostObjects`) call; unit
+`TestR_STOR_055_TheAnswersOfAFileWithoutAReadableCopyAreBuiltOnce`.
+
+Context: the kit's check 17 holds each format's answer to the sentence of Q-STOR-847, but the kit may not import the item store
+(R-ARCH-008), so it carried copies of both sentences, which had already lost their last clause.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The constructors move into `errs`, which both may import; the item store adds the request ID of its context (chosen) | No copy exists that could drift: kind, code, sentence and `Retry-After` are built once | `errs` learns two sentences of the storage; `blob.MissingRecheckInterval` reads `errs.ContentMissingRetryAfter` |
+| (b) A unit test in `items` that compares the kit's copies with the constructors | The constructors stay with the item store | The copies stay, and the test needs an exported accessor of the kit |
+
+**Choice:** (a). **Applied in the spec:** R-STOR-012 (Q-STOR-847).
 
 ## What this does not cover
 

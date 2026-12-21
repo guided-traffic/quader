@@ -41,7 +41,7 @@ storage names the request ID in its message, for a client that shows the server'
 | `412` | The resource changed since you loaded it | Read again and decide |
 | `421` | The host is not one the endpoint answers for | Use the address of **Set up client** |
 | `429` | Too many requests, too many rejected credentials from your address, or your unfinished uploads hold too many bytes (`upload_staging_limit`) | Wait `Retry-After`; fix a wrong token first; finish or cancel uploads |
-| `500` | A fault in Quader. `blob_unreadable`: every stored copy of the file is damaged | Give the request ID to an administrator; retrying does not help. An administrator finds the copies in its log line and uploads the file again or restores it |
+| `500` | A fault in Quader. `blob_unreadable`: every stored copy of the file is damaged; a file up to `storage.download.hold_back` (64 KiB) gets this answer at once, a larger one a cut transfer first | Give the request ID to an administrator; retrying does not help. An administrator finds the copies in its log line and uploads the file again or restores it |
 | `502`, `504` | A remote repository's upstream failed for content that is not cached | Retry later; tell an administrator if it stays |
 | `503` | Temporarily unavailable, always with `Retry-After` | Retry; [below](#requests-answered-503) by code |
 | `507` | Storage is full: a quota, or the object store itself (`quota_exceeded`; `scope` says which, `connection` and `storeCode` name a full store). Nothing was stored | An administrator frees space or raises the limit; retrying does not help before |
@@ -52,7 +52,7 @@ storage names the request ID in its message, for a client that shows the server'
 |---|---|---|
 | `database_unavailable`, `database_timeout`, `authz_stale` | PostgreSQL did not answer, a statement ran out of time, or the permission index could not be confirmed current | Retry; an administrator: [Runbook](runbook.md#replicas-jobs-and-postgresql) |
 | `object_store_unavailable` | The object store cannot be reached | [Runbook](runbook.md#object-store-and-storage) |
-| `content_unavailable` | No stored copy of the file is there just now, or a remote could not fetch a damaged or missing copy again; the message says which and whose failure it was | [Lost objects](maintenance.md#when-a-dependency-is-unavailable) |
+| `content_unavailable` | No stored copy of the file is there just now, or a remote could not fetch a damaged or missing copy again; the message says which and whose failure it was, with the request ID. A mirror's pass or a download that fetched such a copy again says so first in its failure | [Lost objects](maintenance.md#when-a-dependency-is-unavailable) |
 | `server_busy`, `shutting_down` | The replica is at its limit, or draining | Retry; [scale](maintenance.md#scale-the-roles) if it stays |
 | `unavailable` | Read-only maintenance mode (the sentence is its message), a full spool or your share of it in use by your other uploads, a write colliding with another, or the wrong role for the path | Wait for the maintenance to end, or retry |
 | `upstream_assumed_offline`, `upstream_rate_limited`, `fetch_queue_timeout` | The upstream is down, limits Quader, or every fetch slot stayed busy | Wait `Retry-After`; raise the remote's `limits.maxConcurrentFetches` if the upstream allows (a replica gives one remote at most a quarter of `proxy.max_concurrent_fetches`) |

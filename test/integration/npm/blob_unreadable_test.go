@@ -3,9 +3,7 @@
 package npm
 
 import (
-	"context"
 	"encoding/json"
-	"io"
 	"net/http"
 	"strings"
 	"testing"
@@ -41,24 +39,6 @@ func (r *renv) copyState(d []byte) string {
 	return r.st.Text(`SELECT state FROM blob_copies WHERE sha256 = $1`, d)
 }
 
-// cutRead is a read of a route whose transfer may be cut: the status, the bytes read and the client's error, which a cut read has.
-func (r *renv) cutRead(rep *testenv.Replica, route string) (status, n int, err error) {
-	r.t.Helper()
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, r.st.Origin(rep.Addr("default"))+route, nil)
-	if err != nil {
-		r.t.Fatal(err)
-	}
-	req.Host = testenv.DefaultHost
-	req.Header.Set("Authorization", "Bearer "+r.tokA)
-	res, err := testenv.Client.Do(req)
-	if err != nil {
-		return 0, 0, err
-	}
-	defer res.Body.Close()
-	b, err := io.ReadAll(res.Body)
-	return res.StatusCode, len(b), err
-}
-
 // damage replaces the object of a blob with other bytes: of its length (found only at the end of a read, after its first byte) or
 // shorter (found by its size before the first byte).
 func (r *renv) damage(d []byte, sameLength bool) {
@@ -89,22 +69,17 @@ func TestR_STOR_055_ALocalFileWhoseEveryCopyIsDamagedSaysWhyWithTheRequestID(t *
 		unreadableAnswer(t, "the next read, from PostgreSQL", r.tarball(reps[1], rLocal, pk.Name, pk.Version, r.tokA))
 	})
 
-	t.Run("R-STOR-013 a copy of its length with other bytes aborts the first read at its end; the next read is 500 blob_unreadable", func(t *testing.T) {
+	t.Run("R-STOR-013 a copy of its length with other bytes: the tarball is no larger than the hold-back, so the read that finds it answers 500 blob_unreadable", func(t *testing.T) {
 		r := r.at(t)
 		pk := pkg{Name: "damaged-late", Version: "1.0.0"}
 		r.publishTo(reps[0], rLocal, r.tokA, pk)
-		whole := r.tarball(reps[0], rLocal, pk.Name, pk.Version, r.tokA)
 		d := r.itemBlob(rLocal, "damaged-late/-/damaged-late-1.0.0.tgz")
 		r.damage(d, true)
-		// The tarball is smaller than the bytes the verifying reader holds back (storage.download.hold_back): its digest is checked
-		// before any byte leaves, and the abort closes the connection before the status line. The client reads no answer at all.
-		if status, n, err := r.cutRead(reps[0], tarballRoute(rLocal, pk.Name, pk.Version)); err == nil && n >= len(whole.Body) {
-			t.Fatalf("the first read: %d with %d of %d bytes and no error, want a cut transfer", status, n, len(whole.Body))
-		} else {
-			t.Logf("the first read: status %d, %d of %d bytes, %v", status, n, len(whole.Body), err)
-		}
-		if c := r.copyState(d); c != "corrupt" {
-			t.Fatalf("copy %s", c)
+		// Every byte of such a file is held back until its digest matched (storage.download.hold_back), so it is checked whole before
+		// its first byte and the request gets the answer, not a connection closed before the status line (Q-STOR-232).
+		unreadableAnswer(t, "the read that finds it", r.tarball(reps[0], rLocal, pk.Name, pk.Version, r.tokA))
+		if c, s := r.copyState(d), r.contentStatus(d); c != "corrupt" || s != "corrupt" {
+			t.Fatalf("copy %s, blob %s", c, s)
 		}
 		unreadableAnswer(t, "the next read", r.tarball(reps[1], rLocal, pk.Name, pk.Version, r.tokA))
 	})
@@ -141,6 +116,21 @@ func TestR_REPO_025_ARemoteFileWhoseEveryCopyIsDamagedIsFetchedAgain(t *testing.
 		}
 		if a := r.tarball(rep, rRemote, p.Name, v.Version, r.tokA); a.Status != 200 || tarballs() != before+1 {
 			t.Fatalf("the next request: %d, %d upstream requests", a.Status, tarballs()-before)
+		}
+	})
+
+	t.Run("R-REPO-025 a copy of its length with other bytes is checked before the first byte and fetched again in the same request", func(t *testing.T) {
+		r := r.at(t)
+		r.damage(d, true)
+		before := tarballs()
+		if a := r.tarball(rep, rRemote, p.Name, v.Version, r.tokA); a.Status != 200 || integrityOf(a.Body) != v.Dist.Integrity {
+			t.Fatalf("%d %.300s", a.Status, a.Body)
+		}
+		if got := tarballs(); got != before+1 {
+			t.Errorf("%d upstream requests, want 1", got-before)
+		}
+		if c, s := r.copyState(d), r.contentStatus(d); c != "present" || s != "ok" {
+			t.Fatalf("copy %s, blob %s after the refetch", c, s)
 		}
 	})
 

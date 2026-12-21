@@ -106,36 +106,20 @@ func copiesCause(it Item) error {
 	return errors.New(b.String())
 }
 
-// Missing is the answer for a file none of whose stored copies is there (R-STOR-012, R-STOR-055): 503 content_unavailable with the
-// Retry-After of the recheck (Q-STOR-153), in one sentence that says what went wrong, whose it is and what helps, with the request
-// ID of ctx (Q-STOR-847). cause is logged, never answered.
+// Missing is [errs.ContentMissing] for the request of ctx: 503 content_unavailable with the Retry-After of the recheck (Q-STOR-153),
+// whose sentence names the request ID (Q-STOR-847). cause is logged, never answered.
 func Missing(ctx context.Context, cause error) *errs.Error {
-	return errs.E(errs.Unavailable, errs.CodeContentUnavailable,
-		"No stored copy of this file is in Quader's storage just now, through no fault of the client or of an upstream; retry later, "+
-			"a restore or a repair can bring it back"+RequestRef(ctx)+".",
-		errs.WithRetryAfter(blob.MissingRecheckInterval), errs.WithCause(cause))
+	return errs.ContentMissing(observability.RequestID(ctx), cause)
 }
 
-// Unreadable is the answer for a file whose every stored copy is damaged (Q-STOR-846): 500 blob_unreadable, whose sentence the
-// caller reads in its format's error shape ([errs.WithShownDetail]): what went wrong, whose it is, what helps, and the request ID
-// of ctx, by which an administrator finds the log line with the copies. No retry helps, so there is no Retry-After. It names no
-// connection, bucket, key or path. cause is logged, never answered.
+// Unreadable is [errs.BlobUnreadable] for the request of ctx: 500 blob_unreadable, whose sentence the caller reads with the request ID
+// (Q-STOR-846). cause is logged, never answered.
 func Unreadable(ctx context.Context, cause error) *errs.Error {
-	return errs.E(errs.Internal, errs.CodeBlobUnreadable,
-		"Every stored copy of this file is damaged in Quader's storage, through no fault of the client or of an upstream; "+
-			"an administrator of the installation restores it, or it is uploaded again"+RequestRef(ctx)+".",
-		errs.WithShownDetail(), errs.WithCause(cause))
+	return errs.BlobUnreadable(observability.RequestID(ctx), cause)
 }
 
-// RequestRef is " (request ID <id>)" for the request of ctx, the X-Request-Id of its answer and the trace_id of its log lines, or ""
-// outside a request: a sentence that ends with it lets a client's reader name the request to an administrator in a format whose
-// error shape has no member for it (Q-STOR-847).
-func RequestRef(ctx context.Context) string {
-	if id := observability.RequestID(ctx); id != "" {
-		return " (request ID " + id + ")"
-	}
-	return ""
-}
+// RequestRef is [errs.RequestRef] for the request of ctx: " (request ID <id>)", or "" outside a request (Q-STOR-847).
+func RequestRef(ctx context.Context) string { return errs.RequestRef(observability.RequestID(ctx)) }
 
 // Usable is [ContentError] for a read that may ask the object store: a file whose blob is marked missing is looked for
 // again once the mark's last look is MissingRecheckInterval old (blob.Store.RecheckMissing, Q-STOR-153), and an object that

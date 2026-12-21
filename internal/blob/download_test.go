@@ -403,7 +403,7 @@ func TestDownloadVerification(t *testing.T) {
 			t.Fatalf("read after close: %d, %v", n, err)
 		}
 	})
-	t.Run("R-STOR-013 an object shorter than the hold-back is held until the digest matched", func(t *testing.T) {
+	t.Run("R-STOR-013 an object no larger than the hold-back is checked whole before Open returns: a mismatch is ErrCorrupt before any byte", func(t *testing.T) {
 		f := newFixture(t, func(c *config.Storage) { c.Download.HoldBack = 64 << 10 })
 		small := content(100, 22)
 		sp := f.ingest(t, small)
@@ -413,13 +413,8 @@ func TestDownloadVerification(t *testing.T) {
 		bad := bytes.Clone(small)
 		bad[5] ^= 1
 		f.mem.Set(f.key(sp.SHA256), bad, f.mem.Now())
-		r, err := f.store.Open(context.Background(), sp.SHA256, sp.Size, blob.OpenOptions{})
-		if err != nil {
-			t.Fatal(err)
-		}
-		got, err := io.ReadAll(r)
-		if !errors.Is(err, blob.ErrCorrupt) || len(got) != 0 {
-			t.Fatalf("got %d bytes, err %v", len(got), err)
+		if r, err := f.store.Open(context.Background(), sp.SHA256, sp.Size, blob.OpenOptions{}); !errors.Is(err, blob.ErrCorrupt) || r != nil {
+			t.Fatalf("Open: %v, want ErrCorrupt (Q-STOR-232)", err)
 		}
 	})
 }

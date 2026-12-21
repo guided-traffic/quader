@@ -210,6 +210,7 @@ const (
 	fallOverNotFound    = "not_found"   // the connection answered "no such object"
 	fallOverUnavailable = "unavailable" // a transient error or an open circuit
 	fallOverSize        = "size"        // a Content-Length other than the copy's stored size
+	fallOverDigest      = "digest"      // a file no larger than the hold-back read whole with another digest (Q-STOR-232)
 	fallOverRecord      = "record"      // a check of the stored format refused the object before its first byte (R-STOR-082)
 )
 
