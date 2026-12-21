@@ -7,7 +7,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 400 Bad Request
 
 <details>
-<summary>149 codes</summary>
+<summary>153 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -160,6 +160,10 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `virtual_patterns_not_applicable` | **Patterns not applicable to a virtual repository.** A virtual repository's content is decided on its members, so package and path patterns narrow nothing on a policy that names only virtual repositories; put them on a policy of the members. |
 | `visibility_above_project` | **Level above the project.** The artifacts level of a repository is never above its project's level. |
 | `visibility_wiki_above_artifacts` | **Wiki above the artifacts.** The wiki level of a repository is never above its artifacts level. |
+| `vsx_invalid_name` | **Invalid extension ID.** An extension ID is \<namespace\>.\<name\>, each part 1 to 255 characters of ASCII letters, digits, \_, -, +, $ and ~, the namespace not - alone, as Open VSX accepts them; case does not matter. Nothing was asked of the upstream. |
+| `vsx_invalid_platform` | **Invalid target platform.** A target platform is one Open VSX knows: universal, web, win32-x64, win32-ia32, win32-arm64, linux-x64, linux-arm64, linux-armhf, alpine-x64, alpine-arm64, darwin-x64 or darwin-arm64. |
+| `vsx_invalid_query` | **Invalid extension query.** The body of extensionquery is not the JSON an editor sends: an object with filters of criteria, each criterion a filterType number and a value string, a page number and size of zero or more, and flags. The detail names what is wrong. |
+| `vsx_invalid_version` | **Invalid extension version.** An extension version is a Semantic Versioning 2.0 version of at most 128 bytes, MAJOR.MINOR.PATCH without a leading v or zero and each number at most 2147483647, then an optional pre-release and build metadata, as Open VSX accepts it. |
 
 </details>
 
@@ -442,7 +446,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 413 Request Entity Too Large
 
 <details>
-<summary>6 codes</summary>
+<summary>7 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -452,6 +456,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `ollama_size_invalid` | **Ollama content too large.** The manifest is larger than 4 MiB, or the blob or the repository's quota exceeds a size limit. |
 | `payload_too_large` | **Payload too large.** The request body exceeds the permitted size. |
 | `upload_too_large` | **Upload too large.** The upload session would receive more than its bound or than the length its start declared; the message names the bound and the setting that raises it. The session is aborted. |
+| `vsx_query_too_large` | **Extension query too large.** The body of extensionquery is past one of its bounds: 64 KiB, 10 filters, 1,024 criteria in a filter, a page size of 1,024, a value of 511 characters. The detail names the bound. |
 
 </details>
 

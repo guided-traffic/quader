@@ -1404,6 +1404,22 @@ const (
 	CodeCranNameTaken = "cran_name_taken"
 )
 
+// Codes of the VS Code extension format (formats/vsx.md R-VSX-003, R-VSX-007). The format answers each in Open VSX's shape
+// {"error": <text>, "code": <code>} (R-VSX-011).
+const (
+	// CodeVSXInvalidName: vsx_invalid_name (Invalid), an extension ID, a namespace or a name outside Open VSX's rule (R-VSX-003).
+	CodeVSXInvalidName = "vsx_invalid_name"
+	// CodeVSXInvalidVersion: vsx_invalid_version (Invalid), a version that is no Semantic Versioning 2.0 version Open VSX holds
+	// (R-VSX-003).
+	CodeVSXInvalidVersion = "vsx_invalid_version"
+	// CodeVSXInvalidPlatform: vsx_invalid_platform (Invalid), a target platform Open VSX does not know (R-VSX-003).
+	CodeVSXInvalidPlatform = "vsx_invalid_platform"
+	// CodeVSXInvalidQuery: vsx_invalid_query (Invalid), a gallery query that is no JSON of the gallery's shape (R-VSX-007).
+	CodeVSXInvalidQuery = "vsx_invalid_query"
+	// CodeVSXQueryTooLarge: vsx_query_too_large (TooLarge), a gallery query past one of its bounds (R-VSX-007, Q-VSX-9, Q-VSX-36).
+	CodeVSXQueryTooLarge = "vsx_query_too_large"
+)
+
 // Codes of the Maven format (formats/maven.md R-MVN-005 to R-MVN-008, R-MVN-028). A deploy answers each as one line of text,
 // "<code>: <detail>" (Q-MVN-22): Maven prints the status line, curl the text.
 const (
@@ -2054,6 +2070,11 @@ var registry = []CodeInfo{
 	{CodeCranWrongPath, Unprocessable, "R package at the wrong path", "The path is not the file's: R reads a package at <dir>/<Package>_<Version> with the extension of its kind, a source package below src/contrib/ and a binary below the directory of the R version, OS type and platform its Built names. The detail names the path it belongs at. Nothing was stored."},
 	{CodeCranVersionExists, Conflict, "R package version exists", "The directory holds this version with other bytes, in the trash, or as a version R holds equal (1.0-2 and 1.0.2). An uploaded file never changes: upload a new version."},
 	{CodeCranNameTaken, Conflict, "R package name taken", "The repository holds a package whose name differs from the upload's only by case: one spelling per name, so that two packages never meet in one directory of a case-insensitive file system. Upload under the spelling the detail names. Nothing was stored."},
+	{CodeVSXInvalidName, Invalid, "Invalid extension ID", "An extension ID is <namespace>.<name>, each part 1 to 255 characters of ASCII letters, digits, _, -, +, $ and ~, the namespace not - alone, as Open VSX accepts them; case does not matter. Nothing was asked of the upstream."},
+	{CodeVSXInvalidVersion, Invalid, "Invalid extension version", "An extension version is a Semantic Versioning 2.0 version of at most 128 bytes, MAJOR.MINOR.PATCH without a leading v or zero and each number at most 2147483647, then an optional pre-release and build metadata, as Open VSX accepts it."},
+	{CodeVSXInvalidPlatform, Invalid, "Invalid target platform", "A target platform is one Open VSX knows: universal, web, win32-x64, win32-ia32, win32-arm64, linux-x64, linux-arm64, linux-armhf, alpine-x64, alpine-arm64, darwin-x64 or darwin-arm64."},
+	{CodeVSXInvalidQuery, Invalid, "Invalid extension query", "The body of extensionquery is not the JSON an editor sends: an object with filters of criteria, each criterion a filterType number and a value string, a page number and size of zero or more, and flags. The detail names what is wrong."},
+	{CodeVSXQueryTooLarge, TooLarge, "Extension query too large", "The body of extensionquery is past one of its bounds: 64 KiB, 10 filters, 1,024 criteria in a filter, a page size of 1,024, a value of 511 characters. The detail names the bound."},
 	{CodeMavenFileExists, Conflict, "Maven file exists", "The file is stored with other bytes, or was stored with other bytes and removed. A release file never changes, since every client keeps it for good once it read it, and neither does a snapshot build's file: deploy a new version or a new build."},
 	{CodePOMCoordinates, Conflict, "POM coordinates differ from the path", "The groupId, artifactId and version of the POM, its parent's applied, are not those of the path it is deployed to; the detail names both. Deploy the POM at its own coordinates."},
 	{CodeInvalidPOM, Invalid, "Invalid POM", "The POM is not one Quader reads: not the XML of a project, an element of its coordinates or its parent given twice, a coordinate missing, or a property reference the POM alone does not resolve. Nothing was stored."},

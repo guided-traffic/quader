@@ -3543,3 +3543,14 @@ unless marked [I].
 | Render, `repository-cran-upload` | the page and the dialog in six states, as the power user | 10.2 s for both schemes and three widths [V] | the seed's two packages of about 400 bytes | no leg of a push but CRAN's own; the nightly's pass [I] |
 
 No e2e leg is added (CRAN-12 is the format's). With 25 formats the cost stays CRAN's own.
+
+## 102. What the rule leaves of VS Code extensions add (VSX-1, 2026-12-21)
+
+The leaves of extension IDs, versions, target platforms and the gallery query (formats/vsx.md R-VSX-003, R-VSX-007, R-VSX-009). Measured
+on the development machine (`darwin/arm64`, beside other sessions' runs at a load average of about 30 to 40) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/vsx/{names,version,platform,query}` | ten tests `TestR_VSX_003_*`, `TestR_VSX_007_*`, `TestR_VSX_009_*` | under 5 ms each; each package 0.19 to 0.20 s, most of it the test binary's start [V] | four captured query bodies of 235 bytes; the bound cases build bodies of up to 64 KiB in memory | the job `unit tests`: nothing measurable [I] |
+
+No integration area, render or e2e leg is added. With 25 formats the cost stays the same: the tests are the format's own leaves.

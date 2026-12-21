@@ -23476,10 +23476,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VSX
 
-34 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
+38 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
 
 <details>
-<summary>Q-VSX: 34 questions</summary>
+<summary>Q-VSX: 38 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23491,7 +23491,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VSX-6](spec/formats/vsx.md#q-vsx-6--cursor-grok-build-is-not-offered) | Cursor (Grok Build) is not offered | Decided by the development agent on 2026-12-20 | (a) Not offered | — |
 | [Q-VSX-7](spec/formats/vsx.md#q-vsx-7--the-remote-reads-open-vsxs-rest-api-not-the-gallery-api) | The remote reads Open VSX's REST API, not the gallery API | Decided by the development agent on 2026-12-20 | (a) Open VSX's REST API | — |
 | [Q-VSX-8](spec/formats/vsx.md#q-vsx-8--one-preset-open-vsx-with-its-content-host) | One preset, Open VSX, with its content host | Decided by the development agent on 2026-12-20 | (a) `open-vsx` with the extra host `openvsx.eclipsecontent.org`, no terms mark | — |
-| [Q-VSX-9](spec/formats/vsx.md#q-vsx-9--the-querys-bounds) | The query's bounds | Decided by the development agent on 2026-12-20 | (a) 64 KiB, 10 filters, 100 criteria, pages of 100, values of 256 characters | — |
+| [Q-VSX-9](spec/formats/vsx.md#q-vsx-9--the-querys-bounds) | The query's bounds | Decided by the development agent on 2026-12-20 | (a) 64 KiB and 10 filters; Q-VSX-36 raised the criteria, page and value bounds to 1,024, 1,024 and 511. | — |
 | [Q-VSX-10](spec/formats/vsx.md#q-vsx-10--lookups-from-rows-searches-through-the-upstream) | Lookups from rows, searches through the upstream | Decided by the development agent on 2026-12-20 | (a) Name and ID lookups from rows written from the upstream's documents; searches passed to the upstream's search | — |
 | [Q-VSX-11](spec/formats/vsx.md#q-vsx-11--gallery-ids-derived-from-the-name) | Gallery IDs derived from the name | Decided by the development agent on 2026-12-20 | (a) UUID version 5 of the folded ID; a foreign UUID resolved through the upstream once and kept | — |
 | [Q-VSX-12](spec/formats/vsx.md#q-vsx-12--the-item-link-leads-to-quaders-page) | The item link leads to Quader's page | Decided by the development agent on 2026-12-20 | (a) `302` to the extension's page in Quader | — |
@@ -23517,6 +23517,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VSX-32](spec/formats/vsx.md#q-vsx-32--the-virtuals-control-manifest-lists-only-what-the-virtual-serves-nothing-of) | The virtual's control manifest lists only what the virtual serves nothing of | Decided by the development agent on 2026-12-20 | (a) An extension or publisher only where every remote member the virtual would ask blocks it and no local member holds or claims it; extensions whose every listed version is malicious | — |
 | [Q-VSX-33](spec/formats/vsx.md#q-vsx-33--the-release-age-in-a-virtual-is-each-remote-members-own) | The release age in a virtual is each remote member's own | Decided by the development agent on 2026-12-20 | (a) Each remote member's setting for what it contributes; none for a local member; no setting of the virtual | — |
 | [Q-VSX-34](spec/formats/vsx.md#q-vsx-34--a-locals-versions-match-osvs-records-in-both-spellings) | A local's versions match OSV's records in both spellings | Decided by the development agent on 2026-12-20 | (a) Both spellings, as a remote of open-vsx.org | — |
+| [Q-VSX-35](spec/formats/vsx.md#q-vsx-35--the-gallery-identifiers-namespace-uuid-and-input) | The gallery identifiers' namespace UUID and input | Decided by the development agent on 2026-12-21 | (a) The UUID of version 5 of RFC 9562's URL namespace and `https://guided-traffic.com/products/quader/vsx`, `a306056c-5d9e-5f24-bba8-0bdd4adf9583`; the input the UTF-8 bytes of the folded ID or namespace, nothing added | — |
+| [Q-VSX-36](spec/formats/vsx.md#q-vsx-36--a-querys-bounds-take-an-editors-update-check-whole) | A query's bounds take an editor's update check whole | Decided by the development agent on 2026-12-21 | (a) 64 KiB kept; 1,024 criteria in a filter, pages of 1,024, values of 511 characters | — |
+| [Q-VSX-37](spec/formats/vsx.md#q-vsx-37--an-unknown-filter-type-is-kept-absent-paging-takes-open-vsxs-defaults) | An unknown filter type is kept; absent paging takes Open VSX's defaults | Decided by the development agent on 2026-12-21 | (a) An unknown type kept and narrowing nothing; an absent or zero page number the first page, an absent or zero page size 20; negative numbers refused | — |
+| [Q-VSX-38](spec/formats/vsx.md#q-vsx-38--names-versions-and-platforms-as-open-vsxs-server-takes-them) | Names, versions and platforms as Open VSX's server takes them | Decided by the development agent on 2026-12-21 | (a) Open VSX's server rules; versions at most 128 bytes, Quader's bound | — |
 
 </details>
 

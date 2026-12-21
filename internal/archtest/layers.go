@@ -375,6 +375,15 @@ func layerTable() []layerRule {
 		// freshness header of an upstream like hex.pm. A leaf so that the format's renderer, its remote and the stub of an upstream
 		// sign and verify one way (formats/hex.md R-HEX-004, R-HEX-016).
 		{"internal/formats/hex/registry", layerLeaf},
+		// The VS Code extension rule libraries import only errs, internal/formats/versionkey (version alone, for the sort key), the
+		// standard library and each other: extension IDs, their fold and the gallery's UUIDs (names), SemVer 2.0 as Open VSX holds it
+		// (version), the target platforms (platform) and the gallery query's body with its bounds (query). Leaves so that the format
+		// (edge), its data port and its exposure read an ID, a version, a platform and a query one way (formats/vsx.md R-VSX-003,
+		// R-VSX-007, R-VSX-009).
+		{"internal/formats/vsx/names", layerLeaf},
+		{"internal/formats/vsx/version", layerLeaf},
+		{"internal/formats/vsx/platform", layerLeaf},
+		{"internal/formats/vsx/query", layerLeaf},
 		{"internal/auth/scope", layerLeaf},
 		// The CI federation's pure parts (R-CI-004, R-CI-010 to R-CI-014): reason names, the claim engine
 		// and the subject-token validation import only the standard library and each other, so that the

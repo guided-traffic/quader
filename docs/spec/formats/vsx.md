@@ -1,7 +1,7 @@
 # VS Code extension repositories
 
-Status: specified on 2026-12-20 for the second of the formats of the owner's order of that day (CRAN, editor extensions, Hex); nothing of
-it is built. Every requirement names the package of [vsx-plan.md](../../projektplan/plans/vsx-plan.md) that builds it (`VSX-<n>`); no
+Status: specified on 2026-12-20 for the second of the formats of the owner's order of that day (CRAN, editor extensions, Hex); the rule
+leaves of VSX-1 are built (R-VSX-003, R-VSX-007, R-VSX-009 in part), nothing else. Every requirement names the package of [vsx-plan.md](../../projektplan/plans/vsx-plan.md) that builds it (`VSX-<n>`); no
 package changes the platform's contract, and the plan's table says what each shared mechanism already offers. Facts marked [V] were read
 in the code at `37bcc113f` (2026-12-20), those of the local and the virtual class (R-VSX-027 to R-VSX-034) at `ec7ff7d1b` the same day.
 
@@ -53,7 +53,7 @@ Open VSX's [Website Terms of Use](https://open-vsx.org/terms-of-use) and the
 | `<ns>`, `<ext>` | An extension's namespace (VS Code's "publisher") and name, as Open VSX and the editors write them: `redhat`, `vscode-yaml` |
 | `<id>` | The extension ID `<ns>.<ext>`, `redhat.vscode-yaml`; compared without regard to case (R-VSX-003) |
 | `<v>` | A version, SemVer 2.0: `1.18.0`, `2.1.2026121808` |
-| `<tp>` | A target platform: `universal`, `web`, `win32-x64`, `win32-arm64`, `linux-x64`, `linux-arm64`, `linux-armhf`, `alpine-x64`, `alpine-arm64`, `darwin-x64`, `darwin-arm64` |
+| `<tp>` | A target platform: `universal`, `web`, `win32-x64`, `win32-ia32`, `win32-arm64`, `linux-x64`, `linux-arm64`, `linux-armhf`, `alpine-x64`, `alpine-arm64`, `darwin-x64`, `darwin-arm64` (Open VSX's twelve; VS Code knows all but `win32-ia32`) |
 
 "An extension" is a package in Quader's sense, named by `<id>`; "a version" is `<v>` of it; a version has one `.vsix` per target platform
 it was built for. "The editors" are the editors and tools of R-VSX-004.
@@ -159,16 +159,21 @@ Acceptance criteria:
 ### R-VSX-003 · Extensions, versions and target platforms
 Priority: **P2** · Covers: PKG-AI-018
 
-Status: **Not built** (packages VSX-1 and VSX-3).
+Status: **Built in part** (VSX-1: the leaves [names](../../../internal/formats/vsx/names/names.go),
+[version](../../../internal/formats/vsx/version/version.go) and [platform](../../../internal/formats/vsx/platform/platform.go) with
+`400 vsx_invalid_name`, `vsx_invalid_version` and `vsx_invalid_platform`, unit `TestR_VSX_003_*`). Not built: the row key, the refusal on
+every route, the pre-release flag kept and the exposure's dimensions (package VSX-3).
 
 - **The extension ID** is `<ns>.<ext>`; both parts are matched without regard to case, as Open VSX and the editors match them, and kept in
   the spelling of the upstream's document. Quader's name rule (R-REPO-005) folds to lower case: the patterns of the delivery rules, the
   exposure rules and the claims, the OSV names and the row key all compare the folded ID (Q-VSX-21). A name that is no `<ns>.<ext>` of the
-  characters Open VSX accepts is `400` before any upstream request.
-- **Versions** are SemVer 2.0, ordered by its precedence; a pre-release in the SemVer sense (`1.2.0-beta.1`) and Open VSX's pre-release
+  characters Open VSX accepts (ASCII letters, digits, `_`, `-`, `+`, `$` and `~`, 1 to 255 a part, the namespace not `-` alone, one dot;
+  Q-VSX-38) is `400 vsx_invalid_name` before any upstream request.
+- **Versions** are SemVer 2.0 as Open VSX holds them (its numbers at most 2147483647; at most 128 bytes, Quader's bound; Q-VSX-38),
+  ordered by SemVer's precedence, build metadata ignored; a pre-release in the SemVer sense (`1.2.0-beta.1`) and Open VSX's pre-release
   flag (`preRelease`, a version the publisher marked for the editors' pre-release channel) are two facts, both kept and shown.
 - **Target platforms**: a version has one `.vsix` per target platform of the list above; `universal` is the platform of a `.vsix` built for
-  none. A version's facts (engine, dependencies, pack) are read per platform. The exposure rules' `versions` and `prereleases` dimensions
+  none, and of a request that names none. A version's facts (engine, dependencies, pack) are read per platform. The exposure rules' `versions` and `prereleases` dimensions
   (R-EP-012) take `<v>` and the SemVer pre-release.
 
 Acceptance criteria:
@@ -249,13 +254,17 @@ Acceptance criteria:
 ### R-VSX-007 · The gallery's query
 Priority: **P2** · Covers: PKG-AI-018
 
-Status: **Not built** (packages VSX-1, the parser, and VSX-4).
+Status: **Built in part** (VSX-1: the parser [query](../../../internal/formats/vsx/query/query.go) with its bounds,
+`400 vsx_invalid_query` and `413 vsx_query_too_large`, unit `TestR_VSX_007_*` over the bodies code-server 4.151.0 and VSCodium 1.143.17232
+sent). Not built: the lookups, the search, the flags, the answer and the filters of every answer (packages VSX-4 and VSX-7).
 
 `POST <gallery>/extensionquery` with a JSON body `{"filters": [{"criteria": [{"filterType", "value"}], "pageNumber", "pageSize",
 "sortBy", "sortOrder"}], "flags"}`:
 
-- **The body** is read within bounds (Q-VSX-9): at most 64 KiB, at most 10 filters, at most 100 criteria in a filter, a page size of at
-  most 100, a value of at most 256 characters; past a bound `413` (R-ARCH-028). A body that is no such JSON is `400`.
+- **The body** is read within bounds (Q-VSX-9, Q-VSX-36): at most 64 KiB, at most 10 filters, at most 1,024 criteria in a filter, a page
+  size of at most 1,024, a value of at most 511 characters; past a bound `413 vsx_query_too_large` (R-ARCH-028). A body that is no such JSON
+  is `400 vsx_invalid_query`. An unknown filter type is kept and narrows nothing; an absent or zero page number is the first page, an absent
+  or zero page size 20, as Open VSX's adapter takes them (Q-VSX-37).
 - **Lookups** (Q-VSX-10): `ExtensionName` (7) and `ExtensionId` (4) are answered from the rows of R-VSX-013, after the remote has read
   each named extension's document (R-VSX-012); an extension the upstream does not know is left out of the answer, as Open VSX leaves it
   out. `Target` (8) other than `Microsoft.VisualStudio.Code` answers no extension; `ExcludeWithFlags` (12) excludes nothing (Quader holds
@@ -279,8 +288,8 @@ Status: **Not built** (packages VSX-1, the parser, and VSX-4).
 
 Acceptance criteria:
 
-- Unit `vsx/query`: the parser over the bodies of code-server's and VSCodium's runs (flags `950`, `439`, the search of the extensions
-  view), each bound; the renderer over rows; under 1 s.
+- Unit `vsx/query`: the parser over the bodies of code-server's and VSCodium's runs (flags `950`, `439`), the search of the extensions view
+  and an update check as VS Code's source builds them, each bound; the renderer over rows; under 1 s.
 - Integration `vsxremote` (`gallery_test.go`): the install query and the pinned query as code-server sends them, a search through the
   stub's search, an unknown extension left out.
 
@@ -315,10 +324,12 @@ Acceptance criteria:
 ### R-VSX-009 · The gallery's identifiers
 Priority: **P2** · Covers: PKG-AI-018
 
-Status: **Not built** (package VSX-4).
+Status: **Built in part** (VSX-1: `ExtensionUUID` and `PublisherUUID` of [names](../../../internal/formats/vsx/names/names.go), unit
+`TestR_VSX_009_TheGallerysIdentifiersAreUUIDsOfTheFoldedNames`). Not built: the identifiers in the answers and a foreign UUID resolved and
+kept (package VSX-4).
 
-- An extension's `extensionId` is the UUID of version 5 of its folded `<id>` in a namespace UUID fixed by Quader, and a publisher's
-  `publisherId` the same of its folded `<ns>` (Q-VSX-11): the same in every repository and every installation, kept by nobody, so an editor
+- An extension's `extensionId` is the UUID of version 5 of the UTF-8 bytes of its folded `<id>` in the namespace UUID
+  `a306056c-5d9e-5f24-bba8-0bdd4adf9583`, and a publisher's `publisherId` the same of its folded `<ns>` (Q-VSX-11, Q-VSX-35): the same in every repository and every installation, kept by nobody, so an editor
   moved between Quader repositories keeps its IDs.
 - An `ExtensionId` (4) query naming a UUID Quader did not issue (an extension installed from open-vsx.org carries Open VSX's) is resolved
   once through the upstream's `api/v2/-/query?extensionUuid=<uuid>` [V-live] and the pair is kept in a row of the repository, so the update
@@ -327,7 +338,7 @@ Status: **Not built** (package VSX-4).
 
 Acceptance criteria:
 
-- Unit `vsx/query`: the UUIDs of two IDs that differ in case are equal; integration `vsxremote` (`ids_test.go`): a foreign UUID resolved
+- Unit `vsx/names`: the UUIDs of two IDs that differ in case are equal; integration `vsxremote` (`ids_test.go`): a foreign UUID resolved
   through the stub once, then from the row.
 
 ### R-VSX-010 · Open VSX's read API
@@ -1152,7 +1163,7 @@ extensions Quader may have to read from the upstream.
 | (a) 64 KiB, 10 filters, 100 criteria, pages of 100, values of 256 characters (chosen) | Far above what the editors send; bounds the upstream reads one query causes | — |
 | (b) No bounds of the format | — | One body could make Quader read thousands of documents upstream |
 
-**Choice:** (a). **Applied in the spec:** R-VSX-007.
+**Choice:** (a) 64 KiB and 10 filters; Q-VSX-36 raised the criteria, page and value bounds to 1,024, 1,024 and 511. **Applied in the spec:** R-VSX-007.
 
 ### Q-VSX-10 · Lookups from rows, searches through the upstream
 
@@ -1486,6 +1497,70 @@ Status: **Decided by the development agent** on 2026-12-20 — selected from the
 | (b) None | An organization's own extension has no public record | A public extension published again is unchecked |
 
 **Choice:** (a). **Applied in the spec:** R-VSX-019, R-VSX-028.
+
+### Q-VSX-35 · The gallery identifiers' namespace UUID and input
+
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until the owner objects.
+
+Context: Q-VSX-11 derives the identifiers from the folded names "in a namespace UUID fixed by Quader" and left the UUID and the bytes
+open. A namespace holds no dot and an ID always one (Q-VSX-38), so a namespace's input never equals an ID's.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The UUID of version 5 of RFC 9562's URL namespace and `https://guided-traffic.com/products/quader/vsx`, `a306056c-5d9e-5f24-bba8-0bdd4adf9583`; the input the UTF-8 bytes of the folded ID or namespace, nothing added (chosen) | Anyone can derive the namespace again; one namespace serves both identifiers without a prefix | Bound to a URL, which only names it |
+| (b) A random UUID of version 4 | No URL | Its origin is a number on this page alone |
+| (c) Open VSX's way | — | Its identifiers are random or its upstream gallery's, and stored (`VSCodeIdService.java` [V-doc]): nothing to derive |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-009.
+
+### Q-VSX-36 · A query's bounds take an editor's update check whole
+
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until the owner objects.
+
+Context: VS Code's update check asks every installed extension in one query: one `ExtensionId` criterion each, `Target` and
+`ExcludeWithFlags` added, and a page size equal to their count (`getExtensions` and `queryRawGalleryExtensions` of VS Code 1.151.1
+[V-doc]). Q-VSX-9's 100 criteria and pages of 100 refused the whole check of an editor with more than 98 extensions. A UUID criterion is 64
+bytes, so 64 KiB hold about 1,020. Open VSX accepts IDs of two parts of 255 characters [V-doc].
+
+| Option | For | Against |
+|---|---|---|
+| (a) 64 KiB kept; 1,024 criteria in a filter, pages of 1,024, values of 511 characters (chosen) | The body bound decides for an update check, up to about a thousand extensions; every ID Open VSX accepts fits a value | One query may make Quader read up to about a thousand documents upstream on a remote that holds none of them |
+| (b) Q-VSX-9's numbers | Fewer upstream reads per query | An editor with more than 98 extensions gets no update at all |
+| (c) A larger page answered in part | — | The editor takes a missing extension as one the gallery lacks |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-007.
+
+### Q-VSX-37 · An unknown filter type is kept; absent paging takes Open VSX's defaults
+
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until the owner objects.
+
+Context: the editors send only the filter types the gallery lists, VS Code's defaults when it lists none [V-doc]; Open VSX's adapter
+reads the types it knows and ignores the rest, takes a page number below 1 as the first page and a page size of 0 or less as 20 [V-doc].
+
+| Option | For | Against |
+|---|---|---|
+| (a) An unknown type kept and narrowing nothing; an absent or zero page number the first page, an absent or zero page size 20; negative numbers refused (chosen) | Answers what Open VSX answers; a type a later editor adds does not fail its install | A criterion the gallery cannot honour is silently without effect |
+| (b) An unknown type `400` | Says plainly what is not served | An editor that adds a type would fail every query |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-007.
+
+### Q-VSX-38 · Names, versions and platforms as Open VSX's server takes them
+
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until the owner objects.
+
+Context: Open VSX's server takes a namespace and a name of `[\w\-\+\$~]+` (Java's `\w` is ASCII letters, digits and `_`) of at most 255
+characters, a namespace not `-` alone, an ID split at one dot (`ExtensionValidator.java`, `NamingUtil.java` [V-doc]); a version by
+semver.org's pattern with numbers Java's `Integer.parseInt` reads (`SemanticVersion.java` [V-doc]); twelve target platforms
+(`TargetPlatform.java` [V-doc]). VS Code's own pattern is narrower (letters, digits and `-`, starting with a letter or digit) and it knows
+no `win32-ia32` (`extensionManagement.ts` [V-doc]).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Open VSX's server rules; versions at most 128 bytes, Quader's bound (chosen) | A remote serves every extension Open VSX holds; a local's extension can be published to Open VSX as it is | An ID VS Code's pattern refuses is served to an editor, which then cannot install it |
+| (b) VS Code's pattern and platforms | Only what the editors install | Extensions Open VSX holds would be `400` at a remote |
+| (c) SemVer without a bound on the numbers | semver.org's rule alone | Versions no Open VSX holds or takes |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-003.
 
 ## What this does not cover
 
