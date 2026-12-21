@@ -16,8 +16,7 @@ A package is the `Package` of its DESCRIPTION, such as `acmehello`. Its version 
 | Act | State |
 |---|---|
 | uploading a source package or a binary with `curl -T` or on the screen | works |
-| `install.packages()`, `available.packages()` and `remotes::install_version` with R 4.6 | works |
-| `renv`, `pak` | set up as documented; not tested yet |
+| `install.packages()`, `remotes::install_version`, renv and pak with R 4.6 | works |
 | a reader who may read some packages only: the others are not in the index | works |
 | delete, restore, copy and move | works |
 | R 4.6's package signature `SHA256.sig`, checked against trusted keys | works |
@@ -69,12 +68,12 @@ A package goes where R reads it. Quader reads the DESCRIPTION and refuses a file
 
 ## Install from the repository
 
-Reading needs **read** on the repository, or none for a public one. R 4.6 sends the token from the netrc file of the upload.
+Reading needs **read** on the repository, or none for a public one. R 4.6 sends the token from the upload's netrc file.
 
 ```r
 # example: ~/.Rprofile, the repository platform/cran
 options(
-  repos = c(CRAN = "https://quader.example.com/api/cran/platform/cran/"),
+  repos = c(CRAN = "https://quader.example.com/api/cran/platform/cran"),
   netrc = path.expand("~/.netrc")
 )
 install.packages("acmehello")
@@ -102,6 +101,8 @@ An upload is in the next index on every server at once.
 | renv | `.Rprofile`, `~/.Renviron` | `renv::install("acmehello@1.0.0")` |
 | pak | `~/.Rprofile` | `pak::pkg_install("acmehello@1.0.0")` |
 
+For a private CA, pak needs `options(async_http_cainfo = "<CA file>")`.
+
 ### A package's page
 
 The highest version is **Current**, the others **Archived**, installed by version. **Files** names each binary by platform and R
@@ -116,7 +117,7 @@ Then name it in R:
 
 ```r
 # example: ~/.Rprofile, the remote platform/cran-cloud
-options(repos = c(CRAN = "https://quader.example.com/api/cran/platform/cran-cloud/"))
+options(repos = c(CRAN = "https://quader.example.com/api/cran/platform/cran-cloud"))
 install.packages("here")
 ```
 
@@ -159,7 +160,7 @@ A virtual over your local repository and a remote of CRAN gives R one URL, for i
 ```r
 # example: ~/.Rprofile, the virtual platform/cran-all over platform/cran and platform/cran-cloud
 options(
-  repos = c(CRAN = "https://quader.example.com/api/cran/platform/cran-all/"),
+  repos = c(CRAN = "https://quader.example.com/api/cran/platform/cran-all"),
   netrc = path.expand("~/.netrc")
 )
 install.packages("acmehello")
@@ -199,7 +200,7 @@ the repository's settings match **Every package**. No source has an end of life 
 ## Dependencies and cleanup
 
 Each package of `Depends`, `Imports`, `LinkingTo`, `Suggests` and `Enhances` is a dependency with its conditions, such as
-`readxl (>= 1.1.0)`. R and the packages R ships (`stats`, `utils`, `methods` and the others) are shown and not counted. A cleanup rule's
+`readxl (>= 1.1.0)`. R and the packages R ships, such as `stats`, are shown and not counted. A cleanup rule's
 release line is the version's first three numbers: `1.0-2` is `1.0.2`.
 
 ## On a customer endpoint

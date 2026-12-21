@@ -37,7 +37,7 @@
     - text: ~/.Rprofile
     - button "Download ~/.Rprofile": Download
     - button "Copy snippet"
-    - text: options(repos = c(CRAN = "https://localhost:<port>/api/cran/platform/cran-all/"), netrc = path.expand("~/.netrc"))
+    - text: options(repos = c(CRAN = "https://localhost:<port>/api/cran/platform/cran-all"), netrc = path.expand("~/.netrc"))
 - region "Install":
   - heading "Install" [level=2]
   - paragraph: remotes installs the newest version, or the version given as its second argument.

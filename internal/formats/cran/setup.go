@@ -38,6 +38,8 @@ const (
 // SetupTemplates are the client setup snippets of R-CRAN-023 (Q-CRAN-11, Q-CRAN-35, Q-CRAN-90, Q-CRAN-91):
 //
 //	every client      the token in ~/.netrc: the line appended by printf, a shell builtin, to a file only its owner reads
+//	the address       without its trailing slash, as CRAN names a mirror: remotes joins the repository and src/contrib/Meta/archive.rds
+//	                  with a slash of its own, and an empty segment is no path of Quader's
 //	R                 ~/.Rprofile: the repository as the one named CRAN, and options(netrc), which R 4.6's libcurl reads
 //	renv              the same in the project's .Rprofile, and RENV_DOWNLOAD_METHOD=libcurl in ~/.Renviron, so that renv downloads
 //	                  with R's libcurl, which reads the netrc file, and not with a curl program, which would not (R-CRAN-023)
@@ -58,10 +60,10 @@ func (f *Format) SetupTemplates() []formats.SetupTemplate {
 printf 'machine %s login ` + loginUser + ` password %s\n' {{shell (hostname .RegistryURL)}} "` + formats.SetupTokenRef + `" >>~/.netrc
 `
 	netrc := authed + netrcLines + "{{end}}"
-	repos := `options(repos = c(CRAN = "{{.RegistryURL}}")` + authed + `, netrc = path.expand("~/.netrc"){{end}})` + "\n"
+	repos := `options(repos = c(CRAN = "{{trimslash .RegistryURL}}")` + authed + `, netrc = path.expand("~/.netrc"){{end}})` + "\n"
 	renviron := authed + "RENV_DOWNLOAD_METHOD=libcurl\n{{end}}"
 	pakRepos := `options(` + "\n" +
-		`  repos = c(CRAN = "` + authed + `{{userinfo .RegistryURL "` + loginUser + `"}}{{else}}{{.RegistryURL}}{{end}}"),` + "\n" +
+		`  repos = c(CRAN = "` + authed + `{{userinfo (trimslash .RegistryURL) "` + loginUser + `"}}{{else}}{{trimslash .RegistryURL}}{{end}}"),` + "\n" +
 		`  pkg.use_bioconductor = FALSE,` + "\n" +
 		`  pkg.cran_metadata_url = "{{.RegistryURL}}",` + "\n" +
 		`  pkg.sysreqs_db_update = FALSE` + "\n" +

@@ -42,8 +42,8 @@ func TestR_CRAN_023_Snippets(t *testing.T) {
 		if credential {
 			line, opt, renviron, user = netrc, `, netrc = path.expand("~/.netrc")`, "RENV_DOWNLOAD_METHOD=libcurl\n", "quader@"
 		}
-		repos := `options(repos = c(CRAN = "` + url + `")` + opt + ")\n"
-		pak := "options(\n  repos = c(CRAN = \"https://" + user + "q-1.example.com:8443/api/cran/acme/cran-all/\"),\n" +
+		repos := `options(repos = c(CRAN = "` + strings.TrimSuffix(url, "/") + `")` + opt + ")\n"
+		pak := "options(\n  repos = c(CRAN = \"https://" + user + "q-1.example.com:8443/api/cran/acme/cran-all\"),\n" +
 			"  pkg.use_bioconductor = FALSE,\n  pkg.cran_metadata_url = \"" + url + "\",\n  pkg.sysreqs_db_update = FALSE\n)\n"
 		install := ".install"
 		if class == formats.Remote {
