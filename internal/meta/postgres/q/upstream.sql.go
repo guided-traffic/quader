@@ -352,7 +352,7 @@ SELECT (max(finished_at) FILTER (WHERE outcome = 'completed'))::timestamptz AS l
        ((array_agg(finished_at ORDER BY finished_at DESC) FILTER (WHERE outcome = 'failed'))[1])::timestamptz AS last_failure_at,
        -- '' without a failed one: the aggregate of no row is NULL, which the row's string does not take (seen 2026-11-25: every read
        -- of a registry whose recent downloads all completed answered 500).
-       COALESCE(((array_agg(COALESCE(failure_code, '') ORDER BY finished_at DESC) FILTER (WHERE outcome = 'failed'))[1]), '')::text
+       COALESCE(((array_agg(COALESCE(failure ->> 'code', '') ORDER BY finished_at DESC) FILTER (WHERE outcome = 'failed'))[1]), '')::text
          AS last_failure_code
   FROM upstream_download_finished
  WHERE repo_id = $1::bigint

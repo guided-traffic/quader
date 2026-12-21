@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/fills"
 	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
+	"github.com/guided-traffic/quader/internal/remotecuration"
 )
 
 // fakeUpstreamDownloads is the in-memory store of the downloads from upstreams: the view a read gets.
@@ -63,12 +65,20 @@ func upstreamDownloadView() fills.View {
 			},
 			{
 				ID: "01937d4c-0000-7000-8000-000000000002", RepoID: 1, Name: "library/alpine", Path: "v2/library/alpine/blobs/sha256:2b", Bytes: 10,
-				StartedAt: t0.Add(-4 * time.Second), FinishedAt: t0.Add(-2 * time.Second), Outcome: fills.OutcomeFailed, FailureClass: "integrity",
-				FailureCode: "upstream_integrity_mismatch", Origin: "queue", QueueOrigin: "bulk", QueueRow: &row, Replica: "quader-worker-1",
+				StartedAt: t0.Add(-4 * time.Second), FinishedAt: t0.Add(-2 * time.Second), Outcome: fills.OutcomeFailed,
+				Failure: &remotecuration.Failure{
+					Class: remotecuration.ClassIntegrity, Side: remotecuration.SideUpstream, Step: remotecuration.StepVerify,
+					Code: "upstream_integrity_mismatch", Address: "https://mirror.example.org/v2/library/alpine/blobs/sha256:2b", Status: 200,
+					Detail: "mirror.example.org sent bytes that do not match what they are checked against. Another attempt ends the same.",
+				},
+				Origin: "queue", QueueOrigin: "bulk", QueueRow: &row, Replica: "quader-worker-1",
 			},
 			{ID: "01937d4c-0000-7000-8000-000000000003", RepoID: 9, Name: "gone", Outcome: fills.OutcomeCompleted, Origin: "mirror", Replica: "quader-worker-1"},
 		},
-		Repos:      map[int64]fills.RepoName{1: {Project: "upstream", Key: "docker-hub", Format: "oci"}, 2: {Project: "web", Key: "npm-remote", Format: "npm"}},
+		Repos: map[int64]fills.RepoName{
+			1: {Project: "upstream", Key: "docker-hub", Format: "oci", URL: "https://mirror.example.org/"},
+			2: {Project: "web", Key: "npm-remote", Format: "npm", URL: "https://registry.npmjs.org/"},
+		},
 		Principals: map[string]string{udPriya: "priya", udSam: "sam"},
 	}
 }
@@ -142,6 +152,37 @@ func TestR_OPS_052_TheDownloadsFromUpstreams(t *testing.T) {
 			failed.Failure.Code != "upstream_integrity_mismatch" || failed.BytesPerSecond != nil || failed.Total != nil {
 			t.Errorf("failed, duration 0 without an average: %+v", failed)
 		}
+		// The auditor reads every repository's configuration: the failure's address and its time, the unit's end where it kept none.
+		if f := failed.Failure; f == nil || f.Address == nil || *f.Address != "https://mirror.example.org/v2/library/alpine/blobs/sha256:2b" ||
+			f.AddressWithheld || f.Status == nil || *f.Status != 200 || !f.At.Equal(view.Now.Add(-2*time.Second)) {
+			t.Errorf("R-CUR-036 the auditor's failure: %+v", failed.Failure)
+		}
+	})
+
+	// A holder of content:metadata-read who may not read a repository's configuration is told its failures as the queue tells a reader
+	// of it (remote-curation.md Q-CUR-325, Q-CUR-331): the address withheld, the sentence without its host, and the upstream that is no
+	// preset unnamed; the status and the class stay.
+	t.Run("R-CUR-036 the panel draws the queue's line of the addresses", func(t *testing.T) {
+		v := upstreamDownloadView()
+		v.Limited = []fills.Limited{{
+			Repo: fills.RepoName{Project: "upstream", Key: "docker-hub", Format: "oci"}, URL: "https://mirror.example.org/",
+			Since: v.Now.Add(-time.Minute), Until: v.Now.Add(time.Minute), Waiting: 1,
+		}}
+		s := upstreamDownloadSetup(t, sigCaller{name: "reader", caps: []authz.Capability{authz.ContentMetadataRead}}, v)
+		h := newValidator(t).Handler(t, s.handler)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/v1/system/upstream-downloads", nil))
+		var got gen.UpstreamDownloadList
+		if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || w.Code != http.StatusOK || len(got.Finished) != 2 || len(got.Waiting) != 1 {
+			t.Fatalf("%d %v %s", w.Code, err, w.Body.String())
+		}
+		f := got.Finished[1].Failure
+		if f == nil || f.Address != nil || !f.AddressWithheld || f.Status == nil || *f.Status != 200 || strings.Contains(f.Detail, "mirror.example.org") {
+			t.Errorf("R-CUR-036 the failure for a reader without the configuration: %+v", f)
+		}
+		if got.Waiting[0].Upstream != nil {
+			t.Errorf("R-CUR-036 the held queue of an upstream that is no preset names %q to a reader without the configuration", *got.Waiting[0].Upstream)
+		}
 	})
 
 	// A client's pull that two replicas served is one download, counted once; a failed unit names the file it failed at (R-OPS-049).
@@ -159,7 +200,7 @@ func TestR_OPS_052_TheDownloadsFromUpstreams(t *testing.T) {
 				Name: "library/ubuntu", Parts: 2, Bytes: 200, StartedAt: t0.Add(-6 * time.Second), ElapsedMs: 5000, Origin: "client", By: udPriya,
 			}}},
 		}
-		v.Finished[1].Unit, v.Finished[1].Parts, v.Finished[1].FailurePath = "q|"+udRow+"|job-1", 31, "library/alpine/_blobs/sha256:2b"
+		v.Finished[1].Unit, v.Finished[1].Parts, v.Finished[1].Failure.File = "q|"+udRow+"|job-1", 31, "library/alpine/_blobs/sha256:2b"
 		s := upstreamDownloadSetup(t, callers["admin"], v)
 		h := newValidator(t).Handler(t, s.handler)
 		w := httptest.NewRecorder()
@@ -172,7 +213,7 @@ func TestR_OPS_052_TheDownloadsFromUpstreams(t *testing.T) {
 			t.Fatalf("one pull: %d %+v", got.RunningCount, got.Running)
 		}
 		failed := got.Finished[1]
-		if failed.Parts != 31 || failed.Failure == nil || failed.Failure.Path == nil || *failed.Failure.Path != "library/alpine/_blobs/sha256:2b" {
+		if failed.Parts != 31 || failed.Failure == nil || failed.Failure.File == nil || *failed.Failure.File != "library/alpine/_blobs/sha256:2b" {
 			t.Errorf("the failed run: %+v", failed)
 		}
 	})
@@ -210,11 +251,11 @@ func TestR_OPS_052_TheDownloadsFromUpstreams(t *testing.T) {
 			t.Fatalf("%d %v %s", w.Code, err, w.Body.String())
 		}
 		hub, npm := got.Waiting[0], got.Waiting[1]
-		if hub.Upstream != "Docker Hub" || hub.Waiting != 206 || hub.Status == nil || *hub.Status != 429 || !hub.Until.Equal(t0.Add(30*time.Minute)) ||
+		if hub.Upstream == nil || *hub.Upstream != "Docker Hub" || hub.Waiting != 206 || hub.Status == nil || *hub.Status != 429 || !hub.Until.Equal(t0.Add(30*time.Minute)) ||
 			hub.Repository.Key != "docker-hub" || hub.Hinted {
 			t.Errorf("the held queue of a preset: %+v", hub)
 		}
-		if npm.Upstream != "npm.example.com" || npm.Status != nil || !npm.Hinted {
+		if npm.Upstream == nil || *npm.Upstream != "npm.example.com" || npm.Status != nil || !npm.Hinted {
 			t.Errorf("the held queue of another upstream: %+v", npm)
 		}
 	})

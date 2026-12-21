@@ -193,7 +193,7 @@ func (t *Tracker) endIfDone(u *unit, now time.Time) {
 		return
 	}
 	fin := u.finished(u.lastEnd, u.bytes(), u.lastEnd.Sub(u.begun))
-	fin.Outcome, fin.FailureClass, fin.FailureCode, fin.FailurePath = u.outcome()
+	fin.Outcome, fin.Failure = u.outcome()
 	fin.Replica = t.replica
 	t.m.ended(u.start.Repo, fin.Outcome)
 	delete(t.units, u.key)
@@ -209,31 +209,34 @@ func (u *unit) bytes() int64 {
 	return n
 }
 
-// outcome is the unit's outcome from the newest part of each path (R-OPS-049): failed when one failed, with its class, code and path;
-// else cancelled when one was cancelled; else completed. t.mu is held.
-func (u *unit) outcome() (outcome, class, code, path string) {
+// outcome is the unit's outcome from the newest part of each path (R-OPS-049): failed when one failed, with its failure (brief, its file
+// the path where it names none; nil for a part that ended failed without one); else cancelled when one was cancelled; else completed.
+// t.mu is held.
+func (u *unit) outcome() (string, *remotecuration.Failure) {
 	if f := u.failed; f != nil {
-		return OutcomeFailed, string(f.Class), f.Code, f.File
+		b := f.Brief("")
+		return OutcomeFailed, &b
 	}
 	paths := make([]string, 0, len(u.latest))
 	for path := range u.latest {
 		paths = append(paths, path)
 	}
 	sort.Strings(paths)
-	outcome = OutcomeCompleted
+	outcome := OutcomeCompleted
 	for _, path := range paths {
 		p := u.latest[path]
 		switch p.outcome {
 		case OutcomeFailed:
 			if p.failure != nil {
-				return OutcomeFailed, string(p.failure.Class), p.failure.Code, path
+				b := p.failure.Brief(path)
+				return OutcomeFailed, &b
 			}
-			return OutcomeFailed, "", "", path
+			return OutcomeFailed, nil
 		case OutcomeCancelled:
 			outcome = OutcomeCancelled
 		}
 	}
-	return outcome, "", "", ""
+	return outcome, nil
 }
 
 // total is the unit's size where it is known (R-OPS-049 "The facts of a unit"); t.mu is held:

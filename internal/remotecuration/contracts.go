@@ -335,6 +335,18 @@ type Failure struct {
 	Earlier []EarlierAttempt `json:"earlier,omitempty"`
 }
 
+// Brief is the failure as a list of downloads keeps it beside its row (the top bar's downloads, R-OPS-051, Q-CUR-331): every member a
+// sentence or a filter reads, without what the upstream wrote in its answer (the excerpt, the limit's headers) and the earlier attempts,
+// which the row on the tab Downloads holds. The exchanges stay, so that the API knows every address the sentence may name when it
+// withholds them (Q-CUR-325). File is path where the failure names none.
+func (f Failure) Brief(path string) Failure {
+	f.Excerpt, f.Headers, f.Earlier = "", nil, nil
+	if f.File == "" {
+		f.File = path
+	}
+	return f
+}
+
 // The bounds of what a failure keeps (R-CUR-035, Q-CUR-313).
 const (
 	// FailureMaxBytes bounds a failure as JSON.
@@ -470,14 +482,15 @@ type QueuedDownload struct {
 	NextAttemptAt time.Time
 }
 
-// FailedDownload is what a failed row tells about the version it fetched: the catalogue's state failed of a version (Q-CUR-306). What
-// the upstream wrote is not in it (Q-CUR-268).
+// FailedDownload is what a failed row tells about the version it fetched: the catalogue's state failed of a version (Q-CUR-306), with
+// the row's failure (brief, Q-CUR-331) and who started it, so that the API draws the queue's line of what a caller reads of it
+// (Q-CUR-268, Q-CUR-325).
 type FailedDownload struct {
-	ID     string
-	Origin Origin
-	Class  FailureClass
-	Code   string
-	At     time.Time
+	ID        string
+	Origin    Origin
+	StartedBy string
+	Failure   Failure
+	At        time.Time
 }
 
 // Queue answers which versions of a package have a row that waits or runs in a repository's queue (R-CUR-011), and which failed lately.

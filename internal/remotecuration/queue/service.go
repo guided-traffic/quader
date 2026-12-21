@@ -341,7 +341,9 @@ func (s *Service) Failed(ctx context.Context, repoID, name string, versions []st
 	out := make(map[string]remotecuration.FailedDownload, len(rows))
 	for _, r := range rows {
 		if r.Failure != nil && r.FinishedAt != nil {
-			out[r.Version] = remotecuration.FailedDownload{ID: r.ID, Origin: r.Origin, Class: r.Failure.Class, Code: r.Failure.Code, At: *r.FinishedAt}
+			out[r.Version] = remotecuration.FailedDownload{
+				ID: r.ID, Origin: r.Origin, StartedBy: r.StartedBy, Failure: r.Failure.Brief(""), At: *r.FinishedAt,
+			}
 		}
 	}
 	return out, nil

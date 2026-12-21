@@ -7,7 +7,6 @@ import {
   BOUND_KEYS,
   attemptLines,
   boundWords,
-  classCodeSentence,
   downloadReport,
   downloadStageRows,
   failedRequestStage,
@@ -683,9 +682,6 @@ describe('The sentence of a download failure', () => {
     expect(problemFailure({ failure: 'text' })).toBeNull();
     expect(problemFailure({ failure: { class: 'network' } })).toBeNull();
     expect(problemFailure(null)).toBeNull();
-    expect(plainText(classCodeSentence({ class: 'tls', code: 'tls_untrusted' }))).toContain(
-      'does not trust',
-    );
   });
 
   it("R-REPO-086 R-REPO-053 what a mirror's pass does with a failed package, in the pass's words", () => {

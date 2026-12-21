@@ -774,6 +774,13 @@ function llamaTags(): Schema<'UpstreamVersion'>[] {
  */
 function museTags(): Schema<'UpstreamVersion'>[] {
   const [gguf, mlx] = [18_556_700_761, 19_542_400_873];
+  // The version row answers its last download's failure in the queue's list form (Q-CUR-331), the sentence the tab Downloads says.
+  const rateLimited: Schema<'RemoteDownloadFailure'> = {
+    class: 'upstream_rate_limited', side: 'upstream', step: 'status', code: 'upstream_rate_limited', retry: null, bound: null, received: null,
+    expected: null, trace: null, job: null, file: null, address: 'https://registry.ollama.ai/v2/library/muse-glimmer-1.5/manifests/30b-mlx-bf16',
+    target: null, status: 429, excerpt: null, retryAfter: 120, upstreamWithheld: false, addressWithheld: false, upstreamName: null,
+    detail: 'The upstream registry.ollama.ai limits the requests (status 429); Quader asks again after 120 seconds.', attempt: 1, at: at(-8),
+  };
   const facts = { contextWindow: '128K', inputs: ['text', 'image'] };
   const both = { size: gguf + mlx, builds: [{ format: 'gguf', size: gguf }, { format: 'mlx', size: mlx }] };
   return [
@@ -781,7 +788,7 @@ function museTags(): Schema<'UpstreamVersion'>[] {
     ollamaTag('30b', { ...facts, ...both }),
     ollamaTag('30b-q4_k_m', { ...facts, size: gguf, builds: [{ format: 'gguf', size: gguf }] }),
     ollamaTag('30b-nvfp4', { ...facts, size: mlx, builds: [{ format: 'mlx', size: mlx }], queued: { id: 'q-1', state: 'running', origin: 'person', attempts: 1, maxAttempts: 5, nextAttemptAt: null } }),
-    ollamaTag('30b-mlx-bf16', { ...facts, sizeApprox: 63_000_000_000, builds: [{ format: 'mlx' }], failed: { id: 'f-1', class: 'upstream_rate_limited', code: 'upstream_rate_limited', at: at(-8) } }),
+    ollamaTag('30b-mlx-bf16', { ...facts, sizeApprox: 63_000_000_000, builds: [{ format: 'mlx' }], failed: { id: 'f-1', at: at(-8), failure: rateLimited } }),
     ollamaTag('30b-q8_0', { ...facts, sizeApprox: 32_000_000_000 }),
     ollamaTag('30b-thinking', { ...facts }),
     ollamaTag('cloud', { ...facts, flags: ['cloud'] }),
@@ -839,7 +846,7 @@ export async function* upstreamOllamaLookupWalk(p: Page): AsyncGenerator<string>
 
 // ---- OCI: a namespace Docker Hub does not have ----
 
-const hubCaps: Schema<'UpstreamCatalogue'> = {
+export const hubCaps: Schema<'UpstreamCatalogue'> = {
   ...ghcrCaps,
   search: 'upstream',
   searchHint: 'dockerHub',

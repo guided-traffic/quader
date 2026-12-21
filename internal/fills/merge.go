@@ -208,7 +208,7 @@ func mergeFinished(ms []member) Finished {
 			u.FinishedAt, u.Replica = f.FinishedAt, f.Replica
 		}
 		if rank[f.Outcome] > rank[u.Outcome] || (f.Outcome == OutcomeFailed && u.Outcome == OutcomeFailed) {
-			u.Outcome, u.FailureClass, u.FailureCode, u.FailurePath = f.Outcome, f.FailureClass, f.FailureCode, f.FailurePath
+			u.Outcome, u.Failure = f.Outcome, f.Failure
 		}
 	}
 	u.Total = nil

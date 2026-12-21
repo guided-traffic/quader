@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -113,6 +114,22 @@ func TestR_CUR_036_TheDetailsGoToTheirReaders(t *testing.T) {
 				if _, ok := listed[k]; ok {
 					t.Errorf("the list answers %s", k)
 				}
+			}
+
+			// The version's row on the tab Upstream answers the facts the list answers, by the same line, so that both say one sentence
+			// (Q-CUR-331); never the upstream's answer or its headers.
+			call := catalogueCall{ctx: ctx, key: target.Key, manager: tc.manage}
+			call.repo.Format, call.t.Upstream = target.Format, target.Upstream
+			version := asMap(t, s.versionFailed(call, remotecuration.FailedDownload{
+				ID: "row", StartedBy: tc.by, Failure: detailedFailure().Brief(""), At: time.Now(),
+			})["failure"])
+			for _, k := range []string{"class", "side", "step", "code", "file", "address", "addressWithheld", "upstreamName", "target", "status", "retryAfter", "bound", "detail"} {
+				if !reflect.DeepEqual(version[k], listed[k]) {
+					t.Errorf("the version's row answers %s %v, the list %v", k, version[k], listed[k])
+				}
+			}
+			if version["excerpt"] != nil || version["headers"] != nil {
+				t.Errorf("the version's row answers the upstream's answer: %v", version)
 			}
 
 			bulk := asMap(t, s.bulkView(ctx, acc, target, queue.Bulk{ID: "bulk", StartedBy: tc.by, Failure: detailedFailure()}, nil)["failure"])

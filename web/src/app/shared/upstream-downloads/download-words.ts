@@ -1,5 +1,5 @@
 import { UpstreamDownload, UpstreamDownloadFinished, UpstreamDownloadOutcome } from '../../api/upstream-downloads-api';
-import { classCodeSentence, queueOriginText } from '../../features/repositories/downloads/download-words';
+import { failureSentence, queueOriginText } from '../../features/repositories/downloads/download-words';
 import { ValueText } from '../value-list';
 import { formatSize } from '../../features/packages/format-size';
 import { elapsedText } from '../duration-text';
@@ -121,7 +121,7 @@ export function outcomeBadge(d: Pick<UpstreamDownloadFinished, 'outcome' | 'fail
         tone: 'bad',
         icon: 'error',
         text: $localize`:@@upstream-downloads.outcome.failed:Failed`,
-        title: d.failure ? failureTitle(d.failure.code, d.failure.path) : null,
+        title: d.failure ? failureTitle(d.failure.code, d.failure.file) : null,
       };
     case 'cancelled':
       return { tone: 'neutral', icon: null, text: $localize`:@@upstream-downloads.outcome.cancelled:Cancelled`, title: null };
@@ -136,10 +136,11 @@ export function outcomeBadge(d: Pick<UpstreamDownloadFinished, 'outcome' | 'fail
 }
 
 /**
- * Why a finished download failed, in one sentence of the queue's words (R-UI-299): from the failure's class and code, which is all the
- * list answers of it (R-CUR-036); its details stand on the repository's tab Downloads, where **Show in queue** opens its row. Null for
- * a download that did not fail or whose failure the list does not name.
+ * Why a finished download failed, in the sentence the repository's tab Downloads says of it (R-UI-299, Q-CUR-331): the list answers the
+ * failure's facts in the queue's reader line, its host to who may read it and the preset's name or "the upstream" to anyone else
+ * (Q-CUR-325); its stages, attempts and trace stand on the tab, where **Show in queue** opens its row. Null for a download that did
+ * not fail or whose failure the list does not name.
  */
 export function failureSentenceOf(d: Pick<UpstreamDownloadFinished, 'outcome' | 'failure'>): ValueText | null {
-  return d.outcome === 'failed' && d.failure ? classCodeSentence(d.failure) : null;
+  return d.outcome === 'failed' && d.failure ? failureSentence(d.failure) : null;
 }

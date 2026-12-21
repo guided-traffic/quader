@@ -2,6 +2,7 @@ package v1
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"time"
 
@@ -11,6 +12,8 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/fills"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/remotecuration"
 )
 
 // UpstreamDownloadReader reads the downloads from upstreams as PostgreSQL holds them (operations-and-observability.md R-OPS-052): every
@@ -26,7 +29,7 @@ func (s *Server) ListUpstreamDownloads(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	writeJSON(w, r, http.StatusOK, upstreamDownloadList(v, s.o.UpstreamDownloadInterval))
+	writeJSON(w, r, http.StatusOK, upstreamDownloadList(v, s.o.UpstreamDownloadInterval, s.panelReaders(r.Context())))
 }
 
 // GetUpstreamDownloadSummary implements GET /api/v1/system/upstream-downloads/summary (R-OPS-052): the count of the list's runningCount.
@@ -35,7 +38,7 @@ func (s *Server) GetUpstreamDownloadSummary(w http.ResponseWriter, r *http.Reque
 	if !ok {
 		return
 	}
-	list := upstreamDownloadList(v, s.o.UpstreamDownloadInterval)
+	list := upstreamDownloadList(v, s.o.UpstreamDownloadInterval, func(fills.RepoName, string, bool) failureReader { return failureReader{} })
 	writeJSON(w, r, http.StatusOK, gen.UpstreamDownloadSummary{Running: list.RunningCount, PollSeconds: list.PollSeconds})
 }
 
@@ -52,12 +55,41 @@ func (s *Server) readUpstreamDownloads(w http.ResponseWriter, r *http.Request) (
 	return v, true
 }
 
+// panelReader is what the caller reads of a repository's failures and of its upstream's name in the list (remote-curation.md R-CUR-036):
+// started says the unit is a queue row's run that the person by started, who reads what the upstream wrote as the row's starter does.
+type panelReader func(repo fills.RepoName, by string, started bool) failureReader
+
+// panelReaders draws the queue's line per repository for the caller (Q-CUR-268, Q-CUR-325): what the upstream wrote to a holder of manage
+// on it or of the system role admin and to the row's starter; the addresses asked to those and to whom may read its configuration. A
+// repository's decisions are read once per answer; one that cannot be decided withholds both.
+func (s *Server) panelReaders(ctx context.Context) panelReader {
+	type decided struct{ manager, config bool }
+	seen := map[qname.Repo]decided{}
+	return func(repo fills.RepoName, by string, started bool) failureReader {
+		key := qname.Repo{Project: repo.Project, Key: repo.Key}
+		d, ok := seen[key]
+		if !ok {
+			if actx, acc, err := s.downloadAccess(ctx, key); err == nil {
+				d.manager = downloadManager(actx, acc, key)
+			}
+			if !d.manager {
+				cfg, err := s.readsConfig(ctx, repo.Project)
+				d.config = err == nil && cfg
+			}
+			seen[key] = d
+		}
+		upstream := d.manager || (started && by != "" && by == callerID(ctx))
+		return failureReader{upstream: upstream, addresses: upstream || d.config, name: presetName(repo.Format, repo.URL), remote: repo.URL}
+	}
+}
+
 // upstreamDownloadList builds the answer from a read (R-OPS-049 to R-OPS-052): the records are merged into units (fills.Merge: a live row
 // older than three publish intervals is left out, the records of one unit's key across replicas are one download, the elapsed time is
 // the one at the write plus the age of the write); a unit whose repository is gone is left out and still counts in runningCount; running
 // units in the order of their begin, finished ones newest first; the queues an upstream's rate limit holds as read, the longest held
-// first, with the upstream's name (remote-curation.md Q-CUR-176).
-func upstreamDownloadList(v fills.View, interval time.Duration) gen.UpstreamDownloadList {
+// first, with the upstream's name (remote-curation.md Q-CUR-176). A failure and an upstream's name are what rd lets the caller read of
+// their repository (Q-CUR-325): the preset's name, else the host to whom reads the addresses, else null.
+func upstreamDownloadList(v fills.View, interval time.Duration, rd panelReader) gen.UpstreamDownloadList {
 	if interval <= 0 {
 		interval = 2 * time.Second
 	}
@@ -68,7 +100,15 @@ func upstreamDownloadList(v fills.View, interval time.Duration) gen.UpstreamDown
 	for _, l := range v.Limited {
 		w := gen.UpstreamDownloadWaiting{
 			Repository: gen.UpstreamDownloadRepository{Project: l.Repo.Project, Key: l.Repo.Key, Format: l.Repo.Format},
-			Waiting:    l.Waiting, Upstream: upstreamName(l.Repo.Format, l.URL), Since: l.Since, Until: l.Until, Hinted: l.Hinted,
+			Waiting:    l.Waiting, Since: l.Since, Until: l.Until, Hinted: l.Hinted,
+		}
+		repo := l.Repo
+		repo.URL = l.URL
+		if r := rd(repo, "", false); r.addresses {
+			name := upstreamName(l.Repo.Format, l.URL)
+			w.Upstream = &name
+		} else if r.name != "" {
+			w.Upstream = &r.name
 		}
 		if l.Status != 0 {
 			st := l.Status
@@ -90,7 +130,7 @@ func upstreamDownloadList(v fills.View, interval time.Duration) gen.UpstreamDown
 		if !ok {
 			continue
 		}
-		out.Finished = append(out.Finished, finishedDownload(f, repo, v.Principals))
+		out.Finished = append(out.Finished, finishedDownload(f, repo, v.Principals, rd))
 	}
 	return out
 }
@@ -109,7 +149,7 @@ func runningDownload(u fills.RunningUnit, repo fills.RepoName, names map[string]
 	return d
 }
 
-func finishedDownload(f fills.Finished, repo fills.RepoName, names map[string]string) gen.UpstreamDownloadFinished {
+func finishedDownload(f fills.Finished, repo fills.RepoName, names map[string]string, rd panelReader) gen.UpstreamDownloadFinished {
 	d := gen.UpstreamDownloadFinished{
 		Id: uuidOf(f.ID), Repository: gen.UpstreamDownloadRepository{Project: repo.Project, Key: repo.Key, Format: repo.Format},
 		Name: f.Name, Version: f.Version, Path: f.Path, Parts: max(f.Parts, 1), Bytes: f.Bytes, Total: f.Total,
@@ -120,12 +160,12 @@ func finishedDownload(f fills.Finished, repo fills.RepoName, names map[string]st
 		avg := f.Bytes * 1000 / f.DurationMs
 		d.BytesPerSecond = &avg
 	}
-	if f.Outcome == fills.OutcomeFailed {
-		d.Failure = &gen.UpstreamDownloadFailure{Class: gen.RemoteDownloadFailureClass(f.FailureClass), Code: f.FailureCode}
-		if f.FailurePath != "" {
-			path := f.FailurePath
-			d.Failure.Path = &path
+	if f.Outcome == fills.OutcomeFailed && f.Failure != nil {
+		by := ""
+		if f.By != nil {
+			by = *f.By
 		}
+		d.Failure = finishedFailure(*f.Failure, f.FinishedAt, rd(repo, by, f.QueueRow != nil && f.QueueOrigin != ""))
 	}
 	if f.QueueOrigin != "" {
 		qo := gen.UpstreamDownloadQueueOrigin(f.QueueOrigin)
@@ -158,4 +198,21 @@ func uuidPtr(s string) *uuid.UUID {
 		return nil
 	}
 	return &u
+}
+
+// finishedFailure is a finished download's failure in the queue's list form, drawn by the queue's line for rd (R-CUR-036, Q-CUR-325), so
+// that the panel says the sentence the tab Downloads says of it; the failure's time is the unit's end where it kept none.
+func finishedFailure(f remotecuration.Failure, end time.Time, rd failureReader) *gen.RemoteDownloadFailure {
+	if f.At.IsZero() {
+		f.At = end
+	}
+	doc, err := json.Marshal(failureView(&f, rd, false))
+	if err != nil {
+		return nil
+	}
+	var out gen.RemoteDownloadFailure
+	if json.Unmarshal(doc, &out) != nil {
+		return nil
+	}
+	return &out
 }

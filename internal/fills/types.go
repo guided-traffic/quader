@@ -4,6 +4,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/guided-traffic/quader/internal/remotecuration"
 )
 
 // The bounds of R-OPS-050 and R-OPS-051: the running downloads one replica publishes, the finished downloads the list keeps. A download is
@@ -81,35 +83,35 @@ type Live struct {
 // Finished is an ended download: a row of upstream_download_finished, one unit of one replica. The JSON names are the row's columns, so
 // a row read as to_jsonb and a row written through jsonb_to_recordset have one shape.
 type Finished struct {
-	ID           string    `json:"id"`
-	Unit         string    `json:"unit"`
-	RepoID       int64     `json:"repo_id"`
-	Name         string    `json:"name"`
-	Version      string    `json:"version"`
-	Path         string    `json:"path"`
-	Parts        int       `json:"parts"`
-	Bytes        int64     `json:"bytes"`
-	Total        *int64    `json:"total"`
-	StartedAt    time.Time `json:"started_at"`
-	FinishedAt   time.Time `json:"finished_at"`
-	DurationMs   int64     `json:"duration_ms"`
-	Outcome      string    `json:"outcome"`
-	FailureClass string    `json:"failure_class,omitempty"`
-	FailureCode  string    `json:"failure_code,omitempty"`
-	// FailurePath is the path of the file whose failure failed the unit.
-	FailurePath string  `json:"failure_path,omitempty"`
-	Origin      string  `json:"origin"`
-	QueueOrigin string  `json:"queue_origin,omitempty"`
-	QueueRow    *string `json:"queue_row"`
-	By          *string `json:"by_principal"`
-	Replica     string  `json:"replica_name"`
+	ID         string    `json:"id"`
+	Unit       string    `json:"unit"`
+	RepoID     int64     `json:"repo_id"`
+	Name       string    `json:"name"`
+	Version    string    `json:"version"`
+	Path       string    `json:"path"`
+	Parts      int       `json:"parts"`
+	Bytes      int64     `json:"bytes"`
+	Total      *int64    `json:"total"`
+	StartedAt  time.Time `json:"started_at"`
+	FinishedAt time.Time `json:"finished_at"`
+	DurationMs int64     `json:"duration_ms"`
+	Outcome    string    `json:"outcome"`
+	// Failure is why a failed unit failed, in the queue's form without the upstream's words, the exchanges and the earlier attempts
+	// (remotecuration.Failure.Brief), its File the file that failed it; nil for every other outcome.
+	Failure     *remotecuration.Failure `json:"failure"`
+	Origin      string                  `json:"origin"`
+	QueueOrigin string                  `json:"queue_origin,omitempty"`
+	QueueRow    *string                 `json:"queue_row"`
+	By          *string                 `json:"by_principal"`
+	Replica     string                  `json:"replica_name"`
 	// resolve says the unit's version is still to be resolved (Resolver); not stored.
 	resolve bool
 }
 
-// RepoName is a repository as a read resolves it by id.
+// RepoName is a repository as a read resolves it by id; URL is its upstream's address ("" for none), which decides what a reader of a
+// failure is told of the upstream (remote-curation.md Q-CUR-325).
 type RepoName struct {
-	Project, Key, Format string
+	Project, Key, Format, URL string
 }
 
 // View is what a read of the API gets: every live row with its age, the finished rows of the newest units, and the names of the

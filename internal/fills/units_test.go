@@ -67,7 +67,7 @@ func TestR_OPS_049_TheFilesOfOneKeyAreOneDownload(t *testing.T) {
 	}
 	c.add(proxy.UnitLinger)
 	f := tr.snapshot().Ended[0]
-	if f.Outcome != OutcomeFailed || f.FailureClass != "network" || f.FailureCode != "upstream_unreachable" || f.FailurePath != failed || f.Parts != 6 {
+	if f.Outcome != OutcomeFailed || f.Failure == nil || f.Failure.Class != "network" || f.Failure.Code != "upstream_unreachable" || f.Failure.File != failed || f.Parts != 6 {
 		t.Errorf("the failed unit: %+v", f)
 	}
 
@@ -139,7 +139,7 @@ func TestR_OPS_049_AQueueRowsRunIsOneDownload(t *testing.T) {
 		t.Fatalf("after the release: %+v", s)
 	}
 	f := s.Ended[0]
-	if f.Outcome != OutcomeFailed || f.FailurePath != "x/_blobs/sha256:5" || f.Parts != 4 || f.Bytes != 100+101+103+104 || f.Total == nil ||
+	if f.Outcome != OutcomeFailed || f.Failure == nil || f.Failure.File != "x/_blobs/sha256:5" || f.Parts != 4 || f.Bytes != 100+101+103+104 || f.Total == nil ||
 		*f.Total != 100+101+103+104 || f.QueueRow == nil || f.QueueOrigin != "person" || f.Version != "1.20.14" || f.Unit != key {
 		t.Errorf("the run's unit: %+v total %v", f, f.Total)
 	}
@@ -208,7 +208,7 @@ func TestR_OPS_049_TheReadMergesTheRecordsOfOneUnit(t *testing.T) {
 			{ID: "d1", Unit: key, Name: "n", Version: "1.0", Parts: 1, Bytes: 7, StartedAt: now.Add(-time.Hour), FinishedAt: now.Add(-time.Hour + time.Second), Outcome: OutcomeCompleted, Replica: "packages-a"},
 			{ID: "q1", Unit: "q|row|job", Name: "img", Parts: 2, Bytes: 20, Total: total(20), StartedAt: now.Add(-10 * time.Minute), FinishedAt: now.Add(-9 * time.Minute), Outcome: OutcomeCompleted, Replica: "worker-a"},
 			{ID: "q2", Unit: "q|row|job", Name: "img", Parts: 1, Bytes: 5, Total: total(5), StartedAt: now.Add(-5 * time.Minute), FinishedAt: now.Add(-4 * time.Minute), Outcome: OutcomeInterrupted, Replica: "worker-b"},
-			{ID: "q3", Unit: "q|row|job", Name: "img", Parts: 1, Bytes: 1, Total: total(1), StartedAt: now.Add(-4 * time.Minute), FinishedAt: now.Add(-3 * time.Minute), Outcome: OutcomeFailed, FailureClass: "network", FailurePath: "img/_blobs/x", Replica: "worker-b"},
+			{ID: "q3", Unit: "q|row|job", Name: "img", Parts: 1, Bytes: 1, Total: total(1), StartedAt: now.Add(-4 * time.Minute), FinishedAt: now.Add(-3 * time.Minute), Outcome: OutcomeFailed, Failure: &remotecuration.Failure{Class: "network", File: "img/_blobs/x"}, Replica: "worker-b"},
 		},
 	}
 	u := Merge(v, 2*time.Second)
@@ -224,7 +224,7 @@ func TestR_OPS_049_TheReadMergesTheRecordsOfOneUnit(t *testing.T) {
 		t.Fatalf("finished: %+v", u.Finished)
 	}
 	q := u.Finished[0]
-	if q.ID != "q1" || q.Outcome != OutcomeFailed || q.FailurePath != "img/_blobs/x" || q.Bytes != 26 || q.Parts != 4 || q.Total == nil || *q.Total != 26 ||
+	if q.ID != "q1" || q.Outcome != OutcomeFailed || q.Failure == nil || q.Failure.File != "img/_blobs/x" || q.Bytes != 26 || q.Parts != 4 || q.Total == nil || *q.Total != 26 ||
 		!q.FinishedAt.Equal(now.Add(-3*time.Minute)) || q.DurationMs != 7*60*1000 || q.Replica != "worker-b" {
 		t.Errorf("the queue row's run: %+v", q)
 	}

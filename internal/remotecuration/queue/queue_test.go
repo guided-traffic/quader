@@ -605,7 +605,7 @@ func TestR_CUR_024_AFailedDownloadIsToldForADay(t *testing.T) {
 		last = r
 	}
 	got, err := f.svc.Failed(ctx, "1", "lodash", []string{"1.0.0", "2.0.0"})
-	if err != nil || len(got) != 1 || got["1.0.0"].ID != last.ID || got["1.0.0"].Class != remotecuration.ClassUpstreamAuth || got["1.0.0"].Code == "" {
+	if err != nil || len(got) != 1 || got["1.0.0"].ID != last.ID || got["1.0.0"].Failure.Class != remotecuration.ClassUpstreamAuth || got["1.0.0"].Failure.Code == "" {
 		t.Fatalf("after an hour: %+v, %v; want the newest failure", got, err)
 	}
 	f.now = f.now.Add(failedShown)

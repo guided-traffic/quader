@@ -29277,8 +29277,11 @@ export interface components {
              * @description The rows of the queue that wait.
              */
             waiting: number;
-            /** @description The name of the format's upstream preset whose address the remote has ("Docker Hub"), else the host of its address. */
-            upstream: string;
+            /**
+             * @description The name of the format's upstream preset whose address the remote has ("Docker Hub"), else the host of its address to whom may
+             *     read the repository's configuration or manages it; null to another reader of an upstream that is no preset (Q-CUR-325).
+             */
+            upstream: string | null;
             /**
              * Format: date-time
              * @description The answer that began the first of the waits in a row.
@@ -29318,13 +29321,6 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
-        };
-        /** @description Why a download failed, in the classes and codes of the download queue (remote-curation.md R-CUR-011), and the file it failed at. */
-        UpstreamDownloadFailure: {
-            class: components["schemas"]["RemoteDownloadFailureClass"];
-            code: string;
-            /** @description The repository path of the file whose failure failed the download; null when the failure named none. */
-            path: string | null;
         };
         /** @description A download from an upstream that runs now, one unit (R-OPS-049, R-OPS-050). */
         UpstreamDownloadRunning: {
@@ -29414,8 +29410,14 @@ export interface components {
              * @enum {string}
              */
             outcome: "completed" | "failed" | "cancelled" | "interrupted";
-            /** @description For `failed` the failure's class and code; null otherwise. */
-            failure: components["schemas"]["UpstreamDownloadFailure"] | null;
+            /**
+             * @description For `failed` the failure in the download queue's list form (remote-curation.md R-CUR-036, Q-CUR-331), its `file` the file
+             *     that failed the download, drawn by the queue's line for the caller on its repository: what the upstream wrote to a holder of
+             *     `manage` or the system role `admin` and to the person who started the queue row; the address asked also to whom may read the
+             *     repository's configuration, else null with the preset's name (Q-CUR-325). Never the upstream's answer, its headers, the
+             *     exchanges or the earlier attempts, which the row on the tab Downloads answers. Null otherwise.
+             */
+            failure: components["schemas"]["RemoteDownloadFailure"] | null;
             origin: components["schemas"]["UpstreamDownloadOrigin"];
             queueOrigin: components["schemas"]["UpstreamDownloadQueueOrigin"] | null;
             /** Format: uuid */
@@ -30104,14 +30106,17 @@ export interface components {
             /** Format: date-time */
             nextAttemptAt: string | null;
         } | null;
-        /** @description A failed download of a version in the words a screen says it with; the whole failure is the row's (R-CUR-011). */
+        /**
+         * @description A failed download of a version: its row, when it failed, and its failure in the queue's list form, drawn by the queue's line
+         *     for the caller (R-CUR-036, Q-CUR-325, Q-CUR-331), so that the version's row says the sentence the tab Downloads says; the stages,
+         *     the exchanges and the earlier attempts are the row's (`GET downloads/{id}`).
+         */
         UpstreamFailed: {
             /** Format: uuid */
             id: string;
-            class: components["schemas"]["RemoteDownloadFailureClass"];
-            code: string;
             /** Format: date-time */
             at: string;
+            failure: components["schemas"]["RemoteDownloadFailure"];
         };
         /**
          * @description A package of a search or a level (R-CUR-009): the upstream's facts as plain text and the repository's state: `delivery` (the

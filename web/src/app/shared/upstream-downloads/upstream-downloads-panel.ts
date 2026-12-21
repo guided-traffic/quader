@@ -82,7 +82,7 @@ export class UpstreamDownloadsPanel {
   protected readonly waiting = computed(() => this.list()?.waiting ?? []);
   protected readonly waitingShown = computed(() => {
     const q = this.query();
-    return this.waiting().filter((w) => q === '' || [`${w.repository.project}/${w.repository.key}`, w.upstream].some((t) => t.toLowerCase().includes(q)));
+    return this.waiting().filter((w) => q === '' || [`${w.repository.project}/${w.repository.key}`, w.upstream ?? ''].some((t) => t.toLowerCase().includes(q)));
   });
   protected readonly waitingHeading = computed(() =>
     this.sectionHeading($localize`:@@upstream-downloads.waiting:Waiting for an upstream`, this.waitingShown().length, this.waiting().length),

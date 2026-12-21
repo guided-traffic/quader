@@ -20,32 +20,28 @@ DELETE FROM upstream_download_live WHERE instance_uid = sqlc.arg(instance_uid)::
 -- records replaces an earlier one of the same id (an interrupted row the sweep wrote while the replica stalled). A download whose
 -- repository is gone is not written; a principal that is gone reads as nobody. Names longer than the columns' bounds are cut.
 INSERT INTO upstream_download_finished (id, unit, repo_id, name, version, path, parts, bytes, total, started_at, finished_at, duration_ms,
-                                        outcome, failure_class, failure_code, failure_path, origin, queue_origin, queue_row, by_principal,
-                                        replica_name)
+                                        outcome, failure, origin, queue_origin, queue_row, by_principal, replica_name)
 SELECT r.id, left(r.unit, 2048), r.repo_id, left(r.name, 1024), left(r.version, 256), left(r.path, 4096), greatest(r.parts, 1),
        greatest(r.bytes, 0), CASE WHEN r.total >= 0 THEN r.total END, r.started_at, r.finished_at, greatest(r.duration_ms, 0), r.outcome,
-       NULLIF(left(r.failure_class, 64), ''), NULLIF(left(r.failure_code, 128), ''), NULLIF(left(r.failure_path, 4096), ''), r.origin,
+       CASE WHEN jsonb_typeof(r.failure) = 'object' THEN r.failure END, r.origin,
        NULLIF(r.queue_origin, ''), r.queue_row, p.id, left(r.replica_name, 253)
   FROM jsonb_to_recordset(sqlc.arg(rows)::text::jsonb) AS r(id uuid, unit text, repo_id bigint, name text, version text, path text,
        parts integer, bytes bigint, total bigint, started_at timestamptz, finished_at timestamptz, duration_ms bigint, outcome text,
-       failure_class text, failure_code text, failure_path text, origin text, queue_origin text, queue_row uuid, by_principal uuid,
-       replica_name text)
+       failure jsonb, origin text, queue_origin text, queue_row uuid, by_principal uuid, replica_name text)
   JOIN repositories rp ON rp.id = r.repo_id
   LEFT JOIN principal p ON p.id = r.by_principal
 ON CONFLICT (id) DO UPDATE
    SET version = EXCLUDED.version, parts = EXCLUDED.parts, bytes = EXCLUDED.bytes, total = EXCLUDED.total,
        finished_at = EXCLUDED.finished_at, duration_ms = EXCLUDED.duration_ms, outcome = EXCLUDED.outcome,
-       failure_class = EXCLUDED.failure_class, failure_code = EXCLUDED.failure_code, failure_path = EXCLUDED.failure_path,
-       replica_name = EXCLUDED.replica_name;
+       failure = EXCLUDED.failure, replica_name = EXCLUDED.replica_name;
 
 -- name: UpstreamDownloadInterruptedInsert :exec
 -- The downloads of a swept live row, ended interrupted (R-OPS-051): a recorded end of the same id is never overwritten.
 INSERT INTO upstream_download_finished (id, unit, repo_id, name, version, path, parts, bytes, total, started_at, finished_at, duration_ms,
-                                        outcome, failure_class, failure_code, failure_path, origin, queue_origin, queue_row, by_principal,
-                                        replica_name)
+                                        outcome, failure, origin, queue_origin, queue_row, by_principal, replica_name)
 SELECT r.id, left(r.unit, 2048), r.repo_id, left(r.name, 1024), left(r.version, 256), left(r.path, 4096), greatest(r.parts, 1),
        greatest(r.bytes, 0), CASE WHEN r.total >= 0 THEN r.total END, r.started_at, r.finished_at, greatest(r.duration_ms, 0),
-       'interrupted', NULL, NULL, NULL, r.origin, NULLIF(r.queue_origin, ''), r.queue_row, p.id, left(r.replica_name, 253)
+       'interrupted', NULL, r.origin, NULLIF(r.queue_origin, ''), r.queue_row, p.id, left(r.replica_name, 253)
   FROM jsonb_to_recordset(sqlc.arg(rows)::text::jsonb) AS r(id uuid, unit text, repo_id bigint, name text, version text, path text,
        parts integer, bytes bigint, total bigint, started_at timestamptz, finished_at timestamptz, duration_ms bigint, origin text,
        queue_origin text, queue_row uuid, by_principal uuid, replica_name text)
@@ -96,8 +92,9 @@ SELECT to_jsonb(f.*)::text AS doc
 SELECT (extract(epoch FROM now()) * 1000000)::bigint AS now_us;
 
 -- name: UpstreamDownloadRepositoryNames :many
--- The current project key, key and format of the repositories a read names (R-OPS-052); a removed one is absent.
-SELECT r.id, p.key AS project, r.key, r.format
+-- The current project key, key, format and upstream address of the repositories a read names (R-OPS-052); a removed one is absent. The
+-- address decides only what a reader is told of a failure (Q-CUR-325): the preset's name, or the host to whom may read it.
+SELECT r.id, p.key AS project, r.key, r.format, COALESCE(r.config -> 'remote' ->> 'url', '')::text AS url
   FROM repositories r
   JOIN project p ON p.id = r.project_id
  WHERE r.id = ANY(sqlc.arg(ids)::bigint[]);

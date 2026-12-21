@@ -6,6 +6,9 @@ import { expectAccessible, renderScreen, settle, text } from '../../testing/scre
 import { DOWNLOADS_CAPABILITY, UpstreamDownloadsButton } from './upstream-downloads-button';
 import { HIDDEN_BEFORE_KEY } from './upstream-downloads-panel';
 import { subjectOf, subjectTitle } from './download-words';
+import { downloadFailure } from '../../api/testing/fakes-remote-downloads';
+import { failureSentence } from '../../features/repositories/downloads/download-words';
+import { plainText } from '../value-list';
 
 const DIGEST = 'sha256:1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b';
 
@@ -163,12 +166,15 @@ describe('The Downloads panel: what runs', () => {
         f.waiting = [
           waitingQueue(),
           waitingQueue({ repository: { project: 'web', key: 'npmjs', format: 'npm' }, waiting: 1, upstream: 'registry.npmjs.org', hinted: true }),
+          // Q-CUR-325: the host of an upstream that is no preset is withheld from this reader; the line says "the upstream".
+          waitingQueue({ repository: { project: 'web', key: 'internal', format: 'npm' }, waiting: 3, upstream: null, hinted: true }),
         ];
       },
     });
     const held = drawer()!.querySelector<HTMLElement>('[data-testid="upstream-downloads-waiting"]')!;
-    expect(text(held.querySelector('h3')!)).toBe('Waiting for an upstream (2)');
-    const [hub, npm] = [...held.querySelectorAll<HTMLElement>('li.dl-row')];
+    expect(text(held.querySelector('h3')!)).toBe('Waiting for an upstream (3)');
+    const [hub, npm, internal] = [...held.querySelectorAll<HTMLElement>('li.dl-row')];
+    expect(text(internal!.querySelector('.dl-wait')!)).toMatch(/3 downloads of web\/internal wait: the upstream limits requests until .+\.$/);
     expect(text(hub!.querySelector('.dl-wait')!)).toMatch(
       /206 downloads of upstream\/docker-hub wait: Docker Hub limits requests; Quader asks again at .+\.$/,
     );
@@ -214,7 +220,18 @@ describe('The Downloads panel: what finished, and Hide all', () => {
         id: 'f-net',
         finishedAt: '2026-11-24T08:38:04Z',
         outcome: 'failed',
-        failure: { class: 'network', code: 'connection_reset', path: `library/ubuntu/_blobs/${DIGEST}` },
+        // The list answers the queue's reader line (Q-CUR-331): to this reader the host is withheld, so the sentence says "the upstream".
+        failure: downloadFailure({
+          class: 'network',
+          side: 'connection',
+          step: 'connect',
+          code: 'connection_reset',
+          file: `library/ubuntu/_blobs/${DIGEST}`,
+          address: null,
+          addressWithheld: true,
+          status: null,
+          excerpt: null,
+        }),
       }),
       finishedDownload({
         id: 'f-int',
@@ -223,7 +240,7 @@ describe('The Downloads panel: what finished, and Hide all', () => {
         origin: 'queue',
         queueOrigin: 'person',
         queueRow: '0193a1b2-0000-7000-8000-000000000f03',
-        failure: { class: 'integrity', code: 'digest_mismatch', path: null },
+        failure: downloadFailure({ class: 'integrity', side: 'upstream', step: 'verify', code: 'digest_mismatch', file: null, status: 200, excerpt: null }),
       }),
       finishedDownload({ id: 'f-can', finishedAt: '2026-11-24T08:38:02Z', outcome: 'cancelled' }),
       finishedDownload({ id: 'f-irr', finishedAt: '2026-11-24T08:38:01Z', outcome: 'interrupted', durationSeconds: 0.4, bytesPerSecond: 7_864_320 }),
@@ -231,7 +248,7 @@ describe('The Downloads panel: what finished, and Hide all', () => {
   };
 
   it('R-UI-212 R-UI-299 each outcome has its badge and words, a failure its sentence, and a duration below one second reads "< 1 s" without an average', async () => {
-    await open({ setup: finished });
+    const { fake: f } = await open({ setup: finished });
     expect(heading('finished')).toBe('Finished (5)');
     const [ok, net, int, can, irr] = five('finished');
     expect(ok.querySelector('.badge')).toBeNull();
@@ -244,6 +261,14 @@ describe('The Downloads panel: what finished, and Hide all', () => {
     expect(net.querySelector('.badge')!.getAttribute('title')).toBe(`connection_reset at the file library/ubuntu/_blobs/${DIGEST}`);
     expect(int.querySelector('.badge')!.getAttribute('title')).toBe('digest_mismatch');
     expect(text(int.querySelector('[data-testid="upstream-downloads-why"]')!)).toContain('integrity check');
+    // One sentence everywhere (Q-CUR-331): the panel says what the tab Downloads says of the same failure.
+    for (const [row, d] of [
+      [net, f.finished[1]!],
+      [int, f.finished[2]!],
+    ] as const) {
+      const failure = 'failure' in d ? d.failure : null;
+      expect(text(row.querySelector('[data-testid="upstream-downloads-why"]')!)).toBe(plainText(failureSentence(failure!)));
+    }
     // Show in queue opens the failed run's row on the tab Downloads (R-UI-299).
     const queue = [...int.querySelectorAll('a')].find((a) => text(a) === 'Show in queue')!;
     expect(queue.getAttribute('href')).toContain('&row=0193a1b2-0000-7000-8000-000000000f03');

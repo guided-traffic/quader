@@ -918,14 +918,6 @@ function failedFactsOf(
   return out;
 }
 
-/**
- * The sentence of a failure of which a screen has only the class and the code (the top bar's downloads, a version's last download on the
- * tab Upstream; R-UI-299): the code's own sentence, else the class's.
- */
-export function classCodeSentence(f: Pick<RemoteDownloadFailure, 'class' | 'code'>): ValueText {
-  return failureSentence({ class: f.class, code: f.code });
-}
-
 /** What follows a failure in its place's words: the line under the attempts, with the time where one is said. */
 export interface FollowLine {
   readonly text: string;

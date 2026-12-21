@@ -71,10 +71,12 @@ export function limitBulkText(l: Pick<LimitFacts, 'upstream' | 'until'>, now: nu
  * until 08:12.", with the time Quader asks again where the upstream named none.
  */
 export function limitQueueText(
-  l: Omit<LimitFacts, 'upstream'> & { readonly upstream: string; readonly waiting: number; readonly repository: string },
+  l: Omit<LimitFacts, 'upstream'> & { readonly upstream: string | null; readonly waiting: number; readonly repository: string },
   now: number = Date.now(),
 ): string {
-  const { upstream, repository } = l;
+  // Where the API withholds the host of an upstream that is no preset, the line says "the upstream" (Q-CUR-325, Q-CUR-331).
+  const upstream = l.upstream ?? $localize`:@@upstream-downloads.limit.the-upstream:the upstream`;
+  const { repository } = l;
   const n = l.waiting;
   const time = clockText(l.until, now);
   if (n === 1) {

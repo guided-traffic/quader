@@ -12,6 +12,7 @@ import { Schema, answer as respond, problem } from './answer';
 type Running = Schema<'UpstreamDownloadRunning'>;
 type Finished = Schema<'UpstreamDownloadFinished'>;
 type Waiting = Schema<'UpstreamDownloadWaiting'>;
+type Failure = Schema<'RemoteDownloadFailure'>;
 
 /** The time `seconds` before now, RFC 3339: the rows' times stay relative to the run. */
 const ago = (seconds: number): string => new Date(Date.now() - seconds * 1000).toISOString();
@@ -202,7 +203,7 @@ function hundredFinished(): Finished[] {
       bytesPerSecond: 518_532,
       finishedAt: ago(95),
       outcome: 'failed',
-      failure: { class: 'network', code: 'connection_reset', path: `${OWNERS_IMAGE}/_blobs/${DIGEST.replace('7a1b', '4a5b')}` },
+      failure: listFailure('network', 'connection_reset', `${OWNERS_IMAGE}/_blobs/${DIGEST.replace('7a1b', '4a5b')}`),
       origin: 'queue',
       queueOrigin: 'person',
       queueRow: '0193d19f-0000-7000-8000-000000000003',
@@ -244,7 +245,7 @@ function hundredFinished(): Finished[] {
       bytesPerSecond: 262_142,
       finishedAt: ago(140),
       outcome: 'failed',
-      failure: { class: 'integrity', code: 'digest_mismatch', path: 'v3-flatcontainer/microsoft.extensions.dependencyinjection/10.0.0/microsoft.extensions.dependencyinjection.10.0.0.nupkg' },
+      failure: listFailure('integrity', 'digest_mismatch', 'v3-flatcontainer/microsoft.extensions.dependencyinjection/10.0.0/microsoft.extensions.dependencyinjection.10.0.0.nupkg'),
     }),
     finished({
       id: '0193d1b0-0000-7000-8000-000000000004',
@@ -472,13 +473,56 @@ export async function* downloadsPanelWalk(page: Page): AsyncGenerator<string> {
   await page.unroute(summaryUrl);
 }
 
+/**
+ * A failure as the panel's list answers it (R-CUR-036, Q-CUR-331): the queue's reader line of an administrator, the facts the tab
+ * Downloads' sentence is made of, so the panel says what the tab says; the address is the format's preset upstream's.
+ */
+function listFailure(cls: Failure['class'], code: string, file: string): Failure {
+  const host = file.startsWith('v3-flatcontainer/')
+    ? 'https://api.nuget.org'
+    : file.startsWith('org/')
+      ? 'https://repo.maven.apache.org/maven2'
+      : file.startsWith('library/muse')
+        ? 'https://registry.ollama.ai/v2'
+        : file.includes('/-/')
+          ? 'https://registry.npmjs.org'
+          : 'https://registry-1.docker.io/v2';
+  const quader = cls === 'bound' || cls === 'integrity';
+  const connection = cls === 'network' || cls === 'tls';
+  const status: Partial<Record<Failure['class'], number>> = { upstream_error: 503, upstream_not_found: 404, bound: 200, integrity: 200 };
+  return {
+    class: cls,
+    side: quader ? 'quader' : connection ? 'connection' : 'upstream',
+    step: cls === 'bound' ? 'parse' : cls === 'integrity' ? 'verify' : connection ? 'connect' : 'status',
+    code,
+    retry: null,
+    bound: cls === 'bound' ? { key: 'model_layers', limit: 10_000, value: 10_001 } : null,
+    received: null,
+    expected: null,
+    trace: null,
+    job: null,
+    file,
+    address: `${host}/${file}`,
+    target: null,
+    status: status[cls] ?? null,
+    excerpt: null,
+    retryAfter: null,
+    upstreamWithheld: false,
+    addressWithheld: false,
+    upstreamName: null,
+    detail: '',
+    attempt: 1,
+    at: ago(30),
+  };
+}
+
 /** The refresh of the open panel that the walk fails on purpose. */
 export const downloadsExpected = [
   { match: /^GET \/api\/v1\/system\/upstream-downloads answered 503$/, why: 'the walk fails a refresh of the open panel to render its error line' },
 ];
 
 /**
- * The last finished downloads, each failure of another kind as the panel's row carries it (its class, its code and the file): the
+ * The last finished downloads, each failure of another kind as the panel's row carries it (the queue's list form, Q-CUR-331): the
  * owner's model above Quader's layer bound, a 503 of npm's registry, a certificate the installation does not trust, a file whose digest
  * did not match, a connection reset and a tag the upstream does not have; one download that completed beside them. The rows of the queue
  * lead to their row on the tab Downloads (`?row=`).
@@ -497,20 +541,20 @@ function failedFinished(): Finished[] {
       queueOrigin: 'person',
       queueRow: '0193a1b2-0000-7000-8000-000000000f01',
       by: { id: '0193a1b2-0000-7000-8000-0000000000aa', name: 'Priya Raman' },
-      failure: { class: 'bound', code: 'upstream_failed', path: 'library/muse-glimmer-1.5/manifests/30b-mlx-bf16' },
+      failure: listFailure('bound', 'upstream_failed', 'library/muse-glimmer-1.5/manifests/30b-mlx-bf16'),
     }),
     failed(2, {
       name: 'left-pad',
       version: '1.3.0',
       path: 'left-pad/-/left-pad-1.3.0.tgz',
-      failure: { class: 'upstream_error', code: 'upstream_error', path: 'left-pad/-/left-pad-1.3.0.tgz' },
+      failure: listFailure('upstream_error', 'upstream_error', 'left-pad/-/left-pad-1.3.0.tgz'),
     }),
     failed(3, {
       repository: { project: 'platform', key: 'maven-central', format: 'maven' },
       name: 'org.apache.commons:commons-lang3',
       version: '3.18.0',
       path: 'org/apache/commons/commons-lang3/3.18.0/commons-lang3-3.18.0.jar',
-      failure: { class: 'tls', code: 'tls_untrusted', path: 'org/apache/commons/commons-lang3/3.18.0/commons-lang3-3.18.0.jar' },
+      failure: listFailure('tls', 'tls_untrusted', 'org/apache/commons/commons-lang3/3.18.0/commons-lang3-3.18.0.jar'),
     }),
     failed(4, {
       repository: { project: 'dotnet', key: 'nuget-org', format: 'nuget' },
@@ -522,7 +566,7 @@ function failedFinished(): Finished[] {
       origin: 'queue',
       queueOrigin: 'bulk',
       queueRow: '0193d19f-0000-7000-8000-0000000000f4',
-      failure: { class: 'integrity', code: 'upstream_integrity_mismatch', path: 'v3-flatcontainer/microsoft.extensions.dependencyinjection/10.0.0/microsoft.extensions.dependencyinjection.10.0.0.nupkg' },
+      failure: listFailure('integrity', 'upstream_integrity_mismatch', 'v3-flatcontainer/microsoft.extensions.dependencyinjection/10.0.0/microsoft.extensions.dependencyinjection.10.0.0.nupkg'),
     }),
     failed(5, {
       repository: { project: 'upstream', key: 'docker-hub', format: 'oci' },
@@ -533,7 +577,7 @@ function failedFinished(): Finished[] {
       bytes: 9_437_184,
       total: 31_457_280,
       durationSeconds: 18.2,
-      failure: { class: 'network', code: 'upstream_unreachable', path: `${OWNERS_IMAGE}/_blobs/${DIGEST.replace('7a1b', '4a5b')}` },
+      failure: listFailure('network', 'upstream_unreachable', `${OWNERS_IMAGE}/_blobs/${DIGEST.replace('7a1b', '4a5b')}`),
     }),
     failed(6, {
       repository: { project: 'upstream', key: 'docker-hub', format: 'oci' },
@@ -541,7 +585,7 @@ function failedFinished(): Finished[] {
       version: '19-alpine',
       path: 'library/postgres/_manifests/19-alpine',
       origin: 'client',
-      failure: { class: 'upstream_not_found', code: 'not_found', path: 'library/postgres/_manifests/19-alpine' },
+      failure: listFailure('upstream_not_found', 'not_found', 'library/postgres/_manifests/19-alpine'),
     }),
     finished({
       id: '0193d1b0-0000-7000-8000-0000000000f7',

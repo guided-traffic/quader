@@ -548,7 +548,7 @@ describe('The tab Upstream of a remote repository', () => {
         c.hits = SEARCH_HITS;
         c.packages['gitlab-ai-provider'] = upstreamPackage({
           name: 'gitlab-ai-provider',
-          versions: [upstreamVersion({ version: '1.4.0', failed: { id: 'f-1', class: 'upstream_error', code: 'upstream_error', at: '2026-12-20T10:00:00Z' } })],
+          versions: [upstreamVersion({ version: '1.4.0', failed: { id: 'f-1', at: '2026-12-20T10:00:00Z', failure: downloadFailure({ class: 'upstream_error', code: 'upstream_error', status: 503, address: null, addressWithheld: true, upstreamName: 'npmjs.org' }) } })],
         });
       },
     });
@@ -557,7 +557,8 @@ describe('The tab Upstream of a remote repository', () => {
     const cell = versionRow(root, '1.4.0').querySelector('td.cache-cell')!;
     expect(text(cell.querySelector('.bad')!)).toContain('Failed');
     const line = cell.querySelector('[data-testid="upstream-version-why"]')!;
-    expect(text(line.querySelector('quader-value-text')!)).toBe('The upstream answered with an error of its own. A later attempt may succeed.');
+    // Q-CUR-331: the sentence the tab Downloads says of the row, from the same facts: the status, and the preset's name for the host.
+    expect(text(line.querySelector('quader-value-text')!)).toBe('npmjs.org answered 503 Service Unavailable, an error of its own. A later attempt may succeed.');
     const details = line.querySelector('a.why')!;
     expect(text(details)).toBe('Details gitlab-ai-provider 1.4.0');
     expect(details.getAttribute('href')).toBe('/projects/web/repositories/npmjs/downloads?name=gitlab-ai-provider&row=f-1');

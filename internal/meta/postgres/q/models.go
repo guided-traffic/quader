@@ -3331,27 +3331,25 @@ type UpstreamAccountFingerprintKey struct {
 }
 
 type UpstreamDownloadFinished struct {
-	ID           pgtype.UUID
-	RepoID       int64
-	Name         string
-	Version      string
-	Path         string
-	Bytes        int64
-	Total        pgtype.Int8
-	StartedAt    pgtype.Timestamptz
-	FinishedAt   pgtype.Timestamptz
-	DurationMs   int64
-	Outcome      string
-	FailureClass pgtype.Text
-	FailureCode  pgtype.Text
-	Origin       string
-	QueueOrigin  pgtype.Text
-	QueueRow     pgtype.UUID
-	ByPrincipal  pgtype.UUID
-	ReplicaName  string
-	Unit         string
-	Parts        int32
-	FailurePath  pgtype.Text
+	ID          pgtype.UUID
+	RepoID      int64
+	Name        string
+	Version     string
+	Path        string
+	Bytes       int64
+	Total       pgtype.Int8
+	StartedAt   pgtype.Timestamptz
+	FinishedAt  pgtype.Timestamptz
+	DurationMs  int64
+	Outcome     string
+	Origin      string
+	QueueOrigin pgtype.Text
+	QueueRow    pgtype.UUID
+	ByPrincipal pgtype.UUID
+	ReplicaName string
+	Unit        string
+	Parts       int32
+	Failure     json.RawMessage
 }
 
 type UpstreamDownloadLive struct {

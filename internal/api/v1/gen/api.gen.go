@@ -30803,18 +30803,6 @@ type UpstreamCatalogueSearchHint string
 // UpstreamCatalogueSizes defines model for UpstreamCatalogue.Sizes.
 type UpstreamCatalogueSizes string
 
-// UpstreamDownloadFailure Why a download failed, in the classes and codes of the download queue (remote-curation.md R-CUR-011), and the file it failed at.
-type UpstreamDownloadFailure struct {
-	// Class The class of a failure (remote-curation.md R-CUR-011, Q-CUR-20, R-CUR-034): `upstream_invalid` is a success of the upstream
-	// whose content the format does not read as the protocol says; `configuration` is the remote's own configuration that stops the
-	// request (its secret, a URL that loops back, a client certificate whose hosts exclude the upstream).
-	Class RemoteDownloadFailureClass `json:"class"`
-	Code  string                     `json:"code"`
-
-	// Path The repository path of the file whose failure failed the download; null when the failure named none.
-	Path *string `json:"path"`
-}
-
 // UpstreamDownloadFinished A download from an upstream that ended, one unit (R-OPS-049, R-OPS-051).
 type UpstreamDownloadFinished struct {
 	By *UpstreamDownloadPrincipal `json:"by"`
@@ -30826,11 +30814,15 @@ type UpstreamDownloadFinished struct {
 	BytesPerSecond  *int64  `json:"bytesPerSecond"`
 	DurationSeconds float64 `json:"durationSeconds"`
 
-	// Failure For `failed` the failure's class and code; null otherwise.
-	Failure    *UpstreamDownloadFailure `json:"failure"`
-	FinishedAt time.Time                `json:"finishedAt"`
-	Id         openapi_types.UUID       `json:"id"`
-	Name       string                   `json:"name"`
+	// Failure For `failed` the failure in the download queue's list form (remote-curation.md R-CUR-036, Q-CUR-331), its `file` the file
+	// that failed the download, drawn by the queue's line for the caller on its repository: what the upstream wrote to a holder of
+	// `manage` or the system role `admin` and to the person who started the queue row; the address asked also to whom may read the
+	// repository's configuration, else null with the preset's name (Q-CUR-325). Never the upstream's answer, its headers, the
+	// exchanges or the earlier attempts, which the row on the tab Downloads answers. Null otherwise.
+	Failure    *RemoteDownloadFailure `json:"failure"`
+	FinishedAt time.Time              `json:"finishedAt"`
+	Id         openapi_types.UUID     `json:"id"`
+	Name       string                 `json:"name"`
 
 	// Origin What caused a download - a client's miss, a row of the download queue, a mirror's pass, the vulnerability scanning's database.
 	Origin UpstreamDownloadOrigin `json:"origin"`
@@ -30978,23 +30970,36 @@ type UpstreamDownloadWaiting struct {
 	// Until No row of the repository starts before; then one asks first.
 	Until time.Time `json:"until"`
 
-	// Upstream The name of the format's upstream preset whose address the remote has ("Docker Hub"), else the host of its address.
-	Upstream string `json:"upstream"`
+	// Upstream The name of the format's upstream preset whose address the remote has ("Docker Hub"), else the host of its address to whom may
+	// read the repository's configuration or manages it; null to another reader of an upstream that is no preset (Q-CUR-325).
+	Upstream *string `json:"upstream"`
 
 	// Waiting The rows of the queue that wait.
 	Waiting int64 `json:"waiting"`
 }
 
-// UpstreamFailed A failed download of a version in the words a screen says it with; the whole failure is the row's (R-CUR-011).
+// UpstreamFailed A failed download of a version: its row, when it failed, and its failure in the queue's list form, drawn by the queue's line
+// for the caller (R-CUR-036, Q-CUR-325, Q-CUR-331), so that the version's row says the sentence the tab Downloads says; the stages,
+// the exchanges and the earlier attempts are the row's (`GET downloads/{id}`).
 type UpstreamFailed struct {
 	At time.Time `json:"at"`
 
-	// Class The class of a failure (remote-curation.md R-CUR-011, Q-CUR-20, R-CUR-034): `upstream_invalid` is a success of the upstream
-	// whose content the format does not read as the protocol says; `configuration` is the remote's own configuration that stops the
-	// request (its secret, a URL that loops back, a client certificate whose hosts exclude the upstream).
-	Class RemoteDownloadFailureClass `json:"class"`
-	Code  string                     `json:"code"`
-	Id    openapi_types.UUID         `json:"id"`
+	// Failure The failure of a row's attempt in its own words (R-CUR-011, Q-CUR-20): the class and the step a script filters on, the engine's
+	// code, the file, the address asked without its query (a signed address of a CDN carries a credential in it), the address the
+	// upstream named and Quader refused to ask, the upstream's status, the first 512 bytes of a non-success answer as text, the
+	// upstream's Retry-After and an English sentence for a script and an administrator. A screen writes its own sentence from the
+	// code and these members, in its language (Q-CUR-169). Whose the failure is, the retry decision, the bound, the bytes, the trace
+	// and the job say what Quader measured or decided (R-CUR-034, R-CUR-035). What the upstream wrote (`excerpt`, `headers`, `target`,
+	// an exchange's `answeredHost`) is answered only to a holder of `manage` on the repository or of the system role `admin` and to
+	// the person who started the row or the bulk; to another reader these are null and `upstreamWithheld` is true where one of them
+	// was kept. A limit's and a preview's failure have no starter (Q-CUR-268, Q-CUR-314, R-CUR-036). The addresses asked (`address`
+	// and an exchange's `address`) follow the configuration's consumer view: they are answered to those readers and to a holder of
+	// `repositories:read-config` or the Owner of the repository's project; to another reader they are null, `addressWithheld` is
+	// true where one was kept, `upstreamName` names the upstream's preset in their place, and `detail` names no host of them
+	// (Q-CUR-325). `exchanges`, `earlier` and `stages` are answered by `GET downloads/{id}`; the list leaves the three out, a bulk and
+	// the limit answer the first two, a preview `exchanges` alone.
+	Failure RemoteDownloadFailure `json:"failure"`
+	Id      openapi_types.UUID    `json:"id"`
 }
 
 // UpstreamGone The upstream of a remote repository no longer offers a version the repository holds (repositories-and-proxy.md R-REPO-079,

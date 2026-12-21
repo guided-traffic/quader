@@ -57022,8 +57022,10 @@ components:
           format: int64
           description: The rows of the queue that wait.
         upstream:
-          type: string
-          description: The name of the format's upstream preset whose address the remote has ("Docker Hub"), else the host of its address.
+          type: [string, "null"]
+          description: |
+            The name of the format's upstream preset whose address the remote has ("Docker Hub"), else the host of its address to whom may
+            read the repository's configuration or manages it; null to another reader of an upstream that is no preset (Q-CUR-325).
         since:
           type: string
           format: date-time
@@ -57075,19 +57077,6 @@ components:
           format: uuid
         name:
           type: string
-    UpstreamDownloadFailure:
-      type: object
-      additionalProperties: false
-      description: Why a download failed, in the classes and codes of the download queue (remote-curation.md R-CUR-011), and the file it failed at.
-      required: [class, code, path]
-      properties:
-        class:
-          $ref: "#/components/schemas/RemoteDownloadFailureClass"
-        code:
-          type: string
-        path:
-          type: [string, "null"]
-          description: The repository path of the file whose failure failed the download; null when the failure named none.
     UpstreamDownloadRunning:
       type: object
       additionalProperties: false
@@ -57205,9 +57194,14 @@ components:
             see `failure`. `cancelled`: a file's fetch was cancelled (a client's fetch pre-empted a background fill, the job was
             cancelled, the request ended). `interrupted`: a replica stopped publishing while it ran.
         failure:
-          description: For `failed` the failure's class and code; null otherwise.
+          description: |
+            For `failed` the failure in the download queue's list form (remote-curation.md R-CUR-036, Q-CUR-331), its `file` the file
+            that failed the download, drawn by the queue's line for the caller on its repository: what the upstream wrote to a holder of
+            `manage` or the system role `admin` and to the person who started the queue row; the address asked also to whom may read the
+            repository's configuration, else null with the preset's name (Q-CUR-325). Never the upstream's answer, its headers, the
+            exchanges or the earlier attempts, which the row on the tab Downloads answers. Null otherwise.
           oneOf:
-            - $ref: "#/components/schemas/UpstreamDownloadFailure"
+            - $ref: "#/components/schemas/RemoteDownloadFailure"
             - type: "null"
         origin:
           $ref: "#/components/schemas/UpstreamDownloadOrigin"
@@ -58305,19 +58299,20 @@ components:
     UpstreamFailed:
       type: object
       additionalProperties: false
-      description: A failed download of a version in the words a screen says it with; the whole failure is the row's (R-CUR-011).
-      required: [id, class, code, at]
+      description: |
+        A failed download of a version: its row, when it failed, and its failure in the queue's list form, drawn by the queue's line
+        for the caller (R-CUR-036, Q-CUR-325, Q-CUR-331), so that the version's row says the sentence the tab Downloads says; the stages,
+        the exchanges and the earlier attempts are the row's (`GET downloads/{id}`).
+      required: [id, at, failure]
       properties:
         id:
           type: string
           format: uuid
-        class:
-          $ref: "#/components/schemas/RemoteDownloadFailureClass"
-        code:
-          type: string
         at:
           type: string
           format: date-time
+        failure:
+          $ref: "#/components/schemas/RemoteDownloadFailure"
     UpstreamHit:
       type: object
       additionalProperties: false

@@ -240,7 +240,7 @@ func TestR_OPS_049_AFinishedDownloadKeepsOnlyWhatItCanStore(t *testing.T) {
 	s.Cause = proxy.DownloadCause{Origin: proxy.DownloadOriginQueue, QueueOrigin: remotecuration.OriginBulk, QueueRow: "not-a-row", Principal: "system"}
 	tr.Begin(s).End(OutcomeCompleted, &remotecuration.Failure{Class: remotecuration.ClassNetwork})
 	e := tr.snapshot().Ended[0]
-	if e.By != nil || e.QueueRow != nil || e.QueueOrigin != "bulk" || e.Total != nil || e.FailureClass != "" {
+	if e.By != nil || e.QueueRow != nil || e.QueueOrigin != "bulk" || e.Total != nil || e.Failure != nil {
 		t.Errorf("%+v", e)
 	}
 }

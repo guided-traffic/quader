@@ -71,6 +71,7 @@ func guardNote(guarded bool) any {
 // catalogueCall is what every operation starts with: the decisions, read on the repository, the remote repository, the engine's target.
 type catalogueCall struct {
 	ctx     context.Context
+	key     qname.Repo
 	acc     *edge.Access
 	repo    repository.Repository
 	t       catalogue.Target
@@ -108,7 +109,7 @@ func (s *Server) catalogueSetup(r *http.Request, projectKey, repoKey string) (ca
 		return catalogueCall{}, err
 	}
 	return catalogueCall{
-		ctx: ctx, acc: acc, repo: repo, manager: downloadManager(ctx, acc, key),
+		ctx: ctx, key: key, acc: acc, repo: repo, manager: downloadManager(ctx, acc, key),
 		t: catalogue.Target{RepoID: id, Repo: key.String(), Format: repo.Format, Upstream: rs.URL, Person: callerID(ctx)},
 	}, nil
 }
@@ -260,6 +261,15 @@ func unknownLevel(c catalogueCall, u *discover.UnknownLevel) any {
 		"upstream": upstreamName(c.repo.Format, c.t.Upstream), "rule": nullString(string(u.Rule)),
 		"forbidden": nullString(u.Forbidden), "suggestion": nullString(u.Suggestion),
 	}
+}
+
+// versionFailed is a version's failed download as its row answers it (Q-CUR-306): the row, when it failed, and its failure in the queue's
+// list form, drawn by the queue's line for the caller (R-CUR-036, Q-CUR-325, Q-CUR-331), so that the version's row says the sentence the
+// tab Downloads says of it.
+func (s *Server) versionFailed(c catalogueCall, f rc.FailedDownload) map[string]any {
+	t := downloadTarget{Key: c.key, Format: c.repo.Format, Upstream: c.t.Upstream}
+	upstream := c.manager || (f.StartedBy != "" && f.StartedBy == callerID(c.ctx))
+	return map[string]any{"id": f.ID, "at": f.At.UTC(), "failure": failureView(&f.Failure, s.failureReader(c.ctx, t, upstream), false)}
 }
 
 // upstreamName is the display name of the format's preset whose URL the repository has ("Docker Hub"), else the host of its URL.
@@ -568,7 +578,7 @@ func (s *Server) packageRow(c catalogueCall, page catalogue.PackagePage) (map[st
 			"queued": queuedRow(queued, v.Version), "request": requestRow(openOf(open, v.Version)),
 		}
 		if f, ok := failed[v.Version]; ok && st == "none" && row["queued"] == nil && (c.manager || f.Origin != rc.OriginRequest) {
-			row["failed"] = map[string]any{"id": f.ID, "class": f.Class, "code": f.Code, "at": f.At.UTC()}
+			row["failed"] = s.versionFailed(c, f)
 		}
 		modelFacts(row, v)
 		if c.manager {

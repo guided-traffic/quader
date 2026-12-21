@@ -193,7 +193,7 @@ func (s *Store) names(ctx context.Context, qs *q.Queries, v *View) error {
 			return err
 		}
 		for _, r := range rows {
-			v.Repos[r.ID] = RepoName{Project: r.Project, Key: r.Key, Format: r.Format}
+			v.Repos[r.ID] = RepoName{Project: r.Project, Key: r.Key, Format: r.Format, URL: r.Url}
 		}
 	}
 	if len(principals) > 0 {

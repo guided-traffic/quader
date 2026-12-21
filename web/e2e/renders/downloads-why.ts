@@ -48,12 +48,46 @@ function tag(version: string, over: Partial<Version> = {}): Version {
  */
 function failedTags(): Version[] {
   const gguf = 18_556_700_761;
+  const ollama = 'https://registry.ollama.ai/v2';
   return [
     tag('latest', { size: gguf, builds: [{ format: 'gguf', size: gguf }], stored: 'whole', digest: `sha256:${'5b1e0c42'.repeat(8)}` }),
-    tag('30b-mlx-bf16', { sizeApprox: 63_000_000_000, builds: [{ format: 'mlx' }], failed: { id: failedRowId(1), class: 'bound', code: 'upstream_failed', at: at(-6) } }),
-    tag('30b-q8_0', { sizeApprox: 32_000_000_000, failed: { id: failedRowId(11), class: 'upstream_error', code: 'upstream_error', at: at(-14) } }),
-    tag('30b-q4_k_m', { size: gguf, builds: [{ format: 'gguf', size: gguf }], failed: { id: failedRowId(12), class: 'integrity', code: 'upstream_integrity_mismatch', at: at(-40) } }),
-    tag('30b-thinking-fp16', { failed: { id: failedRowId(13), class: 'upstream_not_found', code: 'not_found', at: at(-90) } }),
+    tag('30b-mlx-bf16', {
+      sizeApprox: 63_000_000_000,
+      builds: [{ format: 'mlx' }],
+      failed: {
+        id: failedRowId(1),
+        at: at(-6),
+        failure: failure({
+          class: 'bound', step: 'parse', code: 'upstream_failed', status: 200, received: 316_007, at: at(-6),
+          bound: { key: 'model_layers', limit: 10_000, value: 10_001 }, retry: { decision: 'none', reason: 'repeats', at: null },
+          address: `${ollama}/library/muse-glimmer-1.5/manifests/30b-mlx-bf16`,
+        }),
+      },
+    }),
+    tag('30b-q8_0', {
+      sizeApprox: 32_000_000_000,
+      failed: {
+        id: failedRowId(11),
+        at: at(-14),
+        failure: failure({ class: 'upstream_error', code: 'upstream_error', status: 503, at: at(-14), address: `${ollama}/library/muse-glimmer-1.5/blobs/sha256:${'9c4e1b07'.repeat(8)}` }),
+      },
+    }),
+    tag('30b-q4_k_m', {
+      size: gguf,
+      builds: [{ format: 'gguf', size: gguf }],
+      failed: {
+        id: failedRowId(12),
+        at: at(-40),
+        failure: failure({ class: 'integrity', step: 'verify', code: 'upstream_integrity_mismatch', status: 200, at: at(-40), address: `${ollama}/library/muse-glimmer-1.5/blobs/sha256:${'2f7a0d61'.repeat(8)}` }),
+      },
+    }),
+    tag('30b-thinking-fp16', {
+      failed: {
+        id: failedRowId(13),
+        at: at(-90),
+        failure: failure({ class: 'upstream_not_found', code: 'not_found', status: 404, at: at(-90), address: `${ollama}/library/muse-glimmer-1.5/manifests/30b-thinking-fp16` }),
+      },
+    }),
     tag('30b-nvfp4', { sizeApprox: 19_542_400_873, builds: [{ format: 'mlx' }] }),
   ];
 }
