@@ -182,6 +182,31 @@ func TestR_HEX_016_NothingOfAPackageIsStoredBeforeEveryCheckPassed(t *testing.T)
 			t.Errorf("with %s: %+v, %v", what, prep.Data, err)
 		}
 	}
+
+	// names is held to the same checks and leaves nothing for a row (R-HEX-018).
+	list, away := kitNames(), (&registry.Names{Repository: "acme"}).Marshal()
+	if prep, err := fillOf(h, rooted, pathNames, fresh(list), up.File(registry.ResourceNames, list)); err != nil || prep.Data != nil {
+		t.Errorf("names: %+v, %v", prep.Data, err)
+	} else {
+		put(t, h, prep)
+	}
+	for _, c := range []struct {
+		what   string
+		header http.Header
+		body   []byte
+		words  string
+	}{
+		{"names of another repository's keys", fresh(list), other.File(registry.ResourceNames, list), "not signed by a key of its own key lists"},
+		{"names without freshness", http.Header{}, up.File(registry.ResourceNames, list), "no proof that it is current"},
+		{"another repository's names", fresh(away), up.File(registry.ResourceNames, away), "hex.upstreamRepositoryName"},
+	} {
+		_, err := fillOf(h, rooted, pathNames, c.header, c.body)
+		refusedAs(t, c.what, err, unverifiedCode, c.words, errs.BoundKey{})
+	}
+	manyNames := append(kitNames(), many[len(good.Marshal()):]...)
+	_, err = fillOf(h, rooted, pathNames, fresh(manyNames), up.File(registry.ResourceNames, manyNames))
+	refusedAs(t, "names of two million fields", err, errs.CodeUpstreamItemTooLarge, "names", errs.BoundHexUpstreamFields)
+
 	_, err = fillOf(h, keyed, path, http.Header{}, otherFile)
 	refusedAs(t, "another repository's RSA key", err, unverifiedCode, "hex.upstreamPublicKey", errs.BoundKey{})
 	_, err = fillOf(h, `{}`, path, http.Header{}, file(payload))
@@ -207,7 +232,9 @@ func TestR_HEX_016_AnAnswerIsTakenWithItsFreshnessAndWithoutItsValidators(t *tes
 	if want := (http.Header{"X-Hex-Freshness": {"a", "b\nc"}}); !maps.EqualFunc(resp.Header, want, func(a, b []string) bool { return reflect.DeepEqual(a, b) }) || resp.ContentLength != -1 {
 		t.Errorf("the headers left %v, the length %d", resp.Header, resp.ContentLength)
 	}
-	for path, bound := range map[string]errs.BoundKey{"packages/jason": errs.BoundUpstreamDocumentBytes, pathKeysSigning: errs.BoundHexKeyListBytes} {
+	for path, bound := range map[string]errs.BoundKey{
+		"packages/jason": errs.BoundUpstreamDocumentBytes, pathNames: errs.BoundUpstreamDocumentBytes, pathKeysSigning: errs.BoundHexKeyListBytes,
+	} {
 		big := &http.Response{StatusCode: http.StatusOK, ContentLength: 17 << 20, Header: http.Header{}, Body: http.NoBody}
 		refusedAs(t, path, accept.AcceptResponse(formats.Path{Path: path}, big), errs.CodeUpstreamItemTooLarge, path, bound)
 	}

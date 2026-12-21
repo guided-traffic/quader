@@ -69,8 +69,9 @@ func TestR_CUR_007_EveryRemoteFormatDeclaresItsCatalogue(t *testing.T) {
 		// A lookup by exact ID over the extension's pages of versions and the search through the upstream's api/-/search, an exact ID
 		// first; an ID has no levels (formats/vsx.md R-VSX-018).
 		"vsx": {search: "search", built: true},
-		// A lookup by exact name over the upstream's Package; the search over its names comes with package HEX-9 (formats/hex.md R-HEX-018).
-		"hex": {built: true},
+		// A lookup by exact name over the upstream's Package and the search over the names of its signed list; a package name has no levels
+		// (formats/hex.md R-HEX-018).
+		"hex": {search: "search", built: true},
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

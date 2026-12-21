@@ -4146,9 +4146,58 @@ const vsxNoVersion: TestResult = (() => {
   );
 })();
 
+/** A passed test of hex.pm as the server answers it [V-live 2026-12-21]: its key lists, then its names, 23,955 packages. */
+const hexPassed: TestResult = (() => {
+  const probed = passedTest({
+    asked: 'https://repo.hex.pm/names',
+    status: '200 OK',
+    format: { probePath: 'names', contentType: 'binary/octet-stream' },
+  });
+  return {
+    ...probed,
+    durationMs: 402,
+    stages: [
+      ...probed.stages,
+      stage('keys', 88, { verifiedBy: 'hexpm_root_keys', notAfter: '2027-01-20' }),
+      stage('names', 21, { packages: '23955', repositoryNamed: 'hexpm', verifiedBy: 'hexpm_root_keys', currentUntil: '2026-12-22 18:30 UTC' }),
+    ],
+  };
+})();
+
+/** A public key of nobody's repository, made for the render. */
+const hexOtherKey = `-----BEGIN PUBLIC KEY-----
+MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqPlcXPcfU4YpmnX/wWHx
+LtUzWwSPd2zpRQ0FliXZGMzfRpc3RTZD31Rg7vvoiFObENCy0nihU0NMN1EshGfM
+LZrapvrDGVUqprsFeZ4uLSqcTh7y1JT2eyCEgoRmymspLX9sz/bzWpMgnLDk2YMT
+LUxdRYWAF3yfyW57Ly7p4n0CfO9egFkCL84F6x4xEnzOWtbtQmRpUVhzsJEr8S1Z
+VPVZhgyjdKVxibZVOeCepjgWl0skzubsPA8YRxkfrge+nIHP+OYa/uZVeK/JWdl4
+FFOBC6fCioEOzbzVaWLfmmdXykOVMG1FC0m/103jdejEk6TvnyakSbB0UaYXYFeI
+5QIDAQAB
+-----END PUBLIC KEY-----`;
+
+/** The test of an upstream whose names another key signed: the stage names fails and names the key expected by what it is. */
+const hexWrongKey: TestResult = (() => {
+  const asked = 'https://hex.example.com/repo/names';
+  const probed = passedTest({ asked, status: '200 OK', format: { probePath: 'names', contentType: 'application/octet-stream' } });
+  const staged = { ...probed, stages: [...probed.stages, stage('keys', 0, { verifiedBy: 'upstream_public_key' }), stage('names', 3, {})] };
+  return failedTest(
+    staged,
+    'names',
+    'hex_names_unverified',
+    "The upstream's file names is not signed by the key this remote is set up with (hex.upstreamPublicKey), so nothing of it was stored. Either " +
+      "the key is not this upstream's, or the upstream changed it.",
+    {
+      facts: [{ name: 'expectedKey', value: 'upstream_public_key' }],
+      exchange: exchange(asked, 200, { 'Content-Type': 'application/octet-stream' }),
+    },
+  );
+})();
+
 /**
- * A new Hex remote (formats/hex.md R-HEX-016, R-HEX-018): the remote class, hex.pm in the field, the advanced settings with its root keys,
- * then an upstream of the user's own without a key, which the form refuses at the public key's field. Nothing is created.
+ * A new Hex remote (formats/hex.md R-HEX-016, R-HEX-018): the remote class, hex.pm in the field; its connection test in stages, the key
+ * lists and the package list read; the advanced settings with its root keys; an upstream of the user's own without a key, which the form
+ * refuses at the public key's field; then that upstream with another repository's key, failing the stage names. The tests are answered by
+ * the route, so no upstream is contacted, and nothing is created.
  */
 async function* hexRemoteForm(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main h1')).toBeVisible();
@@ -4156,6 +4205,12 @@ async function* hexRemoteForm(page: Page): AsyncGenerator<string> {
   await page.locator('main #class-remote').check();
   await expect(page.locator('#f-remote-url')).toHaveValue('https://repo.hex.pm/');
   yield 'presets';
+  const upstream = page.locator('quader-upstream-settings');
+  await page.route('**/upstream-tests', (route) => testStream(route, hexPassed));
+  await upstream.locator('.test > button').click();
+  await expect(upstream.locator('[data-stage="names"]')).toBeVisible();
+  yield 'test';
+  await page.unroute('**/upstream-tests');
   await page.getByRole('button', { name: ui('repo.create.advanced', locale) }).click();
   await expect(page.locator('.advanced-settings .collapse-region.open')).toHaveCount(1);
   yield 'advanced';
@@ -4164,6 +4219,12 @@ async function* hexRemoteForm(page: Page): AsyncGenerator<string> {
   await page.locator('main button[type="submit"]').click();
   await expect(page.locator('main quader-error-summary [role="alert"]')).toBeVisible();
   yield 'own-without-key';
+  await page.locator('#f-hex-upstreamPublicKey').fill(hexOtherKey);
+  await page.route('**/upstream-tests', (route) => testStream(route, hexWrongKey));
+  await upstream.locator('.test > button').click();
+  await expect(upstream.locator('[data-stage="names"] [data-testid="connection-test-reason"]')).toBeVisible();
+  yield 'test-names';
+  await page.unroute('**/upstream-tests');
 }
 
 /**

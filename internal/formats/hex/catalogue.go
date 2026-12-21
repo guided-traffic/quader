@@ -1,42 +1,150 @@
 package hex
 
 import (
+	"bytes"
+	"cmp"
 	"context"
 	"slices"
 	"strings"
+	"time"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/hex/hexver"
 	"github.com/guided-traffic/quader/internal/formats/hex/registry"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
-// The upstream catalogue of a remote (remote-curation.md R-CUR-007): the lookup of a package by its exact name over the upstream's
-// Package, verified as a fill verifies it, which every format with the class remote declares. The search and the mirror over the
-// upstream's names are package HEX-9's (R-HEX-018).
+// The upstream catalogue of a remote (remote-curation.md R-CUR-007, R-HEX-018). A Hex repository answers no search of its own: hex.pm's is
+// its website's API, on another host than the repository. Every one has names, the signed list of its packages, so the search runs here,
+// over what the catalogue keeps of that list (Q-HEX-91); what a person types never leaves Quader.
+//
+//	Search(text)          ─▶ names ─▶ the packages whose name holds the text: the one it spells first, then those it begins, by name
+//	Package(name)         ─▶ packages/<name> ─▶ its releases, the newest first
+//	VersionProbe(name, v) ─▶ packages/<name> ─▶ the release's tarball
+//
+// Both files are verified as a fill verifies them, but for the freshness, which the catalogue's reads do not hand over.
 
-// The declaration's reasons for no search and no levels.
-const (
-	noSearch = "the search over the upstream's names comes with the catalogue of package HEX-9 (formats/hex.md R-HEX-018)"
-	noLevels = "a package's name has no levels"
-)
+// noLevels is the declaration's reason the catalogue has no levels.
+const noLevels = "a package's name has no levels"
 
 var (
 	_ formats.Catalogue     = remoteAdapter{}
 	_ formats.VersionProber = remoteAdapter{}
 )
 
-// CatalogueCaps implements [discover.Catalogue]: no search yet, no levels, no size: a Package lists none.
+// CatalogueCaps implements [discover.Catalogue]: the search over the upstream's names, no levels, no size: a Package lists none. The guide
+// stands for an upstream without names, whose search is off.
 func (remoteAdapter) CatalogueCaps(context.Context, discover.Upstream) (discover.CatalogueCaps, error) {
 	return discover.CatalogueCaps{
-		Search: discover.SearchNone, SearchHint: discover.SearchHintNoSearch, Guide: discover.NameGuideHex, LevelsReason: noLevels,
+		Search: discover.SearchIndex, SearchHint: discover.SearchHintHexNames, Guide: discover.NameGuideHex, LevelsReason: noLevels,
 		Sizes: "unknown",
 	}, nil
 }
 
-// Search implements [discover.Catalogue]: not offered yet.
-func (remoteAdapter) Search(context.Context, discover.Upstream, discover.SearchQuery) (discover.SearchPage, error) {
-	return discover.SearchPage{}, discover.ErrNotOffered
+// Search implements [discover.Catalogue]: the packages whose name holds the text, ignoring case and with a "-" read as the "_" a Hex name
+// has in its place.
+func (remoteAdapter) Search(ctx context.Context, u discover.Upstream, q discover.SearchQuery) (discover.SearchPage, error) {
+	text := strings.ReplaceAll(strings.ToLower(strings.TrimSpace(q.Text)), "-", "_")
+	if text == "" {
+		return discover.SearchPage{Total: -1, Done: true}, nil
+	}
+	l, err := catalogueNames(ctx, u)
+	if err != nil {
+		return discover.SearchPage{}, err
+	}
+	type found struct {
+		rank int
+		hit  discover.Hit
+	}
+	var fs []found
+	for _, n := range l.names {
+		name := strings.ToLower(n.name)
+		if !strings.Contains(name, text) {
+			continue
+		}
+		f := found{rank: 2, hit: discover.Hit{Name: n.name}}
+		switch {
+		case name == text:
+			f.rank = 0
+		case strings.HasPrefix(name, text):
+			f.rank = 1
+		}
+		if n.updated > 0 {
+			f.hit.Updated = time.Unix(n.updated, 0).UTC()
+		}
+		fs = append(fs, f)
+	}
+	slices.SortFunc(fs, func(a, b found) int {
+		return cmp.Or(cmp.Compare(a.rank, b.rank), strings.Compare(a.hit.Name, b.hit.Name))
+	})
+	hits := make([]discover.Hit, len(fs))
+	for i := range fs {
+		hits[i] = fs[i].hit
+	}
+	page := discover.SearchPage{Total: len(hits)}
+	page.Hits, page.Cursor, page.Done = discover.PageHits(hits, q.Cursor, q.Limit, discover.MaxSearchHits)
+	return page, nil
+}
+
+// nameList is what the catalogue keeps of an upstream's names: each package's name and the time of its last change, no other byte of the
+// file. hex.pm's 23,947 names keep as about 1 MB, under the quarter of the catalogue's 32 MiB one kept form may take (Q-CUR-296).
+type nameList struct {
+	names []listedName
+	size  int64
+}
+
+type listedName struct {
+	name    string
+	updated int64 // Unix seconds, 0 for none
+}
+
+// add keeps a package of the file; a name no Hex repository gives is left out.
+func (l *nameList) add(p *registry.NamesPackage) {
+	if !validName(p.Name) {
+		return
+	}
+	l.names = append(l.names, listedName{name: p.Name, updated: publishedAt(p.UpdatedAt).Unix()})
+	l.size += int64(len(p.Name)) + 24
+}
+
+// catalogueNames is the upstream's verified names as the catalogue keeps them (discover.Kept: per replica, for the catalogue's period).
+// The copy a mirror stored is not asked: nothing renews it once the remote is no mirror. An upstream without names has no search.
+func catalogueNames(ctx context.Context, u discover.Upstream) (*nameList, error) {
+	s := SettingsOf(u.Settings())
+	kept, found, err := discover.Kept(ctx, u, pathNames, "", func(doc []byte) (any, int64, error) {
+		release, err := workmem.Charge(ctx, decodeCost(int64(len(doc))))
+		if err != nil {
+			return nil, 0, err
+		}
+		defer release()
+		var l *nameList
+		_, file := splitFreshness(doc)
+		err = withKeyLists(ctx, u, s, func(lists registry.KeyListFiles) error {
+			l = &nameList{}
+			_, err := readNames(s, lists, nil, file, time.Now(), l.add)
+			return err
+		})
+		if err != nil {
+			return nil, 0, err
+		}
+		return l, l.size, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	if !found {
+		return nil, &discover.UnavailableError{
+			Reason: "This repository's upstream serves no list of its packages, so there is nothing to search; look a package up by its exact name.",
+			Hint:   discover.SearchHintNoSearch,
+		}
+	}
+	l, ok := kept.(*nameList)
+	if !ok {
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "The catalogue kept another form of a Hex upstream's names.")
+	}
+	return l, nil
 }
 
 // Children implements [discover.Catalogue]: a name has no levels.
@@ -104,22 +212,78 @@ func (remoteAdapter) VersionProbe(ctx context.Context, u discover.Upstream, name
 }
 
 // cataloguePackage reads the upstream's Package of a name through the lent upstream and verifies it as a fill does, but for the freshness:
-// the catalogue may show a stored copy of any age. nil where the upstream does not have the package.
+// the catalogue may show a stored copy of any age. Where the stored copy's key is none of the upstream's any more, the upstream's file of
+// now decides. nil where the upstream does not have the package.
 func cataloguePackage(ctx context.Context, u discover.Upstream, name string) (*registry.Package, error) {
 	s := SettingsOf(u.Settings())
 	doc, found, err := u.Document(ctx, PackagePath(name), "")
 	if err != nil || !found {
 		return nil, err
 	}
-	var lists registry.KeyListFiles
-	if s.RootKeys != "" {
-		if lists.Intermediate, _, err = u.Document(ctx, pathKeysIntermediate, ""); err != nil {
-			return nil, err
-		}
-		if lists.Signing, _, err = u.Document(ctx, pathKeysSigning, ""); err != nil {
-			return nil, err
-		}
-	}
 	_, file := splitFreshness(doc)
-	return decodeUpstreamPackage(s, lists, name, nil, file)
+	var pkg *registry.Package
+	read := func(file []byte) error {
+		return withKeyLists(ctx, u, s, func(lists registry.KeyListFiles) (err error) {
+			pkg, err = decodeUpstreamPackage(s, lists, name, nil, file)
+			return err
+		})
+	}
+	failed := read(file)
+	if !isUnverified(failed) {
+		return pkg, failed
+	}
+	now, err := upstreamNow(ctx, u, PackagePath(name))
+	if err != nil || len(now) == 0 || bytes.Equal(now, file) {
+		return nil, failed
+	}
+	if err := read(now); err != nil {
+		return nil, err
+	}
+	return pkg, nil
+}
+
+// isUnverified reports a check of the upstream's keys that failed.
+func isUnverified(err error) bool {
+	e, ok := errs.As(err)
+	return ok && e.Code == errs.CodeHexUpstreamUnverified
+}
+
+// upstreamNow is the upstream's file at path as it serves it now, never the stored copy, kept for the catalogue's period; nil for none.
+func upstreamNow(ctx context.Context, u discover.Upstream, path string) ([]byte, error) {
+	v, _, err := discover.Kept(ctx, u, path, "", func(b []byte) (any, int64, error) { return b, int64(len(b)), nil })
+	b, _ := v.([]byte)
+	return b, err
+}
+
+// withKeyLists runs check with the upstream's key lists: the ones u holds, then, where the check fails with them, the upstream's own of
+// now. The catalogue is lent a stored list of any age, and a file signed since may need a newer one. An upstream with one public key has
+// none.
+func withKeyLists(ctx context.Context, u discover.Upstream, s Settings, check func(registry.KeyListFiles) error) error {
+	if s.RootKeys == "" {
+		return check(registry.KeyListFiles{})
+	}
+	lists, err := keyListsOf(func(path string) ([]byte, error) {
+		b, _, err := u.Document(ctx, path, "")
+		return b, err
+	})
+	if err != nil {
+		return err
+	}
+	failed := check(lists)
+	if !isUnverified(failed) {
+		return failed
+	}
+	now, err := keyListsOf(func(path string) ([]byte, error) { return upstreamNow(ctx, u, path) })
+	if err != nil || bytes.Equal(now.Intermediate, lists.Intermediate) && bytes.Equal(now.Signing, lists.Signing) {
+		return failed
+	}
+	return check(now)
+}
+
+// keyListsOf are both key lists, each read with read.
+func keyListsOf(read func(path string) ([]byte, error)) (l registry.KeyListFiles, err error) {
+	if l.Intermediate, err = read(pathKeysIntermediate); err == nil {
+		l.Signing, err = read(pathKeysSigning)
+	}
+	return l, err
 }

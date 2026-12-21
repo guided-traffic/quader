@@ -1383,6 +1383,7 @@ catalog.ProbeOffer: field Value string
 catalog.ProbeRun: field Answer ProbeAnswer
 catalog.ProbeRun: field Carry any
 catalog.ProbeRun: field Fetch func(context.Context, string, io.Writer) (ProbeAnswer, error)
+catalog.ProbeRun: field Settings json.RawMessage
 catalog.ProbeVerdict: field Carry any
 catalog.ProbeVerdict: field Code string
 catalog.ProbeVerdict: field Err error
@@ -1816,6 +1817,7 @@ discover.SearchHintGalaxy: value SearchHint = "galaxy"
 discover.SearchHintGalaxyNoSearch: value SearchHint = "galaxyNoSearch"
 discover.SearchHintGitLab: value SearchHint = "gitlab"
 discover.SearchHintHelmIndex: value SearchHint = "helmIndex"
+discover.SearchHintHexNames: value SearchHint = "hexNames"
 discover.SearchHintHuggingFace: value SearchHint = "huggingFace"
 discover.SearchHintNoSearch: value SearchHint = "noSearch"
 discover.SearchHintNpmNoSearch: value SearchHint = "npmNoSearch"

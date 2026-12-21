@@ -253,7 +253,7 @@ func memberOf(config []byte, format string) json.RawMessage {
 }
 
 // probeOf is what a test asks: the format whose probe it sends, the file asked in place of the format's probe resource ("" for none,
-// Q-REPO-546), and the format's member of the repository's settings, which the stage Signature reads.
+// Q-REPO-546), and the format's member of the repository's settings, which the stage Signature and the format's own stages read.
 type probeOf struct {
 	format   string
 	file     string

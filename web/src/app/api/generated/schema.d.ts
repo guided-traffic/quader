@@ -22806,7 +22806,7 @@ export interface components {
              * @description `address`, `dns`, `tcp`, `tls`, then the protocol's: the language model's `http`, `authentication`, `models`, `tool_call`;
              *     a remote repository's upstream's `http`, `credential`, `format`, and `signature` for a format that verifies its upstream
              *     with keys of its settings (apk, RPM; Q-ARCH-1335, Q-ARCH-1339), then the format's own stages (Q-ARCH-1462): CRAN's
-             *     `index` and `file`, VS Code extensions' `registry` and `extension`.
+             *     `index` and `file`, VS Code extensions' `registry` and `extension`, Hex's `keys` and `names`.
              */
             name: string;
             /** @enum {string} */
@@ -22825,7 +22825,9 @@ export interface components {
              *     `apk_index_unreadable`, `rpm_upstream_signature_invalid`, `rpm_upstream_keys_missing` or `rpm_repomd_unreadable`. The format's own
              *     stages (Q-ARCH-1462): `response_too_large`, `probe_error`, the request's reasons for a file a stage asks, and CRAN's
              *     `cran_index_unreadable`, `cran_file_absent` or `cran_file_mismatch`, VS Code extensions' `vsx_registry_unreadable`,
-             *     `vsx_extension_unreadable` or `vsx_rate_limited`. The formats' hints, of the
+             *     `vsx_extension_unreadable` or `vsx_rate_limited`, Hex's `hex_key_missing`, `hex_key_list_absent`, `hex_key_list_expired`,
+             *     `hex_key_list_unverified`, `hex_names_unverified`, `hex_names_not_current`, `hex_names_expired`, `hex_names_unreadable` or
+             *     `hex_other_repository`. The formats' hints, of the
              *     upstream's stage `format` (ADR-329), whose `detail` is the format's sentence naming the address asked:
              *     `ansible_api_root_expected`, `nuget_service_index_expected`, `nuget_service_index_incomplete`, `npm_registry_expected`,
              *     `oci_registry_expected`, `pypi_simple_index_expected`, `helm_index_expected`, `helm_index_unreadable`, `go_proxy_expected`,
@@ -22835,7 +22837,7 @@ export interface components {
              *     `rpm_root_absent`, `rubygems_web_page`, `rubygems_no_compact_index`, `rubygems_index_unreadable`,
              *     `pub_hosted_url_expected`, `pub_probe_package_absent`, `pub_listing_unreadable`, `pub_archive_host_not_allowed`,
              *     `conan_web_page`, `conan_no_capabilities`, `conan_no_revisions`, `cran_web_page`, `cran_no_index`, `vsx_marketplace`,
-             *     `vsx_gallery_address`, `vsx_not_registry`, `vsx_rate_limited`.
+             *     `vsx_gallery_address`, `vsx_not_registry`, `vsx_rate_limited`, `hex_web_page`, `hex_no_names`.
              */
             reason: string | null;
             detail: string | null;
@@ -30259,13 +30261,14 @@ export interface components {
              *     (formats/composer.md R-COMPOSER-018); `rubygemsSearch` the search API of a gem source (formats/rubygems.md R-GEMS-018); `pubSearch` the
              *     search API of a hosted pub repository (formats/pub.md R-PUB-017); `conanSearch` a Conan remote's recipe search
              *     (formats/conan.md R-CONAN-020); `cranIndex` the source index a CRAN remote reads from its upstream (formats/cran.md
-             *     R-CRAN-019); `vsxSearch` an Open VSX registry's `api/-/search` (formats/vsx.md R-VSX-018);
+             *     R-CRAN-019); `vsxSearch` an Open VSX registry's `api/-/search` (formats/vsx.md R-VSX-018); `hexNames` the
+             *     signed list of a Hex upstream's packages (formats/hex.md R-HEX-018);
              *     `rpmIndex` an RPM remote's parsed roots (formats/rpm.md R-RPM-016); `noSearch` an
              *     upstream without a search and without a hint of its own.
              *     Null where the format names none.
              * @enum {string|null}
              */
-            searchHint: "dockerHub" | "dockerHubUnavailable" | "quay" | "ghcr" | "gitlab" | "ociRegistry" | "npmRegistry" | "npmNoSearch" | "nugetSearch" | "nugetNoSearch" | "nugetV2Search" | "galaxy" | "galaxyNoSearch" | "aptIndex" | "huggingFace" | "helmIndex" | "condaIndex" | "apkIndex" | "cargoSearch" | "composerSearch" | "rubygemsSearch" | "rpmIndex" | "pubSearch" | "conanSearch" | "cranIndex" | "vsxSearch" | "noSearch" | null;
+            searchHint: "dockerHub" | "dockerHubUnavailable" | "quay" | "ghcr" | "gitlab" | "ociRegistry" | "npmRegistry" | "npmNoSearch" | "nugetSearch" | "nugetNoSearch" | "nugetV2Search" | "galaxy" | "galaxyNoSearch" | "aptIndex" | "huggingFace" | "helmIndex" | "condaIndex" | "apkIndex" | "cargoSearch" | "composerSearch" | "rubygemsSearch" | "rpmIndex" | "pubSearch" | "conanSearch" | "cranIndex" | "vsxSearch" | "hexNames" | "noSearch" | null;
             /**
              * @description The code of the guide "How to find a package's name" the screen shows under the lookup, in its own language (R-CUR-029,
              *     Q-CUR-274): where the provider's site shows a package's name, the shapes the lookup takes and an example of each. Every

@@ -27,6 +27,7 @@ const STAGES: Readonly<Record<string, string>> = {
   file: $localize`:@@conntest.stage.file:Package file`,
   registry: $localize`:@@conntest.stage.registry:Registry`,
   extension: $localize`:@@conntest.stage.extension:Extension API`,
+  names: $localize`:@@conntest.stage.names:Package list`,
 };
 
 const STATES: Readonly<Record<ConnectionTestStage['state'], string>> = {
@@ -130,6 +131,17 @@ const REASONS: Readonly<Record<string, string>> = {
   vsx_rate_limited: $localize`:@@upstream.test.hint.vsx-rate-limited:The registry limits the requests from Quader for now; the server's note names when to try again.`,
   vsx_registry_unreadable: $localize`:@@upstream.test.vsx-registry-unreadable:The address answered api/version, but not with the version of an Open VSX registry.`,
   vsx_extension_unreadable: $localize`:@@upstream.test.vsx-extension-unreadable:The registry did not answer an extension's document as Open VSX's API does; the server's note says why.`,
+  hex_web_page: $localize`:@@upstream.test.hint.hex-web-page:The address answered with a web page, not as a Hex repository. Use the repository's address, not its website's: hex.pm's is https://repo.hex.pm/.`,
+  hex_no_names: $localize`:@@upstream.test.hint.hex-no-names:The address is no Hex repository: it serves no names, the list of packages every Hex repository has. Use the address mix hex.repo add takes, such as https://repo.hex.pm/.`,
+  hex_key_missing: $localize`:@@upstream.test.hex-key-missing:This remote has no key it could verify the upstream's files with. Enter the upstream root keys or the upstream public key; whoever runs the upstream names them.`,
+  hex_key_list_absent: $localize`:@@upstream.test.hex-key-list-absent:The upstream does not serve the lists of its keys, which a repository with root keys has. If it signs with one key, enter that one as the upstream public key and leave the upstream root keys empty.`,
+  hex_key_list_expired: $localize`:@@upstream.test.hex-key-list-expired:A list of the upstream's keys has expired. The upstream has not renewed it, a cache in between holds an old one, or this server's clock is wrong.`,
+  hex_key_list_unverified: $localize`:@@upstream.test.hex-key-list-unverified:The upstream root keys do not verify the lists of the upstream's keys: they are another repository's, or the upstream changed its keys. The server's note says which list and why.`,
+  hex_names_unverified: $localize`:@@upstream.test.hex-names-unverified:The upstream's package list is not signed by the expected key, so the remote would refuse its packages too. The key is another repository's, or the upstream changed it.`,
+  hex_names_not_current: $localize`:@@upstream.test.hex-names-not-current:The upstream's package list carries no proof that it is current: its header x-hex-freshness is missing or not signed. A proxy between Quader and the upstream may have removed it.`,
+  hex_names_expired: $localize`:@@upstream.test.hex-names-expired:The upstream's package list is out of date. A cache between Quader and the upstream served an old one, or this server's clock is wrong; the server's note names until when it was current.`,
+  hex_names_unreadable: $localize`:@@upstream.test.hex-names-unreadable:The upstream's package list does not read as a Hex repository's; the server's note says why.`,
+  hex_other_repository: $localize`:@@upstream.test.hex-other-repository:The upstream's package list is another repository's than the remote expects. The server's note holds both names; the one the upstream states belongs in the field Upstream repository name.`,
   rpm_upstream_keys_missing: $localize`:@@upstream.test.rpm-keys-missing:The upstream signs its repomd.xml, but no upstream keys are entered: Quader and its clients check the metadata by TLS alone.`,
   validation_failed: $localize`:@@conntest.reason.validation-failed:A setting breaks a rule: the fields below name it, the server's message says why.`,
   public_issuer_required: $localize`:@@conntest.reason.public-issuer-required:Anyone can get a token from this issuer: it has to be marked as a public issuer.`,
@@ -235,6 +247,9 @@ const FACTS: Readonly<Record<string, string>> = {
   held: $localize`:@@conntest.fact.held:The registry holds it`,
   rateLimit: $localize`:@@conntest.fact.rate-limit:Request limit`,
   rateLimitRemaining: $localize`:@@conntest.fact.rate-limit-remaining:Requests left`,
+  expectedKey: $localize`:@@conntest.fact.expected-key:Key expected`,
+  repositoryNamed: $localize`:@@conntest.fact.repository-named:Repository it names`,
+  currentUntil: $localize`:@@conntest.fact.current-until:Current until`,
 };
 
 const VALUES: Readonly<Record<string, string>> = {
@@ -246,6 +261,10 @@ const VALUES: Readonly<Record<string, string>> = {
   basic: $localize`:@@conntest.value.basic:User name and password`,
   bearer: $localize`:@@conntest.value.bearer:Token`,
   not_checked: $localize`:@@conntest.value.not-checked:Not checked: larger than the test reads`,
+  hexpm_root_keys: $localize`:@@conntest.value.hexpm-root-keys:hex.pm's root keys`,
+  upstream_root_keys: $localize`:@@conntest.value.upstream-root-keys:The upstream root keys entered`,
+  upstream_public_key: $localize`:@@conntest.value.upstream-public-key:The upstream public key entered`,
+  not_stated: $localize`:@@conntest.value.not-stated:Not stated by the upstream`,
 };
 
 export const CONNECTION_TEST_WORDS = {

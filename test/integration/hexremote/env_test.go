@@ -3,13 +3,15 @@
 // Package hexremote tests the remote class of the Hex format against the integration stack and the counting upstream of test/hexstub
 // (formats/hex.md R-HEX-016, R-HEX-017): a package read once per period and signed with the remote's own key, each check of the upstream's
 // file that fails refused and nothing stored, a release the upstream dropped that stays, a tarball held to its release, a HEAD that
-// downloads its release, and an upstream with one public key. The rules of the checks, the rows' reading and every bound are the unit
+// downloads its release, an upstream with one public key, and the connection test, the search and a mirror's pass over the upstream's signed
+// names (R-HEX-018, catalogue_test.go). The rules of the checks, the rows' reading and every bound are the unit
 // tests' and the kit's (internal/formats/hex). The stub runs in the test process on TLS as hex.localhost; the replica reaches it through
 // app.Options.DialOverride, and the egress rules admit the loopback address it listens on, as an operator would. Tarballs of one module,
 // about 5 KB, built in the test.
 package hexremote
 
 import (
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -87,12 +89,16 @@ func newEnv(t *testing.T) *env {
 	return e
 }
 
-// create creates a remote over a repository of the stub through the management API, which gives it its signing key (R-REPO-080).
-func (e *env) create(key, upstream string, hex map[string]any) {
+// create creates a remote over a repository of the stub through the management API, which gives it its signing key (R-REPO-080); more are
+// further members of its remote section.
+func (e *env) create(key, upstream string, hex map[string]any, more ...map[string]any) {
 	e.t.Helper()
+	remote := map[string]any{"url": e.run.URL(upstream), "outboundProxy": map[string]any{"mode": "direct"}}
+	for _, m := range more {
+		maps.Copy(remote, m)
+	}
 	a, cut := e.st.DoSetup(e.r, http.MethodPost, repos, e.admin, map[string]any{
-		"key": key, "class": "remote", "format": "hex", "hex": hex,
-		"remote": map[string]any{"url": e.run.URL(upstream), "outboundProxy": map[string]any{"mode": "direct"}},
+		"key": key, "class": "remote", "format": "hex", "hex": hex, "remote": remote,
 	})
 	if !testenv.SetupDone(e.t, a, cut, "repository_exists") {
 		e.t.Fatalf("create %s: %d %s", key, a.Status, a.Body)

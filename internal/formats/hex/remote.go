@@ -27,6 +27,8 @@ import (
 //	GET tarballs/<name>-<v>.tar     ─▶ BeforeArtifact: the outer checksum of the release's row ─▶ the upstream's tarball, checked whatever
 //	                                   the checksum policy ─▶ InspectFill: its inner checksum ─▶ OnCommit: the row holds it (fill.go)
 //	GET docs/<name>-<v>.tar.gz      ─▶ the same for a listed release, without a checksum: a Hex repository names none
+//	a mirror's pass (mirror.go)     ─▶ the upstream's names, the list of its packages, checked as a package and stored for the pass alone:
+//	                                   the remote's own names is rendered from its rows
 
 // The paths of the upstream's key lists. No route of Quader serves them: a Quader repository signs with one key (Q-HEX-3).
 const (
@@ -58,8 +60,8 @@ func remoteFacts(d *formats.Descriptor) {
 	// A HEAD of a tarball names one release without its bytes; packages/<name> names every release and is none (R-HEX-017).
 	d.Probes = []formats.ProbeRoute{{Route: routeTarball, Method: http.MethodHead, What: "a HEAD of a release's tarball"}}
 	d.DownloadUnit = formats.DownloadUnitVersion // a release is one tarball
-	// The lookup by exact name over the upstream's Package; the search over its names is package HEX-9's (catalogue.go).
-	d.Catalogue = formats.CatalogueDeclaration{Lookup: true, NoSearch: noSearch, NoLevels: noLevels}
+	// The lookup by exact name over the upstream's Package and the search over its names (catalogue.go).
+	d.Catalogue = formats.CatalogueDeclaration{Lookup: true, Search: true, NoLevels: noLevels}
 	d.VersionCanon = versionCanon{}
 	// A fill of a package writes its releases' rows, which the cache's cleanup takes with it, and signals the early eviction of merged
 	// documents itself (R-REPO-020).
@@ -93,6 +95,8 @@ func upstreamKind(p formats.Path) (kind upstreamFile, name string) {
 		return fileIntermediate, ""
 	case pathKeysSigning:
 		return fileSigning, ""
+	case pathNames:
+		return fileNames, ""
 	}
 	switch l := parsePath(p.Path); l.kind {
 	case kindPackage:
@@ -112,6 +116,7 @@ const (
 	fileNone upstreamFile = iota
 	fileIntermediate
 	fileSigning
+	fileNames
 	filePackage
 	fileTarball
 	fileDocs
@@ -124,8 +129,8 @@ func (remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteConte
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "hex: the remote has no upstream URL")
 	}
 	if k, _ := upstreamKind(p); k == fileNone {
-		return nil, errs.E(errs.NotFound, errs.CodeNotFound, "The upstream of a Hex remote is asked for packages, key lists, tarballs and "+
-			"documentation only.")
+		return nil, errs.E(errs.NotFound, errs.CodeNotFound, "The upstream of a Hex remote is asked for packages, their names, key lists, tarballs "+
+			"and documentation only.")
 	}
 	u, err := upstreamurl.Path(rc.Upstream, p.Path)
 	if err != nil {
@@ -139,20 +144,20 @@ func (remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteConte
 }
 
 // AcceptResponse refuses a registry file that announces more than its bound before a byte is read. It writes the upstream's
-// x-hex-freshness header as one line before a package's file, because the check needs both and PrepareFill sees the bytes alone (Q-HEX-70),
-// and drops the package's validators: a 304 would renew a copy without a freshness to check, so every period reads the file anew (Q-HEX-71).
+// x-hex-freshness header as one line before a package's file and before names, because the check needs both and PrepareFill sees the bytes
+// alone (Q-HEX-70), and drops their validators: a 304 would renew a copy without a freshness to check, so every period reads the file anew (Q-HEX-71).
 func (remoteAdapter) AcceptResponse(p formats.Path, resp *http.Response) error {
 	if resp.StatusCode != http.StatusOK {
 		return nil
 	}
-	switch k, name := upstreamKind(p); k {
+	switch k, _ := upstreamKind(p); k {
 	case fileIntermediate, fileSigning:
 		if resp.ContentLength > registry.KeyListBytes {
 			return tooManyBytes(p.Path, errs.BoundHexKeyListBytes, registry.KeyListBytes, resp.ContentLength, nil)
 		}
-	case filePackage:
+	case filePackage, fileNames:
 		if resp.ContentLength > MaxDocumentBytes {
-			return tooManyBytes(PackagePath(name), errs.BoundUpstreamDocumentBytes, MaxDocumentBytes, resp.ContentLength, nil)
+			return tooManyBytes(p.Path, errs.BoundUpstreamDocumentBytes, MaxDocumentBytes, resp.ContentLength, nil)
 		}
 		resp.Body = struct {
 			io.Reader
@@ -187,18 +192,18 @@ type keyListFill struct {
 }
 
 // PrepareFill checks a file of the upstream's registry before anything of it is stored (R-HEX-016, verify.go): a key list against the root
-// keys and the list kept before, a package by its signature, its freshness, its name and its repository. An error is 502, stores nothing
-// and leaves what the remote stored before. The decoding's work memory is charged to the replica's memory guard first.
+// keys and the list kept before, a package by its signature, its freshness, its name and its repository, names likewise. An error is 502,
+// stores nothing and leaves what the remote stored before. The decoding's work memory is charged to the replica's memory guard first.
 func (remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext, p formats.Path, _ string, body io.ReaderAt, size int64) (formats.Prepared, error) {
 	kind, name := upstreamKind(p)
 	limit, key := int64(MaxDocumentBytes), errs.BoundUpstreamDocumentBytes
 	switch kind {
 	case fileIntermediate, fileSigning:
 		limit, key = registry.KeyListBytes, errs.BoundHexKeyListBytes
-	case filePackage:
+	case filePackage, fileNames:
 		limit += maxFreshnessLine
 	default:
-		return formats.Prepared{}, errs.E(errs.Internal, errs.CodeInternal, "hex: a remote fills packages and key lists only")
+		return formats.Prepared{}, errs.E(errs.Internal, errs.CodeInternal, "hex: a remote fills packages, names and key lists only")
 	}
 	if size > limit {
 		return formats.Prepared{}, tooManyBytes(p.Path, key, limit, size, nil)
@@ -207,7 +212,7 @@ func (remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext, 
 	if err != nil {
 		return formats.Prepared{}, err
 	}
-	release, err := workmem.Charge(ctx, min(64*size, 3*MaxDocumentBytes))
+	release, err := workmem.Charge(ctx, decodeCost(size))
 	if err != nil {
 		return formats.Prepared{}, err
 	}
@@ -218,12 +223,16 @@ func (remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext, 
 	}
 	repoID := rc.Repo.NumericID()
 	settings := SettingsOf(rc.Settings)
-	if kind != filePackage {
+	switch kind {
+	case fileIntermediate, fileSigning:
 		list, err := checkKeyList(ctx, st, repoID, settings, kind, doc)
 		if err != nil {
 			return formats.Prepared{}, err
 		}
 		return formats.Prepared{Data: list}, nil
+	case fileNames:
+		// The list writes no row: a pass reads it from the stored file (mirror.go).
+		return formats.Prepared{}, checkNames(ctx, st, repoID, settings, doc)
 	}
 	up, err := readUpstreamPackage(ctx, st, repoID, settings, name, doc)
 	if err != nil {
@@ -232,12 +241,18 @@ func (remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext, 
 	return formats.Prepared{Data: up}, nil
 }
 
+// decodeCost is the work memory of a registry file of size bytes: the file, what it decompresses to and what is decoded of it.
+func decodeCost(size int64) int64 { return min(64*size, 3*MaxDocumentBytes) }
+
 // OnFill writes what a checked file says as rows, in the transaction that stores the file (R-HEX-016): the key list, or the package's
 // releases. A package that changed is announced to the merges of virtual repositories (R-REPO-020). A fetch older than the stored file
 // writes nothing, as the engine keeps the newer (R-REPO-026).
 func (remoteAdapter) OnFill(ctx context.Context, tx formats.Tx, ev formats.FillEvent) (formats.FillDecision, error) {
 	if ev.StoredAt.After(ev.FetchedAt) {
 		return formats.FillByFetchTime, nil
+	}
+	if ev.Prepared.Data == nil {
+		return formats.FillByFetchTime, nil // names, which writes no row
 	}
 	st, err := portOf(ev.Data)
 	if err != nil {
@@ -337,8 +352,7 @@ func readKeyLists(ctx context.Context, h formats.Host, rq *formats.Request) erro
 			return err
 		}
 		if doc.Status.Negative {
-			return unverified("The upstream has no "+p+", which a repository that signs with root keys serves. If it signs with one key, set "+
-				"hex.upstreamPublicKey instead of hex.upstreamRootKeys.", nil)
+			return noKeyList(p)
 		}
 	}
 	return nil

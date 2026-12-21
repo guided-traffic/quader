@@ -13,6 +13,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"os"
+	"reflect"
 	"strconv"
 	"strings"
 	"testing"
@@ -643,8 +644,37 @@ func mustFreshness(t *testing.T, hash [32]byte, expires time.Time, key crypto.Si
 	return h
 }
 
+// eachName is the message EachName hands over package by package.
+func eachName(b []byte, lim Limits) (*Names, error) {
+	m := &Names{}
+	var err error
+	m.Repository, err = EachName(b, lim, func(p *NamesPackage) { m.Packages = append(m.Packages, *p) })
+	if err != nil {
+		return nil, err
+	}
+	return m, nil
+}
+
+// TestR_HEX_018_NamesReadOneByOne: EachName hands over the packages DecodeNames decodes and refuses what it refuses, past the field bound
+// too. Two names.
+func TestR_HEX_018_NamesReadOneByOne(t *testing.T) {
+	b := goldenNames().Marshal()
+	if got, err := eachName(append(b, unknownFields()...), DefaultLimits()); err != nil || !reflect.DeepEqual(got, goldenNames()) {
+		t.Errorf("read %+v, %v", got, err)
+	}
+	if _, err := eachName(b[:len(b)-1], DefaultLimits()); !errors.Is(err, ErrMalformed) {
+		t.Errorf("cut: %v", err)
+	}
+	if _, err := eachName(strField(1, string(strField(1, "tiny"))), DefaultLimits()); !errors.Is(err, ErrMalformed) {
+		t.Errorf("without a repository: %v", err)
+	}
+	if _, err := eachName(b, Limits{Values: 3}); !errors.Is(err, ErrTooManyValues) {
+		t.Errorf("past the field bound: %v", err)
+	}
+}
+
 // FuzzR_HEX_004_Decode reads any bytes as each message: what reads is written again, and what is written reads back to the same
-// bytes.
+// bytes. EachName reads what DecodeNames reads.
 func FuzzR_HEX_004_Decode(f *testing.F) {
 	g := golden(f)
 	for _, n := range []string{"package", "names", "versions"} {
@@ -665,6 +695,11 @@ func FuzzR_HEX_004_Decode(f *testing.F) {
 		func(b []byte) ([]byte, error) { m, err := DecodeSigningKeys(b, lim); return marshalOf(m, err) },
 	}
 	f.Fuzz(func(t *testing.T, b []byte) {
+		whole, err := DecodeNames(b, lim)
+		one, err1 := eachName(b, lim)
+		if (err == nil) != (err1 == nil) || err == nil && (whole.Repository != one.Repository || !reflect.DeepEqual(whole.Packages, one.Packages)) {
+			t.Fatalf("names read whole and one by one differ: %v, %v\n%+v\n%+v", err, err1, whole, one)
+		}
 		for i, c := range codecs {
 			enc, err := c(b)
 			if err != nil {

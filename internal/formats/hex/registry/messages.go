@@ -149,6 +149,36 @@ func decodeNames(b []byte, budget *int) (*Names, error) {
 	return m, r.need(2)
 }
 
+// EachName reads a Names payload package by package and answers the repository it names: a caller that keeps a few fields of each holds
+// no second copy of the file. each sees packages before the rest of the payload is read, so what it kept counts only without an error.
+func EachName(b []byte, lim Limits, each func(p *NamesPackage)) (repository string, err error) {
+	budget := lim.Values
+	r := newReader(&budget)
+	_, err = r.walk(b, func(f field) (bool, error) {
+		switch f.num {
+		case 1:
+			v, err := repeatedBytes(f)
+			if err != nil {
+				return true, err
+			}
+			p, err := decodeNamesPackage(v, &budget)
+			if err != nil {
+				return true, err
+			}
+			each(p)
+		case 2:
+			var err error
+			repository, err = r.stringOnce(f)
+			return true, err
+		}
+		return true, nil // a field of a later version names no package
+	})
+	if err != nil {
+		return "", err
+	}
+	return repository, r.need(2)
+}
+
 func decodeNamesPackage(b []byte, budget *int) (*NamesPackage, error) {
 	m := &NamesPackage{}
 	r := newReader(budget)

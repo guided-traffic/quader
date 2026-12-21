@@ -11,7 +11,7 @@
 //	GET https://hex.localhost/<repo>/tarballs/<name>-<v>.tar       ─▶ the tarball
 //	GET https://hex.localhost/<repo>/docs/<name>-<v>.tar.gz        ─▶ the documentation of a release that has one
 //	what the repository does not hold                              ─▶ 404 text/plain, as hex.pm answers it
-//	Fault, Fail                                                    ─▶ a file with one check broken; a status for every request
+//	Fault, Fail                                                    ─▶ names and a package with one check broken; a status for every request
 package hexstub
 
 import (
@@ -45,7 +45,7 @@ const (
 	KindDocs     = "docs"
 )
 
-// Fault is one check broken in the files of a repository's packages.
+// Fault is one check broken in the names and the packages of a repository.
 type Fault int
 
 // The faults: a file signed by other keys, one signed as another resource, no freshness header, an expired one, one of another file, the
@@ -207,10 +207,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		write(w, "text/plain", []byte(s.Keys.PublicKeyPEM()))
 	case path == "names":
 		names := registry.Names{Repository: "hexpm"}
-		for _, n := range g.names() {
-			names.Packages = append(names.Packages, registry.NamesPackage{Name: n})
+		if g.fault == FaultRepository {
+			names.Repository = "acme"
 		}
-		s.signed(w, registry.ResourceNames, names.Marshal())
+		for _, n := range g.names() {
+			names.Packages = append(names.Packages, registry.NamesPackage{Name: n, UpdatedAt: &registry.Timestamp{Seconds: Published().Unix()}})
+		}
+		s.signed(w, g.fault, registry.ResourceNames, names.Marshal())
 	case path == "versions":
 		versions := registry.Versions{Repository: "hexpm"}
 		for _, n := range g.names() {
@@ -222,7 +225,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			versions.Packages = append(versions.Packages, p)
 		}
-		s.signed(w, registry.ResourceVersions, versions.Marshal())
+		s.signed(w, FaultNone, registry.ResourceVersions, versions.Marshal())
 	default:
 		notFound(w)
 	}
@@ -278,31 +281,29 @@ func (s *Server) pkg(w http.ResponseWriter, g *repository, name string) {
 	case FaultRepository:
 		msg.Repository = "acme"
 	}
-	payload := msg.Marshal()
-	keys, resource := s.Keys, registry.ResourcePackage
-	switch g.fault {
+	s.signed(w, g.fault, registry.ResourcePackage, msg.Marshal())
+}
+
+// signed serves a registry file and its freshness with the fault.
+func (s *Server) signed(w http.ResponseWriter, fault Fault, resource registry.Resource, payload []byte) {
+	keys := s.Keys
+	switch fault {
 	case FaultSignature:
 		keys = s.other
 	case FaultResource:
-		resource = registry.ResourceNames
+		resource = registry.ResourceVersions
 	}
 	of, expires := payload, time.Now().Add(time.Hour)
-	switch g.fault {
+	switch fault {
 	case FaultExpiredFreshness:
 		expires = time.Now().Add(-time.Hour)
 	case FaultOtherFreshness:
 		of = []byte("another file")
 	}
-	if g.fault != FaultNoFreshness {
+	if fault != FaultNoFreshness {
 		w.Header().Set(registry.FreshnessHeader, s.Keys.FreshnessOf(of, expires))
 	}
 	write(w, "binary/octet-stream", keys.File(resource, payload))
-}
-
-// signed serves names or versions.
-func (s *Server) signed(w http.ResponseWriter, r registry.Resource, payload []byte) {
-	w.Header().Set(registry.FreshnessHeader, s.Keys.FreshnessOf(payload, time.Now().Add(time.Hour)))
-	write(w, "binary/octet-stream", s.Keys.File(r, payload))
 }
 
 // file serves a release's tarball or its documentation.

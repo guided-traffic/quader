@@ -218,6 +218,7 @@ func TestR_HEX_016_And_R_HEX_017_ARemoteReadsAHexRepository(t *testing.T) {
 			t.Errorf("mix hex.retire --unretire on a remote: %d %.300s, want 405", a.Status, a.Body)
 		}
 	})
+	catalogueCases(t, e)
 
 	t.Run("the purge of a restore leaves the key lists alone and the remote reads anew", func(t *testing.T) {
 		e := e.at(t)

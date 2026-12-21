@@ -53,7 +53,7 @@ What a remote repository can do with its upstream: offer packages it has not sto
 | Generic | GitHub releases | – | – | – | yes |
 | Go | Go module mirror | yes | – | yes | yes |
 | Helm | Prometheus Community | yes | yes | yes | yes |
-| Hex | hex.pm | yes | – | – | – |
+| Hex | hex.pm | yes | yes | yes | – |
 | Hugging Face | Hugging Face | yes | yes | – | yes |
 | Maven | Maven Central, Google Maven, Gradle Plugin Portal | yes | – | yes | yes |
 | npm | npm public registry | yes | yes | yes | yes |

@@ -12,8 +12,8 @@ import (
 )
 
 // The format's own stages of the upstream test (catalog.Entry.Stages, architecture.md Q-ARCH-1462): after Format and Signature, each in
-// turn with the probe's answer, its body up to the format's bound, what the stage before it carried, and a fetch through the test's
-// client. A verdict with a code fails the stage; a request a stage sends is its exchange.
+// turn with the probe's answer, its body up to the format's bound, what the stage before it carried, the format's settings the form
+// holds (Q-ARCH-1492), and a fetch through the test's client. A verdict with a code fails the stage; a request a stage sends is its exchange.
 //
 //	probe's answer (≤ StageBodyBytes) ─▶ stage 1 ─▶ Carry ─▶ stage 2 (Fetch rel ─▶ GET <upstream URL><rel>) ─▶ …
 
@@ -35,7 +35,8 @@ func (p *probeCheck) own(ctx context.Context, s *outbound.Step, name string) err
 			Address: p.asked, Status: p.status, ContentType: p.header.Get("Content-Type"), Header: p.header, Reached: p.reached,
 			Body: p.whole[:min(int64(len(p.whole)), p.stageBytes)],
 		},
-		Carry: p.carry,
+		Carry:    p.carry,
+		Settings: p.settings,
 		Fetch: func(ctx context.Context, rel string, body io.Writer) (catalog.ProbeAnswer, error) {
 			return p.fetch(ctx, s, rel, body)
 		},

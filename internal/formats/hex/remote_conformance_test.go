@@ -48,11 +48,21 @@ func upstreamPackage(versions ...string) registry.Package {
 	return msg
 }
 
-// kitRemote is the fake upstream: the Package of the versions given, and the tarballs of both versions.
+// kitNames is the names file of the kit's upstream: its package and two others, whose Package it does not serve.
+func kitNames() []byte {
+	return (&registry.Names{Repository: repoName, Packages: []registry.NamesPackage{
+		{Name: "acme_kit", UpdatedAt: &registry.Timestamp{Seconds: 1796119200}}, {Name: kitPackage}, {Name: "kit_extra"},
+	}}).Marshal()
+}
+
+// kitRemote is the fake upstream: its names, the Package of the versions given, and the tarballs of both versions.
 func kitRemote(versions ...string) *formattest.MemRemote {
 	pkg := upstreamPackage(versions...)
 	return &formattest.MemRemote{
-		Docs: map[string][]byte{PackagePath(kitPackage): kitSigner().File(registry.ResourcePackage, pkg.Marshal())},
+		Docs: map[string][]byte{
+			PackagePath(kitPackage): kitSigner().File(registry.ResourcePackage, pkg.Marshal()),
+			pathNames:               kitSigner().File(registry.ResourceNames, kitNames()),
+		},
 		Artifacts: map[string][]byte{
 			TarballPath(kitPackage, kitKept): kitTarball(kitKept), TarballPath(kitPackage, kitRefused): kitTarball(kitRefused),
 		},
@@ -82,7 +92,7 @@ func holdRefused(h *formattest.Host) error {
 }
 
 // remoteConformance adds the class remote's fixtures to the kit's: check 4 (no byte of the upstream's registry is served), 22 (the lookup
-// over the upstream's Package), 23 and 24 (the delivery rules and the held release over packages/<name>) and 28 (the version plan).
+// over the upstream's Package, the search over its names and an upstream without them), 23 and 24 (the delivery rules and the held release over packages/<name>) and 28 (the version plan).
 func remoteConformance(fx *formattest.Fixture) {
 	doc := PackagePath(kitPackage)
 	settings, err := json.Marshal(kitSettings())
@@ -96,10 +106,17 @@ func remoteConformance(fx *formattest.Fixture) {
 		Identity: "the upstream's signed Package is never served: the remote renders its own from the rows the fill wrote and signs it " +
 			"(R-HEX-012, R-HEX-016)",
 	}
-	fx.Catalogue = &formattest.CatalogueFixture{Cases: []formattest.CatalogueCase{{
-		Name: "a Hex repository with one key", Base: kitUpstream, Settings: settings, Limit: 1, Documents: up.Docs,
-		Package: kitPackage, Absent: "kit_absent", Malformed: "Kit Core",
-	}}}
+	fx.Catalogue = &formattest.CatalogueFixture{Cases: []formattest.CatalogueCase{
+		{
+			Name: "a Hex repository with one key", Base: kitUpstream, Settings: settings, Limit: 1, Documents: up.Docs,
+			Search: "kit", Package: kitPackage, Absent: "kit_absent", Malformed: "Kit Core",
+		},
+		{
+			Name: "a Hex repository without names", Base: kitUpstream, Settings: settings, Limit: 1,
+			Documents: map[string][]byte{doc: up.Docs[doc]}, Search: "kit", ExpectSearchUnavailable: true,
+			Package: kitPackage, Absent: "kit_absent", Malformed: "Kit Core",
+		},
+	}}
 	fx.Delivery = &formattest.DeliveryFixture{
 		Remote:   func() *formattest.MemRemote { return kitRemote(kitKept, kitRefused) },
 		Upstream: kitUpstream,

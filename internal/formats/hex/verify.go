@@ -18,8 +18,8 @@ import (
 )
 
 // What a remote checks of its upstream's registry before it stores anything of it (R-HEX-016, Q-HEX-21, Q-HEX-45): with root keys the key
-// lists, a package's signature through them and its freshness; with one public key the package's RSA signature; then the package and the
-// repository the file names. Each failure is 502 hex_upstream_unverified with a sentence of its own: the file, what is wrong with it and
+// lists, the signature of a package or of names through them and its freshness; with one public key the file's RSA signature; then the
+// package and the repository the file names. The connection test checks names with the same functions (probe_hint.go, R-HEX-018). Each failure is 502 hex_upstream_unverified with a sentence of its own: the file, what is wrong with it and
 // what helps (R-UI-299).
 
 // maxFreshnessLine is the most the line before a stored package takes: 16 entries of a P-384 signature are under 4 KiB.
@@ -127,15 +127,23 @@ func keyListRefused(what string, err error) error {
 		"upstream's, or the upstream changed its keys.", err)
 }
 
-// openPackage returns the payload of an upstream's Package file verified with the remote's keys. A nil freshness skips its check: the
-// catalogue shows a person what a stored copy says, whatever its age.
-func openPackage(s Settings, lists registry.KeyListFiles, what string, freshness *string, file []byte, now time.Time) ([]byte, error) {
+// noKeyList is the refusal of an upstream without a key list that a remote with root keys needs.
+func noKeyList(path string) error {
+	return unverified("The upstream has no "+path+", which a repository that signs with root keys serves. If it signs with one key, set "+
+		"hex.upstreamPublicKey instead of hex.upstreamRootKeys.", nil)
+}
+
+// openFile returns the payload of an upstream's registry file verified with the remote's keys, and until when its freshness says it is
+// current, the zero time where nothing says so. A nil freshness skips its check: the catalogue shows a person what a stored copy says,
+// whatever its age.
+func openFile(
+	s Settings, lists registry.KeyListFiles, r registry.Resource, what string, freshness *string, file []byte, now time.Time,
+) (payload []byte, until time.Time, err error) {
 	keys, err := keysOf(s)
 	if err != nil {
-		return nil, err
+		return nil, until, err
 	}
 	lim := registry.DefaultLimits()
-	var payload []byte
 	var kl *registry.KeyLists
 	if keys.root != nil {
 		if kl, err = registry.LoadKeyLists(lists, *keys.root, now); err != nil {
@@ -143,35 +151,35 @@ func openPackage(s Settings, lists registry.KeyListFiles, what string, freshness
 			if in := registry.CheckIntermediate(lists.Intermediate, nil, *keys.root, now); in == nil {
 				what = pathKeysSigning
 			}
-			return nil, keyListRefused(what, err)
+			return nil, until, keyListRefused(what, err)
 		}
-		payload, err = kl.Open(file, registry.ResourcePackage, lim, now)
+		payload, err = kl.Open(file, r, lim, now)
 	} else {
 		payload, err = registry.OpenRSA(file, keys.rsa, lim)
 	}
 	if err != nil {
 		if b := pastBound(what, errs.BoundHexUpstreamBytes, lim.Bytes, err); b != nil {
-			return nil, b
+			return nil, until, b
 		}
 		if keys.root != nil {
-			return nil, unverified("The upstream's "+what+" is not signed by a key of its own key lists, so nothing of it was stored.", err)
+			return nil, until, unverified("The upstream's "+what+" is not signed by a key of its own key lists, so nothing of it was stored.", err)
 		}
-		return nil, unverified("The upstream's "+what+" is not signed by the key this remote is set up with (hex.upstreamPublicKey), so nothing "+
+		return nil, until, unverified("The upstream's "+what+" is not signed by the key this remote is set up with (hex.upstreamPublicKey), so nothing "+
 			"of it was stored. Either the key is not this upstream's, or the upstream changed it.", err)
 	}
 	if kl == nil || freshness == nil {
-		return payload, nil
+		return payload, until, nil
 	}
-	if _, err := kl.CheckFreshness(*freshness, registry.PayloadHash(payload), now); err != nil {
+	if until, err = kl.CheckFreshness(*freshness, registry.PayloadHash(payload), now); err != nil {
 		var ex *registry.ExpiryError
 		if errors.As(err, &ex) {
-			return nil, unverified("The upstream's answer for "+what+" was current until "+ex.At.UTC().Format(time.RFC3339)+" only. Either a "+
+			return nil, until, unverified("The upstream's answer for "+what+" was current until "+ex.At.UTC().Format(time.RFC3339)+" only. Either a "+
 				"cache between Quader and the upstream served an old one, or this server's clock is wrong.", err)
 		}
-		return nil, unverified("The upstream's answer for "+what+" carries no proof that it is current: its "+registry.FreshnessHeader+" header "+
+		return nil, until, unverified("The upstream's answer for "+what+" carries no proof that it is current: its "+registry.FreshnessHeader+" header "+
 			"is missing or not signed by the upstream. A proxy between Quader and the upstream may have removed it.", err)
 	}
-	return payload, nil
+	return payload, until, nil
 }
 
 // readUpstreamPackage checks a fetched Package and turns it into the rows a remote stores (R-HEX-016, Q-HEX-22).
@@ -191,7 +199,7 @@ func readUpstreamPackage(ctx context.Context, st Store, repoID int64, s Settings
 // decodeUpstreamPackage verifies the file of a Package, decodes it and holds the package and the repository it names to those asked.
 func decodeUpstreamPackage(s Settings, lists registry.KeyListFiles, name string, freshness *string, file []byte) (*registry.Package, error) {
 	what := PackagePath(name)
-	payload, err := openPackage(s, lists, what, freshness, file, time.Now())
+	payload, _, err := openFile(s, lists, registry.ResourcePackage, what, freshness, file, time.Now())
 	if err != nil {
 		return nil, err
 	}
@@ -210,6 +218,60 @@ func decodeUpstreamPackage(s Settings, lists registry.KeyListFiles, name string,
 			strconv.Quote(s.RepositoryName)+" (hex.upstreamRepositoryName). Nothing of it was stored.", nil)
 	}
 	return pkg, nil
+}
+
+// fileNamesOf is how a sentence names the upstream's list of its packages.
+const fileNamesOf = "file " + pathNames
+
+// errOtherRepository is under the refusal of a names file that names another repository than the remote's settings.
+var errOtherRepository = errors.New("the file names another repository")
+
+// upstreamNames is what a verified names file says beside its packages.
+type upstreamNames struct {
+	// Until is when its freshness ends, the zero time for a repository that states none.
+	Until      time.Time
+	Repository string
+	Packages   int
+}
+
+// readNames verifies the upstream's names file as a package's is, holds the repository it names to the settings and hands each package to
+// each. The names are read one by one, never decoded whole beside the file; what each kept counts only without an error.
+func readNames(
+	s Settings, lists registry.KeyListFiles, freshness *string, file []byte, now time.Time, each func(p *registry.NamesPackage),
+) (upstreamNames, error) {
+	payload, until, err := openFile(s, lists, registry.ResourceNames, fileNamesOf, freshness, file, now)
+	if err != nil {
+		return upstreamNames{}, err
+	}
+	out, lim := upstreamNames{Until: until}, registry.DefaultLimits()
+	out.Repository, err = registry.EachName(payload, lim, func(p *registry.NamesPackage) {
+		out.Packages++
+		if each != nil {
+			each(p)
+		}
+	})
+	switch {
+	case errors.Is(err, registry.ErrTooManyValues):
+		return upstreamNames{}, tooManyBytes(fileNamesOf, errs.BoundHexUpstreamFields, int64(lim.Values), int64(lim.Values)+1, err)
+	case err != nil:
+		return upstreamNames{}, unverified("The upstream's "+fileNamesOf+" is signed and does not read as the list of a Hex repository's "+
+			"packages.", err)
+	case out.Repository != s.RepositoryName:
+		return upstreamNames{}, unverified("The upstream's "+fileNamesOf+" names the repository "+strconv.Quote(short(out.Repository))+
+			"; this remote expects "+strconv.Quote(s.RepositoryName)+" (hex.upstreamRepositoryName).", errOtherRepository)
+	}
+	return out, nil
+}
+
+// checkNames checks a fetched names file with the key lists the remote keeps.
+func checkNames(ctx context.Context, st Store, repoID int64, s Settings, doc []byte) error {
+	kept, err := st.KeyLists(ctx, repoID)
+	if err != nil {
+		return err
+	}
+	freshness, file := splitFreshness(doc)
+	_, err = readNames(s, registry.KeyListFiles{Intermediate: kept.Intermediate, Signing: kept.Signing}, &freshness, file, time.Now(), nil)
+	return err
 }
 
 // The most hex_releases and hex_packages keep of a release's texts (00332_hex.sql).
