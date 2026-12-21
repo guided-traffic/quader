@@ -7,7 +7,6 @@ package hex
 
 import (
 	"context"
-	"crypto"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/backup/tables"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/hex/registry"
 	"github.com/guided-traffic/quader/internal/formats/hex/rows"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -338,25 +338,35 @@ func (s *Store) PublicKey(ctx context.Context, repoID int64) ([]byte, error) {
 	return nil, nil
 }
 
-// Signer implements the port: the primary key, opened; nil when the repository has none. Rotation announce signs with the primary alone
-// (Q-HEX-5), which is what the custody's Signers returns. The secret is cleared once parsed.
-func (s *Store) Signer(ctx context.Context, repoID int64) (crypto.Signer, error) {
+// SignRegistry implements the port: the payload signed with the primary key, RSA PKCS#1 v1.5 over its SHA-512 (R-HEX-006). Rotation
+// announce signs with the primary alone (Q-HEX-5), which is the custody's first signer; the key is opened for this one call, compared
+// with pem, used once and dropped, and only the signature leaves the port (Q-ARCH-1503). The secrets are cleared.
+func (s *Store) SignRegistry(ctx context.Context, repoID int64, pem, payload []byte) ([]byte, error) {
 	if s.o.Keys == nil {
 		return nil, errNoCustody()
 	}
+	want, err := registry.ParseRSAPublicKey(pem)
+	if err != nil {
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "The repository's public key cannot be read.", errs.WithCause(err))
+	}
 	keys, err := s.o.Keys.Signers(ctx, repoID)
-	if err != nil || len(keys) == 0 {
+	if err != nil {
 		return nil, err
+	}
+	if len(keys) == 0 {
+		return nil, rows.ErrNoSigningKey
 	}
 	for _, k := range keys[1:] {
 		clear(k.Secret)
 	}
-	priv, err := repokeys.ParseRSASecret(keys[0].Secret)
-	clear(keys[0].Secret)
+	key, err := repokeys.OpenRSASigner(keys[0].Secret)
 	if err != nil {
 		return nil, fmt.Errorf("hex: the signing key cannot be read back: %w", err)
 	}
-	return priv, nil
+	if !want.Equal(key.Public()) {
+		return nil, rows.ErrSigningKeyChanged
+	}
+	return registry.SignRSA(payload, key)
 }
 
 // KeysChanged is the format's part of a change of a repository's keys, the custody's hook (repokeys.Format.Changed): nothing, as every

@@ -3,14 +3,12 @@ package hex
 import (
 	"bytes"
 	"context"
-	"crypto"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
 	"fmt"
-	"io"
 	"net/http"
 	"slices"
 	"strings"
@@ -23,6 +21,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/hex/etf"
 	"github.com/guided-traffic/quader/internal/formats/hex/hextest"
+	"github.com/guided-traffic/quader/internal/formats/hex/registry"
 	"github.com/guided-traffic/quader/internal/formats/hex/rows"
 )
 
@@ -98,19 +97,6 @@ func (t *twin) signed() int {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return t.signs
-}
-
-// countingKey is a primary key that counts its signatures in its twin.
-type countingKey struct {
-	*rsa.PrivateKey
-	t *twin
-}
-
-func (k countingKey) Sign(r io.Reader, digest []byte, o crypto.SignerOpts) ([]byte, error) {
-	k.t.mu.Lock()
-	k.t.signs++
-	k.t.mu.Unlock()
-	return k.PrivateKey.Sign(r, digest, o)
 }
 
 // HeldReplaced lists the held releases of up's package whose outer checksum up names otherwise.
@@ -462,8 +448,27 @@ func (t *twin) PublicKey(context.Context, int64) ([]byte, error) {
 	return pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der}), nil
 }
 
-func (t *twin) Signer(context.Context, int64) (crypto.Signer, error) {
-	return countingKey{PrivateKey: t.primary(), t: t}, nil
+// SignRegistry signs with the twin's primary key and counts the signature, as the port does: a pem of another key signs nothing.
+func (t *twin) SignRegistry(_ context.Context, _ int64, pem, payload []byte) ([]byte, error) {
+	sig, err := signAs(t.primary(), pem, payload)
+	if err == nil {
+		t.mu.Lock()
+		t.signs++
+		t.mu.Unlock()
+	}
+	return sig, err
+}
+
+// signAs is the port's SignRegistry over the opened primary key: rows.ErrSigningKeyChanged when pem names another key.
+func signAs(key *rsa.PrivateKey, pem, payload []byte) ([]byte, error) {
+	want, err := registry.ParseRSAPublicKey(pem)
+	if err != nil {
+		return nil, err
+	}
+	if !want.Equal(key.Public()) {
+		return nil, rows.ErrSigningKeyChanged
+	}
+	return registry.SignRSA(payload, key)
 }
 
 // proceedResolver lets every first version through the shadowing check.

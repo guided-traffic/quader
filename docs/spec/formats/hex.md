@@ -282,7 +282,8 @@ Priority: **P2** · Covers: PKG-HEX-007, PKG-HEX-009
 Status: **Built in part** (2026-12-21, package HEX-1): a remote of a format that declares `SigningKeys.Remotes` gets its key at its creation,
 listed and rotated as a local's ([remote_test.go](../../../internal/repokeys/remote_test.go), ADR-835). 2026-12-21, package HEX-6: Hex's
 declaration of the kind `rsa` and the rotation `announce`, the local's resources signed with the primary key and `public_key`
-([render.go](../../../internal/formats/hex/render.go), the data port's `PublicKey` and `Signer`), integration `hexlocal`: a resource verifies with its
+([render.go](../../../internal/formats/hex/render.go), the data port's `PublicKey` and `SignRegistry`, which signs in the port and hands
+the format the signature alone, [Q-ARCH-1503](../architecture.md#q-arch-1503--a-formats-code-asks-its-data-port-for-a-signature-and-never-holds-an-opened-key)), integration `hexlocal`: a resource verifies with its
 repository's key and not with another's. Package HEX-8: `SigningKeys.Remotes`, a remote's resources signed with its own key,
 integration `hexremote`. Package HEX-12: the fingerprint Mix prints, the API's `sshFingerprint` of a key of the kind `rsa`
 ([rsa.go](../../../internal/repokeys/rsa.go) `RSASSHFingerprintOf`, Q-HEX-124), unit `TestR_HEX_006_TheFingerprintIsTheOneMixPrints`, and

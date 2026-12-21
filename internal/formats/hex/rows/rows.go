@@ -2,7 +2,17 @@
 // (internal/formats/hex) and its data port (internal/formatdata/hex) both import it, and it imports nothing of either. It is a leaf.
 package rows
 
-import "time"
+import (
+	"errors"
+	"time"
+)
+
+// The refusals of the data port's SignRegistry (R-HEX-006, Q-HEX-117): the repository has no primary key, or its primary key is no longer
+// the one whose public part the caller read.
+var (
+	ErrNoSigningKey      = errors.New("hex: the repository has no signing key")
+	ErrSigningKeyChanged = errors.New("hex: the repository's signing key changed")
+)
 
 // Release is a row of hex_releases as a publish or a deploy writes it (R-HEX-010, R-HEX-012): one release of a package in a
 // repository. A write sets the publication and change times to the transaction's time.

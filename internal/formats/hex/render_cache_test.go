@@ -3,7 +3,6 @@ package hex
 import (
 	"bytes"
 	"context"
-	"crypto"
 	"crypto/rsa"
 	"crypto/sha256"
 	"net/http"
@@ -311,8 +310,8 @@ func TestR_HEX_019_AVirtualsResourceFollowsItsMembers(t *testing.T) {
 // promotedMeanwhile is a twin whose key was promoted between the read of the public key and the opening of the signer.
 type promotedMeanwhile struct{ *twin }
 
-func (p promotedMeanwhile) Signer(context.Context, int64) (crypto.Signer, error) {
-	return kitSigner().RSA, nil
+func (p promotedMeanwhile) SignRegistry(_ context.Context, _ int64, pem, payload []byte) ([]byte, error) {
+	return signAs(kitSigner().RSA, pem, payload)
 }
 
 // TestR_HEX_012_AKeyPromotedDuringTheReadSignsNothing: when the key the custody opens is not the one whose public part named the input,

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"io"
 	"net/http"
 	"runtime"
@@ -232,26 +233,21 @@ func signedInput(payload, pem []byte) []byte {
 	return h.Sum(nil)
 }
 
-// signFile signs the payload with the repository's primary key, opened for this one call as before (R-HEX-006): the cache holds the signed
-// file, never the key. A key that is no longer the one the ETag named (a promotion between the two reads) signs nothing: the file would
-// carry another key's signature under this input's ETag.
+// signFile asks the data port to sign the payload with the repository's primary key, opened there for this one call (R-HEX-006,
+// Q-ARCH-1503): the format never holds the key, and the cache holds the signed file. A key that is no longer the one the ETag named (a
+// promotion between the two reads) signs nothing: the file would carry another key's signature under this input's ETag.
 func signFile(ctx context.Context, st Store, repoID int64, pem, payload []byte) ([]byte, error) {
-	key, err := st.Signer(ctx, repoID)
-	if err != nil {
-		return nil, err
-	}
-	if key == nil {
+	sig, err := st.SignRegistry(ctx, repoID, pem, payload)
+	switch {
+	case errors.Is(err, rows.ErrNoSigningKey):
 		return nil, errNoSigningKey()
-	}
-	pub, err := registry.ParseRSAPublicKey(pem)
-	if err != nil {
-		return nil, errs.E(errs.Internal, errs.CodeInternal, "The repository's public key cannot be read.", errs.WithCause(err))
-	}
-	if !pub.Equal(key.Public()) {
+	case errors.Is(err, rows.ErrSigningKeyChanged):
 		return nil, errs.E(errs.Unavailable, errs.CodeUnavailable, "The repository's signing key changed while a registry resource was "+
 			"signed; try again.", errs.WithRetryAfter(time.Second))
+	case err != nil:
+		return nil, err
 	}
-	return registry.Build(payload, key)
+	return registry.File(payload, sig), nil
 }
 
 func errNoSigningKey() error {

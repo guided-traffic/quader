@@ -117,7 +117,13 @@ func Build(payload []byte, key crypto.Signer) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return Gzip((&Signed{Payload: payload, Signature: sig}).Marshal()), nil
+	return File(payload, sig), nil
+}
+
+// File writes a registry file of one key from the payload and its RSA signature (SignRSA), gzipped: what Build writes, for a caller
+// whose signature the data port made (Q-ARCH-1503).
+func File(payload, sig []byte) []byte {
+	return Gzip((&Signed{Payload: payload, Signature: sig}).Marshal())
 }
 
 // SignRSA signs the payload's SHA-512 with RSA PKCS#1 v1.5, as hex_registry:sign/2 does with public_key:sign(Payload, sha512, Key).

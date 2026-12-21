@@ -2,7 +2,6 @@ package hex
 
 import (
 	"context"
-	"crypto"
 	"encoding/json"
 
 	"github.com/guided-traffic/quader/internal/formats"
@@ -75,9 +74,11 @@ type Store interface {
 	RecordPublished(ctx context.Context, tx formats.Tx, p rows.Published) error
 	// PublicKey is the PEM of the repository's primary public key (R-HEX-006); nil for a repository without one.
 	PublicKey(ctx context.Context, repoID int64) ([]byte, error)
-	// Signer is the repository's primary key, which signs every registry resource (R-HEX-006, Q-HEX-5); nil for a repository
-	// without one.
-	Signer(ctx context.Context, repoID int64) (crypto.Signer, error)
+	// SignRegistry signs a registry resource's payload with the repository's primary key (R-HEX-006, Q-HEX-5): RSA PKCS#1 v1.5 over its
+	// SHA-512 (registry.SignRSA), the key opened for this one call and never handed out (Q-ARCH-1503). pem is the primary key's PEM the
+	// caller read first: a primary key that is another one signs nothing and is rows.ErrSigningKeyChanged (Q-HEX-117); a repository
+	// without a primary key is rows.ErrNoSigningKey.
+	SignRegistry(ctx context.Context, repoID int64, pem, payload []byte) ([]byte, error)
 }
 
 // portOf asserts the data port a hook or a handler was handed.

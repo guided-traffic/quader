@@ -306,24 +306,6 @@ func RSASSHFingerprintOf(public string) string {
 	return ssh.FingerprintSHA256(key)
 }
 
-// ParseRSASecret reads the secret of an RSA key as the custody gives it to a build (SigningKey.Secret).
-func ParseRSASecret(secret []byte) (*rsa.PrivateKey, error) {
-	block, _ := pem.Decode(secret)
-	if block == nil || block.Type != "PRIVATE KEY" {
-		return nil, errors.New("repokeys: the secret of an RSA key is no PKCS#8 PEM block")
-	}
-	defer clear(block.Bytes)
-	parsed, err := x509.ParsePKCS8PrivateKey(block.Bytes)
-	if err != nil {
-		return nil, fmt.Errorf("repokeys: the secret of an RSA key: %w", err)
-	}
-	key, ok := parsed.(*rsa.PrivateKey)
-	if !ok {
-		return nil, errors.New("repokeys: the secret of an RSA key holds another key")
-	}
-	return key, nil
-}
-
 // PublicBlock is the served keys' PEM blocks, primary first; apk reads one key per file, which the format serves from each key's
 // public part.
 func (rsaKind) PublicBlock(publics []string) ([]byte, error) {
