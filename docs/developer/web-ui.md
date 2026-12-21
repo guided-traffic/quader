@@ -174,7 +174,7 @@ through the dev server works only against a Quader whose base URL is `https://lo
   root in the browser ([Q-UI-1047](../spec/api-and-ui.md#q-ui-1047--the-ui-development-profile-keeps-the-releases-sigstore-root-and-the-walk-answers-a-refreshed-one)).
 - The seed's Bastion `dmz-berlin` reported `https://packages.dmz-berlin.example.com`, which `server.additional_base_urls` lists, so
   that Set up client answers a Bastion's snippets (R-BAS-007); no request reaches that address.
-- No advisory source reaches the network: KEV is off, and OSV reads only npm from the mirror repository `platform/advisory-mirror` (R-VULN-005), which the render seed fills with records of its own ([Renders of every screen](#renders-of-every-screen)); until then a sync run fails for the missing repository and the vulnerability screens stay empty.
+- No advisory source reaches the network: KEV is off, and OSV reads only npm and CRAN from the mirror repository `platform/advisory-mirror` (R-VULN-005), which the render seed fills with records of its own (npm) and the CRAN format's test archive (CRAN) ([Renders of every screen](#renders-of-every-screen)); until then a sync run fails for the missing repository and the vulnerability screens stay empty.
 - The `read` class of the API's rate limits admits 800 requests per 4 s instead of 200 (`api.rate_limits.read`): `make
   ui-renders` opens three pages of one user at a time, and a full run reached 197 reads of one user in 4 s, at the default's
   edge. One person in one browser stays far below the default.
@@ -560,7 +560,8 @@ server it finds running keeps its own watch). Then Playwright with
    a run that started its backend skip it: that backend ends with the run, and the next one with scanners fetches the database at its start. **Grades** ([advisories.ts](../../web/e2e/renders/advisories.ts), R-VULN-038): the profile's OSV
    source reads npm advisories from the generic repository `platform/advisory-mirror` instead of the network (`mode: repository`
    in `up.sh`, R-VULN-005); the seed uploads an archive of its own `DEMO-…` records there that affect the packages it vendors into
-   `web-frontend/npm-vendor` (`matchPublicAdvisories: always`), runs `vuln-sync-osv` and waits until `image-convert-tools@4.0.1`
+   `web-frontend/npm-vendor` (`matchPublicAdvisories: always`), and OSV's `CRAN` archive of the format's tests
+   (`internal/formats/cran/testdata/osv/all.zip`) for `readxl` in `platform/cran-vendor`, runs `vuln-sync-osv` and waits until `image-convert-tools@4.0.1`
    is graded E with its 112 fixable findings and `chart-render-kit` is graded (the database is shared, and another worktree's seed may
    have imported its own archive since). A finding with a fix is a record whose range ends in a `fixed` event at the next version.
    `chart-render-kit` has 30 stable versions and three pre-releases of 4.0.0, the grades S to E in a cycle, about half of the

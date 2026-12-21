@@ -4,7 +4,7 @@ Status: specified on 2026-12-20 by the owner's order of that day ("CRAN, Editor-
 Conan and after the open security gaps of the following week. Built: the leaves of R's DCF, names, versions and dependencies (CRAN-1, in
 part R-CRAN-003 to R-CRAN-005), of R's serialization (CRAN-2, in part R-CRAN-005, R-CRAN-009 and R-CRAN-018), the reader of a package
 file (CRAN-3, R-CRAN-004), the format with its local class and its uploads (CRAN-4) and the local's reads: the indexes, `Archive/` and
-`Meta/archive.rds` (CRAN-5, R-CRAN-005, R-CRAN-008, R-CRAN-009). R 4.6.2 installed a package with its dependency from a local
+`Meta/archive.rds` (CRAN-5, R-CRAN-005, R-CRAN-008, R-CRAN-009), the setup, the guide and the screens (CRAN-11, R-CRAN-023, R-CRAN-024). R 4.6.2 installed a package with its dependency from a local
 repository by `options(repos, netrc)`, and an older version through `Meta/archive.rds` and `Archive/` (run once by hand, CRAN-5). Every
 requirement names the package of [cran-plan.md](../../projektplan/plans/cran-plan.md) that builds it (`CRAN-<n>`); no package changes
 the platform's contract, and the plan's table says what each shared mechanism already offers. Facts marked [V] were read in the code at `d489f5349` (2026-12-20).
@@ -853,29 +853,33 @@ Acceptance criteria: R-CRAN-028's e2e set.
 ### R-CRAN-023 · Setup snippets and guide
 Priority: **P2** · Covers: PKG-CRAN-014, PKG-CRAN-015
 
-Status: **Not built** (package CRAN-11).
+Status: **Built** (2026-12-21, package CRAN-11): [setup.go](../../../internal/formats/cran/setup.go) (the clients `r`, `renv` and
+`pak`), [guide.go](../../../internal/formats/cran/guide.go) with [guide/](../../../internal/formats/cran/guide/); tests
+`TestR_CRAN_023_Snippets`, `TestR_CRAN_023_TheGuideGivesACIJobItsLines` and the kit's check 8 in `TestR_CRAN_001_Conformance`. The netrc
+line is appended by `printf`, as every format's (Q-CRAN-90); R's tab installs with remotes, which names a version (Q-CRAN-91).
 
-The client setup (R-API-030) gives each class its snippets (Q-CRAN-35); the token stands in the user's netrc file, which the snippet
-names and never writes, and never in a URL, a command or an R file:
+The client setup (R-API-030) gives each class its snippets (Q-CRAN-35); the token stands in the user's netrc file and never in a URL, an
+R file or a lockfile:
 
 | Client | Configure (in `~/.Rprofile` or the project's `.Rprofile`) | Install |
 |---|---|---|
-| R 4.6 | `options(repos = c(CRAN = "<repo>"), netrc = path.expand("~/.netrc"))` | `install.packages("<pkg>")` |
-| renv | the same lines, then `renv::init()`; `renv::snapshot()` writes `<repo>` into `renv.lock` | `renv::install("<pkg>")`, `renv::restore()` |
-| pak | `options(repos = c(CRAN = "https://<user>@<host>/api/cran/<p>/<r>/"), pkg.use_bioconductor = FALSE, pkg.cran_metadata_url = "<repo>", pkg.sysreqs_db_update = FALSE)` | `pak::pkg_install("<pkg>")` |
-| remotes | the R 4.6 lines | `remotes::install_version("<pkg>", "<ver>")` |
-| Upload (local, or a virtual with a deploy target) | the netrc file | `curl --fail-with-body --netrc -T <file> "<repo>src/contrib/"`, a binary to its directory |
+| R 4.6 | `options(repos = c(CRAN = "<repo>"), netrc = path.expand("~/.netrc"))` | `remotes::install_version("<pkg>")`, with `, "<ver>"` on a version's page (Q-CRAN-91); each install through `Rscript -e '…'` |
+| renv | the same line in the project's `.Rprofile`, and `RENV_DOWNLOAD_METHOD=libcurl` in `~/.Renviron` | `renv::install("<pkg>")`, `renv::install("<pkg>@<ver>")` |
+| pak | `options(repos = c(CRAN = "https://quader@<host>/api/cran/<p>/<r>/"), pkg.use_bioconductor = FALSE, pkg.cran_metadata_url = "<repo>", pkg.sysreqs_db_update = FALSE)` | `pak::pkg_install("<pkg>")`, `pak::pkg_install("<pkg>@<ver>")` |
+| Upload (local, or a virtual with a deploy target), each client | the netrc file | `curl --fail-with-body --netrc -T <file> "<repo>src/contrib/"`, a binary to its directory |
 
-- **The netrc line** is `machine <host> login <user> password <token>`; the snippet shows it with the placeholder `<token>` and says to
-  keep the file readable by its owner alone (`chmod 600`). pak reads `~/.netrc` itself [V-doc].
+- **The netrc line** is `machine <host> login quader password <token>`: the snippet makes `~/.netrc` its owner's alone (`chmod 600`) and
+  appends the line with `printf`, a shell builtin, the token as the reference the API fills by the credential mode (Q-CRAN-90). The host
+  has no port: libcurl and pak look a machine up by its name. pak reads `~/.netrc` itself [V-doc] and takes the password of the user its
+  address names, so the line names the same user.
 - **The repository is named `CRAN`** in `repos`: pak adds a CRAN of its own host whenever none is named, R asks for a mirror when `CRAN`
   is `@CRAN@`, and renv records the name in its lockfile [V-doc]. pak's three options keep its other requests inside Quader: no
   Bioconductor repositories of bioconductor.org, the `METADATA2.gz` it asks of Quader (which answers `404`, and pak goes on [V-run],
   H-4420), no update of its system-requirements database from a Git repository (H-4419).
 - **renv and the curl program**: renv downloads with R's libcurl, which reads `options(netrc)` [V-run], unless a `curl` program is on the
-  `PATH`; then it runs that program with the `~/.curlrc` it finds and no netrc file of its own [V-doc]. The guide says so and gives the
-  one line that keeps the plain path: `netrc` in `~/.curlrc`, or `RENV_DOWNLOAD_METHOD=libcurl` in `~/.Renviron`.
-- **A public repository** gets the same lines without the netrc file; an upload still needs the token.
+  `PATH`; then it runs that program with the `~/.curlrc` it finds and no netrc file of its own [V-doc]. renv's snippet sets
+  `RENV_DOWNLOAD_METHOD=libcurl` in `~/.Renviron`; the guide says why, and that `netrc` in `~/.curlrc` works as well.
+- **A public repository** gets the same lines without the netrc file and without `options(netrc)`; its upload writes the netrc line first.
 - **Left out of the plain path**, each with its reason in the guide: credentials in the URL (R, remotes and renv print the URL with them
   [V-run]); `headers = c(Authorization = "Bearer <token>")` per call, the form for R before 4.6 (only the calls given it send it);
   BiocManager (it adds bioconductor.org).
@@ -893,8 +897,12 @@ Acceptance criteria:
 ### R-CRAN-024 · The screens of a CRAN repository
 Priority: **P2** · Covers: PKG-CRAN-001, PKG-CRAN-011
 
-Status: **Not built** (package CRAN-11). The view data the screens read is built (2026-12-21, package CRAN-10, R-CRAN-025): the facts, the
-source and the binaries, the dependencies by kind and the search by `Title`.
+Status: **Built** (2026-12-21, packages CRAN-6, CRAN-8 and CRAN-11): the creation flows with the presets and the connection test (CRAN-8),
+the local's upload (CRAN-6), the package and version pages ([cran-facts.ts](../../../web/src/app/views/packages/cran-facts.ts), the
+blocks of `package-version-view` and `package-detail-view`) over the view data of CRAN-10 (R-CRAN-025); the client setup's clients in
+`clients.ts`; renders `new-cran-*`, `setup-cran-*`, `repository-cran-upload`, `package-cran-versions`, `package-version-cran*` and
+`cleanup-editor-cran`. **Current** marks the highest version the package holds, which in a remote may be one its upstream archived
+(H-4590).
 
 By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-user-the-plain-user-the-power-user-and-the-administrator)):
 
@@ -904,14 +912,14 @@ By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-
   R-CRAN-019. Virtual: the key, **Members** and **Deploy target**. Periods, mirror, delivery rules and notes stay in the details.
 - **A local repository's page** offers **Upload package** beside the curl line: the file, the path R-CRAN-013 proposes, the macOS build
   chosen where the file leaves it open.
-- **A package's page** (`acmehello`) shows its `Title`, its versions newest first, the newest marked **Current** and the others
+- **A package's page** (`acmehello`) shows its `Title`, its versions newest first, the highest marked **Current** and the others
   **Archived** (still installable by version), a held one R-REPO-079's mark.
 - **A version's page** shows **Package** (`Title`, `Description`, `Author`, `Maintainer`, `License`, `URL`, `BugReports`, `Published`
   or the upload's time), **Requires** (the R version of `Depends`, `SystemRequirements`, whether it needs compilation),
   **Dependencies** by kind (`Depends`, `Imports`, `LinkingTo`, `Suggests`, `Enhances`), each with its constraint, linked where the
   repository holds the package, R's base packages named and not linked; **Binaries** (Windows R 4.6, macOS arm64 R 4.6, the R 4.6 builds),
-  one row each named by platform and R version, with size, time and **Download**; **Install** with `install.packages("<pkg>")`,
-  `renv::install("<pkg>@<ver>")` and `pak::pkg_install("<pkg>@<ver>")`.
+  one row each named by platform and R version, the name the download, with size and time; **Install** with
+  `remotes::install_version("<pkg>", "<ver>")`, `renv::install("<pkg>@<ver>")` and `pak::pkg_install("<pkg>@<ver>")` (Q-CRAN-91).
 - **Hashes are details** (R-UI-283): `MD5sum`, the SHA-256 and a signature's key stand in the version's and the binary's details with a
   copy action, never as a column, a title or a link's text.
 - Package lists, the search and the suggestions find packages by name and by `Title` (R-API-062).
@@ -2308,6 +2316,42 @@ was kept would leave a remote's entry of the claimed name in the index until a m
 
 **Choice:** (a). **Applied in the spec:** R-CRAN-020.
 
+### Q-CRAN-90 · The netrc line is appended by printf, as every format's
+
+Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-11 — selected from the options below; it stands until
+the owner objects. Built: `SetupTemplates` of [setup.go](../../../internal/formats/cran/setup.go).
+
+Context: R-CRAN-023 asked for a netrc line the snippet names and never writes. The API fills the token's reference by the credential mode
+(R-API-030): in the mode `env` it becomes `${QUADER_TOKEN}`, which a netrc file does not expand. Go, conda, PyPI and Ansible append the line
+by `printf`, a builtin of the shell.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `touch ~/.netrc && chmod 600 ~/.netrc`, then `printf 'machine %s login quader password %s\n' <host> "${QUADER_TOKEN}" >>~/.netrc` (chosen) | Works in every credential mode; the file is its owner's before the token is in it; the same lines as every format's | The token stands in the shell's history in the mode `placeholder` |
+| (b) The file's content with `<token>` for the reader to type | Nothing is run | Broken in the mode `env`; a hand-written file's mode is the reader's to set |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-023.
+
+### Q-CRAN-91 · R's tab installs with remotes, which names a version
+
+Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-11 — selected from the options below; it stands until
+the owner objects. Built: the template `r.install` of [setup.go](../../../internal/formats/cran/setup.go).
+
+Context: a version's page asks the client setup for the install with the version (R-API-030), and the API puts the version after the
+package by the template's `VersionSpec`. `install.packages` takes no version: it installs the one the index lists, so on an archived
+version's page it would install another. `remotes::install_version(package, version = NULL)` installs the newest without a version
+[V-doc].
+
+| Option | For | Against |
+|---|---|---|
+| (a) `remotes::install_version("<pkg>")`, the version as its second argument (chosen) | The right version on every page; the newest without one | needs remotes installed |
+| (b) `install.packages("<pkg>")` | R alone | An archived version's page installs the current one |
+| (c) A fourth client `remotes` | Each command its tab | R's tab keeps the defect of (b) |
+
+**Choice:** (a). The guide names `install.packages` for the newest. Every client's install is a command of the terminal, as the setup
+shows every install step: `Rscript -e 'remotes::install_version("<pkg>", "<ver>")'`, and the same for renv and pak. **Applied in the
+spec:** R-CRAN-023, R-CRAN-024.
+
 ## What this does not cover
 
 ### H-4563 · The search by Title reads the DESCRIPTIONs without an index
@@ -2500,6 +2544,21 @@ the signature valid.
 Component: the encodings (R-CRAN-004, Q-CRAN-47). Subject: a DESCRIPTION with `Encoding: latin1` and a byte from 0x80 to 0x9F. **Live**
 for such files: the screens show Windows-1252's character (0x92 as `’`) where R on Linux reads a control character; the five bytes
 Windows-1252 leaves undefined refuse the file.
+
+### H-4590 · Current marks the highest version held, not the upstream's
+
+Component: the package page's mark (R-CRAN-024, `cranVersionMark` of [cran-facts.ts](../../../web/src/app/views/packages/cran-facts.ts)).
+Subject: a package a remote holds. **Live** for a remote that stored only older versions: the highest stored version is marked **Current**
+though the upstream's index lists a newer one. The page lists stored versions; the upstream's current one is the tab Upstream's.
+
+### H-4591 · An offline remote that stores no source index refuses a first upload beside it
+
+Component: the shadowing check (R-REPO-048, R-CRAN-019, Q-CRAN-77, `ServesName` of [names.go](../../../internal/formats/cran/names.go)).
+Subject: a local repository that a virtual shares with a CRAN remote in offline mode, or with one whose upstream cannot be reached, before
+the remote stored a source index. **Live**: the job `cran-remote-index` fails with `not_cached_offline`, the check stays unknown, and the
+first upload of a name by a member without **manage** is `503 shadow_check_unavailable` for as long as the remote stays so (seen
+on 2026-12-21: the render seed's upload into a local beside the offline `platform/cran-cloud`). A member with **manage** passes.
+conda answers "not served" in this case (H-4110); an offline remote that has read no index serves no name it could be asked for.
 
 ### H-4571 · The connection test fetches one package file
 

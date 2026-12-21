@@ -17,7 +17,7 @@ A package is the `Package` of its DESCRIPTION, such as `acmehello`. Its version 
 |---|---|
 | uploading a source package or a binary with `curl -T` or on the screen | works |
 | `install.packages()`, `available.packages()` and `remotes::install_version` with R 4.6 | works |
-| `renv`, `pak` | not tested yet |
+| `renv`, `pak` | set up as documented; not tested yet |
 | a reader who may read some packages only: the others are not in the index | works |
 | delete, restore, copy and move | works |
 | R 4.6's package signature `SHA256.sig`, checked against trusted keys | works |
@@ -55,7 +55,6 @@ A package goes where R reads it. Quader reads the DESCRIPTION and refuses a file
 - A file never changes: the same bytes again pass, other bytes are refused. `1.0-2` and `1.0.2` are one version.
 - A binary's version may be uploaded once for each R version and platform.
 - A repository holds one spelling per name: `Acmehello` is refused beside `acmehello`.
-- A source package without `NeedsCompilation` gets it from its `src/` directory, as R's own index does.
 
 ### On the screen
 
@@ -90,6 +89,23 @@ Without a netrc file, give the token as a header: `install.packages("acmehello",
 | `src/contrib/Archive/<package>/<file>` | an older source version's file |
 
 An upload is in the next index on every server at once.
+
+### Set up client
+
+**Set up client** gives the lines for R, renv and pak; an install runs as `Rscript -e '…'`.
+
+![Set up client of a virtual CRAN repository: the token in ~/.netrc, the repository named CRAN in ~/.Rprofile](../shots/setup-cran.light.png)
+
+| Tab | Configured in | Install a version |
+|---|---|---|
+| R | `~/.Rprofile` | `remotes::install_version("acmehello", "1.0.0")` |
+| renv | `.Rprofile`, `~/.Renviron` | `renv::install("acmehello@1.0.0")` |
+| pak | `~/.Rprofile` | `pak::pkg_install("acmehello@1.0.0")` |
+
+### A package's page
+
+The highest version is **Current**, the others **Archived**, installed by version. **Files** names each binary by platform and R
+version.
 
 ## Use CRAN through Quader
 
@@ -138,8 +154,7 @@ The tab **Upstream** [searches the index](../security/remote-curation.md#the-tab
 
 ## One URL for R: a virtual repository
 
-Point R at a virtual repository over your local repository and a remote of CRAN. R then needs one URL, and your CI uploads to the
-same one.
+A virtual over your local repository and a remote of CRAN gives R one URL, for installs and your CI's uploads.
 
 ```r
 # example: ~/.Rprofile, the virtual platform/cran-all over platform/cran and platform/cran-cloud
@@ -157,8 +172,7 @@ install.packages("acmehello")
 | `Meta/archive.rds`, `Archive/`, a file | the member the index takes the package from first |
 | an upload to the virtual's URL | its deploy target; without one `405 no_deploy_target` |
 
-A member that cannot answer is left out, and the answer marked partial. A reader who may not fetch new packages through a remote
-member sees only what Quader stores of it. Put CRAN before an R-universe: the first member wins a name, not the highest version.
+A member that cannot answer is left out. A reader who may not fetch through a remote member sees only what Quader stores. Put CRAN before an R-universe: the first member wins a name, not the highest version.
 
 ## Delete, restore, copy and move
 
@@ -169,8 +183,7 @@ member sees only what Quader stores of it. Put CRAN before an R-universe: the fi
 | delete for good | the version may be uploaded again, with any bytes |
 | copy or move a version | its files in the same directories of the target, checked as an upload |
 
-A file in the trash blocks its version's upload and copy: restore it, or delete it for good. A copy is refused when the target holds the
-version with other bytes, or as a version R holds equal.
+A file in the trash blocks its version's upload and copy until it is restored or deleted for good.
 
 ## Signatures
 

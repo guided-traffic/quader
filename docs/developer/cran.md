@@ -5,9 +5,9 @@ Status: the leaves and the class `local` are built (packages CRAN-1 to CRAN-6 of
 file, every path classified, the upload by `PUT` and from the screen with its checks, the three indexes, `Meta/archive.rds` and `Archive/`
 rendered from the rows for the caller's view, delete, restore, copy and move, and R 4.6's package signature. Built too is what the
 screens and the scanners know of a package: a version's facts, its dependencies, its ranges and release lines, an endpoint's exposure
-and OSV's `CRAN` advisories. The class `remote` with its presets, probe and catalogue is built (CRAN-7), and so is the class `virtual`
-(CRAN-9); the connection test's later stages and the mirror (CRAN-8) are not. The requirements are in
-[spec/formats/cran.md](../spec/formats/cran.md).
+and OSV's `CRAN` advisories. The class `remote` with its presets, probe, catalogue, connection test and mirror is built (CRAN-7,
+CRAN-8), and so is the class `virtual` (CRAN-9). The setup for R, renv and pak, the guide, and the package and version pages are built
+(CRAN-11). The requirements are in [spec/formats/cran.md](../spec/formats/cran.md).
 
 Three facts to have in your head first:
 
@@ -198,6 +198,18 @@ flowchart TB
 - **An upload below the virtual** is shadow-checked by the remote member's `ServesName` over its stored source index
   ([above](#the-connection-test-the-shadowing-check-and-the-mirror)).
 
+## Setup, guide and pages
+
+| Piece | Where | Rule |
+|---|---|---|
+| Clients | `clients` of [setup.go](../../internal/formats/cran/setup.go) | three tabs: R, renv, pak; each names the repository `CRAN` in an `.Rprofile` (R-CRAN-023) |
+| Token | the snippet `<client>.configure.netrc` | a line for `~/.netrc` by `printf`, only for a private repository with a credential; R 4.6, renv with `RENV_DOWNLOAD_METHOD=libcurl` and pak read it (Q-CRAN-90) |
+| Install | `<client>.install`, `<client>.remote.install` | a shell command `Rscript -e '…'`; R by `remotes::install_version`, the one call that takes a version (Q-CRAN-91); renv by `renv::install`, pak by `pak::pkg_install` |
+| Upload | `<client>.curl.publish` | `curl -T` below `src/contrib/` with the token of `~/.netrc` |
+| Guide | [guide.go](../../internal/formats/cran/guide.go), [guide/](../../internal/formats/cran/guide) | ten sections; the CI lines use `bundlehost`, the API's `hostname` is no guide function |
+| The page's facts | [cran-facts.ts](../../web/src/app/views/packages/cran-facts.ts) | the metadata of `Describe` to Package details, Requires, links, the five fields (a base package marked "part of R", not linked) and the table Files by platform; MD5 and SHA-256 are details (R-UI-283) |
+| Current, Archived | `cranVersionMark`, [package-detail-view.html](../../web/src/app/views/packages/package-detail-view.html) | the highest version held is Current, every other Archived (H-4590) |
+
 ## A package file through the leaves
 
 ```mermaid
@@ -327,6 +339,8 @@ Migration `00327_cran.sql` (formats/cran.md R-CRAN-008):
 | Integration, `cranvirtual` | `TestR_CRAN_020_AVirtualRepositoryMergesItsMembers`: uploads through the virtual to its deploy target, the index per name from one member with `304`, files from the listing member, a held and a claimed name never asked of the stub, `archive.rds` and `Archive/` by the same choice, a claim set after the merge was kept, a reader without fill, no deploy target; about 4 s with the stack's start | the stub's five names, one archived version; files under 1 KB |
 | Unit, `cran` | `TestR_CRAN_019_TheHintsNameAMistypedAddress`, `…_TheIndexStageCountsTheEntries`, `…_TheFileStageHoldsTheFileToItsSum`, `…_TheRegistrationCarriesThePresetsAndTheTest`, `…_TheShadowingCheckReadsTheSourceIndex`, `…_TheMirrorFetchesTheNamedSourcePackages`; about 0.04 s together | indexes of a few entries and files of a few hundred bytes built in the test; 64 MiB of zeros hashed in chunks of 1 MiB for the file bound |
 | Integration, `cranremote` | `catalogueCases` of `catalogue_test.go` in the same installation: a mirror pass, the shadowing check with the job's fill, the connection test over a second host and a tampered file, a file a redirect serves from the second host; 0.32 s | four roots of the stub, one or two packages each, under 1 KB |
+| Unit, `cran` | `TestR_CRAN_023_Snippets`: every class, a private and a public repository and the credential mode `none`, the token only on the `printf` line, an install with a version; `TestR_CRAN_023_TheGuideGivesACIJobItsLines`; under 0.01 s; the kit's check 8 renders every snippet and guide section | strings only |
+| Unit, `web` | `cran-facts.spec.ts`: a version's details, Requires, links, paragraphs, the five fields with a base package and an unreadable field, the files by platform, the MD5, Current and Archived; about 0.01 s | one metadata object written in the test |
 | Unit, `cran/pkgfile` | `TestR_CRAN_004_*`: each kind built in the test, the three files of R's own tools, the encodings, every refusal with its rule and member, `Built`; `FuzzR_CRAN_004_ReadTar` and `FuzzR_CRAN_004_ReadZip` | archives under 2 KB built in the test; `testdata/real/`, 13 KB |
 
 To renew R's answers after an R release, raise the image in the `testdata/make.R` files and run them as their header says; a changed line of

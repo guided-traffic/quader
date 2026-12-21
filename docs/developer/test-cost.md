@@ -3714,3 +3714,18 @@ The fake `clamd` now reads the members of a zip, as ClamAV does: every malware c
 handed, microseconds for the tests' archives. The render `files-vsx-signatures` joins the renders: the stored `.vsix`'s section
 **Signatures** in three states, 8.7 s as plain in one pass [V] (a stub of a registry in the seed, two `.vsix` of about 1.2 KB). No e2e
 leg, no client image. With 25 formats the cost stays the format's own.
+
+## 111. What the client setup and the package pages of CRAN add (CRAN-11, 2026-12-21)
+
+The snippets of R, renv and pak for the three classes and a public repository, the guide with its CI lines, the facts of a version's page
+and the marks Current and Archived (formats/cran.md R-CRAN-023, R-CRAN-024, Q-CRAN-90, Q-CRAN-91). Measured on the development machine
+(`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit and kit, `internal/formats/cran` | `TestR_CRAN_023_Snippets`, `TestR_CRAN_023_TheGuideGivesACIJobItsLines`; the kit's check 8 now runs for CRAN's setup and guide | each under 0.01 s, the package 0.93 s [V] | templates only | the job `unit tests`: nothing measurable [I] |
+| Web unit | three tests of `The facts of an R package version`; `clients.spec.ts` and `guides.spec.ts` gain CRAN's captions and titles | the file under 0.01 s of tests [V] | one metadata object of a few hundred bytes | nothing measurable [I] |
+| Render | CRAN's budget grows from 3 to 10 pairs: `setup-cran-local`, `setup-cran-virtual`, `repository-cran-upload`, `package-cran-versions`, `package-version-cran`, `package-version-cran-details`, `cleanup-editor-cran`; `setup-cran-pak` and `package-version-cran-advisories` render on a change of CRAN's code and every night. The seed adds two repositories, 14 package files under 1.2 KB and OSV's CRAN archive (11,944 bytes), graded in the sync the seed already waits for | the seven added screens 32.6 s a language, the two others 9.7 s [V] | packages under 1.2 KB | a push that changes CRAN's own code: about 33 s a language [I] |
+| Docs shot | `setup-cran` for the manual's format page; `advisory-sources` taken again for its row OSV CRAN | 2.8 s [V] | — | the shots a change reaches, as before |
+
+No e2e leg is added. With 25 formats the cost stays CRAN's own: every case is in the format's package, its spec file or its screens.

@@ -18692,10 +18692,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CRAN
 
-73 questions on [spec/formats/cran.md](spec/formats/cran.md).
+75 questions on [spec/formats/cran.md](spec/formats/cran.md).
 
 <details>
-<summary>Q-CRAN: 73 questions</summary>
+<summary>Q-CRAN: 75 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18772,6 +18772,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CRAN-82](spec/formats/cran.md#q-cran-82--the-choice-is-the-same-for-every-caller-the-callers-read-applies-after-it) | The choice is the same for every caller; the caller's read applies after it | Decided by the development agent on 2026-12-21 in building package CRAN-9 | (a) The member of each name is chosen over the members' parts; a name the caller may not read in that member is left out | — |
 | [Q-CRAN-83](spec/formats/cran.md#q-cran-83--a-file-is-asked-of-the-member-that-lists-its-name-first-then-of-the-others) | A file is asked of the member that lists its name first, then of the others | Decided by the development agent on 2026-12-21 in building package CRAN-9 | (a) The member whose index of the directory lists the name first, then the name's other members of the plan in their order; a miss or a remote member's failure goes on to the next | — |
 | [Q-CRAN-84](spec/formats/cran.md#q-cran-84--a-kept-merge-holds-its-claim-decisions-and-is-served-only-while-they-stand) | A kept merge holds its claim decisions and is served only while they stand | Decided by the development agent on 2026-12-21 in building package CRAN-9 | (a) The kept merge holds every claim answer it asked; a hit asks them again and renders anew when one differs; a merge a member was left out of, or that a caller's read narrows, is not kept | — |
+| [Q-CRAN-90](spec/formats/cran.md#q-cran-90--the-netrc-line-is-appended-by-printf-as-every-formats) | The netrc line is appended by printf, as every format's | Decided by the development agent on 2026-12-21 in building package CRAN-11 | (a) `touch ~/.netrc && chmod 600 ~/.netrc`, then `printf 'machine %s login quader password %s\n' <host> "${QUADER_TOKEN}" >>~/.netrc` | — |
+| [Q-CRAN-91](spec/formats/cran.md#q-cran-91--rs-tab-installs-with-remotes-which-names-a-version) | R's tab installs with remotes, which names a version | Decided by the development agent on 2026-12-21 in building package CRAN-11 | (a) `remotes::install_version("<pkg>")`, the version as its second argument | — |
 
 </details>
 
