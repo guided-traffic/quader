@@ -2457,7 +2457,9 @@ async function* mirrorFailures(page: Page): AsyncGenerator<string> {
     // The newest reindex of the npm repository, which the panels read for a holder of manage: none.
     await page.route(`${repo}/reindex`, (route) => (route.request().method() === 'GET' ? answer<'RepositoryReindex'>(route, { job: null }) : route.fallback()));
     await page.reload();
-    section = page.locator('main .consumer-panels quader-disclosure').first();
+    // The Mirror panel by its own mark: it comes with the mirror's status, after the panels of the manage check. As the first panel, the
+    // walk opened Package metadata whenever the status answered after the click (the chain-66 gate at 1,024 px, Q-UI-2519).
+    section = page.locator('main .consumer-panels quader-disclosure[data-testid="consumer-mirror"]');
   } else {
     await answerWith<'Repository'>(page, repo, (body) => mirrored(body, { maxBytes: 10_737_418_240 }));
   }

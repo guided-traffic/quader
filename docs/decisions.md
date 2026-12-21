@@ -22598,10 +22598,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1206 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1207 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1206 questions</summary>
+<summary>Q-UI: 1207 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23811,6 +23811,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2505](spec/api-and-ui.md#q-ui-2505--a-bulks-failure-shows-the-stages-of-its-one-request) | A bulk's failure shows the stages of its one request | Decided by the development agent on 2026-12-21 | (a). | — |
 | [Q-UI-2506](spec/api-and-ui.md#q-ui-2506--the-german-list-of-downloads-stays-a-table-at-1440-px) | The German list of downloads stays a table at 1,440 px | Decided by the development agent on 2026-12-21 | (a). | — |
 | [Q-UI-2510](spec/api-and-ui.md#q-ui-2510--the-web-says-blob_unreadable-in-its-own-words-and-the-storage-page-names-a-damaged-read-damaged) | The web says blob_unreadable in its own words, and the storage page names a damaged read Damaged | Decided by the development agent on 2026-12-21 | (a). | — |
+| [Q-UI-2519](spec/api-and-ui.md#q-ui-2519--a-walk-acts-on-what-stands-still) | A walk acts on what stands still | Decided by the development agent on 2026-12-21 (RED-67) | (a). | — |
 
 </details>
 

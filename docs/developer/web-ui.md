@@ -472,6 +472,16 @@ Not watched: a client the walk opens itself (`request.newContext`: [cli-login.ts
 command-line logins, which no list shows), and a read that changes something (a download counts).
 [writes.spec.ts](../../web/e2e/renders/writes.spec.ts) holds the rule on a fixture server (`make ui-layout-test`, about 0.2 to 2 s an engine).
 
+**A walk acts on what stands still.** The run settles a screen before each picture, not between a walk's acts. So a walk names the
+section it acts in by a mark of its own (a test ID, a class), never as the first of sections that come with different calls, and it
+acts inside a region it has just opened only after `settleAct` of [settle.ts](../../web/e2e/renders/settle.ts)
+([Q-UI-2519](../spec/api-and-ui.md#q-ui-2519--a-walk-acts-on-what-stands-still)):
+
+| Walk | Acted on | What happened (failure seen) |
+|---|---|---|
+| `mirrorFailures`, as plain | the first panel of the consumer view, read before the mirror's status answered | opened **Package metadata**; the gate of chain 66 at 1,024 px |
+| `deletionFiles` ([trash.ts](../../web/e2e/renders/trash.ts)) | the link to a deletion's files, while its details opened | at 390 px the details move 12 px when their opening ends ([H-4619](../spec/api-and-ui.md#h-4619--a-stacked-list-gives-its-closed-details-a-place-for-200-ms-after-every-measurement)); pressed before, released beside the link (CI run 50792866080) |
+
 **Parts.** `SHARD=i/n` (`UI_RENDERS_SHARD` of [paths.ts](../../web/e2e/renders/paths.ts)) renders every n-th pair of screen and kind
 of user, from the i-th, in the order of `render.spec.ts` (the screens of `screens.ts`, each with its kinds): the parts of one n hold
 each pair exactly once, differ by one pair at most, and a new screen joins one by its place in `screens.ts`, without a list to edit.

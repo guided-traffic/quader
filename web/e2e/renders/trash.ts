@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { APIRequestContext, Page, expect } from '@playwright/test';
 import { answer } from './answer';
 import { expectStatus, mainProject, patient, pushImage } from './seed';
+import { settleAct } from './settle';
 
 /*
  * The trash can (api-and-ui.md R-UI-014, Q-UI-2076): three deletions of the power user in the main project, made through the API with
@@ -98,10 +99,16 @@ async function listed(page: Page, name: string): Promise<void> {
   await page.waitForLoadState('networkidle');
 }
 
-/** A row's details opened, with its files read. */
+/**
+ * A row's details opened, with its files read, and the screen standing still: an act inside them waits for the opening to end
+ * (Q-UI-2519). At 390 px the other deletions' closed details hold a line of the list until it ends (H-4619) and then leave it, which moves
+ * the details 12 px up; a click pressed on the link to the deletion's files before and released after it lands beside the link, and the
+ * page stays (CI run 50792866080, part 6).
+ */
 async function details(page: Page, name: string): Promise<void> {
   await row(page, name).locator('[data-testid="trash-row-toggle"]').click();
   await expect(page.locator('main [data-testid="trash-details"] ul.files li').first()).toBeVisible();
+  await settleAct(page);
 }
 
 /**

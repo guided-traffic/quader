@@ -45270,6 +45270,20 @@ least 20 rem wide in every list, whatever its values. A list of long values brea
 **Result** stands in three or four lines in the cards of **Jobs** at 1,024 px. Live, a matter of reading, nothing is cut. What would end it:
 a least width a list declares for its cards, where its renders show it is needed.
 
+### H-4619 · A stacked list gives its closed details a place for 200 ms after every measurement
+
+Stage: R-UI-174, the details of a list's rows while the list stands as cards (`tbody tr.expansion` of
+[_list-screens.scss](../../web/src/styles/_list-screens.scss)). The data table measures itself as a table, with the class `stacked` taken
+off and given back in the same task (`measure` of [data-table.ts](../../web/src/app/shared/ui/data-table.ts)); the style read between them
+starts the cards' transition of `display` on the details of every row, closed ones included. A closed one then holds a line of the grid,
+with its gap of 12 px, until the transition ends 200 ms later, and leaves it. Measured in the trash can of `assets` at 390 px
+(2026-12-21): opening the details of one of three deletions started the transition on all three; when it ended, the opened details moved
+12 px up and the list lost 23 px. Every measurement takes the same round trip (a change of the rows or of a text, of the list's width, a
+font that arrives): read in the code, not measured. Live on a phone or a narrow window: the content under a closed row's details jumps
+200 ms after the list changed. The renders picture the list after it, and a walk acts inside opened details only once they stand still
+([Q-UI-2519](#q-ui-2519--a-walk-acts-on-what-stands-still)). What would end it: a measurement that leaves the closed details as the
+cards show them (hidden), checked against the renders of every list as cards.
+
 ### H-2691 · The drawer's repositories are a list of every readable repository
 
 Stage: R-UI-015, the filter **Repository** of the tab Files: every repository the reader may read is a check box, read when the drawer
@@ -46039,3 +46053,30 @@ size marks it as well, and showed `no_copy` raw.
 | (b) Show the server's English sentence | No translation | English in a German screen (R-UI-042) |
 
 **Choice:** (a). **Applied in the spec:** R-UI-042, R-UI-265, R-UI-299.
+
+### Q-UI-2519 · A walk acts on what stands still
+
+Status: **Decided by the development agent** on 2026-12-21 (RED-67) — selected from the options below; it stands until the owner objects.
+Built: the walk `mirrorFailures` of [screens.ts](../../web/e2e/renders/screens.ts) finds the consumer view's panel Mirror by its mark
+`data-testid="consumer-mirror"` ([repository-detail.html](../../web/src/app/features/repositories/repository-detail.html)); `details` of
+[trash.ts](../../web/e2e/renders/trash.ts) waits with `settleAct` once a deletion's details show their files (the walks `deletionFiles`,
+`repositoryTrash` and `imageTrash`). No test added; the rule is in [web-ui.md](../developer/web-ui.md#renders-of-every-screen).
+
+Context: two screens failed now and then at a later width, the list they waited for empty. `mirror-failures` as plain (the gate of chain
+66, 1,024 px) clicked the first panel of the consumer view after its reload; the panels of the manage check come before the mirror's status
+answers, so the first was **Package metadata** whenever the status came after the click (reproduced with the status answered 1.5 s late:
+3 of 3). `trash-deletion` as power (CI run 50792866080, part 6, 390 px) clicked the link to a deletion's files while its details opened;
+when the opening ended the link moved 12 px up ([H-4619](#h-4619--a-stacked-list-gives-its-closed-details-a-place-for-200-ms-after-every-measurement)),
+and a press on the link released after it lands beside it: the link keeps the focus and the page stays (reproduced by a press held 150
+ms: 3 of 3). The run settles a screen before each picture, not between a walk's acts.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A walk names the section it acts in by a mark of its own, and settles before an act inside a region it opened (chosen)** | The two causes end where they are; costs a settle where a walk opens a region it then acts in (`trash-deletion`: a median of 4.8 s a run before, 5.0 s after, the latter beside `make web-test`) | Each walk must keep it; nothing fails a walk that does not |
+| (b) The run settles after every act of every walk | Every walk safe at once | A settle per act, about 700 acts a part of CI; a walk that acts while a load is held needs an exception |
+| (c) A check that fails a click made while an animation runs | Makes the pattern fail at once | Its reach over every screen and walk is not known; a pass of every screen to find out |
+
+**Choice:** (a). **Rationale:** both failures were a walk's own act on a screen still changing, at a place the walk could name; (b)
+pays a wait at every act to cover two, and (c) is worth its cost only if the pattern returns. Local runs of the two screens, before and
+after: 0 of 20 each failed without provocation before (and `trash-deletion` 0 of 60 beside `make web-test`), 0 of 25 each after, beside
+`make web-test`; provoked as above, 3 of 3 each before, 0 of 3 each after.
