@@ -1,7 +1,7 @@
 # Hex · Elixir, Erlang and Gleam packages in the local, remote and virtual class
 
 > **State (2026-12-21):** specified; HEX-2, the leaves of the term formats, landed with chain 60, HEX-4, the registry's leaf, with chain 62;
-> HEX-1, HEX-3 and HEX-5 landed with chain 67;
+> HEX-1, HEX-3 and HEX-5 landed with chain 67; HEX-6, the class local with the publish, the deploy and the signed registry, with chain 70;
 > planned by the owner's order of 2026-12-20 ("CRAN, Editor-Erweiterungen und Hex so einplanen"), built after Conan, after the open
 > security gaps of the following week, and after CRAN and the editor extensions. Specified in this change: [formats/hex.md](../../spec/formats/hex.md) (R-HEX-001 to R-HEX-027, Q-HEX-1 to
 > Q-HEX-39, H-4450 to H-4465) and on the owning pages the preset's row of R-REPO-062 with the sentence on its probe
