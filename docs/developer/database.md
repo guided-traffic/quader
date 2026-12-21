@@ -1984,3 +1984,21 @@ by the unit tests of [units_test.go](../../internal/fills/units_test.go) and the
 `SignatureTrustRootSucceeded` sets it; `SignatureStats` and `SignatureSettings` read it for the gauge of the root's age and the admin page
 ([Q-SIG-536](../spec/signatures.md#q-sig-536--the-roots-age-counts-from-the-last-refresh-that-confirmed-it)). The table stays `data`. Tested by
 `TestR_SIG_039_EveryRefreshThatSucceedsConfirmsTheRoot` ([epoch_test.go](../../test/integration/signatures/epoch_test.go)).
+
+## A Debian index's rows have generations (00334)
+
+An expand migration (R-DEB-023, Q-DEB-175 to Q-DEB-177): a parse writes its rows beside the live ones and swaps them in.
+
+```mermaid
+erDiagram
+    deb_remote_indexes ||--o{ deb_remote_index_generations : "not live: pending or retired"
+    deb_remote_indexes ||--o{ deb_remote_entries : "read where generation is the live one"
+    deb_remote_indexes ||--o{ deb_remote_descriptions : "read where generation is the live one"
+```
+
+| Object | What |
+|---|---|
+| `deb_remote_indexes.generation`, `last_generation` | the live generation of the path, 0 (and `sha256` NULL) before the first swap; the highest number given |
+| `deb_remote_entries.generation`, `deb_remote_descriptions.generation` | the generation a row was parsed in; the rows that existed are generation 1; index `deb_remote_entries_generation` for the deletion |
+| `deb_remote_index_generations` | a generation that is not live: `pending` (at most one per path) with its cursor, or `retired`, whose rows go in batches. Export class `data`, a cache row that goes with its index |
+| `live_item` | the function of 00282, reading the digest of a remote's package file from the live generation only |

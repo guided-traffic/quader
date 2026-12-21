@@ -88,13 +88,6 @@ leaves (the next record holds the members of that build only, so it follows from
 
 ## What this does not cover
 
-### H-726 · The build after a local publication is enqueued after the commit that published, not in it
-
-`triggerVirtuals` runs when the publication of a local member has returned and logs a failure to enqueue as a warning. A replica that stops
-between the two loses that trigger. The next check by the period builds the virtual repository, so the delay is bounded by
-`virtual.mergedMetadataTtlSeconds`, not by `deb.virtual_index_interval`. Dormant until a replica stops in that window; real for a deployment
-that sets a long period.
-
 ### H-727 · A member whose release has no Valid-Until can be held at its last verified copy for as long as the upstream is unreachable or unverifiable
 
 The remote engine stores a newer release only when a current key verifies it and keeps serving the last verified one otherwise, and a build

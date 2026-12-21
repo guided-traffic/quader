@@ -74,8 +74,9 @@ verified for a directory, rises only, and survives the removal of the key that v
 older than the floor leaves the stored document where it is and counts in `quader_deb_release_rollbacks_total`, so a validly signed old
 release replayed by a mirror or an attacker, also one signed by a key that stays in the set, never replaces a newer one. Between
 unverified releases (no keys) the received copy replaces the stored one by fetch time, and the 10-minute bound on `Date` keeps a forged
-far-future date from freezing the remote; a `Release` and `Release.gpg` the engine serves without storing them, while the object store is
-unavailable, pass the floor unchecked ([H-2467](#h-2467--a-release-pair-served-during-an-outage-of-the-object-store-is-not-held-to-the-floor)). Integration tests: `TestR_DEB_020_ARepositoryWithKeysStoresAReleaseOnlyWhenAKeyOfTheSetVerifiesIt`,
+far-future date from freezing the remote. A `Release` with its `Release.gpg` is served only under the decision of its record, also when the
+engine could not store the document because the object store is unavailable: an older pair is refused with 502 `deb_release_invalid`
+([Q-DEB-173](../spec/formats/debian.md#q-deb-173--a-release-pair-is-served-only-under-the-decision-its-record-returns)). Integration tests: `TestR_DEB_020_ARepositoryWithKeysStoresAReleaseOnlyWhenAKeyOfTheSetVerifiesIt`,
 `TestR_DEB_019_AnOlderReleaseDoesNotReplaceAVerifiedOneButReplacesAnUnverifiedOne`.
 
 ## Keys: saving, rotating, removing
@@ -113,11 +114,22 @@ would leave without keys is **disabled** and reported suspended, never left serv
 forty upper-case hexadecimal digits, or are more than 32, is malformed and skipped. Integration test:
 `TestR_DEB_032_TheReplayOfARemovalTakesTheFingerprintsOutOfTheRestoredDocument`.
 
-The rows of a remote are cache rows. A restore with `backup.exclude.remote_caches` deletes the cache and the four tables
+The rows of a remote are cache rows. A restore with `backup.exclude.remote_caches` deletes the cache and the four tables, with the unfinished generations of a parse,
 (`deb_remote_releases`, `deb_remote_files`, `deb_remote_indexes`, `deb_remote_entries`) for every Debian remote through the storage
 delete path (`PurgeRemoteCaches`), so the floors go with them
 ([H-630](../spec/formats/debian.md#h-630--a-restore-without-remote-caches-forgets-the-newest-upstream-release-a-remote-had-seen)).
 Integration test: `TestR_BAK_008_ARestoreWithoutRemoteCachesDeletesTheRowsOfADebianRemote`.
+
+## The rows a parse is writing
+
+The gate of a package file, the shadowing check, the mirror and the screens read the rows of an index's **live** generation only. A parse
+writes a new generation in short transactions and one short transaction makes it the live one, so a reader compares against the digests of
+one release, the earlier or the new, never a mixture; a parse that crosses a bound, fails or stops leaves the earlier generation, and its
+own rows are deleted by it or by the remote's housekeeping
+([Q-DEB-175](../spec/formats/debian.md#q-deb-175--a-parse-writes-a-new-generation-of-an-indexs-rows-in-short-batches-and-swaps-it-in-with-one-short-transaction),
+[Q-DEB-176](../spec/formats/debian.md#q-deb-176--a-second-parse-of-an-index-yields-waits-for-the-swap-or-supersedes-and-the-housekeeping-removes-what-a-stopped-one-left)).
+An upstream that serves a crafted index therefore holds neither a transaction nor a lock for the length of its parse. Integration test:
+`TestR_DEB_023_AParseWritesItsGenerationInBatchesWhileReadersSeeTheEarlierOne`.
 
 ## The shadowing check
 
@@ -171,25 +183,9 @@ that the next fill replaces in place; one that no release lists any more (a drop
 (`deb_not_in_release`) and leaves the cache with the engine's unused-retention rule, not with the job. Live for a remote whose upstream
 drops indexes; real as disk use until the unused-retention period.
 
-### H-742 · A parse holds a transaction open for its length
-
-The job `deb-remote-parse` deletes the rows of an index path and inserts the new ones in one transaction (R-DEB-023), so that the earlier
-rows stay when a bound is crossed. The transaction is open while the index is decompressed and read, which takes seconds for an index of
-tens of megabytes, and a second parse of the same directory waits for its lock. Live on the worker role for every parse; real for a
-directory with many large indexes parsed together.
-
 ### H-743 · The shadowing check answers undetermined until a worker has fetched and parsed
 
 A suite of the scope with no stored usable release, or with indexes that are not parsed, is undetermined (Q-DEB-41). The remote's job
 settles it, and runs only on a replica that claims jobs. In an installation without a worker the check stays undetermined and an upload
 of a new name answers 503 `shadow_check_unavailable` for a caller without `manage`. Live for a virtual repository with a Debian remote
 member; real for an installation that runs only the web role.
-
-### H-2467 · A Release pair served during an outage of the object store is not held to the floor
-
-Stage: `verifyPair` of [handlers_remote.go](../../internal/formats/deb/handlers_remote.go), which records the verified `Release` and ignores
-the decision `RolledBack` the record answers. Subject: the APT clients of a Debian remote with keys that read `Release` and `Release.gpg`.
-Dormant while the object store takes fills: the engine then serves the stored, newer document. While it cannot, the engine serves a fetched
-document without storing it ([metadata.go](../../internal/proxy/metadata.go) `unstoredDocument`), and an older pair, validly signed and
-within its `Valid-Until`, is served past the anti-rollback floor. `InRelease` is not affected: it is served only while its stored record verifies. What makes it real:
-an upstream, or a party on its path, that replays an old signed release during an outage of the object store.

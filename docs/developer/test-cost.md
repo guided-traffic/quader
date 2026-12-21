@@ -3975,3 +3975,29 @@ web unit is added: the screens' format list named vsx before, and `e2e-legs.sh` 
 the formats without a leg. With 25 formats the cost stays a constant of the format's own: one leg started by its own files and its pins
 alone, one image that no other leg loads, and one job in the nightly's lane that ended first. Not measured: the leg on an amd64 runner,
 the client image for `linux/amd64` and its minutes in CI; they come with its first runs.
+
+## 128. What the generations of a Debian index's rows add (GAP-48, 2026-12-21)
+
+The parse in batches with its swap, the refusal of a rolled-back `Release` pair during an outage of the object store, the virtual build in
+the member's transaction (formats/debian.md Q-DEB-173 to Q-DEB-177). Measured on the development machine (`darwin/arm64`, beside other
+sessions' runs at a load average of 16 to 20) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formatdata/deb` | `TestR_DEB_023_ANewGenerationIsWrittenInBatchesAndSwappedInOnce`, `TestR_DEB_023_AFailureMidParseLeavesTheEarlierGeneration` (four cases), `TestR_DEB_023_ASecondParseOfAnIndexYieldsWaitsOrStartsOver` (four cases, one wait of 250 ms) | 0.25 s [V] | five paragraphs in memory | the job `unit tests`: 0.25 s |
+| Unit, `internal/formats/deb` | `TestR_DEB_019_APairIsServedOnlyWhenItsRecordIsStored` (three cases) | under 0.01 s [V] | one release of a few lines | none measurable |
+| Integration, `debremote` | `TestR_DEB_023_AParseWritesItsGenerationInBatchesWhileReadersSeeTheEarlierOne`: a batch per row, a reader and a client between them, a run beside a parse outside the job, the housekeeping of a stopped parse | 2.9 s, of which 2.2 s start the stack [V] | the stub's index of three rows and one package file | the job `integration`: 2.9 s |
+| Integration, `debremote` | the outage at the end of `TestR_DEB_019_AnOlderReleaseDoesNotReplaceAVerifiedOneButReplacesAnUnverifiedOne`: one request through a proxy before the object store | under 0.5 s of the test's 4.6 s [I] | one release | the job `integration`: under 0.5 s [I] |
+| Integration, `debvirtual` | `TestR_DEB_025_TheVirtualBuildIsQueuedWithTheMembersGeneration`: a transaction rolled back, one committed | 2.4 s, nearly all the stack's start [V] | none | the job `integration`: 2.4 s |
+| Integration, `postgres` | two statements more in the subtest of the item lookup | not measurable | one row | none |
+
+No e2e leg, no client image: APT sees the same documents. With 25 formats the cost stays the same; the cases belong to the Debian areas.
+
+Measured once, not a test: the parse of the stub's large index (70,000 paragraphs, 14 batches), three runs at a load average of about 75,
+the open transactions of the database sampled every 5 ms [V].
+
+| | Before | With generations |
+|---|---|---|
+| The whole parse | one transaction of its length | 2.2 to 2.5 s in 14 batches, a swap and the deletion of the earlier rows |
+| The longest open transaction | the parse's length, about 2 s [I: the same loop in one transaction] | 141 to 162 ms in two runs, 637 ms in the third |
+| Between two committed batches, the reading included | none committed before the end | at most 0.23 s: what a drain loses once a parse is resumed |

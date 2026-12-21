@@ -5086,8 +5086,8 @@ in 17.1 s.
 The bound of a catalogue call, `proxy.catalogue.timeout` (20 s), holds with a margin of more than thirty times.
 
 **Applied in the spec:** R-DEB-036, R-CUR-007 (Q-CUR-62's status). Code: `longDescription`, `translationEntry` in
-[remote_descriptions.go](../../internal/formatdata/deb/remote_descriptions.go), `replaceRows` in
-[remote_parse.go](../../internal/formatdata/deb/remote_parse.go), `CatalogueDebSearch` in
+[remote_descriptions.go](../../internal/formatdata/deb/remote_descriptions.go), `fillGeneration` in
+[remote_parse_generation.go](../../internal/formatdata/deb/remote_parse_generation.go), `CatalogueDebSearch` in
 [upstream_catalogue.sql](../../internal/meta/postgres/queries/upstream_catalogue.sql).
 
 ### Q-CUR-270 · Read the index is a row of the download queue, charged to who starts it, parsed in its run

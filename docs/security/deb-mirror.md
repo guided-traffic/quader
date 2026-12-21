@@ -59,6 +59,7 @@ release itself. Live for every mirror; real for passes longer than the remaining
 ### H-746 · The index step parses every index of the scope before the first name of a pass
 
 The first page of a pass fetches and parses the Packages and Sources indexes of all its suites, components and architectures in one call
-(Q-DEB-91): each parse holds a transaction while it decompresses, up to 1 GiB, and reads a compressed index of up to 256 MiB into memory.
-A mirror of several suites of a large archive keeps the worker busy and its memory high for minutes before the first package is stored,
-and a drain during the step repeats it. Live for every mirror; real for mirrors of the well-known archives with several architectures.
+(Q-DEB-91), each a compressed index of up to 256 MiB read into memory and decompressed, up to 1 GiB.
+A mirror of several suites of a large archive keeps the worker busy and its memory high for minutes before the first package is stored.
+A drain during the step keeps the indexes parsed so far and starts the interrupted one over: its rows are committed in batches with a
+cursor ([Q-DEB-177](../spec/formats/debian.md#q-deb-177--the-unfinished-generation-of-an-index-carries-the-cursor-a-resumed-parse-continues-at)), which no parse continues at yet. Live for every mirror; real for mirrors of the well-known archives with several architectures.

@@ -107,7 +107,8 @@ are expand steps; every table is export class `data` ([tables_deb.go](../../inte
 | `deb_generations` | the published and the retained generations of a suite, with the SHA-256 of every index file and the fingerprints that signed it |
 | `deb_tombstones` | a package file the journal replay withheld |
 | `deb_contents` | what the reader of a package file's data archive kept (R-DEB-039): the changelog's newest 64 KiB, the copyright and its licences, the target of a linked documentation directory, the file list as a JSON array, or the reason of a refusal; `reader` is the reader's version (`deb.ContentsReader`); the row goes with the file's row of `deb_binaries` by its foreign key |
-| `deb_remote_releases`, `deb_remote_files`, `deb_remote_indexes`, `deb_remote_entries` | a remote's cache rows: the stored release of a directory with `verified_by` and `floor_date`, the files it lists, the parsed indexes and their entries |
+| `deb_remote_releases`, `deb_remote_files`, `deb_remote_indexes`, `deb_remote_entries` | a remote's cache rows: the stored release of a directory with `verified_by` and `floor_date`, the files it lists, the parsed indexes with their live `generation` and their entries |
+| `deb_remote_index_generations` | the generations of a parsed index that are not live: the one a parse writes, with its cursor, and those whose rows are still to be deleted (Q-DEB-175 to Q-DEB-177) |
 | `deb_remote_coordinates` | the suites and components a parsed index listed a cached package file in, with the digest it was stored with (R-DEB-025, Q-DEB-13); goes with the file's item by its foreign key, so it references no repository |
 | `deb_remote_signature_events` | when `deb.upstream_signature_invalid` was last written for a remote's directory: the cluster's claim of the hour (Q-DEB-146); transient |
 
@@ -386,7 +387,7 @@ the directory (`lockDir`, category 7 `cluster.LockDebRemoteDirectory`, keyed by 
 [refresh_remote.go](../../internal/formatdata/deb/refresh_remote.go), [jobs.go](../../internal/formatdata/deb/jobs.go)): `deb-remote-parse` (queue
 `index`, coalesced per repository, directory and index path) reads the hash the stored release names, fetches the index through
 `Host.BackgroundUpstream` (by hash when the release has `Acquire-By-Hash`, below `dists/` and in a flat directory, without a `.` segment:
-`byHashPath`, Q-DEB-162), and replaces the rows in one transaction (bounds 1 GiB and 1,000,000
+`byHashPath`, Q-DEB-162), and writes its rows as a new generation (below; bounds 1 GiB and 1,000,000
 paragraphs, `too_many_entries`); an empty path fetches the release of a directory (recording an absent suite) and enqueues the parses of its scope.
 Each run is counted in `quader_deb_remote_parse_total{outcome}` through `RemoteJobs.CountParse`, which `startDebRemote`
 ([wire_deb_remote.go](../../internal/app/wire_deb_remote.go)) registers. The rows keep each paragraph's `Source:` field
@@ -397,6 +398,22 @@ Each run is counted in `quader_deb_remote_parse_total{outcome}` through `RemoteJ
 the by-hash copies, `SHA256` and `SHA512`, whose blob's SHA-256 no remaining row of `deb_remote_files` lists (`DebRemoteOrphanByHash`, Q-DEB-164); the remote part
 of `deb-index-refresh` enqueues it. The runtime is `RemoteJobs`; the composition root wires it as a late value on a replica that claims jobs
 ([wire_deb_remote.go](../../internal/app/wire_deb_remote.go), ADR-187) and implements `Background` over the mirror host.
+
+**The generations of a parse** ([remote_parse_generation.go](../../internal/formatdata/deb/remote_parse_generation.go), Q-DEB-175 to Q-DEB-177).
+`parseIndex` runs rounds (`parseRound`) until the release it read is still the stored one; `writeGeneration` is one generation, each step a
+short transaction:
+
+| Step | What it does |
+|---|---|
+| `claim` | numbers the generation, retires a pending one it supersedes; answers that the file is parsed, that another parse writes it (`claimBusy`) or that the release lists another file (`claimOutdated`) |
+| `batch` | per 5,000 rows, at a paragraph's end: the cursor first (no row: superseded), then the rows |
+| `swap` | under `lockDir`: the generation becomes the live one, the coordinates of cached files are recorded, `vuln-rescan` is queued |
+| `drop` | deletes the rows of the retired generations, 5,000 per transaction (`dropRetired`; also from `housekeep`, with what stopped a minute ago) |
+
+**A statement that reads `deb_remote_entries` or `deb_remote_descriptions` joins `deb_remote_indexes` on the path and on
+`x.generation = e.generation`**: without it, it reads the rows a parse is still writing. A test that waits for rows counts the live ones
+(`liveRows` of [env_test.go](../../test/integration/debremote/env_test.go)). A resumed parse (H-746, not built) finds its place with
+`DebRemotePendingGeneration`: skip `paragraphs` paragraphs of the file `sha256` names and go on with `batch` of the same generation.
 
 **A package file's contents** (R-DEB-039, Q-DEB-140 to Q-DEB-145): the reader is `debfile.ReadContents`
 ([debfile/contents.go](../../internal/formats/deb/debfile/contents.go)): the ar headers, then the data member as a stream through `bufio` reads of 4 MiB
@@ -520,7 +537,7 @@ tiers of R-REPO-019. A write is redirected by the dispatcher to the deploy targe
 The record (`virtualInputs`) and the merge's held files key a member by `VirtualMember.Name`, the name the member list writes (`debian`, `upstream/debian`), through `record` and `put`; only the client path `members/<key>/` keeps the bare key, which Q-REPO-401 makes one member's.
 A member that may not be merged is a `memberError` with its reason; the suite is recorded failed with it and keeps its last generation. Other failures are retried by the job.
 
-**Triggers** (Q-DEB-68): the commit of a local member's build (`triggerVirtuals`, with the delay that keeps `deb.virtual_index_interval` since the last build); an update of a
+**Triggers** (Q-DEB-68): the commit of a local member's build, in its transaction (`EnqueueMemberVirtuals` from `publishBuilt`, Q-DEB-174, with the delay that keeps `deb.virtual_index_interval` since the last build); an update of a
 repository (`debRepositoryHook` in [wire_deb_virtual.go](../../internal/app/wire_deb_virtual.go), registered in `wire_repository.go`, ADR-185); the creation of the virtual repository
 (the format's creation hook); the refresh task (`EnqueueVirtualsDue`, [refresh_virtual.go](../../internal/formatdata/deb/refresh_virtual.go)) for a last check older than
 `virtual.mergedMetadataTtlSeconds`; a write of manual claims (the claims-changed hook in `wire_formats.go`, `EnqueueVirtualBuilds` of
@@ -529,7 +546,7 @@ repository (`debRepositoryHook` in [wire_deb_virtual.go](../../internal/app/wire
 **Rows and queries** ([deb_virtual.sql](../../internal/meta/postgres/queries/deb_virtual.sql)): `deb_suites.inputs` and `checked_at` (the record of the last build, in `DebApplyGeneration` and
 `DebRecordCheck`), `DebVirtualSuiteRows`, `DebVirtualsOfMember`, `DebVirtualLastBuild`, `DebVirtualsDue`, `DebRepositoryMeta`, `DebClaimsFingerprint`, `DebVirtualHeldLive`,
 `DebVirtualRecordedCandidates`, `DebVirtualRecordedFiles`, `DebVirtualCacheState`. The remote writes `deb_remote_coordinates` (migration 00192): the fill's `commitFill` through `RecordCoordinates`
-(`DebRecordCachedCoordinates`) when the file's index is parsed, the parse's `replaceRows` (`DebRecordParsedCoordinates`) for files cached before it; the lock of category 6
+(`DebRecordCachedCoordinates`) when the file's index is parsed, the parse's `swap` (`DebRecordParsedCoordinates`) for files cached before it; the lock of category 6
 (`cluster.LockDebRemoteCoordinates`, the fill's shared, the parse's exclusive) orders the two, so a fill beside a parse is recorded by
 whichever commits second.
 
@@ -736,7 +753,7 @@ and its CI job `e2e-deb` (WP10), the UI (WP11), the documentation (WP12) and the
 
 Not built, or not proven:
 
-- The virtual class enqueues its build after a member's publication has committed, not in it (H-726). `member_expired` and the dropping of a member's recorded
+- `member_expired` and the dropping of a member's recorded
   `Date` are integration cases of `debvirtual` besides their unit rules: a member whose stored copy was evicted and whose upstream serves a
   release past its `Valid-Until` fails the build (`TestR_DEB_025_TheEarliestValidUntilIsCarriedOver`; while a verified copy is stored, a
   refused refresh leaves that copy the member's release, Q-DEB-64), and a member taken out and put back has its older release merged after the rollback
