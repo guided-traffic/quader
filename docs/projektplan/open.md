@@ -12,29 +12,39 @@ deine Arbeit." Read as: everything planned is built, CRAN, editor extensions and
 open question on its recommended answer, and what his answer changes is done afterwards; item 9 still starts only on his word. The
 order: Conan to CONAN-11, DL-WHY, then CRAN, editor extensions, Hex.
 
-1. **Landed and checked:** chain 57 (v0.374.0: PUB-11, CONAN-6, CONAN-5, DOCS-GEN, the upload fix, Renovate's Syft and Grype group),
-   README-1 (`ff50493763`: the feature list cut to ten lines, the formats in work marked, the Bastion's banner "BY QUADER"), SW-14 in the
-   owner's Flux repository (`3b683cc`: Valkey and the Postgres image by digest, `dependsOn` back). The installation runs 0.374.0.
-2. **Chain 58** (CONAN-7, CONAN-8, the generated pages; worktree `landing58b`) is in the lander's gate.
-3. **Chain 59** (CONAN-9, OLL-FACTS, UI-SMALL) is being picked by a lander-builder in worktree `landing59`, on chain 58. The owner
-   approved OLL-FACTS's page ("OLL-FACTS freigegeben, mit CONAN-9 landen"). His MLX download of `muse-glimmer-1.5:30b-mlx-bf16` failed
-   on the layer bound that OLL-FACTS raises.
-4. **DL-WHY** ([plans/dl-why-plan.md](plans/dl-why-plan.md), planned on 2026-12-20): a failed download from a remote says in the
-   browser why, with its technical details on demand; ordered by the owner on 2026-12-20 ("Es muss möglich sein, am Fehler zu erkennen,
-   was das Problem war … wichtige und hilfreiche technische details zu downloads von Remote-Servern in Browser zu erfahren"). Seven
-   packages, 16.5 builder-days, two builders; built after chain 59, on the owner's standing line of Q-CUR-268 until he answers H-4480.
-5. **In work:** FOLLOW-1 (the follow-ups of the notes below), CRAN-1. Then CONAN-10 (after chain 59; the files tab names files by hash
-   paths, R-UI-283), CONAN-11, the CONAN-8 subtest of a deploy-only user, CRAN-2 onwards, VSX-1 onwards, HEX-1 onwards.
-6. **For the owner tomorrow, one at a time:** the project switcher with and without its visibility icon, rendered (a private page);
-   the editor extensions' questions 3 (an eligible account for one VS Code run; recommended: VS Code not offered until such a run) and 4
-   (no registry signature on a local repository for now); Hex's organisation repositories (recommended: later); whether to ask
-   support@nuget.org about H-4475; the Conda upload's success sentence shows the build string `h1234567_0` (recommended: it stays, it is
-   how conda tells two builds apart); DL-WHY's one question, whether the address a failure names follows the configuration's consumer
-   view (H-4480; recommended: yes, DL-WHY-8, half a builder-day).
-7. **Follow-ups found tonight:** `UPLOAD_FORMATS` hand-kept in `repository-content.ts` (a refdocs unit test that every ScreenPublisher
+1. **Landed and checked** (each released, its images built, the owner's installation on it with every Deployment ready and no error):
+   chain 57 (v0.374.0: PUB-11, CONAN-6, CONAN-5, DOCS-GEN, the upload fix, Renovate's Syft and Grype group); README-1 (`ff50493763`);
+   SW-14 in the owner's Flux repository (`3b683cc`); chain 58 (v0.375.0: CONAN-7, CONAN-8); chain 59 (v0.376.0: CONAN-9, OLL-FACTS,
+   UI-SMALL, FOLLOW-1); chain 60 (v0.377.0: CRAN-1 to CRAN-3, DEB-QUAD, CONAN-11, HEX-2); chain 61 (`d7b21e5874`, in CI: CONAN-10,
+   CRAN-4, RED-59). Conan is built whole. The owner's MLX model can be downloaded again from v0.376.0 (its first try ran out of
+   attempts on the layer bound OLL-FACTS raised).
+2. **Red jobs after a release:** chain 59's `UI layout checks` (`admin-lists`) and `e2e (oci)` (`ClientsCheckALink`) were both test
+   causes, fixed by RED-59 in chain 61: the render check `field-apart` counted an open list of suggestions as part of the field above,
+   and the test clusters ran the hourly scrub, which marked a layer the test had just altered as corrupt at minute 7.
+3. **DL-WHY** ([plans/dl-why-plan.md](plans/dl-why-plan.md), ordered by the owner on 2026-12-20: "Es muss möglich sein, am Fehler zu
+   erkennen, was das Problem war … wichtige und hilfreiche technische details zu downloads von Remote-Servern in Browser zu erfahren"):
+   DL-WHY-1 built (`0183f31480`, branch `dl-why-1`: the side, the retry decision, the attempt record), DL-WHY-2 and DL-WHY-4 in work; they
+   land together. Built on the owner's standing line of Q-CUR-268 until he answers H-4480.
+4. **Built, not landed:** VSX-1 to VSX-3 (branch `vsx-3`; land with VSX-4), HEX-4 (`c335cc0f89`, branch `hex-4`). **In work:** CRAN-5
+   (on chain 61), VSX-4, DL-WHY-2, DL-WHY-4. **Next:** DL-WHY-3, -5, -6, -7; CRAN-6, -7, -10; VSX-5, -6, -7; HEX-1, -3, -5.
+5. **For the owner, one at a time:** the project switcher with and without its visibility icon (a private page of renders); the editor
+   extensions' questions 3 (an eligible account for one VS Code run; recommended: VS Code not offered until such a run) and 4 (no
+   registry signature on a local repository for now); VSX-2's streaming Ed25519 check, ported from Go's own onto `filippo.io/edwards25519`
+   and tested against the standard library (Q-VSX-39; to know, not to decide); Hex's organisation repositories (recommended: later);
+   whether to ask support@nuget.org about H-4475; the Conda upload's success sentence shows the build string `h1234567_0` (recommended: it
+   stays); DL-WHY's question, whether the address a failure names follows the configuration's consumer view (H-4480; recommended: yes,
+   DL-WHY-8, half a builder-day); Conan's version page names its tab **Revisions** and deletes an unfinished upload through its folder
+   (Q-CONAN-72, Q-CONAN-73; to know); whether an integrity refusal of a blob gets an answer of its own for an OCI client instead of
+   `UNKNOWN`/500 (RED-59's finding).
+6. **Follow-ups found tonight:** `UPLOAD_FORMATS` hand-kept in `repository-content.ts` (a refdocs unit test that every ScreenPublisher
    format is in it); the render check `field-apart` passes 8 px where the rhythm is 12 px; the New user dialog's body scrolls inside
    the dialog at 1440 and its request ID wraps one letter; the switcher's project mark is accent-filled in some renders and dark in
-   others.
+   others; the render check `hash-primary` missed Conan's hash link text (fixed on the screen by CONAN-10, not in the check);
+   `docs/security/remote-repositories.md` says no byte reaches a client before `InspectFill` ran, untrue for every format whose fill
+   streams; R-CONAN-015's **Delete** of a revision or binary on the screen and R-CONAN-029's mark on a single revision are not built though
+   the spec names CONAN-10; a changelog shown as Markdown (FOLLOW-1's item 3, its own package); the duplicate pre-release flags in seven
+   formats' catalogues; the editor extensions' plural display name in a sentence and a title ("Neues VS Code extensions-Repository",
+   VSX-9).
 
 **The session before.** The session that started on 2026-12-17 at 23:20 ended on 2026-12-20 at about 17:30, on the owner's word ("Wir
 wollen diese Session jetzt gleich schließen"), with chain 54 landed (the themes Cold and Warm; v0.371.0). In this order:
