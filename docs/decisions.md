@@ -22882,10 +22882,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1215 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1216 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1215 questions</summary>
+<summary>Q-UI: 1216 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24103,6 +24103,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2527](spec/api-and-ui.md#q-ui-2527--the-workers-are-a-section-of-the-tab-status-the-work-by-its-kind-first) | The workers are a section of the tab Status, the work by its kind first | Decided by the development agent on 2026-12-21 | (a). | — |
 | [Q-UI-2528](spec/api-and-ui.md#q-ui-2528--each-number-of-the-workers-says-what-it-leaves-out) | Each number of the workers says what it leaves out | Decided by the development agent on 2026-12-21 | (a), with `<quader-transfer-figures>`, the element of a download's figures (Q-UI-2523). | — |
 | [Q-UI-2529](spec/api-and-ui.md#q-ui-2529--a-number-typed-and-not-saved-stays-while-the-section-is-read-again) | A number typed and not saved stays while the section is read again | Decided by the development agent on 2026-12-21 | (a). | — |
+| [Q-UI-2545](spec/api-and-ui.md#q-ui-2545--a-list-of-cards-measures-itself-with-its-closed-details-hidden) | A list of cards measures itself with its closed details hidden | Decided by the development agent on 2026-12-21 (LIST-JUMP) | (a). | — |
 | [Q-UI-2548](spec/api-and-ui.md#q-ui-2548--the-manuals-pictures-are-lossless-webp-encoded-by-playwrights-libwebp) | The manual's pictures are lossless WebP, encoded by Playwright's libwebp | Decided by the development agent on 2026-12-21 | (a). | — |
 
 </details>

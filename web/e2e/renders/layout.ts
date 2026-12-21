@@ -2906,7 +2906,8 @@ export function stackedFits(): LayoutFinding[] {
     return parts.join(' > ');
   }
   /**
-   * What a stacked table's columns need at their least widths, measured as a table and set back in the same task, and its room. A table
+   * What a stacked table's columns need at their least widths, measured as a table and set back in the same task, and its room, with the
+   * closed details of its rows hidden as the data table measures itself (`as-table`, Q-UI-2545), so nothing moves after it. A table
    * whose screen shows its stacked rows elsewhere (`stacked-elsewhere`, the upstream registries' cards, Q-UI-2271) has no frame while
    * stacked and so no height: it is measured too, its room read with the frame laid out, so cards shown where the table fits are found.
    */
@@ -2923,13 +2924,13 @@ export function stackedFits(): LayoutFinding[] {
       getComputedStyle(host).visibility === 'hidden'
     )
       return null;
-    host.classList.remove('stacked');
+    host.classList.replace('stacked', 'as-table');
     const width = table.style.inlineSize;
     table.style.inlineSize = '0px';
     const need = table.getBoundingClientRect().width;
     table.style.inlineSize = width;
     const has = region.clientWidth;
-    host.classList.add('stacked');
+    host.classList.replace('as-table', 'stacked');
     return { need, has };
   }
   const found = new Map<string, LayoutFinding & { count: number }>();

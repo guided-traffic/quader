@@ -101,9 +101,8 @@ async function listed(page: Page, name: string): Promise<void> {
 
 /**
  * A row's details opened, with its files read, and the screen standing still: an act inside them waits for the opening to end
- * (Q-UI-2519). At 390 px the other deletions' closed details hold a line of the list until it ends (H-4619) and then leave it, which moves
- * the details 12 px up; a click pressed on the link to the deletion's files before and released after it lands beside the link, and the
- * page stays (CI run 50792866080, part 6).
+ * (Q-UI-2519). The details unfold over 200 ms, and the link to the deletion's files moves with them; a click pressed on it before and
+ * released after a move lands beside the link, and the page stays (CI run 50792866080, part 6).
  */
 async function details(page: Page, name: string): Promise<void> {
   await row(page, name).locator('[data-testid="trash-row-toggle"]').click();

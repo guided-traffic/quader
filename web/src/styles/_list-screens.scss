@@ -902,6 +902,32 @@ td.class-cell .material-icons {
   display: none;
 }
 
+// A closed expansion among cards takes no place at all: a line of the grid of its own after every card would leave one card a line
+// (Q-UI-2313). It folds as every region does, by hand: closing, it keeps its place until its region is closed; opening, it has it at once
+// and its region starts closed. These rules hold too while the data table measures the cards as a table (`as-table`, asTable of
+// data-table.ts), so a measurement shows no closed one and starts no transition (Q-UI-2545); one that closes at that moment is out of
+// the table's columns. A list that begins to stand as cards (`stacking`) hides them at once.
+.quader-data-table:is(.stacked, .as-table) table.data {
+  tbody tr.expansion:has(> td > .collapse-region:not(.open)) {
+    display: none;
+    transition: display var(--quader-motion-duration) allow-discrete;
+  }
+
+  @starting-style {
+    tbody tr.expansion > td > .collapse-region.open {
+      grid-template-rows: 0fr;
+    }
+  }
+}
+
+.quader-data-table.as-table table.data tbody tr.expansion:has(> td > .collapse-region:not(.open)) {
+  position: absolute;
+}
+
+.quader-data-table.stacking table.data tbody tr.expansion:has(> td > .collapse-region:not(.open)) {
+  transition: none;
+}
+
 // Every list (`<quader-data-table>`, unless `[stack]="false"`) shows each row as a card where its columns do not fit (R-UI-174,
 // Q-UI-680): the data table measures its columns at their least widths against its room and sets `stacked`. The cards stand side by
 // side, as many to a line as fit at 20 rem each (Q-UI-2310, Q-UI-2311). A card is the name with its description and the row's actions
@@ -1007,8 +1033,7 @@ td.class-cell .material-icons {
 
     // A row of one cell across the table (an opened row's expansion, a group's head, an act's answer) is no card: it takes the grid's
     // whole width, after the card it belongs to, and its one cell the line: sized by its content, an opened image of a system repository
-    // stood 0 px wide and broke every fact of its tags from its value (R-UI-193, 2026-11-21). A closed expansion takes no place at all:
-    // a line of the grid of its own after every card would leave one card a line (Q-UI-2313). It folds as every region does.
+    // stood 0 px wide and broke every fact of its tags from its value (R-UI-193, 2026-11-21).
     tbody tr:is(:has(> :is(td, th)[colspan]:only-child), :has(> td[data-row-span]:only-child)) {
       grid-column: 1 / -1;
       padding: 0;
@@ -1022,20 +1047,6 @@ td.class-cell .material-icons {
 
       > :is(td, th) {
         flex: 1 1 100%;
-      }
-    }
-
-    tbody tr.expansion {
-      transition: display var(--quader-motion-duration) allow-discrete;
-
-      &:has(> td > .collapse-region:not(.open)) {
-        display: none;
-      }
-    }
-
-    @starting-style {
-      tbody tr.expansion > td > .collapse-region.open {
-        grid-template-rows: 0fr;
       }
     }
 

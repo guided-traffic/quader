@@ -10753,7 +10753,10 @@ renders, 2026-11-18).
   [Q-UI-2312](#q-ui-2312--the-cards-of-a-line-are-as-high-as-the-highest-and-a-card-is-marked-as-one)).
 - A row of one cell across the table (an opened row's expansion, a group's head, an act's answer) is no card: it takes the grid's whole
   line after the card it belongs to; a closed expansion takes no place, and an opened one folds in and out
-  ([Q-UI-2313](#q-ui-2313--an-opened-rows-expansion-takes-the-grids-line-after-its-card-a-closed-one-no-place)).
+  ([Q-UI-2313](#q-ui-2313--an-opened-rows-expansion-takes-the-grids-line-after-its-card-a-closed-one-no-place)). It takes none while the
+  list measures itself either: after a change of the rows, of a text or of the list's width, or a font that arrives, nothing in the list
+  moves once it is drawn; only a row opened or closed by hand folds with its motion, and with none under `prefers-reduced-motion`
+  ([Q-UI-2545](#q-ui-2545--a-list-of-cards-measures-itself-with-its-closed-details-hidden)).
 - The table, its row groups, its rows and their cells carry their roles explicitly, so a list read as cards is still a table to
   assistive technology, and the keyboard's order is the rows' order
   ([Q-UI-2314](#q-ui-2314--the-data-table-names-its-roles-explicitly)).
@@ -10771,6 +10774,11 @@ Acceptance criteria:
   (`R-UI-174 a card is one unit for the pointer and for the keyboard …`). A card's check box, native or `<quader-checkbox>`, stands before
   its name, centred on its first line; one on a line under the name is the finding `stacked-place` (`R-UI-174 a card's check box stands
   before its name on the card's head …`).
+- Browser test of the data table itself with the app's stylesheet: after a change of a text, of the rows and of the width, and from cards
+  to a table and back, no closed details run a transition of `display` and no row moves, for a list alone and one in a group (`R-UI-174 a
+  list … measures itself without giving its closed details a place: nothing moves after a change`); a row opened and closed by hand folds
+  with its motion while the list measures itself (`R-UI-174 a row opened and closed by hand folds with its motion …`,
+  `data-table.states.spec.ts`, `make ui-states`).
 - Unit test: the table, its row groups, its rows and their cells carry their roles, a row the screen adds later too (`R-UI-174 the table,
   its row groups, its rows and their cells name their roles …`); the column of names is at most two fifths of a card, not of the list
   (`R-UI-174 a stacked list's column of names is at most two fifths of a card …`, `data-table.spec.ts`). A table whose stacked rows stand elsewhere and whose columns fit is the finding
@@ -45402,20 +45410,6 @@ least 20 rem wide in every list, whatever its values. A list of long values brea
 **Result** stands in three or four lines in the cards of **Jobs** at 1,024 px. Live, a matter of reading, nothing is cut. What would end it:
 a least width a list declares for its cards, where its renders show it is needed.
 
-### H-4619 · A stacked list gives its closed details a place for 200 ms after every measurement
-
-Stage: R-UI-174, the details of a list's rows while the list stands as cards (`tbody tr.expansion` of
-[_list-screens.scss](../../web/src/styles/_list-screens.scss)). The data table measures itself as a table, with the class `stacked` taken
-off and given back in the same task (`measure` of [data-table.ts](../../web/src/app/shared/ui/data-table.ts)); the style read between them
-starts the cards' transition of `display` on the details of every row, closed ones included. A closed one then holds a line of the grid,
-with its gap of 12 px, until the transition ends 200 ms later, and leaves it. Measured in the trash can of `assets` at 390 px
-(2026-12-21): opening the details of one of three deletions started the transition on all three; when it ended, the opened details moved
-12 px up and the list lost 23 px. Every measurement takes the same round trip (a change of the rows or of a text, of the list's width, a
-font that arrives): read in the code, not measured. Live on a phone or a narrow window: the content under a closed row's details jumps
-200 ms after the list changed. The renders picture the list after it, and a walk acts inside opened details only once they stand still
-([Q-UI-2519](#q-ui-2519--a-walk-acts-on-what-stands-still)). What would end it: a measurement that leaves the closed details as the
-cards show them (hidden), checked against the renders of every list as cards.
-
 ### H-2691 · The drawer's repositories are a list of every readable repository
 
 Stage: R-UI-015, the filter **Repository** of the tab Files: every repository the reader may read is a check box, read when the drawer
@@ -46221,9 +46215,10 @@ Context: two screens failed now and then at a later width, the list they waited 
 66, 1,024 px) clicked the first panel of the consumer view after its reload; the panels of the manage check come before the mirror's status
 answers, so the first was **Package metadata** whenever the status came after the click (reproduced with the status answered 1.5 s late:
 3 of 3). `trash-deletion` as power (CI run 50792866080, part 6, 390 px) clicked the link to a deletion's files while its details opened;
-when the opening ended the link moved 12 px up ([H-4619](#h-4619--a-stacked-list-gives-its-closed-details-a-place-for-200-ms-after-every-measurement)),
-and a press on the link released after it lands beside it: the link keeps the focus and the page stays (reproduced by a press held 150
-ms: 3 of 3). The run settles a screen before each picture, not between a walk's acts.
+when the opening ended the link moved 12 px up, the other deletions' closed details leaving the list then
+([Q-UI-2545](#q-ui-2545--a-list-of-cards-measures-itself-with-its-closed-details-hidden) ended that; the link still moves while the
+details open), and a press on the link released after it lands beside it: the link keeps the focus and the page stays (reproduced by a
+press held 150 ms: 3 of 3). The run settles a screen before each picture, not between a walk's acts.
 
 | Option | For | Against |
 |---|---|---|
@@ -46339,3 +46334,27 @@ owner objects.
 | (b) No read while a field is changed | Simple | The figures stand still while the person decides |
 
 **Choice:** (a). **Applied in the spec:** R-UI-038.
+
+### Q-UI-2545 · A list of cards measures itself with its closed details hidden
+
+Status: **Decided by the development agent** on 2026-12-21 (LIST-JUMP) — selected from the options below; it stands until the owner
+objects. Built: `asTable` and `standAs` of [data-table.ts](../../web/src/app/shared/ui/data-table.ts), the classes `as-table` and
+`stacking` of [_list-screens.scss](../../web/src/styles/_list-screens.scss).
+
+Context: the data table takes the class `stacked` off, reads its columns' widths and gives the class back in one task. The style read
+between them showed the closed details of every row as rows of the table, and the class given back hid them again: the change of `display`
+started the transition that folds details closed by hand, so each closed one held a line of the grid with its gap of 12 px for 200 ms and
+then left it. Measured in Chromium at 390 px: in the trash can of `assets` (three deletions) the content moved 12 to 24 px, in the packages
+of `npm-internal` (50 rows) 576 to 588 px, 185 to 224 ms after each change of a text, of the rows, of the width or of a font.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The closed details stay hidden while the list is measured (`as-table`), and a list that begins to stand as cards hides them without a transition (`stacking`) (chosen)** | The cause ends: `display` does not change in a measurement, so nothing starts; the fold by hand is untouched | Two classes that live only inside one task |
+| (b) The transitions are switched off while the list is measured | One rule | A transition is decided by the style after the change: the class would have to be taken off after another forced style, on every measurement, and a fold by hand that runs at that moment is cut off |
+| (c) The list is measured on a copy outside the page | The list itself is never touched | Every row's components drawn twice; a copy's cells lose what their screens' styles give them |
+| (d) The details fold without the transition of `display` | No transition to start | Details closed by hand leave at once, their fold unseen |
+
+**Choice:** (a). **Rationale:** it changes what the measurement does to the page and nothing a reader does. A closed detail adds nothing to
+a column's least width: its one cell spans the table and its region has no height, and details that close while the list is measured are
+taken out of the columns (`position: absolute`). After the change the same acts ran no transition and moved nothing after the list was
+drawn, in Chromium, Firefox and WebKit, and with reduced motion. **Applied in the spec:** R-UI-174.

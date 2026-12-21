@@ -171,6 +171,29 @@ export interface TableSort {
 
 let nextTableId = 1;
 
+/**
+ * Takes a list's cards out for a measurement as a table; standAs gives them back in the same task. Whether it stood as cards. The class
+ * `as-table` keeps the closed details of its rows as the cards show them, hidden (_list-screens.scss, R-UI-174): shown as rows of the
+ * table between the two, each took a place among the cards until its transition of `display` ended.
+ */
+function asTable(host: HTMLElement): boolean {
+  const was = host.classList.contains('stacked');
+  host.classList.remove('stacked');
+  host.classList.toggle('as-table', was);
+  return was;
+}
+
+/** The list stands as cards or as a table; one that begins to stand as cards hides the closed details at once, without their transition. */
+function standAs(host: HTMLElement, stacked: boolean, was: boolean): void {
+  const begins = stacked && !was;
+  host.classList.remove('as-table');
+  host.classList.toggle('stacking', begins);
+  host.classList.toggle('stacked', stacked);
+  if (!begins) return;
+  host.getBoundingClientRect();
+  host.classList.remove('stacking');
+}
+
 /** The event a list sends the lists inside its rows when it stacks or stops stacking: they measure again. */
 const REMEASURE = 'quader-remeasure';
 
@@ -509,14 +532,12 @@ export class DataTable {
   /**
    * Each column of stamps is at least as wide as the widest stamp of the reader's form, today's ("Today 23:49") or a day's ("14.12.2026
    * 23:49"), in its cells' font (a row's header is bold), so the list keeps its form when its stamps turn into dates at midnight
-   * (Q-UI-2145). The width is the header's own `--quader-time-width`, which the stylesheet's least of a column of times reads; measured
-   * with the rows as a table and given back their blocks in the same task.
+   * (Q-UI-2145). The width is the header's own `--quader-time-width`, which the stylesheet's least of a column of times reads. Called
+   * with the rows as a table.
    */
   private reserveStamps(host: HTMLElement): void {
     const words = host.querySelector<HTMLElement>(':scope > .stamp-widths');
     const heads = host.querySelectorAll<HTMLElement>(':scope > .table-frame > .table-scroll > table.data > thead > tr > th');
-    const was = host.classList.contains('stacked');
-    host.classList.remove('stacked');
     heads.forEach((th, i) => {
       const stamp = this.stamps.get(i);
       if (!stamp?.isConnected || !words || words.childElementCount === 0) {
@@ -529,7 +550,6 @@ export class DataTable {
       words.style.fontWeight = font.fontWeight;
       th.style.setProperty('--quader-time-width', `${Math.ceil(words.getBoundingClientRect().width)}px`);
     });
-    host.classList.toggle('stacked', was);
   }
 
   /**
@@ -542,13 +562,12 @@ export class DataTable {
     // The least width of a column of times, before the table is measured with it (Q-UI-1069).
     const times = host.querySelector<HTMLElement>(':scope > .time-widths');
     if (times && times.childElementCount > 0) host.style.setProperty('--quader-time-width', `${Math.ceil(times.getBoundingClientRect().width)}px`);
+    // Measured as a table, with the class off: a table whose stacked rows the screen shows elsewhere has no frame while stacked
+    // (`stackedElsewhere`, Q-UI-2271), and its room is read only with the frame laid out. Given back in the same task.
+    const was = asTable(host);
     this.reserveStamps(host);
     const table = host.querySelector<HTMLElement>('table.data');
     const region = host.querySelector<HTMLElement>('.table-scroll');
-    // Measured as a table, with the class off: a table whose stacked rows the screen shows elsewhere has no frame while stacked
-    // (`stackedElsewhere`, Q-UI-2271), and its room is read only with the frame laid out. Given back in the same task.
-    const was = host.classList.contains('stacked');
-    host.classList.remove('stacked');
     // A table that shows no rows or is not laid out (a closed section, a tab not shown), or whose group changed, leaves the group it was
     // in (R-UI-277): its room would narrow the others'. It measures again when its width comes back.
     const laidOut = !!table && !!region && region.getBoundingClientRect().width > 0;
@@ -557,9 +576,12 @@ export class DataTable {
       this.groups.leave(this.joined, this);
       this.joined = null;
     }
-    if (!table || !region) return;
+    if (!table || !region) {
+      standAs(host, false, was);
+      return;
+    }
     if (!laidOut || key !== null) {
-      host.classList.toggle('stacked', was);
+      standAs(host, was, was);
       if (key !== null) this.measureGrouped(host, table, region, key);
       return;
     }
@@ -610,7 +632,7 @@ export class DataTable {
       const last = widths.reduce((at, w, i) => (w > 0 ? i : at), -1);
       heads.forEach((th, i) => (th.style.inlineSize = i !== last && widths[i]! > 0 ? `${widths[i]! - frameOf(th)}px` : ''));
     }
-    host.classList.toggle('stacked', stacked);
+    standAs(host, stacked, was);
     this.place(host, region, stacked, was);
   }
 
@@ -668,9 +690,8 @@ export class DataTable {
     const columns = untracked(() => this.columns());
     const heads = Array.from(table.querySelectorAll<HTMLElement>(':scope > thead > tr > th'));
     heads.forEach((th, i) => (th.style.inlineSize = this.keptAt(columns, i)));
-    const was = host.classList.contains('stacked');
+    const was = asTable(host);
     const wasJoined = host.classList.contains('pair-joined');
-    host.classList.remove('stacked');
     const room = region.clientWidth;
     this.capLeast(table, heads, room);
     const width = table.style.inlineSize;
@@ -706,7 +727,7 @@ export class DataTable {
       // Whether its own columns fit (R-UI-174); the group stacks all its tables where one does not (R-UI-277, TableGroups).
       shown = { columns: one.extents, room, start, stacks: this.stack() && one.need > room + 0.5 };
     }
-    host.classList.toggle('stacked', was);
+    standAs(host, was, was);
     this.joined = key;
     this.groups.report(
       key,
@@ -791,7 +812,7 @@ export class DataTable {
       th.style.inlineSize = i === last ? '' : w > 0 ? `${w - frameOf(th)}px` : this.keptAt(columns, i);
     });
     const was = host.classList.contains('stacked');
-    host.classList.toggle('stacked', stacked);
+    standAs(host, stacked, was);
     this.place(host, region, stacked, was);
   }
 
