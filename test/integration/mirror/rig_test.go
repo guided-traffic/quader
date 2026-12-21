@@ -71,6 +71,58 @@ type traffic struct {
 	hits        []hit
 	tarballs    int
 	peakTarball int
+	// gate, when set, holds the tarball requests after the first free ones until it is closed (hold).
+	gate chan struct{}
+	free int
+}
+
+// holdBound ends a hold nobody released: it only ends a hung test, with an answer no fetch takes for the artifact.
+const holdBound = 3 * time.Minute
+
+// hold lets the next free tarball requests through and holds every later one at the stub until release is called or the request is
+// cancelled. A held request counts as in flight. The end of the test releases it too.
+func (tr *traffic) hold(t *testing.T, free int) (release func()) {
+	gate := make(chan struct{})
+	release = sync.OnceFunc(func() {
+		tr.mu.Lock()
+		tr.gate = nil
+		tr.mu.Unlock()
+		close(gate)
+	})
+	tr.mu.Lock()
+	tr.gate, tr.free = gate, free
+	tr.mu.Unlock()
+	t.Cleanup(release)
+	return release
+}
+
+// pass takes the gate a tarball request waits at; nil lets it through. The caller holds mu.
+func (tr *traffic) pass() <-chan struct{} {
+	if tr.gate == nil {
+		return nil
+	}
+	if tr.free > 0 {
+		tr.free--
+		return nil
+	}
+	return tr.gate
+}
+
+// held waits at the gate and reports whether the request may go on.
+func held(w http.ResponseWriter, r *http.Request, gate <-chan struct{}) bool {
+	if gate == nil {
+		return true
+	}
+	bound := time.NewTimer(holdBound)
+	defer bound.Stop()
+	select {
+	case <-gate:
+		return true
+	case <-r.Context().Done():
+	case <-bound.C:
+		http.Error(w, "the test did not release the tarball", http.StatusGatewayTimeout)
+	}
+	return false
 }
 
 func authScheme(header string) string {
@@ -92,9 +144,11 @@ func (tr *traffic) wrap(next http.Handler) http.Handler {
 			host = h
 		}
 		h := hit{at: time.Now(), host: host, method: r.Method, path: r.URL.EscapedPath(), query: r.URL.RawQuery, auth: authScheme(r.Header.Get("Authorization"))}
+		var gate <-chan struct{}
 		tr.mu.Lock()
 		tr.hits = append(tr.hits, h)
 		if h.tarball() {
+			gate = tr.pass()
 			tr.tarballs++
 			tr.peakTarball = max(tr.peakTarball, tr.tarballs)
 		}
@@ -102,7 +156,9 @@ func (tr *traffic) wrap(next http.Handler) http.Handler {
 		if h.tarball() {
 			defer func() { tr.mu.Lock(); tr.tarballs--; tr.mu.Unlock() }()
 		}
-		next.ServeHTTP(w, r)
+		if held(w, r, gate) {
+			next.ServeHTTP(w, r)
+		}
 	})
 }
 

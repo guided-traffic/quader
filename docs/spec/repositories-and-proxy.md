@@ -6105,9 +6105,9 @@ Acceptance criteria:
   the signal starts inside its window while another does not, a signal does not pre-empt it, and a client fetch that finds the
   repository's share spent does.
 - Integration (one client-serving replica and one process that claims the queue `mirror`, `maxConcurrentFetches: 8`, so
-  B = 2; the stub delays every tarball by 2 s): the pass runs two background fetches; eight client fetches take the
-  client-serving replica's eight slots without a wait; a ninth waits, the process that runs the pass pre-empts both
-  background fetches, and 1 s later the stub has at most eight tarball fetches in flight (Q-REPO-171).
+  B = 2; the stub holds every tarball until the test lets them go): the pass runs two background fetches; eight client fetches take the
+  client-serving replica's eight slots beside them; a ninth waits, the process that runs the pass pre-empts both
+  background fetches, and 1 s after the ninth began the stub has the eight client fetches in flight and has received no new one (Q-REPO-171).
 - e2e (sets `npm` and `npm-ha-soak`, R-REPO-059): a pass of 300 packages runs while `npm ci` of the 400-dependency fixture runs through the
   same remote on three client-serving replicas; `npm ci` succeeds within 120 % of its time without the pass, the stub never has more
   than `maxConcurrentFetches + n − 1 + B` connections open (one job runs the pass, so h is 1). The time ratio is enforced by the nightly run, the bound in every run
