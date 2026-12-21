@@ -101023,16 +101023,25 @@
     </unit>
     <unit id="vuln.details.sources.osv-cargo">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:157,159</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:157,158</note>
       </notes>
       <segment>
         <source>RustSec Advisory Database, GitHub Advisory Database and OpenSSF malicious-packages, through osv.dev</source>
         <target>RustSec Advisory Database, GitHub Advisory Database und OpenSSF malicious-packages, über osv.dev</target>
       </segment>
     </unit>
+    <unit id="vuln.details.sources.osv-cran">
+      <notes>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:160,162</note>
+      </notes>
+      <segment>
+        <source>R Consortium R advisory database, through osv.dev</source>
+        <target>R Consortium R advisory database, über osv.dev</target>
+      </segment>
+    </unit>
     <unit id="vuln.details.sources.osv">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:159,161</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:162,164</note>
       </notes>
       <segment>
         <source>GitHub Advisory Database and OpenSSF malicious-packages, through osv.dev</source>
@@ -101041,7 +101050,7 @@
     </unit>
     <unit id="vuln.details.runtimes">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:174,175</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:177,178</note>
       </notes>
       <segment>
         <source>Runtimes</source>
@@ -101050,7 +101059,7 @@
     </unit>
     <unit id="vuln.details.end-of-life">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:182,184</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:185,187</note>
       </notes>
       <segment>
         <source>End of life</source>
@@ -101059,7 +101068,7 @@
     </unit>
     <unit id="vuln.details.end-of-life-source">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:184,185</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:187,188</note>
       </notes>
       <segment>
         <source>Data of</source>
@@ -101068,7 +101077,7 @@
     </unit>
     <unit id="vuln.details.findings">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:198,201</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:201,204</note>
       </notes>
       <segment>
         <source>Show the findings</source>
@@ -101077,7 +101086,7 @@
     </unit>
     <unit id="vuln.details.scanning-page">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:205,209</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:208,212</note>
       </notes>
       <segment>
         <source>Vulnerability scanning in the admin area</source>
@@ -101086,7 +101095,7 @@
     </unit>
     <unit id="vuln.details.copy-then">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:303</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:306</note>
       </notes>
       <segment>
         <source>Copy digest of the database then</source>
@@ -101095,7 +101104,7 @@
     </unit>
     <unit id="vuln.details.copy-today">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:304</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:307</note>
       </notes>
       <segment>
         <source>Copy digest of the database today</source>

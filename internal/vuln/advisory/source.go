@@ -37,8 +37,12 @@ const (
 	sourceDrupalName    = "Drupal security advisories"
 	sourceDrupalLicense = "MIT"
 	drupalRecordBase    = "https://www.drupal.org/sa-"
-	osvRecordBase       = "https://osv.dev/vulnerability/"
-	ghsaRecordBase      = "https://github.com/advisories/"
+	// The R Consortium's records (RSEC-) are its R advisory database's, which RConsortium/r-advisory-database publishes under Apache-2.0;
+	// they are linked at osv.dev, which serves every one of them (formats/cran.md R-CRAN-025, Q-CRAN-31).
+	sourceRSECName    = "R Consortium R advisory database"
+	sourceRSECLicense = "Apache-2.0"
+	osvRecordBase     = "https://osv.dev/vulnerability/"
+	ghsaRecordBase    = "https://github.com/advisories/"
 	// Debian's records are those osv.dev converts from Debian's Security Tracker and publishes under CC-BY 4.0 (osv.dev's
 	// vulnfeeds/DATA_LICENSE.md, read 2026-12-10), whatever their prefix (DSA-, DLA-, DTSA-, DEBIAN-CVE-, CVE-).
 	ecosystemDebian     = "Debian"
@@ -64,8 +68,8 @@ const (
 
 // SourceOf names the source of a record by its identifier prefix (R-VULN-003): GHSA- is the GitHub Advisory
 // Database, MAL- the OpenSSF malicious-packages records, RUSTSEC- the RustSec Advisory Database, DRUPAL- Drupal's security advisories,
-// any other prefix osv.dev. The URL is the record at its source; for MAL- it is the record's page at osv.dev, the one address that
-// exists for every record.
+// RSEC- the R Consortium's R advisory database, any other prefix osv.dev. The URL is the record at its source; for MAL- and RSEC- it is
+// the record's page at osv.dev, the one address that exists for every record.
 func SourceOf(id string) Source {
 	switch {
 	case strings.HasPrefix(id, "GHSA-"):
@@ -76,6 +80,8 @@ func SourceOf(id string) Source {
 		return Source{Name: sourceRustSecName, License: sourceRustSecLicense, URL: rustSecRecordBase + url.PathEscape(id) + ".html"}
 	case strings.HasPrefix(id, "DRUPAL-"):
 		return Source{Name: sourceDrupalName, License: sourceDrupalLicense, URL: drupalRecordBase + url.PathEscape(strings.ToLower(id[len("DRUPAL-"):]))}
+	case strings.HasPrefix(id, "RSEC-"):
+		return Source{Name: sourceRSECName, License: sourceRSECLicense, URL: osvRecordBase + url.PathEscape(id)}
 	}
 	return Source{Name: sourceOSVName, URL: osvRecordBase + url.PathEscape(id)}
 }

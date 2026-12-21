@@ -107,8 +107,9 @@ key); kit `TestR_CRAN_001_Conformance`. Since package CRAN-6 the `ScreenPublishe
 and the package signature with its check ([signatures.go](../../../internal/formats/cran/signatures.go),
 [Q-CRAN-61](#q-cran-61--the-signature-is-openpgp-over-the-content-r-sha256-not-a-scheme-of-its-own)). Since package CRAN-7 the remote
 class, [remote.go](../../../internal/formats/cran/remote.go) (the probe path, the digests, `ChecksumAlwaysVerified`, the probe, the download unit) and
-[presets.go](../../../internal/formats/cran/presets.go). Not built: the virtual class (CRAN-9: the registry takes the class with its `VirtualAdapter`, so the
-descriptor names it then), and the ecosystem `CRAN`, which the format's `VulnerabilityAdapter` names (CRAN-10).
+[presets.go](../../../internal/formats/cran/presets.go). Since package CRAN-10 the view data, the dependencies, the version lines, the
+ecosystem `CRAN` of the `VulnerabilityAdapter` and the exposure (R-CRAN-025, R-CRAN-026). Not built: the virtual class (CRAN-9: the
+registry takes the class with its `VirtualAdapter`, so the descriptor names it then).
 
 - **The format** `cran` (Q-CRAN-1): repositories of the classes `local`, `remote` and `virtual`, served at `/api/cran/<p>/<r>/`; every
   class is a repository root R may name in `repos` (Q-CRAN-2). The display name is **CRAN**; a title names the thing: "New CRAN
@@ -843,7 +844,8 @@ Acceptance criteria:
 ### R-CRAN-024 · The screens of a CRAN repository
 Priority: **P2** · Covers: PKG-CRAN-001, PKG-CRAN-011
 
-Status: **Not built** (package CRAN-11; the view data CRAN-10).
+Status: **Not built** (package CRAN-11). The view data the screens read is built (2026-12-21, package CRAN-10, R-CRAN-025): the facts, the
+source and the binaries, the dependencies by kind and the search by `Title`.
 
 By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-user-the-plain-user-the-power-user-and-the-administrator)):
 
@@ -878,7 +880,27 @@ Acceptance criteria:
 ### R-CRAN-025 · Facts, dependencies, advisories, cleanup, quotas, malware; no runtime
 Priority: **P2** · Covers: PKG-CRAN-011
 
-Status: **Not built** (package CRAN-10).
+Status: **Built in part** (2026-12-21, package CRAN-10): [view.go](../../../internal/formats/cran/view.go) (the facts, the files, the search,
+[Q-CRAN-71](#q-cran-71--a-versions-facts-are-its-source-packages-description-and-its-files-are-all-of-its-copys),
+[Q-CRAN-75](#q-cran-75--the-search-reads-the-title-of-the-stored-descriptions)),
+[dependencies.go](../../../internal/formats/cran/dependencies.go) and [facts.go](../../../internal/formatdata/cran/facts.go) (the rows of
+R-API-086, [Q-CRAN-72](#q-cran-72--a-name-a-field-names-twice-is-one-dependency-with-both-conditions)),
+[cleanup.go](../../../internal/formats/cran/cleanup.go) ([Q-CRAN-74](#q-cran-74--one-release-line-the-first-three-numbers)),
+[advisories.go](../../../internal/formats/cran/advisories.go) and the source `RSEC-` of
+[source.go](../../../internal/vuln/advisory/source.go); unit `TestR_CRAN_025_Ranges`, `TestR_CRAN_025_Uses`,
+`TestR_CRAN_025_AVersionsFactsAreItsDescriptionAndItsFiles`, `TestR_CRAN_025_TheAdvisoriesNameThePackageAsWrittenInRsOrder`,
+`TestR_CRAN_025_TheDependenciesAreThePackagesOfTheFiveFields`, kit `TestR_CRAN_001_Conformance` (the ranges and the lines), integration
+`TestR_CRAN_025_R_CRAN_026_AdvisoriesFactsDependenciesAndAnEndpoint`. Not built: the facts of a remote's version not yet stored, from its
+index entry, which come with the remote class (package CRAN-7); a remote's stored file is read as a local's.
+
+```mermaid
+flowchart LR
+  W["a file's row written<br/>(upload, copy, a remote's fill)"] --> D["the version's dependencies<br/>from every live file's DESCRIPTION"]
+  X["a removal or a restore<br/>that leaves files"] --> D
+  D --> U["Used by<br/>(R-API-086)"]
+  F["the source's DESCRIPTION<br/>else the file stored first"] --> V["a version's page:<br/>package, requires, dependencies"]
+  A["every live file"] --> B["source and binaries<br/>by platform and R version"]
+```
 
 - **Facts** are the DESCRIPTION's fields as written (R-CRAN-004), for a local's upload and a remote's stored file alike; a remote's
   version not yet stored shows its index entry's fields alone.
@@ -893,8 +915,9 @@ Status: **Not built** (package CRAN-10).
   (H-4414). A record of the R Consortium's database (`RSEC-`) names its source as "R Consortium R advisory database, Apache-2.0" and
   links the record at osv.dev; its CVEs stand in `upstream`, not in `aliases` (all 14 records [V-live]), which the import keeps as the
   record's upstream CVEs (R-VULN-006).
-- **Cleanup rules** read R's order; `VersionLiner` gives the parts and the line `<major>.<minor>`; a rule removes a version with its
-  source and every binary of it. Quotas count every file.
+- **Cleanup rules** read R's order; `VersionLiner` gives the first three numbers as major, minor and patch, one line per package, so
+  versions are grouped by `<major>.<minor>` (Q-CRAN-74); a rule removes a version with its source and every binary of it. Quotas count every
+  file.
 - **Malware**: every stored file is scanned and gated as every stored file (R-MAL-013); a held file answers `403` with R-CRAN-007's
   sentence (R-MAL-016's row).
 - **No runtime** (Q-CRAN-32): `Depends: R (>= …)` names R, of which no end-of-life source has data [V-live].
@@ -908,7 +931,11 @@ Acceptance criteria:
 ### R-CRAN-026 · Endpoint exposure
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package CRAN-10).
+Status: **Built** (2026-12-21, package CRAN-10): [exposure.go](../../../internal/formats/cran/exposure.go) (the dimensions and the range) and
+`fileView` of [filter.go](../../../internal/formats/cran/filter.go) (the indexes, `archive.rds` and `Archive/`,
+[Q-CRAN-73](#q-cran-73--an-endpoint-cuts-a-list-by-its-files)); kit `TestR_CRAN_001_Conformance` (checks 29 and 35), integration
+`TestR_CRAN_025_R_CRAN_026_AdvisoriesFactsDependenciesAndAnEndpoint`. A remote's and a virtual's lists apply the same view with their
+classes (packages CRAN-7 and CRAN-9).
 
 The format implements `Exposure()` (R-EP-018), so its repositories can be served on an endpoint with `exposure: rules` (Q-CRAN-33):
 
@@ -920,7 +947,7 @@ The format implements `Exposure()` (R-EP-018), so its repositories can be served
 | `distTags` | none |
 
 - Filtered: every index (a name's newest admitted version is its entry; the hidden ones are absent from the index and `archive.rds`)
-  and every file below it.
+  and every file below it; `Archive/` serves what that `archive.rds` lists, so the newest admitted version answers `404` there (Q-CRAN-73).
 
 Acceptance criteria:
 
@@ -999,7 +1026,8 @@ packages that build the format (the plan's checklist): R-ARCH-003's tree, R-ARCH
 (CRAN-4); R-MAL-016's row, R-SIG-044's and R-SIG-063's rows, R-STOR-071's row (CRAN-6); R-REPO-065's probe row, R-REPO-041's MD5 and
 `require` row, R-OPS-049's row, the hint `cranIndex` of Q-CUR-166's table and Q-ARCH-1458, and R-REPO-066's preset repositories, which
 the registered presets bring, with their words of R-UI-272 and `cran` in the API's `RemoteFormatName` (R-ARCH-010) (CRAN-7); R-VULN-003's ecosystem list, its attribution of `RSEC-` and its acceptance list, R-VULN-010's
-default `public_upstreams`, R-VULN-038's list of formats without a runtime and the formats R-EP-018 names (CRAN-10).
+default `public_upstreams`, R-VULN-038's list of formats without a runtime and the formats R-EP-018 names, R-API-086's and R-API-087's
+rows (CRAN-10).
 
 ## Deferred
 
@@ -2017,7 +2045,115 @@ cells.
 
 **Choice:** (a). **Applied in the spec:** R-CRAN-015's bounds.
 
+### Q-CRAN-71 · A version's facts are its source package's DESCRIPTION, and its files are all of its copy's
+
+Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-10 — selected from the options below; it stands until
+the owner objects. Built: `Describe` of [view.go](../../../internal/formats/cran/view.go), `CranViewLeads` and `CranViewFiles` of
+[cran_view.sql](../../../internal/meta/postgres/queries/cran_view.sql); unit `TestR_CRAN_025_AVersionsFactsAreItsDescriptionAndItsFiles`.
+
+Context: one version is its source package and its binaries, each with a DESCRIPTION of its own (R-CRAN-012); a binary's adds `Built` and
+may differ elsewhere. A version's page shows one set of facts (R-CRAN-024), and two repositories' copies of a version share their page when
+their content key is equal (api-and-ui.md Q-UI-2411).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The facts of the source package's DESCRIPTION, else of the file stored first; the files are every live file; the content key the SHA-256 of each file's path and digest (chosen) | The DESCRIPTION the author wrote speaks; two copies share a page only when they hold the same files | A binary's own DESCRIPTION is not shown (H-4565) |
+| (b) The newest file's DESCRIPTION | Follows the last upload | A binary's `Built` and platform fields stand for the version |
+| (c) The source package's SHA-256 as the content key | Short | A copy with a binary more shares the page of one without it |
+
+The metadata's members: `kind` `cran-package`; `package` (name, version, `Title`, `Description`, `Author`, `Maintainer`, `License`, `URL`,
+`BugReports`, `Date/Publication` as written, the speaking file's upload); `requires` (the conditions `Depends` puts on R, `SystemRequirements`,
+`NeedsCompilation`); `dependencies` (each package of a kind once with its constraint, `base` for one of R's base packages, a field Quader
+cannot read as its text); `source` and `binaries` (path, file, platform `windows`, `macos` or R 4.6's system, build, R version, `Built`, size,
+upload, SHA-256, MD5). The description of a list is the `Title` on one line.
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-024, R-CRAN-025.
+
+### Q-CRAN-72 · A name a field names twice is one dependency with both conditions
+
+Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-10 — selected from the options below; it stands until
+the owner objects. Built: `Uses` and `Range` of [uses.go](../../../internal/formats/cran/version/uses.go) and
+[range.go](../../../internal/formats/cran/version/range.go), `Dependencies` of [facts.go](../../../internal/formatdata/cran/facts.go),
+`RangeHolds` of [dependencies.go](../../../internal/formats/cran/dependencies.go); unit `TestR_CRAN_025_Ranges`,
+`TestR_CRAN_025_TheDependenciesAreThePackagesOfTheFiveFields`.
+
+Context: R reads `Rcpp (>= 1.0.7), Rcpp (< 2.0)` as two conditions that must both hold (R-CRAN-003); a row of R-API-086 names a package
+once per kind with one range, which "Used by" holds a candidate to.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One row per package and kind, the range the conditions joined by `, ` (`>= 1.0.7, < 2.0`), the form an endpoint's range takes too; `R` and the base packages no row; a version uses what any of its files names (chosen) | "Used by" holds a candidate to every condition, as R does; one grammar for the rows and the rules | — |
+| (b) One row per entry | The field as written | The table keeps a row once per name and kind; the second condition would be lost |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-025, R-CRAN-026.
+
+### Q-CRAN-73 · An endpoint cuts a list by its files
+
+Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-10 — selected from the options below; it stands until
+the owner objects. Built: `fileView` of [filter.go](../../../internal/formats/cran/filter.go), applied in
+[index.go](../../../internal/formats/cran/index.go) and [archive.go](../../../internal/formats/cran/archive.go); kit check 35, integration
+`TestR_CRAN_025_R_CRAN_026_AdvisoriesFactsDependenciesAndAnEndpoint`.
+
+Context: an index names one version of a name, its newest (Q-CRAN-8); `archive.rds` lists the others and `Archive/` serves them
+(R-CRAN-009). An endpoint's rule may hide the newest.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The view decides each file by its name and version before the list is built: the newest admitted version is the entry, the hidden ones are in no list, and `Archive/` serves what that `archive.rds` lists (chosen) | `install.packages` installs the newest version the endpoint admits; every list of one endpoint agrees; the rendition cache keeps one list per endpoint | — |
+| (b) Drop a name whose newest version is hidden | Less to decide | A rule `< 2.0` would hide the whole package after a 2.0 upload |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-026.
+
+### Q-CRAN-74 · One release line, the first three numbers
+
+Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-10 — selected from the options below; it stands until
+the owner objects. Built: [cleanup.go](../../../internal/formats/cran/cleanup.go); kit `TestR_CRAN_001_Conformance` (the lines).
+
+Context: the contract's line names a variant of a version (an image tag's `alpine`) and groups by major and minor within it (storage.md
+R-STOR-038); an R version is two to any number of numbers joined by `.` or `-` (R-CRAN-003).
+
+| Option | For | Against |
+|---|---|---|
+| (a) One line per package, the first three numbers as major, minor and patch, a missing one `0`, whatever separates them (chosen) | `1.0-2` and `1.0.2` are one release; a fourth number (`1.2.0.9000`) orders within its group by R's order | — |
+| (b) The line `<major>.<minor>` as the line's name | — | The contract's line is a variant; the rules would compare no two minors |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-025.
+
+### Q-CRAN-75 · The search reads the Title of the stored DESCRIPTIONs
+
+Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-10 — selected from the options below; it stands until
+the owner objects. Built: `Find` of [view.go](../../../internal/formats/cran/view.go), `CranViewFind` of
+[cran_view.sql](../../../internal/meta/postgres/queries/cran_view.sql); integration
+`TestR_CRAN_025_R_CRAN_026_AdvisoriesFactsDependenciesAndAnEndpoint`.
+
+Context: the package search finds a version by a text of its own besides the name (R-API-062, R-CRAN-024); a CRAN upload writes the
+DESCRIPTION into the file's row and no attribute of the version.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The `Title` of every live file's DESCRIPTION, in any case, within the repositories asked (chosen) | No column and no migration; a remote's stored file is found as a local's | The rows are read without an index (H-4563) |
+| (b) A column or an attribute of the version with the `Title` | An index serves the search | A migration and a second copy of a field the row holds |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-024.
+
 ## What this does not cover
+
+### H-4563 · The search by Title reads the DESCRIPTIONs without an index
+
+Component: the search (R-CRAN-024, Q-CRAN-75). Subject: a search of CRAN repositories by a text. **Live**: the statement reads the `Title`
+of every live file's DESCRIPTION of the repositories the caller searches, bounded by them; a repository of tens of thousands of files reads
+that many rows per search. What makes it end: a column of the `Title` with an index, when a measurement shows the cost.
+
+### H-4564 · A dependency field R refuses names no dependency
+
+Component: the dependencies (R-CRAN-025, Q-CRAN-72). Subject: a file whose `Imports` or another dependency field Quader's reader refuses
+(an operator R does not know, a revision of R's sources, H-4491). **Dormant** until such a file is stored: the upload does not read the
+five fields, the version's page shows the field as its text, and the packages it names do not list the version under "Used by".
+
+### H-4565 · A binary's own DESCRIPTION is not shown
+
+Component: the view data (R-CRAN-024, Q-CRAN-71). Subject: a version whose binary's DESCRIPTION differs from its source package's beyond
+`Built` (a field a build added). **Live** for such versions: the page shows the source package's facts; the dependencies are every file's.
 
 ### H-4410 · An older R does not see a package whose newest version needs a newer R
 

@@ -105,13 +105,19 @@ func (s *Store) VersionFile(ctx context.Context, tx meta.Tx, repoID int64, dir, 
 	return out, found, err
 }
 
-// PutFile implements the port.
+// PutFile implements the port: the file's row, then the dependency rows of its version from all of its live files.
 func (s *Store) PutFile(ctx context.Context, tx meta.Tx, r rows.File) error {
 	arg := q.CranPutFileParams{
 		ItemID: r.ItemID, RepoID: r.RepoID, Dir: r.Dir, File: r.File, Name: r.Name, Version: r.Version, VersionCanon: r.Canon,
 		Sha256: r.SHA256[:], Md5: r.MD5[:], Size: r.Size, Built: r.Built, Description: r.Description,
 	}
-	return s.run(ctx, tx, func(qs *q.Queries) error { return qs.CranPutFile(ctx, arg) })
+	return s.run(ctx, tx, func(qs *q.Queries) error {
+		if err := qs.CranPutFile(ctx, arg); err != nil {
+			return err
+		}
+		// The version's dependencies with the file's (R-API-086): every writer of a file links its item to the version first.
+		return putDependencies(ctx, qs, r.ItemID)
+	})
 }
 
 // fold is a name as cran_names keys it (R-CRAN-003): R's names are ASCII letters, digits and dots, so lower case is the whole fold, done

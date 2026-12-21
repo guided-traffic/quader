@@ -4,13 +4,14 @@ import (
 	"context"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/cran/rows"
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
 // nameFilter says whether a caller may see a name in a list of the repository: a contrib directory's index and Meta/archive.rds
 // (R-CRAN-008, R-CRAN-009, R-AUTHZ-016). Nil lets every name pass: the caller reads every package of the repository. Every list of the
 // format passes it, the remote's and the virtual's included; the endpoint's exposure of single versions joins it with the exposure view
-// (R-CRAN-026, package CRAN-10).
+// (fileView, R-CRAN-026).
 type nameFilter func(name string) bool
 
 // listView decides a caller's read of a list of the packages of several names (R-CRAN-008, R-AUTHZ-005, R-AUTHZ-009). It returns a nil
@@ -38,4 +39,58 @@ func listView(ctx context.Context, rq *formats.Request, path string) (filter nam
 		return nil, err
 	}
 	return nil, notServed(path)
+}
+
+// fileView is the view of the request's documents over a list's files (R-CRAN-026, R-EP-018, R-CUR-003): the exposure rules of its
+// endpoint and the delivery rules of its repository (formats.DocumentView), on the name and the version as written, the same decision
+// the download of the file gets. A file it hides is no file of the list: a name's newest admitted version is its index entry, the hidden
+// ones are absent from the index and from archive.rds, and Archive/ serves what archive.rds lists. Nil lets every file pass. The view
+// depends on the endpoint and its rules alone, which the rendition cache's key holds (Endpoint, Exposure), so a list rendered for every
+// caller of one endpoint stays one rendition.
+type fileView func(name, version string) bool
+
+// filesView is the view of the request's documents, nil where nothing narrows them.
+func filesView(rq *formats.Request) fileView {
+	view := formats.DocumentView(rq)
+	if view == nil {
+		return nil
+	}
+	var last string
+	var admitted bool
+	return func(name, version string) bool {
+		if name != last || last == "" {
+			last, admitted = name, view.Package(name)
+		}
+		return admitted && view.Version(name, version)
+	}
+}
+
+// directory is a list's reading of a contrib directory's files (Store.Directory) through the view: a file the view hides is passed
+// over before file sees it.
+func (v fileView) directory(files func(begin func(rows.Revision) error, file func(*rows.File) error) error) func(begin func(rows.Revision) error, file func(*rows.File) error) error {
+	if v == nil {
+		return files
+	}
+	return func(begin func(rows.Revision) error, file func(*rows.File) error) error {
+		return files(begin, func(f *rows.File) error {
+			if !v(f.Name, f.Version) {
+				return nil
+			}
+			return file(f)
+		})
+	}
+}
+
+// keep is the files of a name the view lets pass.
+func (v fileView) keep(fs []rows.File) []rows.File {
+	if v == nil {
+		return fs
+	}
+	out := fs[:0:0]
+	for _, f := range fs {
+		if v(f.Name, f.Version) {
+			out = append(out, f)
+		}
+	}
+	return out
 }

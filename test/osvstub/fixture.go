@@ -65,6 +65,11 @@ const (
 	// alone, PubListed's versions alone, so that the answer of the advisories joins the served versions with each (R-PUB-020).
 	PubVuln   = "quader_test_pubvuln"   // before 1.0.1 affected (a range), 1.0.1 fixed
 	PubListed = "quader_test_publisted" // 1.0.0 affected (versions[] only)
+
+	// The CRAN test package, as the R Consortium's record names it: the name as written (formats/cran.md R-CRAN-025). Its record is a
+	// copy of a real one, RSEC-2023-0 of the R advisory database (Apache-2.0) without its details and references, because the format's
+	// test reads the record of OSV's CRAN archive: the CVEs stand in upstream, none in aliases.
+	CRANVuln = "readxl" // 0.1.0 to before 1.1.0 affected, 1.1.0 fixed
 	// Record identifiers.
 	IDVuln        = "GHSA-aaaa-aaaa-0001"
 	IDMal         = "MAL-2026-1234"
@@ -99,6 +104,7 @@ const (
 	IDGem         = "GHSA-aaaa-aaaa-0701"
 	IDPub         = "GHSA-aaaa-aaaa-0801"
 	IDPubListed   = "GHSA-aaaa-aaaa-0802"
+	IDCRAN        = "RSEC-2023-0"
 
 	// Toggles: groups of records that are off at start.
 	ToggleLate        = "late"         // IDLate (npm), IDNuGetLate (NuGet): an advisory that appears after a first sync
@@ -186,6 +192,8 @@ func gemPkg(name string) Package { return Package{Ecosystem: "RubyGems", Name: n
 
 func pubPkg(name string) Package { return Package{Ecosystem: "Pub", Name: name} }
 
+func cranPkg(name string) Package { return Package{Ecosystem: "CRAN", Name: name} }
+
 // debianPkg is a source package in Debian 12, as Debian's records name it.
 func debianPkg(name string) Package { return Package{Ecosystem: "Debian:12", Name: name} }
 
@@ -208,8 +216,8 @@ func malicious(id, name string, pkg Package, versions ...string) Advisory {
 	}
 }
 
-// DefaultFixture is the dataset for the test packages of test/npmstub and test/nugetstub, one Debian source package, one PyPI project, one Go module, one Maven artifact, one crate, one RPM package of Rocky Linux and AlmaLinux, one apk source package of Alpine, one Composer package, one Drupal module, one gem and two pub packages. Every call builds the
-// same set. The ids are synthetic (GHSA-aaaa-…, MAL-2026-…): none is a real advisory.
+// DefaultFixture is the dataset for the test packages of test/npmstub and test/nugetstub, one Debian source package, one PyPI project, one Go module, one Maven artifact, one crate, one RPM package of Rocky Linux and AlmaLinux, one apk source package of Alpine, one Composer package, one Drupal module, one gem, two pub packages and one CRAN package. Every call builds the
+// same set. The ids are synthetic (GHSA-aaaa-…, MAL-2026-…): none is a real advisory, but for the copy of the CRAN record RSEC-2023-0.
 func DefaultFixture() *Fixture {
 	vuln := ghsa(IDVuln, "quader-test-vuln before 1.0.1", []Severity{{Type: "CVSS_V3", Score: cvssHigh}},
 		Affected{Package: npmPkg(NPMVuln), Ranges: semver(Introduced("0"), Fixed("1.0.1"))})
@@ -276,6 +284,16 @@ func DefaultFixture() *Fixture {
 	pubListed := ghsa(IDPubListed, "quader_test_publisted 1.0.0", []Severity{{Type: "CVSS_V3", Score: cvssMedium}},
 		Affected{Package: pubPkg(PubListed), Versions: []string{"1.0.0"}})
 
+	cran := Advisory{
+		SchemaVersion: SchemaVersion, ID: IDCRAN, Published: "2023-07-13T02:22:58.600Z", Modified: "2025-05-19T19:43:47.107116Z",
+		Summary:  "Out-of-bounds write and stack based buffer overflow vulnerabilities",
+		Upstream: []string{"CVE-2017-12108", "CVE-2017-12109", "CVE-2017-12110", "CVE-2017-12111", "CVE-2017-2896", "CVE-2017-2897", "CVE-2017-2919"},
+		Affected: []Affected{{
+			Package: cranPkg(CRANVuln), Ranges: ecosystemRange(Introduced("0.1.0"), Fixed("1.1.0")), Versions: []string{"0.1.0", "0.1.1", "1.0.0"},
+		}},
+		References: []Reference{{Type: "WEB", URL: "https://github.com/tidyverse/readxl/issues/441"}},
+	}
+
 	late := ghsa(IDLate, "quader-test-late 2.0.0", []Severity{{Type: "CVSS_V3", Score: cvssHigh}},
 		Affected{Package: npmPkg(NPMLate), Ranges: semver(Introduced("2.0.0"), Fixed("2.0.1"))})
 	nugetLate := ghsa(IDNuGetLate, "Contoso.Util 2.1.0", []Severity{{Type: "CVSS_V3", Score: cvssHigh}},
@@ -312,6 +330,7 @@ func DefaultFixture() *Fixture {
 			"Packagist":   {rec(composer), rec(drupal)},
 			"RubyGems":    {rec(gem)},
 			"Pub":         {rec(pubVuln), rec(pubListed)},
+			"CRAN":        {rec(cran)},
 		},
 		Toggles: map[string]map[string][]Record{
 			ToggleLate:        {"npm": {rec(late)}, "NuGet": {rec(nugetLate)}},

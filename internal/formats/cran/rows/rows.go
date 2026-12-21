@@ -60,3 +60,10 @@ type Published struct {
 
 // ShadowPair names a virtual repository and its remote member, both "<project>/<key>".
 type ShadowPair struct{ Virtual, Remote string }
+
+// ViewFile is a live file of a generic version as the screens read it (formats/cran.md R-CRAN-024, R-CRAN-025): the file whose
+// DESCRIPTION speaks for the version carries it, every other file of the version is read without it.
+type ViewFile struct {
+	VersionID int64
+	File
+}

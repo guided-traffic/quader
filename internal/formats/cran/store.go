@@ -12,10 +12,12 @@ import (
 // internal/formatdata/cran and bound by the composition root. The hooks write through it in the item's transaction; the upload and the
 // view read through it. Where a method takes a transaction, a nil one reads in a transaction of its own.
 type Store interface {
+	viewStore
 	// VersionFile reads the file of a directory whose version of the name R holds equal to the canonical version given (R-CRAN-012), in
 	// any state; found is false for none.
 	VersionFile(ctx context.Context, tx formats.Tx, repoID int64, dir, name, canon string) (r rows.File, found bool, err error)
-	// PutFile records a stored package file as live in tx.
+	// PutFile records a stored package file as live in tx and writes the dependency rows of the version its item is linked to, from the
+	// DESCRIPTIONs of all of the version's live files (R-API-086).
 	PutFile(ctx context.Context, tx formats.Tx, r rows.File) error
 	// Spelling reads the spelling of a name, ignoring case, under which the repository keeps a file, live or in the trash; "" for none
 	// (R-CRAN-003).

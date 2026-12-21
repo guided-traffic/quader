@@ -25,6 +25,10 @@ A package is the `Package` of its DESCRIPTION, such as `acmehello`. Its version 
 | uploading a version again with other bytes after deleting it for good | works |
 | copying or moving a version to another local CRAN repository | works |
 | R 4.6's package signature `SHA256.sig`, checked against trusted keys | works |
+| the advisories of the R Consortium, a finding per affected version | works |
+| a customer endpoint that exposes some packages, versions or a range | works |
+| a version's dependencies and the versions that depend on it | works |
+| cleanup rules by release line | works |
 | a remote of CRAN, Bioconductor or another R repository; its search on the tab **Upstream** | works |
 | a remote's connection test naming the number of packages, the mode **Mirror** | not yet |
 | a virtual repository | not yet |
@@ -148,6 +152,24 @@ version with other bytes, or as a version R holds equal.
 
 A package R 4.6 built with `--sign` carries `SHA256.sig` over its `SHA256` file. Quader checks it with the OpenPGP keys an administrator
 trusts for publishers, and shows **Verified** or why not. Quader attests every package file it receives.
+
+## Advisories
+
+Quader checks every stored version against the R Consortium's advisories, which osv.dev publishes
+([Vulnerabilities](../security/vulnerabilities.md)). R itself asks for none. A package uploaded to a local repository counts as
+internal and gets none, unless the repository's settings match **Every package**. A package declares no runtime Quader grades: no
+source has an end of life for R.
+
+## Dependencies and cleanup
+
+Each package of `Depends`, `Imports`, `LinkingTo`, `Suggests` and `Enhances` is a dependency with its conditions, such as
+`readxl (>= 1.1.0)`. R and the packages R ships (`stats`, `utils`, `methods` and the others) are shown and not counted. A cleanup rule's
+release line is the version's first three numbers: `1.0-2` is `1.0.2`.
+
+## On a customer endpoint
+
+An [exposure rule](../operate/endpoints.md#exposure-rules) narrows by names, versions and a range as R writes it: `>= 1.2` or
+`>= 1.2, < 2.0`. The indexes, `Meta/archive.rds` and `Archive/` name only what the rules expose.
 
 ## Create a repository
 

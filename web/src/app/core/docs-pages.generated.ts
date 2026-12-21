@@ -233,9 +233,12 @@ export interface DocPages {
     | 'use-conancenter-through-quader'
     | 'what-works-today';
   'formats/cran':
+    | 'advisories'
     | 'create-a-repository'
     | 'delete-restore-copy-and-move'
+    | 'dependencies-and-cleanup'
     | 'install-from-the-repository'
+    | 'on-a-customer-endpoint'
     | 'on-the-screen'
     | 'refusals'
     | 'signatures'

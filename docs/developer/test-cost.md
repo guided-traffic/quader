@@ -3630,3 +3630,21 @@ development machine (`darwin/arm64`, with other sessions' builds beside it) [V] 
 No e2e leg is added. The proof against CRAN itself (R 4.6.2 in `r-base`, `available.packages()` and `install.packages("here")` through a
 remote of `https://cloud.r-project.org/`) was run once and written down in formats/cran.md H-4425 and Q-CRAN-67; it is no test. With 25
 formats the cost stays CRAN's own.
+
+## 108. What a CRAN version's facts, dependencies, advisories and exposure add (CRAN-10, 2026-12-21)
+
+The view data, the dependencies, the ranges, the release lines, OSV's `CRAN` and an endpoint's exposure of a CRAN repository
+(formats/cran.md R-CRAN-025, R-CRAN-026). Measured on the development machine (`darwin/arm64`, with other sessions' builds beside it)
+[V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Kit and unit, `internal/formats/cran` | the kit's ranges, lines and exposure in `TestR_CRAN_001_Conformance`; `TestR_CRAN_025_AVersionsFactsAreItsDescriptionAndItsFiles`; `TestR_CRAN_025_TheAdvisoriesNameThePackageAsWrittenInRsOrder` over the 14 records | the kit 0.25 s as before, the others under 0.01 s; the package 0.50 s [V] | `testdata/osv/all.zip`, 11,944 bytes; packages under 1 KB built in the test | the job `unit tests`: under 0.1 s [I] |
+| Unit, `cran/version`, `formatdata/cran`, `vuln/advisory` | `TestR_CRAN_025_Ranges`, `TestR_CRAN_025_Uses`, `TestR_CRAN_025_TheDependenciesAreThePackagesOfTheFiveFields`, the `RSEC-` case of `TestR_VULN_003_SourceOf` | under 0.01 s each [V] | DESCRIPTION fields of a few lines | none measurable |
+| Unit, `web` | the R Consortium's source in `grade-details.spec.ts`, `RSEC-` in `security-dashboard.spec.ts` | under 0.1 s [I] | none | none measurable |
+| Integration, area `cranlocal` | `TestR_CRAN_025_R_CRAN_026_AdvisoriesFactsDependenciesAndAnEndpoint`: `RSEC-2023-0` from the test source, the version page, the search, dependents, an endpoint's range on a second replica | 1.6 s; the area 9.6 s, was 8.5 s [V] | four packages under 1 KB, about 25 requests | its shard: about 1 s (`weights.txt` 9 → 10) [I] |
+| Integration, area `vulnsync` | `CRAN/all.zip` among the archives the test source serves and imports | unchanged within noise; the area 172 s [V] | one record of about 1 KB | none measurable |
+
+No e2e leg and no screen of the render pass are added (CRAN-12 is the format's leg, CRAN-11 its screens; the version page, the grade's
+sources and the cleanup editor were rendered once by hand). With 25 formats the cost stays CRAN's own: one archive of one record in the
+shared test source, every other case in the format's package or area.

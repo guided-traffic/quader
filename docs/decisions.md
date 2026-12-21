@@ -18631,10 +18631,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CRAN
 
-61 questions on [spec/formats/cran.md](spec/formats/cran.md).
+66 questions on [spec/formats/cran.md](spec/formats/cran.md).
 
 <details>
-<summary>Q-CRAN: 61 questions</summary>
+<summary>Q-CRAN: 66 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18699,6 +18699,11 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CRAN-66](spec/formats/cran.md#q-cran-66--a-direct-remotes-index-is-the-stored-one-for-every-reader-the-stored-files-view-is-a-virtuals) | A direct remote's index is the stored one for every reader; the stored-files view is a virtual's | Decided by the development agent on 2026-12-21 in building package CRAN-7 | (a) A direct remote follows R-AUTHZ-008 as every format's does; the view of stored files alone comes through a virtual (R-CRAN-020) | — |
 | [Q-CRAN-67](spec/formats/cran.md#q-cran-67--the-catalogue-is-built-with-the-remote-and-keeps-lists-of-names-and-versions) | The catalogue is built with the remote and keeps lists of names and versions | Decided by the development agent on 2026-12-21 in building package CRAN-7 | (a) The catalogue in CRAN-7, keeping two lists: each name's versions of the source index (2.0 MB for CRAN's 26,163 entries) and of `archive.rds` (3.2 MB for its 185,580 files), counted by their bytes [M] | [ADR-873](#adr-873--the-engine-compares-an-announced-md5-and-the-contract-gains-crans-search-hint) |
 | [Q-CRAN-68](spec/formats/cran.md#q-cran-68--an-upstream-index-is-bounded-by-its-field-names-and-its-cells-too) | An upstream index is bounded by its field names and its cells too | Decided by the development agent on 2026-12-21 in building package CRAN-7 | (a) 256 distinct field names and 8,000,000 cells besides the bytes and the entries; past one the document is refused (`502`) and the previous one kept | — |
+| [Q-CRAN-71](spec/formats/cran.md#q-cran-71--a-versions-facts-are-its-source-packages-description-and-its-files-are-all-of-its-copys) | A version's facts are its source package's DESCRIPTION, and its files are all of its copy's | Decided by the development agent on 2026-12-21 in building package CRAN-10 | (a) The facts of the source package's DESCRIPTION, else of the file stored first; the files are every live file; the content key the SHA-256 of each file's path and digest | — |
+| [Q-CRAN-72](spec/formats/cran.md#q-cran-72--a-name-a-field-names-twice-is-one-dependency-with-both-conditions) | A name a field names twice is one dependency with both conditions | Decided by the development agent on 2026-12-21 in building package CRAN-10 | (a) One row per package and kind, the range the conditions joined by `, ` (`>= 1.0.7, < 2.0`), the form an endpoint's range takes too; `R` and the base packages no row; a version uses what any of its files names | — |
+| [Q-CRAN-73](spec/formats/cran.md#q-cran-73--an-endpoint-cuts-a-list-by-its-files) | An endpoint cuts a list by its files | Decided by the development agent on 2026-12-21 in building package CRAN-10 | (a) The view decides each file by its name and version before the list is built: the newest admitted version is the entry, the hidden ones are in no list, and `Archive/` serves what that `archive.rds` lists | — |
+| [Q-CRAN-74](spec/formats/cran.md#q-cran-74--one-release-line-the-first-three-numbers) | One release line, the first three numbers | Decided by the development agent on 2026-12-21 in building package CRAN-10 | (a) One line per package, the first three numbers as major, minor and patch, a missing one `0`, whatever separates them | — |
+| [Q-CRAN-75](spec/formats/cran.md#q-cran-75--the-search-reads-the-title-of-the-stored-descriptions) | The search reads the Title of the stored DESCRIPTIONs | Decided by the development agent on 2026-12-21 in building package CRAN-10 | (a) The `Title` of every live file's DESCRIPTION, in any case, within the repositories asked | — |
 
 </details>
 

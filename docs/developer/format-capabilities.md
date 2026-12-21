@@ -151,7 +151,7 @@ Names for a mirror: `discover.Lister`; which of the methods feed, listing and na
 | `composer` | yes | package | yes | – | yes | – | yes | – |
 | `conan` | yes | – | yes | – | yes | – | yes | – |
 | `conda` | – | – | – | – | yes | – | yes | – |
-| `cran` | yes | – | – | – | – | – | – | – |
+| `cran` | yes | – | – | – | yes | – | yes | – |
 | `pub` | yes | package | yes | yes | yes | – | yes | – |
 | `deb` | yes | – | – | – | – | yes | yes | yes |
 | `generic` | – | – | – | – | – | – | – | – |
@@ -226,7 +226,7 @@ Upload on its page: the set `UPLOAD_FORMATS` of the UI, and the generic format's
 | `composer` | packages, versions | – | yes | yes | – | – | – | yes | yes | the shasum of the version's dist entry, the archive's SHA-1, which a local's dist always names |
 | `conan` | packages, versions, documents cut to the view | – | – | yes | – | – | – | yes | yes | – |
 | `conda` | – | – | – | – | – | – | – | yes | yes | – |
-| `cran` | – | – | – | – | – | – | – | yes | yes | – |
+| `cran` | packages, versions, documents cut to the view | – | – | – | – | – | – | yes | yes | – |
 | `pub` | packages, versions, documents cut to the view | – | yes | yes | – | – | – | yes | yes | the archive\_sha256 of the version's object in the package's listing |
 | `deb` | – | – | – | – | yes | – | – | yes | yes | – |
 | `generic` | the repository or paths | – | – | yes | – | yes | – | – | – | – |
@@ -327,7 +327,7 @@ Exposure rules: a dash refuses a rule on the format, and an endpoint with `expos
 | `composer` | Packagist |
 | `conan` | – |
 | `conda` | – |
-| `cran` | – |
+| `cran` | CRAN |
 | `pub` | Pub |
 | `deb` | Debian |
 | `generic` | – |

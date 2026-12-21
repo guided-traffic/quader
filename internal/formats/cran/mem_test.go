@@ -264,3 +264,12 @@ func stored(dir string, s crantest.Spec) func(h *formattest.Host) error {
 func source(name, v string) func(h *formattest.Host) error {
 	return stored(dirSources, crantest.Source(name, v))
 }
+
+// The view's part of the port: the twin links no item to a generic version, so it describes none and finds none; view_test.go holds the
+// view's reading of the rows.
+func (t *twin) ViewLeads(context.Context, []int64) ([]rows.ViewFile, error) { return nil, nil }
+func (t *twin) ViewFiles(context.Context, []int64) ([]rows.ViewFile, error) { return nil, nil }
+func (t *twin) ViewFind(context.Context, []string, string, int) ([]int64, error) {
+	return nil, nil
+}
+func (t *twin) PutDependencies(context.Context, formats.Tx, int64) error { return nil }

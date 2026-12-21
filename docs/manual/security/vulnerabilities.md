@@ -6,7 +6,7 @@ See which stored versions a known advisory or a malicious-package report affects
 
 | What | Checked how | Against |
 |---|---|---|
-| npm, NuGet, PyPI, Go, Maven, Cargo, Composer, RubyGems and pub versions | By name and version, files unopened, on storing and whenever advisory data changes | The advisories of osv.dev (GitHub, OpenSSF malicious-packages, RustSec, Drupal), the CISA list of exploited vulnerabilities ([Advisory sources](vulnerability-sources.md)) |
+| npm, NuGet, PyPI, Go, Maven, Cargo, Composer, RubyGems, pub and CRAN versions | By name and version, files unopened, on storing and whenever advisory data changes | The advisories of osv.dev (GitHub, OpenSSF malicious-packages, RustSec, Drupal, R Consortium), the CISA list of exploited vulnerabilities ([Advisory sources](vulnerability-sources.md)) |
 | Debian packages | By source package and version in the suite's release, at the same times ([Debian](../formats/apt-packages.md#vulnerabilities)) | Debian's advisories through osv.dev, the CISA list |
 | Alpine packages | By origin and version in the release the directory names ([apk](../formats/apk-packages.md#vulnerabilities)) | Alpine's SecDB through osv.dev, the CISA list |
 | RPM packages of a remote of Rocky Linux or AlmaLinux | By name and version in the major release ([RPM](../formats/rpm.md#vulnerabilities-and-cleanup)) | The distribution's errata through osv.dev, the CISA list |
@@ -65,7 +65,7 @@ Nobody is told in advance.
 > **Block downloads** refuses the version to every client of that repository and of the virtual repositories over it, with `403`. It
 > applies to that repository only. A malicious package is blocked without triage; dismissing its finding lifts the block.
 
-A change to a finding changed meanwhile is refused; the page shows the current state.
+Changing a finding changed meanwhile is refused; the page shows the current state.
 
 ## Grades
 

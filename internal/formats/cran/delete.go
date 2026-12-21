@@ -115,7 +115,7 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 }
 
 // settleVersions removes each version of the removed files that holds no live file any more, in any directory: to the trash while one of
-// its files lies there, for good otherwise.
+// its files lies there, for good otherwise. A version that keeps a live file has its dependencies written again from those files.
 func settleVersions(ctx context.Context, tx formats.Tx, st Store, e formats.ItemsEvent, name string, files []removedFile) error {
 	done := map[formats.VersionID]bool{}
 	for _, r := range files {
@@ -132,6 +132,10 @@ func settleVersions(ctx context.Context, tx formats.Tx, st Store, e formats.Item
 			return err
 		}
 		if live > 0 {
+			// The version keeps files: it uses what they name (R-API-086, R-CRAN-025).
+			if err := st.PutDependencies(ctx, tx, int64(r.version)); err != nil {
+				return err
+			}
 			continue
 		}
 		if err := e.Packages.TrashOrDeleteVersion(ctx, r.version, trashed == 0); err != nil {
@@ -164,11 +168,30 @@ func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.I
 		if err := st.SetFileState(ctx, tx, e.Repo.ID, itemIDs(groups[name]), rows.StateLive); err != nil {
 			return err
 		}
+		if err := restoredDependencies(ctx, tx, st, groups[name]); err != nil {
+			return err
+		}
 		if _, _, err := e.Packages.BumpRevision(ctx, pkg); err != nil {
 			return err
 		}
 	}
 	return raiseDirectories(ctx, tx, st, e.Repo.ID, groups)
+}
+
+// restoredDependencies writes the dependencies of each version a restored file belongs to again from its live files, the restored ones
+// among them (R-API-086, R-CRAN-025).
+func restoredDependencies(ctx context.Context, tx formats.Tx, st Store, files []removedFile) error {
+	done := map[formats.VersionID]bool{}
+	for _, r := range files {
+		if r.version == 0 || done[r.version] {
+			continue
+		}
+		done[r.version] = true
+		if err := st.PutDependencies(ctx, tx, int64(r.version)); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func itemIDs(files []removedFile) []int64 {

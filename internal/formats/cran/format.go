@@ -53,7 +53,7 @@ func New() *Format {
 }
 
 // Descriptor returns the catalog entry of R-CRAN-001 for the classes local and remote (remoteFacts); the class virtual comes with package
-// CRAN-9, the OSV ecosystem with the advisories of package CRAN-10.
+// CRAN-9. The OSV ecosystem `CRAN` is the VulnerabilityAdapter's (advisories.go, R-CRAN-025).
 func (f *Format) Descriptor() formats.Descriptor {
 	d := formats.Descriptor{
 		Facts: catalog.Facts{

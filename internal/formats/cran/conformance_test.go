@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats"
@@ -44,7 +45,7 @@ func conformance() formattest.Fixture {
 	winPath := "bin/windows/contrib/4.6/" + crantest.File(win)
 	newest := "src/contrib/" + crantest.SourceFile(crantest.Source("acmehello", "1.1.0"))
 	signed, signedPath := signedSample()
-	versions := []string{"0.9", "1.0-1", "1.0.2", "1.0.10", "1.2.0.9000", "2.0"}
+	versions := []string{"0.9", "1.0-1", "1.0.2", "1.0.10", "1.1.0.9000", "2.0"}
 	fx := formattest.Fixture{
 		Host: hostOptions,
 		Rejects: []string{
@@ -135,9 +136,26 @@ func conformance() formattest.Fixture {
 		},
 		View: &formattest.ViewFixture{
 			Versions: versions, Package: "acmehello",
-			NoPrereleases:  "R has no pre-release: a development version is a fourth part by convention, ordered as any other (formats/cran.md R-CRAN-003)",
-			NoVersionLine:  "the version line of the cleanup rules comes with the view data (R-CRAN-024, package CRAN-11)",
-			NoDependencies: "a package's dependencies are read for the screens with the view data (R-CRAN-024, package CRAN-11)",
+			NoPrereleases: "R has no pre-release: a development version is a fourth part by convention, ordered as any other (formats/cran.md R-CRAN-003)",
+			// The first three numbers, whatever separates them; a fourth orders within its group (R-CRAN-025).
+			Lines: map[string]formattest.Line{
+				"0.9": {Major: "0", Minor: "9", Patch: "0"}, "1.0-1": {Major: "1", Minor: "0", Patch: "1"}, "1.0.2": {Major: "1", Minor: "0", Patch: "2"},
+				"1.0.10": {Major: "1", Minor: "0", Patch: "10"}, "1.1.0.9000": {Major: "1", Minor: "1", Patch: "0"}, "2.0": {Major: "2", Minor: "0", Patch: "0"},
+			},
+			// The conditions a DESCRIPTION puts on a name, all of which must hold in R's order (R-CRAN-003, R-CRAN-025): a name named twice is
+			// one range of both conditions, 1.0-2 is 1.0.2, "" any version, what R does not read unknown.
+			Ranges: []formattest.RangeCase{
+				{Range: ">= 1.1", Version: "1.1.0.9000", Want: formats.RangeHolds},
+				{Range: ">= 1.1", Version: "1.0-1", Want: formats.RangeOutside},
+				{Range: ">= 1.2, < 2.0", Version: "1.2", Want: formats.RangeHolds},
+				{Range: ">= 1.2, < 2.0", Version: "2.0", Want: formats.RangeOutside},
+				{Range: "< 2.0, < 2.0", Version: "2.0-0", Want: formats.RangeOutside},
+				{Range: "== 1.0-2", Version: "1.0.2", Want: formats.RangeHolds},
+				{Range: "== 1.0-2", Version: "1.0.10", Want: formats.RangeOutside},
+				{Range: "", Version: "0.9", Want: formats.RangeHolds},
+				{Range: "~> 1.0", Version: "1.0.2", Want: formats.RangeUnknown},
+				{Range: ">= 1.0", Version: "latest", Want: formats.RangeUnknown},
+			},
 			Seed: func(h *formattest.Host) error {
 				for _, v := range versions {
 					if err := source("acmehello", v)(h); err != nil {
@@ -146,6 +164,17 @@ func conformance() formattest.Fixture {
 				}
 				return nil
 			},
+		},
+		// An endpoint's range is R's conditions without the name, all of which must hold (R-CRAN-026); the index names a name's newest
+		// admitted version, so the rule that hides the newest leaves the one before it as the entry.
+		Exposure: &formattest.ExposureFixture{
+			Ranges: []formattest.ExposureRange{
+				{Range: ">= 1.0-1, < 2.0", In: []string{"1.0-1", "1.0.2", "1.0.10", "1.1.0.9000"}, Out: []string{"0.9", "2.0"}},
+				{Range: "(== 1.0.2)", In: []string{"1.0-2", "1.0.2"}, Out: []string{"1.0.10", "1.0-1"}},
+			},
+			Refused:   []string{"", " , ", "1.0", ">= 1", "~ 1.0", ">= 1.0 < 2.0", strings.Repeat(">= 1.0, ", 40)},
+			Documents: []string{"src/contrib/" + FilePackages},
+			Hidden:    "2.0",
 		},
 		Skip: map[formattest.Check]string{
 			formattest.CheckMerge: "no virtual class yet: it joins with R-CRAN-020 (package CRAN-9)",

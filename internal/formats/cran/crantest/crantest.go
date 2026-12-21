@@ -36,6 +36,8 @@ type Spec struct {
 	Sign func(sha256 []byte) []byte
 	// Tamper changes R/hello.R after SHA256 named it: a package whose signed sums no longer hold.
 	Tamper bool
+	// Fields are lines the DESCRIPTION holds after the standard ones, each ending in a line break: "Imports: Rcpp (>= 1.0.7)\n".
+	Fields string
 }
 
 // Source is a source package of a name and version.
@@ -63,7 +65,7 @@ func Description(s Spec) string {
 	if s.R != "" {
 		d += "Built: R " + s.R + "; " + s.Platform + "; 2026-12-20 10:11:19 UTC; " + s.OSType + "\n"
 	}
-	return d
+	return d + s.Fields
 }
 
 // SourceFile is the name of the spec's source package file, <pkg>_<ver>.tar.gz.

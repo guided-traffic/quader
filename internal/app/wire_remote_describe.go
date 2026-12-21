@@ -11,6 +11,7 @@ import (
 	composerdata "github.com/guided-traffic/quader/internal/formatdata/composer"
 	conandata "github.com/guided-traffic/quader/internal/formatdata/conan"
 	condadata "github.com/guided-traffic/quader/internal/formatdata/conda"
+	crandata "github.com/guided-traffic/quader/internal/formatdata/cran"
 	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
 	gomoddata "github.com/guided-traffic/quader/internal/formatdata/go"
 	helmdata "github.com/guided-traffic/quader/internal/formatdata/helm"
@@ -28,6 +29,7 @@ import (
 	composerformat "github.com/guided-traffic/quader/internal/formats/composer"
 	conanformat "github.com/guided-traffic/quader/internal/formats/conan"
 	condaformat "github.com/guided-traffic/quader/internal/formats/conda"
+	cranformat "github.com/guided-traffic/quader/internal/formats/cran"
 	debformat "github.com/guided-traffic/quader/internal/formats/deb"
 	gomodformat "github.com/guided-traffic/quader/internal/formats/go"
 	helmformat "github.com/guided-traffic/quader/internal/formats/helm"
@@ -249,5 +251,6 @@ func dependencySources() map[string]dependents.Source {
 		string(composerformat.ID): composerdata.DependencySource,
 		string(pubformat.ID):      pubdata.DependencySource,
 		string(conanformat.ID):    conandata.DependencySource,
+		string(cranformat.ID):     crandata.DependencySource,
 	}
 }
