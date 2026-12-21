@@ -2429,7 +2429,7 @@ type ProbeKeyFile interface {
 // show that a remote of the address works (api-and-ui.md R-UI-288, "then the protocol's own stages"): CRAN's index read whole and
 // counted, then one package file fetched and held to its entry's sum. ProbeStages names them in order, none of them one of the test's
 // own; ProbeStageBytes bounds the probe's body they are handed. ProbeStage runs one stage with a ProbeRun (= catalog.ProbeRun: the
-// probe's answer, what the stage before it carried, and Fetch, a GET of a path below the upstream through the test's client whose
+// probe's answer, the format's settings the form holds (Q-ARCH-1492), what the stage before it carried, and Fetch, a GET of a path below the upstream through the test's client whose
 // request and answer become the stage's own); its ProbeVerdict passes the stage with its facts, fails it with the format's code and
 // sentence, or carries Err, a failed request the test words as it words its own. The verdict's Carry goes to the next stage. Register
 // derives catalog.Entry.Stages, StageBodyBytes and Stage from it (Q-ARCH-1462).
@@ -18449,8 +18449,8 @@ the owner objects. Built: `NameGuideHex` of [catalogue.go](../../internal/mirror
 [contract.txt](../../internal/formats/testdata/contract.txt); kit `TestR_HEX_001_Conformance` (check 22).
 
 Context: a remote whose catalogue answers no search names a guide of the closed list `discover.NameGuides` (R-CUR-029, kit check 22), as
-for VS Code extensions ([Q-ARCH-1443](#q-arch-1443--the-contract-gains-the-guide-vsx)). A Hex remote searches nothing before package HEX-9
-([formats/hex.md](formats/hex.md) R-HEX-018).
+for VS Code extensions ([Q-ARCH-1443](#q-arch-1443--the-contract-gains-the-guide-vsx)). A Hex remote searched nothing before package HEX-9;
+since then the guide stands for an upstream that serves no `names` ([formats/hex.md](formats/hex.md) R-HEX-018).
 
 | Option | For | Against |
 |---|---|---|
@@ -18459,6 +18459,29 @@ for VS Code extensions ([Q-ARCH-1443](#q-arch-1443--the-contract-gains-the-guide
 
 **Choice:** (a). **Applied in the spec:** [remote-curation.md](remote-curation.md) R-CUR-029;
 [ADR-898](../decisions.md#adr-898--the-name-guides-gain-hex).
+
+### Q-ARCH-1492 · A format's own stage of the upstream test is handed the settings, and the search hint `hexNames` is added
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-9 — selected from the options below; it stands until
+the owner objects. Built: `ProbeRun.Settings` of [catalog.go](../../internal/formats/catalog/catalog.go), filled by
+[probe_own.go](../../internal/proxy/upstream/probe_own.go); `SearchHintHexNames` of
+[catalogue.go](../../internal/mirror/discover/catalogue.go); the regenerated [contract.txt](../../internal/formats/testdata/contract.txt)
+([ADR-902](../decisions.md#adr-902--a-formats-own-stage-of-the-upstream-test-is-handed-the-settings-and-hexs-search-hint)). Tests:
+`TestR_HEX_018_TheConnectionTestChecksNamesWithTheKeysOfTheForm`, kit `TestR_HEX_001_Conformance` (check 22), integration `hexremote`.
+
+Context: Hex's connection test verifies the upstream's `names` with the keys of the form, before the repository is saved, and fetches two
+key lists for it ([formats/hex.md](formats/hex.md) R-HEX-018, Q-HEX-90). `ProbeVerifier` is handed the settings and cannot fetch;
+`ProbeStager` can fetch and was not handed the settings ([Q-ARCH-1462](#q-arch-1462--a-format-adds-stages-of-its-own-to-the-upstream-test-and-a-second-probe-path)).
+Hex's search finds a package by a part of its name in the upstream's signed list, and needs a hint of the closed list `discover.SearchHints`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A field `Settings` of `ProbeRun`: the format's settings as the test's body carries them; the hint `hexNames` before `noSearch` (chosen) | One field; every format's stages may read their settings | One more name each in the contract's surface |
+| (b) A `Fetch` for `ProbeVerifier` | No settings in `ProbeRun` | One stage named Signature for the key lists and the list of packages |
+| (c) The hint `cranIndex` or `conanSearch`, whose sentences also name a part of a name | No new code | Their example is another format's package |
+
+**Choice:** (a). An addition: `ContractVersion` stays 29. **Applied in the spec:** R-ARCH-008's contract block;
+[remote-curation.md](remote-curation.md) Q-CUR-166's table, R-CUR-023; [formats/hex.md](formats/hex.md) R-HEX-018.
 
 ### Q-ARCH-1475 · An internal error may show a sentence its caller wrote for the client
 

@@ -4,9 +4,9 @@ Status: specified on 2026-12-20, the owner's order of that day ("CRAN, Editor-Er
 Conan, after the open security gaps of the following week, after CRAN and the editor extensions). Built: the leaves of the term formats
 (HEX-2, 2026-12-21: R-HEX-005's term reader, R-HEX-008's encoder and decoder), the leaf of the registry (HEX-4, 2026-12-21:
 R-HEX-004's messages and signature, R-HEX-016's verification), the platform's keys for a remote (HEX-1, 2026-12-21: R-HEX-006 in
-part), the class local (HEX-6 and HEX-7, 2026-12-21: R-HEX-007 to R-HEX-015), the class remote (HEX-8, 2026-12-21: R-HEX-016, R-HEX-017) and
-what the scanners, the cleanup and an endpoint know of both (HEX-11, 2026-12-21: R-HEX-024 to R-HEX-026); the rest is not built. Every
-requirement names the package of [hex-plan.md](../../projektplan/plans/hex-plan.md) that builds it (`HEX-<n>`); one package changes the
+part), the class local (HEX-6 and HEX-7, 2026-12-21: R-HEX-007 to R-HEX-015), the class remote (HEX-8, 2026-12-21: R-HEX-016, R-HEX-017; HEX-9,
+2026-12-21: R-HEX-018) and what the scanners, the cleanup and an endpoint know of both (HEX-11, 2026-12-21: R-HEX-024 to R-HEX-026); the
+rest is not built. Every requirement names the package of [hex-plan.md](../../projektplan/plans/hex-plan.md) that builds it (`HEX-<n>`); one package changes the
 platform (HEX-1: a remote repository of a format that declares it gets a signing key, R-HEX-006), and the plan's table says why. Facts
 marked [V] were read in the code at `d489f5349` (2026-12-20).
 
@@ -612,24 +612,55 @@ Acceptance criteria:
 ### R-HEX-018 · Remote: the preset, the connection test, the catalogue, the mirror
 Priority: **P2** · Covers: PKG-HEX-016
 
-Status: **Built in part** (2026-12-21, package HEX-8): the preset with its keys ([presets.go](../../../internal/formats/hex/presets.go)) and
-its repository `upstream/hex-pm`, the test's probe of `names`, which checks no signature yet, and the lookup of a package by its exact
-name ([catalogue.go](../../../internal/formats/hex/catalogue.go)). The test's own stage and hint, the search and the mirror are package
-HEX-9's.
+Status: **Built** (2026-12-21). Package HEX-8: the preset with its keys ([presets.go](../../../internal/formats/hex/presets.go)), its
+repository `upstream/hex-pm` and the lookup of a package by its exact name. Package HEX-9: the hints and the stages of the connection test
+([probe_hint.go](../../../internal/formats/hex/probe_hint.go)), the search ([catalogue.go](../../../internal/formats/hex/catalogue.go)) and
+the mirror ([mirror.go](../../../internal/formats/hex/mirror.go)). Unit `TestR_HEX_018_…` of
+[probe_hint_test.go](../../../internal/formats/hex/probe_hint_test.go) and [mirror_test.go](../../../internal/formats/hex/mirror_test.go),
+kit checks of the probe and the catalogue, integration `hexremote`
+([catalogue_test.go](../../../test/integration/hexremote/catalogue_test.go)).
 
 - **The preset** `hex-pm` (R-REPO-062, Q-HEX-25): **hex.pm** at `https://repo.hex.pm/`, the default, no extra host (its tarballs and key
   lists are on the same host [V-live]), with `hex.upstreamRootKeys` of hex.pm and no terms. hex.pm's terms allow access through its
   published interfaces, and the repository is one.
-- **The connection test** (R-UI-288, Q-HEX-26): the address, DNS, TCP or the proxy, TLS with the certificate, then `names`: its signature
-  checked as R-HEX-016 checks a package, the key lists read for root keys; the stage names the number of packages and the key that
-  verified it. A `404` of `names` says the URL is no Hex repository; a failed signature names the key it expected.
-- **The catalogue** (R-CUR-007) and **the mirror** (`discover.Lister`, method `names`) read the upstream's verified `names`, held an hour.
+- **The connection test** (R-UI-288, Q-HEX-26, Q-HEX-90) asks `names` with the settings the form holds, before the repository is saved.
+  After the platform's stages, up to Format, come two of the format:
+
+  | Stage | What it does | Facts | Fails with |
+  |---|---|---|---|
+  | Keys, `keys` | with root keys: `keys/intermediate` and `keys/signing` fetched and checked as R-HEX-016 checks them; with one public key nothing to fetch | `verifiedBy`, `notAfter` (the earlier end of the two lists) | `hex_key_missing`, `hex_key_list_absent`, `hex_key_list_expired`, `hex_key_list_unverified` |
+  | Package list, `names` | the whole file held to its signature, its freshness, its contents and its repository | `packages`, `repositoryNamed`, `verifiedBy`, `currentUntil` (`not_stated` with one public key) | `hex_names_unverified`, `hex_names_not_current`, `hex_names_expired`, `hex_names_unreadable`, `hex_other_repository` |
+
+  A key is named by what it is (`hexpm_root_keys`, `upstream_root_keys`, `upstream_public_key`), never by a hash (R-UI-283); a failed
+  signature names the key it expected (`expectedKey`). The format's hints: `hex_web_page`, a web page with `2xx`, `404` or `410` (hex.pm's
+  site instead of its repository); `hex_no_names`, a `404` or `410` of `names`: the URL is no Hex repository.
+- **The catalogue** (R-CUR-007) searches the upstream's verified `names`, kept per replica for the catalogue's period (Q-HEX-91): a part of
+  a package's name in any case, `-` read as `_`; the exact name first, then the names it begins, then the others. The text never leaves
+  Quader. An upstream without `names` has no search, and the guide of R-CUR-029 stands in its place. A lookup reads
+  `packages/<name>`.
+- **The mirror** (R-REPO-050 to R-REPO-052, `discover.Lister`) lists by `listing`, the upstream's verified `names`, or by `names`, the
+  include patterns without a wildcard (Q-HEX-92). It takes the names the scope admits page by page and goes on after the last name of the
+  page before. A package's plan is the tarball of each release its `packages/<name>` lists, the newest first, a retired one too; a
+  documentation is fetched when a person asks for it.
 - **The shadowing check** (R-REPO-048) is the platform's: a first publish of a name a remote of the same virtual serves needs `manage`.
+
+What a pass over all of hex.pm costs. hex.pm's `names` of 2026-12-21: 390,744 bytes gzipped, 683,215 decoded, 23,955 packages; its
+`versions` names 190,140 releases [V-live].
+
+| What | Cost |
+|---|---|
+| Memory of a page of 10,000 names | 7.1 MB allocated, about 1 MB kept, 16 ms [V]; the memory guard is charged 25 MB for the time of the read [derived] |
+| Requests to list the names | one for `names` and two for the key lists, then again once per 600 s the pass runs [derived] |
+| Requests of the first pass | 23,955 `packages/<name>` and 190,140 tarballs [derived] |
+| Requests of a later full pass | 23,955 `packages/<name>` and the tarballs of new releases [derived] |
+
+hex.pm is a well-known upstream, so a mirror of it needs patterns with a literal start or a storage limit (R-REPO-052).
 
 Acceptance criteria:
 
-- Integration (`hexremote`): the connection test's stages against the stub (a pass, a `404`, a bad signature); the mirror's discovery of
-  the stub's three names.
+- Unit (`hex`): each hint; each stage's pass and failures; the search's order; the mirror's pages, its exact names and its plan.
+- Integration (`hexremote`): the connection test's stages against the stub (a pass, a `404`, a bad signature); a mirror pass that discovers
+  the stub's names and stores what its patterns admit; a search and a lookup.
 
 ## The virtual class
 
@@ -887,7 +918,8 @@ the packages that build the format (the plan's checklist): R-REPO-080's text tha
 R-ARCH-003's tree, R-ARCH-005's route row, R-API-079's row and R-AUTH-033's row (HEX-6); R-MAL-016's row, R-SIG-044's row, R-STOR-071's
 row (HEX-6); R-REPO-065's probe row, R-REPO-066's preset, R-REPO-079's row, R-OPS-049's row and R-CUR-029's guide (HEX-8); R-VULN-038's
 list of formats without a runtime, the source `EEF-` of R-VULN-003, the public upstream of R-VULN-010, the formats R-EP-018 names and the rows
-of R-API-086 and R-API-087 (HEX-11).
+of R-API-086 and R-API-087 (HEX-11). Made by HEX-9: R-REPO-065's rows of the hints and R-REPO-024's stages, R-CUR-023's row,
+Q-CUR-166's hint `hexNames`, R-OPS-049's mirror cell, R-ARCH-008's `ProbeRun` (Q-ARCH-1492).
 
 ## Deferred
 
@@ -1808,7 +1840,7 @@ is a `Metadata` or `Computed` read; the documentation tarball is a stored file, 
 | (a) The tarball is a file of the release: read with the artifacts, `Wiki` stays unset (chosen) | One rule on every way to the file: `docs/`, `/files/`, the page's files, a copy, the Bastion | A Hex repository offers no wiki level of its own (H-4640) |
 | (b) The tarball is wiki content | A repository can keep documentation from those who may install | Every way to a stored file would ask a second right; the format has no README on a page yet, the other half of the level |
 
-**Choice:** (a). Package HEX-12 puts the README on the page and decides the level with it, as VSX-11 does for its format (H-4608). **Applied in the spec:** R-HEX-013, R-AUTHZ-034's row.
+**Choice:** (a). Package HEX-12 puts the README on the page and decides the level with it, as VSX-11 does for its format. **Applied in the spec:** R-HEX-013, R-AUTHZ-034's row.
 
 ### Q-HEX-67 · Documentation follows its release and is never served without it
 
@@ -2026,6 +2058,62 @@ identifier (R-VULN-006).
 **Choice:** (a). Mix 1.20.5 with Hex 2.8.0 reads the result: `mix deps.get` prints
 `plug 1.15.3 VULNERABLE! GHSA-468c-vq7p-gh64 (HIGH)` with both aliases, and `mix hex.audit` ends with 1 [V-run]. **Applied in the spec:** R-HEX-024.
 
+### Q-HEX-90 · The connection test has two stages of its own, the keys and the package list
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-9 — selected from the options below; it stands until
+the owner objects. Built: [probe_hint.go](../../../internal/formats/hex/probe_hint.go); unit
+`TestR_HEX_018_TheConnectionTestChecksNamesWithTheKeysOfTheForm`.
+
+Context: `names` is verified with a key of the settings, or with a signing key the upstream's two key lists name (Q-HEX-21). R-UI-288
+wants each stage of a connection on its own, with its request and answer.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Two stages: `keys` reads the upstream's key lists, `names` checks the file as a fill does (chosen) | An upstream without key lists, a key list out of date and a wrong key read as different things; each failure shows its own request | With one public key the stage `keys` has nothing to ask |
+| (b) The platform's stage Signature (Q-REPO-659) | No new stage | It is handed the settings but no way to fetch the key lists, and one stage would say four things |
+| (c) One stage `names` | One line on the screen | A `404` of a key list would stand under the package list |
+
+**Choice:** (a). The test holds no list of an earlier fetch, so a key list or a package list older than one the remote read before is
+refused by the remote's fetch, not by the test. **Applied in the spec:** R-HEX-018.
+
+### Q-HEX-91 · The search runs in Quader over the upstream's `names`, kept for the catalogue's period
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-9 — selected from the options below; it stands until
+the owner objects. Built: `Search` of [catalogue.go](../../../internal/formats/hex/catalogue.go); unit
+`TestR_HEX_018_TheSearchReadsTheUpstreamsVerifiedNames`.
+
+Context: a Hex repository has no search. hex.pm's is its website's API on another host. `names` is signed and lists every package; the
+first text of R-HEX-018 held it an hour.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `names`, verified, kept as names and times for `proxy.catalogue.cache_ttl` (300 s), then asked with its `ETag` (chosen) | Every Hex repository; no word typed leaves Quader; one period for every format; hex.pm's 23,955 names keep as 814 KiB [V] | Names only, no description |
+| (b) hex.pm's API | Descriptions and downloads | Another host, only for hex.pm, and it learns what is searched |
+| (c) `names` held an hour | Fewer requests | A period of its own beside the platform's setting; the conditional request costs no body |
+| (d) The copy a mirror stored | No request | Nothing renews it once the remote is no mirror |
+
+**Choice:** (a). The catalogue does not read the freshness header, so the search checks the signature and the repository and not the
+freshness (H-4657). A stored key list or package whose signature no longer verifies is read anew from the upstream once. **Applied in the
+spec:** R-HEX-018.
+
+### Q-HEX-92 · A mirror lists by the upstream's `names`, stored as every registry file, and stores tarballs only
+
+Status: **Decided by the development agent** on 2026-12-21 in building package HEX-9 — selected from the options below; it stands until
+the owner objects. Built: [mirror.go](../../../internal/formats/hex/mirror.go); unit
+`TestR_HEX_018_AMirrorListsTheUpstreamsVerifiedNames`, `TestR_HEX_018_AMirrorsPlanIsAPackagesTarballs`.
+
+Context: the first text of R-HEX-018 named the discovery method `names`. The contract calls the upstream's own list `listing`; `names`
+is the operator's list of exact names. A page of a pass holds at most 10,000 names, so a pass over hex.pm needs the list three times.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Methods `listing` and `names`; the upstream's file read through the remote, which stores it, once per attempt and after its period of 600 s (chosen) | One request for all pages; a pass cut anywhere goes on after the last name; no state of its own | The file is verified again for each page: 16 ms for hex.pm [V] |
+| (b) The list asked for every page | Nothing stored | A request of 390 KB per page |
+| (c) `versions` instead, which names every release | One request less per package | It names no checksum, so `packages/<name>` is read anyway |
+
+**Choice:** (a). A documentation is not planned: a Package does not say which release has one, so a pass would ask for each and get `404`
+for many. A retired release is planned, as Mix still installs it. **Applied in the spec:** R-HEX-018.
+
 ## What this does not cover
 
 ### H-4450 · A Mix setup without `--no-oauth-exchange` sends the token to hex.pm
@@ -2161,3 +2249,14 @@ changed, are served until their period ends (600 s by default); while the upstre
 Component: the search (R-HEX-024, R-API-062). Subject: a search of Hex repositories by a text. **Live**: the statement reads the description of
 every live release of the repositories the caller searches, bounded by them; a repository of tens of thousands of releases reads that many
 rows per search. What makes it end: a column of the description with an index, when a measurement shows the cost.
+
+### H-4657 · A search may show a package list past its freshness
+
+Component: R-HEX-018 (Q-HEX-91). Subject: the search on the tab **Upstream** of a remote with root keys. **Live, rare**: the catalogue is
+not handed the header `x-hex-freshness`, so a cache between Quader and the upstream that serves an old, signed `names` is not noticed by
+the search. Only names and dates are shown; what is fetched is checked for its freshness (R-HEX-016).
+
+### H-4658 · The connection test does not notice an older key list or package list
+
+Component: R-HEX-018 (Q-HEX-90). Subject: a remote that read the upstream before. **Live, rare**: the test passes with a signed and
+unexpired key list whose version is below the one the remote holds; the remote's next fetch refuses it (R-HEX-016).

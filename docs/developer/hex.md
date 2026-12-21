@@ -1,11 +1,11 @@
 # The Hex format
 
 Status: the leaves of the term formats, the registry, the names, versions and requirements and the package tarball (packages HEX-2 to
-HEX-5 of [hex-plan.md](../projektplan/plans/hex-plan.md)), the format with the class local (HEX-6, HEX-7) and the class remote (HEX-8) are
-built: every route, the publish and the deploy by path, the registry rendered from rows and signed with the repository's key, `public_key`,
-the installs file, documentation, retirement, revert, the package's information, copies; advisories, dependents, release lines and
-exposure (HEX-11) for both classes. The remote's search and mirror (HEX-9), the virtual (HEX-10), the screens and the setup (HEX-12) and the
-clients' cases (HEX-13) come later. The requirements are in [spec/formats/hex.md](../spec/formats/hex.md).
+HEX-5 of [hex-plan.md](../projektplan/plans/hex-plan.md)), the format with the class local (HEX-6, HEX-7) and the class remote (HEX-8; its
+connection test, search and mirror HEX-9) are built: every route, the publish and the deploy by path, the registry
+rendered from rows and signed with the repository's key, `public_key`, the installs file, documentation, retirement, revert, the package's
+information, copies; advisories, dependents, release lines and exposure (HEX-11) for both classes. The virtual (HEX-10), the screens and
+the setup (HEX-12) and the clients' cases (HEX-13) come later. The requirements are in [spec/formats/hex.md](../spec/formats/hex.md).
 
 Two facts to have in your head first:
 
@@ -209,7 +209,9 @@ flowchart LR
 | [remote_serve.go](../../internal/formats/hex/remote_serve.go) | `packages/<name>`, tarballs and documentation of a remote; the probe of a `HEAD` |
 | [fill.go](../../internal/formats/hex/fill.go) | A fetched tarball read and held to its release; the version, the row and the dependencies written with it; a documentation joined to the same version, whichever comes first (R-HEX-017) |
 | [settings.go](../../internal/formats/hex/settings.go), [presets.go](../../internal/formats/hex/presets.go) | The member `hex`, its keys parsed; the preset hex.pm with its root keys |
-| [catalogue.go](../../internal/formats/hex/catalogue.go) | The lookup of a package by its exact name; no search until HEX-9 |
+| [catalogue.go](../../internal/formats/hex/catalogue.go) | `Search` over the upstream's verified `names`, kept as names and times for the catalogue's period (hint `hexNames`, Q-HEX-91); the lookup of a package by its exact name; a stored key list or package that no longer verifies is read anew once; the guide `hex` for an upstream without `names` |
+| [mirror.go](../../internal/formats/hex/mirror.go) | `discover.Lister`: `MirrorNames` (`listing`: the upstream's `names`; `names`: the exact include patterns), `MirrorPlan` (each release's tarball, the newest first, Q-HEX-92) |
+| [probe_hint.go](../../internal/formats/hex/probe_hint.go) | The connection test: `ProbeHint` (a web page, no `names`) and the own stages `keys` and `names` (`ProbeStager`, Q-HEX-90) with the checks of `verify.go` |
 | [validate_hex.go](../../internal/repository/validate_hex.go) | A save refuses a remote without a key and a key that does not read |
 | [formatdata/hex/remote.go](../../internal/formatdata/hex/remote.go) | The statements of [hex_remote.sql](../../internal/meta/postgres/queries/hex_remote.sql), the purge of a restore |
 
@@ -218,6 +220,8 @@ flowchart LR
 | Why does no byte the upstream signed reach a client? | The client trusts the remote's key alone; the package is rendered from rows (Q-HEX-2). `Rewrite` is the identity and serves nothing |
 | Why a line before the stored file? | `PrepareFill` sees bytes only, and the freshness is a header (Q-HEX-70) |
 | What if the upstream drops a release, or the package? | A release whose tarball is stored stays listed; a package the upstream deleted is listed as it was last read (R-REPO-029) |
+| Why is `names` verified again for each page of a pass? | The stored file is the pass's only state: a cut pass goes on after the last name, and hex.pm's list takes 16 ms (Q-HEX-92) |
+| How often does a pass ask for `names`? | Once per attempt, then after 600 s; the search asks with an `ETag` after `proxy.catalogue.cache_ttl` |
 | Does the bound of `erlterm`'s quoted text ever end a read? | No: a character is visited at most twice, where the bound allows four a byte, so it carries no key of `errs`; a test shows it |
 
 ## What screens, scanners and endpoints know
@@ -261,9 +265,11 @@ flowchart LR
 | Unit, `hex`, `formatdata/hex` | `TestR_HEX_024_*` in [advisories_test.go](../../internal/formats/hex/advisories_test.go), [view_test.go](../../internal/formats/hex/view_test.go) and [facts_test.go](../../internal/formatdata/hex/facts_test.go): two records of one CVE as one advisory, the releases they affect, when none is answered, a release's facts, the dependencies | [testdata/osv](../../internal/formats/hex/testdata/README.md): the foundation's and GitHub's record of `CVE-2026-8468`, 5.6 and 4.9 KB |
 | Kit | `TestR_HEX_001_Conformance` and `FuzzR_ARCH_028_Match` in [conformance_test.go](../../internal/formats/hex/conformance_test.go), over an in-memory twin of the port ([mem_test.go](../../internal/formats/hex/mem_test.go)) | the same |
 | Unit, the remote | `TestR_HEX_016_*`, `TestR_HEX_017_*` and `TestR_REPO_065_WhatAProbeOfHexIs` in [remote_test.go](../../internal/formats/hex/remote_test.go): each failed check stores nothing, hex.pm's `packages/jason` served under Quader's key, a tarball held to its release; `TestR_HEX_016_ARemotesKeysAreRequiredAndRead` in [validate_hex_test.go](../../internal/repository/validate_hex_test.go) | the registry's fixtures and `hextest`'s signer |
+| Unit, the remote's test, search and mirror | `TestR_HEX_018_*` in [probe_hint_test.go](../../internal/formats/hex/probe_hint_test.go) (each hint, each stage's pass and failures) and [mirror_test.go](../../internal/formats/hex/mirror_test.go) (the search's order, a lookup whose stored copy lost its key, the pages, the plan); `TestR_HEX_018_NamesReadOneByOne` in [registry_test.go](../../internal/formats/hex/registry/registry_test.go) | lists of three to five names, signed by `hextest` |
 | Kit, the remote | the same test's fixtures in [remote_conformance_test.go](../../internal/formats/hex/remote_conformance_test.go) | an upstream in memory |
 | Stub | [hexstub](../../test/hexstub/stub.go): a Hex repository on TLS that counts its requests, signed with keys made for the run; a fault breaks one check | releases of about 5 KB |
 | Integration | `TestR_HEX_016_And_R_HEX_017_ARemoteReadsAHexRepository` in [hexremote](../../test/integration/hexremote/remote_test.go): one read per period, a tarball once, a held release, a changed tarball, a `HEAD`, eight broken checks, an upstream with one key, the purge of a restore | five packages; about 8 s |
+| Integration | three cases of the same test in [catalogue_test.go](../../test/integration/hexremote/catalogue_test.go): the connection test over the stub, a mirror pass of two patterns, a search and a lookup | the same packages; about 1.5 s |
 | Integration | `TestR_HEX_006_To_R_HEX_012_ALocalRepository` in [hexlocal](../../test/integration/hexlocal/repository_test.go): Mix's request, every refusal, the deploy, the credentials, the key of each repository, the trash, a reader of one name | the same; about 6 s |
 | Integration | [docs_test.go](../../test/integration/hexlocal/docs_test.go) (`TestR_HEX_013_*`): documentation published, served, replaced, deleted and gone with its release; [retire_test.go](../../test/integration/hexlocal/retire_test.go) (`TestR_HEX_014_R_HEX_015_*`): a retirement in the next `Package`, the platform's yank, revert and restore, the information, copy and move with documentation | the same tarballs and a documentation of two pages under 2 KB; about 0.4 s and 0.9 s beside the repositories they create |
 | Integration | [scan_test.go](../../test/integration/hexlocal/scan_test.go) (`TestR_HEX_024_R_HEX_025_*`): a finding and the registry's advisories on a replica with Quader's data and none on one without, the version's facts, the search, dependents, an endpoint's requirement with and without pre-releases | eight tarballs of about 5 KB, two advisories; the subtests 0.4 s, a second replica |

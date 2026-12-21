@@ -278,6 +278,8 @@ export interface DocPages {
     | 'point-mix-at-the-repository'
     | 'publish-a-package'
     | 'retire-a-release'
+    | 'search-and-mirror'
+    | 'test-the-connection'
     | 'what-works-today';
   'formats/files':
     | 'browse'

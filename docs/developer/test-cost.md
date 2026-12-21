@@ -4169,3 +4169,19 @@ other sessions' runs, load average 40 to 65) [V] unless marked [I].
 No e2e case and no screen of the render pass: the clients' cases are HEX-13's, the screens HEX-12's; the version page, the grade's sources, the
 repository's list and the cleanup editor were rendered once by hand. How Mix resolves a pre-release (Q-HEX-80) was measured once and is
 written down there. With 25 formats nothing grows: one archive of two records in the shared test source, every other case Hex's own.
+
+## 137. What the connection test, the search and the mirror of a Hex remote add (HEX-9, 2026-12-21)
+
+The connection test's two stages and two hints, the search over the upstream's signed list, the mirror (formats/hex.md R-HEX-018).
+Measured on the development machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/hex` | six `TestR_HEX_018_*`: the hints, the stages' passes and failures, the mirror's names and plan, the search, a lookup whose stored copy lost its key | 0.35 s together: 0.00, 0.10, 0.10, 0.02, 0.05 and 0.08 s; the package 1.7 s (1.9 s in §135, a run beside other sessions) [V] | signed lists of three to five names, a key list one byte past its 64 KiB | the job `unit tests`: about 0.4 s [I] |
+| Unit, `internal/formats/hex/registry` | `TestR_HEX_018_NamesReadOneByOne` | under 0.01 s [V] | a list of a few names | none measurable |
+| Kit | the catalogue's cases of `TestR_HEX_001_Conformance` with and without `names` | in the package's time above | the same | in the first row |
+| Integration `hexremote` | `catalogueCases`: the connection test over the stub (a pass, a `404`, a bad signature), a mirror pass with a search and a lookup | 0.03 s and 1.39 s; the test 9.4 s, the package 10.6 s [V] | the stub's packages, tarballs of about 5 KB | the shard that draws it: about 1.5 s [I] |
+| Renders | `new-hex-remote` gains the test passed and failed at the package list, answered by the route | the screen 9.1 s in English and 10.3 s in German, 5.8 s before (§135) [V] | the walk's answers | none on another format's push |
+
+Measured once, not a test: a page of 10,000 of hex.pm's 23,955 names, 16 ms and 7.1 MB allocated; a search over them 14 ms; the kept
+form 814 KiB (R-HEX-018). No e2e leg, no client image. With 25 formats nothing grows: the stub and the area are Hex's own.

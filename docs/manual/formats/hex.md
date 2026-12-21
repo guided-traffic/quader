@@ -22,9 +22,10 @@ such as `1.2.0` or `1.0.0-rc.1`.
 | `mix hex.publish docs` and `mix hex.docs fetch` | works; Quader does not show the pages |
 | `mix hex.retire`, `mix hex.info` | works |
 | `mix hex.publish --revert`, delete, restore, copy and move | works |
-| a remote of hex.pm or of another Hex repository: packages, tarballs, documentation tarballs, a package by its exact name on the tab **Upstream** | works |
+| a remote of hex.pm or of another Hex repository: packages, tarballs, documentation tarballs | works |
+| the remote's **Test connection**, its search on the tab **Upstream**, its mirror | works |
 | advisories, dependencies, cleanup rules by release line, customer endpoints | works |
-| **Set up client**, the package's and the release's pages, a remote's search and mirror, virtual repositories | not yet |
+| **Set up client**, the package's and the release's pages, virtual repositories | not yet |
 
 ## Create a repository
 
@@ -84,6 +85,32 @@ Quader stores nothing it could not check. A failed check answers `502` with the 
 
 Another Hex repository, also another Quader's, is entered by its URL. Paste its public key, the file it serves at `public_key`, into
 **Upstream public key** under **Advanced settings**. The repositories of a hex.pm organization are not offered.
+
+### Test the connection
+
+**Test connection** checks the upstream with the keys in the form, before you create the repository. After the stages of every remote
+come two of Hex:
+
+| Stage | Shows | Fails when |
+|---|---|---|
+| **Keys** | the key that verified the lists of the upstream's keys, and until when they are valid | the form has no key, the upstream has no such lists, a list expired, or your root keys do not verify it |
+| **Package list** | the number of packages, the repository the list names, the key, until when it is current | another key signed the list, it is out of date, or it is another repository's |
+
+The stage **Format** says when the address is a website, such as `https://hex.pm/`, or no Hex repository.
+
+### Search and mirror
+
+The tab **Upstream** searches the upstream's signed list of packages: a part of a name, the exact name first. What you type is not sent
+to the upstream. A new package is found after five minutes, the default.
+
+A [mirror](../administer/remote-repositories.md#mirror) stores the tarballs of every release of the packages it is told to:
+
+| **Mirror only these packages** | What a pass stores |
+|---|---|
+| `phoenix`, `phoenix_*` | that package and those whose name begins so |
+| empty | every package of the upstream; for hex.pm only with a storage limit: about 24,000 packages with 190,000 releases (December 2026) |
+
+Documentation is not mirrored; it is fetched when somebody asks for it.
 
 ## Publish a package
 

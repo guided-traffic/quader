@@ -16378,6 +16378,32 @@ its own for the shown sentence (every switch over the kinds learns it).
 [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-025, Q-REPO-701; [architecture.md](spec/architecture.md) R-ARCH-023,
 Q-ARCH-1475.
 
+### ADR-902 · A format's own stage of the upstream test is handed the settings, and Hex's search hint
+
+**Status:** Decided by the development agent on 2026-12-21 (package HEX-9), building
+[Q-ARCH-1492](spec/architecture.md#q-arch-1492--a-formats-own-stage-of-the-upstream-test-is-handed-the-settings-and-the-search-hint-hexnames-is-added);
+it stands until the owner objects. An addition: `ContractVersion` stays 29.
+
+**Context.** The connection test of a Hex remote verifies the upstream's list of packages with the keys of the form, before the
+repository is saved. It fetches the upstream's two key lists for that. The stage Signature is handed the settings and cannot fetch; a
+format's own stage can fetch and was not handed the settings. Hex's search needs a hint of the closed list `discover.SearchHints`.
+
+**Decision.**
+
+- `catalog.ProbeRun` gains `Settings`, the format's settings as the test's body carries them.
+- The search hint `hexNames` is appended to `discover.SearchHints`, before `noSearch`; the API's enum and the screen's words in English
+  and German.
+- `internal/formats/testdata/contract.txt` records both.
+
+**Consequences.** A format whose stages need its keys, a channel or a folder reads them there. CRAN and VS Code extensions leave the field
+unread. The settings hold no secret: a credential is the platform's and never reaches a format.
+
+**Alternatives considered.** A `Fetch` for the stage Signature (one stage would say four things). Another format's hint (its example is
+another format's package).
+
+**Spec:** [architecture.md](spec/architecture.md) Q-ARCH-1492, R-ARCH-008; [formats/hex.md](spec/formats/hex.md) R-HEX-018, Q-HEX-90;
+[remote-curation.md](spec/remote-curation.md) Q-CUR-166, R-CUR-023.
+
 ### ADR-898 · The name guides gain `hex`
 
 **Status:** Decided by the development agent on 2026-12-21, building package HEX-8
@@ -17085,10 +17111,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-407 questions on [spec/architecture.md](spec/architecture.md).
+408 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 407 questions</summary>
+<summary>Q-ARCH: 408 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17499,6 +17525,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1483](spec/architecture.md#q-arch-1483--the-engine-runs-the-index-step-of-a-pass-and-stores-early-what-the-read-indexes-list) | The engine runs the index step of a pass and stores early what the read indexes list | Decided by the development agent on 2026-12-21 | (a). | [ADR-893](#adr-893--the-contract-gains-the-lister-that-reads-its-names-out-of-indexes) |
 | [Q-ARCH-1485](spec/architecture.md#q-arch-1485--a-worker-takes-the-chosen-slots-over-from-the-change-log-with-a-read-a-minute-as-its-net) | A worker takes the chosen slots over from the change log, with a read a minute as its net | Decided by the development agent on 2026-12-21 | (a), `sysstate.WorkerSlotsFollower` ([worker_slots.go](../internal/sysstate/worker_slots.go)), which hands the choice to `jobs.Worker.SetSlots`. | — |
 | [Q-ARCH-1488](spec/architecture.md#q-arch-1488--the-contract-gains-the-guide-hex) | The contract gains the guide `hex` | Decided by the development agent on 2026-12-21 in building package HEX-8 | (a) The guide `hex`: the name in the heading of the package's page on hex.pm | [ADR-898](#adr-898--the-name-guides-gain-hex) |
+| [Q-ARCH-1492](spec/architecture.md#q-arch-1492--a-formats-own-stage-of-the-upstream-test-is-handed-the-settings-and-the-search-hint-hexnames-is-added) | A format's own stage of the upstream test is handed the settings, and the search hint `hexNames` is added | Decided by the development agent on 2026-12-21 in building package HEX-9 | (a) A field `Settings` of `ProbeRun`: the format's settings as the test's body carries them; the hint `hexNames` before `noSearch` | [ADR-902](#adr-902--a-formats-own-stage-of-the-upstream-test-is-handed-the-settings-and-hexs-search-hint) |
 
 </details>
 
@@ -19113,7 +19140,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-163](spec/remote-curation.md#q-cur-163--the-background-engine-of-the-role-api-shares-the-caches-of-its-read-only-view) | The background engine of the role api shares the caches of its read-only view | Decided by the development agent on 2026-11-24 | (a) The engine takes the view (`proxy.Options.View`) and reads the state and the negative L1 through the view's two caches | — |
 | [Q-CUR-164](spec/remote-curation.md#q-cur-164--the-catalogue-keeps-a-page-that-found-nothing-only-when-it-asked-the-upstream) | The catalogue keeps a page that found nothing only when it asked the upstream | Decided by the development agent on 2026-11-24 | (a) A page that found nothing is kept only when a request of the call reached the network; the engine sees it in the budget's `Spend`, which the lent upstream calls before every request | — |
 | [Q-CUR-165](spec/remote-curation.md#q-cur-165--a-level-the-upstream-does-not-have-says-so-with-the-formats-naming-rule-and-one-suggestion-built-from-it) | A level the upstream does not have says so, with the format's naming rule and one suggestion built from it | Decided by the development agent on 2026-11-24 | 1 (a), 2 as stated, 3 (a), 4 (a). | [ADR-277](#adr-277--a-remote-repository-can-be-curated-delivery-rules-in-two-modes-an-upstream-catalogue-downloads-ahead-and-their-queue-requests-with-examination) |
-| [Q-CUR-166](spec/remote-curation.md#q-cur-166--the-hint-under-the-upstream-search-is-a-code-the-screen-says-in-its-language) | The hint under the upstream search is a code the screen says in its language | Decided by the development agent on 2026-11-24 | (a) A code: `discover.CatalogueCaps.SearchHint` from a closed list in the leaf (`discover.SearchHints`), one per upstream whose hint differs; `UnavailableError.Hint` for a search the engine turns off; the API's `searchHint` enum replaces `searchNote` and `searchReason`; the screen writes the sentence per code with `$localize` | [ADR-277](#adr-277--a-remote-repository-can-be-curated-delivery-rules-in-two-modes-an-upstream-catalogue-downloads-ahead-and-their-queue-requests-with-examination), [ADR-360](#adr-360--the-upstream-search-of-a-hugging-face-remote-has-a-hint-of-its-own), [ADR-453](#adr-453--the-upstream-search-of-a-helm-remote-has-a-hint-of-its-own), [ADR-475](#adr-475--a-lookup-refuses-a-name-of-no-shape-and-the-catalogue-names-a-guide-and-the-sites-search), [ADR-694](#adr-694--the-upstream-search-of-a-conda-remote-has-a-hint-of-its-own), [ADR-697](#adr-697--the-upstream-search-of-an-apk-remote-has-a-hint-of-its-own), [ADR-701](#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint), [ADR-756](#adr-756--nugets-catalogue-reads-a-lookups-copied-text-and-a-v2-upstreams-feed-and-search), [ADR-761](#adr-761--the-format-contract-gains-the-facts-of-a-probes-answer-and-composers-search-hint), [ADR-811](#adr-811--the-format-contract-gains-the-repositorys-host-rule-in-a-probes-answer-and-pubs-search-hint), [ADR-820](#adr-820--the-format-contract-gains-the-header-of-a-probes-answer-and-conans-search-hint), [ADR-873](#adr-873--the-engine-compares-an-announced-md5-and-the-contract-gains-crans-search-hint), [ADR-879](#adr-879--the-contract-gains-the-search-hint-vsxsearch) |
+| [Q-CUR-166](spec/remote-curation.md#q-cur-166--the-hint-under-the-upstream-search-is-a-code-the-screen-says-in-its-language) | The hint under the upstream search is a code the screen says in its language | Decided by the development agent on 2026-11-24 | (a) A code: `discover.CatalogueCaps.SearchHint` from a closed list in the leaf (`discover.SearchHints`), one per upstream whose hint differs; `UnavailableError.Hint` for a search the engine turns off; the API's `searchHint` enum replaces `searchNote` and `searchReason`; the screen writes the sentence per code with `$localize` | [ADR-277](#adr-277--a-remote-repository-can-be-curated-delivery-rules-in-two-modes-an-upstream-catalogue-downloads-ahead-and-their-queue-requests-with-examination), [ADR-360](#adr-360--the-upstream-search-of-a-hugging-face-remote-has-a-hint-of-its-own), [ADR-453](#adr-453--the-upstream-search-of-a-helm-remote-has-a-hint-of-its-own), [ADR-475](#adr-475--a-lookup-refuses-a-name-of-no-shape-and-the-catalogue-names-a-guide-and-the-sites-search), [ADR-694](#adr-694--the-upstream-search-of-a-conda-remote-has-a-hint-of-its-own), [ADR-697](#adr-697--the-upstream-search-of-an-apk-remote-has-a-hint-of-its-own), [ADR-701](#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint), [ADR-756](#adr-756--nugets-catalogue-reads-a-lookups-copied-text-and-a-v2-upstreams-feed-and-search), [ADR-761](#adr-761--the-format-contract-gains-the-facts-of-a-probes-answer-and-composers-search-hint), [ADR-811](#adr-811--the-format-contract-gains-the-repositorys-host-rule-in-a-probes-answer-and-pubs-search-hint), [ADR-820](#adr-820--the-format-contract-gains-the-header-of-a-probes-answer-and-conans-search-hint), [ADR-873](#adr-873--the-engine-compares-an-announced-md5-and-the-contract-gains-crans-search-hint), [ADR-879](#adr-879--the-contract-gains-the-search-hint-vsxsearch), [ADR-902](#adr-902--a-formats-own-stage-of-the-upstream-test-is-handed-the-settings-and-hexs-search-hint) |
 | [Q-CUR-167](spec/remote-curation.md#q-cur-167--a-bulks-expansion-reaches-the-hosts-the-catalogue-reaches-a-rows-fetch-reaches-no-more) | A bulk's expansion reaches the hosts the catalogue reaches; a row's fetch reaches no more | Decided by the development agent on 2026-11-24 | (a) The expansion's upstream reaches the hosts of `catalogueHosts` (the mirror's hosts and the preset's catalogue hosts), as hosts without a credential; a row's run keeps the mirror's hosts | — |
 | [Q-CUR-168](spec/remote-curation.md#q-cur-168--the-tab-downloads-lists-the-repositorys-bulks-over-its-rows-a-failed-one-says-what-failed-and-starts-again) | The tab Downloads lists the repository's bulks over its rows; a failed one says what failed and starts again | Decided by the development agent on 2026-11-24 | (a) `GET download-bulks` lists a repository's bulks newest first; the tab shows them in a table over its rows (five and **Load more**), with the state, the counters, the failure in words and one action; the notice of a start says that the bulk reads the versions first and leads to the bulk | — |
 | [Q-CUR-169](spec/remote-curation.md#q-cur-169--a-download-failure-is-said-in-the-screens-language-from-its-code-the-servers-english-sentence-folds-under-it) | A download failure is said in the screen's language from its code; the server's English sentence folds under it | Decided by the development agent on 2026-11-24 | (a) The screen writes the sentence from `code` and the members with `$localize`; a code it does not know reads as its class's sentence; the failure gains `target` (the address the upstream named and Quader refused, without its query); a bulk's bounds get a code each and a bulk without a planner `catalogue_unavailable`; `detail` stays the API's English sentence and folds under **Technical details** | — |
@@ -20022,10 +20049,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HEX
 
-76 questions on [spec/formats/hex.md](spec/formats/hex.md).
+79 questions on [spec/formats/hex.md](spec/formats/hex.md).
 
 <details>
-<summary>Q-HEX: 76 questions</summary>
+<summary>Q-HEX: 79 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20105,6 +20132,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HEX-81](spec/formats/hex.md#q-hex-81--a-records-version-without-its-patch-is-read-with-zeros) | A record's version without its patch is read with zeros | Decided by the development agent on 2026-12-21 in building package HEX-11 | (a) `3.0` is `3.0.0` | — |
 | [Q-HEX-82](spec/formats/hex.md#q-hex-82--an-eef--record-names-the-erlang-ecosystem-foundations-cna-cc-by-40) | An `EEF-` record names the Erlang Ecosystem Foundation's CNA, CC-BY 4.0 | Decided by the development agent on 2026-12-21 in building package HEX-11 | (a) `Erlang Ecosystem Foundation CNA`, CC-BY 4.0, linked at osv.dev by the identifier | — |
 | [Q-HEX-83](spec/formats/hex.md#q-hex-83--the-records-of-one-cve-are-one-advisory-of-the-registry) | The records of one CVE are one advisory of the registry | Decided by the development agent on 2026-12-21 in building package HEX-11 | (a) One advisory per canonical identifier: the record published under it first, the other identifiers its aliases, a release affected when any of its records says so | — |
+| [Q-HEX-90](spec/formats/hex.md#q-hex-90--the-connection-test-has-two-stages-of-its-own-the-keys-and-the-package-list) | The connection test has two stages of its own, the keys and the package list | Decided by the development agent on 2026-12-21 in building package HEX-9 | (a) Two stages: `keys` reads the upstream's key lists, `names` checks the file as a fill does | [ADR-902](#adr-902--a-formats-own-stage-of-the-upstream-test-is-handed-the-settings-and-hexs-search-hint) |
+| [Q-HEX-91](spec/formats/hex.md#q-hex-91--the-search-runs-in-quader-over-the-upstreams-names-kept-for-the-catalogues-period) | The search runs in Quader over the upstream's `names`, kept for the catalogue's period | Decided by the development agent on 2026-12-21 in building package HEX-9 | (a) `names`, verified, kept as names and times for `proxy.catalogue.cache_ttl` (300 s), then asked with its `ETag` | — |
+| [Q-HEX-92](spec/formats/hex.md#q-hex-92--a-mirror-lists-by-the-upstreams-names-stored-as-every-registry-file-and-stores-tarballs-only) | A mirror lists by the upstream's `names`, stored as every registry file, and stores tarballs only | Decided by the development agent on 2026-12-21 in building package HEX-9 | (a) Methods `listing` and `names`; the upstream's file read through the remote, which stores it, once per attempt and after its period of 600 s | — |
 
 </details>
 
