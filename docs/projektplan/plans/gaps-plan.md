@@ -1685,6 +1685,12 @@ Debian or RPM remote with no stored index still refuses a first upload beside it
 exposure by requirement admits Mix's pre-releases), H-4601 PLANNED (HEX-8 measures hard links and devices in real tarballs before
 the refusal is kept or eased). None of the six belongs to a GAP package. The count is 1,415.
 
+Chain 69 (BLOB-WHY, BLOB-WHY-2, VSX-8, CRAN-12) changes three headings [V]. Retitled: H-4580, which VSX-8 narrowed to a key added
+as a trust anchor later (a key document the remote stores re-queues its `no_key` signatures), now ACCEPT. Added, triaged into
+[G6.md](gaps-triage/G6.md): H-4613 ACCEPT (renv sends a package's name and version to `crandb.r-pkg.org` on a restore of an archived
+version, a private package's too; only the user's egress rules can stop a client's own request) and H-4614 ACCEPT (pak fetches
+Bioconductor's system requirements from github.com). The count is 1,417.
+
 Headings otherwise added, removed or retitled: none [V]. The first package's builder takes the count again
 ([step 5](#continue-in-a-separate-session)).
 

@@ -18,8 +18,9 @@ question of the night (item 5) and started item 9's planning (item 6).
    the owner's Flux repository (`3b683cc`); chain 62 (v0.379.0: DL-WHY-1, DL-WHY-4, HEX-4, CRAN-5); chain 63 (v0.380.0: DL-WHY-2,
    DL-WHY-3, CRAN-6, VSX-1 to VSX-5: a failed download keeps its exchanges, trace and earlier attempts and the API answers them to
    their readers; R packages uploaded, deleted, copied and signed on a local CRAN repository; a remote of Open VSX for VS Code and its
-   relatives); chain 64 (v0.381.0: DL-WHY-7, DL-WHY-5, CRAN-7, CRAN-10, RED-62), chain 65 (v0.382.0: DL-WHY-6, CRAN-9, CRAN-8) and
-   chain 66 (v0.383.0: VSX-7, VSX-6, DL-WHY-8, SWITCH-1, SIG-WORDS). The owner's MLX model can be downloaded again from v0.376.0.
+   relatives); chain 64 (v0.381.0: DL-WHY-7, DL-WHY-5, CRAN-7, CRAN-10, RED-62), chain 65 (v0.382.0: DL-WHY-6, CRAN-9, CRAN-8),
+   chain 66 (v0.383.0: VSX-7, VSX-6, DL-WHY-8, SWITCH-1, SIG-WORDS) and chain 67 (v0.384.0: CRAN-11, HEX-3,
+   HEX-5, HEX-1). The owner's MLX model can be downloaded again from v0.376.0.
 2. **Red jobs after a release:** chain 59's two, fixed by RED-59 in chain 61. Chain 62's `integration (shard b)` was a race in the
    product, not in chain 62: the mirror's dispatch, every minute, cleared a pass whose job still ran, so a pass stopped by a mode
    change ended without its `stopped` summary or event (in production usual, since a package can take longer than a minute to
@@ -28,23 +29,25 @@ question of the night (item 5) and started item 9's planning (item 6).
 3. **DL-WHY** ([plans/dl-why-plan.md](plans/dl-why-plan.md), ordered by the owner on 2026-12-20: "Es muss möglich sein, am Fehler zu
    erkennen, was das Problem war … wichtige und hilfreiche technische details zu downloads von Remote-Servern in Browser zu erfahren"):
    DL-WHY-1 to DL-WHY-8 landed (chains 62 to 66); DL-WHY-9 (one sentence for a failure in every place, a bound named by a key of a
-   closed list in the reader's language, H-4583 withheld) lands with chain 68: DL-WHY is built whole. BLOB-WHY (the owner's "Option A"
+   closed list in the reader's language, H-4583 withheld) landed with chain 68: DL-WHY is built whole. BLOB-WHY (the owner's "Option A"
    of 2026-12-21: a file whose every stored copy is damaged answers `blob_unreadable` in its format's error form with the request ID;
-   a remote fetches it again) is built and lands with chain 69; BLOB-WHY-2 (what it left: a small file damaged at the same length
+   a remote fetches it again) and BLOB-WHY-2 (what it left: a small file damaged at the same length
    answers in the same request, amending Q-STOR-232 by the development agent's decision; the web's sentence; the storage page's word;
-   a mirror pass names the damage) is in work.
-4. **Chains 64 to 69.** Chain 64 brought the owner's security review report [SECURITY_REPORT.md](SECURITY_REPORT.md), from its
-   branch unedited on his word: it is worked in a run of its own later, not by the builders of this plan. Chain 67 (CRAN-11, HEX-3,
-   HEX-5, HEX-1: CRAN's client setup and pages; Hex's leaves of names, versions, requirements and the tarball; a remote's own signing
-   key) is on main, its release being checked. Chain 68 (CRAN-FIX: an offline CRAN or Helm remote with nothing stored no longer
-   blocks a first upload beside it, an online one that cannot reach its upstream still fails closed; DL-WHY-9) is in its gate.
-   Chain 69 takes VSX-8 (the connection test's stages, search, lookup and mirror of a VS Code extension remote; a key stored later
-   re-checks its `no_key` signatures) and BLOB-WHY. **In work:** CRAN-12 (the e2e set `cran`, the last package of CRAN's plan),
-   BLOB-WHY-2, VSX-9 (with the German name "VS Code-Erweiterungen" and the mirror's versions hint for a VS Code extension remote).
-   **Next:** VSX-10 to VSX-13 (the local and virtual class after VSX-10); HEX-6 and the rest of Hex's plan; OFFLINE-NAMES (H-4592:
-   an offline Debian or RPM remote that stored no index of a scope answers "not served" as CRAN and Helm now do, while a stored but
-   unparsed index still waits; about 1 builder-day [I]); CRAN's Current mark on a remote (H-4590, in
-   [cran-plan.md](plans/cran-plan.md)).
+   a mirror pass names the damage) land with chain 69.
+4. **Chains 64 to 70.** Chain 64 brought the owner's security review report [SECURITY_REPORT.md](SECURITY_REPORT.md), from its
+   branch unedited on his word: it is worked in a run of its own later, not by the builders of this plan. Chain 67 (v0.384.0: CRAN-11,
+   HEX-3, HEX-5, HEX-1) runs on the owner's installation; its run had one red job, the render `trash-deletion as power` at 390 px (an
+   empty list at a later width, the pattern of chain 66's `mirror-failures as plain`): RED-67 finds the cause. Chain 68 (CRAN-FIX,
+   DL-WHY-9) is on main; its gate lacked the area `npm`, whose test `R-CUR-024` still read a version's failure at its old place:
+   chain 69's tip fixes it. Chain 69 (BLOB-WHY, BLOB-WHY-2, VSX-8, CRAN-12: CRAN's plan built whole; CRAN-12's test found that the
+   setup's address with a trailing slash made `remotes::install_version` fail on every archived version) is in its gate. **In work:**
+   VSX-9 (with the German name "VS Code-Erweiterungen" and the mirror's versions hint for a VS Code extension remote), HEX-6 (Hex's
+   class local), RED-67. **Next:** VSX-10 (the e2e set `vsx`, after CRAN-12 so the two sets do not edit the same CI files at once),
+   VSX-11 to VSX-13 (the local and virtual class); HEX-7 to HEX-13; OFFLINE-NAMES (H-4592: an offline Debian or RPM remote that stored
+   no index of a scope answers "not served" as CRAN and Helm now do, while a stored but unparsed index still waits; about 1
+   builder-day [I]); CRAN's Current mark on a remote (H-4590, in [cran-plan.md](plans/cran-plan.md)). **Shown to the owner to know:**
+   renv sends a package's name and version to `crandb.r-pkg.org` on a restore of an archived version, a private package's too; Quader
+   cannot stop a client's own request (H-4613, accepted).
 5. **The owner's answers of 2026-12-21**, every question of the night answered: a failure's address follows the consumer view
    (H-4480, "Option A", DL-WHY-8); the project switcher loses its visibility icon ("Option A", SWITCH-1); VS Code is not offered until
    a run with an eligible account shows it works, and a local extension gets no registry signature for now
