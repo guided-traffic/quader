@@ -244,6 +244,7 @@ export interface DocPages {
   'formats/vsx':
     | 'create-a-repository'
     | 'fetch-a-file'
+    | 'point-an-editor-at-the-gallery'
     | 'refusals'
     | 'what-a-remote-checks'
     | 'what-works-today';
