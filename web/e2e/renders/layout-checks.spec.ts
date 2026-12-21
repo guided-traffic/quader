@@ -3847,4 +3847,18 @@ test.describe('the controls of a form stand a field\'s room apart (field-apart)'
     const ruled = only(await check(page, radios, '', true), 'field-apart');
     expect(ruled, describe(ruled)).toEqual([]);
   });
+
+  test('R-UI-176 an open list of suggestions over the field below takes no room: absolute or fixed, it is no finding', async ({ page }) => {
+    // The owner filter of Tokens (`owner-search`): quader-principal-field's list hangs under its field, absolute or in the top layer.
+    const suggest = (position: string): string =>
+      `<quader-principal-field style="display:block;position:relative"><div class="field" style="display:flex;flex-direction:column;gap:4px;margin-block-end:12px">` +
+      `<label class="field-label">Owner</label><input role="combobox" value="re" /></div>` +
+      `<ul role="listbox" style="position:${position};top:60px;left:8px;inline-size:400px;margin:0;padding:0;background:#fff">` +
+      `<li role="option">backup-reader</li><li role="option">web-frontend/release-pipeline</li>` +
+      `<li role="option">web-frontend/npm-internal</li><li role="option">web-frontend/mirror</li></ul></quader-principal-field>`;
+    for (const position of ['absolute', 'fixed']) {
+      const found = only(await check(page, form(suggest(position) + field('Type'))), 'field-apart');
+      expect(found, `${position}: ${describe(found)}`).toEqual([]);
+    }
+  });
 });

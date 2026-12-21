@@ -2438,6 +2438,14 @@ export function layoutFindings(): LayoutFinding[] {
   // are not measured; controls side by side are no column.
   const FIELD = 'quader-text-field, quader-select-field, quader-size-field, quader-principal-field, .field';
   const CONTROL = `${FIELD}, quader-checkbox, fieldset`;
+  /** Whether `d`, or an element between it and `host`, is out of the flow: placed absolute or fixed, or shown in the top layer. */
+  const floating = (d: Element, host: Element): boolean => {
+    for (let x: Element | null = d; x && x !== host; x = x.parentElement) {
+      const position: string = getComputedStyle(x).position;
+      if (position === 'absolute' || position === 'fixed' || x.matches(':popover-open')) return true;
+    }
+    return false;
+  };
   for (const el of document.querySelectorAll(CONTROL)) {
     // The `.field` inside a field's component is the component; a control inside a check box's row is the box.
     if (el.parentElement?.closest('quader-text-field, quader-select-field, quader-size-field, quader-principal-field, quader-checkbox')) continue;
@@ -2450,9 +2458,10 @@ export function layoutFindings(): LayoutFinding[] {
     const b = el.getBoundingClientRect();
     if (b.top < a.top + a.height / 2 || Math.min(a.right, b.right) - Math.max(a.left, b.left) <= 0) continue;
     // The earlier control's last pixel, not its box: a host of `display: inline-block` (quader-select-field) holds its field's margin.
+    // What floats over the form (an open list of suggestions, absolute or in the top layer) takes no room and is left out with its content.
     let bottom = a.top;
     for (const d of [prev, ...prev.querySelectorAll('*')]) {
-      if (d !== prev && !shown(d)) continue;
+      if (d !== prev && (!shown(d) || floating(d, prev))) continue;
       const r = d.getBoundingClientRect();
       if (r.height > 0 && (d !== prev || prev.children.length === 0)) bottom = Math.max(bottom, r.bottom);
     }

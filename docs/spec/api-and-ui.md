@@ -45795,7 +45795,9 @@ margin of their own; the others had none to miss.
 | (c) Fix the dialog | One line | The next form misses it again |
 
 **Choice:** (a). `field-apart` fails a picture where two controls of a form, stacked as siblings, stand less than 8 px apart, measured from
-the earlier one's last pixel; two check boxes of one group are left out. In `make ui-states` it found New user and no other dialog.
+the earlier one's last pixel; two check boxes of one group are left out, and so is what floats over the form (an open list of suggestions,
+placed absolute, fixed or in the top layer), which takes no room. In `make ui-states` it found New user and no other dialog. *Changed on
+2026-12-21: the check counted the owner filter's open list of suggestions on Tokens as the field's last pixel and failed the picture.*
 **Applied in the spec:** none; the developer pages [ui-style-guide.md](../developer/ui-style-guide.md#forms) and
 [web-ui.md](../developer/web-ui.md).
 
