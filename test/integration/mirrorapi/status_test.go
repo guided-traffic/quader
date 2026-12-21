@@ -109,7 +109,7 @@ func TestR_REPO_056_StatusOfEachState(t *testing.T) {
 		p := a["pass"].(map[string]any)
 		for k, want := range map[string]any{
 			"kind": "incremental", "method": "feed", "namesDiscovered": float64(120), "packagesDone": float64(80), "packagesPending": float64(3),
-			"packagesFailed": float64(2), "itemsStored": float64(311), "bytesStored": float64(52428800), "discoveryDone": true,
+			"packagesFailed": float64(2), "itemsStored": float64(311), "bytesStored": float64(52428800), "discoveryDone": true, "readingIndexes": nil,
 		} {
 			if p[k] != want {
 				t.Errorf("pass.%s = %v, want %v", k, p[k], want)

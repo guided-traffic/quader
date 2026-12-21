@@ -128,6 +128,9 @@ type MirrorRow struct {
 	PassPackagesFail  int64
 	PassItemsStored   int64
 	PassBytesStored   int64
+	// PassIndexesRead of PassIndexesTotal package indexes are read; the total is 0 while the pass reads none.
+	PassIndexesRead  int
+	PassIndexesTotal int
 
 	ConsecutiveFailures int
 	LastErrorAt         *time.Time
@@ -194,6 +197,8 @@ func (p pgMirrorState) Status(ctx context.Context, repoID int64) (MirrorRow, err
 		PassPackagesFail:  r.PassPackagesFailed.Int64,
 		PassItemsStored:   r.PassItemsStored.Int64,
 		PassBytesStored:   r.PassBytesStored.Int64,
+		PassIndexesRead:   int(r.PassIndexesRead.Int32),
+		PassIndexesTotal:  int(r.PassIndexesTotal.Int32),
 
 		ConsecutiveFailures: int(r.ConsecutiveFailures.Int32),
 		LastErrorAt:         timeOf(r.LastErrorAt.Valid, r.LastErrorAt.Time),
@@ -499,6 +504,9 @@ func buildMirrorStatus(t MirrorTarget, row MirrorRow) gen.MirrorStatus {
 			Kind: gen.MirrorPassKind(row.PassKind), StartedAt: *row.PassStartedAt, NamesDiscovered: row.PassNames,
 			PackagesDone: row.PassPackagesDone, PackagesPending: row.Pending, PackagesFailed: row.PassPackagesFail,
 			ItemsStored: row.PassItemsStored, BytesStored: row.PassBytesStored, DiscoveryDone: row.PassDiscoveryDone,
+		}
+		if row.PassIndexesTotal > 0 {
+			p.ReadingIndexes = &gen.MirrorIndexProgress{Read: row.PassIndexesRead, Total: row.PassIndexesTotal}
 		}
 		if row.PassMethod != "" {
 			m := gen.MirrorMethod(row.PassMethod)

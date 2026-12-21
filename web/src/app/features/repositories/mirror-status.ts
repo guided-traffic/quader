@@ -26,6 +26,7 @@ import { asApiError } from '../../shared/paged-resource';
 import { formatSize } from '../packages/format-size';
 import { Loading } from '../../shared/ui/loading';
 import { Busy } from '../../shared/ui/busy';
+import { Help } from '../../shared/ui/help';
 import { MirrorFailures } from './mirror-failures';
 
 /** The status is read again this often while a pass is in progress (R-UI-021, Q-UI-119). */
@@ -205,7 +206,7 @@ export function mirrorErrorText(code: MirrorErrorCode): string {
  */
 @Component({
   selector: 'quader-mirror-status',
-  imports: [Busy, Loading, TimePipe, DecimalPipe, NgTemplateOutlet, CdkMenu, CdkMenuItem, CdkMenuTrigger, RouterLink, ErrorNotice, TechnicalDetails, MirrorFailures],
+  imports: [Busy, Loading, TimePipe, DecimalPipe, NgTemplateOutlet, CdkMenu, CdkMenuItem, CdkMenuTrigger, RouterLink, ErrorNotice, TechnicalDetails, MirrorFailures, Help],
   template: `
     <section class="status" aria-labelledby="mirror-status-heading">
       <h2 id="mirror-status-heading" i18n="@@mirror.status.heading">Mirror status</h2>
@@ -352,7 +353,10 @@ export function mirrorErrorText(code: MirrorErrorCode): string {
             <dd [attr.title]="(p.bytesStored | number) + ' B'">{{ size(p.bytesStored) }}</dd>
             <dt i18n="@@mirror.pass.discovery-done">Discovery</dt>
             <dd>
-              @if (p.discoveryDone) {
+              @if (readingIndexes(p); as i) {
+                <quader-loading [inline]="true" [status]="false" i18n="@@mirror.pass.reading-indexes"
+                  ><span class="help-anchor">Reading the package indexes: {{ i.read | number }} of {{ i.total | number }}</span><quader-help [text]="indexesHelp" [about]="indexesName" /></quader-loading>
+              } @else if (p.discoveryDone) {
                 <ng-container i18n="@@mirror.pass.discovery-finished">finished</ng-container>
               } @else {
                 <ng-container i18n="@@mirror.pass.discovery-running">still running</ng-container>
@@ -623,6 +627,10 @@ export class MirrorStatusPanel {
   readonly setPaused = output<boolean>();
 
   protected readonly status = signal<MirrorStatus | null>(null);
+  /** The pass's index step while its job runs; one that waits for its next run reads nothing. */
+  protected readonly readingIndexes = (p: NonNullable<MirrorStatus['pass']>) => (p.job?.state === 'running' ? p.readingIndexes : null);
+  protected readonly indexesName = $localize`:@@mirror.pass.reading-indexes.name:the package indexes`;
+  protected readonly indexesHelp = $localize`:@@mirror.pass.reading-indexes.help:The upstream's lists of packages, sources and descriptions the mirror covers. A pass that is interrupted here goes on where it stopped.`;
   protected readonly errorText = mirrorErrorText;
   protected readonly failure = signal<ApiError | null>(null);
   protected readonly requesting = signal(false);

@@ -26,6 +26,7 @@ const PASS = {
   itemsStored: 311,
   bytesStored: 52428800,
   discoveryDone: false,
+  readingIndexes: null,
   job: JOB,
 };
 
@@ -121,6 +122,18 @@ describe('Mirror status panel', () => {
       expect(pass['Job']).toContain(JOB.id);
       const link = r.root.querySelector<HTMLAnchorElement>('[data-testid="mirror-pass"] a')!;
       expect(link.getAttribute('href')).toBe('/admin/system/jobs?kind=mirror-pass');
+    });
+
+    it('R-UI-021 R-REPO-056 shows how far a pass is with the package indexes it reads, with what is counted as its help', async () => {
+      const { r } = await render([sampleMirrorStatus({ state: 'running', pass: { ...PASS, readingIndexes: { read: 7, total: 24 } } })]);
+      const pass = r.root.querySelector('[data-testid="mirror-pass"]')!;
+      expect(text(pass)).toContain('Reading the package indexes: 7 of 24');
+      expect(text(pass)).not.toContain('still running');
+      expect(pass.querySelector('quader-help button')?.getAttribute('aria-label')).toBe('About the package indexes');
+      await expectAccessible(r.root);
+
+      const waiting = await render([sampleMirrorStatus({ state: 'waiting', pass: { ...PASS, readingIndexes: { read: 7, total: 24 }, job: { ...JOB, state: 'queued' } } })]);
+      expect(facts(waiting.r.root.querySelector('[data-testid="mirror-pass"]')!)['Discovery']).toBe('still running');
     });
 
     it('R-UI-021 shows no pass section while none is in progress, and says so for a missing last pass', async () => {

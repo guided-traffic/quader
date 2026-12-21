@@ -27366,8 +27366,16 @@ export interface components {
             /** Format: int64 */
             bytesStored: number;
             discoveryDone: boolean;
+            /** @description How far the pass is with the package indexes it reads before it takes names from them (R-REPO-053); `null` while it reads none, and for a format whose upstream lists its packages by itself. */
+            readingIndexes: components["schemas"]["MirrorIndexProgress"] | null;
             /** @description The job that owns the pass, `href` `/api/v1/system/jobs/<id>`; `null` when the job row has been removed. */
             job: components["schemas"]["JobReference"] | null;
+        };
+        /** @description The package indexes a pass has read of the ones it reads. */
+        MirrorIndexProgress: {
+            /** @description The indexes read, one read by an earlier pass or attempt included. */
+            read: number;
+            total: number;
         };
         /** @description The last complete pass. */
         MirrorPassSummary: {
@@ -51825,6 +51833,7 @@ export interface operations {
                      *         "itemsStored": 311,
                      *         "bytesStored": 52428800,
                      *         "discoveryDone": false,
+                     *         "readingIndexes": null,
                      *         "job": {
                      *           "id": "0193f2c4-7a7e-7b51-9b1e-2f0d6c9e1a10",
                      *           "kind": "mirror-pass",

@@ -2521,6 +2521,50 @@ const scheduledStatus: Schema<'MirrorStatus'> = {
   bound: { reached: null, at: null, maxBytes: 10_737_418_240, usedBytes: 3_435_973_837 },
 };
 
+/**
+ * A Debian mirror whose pass reads the package indexes of its scope (R-DEB-024, R-UI-021): how many of them are read, with the help that
+ * says what is counted shown, while the packages of the indexes read are stored. The seed stores no mirror: the repository and the
+ * status are answered in the browser as the server answers them; nothing is saved.
+ */
+async function* mirrorReadingIndexes(page: Page): AsyncGenerator<string> {
+  const repo = `**/api/v1/projects/${otherProject}/repositories/debian`;
+  const status: Schema<'MirrorStatus'> = {
+    ...scheduledStatus,
+    state: 'running',
+    pass: {
+      kind: 'full',
+      method: 'listing',
+      startedAt: '2026-11-23T09:00:04Z',
+      namesDiscovered: 0,
+      packagesDone: 0,
+      packagesPending: 0,
+      packagesFailed: 0,
+      itemsStored: 1284,
+      bytesStored: 2_254_857_830,
+      discoveryDone: false,
+      readingIndexes: { read: 7, total: 24 },
+      job: { id: '0193f2c4-7a7e-7b51-9b1e-2f0d6c9e1a10', kind: 'mirror-pass', state: 'running', href: '/api/v1/system/jobs/0193f2c4-7a7e-7b51-9b1e-2f0d6c9e1a10' },
+    },
+  };
+  await page.route(`${repo}/mirror`, (route) => answer<'MirrorStatus'>(route, status));
+  await answerWith<'Repository'>(page, repo, (body) => ({
+    ...mirrored(body, { maxBytes: 10_737_418_240 }),
+    ...(body.deb ? { deb: { ...body.deb, mirror: formatMirror.deb } } : {}),
+  }));
+  const section = page.locator('main quader-disclosure').filter({ has: page.locator('quader-mirror-settings') });
+  await section.locator('.toggle').first().click();
+  const help = section.locator('[data-testid="mirror-pass"] quader-help button');
+  // In the middle of the window, so that the whole line and what the pass has stored show at 390 px too.
+  await help.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+  await help.click();
+  await expect(page.locator('quader-tooltip')).toBeVisible();
+  // The line's spinner turns for as long as the pass reads, so only what ends is waited for.
+  await page.evaluate(() =>
+    Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined))),
+  );
+  yield '';
+}
+
 /** The format's own mirror members of a stored mirror (R-OCI-026, R-DEB-024): what the seed's remotes never store. */
 const formatMirror: { readonly oci: NonNullable<Schema<'OciSettings'>['mirror']>; readonly deb: NonNullable<Schema<'DebSettings'>['mirror']> } = {
   oci: { tags: ['1.*', 'stable', 'latest'], excludeTags: ['*-rc*', '*-debug'] },
@@ -7948,6 +7992,8 @@ export const screens: readonly Screen[] = [
     walk: withStates(storedMirror, { stored: mirrorRunMenu }),
     states: overlays('run-menu'),
   },
+  // A Debian mirror's pass that reads the package indexes, with the help of the line (R-DEB-024).
+  { id: 'repository-settings-deb-mirror-indexes', path: `${O}/repositories/debian/settings`, kinds: ['admin'], walk: mirrorReadingIndexes, de: true },
   { id: 'repository-settings-deb-mirror-stored', path: `${O}/repositories/debian/settings`, kinds: ['admin'], walk: storedMirror, de: true },
   { id: 'repository-settings-ansible', path: `${O}/repositories/collections/settings`, kinds: all, walk: allSections },
   { id: 'repository-settings-ansible-remote', path: `${O}/repositories/galaxy/settings`, kinds: admins, walk: remoteSections },

@@ -349,6 +349,7 @@ func TestR_REPO_056_MirrorStatusDocument(t *testing.T) {
 		PassStartedAt: at("2026-11-04T10:00:00Z"), PassKind: "incremental", PassMethod: "feed",
 		PassJobID: "0193f2c4-7a7e-7b51-9b1e-2f0d6c9e1a10", JobKind: "mirror-pass", JobState: "running",
 		PassNames: 120, PassPackagesDone: 80, PassItemsStored: 311, PassBytesStored: 52428800, Pending: 40,
+		PassIndexesRead: 7, PassIndexesTotal: 24,
 		RateLimitWaits: 12, RateLimitWaitSecs: 340, LastRateLimitAt: at("2026-11-04T10:20:31Z"), LastRateLimitStatus: new(429),
 		UsedBytes: 9200000000,
 	}
@@ -364,7 +365,7 @@ func TestR_REPO_056_MirrorStatusDocument(t *testing.T) {
 		  "mode": "mirror", "state": "running",
 		  "pass": {"kind": "incremental", "method": "feed", "startedAt": "2026-11-04T10:00:00Z",
 		    "namesDiscovered": 120, "packagesDone": 80, "packagesPending": 40, "packagesFailed": 0,
-		    "itemsStored": 311, "bytesStored": 52428800, "discoveryDone": false,
+		    "itemsStored": 311, "bytesStored": 52428800, "discoveryDone": false, "readingIndexes": {"read": 7, "total": 24},
 		    "job": {"id": "0193f2c4-7a7e-7b51-9b1e-2f0d6c9e1a10", "kind": "mirror-pass", "state": "running", "href": "/api/v1/system/jobs/0193f2c4-7a7e-7b51-9b1e-2f0d6c9e1a10"}},
 		  "lastCompletePass": {"kind": "full", "method": "feed", "startedAt": "2026-11-03T10:00:00Z", "finishedAt": "2026-11-03T13:12:09Z",
 		    "outcome": "complete", "packages": 1200, "packagesFailed": 0, "itemsStored": 5021, "bytesStored": 9126805504,

@@ -100,6 +100,7 @@ const mirrorStatusRead = `-- name: MirrorStatusRead :many
 SELECT (s.repo_id IS NOT NULL)::boolean AS has_state,
        s.next_pass_at, s.pass_started_at, s.pass_kind, s.pass_method, s.pass_job_id, s.pass_discovery_done,
        s.pass_names, s.pass_packages_done, s.pass_packages_failed, s.pass_items_stored, s.pass_bytes_stored,
+       s.pass_indexes_read, s.pass_indexes_total,
        s.last_full_pass_at, s.last_pass,
        s.consecutive_failures, s.last_error_at, s.last_error_code, s.last_error,
        s.rate_limited_until, s.rate_limit_waits, s.rate_limit_wait_seconds, s.last_rate_limit_at, s.last_rate_limit_status,
@@ -131,6 +132,8 @@ type MirrorStatusReadRow struct {
 	PassPackagesFailed   pgtype.Int8
 	PassItemsStored      pgtype.Int8
 	PassBytesStored      pgtype.Int8
+	PassIndexesRead      pgtype.Int4
+	PassIndexesTotal     pgtype.Int4
 	LastFullPassAt       pgtype.Timestamptz
 	LastPass             json.RawMessage
 	ConsecutiveFailures  pgtype.Int4
@@ -179,6 +182,8 @@ func (q *Queries) MirrorStatusRead(ctx context.Context, arg MirrorStatusReadPara
 			&i.PassPackagesFailed,
 			&i.PassItemsStored,
 			&i.PassBytesStored,
+			&i.PassIndexesRead,
+			&i.PassIndexesTotal,
 			&i.LastFullPassAt,
 			&i.LastPass,
 			&i.ConsecutiveFailures,

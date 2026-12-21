@@ -10,6 +10,7 @@
 SELECT (s.repo_id IS NOT NULL)::boolean AS has_state,
        s.next_pass_at, s.pass_started_at, s.pass_kind, s.pass_method, s.pass_job_id, s.pass_discovery_done,
        s.pass_names, s.pass_packages_done, s.pass_packages_failed, s.pass_items_stored, s.pass_bytes_stored,
+       s.pass_indexes_read, s.pass_indexes_total,
        s.last_full_pass_at, s.last_pass,
        s.consecutive_failures, s.last_error_at, s.last_error_code, s.last_error,
        s.rate_limited_until, s.rate_limit_waits, s.rate_limit_wait_seconds, s.last_rate_limit_at, s.last_rate_limit_status,

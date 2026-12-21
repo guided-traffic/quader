@@ -22774,6 +22774,13 @@ type MirrorFailurePage struct {
 	NextCursor *string         `json:"nextCursor"`
 }
 
+// MirrorIndexProgress The package indexes a pass has read of the ones it reads.
+type MirrorIndexProgress struct {
+	// Read The indexes read, one read by an earlier pass or attempt included.
+	Read  int `json:"read"`
+	Total int `json:"total"`
+}
+
 // MirrorMethod How a pass discovers names (R-REPO-051).
 type MirrorMethod string
 
@@ -22794,8 +22801,11 @@ type MirrorPass struct {
 	PackagesFailed  int64         `json:"packagesFailed"`
 
 	// PackagesPending The names discovered and not yet filled, counted from `mirror_pending`.
-	PackagesPending int64     `json:"packagesPending"`
-	StartedAt       time.Time `json:"startedAt"`
+	PackagesPending int64 `json:"packagesPending"`
+
+	// ReadingIndexes How far the pass is with the package indexes it reads before it takes names from them (R-REPO-053); `null` while it reads none, and for a format whose upstream lists its packages by itself.
+	ReadingIndexes *MirrorIndexProgress `json:"readingIndexes"`
+	StartedAt      time.Time            `json:"startedAt"`
 }
 
 // MirrorPassKind defines model for MirrorPass.Kind.
