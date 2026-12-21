@@ -3590,8 +3590,9 @@ const terraformCreate: Screen[] = [
   { id: 'new-conan-local', path: `/ui/projects/${mainProject}/repositories/new/conan`, kinds: ['power'], walk: createForm('Local') },
   // A new Conan remote (formats/conan.md R-CONAN-017): ConanCenter, the one preset, in the field, and its connection test.
   { id: 'new-conan-remote', path: `/ui/projects/${mainProject}/repositories/new/conan`, kinds: ['power'], walk: conanRemoteForm, de: true },
-  // A new VS Code extension remote (formats/vsx.md R-VSX-016): Open VSX, the one preset, in the field, the local and the virtual class not
-  // offered yet, and the minimum release age in the advanced settings (R-VSX-022).
+  // A new VS Code extension remote (formats/vsx.md R-VSX-016, R-VSX-017): Open VSX, the one preset, in the field, the local and the virtual
+  // class not offered yet, its connection test passed and failed at the registry's version, and the minimum release age in the advanced
+  // settings (R-VSX-022).
   { id: 'new-vsx-remote', path: `/ui/projects/${mainProject}/repositories/new/vsx`, kinds: ['power'], walk: vsxRemoteForm, de: true },
   // The settings of a VS Code extension remote (formats/vsx.md R-VSX-022): the minimum release age in the section of the format's settings.
   { id: 'repository-settings-vsx-remote', path: `/ui/projects/${otherProject}/repositories/open-vsx/settings`, kinds: ['admin'], walk: allSections, de: true },
@@ -4017,9 +4018,43 @@ async function* conanRemoteForm(page: Page): AsyncGenerator<string> {
   await page.unroute('**/upstream-tests');
 }
 
+/** A passed test of open-vsx.org: api/version read, then the document of the extension the test asks, with the registry's request limit. */
+const vsxPassed: TestResult = (() => {
+  const probed = passedTest({
+    asked: 'https://open-vsx.org/api/version',
+    status: '200 OK',
+    format: { probePath: 'api/version', contentType: 'application/json' },
+  });
+  return {
+    ...probed,
+    durationMs: 318,
+    stages: [
+      ...probed.stages,
+      stage('registry', 0, { registryVersion: 'v0.31.2' }),
+      stage('extension', 96, { extensionAsked: 'redhat.vscode-yaml', rateLimit: '10800', rateLimitRemaining: '10798', held: 'yes', latest: '1.19.0' }),
+    ],
+  };
+})();
+
+/** The test of a server whose api/version answers JSON without a version: the stage registry fails, the stage extension not reached. */
+const vsxNoVersion: TestResult = (() => {
+  const asked = 'https://extensions.example.com/api/version';
+  const probed = passedTest({ asked, status: '200 OK', format: { probePath: 'api/version', contentType: 'application/json' } });
+  const staged = { ...probed, stages: [...probed.stages, stage('registry', 0, {}), stage('extension', 0, {})] };
+  return failedTest(
+    staged,
+    'registry',
+    'vsx_registry_unreadable',
+    `${asked} answered, but not with an Open VSX registry's version: a JSON object whose version names its release.`,
+    { exchange: exchange(asked, 200, { 'Content-Type': 'application/json' }, '{"status":"UP"}') },
+  );
+})();
+
 /**
- * A new VS Code extension remote (formats/vsx.md R-VSX-016, R-VSX-022): the remote class, Open VSX in the field, then the advanced settings
- * with the minimum release age. Nothing is tested and nothing is created.
+ * A new VS Code extension remote (formats/vsx.md R-VSX-016, R-VSX-017, R-VSX-022): the remote class, Open VSX in the field; its connection
+ * test in stages, the registry's version and one extension's document read; a server that answers api/version without a version, failing
+ * the stage registry with the stage extension not reached; then the advanced settings with the minimum release age. The tests are
+ * answered by the route, so no registry is contacted, and nothing is created.
  */
 async function* vsxRemoteForm(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main h1')).toBeVisible();
@@ -4028,6 +4063,19 @@ async function* vsxRemoteForm(page: Page): AsyncGenerator<string> {
   if (!(await remote.isChecked())) await remote.check();
   await expect(page.locator('#f-remote-url')).toHaveValue('https://open-vsx.org/');
   yield 'presets';
+  const upstream = page.locator('quader-upstream-settings');
+  await page.route('**/upstream-tests', (route) => testStream(route, vsxPassed));
+  await upstream.locator('.test > button').click();
+  await expect(upstream.locator('[data-stage="extension"]')).toBeVisible();
+  yield 'test';
+  await page.unroute('**/upstream-tests');
+  await page.locator('#f-remote-url').fill('https://extensions.example.com/');
+  await page.route('**/upstream-tests', (route) => testStream(route, vsxNoVersion));
+  await upstream.locator('.test > button').click();
+  await expect(upstream.locator('[data-stage="registry"] [data-testid="connection-test-reason"]')).toBeVisible();
+  yield 'test-registry';
+  await page.unroute('**/upstream-tests');
+  await page.locator('#f-remote-url').fill('https://open-vsx.org/');
   await page.getByRole('button', { name: ui('repo.create.advanced', locale) }).click();
   await expect(page.locator('.advanced-settings .collapse-region.open')).toHaveCount(1);
   yield 'advanced';

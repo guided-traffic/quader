@@ -214,6 +214,8 @@ export function searchHintText(hint: SearchHint | null | undefined): string | nu
       return $localize`:@@upstream.hint.conda-index:Search for a word of a package's name, for example numpy; Quader searches the indexes it has read.`;
     case 'cranIndex':
       return $localize`:@@upstream.hint.cran-index:Search for a part of a package's name, for example ggplot; a package's exact name is found first.`;
+    case 'vsxSearch':
+      return $localize`:@@upstream.hint.vsx-search:Search for a word of an extension's ID, name or description, for example yaml; an extension's exact ID, such as redhat.vscode-yaml, is found first.`;
     case 'rpmIndex':
       return $localize`:@@upstream.hint.rpm-index:Search for a word of a package's name, for example httpd; Quader searches the folders whose index it has read.`;
     case 'noSearch':

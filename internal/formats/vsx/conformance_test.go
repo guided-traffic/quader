@@ -85,6 +85,13 @@ func kitSearching(versions ...string) *formattest.MemRemote {
 	return m
 }
 
+// kitSearchURL is the catalogue's search for "kit" at the kit's upstream; kitSearchAnswer its answer, two extensions of three.
+const kitSearchURL = kitUpstream + "api/-/search?includeAllVersions=false&offset=0&query=kit&size=50"
+
+var kitSearchAnswer = []byte(`{"offset":0,"totalSize":3,"extensions":[` +
+	`{"namespace":"kit","name":"core","version":"1.2.0","timestamp":"2026-01-02T03:04:05Z","description":"The kit's extension.","verified":true},` +
+	`{"namespace":"kit","name":"extra","version":"0.1.0","downloadCount":7}]}`)
+
 // kitDocuments are the documents of the extension the kit's upstream lists: its document and its page.
 func kitDocuments(m *formattest.MemRemote) map[string][]byte {
 	e := extension{ns: kitNamespace, name: kitName}
@@ -295,6 +302,7 @@ func conformance() formattest.Fixture {
 		},
 		Catalogue: &formattest.CatalogueFixture{Cases: []formattest.CatalogueCase{{
 			Name: "an Open VSX registry", Base: kitUpstream, Limit: 1, Documents: kitDocuments(up),
+			Answers: map[string]formattest.CannedAnswer{kitSearchURL: {Status: http.StatusOK, Body: kitSearchAnswer}},
 			Package: "kit.core", Absent: "kit.absent", Malformed: "kit core", Search: "kit",
 		}}},
 		Delivery: &formattest.DeliveryFixture{

@@ -25,6 +25,8 @@ type twin struct {
 	documents  map[string][]byte
 	// mapped are the stored paths the URL map holds a row of (R-REPO-043): the kit's host keeps no URL map, so a test notes them.
 	mapped map[string]bool
+	// keys are the keys the remote's fills handed KeyStored, by repository and key ID.
+	keys []string
 }
 
 var _ Store = (*twin)(nil)
@@ -156,6 +158,13 @@ func (t *twin) Folded(_ context.Context, _ formats.Tx, repoID int64) ([]string, 
 	}
 	slices.Sort(out)
 	return out, nil
+}
+
+func (t *twin) KeyStored(_ context.Context, _ formats.Tx, repoID int64, keyID string) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.keys = append(t.keys, repoKey(repoID, keyID))
+	return nil
 }
 
 func (t *twin) Mapped(_ context.Context, _ formats.Tx, repoID int64, paths []string) ([]string, error) {

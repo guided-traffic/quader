@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -212,5 +213,32 @@ func TestR_VSX_012_AFetchOlderThanTheStoredCopyRecordsNothing(t *testing.T) {
 	ev := formats.FillEvent{StoredAt: now, FetchedAt: now.Add(-time.Second), Prepared: formats.Prepared{Data: &pageFill{}}}
 	if d, err := New().Remote().OnFill(context.Background(), nil, ev); err != nil || d != formats.FillByFetchTime {
 		t.Fatalf("%v %v", d, err)
+	}
+}
+
+// TestR_VSX_015_AKeyTheRemoteStoresRequeuesItsSignatures: the fill of a key document hands its ID to the data port, which makes the
+// remote's No key signatures of the key due again (Q-VSX-70); a fill that keeps the same bytes, and a document that is no key, hand
+// nothing. Unit over the twin, a key of a few hundred bytes.
+func TestR_VSX_015_AKeyTheRemoteStoresRequeuesItsSignatures(t *testing.T) {
+	h := testHost(kitRemote(kitKept))
+	tw := h.FormatData(ID).(*twin)
+	if err := h.FillUpstream(context.Background(), kitKey.Path()); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{repoKey(h.Ref().ID, kitKey.ID)}
+	if !slices.Equal(tw.keys, want) {
+		t.Fatalf("keys handed to the port %v, want %v", tw.keys, want)
+	}
+	ev := formats.FillEvent{Repo: h.Ref(), Path: formats.Path{Path: kitKey.Path()}, Data: tw, Digest: [32]byte{1}, StoredDigest: [32]byte{1}}
+	if _, err := New().Remote().OnFill(context.Background(), nil, ev); err != nil {
+		t.Fatal(err)
+	}
+	ev.Path = formats.Path{Path: extension{ns: kitNamespace, name: kitName}.document()}
+	ev.StoredDigest = [32]byte{}
+	if _, err := New().Remote().OnFill(context.Background(), nil, ev); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(tw.keys, want) {
+		t.Errorf("the same bytes or another document handed a key: %v", tw.keys)
 	}
 }

@@ -47,13 +47,12 @@ func remoteFacts(d *formats.Descriptor) {
 	d.MaxDocumentBytes = maxAnswerBytes
 	// The .sha256 the version lists binds the fill whatever the checksum policy (R-VSX-014): ovsx checks it too [V-doc].
 	d.ChecksumAlwaysVerified, d.VerifyAnnouncedDigests = true, true
-	// A HEAD of a .vsix names that file of one version and platform without its bytes (R-REPO-065); the gallery's probes come with its
-	// answers (package VSX-8).
+	// A HEAD of a .vsix names that file of one version and platform without its bytes (R-REPO-065).
 	d.Probes = []formats.ProbeRoute{
 		{Route: routeFile, Method: http.MethodHead, What: "a HEAD of a version's universal .vsix", File: true},
 		{Route: routeTargetFile, Method: http.MethodHead, What: "a HEAD of a version's .vsix of one target platform", File: true},
 	}
-	d.Catalogue = formats.CatalogueDeclaration{Lookup: true, NoSearch: noSearch, NoLevels: noLevels}
+	d.Catalogue = formats.CatalogueDeclaration{Lookup: true, Search: true, NoLevels: noLevels}
 	d.VersionCanon = versionCanon{}
 	// The .vsix of one platform that a caller fetches for a version (R-OPS-049).
 	d.DownloadUnit = formats.DownloadUnitVersion
@@ -282,12 +281,16 @@ func preparePage(e extension, offset int, path string, doc []byte) (formats.Prep
 	return formats.Prepared{Mappings: maps, Data: fill}, nil
 }
 
-// OnFill writes what a document says into the rows (R-VSX-013): an extension's document its row, a page the rows of the versions it names.
+// OnFill writes what a document says into the rows (R-VSX-013): an extension's document its row, a page the rows of the versions it names,
+// and a key the check of the signatures that waited for it (Q-VSX-70).
 // A fetch older than the stored copy records nothing, as the engine keeps the newer (R-REPO-026). A document whose bytes changed is
 // announced to the merges of virtual repositories (R-REPO-020).
 func (remoteAdapter) OnFill(ctx context.Context, tx formats.Tx, ev formats.FillEvent) (formats.FillDecision, error) {
 	if ev.StoredAt.After(ev.FetchedAt) {
 		return formats.FillByFetchTime, nil
+	}
+	if id, ok := parseKey(ev.Path.Path); ok {
+		return formats.FillByFetchTime, keyStored(ctx, tx, ev, id)
 	}
 	var name string
 	switch fill := ev.Prepared.Data.(type) {
@@ -316,6 +319,19 @@ func (remoteAdapter) OnFill(ctx context.Context, tx formats.Tx, ev formats.FillE
 		return formats.FillByFetchTime, nil
 	}
 	return formats.FillByFetchTime, ev.Packages.Notify(catalog.MetadataChangedArea, catalog.PackageChanged(ev.Repo.ID, name))
+}
+
+// keyStored hands a key whose bytes the fill stores for the first time, or changed, to the data port, which makes the signatures that
+// read No key for want of it due again (Q-VSX-70); a revalidation that kept the same bytes changes nothing.
+func keyStored(ctx context.Context, tx formats.Tx, ev formats.FillEvent, id string) error {
+	if ev.Digest == ev.StoredDigest {
+		return nil
+	}
+	st, err := portOf(ev.Data)
+	if err != nil {
+		return err
+	}
+	return st.KeyStored(ctx, tx, ev.Repo.ID, id)
 }
 
 // Rewrite returns the stored document unchanged: the documents a remote serves as they came (a .sha256, a .sigzip, a key) hold no address

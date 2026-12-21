@@ -66,9 +66,9 @@ func TestR_CUR_007_EveryRemoteFormatDeclaresItsCatalogue(t *testing.T) {
 		// A lookup by exact name over the source index and Meta/archive.rds and the search over the names of the source index; a CRAN
 		// layout has no levels (formats/cran.md R-CRAN-019).
 		"cran": {search: "search", built: true},
-		// A lookup by exact ID over the extension's pages of versions; the search through api/-/search is VSX-8's, and an ID has no levels
-		// (formats/vsx.md R-VSX-018).
-		"vsx": {built: true},
+		// A lookup by exact ID over the extension's pages of versions and the search through the upstream's api/-/search, an exact ID
+		// first; an ID has no levels (formats/vsx.md R-VSX-018).
+		"vsx": {search: "search", built: true},
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

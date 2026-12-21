@@ -43,6 +43,14 @@ type Options struct {
 	DB meta.Runner
 	// Blobs reads the documents a remote stores: the .sigzip and the key the fill's check reads; nil finds none.
 	Blobs BlobReader
+	// Signatures makes the signatures of a key a remote has just stored due again (formats/vsx.md Q-VSX-70); nil checks none again.
+	Signatures KeyRechecker
+}
+
+// KeyRechecker makes due again, in tx, the no_key signatures of openvsx-ed25519 a remote attaches whose .vsix names the key, and wakes
+// their check; the signature store (internal/signatures/store) implements it.
+type KeyRechecker interface {
+	RecheckVSXKey(ctx context.Context, tx meta.Tx, repoID int64, keyID string) (int64, error)
 }
 
 // Store implements the data port of the format.
@@ -253,6 +261,16 @@ func (s *Store) Mapped(ctx context.Context, tx meta.Tx, repoID int64, paths []st
 		return err
 	})
 	return out, err
+}
+
+// KeyStored implements the port: the signature store makes the remote's no_key signatures of the key due again, in the fill's
+// transaction.
+func (s *Store) KeyStored(ctx context.Context, tx meta.Tx, repoID int64, keyID string) error {
+	if s.o.Signatures == nil {
+		return nil
+	}
+	_, err := s.o.Signatures.RecheckVSXKey(ctx, tx, repoID, keyID)
+	return err
 }
 
 // PutFile implements the port.

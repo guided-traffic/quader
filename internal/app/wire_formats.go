@@ -554,7 +554,7 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	if err != nil {
 		return nil, nil, fmt.Errorf("formats: go data port: %w", err)
 	}
-	recorded, err := recordedPorts(db, rec, blobs, queue)
+	recorded, err := recordedPorts(db, rec, blobs, queue, sig)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -598,8 +598,9 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	return ports, custody, nil
 }
 
-// recordedPorts are the data ports that need the database and the audit recorder, and the blob store for what a remote stored.
-func recordedPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nugetdata.Jobs) (map[formats.ID]any, error) {
+// recordedPorts are the data ports that need the database and the audit recorder, the blob store for what a remote stored, and the
+// signature store's bounds and wake-ups for a key a remote stores.
+func recordedPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nugetdata.Jobs, sig signaturePorts) (map[formats.ID]any, error) {
 	actor := func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) }
 	// A deployed file is recorded as package.published in its transaction (formats/maven.md R-MVN-006).
 	maven, err := mavendata.New(mavendata.Options{DB: db, Recorder: rec, Source: caller.SourceFrom, Actor: actor})
@@ -650,8 +651,9 @@ func recordedPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue 
 	if err != nil {
 		return nil, fmt.Errorf("formats: cran data port: %w", err)
 	}
-	// A remote's fill of a .vsix reads the .sigzip and the key it stored (formats/vsx.md R-VSX-015).
-	vsx, err := vsxdata.New(vsxdata.Options{DB: db, Blobs: vsxBlobs(blobs)})
+	// A remote's fill of a .vsix reads the .sigzip and the key it stored (formats/vsx.md R-VSX-015); a key it stores later makes the
+	// signatures that waited for it due again (Q-VSX-70).
+	vsx, err := vsxdata.New(vsxdata.Options{DB: db, Blobs: vsxBlobs(blobs), Signatures: sigstore.New(sig.storeOptions(db))})
 	if err != nil {
 		return nil, fmt.Errorf("formats: vsx data port: %w", err)
 	}

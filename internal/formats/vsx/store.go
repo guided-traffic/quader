@@ -38,6 +38,9 @@ type Store interface {
 	// Mapped returns those of the stored paths given whose upstream address a page recorded (R-REPO-043): the documents of a version
 	// its upstream lists (R-VSX-008).
 	Mapped(ctx context.Context, tx formats.Tx, repoID int64, paths []string) ([]string, error)
+	// KeyStored makes the job signature-verify check again, in the fill's transaction, the signatures of the remote's stored .vsix files
+	// whose version names the key the remote has just stored and that read No key (H-4580, Q-VSX-70).
+	KeyStored(ctx context.Context, tx formats.Tx, repoID int64, keyID string) error
 }
 
 // portOf is the bound data port, which the composition root binds (internal/app/wire_formats.go).

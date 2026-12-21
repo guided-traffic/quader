@@ -3,16 +3,19 @@
 package vsxremote
 
 import (
+	"crypto/sha256"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/formats/vsx/vsxtest"
+	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/vsxstub"
 )
 
 // Integration, area vsxremote: what refuses a fill through the whole stack. A .vsix whose .sha256, whose listed signature or whose
 // identity does not hold answers 502 with its code and stores nothing; a .vsix whose key the upstream does not serve is stored as Key
-// unavailable. Each check's cases are the unit tests' (internal/formats/vsx fill_test.go); here one case each shows the engine's answer.
+// unavailable, and its signature, No key at first, is checked again once the remote stores the key. Each check's cases are the unit tests' (internal/formats/vsx fill_test.go); here one case each shows the engine's answer.
 func TestR_VSX_014_And_R_VSX_015_AFillThatDoesNotHoldIsNotStored(t *testing.T) {
 	e := newEnv(t)
 	spec := func(name string) vsxtest.Spec { return vsxtest.Spec{Namespace: "acme", Name: name, Version: "1.0.0"} }
@@ -56,5 +59,25 @@ func TestR_VSX_014_And_R_VSX_015_AFillThatDoesNotHoldIsNotStored(t *testing.T) {
 		if want := "key_unavailable " + lost.ID; got != want {
 			t.Errorf("the file's row %q, want %q", got, want)
 		}
+	})
+
+	// H-4580's case (Q-VSX-70): the store reads No key while the key is missing, and a key the remote stores later has the signature
+	// checked again, with no other request of the .vsix.
+	t.Run("a key the remote stores later has the signature that read No key checked again", func(t *testing.T) {
+		e := e.at(t)
+		sum := sha256.Sum256(vsxtest.VSIX(keyless))
+		state := func() string {
+			return e.st.Text(`SELECT coalesce(string_agg(s.state, ','), '') FROM signatures s WHERE s.subject_sha256 = $1`, sum[:])
+		}
+		testenv.WaitFor(t, "the verdict No key", 30*time.Second, func() bool { return state() == "no_key" })
+		e.stub.Add("hub", vsxstub.Version{Spec: keyless, Key: &lost, Published: published})
+		// The key's 404 is remembered for the remote's period of a missing document (R-REPO-028); an administrator's invalidation ends it.
+		inv := e.st.Do(e.r, http.MethodPost, "/api/v1/projects/"+project+"/repositories/"+remote+"/cache/invalidate", e.admin,
+			[]byte(`{"scope":"negative","path":"`+lost.Path()+`"}`), "Content-Type", "application/json")
+		if inv.Status >= 300 {
+			t.Fatalf("the invalidation: %d %.300s", inv.Status, inv.Body)
+		}
+		testenv.WaitFor(t, "the key served", 10*time.Second, func() bool { return e.get(remote, lost.Path(), e.alice).Status == http.StatusOK })
+		testenv.WaitFor(t, "the verdict by the stored key", 30*time.Second, func() bool { return state() == "valid" })
 	})
 }

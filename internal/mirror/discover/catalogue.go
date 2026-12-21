@@ -94,6 +94,9 @@ const (
 	SearchHintConanSearch SearchHint = "conanSearch"
 	// SearchHintCranIndex: a part of a package's name, over the source index Quader read (CRAN).
 	SearchHintCranIndex SearchHint = "cranIndex"
+	// SearchHintVSXSearch: words of an extension's ID, name or description, through the registry's api/-/search, an extension the text
+	// names by its exact ID first (VS Code extensions: Open VSX).
+	SearchHintVSXSearch SearchHint = "vsxSearch"
 
 	// SearchHintNoSearch: no search; a package's exact name. The hint of a format without one of its own.
 	SearchHintNoSearch SearchHint = "noSearch"
@@ -106,7 +109,7 @@ func SearchHints() []SearchHint {
 		SearchHintNpmRegistry, SearchHintNpmNoSearch, SearchHintNuGetSearch, SearchHintNuGetNoSearch, SearchHintNuGetV2Search, SearchHintGalaxy,
 		SearchHintGalaxyNoSearch, SearchHintAptIndex, SearchHintHuggingFace, SearchHintHelmIndex, SearchHintCondaIndex, SearchHintApkIndex,
 		SearchHintCargoSearch, SearchHintComposerSearch, SearchHintRubyGemsSearch, SearchHintRpmIndex, SearchHintPubSearch, SearchHintConanSearch,
-		SearchHintCranIndex, SearchHintNoSearch,
+		SearchHintCranIndex, SearchHintVSXSearch, SearchHintNoSearch,
 	}
 }
 

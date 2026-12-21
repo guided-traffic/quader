@@ -44,10 +44,12 @@ type upstreamObject struct {
 	PreRelease     bool              `json:"preRelease"`
 	DisplayName    string            `json:"displayName"`
 	Files          map[string]string `json:"files"`
-	Engines        map[string]any    `json:"engines"`
-	Dependencies   []reference       `json:"dependencies"`
-	Bundled        []reference       `json:"bundledExtensions"`
-	ExtensionKind  []string          `json:"extensionKind"`
+	// DownloadSizes is the size of the .vsix by platform, where the upstream lists it (R-VSX-018).
+	DownloadSizes map[string]int64 `json:"downloadSizes"`
+	Engines       map[string]any   `json:"engines"`
+	Dependencies  []reference      `json:"dependencies"`
+	Bundled       []reference      `json:"bundledExtensions"`
+	ExtensionKind []string         `json:"extensionKind"`
 	// The facts of R-VSX-025 the screens show, kept as the upstream wrote them.
 	Description          json.RawMessage `json:"description"`
 	License              json.RawMessage `json:"license"`
@@ -137,6 +139,11 @@ func (o upstreamObject) of(e extension) error {
 func (o upstreamObject) target() platform.Platform {
 	tp, _ := platform.ParseParam(o.TargetPlatform) // of has read it
 	return tp
+}
+
+// downloadSize is the size of the object's .vsix as the upstream lists it, 0 where it lists none.
+func (o upstreamObject) downloadSize() int64 {
+	return max(o.DownloadSizes[string(o.target())], 0)
 }
 
 // location is the .vsix of the object's version and platform.

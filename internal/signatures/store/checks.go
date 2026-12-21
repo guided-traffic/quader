@@ -128,6 +128,34 @@ func (s *Store) AddParts(ctx context.Context, tx meta.Tx, id int64, parts int) (
 	return n, nil
 }
 
+// RecheckVSXKey makes due again, in tx, the no_key signatures of openvsx-ed25519 that a VS Code extension remote attaches to a .vsix
+// whose version names the key the remote has just stored (formats/vsx.md R-VSX-015, Q-VSX-70), and wakes the job signature-verify in it
+// when it made any due: pure Ed25519 keeps no digest for the trust step, so only a check with the content decides such a signature again.
+// It answers how many it made due.
+func (s *Store) RecheckVSXKey(ctx context.Context, tx meta.Tx, repoID int64, keyID string) (int64, error) {
+	qs, err := queries(tx)
+	if err != nil {
+		return 0, err
+	}
+	return s.recheckVSXKey(ctx, qs, tx, repoID, keyID)
+}
+
+// vsxKeyRechecker is the statement recheckVSXKey runs; *q.Queries implements it.
+type vsxKeyRechecker interface {
+	SignatureRecheckVSXKey(ctx context.Context, arg q.SignatureRecheckVSXKeyParams) (int64, error)
+}
+
+func (s *Store) recheckVSXKey(ctx context.Context, qs vsxKeyRechecker, tx meta.Tx, repoID int64, keyID string) (int64, error) {
+	n, err := qs.SignatureRecheckVSXKey(ctx, q.SignatureRecheckVSXKeyParams{RepoID: repoID, KeyID: keyID})
+	if err != nil {
+		return 0, fmt.Errorf("make the signatures of a stored key due: %w", err)
+	}
+	if n == 0 || s.o.Wake == nil {
+		return n, nil
+	}
+	return n, s.o.Wake(ctx, tx)
+}
+
 // RecordInvalid records signature.invalid for a signature a check or an anchor's key made invalid (R-SIG-006, R-SIG-039), in tx, with
 // actor system:signatures: the object, the subject, the scheme, the role, the reason, the signer and the repositories that hold an
 // attachment (at most 100) with their count.

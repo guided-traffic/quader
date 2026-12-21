@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
 // rechecked answers SignatureRecheckInvalid with the number of rows it made due.
@@ -27,6 +28,38 @@ func TestR_SIG_016_AnInvalidVerdictMadeDueAgainWakesTheCheck(t *testing.T) {
 		}
 		if wakes != c.wakes {
 			t.Errorf("%d verdicts made due: %d wakes, want %d", c.due, wakes, c.wakes)
+		}
+	}
+}
+
+// keyRechecked answers SignatureRecheckVSXKey with the number of rows it made due and keeps what it was asked.
+type keyRechecked struct {
+	n   int64
+	got q.SignatureRecheckVSXKeyParams
+}
+
+func (r *keyRechecked) SignatureRecheckVSXKey(_ context.Context, arg q.SignatureRecheckVSXKeyParams) (int64, error) {
+	r.got = arg
+	return r.n, nil
+}
+
+// TestR_VSX_015_AKeyStoredLaterWakesTheCheckOfItsSignatures: a key a VS Code extension remote stores makes that remote's no_key
+// signatures of the key due again and wakes the job signature-verify in the fill's transaction; a key that made none due wakes nothing.
+// Unit, milliseconds.
+func TestR_VSX_015_AKeyStoredLaterWakesTheCheckOfItsSignatures(t *testing.T) {
+	for _, c := range []struct {
+		due   int64
+		wakes int
+	}{{2, 1}, {0, 0}} {
+		wakes := 0
+		s := New(Options{Wake: func(context.Context, meta.Tx) error { wakes++; return nil }})
+		qs := &keyRechecked{n: c.due}
+		n, err := s.recheckVSXKey(context.Background(), qs, nil, 7, "key-1")
+		if err != nil || n != c.due {
+			t.Fatalf("%d made due: answered %d, %v", c.due, n, err)
+		}
+		if wakes != c.wakes || qs.got.RepoID != 7 || qs.got.KeyID != "key-1" {
+			t.Errorf("%d made due: %d wakes, asked %+v; want %d wakes for repository 7 and key-1", c.due, wakes, qs.got, c.wakes)
 		}
 	}
 }

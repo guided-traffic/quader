@@ -154,7 +154,8 @@ func SigzipOf(sig []byte) []byte {
 }
 
 // Object is the object of a version in Open VSX's REST answers, its file URLs below base ("https://open-vsx.org/"). Signed names the key
-// of the version's signature; without one the object lists no signature and no key. Published is the timestamp as Open VSX writes it.
+// of the version's signature; without one the object lists no signature and no key. Published is the timestamp as Open VSX writes it;
+// downloadSizes names the size of the spec's .vsix.
 func Object(base string, s Spec, signed *Key, published string) map[string]any {
 	tp := s.Platform
 	if tp == "" {
@@ -176,6 +177,7 @@ func Object(base string, s Spec, signed *Key, published string) map[string]any {
 		"files": files, "engines": map[string]any{"vscode": "^1.90.0"}, "dependencies": references(s.Dependencies),
 		"bundledExtensions": references(s.Pack),
 		"extensionKind":     []any{"workspace"}, "verified": false, "deprecated": false,
+		"downloadSizes": map[string]any{tp: len(VSIX(s))},
 	}
 }
 

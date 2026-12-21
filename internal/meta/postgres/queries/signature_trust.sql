@@ -595,6 +595,19 @@ SELECT l.version::text, l.version::text, p.repo_id::bigint, l.document_sha256, '
 UPDATE signatures SET due = true, attempts = 0, not_before = now()
  WHERE state = 'invalid' AND reason IN ('log_entry_invalid', 'timestamp_invalid', 'signature_mismatch', 'publisher_mismatch') AND NOT due;
 
+-- name: SignatureRecheckVSXKey :execrows
+-- The no_key signatures of openvsx-ed25519 a VS Code extension remote attaches whose .vsix names the key the remote has just stored
+-- (formats/vsx.md R-VSX-015, Q-VSX-70): pure Ed25519 keeps no digest for the trust step, so the signature is checked again with its
+-- content. The state stays no_key until the check writes its verdict.
+-- trash: a trashed .vsix is checked again too, so that a restore reads the verdict its key decides (R-STOR-022).
+UPDATE signatures s SET due = true, attempts = 0, not_before = now()
+  FROM vsx_files f
+  JOIN items i ON i.id = f.item_id AND i.kind = 'file'
+ WHERE f.repo_id = sqlc.arg(repo_id) AND f.key_id = sqlc.arg(key_id)::text
+   AND s.subject_sha256 = i.blob_sha256 AND s.state = 'no_key' AND NOT s.due
+   AND EXISTS (SELECT 1 FROM signature_objects o WHERE o.sha256 = s.object_sha256 AND o.scheme = 'openvsx-ed25519')
+   AND EXISTS (SELECT 1 FROM signature_attachments a WHERE a.signature_id = s.id AND a.repo_id = f.repo_id);
+
 -- name: SignatureHeldEpoch :one
 -- The anchor epoch under which the trust step last followed the held provenances (R-SIG-028, R-SIG-084).
 SELECT held_epoch FROM signature_settings WHERE id;

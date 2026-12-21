@@ -17,9 +17,10 @@ import (
 )
 
 // Integration, area vsxremote: one installation, a remote over the stub, extensions of one script. The stub's counts show what the
-// remote asked, the rows what it stored. The checks that refuse a fill are fill_test.go's.
+// remote asked, the rows what it stored. The checks that refuse a fill are fill_test.go's; the catalogue, the mirror and the connection
+// test run in this installation too (catalogue_test.go).
 func TestR_VSX_012_To_R_VSX_016_ARemoteReadsAnOpenVSXRegistry(t *testing.T) {
-	e := newEnv(t)
+	e := newEnvWith(t, options{seed: catalogueRepos})
 	signed := vsxtest.Spec{Namespace: "Acme", Name: "Core", Version: "1.2.0"}
 	platform := vsxtest.Spec{Namespace: "Acme", Name: "Core", Version: "1.2.0", Platform: "linux-x64"}
 	older := vsxtest.Spec{Namespace: "Acme", Name: "Core", Version: "1.1.0"}
@@ -139,6 +140,8 @@ func TestR_VSX_012_To_R_VSX_016_ARemoteReadsAnOpenVSXRegistry(t *testing.T) {
 			t.Errorf("the dropped version's row names the page %q, want '' (held)", got)
 		}
 	})
+
+	catalogueCases(t, e)
 
 	// Last: the 429 opens the remote's circuit for its Retry-After.
 	t.Run("the upstream's 429 is answered with its Retry-After and stores nothing", func(t *testing.T) {

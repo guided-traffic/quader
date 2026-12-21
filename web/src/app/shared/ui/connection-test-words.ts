@@ -25,6 +25,8 @@ const STAGES: Readonly<Record<string, string>> = {
   keys: $localize`:@@conntest.stage.keys:Keys`,
   index: $localize`:@@conntest.stage.index:Index`,
   file: $localize`:@@conntest.stage.file:Package file`,
+  registry: $localize`:@@conntest.stage.registry:Registry`,
+  extension: $localize`:@@conntest.stage.extension:Extension API`,
 };
 
 const STATES: Readonly<Record<ConnectionTestStage['state'], string>> = {
@@ -122,6 +124,12 @@ const REASONS: Readonly<Record<string, string>> = {
   cran_index_unreadable: $localize`:@@upstream.test.cran-index-unreadable:The address answered, but not with an index R reads; the server's note says why.`,
   cran_file_absent: $localize`:@@upstream.test.cran-file-absent:The index lists a file the repository does not serve, so installing it fails.`,
   cran_file_mismatch: $localize`:@@upstream.test.cran-file-mismatch:The file differs from the checksum its index names, so the remote refuses it.`,
+  vsx_marketplace: $localize`:@@upstream.test.hint.vsx-marketplace:The address is the Visual Studio Marketplace, whose terms allow its extensions in Microsoft's products alone. Use an Open VSX registry, such as https://open-vsx.org/.`,
+  vsx_gallery_address: $localize`:@@upstream.test.hint.vsx-gallery-address:The address is an editor's gallery address. Enter the registry's address without /vscode/gallery, such as https://open-vsx.org/.`,
+  vsx_not_registry: $localize`:@@upstream.test.hint.vsx-not-registry:The address answered, but not as an Open VSX registry: api/version names no version. Use the address ovsx takes as --registryUrl, such as https://open-vsx.org/.`,
+  vsx_rate_limited: $localize`:@@upstream.test.hint.vsx-rate-limited:The registry limits the requests from Quader for now; the server's note names when to try again.`,
+  vsx_registry_unreadable: $localize`:@@upstream.test.vsx-registry-unreadable:The address answered api/version, but not with the version of an Open VSX registry.`,
+  vsx_extension_unreadable: $localize`:@@upstream.test.vsx-extension-unreadable:The registry did not answer an extension's document as Open VSX's API does; the server's note says why.`,
   rpm_upstream_keys_missing: $localize`:@@upstream.test.rpm-keys-missing:The upstream signs its repomd.xml, but no upstream keys are entered: Quader and its clients check the metadata by TLS alone.`,
   validation_failed: $localize`:@@conntest.reason.validation-failed:A setting breaks a rule: the fields below name it, the server's message says why.`,
   public_issuer_required: $localize`:@@conntest.reason.public-issuer-required:Anyone can get a token from this issuer: it has to be marked as a public issuer.`,
@@ -222,6 +230,11 @@ const FACTS: Readonly<Record<string, string>> = {
   fileHost: $localize`:@@conntest.fact.file-host:File served from`,
   size: $localize`:@@conntest.fact.size:Size in bytes`,
   checkedAgainst: $localize`:@@conntest.fact.checked-against:Checked against`,
+  registryVersion: $localize`:@@conntest.fact.registry-version:Registry version`,
+  extensionAsked: $localize`:@@conntest.fact.extension-asked:Extension asked`,
+  held: $localize`:@@conntest.fact.held:The registry holds it`,
+  rateLimit: $localize`:@@conntest.fact.rate-limit:Request limit`,
+  rateLimitRemaining: $localize`:@@conntest.fact.rate-limit-remaining:Requests left`,
 };
 
 const VALUES: Readonly<Record<string, string>> = {

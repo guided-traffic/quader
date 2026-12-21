@@ -1,0 +1,190 @@
+//go:build integration
+
+package vsxremote
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/formats/vsx/vsxtest"
+	"github.com/guided-traffic/quader/internal/jobs"
+	"github.com/guided-traffic/quader/internal/mirror"
+	"github.com/guided-traffic/quader/test/integration/testenv"
+	"github.com/guided-traffic/quader/test/stubkit"
+	"github.com/guided-traffic/quader/test/vsxstub"
+)
+
+// The cases of R-VSX-017 and R-VSX-018 that only the stack shows, run in the installation of TestR_VSX_012_… (remote_test.go) before its
+// last case: the connection test's stages registry and extension against the stub, the catalogue's search and lookup through the
+// management API, and one mirror pass over two extensions, one named literally and one by a pattern the upstream's search expands. The
+// repositories are written before the replica starts (catalogueRepos). The hints, the stages' verdicts, the search's pinning, the names'
+// pages and the plan's choice are the unit tests' (internal/formats/vsx). Extensions of one script, a few hundred bytes each.
+
+const (
+	// catalogue is the stub's registry of these cases; empty one without redhat.vscode-yaml.
+	catalogue = "catalogue"
+	empty     = "empty"
+	reposPath = "/api/v1/projects/" + project + "/repositories"
+)
+
+// The extensions of the registry catalogue.
+var (
+	yaml   = vsxtest.Spec{Namespace: "redhat", Name: "vscode-yaml", Version: "1.15.0"}
+	one10  = vsxtest.Spec{Namespace: "acme", Name: "one", Version: "1.0.0"}
+	one11  = vsxtest.Spec{Namespace: "acme", Name: "one", Version: "1.1.0"}
+	one11L = vsxtest.Spec{Namespace: "acme", Name: "one", Version: "1.1.0", Platform: "linux-x64"}
+	two    = vsxtest.Spec{Namespace: "acme", Name: "two", Version: "2.0.0"}
+	three  = vsxtest.Spec{Namespace: "acme", Name: "three", Version: "0.3.0"}
+)
+
+// catalogueRepos writes the repositories of these cases: a remote that searches, and a mirror of acme.one and of acme.tw*, without a
+// release age, whose first pass the test starts.
+func catalogueRepos(e *env) {
+	e.t.Helper()
+	e.repo("vsx-search", e.run.URL(catalogue))
+	e.repo("vsx-mirror", e.run.URL(catalogue), map[string]any{"minimumReleaseAge": 0})
+	e.st.Exec(`UPDATE repositories SET config = jsonb_set(jsonb_set(config, '{remote,mode}', '"mirror"'), '{remote,mirror}',
+		jsonb_build_object('concurrency', 1, 'include', jsonb_build_array('acme.one', 'acme.tw*'))) WHERE key = $1`, "vsx-mirror")
+	e.st.Exec(`INSERT INTO mirror_state (repo_id, next_pass_at) SELECT id, now() + interval '1 hour' FROM repositories WHERE key = $1`, "vsx-mirror")
+}
+
+// stage is a stage of a connection test's result.
+type stage struct {
+	Name   string `json:"name"`
+	State  string `json:"state"`
+	Reason string `json:"reason"`
+	Facts  []struct {
+		Name  string `json:"name"`
+		Value string `json:"value"`
+	} `json:"facts"`
+}
+
+// fact is the value of a fact of the stage, "" without it.
+func (s stage) fact(name string) string {
+	for _, f := range s.Facts {
+		if f.Name == name {
+			return f.Value
+		}
+	}
+	return ""
+}
+
+// connectionTest runs the unsaved connection test of a remote of a registry and returns its stages by name, read from the event done of
+// its stream, which carries the whole result (R-UI-288).
+func (e *env) connectionTest(reg string) map[string]stage {
+	e.t.Helper()
+	b, err := json.Marshal(map[string]any{"format": "vsx", "remote": map[string]any{"url": e.run.URL(reg)}})
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	a := e.st.Do(e.r, http.MethodPost, "/api/v1/projects/"+project+"/upstream-tests", e.admin, b, "Content-Type", "application/json")
+	_, done, ok := strings.Cut(string(a.Body), "event: done\ndata: ")
+	var res struct{ Stages []stage }
+	if a.Status != http.StatusOK || !ok || json.Unmarshal([]byte(strings.SplitN(done, "\n", 2)[0]), &res) != nil {
+		e.t.Fatalf("the connection test of %s: %d %.500s", reg, a.Status, a.Body)
+	}
+	out := map[string]stage{}
+	for _, s := range res.Stages {
+		out[s.Name] = s
+	}
+	return out
+}
+
+// catalogueCases are the subtests of R-VSX-017 and R-VSX-018 over the repositories of catalogueRepos.
+func catalogueCases(t *testing.T, e *env) {
+	for _, s := range []vsxtest.Spec{yaml, one10, one11, one11L, two, three} {
+		e.stub.Add(catalogue, vsxstub.Version{Spec: s, Key: &e.key, Published: published})
+	}
+	e.stub.Add(empty)
+
+	t.Run("R-VSX-017 R-UI-288 the connection test reads the registry's version and one extension's document", func(t *testing.T) {
+		e := e.at(t)
+		got := e.connectionTest(catalogue)
+		for _, name := range []string{"http", "format", "registry", "extension"} {
+			if got[name].State != "passed" {
+				t.Errorf("the stage %s: %+v, want passed", name, got[name])
+			}
+		}
+		if s := got["registry"]; s.fact("registryVersion") != "0.29.0" {
+			t.Errorf("the stage registry names the version %q", s.fact("registryVersion"))
+		}
+		if s := got["extension"]; s.fact("held") != "yes" || s.fact("latest") != yaml.Version || s.fact("extensionAsked") != "redhat.vscode-yaml" {
+			t.Errorf("the stage extension: %+v, want redhat.vscode-yaml held at %s", s, yaml.Version)
+		}
+		if s := e.connectionTest(empty)["extension"]; s.State != "passed" || s.fact("held") != "no" {
+			t.Errorf("the stage extension of a registry without the extension: %+v, want passed, not held", s)
+		}
+	})
+
+	t.Run("R-VSX-018 R-CUR-023 the search reads the upstream's api/-/search, an exact ID first, and the lookup its versions", func(t *testing.T) {
+		e := e.at(t)
+		caps := e.st.Do(e.r, http.MethodGet, reposPath+"/vsx-search/upstream", e.admin, nil).JSON(t)
+		if caps["search"] != "upstream" || caps["searchHint"] != "vsxSearch" {
+			t.Errorf("the capabilities %v, want the upstream's search with the hint vsxSearch", caps)
+		}
+		search := func(q, cursor string) (names []string, next string) {
+			p := reposPath + "/vsx-search/upstream/search?limit=2&q=" + url.QueryEscape(q)
+			if cursor != "" {
+				p += "&cursor=" + url.QueryEscape(cursor)
+			}
+			a := e.st.Do(e.r, http.MethodGet, p, e.admin, nil)
+			if a.Status != http.StatusOK {
+				t.Fatalf("search %q: %d %.300s", q, a.Status, a.Body)
+			}
+			body := a.JSON(t)
+			hits, _ := body["hits"].([]any)
+			for _, h := range hits {
+				names = append(names, h.(map[string]any)["name"].(string))
+			}
+			next, _ = body["nextCursor"].(string)
+			return names, next
+		}
+		first, _ := search("acme.two", "")
+		if len(first) == 0 || first[0] != "acme.two" {
+			t.Errorf("the search of acme.two answers %v first, want acme.two", first)
+		}
+		page1, cursor := search("acme", "")
+		page2, _ := search("acme", cursor)
+		if got := strings.Join(append(page1, page2...), ","); got != "acme.three,acme.two,acme.one" || cursor == "" {
+			t.Errorf("the search of acme found %s over two pages (cursor %q), want the stub's three, newest first", got, cursor)
+		}
+		a := e.st.Do(e.r, http.MethodGet, reposPath+"/vsx-search/upstream/package?name=acme.one", e.admin, nil)
+		body := a.JSON(t)
+		versions, _ := body["versions"].([]any)
+		if a.Status != http.StatusOK || len(versions) != 2 || versions[0].(map[string]any)["version"] != "1.1.0" {
+			t.Errorf("the lookup of acme.one: %d %.400s, want 1.1.0 and 1.0.0", a.Status, a.Body)
+		}
+	})
+
+	t.Run("R-VSX-018 a mirror pass stores the newest version of every platform of a literal ID and of a pattern's", func(t *testing.T) {
+		e := e.at(t)
+		id := e.repoID("vsx-mirror")
+		e.st.Exec(`UPDATE mirror_state SET next_pass_at = now() - interval '1 second' WHERE repo_id = $1`, id)
+		if _, err := e.r.App.Queue().EnqueueNow(context.Background(), jobs.EnqueueSpec{Kind: mirror.KindDispatch}); err != nil {
+			t.Fatal(err)
+		}
+		testenv.WaitFor(t, "the pass to end", 60*time.Second, func() bool {
+			n, err := e.st.TryNumber(`SELECT count(*) FROM mirror_state WHERE repo_id = $1 AND last_pass->>'outcome' IS NOT NULL`, id)
+			return err == nil && n == 1
+		})
+		if o := e.st.Text(`SELECT last_pass->>'outcome' FROM mirror_state WHERE repo_id = $1`, id); o != mirror.OutcomeComplete {
+			t.Errorf("the pass ended %q (%s), want complete", o, e.st.Text(`SELECT last_pass::text FROM mirror_state WHERE repo_id = $1`, id))
+		}
+		const want = "acme.one 1.1.0 linux-x64,acme.one 1.1.0 universal,acme.two 2.0.0 universal"
+		if got := e.st.Text(`SELECT coalesce(string_agg(folded || ' ' || version || ' ' || platform, ',' ORDER BY folded, version, platform), '')
+		                       FROM vsx_files WHERE repo_id = $1`, id); got != want {
+			t.Errorf("the mirror stored %q, want %q", got, want)
+		}
+		if n := e.stub.Counts().Sum(func(en stubkit.Entry) bool {
+			return en.Method == http.MethodGet && strings.HasPrefix(en.Path, "/"+catalogue+"/") && strings.HasSuffix(en.Path, ".vsix") &&
+				(strings.Contains(en.Path, "/three/") || strings.Contains(en.Path, "/1.0.0/"))
+		}); n != 0 {
+			t.Errorf("the pass fetched %d .vsix files of another extension or an older version", n)
+		}
+	})
+}

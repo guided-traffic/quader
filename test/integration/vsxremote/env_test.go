@@ -57,7 +57,11 @@ type env struct {
 	alice string
 	// lead may manage the remote's delivery rules (R-CUR-006).
 	lead string
-	key  vsxtest.Key
+	// admin is an administrator's token, for the management API's catalogue and connection test (catalogue_test.go).
+	admin string
+	// run is the running stub, whose registries' URLs a seed names.
+	run *vsxstub.Running
+	key vsxtest.Key
 	// self is the address of the replica's default endpoint, which the forwarder passes to.
 	self *atomic.Value
 }
@@ -113,6 +117,10 @@ func newEnvWith(t *testing.T, o options) *env {
 	lead := e.st.User("lead")
 	e.st.Policy("vsx-remote-managers", []string{"read", "manage"}, []string{remote}, lead)
 	e.lead = e.st.Token(lead, scope.Scope{Inherit: true})
+	ops := e.st.User("ops")
+	e.st.Bind("admin", ops)
+	e.admin = e.st.Token(ops, scope.Scope{Inherit: true, Admin: true})
+	e.run = run
 	dial := run.DialOverride()
 	dial[testenv.DefaultHost+":80"] = e.forwarder(t)
 	if o.seed != nil {
