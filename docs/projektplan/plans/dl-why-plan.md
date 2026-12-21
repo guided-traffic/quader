@@ -1,7 +1,8 @@
 # DL-WHY · A failed download from a remote says why, in the browser
 
 > **State (2026-12-21):** specified; DL-WHY-1 (the side, the retry decision, the attempt record) and DL-WHY-4 (the formats'
-> bounds) landed with chain 62, DL-WHY-2 (what an attempt keeps, a job's trace) and DL-WHY-3 (the API) with chain 63; ordered by the owner on 2026-12-20 and built after chain 59 (CONAN-9, OLL-FACTS,
+> bounds) landed with chain 62, DL-WHY-2 (what an attempt keeps, a job's trace) and DL-WHY-3 (the API) with chain 63, DL-WHY-5 (the tab **Downloads**) and
+> DL-WHY-7 (a mirror's failed packages, migration `00329_mirror_pending_failure.sql`) with chain 64; ordered by the owner on 2026-12-20 and built after chain 59 (CONAN-9, OLL-FACTS,
 > UI-SMALL) lands. Specified in this change: [api-and-ui.md](../../spec/api-and-ui.md) R-UI-299, Q-UI-2460, Q-UI-2461;
 > [remote-curation.md](../../spec/remote-curation.md) R-CUR-034 to R-CUR-036, Q-CUR-311 to Q-CUR-316, H-4483;
 > [repositories-and-proxy.md](../../spec/repositories-and-proxy.md) R-REPO-086, Q-REPO-696;
@@ -176,11 +177,9 @@ All start after chain 59 lands. Each package updates the spec's "Built" lines, `
 
 | ID | Content | Requirements | Files | Tests: tier, data, seconds [I] | Builder-days [I] | Depends on |
 |---|---|---|---|---|---|---|
-| DL-WHY-5 | The tab **Downloads**: `<quader-stages>` taken out of `<quader-connection-test>` (which keeps its words and its renders), the failure's cell as one sentence by side and retry decision, the state's "Not retried" and why, the opened row with stages, attempts, facts, the trace ID's copy and **Copy report**; the bulk's line and a client's row; German words; the manual's page and shot | R-UI-299 (the tab) | `web/src/app/shared/ui/{stages,connection-test}.ts` (`stages.ts` new), `web/src/app/features/repositories/downloads/{remote-downloads.html,remote-downloads.ts,remote-downloads.scss,download-words.ts}`, their specs, `web/src/locale/messages*.xlf`, `web/e2e/renders/` (the walk `remote-downloads-failed`), `docs/manual/administer/remote-downloads.md`, `docs/manual/shots/` | Vitest `download-words.spec.ts`, `remote-downloads.spec.ts`, `stages.spec.ts`, `connection-test.spec.ts` unchanged (milliseconds); renders `remote-downloads-failed` as a Maintainer and as a Reader (2 render tests, about 20 s) | 3.5 | DL-WHY-3 (landed) |
-| DL-WHY-6 | The other places: the tab **Upstream**'s version row (the sentence, **Details** to the row), the top bar's panel (the sentence), the previews' error notice showing the problem's `failure` as stages, the remote's **Mirror** section with its failed packages | R-UI-299 (the other places), R-REPO-086 (the screen) | `web/src/app/features/repositories/upstream/{upstream-package.ts,upstream-package.html,download-preview-dialog.ts}`, `web/src/app/shared/upstream-downloads/{upstream-downloads-panel.ts,download-words.ts}`, `web/src/app/shared/error-notice.ts`, the mirror section's component, `web/src/locale/messages*.xlf`, `web/e2e/renders/` | Vitest of each (milliseconds); renders `upstream-downloads-panel-failed`, `mirror-failures`, `download-preview-failed`, `upstream-version-failed` (4 render tests, about 40 s) | 2 | DL-WHY-5, DL-WHY-7 |
-| DL-WHY-7 | A mirror's failed packages: `mirror_pending.failure` in place of `last_error` (migration `<n>_mirror_pending_failure.sql`, the next free number at landing), `failPackage` through `proxy.Describe`, `GET …/mirror/failures` with the status's readers and the withheld group, `api/openapi.yaml`, the security pages' "Built" | R-REPO-086 | `internal/meta/postgres/migrations/<n>_mirror_pending_failure.sql`, the checksums, `internal/meta/postgres/queries/mirror.sql` and the generated queries, `internal/mirror/{fill,store,end}.go`, `internal/api/v1/mirror_api.go`, `api/openapi.yaml`, `web/src/app/api/schema.d.ts`, `docs/security/{mirror,data-and-secret-flow}.md` | unit `TestR_REPO_086_AFailedPackageKeepsItsFailure` (memory store), `TestR_REPO_086_TheMirrorsFailuresGoToItsReaders` (milliseconds); integration `TestR_REPO_086_TheMirrorsFailedPackagesAreListed` (area `mirrorapi`, about 0.5 s, two rows, no pass) | 2 | DL-WHY-3 (landed; both change `api/openapi.yaml`) |
+| DL-WHY-6 | The other places: the tab **Upstream**'s version row (the sentence, **Details** to the row), the top bar's panel (the sentence), the previews' error notice showing the problem's `failure` as stages, the remote's **Mirror** section with its failed packages | R-UI-299 (the other places), R-REPO-086 (the screen) | `web/src/app/features/repositories/upstream/{upstream-package.ts,upstream-package.html,download-preview-dialog.ts}`, `web/src/app/shared/upstream-downloads/{upstream-downloads-panel.ts,download-words.ts}`, `web/src/app/shared/error-notice.ts`, the mirror section's component, `web/src/locale/messages*.xlf`, `web/e2e/renders/` | Vitest of each (milliseconds); renders `upstream-downloads-panel-failed`, `mirror-failures`, `download-preview-failed`, `upstream-version-failed` (4 render tests, about 40 s) | 2 | DL-WHY-5 (landed), DL-WHY-7 (landed) |
 
-**The owner's answer** (2026-12-21, "Option A"): the address follows the consumer view, so **DL-WHY-8** (0.5 builder-days, after DL-WHY-5): the
+**The owner's answer** (2026-12-21, "Option A"): the address follows the consumer view, so **DL-WHY-8** (0.5 builder-days, after DL-WHY-5, landed): the
 address and the exchanges' addresses withheld from a reader who neither manages, started the row nor reads the configuration, the
 preset's name or "the upstream" in their place; `remote_downloads_api.go`'s reader line, `download-words.ts`'s fallback, the security
 page's H-4480 closed. Unit `TestR_CUR_036_TheDetailsGoToTheirReaders` gains the case; the render `remote-downloads-failed` as a Reader
@@ -210,9 +209,8 @@ chain 59 changes, of DL-WHY's files [V, `git diff` of `landing-chain59` against 
 `internal/api/v1/download_syncs_api.go`, `internal/errs/codes.go`, `internal/formathost/background_download.go`, `internal/remotecuration/contracts.go`,
 `internal/remotecuration/queue/{bulk,service,store,store_pg}.go`, `web/…/downloads/download-words.ts`, `web/…/upstream/{download-preview-dialog.ts,upstream-package.*}`,
 `messages*.xlf`, `schema.d.ts` and `internal/tfprovider/gen/client.gen.go`; OLL-FACTS brings these (CONAN-9's own commit `2e4ce414bc`
-touches `formathost/view.go`, the xlf and `api/openapi.yaml`). Hence DL-WHY starts after chain 59. The migration of DL-WHY-7 takes the
-next free number at landing: chain 59 brings `00325_conan_recipe.sql` and `00326_examination_files.sql` on `main`'s `00324`, so `00327`
-if nothing lands between [V]. `internal/tools/coverage/coverage_test.go`'s counts change with this specification only (2,097
+touches `formathost/view.go`, the xlf and `api/openapi.yaml`). Hence DL-WHY starts after chain 59. The migration of DL-WHY-7 took the
+next free number at its landing, `00329`. `internal/tools/coverage/coverage_test.go`'s counts change with this specification only (2,097
 requirements, 848 P1). `api/openapi.yaml`, `schema.d.ts` and the xlf files are shared with every format in work; the lander merges them.
 
 ## The tests and what they cost in CI
