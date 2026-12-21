@@ -87,8 +87,9 @@ func describeVersion(t *testing.T, h *formattest.Host, name, version string, wan
 
 // TestR_CONAN_027_AVersionIsDescribedByItsNewestRecipe is the view data of R-CONAN-027 that R-CONAN-026's pages show: the summary is the
 // recipe's description and topics with its deprecation and replacement; the details add the licence, the facts as written, the newest
-// recipe revision with its time and count, and the requirements with their kinds and ranges; the facts add the binaries, each named by its
-// configuration. A recipe of about a kilobyte and two binaries of one small file, milliseconds.
+// recipe revision with its time and count, and the requirements with their kinds and ranges; the facts add the recipe revisions with their
+// binaries, each named by its configuration, and no unfinished upload. A recipe of about a kilobyte and two binaries of one small file,
+// milliseconds.
 func TestR_CONAN_027_AVersionIsDescribedByItsNewestRecipe(t *testing.T) {
 	rcp, linux, windows := zip()
 	h, _ := newHost(t, hostOptions(), uploaded(rcp, linux, windows))
@@ -103,7 +104,7 @@ func TestR_CONAN_027_AVersionIsDescribedByItsNewestRecipe(t *testing.T) {
 	}
 
 	det, md := describeVersion(t, h, "acme-zip", "1.3.1", formats.ViewSummary|formats.ViewDetails)
-	if !slices.Equal(det.Licenses, []string{"Zlib"}) || md["kind"] != "conan-recipe" || md["binaries"] != nil {
+	if !slices.Equal(det.Licenses, []string{"Zlib"}) || md["kind"] != "conan-recipe" || md["revisions"] != nil {
 		t.Fatalf("details = %+v, metadata %v", det, md)
 	}
 	r := md["recipe"].(map[string]any)
@@ -125,9 +126,14 @@ func TestR_CONAN_027_AVersionIsDescribedByItsNewestRecipe(t *testing.T) {
 	}
 
 	_, md = describeVersion(t, h, "acme-zip", "1.3.1", formats.ViewSummary|formats.ViewDetails|formats.ViewFacts)
-	bs := md["binaries"].([]any)
-	if len(bs) != 2 || md["binariesTotal"] != float64(2) {
-		t.Fatalf("binaries = %v", md["binaries"])
+	revs := md["revisions"].([]any)
+	if len(revs) != 1 || len(md["pending"].([]any)) != 0 || md["upstream"] != nil {
+		t.Fatalf("revisions = %v, pending %v, upstream %v", revs, md["pending"], md["upstream"])
+	}
+	newest := revs[0].(map[string]any)
+	bs := newest["binaries"].([]any)
+	if newest["revision"] != rcp.RRev || newest["time"] == "" || len(bs) != 2 || newest["binariesTotal"] != float64(2) {
+		t.Fatalf("the revision = %v", newest)
 	}
 	configs := map[string]string{}
 	for _, b := range bs {
@@ -144,8 +150,9 @@ func TestR_CONAN_027_AVersionIsDescribedByItsNewestRecipe(t *testing.T) {
 }
 
 // TestR_CONAN_027_TheNewestRecipeRevisionDescribesItsVersion holds the view to the newest recipe revision the repository holds: a newer
-// revision whose recipe the reader cannot read leaves the version without facts and counts two revisions, and the mark of an archive a
-// remote stored unchecked stands on the version and on its binary (Q-CONAN-49). Bytes, milliseconds.
+// revision whose recipe the reader cannot read leaves the version without facts and counts two revisions, both listed with the older one's
+// binary under it, and the mark of an archive a remote stored unchecked stands on the version and on its binary (Q-CONAN-49). Bytes,
+// milliseconds.
 func TestR_CONAN_027_TheNewestRecipeRevisionDescribesItsVersion(t *testing.T) {
 	rcp, linux, _ := zip()
 	unreadable := conantest.RecipeOf("acme-zip/1.3.1", "class Broken(ConanFile:\n", "two")
@@ -159,8 +166,15 @@ func TestR_CONAN_027_TheNewestRecipeRevisionDescribesItsVersion(t *testing.T) {
 	if d.Description != "" || d.Deprecation != nil || rev["revision"] != unreadable.RRev || rev["count"] != float64(2) {
 		t.Fatalf("newest = %+v, revision %v", d, rev)
 	}
-	if bs := md["binaries"].([]any); len(bs) != 0 || md["unchecked"] != nil {
-		t.Fatalf("binaries of the newest = %v, unchecked %v", bs, md["unchecked"])
+	revs := md["revisions"].([]any)
+	if len(revs) != 2 || revs[0].(map[string]any)["revision"] != unreadable.RRev || md["unchecked"] != nil {
+		t.Fatalf("revisions = %v, unchecked %v", revs, md["unchecked"])
+	}
+	if bs := revs[0].(map[string]any)["binaries"].([]any); len(bs) != 0 {
+		t.Fatalf("binaries of the newest = %v", bs)
+	}
+	if bs := revs[1].(map[string]any)["binaries"].([]any); len(bs) != 1 || revs[1].(map[string]any)["revision"] != rcp.RRev {
+		t.Fatalf("the older revision = %v", revs[1])
 	}
 
 	h, tw := newHost(t, hostOptions(), uploaded(rcp, linux))
@@ -168,8 +182,9 @@ func TestR_CONAN_027_TheNewestRecipeRevisionDescribesItsVersion(t *testing.T) {
 	tw.unchecked = linux.Stored("conan_package.tgz")
 	tw.mu.Unlock()
 	_, md = describeVersion(t, h, "acme-zip", "1.3.1", formats.ViewSummary|formats.ViewDetails|formats.ViewFacts)
-	if md["unchecked"] != true || md["binaries"].([]any)[0].(map[string]any)["unchecked"] != true {
-		t.Fatalf("unchecked = %v, binaries %v", md["unchecked"], md["binaries"])
+	bs := md["revisions"].([]any)[0].(map[string]any)["binaries"].([]any)
+	if md["unchecked"] != true || bs[0].(map[string]any)["unchecked"] != true {
+		t.Fatalf("unchecked = %v, binaries %v", md["unchecked"], bs)
 	}
 }
 
@@ -203,5 +218,30 @@ func TestR_CONAN_027_ABinaryIsNamedByItsConfiguration(t *testing.T) {
 		if got, _ := json.Marshal(Configuration(info, defaults)); string(got) != c.want {
 			t.Errorf("Configuration(%q) = %s, want %s", c.info, got, c.want)
 		}
+	}
+}
+
+// TestR_CONAN_026_AVersionNamesItsUnfinishedUploads holds the tab Revisions to R-CONAN-014: a binary whose manifest has not arrived is listed
+// as an unfinished upload of the version with its package ID and its files, beside the revision it belongs to, and a remote's version says
+// that its times are the upstream's. Bytes, milliseconds.
+func TestR_CONAN_026_AVersionNamesItsUnfinishedUploads(t *testing.T) {
+	rcp, linux, windows := zip()
+	h, _ := newHost(t, hostOptions(), uploaded(rcp, linux), started(windows))
+	_, md := describeVersion(t, h, "acme-zip", "1.3.1", formats.ViewSummary|formats.ViewDetails|formats.ViewFacts)
+	pending := md["pending"].([]any)
+	if len(pending) != 1 {
+		t.Fatalf("pending = %v", pending)
+	}
+	p := pending[0].(map[string]any)
+	if p["revision"] != rcp.RRev || p["packageId"] != windows.PkgID || p["files"] != float64(len(windows.Files)-1) {
+		t.Fatalf("the unfinished binary = %v", p)
+	}
+	if bs := md["revisions"].([]any)[0].(map[string]any)["binaries"].([]any); len(bs) != 1 {
+		t.Fatalf("an unfinished binary is listed: %v", bs)
+	}
+
+	h, _ = remoteHost(t, &formattest.MemRemote{}, fetched(rcp, "conanmanifest.txt", "conanfile.py"))
+	if _, md := describeVersion(t, h, "acme-zip", "1.3.1", formats.ViewSummary|formats.ViewDetails|formats.ViewFacts); md["upstream"] != true {
+		t.Fatalf("a remote's version: upstream = %v", md["upstream"])
 	}
 }

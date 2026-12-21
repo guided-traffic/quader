@@ -47,6 +47,14 @@ export const RENDERED_SNIPPET_IDS: Readonly<Record<string, readonly string[]>> =
     'composer.install.remote',
     'composer.publish.curl',
   ],
+  'conan:conan': [
+    'conan.configure.login',
+    'conan.configure.remote',
+    'conan.configure.remote-local',
+    'conan.install',
+    'conan.install.lockfile',
+    'conan.publish.upload',
+  ],
   'conda:conda': [
     'conda.configure.channels',
     'conda.configure.netrc',

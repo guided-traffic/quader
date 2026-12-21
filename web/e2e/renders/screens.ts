@@ -141,7 +141,7 @@ import { mavenArtifact, mavenRepos } from './maven';
 import { cargoCrate, cargoRepos } from './cargo';
 import { gemFile, rubygemsGem, rubygemsRails, rubygemsRepos, rubygemsTeamGem, rubygemsUpload } from './rubygems';
 import { composerAbandoned, composerPackage, composerRepos, composerUploadArchive } from './composer';
-import { conanBinaryDetails, conanCachedPackage, conanDeprecated, conanLocalPackage, conanNativeRepos, conanRecipe, conanRepos, conanTrash, conanUnchecked } from './conan';
+import { conanCachedPackage, conanChannel, conanDeprecated, conanLocalPackage, conanNativeRepos, conanRecipe, conanRepos, conanRevisionsWalk, conanTrash, conanUnchecked } from './conan';
 import { pubArchive, pubDiscontinued, pubLongName, pubPackage, pubPath, pubRepos, pubUpload } from './pub';
 import { condaPackage, condaRepos, condaUnverified, condaUpload, condaUploadBytes } from './conda';
 import { apkIndex, apkKeys, apkPackage, apkRemoteForm, apkRepos, apkUpload, apkUploadBytes } from './apk';
@@ -6549,12 +6549,14 @@ export const screens: readonly Screen[] = [
   // member fetched through the virtual.
   { id: 'package-version-conan-local', path: ver(O, conanLocalPackage, conanLocalPackage.version), kinds: ['power'], de: true },
   { id: 'package-version-conan-cached', path: ver(O, conanCachedPackage, conanCachedPackage.version), kinds: ['power'], de: true },
-  // A Conan version (formats/conan.md R-CONAN-026, R-CONAN-027, conan.ts): its summary from the newest recipe; the details with the
-  // recipe's facts, eight requirements of four kinds, one held here and linked, and four binaries named by their configuration, one
-  // binary's package ID and settings opened; a deprecated recipe; the mark of an archive a remote stored unchecked (Q-CONAN-66); the trash
-  // can with a recipe revision and a binary named by their time (Q-UI-2432).
-  { id: 'package-version-conan', path: ver(P, conanRecipe, conanRecipe.version), kinds: ['plain'], de: true },
-  { id: 'package-version-conan-details', path: `${ver(P, conanRecipe, conanRecipe.version)}?tab=details`, kinds: ['plain'], walk: conanBinaryDetails, de: true },
+  // A Conan version (formats/conan.md R-CONAN-026, R-CONAN-027, conan.ts): its tab Revisions with three recipe revisions named by their
+  // time, the newest marked Latest and shown with its recipe files, twelve binaries named by their configuration and an unfinished upload,
+  // one binary's package ID and settings opened, then the oldest revision shown; the details with the recipe's facts and eight
+  // requirements of four kinds, one held here and linked; a version with its user and channel; a deprecated recipe; the mark of an
+  // archive a remote stored unchecked (Q-CONAN-66); the trash can with a recipe revision and a binary named by their time (Q-UI-2432).
+  { id: 'package-version-conan', path: `${ver(P, conanRecipe, conanRecipe.version)}?tab=files`, kinds: ['plain'], walk: conanRevisionsWalk, de: true },
+  { id: 'package-version-conan-details', path: `${ver(P, conanRecipe, conanRecipe.version)}?tab=details`, kinds: ['plain'], de: true },
+  { id: 'package-version-conan-channel', path: ver(P, conanChannel, `${conanChannel.version}%2F${conanChannel.channel}`), kinds: ['plain'], de: true },
   { id: 'package-version-conan-deprecated', path: ver(P, conanDeprecated, conanDeprecated.version), kinds: ['plain'], walk: asOpened, de: true },
   { id: 'package-version-conan-unchecked', path: ver(P, conanRecipe, conanRecipe.version), kinds: ['plain'], walk: conanUnchecked, de: true },
   { id: 'trash-conan', path: `${P}/repositories/${conanNativeRepos.local}/trash`, kinds: ['power'], walk: conanTrash, de: true, tables: 'quader-trash-list' },
@@ -7238,8 +7240,10 @@ export const screens: readonly Screen[] = [
   { id: 'setup-pub-remote', path: `${O}/repositories/${pubRepos.remote}/setup`, kinds: ['power'], de: true },
   { id: 'setup-pub-virtual', path: `${O}/repositories/${pubRepos.virtual}/setup`, kinds: ['power'], walk: explained, de: true },
   { id: 'setup-pub-flutter', path: `${O}/repositories/${pubRepos.virtual}/setup?client=flutter`, kinds: ['power'], de: true },
-  // A Conan virtual's setup (formats/conan.md R-CONAN-025): the snippets are package CONAN-10's.
+  // A Conan virtual's setup (formats/conan.md R-CONAN-025): the remote over ConanCenter's, the login, install and upload to its deploy target.
   { id: 'setup-conan-virtual', path: `${O}/repositories/${conanRepos.virtual}/setup`, kinds: ['power'], de: true },
+  // A public Conan local, the remote's upstream (conan.ts): install without a login, the upload with one (formats/conan.md R-CONAN-025).
+  { id: 'setup-conan-local', path: `${O}/repositories/${conanRepos.upstream}/setup`, kinds: ['power'], de: true },
   // Conda (formats/conda.md R-CONDA-021): the public local repository as conda's one channel without a token, the install and, for one who
   // may publish, curl's upload; the public remote of conda-forge; the internal virtual's ~/.netrc, its publish to the deploy target, and
   // its guide; pixi's manifest and mirror of the same virtual.

@@ -16638,10 +16638,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-394 questions on [spec/architecture.md](spec/architecture.md).
+395 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 394 questions</summary>
+<summary>Q-ARCH: 395 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17039,6 +17039,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1406](spec/architecture.md#q-arch-1406--the-contract-gains-the-header-of-a-probes-answer-and-the-search-hint-conansearch-as-additions) | The contract gains the header of a probe's answer and the search hint `conanSearch`, as additions | Decided by the development agent on 2026-12-20 in building package CONAN-7 | (a) `ProbeAnswer.Header http.Header`, the answer's header as it came, and one list value; `ContractVersion` stays where it stands | [ADR-820](#adr-820--the-format-contract-gains-the-header-of-a-probes-answer-and-conans-search-hint) |
 | [Q-ARCH-1407](spec/architecture.md#q-arch-1407--the-contract-gains-the-fetch-rule-fetchleadname-every-file-under-the-lead-files-name) | The contract gains the fetch rule `FetchLeadName`: every file under the lead file's name | Decided by the development agent on 2026-12-20 in building package CONAN-9 | (a) ([ADR-821](#adr-821--the-contract-gains-the-fetch-rule-fetchleadname)). | [ADR-821](#adr-821--the-contract-gains-the-fetch-rule-fetchleadname) |
 | [Q-ARCH-1426](spec/architecture.md#q-arch-1426--the-catalogues-engine-flags-a-pre-release-by-the-formats-view-adapter) | The catalogue's engine flags a pre-release by the format's view adapter | Decided by the development agent on 2026-12-20 in building package FOLLOW-1 | (a) The engine adds the flag to every version of a lookup's answer by the view adapter's `Prerelease`, where the catalogue did not | — |
+| [Q-ARCH-1445](spec/architecture.md#q-arch-1445--trimslash-is-one-of-the-setup-functions-a-guides-as-a-snippets) | `trimslash` is one of the setup functions, a guide's as a snippet's | Decided by the development agent on 2026-12-21 in building package CONAN-10 | (a) `SetupFuncs` holds `trimslash`, the API and the kit take it from there | — |
 
 </details>
 
@@ -18315,10 +18316,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONAN
 
-67 questions on [spec/formats/conan.md](spec/formats/conan.md).
+70 questions on [spec/formats/conan.md](spec/formats/conan.md).
 
 <details>
-<summary>Q-CONAN: 67 questions</summary>
+<summary>Q-CONAN: 70 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18388,6 +18389,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONAN-66](spec/formats/conan.md#q-conan-66--the-versions-page-marks-an-archive-stored-unchecked) | The version's page marks an archive stored unchecked | Decided by the development agent on 2026-12-20 in building package CONAN-9 | (a) A note under the version's head with the mark **Not checked**, and the mark on the binary it belongs to | — |
 | [Q-CONAN-67](spec/formats/conan.md#q-conan-67--every-json-answer-of-a-virtual-is-the-engines-merge-latest-too) | Every JSON answer of a virtual is the engine's merge, `latest` too | Decided by the development agent on 2026-12-20 in building package CONAN-8 | (a) Every JSON answer merged; `latest`, `files` and a binary's documents taken from the first part that has one | — |
 | [Q-CONAN-68](spec/formats/conan.md#q-conan-68--a-file-below-metadata-through-a-virtual-is-the-first-members-that-has-one) | A file below `metadata/` through a virtual is the first member's that has one | Decided by the development agent on 2026-12-20 in building package CONAN-8 | (a) `FirstMatch` over the members | — |
+| [Q-CONAN-71](spec/formats/conan.md#q-conan-71--every-class-has-the-install-snippet-and-a-lockfile-is-its-second-form) | Every class has the install snippet, and a lockfile is its second form | Decided by the development agent on 2026-12-21 in building package CONAN-10 | (a) `conan install --requires=<package>/<version> -r <remote>` for every class, and `conan lock create` with `conan install --lockfile` as a second form of the same step | — |
+| [Q-CONAN-72](spec/formats/conan.md#q-conan-72--a-versions-files-are-its-revisions-the-tab-revisions) | A version's files are its revisions: the tab Revisions | Decided by the development agent on 2026-12-21 in building package CONAN-10 | (a) The tab **Revisions** in place of **Files**: the revisions by their time, the newest marked **Latest**; of the one shown its recipe files by name and its binaries by configuration, each binary's files under its name | — |
+| [Q-CONAN-73](spec/formats/conan.md#q-conan-73--an-unfinished-upload-links-its-folder-where-it-is-deleted) | An unfinished upload links its folder, where it is deleted | Decided by the development agent on 2026-12-21 in building package CONAN-10 | (a) The upload's line names its files' count and its last file's time and links its folder, whose **Delete** removes it | — |
 | [Q-CONAN-75](spec/formats/conan.md#q-conan-75--the-e2e-case-of-a-revoked-token-proves-both-ways-conan-logs-in-again) | The e2e case of a revoked token proves both ways Conan logs in again | Decided by the development agent on 2026-12-21 in building package CONAN-11 | (a) One install with the token kept in `.conan.db` and none in the environment, one with the revoked token in the environment | — |
 
 </details>

@@ -1014,6 +1014,63 @@ func (q *Queries) ConanViewFind(ctx context.Context, arg ConanViewFindParams) ([
 	return items, nil
 }
 
+const conanViewPending = `-- name: ConanViewPending :many
+SELECT r.rrev, r.package_id, r.last_file_at, count(*)::bigint AS files
+FROM conan_revisions r
+JOIN conan_files f ON f.revision_id = r.id
+JOIN items i ON i.id = f.item_id AND i.trashed_at IS NULL
+WHERE r.repo_id = $1::bigint AND r.name = $2::text AND r.version = $3::text AND r.state = 'pending'
+GROUP BY r.id
+ORDER BY r.last_file_at DESC, r.id DESC
+LIMIT $4::int
+`
+
+type ConanViewPendingParams struct {
+	RepoID  int64
+	Name    string
+	Version string
+	MaxRows int32
+}
+
+type ConanViewPendingRow struct {
+	Rrev       string
+	PackageID  string
+	LastFileAt pgtype.Timestamptz
+	Files      int64
+}
+
+// The unfinished uploads of a version (R-CONAN-014, R-CONAN-026): its revisions that are pending and hold a live file, a binary's with its
+// package ID, each with the time its last file arrived and how many files it holds, the latest first. At most max_rows.
+func (q *Queries) ConanViewPending(ctx context.Context, arg ConanViewPendingParams) ([]ConanViewPendingRow, error) {
+	rows, err := q.db.Query(ctx, conanViewPending,
+		arg.RepoID,
+		arg.Name,
+		arg.Version,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ConanViewPendingRow{}
+	for rows.Next() {
+		var i ConanViewPendingRow
+		if err := rows.Scan(
+			&i.Rrev,
+			&i.PackageID,
+			&i.LastFileAt,
+			&i.Files,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const conanViewVersions = `-- name: ConanViewVersions :many
 SELECT k.ord::bigint AS ord, n.rrev, n.revised_at, COALESCE(n.recipe::text, '')::text AS recipe,
        (SELECT count(*) FROM conan_revisions c

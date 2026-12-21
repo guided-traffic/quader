@@ -1,10 +1,12 @@
+import { PackageFile } from '../../api/packages-api';
 import { safeHttpUrl } from '../../features/packages/package-links';
 import { DependencyEntry, DependencyGroup, MetadataLink } from './version-metadata';
 
 /*
  * A Conan version's facts as its page shows them (formats/conan.md R-CONAN-026, R-CONAN-027): the server's metadata of
  * `kind: conan-recipe` (view.go of the format), read from the version's newest recipe revision. The recipe's facts stand in **Package
- * details**, its links among the page's links, its requirements as the one block of dependencies by kind, and its binaries in **Binaries**,
+ * details**, its links among the page's links, its requirements as the one block of dependencies by kind. Its tab **Revisions** lists the
+ * recipe revisions the repository holds by their time, the newest marked Latest, and of the chosen one the recipe's files and the binaries,
  * each named by its configuration (Q-CONAN-31). The recipe revision, a package ID and a package revision are details with their copy
  * action, never a name (R-UI-283).
  */
@@ -20,7 +22,7 @@ export function isConanRecipe(m: Record<string, unknown>): boolean {
   return m['kind'] === 'conan-recipe';
 }
 
-/** One binary of the newest recipe revision: its configuration's parts, its time, size and details, and whether it is unchecked. */
+/** One binary of a recipe revision: its configuration's parts, its time, size and details, and whether it is unchecked. */
 export interface ConanBinary {
   /** The parts of the configuration (`Linux`, `x86_64`, `gcc 13`, `Release`, `shared`); empty for a binary of no settings and options. */
   readonly configuration: readonly string[];
@@ -36,30 +38,130 @@ export interface ConanBinary {
   readonly unchecked: boolean;
 }
 
-/** The binaries of the newest recipe revision and how many there are, the rows the server sent being at most 500. */
-export interface ConanBinaries {
-  readonly rows: readonly ConanBinary[];
-  readonly total: number;
+/** One recipe revision the repository holds: its hash (a detail), its time, which names it, and its binaries with how many there are. */
+export interface ConanRevision {
+  readonly revision: string;
+  readonly time: string;
+  readonly binaries: readonly ConanBinary[];
+  readonly binariesTotal: number;
 }
 
-/** The binaries the server read for the version's page; null for a version without them (another format, a list's row). */
-export function conanBinaries(m: Record<string, unknown>): ConanBinaries | null {
-  if (!isConanRecipe(m) || !Array.isArray(m['binaries'])) return null;
-  const rows = list(m['binaries']).map((v): ConanBinary => {
-    const b = rec(v);
-    const pairs = (k: string) => list(b[k]).map(rec).map((kv) => `${str(kv['name'])}=${str(kv['value'])}`);
-    return {
-      configuration: strs(b['configuration']),
-      packageId: str(b['packageId']),
-      revision: str(b['revision']),
-      time: str(b['time']),
-      revisions: num(b['revisions']),
-      size: num(b['size']),
-      settings: [...pairs('settings'), ...pairs('options')],
-      unchecked: b['unchecked'] === true,
-    };
-  });
-  return { rows, total: Math.max(num(m['binariesTotal']), rows.length) };
+/** An upload of the version that has not finished (R-CONAN-014): its recipe revision, a binary's package ID, its last file's time, its files. */
+export interface ConanPending {
+  readonly revision: string;
+  /** '' for an unfinished recipe revision. */
+  readonly packageId: string;
+  readonly time: string;
+  readonly files: number;
+}
+
+/** The recipe revisions of a version, the newest first, its unfinished uploads, and whether its times are an upstream's (a remote's). */
+export interface ConanRevisions {
+  readonly revisions: readonly ConanRevision[];
+  readonly pending: readonly ConanPending[];
+  readonly upstream: boolean;
+}
+
+function binaryOf(v: unknown): ConanBinary {
+  const b = rec(v);
+  const pairs = (k: string) => list(b[k]).map(rec).map((kv) => `${str(kv['name'])}=${str(kv['value'])}`);
+  return {
+    configuration: strs(b['configuration']),
+    packageId: str(b['packageId']),
+    revision: str(b['revision']),
+    time: str(b['time']),
+    revisions: num(b['revisions']),
+    size: num(b['size']),
+    settings: [...pairs('settings'), ...pairs('options')],
+    unchecked: b['unchecked'] === true,
+  };
+}
+
+/** The recipe revisions the server read for the version's page; null for a version without them (another format, a list's row). */
+export function conanRevisions(m: Record<string, unknown>): ConanRevisions | null {
+  if (!isConanRecipe(m) || !Array.isArray(m['revisions'])) return null;
+  const revisions = list(m['revisions'])
+    .map(rec)
+    .map((r): ConanRevision => {
+      const binaries = list(r['binaries']).map(binaryOf);
+      return { revision: str(r['revision']), time: str(r['time']), binaries, binariesTotal: Math.max(num(r['binariesTotal']), binaries.length) };
+    })
+    .filter((r) => r.revision !== '');
+  const pending = list(m['pending'])
+    .map(rec)
+    .map((p): ConanPending => ({ revision: str(p['revision']), packageId: str(p['packageId']), time: str(p['time']), files: num(p['files']) }));
+  return { revisions, pending, upstream: m['upstream'] === true };
+}
+
+/**
+ * The folder of an unfinished upload among the repository's files (R-CONAN-014): `<name>/<version>/<user>/<channel>/<rrev>/export` for a
+ * recipe revision's, `…/<rrev>/package/<package ID>` for a binary's, `_` for a reference without user and channel. Where its files are
+ * deleted.
+ */
+export function conanPendingPath(m: Record<string, unknown>, p: ConanPending): string[] {
+  const r = rec(m['recipe']);
+  const base = [str(r['name']), str(r['version']), str(r['user']) || '_', str(r['channel']) || '_', p.revision];
+  return p.packageId ? [...base, 'package', p.packageId] : [...base, 'export'];
+}
+
+/**
+ * A stored file of a Conan version: `<name>/<version>/<user>/<channel>/<rrev>/export/<file>` for the recipe's, and
+ * `…/<rrev>/package/<package ID>/<package revision>/<file>` for a binary's (formats/conan.md R-CONAN-005).
+ */
+const CONAN_FILE = /^(?:[^/]+\/){4}([0-9a-f]{32,40})\/(?:export\/(.+)|package\/([0-9a-f]{40})\/([0-9a-f]{32,40})\/(.+))$/;
+
+/** A file of a revision by its name within the revision (`conanfile.py`, `conan_package.tgz`), never by the hashes of its path. */
+export interface ConanFileRow {
+  readonly name: string;
+  readonly file: PackageFile;
+}
+
+/** A binary of the revision with the files of its newest package revision, its archive first. */
+export interface ConanBinaryRow {
+  readonly binary: ConanBinary;
+  readonly files: readonly ConanFileRow[];
+}
+
+/** What the revision's part of the page lists: the recipe's files, conanfile.py first, and its binaries by configuration. */
+export interface ConanRevisionFiles {
+  readonly recipe: readonly ConanFileRow[];
+  readonly binaries: readonly ConanBinaryRow[];
+}
+
+/** The order of a part's files: the one a person looks for first, then the rest by name. */
+function byRole(first: readonly string[]): (a: ConanFileRow, b: ConanFileRow) => number {
+  const rank = (n: string) => (first.includes(n) ? first.indexOf(n) : first.length);
+  return (a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name);
+}
+
+/**
+ * The files of one recipe revision, each named by its name within the revision (R-UI-283): its recipe's and, per binary the server named,
+ * those of its newest package revision, the binaries by their configuration's name. A path is listed once, by the first repository that
+ * holds it.
+ */
+export function conanRevisionFiles(rev: ConanRevision, files: readonly PackageFile[]): ConanRevisionFiles {
+  const recipe: ConanFileRow[] = [];
+  const binary = new Map<string, ConanFileRow[]>();
+  const seen = new Set<string>();
+  for (const file of files) {
+    const p = CONAN_FILE.exec(file.path);
+    if (!p || p[1] !== rev.revision || seen.has(file.path)) continue;
+    seen.add(file.path);
+    const [, , exported, packageId, packageRevision, name] = p;
+    if (exported !== undefined) {
+      recipe.push({ name: exported, file });
+    } else {
+      const key = `${packageId}/${packageRevision}`;
+      binary.set(key, [...(binary.get(key) ?? []), { name: name!, file }]);
+    }
+  }
+  const binaryOrder = byRole(['conan_package.tgz', 'conaninfo.txt', 'conanmanifest.txt']);
+  return {
+    recipe: recipe.sort(byRole(['conanfile.py', 'conanmanifest.txt', 'conan_export.tgz', 'conan_sources.tgz'])),
+    binaries: rev.binaries
+      .map((b) => ({ binary: b, files: (binary.get(`${b.packageId}/${b.revision}`) ?? []).sort(binaryOrder) }))
+      .sort((a, b) => configurationName(a.binary).localeCompare(configurationName(b.binary))),
+  };
 }
 
 /** A binary's name: its configuration's parts joined, or the words for a binary that depends on no setting (a header-only recipe's). */

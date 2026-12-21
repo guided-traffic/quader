@@ -331,3 +331,14 @@ tr.expansion td {
 .conda-build {
   overflow-wrap: anywhere;
 }
+
+// A Conan version's binaries (formats/conan.md R-CONAN-026): the mark of an unchecked archive and the downloads of its files stand on
+// lines of their own under its configuration.
+.conan-mark,
+.conan-binary-files {
+  display: block;
+}
+.conan-pending {
+  margin: 0;
+  padding-inline-start: var(--quader-space-5);
+}

@@ -39,8 +39,8 @@ func TestR_API_053_EveryFormatNamesItsClients(t *testing.T) {
 		"rubygems": {"bundler", "gem"},
 		// flutter pub runs the Flutter SDK's own dart pub, under commands of its own (formats/pub.md R-PUB-024, R-PUB-025)
 		"pub": {"dart", "flutter"},
-		// conan comes with its snippets (formats/conan.md R-CONAN-023, package CONAN-10)
-		"conan": nil,
+		// conan reads, uploads and removes through one remote (formats/conan.md R-CONAN-023, R-CONAN-025)
+		"conan": {"conan"},
 	}
 	seen := map[formats.ID]bool{}
 	for _, d := range formats.Descriptors() {

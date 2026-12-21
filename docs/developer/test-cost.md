@@ -3471,3 +3471,19 @@ Measured on the development machine (`darwin/arm64`, at a load average of about 
 
 No Erlang runs in a test: the escripts in each `testdata` wrote the answers once in the pinned image. No integration case, no e2e leg and
 no render. With 25 formats the cost stays Hex's own.
+
+## 97. What the client setup of Conan and a version's tab Revisions add (CONAN-10, 2026-12-21)
+
+The snippets of the three classes and a public repository, the guide with its CI lines, the version's recipe revisions with their binaries and
+unfinished uploads, and the virtual's refusal of a deployer without manage (formats/conan.md R-CONAN-014, R-CONAN-025, R-CONAN-026,
+Q-CONAN-71 to Q-CONAN-73). Measured on the development machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit and kit, `internal/formats/conan` | `TestR_CONAN_025_TheSnippetsOfEveryClassAndAPublicRepository`, `TestR_CONAN_025_TheGuideGivesACIJobItsLines`, `TestR_CONAN_026_AVersionNamesItsUnfinishedUploads`; the kit's check 8 now runs for Conan's setup and guide | each under 0.01 s, the kit 0.33 s, the package 0.68 s [V] | templates and the twin's rows | the job `unit tests`: nothing measurable [I] |
+| Integration, area `conanlocal` | the view test uploads an unfinished binary and reads the revisions and the pending upload of the version | the area 9.6 s with its stack's start [V], the added requests under 0.1 s [I] | two files under 1 KB | nothing measurable [I] |
+| Integration, area `conanvirtual` | a subtest: a deployer without manage is refused the first upload of a name the remote member serves | the area 6.0 s with its stack's start [V], the subtest under 0.1 s [I] | one recipe file under 1 KB | nothing measurable [I] |
+| Web unit | four tests of `The facts of a Conan recipe` (the revisions, a revision's files by name, an unfinished upload's folder); `clients.spec.ts` gains Conan's captions | 5 ms for the file [V] | metadata of a few hundred bytes | nothing measurable [I] |
+| Render | Conan's budget of 12 pairs: `setup-conan-local` joins, `package-version-conan-local` is back, `package-version-conan` walks the tab Revisions (a binary's details, the oldest revision); `-deprecated`, `-unchecked` and the new `-channel` render on a change of Conan's code and every night. The seed's acme-net 2.4.1 has three revisions and 15 binaries, 12 of the newest, and an unfinished one; the local member's recipe is now acme-rpc | 15 screens, 240 pictures a language, no finding [V]; the budget's 12 screens about 192 pictures [I] | recipes and binaries under 1 KB | a push that changes Conan's own code: about 73 s a language at 0.378 s a picture [I] |
+
+No e2e leg is added. With 25 formats the cost stays the format's own: every case is in the format's package, area or screen.

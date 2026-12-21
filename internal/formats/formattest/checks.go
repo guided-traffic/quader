@@ -1092,7 +1092,7 @@ func (r *run) setupForm(id, form string, data formats.SetupData) {
 	quote := func(v string) string { return v }
 	tp, err := template.New(id).Option("missingkey=error").Funcs(template.FuncMap{
 		"shell": quote, "powershell": quote, "cmd": quote, "xml": quote, "schemeless": quote, "hostname": quote,
-		"trimslash": func(v string) string { return strings.TrimSuffix(v, "/") }, "registryhost": quote,
+		"registryhost": quote,
 	}).Funcs(formats.SetupFuncs()).Parse(form)
 	if err != nil {
 		r.failf("setup template %q does not parse: %v", id, err)

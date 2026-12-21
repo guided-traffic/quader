@@ -256,6 +256,17 @@ function guideTitles(): Readonly<Record<string, string>> {
     'pub.maintain': $localize`:@@guide.title.pub.maintain:Retract, discontinue and delete`,
     'pub.lockfiles': $localize`:@@guide.title.pub.lockfiles:pubspec.lock and checksums`,
     'pub.troubleshooting': $localize`:@@guide.title.pub.troubleshooting:Troubleshooting`,
+    // Conan (formats/conan.md R-CONAN-025)
+    'conan.local.what': $localize`:@@guide.title.conan.local.what:What a local repository is`,
+    'conan.remote.what': $localize`:@@guide.title.conan.remote.what:What a remote repository is`,
+    'conan.virtual.what': $localize`:@@guide.title.conan.virtual.what:What a virtual repository is`,
+    'conan.configure': $localize`:@@guide.title.conan.configure:Add the repository as a Conan remote`,
+    'conan.authenticate': $localize`:@@guide.title.conan.authenticate:Log in, and where Conan keeps the token`,
+    'conan.install': $localize`:@@guide.title.conan.install:Install recipes and binaries`,
+    'conan.publish': $localize`:@@guide.title.conan.publish:Upload recipes and binaries`,
+    'conan.maintain': $localize`:@@guide.title.conan.maintain:Remove revisions`,
+    'conan.lockfiles': $localize`:@@guide.title.conan.lockfiles:Lockfiles and revisions`,
+    'conan.troubleshooting': $localize`:@@guide.title.conan.troubleshooting:Troubleshooting`,
   };
 }
 

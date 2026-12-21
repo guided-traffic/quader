@@ -13,7 +13,7 @@ The source of a column is the format's `Descriptor`, its `Facts`, the optional i
 | `cargo` | Cargo | local, remote, virtual | `/api/cargo/{project}/{key}/` | `cargo.` | Cargo 1 | – | `enforce` | – | – |
 | `clamav` | ClamAV definitions | local | `/api/clamav/{project}/{key}/` | `clamav.` | freshclam | – | – | – | yes |
 | `composer` | Composer | local, remote, virtual | `/api/composer/{project}/{key}/` | `composer.` | Composer 2 | yes | `enforce` | – | – |
-| `conan` | Conan | local, remote, virtual | `/api/conan/{project}/{key}/` | `conan.` | – | – | `enforce` | – | – |
+| `conan` | Conan | local, remote, virtual | `/api/conan/{project}/{key}/` | `conan.` | Conan 2 | – | `enforce` | – | – |
 | `conda` | Conda | local, remote, virtual | `/api/conda/{project}/{key}/` | `conda.` | conda 26; mamba and micromamba 2; pixi 0 | – | `enforce` | – | – |
 | `pub` | Dart and Flutter (pub) | local, remote, virtual | `/api/pub/{project}/{key}/` | `pub.` | Dart (dart pub) 3; Flutter (flutter pub) | – | `enforce` | – | – |
 | `deb` | Debian (APT) | local, remote, virtual | `/api/deb/{project}/{key}/` | `deb.` | APT (apt, apt-get) 2.4, 2.6, 2.7, 3.0 | yes | `enforce` | – | – |

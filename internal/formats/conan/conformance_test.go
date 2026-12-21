@@ -56,7 +56,8 @@ func conformance() formattest.Fixture {
 		}
 	}
 	fx := formattest.Fixture{
-		Host: hostOptions,
+		OptionNames: optionNames(),
+		Host:        hostOptions,
 		Rejects: []string{
 			"v1", "v2", "v1/conans/zlib/1.3.1/_/_", "v1/ping/x", "v2/ping", "v2/users", "v2/conans", "v2/conans/zlib/1.3.1/_/_",
 			"v2/conans/zlib/1.3.1/latest", ref + "/revisions/ABC/files", ref + "/revisions/" + strings.ToUpper(recipe.RRev) + "/files",
@@ -194,8 +195,7 @@ func conformance() formattest.Fixture {
 			Virtual:   exposedVirtual(),
 		},
 		Skip: map[formattest.Check]string{
-			formattest.CheckWiki:  "no wiki content: a recipe holds no README (formats/conan.md R-CONAN-001)",
-			formattest.CheckSetup: "no clients yet: the setup snippets and the guide of Conan are R-CONAN-027's (package CONAN-10)",
+			formattest.CheckWiki: "no wiki content: a recipe holds no README (formats/conan.md R-CONAN-001)",
 		},
 	}
 	remoteConformance(&fx)

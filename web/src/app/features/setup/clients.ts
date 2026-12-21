@@ -34,7 +34,7 @@ export interface ClientChoice {
  * and pixi, each of which publishes with curl (formats/conda.md R-CONDA-021). Composer offers Composer, whose upload is curl's
  * (formats/composer.md R-COMPOSER-024). RubyGems offers Bundler, which installs a project's gems, and gem, which installs, pushes and
  * yanks (formats/rubygems.md R-GEMS-022, R-GEMS-023). Dart and Flutter offers dart pub and flutter pub, which differ in the command alone
- * (formats/pub.md R-PUB-025).
+ * (formats/pub.md R-PUB-025). Conan offers conan, which reads, uploads and removes through one remote (formats/conan.md R-CONAN-025).
  */
 export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]>> = {
   generic: [
@@ -128,8 +128,8 @@ export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]
     { id: 'dart', label: 'Dart (dart pub)', tab: 'Dart' },
     { id: 'flutter', label: 'Flutter (flutter pub)', tab: 'Flutter' },
   ],
-  // conan comes with its snippets (formats/conan.md R-CONAN-023, R-CONAN-025, package CONAN-10).
-  conan: [],
+  // conan reads, uploads and removes through one remote (formats/conan.md R-CONAN-023, R-CONAN-025).
+  conan: [{ id: 'conan', label: 'Conan', tab: 'Conan' }],
 };
 
 export function clientsOf(format: string): readonly ClientChoice[] {
@@ -253,6 +253,11 @@ export function installFormLabel(id: string): string | null {
       return $localize`:@@setup.form.cache-from:Read the cache`;
     case 'docker.install.cache-to':
       return $localize`:@@setup.form.cache-to:Read and write the cache`;
+    // conan's install by its reference, and the same through a lockfile (formats/conan.md R-CONAN-025).
+    case 'conan.install':
+      return 'conan install';
+    case 'conan.install.lockfile':
+      return $localize`:@@setup.form.conan-lockfile:With a lockfile`;
     default:
       return null;
   }
@@ -519,6 +524,24 @@ export function snippetText(id: string, reader: SnippetReader = { anonymous: fal
     case 'dart.publish':
     case 'flutter.publish':
       return text($localize`:@@setup.caption.pub-publish:Packs the project and publishes it; with \`--dry-run\` it only checks it.`);
+    // conan (formats/conan.md R-CONAN-025, Q-CONAN-35): one remote first with ConanCenter off, or a remote of its own for a local; the
+    // token at conan's prompt or from the two variables it reads, never in a command; install by --requires or through a lockfile.
+    case 'conan.configure.remote':
+      return text($localize`:@@setup.caption.conan-remote:Makes this repository Conan's first remote and switches ConanCenter off, so every recipe comes through here.`);
+    case 'conan.configure.remote-local':
+      return text($localize`:@@setup.caption.conan-remote-local:Adds this repository beside Conan's other remotes, for your team's own recipes.`);
+    case 'conan.configure.login':
+      return text(
+        $localize`:@@setup.caption.conan-login:Type the token at Conan's prompt, or set the variables from your CI's secret; Conan keeps it in \`.conan.db\`.`,
+        null,
+        true,
+      );
+    case 'conan.install':
+      return text(null);
+    case 'conan.install.lockfile':
+      return text($localize`:@@setup.caption.conan-lockfile:Writes \`conan.lock\` with each recipe's revision, then installs exactly those revisions.`);
+    case 'conan.publish.upload':
+      return text($localize`:@@setup.caption.conan-upload:Uploads the recipe and its binaries that \`conan create\` built; replace the marked reference.`);
     // PyPI (formats/pypi.md R-PYPI-020, Q-PYPI-20): the index in each client's file, the token in its store, never in the file.
     case 'pip.configure.pipconf':
       return text($localize`:@@setup.caption.pip-conf:Save as \`pip.conf\` in pip's configuration folder; the guide below names it for each system.`);

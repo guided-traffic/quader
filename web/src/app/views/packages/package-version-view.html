@@ -799,6 +799,173 @@
                 @if (condaFilesCut()) {
                   <p class="secondary-inline" data-testid="conda-files-cut" i18n="@@pkg.conda.files-cut">The first 500&nbsp;files of this version, by subdir and name.</p>
                 }
+              } @else if (conanFiles(); as cf) {
+                <!-- A Conan version's recipe revisions (formats/conan.md R-CONAN-026): each named by its time, the newest marked Latest, its
+                     hash a detail (R-UI-283); of the chosen one the recipe's files by their names and the binaries by their configuration
+                     (Q-CONAN-31), each binary's files the downloads under its name. -->
+                @let cr = conanRevisions()!;
+                <quader-data-table class="conan-revisions" [caption]="conanRevisionsCaption" [columns]="conanRevisionColumns()" [empty]="false" data-testid="conan-revisions">
+                  @for (r of cr.revisions; track r.revision; let first = $first) {
+                    <tr>
+                      <th scope="row" class="wrap-name">
+                        <span>{{ conanRevisionName(r) }}</span
+                        >@if (first) {&ngsp;<span class="badge" i18n="@@pkg.switch.latest">Latest</span>}&ngsp;<quader-hash-details
+                          [hashes]="conanRevisionHashes(r)"
+                          [label]="conanRevisionDetails(r)"
+                        />
+                      </th>
+                      <td class="num">{{ r.binariesTotal | number }}</td>
+                      <!-- The revision shown below keeps its button, disabled, so every row has the same act (R-UI-163). -->
+                      <td class="actions">
+                        <button class="btn btn-tertiary" type="button" [disabled]="r.revision === conanShown()?.revision" (click)="conanChoose(r.revision)">
+                          @if (r.revision === conanShown()?.revision) {
+                            <ng-container i18n="@@pkg.conan.revision.is-shown">Shown below</ng-container>
+                          } @else {
+                            <ng-container i18n="@@pkg.conan.revision.show">Show</ng-container>
+                          }<span class="visually-hidden">&ngsp;{{ conanRevisionName(r) }}</span>
+                        </button>
+                      </td>
+                    </tr>
+                  }
+                </quader-data-table>
+                @if (cr.upstream) {
+                  <p class="secondary-inline" i18n="@@pkg.conan.revision.upstream-times">The times are the upstream's: when it published each revision.</p>
+                }
+                @if (conanShown(); as shown) {
+                  <h2 class="image-files-heading" i18n="@@pkg.conan.recipe-files">Recipe files</h2>
+                  <quader-data-table class="version-files conan-recipe" [caption]="conanRecipeCaption" [columns]="conanRecipeColumns()" [empty]="cf.recipe.length === 0">
+                    @for (r of cf.recipe; track r.file.path) {
+                      <tr>
+                        <th scope="row" class="wrap-name">
+                          @if (offersDownload(r.file)) {
+                            <a class="file-path" [href]="r.file.contentUrl" download quaderDownload [attr.title]="downloadTitle" translate="no">{{ r.name }}</a>
+                          } @else {
+                            <span class="file-path" translate="no">{{ r.name }}</span>
+                          }
+                          <span class="secondary file-size"
+                            ><span [attr.title]="r.file.sizeBytes + ' B'">{{ size(r.file.sizeBytes) }}</span
+                            >&ngsp;<quader-hash-details [hashes]="fileHashes(r.file)" [label]="checksumsOf(r.name)"
+                          /></span>
+                        </th>
+                      @if (malwareShown()) {
+                        <td class="malware-cell">
+                          @if (r.file.malware; as m) {
+                            <quader-malware-mark [malware]="m" [digest]="r.file.sha256" />
+                          } @else {
+                            <quader-no-value />
+                          }
+                        </td>
+                      }
+                      @if (signatureShown()) {
+                        <td>
+                          @if (r.file.signatures?.refused === true) {
+                            <span class="fstatus bad" data-testid="signature-refused"
+                              ><span class="fstatus-main"
+                                ><span class="material-icons" aria-hidden="true">block</span><span i18n="@@sig.gate.refused-here">Refused here</span></span
+                              ></span
+                            >&ngsp;<span class="secondary block">{{ reasonWord(r.file.signatures!.refusedReason) }}</span>
+                          } @else if (badged(r.file.signatures); as sig) {
+                            <quader-signature-badge [state]="sig.state" [stale]="sig.stale" />
+                          } @else {
+                            <quader-no-value />
+                          }
+                        </td>
+                      }
+                      </tr>
+                    }
+                  </quader-data-table>
+                  <h2 class="image-files-heading" i18n="@@pkg.conan.binaries">Binaries</h2>
+                  <quader-data-table
+                    class="version-files conan-binaries"
+                    [caption]="conanBinariesCaption"
+                    [columns]="conanBinaryColumns()"
+                    [empty]="cf.binaries.length === 0"
+                    [emptyText]="conanNoBinary"
+                    data-testid="conan-binaries"
+                  >
+                    @for (row of cf.binaries; track row.binary.packageId) {
+                      @let archive = conanArchive(row);
+                      <tr>
+                        <th scope="row" class="wrap-name">
+                          <span translate="no">{{ conanName(row.binary) }}</span
+                          >&ngsp;<quader-hash-details [hashes]="conanBinaryHashes(row)" [label]="conanBinaryDetails(row)" />
+                          @if (row.binary.unchecked) {
+                            <span class="conan-mark"><quader-conan-unchecked-mark /></span>
+                          }
+                          @if (row.files.length > 0) {
+                            <span class="secondary file-size conan-binary-files"
+                              >@for (f of row.files; track f.file.path; let last = $last) {
+                                @if (offersDownload(f.file)) {
+                                  <a [href]="f.file.contentUrl" download quaderDownload [attr.title]="downloadTitle" translate="no">{{ f.name }}</a>
+                                } @else {
+                                  <span translate="no">{{ f.name }}</span>
+                                }
+                                @if (!last) {
+                                  ·
+                                }
+                              }</span
+                            >
+                          }
+                        </th>
+                        <td>
+                          @if (row.binary.time) {
+                            <quader-time-ago [at]="row.binary.time" absolute="title" />
+                          } @else {
+                            <quader-no-value />
+                          }
+                        </td>
+                        <td class="num">{{ size(row.binary.size) }}</td>
+                      @if (malwareShown()) {
+                        <td class="malware-cell">
+                          @if (archive?.malware; as m) {
+                            <quader-malware-mark [malware]="m" [digest]="archive!.sha256" />
+                          } @else {
+                            <quader-no-value />
+                          }
+                        </td>
+                      }
+                      @if (signatureShown()) {
+                        <td>
+                          @if (archive?.signatures?.refused === true) {
+                            <span class="fstatus bad" data-testid="signature-refused"
+                              ><span class="fstatus-main"
+                                ><span class="material-icons" aria-hidden="true">block</span><span i18n="@@sig.gate.refused-here">Refused here</span></span
+                              ></span
+                            >&ngsp;<span class="secondary block">{{ reasonWord(archive!.signatures!.refusedReason) }}</span>
+                          } @else if (badged(archive?.signatures); as sig) {
+                            <quader-signature-badge [state]="sig.state" [stale]="sig.stale" />
+                          } @else {
+                            <quader-no-value />
+                          }
+                        </td>
+                      }
+                      </tr>
+                    }
+                  </quader-data-table>
+                  @if (shown.binariesTotal > cf.binaries.length) {
+                    <p class="secondary-inline" data-testid="conan-binaries-cut" i18n="@@pkg.conan.binaries.cut">Shown by package ID:&nbsp;{{ cf.binaries.length | number }}&nbsp;of&nbsp;{{ shown.binariesTotal | number }}.</p>
+                  }
+                }
+                <!-- An upload that has not finished (R-CONAN-014): no client sees it until its manifest arrives; named by its last file's time. -->
+                @if (cr.pending.length > 0) {
+                  <h2 class="image-files-heading" i18n="@@pkg.conan.pending">Unfinished uploads</h2>
+                  <ul class="conan-pending" data-testid="conan-pending">
+                    @for (p of cr.pending; track p.revision + p.packageId) {
+                      <li>
+                        @if (p.packageId) {
+                          <span i18n="@@pkg.conan.pending.binary">A binary, {p.files, plural, =1 {one file} other {{{ p.files }}&nbsp;files}}, the last at {{ conanTime(p.time) }}</span>
+                        } @else {
+                          <span i18n="@@pkg.conan.pending.recipe">A recipe revision, {p.files, plural, =1 {one file} other {{{ p.files }}&nbsp;files}}, the last at {{ conanTime(p.time) }}</span>
+                        }
+                        &ngsp;<quader-hash-details [hashes]="conanRevisionHashes(p)" [label]="conanPendingDetails" />
+                        @if (conanPendingFolder(p); as folder) {
+                          &ngsp;<a [routerLink]="folder" i18n="@@pkg.conan.pending.folder">Open its folder</a>
+                        }
+                      </li>
+                    }
+                  </ul>
+                  <p class="secondary-inline" i18n="@@pkg.conan.pending.hint">No client sees an unfinished upload: the next upload of the revision completes it. Its files are deleted in its folder.</p>
+                }
               } @else {
                 <quader-data-table class="version-files" [caption]="tableCaptionFiles" [columns]="fileColumns()" [empty]="d.files.length === 0">
                   @for (f of d.files; track f.path + ' ' + f.contentUrl) {
@@ -1610,11 +1777,6 @@
                       </dd>
                     }
                   </dl>
-                }
-                <!-- A Conan version's binaries of its newest recipe revision, each named by its configuration (formats/conan.md R-CONAN-026). -->
-                @if (conanBinaries(); as cb) {
-                  <h2 i18n="@@pkg.conan.binaries">Binaries</h2>
-                  <quader-conan-binaries [binaries]="cb" />
                 }
                 <!-- A Terraform provider's platforms with the hashes of a lock file (R-TF-013). -->
                 @if (terraformPlatforms().length > 0) {

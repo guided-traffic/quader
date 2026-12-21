@@ -836,17 +836,18 @@ describe('Repository content page', () => {
   });
 
   it('R-UI-269 a format without a client command has no button and no column Actions, in the list and in an opened row', async () => {
+    // Every format of the interface has its clients; a format the server registered after this interface was built has none here.
     @Component({
       imports: [RepositoryItems],
-      template: `<quader-repository-items repository="web/conan-local" format="conan" [shape]="shape" />`,
+      template: `<quader-repository-items repository="web/later-local" format="later" [shape]="shape" />`,
     })
     class Host {
-      readonly shape = contentShapeOf('conan');
+      readonly shape = contentShapeOf('later');
     }
     const r = await renderScreen(Host, {
       setup: (get) => {
         const packages = get(PackagesApi) as FakePackagesApi;
-        packages.packages = packages.packages.slice(0, 1).map((p) => ({ ...p, format: 'conan', name: 'zlib', key: undefined, repositories: ['web/conan-local'] }));
+        packages.packages = packages.packages.slice(0, 1).map((p) => ({ ...p, format: 'later', name: 'zlib', key: undefined, repositories: ['web/later-local'] }));
       },
     });
     r.root.querySelector<HTMLButtonElement>('.name-cell button[aria-expanded]')!.click();

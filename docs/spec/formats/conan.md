@@ -2,7 +2,8 @@
 
 Status: specified on 2026-12-19 for the third of the formats of the owner's order of that day (Hugging Face datasets, Dart and Flutter's
 pub, Conan). Built so far: the class local, complete with its deletes, the trash can, copy and move, the class remote, which serves
-another Conan remote's and is copied from, and the class virtual, which merges them; the recipe's facts and the format's screens are not.
+another Conan remote's and is copied from, and the class virtual, which merges them; the recipe's facts, the screens, the client setup
+and its guide.
 Every requirement names the package of [conan-plan.md](../../projektplan/plans/conan-plan.md) that builds it (`CONAN-<n>`); the plan's table
 says what each shared mechanism already offers, and one package changed the platform's contract (Q-ARCH-1403).
 Facts marked [V] were read in the code at `f5ad9cc8e` (2026-12-19).
@@ -523,12 +524,14 @@ Priority: **P2** · Covers: PKG-CONAN-006
 Status: **Partly built** (CONAN-3: the pending state, its completion by a repeated upload, and `ServeCheck` of
 [hooks.go](../../../internal/formats/conan/hooks.go), which serves no pending file on any path; unit
 `TestR_CONAN_014_APendingFileIsNotServed`, integration `conanlocal`; CONAN-4: no JSON answer names one, unit
-`TestR_CONAN_006_WhatIsNotHeldIs404`; the version page is CONAN-10's).
+`TestR_CONAN_006_WhatIsNotHeldIs404`; CONAN-10: the version page, the member `pending` of [view.go](../../../internal/formats/conan/view.go),
+unit `TestR_CONAN_026_AVersionNamesItsUnfinishedUploads`, integration `conanlocal`).
 
 - **A revision without an accepted manifest** is unfinished (Q-CONAN-10): it is in no JSON answer, its files are not downloadable, and a
   client that uploads it again replaces each pending file with `deploy` alone (an interrupted upload's retry).
-- **The version page** shows it below the revisions as "Upload not finished" with its files and the time of its last file, and a
-  **Delete** for a holder of `delete` (R-CONAN-026). Its files count in the repository's quota (H-4343).
+- **The version page** shows it below the revisions under **Unfinished uploads**, a recipe revision's or a binary's, with its files' count,
+  the time of its last file and **Open its folder**, the folder among the repository's files whose **Delete** removes it (Q-CONAN-73,
+  R-CONAN-026). Its files count in the repository's quota (H-4343).
 
 Acceptance criteria:
 
@@ -851,18 +854,21 @@ Acceptance criteria:
 ### R-CONAN-025 · Setup snippets and guide
 Priority: **P2** · Covers: PKG-CONAN-003, PKG-CONAN-014
 
-Status: **Not built** (package CONAN-10).
+Status: **Built** (CONAN-10: [setup.go](../../../internal/formats/conan/setup.go) and its guide [guide.go](../../../internal/formats/conan/guide.go)
+with the sections under [guide/](../../../internal/formats/conan/guide/), the client in
+[clients.ts](../../../web/src/app/features/setup/clients.ts); unit `TestR_CONAN_025_TheSnippetsOfEveryClassAndAPublicRepository`,
+`TestR_CONAN_025_TheGuideGivesACIJobItsLines`, kit check 8; renders `setup-conan-virtual`, `setup-conan-local`).
 
 The client setup (R-API-030) gives each class its snippets (Q-CONAN-35); the token is typed at Conan's own hidden prompt or read from the
 environment, never written into a command, a URL or a file the snippet writes:
 
 | Class | Configure | Credential | Install | Upload |
 |---|---|---|---|---|
-| Virtual or remote | `conan remote add quader <remote> --index 0` and `conan remote disable conancenter` | `conan remote login quader <user>`, the token at Conan's password prompt; in CI `CONAN_LOGIN_USERNAME_QUADER` and `CONAN_PASSWORD_QUADER` from the CI's secret, then `conan remote auth quader` | `conan install . -r quader` (or `--requires=<name>/<version>`) | `conan upload "<name>/<version>" -r quader -c` (a virtual with a deploy target) |
-| Local | `conan remote add quader-local <remote>` | the same with `QUADER_LOCAL` | — | `conan upload "<name>/<version>" -r quader-local -c` |
+| Virtual or remote | `conan remote add quader <remote> --index 0` and `conan remote disable conancenter` | `conan remote login quader <user>`, the token at Conan's password prompt; with the credential in a variable `CONAN_LOGIN_USERNAME_QUADER` and `CONAN_PASSWORD_QUADER` from it, then `conan remote auth quader` | `conan install --requires=<name>/<version> -r quader`, or the form **With a lockfile**: `conan lock create` and `conan install --lockfile=conan.lock` | `conan upload "<name>/<version>" -r quader -c` (a virtual) |
+| Local | `conan remote add quader-local <remote>` | the same with `QUADER_LOCAL` | the same (Q-CONAN-71) | `conan upload "<name>/<version>" -r quader-local -c` |
 
 - **The remote's name** in the commands is the key with every character but letters, digits, `-` and `_` written `-` *(example: `quader`
-  stands for it above)*; the environment variables write it in upper case with `-` as `_`, as Conan reads them [V-doc].
+  stands for it above; the key `conan.all` is the remote `conan-all` and the variables' `CONAN_ALL`)*; the environment variables write it in upper case with `-` as `_`, as Conan reads them [V-doc].
 - **A public repository** gets the configure and install lines without the credential lines; an upload still logs in.
 - **Left out of the plain path**, each with its reason in the guide: `conan remote login -p <token>` (the token in the shell's history and
   the process list), `credentials.json` (the token in a file the snippet would write), `conan remote add --insecure` (no TLS check), a
@@ -881,10 +887,12 @@ Acceptance criteria:
 ### R-CONAN-026 · The screens of a Conan repository
 Priority: **P2** · Covers: PKG-CONAN-001
 
-Status: **Partly built** (CONAN-9: the view data and, on the version's tab **Details**, **Package details** with the recipe's facts, the
-links, **Dependencies** by kind, **Used by**, **Binaries** of the newest recipe revision named by their configuration and the mark of an
-unchecked archive, [conan-facts.ts](../../../web/src/app/views/packages/conan-facts.ts),
-[conan-binaries.ts](../../../web/src/app/views/packages/conan-binaries.ts); the rest is package CONAN-10's).
+Status: **Built** (CONAN-9: the view data and, on the version's tab **Details**, **Package details** with the recipe's facts, the links,
+**Dependencies** by kind, **Used by** and the mark of an unchecked archive; CONAN-10: the tab **Revisions** (Q-CONAN-72) with the members
+`revisions`, `pending` and `upstream` of [view.go](../../../internal/formats/conan/view.go),
+[conan-facts.ts](../../../web/src/app/views/packages/conan-facts.ts) and the version page's template; unit
+`TestR_CONAN_026_AVersionNamesItsUnfinishedUploads`, web unit `conan-facts.spec.ts`, integration `conanlocal`; renders `conan-*`. Not
+built: R-REPO-079's mark on a single revision; the version carries it).
 
 By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-user-the-plain-user-the-power-user-and-the-administrator)):
 
@@ -894,18 +902,20 @@ By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-
   mirror, delivery rules and notes stay in the details.
 - **No upload on the screen**: a Conan revision is uploaded by the client (Q-CONAN-14); the page shows the upload's snippet.
 - **A version's page** (`zlib/1.3.1`, `hello/1.0.0@acme/stable`) shows **Package** (description, license, homepage, the recipe's URL, topics,
-  package type, the Conan version the recipe needs, read from `conanfile.py`, R-CONAN-027), **Revisions** newest first, each named by its
-  time ("Uploaded 19 Dec 2026, 11:37", a remote's "Published 9 Dec 2025, 12:51"), the newest marked **Latest**, a held one R-REPO-079's
-  mark, an unfinished upload R-CONAN-014's; **Binaries** of the chosen revision (the latest first), one row each named by its
-  configuration (Q-CONAN-31): operating system, architecture, compiler and its version, build type and the options that differ from the
-  recipe's defaults (`Linux · x86_64 · gcc 13 · Release · shared`), with its size and time and **Download** of its archive;
+  package type, the Conan version the recipe needs, read from `conanfile.py`, R-CONAN-027), and the tab **Revisions** (Q-CONAN-72): the
+  recipe revisions newest first, at most 20, each named by its time ("Uploaded 19.12.2026 11:37:00 (Sat.)", a remote's "Published …"),
+  the newest marked **Latest**, with its binaries' count and **Show**; of the revision shown its recipe files by their names
+  (`conanfile.py`, `conanmanifest.txt`, `conan_export.tgz`, `conan_sources.tgz`, a `metadata/` file by its path in the revision), each its
+  download, and **Binaries**, one row each named by its configuration (Q-CONAN-31): operating system, architecture, compiler and its
+  version, build type and the options that differ from the recipe's defaults (`Linux · x86_64 · gcc 13 · Release · shared`), with its
+  time and size and its files' downloads under its name; **Unfinished uploads** (R-CONAN-014) below;
   **Dependencies** as the recipe declares them (`requires`, `tool_requires`, `test_requires`, each with its range), linked to their pages
   where the repository holds them; **Install** with `conan install --requires=<name>/<version> -r <name>`. A recipe deprecated by its own
   `deprecated` attribute carries the deprecation mark with its replacement (R-API-085).
 - **Hashes are details** (R-UI-283): the recipe revision, the package ID, the package revision and the manifest's sums stand in the
   revision's and the binary's details with a copy action, never as a column, a title or a link's text. A revision in scm mode shows its
   commit there as well.
-- **Metadata files** and the signing plugin's files are listed in the revision's details, the latter with R-CONAN-029's mark.
+- **Metadata files** and the signing plugin's files are listed among the revision's recipe files by their path in the revision.
 - Package lists, the search and the suggestions find packages by name and by description (R-API-062).
 - Every view reads again by itself (R-UI-213), every load shows the spinner (R-UI-217), the page has one scrollbar (R-UI-215): a revision
   with many binaries grows the page.
@@ -2145,6 +2155,57 @@ refused, and stops with `Wrong password for user "e2e-conan"` and "Authenticatio
 
 **Choice:** (a). **Applied in the spec:** R-CONAN-023, R-CONAN-030.
 
+### Q-CONAN-71 · Every class has the install snippet, and a lockfile is its second form
+
+Status: **Decided by the development agent** on 2026-12-21 in building package CONAN-10 — selected from the options below; it stands until
+the owner objects. Built: the templates `conan.install` and `conan.lockfile.install` of [setup.go](../../../internal/formats/conan/setup.go),
+the form **With a lockfile** of [clients.ts](../../../web/src/app/features/setup/clients.ts).
+
+Context: the spec's table gave a local repository no install line. A team that keeps its own recipes in a local repository installs them
+from there as well, and a version's page shows **Install** in every repository that holds it. The CI's lines lock before they install
+(R-CONAN-025).
+
+| Option | For | Against |
+|---|---|---|
+| (a) `conan install --requires=<package>/<version> -r <remote>` for every class, and `conan lock create` with `conan install --lockfile` as a second form of the same step (chosen) | The page's **Install** and the setup's install are one line in every class; a lockfile is one choice away | A form more in the install step |
+| (b) The table as written: no install for a local repository, one install line | Fewer lines | A local's page would show no install, though a client installs from it |
+
+**Choice:** (a). **Applied in the spec:** R-CONAN-025.
+
+### Q-CONAN-72 · A version's files are its revisions: the tab Revisions
+
+Status: **Decided by the development agent** on 2026-12-21 in building package CONAN-10 — selected from the options below; it stands until
+the owner objects. Built: the members `revisions`, `pending` and `upstream` of [view.go](../../../internal/formats/conan/view.go),
+`conanRevisions` and `conanRevisionFiles` of [conan-facts.ts](../../../web/src/app/views/packages/conan-facts.ts), the version page's
+template. Tests: `TestR_CONAN_026_AVersionNamesItsUnfinishedUploads`, `conan-facts.spec.ts`, the render `package-version-conan`.
+
+Context: the tab **Files** listed a Conan version's files by their stored paths, `acme-net/2.4.1/_/_/<recipe revision>/package/<package
+ID>/<package revision>/conan_package.tgz`: a hash named every file (R-UI-283). The binaries of the newest revision stood on **Details**.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The tab **Revisions** in place of **Files**: the revisions by their time, the newest marked **Latest**; of the one shown its recipe files by name and its binaries by configuration, each binary's files under its name (chosen) | Nothing is named by a hash; a person picks a revision by its time and a binary by its configuration, and downloads from the same row | The view data reads every revision's binaries, bounded at 20 revisions and 500 binaries |
+| (b) **Files** as it was with the file's name as link text and the path in its details | One table for every format | Three files named `conanmanifest.txt` side by side, told apart only by a hash |
+| (c) Binaries on **Details** as before, **Files** by name | Little to change | Two places for one revision's parts, and the older revisions' binaries nowhere |
+
+**Choice:** (a). The binaries left **Details**. **Applied in the spec:** R-CONAN-026, H-4402.
+
+### Q-CONAN-73 · An unfinished upload links its folder, where it is deleted
+
+Status: **Decided by the development agent** on 2026-12-21 in building package CONAN-10 — selected from the options below; it stands until
+the owner objects. Built: **Unfinished uploads** on the tab **Revisions**, `conanPendingPath` of
+[conan-facts.ts](../../../web/src/app/views/packages/conan-facts.ts).
+
+Context: R-CONAN-014 gave an unfinished upload a **Delete** on the version page. Its files are deleted alone among the repository's files
+already (R-CONAN-015), with the folder's **Delete**, its permission check and the trash can.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The upload's line names its files' count and its last file's time and links its folder, whose **Delete** removes it (chosen) | One delete, the one that exists; the version page gains no act for a rare case | One click more |
+| (b) A **Delete** on the line | One click | A second delete act with its own permission and confirmation for what the folder's does |
+
+**Choice:** (a). **Applied in the spec:** R-CONAN-014, H-4343.
+
 ## What this does not cover
 
 ### H-4340 · A recipe revision in scm mode is taken as written
@@ -2170,7 +2231,7 @@ because its recipe is not in the target (R-CONAN-011). The team uploads to the l
 ### H-4343 · An unfinished upload keeps its files
 
 Component: unfinished revisions (R-CONAN-014). Subject: an upload stopped before its manifest. **Live**: its files count in the quota until
-the upload is repeated or someone deletes them on the version page; nothing removes them by age.
+the upload is repeated or someone deletes them in the folder the version page links (Q-CONAN-73); nothing removes them by age.
 
 ### H-4344 · No rule keeps the newest revisions of a version
 
@@ -2280,9 +2341,10 @@ tab Upstream as well, which shows it.
 ### H-4402 · A version shows the facts of its newest recipe revision alone
 
 Component: the view data (R-CONAN-027, Q-CONAN-63). Subject: a version with more than one recipe revision. **Live** there: its description,
-topics, deprecation, dependencies and binaries on the page, and the search by description and topic, are those of its newest recipe
-revision; an older revision's binaries are listed by `conan list` and served, not shown. A newest recipe the reader cannot read shows no
-facts, even where an older one had them (Q-CONAN-41).
+topics, deprecation and dependencies on the page, and the search by description and topic, are those of its newest recipe revision. The
+tab **Revisions** lists the older revisions' binaries too (Q-CONAN-72), each named with the newest recipe's default options, so an option
+whose default an older recipe set otherwise is named where it should not be, or the reverse; its details list every option. A newest recipe
+the reader cannot read shows no facts, even where an older one had them (Q-CONAN-41).
 
 ### H-4403 · A binary's name leaves out the settings a person rarely picks it by
 

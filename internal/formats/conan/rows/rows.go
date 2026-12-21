@@ -125,6 +125,14 @@ type ViewVersion struct {
 	Unchecked bool
 }
 
+// Pending is an unfinished upload of a version (R-CONAN-014): a recipe revision, or a binary's package revision with its package ID, whose
+// manifest has not arrived, with the time its last file did and how many files it holds.
+type Pending struct {
+	RRev, PackageID string
+	LastFileAt      time.Time
+	Files           int
+}
+
 // ViewBinary is a binary of a recipe revision as a version's page shows it: its newest package revision with its time, its
 // conaninfo.txt, how many package revisions it has, the size of its archive and whether a file of it is marked [PropUnchecked].
 type ViewBinary struct {

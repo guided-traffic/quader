@@ -1,4 +1,5 @@
-import { conanBinaries, conanDependencies, conanFacts, conanLinks, conanUnchecked, configurationName } from './conan-facts';
+import { PackageFile } from '../../api/packages-api';
+import { conanDependencies, conanFacts, conanLinks, conanPendingPath, conanRevisionFiles, conanRevisions, conanUnchecked, configurationName } from './conan-facts';
 
 /** A version's metadata as the format's view sends it with its facts (formats/conan.md R-CONAN-027, internal/formats/conan/view.go). */
 const metadata = {
@@ -29,21 +30,29 @@ const metadata = {
     { kind: 'tool_requires', name: 'cmake', range: '[>=3.20]', ref: 'cmake/[>=3.20]' },
     { kind: 'requires', name: '', range: '', ref: 'Bad/1.0' },
   ],
-  binaries: [
+  revisions: [
     {
-      configuration: ['Linux', 'x86_64', 'gcc 13', 'Release'],
-      settings: [{ name: 'os', value: 'Linux' }],
-      options: [{ name: 'shared', value: 'False' }],
-      packageId: 'cd'.repeat(20),
-      revision: 'ef'.repeat(16),
-      time: '2026-12-19T11:38:00Z',
-      revisions: 1,
-      size: 2048,
-      unchecked: true,
+      revision: 'ab'.repeat(16),
+      time: '2026-12-19T11:37:00Z',
+      binaries: [
+        {
+          configuration: ['Linux', 'x86_64', 'gcc 13', 'Release'],
+          settings: [{ name: 'os', value: 'Linux' }],
+          options: [{ name: 'shared', value: 'False' }],
+          packageId: 'cd'.repeat(20),
+          revision: 'ef'.repeat(16),
+          time: '2026-12-19T11:38:00Z',
+          revisions: 1,
+          size: 2048,
+          unchecked: true,
+        },
+        { configuration: [], settings: [], options: [], packageId: 'da39a3ee5e6b4b0d3255bfef95601890afd80709', revision: '12'.repeat(16), time: '', revisions: 1, size: 0 },
+      ],
+      binariesTotal: 3,
     },
-    { configuration: [], settings: [], options: [], packageId: 'da39a3ee5e6b4b0d3255bfef95601890afd80709', revision: '12'.repeat(16), time: '', revisions: 1, size: 0 },
+    { revision: '34'.repeat(16), time: '2026-12-01T08:00:00Z', binaries: [], binariesTotal: 0 },
   ],
-  binariesTotal: 3,
+  pending: [{ revision: 'ab'.repeat(16), packageId: '56'.repeat(20), time: '2026-12-20T09:00:00Z', files: 2 }],
   unchecked: true,
 };
 
@@ -81,14 +90,46 @@ describe('The facts of a Conan recipe', () => {
     ]);
   });
 
-  it('R-CONAN-026 R-UI-283 a binary is named by its configuration, never by its package ID; the unchecked mark is read', () => {
-    const b = conanBinaries(metadata);
-    expect(b?.total).toBe(3);
-    expect(b?.rows.map(configurationName)).toEqual(['Linux · x86_64 · gcc 13 · Release', 'Any configuration']);
-    expect(b?.rows[0]?.settings).toEqual(['os=Linux', 'shared=False']);
-    expect(b?.rows.map((r) => r.unchecked)).toEqual([true, false]);
+  it('R-CONAN-026 R-UI-283 revisions newest first, a binary named by its configuration, never by its package ID; an unfinished upload', () => {
+    const r = conanRevisions(metadata);
+    expect(r?.revisions.map((x) => x.time)).toEqual(['2026-12-19T11:37:00Z', '2026-12-01T08:00:00Z']);
+    const b = r!.revisions[0]!;
+    expect(b.binariesTotal).toBe(3);
+    expect(b.binaries.map(configurationName)).toEqual(['Linux · x86_64 · gcc 13 · Release', 'Any configuration']);
+    expect(b.binaries[0]?.settings).toEqual(['os=Linux', 'shared=False']);
+    expect(b.binaries.map((x) => x.unchecked)).toEqual([true, false]);
+    expect(r?.pending).toEqual([{ revision: 'ab'.repeat(16), packageId: '56'.repeat(20), time: '2026-12-20T09:00:00Z', files: 2 }]);
+    expect(conanPendingPath(metadata, r!.pending[0]!)).toEqual(['acme-zip', '1.3.1', 'acme', 'stable', 'ab'.repeat(16), 'package', '56'.repeat(20)]);
+    expect(conanPendingPath({ recipe: { name: 'acme-zip', version: '1.3.1' } }, { revision: 'ab', packageId: '', time: '', files: 1 })).toEqual(['acme-zip', '1.3.1', '_', '_', 'ab', 'export']);
+    expect(r?.upstream).toBe(false);
+    expect(conanRevisions({ ...metadata, upstream: true })?.upstream).toBe(true);
     expect(conanUnchecked(metadata)).toBe(true);
-    // A list's row has no binaries: the page reads them only for the version's own page.
-    expect(conanBinaries({ kind: 'conan-recipe' })).toBeNull();
+    // A list's row has no revisions: the page reads them only for the version's own page.
+    expect(conanRevisions({ kind: 'conan-recipe' })).toBeNull();
+  });
+
+  it('R-CONAN-026 R-UI-283 a revision\'s files by their names within it, conanfile.py and each binary\'s archive first, a path once', () => {
+    const rev = conanRevisions(metadata)!.revisions[0]!;
+    const base = `acme-zip/1.3.1/acme/stable/${'ab'.repeat(16)}`;
+    const pkg = `${base}/package/${'cd'.repeat(20)}/${'ef'.repeat(16)}`;
+    const file = (path: string, repo = 'cpp'): PackageFile =>
+      ({ path, sizeBytes: 1, storedAt: '', sha256: '', sha1: '', downloadUrl: '', contentUrl: `/api/v1/projects/p/repositories/${repo}/content/${path}` }) as PackageFile;
+    const files = [
+      file(`${base}/export/conanmanifest.txt`),
+      file(`${base}/export/conan_export.tgz`),
+      file(`${base}/export/conanfile.py`),
+      file(`${base}/export/conanfile.py`, 'other'),
+      file(`${pkg}/conaninfo.txt`),
+      file(`${pkg}/conan_package.tgz`),
+      // An older package revision of the binary, and a file of another recipe revision: not the shown revision's.
+      file(`${base}/package/${'cd'.repeat(20)}/${'00'.repeat(16)}/conan_package.tgz`),
+      file(`acme-zip/1.3.1/acme/stable/${'34'.repeat(16)}/export/conanfile.py`),
+    ];
+    const f = conanRevisionFiles(rev, files);
+    expect(f.recipe.map((x) => x.name)).toEqual(['conanfile.py', 'conanmanifest.txt', 'conan_export.tgz']);
+    expect(f.recipe[0]?.file.contentUrl).toContain('/repositories/cpp/');
+    // The binaries by their configuration's name, whatever order the server sent them in.
+    expect(f.binaries.map((x) => configurationName(x.binary))).toEqual(['Any configuration', 'Linux · x86_64 · gcc 13 · Release']);
+    expect(f.binaries.map((x) => x.files.map((y) => y.name))).toEqual([[], ['conan_package.tgz', 'conaninfo.txt']]);
   });
 });

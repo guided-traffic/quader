@@ -6,7 +6,7 @@ import { TimePipe } from '../../shared/time-pipe';
 import { ValueList, ValueTextView, aroundValue } from '../../shared/value-list';
 import { Component, computed, effect, inject, input, output, resource, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { PackageDeprecation, PackageDocTree, PackageReadme, PackageSummary, PackageVersion, PackageVersionDocs, PackageYank } from '../../api/packages-api';
+import { PackageDeprecation, PackageDocTree, PackageFile, PackageReadme, PackageSummary, PackageVersion, PackageVersionDocs, PackageYank } from '../../api/packages-api';
 import { PackageReads } from '../../api/package-reads';
 import { VulnerabilityVersionReport } from '../../api/vulnerabilities-api';
 import { VulnerabilityReads } from '../../api/vulnerability-reads';
@@ -116,6 +116,8 @@ import {
 } from '../acts';
 import { MODEL_FORMAT, isDataset, rowsText } from './model-commit';
 import { commitName, refsOf, summaryOf } from './commit-name';
+import { formatTime } from '../../shared/time-format';
+import { filesCommands } from '../../core/project-links';
 import { HashDetails, HashFact, checksumsOf, digestFact, gitBlobFact, sha1Fact, sha256Fact } from '../../shared/ui/hash-details';
 import { commitTagFact, commitTagName, commitTagsOf, isCommitTag, splitCommitTags } from '../../shared/commit-tag';
 import { apkDependencies, apkFacts, apkFileHashes } from './apk-facts';
@@ -124,8 +126,19 @@ import { rubygemsDependencies, rubygemsDescription, rubygemsFacts, rubygemsLinks
 import { KeptText, pubDependencies, pubFacts, pubLinks, pubRequires, pubText } from './pub-facts';
 import { KeptTextBlock } from './kept-text';
 import { CondaUnverifiedMark } from './conda-unverified-mark';
-import { ConanBinariesTable } from './conan-binaries';
-import { conanBinaries, conanDependencies, conanFacts, conanLinks, conanUnchecked } from './conan-facts';
+import {
+  ConanBinaryRow,
+  ConanPending,
+  ConanRevision,
+  conanDependencies,
+  conanFacts,
+  conanLinks,
+  conanPendingPath,
+  conanRevisionFiles,
+  conanRevisions,
+  conanUnchecked,
+  configurationName,
+} from './conan-facts';
 import { ConanUncheckedMark } from './conan-unchecked-mark';
 import { ModelFileRow, modelFiles } from './model-files';
 import { modelFactsOf } from './model-facts';
@@ -295,7 +308,6 @@ interface TabEntry {
   imports: [
     CleanupBadge,
     CondaUnverifiedMark,
-    ConanBinariesTable,
     ConanUncheckedMark,
     DeprecationMark,
     EarlierImagesBlock,
@@ -579,7 +591,11 @@ export class PackageVersionView {
       ...(this.moduleViewCount('example') > 0 ? [{ id: 'examples' as const, label: $localize`:@@pkg.tab.examples:Examples` }] : []),
       // A Helm chart's values.yaml, its documentation beside the README (R-OCI-042).
       ...(this.chartValues() ? [{ id: 'values' as const, label: $localize`:@@pkg.tab.values:Values` }] : []),
-      { id: 'files', label: $localize`:@@pkg.tab.files:Files` },
+      // A Conan version's files are its recipe revisions' (formats/conan.md R-CONAN-026): the tab names what it lists.
+      {
+        id: 'files',
+        label: this.conanRevisions() !== null ? $localize`:@@pkg.tab.revisions:Revisions` : $localize`:@@pkg.tab.files:Files`,
+      },
       // The details of the signatures while the installation checks them (R-SIG-035): the member is absent while they are off.
       ...(d?.signatures !== undefined ? [{ id: 'signatures' as const, label: $localize`:@@pkg.tab.signatures:Signatures` }] : []),
       { id: 'details', label: $localize`:@@pkg.tab.details:Details` },
@@ -876,10 +892,109 @@ export class PackageVersionView {
    * The mark is each repository's own, so the page shows it whichever repository's row its details describe.
    */
   /**
-   * A Conan version's binaries of its newest recipe revision (formats/conan.md R-CONAN-026), each named by its configuration; null for every
-   * other format and before the page's facts arrive.
+   * A Conan version's recipe revisions (formats/conan.md R-CONAN-026), the newest first, each named by its time, with its unfinished
+   * uploads; null for every other format. The tab **Revisions** shows the chosen one's recipe files and binaries, the newest at first.
    */
-  protected readonly conanBinaries = computed(() => (this.format() === 'conan' ? conanBinaries(this.metadata()) : null));
+  protected readonly conanRevisions = computed(() => (this.format() === 'conan' ? conanRevisions(this.metadata()) : null));
+  private readonly conanChosen = signal<string | null>(null);
+  /** The revision whose files the tab shows: the one chosen while the version holds it, else the newest. */
+  protected readonly conanShown = computed(() => {
+    const r = this.conanRevisions()?.revisions ?? [];
+    return r.find((x) => x.revision === this.conanChosen()) ?? r[0] ?? null;
+  });
+  /** The shown revision's recipe files and binaries, each file by its name within the revision (R-UI-283). */
+  protected readonly conanFiles = computed(() => {
+    const r = this.conanShown();
+    const d = this.detail();
+    return r && d ? conanRevisionFiles(r, d.files) : null;
+  });
+  protected conanChoose(revision: string): void {
+    this.conanChosen.set(revision);
+  }
+  /** A revision's name, its time: uploaded to a local repository, published by a remote's upstream. */
+  protected conanRevisionName(r: ConanRevision | ConanPending): string {
+    const at = formatTime(r.time);
+    return this.conanRevisions()?.upstream ? $localize`:@@pkg.conan.revision.published:Published ${at}:time:` : $localize`:@@pkg.conan.revision.uploaded:Uploaded ${at}:time:`;
+  }
+  protected readonly conanRevisionColumns = computed<readonly TableColumn[]>(() => [
+    { id: 'revision', label: $localize`:@@pkg.conan.revision:Recipe revision`, prefer: true },
+    { id: 'binaries', label: $localize`:@@pkg.conan.binaries:Binaries`, numeric: true, width: '6rem' },
+    { id: 'actions', label: $localize`:@@repo.col.actions:Actions`, hideLabel: true, width: '6rem' },
+  ]);
+  protected readonly conanRecipeColumns = computed<readonly TableColumn[]>(() => [
+    { id: 'path', label: $localize`:@@pkg.file.path:File`, width: '12rem' },
+    ...(this.malwareShown() ? [malwareColumn('file')] : []),
+    ...(this.signatureShown() ? [{ id: 'signature', label: $localize`:@@pkg.file.signature:Signature`, width: '9rem' }] : []),
+  ]);
+  protected readonly conanBinaryColumns = computed<readonly TableColumn[]>(() => [
+    { id: 'configuration', label: $localize`:@@pkg.conan.binaries.configuration:Configuration`, prefer: true },
+    { id: 'published', label: $localize`:@@pkg.conan.binaries.published:Published`, width: '7rem' },
+    { id: 'size', label: $localize`:@@pkg.conan.binaries.size:Size`, numeric: true, width: '5rem' },
+    ...(this.malwareShown() ? [malwareColumn('file')] : []),
+    ...(this.signatureShown() ? [{ id: 'signature', label: $localize`:@@pkg.file.signature:Signature`, width: '9rem' }] : []),
+  ]);
+  protected readonly conanName = configurationName;
+  protected readonly conanRevisionsCaption = $localize`:@@pkg.conan.revisions.caption:Recipe revisions of the version, the newest first`;
+  protected readonly conanRecipeCaption = $localize`:@@pkg.conan.recipe-files.caption:Files of the recipe revision shown`;
+  protected readonly conanBinariesCaption = $localize`:@@pkg.conan.binaries.caption:Binaries of the recipe revision shown`;
+  protected readonly conanNoBinary = $localize`:@@pkg.conan.binaries.none:No binary of this recipe revision is in the repository: a client builds it from source.`;
+  protected readonly conanPendingDetails = $localize`:@@pkg.conan.pending.details:Details of the unfinished upload`;
+  /**
+   * The folder of an unfinished upload among the files of the one local repository that holds the version, where its files are deleted
+   * (R-CONAN-014); null where no single local repository holds it.
+   */
+  protected conanPendingFolder(p: ConanPending): string[] | null {
+    const locals = (this.detail()?.repositories ?? []).filter((r) => r.class === 'local' && r.available);
+    return locals.length === 1 ? filesCommands(`${this.project()}/${locals[0]!.key}`, conanPendingPath(this.metadata(), p)) : null;
+  }
+  protected conanTime(at: string): string {
+    return formatTime(at);
+  }
+  /** The details of a recipe revision: its hash, with its copy action (R-UI-283). */
+  protected conanRevisionHashes(r: ConanRevision | ConanPending): HashFact[] {
+    const out: HashFact[] = [
+      {
+        label: $localize`:@@pkg.conan.recipe-revision-hash:Recipe revision`,
+        value: r.revision,
+        copyLabel: $localize`:@@pkg.conan.copy-recipe-revision:Copy the recipe revision`,
+      },
+    ];
+    if ('packageId' in r && r.packageId !== '') {
+      out.push({ label: $localize`:@@pkg.conan.package-id:Package ID`, value: r.packageId, copyLabel: $localize`:@@pkg.conan.copy-package-id:Copy the package ID` });
+    }
+    return out;
+  }
+  protected conanRevisionDetails(r: ConanRevision | ConanPending): string {
+    return $localize`:@@pkg.conan.revision.details:Details of the recipe revision ${this.conanRevisionName(r)}:name:`;
+  }
+  /** A binary's details: its package ID, its newest package revision, its settings and options and its archive's checksums. */
+  protected conanBinaryHashes(row: ConanBinaryRow): HashFact[] {
+    const b = row.binary;
+    const out: HashFact[] = [
+      { label: $localize`:@@pkg.conan.package-id:Package ID`, value: b.packageId, copyLabel: $localize`:@@pkg.conan.copy-package-id:Copy the package ID` },
+      {
+        label: $localize`:@@pkg.conan.package-revision:Package revision`,
+        value: b.revision,
+        copyLabel: $localize`:@@pkg.conan.copy-package-revision:Copy the package revision`,
+      },
+    ];
+    if (b.settings.length > 0) {
+      out.push({
+        label: $localize`:@@pkg.conan.binary-settings:Settings and options`,
+        value: b.settings.join(' '),
+        copyLabel: $localize`:@@pkg.conan.copy-settings:Copy the settings and options`,
+      });
+    }
+    const archive = row.files[0];
+    return archive?.name === 'conan_package.tgz' ? [...out, ...this.fileHashes(archive.file)] : out;
+  }
+  protected conanBinaryDetails(row: ConanBinaryRow): string {
+    return $localize`:@@pkg.conan.binary-details:Details of the binary ${configurationName(row.binary)}:configuration:`;
+  }
+  /** The archive of a binary, whose malware verdict and signature its row shows; null where the repository holds none of its files. */
+  protected conanArchive(row: ConanBinaryRow): PackageFile | null {
+    return row.files.find((f) => f.name === 'conan_package.tgz')?.file ?? null;
+  }
   /** A live archive of the Conan version a remote stored past the bounds of its check (Q-CONAN-49, H-4391): the note under the head says so. */
   protected readonly conanUnchecked = computed(() => this.format() === 'conan' && conanUnchecked(this.metadata()));
   protected readonly unencryptedSource = computed(() => {

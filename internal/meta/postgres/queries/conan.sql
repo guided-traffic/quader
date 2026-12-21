@@ -256,6 +256,18 @@ FROM (SELECT d.id, d.package_id, d.prev, d.revised_at, d.conaninfo, d.revisions,
 WHERE b.bytes_before <= sqlc.arg(max_bytes)::bigint AND b.n <= sqlc.arg(max_rows)::bigint
 ORDER BY b.package_id;
 
+-- name: ConanViewPending :many
+-- The unfinished uploads of a version (R-CONAN-014, R-CONAN-026): its revisions that are pending and hold a live file, a binary's with its
+-- package ID, each with the time its last file arrived and how many files it holds, the latest first. At most max_rows.
+SELECT r.rrev, r.package_id, r.last_file_at, count(*)::bigint AS files
+FROM conan_revisions r
+JOIN conan_files f ON f.revision_id = r.id
+JOIN items i ON i.id = f.item_id AND i.trashed_at IS NULL
+WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.name = sqlc.arg(name)::text AND r.version = sqlc.arg(version)::text AND r.state = 'pending'
+GROUP BY r.id
+ORDER BY r.last_file_at DESC, r.id DESC
+LIMIT sqlc.arg(max_rows)::int;
+
 -- name: ConanViewFind :many
 -- Versions of the given Conan repositories (qualified names, <project>/<key>) whose newest held recipe revision's description contains
 -- the text in any case (text is textfold.Pattern of it, Q-HA-511) or whose topics hold the keyword; one of text and keyword is set. At most

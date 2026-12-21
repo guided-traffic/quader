@@ -374,6 +374,19 @@ func (t *twin) EmptiedVersions(context.Context, formats.Tx, int64, rows.Referenc
 	return nil, nil
 }
 
+func (t *twin) ViewPending(_ context.Context, k rows.ViewKey, limit int) ([]rows.Pending, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []rows.Pending
+	for _, r := range slices.Backward(t.revisions) {
+		if r.key.RepoID != k.RepoID || r.key.Name != k.Name || r.key.Version != k.Version || r.row.Complete || len(t.live(r)) == 0 {
+			continue
+		}
+		out = append(out, rows.Pending{RRev: r.key.RRev, PackageID: r.key.PackageID, LastFileAt: r.row.LastFileAt, Files: len(t.live(r))})
+	}
+	return out[:min(len(out), limit)], nil
+}
+
 func (t *twin) Revisions(_ context.Context, _ formats.Tx, k rows.Key, limit int) ([]rows.Dated, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()

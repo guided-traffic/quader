@@ -107,6 +107,21 @@ func TestR_CONAN_021_To_R_CONAN_024_AVirtualRepositoryServesConan(t *testing.T) 
 		}
 	})
 
+	t.Run("a deployer without manage is refused the first upload of a name the remote member serves", func(t *testing.T) {
+		// R-CONAN-022, R-REPO-048: the upload reaches the deploy target with its shadowing check; bzip2 is the upstream's, and bob may
+		// deploy but not manage, so the check refuses at the revision's first file and nothing is stored.
+		e := e.at(t)
+		mineToo := conantest.Recipe("bzip2/1.0.8", "local")
+		f := mineToo.File("conanfile.py")
+		a := e.st.Do(e.r, http.MethodPut, "/api/conan/"+project+"/"+all+"/"+mineToo.Path(f.Name), e.bob, f.Data,
+			"Content-Type", "application/octet-stream", "X-Checksum-Sha1", f.SHA1())
+		e.refused(a, http.StatusForbidden, "shadows_remote_package")
+		if n := e.st.Number(`SELECT count(*) FROM conan_revisions c JOIN repositories r ON r.id = c.repo_id
+			WHERE r.key = $1 AND c.name = 'bzip2'`, local); n != 0 {
+			t.Errorf("%d revisions of bzip2 in the local member after the refusal, want none", n)
+		}
+	})
+
 	t.Run("a virtual repository without a deploy target refuses an upload and a delete", func(t *testing.T) {
 		e := e.at(t)
 		e.refused(e.put(readOnly, mine, mine.File("conanfile.py")), http.StatusMethodNotAllowed, "no_deploy_target")

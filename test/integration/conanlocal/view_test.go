@@ -66,6 +66,13 @@ func TestR_CONAN_027_To_R_CONAN_028_TheFactsOfARecipeAndAnEndpoint(t *testing.T)
 	for _, r := range []conantest.Revision{old, newer, zip, zip2} {
 		e.upload(r)
 	}
+	// A binary of the newer revision whose upload stopped before its manifest: the version's page names it as unfinished (R-CONAN-026).
+	unfinished := conantest.Binary(zip2, "Linux", "zip")
+	for _, f := range unfinished.Without("conanmanifest.txt").Files {
+		if a := e.put(e.alice, unfinished, f); a.Status != http.StatusCreated {
+			t.Fatalf("the unfinished binary's %s: %d %s", f.Name, a.Status, a.Body)
+		}
+	}
 
 	t.Run("R_CONAN_027_TheVersionsPageTheSearchAndTheDependentsReadTheRecipe", func(t *testing.T) {
 		c := e.at(t)
@@ -74,6 +81,9 @@ func TestR_CONAN_027_To_R_CONAN_028_TheFactsOfARecipeAndAnEndpoint(t *testing.T)
 		for _, want := range []string{
 			`"kind":"conan-recipe"`, `"keywords":["roadrunner"]`, `"alternatePackage":{"name":"acme-zip-ng"}`,
 			`"name":"acme-range","range":"[\u003e=1.0 \u003c2]"`, `"count":2`, // JSON as Go writes it, "<" and ">" escaped
+			// The two recipe revisions, the newer first, and the binary whose upload has not finished (R-CONAN-014, R-CONAN-026).
+			`"revisions":[{"revision":"` + zip2.RRev + `"`, `{"revision":"` + zip.RRev + `"`,
+			`"pending":[{"revision":"` + zip2.RRev + `","packageId":"` + unfinished.PkgID + `"`,
 		} {
 			if v.Status != http.StatusOK || !strings.Contains(string(v.Body), want) {
 				t.Fatalf("acme-zip 1.0.0 lacks %s: %d %s", want, v.Status, v.Body)

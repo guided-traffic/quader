@@ -18,7 +18,8 @@
 // (search.go), what a caller may read of them (filter.go), the downloads (download.go) and the data port (store.go) that
 // internal/formatdata/conan implements. The class remote is remote.go's, with its documents (documents.go), its checked files (fill.go),
 // its search (query.go), the lookup of its upstream (catalogue.go) and what its cache loses (remove.go). The class virtual is virtual.go's,
-// the merge of its members' answers, with its reads (virtual_read.go).
+// the merge of its members' answers, with its reads (virtual_read.go). The package screens are view.go's, the client setup setup.go's and
+// its guide guide.go's (R-CONAN-025, R-CONAN-026).
 package conan
 
 import (
@@ -86,6 +87,7 @@ func (f *Format) Descriptor() formats.Descriptor {
 			OwnershipDefault: catalog.OwnershipEnforce,
 		},
 		ContractVersion: formats.ContractVersion,
+		Clients:         clients(),
 		Names:           conanNames{},
 		PropertyPrefix:  "conan.",
 		// conanfile.py of every recipe revision, which every install of the version reads first: the version's downloads are those of

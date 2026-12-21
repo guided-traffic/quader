@@ -15,16 +15,17 @@ import { expectStatus, patient, tarEntry, tarGz } from './seed';
  * the local one its deploy target. The seed reads one recipe through the virtual, so that the remote holds it on the pictures. Each
  * revision is a header-only recipe of two files and a binary of two, under a kilobyte.
  *
- *   acme-net 2.1.0    the platform team's own library, in the local member
+ *   acme-rpc 2.1.0    the platform team's own library, in the local member
  *   zlib 1.3.1        the remote member's, read through the virtual
  *
  * A version's page (R-CONAN-026, R-CONAN-027), in the main project: a local repository of recipes whose conanfile.py declares every fact,
  * and binaries of a gzipped tar of one library each.
  *
- *   acme-net 2.4.1   every fact a recipe declares, eight requirements of four kinds (acme-log of this repository, so its name links)
- *                    and four binaries, one with an option off its default; two recipe revisions
+ *   acme-net 2.4.1   every fact a recipe declares, eight requirements of four kinds (acme-log of this repository, so its name links),
+ *                    three recipe revisions, the newest with twelve binaries of ConanCenter's shape (options off their defaults among
+ *                    them), and a binary whose upload stopped before its manifest (R-CONAN-014)
  *   acme-net 2.3.0   two recipe revisions; the older one is deleted, and one binary of the newer: the trash can names both by their time
- *   acme-log 1.2.0   the dependency acme-net names in this repository
+ *   acme-log 1.2.0   the dependency acme-net names in this repository, with its user and channel (platform/stable)
  *   acme-tls 1.0.0   deprecated, replaced by acme-net
  */
 
@@ -35,7 +36,7 @@ const sha1 = (data: string | Buffer): string => createHash('sha1').update(data).
 export const conanRepos = { local: 'cpp-libs', upstream: 'cpp-upstream', remote: 'cpp-center', virtual: 'cpp' } as const;
 
 /** The package of the local member and the one the remote member holds, as the screens open them. */
-export const conanLocalPackage = { format: 'conan', name: 'acme-net', repo: conanRepos.local, version: '2.1.0' } as const;
+export const conanLocalPackage = { format: 'conan', name: 'acme-rpc', repo: conanRepos.local, version: '2.1.0' } as const;
 export const conanCachedPackage = { format: 'conan', name: 'zlib', repo: conanRepos.remote, version: '1.3.1' } as const;
 
 interface HeldRevision {
@@ -98,9 +99,9 @@ async function uploadAll(ctx: APIRequestContext, project: string, repo: string, 
   }
 }
 
-/** Uploads acme-net into the local member and zlib into the upstream, then reads zlib through the virtual as an install does. */
+/** Uploads acme-rpc into the local member and zlib into the upstream, then reads zlib through the virtual as an install does. */
 export async function seedConan(ctx: APIRequestContext, project: string, token: string): Promise<void> {
-  await uploadAll(ctx, project, conanRepos.local, token, headerRecipe(conanLocalPackage.name, conanLocalPackage.version, 'The network layer of the platform services.'));
+  await uploadAll(ctx, project, conanRepos.local, token, headerRecipe(conanLocalPackage.name, conanLocalPackage.version, 'The RPC layer of the platform services.'));
   const zlib = headerRecipe(conanCachedPackage.name, conanCachedPackage.version, 'A massively spiffy yet delicately unobtrusive compression library.');
   await uploadAll(ctx, project, conanRepos.upstream, token, zlib);
   const headers = { Authorization: `Bearer ${token}` };
@@ -120,6 +121,8 @@ export const conanNativeRepos = { local: 'native-libraries' } as const;
 /** The recipes as the screens open them: a package is the recipe's name (R-CONAN-026). */
 export const conanRecipe = { format: 'conan', name: 'acme-net', repo: conanNativeRepos.local, version: '2.4.1', older: '2.3.0' } as const;
 export const conanDeprecated = { format: 'conan', name: 'acme-tls', repo: conanNativeRepos.local, version: '1.0.0' } as const;
+/** A version with its user and channel, as its page's address writes it: the version, then `@user` and `/channel` (R-CONAN-003). */
+export const conanChannel = { format: 'conan', name: 'acme-log', repo: conanNativeRepos.local, version: '1.2.0@platform', channel: 'stable' } as const;
 
 interface File {
   readonly name: string;
@@ -179,8 +182,11 @@ function binary(r: Revision, settings: Readonly<Record<string, string>>, options
   };
 }
 
-const dir = (r: Revision): string =>
-  `v2/conans/${r.ref}/_/_/revisions/${r.rrev}` + (r.pkgId ? `/packages/${r.pkgId}/revisions/${r.prev}` : '');
+/** The revision's path: `<name>/<version>/<user>/<channel>`, `_/_` for a reference without user and channel. */
+const dir = (r: Revision): string => {
+  const [nameVersion, userChannel] = r.ref.split('@');
+  return `v2/conans/${nameVersion}/${userChannel ?? '_/_'}/revisions/${r.rrev}` + (r.pkgId ? `/packages/${r.pkgId}/revisions/${r.prev}` : '');
+};
 
 const NET = (note: string): string => `from conan import ConanFile
 from conan.tools.cmake import CMake, cmake_layout
@@ -250,9 +256,14 @@ const linux = { os: 'Linux', arch: 'x86_64', compiler: 'gcc', 'compiler.version'
 const arm = { ...linux, arch: 'armv8' };
 const windows = { os: 'Windows', arch: 'x86_64', compiler: 'msvc', 'compiler.version': '194', 'compiler.runtime': 'dynamic', 'compiler.cppstd': '17', build_type: 'Release' };
 const mac = { os: 'Macos', arch: 'armv8', compiler: 'apple-clang', 'compiler.version': '16', 'compiler.libcxx': 'libc++', 'compiler.cppstd': '17', build_type: 'Debug' };
+const clang = { ...linux, compiler: 'clang', 'compiler.version': '18', 'compiler.libcxx': 'libstdc++11' };
 const defaults = { fPIC: 'True', shared: 'False', with_brotli: 'False' };
+const shared = { ...defaults, shared: 'True' };
+// A Windows binary has no fPIC: the recipe removes the option there, as ConanCenter's recipes do.
+const windowsOptions = { shared: 'False', with_brotli: 'False' };
 
-const net241old = recipe('acme-net/2.4.1', NET('first build'));
+const net241first = recipe('acme-net/2.4.1', NET('first build'));
+const net241old = recipe('acme-net/2.4.1', NET('builds with make'));
 const net241 = recipe('acme-net/2.4.1', NET('builds with ninja'));
 const net230old = recipe('acme-net/2.3.0', NET('first build of 2.3'));
 const net230 = recipe('acme-net/2.3.0', NET('2.3 with ninja'));
@@ -260,16 +271,32 @@ const net230arm = binary(net230, arm, defaults, 'acme-net 2.3.0 armv8');
 
 /** The revisions in the order they are uploaded: the older revision of a version first, so the newer one is "latest". */
 const UPLOADS: readonly Revision[] = [
-  recipe('acme-log/1.2.0', LOG),
-  binary(recipe('acme-log/1.2.0', LOG), {}, {}, 'acme-log 1.2.0'),
+  recipe('acme-log/1.2.0@platform/stable', LOG),
+  binary(recipe('acme-log/1.2.0@platform/stable', LOG), {}, {}, 'acme-log 1.2.0'),
+  net241first,
+  binary(net241first, linux, defaults, 'acme-net 2.4.1 first linux'),
   net241old,
+  binary(net241old, linux, defaults, 'acme-net 2.4.1 make linux'),
+  binary(net241old, windows, defaults, 'acme-net 2.4.1 make windows'),
   net241,
+  // ConanCenter's shape: each operating system's compilers, Release and Debug, static and shared.
   binary(net241, linux, defaults, 'acme-net 2.4.1 linux'),
+  binary(net241, linux, shared, 'acme-net 2.4.1 linux shared'),
+  binary(net241, { ...linux, build_type: 'Debug' }, defaults, 'acme-net 2.4.1 linux debug'),
+  binary(net241, { ...linux, 'compiler.version': '11' }, defaults, 'acme-net 2.4.1 linux gcc 11'),
+  binary(net241, clang, defaults, 'acme-net 2.4.1 linux clang'),
   binary(net241, arm, defaults, 'acme-net 2.4.1 armv8'),
-  binary(net241, windows, { shared: 'True', with_brotli: 'False' }, 'acme-net 2.4.1 windows'),
+  binary(net241, windows, windowsOptions, 'acme-net 2.4.1 windows'),
+  binary(net241, windows, { ...windowsOptions, shared: 'True' }, 'acme-net 2.4.1 windows shared'),
+  binary(net241, { ...windows, build_type: 'Debug' }, windowsOptions, 'acme-net 2.4.1 windows debug'),
   binary(net241, mac, { ...defaults, with_brotli: 'True' }, 'acme-net 2.4.1 macos'),
+  binary(net241, { ...mac, build_type: 'Release' }, defaults, 'acme-net 2.4.1 macos release'),
+  binary(net241, { ...mac, arch: 'x86_64', build_type: 'Release' }, defaults, 'acme-net 2.4.1 macos x86_64'),
   recipe('acme-tls/1.0.0', TLS),
 ];
+
+/** A binary of the newest revision whose upload stopped before its manifest: the version's page names it as unfinished (R-CONAN-014). */
+const UNFINISHED = binary(net241, { ...arm, build_type: 'Debug' }, defaults, 'acme-net 2.4.1 armv8 debug');
 
 /** The revisions the trash can names: uploaded, then deleted, while the trash can holds nothing of the repository. */
 const DELETED: readonly Revision[] = [net230old, net230arm];
@@ -294,6 +321,8 @@ export async function seedConanRecipes(ctx: APIRequestContext, project: string, 
   for (const r of deleted ? UPLOADS : [net230old, net230, net230arm, binary(net230, linux, defaults, 'acme-net 2.3.0 linux'), ...UPLOADS]) {
     await upload(ctx, base, headers, r);
   }
+  // Every file but the manifest: the upload stays unfinished, and the same files again on the next seed are its retry.
+  await upload(ctx, base, headers, { ...UNFINISHED, files: UNFINISHED.files.slice(0, -1) });
   if (deleted) return;
   for (const r of DELETED) {
     const res = await patient(() => ctx.delete(`${base}/${dir(r)}`, { headers }));
@@ -310,8 +339,12 @@ export async function* conanUnchecked(page: Page): AsyncGenerator<string> {
     if (route.request().method() !== 'GET') return route.fallback();
     return amend<'PackageVersion'>(route, (body) => {
       const md: Record<string, unknown> = { ...(body.metadata ?? {}) };
-      const binaries = Array.isArray(md['binaries']) ? (md['binaries'] as Record<string, unknown>[]) : [];
-      return { ...body, metadata: { ...md, unchecked: true, binaries: binaries.map((b, i) => (i === 0 ? { ...b, unchecked: true } : b)) } };
+      const revisions = Array.isArray(md['revisions']) ? (md['revisions'] as Record<string, unknown>[]) : [];
+      const marked = revisions.map((r, i) => {
+        const binaries = Array.isArray(r['binaries']) ? (r['binaries'] as Record<string, unknown>[]) : [];
+        return i === 0 ? { ...r, binaries: binaries.map((b, j) => (j === 0 ? { ...b, unchecked: true } : b)) } : r;
+      });
+      return { ...body, metadata: { ...md, unchecked: true, revisions: marked } };
     });
   });
   await page.reload();
@@ -319,14 +352,23 @@ export async function* conanUnchecked(page: Page): AsyncGenerator<string> {
   yield '';
 }
 
-/** The version's details: the facts, the dependencies and the binaries; then one binary's package ID and settings, opened (R-UI-283). */
-export async function* conanBinaryDetails(page: Page): AsyncGenerator<string> {
-  const table = page.locator('main [data-testid="conan-binaries"]');
-  await table.waitFor();
+/**
+ * The version's tab Revisions (R-CONAN-026): the three recipe revisions by their time, the newest marked Latest and shown, with its recipe
+ * files, its twelve binaries by configuration and the unfinished upload; one binary's details opened (R-UI-283); then the oldest revision
+ * shown.
+ */
+export async function* conanRevisionsWalk(page: Page): AsyncGenerator<string> {
+  const binaries = page.locator('main [data-testid="conan-binaries"]');
+  await binaries.waitFor();
+  await page.locator('main [data-testid="conan-pending"]').waitFor();
   yield '';
-  await table.locator('quader-hash-details button').first().click();
+  await binaries.locator('quader-hash-details button').first().click();
   await page.locator('.cdk-overlay-container .hash-facts code').first().waitFor();
   yield 'binary';
+  await page.keyboard.press('Escape');
+  await page.locator('main [data-testid="conan-revisions"] tbody tr').last().locator('td.actions button').click();
+  await binaries.locator('tbody tr').first().waitFor();
+  yield 'oldest';
 }
 
 /** The repository's trash can: the older recipe revision of acme-net 2.3.0 and one binary of the newer, each named by its time. */

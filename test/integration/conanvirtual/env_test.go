@@ -5,7 +5,7 @@
 // test/conanstub, its answers merged from both, a name the local member claims served from it alone and never asked of the upstream, a
 // file fetched through the remote member, the merged search, an upload in Conan's order landing in the deploy target and listed by the
 // next answer, a delete reaching the deploy target and nothing else, and a virtual repository without a deploy target refusing both.
-// The merge's rules, a restricted caller's merge, a held revision, a member left out and the probe's routes are the unit tests' and the
+// A deployer without manage is refused the first upload of a name the remote member serves. The merge's rules, a restricted caller's merge, a held revision, a member left out and the probe's routes are the unit tests' and the
 // kit's (internal/formats/conan). The stub runs in the test process on TLS as center.conan.localhost; the replica reaches it through
 // app.Options.DialOverride. Recipes of one header and binaries of one file, each file below a kilobyte, built in the test.
 package conanvirtual
@@ -47,6 +47,8 @@ type env struct {
 	stub  *conanstub.Server
 	r     *testenv.Replica
 	alice string
+	// bob may read every repository and deploy through the virtual, and holds no manage: a name a remote member serves is not his to take.
+	bob string
 }
 
 // at is the env as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
@@ -92,6 +94,9 @@ func newEnv(t *testing.T) *env {
 	alice := e.st.User("alice")
 	e.st.Policy("conan-virtual-maintainers", []string{"read", "deploy", "delete", "manage"}, []string{local, remote, all, readOnly}, alice)
 	e.alice = e.st.Token(alice, scope.Scope{Inherit: true})
+	bob := e.st.User("bob")
+	e.st.Policy("conan-virtual-deployers", []string{"read", "deploy"}, []string{local, remote, all}, bob)
+	e.bob = e.st.Token(bob, scope.Scope{Inherit: true})
 	e.r = e.st.Start(t, testenv.ReplicaOptions{Name: "all-1", Role: "all", DialOverride: run.DialOverride()})
 	return e
 }

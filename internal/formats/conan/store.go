@@ -67,6 +67,9 @@ type viewStore interface {
 	// ViewBinaries reads at most limit binaries of the key's recipe revision the repository holds, by package ID, ending with the first
 	// whose conaninfo.txt takes the sum past maxBytes; total counts every binary it holds.
 	ViewBinaries(ctx context.Context, k rows.Key, limit int, maxBytes int64) (bs []rows.ViewBinary, total int, err error)
+	// ViewPending reads at most limit unfinished uploads of the key's version: its pending revisions that hold a live file, the latest
+	// first (R-CONAN-014).
+	ViewPending(ctx context.Context, k rows.ViewKey, limit int) ([]rows.Pending, error)
 	// ViewFind returns at most limit ids of live versions of the repositories (by key) whose newest recipe's description contains text in
 	// any case or whose topics hold topic; one of the two is set.
 	ViewFind(ctx context.Context, repos []string, text, topic string, limit int) ([]int64, error)

@@ -113,6 +113,20 @@ func (s *Store) ViewBinaries(ctx context.Context, k rows.Key, limit int, maxByte
 	return out, total, err
 }
 
+// ViewPending implements the port.
+func (s *Store) ViewPending(ctx context.Context, k rows.ViewKey, limit int) ([]rows.Pending, error) {
+	var out []rows.Pending
+	err := s.run(ctx, nil, func(qs *q.Queries) error {
+		rs, err := qs.ConanViewPending(ctx, q.ConanViewPendingParams{RepoID: k.RepoID, Name: k.Name, Version: k.Version, MaxRows: atMost(limit)})
+		out = make([]rows.Pending, 0, len(rs))
+		for _, r := range rs {
+			out = append(out, rows.Pending{RRev: r.Rrev, PackageID: r.PackageID, LastFileAt: r.LastFileAt.Time.UTC(), Files: int(r.Files)})
+		}
+		return err
+	})
+	return out, err
+}
+
 // ViewFind implements the port.
 func (s *Store) ViewFind(ctx context.Context, repos []string, text, topic string, limit int) ([]int64, error) {
 	if text != "" {

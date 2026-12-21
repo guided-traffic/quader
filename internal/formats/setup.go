@@ -41,8 +41,7 @@ type SetupTemplate struct {
 	// function schemeless drops the scheme of a URL ("https://host/p/" becomes
 	// "//host/p/"): the form in which npm and pnpm bind a credential to a registry
 	// (R-NPM-041), so a template derives that key from RegistryURL and the core
-	// carries no field for it. The function hostname gives a URL's host name alone, and trimslash drops one trailing slash, for a
-	// client that joins the base and a file name with a slash of its own (freshclam's PrivateMirror, R-CLAMAV-006). The function
+	// carries no field for it. The function hostname gives a URL's host name alone (trimslash is one of [SetupFuncs]). The function
 	// registryhost gives the host and port an image reference starts with, the part of ImagePrefix before its first slash, for a
 	// client that signs in to a registry host and not to a path (Helm's `helm registry login`, formats/oci.md R-OCI-042).
 	//
@@ -319,13 +318,18 @@ func HostVariable(prefix, host string) string {
 // hostport gives a URL's host with its port, the form in which Terraform and OpenTofu name the host of a credentials block
 // (formats/terraform.md R-TF-012); a value that is no URL gives itself. registryname and envname are registryName and envName,
 // formatbase is formatBase; bundlehost, bundlevar, userinfo and gemhost are bundleHost, bundleVariable, withUserinfo and gemHost, the
-// forms RubyGems and Bundler name a source by (formats/rubygems.md R-GEMS-023).
+// forms RubyGems and Bundler name a source by (formats/rubygems.md R-GEMS-023). trimslash drops one trailing slash of a URL, for a client
+// that joins the base and a path with a slash of its own (freshclam's PrivateMirror, formats/clamav.md Q-CLAMAV-16; a Conan remote,
+// formats/conan.md R-CONAN-025), in a guide as in a snippet.
 func SetupFuncs() template.FuncMap {
 	return template.FuncMap{
 		"hostvar": HostVariable, "hostport": HostPort, "registryname": registryName, "envname": envName, "formatbase": formatBase,
-		"bundlehost": bundleHost, "bundlevar": bundleVariable, "userinfo": withUserinfo, "gemhost": gemHost,
+		"bundlehost": bundleHost, "bundlevar": bundleVariable, "userinfo": withUserinfo, "gemhost": gemHost, "trimslash": trimSlash,
 	}
 }
+
+// trimSlash drops one trailing slash of a URL.
+func trimSlash(u string) string { return strings.TrimSuffix(u, "/") }
 
 // bundleHost is the key under which Bundler finds the credentials of a source (formats/rubygems.md R-GEMS-023): the URL's host name in
 // lower case, without its port, as `bundle config set <host> <user>:<token>` writes it and Bundler's Settings#credentials_for reads it

@@ -244,7 +244,6 @@ func parseSetupTemplate(t formats.SetupTemplate, wildcardName bool) (*template.T
 		"xml":          xmlText,
 		"schemeless":   schemeless,
 		"hostname":     hostname,
-		"trimslash":    trimSlash,
 		"registryhost": registryHost,
 	}).Funcs(formats.SetupFuncs())
 	if wildcardName {
@@ -328,10 +327,6 @@ func schemeless(u string) string {
 	}
 	return u
 }
-
-// trimSlash drops one trailing slash of a URL: the form of a client that joins the base and a file name with a slash of its own
-// (freshclam's PrivateMirror, formats/clamav.md R-CLAMAV-006).
-func trimSlash(u string) string { return strings.TrimSuffix(u, "/") }
 
 // registryHost is the host and port of an image reference's start ("<host>/<project>/<repo>"): what a client that signs in to a
 // registry host and not to a path takes (`helm registry login`, formats/oci.md R-OCI-042).

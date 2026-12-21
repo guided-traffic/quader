@@ -2090,7 +2090,8 @@ on:
   repository open to anonymous readers at a Bastion, [formats/oci.md](formats/oci.md) Q-OCI-277), and the tab has one snippet less or none
   (`TestR_API_030_AnEmptySnippetIsDropped`). The variable name is
   `ui.client_setup.token_env_var`; a client that stores the variable's name and not its value (`dart pub token add --env-var`) gets the
-  name alone from `SetupData.TokenVariable`, set for this mode ([formats/pub.md](formats/pub.md) Q-PUB-55). `tokenTtlSeconds` is `ui.client_setup.token_ttl` in seconds, the lifetime
+  name alone from `SetupData.TokenVariable`, set for this mode ([formats/pub.md](formats/pub.md) Q-PUB-55); Conan's login reads its password
+  variable from it ([formats/conan.md](formats/conan.md) R-CONAN-025). `tokenTtlSeconds` is `ui.client_setup.token_ttl` in seconds, the lifetime
   the setup dialog asks for when it creates a token.
 - Every snippet has a stable `id`; the human-readable explanation lives in the UI, translated per
   `id` (R-UI-045). The `id` is `<client>.<tab>[.<name>]`; the scoped variant of a configure snippet appends

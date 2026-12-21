@@ -1,0 +1,3 @@
+`conan install --requires=<package>/<version> -r {{registryname .Key}}` installs one recipe and its binary for your profile; a version range such as `zlib/[>=1.3 <2]` takes the newest version it admits. In a project, `conan install . -r {{registryname .Key}}` installs what its `conanfile.py` or `conanfile.txt` requires. A version's page names the command with its version.
+
+`conan search "<package>/*" -r {{registryname .Key}}` lists the versions, `conan list "<package>/<version>:*" -r {{registryname .Key}}` the binaries with their settings. Without `--update`, conan keeps the revision it has in its cache; with it, it takes the newest.

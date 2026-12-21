@@ -26,8 +26,10 @@ import (
 //	         a detail by R-UI-283, its time and how many the repository holds); dependencies (each requirement with its kind, its name and
 //	         its range as written); unchecked (a live file of the version is an archive a remote stored past the bounds of its check,
 //	         Q-CONAN-49, H-4391)
-//	facts    + binaries of the newest recipe revision, each named by its configuration (Q-CONAN-31) with its package ID and newest package
-//	         revision as details, its time, its archive's size and its own mark unchecked; binariesTotal
+//	facts    + revisions: the recipe revisions the repository holds, the newest first, each with its time and its binaries, each binary
+//	         named by its configuration (Q-CONAN-31) with its package ID and newest package revision as details, its time, its archive's
+//	         size and its own mark unchecked, and binariesTotal; pending: the uploads of the version that have not finished (R-CONAN-014);
+//	         upstream: true for a remote's version, whose times are the upstream's
 
 // View is the format's part of the package screens.
 func (f *Format) View() formats.ViewAdapter { return viewAdapter{} }
@@ -101,19 +103,23 @@ func versionIDs(ids []int64) []formats.VersionID {
 	return out
 }
 
-// The bounds of the binaries a version's page reads (R-CONAN-026): the binaries of ConanCenter's recipes are a few dozen, each
-// conaninfo.txt about a kilobyte; past either bound the page says how many there are.
+// The bounds of what a version's page reads (R-CONAN-026): the binaries of ConanCenter's recipes are a few dozen, each conaninfo.txt about a
+// kilobyte, and a version rarely has more than a few recipe revisions. The binaries' bounds hold for all the revisions together, the newest
+// first; an older revision past them still lists one binary and their count. Past a bound the page says how many there are.
 const (
-	maxViewBinaries     = 500
-	maxViewBinaryBytes  = 4 << 20
-	memberKind          = "kind"
-	kindRecipe          = "conan-recipe"
-	memberRecipe        = "recipe"
-	memberRevision      = "revision"
-	memberDependencies  = "dependencies"
-	memberBinaries      = "binaries"
-	memberBinariesTotal = "binariesTotal"
-	memberUnchecked     = "unchecked"
+	maxViewRevisions   = 20
+	maxViewPending     = 10
+	maxViewBinaries    = 500
+	maxViewBinaryBytes = 4 << 20
+	memberKind         = "kind"
+	kindRecipe         = "conan-recipe"
+	memberRecipe       = "recipe"
+	memberRevision     = "revision"
+	memberDependencies = "dependencies"
+	memberRevisions    = "revisions"
+	memberPending      = "pending"
+	memberUpstream     = "upstream"
+	memberUnchecked    = "unchecked"
 )
 
 // Describe reads what the screens show of versions (the table at the top of this file) in one statement, and the binaries of a version's
@@ -146,8 +152,11 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 		v := asked[r.At]
 		d := describe(v, r, want)
 		if want.Has(formats.ViewDetails | formats.ViewFacts) {
-			if err := describeBinaries(ctx, st, keys[r.At], r, d.Metadata); err != nil {
+			if err := describeRevisions(ctx, st, keys[r.At], r, d.Metadata); err != nil {
 				return nil, err
+			}
+			if v.Repo.Class == formats.Remote && d.Metadata != nil {
+				d.Metadata[memberUpstream] = true
 			}
 		}
 		out[v.ID] = d
@@ -188,7 +197,25 @@ type dependencyView struct {
 	Ref   string `json:"ref"`
 }
 
-// binaryView is one binary of the newest recipe revision: its configuration's parts (Q-CONAN-31), every setting and option of its
+// revisionBlock is one recipe revision the repository holds, as the version's tab Revisions shows it: its revision (a detail, R-UI-283), its
+// time, which names it, and its binaries with how many it has.
+type revisionBlock struct {
+	Revision      string       `json:"revision"`
+	Time          time.Time    `json:"time"`
+	Binaries      []binaryView `json:"binaries"`
+	BinariesTotal int          `json:"binariesTotal"`
+}
+
+// pendingView is an upload of the version that has not finished (R-CONAN-014): its recipe revision, a binary's package ID, when its last
+// file arrived and how many files it holds.
+type pendingView struct {
+	Revision  string    `json:"revision"`
+	PackageID string    `json:"packageId,omitempty"`
+	Time      time.Time `json:"time"`
+	Files     int       `json:"files"`
+}
+
+// binaryView is one binary of a recipe revision: its configuration's parts (Q-CONAN-31), every setting and option of its
 // conaninfo.txt, its package ID and newest package revision (details, R-UI-283), its time, its package revisions, its archive's size and its
 // mark unchecked.
 type binaryView struct {
@@ -262,22 +289,42 @@ func dependenciesOf(f recipe.Facts) []dependencyView {
 	return out
 }
 
-// describeBinaries adds the binaries of the version's newest recipe revision to its metadata.
-func describeBinaries(ctx context.Context, st Store, k rows.ViewKey, r rows.ViewVersion, md map[string]any) error {
+// describeRevisions adds the version's recipe revisions with their binaries, the newest first, and its unfinished uploads to its metadata.
+func describeRevisions(ctx context.Context, st Store, k rows.ViewKey, r rows.ViewVersion, md map[string]any) error {
 	if md == nil {
 		return nil
 	}
-	bs, total, err := st.ViewBinaries(ctx, rows.Key{RepoID: k.RepoID, Name: k.Name, Version: k.Version, RRev: r.RRev}, maxViewBinaries,
-		maxViewBinaryBytes)
+	recipeKey := rows.Key{RepoID: k.RepoID, Name: k.Name, Version: k.Version}
+	revs, err := st.Revisions(ctx, nil, recipeKey, maxViewRevisions)
 	if err != nil {
 		return err
 	}
 	defaults := readFacts(r.Recipe).DefaultOptions
-	out := make([]binaryView, 0, len(bs))
-	for _, b := range bs {
-		out = append(out, binaryOf(b, defaults))
+	rowsLeft, bytesLeft := maxViewBinaries, int64(maxViewBinaryBytes)
+	blocks := make([]revisionBlock, 0, len(revs))
+	for _, rev := range revs {
+		key := recipeKey
+		key.RRev = rev.Revision
+		bs, total, err := st.ViewBinaries(ctx, key, max(rowsLeft, 1), max(bytesLeft, 0))
+		if err != nil {
+			return err
+		}
+		b := revisionBlock{Revision: rev.Revision, Time: rev.RevisedAt, Binaries: make([]binaryView, 0, len(bs)), BinariesTotal: total}
+		for _, bin := range bs {
+			b.Binaries = append(b.Binaries, binaryOf(bin, defaults))
+			rowsLeft, bytesLeft = rowsLeft-1, bytesLeft-int64(len(bin.Conaninfo))
+		}
+		blocks = append(blocks, b)
 	}
-	md[memberBinaries], md[memberBinariesTotal] = out, total
+	pending, err := st.ViewPending(ctx, k, maxViewPending)
+	if err != nil {
+		return err
+	}
+	pv := make([]pendingView, 0, len(pending))
+	for _, p := range pending {
+		pv = append(pv, pendingView{Revision: p.RRev, PackageID: p.PackageID, Time: p.LastFileAt, Files: p.Files})
+	}
+	md[memberRevisions], md[memberPending] = blocks, pv
 	return nil
 }
 

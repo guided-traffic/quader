@@ -1,0 +1,73 @@
+- heading "Set up client" [level=1]
+- img "Private": lock
+- link "platform/cpp":
+  - /url: /ui/projects/platform/repositories/cpp
+- text: Conan Virtual
+- textbox "Client address": https://localhost:<port>/api/conan/platform/cpp/
+- button "Copy client address"
+- paragraph:
+  - strong: Token
+  - text: The snippets read it from
+  - code: QUADER_TOKEN
+  - text: .
+- button "Create a token"
+- checkbox "It may also publish"
+- text: It may also publish
+- button "More options"
+- region "Configure":
+  - heading "Configure" [level=2]
+  - paragraph: Makes this repository Conan's first remote and switches ConanCenter off, so every recipe comes through here.
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: $ conan remote add cpp https://localhost:<port>/api/conan/platform/cpp --index 0 $ conan remote disable conancenter
+  - paragraph:
+    - text: Type the token at Conan's prompt, or set the variables from your CI's secret; Conan keeps it in
+    - code: .conan.db
+    - text: .
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: $ export CONAN_LOGIN_USERNAME_CPP=quader $ export CONAN_PASSWORD_CPP="$QUADER_TOKEN" $ conan remote auth cpp
+- region "Install":
+  - heading "Install" [level=2]
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: $ conan install --requires=<package>/<version> -r cpp
+  - paragraph:
+    - text: Writes
+    - code: conan.lock
+    - text: with each recipe's revision, then installs exactly those revisions.
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: $ conan lock create --requires=<package>/<version> -r cpp $ conan install --requires=<package>/<version> -r cpp --lockfile=conan.lock
+- region "Publish":
+  - heading "Publish" [level=2]
+  - paragraph:
+    - text: Uploads the recipe and its binaries that
+    - code: conan create
+    - text: built; replace the marked reference.
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: $ conan upload "acme-hello/1.0.0" -r cpp -c
+- region "Guide":
+  - heading "Guide" [level=2]
+  - heading "What a virtual repository is" [level=3]:
+    - button "What a virtual repository is"
+  - heading "Add the repository as a Conan remote" [level=3]:
+    - button "Add the repository as a Conan remote"
+  - heading "Log in, and where Conan keeps the token" [level=3]:
+    - button "Log in, and where Conan keeps the token"
+  - heading "Install recipes and binaries" [level=3]:
+    - button "Install recipes and binaries"
+  - heading "Upload recipes and binaries" [level=3]:
+    - button "Upload recipes and binaries"
+  - heading "Remove revisions" [level=3]:
+    - button "Remove revisions"
+  - heading "Lockfiles and revisions" [level=3]:
+    - button "Lockfiles and revisions"
+  - heading "Troubleshooting" [level=3]:
+    - button "Troubleshooting"

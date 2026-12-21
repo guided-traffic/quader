@@ -3641,7 +3641,7 @@ order (`GuideWhat`, `GuideConfigure`, `GuideAuthenticate`, `GuideInstall`, `Guid
 `GuideLockfiles`, `GuideEndpoint`, `GuideTroubleshooting`) and `RequiredGuideTopics` the ones kit check 8 requires;
 `GuideRepositoryPlaceholder` and `GuideProjectPlaceholder` stand for the key and the project key in a guide that names no repository; `SetupTokenRefs` lists the
 spellings of the token reference in the order the API looks for them; `HostVariable` names the variable a client reads a host's token
-from and `SetupFuncs` gives it to the templates as `hostvar` (ADR-346), and `HostPort` as `hostport` (ADR-351); `SetupTemplatesOf`
+from and `SetupFuncs` gives it to the templates as `hostvar` (ADR-346), `HostPort` as `hostport` (ADR-351) and the address without its trailing slash as `trimslash` (Q-ARCH-1445); `SetupTemplatesOf`
 are the setup templates of a format for a class (ADR-351); `SubjectName` and `SubjectPath` are the catalog's
 pattern subjects and `KindArtifact`, `KindMetadata`, `KindSearch`, `KindWrite` and `KindOther` its request kinds, under
 the names a format spells; `TierLocal`, `TierRemoteCached` and `TierRemote` are the tiers of a merge part; `Current`,
@@ -18188,6 +18188,23 @@ question for a download's `includePrereleases` and the exposure rules.
 | (b) Each of the seven catalogues sets the flag | The flag stays the catalogue's | Seven copies of a rule the view adapter has, and the next format may forget it |
 
 **Choice:** (a). **Applied in the spec:** [remote-curation.md](remote-curation.md) R-CUR-007.
+
+### Q-ARCH-1445 · `trimslash` is one of the setup functions, a guide's as a snippet's
+
+Status: **Decided by the development agent** on 2026-12-21 in building package CONAN-10 — selected from the options below; it stands
+until the owner objects. Built: `SetupFuncs` of [setup.go](../../internal/formats/setup.go); the API's and the kit's function maps lost
+their own. Test: kit check 8 of every format with a guide (`formattest`).
+
+Context: `trimslash` (Q-CLAMAV-16) stood in the API's function map of the snippets alone. Conan's guide writes `conan remote add` with
+the address as a snippet does, and a guide section is rendered with `SetupFuncs` only, so the section failed with "function trimslash
+not defined".
+
+| Option | For | Against |
+|---|---|---|
+| (a) `SetupFuncs` holds `trimslash`, the API and the kit take it from there (chosen) | One set for snippets and guides; a guide writes what its snippet writes | — |
+| (b) Conan's guide writes the address with its slash | Nothing moves | The guide's line differs from the snippet's |
+
+**Choice:** (a). **Applied in the spec:** the contract's list of functions above.
 
 ## What this does not cover
 
