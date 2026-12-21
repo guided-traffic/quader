@@ -5,6 +5,7 @@ package nuget
 import (
 	"crypto/sha512"
 	"net/http"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -113,14 +114,16 @@ func TestR_REPO_025_ACachedNuGetPackageWhoseObjectIsMissingIs503WhileTheUpstream
 	if err := e.stub.SetMode(nugetstub.Mode{Down: nugetstub.DownUnavailable}); err != nil {
 		t.Fatal(err)
 	}
+	// The code, and the upstream's own status as the cause; the sentence around them is the proxy's unit tests' (Q-REPO-701).
+	cause := regexp.MustCompile(`^content_unavailable: .*\b` + regexp.QuoteMeta(rRemote) + `\b.*\b503\b`)
 	for i, r := range []*testenv.Replica{rep, e.start(1)[0]} {
 		a := e.get(r, rRemote, nupkgPath("Newtonsoft.Json", "13.0.3"))
-		if a.Status != http.StatusServiceUnavailable || a.Header.Get("Retry-After") == "" || !strings.Contains(string(a.Body), "stored object") {
-			t.Fatalf("request %d: %d Retry-After %q %.300s, want 503 naming the stored object", i+1, a.Status, a.Header.Get("Retry-After"), a.Body)
+		if a.Status != http.StatusServiceUnavailable || a.Header.Get("Retry-After") == "" || !cause.Match(a.Body) {
+			t.Fatalf("request %d: %d Retry-After %q %.400s, want 503 content_unavailable with Retry-After naming the upstream's 503", i+1, a.Status, a.Header.Get("Retry-After"), a.Body)
 		}
-	}
-	if got := e.blobStatus(d); got != "missing" {
-		t.Errorf("content_status %s, want missing: the first read marks it (R-HA-024)", got)
+		if got := e.blobStatus(d); got != "missing" {
+			t.Fatalf("request %d: content_status %s, want missing: the first read marks it (R-HA-024)", i+1, got)
+		}
 	}
 	if err := e.stub.SetMode(nugetstub.Mode{}); err != nil {
 		t.Fatal(err)
