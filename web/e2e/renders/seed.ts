@@ -57,7 +57,7 @@ export type Kind = keyof typeof kinds | 'anonymous';
 export interface RepoSeed {
   readonly project: string;
   readonly key: string;
-  readonly format: 'npm' | 'nuget' | 'generic' | 'oci' | 'deb' | 'ansible' | 'terraform' | 'huggingface' | 'ollama' | 'pypi' | 'helm' | 'go' | 'maven' | 'rpm' | 'cargo' | 'apk' | 'conda' | 'composer' | 'rubygems' | 'pub' | 'conan' | 'cran';
+  readonly format: 'npm' | 'nuget' | 'generic' | 'oci' | 'deb' | 'ansible' | 'terraform' | 'huggingface' | 'ollama' | 'pypi' | 'helm' | 'go' | 'maven' | 'rpm' | 'cargo' | 'apk' | 'conda' | 'composer' | 'rubygems' | 'pub' | 'conan' | 'cran' | 'vsx';
   readonly class: 'local' | 'remote' | 'virtual';
   readonly description?: string;
   /** The members of a virtual repository, the first local one its deploy target. */
@@ -360,6 +360,8 @@ export const repositories: readonly RepoSeed[] = [
   { project: otherProject, key: composerRepos.remote, format: 'composer', class: 'remote', description: 'Packagist, cached.', downloadOnProbe: false },
   { project: otherProject, key: composerRepos.local, format: 'composer', class: 'local', description: 'PHP packages of the platform team.', visibility: { artifacts: 'public', wiki: 'public' } },
   { project: otherProject, key: composerRepos.virtual, format: 'composer', class: 'virtual', members: [composerRepos.local, composerRepos.remote], description: 'PHP packages of the platform team and Packagist in one place.' },
+  // A remote of Open VSX (formats/vsx.md R-VSX-016, R-VSX-022): it fetches nothing in the profile; its settings show the minimum release age.
+  { project: otherProject, key: 'open-vsx', format: 'vsx', class: 'remote', description: 'Open VSX, cached.', downloadOnProbe: false },
   // A remote of rubygems.org (formats/rubygems.md R-GEMS-015): it fetches nothing in the profile; its tab Upstream is answered in the browser.
   { project: otherProject, key: rubygemsRepos.remote, format: 'rubygems', class: 'remote', description: 'rubygems.org, cached.', downloadOnProbe: false },
   // The gems of the platform team (formats/rubygems.md R-GEMS-024, rubygems.ts), at Public: a gem of three platforms, a yanked version,

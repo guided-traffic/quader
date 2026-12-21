@@ -3592,6 +3592,8 @@ const terraformCreate: Screen[] = [
   // A new VS Code extension remote (formats/vsx.md R-VSX-016): Open VSX, the one preset, in the field, the local and the virtual class not
   // offered yet, and the minimum release age in the advanced settings (R-VSX-022).
   { id: 'new-vsx-remote', path: `/ui/projects/${mainProject}/repositories/new/vsx`, kinds: ['power'], walk: vsxRemoteForm, de: true },
+  // The settings of a VS Code extension remote (formats/vsx.md R-VSX-022): the minimum release age in the section of the format's settings.
+  { id: 'repository-settings-vsx-remote', path: `/ui/projects/${otherProject}/repositories/open-vsx/settings`, kinds: ['admin'], walk: allSections, de: true },
   // A Conan virtual (formats/conan.md R-CONAN-021, R-CONAN-022): its members and its deploy target, in the project of the seeded Conan
   // repositories (conan.ts).
   { id: 'new-conan-virtual', path: `/ui/projects/${otherProject}/repositories/new/conan`, kinds: ['admin'], walk: createForm('Virtual'), de: true },

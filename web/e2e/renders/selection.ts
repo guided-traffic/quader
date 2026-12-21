@@ -67,8 +67,9 @@ export const BUDGET: Readonly<Record<Format, readonly string[]>> = {
     'package-version-conan-details',
     'trash-conan',
   ],
-  // The remote's form with its preset; the other screens come with the format's screens (formats/vsx.md R-VSX-025, package VSX-9).
-  vsx: ['new-vsx-remote'],
+  // The remote's form with its preset and a remote's settings; the other screens come with the format's screens (formats/vsx.md
+  // R-VSX-025, package VSX-9).
+  vsx: ['new-vsx-remote', 'repository-settings-vsx-remote'],
   conda: [
     'new-conda-local',
     'new-conda-remote',
