@@ -250,8 +250,9 @@ checksums, its metadata and its README, [tarball](../../../internal/formats/hex/
   over the whole stream, an entry the client's extraction refuses (a path or a link that leaves the directory) refused, a hard link and
   a device refused (Q-HEX-54). The walk finds the README (Q-HEX-55); beyond it `contents.tar.gz` is read only by the malware gate
   (R-HEX-024).
-- Every bound crossed is a `413` marked with the bound it crossed (the tarball's bytes, a member's bytes, the unpacked bytes, the
-  entries, the ratio, the levels of `metadata.config`); every other fault is a `422`.
+- Every bound crossed is a `413` marked with the key of the bound it crossed (`errs.BoundHex…` of
+  [bounds.go](../../../internal/errs/bounds.go), R-CUR-034: the tarball's bytes, the members' declared bytes, a member's bytes, the
+  unpacked bytes, the entries, the entry names' bytes, the ratio, the levels of `metadata.config`); every other fault is a `422`.
 
 Acceptance criteria:
 

@@ -6711,9 +6711,18 @@ const (
 	CranIndexEntries         RemoteDownloadBoundKey = "cran_index_entries"
 	CranIndexFieldNames      RemoteDownloadBoundKey = "cran_index_field_names"
 	CranIndexInflatedBytes   RemoteDownloadBoundKey = "cran_index_inflated_bytes"
+	ExtensionPageItems       RemoteDownloadBoundKey = "extension_page_items"
 	GomodBytes               RemoteDownloadBoundKey = "gomod_bytes"
 	HelmIndexBytes           RemoteDownloadBoundKey = "helm_index_bytes"
 	HelmIndexVersions        RemoteDownloadBoundKey = "helm_index_versions"
+	HexContentsBytes         RemoteDownloadBoundKey = "hex_contents_bytes"
+	HexContentsEntries       RemoteDownloadBoundKey = "hex_contents_entries"
+	HexContentsNameBytes     RemoteDownloadBoundKey = "hex_contents_name_bytes"
+	HexContentsRatio         RemoteDownloadBoundKey = "hex_contents_ratio"
+	HexMetadataLevels        RemoteDownloadBoundKey = "hex_metadata_levels"
+	HexTarballBytes          RemoteDownloadBoundKey = "hex_tarball_bytes"
+	HexTarballDeclaredBytes  RemoteDownloadBoundKey = "hex_tarball_declared_bytes"
+	HexTarballMemberBytes    RemoteDownloadBoundKey = "hex_tarball_member_bytes"
 	ImageManifestBytes       RemoteDownloadBoundKey = "image_manifest_bytes"
 	ImageManifestDescriptors RemoteDownloadBoundKey = "image_manifest_descriptors"
 	JsonDocumentBytes        RemoteDownloadBoundKey = "json_document_bytes"
@@ -6755,11 +6764,29 @@ func (e RemoteDownloadBoundKey) Valid() bool {
 		return true
 	case CranIndexInflatedBytes:
 		return true
+	case ExtensionPageItems:
+		return true
 	case GomodBytes:
 		return true
 	case HelmIndexBytes:
 		return true
 	case HelmIndexVersions:
+		return true
+	case HexContentsBytes:
+		return true
+	case HexContentsEntries:
+		return true
+	case HexContentsNameBytes:
+		return true
+	case HexContentsRatio:
+		return true
+	case HexMetadataLevels:
+		return true
+	case HexTarballBytes:
+		return true
+	case HexTarballDeclaredBytes:
+		return true
+	case HexTarballMemberBytes:
 		return true
 	case ImageManifestBytes:
 		return true

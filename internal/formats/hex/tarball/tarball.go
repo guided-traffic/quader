@@ -167,7 +167,7 @@ func (rd *reader) member(e untrusted.Entry) error {
 			"contents.tar.gz.", short(e.Name)))
 	}
 	if e.Size > max {
-		return bound(fmt.Sprintf("The tarball's %s is %d bytes, at most %d.", e.Name, e.Size, max), "bytes of a Hex tarball's "+e.Name,
+		return bound(fmt.Sprintf("The tarball's %s is %d bytes, at most %d.", e.Name, e.Size, max), errs.BoundHexTarballMemberBytes,
 			max, e.Size, nil)
 	}
 	data, err := rd.tr.ReadEntry(max)
@@ -230,7 +230,7 @@ func (rd *reader) outerErr(err error) error {
 	if e, ok := errs.As(err); ok {
 		switch e.Kind {
 		case errs.TooLarge:
-			return bound("The tarball's members declare more bytes than the tarball may hold.", "bytes of a Hex tarball's members",
+			return bound("The tarball's members declare more bytes than the tarball may hold.", errs.BoundHexTarballDeclaredBytes,
 				rd.lim.Bytes, rd.tr.Declared(), err)
 		case errs.Unprocessable:
 			return refuse(fmt.Errorf("%w: %w", ErrTarball, err), "The tarball is no Hex package tarball: "+e.Detail)
@@ -258,7 +258,7 @@ func (s *source) Read(p []byte) (int, error) {
 	n, err := s.r.Read(p)
 	s.n += int64(n)
 	if s.n > s.max {
-		s.err = bound(fmt.Sprintf("The tarball is larger than %d bytes.", s.max), "bytes of a Hex tarball", s.max, s.n, nil)
+		s.err = bound(fmt.Sprintf("The tarball is larger than %d bytes.", s.max), errs.BoundHexTarballBytes, s.max, s.n, nil)
 		return 0, s.err
 	}
 	s.sum.Write(p[:n])
@@ -271,8 +271,8 @@ func refuse(cause error, detail string) error {
 }
 
 // bound is a bound crossed: 413, marked with the bound (formats.md, DL-WHY-4's rule).
-func bound(detail, what string, limit, count int64, cause error) error {
-	opts := []errs.Option{errs.WithBound(what, limit, count)}
+func bound(detail string, key errs.BoundKey, limit, count int64, cause error) error {
+	opts := []errs.Option{errs.WithBound(key, limit, count)}
 	if cause != nil {
 		opts = append(opts, errs.WithCause(cause))
 	}

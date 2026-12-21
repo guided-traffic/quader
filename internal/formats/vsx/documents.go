@@ -255,5 +255,5 @@ func pagesPastBound(e extension, total int) error {
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed,
 		"The upstream lists "+strconv.Itoa(total)+" versions and platforms of "+e.id()+", more than the "+
 			strconv.Itoa(pageSize*maxPages)+" a VS Code extension remote reads.",
-		errs.WithBound("versions and platforms of an extension's pages", pageSize*maxPages, int64(total)))
+		errs.WithBound(errs.BoundExtensionPageItems, pageSize*maxPages, int64(total)))
 }

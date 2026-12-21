@@ -314,43 +314,43 @@ func TestR_HEX_005_BoundsAreMarked(t *testing.T) {
 		name  string
 		data  []byte
 		lim   Limits
-		bound string
+		bound errs.BoundKey
 	}{
 		{
 			"a tarball past its bytes", tarball(t, tinyMetadata, contents), small(func(l *Limits) { l.Bytes = 1024 }),
-			"bytes of a Hex tarball",
+			errs.BoundHexTarballBytes,
 		},
 		{
 			"a VERSION past 32 bytes", plainTar(t, member{name: MemberVersion, data: make([]byte, 33)}), DefaultLimits(),
-			"bytes of a Hex tarball's VERSION",
+			errs.BoundHexTarballMemberBytes,
 		},
 		{
 			"a metadata.config past its bound", tarball(t, tinyMetadata, contents), small(func(l *Limits) { l.Metadata.MaxBytes = 64 }),
-			"bytes of a Hex tarball's metadata.config",
+			errs.BoundHexTarballMemberBytes,
 		},
 		{
 			"a term nested past 32 levels", tarball(t, nested, contents), DefaultLimits(),
-			"levels of a term in a Hex tarball's metadata.config",
+			errs.BoundHexMetadataLevels,
 		},
 		{
 			"contents.tar.gz past 128 MiB declared, no data", tarball(t, tinyMetadata, gzipTar(t, file{name: "big", size: 129 << 20})),
-			DefaultLimits(), "bytes of a Hex tarball's contents.tar.gz unpacked",
+			DefaultLimits(), errs.BoundHexContentsBytes,
 		},
 		{
 			"contents.tar.gz past its entries", tarball(t, tinyMetadata, contents), small(func(l *Limits) { l.ContentsEntries = 2 }),
-			"entries of a Hex tarball's contents.tar.gz",
+			errs.BoundHexContentsEntries,
 		},
 		{
 			"contents.tar.gz past the ratio", tarball(t, tinyMetadata, gzipTar(t, file{name: "zeros", data: zeros.Bytes()})),
-			DefaultLimits(), "ratio of a Hex tarball's contents.tar.gz unpacked to compressed",
+			DefaultLimits(), errs.BoundHexContentsRatio,
 		},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			_, err := read(t, c.data, c.lim)
 			b, ok := errs.BoundOf(err)
-			if !ok || b.Name != c.bound || b.Value <= b.Limit {
-				t.Fatalf("got %v (bound %+v), want the bound %q", err, b, c.bound)
+			if !ok || b.Key != c.bound || b.Value <= b.Limit {
+				t.Fatalf("got %v (bound %+v), want the bound %s", err, b, c.bound)
 			}
 			if e, ok := errs.As(err); !ok || e.Kind != errs.TooLarge {
 				t.Errorf("got %v, want 413", err)

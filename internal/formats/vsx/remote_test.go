@@ -167,7 +167,8 @@ func TestR_VSX_012_AListPastItsPagesIsRefusedWithItsBound(t *testing.T) {
 			t.Errorf("%s: %d pages read, want %d", c.name, pages, maxPages)
 		case !c.bound && err != nil:
 			t.Errorf("%s: %v", c.name, err)
-		case c.bound && (codeOf(err) != errs.CodeUpstreamFailed || !ok || b.Limit != pageSize*maxPages || b.Value != int64(c.total)):
+		case c.bound && (codeOf(err) != errs.CodeUpstreamFailed || !ok || b.Key != errs.BoundExtensionPageItems || b.Limit != pageSize*maxPages ||
+			b.Value != int64(c.total)):
 			t.Errorf("%s: %v (bound %+v, %v)", c.name, err, b, ok)
 		}
 	}

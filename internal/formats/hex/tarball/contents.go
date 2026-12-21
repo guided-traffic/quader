@@ -121,17 +121,17 @@ func (rd *reader) contentsErr(member *memberReader, in *untrusted.TarReader, err
 		switch {
 		case in.Entries() > rd.lim.ContentsEntries:
 			return bound(fmt.Sprintf("contents.tar.gz holds more than %d entries.", rd.lim.ContentsEntries),
-				"entries of a Hex tarball's contents.tar.gz", int64(rd.lim.ContentsEntries), int64(in.Entries()), err)
+				errs.BoundHexContentsEntries, int64(rd.lim.ContentsEntries), int64(in.Entries()), err)
 		case in.Declared() > rd.lim.ContentsBytes:
 			return bound(fmt.Sprintf("contents.tar.gz unpacks to more than %d bytes.", rd.lim.ContentsBytes),
-				"bytes of a Hex tarball's contents.tar.gz unpacked", rd.lim.ContentsBytes, in.Declared(), err)
+				errs.BoundHexContentsBytes, rd.lim.ContentsBytes, in.Declared(), err)
 		case names:
 			return bound(fmt.Sprintf("The names of contents.tar.gz's entries are more than %d bytes.", maxNames),
-				"bytes of the entry names of a Hex tarball's contents.tar.gz", maxNames, maxNames+1, err)
+				errs.BoundHexContentsNameBytes, maxNames, maxNames+1, err)
 		}
 		// Every other bound of the walk is the ratio: of the stream so far, of an entry read into memory, of the zeros after the end.
 		return bound(fmt.Sprintf("contents.tar.gz compresses by more than %d:1.", rd.lim.Ratio),
-			"ratio of a Hex tarball's contents.tar.gz unpacked to compressed", int64(rd.lim.Ratio), int64(rd.lim.Ratio)+1, err)
+			errs.BoundHexContentsRatio, int64(rd.lim.Ratio), int64(rd.lim.Ratio)+1, err)
 	}
 	if e.Kind == errs.Unprocessable {
 		return refuse(fmt.Errorf("%w: %w", ErrContents, err), "contents.tar.gz is not one the client unpacks: "+e.Detail)

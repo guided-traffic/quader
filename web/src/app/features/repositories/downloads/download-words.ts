@@ -312,6 +312,7 @@ const boundWordsTable = (): Readonly<Record<RemoteDownloadBoundKey, string>> => 
   checksum_or_key_bytes: $localize`:@@downloads.bound.checksum-or-key-bytes:bytes of a .sha256 or a key of the upstream`,
   vsix_member_bytes: $localize`:@@downloads.bound.vsix-member-bytes:bytes of a member of a .vsix`,
   sigzip_member_bytes: $localize`:@@downloads.bound.sigzip-member-bytes:bytes of a member of a .sigzip`,
+  extension_page_items: $localize`:@@downloads.bound.extension-page-items:versions and platforms of an extension's pages`,
   cran_document_bytes: $localize`:@@downloads.bound.cran-document-bytes:bytes of an index or archive.rds of the upstream`,
   cran_index_inflated_bytes: $localize`:@@downloads.bound.cran-index-inflated-bytes:inflated bytes of an index`,
   cran_index_entries: $localize`:@@downloads.bound.cran-index-entries:entries of an index`,
@@ -321,6 +322,14 @@ const boundWordsTable = (): Readonly<Record<RemoteDownloadBoundKey, string>> => 
   rds_items: $localize`:@@downloads.bound.rds-items:items of an RDS stream`,
   rds_levels: $localize`:@@downloads.bound.rds-levels:levels of an RDS stream`,
   tested_file_bytes: $localize`:@@downloads.bound.tested-file-bytes:bytes of the tested file`,
+  hex_tarball_bytes: $localize`:@@downloads.bound.hex-tarball-bytes:bytes of a Hex tarball`,
+  hex_tarball_declared_bytes: $localize`:@@downloads.bound.hex-tarball-declared-bytes:bytes the members of a Hex tarball declare`,
+  hex_tarball_member_bytes: $localize`:@@downloads.bound.hex-tarball-member-bytes:bytes of a member of a Hex tarball`,
+  hex_metadata_levels: $localize`:@@downloads.bound.hex-metadata-levels:levels of a term in a Hex package's metadata.config`,
+  hex_contents_bytes: $localize`:@@downloads.bound.hex-contents-bytes:unpacked bytes of a Hex package's contents.tar.gz`,
+  hex_contents_entries: $localize`:@@downloads.bound.hex-contents-entries:entries of a Hex package's contents.tar.gz`,
+  hex_contents_name_bytes: $localize`:@@downloads.bound.hex-contents-name-bytes:bytes of the entry names of a Hex package's contents.tar.gz`,
+  hex_contents_ratio: $localize`:@@downloads.bound.hex-contents-ratio:times its packed size that a Hex package's contents.tar.gz unpacks to`,
 });
 
 /** The words of a bound's key; null for a key the screen does not know (a bound added after it was built). */
@@ -983,7 +992,8 @@ function stageFacts(
   else if (n('expected') !== null)
     out.push({ label: w.expected, text: formatSize(n('expected')!), kind: 'word' });
   const bound = by.get('bound');
-  if (bound !== undefined) out.push({ label: w.bound, text: boundWords(bound) ?? bound, kind: 'word' });
+  if (bound !== undefined)
+    out.push({ label: w.bound, text: boundWords(bound) ?? bound, kind: 'word' });
   count(w.limit, 'limit');
   count(w.value, 'value');
   return out;

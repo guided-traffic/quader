@@ -52,6 +52,7 @@ var (
 	BoundChecksumOrKeyBytes = BoundKey{"checksum_or_key_bytes", "bytes of a .sha256 or a key of the upstream"}
 	BoundVsixMemberBytes    = BoundKey{"vsix_member_bytes", "bytes of a member of a .vsix"}
 	BoundSigzipMemberBytes  = BoundKey{"sigzip_member_bytes", "bytes of a member of a .sigzip"}
+	BoundExtensionPageItems = BoundKey{"extension_page_items", "versions and platforms of an extension's pages"}
 	// CRAN.
 	BoundCRANDocumentBytes      = BoundKey{"cran_document_bytes", "bytes of an index or archive.rds of the upstream"}
 	BoundCRANIndexInflatedBytes = BoundKey{"cran_index_inflated_bytes", "inflated bytes of an index"}
@@ -62,6 +63,15 @@ var (
 	BoundRDSItems               = BoundKey{"rds_items", "items of an RDS stream"}
 	BoundRDSLevels              = BoundKey{"rds_levels", "levels of an RDS stream"}
 	BoundTestedFileBytes        = BoundKey{"tested_file_bytes", "bytes of the tested file"}
+	// Hex (R-HEX-005): the package tarball and its contents.tar.gz.
+	BoundHexTarballBytes         = BoundKey{"hex_tarball_bytes", "bytes of a Hex tarball"}
+	BoundHexTarballDeclaredBytes = BoundKey{"hex_tarball_declared_bytes", "bytes the members of a Hex tarball declare"}
+	BoundHexTarballMemberBytes   = BoundKey{"hex_tarball_member_bytes", "bytes of a member of a Hex tarball"}
+	BoundHexMetadataLevels       = BoundKey{"hex_metadata_levels", "levels of a term in a Hex package's metadata.config"}
+	BoundHexContentsBytes        = BoundKey{"hex_contents_bytes", "unpacked bytes of a Hex package's contents.tar.gz"}
+	BoundHexContentsEntries      = BoundKey{"hex_contents_entries", "entries of a Hex package's contents.tar.gz"}
+	BoundHexContentsNameBytes    = BoundKey{"hex_contents_name_bytes", "bytes of the entry names of a Hex package's contents.tar.gz"}
+	BoundHexContentsRatio        = BoundKey{"hex_contents_ratio", "times its packed size that a Hex package's contents.tar.gz unpacks to"}
 )
 
 // BoundKeys lists every key, in the order of the enum `RemoteDownloadBoundKey` of api/openapi.yaml.
@@ -78,8 +88,11 @@ func BoundKeys() []BoundKey {
 		BoundSumsLines, BoundSumsSignatureBytes,
 		BoundHelmIndexBytes, BoundHelmIndexVersions,
 		BoundJSONDocumentBytes, BoundChecksumOrKeyBytes, BoundVsixMemberBytes, BoundSigzipMemberBytes,
+		BoundExtensionPageItems,
 		BoundCRANDocumentBytes, BoundCRANIndexInflatedBytes, BoundCRANIndexEntries, BoundCRANIndexFieldNames, BoundCRANIndexCells,
 		BoundRDSInflatedBytes, BoundRDSItems, BoundRDSLevels, BoundTestedFileBytes,
+		BoundHexTarballBytes, BoundHexTarballDeclaredBytes, BoundHexTarballMemberBytes, BoundHexMetadataLevels,
+		BoundHexContentsBytes, BoundHexContentsEntries, BoundHexContentsNameBytes, BoundHexContentsRatio,
 	}
 }
 

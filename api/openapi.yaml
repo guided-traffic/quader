@@ -57452,6 +57452,7 @@ components:
           - checksum_or_key_bytes
           - vsix_member_bytes
           - sigzip_member_bytes
+          - extension_page_items
           - cran_document_bytes
           - cran_index_inflated_bytes
           - cran_index_entries
@@ -57461,6 +57462,14 @@ components:
           - rds_items
           - rds_levels
           - tested_file_bytes
+          - hex_tarball_bytes
+          - hex_tarball_declared_bytes
+          - hex_tarball_member_bytes
+          - hex_metadata_levels
+          - hex_contents_bytes
+          - hex_contents_entries
+          - hex_contents_name_bytes
+          - hex_contents_ratio
     RemoteDownloadExchange:
       type: object
       additionalProperties: false

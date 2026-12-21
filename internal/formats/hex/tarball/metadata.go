@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/hex/erlterm"
 	"github.com/guided-traffic/quader/internal/formats/hex/etf"
 	"github.com/guided-traffic/quader/internal/formats/hex/hexver"
@@ -59,7 +60,7 @@ func readMetadata(data []byte, lim erlterm.Limits) (Metadata, error) {
 	switch {
 	case errors.Is(err, erlterm.ErrTooDeep):
 		return Metadata{}, bound(fmt.Sprintf("A term of metadata.config is nested deeper than %d levels.", lim.MaxDepth),
-			"levels of a term in a Hex tarball's metadata.config", int64(lim.MaxDepth), int64(lim.MaxDepth)+1, err)
+			errs.BoundHexMetadataLevels, int64(lim.MaxDepth), int64(lim.MaxDepth)+1, err)
 	case err != nil:
 		return Metadata{}, refuse(fmt.Errorf("%w: %w", ErrMetadata, err), "The tarball's metadata.config is not read: "+err.Error()+".")
 	}
