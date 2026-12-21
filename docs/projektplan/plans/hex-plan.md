@@ -2,6 +2,8 @@
 
 > **State (2026-12-21):** specified; HEX-2, the leaves of the term formats, landed with chain 60, HEX-4, the registry's leaf, with chain 62;
 > HEX-1, HEX-3 and HEX-5 landed with chain 67; HEX-6, the class local with the publish, the deploy and the signed registry, with chain 70;
+> HEX-7 (documentation, retirement, revert and copies), HEX-8 (the remote of hex.pm) and HEX-11 (advisories, dependents, release lines and
+> exposure) with chain 72; next is HEX-9, HEX-10 or HEX-12;
 > planned by the owner's order of 2026-12-20 ("CRAN, Editor-Erweiterungen und Hex so einplanen"), built after Conan, after the open
 > security gaps of the following week, and after CRAN and the editor extensions. Specified in this change: [formats/hex.md](../../spec/formats/hex.md) (R-HEX-001 to R-HEX-027, Q-HEX-1 to
 > Q-HEX-39, H-4450 to H-4465) and on the owning pages the preset's row of R-REPO-062 with the sentence on its probe
@@ -131,7 +133,7 @@ matches no file.
 - **HEX-6** must not serve `PublicBlock`, which holds the next key beside the primary; must not answer `404` to an anonymous caller for
   what it may not read (`401`, R-HEX-007); must not write a dependency's `repository` (Q-HEX-7); must not replace a published version
   (Q-HEX-12). Its migration holds every column HEX-7, HEX-8 and HEX-11 need; HEX-7 widened the bound of one, the retirement's message
-  (00334).
+  (00339).
 - **HEX-7** must not treat a revert as a yank: it is a delete into the trash can, where the version stays held.
 - **HEX-8** must not forward the client's credential upstream, must not pass hex.pm's signed bytes to a client, and must not store
   anything of a resource before every check passed; hex.pm's advisories are not copied.
