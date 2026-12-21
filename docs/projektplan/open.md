@@ -30,9 +30,11 @@ order: Conan to CONAN-11, DL-WHY, then CRAN, editor extensions, Hex.
    2026-12-21 that a failure's address follows the consumer view (H-4480, "Option A"); it is built after chain 65.
 4. **Chain 64** (worktree `landing64`, being picked): DL-WHY-7, DL-WHY-5, CRAN-7 (a remote of CRAN: R installed `here` with its
    dependency from the real CRAN through it, MD5 checked; an announced MD5 is now held for every format, Q-ARCH-1458), CRAN-10
-   (an R package's facts, dependencies and advisories), RED-62. **In work:** DL-WHY-6, CRAN-8, CRAN-9. **Next:** CRAN-11, VSX-6,
+   (an R package's facts, dependencies and advisories), RED-62. **In work:** DL-WHY-6, CRAN-8, CRAN-9. **Next:** DL-WHY-8 (the owner's "Option A" on H-4480); SWITCH-1 (the owner's "Option A" of 2026-12-21: the project switcher
+   in the sidebar loses its visibility icon, so the name stands whole; the visibility stays in the project list, the start page and the
+   settings); CRAN-11, VSX-6,
    -7, -8; HEX-1, -3, -5.
-5. **For the owner, one at a time:** the project switcher with and without its visibility icon (a private page of renders); the editor
+5. **For the owner, one at a time:** the editor
    extensions' questions 3 (an eligible account for one VS Code run; recommended: VS Code not offered until such a run) and 4 (no
    registry signature on a local repository for now); VSX-2's streaming Ed25519 check, ported from Go's own onto `filippo.io/edwards25519`
    and tested against the standard library (Q-VSX-39; to know, not to decide); Hex's organisation repositories (recommended: later);
