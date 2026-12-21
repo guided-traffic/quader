@@ -43,3 +43,12 @@ func TestR_ARCH_028_AWalkStopsBeforeAnEntryItNeverHandsOut(t *testing.T) {
 		t.Fatalf("without it: %v", err)
 	}
 }
+
+// R-ARCH-028: an empty source is refused as no gzipped archive, and the refusal is no io.EOF: a walk that ends at io.EOF would
+// take an empty upload for an archive without entries. No data.
+func TestR_ARCH_028_AnEmptySourceIsNoArchive(t *testing.T) {
+	_, err := untrusted.NewTarGz(context.Background(), strings.NewReader(""), untrusted.DefaultLimits()).Next()
+	if !untrusted.IsRefused(err) || errors.Is(err, io.EOF) {
+		t.Fatalf("an empty source: %v", err)
+	}
+}

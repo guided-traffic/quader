@@ -464,6 +464,11 @@ func (t *TarReader) classify(err error) error {
 	if _, ok := errs.As(err); ok {
 		return err
 	}
+	if errors.Is(err, io.EOF) {
+		// An empty source ends before the archive begins: a refusal, which a walk that asks errors.Is(err, io.EOF) must not take for
+		// the end of the entries.
+		err = io.ErrUnexpectedEOF
+	}
 	switch {
 	case t.plain:
 		return Refused("the content is not a valid tar archive", errs.WithCause(err))
