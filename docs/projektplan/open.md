@@ -20,11 +20,15 @@ question of the night (item 5) and started item 9's planning (item 6).
    their readers; R packages uploaded, deleted, copied and signed on a local CRAN repository; a remote of Open VSX for VS Code and its
    relatives); chain 64 (v0.381.0: DL-WHY-7, DL-WHY-5, CRAN-7, CRAN-10, RED-62), chain 65 (v0.382.0: DL-WHY-6, CRAN-9, CRAN-8),
    chain 66 (v0.383.0: VSX-7, VSX-6, DL-WHY-8, SWITCH-1, SIG-WORDS), chain 67 (v0.384.0: CRAN-11, HEX-3, HEX-5, HEX-1),
-   chain 68 (v0.385.0: CRAN-FIX, DL-WHY-9) chain 69 (v0.386.0: BLOB-WHY, BLOB-WHY-2, VSX-8, CRAN-12) and
-   chain 70 (v0.387.0: HEX-6, VSX-9, RED-67, SIG-ROOT-AGE, DL-PROGRESS; every job of its run green).
+   chain 68 (v0.385.0: CRAN-FIX, DL-WHY-9) chain 69 (v0.386.0: BLOB-WHY, BLOB-WHY-2, VSX-8, CRAN-12),
+   chain 70 (v0.387.0: HEX-6, VSX-9, RED-67, SIG-ROOT-AGE, DL-PROGRESS) and chain 71 (v0.388.0: VSX-10, GAP-48 and the long
+   downloads of item 8).
 2. **Red jobs after a release.** A chain that changes an answer several formats share needs the integration area of every format that
    reads it in its gate. Chain 68 lacked `npm` (fixed by chain 69), chain 69 lacked `nuget` (its test looked for the old words of a
    lost file; fixed by chain 70). Chain 67's red render job had two causes in the tests, fixed by RED-67 with chain 70.
+   Chain 71's first run held its release back; three commits on it fixed the causes: a connection test that broke off when a second
+   TLS handshake started beside the first (a fault of the product, older than the chain), the pinned `jq` of the NuGet clients image that
+   Ubuntu's security update had replaced, and a check of the set `vsx` that took Node's ETIMEDOUT for an open network.
 3. **DL-WHY** ([plans/dl-why-plan.md](plans/dl-why-plan.md), ordered by the owner on 2026-12-20: "Es muss möglich sein, am Fehler zu
    erkennen, was das Problem war … wichtige und hilfreiche technische details zu downloads von Remote-Servern in Browser zu erfahren"):
    DL-WHY-1 to DL-WHY-8 landed (chains 62 to 66); DL-WHY-9 (one sentence for a failure in every place, a bound named by a key of a
@@ -33,18 +37,18 @@ question of the night (item 5) and started item 9's planning (item 6).
    a remote fetches it again) and BLOB-WHY-2 (what it left: a small file damaged at the same length
    answers in the same request, amending Q-STOR-232 by the development agent's decision; the web's sentence; the storage page's word;
    a mirror pass names the damage) landed with chain 69.
-4. **Chains 71 and after.** The owner's security review report [SECURITY_REPORT.md](SECURITY_REPORT.md) is on main unedited on his
-   word: it is worked in a run of its own later, not by the builders of this plan. **Chain 71:** VSX-10 (the e2e set `vsx`), GAP-48
-   (item 6) and the long downloads (item 8: DEB-RESUME, FILL-RESUME, WORKER-SLOTS). **Built, for chain 72:** VSX-11 (the local class
-   of the editor extensions, with a wiki level of its own) and HEX-7 (documentation, retirement and copy of Hex packages). **In work:**
-   VSX-12 (their virtual class), HEX-8 (Hex's remote, hex.pm as its preset), HEX-11 (Hex's advisories, cleanup and exposure).
-   **Next:** VSX-13 (the screens);
-   HEX-9, HEX-10, HEX-12 and HEX-13; DOCS-WEBP before the next manual pictures (they fill 6,078 of 6,144 KiB, Q-UI-1674 names WebP); LIST-JUMP (H-4619: a
-   list shown as cards moves its opened details 200 ms after every measurement); ANON-ROUTE (H-4602: a format declares a path answered
+4. **Chains 72 and after.** The owner's security review report [SECURITY_REPORT.md](SECURITY_REPORT.md) is on main unedited on his
+   word: it is worked in a run of its own later, not by the builders of this plan. **Chain 72:** VSX-11 and VSX-12 (the local and the
+   virtual class of the editor extensions), HEX-7 (documentation, retirement and copy of Hex packages), HEX-8 and HEX-9 (Hex's remote with
+   hex.pm as its preset, its connection test, search and mirror) and HEX-11 (Hex's advisories, dependents, cleanup and exposure).
+   **Built, for chain 73:** VSX-13 (the screens of a local and a virtual extension repository: the format is then built whole) and
+   LIST-JUMP (H-4619; CRAN's Current mark, H-4590). **In work:** HEX-10 (Hex's virtual class), OFFLINE-NAMES (H-4592, and a mirror
+   test whose holds of 2 s are too short on a loaded host), DOCS-WEBP (the manual's pictures fill 6,078 of 6,144 KiB, Q-UI-1674) and NUM-WHY (item 5). **Next:** HEX-REPLACE (the
+   owner's answers on H-4644 and H-4645 in item 5); HEX-12 (the screens) and HEX-13 (the end-to-end set) after
+   HEX-10 and DOCS-WEBP; SETTING-WORDS (a refused setting shows an English sentence in a German page where its reason is
+   `invalid_value` or `required`, in every format; and the error at a field stays after the field was corrected); ANON-ROUTE (H-4602: a format declares a path answered
    without a credential, for Mix's daily version check); a cache of Hex's signed registry documents after HEX-11 (H-4603);
-   OFFLINE-NAMES (H-4592: an offline Debian or RPM remote that stored no index of a scope answers "not served" as CRAN and Helm now
-   do, while a stored but unparsed index still waits; about 1 builder-day [I]); CRAN's Current mark on a remote (H-4590, in
-   [cran-plan.md](plans/cran-plan.md)); the pre-release mark in the lists of extension versions (H-4607). **Shown to the owner to
+   the pre-release mark in the lists of extension versions (H-4607). **Shown to the owner to
    know:** renv sends a package's name and version to `crandb.r-pkg.org` on a restore of an archived version, a private package's
    too; Quader cannot stop a client's own request (H-4613, accepted).
 5. **The owner's answers of 2026-12-21**, every question of the night answered: a failure's address follows the consumer view
@@ -60,6 +64,13 @@ question of the night (item 5) and started item 9's planning (item 6).
    in a tooltip ("Das soll eine allgemeine Regel werden, wenn die Zahl aber an anderer Stelle auf der gleichen Seite schon hinreichend
    erklärt wurde, muss es nicht wiederholt werden.", R-UI-300). **SIG-ROOT-AGE**, after the alert `QuaderSignatureTrustRootStale` ("Ja,
    SIG-ROOT-AGE einplanen: Option A"): the root's age counts from the last refresh that confirmed it, Q-SIG-536.
+   In the evening, the two gaps of Hex's remote put to him one at a time: H-4644, a release hex.pm lets its publisher replace, "Option C":
+   the remote takes the replaced release by itself (against the recommendation to leave it; it amends Q-HEX-74), and H-4645, a new key in
+   the settings, "Neuer Schlüssel verwirft die alten Listen sofort": the lists checked with the old key go at once, as they do for a changed
+   address; an outage still serves what was checked, without the bound of the signed freshness. And of the bare "50" beside the title **Upstream registries**: "Eine nicht näher erleuterte Zahl. Wir hatten
+   darüber gesprochen.", and "Es soll seperat die Anzahl der Registry-Formate und die Anzahl der mitgelieferten Zentralen Registry
+   angezeigt werden.": NUM-WHY shows both figures with their words, gives every bare number of the app its sentence, and makes a count
+   beside a title impossible without one.
 6. **Item 9, the open gaps, in planning** (the owner, 2026-12-21: "Starte die Planung für die H-Lücken", and: "Das Ergebnis der
    H-Lücken muss unbedingt in einer seperaten Datei dokumentiert werden, damit es in einer seperaten Session weiter bearbeitet weren
    kann."): six read-only triagers decided all 1,410 open headings at `05ce724f4`, one file per group
@@ -84,15 +95,12 @@ question of the night (item 5) and started item 9's planning (item 6).
    control manifest goes to the owner with VSX-9's screens; the manual's page of remote downloads is at its word limit; the render `mirror-failures as plain` failed once at 1024 px in chain 66's gate
    (an empty list after the walk's reload; green alone and in German); the comment on `catalogueRepos` in the `cranremote` test still
    says CRAN's virtual class is not built; the German words of the bound key `hex_contents_ratio` read stiffly, and no Hex test reaches
-   `hex_contents_name_bytes` (the census holds its call site); the table of bulk downloads still has its own columns State and
-   Failure (to become Status, as DL-PROGRESS did for the queue); NUM-WHY, the numbers DL-PROGRESS listed that still lack a tooltip
-   (the upload dialogs, `shared/job-progress.ts`, a backup's object sizes, the upstream registries' cards, the project cards, the
-   storage problems) and the views outside downloads it did not survey; the setup of a mirror's include patterns needs an example per
+   `hex_contents_name_bytes` (the census holds its call site); the setup of a mirror's include patterns needs an example per
    format; the file page's signature line of a file with only a registry's signature; the Blocked mark of an extension in the
    warning tone; the manual's code-server example as a here-document;
-   `TestR_REPO_055_AClientFetchThatHasToWaitPreemptsThePassOfAnotherProcess` holds its fetches for 2 s, too short on a loaded host
-   (red three times beside other work on 2026-12-21, green alone): a hold it releases itself; the mirror status page has two rows
-   called "Discovery", the first is its method; the plan's rest of a suite whose release expired (with H-744).
+   the render `admin-audit-rows` found its opened row closed once at 390 px in chain 71's run (green twice in the gate);
+   `TestR_TFP_007_ADestroyWaitsForItsJob` failed once on a loaded host; a package that a local and a remote both hold shows two versions as
+   Current, one per repository, without naming it (H-4660, with chain 73); trusted publishing for ovsx (H-4448); the plan's rest of a suite whose release expired (with H-744).
 8. **Long downloads, resumable and beside each other** (the owner, 2026-12-21: "Besonders die langläufer transaktionen müssen so gebaut
    sein, dass der Zustand des Downloads ohne viel Verlust wieder aufgenommen werden kann. Es wäre mir auch wichtig, dass ein Worker
    mehrere Threads sollcher Downloads ausführen kann, um nicht durch ein Downlaod blockiert werden zu können. Max Threads soll im Helm

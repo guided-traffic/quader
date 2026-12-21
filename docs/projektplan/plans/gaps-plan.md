@@ -1696,6 +1696,12 @@ newest versions stores its first package after its last index), H-4632 ACCEPT (a
 the file is whole; the fill goes on when it gives up) and H-4633 ACCEPT (an upstream without a length, a strong validator and a known
 digest is fetched again from its first byte, since joined parts could mix two versions). The count is 1,423.
 
+Chain 72 (VSX-11, VSX-12, HEX-7, HEX-8, HEX-9, HEX-11) changes thirteen headings [V]. Removed, their rows deleted: H-4608 (VSX-11: an
+extension repository has a wiki level of its own), H-4533 (HEX-8 keeps the key lists) and H-4600 (HEX-11: a range is read as Mix reads
+it). Added, triaged into [G6.md](gaps-triage/G6.md): H-4637, H-4638, H-4647, H-4648, H-4650, H-4657 and H-4658 ACCEPT, H-4640 PLANNED by
+HEX-12, H-4644 and H-4645 PLANNED by HEX-REPLACE (the owner's answers of the same evening). H-4601 goes from PLANNED to
+ACCEPT with HEX-8's measurement. None of them belongs to a GAP package. The count is 1,430.
+
 Headings otherwise added, removed or retitled: none [V]. The first package's builder takes the count again
 ([step 5](#continue-in-a-separate-session)).
 
