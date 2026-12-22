@@ -105,3 +105,53 @@ describe('the closed details of a list as cards (R-UI-174)', () => {
     expect(region().getBoundingClientRect().height).toBe(0);
   });
 });
+
+/** Two keys as cards: the row's name is a column with its help, a field another, and one column explains nothing. */
+@Component({
+  selector: 'quader-cards-with-help',
+  imports: [DataTable],
+  template: `
+    <div style="inline-size: 358px">
+      <quader-data-table caption="Signing keys" [columns]="columns">
+        @for (r of rows; track r) {
+          <tr>
+            <th scope="row">{{ r }}</th>
+            <td>Primary</td>
+            <td>Generated</td>
+          </tr>
+        }
+      </quader-data-table>
+    </div>
+  `,
+})
+class CardsWithHelp {
+  readonly columns: readonly TableColumn[] = [
+    { id: 'created', label: 'Key created', width: '14rem', help: 'Quader dates a key it generates one hour before it makes it.' },
+    { id: 'state', label: 'State', width: '14rem', help: 'Primary signs, Next waits.' },
+    { id: 'origin', label: 'Origin', width: '14rem' },
+  ];
+  readonly rows = ['22.12.2026 02:00', '19.12.2026 02:00'];
+}
+
+describe('the help of a column while the list stands as cards (R-UI-300)', () => {
+  it("R-UI-300 a column's help stands once above the cards, its name and its sign, also of the row's name; a column without help stays hidden", async () => {
+    const fixture = await openInPage(CardsWithHelp);
+    await quiet();
+    const list = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('quader-data-table')!;
+    expect(list.classList.contains('stacked')).toBe(true);
+    const shown = (th: HTMLElement): boolean => th.getBoundingClientRect().width > 1 && getComputedStyle(th).clipPath === 'none';
+    const heads = Array.from(list.querySelectorAll<HTMLElement>('thead th'));
+    expect(heads.map((th) => [th.textContent?.replace('info', '').trim(), shown(th)])).toEqual([
+      ['Key created', true],
+      ['State', true],
+      ['Origin', false],
+    ]);
+    // One sign per column, none in the cards: a tab stop per column, not per row (Q-UI-2552).
+    expect(list.querySelectorAll('thead button.help-sign')).toHaveLength(2);
+    expect(list.querySelectorAll('tbody button.help-sign')).toHaveLength(0);
+    // The row of names above the cards: the signs stand on the line of their names, above the first card.
+    const sign = heads[0]!.querySelector('button.help-sign')!.getBoundingClientRect();
+    const card = list.querySelector('tbody tr')!.getBoundingClientRect();
+    expect(sign.bottom).toBeLessThanOrEqual(card.top);
+  });
+});

@@ -116,6 +116,24 @@ describe('Data table', () => {
     expect(header.querySelector('.th-arrow')?.textContent).toBe('arrow_downward');
   });
 
+  it('R-UI-300 a column with help is marked to stand above the cards where the rows stack; one without help, or without a shown label, is not', async () => {
+    const { root } = await render();
+    expect([...root.querySelectorAll('thead th')].map((th) => th.classList.contains('explains'))).toEqual([false, true]);
+    @Component({
+      imports: [DataTable],
+      template: `<quader-data-table caption="Rows" [columns]="columns"><tr><td><input type="checkbox" /></td><th scope="row">alpha</th></tr></quader-data-table>`,
+    })
+    class Hidden {
+      readonly columns: readonly TableColumn[] = [
+        { id: 'pick', label: 'Choose', hideLabel: true, help: 'Chooses the row.' },
+        { id: 'name', label: 'Name', help: 'The row.' },
+      ];
+    }
+    const fixture = TestBed.createComponent(Hidden);
+    await fixture.whenStable();
+    expect([...(fixture.nativeElement as HTMLElement).querySelectorAll('thead th')].map((th) => th.classList.contains('explains'))).toEqual([false, true]);
+  });
+
   it('R-UI-044 R-UI-267 the help of a column is the help sign: a real button named after the column, described by its text', async () => {
     const { root } = await render();
     const help = root.querySelectorAll<HTMLButtonElement>('th button.help-sign');

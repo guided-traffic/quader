@@ -952,9 +952,9 @@ td.class-cell .material-icons {
         padding-block: var(--quader-space-2);
         border-block-end: 1px solid var(--quader-border);
 
-        // A head without a sort button shows nothing: no row and no rule above the blocks. Kept, it stood as an empty band of 16 px
-        // between two rules under a tab strip (the search's results at 390 px, Q-UI-2193).
-        &:not(:has(> th[aria-sort])) {
+        // A head without a sort button and without a column's help shows nothing: no row and no rule above the blocks. Kept, it stood
+        // as an empty band of 16 px between two rules under a tab strip (the search's results at 390 px, Q-UI-2193).
+        &:not(:has(> :is(th[aria-sort], th.explains))) {
           padding-block: 0;
           border-block-end-width: 0;
         }
@@ -972,7 +972,11 @@ td.class-cell .material-icons {
         white-space: nowrap;
       }
 
-      th[aria-sort] {
+      // A column that explains itself (`help`, `th.explains`) stands in the row too, its name and its help sign once above all the cards
+      // (R-UI-300, Q-UI-2560): a card shows no column's help, and a sign in each card would be a tab stop per row (Q-UI-2552). Hidden,
+      // the signing keys' **Key created** said nothing at 390 px of why it stands an hour before **In this state since**.
+      th[aria-sort],
+      th.explains {
         position: static;
         inline-size: auto !important;
         block-size: auto;
@@ -983,6 +987,11 @@ td.class-cell .material-icons {
         padding: 0;
         border: 0;
         background: none;
+      }
+
+      // Its name starts where a sort button's word starts.
+      th.explains:not([aria-sort]) .th-inner {
+        padding-inline: var(--quader-space-1);
       }
     }
 

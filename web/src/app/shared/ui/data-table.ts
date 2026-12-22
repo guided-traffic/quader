@@ -13,7 +13,10 @@ import { LineScope, TableExtents, TableGroups, groupWidths } from './table-group
 export interface TableColumn {
   readonly id: string;
   readonly label: string;
-  /** Explains the column for every row (Q-UI-1500); shown as the help sign (`<quader-help>`, R-UI-267) after the label. */
+  /**
+   * Explains the column for every row (Q-UI-1500); shown as the help sign (`<quader-help>`, R-UI-267) after the label, and where the rows
+   * stack as cards, with the label in the row above them, once for every card (Q-UI-2560).
+   */
   readonly help?: string;
   /** Only where the API (or a complete client-side list) can really sort by this column. */
   readonly sortable?: boolean;
@@ -201,7 +204,8 @@ const REMEASURE = 'quader-remeasure';
  * The data table of every list screen (R-UI-020, R-UI-024 to R-UI-027, R-UI-030, R-UI-037, R-UI-006).
  * It owns the frame: a table named by its caption that grows the page and never scrolls by itself, its head scrolling away
  * with the page (R-UI-215, Q-UI-1110), sortable headers
- * (`aria-sort`, a real button per sortable column), a help sign per column that needs one (`<quader-help>`, R-UI-267),
+ * (`aria-sort`, a real button per sortable column), a help sign per column that needs one (`<quader-help>`, R-UI-267; where the rows
+ * stack, the column's name and its sign stand in the row above the cards, beside the sort buttons, R-UI-300),
  * and the four states: loading, error (with retry), empty and filled, plus the "Load more" button of
  * cursor lists (R-UI-006). The rows are the screen's own `<tr>` elements, projected into the body, so
  * links, badges and actions stay in the screen's template.
@@ -250,7 +254,7 @@ const REMEASURE = 'quader-remeasure';
             <thead role="rowgroup">
               <tr role="row">
                 @for (c of columns(); track c.id + ':' + (c.pair ?? '')) {
-                  <th scope="col" role="columnheader" [attr.data-pair]="c.pair ?? null" [class.num]="c.numeric" [class.end]="c.end" [class.narrow-drop]="c.narrow" [class.wrap-label]="wraps(c)" [attr.aria-sort]="ariaSort(c)" [style.min-inline-size]="c.width" [style.inline-size]="kept(c)">
+                  <th scope="col" role="columnheader" [attr.data-pair]="c.pair ?? null" [class.explains]="!!c.help && !c.hideLabel" [class.num]="c.numeric" [class.end]="c.end" [class.narrow-drop]="c.narrow" [class.wrap-label]="wraps(c)" [attr.aria-sort]="ariaSort(c)" [style.min-inline-size]="c.width" [style.inline-size]="kept(c)">
                     <span class="th-inner">
                       @if (c.sortable && wraps(c)) {
                         <!-- A sortable header that may wrap (Q-UI-1666): the label wraps inside its button, its last word and the

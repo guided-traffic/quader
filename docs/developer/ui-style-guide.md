@@ -237,8 +237,10 @@ side bar (**Tokens**). The description is one sentence, the header's `descriptio
   ([Q-UI-1069](../spec/api-and-ui.md#q-ui-1069--a-column-of-relative-times-holds-the-widest-relative-time-of-its-language)); one whose
   cells hold a stamp (`| time: 'stamp'`) is as wide as the widest stamp of the reader's form
   ([Q-UI-2145](../spec/api-and-ui.md#q-ui-2145--a-column-of-stamps-holds-the-widest-stamp-of-the-readers-form)).
-  The head of a stacked list is one row of its sort buttons above the cards; a header that sorts nothing is for assistive
-  technology only ([Q-UI-391](../spec/api-and-ui.md#q-ui-391--a-stacked-list-keeps-its-sort-buttons-in-a-row-above-its-blocks)).
+  The head of a stacked list is one row of its sort buttons above the cards, with the name and help sign of each column that has help;
+  any other header is for assistive technology only
+  ([Q-UI-391](../spec/api-and-ui.md#q-ui-391--a-stacked-list-keeps-its-sort-buttons-in-a-row-above-its-blocks),
+  [Q-UI-2560](../spec/api-and-ui.md#q-ui-2560--a-columns-help-stands-once-above-the-cards-where-a-list-stacks)).
   `[stack]="false"` keeps the table for a list that cannot be read as cards (none does). A screen may show the stacked rows in a form of
   its own, the table deciding (`stackedElsewhere`; Upstream registries, grouped by format,
   [Q-UI-2271](../spec/api-and-ui.md#q-ui-2271--upstream-registries-stand-side-by-side-as-cards-where-the-table-would-stack)).

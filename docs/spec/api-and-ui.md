@@ -4703,8 +4703,10 @@ Priority: **MVP** · Covers: UI-001, UI-004
   `permission-policies`), or where the whole list is in the browser (endpoints); a filter appears
   only where the API takes it. The panel opens by itself while a filter is applied. The packages
   list (R-UI-006) uses the same two components. Where its columns do not fit a list stacks its rows (R-UI-174), and its head is one row of
-  its sort buttons above them, so it sorts at every width ([Q-UI-391](#q-ui-391--a-stacked-list-keeps-its-sort-buttons-in-a-row-above-its-blocks));
-  a list with no sortable column shows no head row there ([Q-UI-2193](#q-ui-2193--a-stacked-list-without-a-sort-button-shows-no-head-row)).
+  its sort buttons above them, so it sorts at every width ([Q-UI-391](#q-ui-391--a-stacked-list-keeps-its-sort-buttons-in-a-row-above-its-blocks)),
+  with the name and help sign of each column that has help
+  ([Q-UI-2560](#q-ui-2560--a-columns-help-stands-once-above-the-cards-where-a-list-stacks)); a list with no sortable column and no
+  column's help shows no head row there ([Q-UI-2193](#q-ui-2193--a-stacked-list-without-a-sort-button-shows-no-head-row)).
 - User menu: **Settings** (the user settings of R-UI-029, where the mode, the language, the time format and the keyboard shortcuts
   are kept), the guides, quick repository setup (P1; only when repositories may be created), language, sign out.
 - The banner of `GET /api/v1/system/banner` above the content, and a notice when maintenance mode
@@ -16294,7 +16296,9 @@ wurde, muss es nicht wiederholt werden."
   findings: 3 Critical").
 - **A number under every row's name** (a file's size under its path, a version's under its name) is said once, by the help sign of the
   column, never by a tab stop per row; the same holds for a severity's CVSS score in a list. A score on a finding's or an advisory's own
-  page is a figure ([Q-UI-2552](#q-ui-2552--a-number-under-every-rows-name-is-said-once-by-the-columns-help)).
+  page is a figure ([Q-UI-2552](#q-ui-2552--a-number-under-every-rows-name-is-said-once-by-the-columns-help)). Where the list stacks
+  as cards, the column's name and its sign stand once in the row above them
+  ([Q-UI-2560](#q-ui-2560--a-columns-help-stands-once-above-the-cards-where-a-list-stacks)).
 - **The check.** `npm run lint` refuses a pill or a figure class (`badge`, `count`, `heading-count`, `…-count`, `…-number`, `…size`,
   `time`) whose whole content is one number without a tooltip or a word after it
   ([bare-number-rule.mjs](../../web/scripts/bare-number-rule.mjs),
@@ -16305,7 +16309,8 @@ Status: **Built** for the top bar's downloads panel (R-UI-211, R-UI-212) and the
 DL-PROGRESS ([Q-UI-2523](#q-ui-2523--a-running-downloads-figures-each-say-what-they-are-and-the-time-left-stands-beside-the-time-it-runs)),
 and for every other screen in package NUM-WHY: the counts of the page header, the disclosure and the tabs, the bare numbers of the
 survey of every screen, the bulk table's column **Status**
-([Q-UI-2553](#q-ui-2553--a-bulks-state-and-its-failure-are-one-column-status-as-a-rows)) and the check.
+([Q-UI-2553](#q-ui-2553--a-bulks-state-and-its-failure-are-one-column-status-as-a-rows)) and the check; a column's help above a stacked
+list's cards in package POLISH-2.
 
 Acceptance criteria:
 
@@ -16326,6 +16331,10 @@ Acceptance criteria:
   what happens now or why it failed.
 - `node --test` ([lint-rules.test.mjs](../../web/scripts/lint-rules.test.mjs)): the check refuses a pill with a bare count, size or time
   and passes one with its sentence, its word after it or a reviewed exception.
+- Vitest ([data-table.spec.ts](../../web/src/app/shared/ui/data-table.spec.ts), milliseconds;
+  [data-table.states.spec.ts](../../web/src/app/shared/ui/data-table.states.spec.ts), in the states' browser): a column's help stands
+  once above a stacked list's cards, its name and its sign, also of the row's name; a column without help stays hidden there; no card
+  holds a sign.
 
 ## Decisions
 
@@ -46728,3 +46737,25 @@ of its own (measured: 36 rem breaks it in German and keeps it in English; 40 rem
 
 **Choice:** (a). A dialog without a failure keeps its width (Rotate, Disable a Bastion, a project's member). The rule reads text: options
 passed as a variable and a width in `vw` are not seen. **Applied in the spec:** R-UI-042.
+
+### Q-UI-2560 · A column's help stands once above the cards where a list stacks
+
+Status: **Decided by the development agent on 2026-12-22** in building package POLISH-2 — selected from the options below; it stands
+until the owner objects. Built: the class `explains` of a header with help in [data-table.ts](../../web/src/app/shared/ui/data-table.ts)
+and the head of a stacked list in [_list-screens.scss](../../web/src/styles/_list-screens.scss). Tests: `data-table.spec.ts` (web unit,
+milliseconds), `data-table.states.spec.ts` (states tier, under 1 s in each language).
+
+Context: a stacked list hid every header that sorted nothing, its help sign with it
+([Q-UI-391](#q-ui-391--a-stacked-list-keeps-its-sort-buttons-in-a-row-above-its-blocks)): at 390 px the signing keys' **Key created**
+did not say why it stands an hour before **In this state since**
+([Q-UI-2574](#q-ui-2574--key-created-says-why-it-stands-an-hour-before-the-keys-state)), and a file's size under its path was said
+nowhere (R-UI-300). **Key created** is the card's name, which carries no label to put a sign beside.
+
+| Option | For | Against |
+|---|---|---|
+| (a) **The head row above the cards shows each column that has help, its name and its sign, beside the sort buttons (chosen)** | Said once per list, one tab stop per column ([Q-UI-2552](#q-ui-2552--a-number-under-every-rows-name-is-said-once-by-the-columns-help)); it serves the card's name and a field alike, and names the card's name | The sign stands above the cards, not beside the value |
+| (b) The sign in each card's label | Beside the value | A tab stop per row, hundreds on a long list; the card's name has no label |
+| (c) The sign in the first card only | Once, beside a value | The other cards differ from the first; the card's name has no label |
+
+**Choice:** (a). A header whose label is for assistive technology only shows no sign. **Applied in the spec:** R-UI-300, the stacked
+list's head in R-UI-002.
