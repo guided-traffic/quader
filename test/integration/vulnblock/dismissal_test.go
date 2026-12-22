@@ -32,7 +32,7 @@ func TestR_VULN_031_ADismissalEndsAndTheBlockSetInTriageReturns(t *testing.T) {
 		return e.st.Do(web, "PATCH", "/api/v1/vulnerabilities/findings/"+id, e.tokAdmin, []byte(body), "Content-Type", "application/merge-patch+json", "If-Match", "*")
 	}
 	if a := patch(`{"status":"dismissed","dismissalReason":"risk_accepted","dismissedUntil":"2020-01-01T00:00:00Z"}`); a.Status != http.StatusUnprocessableEntity ||
-		!strings.Contains(string(a.Body), "in_past") {
+		!strings.Contains(string(a.Body), `"reason":"future"`) {
 		t.Fatalf("an end in the past: %d %s", a.Status, a.Body)
 	}
 	until := time.Now().Add(time.Hour).UTC().Format(time.RFC3339)

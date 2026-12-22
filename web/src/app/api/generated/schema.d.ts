@@ -26575,8 +26575,8 @@ export interface components {
             dismissalReason?: components["schemas"]["VulnerabilityDismissalReason"];
             /**
              * Format: date-time
-             * @description When the dismissal ends (R-VULN-031): in the future and at most 365 days ahead (`422 in_past`, `too_far`), with the status
-             *     `dismissed` only (`422 not_allowed`). `null` is a dismissal without an end; left out, a dismissed finding keeps its end
+             * @description When the dismissal ends (R-VULN-031): in the future and at most 365 days ahead (`422`, reason `future`, `too_far`), with the
+             *     status `dismissed` only (reason `not_for_kind`). `null` is a dismissal without an end; left out, a dismissed finding keeps its end
              *     and any other finding that is dismissed gets none. A change of the end alone is a change.
              */
             dismissedUntil?: string | null;
