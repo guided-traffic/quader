@@ -143,7 +143,7 @@ func onRemoved(ctx context.Context, tx formats.Tx, st Store, e formats.ItemsEven
 			return err
 		}
 	}
-	cascade := &cascader{ctx: ctx, tx: tx, st: st, e: e, name: name, g: g, removed: maps.Clone(g.manifests)}
+	cascade := &cascader{ctx: ctx, tx: tx, st: st, e: e, name: name, g: g, removed: map[[32]byte]bool{}, stay: map[[32]byte]bool{}}
 	changed := false
 	tags := make([]string, 0, len(g.tags))
 	for t := range g.tags {
@@ -194,8 +194,8 @@ type cascader struct {
 	// refs are the manifests that name a digest, as readHolders read them.
 	refs map[[32]byte][][32]byte
 	// removed are the manifests this event takes: its manifest items and the rows it drops (a list's child taken with its blob). The trash
-	// keeps their rows, so their references refuse nothing, here or in the events the cascade runs.
-	removed map[[32]byte]bool
+	// keeps their rows, so their references refuse nothing, here or in the events the cascade runs. stay are the ones found to stay.
+	removed, stay map[[32]byte]bool
 }
 
 func (c *cascader) add(p string) { c.paths = append(c.paths, p) }
@@ -251,28 +251,65 @@ func (c *cascader) tagRemoved(sha []byte) error {
 	return nil
 }
 
-// holders are the manifests of the name that name the target and that this removal keeps. A manifest the same delete takes in another
-// event or batch (ItemsEvent.InScope) is removed now, in this transaction, so that the transaction leaves no reference to what goes. It
-// reads what readHolders read of the target.
+// holders are the manifests of the name that name the target and that this removal keeps, of what readHolders read of the target.
 func (c *cascader) holders(target [32]byte) ([][32]byte, error) {
 	var held [][32]byte
 	for _, r := range c.refs[target] {
-		if c.removed[r] || r == target || removedBefore(c.ctx, c.name, r) {
+		if r == target {
 			continue
 		}
-		if c.e.InScope != nil {
-			in, err := c.e.InScope(c.ctx, ManifestPath(c.name, DigestText(r)))
-			if err != nil {
-				return nil, err
-			}
-			if in {
-				c.add(ManifestPath(c.name, DigestText(r)))
-				continue
-			}
+		stays, err := c.stays(r)
+		if err != nil {
+			return nil, err
 		}
-		held = append(held, r)
+		if stays {
+			held = append(held, r)
+		}
 	}
 	return held, nil
+}
+
+// stays reports whether this removal keeps the manifest d. A manifest is stored as its own item, as the blob a list's child is, or as both
+// (Q-OLL-8), and it goes when every live one of them goes. One that the same delete takes in another event or batch (ItemsEvent.InScope) is
+// removed now, in this transaction, so that the transaction leaves no reference to what goes. A manifest in the trash can stays.
+func (c *cascader) stays(d [32]byte) (bool, error) {
+	if c.removed[d] || c.stay[d] || removedBefore(c.ctx, c.name, d) {
+		return c.stay[d], nil
+	}
+	paths := []string{ManifestPath(c.name, DigestText(d)), BlobPath(c.name, DigestText(d))}
+	live, err := c.st.ExistingItems(c.ctx, c.tx, c.e.Repo.ID, paths)
+	if err != nil {
+		return false, err
+	}
+	if len(live) == 0 && (c.g.manifests[d] || c.g.blobs[d]) {
+		c.removed[d] = true
+		return false, nil
+	}
+	var scoped []string
+	for _, p := range paths {
+		if _, ok := live[p]; !ok && len(live) > 0 {
+			continue
+		}
+		in := false
+		if c.e.InScope != nil {
+			if in, err = c.e.InScope(c.ctx, p); err != nil {
+				return false, err
+			}
+		}
+		if in {
+			scoped = append(scoped, p)
+		} else if len(live) > 0 {
+			c.stay[d] = true
+			return true, nil
+		}
+	}
+	if len(scoped) == 0 {
+		c.stay[d] = true
+		return true, nil
+	}
+	c.paths = append(c.paths, scoped...)
+	c.removed[d] = true
+	return false, nil
 }
 
 // blobsRemoved runs blobRemoved for every blob of the event, with what the database knows of all of them read once.

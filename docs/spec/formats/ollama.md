@@ -258,7 +258,8 @@ CREATE INDEX ollama_references_target ON ollama_references (repo_id, name, targe
   `child` when the list is committed and its own references when the child is (Q-OLL-8).
 - A removal follows the references (Q-OLL-19): a removed tag removes its version, and the manifest when no other tag names it; a
   removed manifest takes its tags, and its row stays while a kept list names it as a child whose blob is stored; a removed blob that a
-  kept manifest of the name still names is refused with 409 `DENIED`. A removal into the trash takes what a delete takes into the same
+  kept manifest of the name still names is refused with 409 `DENIED`. A list's child goes when every file it is stored as goes, so the
+  delete or the move of a whole name takes its lists. A removal into the trash takes what a delete takes into the same
   trash operation, keeps the rows and journals the deletion; the purge drops the rows, journals nothing more and leaves a manifest pushed
   again alone
   ([Q-STOR-744](../storage.md#q-stor-744--a-cascade-follows-the-reason-of-its-removal), [Q-STOR-757](../storage.md#q-stor-757--a-purge-leaves-a-path-that-holds-a-live-item-again)).

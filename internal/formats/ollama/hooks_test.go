@@ -1,11 +1,13 @@
 package ollama
 
 import (
+	"context"
 	"net/http"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/ollama/rows"
 )
 
@@ -166,6 +168,61 @@ func TestR_OLL_005_RemovingAListTakesItsChildrenAndTheirBlobs(t *testing.T) {
 	if got := fx.twin.rowsOf(name); len(got) != 0 {
 		t.Errorf("rows %v", got)
 	}
+}
+
+// TestR_OLL_005_RemovingANameTakesAListWithItsChildren: the delete of a name's folder holds the list, the children stored as its blobs and
+// their layers at once, and takes them all, also when it reaches the hook in events of a part of the files each. A child that a tag of its
+// own keeps refuses the removal of its layer. Unit, milliseconds, two models of a few bytes in memory.
+func TestR_OLL_005_RemovingANameTakesAListWithItsChildren(t *testing.T) {
+	const name = "team/llama"
+	setup := func(t *testing.T) (*fixture, []string, blob) {
+		fx := newFixture(t)
+		if err := pushList(name, "latest", "x")(fx.h); err != nil {
+			t.Fatal(err)
+		}
+		var paths []string
+		for p := range fx.h.LiveItems(name + "/") {
+			paths = append(paths, p)
+		}
+		slices.Sort(paths)
+		_, layers := model("x")
+		return fx, paths, layers[0]
+	}
+	t.Run("at once", func(t *testing.T) {
+		fx, paths, _ := setup(t)
+		if err := fx.h.Remove(t.Context(), nil, "delete", paths...); err != nil {
+			t.Fatal(err)
+		}
+		if live := fx.h.LiveItems(name + "/"); len(live) != 0 {
+			t.Errorf("still stored: %v", live)
+		}
+		if got := fx.twin.rowsOf(name); len(got) != 0 {
+			t.Errorf("rows %v", got)
+		}
+	})
+	t.Run("in parts", func(t *testing.T) {
+		fx, paths, layer := setup(t)
+		var taken []string
+		err := fx.h.Write(t.Context(), nil, func(tx formats.Tx, w formats.PackageWriter) error {
+			return New().OnItemsRemoved(t.Context(), tx, formats.ItemsEvent{
+				Repo: fx.h.Ref(), Items: []formats.RemovedItem{{Item: formats.ItemRef{Repo: fx.h.Ref(), Path: BlobPath(name, layer.digest())}}}, Reason: "delete",
+				Packages: w, Data: fx.twin, Cascade: func(_ context.Context, p ...string) error { taken = append(taken, p...); return nil },
+				InScope: func(_ context.Context, p string) (bool, error) { return slices.Contains(paths, p), nil },
+			})
+		})
+		if cfg, layers := model("x"); err != nil || !slices.Equal(taken, []string{BlobPath(name, digest(manifestOf(cfg, layers)))}) {
+			t.Errorf("the part with the layer takes %v (%v), want the child that names it", taken, err)
+		}
+	})
+	t.Run("a tagged child stays", func(t *testing.T) {
+		fx, paths, _ := setup(t)
+		if err := pushModel(name, "1b", "x")(fx.h); err != nil {
+			t.Fatal(err)
+		}
+		if err := fx.h.Remove(t.Context(), nil, "delete", paths...); err == nil || !strings.Contains(err.Error(), "cannot be deleted") {
+			t.Fatalf("the removal of the layers of a tagged model: %v", err)
+		}
+	})
 }
 
 func mustDigest(t *testing.T, s string) [32]byte {
