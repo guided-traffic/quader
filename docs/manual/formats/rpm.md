@@ -45,6 +45,8 @@ metadata_expire=300
 When the repository's key changes, clients fetch the key file again before the new key is promoted. While a next key is announced,
 **Signing keys** shows the command; **Promote** says for how many days it was announced.
 
+![Signing keys of a local RPM repository during a rotation: the command that fetches the key file again, the primary key and the announced next key](../shots/rpm-signing-keys.light.webp)
+
 On an endpoint with exposure rules the same snippet works ([below](#on-a-customer-endpoint)).
 
 ## Create a repository

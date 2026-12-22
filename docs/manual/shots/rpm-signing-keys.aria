@@ -1,0 +1,55 @@
+- region "Signing keys":
+  - heading "Signing keys" [level=2]
+  - paragraph: "Every index of this repository is signed by its primary key alone. To change the key, create a next key: the key file then announces it beside the primary key. Clients that keep the key in a file fetch the file again before you promote the next key; a client that holds only the old key fails to update after the promotion."
+  - note:
+    - text: The next key is announced since
+    - time: <time>
+    - text: . Quader cannot know which clients fetched the key file again. A client that holds only the old key fails to update after the promotion.
+  - paragraph: Each client fetches the key file again with this command; zypper also imports it.
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: "$ printf 'user = \"%s:%s\"\\n' quader \"${QUADER_TOKEN}\" | sudo curl -fsS --config - -o /etc/pki/rpm-gpg/RPM-GPG-KEY-quader-platform-rpm-internal https://localhost:<port>/api/rpm/platform/rpm-internal/signing-key.asc $ sudo rpm --import /etc/pki/rpm-gpg/RPM-GPG-KEY-quader-platform-rpm-internal # zypper"
+  - table "Signing keys of this repository":
+    - caption: Signing keys of this repository
+    - rowgroup:
+      - row "Key created About the column Key created State Type Origin In this state since Actions":
+        - columnheader "Key created About the column Key created":
+          - text: Key created
+          - button "About the column Key created"
+        - columnheader "State"
+        - columnheader "Type"
+        - columnheader "Origin"
+        - columnheader "In this state since"
+        - columnheader "Actions"
+    - rowgroup:
+      - row "<time> Fingerprint of the key created <time> State Primary Type EdDSA Ed25519 Origin Generated In this state since <time>":
+        - rowheader "<time> Fingerprint of the key created <time>":
+          - time: <time>
+          - button "Fingerprint of the key created <time>"
+        - cell "State Primary"
+        - cell "Type EdDSA Ed25519"
+        - cell "Origin Generated"
+        - cell "In this state since <time>":
+          - text: In this state since
+          - time: <time>
+      - row "<time> Fingerprint of the key created <time> State Next Type EdDSA Ed25519 Origin Generated In this state since <time> Actions for the key created <time>":
+        - rowheader "<time> Fingerprint of the key created <time>":
+          - time: <time>
+          - button "Fingerprint of the key created <time>"
+        - cell "State Next"
+        - cell "Type EdDSA Ed25519"
+        - cell "Origin Generated"
+        - cell "In this state since <time>":
+          - text: In this state since
+          - time: <time>
+        - cell "Actions for the key created <time>":
+          - button "Actions for the key created <time>"
+  - button "Public certificate Primary"
+  - button "Public certificate Next"
+  - paragraph:
+    - text: Key file
+    - code: https://localhost:<port>/api/rpm/platform/rpm-internal/signing-key.asc
+    - button "Copy the key file's address"
+  - heading "Next key" [level=3]
+  - paragraph: A next key exists. Promote it or remove it before you create another.

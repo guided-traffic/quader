@@ -154,6 +154,9 @@ export const docsShots: readonly DocsShot[] = [
   { id: 'setup-cargo', screen: 'setup-cargo-virtual', kind: 'power', state: '', region: 'main quader-client-setup', height: 660 },
   { id: 'setup-apk', screen: 'setup-apk-local', kind: 'power', state: '', region: 'main quader-client-setup', height: 660 },
   { id: 'setup-rpm', screen: 'setup-rpm', kind: 'power', state: '', region: 'main quader-client-setup', height: 660 },
+  // Its one more: the signing keys during a rotation (docs/manual/formats/rpm.md, R-RPM-008): the command every client runs to fetch the
+  // key file again, the primary and the announced next key, a generated key's Key created an hour before its state (Q-UI-2574).
+  { id: 'rpm-signing-keys', screen: 'repository-settings-rpm-keys', kind: 'admin', state: 'keys', region: 'main quader-repository-signing-keys', height: 640 },
   { id: 'setup-composer', screen: 'setup-composer-virtual', kind: 'power', state: '', region: 'main quader-client-setup', height: 660 },
   { id: 'setup-conda', screen: 'setup-conda-virtual', kind: 'power', state: '', region: 'main quader-client-setup', height: 660 },
   { id: 'setup-rubygems', screen: 'setup-rubygems-virtual', kind: 'power', state: '', region: 'main quader-client-setup', height: 660 },
