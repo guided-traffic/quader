@@ -468,8 +468,11 @@ export function stateBadge(state: Bastion['state']): StateBadge {
         flex-basis: 100%;
         padding-block: 0;
       }
+      /* The line is theirs and no more than it: at their content's width they could not wrap, and the third act stood past the card. */
       .head .row-actions {
+        flex: 1 1 100%;
         flex-wrap: wrap;
+        min-inline-size: 0;
         padding-inline-start: calc(1.25rem + var(--quader-space-1));
       }
       .card .title h2 {

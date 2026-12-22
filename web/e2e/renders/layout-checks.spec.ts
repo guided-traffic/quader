@@ -1034,6 +1034,36 @@ test.describe("a page header's actions stand on the middle of the heading's firs
   });
 });
 
+test.describe("a Bastion card's acts stay inside the card (R-UI-240)", () => {
+  // The head as bastion-card.ts renders it while a soft disable drains, its widest: three acts, in German. The component's own styles.
+  const cardCss = (): string =>
+    /styles: `([\s\S]*?)`,/.exec(readFileSync(join(web, 'src', 'app', 'features', 'bastions', 'bastion-card.ts'), 'utf8'))![1]!;
+  const head = `<div style="container: content / inline-size"><section class="card"><div class="head"><div class="title">
+      <h2><button class="fold" type="button"><span class="material-icons chevron" aria-hidden="true">chevron_right</span><span>dmz-leipzig</span></button></h2></div>
+      <div class="row-actions"><button class="btn btn-confirm" type="button">Aktivieren</button><button class="btn btn-default" type="button">Hart deaktivieren …</button><button
+        class="btn btn-tertiary" type="button">Löschen</button></div></div></section></div>`;
+  /** How far the acts reach past the head's end, and on how many lines they stand. */
+  const acts = (page: Page): Promise<{ past: number; lines: number }> =>
+    page.evaluate(() => {
+      const end = document.querySelector('.head')!.getBoundingClientRect().right;
+      const boxes = Array.from(document.querySelectorAll('.row-actions .btn')).map((b) => b.getBoundingClientRect());
+      return { past: Math.ceil(Math.max(...boxes.map((b) => b.right)) - end - 0.5) || 0, lines: new Set(boxes.map((b) => Math.round(b.top))).size };
+    });
+
+  test('R-UI-240 three acts wrap inside the card at 390 px and stand on one line on a wide one; at their content\'s width they reach past it', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await check(page, head, cardCss(), true, 'de');
+    const narrow = await acts(page);
+    expect(narrow.past).toBeLessThanOrEqual(0);
+    expect(narrow.lines).toBe(2);
+    await check(page, head, `${cardCss()} @container content (max-width: 40rem) { .head .row-actions { flex: none; } }`, true, 'de');
+    expect((await acts(page)).past).toBeGreaterThan(0);
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await check(page, head, cardCss(), true, 'de');
+    expect(await acts(page)).toEqual({ past: 0, lines: 1 });
+  });
+});
+
 test.describe('a button joined to a field (R-UI-175)', () => {
   test('R-UI-175 a joined button that the line rule gave margins of -8 px is 48 px beside a field of 32 and is found', async ({
     page,

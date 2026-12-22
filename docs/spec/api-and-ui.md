@@ -38344,7 +38344,8 @@ screens, one line below and no more (`allowed` of [layout.ts](../../web/e2e/rend
 
 *Amended on 2026-12-22 (package WORDS-2):* in the narrow layout too, every line of the head after the name (the hosts, the state badge,
 the marks and the acts) starts where the name starts, after the chevron, the column of the open card's body; the state and the acts
-stood 24 px further left, under the chevron.
+stood 24 px further left, under the chevron. The acts take that line and wrap in it (package POLISH-4): the three German acts of a
+Bastion whose soft disable drains stood 21 px past the panel at 390 px, their box as wide as they are.
 
 ### Q-UI-1642 · The token's acts say what they do, and stand among the tokens
 
