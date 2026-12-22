@@ -523,14 +523,27 @@ func TestR_TFP_007_ADestroyWaitsForItsJob(t *testing.T) {
 			t.Errorf("waits %v, want the job's Retry-After once", *waits)
 		}
 	})
+	// The wait is the resource's timeout. The test does not spend it: the job's read came back running, and the sleep before the next
+	// read ends at once, as at the wait's deadline. A deadline of 50 ms had raced the read itself on a loaded host.
 	t.Run("the wait ends first", func(t *testing.T) {
 		s := newServer(t, accepted, state("running"))
 		a, _ := newTestAPI(t, s, 0)
-		a.sleep = sleepCtx
+		const wait = 45 * time.Minute // not the default of 20 minutes, so the deadline shows whose it is
+		var deadline time.Time
+		a.sleep = func(ctx context.Context, d time.Duration) error {
+			deadline, _ = ctx.Deadline()
+			ended, cancel := context.WithDeadline(ctx, time.Now())
+			defer cancel()
+			return sleepCtx(ended, d)
+		}
+		before := time.Now()
 		var diags diag.Diagnostics
-		a.deleteRepository(context.Background(), "web", "npm-local", nil, nil, 50*time.Millisecond, &diags)
+		a.deleteRepository(context.Background(), "web", "npm-local", nil, nil, wait, &diags)
 		if !diags.HasError() || !strings.Contains(diags[0].Summary(), "did not end in time") {
 			t.Errorf("diagnostics %v, want the job not ended in time", diags)
+		}
+		if deadline.Before(before.Add(wait)) || deadline.After(time.Now().Add(wait)) {
+			t.Errorf("the job was polled until %v, want the wait of %v from the delete", deadline, wait)
 		}
 	})
 	t.Run("the timeouts block names the wait", func(t *testing.T) {

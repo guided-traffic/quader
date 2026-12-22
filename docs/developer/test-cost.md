@@ -4476,3 +4476,18 @@ Not a test: both clients' behaviour at a redirect to another origin, logged once
 `test/e2e/links_env_test.go` is shared code of the links' cases; this change makes it once. With 25 formats a format that declares adds one
 such case of about 12 s to its own leg and nothing to another. The nightly's `format-hex` has not run since HEX-13 (the last nightly,
 2026-12-21, came before it), so its 9 minutes in `nightlyMinutes` stay the estimate of section 146.
+
+## 155. What three test and tooling fixes add (TIDY-2, 2026-12-22)
+
+A catalogue ID under one heading (architecture.md Q-ARCH-1510), the restore's item store kept from the process's hooks (Q-ARCH-1511), and
+two tests held by their event instead of a time. Measured on the development machine (`darwin/arm64`, at a load of 20 to 43 beside other
+sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/tools/coverage` | three subtests of `TestRuleViolations` over the fixture `catalog-two-headings`; the rule in every `-check` | milliseconds; `-check` on the real docs 0.52 to 0.76 s, as before (0.52 to 0.76 s) | five pages of a few lines | none measurable |
+| Unit, `internal/app` | `TestR_HA_054_ARestoreOrAReplayTakesOverNoHookOfTheProcess` (Q-ARCH-1511) | 0.01 s | none | none measurable |
+| Unit, `internal/app` | the subtest "a rotation that does not load" of `TestListenerTLSWiring`, which waits for the refused pair's count | 1.37 to 1.40 s over ten runs at a load of 41; 1.84 to 1.95 s before | as before | about 0.5 s less [I] |
+| Unit, `internal/tfprovider` | the subtest "the wait ends first" of `TestR_TFP_007_ADestroyWaitsForItsJob`, whose wait is never spent | the test 0.00 to 0.01 s over ten runs; 0.05 to 0.06 s before | as before | none measurable |
+
+No integration case and no e2e leg; none of these grows with the number of formats.

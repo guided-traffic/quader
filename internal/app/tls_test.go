@@ -143,14 +143,23 @@ func TestListenerTLSWiring(t *testing.T) {
 		})
 		opsURL := "https://" + h.app.OpsAddr().String()
 		tlstest.WriteFile(t, keyFile, ca.Issue(t, tlstest.Options{}).KeyPEM) // a key of another certificate
-		time.Sleep(1500 * time.Millisecond)
+		// The next pass of the reloader refuses the pair and counts it once. The test waits for that count, not for a time: on a loaded
+		// host a pass ran later than 1.5 s after the write (CAT-PRE, 2026-12-22).
+		counted := fmt.Sprintf("quader_tls_reload_errors_total{kind=\"listener\",listener=\"client\",name=%q} 1\n", certFile)
+		deadline := time.Now().Add(startGuard)
+		for {
+			_, metrics, _, err := httpsGet(t, ca, opsURL+"/metrics")
+			if err == nil && strings.Contains(metrics, counted) {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("the refused rotation is not counted: %v\n%s", err, grepLines(metrics, "quader_tls_"))
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
 		code, _, cs, err := httpsGet(t, ca, opsURL+"/readyz")
 		if err != nil || code != 200 || cs.PeerCertificates[0].SerialNumber.Int64() != 88 {
 			t.Fatalf("after a broken rotation: %d %v", code, err)
-		}
-		_, metrics, _, _ := httpsGet(t, ca, opsURL+"/metrics")
-		if !strings.Contains(metrics, fmt.Sprintf(`quader_tls_reload_errors_total{kind="listener",listener="client",name=%q} 1`, certFile)) {
-			t.Errorf("the refused rotation is not counted:\n%s", grepLines(metrics, "quader_tls_"))
 		}
 	})
 }
