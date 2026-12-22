@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"os"
 	"reflect"
 	"strings"
@@ -72,6 +73,45 @@ func gzipTar(t testing.TB, files ...file) []byte {
 		}
 	}
 	if err := tw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+// longNames is a contents.tar.gz of n empty files whose names are 4,096 bytes each, the longest an entry may have: the fewest
+// entries whose names pass a bound of the names together. One entry is written by archive/tar in the GNU form (a long-name record and
+// the file's header) and copied n times with its number in the name, at the fastest compression: 23 MB of tar in 0.14 MB.
+func longNames(t testing.TB, n int) []byte {
+	t.Helper()
+	const mark = "qqqqqq"
+	var one bytes.Buffer
+	tw := tar.NewWriter(&one)
+	if err := tw.WriteHeader(&tar.Header{
+		Name: mark + strings.Repeat("n", 4096-len(mark)), Typeflag: tar.TypeReg, Mode: 0o644,
+		Format: tar.FormatGNU,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := tw.Flush(); err != nil {
+		t.Fatal(err)
+	}
+	entry := one.Bytes()
+	at := bytes.Index(entry, []byte(mark)) // the long-name record's data, which no header checksum covers
+	var buf bytes.Buffer
+	zw, err := gzip.NewWriterLevel(&buf, gzip.BestSpeed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range n {
+		copy(entry[at:], fmt.Sprintf("%06d", i))
+		if _, err := zw.Write(entry); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := zw.Write(make([]byte, 1024)); err != nil { // the end of the archive
 		t.Fatal(err)
 	}
 	if err := zw.Close(); err != nil {
@@ -343,6 +383,12 @@ func TestR_HEX_005_BoundsAreMarked(t *testing.T) {
 		{
 			"contents.tar.gz past the ratio", tarball(t, tinyMetadata, gzipTar(t, file{name: "zeros", data: zeros.Bytes()})),
 			DefaultLimits(), errs.BoundHexContentsRatio,
+		},
+		{
+			// The names the reader keeps are bound at 16 MiB: 4,097 empty files of 4,096-byte names, which compress past any ratio
+			// a package of code has, so the ratio is lifted here.
+			"contents.tar.gz past 16 MiB of entry names", tarball(t, tinyMetadata, longNames(t, maxNames/4096+1)),
+			small(func(l *Limits) { l.Ratio = 1 << 20 }), errs.BoundHexContentsNameBytes,
 		},
 	}
 	for _, c := range cases {

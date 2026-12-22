@@ -48292,7 +48292,7 @@
       </notes>
       <segment>
         <source>times its packed size that a Hex package&apos;s contents.tar.gz unpacks to</source>
-        <target>Mal die gepackte Größe, auf die das contents.tar.gz eines Hex-Pakets entpackt</target>
+        <target>Mal so groß entpackt wie gepackt (contents.tar.gz eines Hex-Pakets)</target>
       </segment>
     </unit>
     <unit id="downloads.bound.hex-docs-bytes">
@@ -48337,7 +48337,7 @@
       </notes>
       <segment>
         <source>times its packed size that a Hex release&apos;s documentation unpacks to</source>
-        <target>Mal die gepackte Größe, auf die die Dokumentation eines Hex-Releases entpackt</target>
+        <target>Mal so groß entpackt wie gepackt (Dokumentation eines Hex-Releases)</target>
       </segment>
     </unit>
     <unit id="downloads.bound.hex-term-bytes">
