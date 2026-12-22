@@ -19,6 +19,14 @@ export type GetBody<P extends GetPath> = paths[P] extends {
   ? B
   : never;
 
+/**
+ * The sort values the list of GET `P` accepts, as the API description names them, both directions of each key (R-API-010). Every
+ * `sort` of a list's filters has this type (sort-rule.mjs), so an order the server refuses does not compile (Q-UI-2607).
+ */
+export type SortOf<P extends keyof paths> = paths[P] extends { get: { parameters: { query?: { sort?: infer S } } } }
+  ? NonNullable<S>
+  : never;
+
 /** A JSON answer with the metadata the UI needs next to the body. */
 export interface ApiResponse<T> {
   readonly body: T;

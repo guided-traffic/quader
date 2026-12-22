@@ -1,7 +1,8 @@
 import { Component, computed, effect, inject, input, resource, untracked, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { PackageReads } from '../../app/api/package-reads';
+import { PACKAGE_SORTS, PackageReads } from '../../app/api/package-reads';
 import { PackageSort, PackageSummary } from '../../app/api/packages-api';
+import { knownSort } from '../../app/api/query';
 import { FormatCatalog } from '../../app/core/format-names';
 import { LIVE_IDLE_MS, live } from '../../app/core/live-refresh';
 import { ErrorNotice } from '../../app/shared/error-notice';
@@ -12,8 +13,6 @@ import { PackageTable } from '../../app/views/packages/package-table';
 import { BastionData } from '../data/http';
 import { DocumentationHits } from './documentation-hits';
 import { BastionProjectHead } from './project-head';
-
-const KNOWN_SORTS: readonly string[] = ['name', '-name', 'createdAt', '-createdAt', 'updatedAt', '-updatedAt', 'grade', '-grade'];
 
 /**
  * A project's packages at the Bastion (R-UI-229, W-35's B.8), the project's second view beside its repositories (R-UI-273) and its only
@@ -123,11 +122,7 @@ export class PackageListPage {
   });
 
   /** The sort: the column's when one was chosen, else the best match first while a text is searched, else the name. */
-  private readonly apiSort = computed<PackageSort>(() => {
-    const s = this.sort();
-    if (s !== undefined && KNOWN_SORTS.includes(s)) return s as PackageSort;
-    return this.text() ? 'relevance' : 'name';
-  });
+  private readonly apiSort = computed<PackageSort>(() => knownSort(this.sort(), PACKAGE_SORTS) ?? (this.text() ? 'relevance' : 'name'));
   protected readonly tableSort = computed<TableSort | null>(() => {
     const s = this.apiSort();
     return s === 'relevance' ? null : { column: s.replace('-', ''), direction: s.startsWith('-') ? 'desc' : 'asc' };

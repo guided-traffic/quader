@@ -12,7 +12,9 @@ import {
 import { LIVE_IDLE_MS, live } from '../../core/live-refresh';
 import { Router, RouterLink } from '@angular/router';
 import { PackageFilters, PackageSort, PackageSummary, PackagesApi } from '../../api/packages-api';
+import { PACKAGE_SORTS } from '../../api/package-reads';
 import { collectAll } from '../../api/pagination';
+import { knownSort } from '../../api/query';
 import { RepositoriesApi, refOf } from '../../api/repositories-api';
 import { PagedResource, valueOf, readAgainWhileFailed } from '../../shared/paged-resource';
 import { FormatIconView } from '../../shared/format-icon';
@@ -127,12 +129,7 @@ export class PackageList {
   protected readonly formatNames = computed(() => many(this.format()));
   protected readonly repositoryNames = computed(() => many(this.repository()));
   /** The sort: the column's when one was chosen, else the best match first while a text is searched (R-ANS-057), else the name. */
-  protected readonly apiSort = computed<PackageSort>(() => {
-    const s = this.sort();
-    const known: readonly string[] = ['name', '-name', 'createdAt', '-createdAt', 'updatedAt', '-updatedAt', 'grade', '-grade'];
-    if (s !== undefined && known.includes(s)) return s as PackageSort;
-    return this.q()?.trim() ? 'relevance' : 'name';
-  });
+  protected readonly apiSort = computed<PackageSort>(() => knownSort(this.sort(), PACKAGE_SORTS) ?? (this.q()?.trim() ? 'relevance' : 'name'));
   protected readonly tableSort = computed<TableSort | null>(() => {
     const s = this.apiSort();
     return s === 'relevance' ? null : { column: s.replace('-', ''), direction: s.startsWith('-') ? 'desc' : 'asc' };

@@ -580,6 +580,8 @@ type UserFilter struct {
 	Admin string
 	// After is the name of the last user of the previous page.
 	After string
+	// Desc lists the names backwards.
+	Desc bool
 	// Limit is the number of users to return at most; the caller asks for one
 	// more than its page size to know whether another page follows.
 	Limit int
@@ -590,7 +592,7 @@ func (m *Manager) ListUsers(ctx context.Context, f UserFilter) ([]User, error) {
 	var out []User
 	err := m.db.Read(ctx, func(db q.DBTX) error {
 		qs := q.New(db)
-		rows, err := qs.IdentityListUsers(ctx, q.IdentityListUsersParams{
+		rows, err := userRows(ctx, qs, f.Desc, q.IdentityListUsersParams{
 			After: f.After, Query: textfold.Pattern(f.Query), Status: f.Status, Origin: f.Origin, GroupName: f.Group, ExternalFilter: f.External, Admin: f.Admin, MaxRows: int32(clampLimit(f.Limit)), //nolint:gosec // bounded
 		})
 		if err != nil {
@@ -612,6 +614,19 @@ func (m *Manager) ListUsers(ctx context.Context, f UserFilter) ([]User, error) {
 		return fillAvatars(ctx, qs, out)
 	})
 	return out, DBErr("principal.ListUsers", err)
+}
+
+// userRows reads a page of [Manager.ListUsers] in its direction.
+func userRows(ctx context.Context, qs *q.Queries, desc bool, p q.IdentityListUsersParams) ([]q.IdentityListUsersRow, error) {
+	if !desc {
+		return qs.IdentityListUsers(ctx, p)
+	}
+	back, err := qs.IdentityListUsersDesc(ctx, q.IdentityListUsersDescParams(p))
+	rows := make([]q.IdentityListUsersRow, 0, len(back))
+	for _, r := range back {
+		rows = append(rows, q.IdentityListUsersRow(r))
+	}
+	return rows, err
 }
 
 // checkRevision is the If-Match of an update (R-API-012): it locks the principal's

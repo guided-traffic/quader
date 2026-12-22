@@ -11244,7 +11244,7 @@ display name>", for a repository "Usage of <repository key>".
   percentage, and the tooltip names the figure and the place ("From the cache per hour at the instance: 82 % of the limit"): a list
   row carries the ratio, not the amounts ([Q-UI-757](#q-ui-757--the-overviews-meter-says-the-percentage-the-callers-page-the-amounts));
   the caller's page shows the amounts ("246 GB of 300 GB").
-- Every numeric column sorts (the head's sort control and the column header); bytes in decimal units with one decimal ("1.2 GB"),
+- Every numeric column sorts (the head's sort control and the column header), and **Caller** by the name it shows; bytes in decimal units with one decimal ("1.2 GB"),
   the exact count in the tooltip.
 - A row opens the subject's detail (R-UI-184).
 - From 80 rem of the list every column shows; below, **Upstream requests** and **Refused** give way first, then the row stacks
@@ -47752,3 +47752,41 @@ followed opened it again. Every menu of the product did so.
 | (b) A directive on each menu's button | No listener for the document | Each new menu has to remember it |
 
 **Choice:** (a). **Applied in the spec:** R-UI-227.
+
+### Q-UI-2607 · A list offers only the orders its server takes, checked by the types of the API description
+
+Status: **Decided by the development agent on 2026-12-22** (package POLISH-8) — selected from the options below; it stands until the
+owner objects. Built: `SortOf` of [types.ts](../../web/src/app/api/types.ts), `knownSort` of [query.ts](../../web/src/app/api/query.ts),
+[sort-rule.mjs](../../web/scripts/sort-rule.mjs); `IdentityListUsersDesc` and `IdentityListGroupsDesc`. Tests: `lint-rules.test.mjs`
+(R-UI-024), `TestR_AUTH_016_DisableEnableDelete` and `TestAPIOperations` (integration `identity`).
+
+Context: the web wrote each list's sorts by hand. The lists of users and of groups offered both directions, the server took one, and the
+second click on the arrow answered 422. Nothing compared the two.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A list's sort has the type the API description names for its path; a lint rule refuses one written by hand (chosen)** | No test to run and none to extend: a new list with a wrong order does not compile | It holds the web against the description, not the description against the server |
+| (b) A test that reads the sorts of the web and the description | One place that lists all | A new list has to be added to it, or it is a parser of the web's code |
+| (c) A click on every arrow in a journey | The real server answers | Minutes, and it grows with every list |
+
+**Choice:** (a). Every list was compared by hand once, web, description and server: the two were the only faults. Both directions of the
+two lists read the index of the name (20,000 users: 4.3 ms a page of 50 either way; 2,000 groups: 1.1 ms). **Applied in the spec:**
+[identity-and-authentication.md](identity-and-authentication.md) R-AUTH-007 and R-AUTH-018; R-UI-024 and R-UI-025 said so already.
+
+### Q-UI-2608 · The usage lists sort by the name they show
+
+Status: **Decided by the development agent on 2026-12-22** (package POLISH-8) — selected from the options below; it stands until the
+owner objects. Built: `orderByShown` of [usage_api.go](../../internal/api/v1/usage_api.go), also for the assistant's usage. Tests:
+`TestR_LIM_034_TheUsageListSortsByTheNameItShows`, `TestR_AGENT_009_TheUsagePagesWalkEveryCallerOnceInEverySort` (Go unit).
+
+Context: the usage overview and the assistant's usage show a user's display name and sorted by the username, so the names read unsorted
+([Q-UI-2604](#q-ui-2604--a-list-of-every-projects-policies-or-accounts-is-in-the-order-of-the-names-it-shows)).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) By the display name, else the name, without regard to case, then by the name (chosen)** | The arrow is true | None of weight: both lists are sorted in memory already |
+| (b) Show the username first | The order stays | A person is known by the display name on every screen |
+
+**Choice:** (a). No SQL changes. Measured in memory: a page of the overview from 5,000 callers sorts in 2.3 ms, the assistant's in 10 ms
+(1 ms before). The export keeps the username in its column `subject`. **Applied in the spec:** R-UI-183,
+[usage-and-limits.md](usage-and-limits.md) R-LIM-034, [agent.md](agent.md) R-AGENT-009.

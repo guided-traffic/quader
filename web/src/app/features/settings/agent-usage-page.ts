@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { AgentSettingsApi, AgentUsageList, AgentUsagePeriod, AgentUsageQuery, AgentUsageRow } from '../../api/agent-settings-api';
+import { AgentSettingsApi, AgentUsageList, AgentUsagePeriod, AgentUsageQuery, AgentUsageRow, AgentUsageSort } from '../../api/agent-settings-api';
 import { ApiError } from '../../api/problem';
+import { knownSort } from '../../api/query';
 import { LIVE_SLOW_MS, live } from '../../core/live-refresh';
 import { TextField } from '../../shared/access/fields';
 import { formatCount } from '../../shared/format-count';
@@ -13,6 +14,11 @@ import { TimeAgo } from '../../shared/ui/time-ago';
 type PeriodChoice = AgentUsagePeriod | 'range';
 
 const PERIODS: readonly PeriodChoice[] = ['today', '7d', '30d', '90d', 'range'];
+
+/** The sorts of the columns' headers, both directions of each. */
+const SORTS: readonly AgentUsageSort[] = [
+  'name', '-name', 'turns', '-turns', 'promptTokens', '-promptTokens', 'completionTokens', '-completionTokens', 'toolCalls', '-toolCalls', 'lastUsedAt', '-lastUsedAt',
+];
 
 /** A UTC day, YYYY-MM-DD. */
 function utcDay(t: Date): string {
@@ -200,7 +206,7 @@ export class AgentUsagePage {
 
   private readonly query = computed<AgentUsageQuery | null>(() => {
     const s = this.sort();
-    const sort = (s.direction === 'desc' ? '-' : '') + s.column;
+    const sort = knownSort((s.direction === 'desc' ? '-' : '') + s.column, SORTS);
     const p = this.period();
     if (p !== 'range') return { period: p, sort };
     const r = this.range();

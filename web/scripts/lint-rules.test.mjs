@@ -20,6 +20,7 @@ import { countsWithoutOne } from './plural-rule.mjs';
 import { codeText, journeyTextFindings } from './journey-texts-rule.mjs';
 import { NBSP, brokenCounts, brokenCountsInTargets, brokenUnitsInCode } from './count-space-rule.mjs';
 import { decisionNumbersInTestNames } from './test-names-rule.mjs';
+import { looseSorts } from './sort-rule.mjs';
 import { tabStripFindings } from './tab-strip-rule.mjs';
 import { serverTextBindings, serverTextFindings } from './server-text-rule.mjs';
 import { clearedBeforeAnswer, handMadeFailures } from './read-failure-rule.mjs';
@@ -612,6 +613,15 @@ test("a test name that carries a decision's number fails the check, one that car
     [1, 3, 5, 9, 10, 11],
   );
   assert.equal(found[2].title, 'a title on its own line that goes on with Q-AUTH-6');
+});
+
+test('R-UI-024 a sort of an API module that is not the API description\'s fails the rule, and a text asserted to be a sort', () => {
+  const bad = ["  readonly sort?: 'name' | '-name';", '  readonly sort?: string;', "export type ThingSort = 'name' | '-name';", 'export type ThingSort ='];
+  for (const line of bad) assert.deepEqual(looseSorts(line, true), [{ line: 1, text: line.trim() }]);
+  assert.deepEqual(looseSorts(bad.join('\n'), false), []);
+  assert.equal(looseSorts('const s = this.sort() as PackageSort;', false).length, 1);
+  const good = ["  readonly sort?: SortOf<'/api/v1/users'>;", "export type S = 1;\nexport type UsageSort = SortOf<'/a'> & SortOf<'/b'>;", '  readonly sort?: PackageSort;', 'const t = x as TableSort;'];
+  for (const text of good) assert.deepEqual(looseSorts(text, true), []);
 });
 
 test('R-UI-173 a tab strip without quaderTabStrip or without the import of TabStrip fails the check; a marked, imported one passes', () => {

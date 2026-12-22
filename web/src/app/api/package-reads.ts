@@ -12,6 +12,7 @@ import {
   PackageFilters,
   PackageNamespace,
   PackageReadme,
+  PackageSort,
   PackageSummary,
   PackageVersion,
   PackageVersionContents,
@@ -22,6 +23,9 @@ import {
   TerraformProviderDocPage,
   VersionFilters,
 } from './packages-api';
+
+/** The sorts a list of packages takes from its address; the best match is the search's own, not a column's. */
+export const PACKAGE_SORTS: readonly PackageSort[] = ['name', '-name', 'createdAt', '-createdAt', 'updatedAt', '-updatedAt', 'grade', '-grade'];
 
 /**
  * What the views of a package read (R-UI-223): the packages, a package and its versions, a version with its README, documentation and

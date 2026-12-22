@@ -2,7 +2,7 @@ import { Injectable, forwardRef, inject } from '@angular/core';
 import { ApiClient } from './client';
 import { PageFetcher } from './pagination';
 import { cleanQuery, seg } from './query';
-import { Schema } from './types';
+import { Schema, SortOf } from './types';
 
 /*
  * Permission policies, roles and role bindings (R-AUTHZ-021, R-AUTHZ-022; docs/developer/authorization.md).
@@ -29,7 +29,7 @@ export interface PolicyFilters {
   readonly repository?: string;
   /** A project key: the policies of that project (R-AUTHZ-026). */
   readonly project?: string;
-  readonly sort?: 'name' | '-name';
+  readonly sort?: SortOf<'/api/v1/permission-policies'> & SortOf<'/api/v1/projects/{projectKey}/policies'>;
 }
 
 export interface LoadedPolicy {

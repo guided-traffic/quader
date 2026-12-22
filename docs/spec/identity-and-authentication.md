@@ -1707,7 +1707,7 @@ API (administrator unless stated; read operations also accept the system scope
 
 | Method and path | Request | Response | Status codes |
 |---|---|---|---|
-| `GET /api/v1/users?q=&status=&origin=&group=&admin=&external=&limit=&cursor=` | — | Page of users (paging per [api-and-ui.md](api-and-ui.md)) | 200 |
+| `GET /api/v1/users?q=&status=&origin=&group=&admin=&external=&sort=&limit=&cursor=` | — | Page of users (paging per [api-and-ui.md](api-and-ui.md)), by `username` or `-username` | 200 |
 | `GET /api/v1/users/{username}` | — | User record (below) | 200, 404 |
 | `GET /api/v1/users/me` | — | Own record; any authenticated user | 200, 401 |
 | `POST /api/v1/users` | `{"username", "email", "displayName", "external", "identities": [{"provider": "corp", "subject": null}]}`; `external` is `false` when absent (R-AUTH-044) | User with origin `admin`; a `subject` links the identity at once, `null` or none is a pending link (R-AUTH-007) | 201, 400, 409 `already_exists`, 409 `identity_already_linked` (the subject is another user's), 422 `reserved_name` (reserved username, R-AUTH-007), 422 `subject_or_email_required` (a pending link at a public issuer for a user without `email`, Q-AUTH-667) |
@@ -1939,7 +1939,7 @@ API (administrator; read operations also accept `identities:read`):
 | Method and path | Request | Response | Status codes |
 |---|---|---|---|
 | `POST /api/v1/groups` | `{"name": "team-web", "description": "…", "autoJoin": false, "members": ["alice", "sa:ci-bot"]}` | Group | 201, 400, 422, 404 (unknown member; nothing created), 409 |
-| `GET /api/v1/groups?q=&origin=&limit=&cursor=` | — | Page of groups with member counts | 200 |
+| `GET /api/v1/groups?q=&origin=&sort=&limit=&cursor=` | — | Page of groups with member counts, by `name` or `-name` | 200 |
 | `GET /api/v1/groups/{name}` | — | Group, including `roles` (read-only) | 200, 404 |
 | `PATCH /api/v1/groups/{name}` | Any of `description`, `autoJoin`, `name` (rename), `membersExternal` (R-AUTH-044); recent authentication (R-API-007), `syncDetached` (only `false`) | Group | 200, 400, 401, 404, 409, 412, 422, 428 |
 | `DELETE /api/v1/groups/{name}` | — | — | 204, 404, 409 (`managed_by_scim`) |

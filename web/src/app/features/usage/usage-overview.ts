@@ -17,6 +17,7 @@ import {
 import { appendPage, collectAll } from '../../api/pagination';
 import { ApiError } from '../../api/problem';
 import { ProjectsApi } from '../../api/projects-api';
+import { knownSort } from '../../api/query';
 import { BastionsApi } from '../../api/bastions-api';
 import { SessionStore } from '../../core/session-store';
 import { ProjectContext } from '../../core/project-context';
@@ -116,7 +117,7 @@ export class UsageOverview {
       : { project: this.project() ?? null, repository: this.repository() ?? null },
   );
   protected readonly query = computed<UsageQuery>(() => {
-    const sort = SORTS.includes(this.sort() as UsageSort) ? (this.sort() as UsageSort) : undefined;
+    const sort = knownSort(this.sort(), SORTS);
     return {
       period: parsePeriod(this.period()),
       kind: parseKinds(this.kind()),

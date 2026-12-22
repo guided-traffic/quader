@@ -424,7 +424,7 @@ read `ListAgentUsage` of [agent_usage_api.go](../../internal/api/v1/agent_usage_
 - `GET /api/v1/agent/usage` (`usage:read`) answers each caller's sums of a period: `period` `today`, `7d`, `30d` or `90d` (`today`
   `# default`), or `from` and `to` (UTC days, both included); a row per user (`kind` `user`, `ref`, `name`, `displayName`) and one of
   the visitors (`kind` `anonymous`), with `turns`, `promptTokens`, `completionTokens`, `toolCalls`, `lastUsedAt`; sortable by each
-  figure and by the name (`-promptTokens` `# default`), paged by a cursor, with the period's `sums`
+  figure and by the name the list shows (`-promptTokens` `# default`), paged by a cursor, with the period's `sums`
   ([Q-API-592](api-and-ui.md#q-api-592--the-assistants-usage-is-one-list-per-period-sorted-and-paged-with-its-sums),
   [Q-AUTHZ-454](authorization.md#q-authz-454--the-assistants-usage-per-user-is-read-with-usageread)).
 - **Admin area › Settings › Assistant › Assistant usage** (`/admin/settings/assistant/usage`, `usage:read`) shows that list: the

@@ -139,7 +139,7 @@ func agentUsageOrder(field string, desc bool) func(a, b agent.UsageRow) int {
 		var c int
 		switch field {
 		case "name":
-			c = cmp.Compare(a.Name, b.Name)
+			c = cmp.Compare(orderByShown(a.DisplayName, a.Name), orderByShown(b.DisplayName, b.Name))
 		case "turns":
 			c = cmp.Compare(a.Turns, b.Turns)
 		case "completionTokens":
@@ -164,26 +164,26 @@ func agentUsageOrder(field string, desc bool) func(a, b agent.UsageRow) int {
 // agentUsageKey is the place of a row in the cursor: every field the order may compare, so that one key serves every sort.
 func agentUsageKey(u agent.UsageRow) []string {
 	return []string{
-		u.PrincipalID, u.Name, strconv.FormatInt(u.Turns, 10), strconv.FormatInt(u.PromptTokens, 10),
+		u.PrincipalID, u.Name, u.DisplayName, strconv.FormatInt(u.Turns, 10), strconv.FormatInt(u.PromptTokens, 10),
 		strconv.FormatInt(u.CompletionTokens, 10), strconv.FormatInt(u.ToolCalls, 10), strconv.FormatInt(u.LastUsedAt.UnixNano(), 10),
 	}
 }
 
 // agentUsageAfter reads the row of a cursor's key; false for a key no page wrote.
 func agentUsageAfter(key []string) (agent.UsageRow, bool) {
-	if len(key) != 7 {
+	if len(key) != 8 {
 		return agent.UsageRow{}, false
 	}
 	var n [5]int64
 	for i := range n {
-		v, err := strconv.ParseInt(key[2+i], 10, 64)
+		v, err := strconv.ParseInt(key[3+i], 10, 64)
 		if err != nil {
 			return agent.UsageRow{}, false
 		}
 		n[i] = v
 	}
 	return agent.UsageRow{
-		PrincipalID: key[0], Name: key[1], Turns: n[0], PromptTokens: n[1], CompletionTokens: n[2], ToolCalls: n[3],
+		PrincipalID: key[0], Name: key[1], DisplayName: key[2], Turns: n[0], PromptTokens: n[1], CompletionTokens: n[2], ToolCalls: n[3],
 		LastUsedAt: time.Unix(0, n[4]).UTC(),
 	}, true
 }

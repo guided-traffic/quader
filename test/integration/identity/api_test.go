@@ -144,11 +144,16 @@ func TestAPIOperations(t *testing.T) {
 			if got := list(t, next(t).call(get, "/api/v1/users?admin=true", admin, nil)); len(got) != 2 || str(got[0], "username") != "breakglass" || str(got[1], "username") != "root" {
 				t.Fatalf("admin=true: %v", got)
 			}
+			// The second click on a column's arrow asks for the other direction (R-UI-024, R-UI-025).
+			if got := list(t, next(t).call(get, "/api/v1/users?admin=true&sort=-username", admin, nil)); len(got) != 2 || str(got[0], "username") != "root" || str(got[1], "username") != "breakglass" {
+				t.Fatalf("admins, descending: %+v", got)
+			}
+			want(t, next(t).call(get, "/api/v1/groups?sort=-name", admin, nil), 200, "")
 			if got := list(t, next(t).call(get, "/api/v1/users?q=car&origin=admin", admin, nil)); len(got) != 1 || str(got[0], "username") != "carol" {
 				t.Fatalf("q: %v", got)
 			}
 			want(t, next(t).call(get, "/api/v1/users?status=bogus", admin, nil), 422, "validation_failed")
-			want(t, next(t).call(get, "/api/v1/users?sort=-username", admin, nil), 422, "validation_failed")
+			want(t, next(t).call(get, "/api/v1/users?sort=-email", admin, nil), 422, "validation_failed")
 			want(t, next(t).call(get, "/api/v1/users?cursor=zz", admin, nil), 400, "invalid_cursor")
 		})
 		t.Run("R-API-010 a walk with limit=1 visits every user once", func(t *testing.T) {

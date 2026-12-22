@@ -4,7 +4,7 @@ import { Page, PageFetcher } from './pagination';
 import { cleanQuery, seg } from './query';
 import { Versioned } from './repositories-api';
 import { VulnerabilityReads } from './vulnerability-reads';
-import { Schema } from './types';
+import { Schema, SortOf } from './types';
 
 /*
  * Vulnerability findings, advisories, the summary, the trend, the advisory sources and the vulnerabilities
@@ -57,8 +57,9 @@ export const DISMISSAL_REASONS: readonly VulnerabilityDismissalReason[] = [
   'test_only',
 ];
 
+export type FindingSort = SortOf<'/api/v1/vulnerabilities/findings'>;
 /** The sort values of `GET /api/v1/vulnerabilities/findings`; a leading `-` sorts descending. */
-export const FINDING_SORTS = [
+export const FINDING_SORTS: readonly FindingSort[] = [
   '-severity',
   'severity',
   '-detectedAt',
@@ -71,8 +72,7 @@ export const FINDING_SORTS = [
   '-status',
   '-epss',
   'epss',
-] as const;
-export type FindingSort = (typeof FINDING_SORTS)[number];
+];
 
 /** The filters of the findings list and of its export (R-VULN-020); all optional. */
 export interface FindingFilters {

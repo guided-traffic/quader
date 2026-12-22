@@ -52,6 +52,8 @@
 //  - R-UI-042, Q-UI-2559: a dialog that can show a failure (its template holds <quader-error-notice> or a component that does) is opened
 //    at least as wide as the shared dialog, in a screen and in its dialog state, so a failure's request ID keeps its line
 //    (dialog-width-rule.mjs).
+//  - R-UI-024: the sort of a list's filters is SortOf<'<path>'>, the values the API description names, and an address's text becomes a
+//    sort through knownSort, so a list that offers an order the server refuses does not compile (sort-rule.mjs).
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -77,6 +79,7 @@ import { directTimeFormatting } from './time-format-rule.mjs';
 import { spacedWrappers, spacedWrappersInTargets, unwrappedStops, unwrappedStopsInTargets } from './with-stop-rule.mjs';
 import { countsWithoutOne } from './plural-rule.mjs';
 import { brokenCounts, brokenCountsInTargets, brokenUnitsInCode } from './count-space-rule.mjs';
+import { looseSorts } from './sort-rule.mjs';
 import { untypedAnswers } from './render-answers-rule.mjs';
 import { englishLocators, pageWords } from './walk-words-rule.mjs';
 import { componentsOf, failureComponents, narrowFailureDialogs, sharedWidth } from './dialog-width-rule.mjs';
@@ -224,6 +227,16 @@ for (const file of sources.filter((p) => /\.(ts|scss|css)$/.test(p) && !p.endsWi
   for (const { line, text } of focusRingMisuse(readFileSync(file, 'utf8'))) {
     failed = true;
     console.error(`R-UI-044: ${relative(root, file)}:${line}: the focus ring is a whole outline; write outline: var(--quader-focus-ring): ${text}`);
+  }
+}
+
+// A list offers only the orders its server takes: every sort has the API description's type (R-UI-024, Q-UI-2607).
+for (const file of sources.filter((p) => p.endsWith('.ts') && !p.endsWith('.spec.ts'))) {
+  const rel = relative(root, file).split(sep).join('/');
+  if (rel.startsWith('src/app/api/generated/') || rel.startsWith('src/app/api/testing/')) continue;
+  for (const { line, text } of looseSorts(readFileSync(file, 'utf8'), rel.startsWith('src/app/api/'))) {
+    failed = true;
+    console.error(`R-UI-024: ${rel}:${line}: a sort the API description does not check; type it SortOf<'<path>'> and read a text with knownSort: ${text}`);
   }
 }
 

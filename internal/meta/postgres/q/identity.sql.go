@@ -1650,6 +1650,74 @@ func (q *Queries) IdentityListGroups(ctx context.Context, arg IdentityListGroups
 	return items, nil
 }
 
+const identityListGroupsDesc = `-- name: IdentityListGroupsDesc :many
+SELECT p.id::text AS id, p.name, g.description, g.auto_join, g.sync_detached, g.members_external, g.origin, p.created_at, p.revision,
+       (SELECT count(DISTINCT m.member_id) FROM group_membership m WHERE m.group_id = p.id) AS member_count
+  FROM principal p JOIN user_group g ON g.principal_id = p.id
+ WHERE p.kind = 'group' AND p.name < COALESCE(NULLIF($1::text, ''), '~')
+   AND ($2::text = '' OR p.name ~ $2::text)
+   AND ($3::text = '' OR g.origin = $3::text)
+ ORDER BY p.name DESC
+ LIMIT $4::int
+`
+
+type IdentityListGroupsDescParams struct {
+	After   string
+	Query   string
+	Origin  string
+	MaxRows int32
+}
+
+type IdentityListGroupsDescRow struct {
+	ID              string
+	Name            string
+	Description     string
+	AutoJoin        bool
+	SyncDetached    bool
+	MembersExternal bool
+	Origin          string
+	CreatedAt       pgtype.Timestamptz
+	Revision        int64
+	MemberCount     int64
+}
+
+// The same list backwards; '~' sorts after every name.
+func (q *Queries) IdentityListGroupsDesc(ctx context.Context, arg IdentityListGroupsDescParams) ([]IdentityListGroupsDescRow, error) {
+	rows, err := q.db.Query(ctx, identityListGroupsDesc,
+		arg.After,
+		arg.Query,
+		arg.Origin,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []IdentityListGroupsDescRow{}
+	for rows.Next() {
+		var i IdentityListGroupsDescRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Description,
+			&i.AutoJoin,
+			&i.SyncDetached,
+			&i.MembersExternal,
+			&i.Origin,
+			&i.CreatedAt,
+			&i.Revision,
+			&i.MemberCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const identityListProjectServiceAccounts = `-- name: IdentityListProjectServiceAccounts :many
 SELECT p.id::text AS id, p.name, p.status, p.created_at, p.revision, s.description,
        pr.key::text AS project,
@@ -2171,6 +2239,117 @@ func (q *Queries) IdentityListUsers(ctx context.Context, arg IdentityListUsersPa
 	items := []IdentityListUsersRow{}
 	for rows.Next() {
 		var i IdentityListUsersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Status,
+			&i.CreatedAt,
+			&i.Revision,
+			&i.Email,
+			&i.EmailVerified,
+			&i.DisplayName,
+			&i.Origin,
+			&i.IsBreakGlass,
+			&i.DisabledReason,
+			&i.LastLoginAt,
+			&i.ScimExternalID,
+			&i.External,
+			&i.ExternalGroups,
+			&i.GroupClaimMissing,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const identityListUsersDesc = `-- name: IdentityListUsersDesc :many
+SELECT p.id::text AS id, p.name, p.status, p.created_at, p.revision,
+       coalesce(u.email, '')::text AS email, u.email_verified, coalesce(u.display_name, '')::text AS display_name,
+       u.origin, u.is_break_glass, coalesce(u.disabled_reason, '')::text AS disabled_reason,
+       u.last_login_at, coalesce(u.scim_external_id, '')::text AS scim_external_id, u.external,
+       array(SELECT g.name FROM group_membership m JOIN user_group ug ON ug.principal_id = m.group_id JOIN principal g ON g.id = m.group_id
+              WHERE m.member_id = p.id AND ug.members_external AND NOT u.is_break_glass GROUP BY g.name ORDER BY g.name)::text[] AS external_groups,
+       'null'::text AS group_claim_missing
+  FROM principal p JOIN app_user u ON u.principal_id = p.id
+ WHERE p.kind = 'user'
+   AND p.name < COALESCE(NULLIF($1::text, ''), '~')
+   AND ($2::text = '' OR ($2::text = 'true') = (
+          u.external OR (NOT u.is_break_glass AND EXISTS (
+            SELECT 1 FROM group_membership m JOIN user_group ug ON ug.principal_id = m.group_id
+             WHERE m.member_id = p.id AND ug.members_external))))
+   AND ($3::text = '' OR p.name ~ $3::text OR u.email ~ $3::text)
+   AND ($4::text = ''
+        OR ($4::text = 'locked' AND u.is_break_glass
+            AND EXISTS (SELECT 1 FROM auth_lockout l WHERE l.account_key = 'break-glass' AND l.locked_until > now()))
+        OR ($4::text <> 'locked' AND p.status = $4::text))
+   AND ($5::text = '' OR u.origin = $5::text)
+   AND ($6::text = '' OR EXISTS (
+          SELECT 1 FROM group_membership m JOIN principal g ON g.id = m.group_id
+           WHERE m.member_id = p.id AND g.name = $6::text))
+   AND ($7::text = '' OR ($7::text = 'true') = (
+          u.is_break_glass OR EXISTS (
+            SELECT 1 FROM authz_role_binding b
+             WHERE b.role = 'admin'
+               AND (b.principal_id = p.id
+                    OR b.principal_id IN (SELECT m.group_id FROM group_membership m WHERE m.member_id = p.id)))))
+ ORDER BY p.name DESC
+ LIMIT $8::int
+`
+
+type IdentityListUsersDescParams struct {
+	After          string
+	ExternalFilter string
+	Query          string
+	Status         string
+	Origin         string
+	GroupName      string
+	Admin          string
+	MaxRows        int32
+}
+
+type IdentityListUsersDescRow struct {
+	ID                string
+	Name              string
+	Status            string
+	CreatedAt         pgtype.Timestamptz
+	Revision          int64
+	Email             string
+	EmailVerified     bool
+	DisplayName       string
+	Origin            string
+	IsBreakGlass      bool
+	DisabledReason    string
+	LastLoginAt       pgtype.Timestamptz
+	ScimExternalID    string
+	External          bool
+	ExternalGroups    []string
+	GroupClaimMissing string
+}
+
+// The same list backwards; '~' sorts after every username.
+func (q *Queries) IdentityListUsersDesc(ctx context.Context, arg IdentityListUsersDescParams) ([]IdentityListUsersDescRow, error) {
+	rows, err := q.db.Query(ctx, identityListUsersDesc,
+		arg.After,
+		arg.ExternalFilter,
+		arg.Query,
+		arg.Status,
+		arg.Origin,
+		arg.GroupName,
+		arg.Admin,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []IdentityListUsersDescRow{}
+	for rows.Next() {
+		var i IdentityListUsersDescRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,

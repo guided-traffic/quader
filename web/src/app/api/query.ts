@@ -10,6 +10,11 @@ export function cleanQuery(filters: object): QueryParams {
   return out;
 }
 
+/** The sort of an address or of a column header where it is one of the list's own, else undefined: an address edited by hand never reaches the API. */
+export function knownSort<S extends string>(value: string | undefined, known: readonly S[]): S | undefined {
+  return known.find((s) => s === value);
+}
+
 /**
  * One segment of a path the UI requests, in the main installation's application and the Bastion's (R-API-002, R-BAS-103): every byte
  * but the unreserved characters of RFC 3986 as `%XX`, so a username's `@` and `+`, a principal reference's `:` and a catalogue path

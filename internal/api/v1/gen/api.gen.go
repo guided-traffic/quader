@@ -13191,12 +13191,15 @@ func (e ListGroupsParamsOrigin) Valid() bool {
 
 // Defines values for ListGroupsParamsSort.
 const (
-	ListGroupsParamsSortName ListGroupsParamsSort = "name"
+	ListGroupsParamsSortMinusName ListGroupsParamsSort = "-name"
+	ListGroupsParamsSortName      ListGroupsParamsSort = "name"
 )
 
 // Valid indicates whether the value is a known member of the ListGroupsParamsSort enum.
 func (e ListGroupsParamsSort) Valid() bool {
 	switch e {
+	case ListGroupsParamsSortMinusName:
+		return true
 	case ListGroupsParamsSortName:
 		return true
 	default:
@@ -14916,12 +14919,15 @@ func (e ListUsersParamsOrigin) Valid() bool {
 
 // Defines values for ListUsersParamsSort.
 const (
-	ListUsersParamsSortUsername ListUsersParamsSort = "username"
+	ListUsersParamsSortMinusUsername ListUsersParamsSort = "-username"
+	ListUsersParamsSortUsername      ListUsersParamsSort = "username"
 )
 
 // Valid indicates whether the value is a known member of the ListUsersParamsSort enum.
 func (e ListUsersParamsSort) Valid() bool {
 	switch e {
+	case ListUsersParamsSortMinusUsername:
+		return true
 	case ListUsersParamsSortUsername:
 		return true
 	default:
@@ -34299,7 +34305,7 @@ type ListAgentUsageParams struct {
 	// To The last UTC day of the period, with `from`; not before `from`.
 	To *openapi_types.Date `form:"to,omitempty" json:"to,omitempty"`
 
-	// Sort The sort field, `-` before it for descending.
+	// Sort The sort field, `-` before it for descending; `name` is the name a list shows, the display name where there is one.
 	Sort *ListAgentUsageParamsSort `form:"sort,omitempty" json:"sort,omitempty"`
 
 	// Limit Page size, 1 to `api.page_size_max` (R-API-010).
@@ -36540,7 +36546,7 @@ type ListRepositoryServiceAccountsParams struct {
 	// Q Case-insensitive substring of the name.
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 
-	// Sort `name` is the default; a leading `-` reverses the order.
+	// Sort `name`, the one order of this list.
 	Sort *ListRepositoryServiceAccountsParamsSort `form:"sort,omitempty" json:"sort,omitempty"`
 
 	// Limit Page size, 1 to `api.page_size_max` (R-API-010).
@@ -36690,7 +36696,7 @@ type ListProjectServiceAccountsParams struct {
 	// Q Case-insensitive substring of the name.
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 
-	// Sort `name` is the default; a leading `-` reverses the order.
+	// Sort `name`, the one order of this list.
 	Sort *ListProjectServiceAccountsParamsSort `form:"sort,omitempty" json:"sort,omitempty"`
 
 	// Limit Page size, 1 to `api.page_size_max` (R-API-010).
@@ -36780,7 +36786,7 @@ type ListProjectUsageParams struct {
 	// Q A search on the subject's name or address.
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 
-	// Sort Sort field.
+	// Sort Sort field; `name` is the name a list shows, a user's display name where it has one, without regard to case.
 	Sort *ListProjectUsageParamsSort `form:"sort,omitempty" json:"sort,omitempty"`
 
 	// Order desc (default) or asc.
@@ -36825,7 +36831,7 @@ type ExportProjectUsageParams struct {
 	// Q A search on the subject's name or address.
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 
-	// Sort Sort field.
+	// Sort Sort field; `name` is the name a list shows, a user's display name where it has one, without regard to case.
 	Sort *ExportProjectUsageParamsSort `form:"sort,omitempty" json:"sort,omitempty"`
 }
 
@@ -37656,7 +37662,7 @@ type ListUsageParams struct {
 	// Q A search on the subject's name or address.
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 
-	// Sort Sort field.
+	// Sort Sort field; `name` is the name a list shows, a user's display name where it has one, without regard to case.
 	Sort *ListUsageParamsSort `form:"sort,omitempty" json:"sort,omitempty"`
 
 	// Order desc (default) or asc.
@@ -37704,7 +37710,7 @@ type ExportUsageParams struct {
 	// Q A search on the subject's name or address.
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 
-	// Sort Sort field.
+	// Sort Sort field; `name` is the name a list shows, a user's display name where it has one, without regard to case.
 	Sort *ExportUsageParamsSort `form:"sort,omitempty" json:"sort,omitempty"`
 }
 

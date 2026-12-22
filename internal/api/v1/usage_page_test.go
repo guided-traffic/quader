@@ -17,7 +17,7 @@ import (
 // under a millisecond.
 func TestR_LIM_034_TheUsageListPagesEveryRowOnce(t *testing.T) {
 	row := func(kind limits.SubjectKind, ref, name string, requests int64) usageRow {
-		return usageRow{name: name, u: usage.SubjectUsage{Kind: kind, Ref: ref, Requests: requests}}
+		return usageRow{name: name, order: orderByShown("", name), u: usage.SubjectUsage{Kind: kind, Ref: ref, Requests: requests}}
 	}
 	rows := []usageRow{
 		row(limits.KindUser, "u1", "ann", 5), row(limits.KindTechnicalToken, "t1", "ann", 5), row(limits.KindUser, "u2", "ann", 5),
@@ -98,4 +98,34 @@ func TestR_LIM_034_TheUsageListPagesEveryRowOnce(t *testing.T) {
 			t.Fatalf("the cursor of its own sort: %+v, %v", uq.after, err)
 		}
 	})
+}
+
+// A person looks for the name the list shows: a user's display name where it has one, without regard to case (Q-UI-2608). The export
+// keeps the username. Go unit, five rows.
+func TestR_LIM_034_TheUsageListSortsByTheNameItShows(t *testing.T) {
+	var rows []usageRow
+	for _, rep := range []map[string]any{
+		{"kind": "user", "id": "amy", "name": "amy", "displayName": "Zora Kern"},
+		{"kind": "user", "id": "zed", "name": "zed", "displayName": "alice Kern"},
+		{"kind": "user", "id": "bob", "name": "bob", "displayName": nil},
+		{"kind": "technicalToken", "id": "t1", "name": "Build", "account": "sa:ci"},
+		{"kind": "user", "id": "abe", "name": "abe", "displayName": "Alice Kern"},
+	} {
+		name, order, text := subjectNames(rep)
+		rows = append(rows, usageRow{name: name, order: order, text: text, u: usage.SubjectUsage{Kind: limits.KindUser, Ref: name}})
+	}
+	for _, asc := range []bool{true, false} {
+		want := []string{"abe", "zed", "bob", "Build", "amy"}
+		if !asc {
+			slices.Reverse(want)
+		}
+		var got []string
+		page, _ := usagePage(slices.Clone(rows), usageQuery{sort: "name", asc: asc, limit: 10})
+		for _, r := range page {
+			got = append(got, r.name)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("ascending %v: %v, want %v", asc, got, want)
+		}
+	}
 }

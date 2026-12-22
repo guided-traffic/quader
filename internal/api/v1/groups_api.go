@@ -37,7 +37,7 @@ func (s *Server) ListGroups(w http.ResponseWriter, r *http.Request, _ gen.ListGr
 	}
 	lq, err := ParseList(r, ListSpec{Filters: []string{"q", "origin"}, Sorts: []string{"name"}, DefaultSort: "name"}, s.o.API.Config)
 	if err == nil {
-		err = firstErr(ascending(lq), oneOf("origin", lq.First("origin"), "admin", "oidc", "scim"))
+		err = oneOf("origin", lq.First("origin"), "admin", "oidc", "scim")
 	}
 	var after string
 	if err == nil {
@@ -47,7 +47,7 @@ func (s *Server) ListGroups(w http.ResponseWriter, r *http.Request, _ gen.ListGr
 		httpserver.Problem(w, r, err)
 		return
 	}
-	rows, err := s.o.Auth.Manager.ListGroups(r.Context(), principal.GroupFilter{Query: lq.First("q"), Origin: lq.First("origin"), After: after, Limit: lq.FetchLimit()})
+	rows, err := s.o.Auth.Manager.ListGroups(r.Context(), principal.GroupFilter{Query: lq.First("q"), Origin: lq.First("origin"), After: after, Desc: lq.Desc, Limit: lq.FetchLimit()})
 	if err != nil {
 		failIdentity(w, r, err)
 		return

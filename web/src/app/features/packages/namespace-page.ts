@@ -8,6 +8,7 @@ import { RowDescription } from '../../shared/ui/row-description';
 import { MalwareSignaturesStore } from '../../core/malware-signatures';
 import { Router, RouterLink } from '@angular/router';
 import { NamespaceClaim, NamespaceRepository, PackageSort, PackageSummary, PackagesApi } from '../../api/packages-api';
+import { knownSort } from '../../api/query';
 import { LIVE_IDLE_MS, live } from '../../core/live-refresh';
 import { formatName, namespaceDescription, namespacePublishingIntro } from '../../core/format-names';
 import { sentenceParts } from '../../shared/sentence';
@@ -33,7 +34,7 @@ import { OwnerRef, ownerChoice } from './owners-model';
 import { PublishersTable } from './publishers-table';
 
 /** The sorts of the page's column headers. */
-const NAMESPACE_SORTS: readonly string[] = ['name', '-name', 'updatedAt', '-updatedAt', 'grade', '-grade'];
+const NAMESPACE_SORTS: readonly PackageSort[] = ['name', '-name', 'updatedAt', '-updatedAt', 'grade', '-grade'];
 
 /**
  * The page of a name (R-UI-220, Q-UI-1290 to Q-UI-1294): a namespace (Ansible Galaxy), a scope (npm) or a path prefix (OCI), made from
@@ -62,10 +63,7 @@ export class NamespacePage {
   /** The query parameter `sort`: a column header's, the name by default (R-UI-003). */
   readonly sort = input<string | undefined>();
   /** The sort the server applies: the name, the update or the stored grade over the whole list (Q-UI-373). */
-  protected readonly apiSort = computed<PackageSort>(() => {
-    const s = this.sort();
-    return s !== undefined && NAMESPACE_SORTS.includes(s) ? (s as PackageSort) : 'name';
-  });
+  protected readonly apiSort = computed<PackageSort>(() => knownSort(this.sort(), NAMESPACE_SORTS) ?? 'name');
   protected readonly tableSort = computed<TableSort>(() => {
     const s = this.apiSort();
     return { column: s.replace('-', ''), direction: s.startsWith('-') ? 'desc' : 'asc' };

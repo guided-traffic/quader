@@ -3543,7 +3543,7 @@ paths:
           description: "`username` is the default; a leading `-` reverses the order."
           schema:
             type: string
-            enum: [username]
+            enum: [username, "-username"]
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"
       responses:
@@ -4175,7 +4175,7 @@ paths:
           description: "`name` is the default; a leading `-` reverses the order."
           schema:
             type: string
-            enum: [name]
+            enum: [name, "-name"]
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"
       responses:
@@ -4642,7 +4642,7 @@ paths:
             type: string
         - name: sort
           in: query
-          description: "`name` is the default; a leading `-` reverses the order."
+          description: "`name`, the one order of this list."
           schema:
             type: string
             enum: [name]
@@ -5898,7 +5898,7 @@ paths:
             type: string
         - name: sort
           in: query
-          description: "`name` is the default; a leading `-` reverses the order."
+          description: "`name`, the one order of this list."
           schema:
             type: string
             enum: [name]
@@ -20566,7 +20566,7 @@ paths:
             format: date
         - name: sort
           in: query
-          description: The sort field, `-` before it for descending.
+          description: The sort field, `-` before it for descending; `name` is the name a list shows, the display name where there is one.
           schema:
             type: string
             enum: [name, -name, turns, -turns, promptTokens, -promptTokens, completionTokens, -completionTokens, toolCalls, -toolCalls,
@@ -30922,7 +30922,7 @@ paths:
             type: string
         - name: sort
           in: query
-          description: "Sort field."
+          description: "Sort field; `name` is the name a list shows, a user's display name where it has one, without regard to case."
           schema:
             type: string
             enum: [requests, cachedBytes, uncachedBytes, upstreamRequests, refused, utilisation, name]
@@ -31005,7 +31005,7 @@ paths:
             type: string
         - name: sort
           in: query
-          description: "Sort field."
+          description: "Sort field; `name` is the name a list shows, a user's display name where it has one, without regard to case."
           schema:
             type: string
             enum: [requests, cachedBytes, uncachedBytes, upstreamRequests, refused, utilisation, name]
@@ -31129,7 +31129,7 @@ paths:
             type: string
         - name: sort
           in: query
-          description: "Sort field."
+          description: "Sort field; `name` is the name a list shows, a user's display name where it has one, without regard to case."
           schema:
             type: string
             enum: [requests, cachedBytes, uncachedBytes, upstreamRequests, refused, utilisation, name]
@@ -31211,7 +31211,7 @@ paths:
             type: string
         - name: sort
           in: query
-          description: "Sort field."
+          description: "Sort field; `name` is the name a list shows, a user's display name where it has one, without regard to case."
           schema:
             type: string
             enum: [requests, cachedBytes, uncachedBytes, upstreamRequests, refused, utilisation, name]

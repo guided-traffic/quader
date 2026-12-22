@@ -23347,10 +23347,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1269 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1271 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1269 questions</summary>
+<summary>Q-UI: 1271 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24623,6 +24623,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2604](spec/api-and-ui.md#q-ui-2604--a-list-of-every-projects-policies-or-accounts-is-in-the-order-of-the-names-it-shows) | A list of every project's policies or accounts is in the order of the names it shows | Decided by the development agent on 2026-12-22 | (a). | — |
 | [Q-UI-2605](spec/api-and-ui.md#q-ui-2605--a-groups-heading-starts-where-its-content-does-by-one-rule) | A group's heading starts where its content does, by one rule | Decided by the development agent on 2026-12-22 | (a). | — |
 | [Q-UI-2606](spec/api-and-ui.md#q-ui-2606--a-second-click-on-a-menus-button-closes-the-menu-in-safari) | A second click on a menu's button closes the menu in Safari | Decided by the development agent on 2026-12-22 | (a). | — |
+| [Q-UI-2607](spec/api-and-ui.md#q-ui-2607--a-list-offers-only-the-orders-its-server-takes-checked-by-the-types-of-the-api-description) | A list offers only the orders its server takes, checked by the types of the API description | Decided by the development agent on 2026-12-22 | (a). | — |
+| [Q-UI-2608](spec/api-and-ui.md#q-ui-2608--the-usage-lists-sort-by-the-name-they-show) | The usage lists sort by the name they show | Decided by the development agent on 2026-12-22 | (a). | — |
 
 </details>
 

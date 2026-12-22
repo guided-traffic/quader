@@ -3,7 +3,7 @@ import { ApiClient } from './client';
 import { PageFetcher } from './pagination';
 import { cleanQuery } from './query';
 import type { operations } from './generated/schema';
-import { Schema } from './types';
+import { Schema, SortOf } from './types';
 
 /** The answer of `GET /api/v1/search/suggestions` (R-API-060): one member per kind asked. */
 export type SearchSuggestions = Schema<'SearchSuggestions'>;
@@ -24,7 +24,7 @@ export type FileHit = Schema<'FileHit'>;
 /** The rung of the ladder a name matched the text on (Q-API-500): `exact`, `prefix`, `word`, `part` or `similar`. */
 export type NameMatch = Schema<'NameMatch'>;
 /** The orders of the file search (Q-API-503): the ladder, the name, or the last change. */
-export type FileSort = NonNullable<NonNullable<operations['searchItems']['parameters']['query']>['sort']>;
+export type FileSort = SortOf<'/api/v1/search/items'>;
 
 /** The parameters of `GET /api/v1/search/items` (R-API-028); each is one field of the tab Files and one parameter of its address. */
 export interface FileSearchQuery {

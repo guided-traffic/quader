@@ -669,7 +669,7 @@ type usageQuery struct {
 	after *usageKey
 }
 
-// usageKey is the place of a row in the list's order (R-API-010): the value of the sort field (0 for the name), the subject's name,
+// usageKey is the place of a row in the list's order (R-API-010): the value of the sort field (0 for the name), the name the row shows (orderByShown),
 // and the subject's kind and ID, which no two rows share, as the tie-breaker.
 type usageKey struct {
 	Value float64 `json:"v"`
@@ -773,14 +773,17 @@ func parseUsageQuery(r *http.Request) (usageQuery, error) {
 type usageRow struct {
 	rep   map[string]any
 	name  string
+	order string // what the sort by name compares (orderByShown)
 	text  string // what the search q= matches: every name of the subject, lower case
 	state string
 	u     usage.SubjectUsage
 }
 
-// subjectNames are the name a row sorts and exports by and the text its search matches (R-LIM-034: "a search on the subject's
-// name or address"): a user's name and display name, a technical token's name and account, a CI project's path and ID.
-func subjectNames(rep map[string]any) (name, text string) {
+// subjectNames are the name a row exports, the name the list sorts by and the text its search matches (R-LIM-034: "a search on the
+// subject's name or address"): a user's name and display name, a technical token's name and account, a CI project's path and ID. The
+// list sorts by the name a caller's row shows, a user's display name where it has one, without regard to case, then by the name itself
+// (Q-UI-2608).
+func subjectNames(rep map[string]any) (name, order, text string) {
 	str := func(k string) string { v, _ := rep[k].(string); return v }
 	switch rep["kind"] {
 	case "user", "technicalToken":
@@ -792,7 +795,13 @@ func subjectNames(rep map[string]any) (name, text string) {
 	default:
 		name = str("id")
 	}
-	return name, textfold.Fold(strings.Join([]string{name, str("id"), str("displayName"), str("account"), str("address")}, "\x00"))
+	return name, orderByShown(str("displayName"), name), textfold.Fold(strings.Join([]string{name, str("id"), str("displayName"), str("account"), str("address")}, "\x00"))
+}
+
+// orderByShown is what a list of callers compares for the sort by name: the display name where there is one, else the name, folded, and
+// the name after it, so that two people of one display name keep one order.
+func orderByShown(display, name string) string {
+	return textfold.Fold(cmp.Or(display, name)) + "\x00" + name
 }
 
 // usageRows reads, names and states the rows of a scope (R-LIM-034).
@@ -826,7 +835,7 @@ func (s *Server) usageRows(ctx context.Context, l LimitsServices, uq usageQuery,
 	out := make([]usageRow, 0, len(rows))
 	for _, u := range rows {
 		rep := s.subjectRep(ctx, l, n, u.Kind, u.Ref)
-		name, text := subjectNames(rep)
+		name, order, text := subjectNames(rep)
 		until, isBlocked := blocked[string(u.Kind)+":"+u.Ref]
 		state := usageState(u, mode, isBlocked, now)
 		var util any
@@ -837,7 +846,7 @@ func (s *Server) usageRows(ctx context.Context, l LimitsServices, uq usageQuery,
 		if isBlocked {
 			blockedUntil = until.UTC()
 		}
-		out = append(out, usageRow{u: u, name: name, text: text, state: state, rep: map[string]any{
+		out = append(out, usageRow{u: u, name: name, order: order, text: text, state: state, rep: map[string]any{
 			"subject": rep, "requests": u.Requests, "refused": u.Refused, "cachedBytes": u.Cached, "uncachedBytes": u.Uncached,
 			"upstreamRequests": u.Upstream, "limitedEvents": u.Limited, "wouldLimitEvents": u.WouldLimit, "utilisation": util,
 			"state": state, "blockedUntil": blockedUntil,
@@ -881,7 +890,7 @@ func filterSort(rows []usageRow, uq usageQuery) []usageRow {
 
 // key answers the place of a row in the query's order.
 func (uq usageQuery) key(r usageRow) usageKey {
-	k := usageKey{Name: r.name, Kind: string(r.u.Kind), Ref: r.u.Ref}
+	k := usageKey{Name: r.order, Kind: string(r.u.Kind), Ref: r.u.Ref}
 	switch uq.sort {
 	case "name":
 	case "cachedBytes":

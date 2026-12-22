@@ -191,15 +191,18 @@ func loadGroup(ctx context.Context, qs *q.Queries, name string) (Group, error) {
 type GroupFilter struct {
 	Query  string
 	Origin string
-	After  string
-	Limit  int
+	// After is the name of the last group of the previous page.
+	After string
+	// Desc lists the names backwards.
+	Desc  bool
+	Limit int
 }
 
 // ListGroups lists groups ordered by name, with member counts.
 func (m *Manager) ListGroups(ctx context.Context, f GroupFilter) ([]Group, error) {
 	var out []Group
 	err := m.db.Read(ctx, func(db q.DBTX) error {
-		rows, err := q.New(db).IdentityListGroups(ctx, q.IdentityListGroupsParams{
+		rows, err := groupRows(ctx, q.New(db), f.Desc, q.IdentityListGroupsParams{
 			After: f.After, Query: textfold.Pattern(f.Query), Origin: f.Origin, MaxRows: int32(clampLimit(f.Limit)), //nolint:gosec // bounded
 		})
 		if err != nil {
@@ -212,6 +215,19 @@ func (m *Manager) ListGroups(ctx context.Context, f GroupFilter) ([]Group, error
 		return nil
 	})
 	return out, DBErr("principal.ListGroups", err)
+}
+
+// groupRows reads a page of [Manager.ListGroups] in its direction.
+func groupRows(ctx context.Context, qs *q.Queries, desc bool, p q.IdentityListGroupsParams) ([]q.IdentityListGroupsRow, error) {
+	if !desc {
+		return qs.IdentityListGroups(ctx, p)
+	}
+	back, err := qs.IdentityListGroupsDesc(ctx, q.IdentityListGroupsDescParams(p))
+	rows := make([]q.IdentityListGroupsRow, 0, len(back))
+	for _, r := range back {
+		rows = append(rows, q.IdentityListGroupsRow(r))
+	}
+	return rows, err
 }
 
 func managedBySCIM() error {

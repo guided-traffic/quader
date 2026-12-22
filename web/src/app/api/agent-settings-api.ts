@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, forwardRef, inject } from '@angular/core';
 import { ApiClient } from './client';
 import { ConnectionTestResult, ConnectionTestRun, runConnectionTest } from './connection-test';
-import { Schema } from './types';
+import { Schema, SortOf } from './types';
 
 /* The assistant's model endpoint, an instance setting (tag `agent`, agent.md R-AGENT-001). */
 
@@ -22,12 +22,14 @@ export type AgentUsageRow = Schema<'AgentUsageRow'>;
 /** The named periods of the usage read; `from` and `to` name any other. */
 export type AgentUsagePeriod = 'today' | '7d' | '30d' | '90d';
 
+export type AgentUsageSort = SortOf<'/api/v1/agent/usage'>;
+
 /** The question of the usage read: a named period or from and to (UTC days, both included), the sort, the page's cursor. */
 export interface AgentUsageQuery {
   readonly period?: AgentUsagePeriod;
   readonly from?: string;
   readonly to?: string;
-  readonly sort?: string;
+  readonly sort?: AgentUsageSort;
   readonly cursor?: string;
 }
 

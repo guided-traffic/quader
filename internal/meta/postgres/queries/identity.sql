@@ -136,6 +136,40 @@ SELECT p.id::text AS id, p.name, p.status, p.created_at, p.revision,
  ORDER BY p.name
  LIMIT sqlc.arg(max_rows)::int;
 
+-- name: IdentityListUsersDesc :many
+-- The same list backwards; '~' sorts after every username.
+SELECT p.id::text AS id, p.name, p.status, p.created_at, p.revision,
+       coalesce(u.email, '')::text AS email, u.email_verified, coalesce(u.display_name, '')::text AS display_name,
+       u.origin, u.is_break_glass, coalesce(u.disabled_reason, '')::text AS disabled_reason,
+       u.last_login_at, coalesce(u.scim_external_id, '')::text AS scim_external_id, u.external,
+       array(SELECT g.name FROM group_membership m JOIN user_group ug ON ug.principal_id = m.group_id JOIN principal g ON g.id = m.group_id
+              WHERE m.member_id = p.id AND ug.members_external AND NOT u.is_break_glass GROUP BY g.name ORDER BY g.name)::text[] AS external_groups,
+       'null'::text AS group_claim_missing
+  FROM principal p JOIN app_user u ON u.principal_id = p.id
+ WHERE p.kind = 'user'
+   AND p.name < COALESCE(NULLIF(sqlc.arg(after)::text, ''), '~')
+   AND (sqlc.arg(external_filter)::text = '' OR (sqlc.arg(external_filter)::text = 'true') = (
+          u.external OR (NOT u.is_break_glass AND EXISTS (
+            SELECT 1 FROM group_membership m JOIN user_group ug ON ug.principal_id = m.group_id
+             WHERE m.member_id = p.id AND ug.members_external))))
+   AND (sqlc.arg(query)::text = '' OR p.name ~ sqlc.arg(query)::text OR u.email ~ sqlc.arg(query)::text)
+   AND (sqlc.arg(status)::text = ''
+        OR (sqlc.arg(status)::text = 'locked' AND u.is_break_glass
+            AND EXISTS (SELECT 1 FROM auth_lockout l WHERE l.account_key = 'break-glass' AND l.locked_until > now()))
+        OR (sqlc.arg(status)::text <> 'locked' AND p.status = sqlc.arg(status)::text))
+   AND (sqlc.arg(origin)::text = '' OR u.origin = sqlc.arg(origin)::text)
+   AND (sqlc.arg(group_name)::text = '' OR EXISTS (
+          SELECT 1 FROM group_membership m JOIN principal g ON g.id = m.group_id
+           WHERE m.member_id = p.id AND g.name = sqlc.arg(group_name)::text))
+   AND (sqlc.arg(admin)::text = '' OR (sqlc.arg(admin)::text = 'true') = (
+          u.is_break_glass OR EXISTS (
+            SELECT 1 FROM authz_role_binding b
+             WHERE b.role = 'admin'
+               AND (b.principal_id = p.id
+                    OR b.principal_id IN (SELECT m.group_id FROM group_membership m WHERE m.member_id = p.id)))))
+ ORDER BY p.name DESC
+ LIMIT sqlc.arg(max_rows)::int;
+
 -- name: IdentityAdminVia :many
 -- Why the given users hold the role admin (R-AUTH-016 isAdmin and adminVia): "direct"
 -- for a binding on the user, "group:<name>" for a binding on a group the user is a
@@ -309,6 +343,17 @@ SELECT p.id::text AS id, p.name, g.description, g.auto_join, g.sync_detached, g.
    AND (sqlc.arg(query)::text = '' OR p.name ~ sqlc.arg(query)::text)
    AND (sqlc.arg(origin)::text = '' OR g.origin = sqlc.arg(origin)::text)
  ORDER BY p.name
+ LIMIT sqlc.arg(max_rows)::int;
+
+-- name: IdentityListGroupsDesc :many
+-- The same list backwards; '~' sorts after every name.
+SELECT p.id::text AS id, p.name, g.description, g.auto_join, g.sync_detached, g.members_external, g.origin, p.created_at, p.revision,
+       (SELECT count(DISTINCT m.member_id) FROM group_membership m WHERE m.group_id = p.id) AS member_count
+  FROM principal p JOIN user_group g ON g.principal_id = p.id
+ WHERE p.kind = 'group' AND p.name < COALESCE(NULLIF(sqlc.arg(after)::text, ''), '~')
+   AND (sqlc.arg(query)::text = '' OR p.name ~ sqlc.arg(query)::text)
+   AND (sqlc.arg(origin)::text = '' OR g.origin = sqlc.arg(origin)::text)
+ ORDER BY p.name DESC
  LIMIT sqlc.arg(max_rows)::int;
 
 -- name: IdentityUpdateGroup :exec

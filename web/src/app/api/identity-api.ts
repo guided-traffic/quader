@@ -3,7 +3,7 @@ import { ApiClient } from './client';
 import { PageFetcher } from './pagination';
 import { cleanQuery, seg } from './query';
 import { Versioned } from './repositories-api';
-import { Schema } from './types';
+import { Schema, SortOf } from './types';
 
 /*
  * Users, groups and service accounts (R-AUTH-016, R-AUTH-018, R-AUTH-020; docs/developer/identity.md).
@@ -38,30 +38,36 @@ export interface UserFilters {
   /** `true` keeps the external users (own flag or a group that marks its members external), `false` the internal ones (R-AUTH-044). */
   readonly external?: boolean;
   /** `username` (default) or `-username` (R-API-010, R-UI-024). */
-  readonly sort?: 'username' | '-username';
+  readonly sort?: SortOf<'/api/v1/users'>;
 }
 
 export interface GroupFilters {
   readonly q?: string;
   readonly origin?: Group['origin'];
   /** `name` (default) or `-name`. */
-  readonly sort?: 'name' | '-name';
+  readonly sort?: SortOf<'/api/v1/groups'>;
 }
 
-export interface ServiceAccountFilters {
+/** The administration's list of every account (`/api/v1/service-accounts`). */
+interface EveryServiceAccount {
   readonly q?: string;
-  /**
-   * A project key: the service accounts of that project (R-AUTHZ-026). In the administration's list it keeps the accounts of the
-   * project's repositories too (R-UI-181).
-   */
-  readonly project?: string;
-  /** With `project`: the service accounts of that repository of the project (R-AUTH-046). */
-  readonly repository?: string;
-  /** The administration's list of every account (`/api/v1/service-accounts`), filtered by `project` there. */
-  readonly everywhere?: boolean;
+  readonly project?: undefined;
+  readonly repository?: undefined;
   /** `name` (default) or `-name`. */
-  readonly sort?: 'name' | '-name';
+  readonly sort?: SortOf<'/api/v1/service-accounts'>;
 }
+
+/** The accounts of one project or of one repository, whose lists have one order. */
+interface ServiceAccountsOfProject {
+  readonly q?: string;
+  /** A project key: the service accounts of that project (R-AUTHZ-026). */
+  readonly project: string;
+  /** The service accounts of that repository of the project (R-AUTH-046). */
+  readonly repository?: string;
+  readonly sort?: SortOf<'/api/v1/projects/{projectKey}/service-accounts'> & SortOf<'/api/v1/projects/{projectKey}/repositories/{repoKey}/service-accounts'>;
+}
+
+export type ServiceAccountFilters = EveryServiceAccount | ServiceAccountsOfProject;
 
 export interface DisableOptions {
   readonly reason?: string;
@@ -241,11 +247,11 @@ export class HttpIdentityApi extends IdentityApi {
    * Owner of the project may call; the instance-wide list needs `identities:read` (R-AUTHZ-026, UI-A-41). As the policies.
    */
   override serviceAccounts(filters: ServiceAccountFilters): PageFetcher<ServiceAccount> {
-    const { project, repository, everywhere, ...rest } = filters;
-    if (project && !everywhere) {
+    const { project, repository, ...rest } = filters;
+    if (project) {
       return this.client.page<ServiceAccount>(serviceAccountsUrl(project, repository ?? null), cleanQuery(rest));
     }
-    return this.client.page<ServiceAccount>('/api/v1/service-accounts', cleanQuery({ ...rest, project }));
+    return this.client.page<ServiceAccount>('/api/v1/service-accounts', cleanQuery(rest));
   }
 
   override async serviceAccount(name: string, project: string | null, repository: string | null = null): Promise<Versioned<ServiceAccount>> {

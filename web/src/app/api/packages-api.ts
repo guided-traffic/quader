@@ -5,7 +5,7 @@ import { PageFetcher } from './pagination';
 import { ApiError } from './problem';
 import { repositoryUrl } from './repositories-api';
 import { cleanQuery, seg } from './query';
-import { Schema } from './types';
+import { Schema, SortOf } from './types';
 
 /* Packages, versions, README and client setup: R-API-029, R-API-030. */
 
@@ -60,17 +60,7 @@ export type PackageDependent = Schema<'PackageDependent'>;
  * The sort fields `GET /api/v1/packages` offers (R-API-029); a leading `-` sorts descending. `grade` is the stored grade of each
  * package's newest version, the best first, over the whole list; a package without one comes last either way (Q-UI-373).
  */
-export type PackageSort =
-  | 'name'
-  | '-name'
-  | 'createdAt'
-  | '-createdAt'
-  | 'updatedAt'
-  | '-updatedAt'
-  | 'relevance'
-  | '-relevance'
-  | 'grade'
-  | '-grade';
+export type PackageSort = SortOf<'/api/v1/packages'>;
 
 /** The filters of `GET /api/v1/packages`; all optional. */
 export interface PackageFilters {
@@ -101,7 +91,7 @@ export interface PackageFilters {
 export interface VersionFilters {
   readonly prerelease?: boolean;
   readonly repository?: readonly string[];
-  readonly sort?: '-publishedAt' | 'publishedAt' | '-version' | 'version';
+  readonly sort?: SortOf<'/api/v1/packages/{packageId}/versions'>;
   /**
    * `digest` adds each version's content digest from the format (R-UI-052), `state` its state, `kind` its kind (R-OCI-041), `refs` and
    * `declaredSize` a Hugging Face commit's refs and the size its listing declares (formats/huggingface.md R-HF-014).

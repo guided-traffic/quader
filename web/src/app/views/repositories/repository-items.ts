@@ -3,6 +3,7 @@ import { Component, computed, effect, inject, input, output, signal, untracked }
 import { RouterLink } from '@angular/router';
 import { PackageSort, PackageSummary } from '../../api/packages-api';
 import { PackageReads } from '../../api/package-reads';
+import { knownSort } from '../../api/query';
 import { splitRef } from '../../api/refs';
 import { PagedResource } from '../../shared/paged-resource';
 import { DataTable, TableColumn, TableSort } from '../../shared/ui/data-table';
@@ -31,6 +32,8 @@ export const FILTER_DEBOUNCE_MS = 250;
 
 /** The sorts of the list, all the server's: the grade too, over the whole list (Q-UI-373). */
 export type ItemSort = PackageSort;
+/** The sorts of a repository's list, by its columns' headers and from its address. */
+export const ITEM_SORTS: readonly ItemSort[] = ['name', '-name', 'updatedAt', '-updatedAt', 'grade', '-grade'];
 
 /**
  * The items of a repository of a package format (R-UI-052), a view both applications compose (R-UI-223, Q-UI-1630): its images or
@@ -318,6 +321,6 @@ export class RepositoryItems {
   }
 
   protected changeSort(next: TableSort): void {
-    this.sortParamChange.emit(`${next.direction === 'desc' ? '-' : ''}${next.column}` as ItemSort);
+    this.sortParamChange.emit(knownSort(`${next.direction === 'desc' ? '-' : ''}${next.column}`, ITEM_SORTS) ?? 'name');
   }
 }

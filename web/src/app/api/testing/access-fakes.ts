@@ -552,7 +552,7 @@ export class FakeIdentityApi extends IdentityApi {
             (a) =>
               (!filters.q || a.name.includes(filters.q)) &&
               (!filters.project || a.project === filters.project) &&
-              (filters.everywhere || !filters.project || (a.repository ?? null) === (filters.repository ?? null)),
+              (!filters.project || (a.repository ?? null) === (filters.repository ?? null)),
           ),
           (a) => a.name,
           filters.sort,

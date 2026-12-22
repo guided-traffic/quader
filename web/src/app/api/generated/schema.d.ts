@@ -34141,7 +34141,7 @@ export interface operations {
                 /** @description `true` keeps the external users (own flag or a marked group), `false` the internal ones (R-AUTH-044). */
                 external?: boolean;
                 /** @description `username` is the default; a leading `-` reverses the order. */
-                sort?: "username";
+                sort?: "username" | "-username";
                 /** @description Page size, 1 to `api.page_size_max` (R-API-010). */
                 limit?: components["parameters"]["Limit"];
                 /** @description The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for. */
@@ -34610,7 +34610,7 @@ export interface operations {
                 q?: string;
                 origin?: "admin" | "oidc" | "scim";
                 /** @description `name` is the default; a leading `-` reverses the order. */
-                sort?: "name";
+                sort?: "name" | "-name";
                 /** @description Page size, 1 to `api.page_size_max` (R-API-010). */
                 limit?: components["parameters"]["Limit"];
                 /** @description The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for. */
@@ -34948,7 +34948,7 @@ export interface operations {
             query?: {
                 /** @description Case-insensitive substring of the name. */
                 q?: string;
-                /** @description `name` is the default; a leading `-` reverses the order. */
+                /** @description `name`, the one order of this list. */
                 sort?: "name";
                 /** @description Page size, 1 to `api.page_size_max` (R-API-010). */
                 limit?: components["parameters"]["Limit"];
@@ -35883,7 +35883,7 @@ export interface operations {
             query?: {
                 /** @description Case-insensitive substring of the name. */
                 q?: string;
-                /** @description `name` is the default; a leading `-` reverses the order. */
+                /** @description `name`, the one order of this list. */
                 sort?: "name";
                 /** @description Page size, 1 to `api.page_size_max` (R-API-010). */
                 limit?: components["parameters"]["Limit"];
@@ -47578,7 +47578,7 @@ export interface operations {
                 from?: string;
                 /** @description The last UTC day of the period, with `from`; not before `from`. */
                 to?: string;
-                /** @description The sort field, `-` before it for descending. */
+                /** @description The sort field, `-` before it for descending; `name` is the name a list shows, the display name where there is one. */
                 sort?: "name" | "-name" | "turns" | "-turns" | "promptTokens" | "-promptTokens" | "completionTokens" | "-completionTokens" | "toolCalls" | "-toolCalls" | "lastUsedAt" | "-lastUsedAt";
                 /** @description Page size, 1 to `api.page_size_max` (R-API-010). */
                 limit?: components["parameters"]["Limit"];
@@ -56134,7 +56134,7 @@ export interface operations {
                 state?: "close" | "limitReached" | "wouldBeLimited" | "blocked";
                 /** @description A search on the subject's name or address. */
                 q?: string;
-                /** @description Sort field. */
+                /** @description Sort field; `name` is the name a list shows, a user's display name where it has one, without regard to case. */
                 sort?: "requests" | "cachedBytes" | "uncachedBytes" | "upstreamRequests" | "refused" | "utilisation" | "name";
                 /** @description desc (default) or asc. */
                 order?: "asc" | "desc";
@@ -56183,7 +56183,7 @@ export interface operations {
                 state?: "close" | "limitReached" | "wouldBeLimited" | "blocked";
                 /** @description A search on the subject's name or address. */
                 q?: string;
-                /** @description Sort field. */
+                /** @description Sort field; `name` is the name a list shows, a user's display name where it has one, without regard to case. */
                 sort?: "requests" | "cachedBytes" | "uncachedBytes" | "upstreamRequests" | "refused" | "utilisation" | "name";
             };
             header?: never;
@@ -56258,7 +56258,7 @@ export interface operations {
                 state?: "close" | "limitReached" | "wouldBeLimited" | "blocked";
                 /** @description A search on the subject's name or address. */
                 q?: string;
-                /** @description Sort field. */
+                /** @description Sort field; `name` is the name a list shows, a user's display name where it has one, without regard to case. */
                 sort?: "requests" | "cachedBytes" | "uncachedBytes" | "upstreamRequests" | "refused" | "utilisation" | "name";
                 /** @description desc (default) or asc. */
                 order?: "asc" | "desc";
@@ -56308,7 +56308,7 @@ export interface operations {
                 state?: "close" | "limitReached" | "wouldBeLimited" | "blocked";
                 /** @description A search on the subject's name or address. */
                 q?: string;
-                /** @description Sort field. */
+                /** @description Sort field; `name` is the name a list shows, a user's display name where it has one, without regard to case. */
                 sort?: "requests" | "cachedBytes" | "uncachedBytes" | "upstreamRequests" | "refused" | "utilisation" | "name";
             };
             header?: never;

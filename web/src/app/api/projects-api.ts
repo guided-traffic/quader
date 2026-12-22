@@ -3,7 +3,7 @@ import { ApiClient } from './client';
 import { PageFetcher } from './pagination';
 import { cleanQuery, seg } from './query';
 import { Versioned } from './repositories-api';
-import { Schema } from './types';
+import { Schema, SortOf } from './types';
 
 /*
  * Projects and their members (R-AUTHZ-026, R-UI-041; docs/developer/projects.md). A project
@@ -32,7 +32,7 @@ export const PROJECT_KEY_PATTERN = /^(?=.{2,32}$)[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$
 export interface ProjectFilters {
   readonly q?: string;
   /** `key` (default) or `-key`. */
-  readonly sort?: 'key' | '-key';
+  readonly sort?: SortOf<'/api/v1/projects'>;
   /** `true` keeps the projects the caller is a member of (R-UI-054). */
   readonly membership?: boolean;
 }

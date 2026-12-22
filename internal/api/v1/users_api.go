@@ -65,7 +65,7 @@ func (s *Server) ListUsers(w http.ResponseWriter, r *http.Request, _ gen.ListUse
 		Filters: []string{"q", "status", "origin", "group", "admin", "external"}, Sorts: []string{"username"}, DefaultSort: "username",
 	}, s.o.API.Config)
 	if err == nil {
-		err = firstErr(ascending(lq), oneOf("status", lq.First("status"), "active", "disabled", "locked"),
+		err = firstErr(oneOf("status", lq.First("status"), "active", "disabled", "locked"),
 			oneOf("origin", lq.First("origin"), "jit", "admin", "scim", "system"), boolText("admin", lq.First("admin")), boolText("external", lq.First("external")))
 	}
 	var after string
@@ -78,7 +78,7 @@ func (s *Server) ListUsers(w http.ResponseWriter, r *http.Request, _ gen.ListUse
 	}
 	rows, err := s.o.Auth.Manager.ListUsers(r.Context(), principal.UserFilter{
 		Query: lq.First("q"), Status: lq.First("status"), Origin: lq.First("origin"), Group: lq.First("group"), Admin: lq.First("admin"), External: lq.First("external"),
-		After: after, Limit: lq.FetchLimit(),
+		After: after, Desc: lq.Desc, Limit: lq.FetchLimit(),
 	})
 	if err != nil {
 		failIdentity(w, r, err)

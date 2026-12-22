@@ -2080,8 +2080,9 @@ Priority: **MVP** · Covers: BEYOND-030
 five-minute buckets) or `30d` (the last 30 days of hourly buckets), default `day`; `kind` = one or more of `user`, `technicalToken`,
 `ci`, `anonymous`, `system`; `state` = `close`, `limitReached`, `wouldBeLimited`, `blocked`; `q` = a search on the subject's name or
 address; `sort` = `requests`, `cachedBytes`, `uncachedBytes`, `upstreamRequests`, `refused`, `utilisation` or `name`, `order` =
-`desc` (default) or `asc`; `limit`, `cursor`. The order ends with the name (in `order` when it is the sort field, ascending otherwise)
-and the subject's kind and ID, and the cursor holds the last row's place in it (R-API-010,
+`desc` (default) or `asc`; `limit`, `cursor`. The name is the one a row shows: a user's display name where it has one, without regard
+to case ([Q-UI-2608](api-and-ui.md#q-ui-2608--the-usage-lists-sort-by-the-name-they-show)). The order ends with the name (in `order`
+when it is the sort field, ascending otherwise) and the subject's kind and ID, and the cursor holds the last row's place in it (R-API-010,
 [Q-LIM-45](#q-lim-45--the-overviews-utilisation-state-and-order-are-computed-by-the-api-from-one-aggregation-per-scope)).
 
 **`{kind}/{id}`**: `user/<username>`, `technicalToken/<ID>`, `ci/<issuer name>:<project ID>`, `anonymous/<address or prefix,

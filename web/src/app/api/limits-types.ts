@@ -1,5 +1,5 @@
 import type { operations } from './generated/schema';
-import { Schema } from './types';
+import { Schema, SortOf } from './types';
 
 /*
  * The shapes of the download limits and the usage overview (R-LIM-031 to R-LIM-035 of docs/spec/usage-and-limits.md), as the
@@ -83,7 +83,7 @@ export type UsageStateFilter = NonNullable<UsageListQuery['state']>;
 /** The period of a list: the last hour, the last 24 hours, the last 30 days. */
 export type UsagePeriod = NonNullable<UsageListQuery['period']>;
 
-export type UsageSort = NonNullable<UsageListQuery['sort']>;
+export type UsageSort = SortOf<'/api/v1/usage'> & SortOf<'/api/v1/projects/{projectKey}/usage'>;
 
 /** The time range an answer covers. */
 export type UsagePeriodRange = Schema<'UsagePeriod'>;

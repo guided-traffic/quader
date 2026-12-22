@@ -638,6 +638,46 @@ func TestR_AUTH_016_DisableEnableDelete(t *testing.T) {
 			t.Fatalf("keyset %v after %v", next, all)
 		}
 	})
+	t.Run("the lists of users and of groups page in both directions", func(t *testing.T) {
+		if _, err := a.manager.CreateGroup(ctx, admin, principal.NewGroup{Name: "qa"}); err != nil {
+			t.Fatal(err)
+		}
+		users := func(after string, desc bool, limit int) (out []string, err error) {
+			page, err := a.manager.ListUsers(ctx, principal.UserFilter{After: after, Desc: desc, Limit: limit})
+			for _, u := range page {
+				out = append(out, u.Name)
+			}
+			return out, err
+		}
+		groups := func(after string, desc bool, limit int) (out []string, err error) {
+			page, err := a.manager.ListGroups(ctx, principal.GroupFilter{After: after, Desc: desc, Limit: limit})
+			for _, g := range page {
+				out = append(out, g.Name)
+			}
+			return out, err
+		}
+		for kind, list := range map[string]func(string, bool, int) ([]string, error){"users": users, "groups": groups} {
+			want, err := list("", false, 100)
+			if err != nil || len(want) < 2 || !slices.IsSorted(want) {
+				t.Fatalf("%s: %v %v", kind, want, err)
+			}
+			slices.Reverse(want)
+			var got []string
+			for after := ""; len(got) <= len(want); after = got[len(got)-1] {
+				page, err := list(after, true, 1)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if len(page) == 0 {
+					break
+				}
+				got = append(got, page...)
+			}
+			if !slices.Equal(got, want) {
+				t.Fatalf("%s descending in pages of one: %v, want %v", kind, got, want)
+			}
+		}
+	})
 }
 
 func TestR_AUTH_020_ServiceAccounts(t *testing.T) {

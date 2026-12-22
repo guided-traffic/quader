@@ -49,7 +49,7 @@ func TestR_AGENT_009_TheUsagePeriodIsNamedOrFromTo(t *testing.T) {
 func TestR_AGENT_009_TheUsagePagesWalkEveryCallerOnceInEverySort(t *testing.T) {
 	at := time.Date(2026, 12, 16, 9, 0, 0, 0, time.UTC)
 	rows := []agent.UsageRow{
-		{PrincipalID: "a", Kind: "user", Name: "ada", PromptTokens: 500, CompletionTokens: 50, Turns: 3, LastUsedAt: at},
+		{PrincipalID: "a", Kind: "user", Name: "ada", DisplayName: "Zora", PromptTokens: 500, CompletionTokens: 50, Turns: 3, LastUsedAt: at},
 		{PrincipalID: "b", Kind: "user", Name: "bob", PromptTokens: 500, CompletionTokens: 10, Turns: 1, LastUsedAt: at.Add(time.Hour)},
 		{PrincipalID: "c", Kind: "anonymous", PromptTokens: 900, CompletionTokens: 90, Turns: 7, LastUsedAt: at.Add(-time.Hour)},
 		{PrincipalID: "d", Kind: "user", Name: "dan", PromptTokens: 20, CompletionTokens: 2, Turns: 1, LastUsedAt: at},
@@ -78,6 +78,10 @@ func TestR_AGENT_009_TheUsagePagesWalkEveryCallerOnceInEverySort(t *testing.T) {
 					break
 				}
 				cursor = *page.NextCursor
+			}
+			// The names are the ones the list shows, Zora's (ada) last (Q-UI-2608); the visitors have none.
+			if want := []string{"c", "b", "d", "a"}; sort == "name" && dir == "" && !slices.Equal(seen, want) {
+				t.Errorf("by name: %v, want %v", seen, want)
 			}
 			slices.Sort(seen)
 			if !slices.Equal(seen, []string{"a", "b", "c", "d"}) {

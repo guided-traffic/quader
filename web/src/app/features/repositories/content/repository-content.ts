@@ -10,6 +10,7 @@ import { ClientCommand } from '../../../views/packages/client-command';
 import { newIdempotencyKey } from '../../../api/client';
 import { FilesApi, Item, isFilesAddress } from '../../../api/files-api';
 import { ApiError } from '../../../api/problem';
+import { knownSort } from '../../../api/query';
 import {
   FormatDescriptor,
   JobReference,
@@ -49,7 +50,7 @@ import { RepositoryFiles } from './repository-files';
 import { FilesHead } from '../../../views/files/files-head';
 import { FILE_LINK_ACT } from '../../../views/acts';
 import { FileLinkAct } from '../../file-links/file-link-act';
-import { ItemSort, RepositoryItems } from '../../../views/repositories/repository-items';
+import { ITEM_SORTS, ItemSort, RepositoryItems } from '../../../views/repositories/repository-items';
 import { FormatIconView } from '../../../shared/format-icon';
 import { RemoteDownloadCounts } from '../../../api/remote-downloads-api';
 import { RemoteDownloads } from '../downloads/remote-downloads';
@@ -87,8 +88,6 @@ import { conanAlsoDeleted, deleteFate, trashApplies } from '../trash/trash-model
 import { OllamaRemoteKeyBlock } from '../ollama-remote-key';
 import { TerraformSigningKeys } from '../terraform-signing-keys';
 import { withoutPackageNames } from '../upstream-model';
-
-const SORTS: readonly ItemSort[] = ['name', '-name', 'updatedAt', '-updatedAt', 'grade', '-grade'];
 
 /**
  * The formats whose page has the screen's upload of a package (R-ANS-061, R-NUGET-006, R-NPM-036, R-DEB-006, R-GO-006, R-MVN-006, R-RPM-026,
@@ -474,10 +473,7 @@ export class RepositoryContent {
   protected readonly actionsLabel = $localize`:@@repo.content.more:More actions`;
 
   protected readonly filter = computed(() => this.q() ?? '');
-  protected readonly order = computed<ItemSort>(() => {
-    const s = this.sort();
-    return (SORTS as readonly string[]).includes(s ?? '') ? (s as ItemSort) : 'name';
-  });
+  protected readonly order = computed<ItemSort>(() => knownSort(this.sort(), ITEM_SORTS) ?? 'name');
 
   // ---- The files (R-UI-010, Q-UI-510, Q-UI-511) ----
 
