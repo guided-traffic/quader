@@ -4569,3 +4569,21 @@ one in two parts, with a measurement in the checks that is not kept [V] unless m
 | Walks | `settleAct` before an act that follows a fold, in the walks of 35 screens | the 83 screens and kinds whose walks were named or share one: 589 s before and 629 s after, one run each at another load; the median screen 0.2 s more | none | about 2 to 3 s a leg: 40 s over six legs of three workers [I] |
 
 What a format adds: nothing of its own; a format's screens are pictures of the pass, at the costs above.
+
+## 160. What the replay that shows every npm version as before adds (JOURNAL-NPM, 2026-12-22)
+
+npm's files follow the platform's journal (formats/npm.md Q-NPM-134, Q-NPM-135, architecture.md Q-ARCH-1524). Measured on the development
+machine (`darwin/arm64`, beside other sessions' runs at a load of about 40) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formatdata/npm`, `internal/formats/npm` | `TestR_NPM_047_TheReplayTakesAndFreesANumberByWhatIsStored`, `TestR_NPM_047_AReplayedRestoreGivesThePackageItsLatestTag`; kit check 9 replays npm's removals too | 0.00 s each | the twin | none measurable |
+| Integration, `npm` | `TestR_NPM_047_APostRestoreShowsEveryVersionAsTheSourceDid`: seven packages in one run of `quader admin post-restore` on a copy of the database, in place of the in-process replay test | 9.7 s; the replaced test 1.4 s | 14 tarballs of a few hundred bytes | its shard: about 8 s [I] |
+| Integration, `backup` | two npm replay tests in place of six; the reinstate's go with the command | 2.9 and 2.0 s; the six 20.5 s, of which 9.6 s with a build of the binary | six tarballs of a few hundred bytes | its shard: about 10 s less [I] |
+| Integration, `files` | the replay of a move the database holds, with the source stored again, in `TestR_STOR_019_CopyAndMove` | under 0.1 s of the test's 3.2 s | two files of two bytes | none measurable |
+| Integration, `terraformlocal` | `TestR_TF_021_APostRestoreQueuesTheReindexThatSignsWithTheNewKey` runs on a copy of the database taken at the restore point, where it ran on the source's own | 14.4 s with a relink of the binary, 27.8 s with one before | as before | none measurable [I] |
+| e2e, `backup` | the restore from the trash can through the API in place of the command in a pod | not run | as before | none [I] |
+
+The 61 sequences of the measurement (78.6 s before the change, 110 s after it) and the 800 publishes of the journal object's cost (62 s) are
+no tests. No e2e leg and no client image. With 25 formats nothing grows: npm sets no `StoredJournal`, and a format that moves onto the
+platform's journal brings one case of its own.
