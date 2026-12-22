@@ -6,12 +6,54 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 1 · Next, in this order
 
-**Resume here.** The session that started on 2026-12-20 at about 17:00 runs through the night on the owner's order of 23:45: "Bau
-alles fertig, Fragen klären wir morgen. Arbeit die sich evtl darauß ergibt, wird dann nachgeholt. Ich gehe off und überprüfe morgen
-deine Arbeit." Read as: everything planned is built, CRAN, editor extensions and Hex included (the questions he defers are theirs), each
-open question on its recommended answer, and what his answer changes is done afterwards; item 9 still starts only on his word. The
-order: Conan to CONAN-11, DL-WHY, then CRAN, editor extensions, Hex. On 2026-12-21 from about 08:00 the owner answered every
-question of the night (item 5) and started item 9's planning (item 6).
+**Resume here.** The session of 2026-12-20, 17:00, to 2026-12-22, about 12:10, ended on the owner's word ("Bitte die Session
+abschließen, alles dokumentieren, commiten [skip-ci] und pushen"). Nothing was pushed after chain 74. Its state, for the next session:
+
+- **Chain 74 is released** (v0.391.0). Its first run was red: a mirror test hung where the pause landed before the read of its
+  second index, and `vulnblock` still expected reasons SETTING-WORDS no longer sends. RED-74's two test commits on top fixed both.
+  The owner's installation runs it (checked: both HelmReleases 0.391.0 Ready, the 7 Deployments ready, no error in api, worker or
+  packages), and its builders' branches are swept.
+- **Chain 75 is gated, not pushed:** branch `landing-chain75`, tip `194c6725b`, worktree `.claude/worktrees/landing75`, on main's
+  `bf3910dfa`. It holds 16 packages: MAVEN-STREAM, CAT-PRE, CONAN-13, POLISH-2, VSX-CRED, TIDY-1, HEX-14, WORDS-2, RENDER-TOOLS,
+  WORDS-3, TIDY-2, WORDS-4, RENDER-FIX, RESTORE-KEYS, REPLAY-KINDS and POLISH-3. Its docs commit `0e4620b1d` below the tip brings
+  items 1, 2, 4, 5 and 7 of this file up to date, with the triage rows of its gaps (count 1,444) and the owner's answer on H-4685; until
+  it lands, those items here are a chain behind. Its gate (`make lander-gate`, 87 integration areas, `UI_SCANNERS=0`) passed every
+  step but `integration`, where only `rpmlocal`'s `TestR_RPM_012_BuildsUnderLoadAndAStoppedBuild` failed: client timeouts at a load of
+  33. `rpmlocal` passed alone (54.5 s). The English renders passed; the German renders and the docs shots were still running at the session's end: read `.out/lander/gate.txt` in its worktree and run again what it does not list as ok. Next: rebase it onto main (this commit touches only this paragraph), push, follow
+  `hack/lander/watch.sh`, check the installation after the release, then sweep the 16 packages' branches and `landing75-before-*`.
+- **Chain 76 is picked, not gated:** branch `landing-chain76`, tip `652a0baa5`, worktree `.claude/worktrees/landing76`, on
+  `194c6725b`. It holds ANSIBLE-TOMB, CODES-SYNC and STATUS-422, plus the lander's test fix `652a0baa5` (the status check reads the codes
+  a batch's census lists). Every check passed, as did 10 integration areas on instance 4. Left of its lander's work:
+  - look at the English render pass: 175 screens rendered with 0 failures and 0 layout findings, 2 flagged as overflowing sideways,
+    none looked at yet (`.out/ui-renders/index.html` in its worktree);
+  - run the German pass, and render the avatar's refusal once (scripts in the lander's notes, if the scratch directory survives);
+  - rebase with `git rebase --onto <chain 75's tip on main> 194c6725b`;
+  - write the orchestrator's docs commit: H-4699 and H-4700 in the triage, the packages in item 4, these follow-ups in item 7.
+- **RENDER-CHECKS is built but uncommitted:** worktree `.claude/worktrees/render-checks`, on RENDER-FIX's `f621234bf`. Its parts:
+  - the header check `header-word`, the press check `press-moved` with 11 walks fixed, header markup that breaks in all three engines,
+    and `renders.sh` setting `UI_SCANNERS`;
+  - Q-UI-2583, Q-UI-2584, Q-ARCH-1516 and H-4701 drafted; H-4682 and H-4689 removed.
+
+  Its measured pass, in English: 9,051 presses, 207 of them while something moved, 93 pressed points outside the control once the
+  movement ended; about 1 s per CI leg; the header check at most about 9 s per leg. What is left of it:
+  - count only words of 8 letters or more, which drops the false hit "Klasse";
+  - mark "Sicht&#xAD;barkeit" and let its column wrap;
+  - finish the German pass;
+  - remove the code marked `// MEASURE (temporary)` and fill the «…» placeholders of its drafts;
+  - run the full gate, render both schemes in both languages, and commit.
+- **For the owner, open:**
+  - a refused streamed fill gives its first client no reason (§4), with the recommendation (a);
+  - "Was ist ein Builder-Tag?", still unanswered;
+  - item 9 starts only on his word.
+- **Follow-ups of 2026-12-22 not yet in a package**, besides chain 75's item 7:
+  - STATUS-422 found 29 sites that send `validation_failed` at 400 without a member, 8 that send `malformed_request` at 422, `internal`
+    at 400 or 503 in three sites, and an operation that does not apply to a repository's class answering 400, 422 or 405 by site
+    (one rule to decide).
+  - H-4700, a version a restore keeps withheld though the source showed it again, ends with Ansible's removal journal on the
+    platform's trash journal (a package of its own).
+- **Free identifiers:**
+  - Q-ARCH from 1518, H from 4702, Q-UI from 2585, Q-ANS from 172, migrations from 00341;
+  - unused below those: H-4666, H-4667, H-4668, H-4670, H-4676, H-4683, H-4690 to H-4692, Q-UI-2549, Q-UI-2556 and Q-UI-2561.
 
 1. **Landed and checked** (each released, its images built, the owner's installation on it with every Deployment ready and no error):
    chain 57 (v0.374.0) to chain 61 (v0.378.0): Conan whole, CRAN-1 to CRAN-4, OLL-FACTS, DEB-QUAD, HEX-2, RED-59, README-1; SW-14 in
