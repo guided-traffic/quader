@@ -8856,8 +8856,8 @@
     </unit>
     <unit id="bastion.disabled-done">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:947</note>
-        <note category="location">src/app/features/bastions/bastion-card.ts:965</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:946</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:964</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="name"/> is being disabled.</source>
@@ -8866,7 +8866,7 @@
     </unit>
     <unit id="bastion.disable-hard-title">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:956</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:955</note>
       </notes>
       <segment>
         <source>Disable <ph id="0" equiv="name" disp="name"/> hard?</source>
@@ -8875,7 +8875,7 @@
     </unit>
     <unit id="bastion.disable-hard-text-one">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:959</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:958</note>
       </notes>
       <segment>
         <source>1 running download is cut.</source>
@@ -8884,7 +8884,7 @@
     </unit>
     <unit id="bastion.disable-hard-text">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:960</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:959</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="running"/> running downloads are cut.</source>
@@ -8893,7 +8893,7 @@
     </unit>
     <unit id="bastion.disable-hard-confirm">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:962</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:961</note>
       </notes>
       <segment>
         <source>Disable hard</source>
@@ -8902,7 +8902,7 @@
     </unit>
     <unit id="bastion.enabled-done">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:970</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:969</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="name"/> is enabled.</source>
@@ -8911,7 +8911,7 @@
     </unit>
     <unit id="bastion.delete-title">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:984</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:983</note>
       </notes>
       <segment>
         <source>Delete this Bastion?</source>
@@ -8920,7 +8920,7 @@
     </unit>
     <unit id="bastion.delete-text">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:985</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:984</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="name"/> and its tokens are removed; the tokens stop working at once. This cannot be undone.</source>
@@ -8929,7 +8929,7 @@
     </unit>
     <unit id="bastion.delete-confirm">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:986</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:985</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -8938,7 +8938,7 @@
     </unit>
     <unit id="bastion.deleted">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:990</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:989</note>
       </notes>
       <segment>
         <source>Bastion deleted.</source>
@@ -8947,7 +8947,7 @@
     </unit>
     <unit id="bastion.invalidate-text">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:997</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:996</note>
       </notes>
       <segment>
         <source>“<ph id="0" equiv="description" disp="description"/>” stops working at once on every replica, for good. A replica that still uses it can no longer reach the main installation.</source>
@@ -8956,7 +8956,7 @@
     </unit>
     <unit id="bastion.invalidate-title">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:1001</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:1000</note>
       </notes>
       <segment>
         <source>Invalidate this token?</source>
@@ -8965,7 +8965,7 @@
     </unit>
     <unit id="bastion.invalidate-confirm">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:1003</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:1002</note>
       </notes>
       <segment>
         <source>Invalidate</source>
@@ -8974,7 +8974,7 @@
     </unit>
     <unit id="bastion.invalidated">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:1006</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:1005</note>
       </notes>
       <segment>
         <source>Token invalidated.</source>
@@ -8983,7 +8983,7 @@
     </unit>
     <unit id="bastion.replicas.count-one">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:1025</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:1024</note>
       </notes>
       <segment>
         <source>1 replica that made contact</source>
@@ -8992,7 +8992,7 @@
     </unit>
     <unit id="bastion.replicas.count">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:1025</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:1024</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="formatCount(n)"/> replicas that made contact</source>
@@ -9001,7 +9001,7 @@
     </unit>
     <unit id="bastion.tokens.count-one">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:1030</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:1029</note>
       </notes>
       <segment>
         <source>1 token of this Bastion</source>
@@ -9010,7 +9010,7 @@
     </unit>
     <unit id="bastion.tokens.count">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:1030</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:1029</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="formatCount(n)"/> tokens of this Bastion</source>
@@ -31447,7 +31447,7 @@
         <note category="location">src/app/features/packages/ansible-import-log.ts:37,38</note>
         <note category="location">src/app/features/system/backups/backups-page.html:282,283</note>
         <note category="location">src/app/features/system/jobs-page.ts:106,107</note>
-        <note category="location">src/app/shared/ui/data-table.ts:299,300</note>
+        <note category="location">src/app/shared/ui/data-table.ts:303,304</note>
       </notes>
       <segment>
         <source> Load more </source>
@@ -36852,7 +36852,7 @@
     </unit>
     <unit id="ci-accounts.disconnected">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:270</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:269</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="login" disp="a.login"/> is disconnected.</source>
@@ -68950,7 +68950,7 @@
     </unit>
     <unit id="tt.description-saved">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-tokens.ts:358</note>
+        <note category="location">src/app/features/service-accounts/technical-tokens.ts:357</note>
       </notes>
       <segment>
         <source>Description saved.</source>
@@ -68959,7 +68959,7 @@
     </unit>
     <unit id="tt.delete-title">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-tokens.ts:366</note>
+        <note category="location">src/app/features/service-accounts/technical-tokens.ts:365</note>
       </notes>
       <segment>
         <source>Delete this technical token?</source>
@@ -68968,7 +68968,7 @@
     </unit>
     <unit id="tt.delete-text">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-tokens.ts:367</note>
+        <note category="location">src/app/features/service-accounts/technical-tokens.ts:366</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="name"/> and its secrets are removed: it stops working at once on every replica. This cannot be undone.</source>
@@ -68977,7 +68977,7 @@
     </unit>
     <unit id="tt.delete-confirm">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-tokens.ts:368</note>
+        <note category="location">src/app/features/service-accounts/technical-tokens.ts:367</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -68986,7 +68986,7 @@
     </unit>
     <unit id="tt.deleted">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-tokens.ts:373</note>
+        <note category="location">src/app/features/service-accounts/technical-tokens.ts:372</note>
       </notes>
       <segment>
         <source>Technical token deleted.</source>
@@ -90931,7 +90931,7 @@
     </unit>
     <unit id="user.ci-accounts.disconnected">
       <notes>
-        <note category="location">src/app/features/users/user-ci-accounts.ts:136</note>
+        <note category="location">src/app/features/users/user-ci-accounts.ts:135</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="login" disp="a.login"/> is disconnected.</source>
@@ -104601,7 +104601,7 @@
     </unit>
     <unit id="table.loading">
       <notes>
-        <note category="location">src/app/shared/ui/data-table.ts:330</note>
+        <note category="location">src/app/shared/ui/data-table.ts:334</note>
       </notes>
       <segment>
         <source>Loading.</source>
@@ -104610,7 +104610,7 @@
     </unit>
     <unit id="table.empty">
       <notes>
-        <note category="location">src/app/shared/ui/data-table.ts:335</note>
+        <note category="location">src/app/shared/ui/data-table.ts:339</note>
       </notes>
       <segment>
         <source>Nothing to show.</source>
