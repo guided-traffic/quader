@@ -1715,6 +1715,13 @@ and H-4672 PLANNED for WORDS-2 in [G4.md](gaps-triage/G4.md), H-4678, H-4684, H-
 [G6.md](gaps-triage/G6.md). H-4677 (VSX-TRUST) and H-4688 (PRE-MARK) came and went inside the chain. H-4660 keeps its heading, closed by
 POLISH-1 but for a Bastion that hides repositories: its row is ACCEPT. None of them belongs to a GAP package. The count is 1,440.
 
+Chain 75 (MAVEN-STREAM, CAT-PRE, CONAN-13, POLISH-2, VSX-CRED, TIDY-1, HEX-14, WORDS-2, RENDER-TOOLS, WORDS-3, TIDY-2, WORDS-4,
+RENDER-FIX, RESTORE-KEYS, REPLAY-KINDS, POLISH-3) changes ten headings [V]. Removed, their rows deleted: H-4672 (WORDS-3) and H-4686
+(HEX-14). Narrowed: H-4671 (WORDS-2, ACCEPT) and H-3800 (REPLAY-KINDS: the replay queues the reindex, a window is left, ACCEPT).
+Added: H-4681 ACCEPT and H-4682 and H-4689 PLANNED for RENDER-CHECKS in [G4.md](gaps-triage/G4.md), H-4674 and H-4696 ACCEPT in
+[G6.md](gaps-triage/G6.md), H-4698 ACCEPT in [G3.md](gaps-triage/G3.md). H-4697 (TIDY-2) came and went inside the chain. H-4685 is
+ACCEPT on the owner's word of 2026-12-22. None of them belongs to a GAP package. The count is 1,444.
+
 Headings otherwise added, removed or retitled: none [V]. The first package's builder takes the count again
 ([step 5](#continue-in-a-separate-session)).
 

@@ -5,6 +5,16 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
+## 2026-12-22 · ovsx's token in a URL stays the client's behind a Bastion and on a closed endpoint
+
+Asked with options on the morning of 2026-12-22: on an endpoint with `auth.anonymous: false` and behind a Bastion, `api/version`
+answers `401`, and ovsx then puts its token into the URL of its publish
+([H-4685](../spec/formats/vsx.md#h-4685--behind-a-bastion-and-on-a-closed-endpoint-ovsx-still-puts-its-token-into-the-url)).
+Options: (a) the route answers its constant there too, an exception to Q-REPO-724 for that one route; (b) leave it. The recommendation
+was (a). The owner: "Option B, wir sind nicht verantwortlich für schlecht konfigurierte Reverse-Proxys oder schlecht konfiguriertes
+Logging": what a proxy in front of Quader or a log keeps of a URL is its operator's to configure; Quader's own request log redacts the
+token, and H-4685 stays a documented gap.
+
 ## 2026-12-21 · The night's questions answered; item 9's planning starts
 
 Asked one at a time on the morning of 2026-12-21, each with options and a recommendation, the owner chose:
