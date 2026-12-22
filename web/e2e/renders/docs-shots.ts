@@ -163,6 +163,8 @@ export const docsShots: readonly DocsShot[] = [
   { id: 'new-cran', screen: 'new-cran-local', kind: 'power', state: 'opened', region: 'main', height: 640 },
   // A Hex local's creation form (docs/manual/formats/hex.md): the class and the key.
   { id: 'new-hex', screen: 'new-hex-local', kind: 'power', state: 'opened', region: 'main', height: 640 },
+  // A Hex virtual's client setup (docs/manual/formats/hex.md): the token in HEX_REPOS_KEY, Mix's hexpm set to the repository.
+  { id: 'setup-hex', screen: 'setup-hex-virtual', kind: 'power', state: '', region: 'main quader-client-setup', height: 660 },
   // A CRAN virtual's client setup (docs/manual/formats/cran.md): the token in ~/.netrc, the repository named CRAN in ~/.Rprofile.
   { id: 'setup-cran', screen: 'setup-cran-virtual', kind: 'power', state: '', region: 'main quader-client-setup', height: 660 },
   // A VS Code extension remote's creation form (docs/manual/formats/vsx.md): the class Remote chosen, Open VSX as its upstream.

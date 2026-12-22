@@ -34,6 +34,7 @@ import { seedBastion, seedDistribution } from './bastions';
 import { awaitBastionCatalogue } from './bastion-gui';
 import { removeCachedSources, seedCachedVersions } from './cached';
 import { seedCranCloud } from './cran';
+import { seedHexCache } from './hex';
 import { seedDebDocs } from './debdocs';
 import { seedDeprecations } from './deprecations';
 import { seedFacts } from './facts';
@@ -280,6 +281,8 @@ async function publishAsPowerUser(browser: Browser, admin: Api): Promise<LinkDow
       await seedCachedVersions(context.request, edge, value);
       // After the CRAN uploads beside the offline remote, which then stores no index (R-REPO-048 step 3).
       await seedCranCloud(admin, context.request, otherProject, value);
+      // After the Hex releases: the remote of hex-local in the main project fetches two of them (hex.ts).
+      await seedHexCache(admin, context.request, otherProject, mainProject, value);
       // A second cached tag of the remote model, pulled after the first while its source stands (ollama-cleanup.ts).
       await seedOllamaCacheTags(context.request, value);
       await seedDebDocs(context.request, value);

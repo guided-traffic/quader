@@ -143,7 +143,7 @@ import { cargoCrate, cargoRepos } from './cargo';
 import { gemFile, rubygemsGem, rubygemsRails, rubygemsRepos, rubygemsTeamGem, rubygemsUpload } from './rubygems';
 import { composerAbandoned, composerPackage, composerRepos, composerUploadArchive } from './composer';
 import { conanCachedPackage, conanChannel, conanDeprecated, conanLocalPackage, conanNativeRepos, conanRecipe, conanRepos, conanRevisionsWalk, conanTrash, conanUnchecked } from './conan';
-import { hexPackage, hexRepos } from './hex';
+import { hexCached, hexPackage, hexRepos, hexUpload, hexUploadBytes } from './hex';
 import { pubArchive, pubDiscontinued, pubLongName, pubPackage, pubPath, pubRepos, pubUpload } from './pub';
 import { vsxDeprecated, vsxExtension, vsxFile, vsxOwn, vsxOwnFile, vsxRepos } from './vsx';
 import { condaPackage, condaRepos, condaUnverified, condaUpload, condaUploadBytes } from './conda';
@@ -993,6 +993,57 @@ async function* hexRetired(page: Page): AsyncGenerator<string> {
   await expect(page.locator('.quader-dialog textarea')).toHaveValue(/^security: /);
   yield 'dialog';
   await page.keyboard.press('Escape');
+}
+
+/**
+ * Upload package on a local Hex repository (formats/hex.md R-HEX-011, R-HEX-023): the page with the act beside the mix hex.publish line,
+ * the dialog with a tarball of mix hex.build chosen, and the result (the walk answers the deploy, so the seed's repository stays as it is).
+ */
+async function* hexUploadWalk(page: Page): AsyncGenerator<string> {
+  const act = page.locator('quader-repository-items .files-actions > button');
+  await expect(act).toBeVisible();
+  await expect(page.locator('[data-testid="hex-publish"] quader-address-field')).toBeVisible();
+  yield '';
+  await act.click();
+  const dialog = page.locator('quader-hex-upload-dialog');
+  await expect(dialog.locator('.target')).toBeVisible();
+  const full = `${hexUpload.name}-${hexUpload.version}`;
+  await dialog.locator('input[type=file]').setInputFiles({ name: `${full}.tar`, mimeType: 'application/x-tar', buffer: hexUploadBytes() });
+  yield 'upload';
+  const deploy = `**/files/${otherProject}/${hexRepos.local}/**`;
+  const tokenEnds = await answerUploadToken(page, `/files/${otherProject}/${hexRepos.local}/`);
+  await page.route(deploy, (r) =>
+    r.request().method() === 'PUT'
+      ? answer<'Item'>(r, uploadedItem(new URL(`/api/v1/projects/${otherProject}/repositories/${hexRepos.local}/content/tarballs/${full}.tar`, r.request().url())), {
+          status: 201,
+        })
+      : r.fallback(),
+  );
+  await dialog.locator('.dialog-actions .btn-confirm').click();
+  await expect(dialog.locator('[data-testid="hex-upload-outcome"]')).toBeVisible();
+  yield 'completed';
+  await page.unroute(deploy);
+  await tokenEnds();
+  await page.keyboard.press('Escape');
+}
+
+/** A Hex release's files (formats/hex.md R-HEX-023, R-UI-283): the tarball's checksums opened, the outer and the inner one with their copy. */
+async function* hexChecksums(page: Page): AsyncGenerator<string> {
+  yield '';
+  await page.locator('main quader-hash-details button.hash-button').first().click();
+  await expect(page.locator('.hash-facts dt', { hasText: ui('hash.hex-inner', locale) })).toBeVisible();
+  yield 'checksums';
+}
+
+/**
+ * A Hex repository's settings (formats/hex.md R-HEX-006, R-UI-290): every section open, the signing key with the public_key file's
+ * address; then the primary key's fingerprints, the one Mix prints among them.
+ */
+async function* hexSigningKey(page: Page): AsyncGenerator<string> {
+  for await (const state of allSections(page)) yield state;
+  await page.locator('main quader-repository-signing-keys th quader-hash-details button').first().click();
+  await expect(page.locator('quader-detail-popover-panel')).toBeVisible();
+  yield 'fingerprints';
 }
 
 /** The screen as it opens, without its other tabs, which another screen of the same view renders. */
@@ -6843,10 +6894,12 @@ export const screens: readonly Screen[] = [
   // with an archive chosen, refused and published, the deploy answered by the walk (R-PUB-011).
   { id: 'repository-pub-local', path: `${O}/repositories/${pubRepos.local}`, kinds: ['plain', 'power'], de: true },
   { id: 'repository-pub-empty', path: `${O}/repositories/${pubRepos.empty}`, kinds: ['plain', 'power'], de: true },
-  // A Hex local repository's packages, published by path (formats/hex.md R-HEX-011), and an empty one; the format's own screens come with
-  // package HEX-12 (formats/hex.md R-HEX-023).
+  // A Hex local repository's packages, published by path (formats/hex.md R-HEX-011), and an empty one; Upload package beside the
+  // mix hex.publish line, with a tarball chosen and published (R-HEX-023); the settings with the signing key (R-HEX-006).
   { id: 'repository-hex-local', path: `${O}/repositories/${hexRepos.local}`, kinds: ['plain', 'power'], de: true },
   { id: 'repository-hex-empty', path: `${O}/repositories/${hexRepos.empty}`, kinds: ['plain', 'power'], de: true },
+  { id: 'repository-hex-upload', path: `${O}/repositories/${hexRepos.local}`, kinds: ['power'], walk: hexUploadWalk, de: true },
+  { id: 'repository-settings-hex', path: `${O}/repositories/${hexRepos.local}/settings`, kinds: ['admin'], walk: hexSigningKey, de: true },
   { id: 'repository-pub-virtual', path: `${O}/repositories/${pubRepos.virtual}`, kinds: ['power'], de: true },
   { id: 'repository-pub-upload', path: `${O}/repositories/${pubRepos.local}`, kinds: ['power'], walk: pubUploadWalk, de: true },
   // The virtual repository's, whose publish goes to its deploy target.
@@ -7171,8 +7224,17 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-pub-long', path: ver(O, pubLongName, pubLongName.version), kinds: ['plain'], walk: asOpened, de: true },
   { id: 'package-pub-versions', path: table(O, pubPackage), kinds: ['plain'], de: true, tables: versionList },
   // A Hex release retired for its security, for one who may publish: the banner, the menu and the dialog in Mix's words, its two files
-  // (formats/hex.md R-HEX-013, R-HEX-014); the release's own facts come with package HEX-12 (R-HEX-023).
-  { id: 'package-version-hex-retired', path: ver(O, hexPackage, hexPackage.retired), kinds: ['power'], walk: hexRetired, de: true },
+  // (formats/hex.md R-HEX-013, R-HEX-014).
+  { id: 'package-version-hex-retired', path: `${ver(O, hexPackage, hexPackage.retired)}?tab=files`, kinds: ['power'], walk: hexRetired, de: true },
+  // A Hex package and its newest release (formats/hex.md R-HEX-023, hex.ts): three releases, the retired one marked; the release's README,
+  // which it leads with; its details with Requires, the build tools, the links and twelve requirements, four optional, and the
+  // documentation's download; its files with the outer and the inner checksum behind the checksums button (R-UI-283). Then the release
+  // the remote hex-cache holds alone, retired upstream.
+  { id: 'package-hex', path: pkg(O, hexPackage), kinds: ['plain'], de: true, tables: versionList },
+  { id: 'package-version-hex', path: ver(O, hexPackage, hexPackage.version), kinds: ['plain'], de: true },
+  { id: 'package-version-hex-details', path: `${ver(O, hexPackage, hexPackage.version)}?tab=details`, kinds: ['plain'], de: true },
+  { id: 'package-version-hex-files', path: `${ver(O, hexPackage, hexPackage.version)}?tab=files`, kinds: ['plain'], walk: hexChecksums, de: true },
+  { id: 'package-version-hex-cached', path: ver(P, hexCached, hexCached.version), kinds: ['plain'], de: true },
   // A VS Code extension's version a remote stored with Open VSX's signature (formats/vsx.md R-VSX-015, vsx.ts): Origin confirmed by registry
   // and the sentence of a signature that matches its content by the key the remote stored, no trust anchor knowing it; the key's ID and
   // fingerprint in the technical details; the version whose key the registry no longer serves, No key.
@@ -7917,6 +7979,13 @@ export const screens: readonly Screen[] = [
   // upload, curl's upload with the netrc line first; the internal virtual's ~/.netrc, ~/.Rprofile and its upload to the deploy target, and
   // its guide; pak's address with the user and its three options.
   { id: 'setup-cran-local', path: `${O}/repositories/${cranRepos.local}/setup`, kinds: ['plain'], de: true },
+  // Hex (formats/hex.md R-HEX-022): Mix's hexpm set to the public local repository with its key file and --no-oauth-exchange, and for one
+  // who may publish mix hex.publish; the remote of hex.pm; the internal virtual with the token in HEX_REPOS_KEY and its guide; rebar3's
+  // global configuration with the virtual's primary key in its text.
+  { id: 'setup-hex-local', path: `${O}/repositories/${hexRepos.local}/setup`, kinds: ['plain', 'power'], de: true },
+  { id: 'setup-hex-remote', path: `${O}/repositories/${hexRepos.remote}/setup`, kinds: ['power'], de: true },
+  { id: 'setup-hex-virtual', path: `${O}/repositories/${hexRepos.virtual}/setup`, kinds: ['power'], walk: explained, de: true },
+  { id: 'setup-hex-rebar3', path: `${O}/repositories/${hexRepos.virtual}/setup?client=rebar3`, kinds: ['power'], de: true },
   { id: 'setup-cran-virtual', path: `${O}/repositories/${cranRepos.virtual}/setup`, kinds: ['power'], walk: explained, de: true },
   { id: 'setup-cran-pak', path: `${O}/repositories/${cranRepos.virtual}/setup?client=pak`, kinds: ['power'], de: true },
   // The setup of apk (formats/alpine.md R-APK-021): Alpine's key and repository line for a local one, the rewrite of Alpine's mirror for

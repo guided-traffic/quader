@@ -4293,3 +4293,19 @@ bulk table's column Status, the check. Measured on the development machine (`dar
 | Renders | four screens `number-tip-header`, `-tab`, `-disclosure`, `-figure`, one kind each, 1,440 and 390 px, English and German | 1.4 to 2.7 s a screen, about 8 s a language [V] | the seed's | the render legs, once each |
 
 No e2e case and no new set: a number's sentence is the same for every format. With 25 formats nothing grows.
+
+## 145. What the setup and the screens of Hex add (HEX-12, 2026-12-22)
+
+Mix and rebar3 snippets per class, the guide, the screen's upload, the README as the release's page and the key file in the panel
+(formats/hex.md R-HEX-022, R-HEX-023, R-HEX-006). Measured on the development machine (`darwin/arm64`, beside other sessions' runs) [V]
+unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/hex` | `TestR_HEX_022_Snippets` (every snippet of both clients, three classes, four credential modes), `TestR_HEX_022_TheGuideGivesACIJobItsLines`, `TestR_HEX_023_AReleasesPageShowsItsReadme` | 0.00 s each; the package 0.38 s | a PEM of 800 bytes, one README | none measurable |
+| Unit, `internal/api/v1`, `internal/repokeys` | `TestR_HEX_022_TheSetupWritesThePrimaryKey`, `TestR_HEX_006_TheFingerprintIsTheOneMixPrints` | 0.00 s each | one key of the test's | none measurable |
+| Web unit | `hex-facts.spec.ts` (3), `hex-api.spec.ts` (2), `hex-upload-dialog.spec.ts` (2); one case each in `repository-content`, `repository-signing-keys` | 4 ms, 14 ms, 185 ms; the two cases under 0.1 s [I] | tars of a few hundred bytes | about 0.3 s on the web unit job |
+| Renders | eleven screens of Hex's budget in `selection.ts`, of them new: `repository-hex-upload`, `repository-settings-hex`, `package-hex`, `package-version-hex-*`, `setup-hex-*` | 2.7 s to 18.3 s a screen; the new ones about 100 s a language | seven releases of about 5 KB, one upload; the remote `hex-cache` fetches one release | the render leg of a change that reaches Hex's screens |
+
+No e2e case and no new set: Mix's and rebar3's own runs stay in Hex's e2e leg, which this package does not change. With 25 formats nothing
+grows: each format's screens are bounded by its budget of twelve, and its setup is tested by its own unit tests.

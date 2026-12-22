@@ -118,6 +118,7 @@ export const cachedSources = {
   ollama: 'ollama-docs-source',
   ollamaCache: 'ollama-docs-cache',
   cran: 'cran-cloud-source',
+  hex: 'hex-cache-source',
 } as const;
 /**
  * A remote over the same upstream whose tag arrived by a background download (W-25, R-REPO-065): the seed asks only `HEAD` of the
@@ -413,6 +414,15 @@ export const repositories: readonly RepoSeed[] = [
   { project: otherProject, key: hexRepos.local, format: 'hex', class: 'local', description: 'Elixir packages of the platform team.' },
   { project: otherProject, key: hexRepos.empty, format: 'hex', class: 'local', description: 'Trials of the payments team.' },
   { project: otherProject, key: hexRepos.remote, format: 'hex', class: 'remote', description: 'hex.pm, cached.', downloadOnProbe: false },
+  // The virtual over the local one and the remote of hex.pm (formats/hex.md R-HEX-019, R-HEX-020), hex-local its deployment target.
+  {
+    project: otherProject,
+    key: hexRepos.virtual,
+    format: 'hex',
+    class: 'virtual',
+    description: 'The Elixir packages of the platform team and of hex.pm.',
+    members: [hexRepos.local, hexRepos.remote],
+  },
   { project: otherProject, key: pubRepos.remote, format: 'pub', class: 'remote', description: 'pub.dev, cached.', downloadOnProbe: false },
   { project: otherProject, key: pubRepos.virtual, format: 'pub', class: 'virtual', members: [pubRepos.local, pubRepos.remote], description: 'Dart and Flutter packages of the platform team and pub.dev in one place.', visibility: { artifacts: 'internal', wiki: 'internal' } },
   // A remote of a stub of an Open VSX registry on this machine (vsx.ts, formats/vsx.md R-VSX-015): the two versions the seed fetched, one
@@ -455,6 +465,8 @@ export const repositories: readonly RepoSeed[] = [
   { project: otherProject, key: cachedSources.ollamaCache, format: 'ollama', class: 'remote', description: 'The models of ollama-docs-source, cached.', url: `${edge}/api/ollama/${otherProject}/${cachedSources.ollama}/` },
   // The file the remote of CRAN's cloud mirror fetches once, pointed at it for the fetch (cran.ts seedCranCloud).
   { project: otherProject, key: cachedSources.cran, format: 'cran', class: 'local', description: 'The upstream of cran-cloud while the seed fills it.', visibility: { artifacts: 'public', wiki: 'public' } },
+  // The upstream of hex-cache while the seed fills it (hex.ts seedHexCache).
+  { project: otherProject, key: cachedSources.hex, format: 'hex', class: 'local', description: 'The upstream of hex-cache while the seed fills it.', visibility: { artifacts: 'public', wiki: 'public' } },
 ];
 
 /** Who is what: the project roles of R-AUTHZ-026 and the system role `admin` (R-AUTHZ-010); see R-UI-067. */

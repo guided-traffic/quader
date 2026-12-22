@@ -258,7 +258,7 @@ async function until(seconds: number, what: string, ok: () => Promise<boolean>):
  * cached.
  */
 export async function removeCachedSources(admin: Api): Promise<void> {
-  for (const key of [cachedSources.npm, cachedSources.deb, cachedSources.ollama, cachedSources.cran]) {
+  for (const key of [cachedSources.npm, cachedSources.deb, cachedSources.ollama, cachedSources.cran, cachedSources.hex]) {
     const path = `/api/v1/projects/${otherProject}/repositories/${key}`;
     await expectStatus(await admin.delete(path), [202, 204, 404], `delete the source ${key}`);
     await until(120, `the deletion of ${key}`, async () => (await admin.get(path)).status() === 404);
