@@ -5,12 +5,12 @@ import { CacheInvalidateData, CacheInvalidateDialog, RemoteCacheInvalidation } f
 
 /**
  * The question of **Invalidate cache** in a browser (R-UI-011, Q-UI-2098, R-UI-173, R-UI-175), opened as RemoteCacheInvalidation of
- * remote-cache.ts opens it (36rem), with a long repository reference: as it opens, with **Advanced** open, a refused prefix at its
+ * remote-cache.ts opens it (40rem), with a long repository reference: as it opens, with **Advanced** open, a refused prefix at its
  * field, and a failure of the server.
  */
 const REF = 'platform-engineering/npmjs-remote-eu-central-1-kubernetes-infrastructure';
 const open = (virtual = false) =>
-  openDialog(CacheInvalidateDialog, { data: { ref: REF, virtual } satisfies CacheInvalidateData, width: '36rem' });
+  openDialog(CacheInvalidateDialog, { data: { ref: REF, virtual } satisfies CacheInvalidateData, width: '40rem' });
 
 async function advanced(panel: HTMLElement): Promise<void> {
   // By its place, not its English name: the German pass measures these states too.

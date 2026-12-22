@@ -48,6 +48,9 @@
 //  - Q-ARCH-1109: a walk of the renders locates and asserts no English words of the pages: a control by its place or by
 //    `ui(id, locale)`, so that the German pass can walk it; a literal whose English is the point carries `walk-words: <why>`
 //    (walk-words-rule.mjs).
+//  - R-UI-042, Q-UI-2559: a dialog that can show a failure (its template holds <quader-error-notice> or a component that does) is opened
+//    at least as wide as the shared dialog, in a screen and in its dialog state, so a failure's request ID keeps its line
+//    (dialog-width-rule.mjs).
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -74,6 +77,7 @@ import { countsWithoutOne } from './plural-rule.mjs';
 import { brokenCounts, brokenCountsInTargets, brokenUnitsInCode } from './count-space-rule.mjs';
 import { untypedAnswers } from './render-answers-rule.mjs';
 import { englishLocators, pageWords } from './walk-words-rule.mjs';
+import { componentsOf, failureComponents, narrowFailureDialogs, sharedWidth } from './dialog-width-rule.mjs';
 
 const root = join(fileURLToPath(new URL('.', import.meta.url)), '..');
 
@@ -386,6 +390,25 @@ for (const file of sources.filter((p) => p.endsWith('.ts'))) {
       failed = true;
       console.error(
         `Q-ARCH-1109: ${relative(root, file)}:${line}: ${literal} holds English words of the pages (${id}, German "${german}"); find the control by its place or by ui(<the ID its component gives the words>, locale), or mark the literal with walk-words: <why>`,
+      );
+    }
+  }
+}
+
+// A dialog that can show a failure is at least as wide as the shared dialog: a narrower one broke the request ID's last letter onto a line
+// of its own in German (R-UI-042, Q-UI-2559). The dialog states open their dialogs as the screens do and are held to it too.
+{
+  const ts = sources.filter((p) => p.endsWith('.ts'));
+  const components = ts
+    .filter((p) => !p.endsWith('.spec.ts'))
+    .flatMap((p) => componentsOf(readFileSync(p, 'utf8'), (url) => readFileSync(join(p, '..', url), 'utf8')));
+  const showsFailure = failureComponents(components);
+  const shared = sharedWidth(readFileSync(join(root, 'src/app/shared/ui/dialog.ts'), 'utf8'));
+  for (const file of ts) {
+    for (const { line, component, width } of narrowFailureDialogs(readFileSync(file, 'utf8'), showsFailure, shared)) {
+      failed = true;
+      console.error(
+        `R-UI-042: ${relative(root, file)}:${line}: ${component} can show a failure and is opened narrower than the shared dialog (${width}); leave the width out or give it ${shared} rem or more`,
       );
     }
   }

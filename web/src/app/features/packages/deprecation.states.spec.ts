@@ -6,7 +6,7 @@ import { DeprecationDialog, DeprecationDialogData } from './deprecation-dialog';
 
 /**
  * The dialog of **Deprecate version** and **Deprecate collection** (R-API-085, Q-UI-1301), as the version's head opens it
- * (package-version.ts `openDeprecation`, width 36 rem): NuGet's with its reasons, a long message, the package to use instead and two
+ * (package-version.ts `openDeprecation`, width 40 rem): NuGet's with its reasons, a long message, the package to use instead and two
  * repositories to choose from; its refusal by the server, whole; and an Ansible collection's, whose message Quader's pages alone show.
  */
 const nuget: DeprecationDialogData = {
@@ -37,12 +37,12 @@ const refusal = new ApiError(
 
 describe('the dialog of a deprecation in a browser (R-API-085, R-UI-042, R-UI-173, R-UI-175)', () => {
   it("NuGet's dialog with its reasons, a long message, the package to use instead and two repositories", async () => {
-    await expectState('deprecation-dialog-nuget', () => openDialog(DeprecationDialog, { width: '36rem', data: nuget }));
+    await expectState('deprecation-dialog-nuget', () => openDialog(DeprecationDialog, { width: '40rem', data: nuget }));
   });
 
   it('its refusal by the server, whole, under the fields', async () => {
     await expectState('deprecation-dialog-refused', async () => {
-      const { panel, get } = await openDialog(DeprecationDialog, { width: '36rem', data: { ...nuget, current: null } });
+      const { panel, get } = await openDialog(DeprecationDialog, { width: '40rem', data: { ...nuget, current: null } });
       failNext(get(PackagesApi), 'setDeprecation', refusal);
       await fill(panel, 'Message', 'Moved.');
       await click(panel, 'Deprecate');
@@ -52,7 +52,7 @@ describe('the dialog of a deprecation in a browser (R-API-085, R-UI-042, R-UI-17
   it("an Ansible collection's dialog: the whole collection, a message for Quader's pages", async () => {
     await expectState('deprecation-dialog-ansible', () =>
       openDialog(DeprecationDialog, {
-        width: '36rem',
+        width: '40rem',
         data: { format: 'ansible', name: 'acme.legacy_tools', version: '1.1.0', repositories: ['platform/collections'], current: null },
       }),
     );

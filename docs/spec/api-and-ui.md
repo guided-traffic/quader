@@ -7865,7 +7865,9 @@ Priority: **MVP** · Covers: quader-only
 - One HTTP interceptor (R-ARCH-004 `core/http`) maps problem `code` values to translated messages and
   `errors[].pointer` to form controls. An unknown code, and an answer without a problem document, is said from its status in the
   reader's language; the server's English `detail`, the `requestId` with a copy button and every other fact of the answer stand under
-  that sentence (R-UI-216, which replaced "Unknown codes show the English `detail`" on 2026-11-25).
+  that sentence (R-UI-216, which replaced "Unknown codes show the English `detail`" on 2026-11-25). A dialog that can show a failure is
+  at least as wide as the shared dialog (40 rem), so the request ID keeps its line beside its Copy at 1,440 px in every language
+  ([Q-UI-2559](#q-ui-2559--a-dialog-that-can-show-a-failure-takes-at-least-the-shared-width)).
 - 412 `precondition_failed`: a conflict dialog "Changed by someone else since you opened it",
   showing their version against yours field by field, with "Reload (discard mine)", "Overwrite"
   (re-sends with the new ETag after showing the diff) and "Copy my changes". A field is named by the label the form gives it and its
@@ -7925,6 +7927,11 @@ Acceptance criteria:
 
 - A forced 412 `precondition_failed` in a Playwright test opens the conflict dialog, and
   "Overwrite" stores the user's version.
+- `npm run lint` refuses a dialog that can show a failure opened narrower than the shared dialog, in a screen and in its dialog state
+  ([dialog-width-rule.mjs](../../web/scripts/dialog-width-rule.mjs), `node --test` of
+  [lint-rules.test.mjs](../../web/scripts/lint-rules.test.mjs), milliseconds); `make ui-states` fails a dialog state whose request ID
+  breaks at 1,440 px (`id-broken` of [states.ts](../../web/src/app/testing/states.ts), its proof in
+  [states.states.spec.ts](../../web/src/app/testing/states.states.spec.ts)).
 - After saving a policy in the e2e profile `scatter`, the network log shows
   `Quader-Authz-Min-Epoch` with the epoch of the `PUT` on the requests that follow it. A test proxy
   that answers one of them `412` `authz_epoch_unknown` makes the UI show "may not have been saved",
@@ -46675,7 +46682,8 @@ and the failure's request ID broke its last letter onto a line of its own in Ger
 | (b) Let the failure's copy button wrap below the ID | Any width | The copy button leaves its text (render check `off-line`) |
 
 **Choice:** (a). The German refused state with **More options** open still scrolls its body a little at 1440 × 900, the one overlay
-scroll R-UI-215 allows. The other dialogs at 36 rem with a failure notice are not changed. **Applied in the spec:** none beyond this
+scroll R-UI-215 allows. The other dialogs narrower than 40 rem with a failure notice took the shared width with
+[Q-UI-2559](#q-ui-2559--a-dialog-that-can-show-a-failure-takes-at-least-the-shared-width). **Applied in the spec:** none beyond this
 block; R-UI-215 stands as written.
 
 ### Q-UI-2576 · A Current mark names its repository
@@ -46697,3 +46705,26 @@ Context: a package that a local repository and a remote hold in different versio
 | (c) One row per repository and version | Exact | The list doubles for a package in two repositories |
 
 **Choice:** (a). A page that names no repository (Q-UI-1632) names none. **Applied in the spec:** R-CRAN-024.
+
+### Q-UI-2559 · A dialog that can show a failure takes at least the shared width
+
+Status: **Decided by the development agent on 2026-12-22** in building package POLISH-2 — selected from the options below; it stands
+until the owner objects. Built: the openers and dialog states of 21 dialogs (New group, the service accounts, the Bastions, Connect and
+Disconnect of a CI account, Block a signer, Deprecate, Yank, Add a signature, a folder, the delivery mode, the cache, a download's
+preview, Limit versions, a storage finding, Resume deletions, a pipeline's inline grant, a technical token's description), the rule
+[dialog-width-rule.mjs](../../web/scripts/dialog-width-rule.mjs) of `npm run lint`, the states check `id-broken` of
+[states.ts](../../web/src/app/testing/states.ts). Tests: `lint-rules.test.mjs` (`node --test`, milliseconds), the proof in
+`states.states.spec.ts` (states tier, about 1 s in each language).
+
+Context: [Q-UI-2575](#q-ui-2575--new-user-takes-the-shared-dialogs-width) widened New user alone. At 36 rem and less a failure's notice
+in German, beside its widest term "Meldung des Servers", left the request ID one letter too little, and its last letter stood on a line
+of its own (measured: 36 rem breaks it in German and keeps it in English; 40 rem keeps it in both).
+
+| Option | For | Against |
+|---|---|---|
+| (a) **Every dialog that can show a failure opens at the shared width (40 rem) or wider; `npm run lint` refuses a narrower one, in its screen and its dialog state, and the states fail an ID broken at 1,440 px (chosen)** | One width for every such dialog; the rule follows the shared width's value in dialog.ts; a dialog that gains a notice later is caught | 21 dialogs 4 to 8 rem wider |
+| (b) A fix in the notice: the copy button wrapped below the ID, `text-wrap: balance`, a term's maximum width | Any dialog width | Each tried and reverted in POLISH-1: the button left its text (`off-line`), a balanced ID still broke, a term of two lines beside one-line values |
+| (c) Each dialog's width by hand, without a check | No rule | The fault came back with every dialog at 36 rem |
+
+**Choice:** (a). A dialog without a failure keeps its width (Rotate, Disable a Bastion, a project's member). The rule reads text: options
+passed as a variable and a width in `vw` are not seen. **Applied in the spec:** R-UI-042.

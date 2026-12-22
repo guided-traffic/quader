@@ -298,10 +298,7 @@ export class ServiceAccountList {
   }
 
   protected async add(): Promise<void> {
-    const ref = this.dialog.open<ServiceAccountCreateDialog, undefined, ServiceAccount>(
-      ServiceAccountCreateDialog,
-      { maxWidth: '36rem' },
-    );
+    const ref = this.dialog.open<ServiceAccountCreateDialog, undefined, ServiceAccount>(ServiceAccountCreateDialog);
     const created = await firstValueFrom(ref.closed);
     if (created) await this.router.navigate(this.saLink(created));
   }

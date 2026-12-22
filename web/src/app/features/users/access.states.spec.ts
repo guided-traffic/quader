@@ -24,9 +24,9 @@ import { UserCreateDialog } from './user-create-dialog';
 // The dialogs of the administration of people and accounts, opened as user-list.ts, group-list.ts, service-account-list.ts,
 // repository-service-accounts.ts and technical-tokens.ts open them.
 const newUser = () => openDialog(UserCreateDialog);
-const newGroup = () => openDialog(GroupCreateDialog, { maxWidth: '36rem' });
+const newGroup = () => openDialog(GroupCreateDialog);
 const newRepositoryAccount = () =>
-  openDialog(ServiceAccountCreateDialog, { maxWidth: '36rem', data: { project: 'platform-engineering', repository: 'release-candidates-npm' } });
+  openDialog(ServiceAccountCreateDialog, { data: { project: 'platform-engineering', repository: 'release-candidates-npm' } });
 
 describe('dialogs of users, groups and service accounts in a browser (R-UI-025, R-UI-041, R-UI-042, R-UI-173, R-UI-175)', () => {
   it('New user, as it opens', async () => {
@@ -129,7 +129,7 @@ describe('dialogs of users, groups and service accounts in a browser (R-UI-025, 
 
   it('New service account, failed: the error notice with its request ID', async () => {
     await expectState('service-account-new-failed', async () => {
-      const { panel, get } = await openDialog(ServiceAccountCreateDialog, { maxWidth: '36rem' });
+      const { panel, get } = await openDialog(ServiceAccountCreateDialog);
       failNext(get(IdentityApi), 'createServiceAccount', serverFailure());
       await fill(panel, 'Name', 'ci-deploy-platform-engineering');
       await submit(panel);
@@ -139,7 +139,6 @@ describe('dialogs of users, groups and service accounts in a browser (R-UI-025, 
   it("Edit description of a technical token, whose read failed: the error notice with its request ID", async () => {
     await expectState('technical-token-description-failed', () =>
       openDialog(TechnicalTokenDescriptionDialog, {
-        maxWidth: '32rem',
         data: {
           account: { name: 'ci-deploy-platform-engineering', project: 'platform-engineering', repository: null },
           token: sampleTechnicalToken({ name: 'release-candidates-publisher-2026', description: LONG_TEXT }),

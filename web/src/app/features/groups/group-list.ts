@@ -189,7 +189,7 @@ export class GroupList implements OnInit {
   }
 
   protected async add(): Promise<void> {
-    const ref = this.dialog.open<GroupCreateDialog, undefined, Group>(GroupCreateDialog, { maxWidth: '36rem' });
+    const ref = this.dialog.open<GroupCreateDialog, undefined, Group>(GroupCreateDialog);
     const created = await firstValueFrom(ref.closed);
     if (created) await this.router.navigate(['/admin/groups', created.name]);
   }

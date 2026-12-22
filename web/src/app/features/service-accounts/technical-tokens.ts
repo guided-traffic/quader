@@ -351,7 +351,6 @@ export class TechnicalTokens {
   /** **Edit description** of the row's menu (G5-51): the token's description, saved with the token's `ETag`. */
   protected async editDescription(t: TechnicalToken): Promise<void> {
     const ref = this.dialog.open<TechnicalTokenDescriptionDialog, TechnicalTokenDescriptionData, string>(TechnicalTokenDescriptionDialog, {
-      maxWidth: '32rem',
       data: { account: this.address(), token: t },
     });
     if ((await firstValueFrom(ref.closed)) === undefined) return;

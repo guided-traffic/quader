@@ -172,7 +172,7 @@ export class BastionList {
   }
 
   protected async add(): Promise<void> {
-    const ref = this.dialog.open<BastionCreateDialog, undefined, Bastion>(BastionCreateDialog, { maxWidth: '36rem' });
+    const ref = this.dialog.open<BastionCreateDialog, undefined, Bastion>(BastionCreateDialog);
     const created = await firstValueFrom(ref.closed);
     if (!created) return;
     // The card of a Bastion just created opens: its next step, the token, is in it (Q-UI-1640).

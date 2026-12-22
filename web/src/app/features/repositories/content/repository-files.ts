@@ -211,7 +211,7 @@ export class RepositoryFiles {
 
   protected async newFolder(): Promise<void> {
     const data: FolderDialogData = { repository: this.repository(), parent: this.path() };
-    const ref = this.dialog.open<FolderDialog, FolderDialogData, string>(FolderDialog, { data, width: '32rem', maxWidth: '95vw' });
+    const ref = this.dialog.open<FolderDialog, FolderDialogData, string>(FolderDialog, { data, width: '40rem', maxWidth: '95vw' });
     const created = await firstValueFrom(ref.closed);
     if (created) {
       this.notifier.status($localize`:@@files.folder-created:Folder ${created}:path: created.`);

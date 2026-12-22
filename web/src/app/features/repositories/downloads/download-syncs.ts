@@ -299,7 +299,7 @@ export class DownloadSyncs {
             : $localize`:@@syncs.edit.title-section:Edit the sync of the sub-section ${s.subject}:subject:`,
         edit: { sync: s, limits },
       },
-      width: '36rem',
+      width: '40rem',
     });
     const out = (await firstValueFrom(ref.closed))?.edited;
     if (out) {

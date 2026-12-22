@@ -6,7 +6,7 @@ import { YankDialog, YankDialogData } from './yank-dialog';
 
 /**
  * The dialog of **Yank version** and **Change reason** (R-API-085, Q-UI-2016), as the version's head opens it (package-version.ts
- * `openYank`, width 36 rem): a long package name and version, a long reason and two repositories to choose from; and its refusal by the
+ * `openYank`, width 40 rem): a long package name and version, a long reason and two repositories to choose from; and its refusal by the
  * server, whole.
  */
 const yanked: YankDialogData = {
@@ -29,12 +29,12 @@ const refusal = new ApiError(
 
 describe('the dialog of a yank in a browser (R-API-085, R-UI-042, R-UI-173, R-UI-175)', () => {
   it('a long name and reason and two repositories', async () => {
-    await expectState('yank-dialog-change', () => openDialog(YankDialog, { width: '36rem', data: yanked }));
+    await expectState('yank-dialog-change', () => openDialog(YankDialog, { width: '40rem', data: yanked }));
   });
 
   it('its refusal by the server, whole, under the field', async () => {
     await expectState('yank-dialog-refused', async () => {
-      const { panel, get } = await openDialog(YankDialog, { width: '36rem', data: { ...yanked, current: null } });
+      const { panel, get } = await openDialog(YankDialog, { width: '40rem', data: { ...yanked, current: null } });
       failNext(get(PackagesApi), 'setYank', refusal);
       await click(panel, 'Yank');
     });

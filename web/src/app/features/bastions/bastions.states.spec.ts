@@ -64,7 +64,6 @@ describe("dialogs of a Bastion's limits in a browser (R-UI-240, R-UI-042, R-UI-2
   it("Rotate token: the token dialog of a registration that has one, a new token beside the old, its lifetime the installation's default", async () => {
     await expectState('bastion-token-rotate', async () => {
       const { panel } = await openDialog<BastionTokenDialog, BastionTokenDialogData>(BastionTokenDialog, {
-        maxWidth: '36rem',
         data: { name: 'dmz-frankfurt-edge', rotate: true },
       });
       await until(() => panel.querySelector('input[name="days"]') !== null, 'the lifetime');
@@ -74,7 +73,6 @@ describe("dialogs of a Bastion's limits in a browser (R-UI-240, R-UI-042, R-UI-2
   it('Issue token: a lifetime above the maximum, refused at the field (R-BAS-004)', async () => {
     await expectState('bastion-token-above-max', async () => {
       const { panel } = await openDialog<BastionTokenDialog, BastionTokenDialogData>(BastionTokenDialog, {
-        maxWidth: '36rem',
         data: { name: 'dmz-frankfurt-edge', draft: { bastion: 'dmz-frankfurt-edge', description: 'partners 2027', days: '500' } },
       });
       await until(() => panel.querySelector('input[name="days"]') !== null, 'the lifetime');
@@ -86,7 +84,6 @@ describe("dialogs of a Bastion's limits in a browser (R-UI-240, R-UI-042, R-UI-2
   it("Issue token: the read of the installation's lifetime failed, the notice with Retry", async () => {
     await expectState('bastion-token-read-failed', async () => {
       await openDialog<BastionTokenDialog, BastionTokenDialogData>(BastionTokenDialog, {
-        maxWidth: '36rem',
         data: { name: 'dmz-frankfurt-edge' },
         setup: (g) => failAlways(g(AuthSettingsApi), 'load', serverFailure()),
       });

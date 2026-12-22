@@ -128,7 +128,7 @@ export class DeletionsSection {
   protected async ask(): Promise<void> {
     const ref = this.dialog.open<ResumeDeletionsDialog, DeletionPause, DeletionsResumed>(ResumeDeletionsDialog, {
       data: this.pause(),
-      width: '34rem',
+      width: '40rem',
     });
     const done = await firstValueFrom(ref.closed);
     if (done) this.resumed.emit(done);

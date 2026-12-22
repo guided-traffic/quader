@@ -385,7 +385,7 @@ export class SignatureSettingsPage {
   }
 
   protected async blockSigner(): Promise<void> {
-    const ref = this.dialog.open<BlockDialog, unknown, SignatureBlock>(BlockDialog, { maxWidth: '36rem' });
+    const ref = this.dialog.open<BlockDialog, unknown, SignatureBlock>(BlockDialog);
     const created = await firstValueFrom(ref.closed);
     if (created) this.blocks.update((list) => [...list, created]);
   }

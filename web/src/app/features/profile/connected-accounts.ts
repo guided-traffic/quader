@@ -253,7 +253,7 @@ export class ConnectedAccounts {
   }
 
   protected async paste(p: CiProviderChoice): Promise<void> {
-    const ref = this.dialog.open<ConnectTokenDialog, CiProviderChoice, ConnectedAccount>(ConnectTokenDialog, { data: p, maxWidth: '36rem' });
+    const ref = this.dialog.open<ConnectTokenDialog, CiProviderChoice, ConnectedAccount>(ConnectTokenDialog, { data: p });
     const connected = await firstValueFrom(ref.closed);
     if (!connected) return;
     this.notifier.status($localize`:@@ci-accounts.pasted:Your account ${connected.login}:login: is connected for this sign-in.`);
@@ -264,7 +264,6 @@ export class ConnectedAccounts {
   protected async disconnect(a: ConnectedAccount): Promise<void> {
     const ref = this.dialog.open<DisconnectAccountDialog, DisconnectData, boolean>(DisconnectAccountDialog, {
       data: { account: a, admin: false, run: () => this.api.disconnectOwn(a.id) },
-      maxWidth: '36rem',
     });
     if (!(await firstValueFrom(ref.closed))) return;
     this.notifier.status($localize`:@@ci-accounts.disconnected:${a.login}:login: is disconnected.`);

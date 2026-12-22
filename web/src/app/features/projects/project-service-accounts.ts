@@ -88,7 +88,7 @@ export class ProjectServiceAccounts {
   async add(): Promise<void> {
     const ref = this.dialog.open<ServiceAccountCreateDialog, ServiceAccountCreateData, ServiceAccount>(
       ServiceAccountCreateDialog,
-      { data: { project: this.project() }, maxWidth: '36rem' },
+      { data: { project: this.project() } },
     );
     const created = await firstValueFrom(ref.closed);
     if (created) await this.router.navigate(['/projects', this.project(), 'service-accounts', created.name]);

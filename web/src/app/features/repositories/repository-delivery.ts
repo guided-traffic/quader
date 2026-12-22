@@ -272,7 +272,7 @@ export class RepositoryDeliverySection {
     if (settings.mode !== this.current().mode) {
       const ref = this.dialog.open<DeliveryModeDialog, DeliveryModeData, DeliveryModeChoice>(DeliveryModeDialog, {
         data: { repository: `${this.project()}/${this.repositoryKey()}`, to: this.mode(), paths: this.byPath() },
-        width: '36rem',
+        width: '40rem',
       });
       const choice = await firstValueFrom(ref.closed);
       if (!choice) return;

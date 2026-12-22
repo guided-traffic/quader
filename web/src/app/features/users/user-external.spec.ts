@@ -87,7 +87,7 @@ describe('The external flag of a user (R-UI-056)', () => {
   it('R-UI-056 New user has the checkbox, unticked as every new user starts, and sends the flag when ticked', async () => {
     const r = await renderScreen(UserList);
     const create = async (name: string, tick: boolean): Promise<void> => {
-      TestBed.inject(QuaderDialog).open(UserCreateDialog, { maxWidth: '36rem' });
+      TestBed.inject(QuaderDialog).open(UserCreateDialog);
       await settle(r.fixture);
       const dialog = overlay().querySelector('quader-user-create-dialog') as HTMLElement;
       expect(externalBox(dialog).checked).toBe(false);

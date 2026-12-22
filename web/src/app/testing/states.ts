@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { expect, inject as provided } from 'vitest';
 import { page } from 'vitest/browser';
-import { findingLine, innerScroll, layoutFindings } from '../../../e2e/renders/layout';
+import { LayoutFinding, findingLine, innerScroll, layoutFindings } from '../../../e2e/renders/layout';
 import { SessionApi } from '../api/session-api';
 import { FakeSessionApi, provideFakeApis } from '../api/testing/fakes';
 import { SessionStore } from '../core/session-store';
@@ -92,8 +92,33 @@ function hideBehind(): void {
 }
 
 /**
+ * A failure's request ID in a dialog stands on one line in a window wider than a phone (R-UI-042, Q-UI-2559): a dialog narrower than the
+ * shared width broke its last letter onto a line of its own in German. On a phone the ID breaks where its line ends. The check `id-broken`
+ * of the states alone: the renders open few dialogs with a failure.
+ */
+export function brokenRequestIds(windowWidth: number): LayoutFinding[] {
+  if (windowWidth < 1024) return [];
+  const found: LayoutFinding[] = [];
+  const range = document.createRange();
+  for (const code of Array.from(document.querySelectorAll('[role="dialog"] quader-error-notice .request code'))) {
+    range.selectNodeContents(code);
+    const tops = new Set(Array.from(range.getClientRects(), (r) => Math.round(r.top)));
+    if (tops.size < 2) continue;
+    found.push({
+      check: 'id-broken',
+      what: 'quader-error-notice .request > code',
+      text: code.textContent ?? '',
+      detail: `the request ID in ${tops.size} lines, ${Math.round(code.getBoundingClientRect().width)} px wide: open the dialog at the shared width`,
+      count: 1,
+    });
+  }
+  return found;
+}
+
+/**
  * Opens a state in every window of `WINDOWS`, measures it with the render set's own `layoutFindings` and `innerScroll` (layout.ts:
- * an overlay has one scroll of its own at most, R-UI-215) and fails with every finding, named as failures.txt names it. With
+ * an overlay has one scroll of its own at most, R-UI-215) and `brokenRequestIds`, and fails with every finding, named as failures.txt
+ * names it. With
  * `UI_STATES_PICTURES=1` a picture of each window is written to `.out/ui-states/<name>-<width>.png`, and one of the same state in the
  * dark scheme to `<name>-dark-<width>.png`: no check measures a colour, so a colour wrong only in dark is seen there. The layout is the
  * light one's, measured above.
@@ -109,7 +134,7 @@ export async function expectState(name: string, open: Open): Promise<void> {
     await quiet();
     hideBehind();
     // The window is the state's first and only height, so a scroll inside a dialog's one scroll is measured as the renders do.
-    for (const f of [...layoutFindings(), ...innerScroll()]) lines.push(findingLine(f, `${name} at ${width}`));
+    for (const f of [...layoutFindings(), ...innerScroll(), ...brokenRequestIds(width)]) lines.push(findingLine(f, `${name} at ${width}`));
     if (dir) {
       await page.screenshot({ path: `${dir}/${name}-${width}.png` });
       document.documentElement.setAttribute('data-scheme', 'dark');

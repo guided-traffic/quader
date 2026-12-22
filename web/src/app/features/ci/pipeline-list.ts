@@ -647,7 +647,7 @@ export class PipelineList {
 
   protected changeActions(m: CiViewMapping, g: CiViewGrant): void {
     const data: InlineActionsData = { mapping: m.mapping, etag: m.etag, grant: g };
-    const ref = this.dialog.open<InlineActionsDialog, InlineActionsData, boolean>(InlineActionsDialog, { data, maxWidth: '32rem' });
+    const ref = this.dialog.open<InlineActionsDialog, InlineActionsData, boolean>(InlineActionsDialog, { data });
     void firstValueFrom(ref.closed).then((saved) => {
       if (saved) this.notifier.status($localize`:@@ci.view.saved:Mapping saved.`);
       return this.list.refresh();

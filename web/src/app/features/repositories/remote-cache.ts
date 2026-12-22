@@ -491,7 +491,7 @@ export class RemoteCacheInvalidation {
   protected async open(): Promise<void> {
     const ref = this.dialog.open<CacheInvalidateDialog, CacheInvalidateData, number>(CacheInvalidateDialog, {
       data: { ref: repoRef(this.project(), this.repository()), virtual: this.virtual() },
-      width: '36rem',
+      width: '40rem',
     });
     const covered = await firstValueFrom(ref.closed);
     if (covered === undefined) return;

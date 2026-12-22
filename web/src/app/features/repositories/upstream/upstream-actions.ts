@@ -189,7 +189,7 @@ export class UpstreamActions {
   async downloadBulk(request: RemoteDownloadRequest, title: string): Promise<void> {
     const ref = this.dialog.open<DownloadPreviewDialog, DownloadPreviewData, DownloadPreviewResult>(DownloadPreviewDialog, {
       data: { repository: this.repository(), request, title },
-      width: '36rem',
+      width: '40rem',
     });
     const out = await firstValueFrom(ref.closed);
     if (!out) return;
@@ -290,7 +290,7 @@ export class UpstreamActions {
   async limitVersions(data: Omit<VersionRangeData, 'repository' | 'format'>): Promise<DeliverySwitchResult | null> {
     const ref = this.dialog.open<VersionRangeDialog, VersionRangeData, DeliverySwitchResult>(VersionRangeDialog, {
       data: { ...data, repository: this.repository(), format: this.format() },
-      width: '34rem',
+      width: '40rem',
     });
     const out = await firstValueFrom(ref.closed);
     if (!out) return null;

@@ -927,7 +927,6 @@ export class BastionCard {
   protected async issue(draft?: BastionTokenDraft): Promise<void> {
     const ref = this.dialog.open<BastionTokenDialog, BastionTokenDialogData, BastionTokenCreated>(BastionTokenDialog, {
       data: { name: this.bastion().name, rotate: this.bastion().tokens.length > 0, draft },
-      maxWidth: '36rem',
     });
     const created = await firstValueFrom(ref.closed);
     if (!created) return;

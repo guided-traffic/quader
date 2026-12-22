@@ -118,7 +118,6 @@ export class RepositoryServiceAccounts {
   protected async add(): Promise<void> {
     const ref = this.dialog.open<ServiceAccountCreateDialog, ServiceAccountCreateData, ServiceAccount>(ServiceAccountCreateDialog, {
       data: { project: this.project(), repository: this.repository() },
-      maxWidth: '36rem',
     });
     const created = await firstValueFrom(ref.closed);
     if (created) await this.router.navigate(this.link(created));

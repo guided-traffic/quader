@@ -29,6 +29,7 @@ import { TIME_FORMATTER, directTimeFormatting } from './time-format-rule.mjs';
 import { spacedWrappers, spacedWrappersInTargets, unwrappedStops, unwrappedStopsInTargets } from './with-stop-rule.mjs';
 import { untypedAnswers } from './render-answers-rule.mjs';
 import { englishLocators, pageWords } from './walk-words-rule.mjs';
+import { componentsOf, failureComponents, narrowFailureDialogs, remOf, sharedWidth } from './dialog-width-rule.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const eslint = new ESLint({ cwd: root });
@@ -927,4 +928,38 @@ test("a walk that locates or asserts English words of the pages fails the rule; 
   for (const text of good) assert.deepEqual(englishLocators(text, words), [], text);
   // The mark without its reason is no mark.
   assert.equal(englishLocators("// walk-words:\nawait page.getByText('Delete').click();", words).length, 1);
+});
+
+test('R-UI-042 a dialog that can show a failure opened narrower than the shared width fails the rule; the shared width, a wider one and a dialog without a failure pass', () => {
+  assert.equal(sharedWidth("config.maxWidth = `min(${options.maxWidth ?? '40rem'}, calc(100vw - 2rem))`;"), 40);
+  assert.deepEqual([remOf('36rem'), remOf('560px'), remOf('95vw')], [36, 35, null]);
+  // A dialog with the notice in its template, one that shows it through a nested component, one whose template holds a bracket of
+  // its own text, and one without a failure.
+  const files = {
+    'a.ts': "@Component({\n  selector: 'quader-a',\n  template: `<quader-error-notice [error]=\"e\" />`,\n})\nexport class ADialog {}\n",
+    'b.ts': "@Component({\n  selector: 'quader-b',\n  template: `<quader-a-form></quader-a-form>`,\n})\nexport class BDialog {}\n" +
+      "@Component({\n  selector: 'quader-a-form',\n  templateUrl: './form.html',\n})\nexport class AForm {}\n",
+    'c.ts': "@Component({\n  selector: 'quader-c',\n  template: `<p>A range such as [3.0.0, )</p><quader-error-notice />`,\n})\nexport class CDialog {}\n",
+    'd.ts': "@Component({\n  selector: 'quader-d',\n  template: `<p>Rotate?</p>`,\n})\nexport class DDialog {}\n",
+  };
+  const components = Object.values(files).flatMap((t) => componentsOf(t, () => '<form><quader-error-notice [error]="f" /></form>'));
+  const shows = failureComponents(components);
+  assert.deepEqual([...shows].sort(), ['ADialog', 'AForm', 'BDialog', 'CDialog']);
+
+  const calls = [
+    "this.dialog.open<ADialog, undefined, A>(ADialog, { maxWidth: '36rem' });",
+    "this.dialog.open(BDialog, {\n  data: { width: '10rem' },\n  width: '34rem',\n});",
+    "await openDialog(CDialog, { width: '32rem', maxWidth: '95vw' });",
+    "this.dialog.open(ADialog);",
+    "this.dialog.open(ADialog, { data });",
+    "this.dialog.open(BDialog, { width: '40rem' });",
+    "this.dialog.open(CDialog, { maxWidth: '44rem' });",
+    "this.dialog.open(DDialog, { maxWidth: '32rem' });",
+    "this.dialog.open(ADialog, { data: { maxWidth: '20rem' } });",
+  ].join('\n');
+  assert.deepEqual(narrowFailureDialogs(calls, shows, 40), [
+    { line: 1, component: 'ADialog', width: "maxWidth: '36rem'" },
+    { line: 2, component: 'BDialog', width: "width: '34rem'" },
+    { line: 6, component: 'CDialog', width: "width: '32rem'" },
+  ]);
 });

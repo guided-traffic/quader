@@ -3,8 +3,9 @@ import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import { innerScroll, layoutFindings } from '../../../e2e/renders/layout';
+import { ErrorNotice } from '../shared/error-notice';
 import { DIALOG_DATA, DialogClose, DialogTitle } from '../shared/ui/dialog';
-import { openDialog, quiet } from './states';
+import { brokenRequestIds, openDialog, quiet, serverFailure } from './states';
 
 interface Broken {
   /** Copy 8 px under its name, as W-23 found it. */
@@ -72,6 +73,24 @@ class BrokenDialog {
   protected readonly lines = Array.from({ length: 40 }, (_, i) => `"claim_${i}": "value"`).join('\n');
 }
 
+/** A dialog with a failure's notice, as a write that failed shows it: its request ID with Copy beside the widest term. */
+@Component({
+  selector: 'quader-failed-dialog',
+  imports: [DialogTitle, DialogClose, ErrorNotice],
+  template: `
+    <h2 quaderDialogTitle>New group</h2>
+    <div class="dialog-body">
+      <quader-error-notice [error]="failure" />
+    </div>
+    <div class="dialog-actions">
+      <button class="btn btn-confirm" type="button" quaderDialogClose>Close</button>
+    </div>
+  `,
+})
+class FailedDialog {
+  protected readonly failure = serverFailure();
+}
+
 async function findingsOf(data: Broken): Promise<string[]> {
   TestBed.resetTestingModule();
   await openDialog(BrokenDialog, { maxWidth: '36rem', data });
@@ -97,5 +116,19 @@ describe('the layout checks in the states browser (R-UI-173, R-UI-175, R-UI-176,
   it("a block that scrolls inside a dialog's scrolling body is inner-scroll", async () => {
     await page.viewport(390, 844);
     expect(await findingsOf({ low: false, capped: true })).toEqual([expect.stringMatching(/^inner-scroll: scrolls \d+ px inside div\.dialog-body, which scrolls too$/)]);
+  });
+
+  it('R-UI-042 a request ID broken in a dialog at 1,440 px is id-broken, and on one line at the shared width no finding', async () => {
+    await page.viewport(1440, 900);
+    const ids = async (maxWidth?: string): Promise<string[]> => {
+      TestBed.resetTestingModule();
+      await openDialog(FailedDialog, maxWidth ? { maxWidth } : {});
+      await quiet();
+      const found = brokenRequestIds(1440).map((f) => `${f.check}: ${f.detail}`);
+      TestBed.resetTestingModule();
+      return found;
+    };
+    expect(await ids('28rem')).toEqual([expect.stringMatching(/^id-broken: the request ID in \d lines, \d+ px wide/)]);
+    expect(await ids()).toEqual([]);
   });
 });

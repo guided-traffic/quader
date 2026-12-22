@@ -75,7 +75,7 @@ export class SignatureAddAct {
 
   protected async open(): Promise<void> {
     const data: SignatureAddData = { repository: this.repository(), format: this.format(), package: this.package(), version: this.version() };
-    const ref = this.dialog.open<SignatureAddDialog, SignatureAddData, boolean>(SignatureAddDialog, { data, width: '36rem', maxWidth: '95vw' });
+    const ref = this.dialog.open<SignatureAddDialog, SignatureAddData, boolean>(SignatureAddDialog, { data, width: '40rem', maxWidth: '95vw' });
     if (await firstValueFrom(ref.closed)) this.changed()();
   }
 }

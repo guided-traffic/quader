@@ -12,7 +12,7 @@ import { TokenCheckDialog } from './token-check-dialog';
 
 // The dialogs and the shown-once secret of tokens: a person's (token-manager.ts), a Bastion's (bastion-list.ts, bastion-card.ts)
 // and a CI job's issued token (issuance-list.ts), opened as those screens open them.
-const newBastion = () => openDialog(BastionCreateDialog, { maxWidth: '36rem' });
+const newBastion = () => openDialog(BastionCreateDialog);
 const tokenCheck = () =>
   openDialog(TokenCheckDialog, { maxWidth: '44rem', width: '44rem', data: { id: '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a20', name: LONG_TEXT } });
 /** Asks about a publish of a long name into a repository of a long project and key: the deny example's ownership step. */
@@ -23,7 +23,7 @@ async function askLong(panel: HTMLElement): Promise<void> {
   await submit(panel);
 }
 const bastionToken = () =>
-  openDialog(BastionTokenDialog, { maxWidth: '36rem', data: { name: 'eu-central-airgap-mirror' } });
+  openDialog(BastionTokenDialog, { data: { name: 'eu-central-airgap-mirror' } });
 
 /** An issued CI token with the long values a real one has: a nested group's path, a branch, a user agent. */
 const issuance = sampleIssuance({

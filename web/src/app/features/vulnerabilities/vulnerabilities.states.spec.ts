@@ -130,7 +130,7 @@ describe('dialogs of the security screens in a browser (R-VULN-022, R-MAL-022, R
 
   it('Block a signer, its fields refused: each sentence under its field', async () => {
     await expectState('signature-block-invalid', async () => {
-      const { panel, get } = await openDialog(BlockDialog, { maxWidth: '36rem' });
+      const { panel, get } = await openDialog(BlockDialog);
       failNext(
         get(SignaturesApi),
         'createBlock',
@@ -146,7 +146,7 @@ describe('dialogs of the security screens in a browser (R-VULN-022, R-MAL-022, R
 
   it('Block a signer, failed: the error notice with its request ID', async () => {
     await expectState('signature-block-failed', async () => {
-      const { panel, get } = await openDialog(BlockDialog, { maxWidth: '36rem' });
+      const { panel, get } = await openDialog(BlockDialog);
       failNext(get(SignaturesApi), 'createBlock', serverFailure());
       await fill(panel, 'Value', 'https://github.com/platform-engineering/release-tooling/.github/workflows/release.yml@refs/heads/main');
       await fill(panel, 'Reason', LONG_TEXT);

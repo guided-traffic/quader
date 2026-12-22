@@ -279,7 +279,7 @@ export class PackageVersionPage {
     const data: DeprecationDialogData = {
       format: d.format, name: d.name, version: d.version, repositories: valueOf(this.actRepositories) ?? [], current: this.deprecated(),
     };
-    const ref = this.dialog.open<DeprecationDialog, DeprecationDialogData, PackageDeprecation>(DeprecationDialog, { data, width: '36rem' });
+    const ref = this.dialog.open<DeprecationDialog, DeprecationDialogData, PackageDeprecation>(DeprecationDialog, { data, width: '40rem' });
     if (await firstValueFrom(ref.closed)) this.view().changed();
   }
 
@@ -295,7 +295,7 @@ export class PackageVersionPage {
     const data: YankDialogData = {
       format: d.format, name: d.name, version: d.version, repositories: valueOf(this.actRepositories) ?? [], current: this.yanked(),
     };
-    const ref = this.dialog.open<YankDialog, YankDialogData, PackageYank>(YankDialog, { data, width: '36rem' });
+    const ref = this.dialog.open<YankDialog, YankDialogData, PackageYank>(YankDialog, { data, width: '40rem' });
     if (await firstValueFrom(ref.closed)) this.view().changed();
   }
 

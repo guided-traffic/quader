@@ -130,7 +130,6 @@ export class UserCiAccounts {
   protected async disconnect(a: ConnectedAccount): Promise<void> {
     const ref = this.dialog.open<DisconnectAccountDialog, DisconnectData, boolean>(DisconnectAccountDialog, {
       data: { account: a, admin: true, run: () => this.api.disconnectOfUser(this.username(), a.id) },
-      maxWidth: '36rem',
     });
     if (!(await firstValueFrom(ref.closed))) return;
     this.notifier.status($localize`:@@user.ci-accounts.disconnected:${a.login}:login: is disconnected.`);

@@ -268,7 +268,7 @@ export class FindingsList {
 
   /** **Acknowledge** (R-STOR-111, Q-UI-1607): the dialog, then the row as the server answered it. */
   protected async acknowledge(f: StorageFinding): Promise<void> {
-    const ref = this.dialog.open<AcknowledgeDialog, StorageFinding, StorageFinding>(AcknowledgeDialog, { data: f, width: '32rem' });
+    const ref = this.dialog.open<AcknowledgeDialog, StorageFinding, StorageFinding>(AcknowledgeDialog, { data: f, width: '40rem' });
     const done = await firstValueFrom(ref.closed);
     if (!done) return;
     this.list.replace((x) => x.id === done.id, done);

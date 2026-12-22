@@ -626,7 +626,7 @@ export class DelegationForm implements HasUnsavedChanges {
       this.navigation.assign(`${provider.startUrl}?return_to=${encodeURIComponent(here.pathname + here.search)}`);
       return null;
     }
-    const ref = this.dialog.open<ConnectTokenDialog, CiProviderChoice, ConnectedAccount>(ConnectTokenDialog, { data: provider, maxWidth: '36rem' });
+    const ref = this.dialog.open<ConnectTokenDialog, CiProviderChoice, ConnectedAccount>(ConnectTokenDialog, { data: provider });
     const connected = await firstValueFrom(ref.closed);
     if (connected) this.browse.update((b) => (b ? { ...b, accounts: [...b.accounts, connected] } : b));
     return connected ?? null;

@@ -92,7 +92,7 @@ describe('dialogs of repositories in a browser (R-CUR-005, R-CUR-010, R-CUR-015,
     await expectState('download-preview-loading', async () => {
       await app({ setup: (get) => void holdCalls(get(RemoteDownloadsApi), 'preview') });
       TestBed.inject(QuaderDialog).open(DownloadPreviewDialog, {
-        width: '36rem',
+        width: '40rem',
         data: {
           repository: 'platform-engineering/npmjs-remote',
           request: { level: 'package', name: '@platform-engineering/kubernetes-infrastructure-operators' },
@@ -111,7 +111,7 @@ describe('dialogs of repositories in a browser (R-CUR-005, R-CUR-010, R-CUR-015,
   it('a download ahead, a changed bound previewed: the load in the place of the counts, the fields where they were (R-UI-217)', async () => {
     await expectState('download-preview-reloading', async () => {
       const { panel, get } = await openDialog(DownloadPreviewDialog, {
-        width: '36rem',
+        width: '40rem',
         data: {
           repository: 'platform-engineering/npmjs-remote',
           request: { level: 'package', name: '@platform-engineering/kubernetes-infrastructure-operators' },
@@ -137,7 +137,7 @@ describe('dialogs of repositories in a browser (R-CUR-005, R-CUR-010, R-CUR-015,
   it('a download ahead, whose preview failed: the error notice with its request ID', async () => {
     await expectState('download-preview-failed', () =>
       openDialog(DownloadPreviewDialog, {
-        width: '36rem',
+        width: '40rem',
         data: {
           repository: 'platform-engineering/npmjs-remote',
           request: { level: 'package', name: '@platform-engineering/kubernetes-infrastructure-operators' },
@@ -151,7 +151,7 @@ describe('dialogs of repositories in a browser (R-CUR-005, R-CUR-010, R-CUR-015,
   it('a download ahead, the upper bound of its range refused: the sentence under the field and the whole answer in the notice', async () => {
     await expectState('download-preview-range-refused', async () => {
       const { panel } = await openDialog(DownloadPreviewDialog, {
-        width: '36rem',
+        width: '40rem',
         data: {
           repository: 'platform-engineering/npmjs-remote',
           request: { level: 'package', name: '@platform-engineering/kubernetes-infrastructure-operators' },
@@ -179,7 +179,7 @@ describe('dialogs of repositories in a browser (R-CUR-005, R-CUR-010, R-CUR-015,
   const PKG = '@platform-engineering/kubernetes-infrastructure-operators';
   const rangeDialog = (format: string, name: string, setup?: AppOptions['setup']) =>
     openDialog(VersionRangeDialog, {
-      width: '34rem',
+      width: '40rem',
       data: {
         repository: 'platform-engineering/npmjs-remote',
         name,
@@ -221,7 +221,7 @@ describe('dialogs of repositories in a browser (R-CUR-005, R-CUR-010, R-CUR-015,
     it(`a download ahead kept in sync${delivered ? '' : ', of a package the rules do not deliver'}`, async () => {
       await expectState(state, async () => {
         const { panel } = await openDialog(DownloadPreviewDialog, {
-          width: '36rem',
+          width: '40rem',
           data: {
             repository: 'platform-engineering/npmjs-remote',
             request: { level: 'package', name: '@platform-engineering/kubernetes-infrastructure-operators' },
@@ -250,7 +250,7 @@ describe('dialogs of repositories in a browser (R-CUR-005, R-CUR-010, R-CUR-015,
       await expectState(state, async () => {
         const sync = downloadSync({ id: 's-1', level: 'section', subject: '@platform-engineering', bounds: { maxVersions: 2_000, maxBytes: 100 * 1024 ** 3, includePrereleases: false, fromVersion: null, toVersion: null, toInclusive: true } });
         const { panel } = await openDialog(DownloadPreviewDialog, {
-          width: '36rem',
+          width: '40rem',
           data: {
             repository: 'platform-engineering/npmjs-remote',
             request: { level: 'section', section: '@platform-engineering' },
@@ -274,7 +274,7 @@ describe('dialogs of repositories in a browser (R-CUR-005, R-CUR-010, R-CUR-015,
   it('New folder, failed: the error notice with its request ID', async () => {
     await expectState('folder-new-failed', async () => {
       const { panel, get } = await openDialog(FolderDialog, {
-        width: '32rem',
+        width: '40rem',
         maxWidth: '95vw',
         data: { repository: 'platform-engineering/release-candidates-generic', parent: 'kubernetes/operators/2026' },
       });
@@ -311,7 +311,7 @@ describe('dialogs of repositories in a browser (R-CUR-005, R-CUR-010, R-CUR-015,
   });
   const mode = (to: DeliveryModeData['to'], answer: DeliveryRulesSummary, manage = true) =>
     openDialog(DeliveryModeDialog, {
-      width: '36rem',
+      width: '40rem',
       data: { repository: 'platform-engineering/npmjs-remote', to },
       ...(manage ? {} : { capabilities: ['repositories:write-config'] }),
       setup: (get) => {
@@ -343,7 +343,7 @@ describe('dialogs of repositories in a browser (R-CUR-005, R-CUR-010, R-CUR-015,
   it('The mode dialog whose summary could not be read: the error notice with its request ID', async () => {
     await expectState('delivery-mode-failed', () =>
       openDialog(DeliveryModeDialog, {
-        width: '36rem',
+        width: '40rem',
         data: { repository: 'platform-engineering/npmjs-remote', to: 'onlyAllowed' },
         setup: (get) => failAlways(get(DeliveryRulesApi), 'summary', serverFailure()),
       }),
@@ -354,7 +354,7 @@ describe('dialogs of repositories in a browser (R-CUR-005, R-CUR-010, R-CUR-015,
     const long = (i: number) => `@platform-engineering/kubernetes-infrastructure-operators-${i}`;
     await expectState('shadowing-dialog', () =>
       openDialog(ShadowingDialog, {
-        width: '36rem',
+        width: '40rem',
         data: {
           shadowed: Array.from({ length: 3412 }, (_, i) => long(i)),
           unchecked: Array.from({ length: 9 }, (_, i) => long(5000 + i)),
@@ -367,7 +367,7 @@ describe('dialogs of repositories in a browser (R-CUR-005, R-CUR-010, R-CUR-015,
   it('A delete that leaves the names its claims kept to other members: both lists (R-REPO-048)', async () => {
     await expectState('shadowing-dialog-delete', () =>
       openDialog(ShadowingDialog, {
-        width: '36rem',
+        width: '40rem',
         data: {
           shadowed: Array.from({ length: 12 }, (_, i) => `@platform-engineering/kubernetes-infrastructure-operators-${i}`),
           unchecked: ['@platform-engineering/release-tooling'],
@@ -381,7 +381,7 @@ describe('dialogs of repositories in a browser (R-CUR-005, R-CUR-010, R-CUR-015,
   it('A configuration change that shadows, asked again after its names changed: one list (R-REPO-048)', async () => {
     await expectState('shadowing-dialog-changed', () =>
       openDialog(ShadowingDialog, {
-        width: '36rem',
+        width: '40rem',
         data: { shadowed: Array.from({ length: 86 }, (_, i) => `@acme/widget-${i}`), unchecked: [], confirmation: 'b'.repeat(64), changed: true },
       }),
     );
