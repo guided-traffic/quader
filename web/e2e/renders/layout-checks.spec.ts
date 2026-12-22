@@ -2291,6 +2291,30 @@ test.describe("the shared patterns with the app's stylesheet (R-UI-176)", () => 
     ).toEqual(['in 3 Minuten']);
   });
 
+  // Any other card and panel (Q-UI-2594): the acts of a Bastion's card stood on one line, "Löschen" past the frame, with room in the page
+  // beside the card. Acts that wrap, a code block that scrolls and a list its box cuts stay inside; a frame inside a frame counts as what
+  // it holds does, and is named once.
+  test("R-UI-174 a control or a panel that runs past an ordinary card's frame is found; one that wraps, scrolls or is cut inside it is not", async ({ page }) => {
+    const card = (inner: string): string => `<div style="inline-size:700px"><section class="card">${inner}</section></div>`;
+    const css = '.card { inline-size: 240px; padding: 8px; border: 1px solid #888; } .acts { display: flex; gap: 8px; } .acts > button { flex: none; } .inner { inline-size: 300px; border: 1px solid #888; } .scrolls { overflow-x: auto; } .scrolls > span { white-space: nowrap; }';
+    const acts = '<div class="acts"><button>Bearbeiten</button><button>Schlüssel erneuern</button><button>Löschen</button></div>';
+    const cases: readonly { body: string; css: string; found: readonly unknown[] }[] = [
+      { body: card(acts), css, found: [expect.stringMatching(/^Löschen: \d+ px past the right edge of its card's frame$/)] },
+      { body: card('<div class="inner">Panel</div>'), css, found: [expect.stringMatching(/^Panel: \d+ px past the right edge/)] },
+      { body: card(acts), css: `${css} .acts { flex-wrap: wrap; }`, found: [] },
+      { body: card('<div class="scrolls"><span>quader login https://quader.example.com --with-a-long-option</span></div>'), css, found: [] },
+      { body: card('<div style="overflow: hidden"><div class="inner">Panel</div></div>'), css, found: [] },
+      { body: card(acts), css: css.replace('border: 1px solid #888;', 'border: 1px solid transparent;'), found: [] },
+    ];
+    for (const c of cases) {
+      const findings = await check(page, c.body, c.css, false, 'de');
+      expect(
+        only(findings, 'card-overflow').map((f) => `${f.text}: ${f.detail}`),
+        describe(findings),
+      ).toEqual(c.found);
+    }
+  });
+
   // An endpoint's surface and a policy's repositories (Q-UI-2348): a list of identifiers is one piece per item, each with its comma
   // (`<quader-id-list>`). On a card it wraps between its items; an item moves to the next line whole, breaks inside itself only where it is
   // longer than its field's column of values, and one broken with room is found. In a table's column that wraps, the column's least width

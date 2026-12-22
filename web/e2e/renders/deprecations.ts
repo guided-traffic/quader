@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { APIRequestContext, Page, expect } from '@playwright/test';
 import { collection, expectStatus, lit, longNamePackage, mainProject, nugetPackage, otherProject, patient, psql } from './seed';
 import { ui } from '../texts';
+import { problem } from './answer';
 import { composerAbandoned } from './composer';
 import { locale } from './paths';
 import { versionHead } from './version-heads';
@@ -85,10 +86,38 @@ export async function* deprecationActs(page: Page): AsyncGenerator<string> {
   await acts.click();
   await expect(page.locator('.cdk-overlay-container .menu')).toBeVisible();
   yield 'acts';
-  await page.locator('.cdk-overlay-container .menu-item').first().click();
+  // By its name: the menu's first entry is the copy to another repository, whose dialog stood in this state's pictures.
+  await page.getByRole('menuitem', { name: ui('pkg.acts.change-deprecation', locale) }).click();
   await expect(page.locator('.quader-dialog')).toBeVisible();
   yield 'dialog';
   await page.keyboard.press('Escape');
+}
+
+/**
+ * The same, then a save the server refuses at the message (R-UI-044, Q-UI-2593): the message's field takes the focus and stands whole in
+ * the window with what is wrong, also at 390 px, where the long dialog had shown the field's border alone.
+ */
+export async function* deprecationRefused(page: Page): AsyncGenerator<string> {
+  for await (const state of deprecationActs(page)) {
+    yield state;
+    if (state !== 'dialog') continue;
+    const put = '**/api/v1/projects/*/repositories/*/packages/*/deprecation';
+    await page.route(put, (route) =>
+      problem(route, {
+        type: 'about:blank',
+        title: 'Unprocessable Entity',
+        status: 422,
+        code: 'validation_failed',
+        detail: 'The deprecation is not valid.',
+        errors: [{ pointer: '/message', code: 'out_of_range', max: 1024, unit: 'characters', detail: 'A message has at most 1024 characters.' }],
+      }),
+    );
+    await page.locator('.quader-dialog .btn-confirm').click();
+    await expect(page.locator('.quader-dialog textarea')).toBeFocused();
+    await expect(page.locator('.quader-dialog .field-error')).toBeInViewport({ ratio: 1 });
+    yield 'refused';
+    await page.unroute(put);
+  }
 }
 
 /** A search's hits of the abandoned Composer package, then the top bar's suggestion of it, each with the mark in Composer's word. */

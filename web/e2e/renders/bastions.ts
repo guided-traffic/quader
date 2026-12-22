@@ -914,7 +914,7 @@ export async function* bastionLimitsPage(page: Page): AsyncGenerator<string> {
   await page.reload();
   await expect(page.locator('main quader-limit-rules tbody tr').first()).toBeVisible();
   yield '';
-  await page.locator('main .limits-nav a').nth(1).click();
+  await page.locator('main nav.tab-nav a').nth(1).click();
   await expect(page.locator('main quader-bastion-blocks-tab tbody tr').first()).toBeVisible();
   yield 'blocks';
 }

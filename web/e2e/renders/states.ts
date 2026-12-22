@@ -220,7 +220,7 @@ export async function* ownerMenus(page: Page): AsyncGenerator<string> {
   });
   await page.goto(`${P}/packages`);
   // The third tab, Saved views, by its place: the German pass walks this screen too.
-  await page.locator('main nav.view-tabs a.tab-link').nth(2).click();
+  await page.locator('main nav.tab-nav a.tab-link').nth(2).click();
   const name = page.locator('main form.save-view input');
   for (const view of ['Internal packages of the design system, newest first', 'Fixable findings']) {
     await name.fill(view);

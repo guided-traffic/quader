@@ -1190,23 +1190,33 @@ export function layoutFindings(): LayoutFinding[] {
       );
   }
 
-  // ---- card-overflow: a stacked list's card whose text or unit reaches past its frame (R-UI-174, Q-UI-2375) ----------------------
-  // A card stands in the panel with room, so `sideways` does not see a value that runs past the card's frame, and `cell-overflow` leaves
-  // a stacked list out: a signing key's time stood past its card at 390 px in German (Q-UI-2370). Every line of a text and every unit a
-  // card holds stands inside its frame (the card's padding box), within 1 px, on both sides. What a box inside the card scrolls or clips
-  // is left out (the checks `clipped` and `cut`), and so is a box placed over the page; a row of one cell across the list (an opened
-  // row's expansion) has no frame and is no card. The element that reaches furthest is named, once per card.
-  for (const card of Array.from(
-    document.querySelectorAll<HTMLElement>('.quader-data-table.stacked table.data > tbody > tr'),
-  )) {
-    if (!shown(card)) continue;
+  // ---- card-overflow: a card or a panel whose text or control reaches past its frame (R-UI-174, Q-UI-2375, Q-UI-2594) --------------
+  // A card stands in the page with room, so `sideways` does not see what runs past the card's frame, and `cell-overflow` leaves a stacked
+  // list out: a signing key's time stood past its card at 390 px in German (Q-UI-2370), and so did "Löschen" on a Bastion's card. A frame
+  // is a card of a stacked list, or any box with a border seen on both sides (a card, a panel, a table's frame, a fieldset) that is no
+  // control and no table's cell. Every line of a text, every unit and every framed box it holds stands inside its padding box, within
+  // 1 px, on both sides. What a box inside the frame scrolls or clips is left out (the checks `clipped` and `cut`), and so are a frame that
+  // scrolls or cuts its own content (a code block, a read-only address) and a box placed over the page; a row of one cell across the list
+  // (an opened row's expansion) has no frame. The element that reaches furthest is named, once per frame, and once for frames in frames.
+  const seen = (color: string): boolean => color !== 'transparent' && !/^rgba\(.*, 0\)$/.test(color);
+  const bordered = (el: Element, s: CSSStyleDeclaration): boolean =>
+    parseFloat(s.borderLeftWidth) > 0 && parseFloat(s.borderRightWidth) > 0 && seen(s.borderLeftColor) && seen(s.borderRightColor) && shown(el);
+  const cards = new Set<Element>(document.querySelectorAll('.quader-data-table.stacked table.data > tbody > tr'));
+  const framedBoxes = Array.from(document.querySelectorAll<HTMLElement>('main *, .cdk-overlay-pane *')).filter((el) => {
+    if (cards.has(el)) return bordered(el, getComputedStyle(el));
+    if (el.closest(`svg, ${UNIT}`)) return false;
+    const s = getComputedStyle(el);
+    return !/^(inline|contents|table-.*)$/.test(s.display) && bordered(el, s);
+  });
+  const overflowing = new Set<Element>();
+  for (const card of framedBoxes) {
     const cs = getComputedStyle(card);
+    if (/auto|scroll/.test(cs.overflowX) || cs.textOverflow === 'ellipsis' || card.matches('input, textarea, select')) continue;
     const box = card.getBoundingClientRect();
     const frame = {
       left: box.left + parseFloat(cs.borderLeftWidth),
       right: box.right - parseFloat(cs.borderRightWidth),
     };
-    if (frame.left === box.left && frame.right === box.right) continue;
     /** Whether a box from `el` up to the card scrolls or clips what `el` holds, or is placed over the page. */
     const held = (el: Element | null): boolean => {
       for (let e = el; e && e !== card; e = e.parentElement) {
@@ -1234,9 +1244,12 @@ export function layoutFindings(): LayoutFinding[] {
       if (!outermost(unit) || !shown(unit) || positioned(unit) || held(unit.parentElement)) continue;
       measure(unit, boxOf(unit), textOf(unit));
     }
+    for (const inner of framedBoxes)
+      if (inner !== card && card.contains(inner) && !positioned(inner) && !held(inner.parentElement)) measure(inner, inner.getBoundingClientRect(), textOf(inner));
     const found = worst as { el: Element; past: number; side: string; text: string } | null;
-    if (found)
-      add('card-overflow', found.el, found.text, `${Math.round(found.past)} px past the ${found.side} edge of its card's frame`);
+    if (!found || overflowing.has(found.el)) continue;
+    overflowing.add(found.el);
+    add('card-overflow', found.el, found.text, `${Math.round(found.past)} px past the ${found.side} edge of its card's frame`);
   }
 
   // ---- clipped: a text cut although there is room beside it (R-UI-173) ----------------------------------------------------

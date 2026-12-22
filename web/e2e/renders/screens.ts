@@ -130,7 +130,7 @@ import {
 } from './assistant-fills';
 import { assistantSavesIssuer, assistantSavesServiceAccount } from './assistant-saves';
 import { badgeHead, clientHead, formsHead, headLoading, longReadmeHead, manyVersionsHead, rowCommand, rowCommandFromList, threeRepositoriesHead, versionHead } from './version-heads';
-import { abandonedSuggestion, deprecatedCollection, deprecatedHit, deprecatedNpm, deprecationActs } from './deprecations';
+import { abandonedSuggestion, deprecatedCollection, deprecatedHit, deprecatedNpm, deprecationActs, deprecationRefused } from './deprecations';
 import { yankActs, yankRefused, yankedNpm, yankedVersions } from './yanks';
 import { commitTagCopy, fileMove, folderCopy, imageCopy, notDescribedCopy, pypiStaleCopy, versionCopy } from './copies';
 import { adminTrash, deletionFiles, imageTrash, repositoryTrash } from './trash';
@@ -7068,7 +7068,7 @@ export const screens: readonly Screen[] = [
   // menu and dialog, the list Packages filtered by it (deprecations.ts).
   { id: 'deprecation-nuget-version', path: ver(O, nugetPackage, nugetPackage.versions[0]), kinds: ['power'], walk: deprecationActs, de: true, states: overlays('install', 'switch', 'acts', 'dialog') },
   { id: 'deprecation-nuget-versions', path: table(O, nugetPackage), kinds: ['plain'], de: true, tables: versionList },
-  { id: 'deprecation-npm-version', path: ver(P, longNamePackage, '0.3.0'), kinds: ['power'], walk: deprecationActs, de: true, states: overlays('install', 'switch', 'acts', 'dialog') },
+  { id: 'deprecation-npm-version', path: ver(P, longNamePackage, '0.3.0'), kinds: ['power'], walk: deprecationRefused, de: true, states: overlays('install', 'switch', 'acts', 'dialog', 'refused') },
   {
     id: 'deprecation-ansible-version',
     path: ver(O, { format: 'ansible', name: `${deprecatedCollection.namespace}.${deprecatedCollection.name}` }, deprecatedCollection.versions[1]),
@@ -8515,7 +8515,7 @@ export const screens: readonly Screen[] = [
   // grant's actions as dialogs, and the empty lists.
   { id: 'admin-ci', path: '/ui/admin/ci', kinds: auditors, de: true },
   { id: 'admin-ci-states', path: '/ui/admin/ci', kinds: admins, walk: ciViewStates, de: true, states: { ...overlays('row-menu', 'editor', 'actions'), discard: { widths: narrowAndWide } } },
-  { id: 'admin-ci-issuers', path: '/ui/admin/ci?tab=issuers', kinds: admins },
+  { id: 'admin-ci-issuers', path: '/ui/admin/ci?tab=issuers', kinds: admins, de: true },
   { id: 'admin-ci-new', path: '/ui/admin/ci/new', kinds: admins },
   { id: 'admin-ci-new-assistant', path: '/ui/admin/ci/new', kinds: admins, walk: assistantSavesIssuer, de: true },
   { id: 'admin-ci-issuances', path: '/ui/admin/ci?tab=issuances', kinds: admins, de: true, walk: issuances, states: overlays('detail') },
