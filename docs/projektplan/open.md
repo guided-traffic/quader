@@ -12,8 +12,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   branches swept.
 - **Chain 76** is released (v0.392.1: ANSIBLE-TOMB, CODES-SYNC, STATUS-422): every job of its run green, the owner's installation checked on
   it, its packages' worktrees and branches swept.
-- **Chain 77** lands with this commit: ANSIBLE-JOURNAL, JOURNAL-NPM, RENDER-CHECKS, STATUS-RULES and POLISH-4 (item 4). Left: its release,
-  the installation, the sweep.
+- **Chain 77** is on main (`a2fb5bca8`) and released (v0.392.2): ANSIBLE-JOURNAL, JOURNAL-NPM, RENDER-CHECKS, STATUS-RULES and POLISH-4
+  (item 4). Left: the end of its run, the installation, the sweep.
 - **Chain 78**: branch `landing-chain78`, worktree `.claude/worktrees/landing78`. Picked: JOURNAL-DEB (after a restore a local Debian
   repository lists and serves what the source did, and no index names a file that is gone; migration 00342, H-4709 and H-4710 new) and
   CLIENT-KEYS (the cache key of an e2e set's client images covers that set alone, and a leg builds an image the cache lost). A pin for Hex
@@ -28,9 +28,13 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
     piece every index-building format shares if the code carries it;
   - POLISH-5 (worktree `polish-5`): what chain 77's packages left (the button against the tabs of CI identity, the words of a mirror's
     `*`, a refused field below the fold, two rows of H-4702, `catalogue_not_offered`, a render check for a control that leaves its card).
+  - BASTION-MENU (worktree `bastion-menu`): the top bar of a Bastion's web interface (the owner, 2026-12-22,
+    [decisions.md](decisions.md#2026-12-22--the-bastions-top-bar-a-toggle-for-the-mode-a-list-for-the-language)): the mode is a toggle as
+    in Quader, the language a list, and an address without a language takes the browser's, else the installation's default from Helm
+    (`ui.default_locale`, new), else English.
 - **Item 9** starts only on the owner's word.
-- **Free identifiers:** Q-ARCH from 1536, H from 4718, Q-UI from 2596, Q-NPM from 136, Q-ANS from 173, Q-DEB from 304, Q-OCI from 360, Q-RPM from 205, Q-APK from 81, ADR from 918,
-  migrations from 00345 (JOURNAL-OCI may take 00343, INDEX-WAIT 00344); unused below those: Q-ARCH-1520, 1521, 1525 and 1527, H-4666, H-4667, H-4668, H-4670, H-4676,
+- **Free identifiers:** Q-ARCH from 1536, H from 4720, Q-UI from 2599, Q-BAS from 594, Q-NPM from 136, Q-ANS from 173, Q-DEB from 304, Q-OCI from 360, Q-RPM from 205, Q-APK from 81, ADR from 918,
+  migrations from 00346 (JOURNAL-OCI may take 00343, INDEX-WAIT 00344, BASTION-MENU 00345); unused below those: Q-ARCH-1520, 1521, 1525 and 1527, H-4666, H-4667, H-4668, H-4670, H-4676,
   H-4683, H-4690 to H-4692, H-4703, H-4706, H-4707, Q-UI-2549, Q-UI-2556 and Q-UI-2561.
 
 1. **Landed and checked** (each released, its images built, the owner's installation on it with every Deployment ready and no error):
