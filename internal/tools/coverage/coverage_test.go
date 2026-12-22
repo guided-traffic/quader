@@ -414,13 +414,22 @@ func TestRuleViolations(t *testing.T) {
 		{"dup-question-id", "E0.8 duplicate Q- ID fails", "duplicate question ID Q-WID-1"},
 		{"dup-question-id-across-pages", "E0.8 duplicate Q- ID on two pages fails", "duplicate question ID Q-WID-1: spec/other.md:3, spec/widgets.md"},
 		{"dup-gap-id", "E0.8 duplicate H- number fails", "duplicate gap ID H-1"},
+		{
+			"req-two-headings", "E0.8 a requirement ID that heads another page's section fails",
+			"requirement ID R-WID-001 stands under more than one heading: developer/widgets.md:3, spec/widgets.md:3",
+		},
+		// The README's fenced example has another title; the fenced copy on spec/widgets.md:22 is a quote and is not listed.
+		{
+			"req-two-headings", "E0.8 a fenced example with another title fails, a fenced quote passes",
+			"requirement ID R-WID-002 stands under more than one heading: spec/README.md:4, spec/widgets.md:8\n",
+		},
 		{"unclosed-fence", "E0.8 unclosed code fence fails", "code fence opened here is never closed"},
 		{"malformed-heading", "E0.8 malformed entry heading fails", "entry heading not in the form '### <ID> · <Title>'"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.rule, func(t *testing.T) {
 			c := mustLoad(t, fixtureDocs(tc.name))
-			joined := strings.Join(c.Errors, "\n")
+			joined := strings.Join(c.Errors, "\n") + "\n"
 			if !strings.Contains(joined, tc.want) {
 				t.Fatalf("errors do not contain %q:\n%s", tc.want, joined)
 			}

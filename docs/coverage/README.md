@@ -276,7 +276,8 @@ What the open entries are, on 2026-10-29:
 5. **Audiences.** For each audience: the MVP and P1 entries of the pages in its row of the
    audience table. The page lists are fixed in the generator, and the table above shows them.
 6. **Checks that stop generation** (exit code 1):
-   - a duplicate catalog ID, requirement ID, `Q-` ID or `H-` number;
+   - a duplicate catalog ID, requirement ID, `Q-` ID or `H-` number, and a requirement ID under a second heading anywhere below
+     `docs/`, a fenced copy of its own heading aside;
    - a `Covers:` ID that is not in the catalog;
    - a `Covers:` token that is neither an ID nor `quader-only`, or `quader-only` mixed with IDs;
    - an entry or requirement heading without its priority line directly below, or with a

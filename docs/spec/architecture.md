@@ -18986,6 +18986,26 @@ of its own ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-730). 
 **Applied in the spec:** R-ARCH-008's contract block and check 28; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-051,
 Q-REPO-729, Q-REPO-730.
 
+### Q-ARCH-1496 · A requirement ID stands under one heading, and a fenced example quotes its heading
+
+Status: **Decided by the development agent on 2026-12-22** (package TIDY-1) — selected from the options below; it stands until the owner
+objects. Built: `reqUnderOneHeading` of [parse.go](../../internal/tools/coverage/parse.go); unit `TestRuleViolations` over the fixture
+`req-two-headings`.
+
+Context: the generator refused a requirement ID under two `### R-… · …` headings of the spec only. The format example of
+[README.md](README.md) named R-NPM-012 with another title inside a code fence, and three headings of
+[ci-federation.md](../developer/ci-federation.md) of the developer pages began with R-CI-024: each ID stood under two headings, and a link
+or a reader could take either.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Every heading below `docs/` that begins with a requirement ID is counted, fenced or not, at any level; a fenced copy of the requirement's own heading quotes it (chosen) | Each ID names one requirement wherever it heads a block; the format example stays a real requirement | An example drifts with its requirement's title, and the check names it |
+| (b) A fresh ID for the example | No exception | An ID that names no requirement, held back for ever |
+| (c) Fenced headings stay ignored | Simple | The example's case is the one found |
+
+**Choice:** (a). The example quotes R-NPM-012 word for word; the developer page's headings begin with the subject and name the ID in
+brackets. A fenced heading of an ID no spec page defines stays an example.
+
 ## What this does not cover
 
 ### H-1 · Format code runs in-process without isolation

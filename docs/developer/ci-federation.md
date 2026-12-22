@@ -14,8 +14,8 @@ P3 ([below](#the-ci-view-package-p3)), the provider connections (R-CI-037) by pa
 (R-CI-039) by package P7 ([below](#p7-every-job-of-an-issuer-reads)). The CI systems beside GitLab
 (R-CI-031 to R-CI-034) are built by package P1 ([below](#p1-ci-systems-beside-gitlab)), which also removed the code of the withdrawn
 R-CI-022. The delegations of mappings (R-CI-023) are built in the server, the API and the screens ([below](#delegations-of-mappings-r-ci-023));
-Of R-CI-024, package P1 built the model and the save rules ([below](#r-ci-024-package-p1-the-model-and-the-save-rules)) and package P2 the
-exchange ([below](#r-ci-024-package-p2-the-exchange)), package P3 use time and the API ([below](#r-ci-024-package-p3-use-time-and-the-api)) and
+Of R-CI-024, package P1 built the model and the save rules ([below](#derived-grants-r-ci-024-package-p1-the-model-and-the-save-rules)) and package P2 the
+exchange ([below](#derived-grants-r-ci-024-package-p2-the-exchange)), package P3 use time and the API ([below](#derived-grants-r-ci-024-package-p3-use-time-and-the-api)) and
 package P4 the screens ([web-ui.md](web-ui.md#ci-identity)). The provisioning pipeline (R-CI-040) is built in its server and API by
 package TFP-1 ([below](#tfp-1-the-provisioning-pipeline-r-ci-040)), its screen by package TFP-2
 ([below](#tfp-2-the-screen-provisioning-pipelines)); a project's provisioning pipeline (R-CI-041) and the delegate's snippet
@@ -932,7 +932,7 @@ project or groups).
 | `TestR_CI_023_ADelegateManagesTheMappingsOfItsDelegation` of [delegations_test.go](../../test/integration/ci/delegations_test.go) | integration, one web replica | about 6 s on an idle host; three npm repositories, two packages of a few hundred bytes, one exchange: both acceptance criteria, the admission, the delegate's read of its delegation with the issuer's profile, the 403s, the policy entry, the narrowing, the delete and a deleted delegate |
 | the screens: [ci-delegation-screens.spec.ts](../../web/src/app/features/ci/ci-delegation-screens.spec.ts), the delegate's routes of [ci-routes.spec.ts](../../web/src/app/features/ci/ci-routes.spec.ts) | web unit, against the fakes | about a second; the tab, the delete's question, the form with its 409 and 422, the side bar's entry, the delegate's page, editor (its 403 at every member) and claim tester, a delegated row of the issuer's list |
 
-## R-CI-024 package P1: the model and the save rules
+## Derived grants (R-CI-024), package P1: the model and the save rules
 
 [R-CI-024](../spec/ci-federation.md#r-ci-024--grants-derived-from-the-jobs-subject), decisions Q-CI-99 to Q-CI-104. P1 adds
 `triggering_user`, `service_accounts` and `groups_from_claim` to `claims.Spec`, checks them at the save and stores them.
@@ -978,7 +978,7 @@ flowchart LR
 | `TestR_CI_024_TheComparatorOfTheDerivedGrantKinds` of [journal_replay_test.go](../../internal/ci/journal_replay_test.go) | unit | milliseconds; every clause narrows or widens, and a journaled record with the members reads |
 | `TestR_CI_024_TheMappingServiceStoresServiceAccountsAndChecksLoginProviders` of [derived_model_test.go](../../test/integration/ci/derived_model_test.go) | integration, area `ci`, in process | about 3.3 s; one service account, one project; the name resolution and storage, a deleted account, the project tier's refusal, the configured login provider |
 
-## R-CI-024 package P2: the exchange
+## Derived grants (R-CI-024), package P2: the exchange
 
 Decisions Q-CI-105 to Q-CI-108. The exchange resolves the derived grants of each selected contribution in its transaction, before
 the bundle is built; the scope counts them; the issuance record lists the ignored claim groups.
@@ -1028,7 +1028,7 @@ flowchart TD
 | `TestR_CI_024_TheExchangeResolvesTheDerivedGrantsAgainstTheDatabase` of [derived_exchange_test.go](../../test/integration/ci/derived_exchange_test.go) | integration, area `ci`, in process | about 3.5 s, most of it the replica's start; two users with identity rows, two groups, one account, rows of bytes; the queries, the migration, the denial detail, the dry run |
 | the subtest of R-CI-024 in `TestR_CI_020_IssuerAndMappingEntriesReplayIntoTheRestoredDatabase` of [journal_ci_replay_test.go](../../test/integration/backup/journal_ci_replay_test.go) | integration, area `backup` | one issuer and one mapping more in the twin; the replay's save rules pass a mapping bound to the triggering user |
 
-## R-CI-024 package P3: use time and the API
+## Derived grants (R-CI-024), package P3: use time and the API
 
 Decisions Q-AUTHZ-421 to Q-AUTHZ-424 and Q-AUTH-666. Every request reads the bundle's triggering users and service accounts as they
 are now; the evaluator unites each contribution's grants with its claim groups and live accounts and bounds a contribution by its user's

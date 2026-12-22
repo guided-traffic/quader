@@ -420,15 +420,16 @@ choice. The plaintext switches are explicit and named: `tls.enabled: false` (cha
 ## Requirement format
 
 ```markdown
-### R-NPM-012 · Abbreviated package metadata
-Priority: **MVP** · Covers: PKG-NPM-004, RMT-011
+### R-NPM-012 · Publish times and release-age policies
+Priority: **MVP** · Covers: PKG-NPM-027
 
 Normative text (MUST/SHOULD/MAY in the RFC 2119 sense), data model, API, configuration,
 acceptance criteria.
 ```
 
 - The heading and the `Priority:` line are machine-read; `Covers:` lists catalog IDs or says
-  `quader-only`.
+  `quader-only`. A requirement ID stands under one heading only: a fenced example quotes a real requirement word for word, as the one
+  above does ([Q-ARCH-1496](architecture.md#q-arch-1496--a-requirement-id-stands-under-one-heading-and-a-fenced-example-quotes-its-heading)).
 - Configuration values are marked `# default (proposed)` or `# example`. The copies of the charts' values files
   (R-HA-031, R-BAS-046) follow the values files instead: every value there is its default, and a comment says only what
   the name does not (owner, 2026-11-04).

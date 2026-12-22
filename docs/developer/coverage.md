@@ -52,6 +52,8 @@ The program exits with 1 and prints every problem (not only the first) for:
 - a `Covers:` ID that is not in the catalog, a token that is neither an ID nor `quader-only`, an
   ID listed twice, `quader-only` mixed with IDs;
 - a duplicate catalog ID, requirement ID, `Q-` ID or `H-` number;
+- a requirement ID under a second heading of any level on any page below `docs/`, in a code fence too, unless the fenced heading is
+  the requirement's own word for word ([Q-ARCH-1496](../spec/architecture.md#q-arch-1496--a-requirement-id-stands-under-one-heading-and-a-fenced-example-quotes-its-heading));
 - an unclosed code fence;
 - a test name that carries a requirement ID no spec page defines, plainly or with the marker `-unbuilt`;
 - the marker `-unbuilt` in a test file (`_test.go`, `.spec.ts`, `.test.ts`, `.test.mjs`) on a requirement whose block marks it built
@@ -63,8 +65,8 @@ The program exits with 1 and prints every problem (not only the first) for:
 - a page of `docs/security` without the section `## What this does not cover`, a gap heading outside it, and a row of the index
   of gaps in `docs/security/README.md` outside its marker pair.
 
-Lines inside fenced code blocks are ignored by all of these, which is why the format example in
-[spec/README.md](../spec/README.md) can reuse `R-NPM-012`. Each fixture for a rule is a small docs
+Lines inside fenced code blocks are ignored by all of these but the requirement heading's, which is why the format example in
+[spec/README.md](../spec/README.md) quotes `R-NPM-012` word for word. Each fixture for a rule is a small docs
 tree under [testdata/](../../internal/tools/coverage/testdata/), and the test that uses it is named
 after E0.8 in [coverage_test.go](../../internal/tools/coverage/coverage_test.go).
 

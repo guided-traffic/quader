@@ -40,8 +40,11 @@ var (
 	catalogID    = regexp.MustCompile(`^` + idPattern + `$`)
 	qHeading     = regexp.MustCompile(`^### (Q-` + idPattern + `) · `)
 	hHeading     = regexp.MustCompile(`^### (H-[0-9]+) · `)
-	fenceLine    = regexp.MustCompile("^\\s*(`{3,}|~{3,})(.*)$")
-	h1Line       = regexp.MustCompile(`^# (\S.*?)\s*$`)
+	// anyReqHead is a heading of any level, in a fence or not, that begins with a requirement ID: a requirement's own, a quote of it, or
+	// another heading under its identifier (reqUnderOneHeading).
+	anyReqHead = regexp.MustCompile(`^#{1,6}[ \t]+(R-` + idPattern + `)\b`)
+	fenceLine  = regexp.MustCompile("^\\s*(`{3,}|~{3,})(.*)$")
+	h1Line     = regexp.MustCompile(`^# (\S.*?)\s*$`)
 )
 
 type feature struct {
@@ -104,6 +107,15 @@ type corpus struct {
 	Questions []question // the decided questions of every page below docs except the catalog, in walk order
 	Fenced    []string   // headings skipped inside code fences
 	Errors    []string
+	// reqHeads are the headings below docs, features/ aside, that begin with a requirement ID, in walk order (anyReqHead).
+	reqHeads []reqHead
+}
+
+// reqHead is a heading that begins with a requirement ID: where it stands, its line, and whether a code fence holds it.
+type reqHead struct {
+	ID, Page, Text string // Page is relative to docs
+	Line           int
+	Fenced         bool
 }
 
 func (c *corpus) errorf(format string, args ...any) {
@@ -320,6 +332,7 @@ func checkQuestionsAndGaps(docs string, c *corpus) error {
 		if !strings.HasPrefix(rel, "spec/") { // spec pages report their own fences
 			c.Errors = append(c.Errors, scratch.Errors...)
 		}
+		c.reqHeads = append(c.reqHeads, reqHeads(rel, lines, visible)...)
 		for vi, idx := range visible {
 			if !strings.HasPrefix(lines[idx], "### ") {
 				continue // neither heading: both start with it
@@ -352,6 +365,59 @@ func checkQuestionsAndGaps(docs string, c *corpus) error {
 		}
 	}
 	return nil
+}
+
+// reqHeads lists the headings of a page that begin with a requirement ID, those inside a code fence marked.
+func reqHeads(rel string, lines []string, visible []int) []reqHead {
+	shown := make(map[int]bool, len(visible))
+	for _, idx := range visible {
+		shown[idx] = true
+	}
+	var out []reqHead
+	for idx, line := range lines {
+		if !strings.HasPrefix(line, "#") || !strings.Contains(line, "R-") { // what anyReqHead needs; most lines have neither
+			continue
+		}
+		if m := anyReqHead.FindStringSubmatch(line); m != nil {
+			out = append(out, reqHead{ID: m[1], Page: rel, Text: line, Line: idx + 1, Fenced: !shown[idx]})
+		}
+	}
+	return out
+}
+
+// reqUnderOneHeading refuses a requirement ID under more than one heading (Q-ARCH-1496): its own heading on a spec page, and any other
+// heading of any page below docs, of any level, that begins with it. A heading inside a code fence that is the requirement's own heading
+// word for word quotes it and is not another; a fenced heading of an ID no spec page defines is an example and stands alone. Two own
+// headings of one ID are the duplicate requirement ID that load reports.
+func reqUnderOneHeading(c *corpus) {
+	own := map[string]requirement{}
+	at := map[string]bool{}
+	for _, r := range c.Reqs {
+		own[r.ID] = r
+		at[fmt.Sprintf("spec/%s:%d", r.Page, r.Line)] = true
+	}
+	heads := map[string][]string{}
+	others := map[string]int{}
+	var order []string
+	for _, h := range c.reqHeads {
+		where := fmt.Sprintf("%s:%d", h.Page, h.Line)
+		r, defined := own[h.ID]
+		if !at[where] && defined && h.Fenced && h.Text == "### "+r.ID+" · "+r.Title {
+			continue // a quote of the requirement's own heading
+		}
+		if _, ok := heads[h.ID]; !ok {
+			order = append(order, h.ID)
+		}
+		heads[h.ID] = append(heads[h.ID], where)
+		if !at[where] {
+			others[h.ID]++
+		}
+	}
+	for _, id := range order {
+		if _, defined := own[id]; others[id] > 1 || defined && others[id] > 0 {
+			c.errorf("requirement ID %s stands under more than one heading: %s", id, strings.Join(heads[id], ", "))
+		}
+	}
 }
 
 func contains(list []string, s string) bool {
@@ -410,6 +476,7 @@ func load(docs string) (*corpus, error) {
 			c.errorf("duplicate requirement ID %s: %s", id, strings.Join(reqAt[id], ", "))
 		}
 	}
+	reqUnderOneHeading(c)
 	for _, r := range c.Reqs {
 		for _, fid := range r.Covers {
 			if _, ok := catalogAt[fid]; !ok {
