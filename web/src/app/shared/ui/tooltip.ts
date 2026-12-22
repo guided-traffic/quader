@@ -101,7 +101,8 @@ export class TooltipBubble {
   host: {
     '(mouseenter)': 'show()',
     '(mouseleave)': 'left()',
-    '(focus)': 'show()',
+    '(pointerdown)': 'pressed()',
+    '(focus)': 'focused()',
     '(blur)': 'blurred($event)',
     '(click)': 'clicked()',
     '(keydown.escape)': 'hide()',
@@ -123,6 +124,13 @@ export class Tooltip implements OnDestroy {
   private described: { readonly el: HTMLElement; readonly text: string } | null = null;
   /** A click or a tap pinned the bubble: leaving with the pointer or the focus does not hide it. */
   private pinned = false;
+  /** A press of the pointer on the element: the focus it gives is the pointer's, not the keyboard's. */
+  private pressing = false;
+  /**
+   * The keyboard's focus opened the bubble: it stays until the focus leaves or Escape, and the pointer passing over the element or the
+   * bubble and leaving does not hide it (WCAG 1.4.13; a render's pointer, moved off the screen before the picture, hid it).
+   */
+  private held = false;
   private readonly outside = (e: Event): void => {
     const t = e.target as Node | null;
     if (t && (this.host.nativeElement.contains(t) || this.ref?.overlayElement.contains(t))) return;
@@ -152,7 +160,10 @@ export class Tooltip implements OnDestroy {
         pressed = true;
       };
       const focused = (): void => {
-        if (!pressed) this.show();
+        if (!pressed) {
+          this.show();
+          this.held = this.ref !== null;
+        }
         pressed = false;
       };
       const away = (): void => {
@@ -223,14 +234,26 @@ export class Tooltip implements OnDestroy {
     });
   }
 
-  /** The pointer left the element or the bubble: hidden after a moment, unless pinned. */
+  /** The pointer left the element or the bubble: hidden after a moment, unless pinned or held by the keyboard's focus. */
   protected left(): void {
-    if (this.pinned) return;
+    if (this.pinned || this.held) return;
     clearTimeout(this.timer);
     this.timer = setTimeout(() => this.hide(), 100);
   }
 
+  protected pressed(): void {
+    this.pressing = true;
+    this.held = false;
+  }
+
+  protected focused(): void {
+    this.show();
+    this.held = !this.pressing && this.ref !== null;
+    this.pressing = false;
+  }
+
   protected blurred(e: FocusEvent): void {
+    this.pressing = false;
     // A pinned bubble stays when the focus goes nowhere (a tap on the page's text): the press outside decides, as for the popover.
     if (this.pinned && e.relatedTarget === null) return;
     this.hide();
@@ -256,6 +279,7 @@ export class Tooltip implements OnDestroy {
   protected hide(): void {
     clearTimeout(this.timer);
     this.pinned = false;
+    this.held = false;
     document.removeEventListener('pointerdown', this.outside, true);
     this.placed?.disconnect();
     this.placed = null;

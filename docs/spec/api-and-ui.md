@@ -7980,7 +7980,7 @@ specific criteria:
 | 1.3.1 Info and relationships | Data tables are `<table>` with `<th scope>`; landmarks; one `h1` per screen, no skipped heading levels |
 | 1.4.1 Use of color; 1.4.3 and 1.4.11 contrast | Status, decision and diff marks carry icon and text; contrast verified for both schemes of both themes (`palette.spec.ts`, R-UI-293), on every screen by the render check `contrast` ([Q-UI-2147](#q-ui-2147--the-render-check-contrast-measures-every-text-and-icon-against-what-it-is-painted-on-in-both-schemes)) |
 | 1.4.10 Reflow | Usable at 320 CSS px; a list stacks its rows where its columns do not fit (R-UI-174); a code block and a document's table scroll sideways inside their own region |
-| 1.4.13 Content on hover or focus | Tooltips are dismissible and hoverable; no information exists only in a tooltip |
+| 1.4.13 Content on hover or focus | Tooltips are dismissible, hoverable and persistent: a bubble the keyboard's focus opened stays until the focus leaves or Escape, also when the pointer passes over the element or the bubble and leaves (changed on 2026-12-22: the pointer leaving hid it, and a render's picture lost it); no information exists only in a tooltip |
 | 2.1.1 Keyboard | Tree, member editor, reordering, file selection ("Choose files" button) and action menus work by keyboard |
 | 2.1.4 Character key shortcuts | Single-key shortcuts (`/`, R-UI-095) are on by default and turned off in the profile (`keyboardShortcuts`, R-API-021); they never act while the focus is in a text field ([Q-UI-401](#q-ui-401--slash-focuses-the-field-and-is-on-by-default-the-preference-turns-it-off)) |
 | 2.2.1 Timing adjustable; 2.2.2 Pause | Session expiry warning (R-UI-002); auto-refresh can be paused (R-UI-038) |

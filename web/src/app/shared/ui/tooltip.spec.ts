@@ -59,6 +59,27 @@ describe('Quader tooltip', () => {
     expect(bubble()).toBeNull();
   });
 
+  it('R-UI-044 a bubble the keyboard focus opened stays when the pointer passes over the element or the bubble and leaves; a press of the pointer makes the focus the pointer\'s', async () => {
+    const { fixture, button } = await render();
+    button.dispatchEvent(new Event('focus'));
+    await settle(fixture);
+    await answerOf(fixture, () => button.dispatchEvent(new Event('mouseleave')), HIDE_AFTER_MS);
+    expect(bubble()?.textContent).toBe('Counts the files');
+    const pane = bubble()!.closest('.cdk-overlay-pane')!;
+    await answerOf(fixture, () => pane.dispatchEvent(new Event('mouseleave')), HIDE_AFTER_MS);
+    expect(bubble()?.textContent).toBe('Counts the files');
+    button.dispatchEvent(new Event('blur'));
+    await settle(fixture);
+    expect(bubble()).toBeNull();
+
+    button.dispatchEvent(new Event('pointerdown'));
+    button.dispatchEvent(new Event('focus'));
+    await settle(fixture);
+    expect(bubble()).not.toBeNull();
+    await answerOf(fixture, () => button.dispatchEvent(new Event('mouseleave')), HIDE_AFTER_MS);
+    expect(bubble()).toBeNull();
+  });
+
   it('R-UI-267 a pinning tooltip stays after a click when the pointer leaves, until the next click; without the pin a click changes nothing', async () => {
     TestBed.resetTestingModule();
     await TestBed.configureTestingModule({ imports: [PinHost] }).compileComponents();
