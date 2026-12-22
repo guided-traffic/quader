@@ -3661,7 +3661,7 @@ type Repository struct {
 
 	// Project The key of the project the repository belongs to (Q-AUTHZ-206). Read on every answer; the path names the
 	// project on a write, and a value that differs from it answers `422`. `POST …/move` moves the repository. The
-	// members, deploy target and pin rules of a virtual repository name repositories of this project by bare key.
+	// members, deployment target and pin rules of a virtual repository name repositories of this project by bare key.
 	Project *string `json:"project,omitempty"`
 
 	// Remote The `remote` section of a remote repository (R-REPO-024). Every member is returned, the
@@ -3708,7 +3708,7 @@ type Repository struct {
 	Unlisted  *bool      `json:"unlisted,omitempty"`
 	UpdatedAt *time.Time `json:"updatedAt,omitempty"`
 
-	// Virtual The `virtual` section of a virtual repository (R-REPO-017). The members, the deploy target and
+	// Virtual The `virtual` section of a virtual repository (R-REPO-017). The members, the deployment target and
 	// the pin rules are stored as rows, so that a repository which is a member or a target cannot be
 	// deleted (`409 repository_referenced`, or `detach=true`); the document is rendered from them.
 	Virtual *VirtualSettings `json:"virtual,omitempty"`
@@ -3852,7 +3852,7 @@ type RepositoryDefaults struct {
 	// Repository The document a create of only `key`, `class` and `format` in the project would store, without `key` (R-REPO-063): the
 	// members of `Repository` that apply to the class, at their defaults. `visibility` is the lower of the installation's
 	// default and the project's level; a remote's section is canonical, with the default preset's `url` and `extraHosts` and
-	// every member of `RemoteSettings`; a virtual's has no members and no deploy target; a local's `packageOwnership` is the
+	// every member of `RemoteSettings`; a virtual's has no members and no deployment target; a local's `packageOwnership` is the
 	// format's. The format's own member is absent: its defaults are the `default`s of the format's `settingsSchema`.
 	Repository map[string]interface{} `json:"repository"`
 
@@ -4145,7 +4145,7 @@ type Version struct {
 	Version string `json:"version"`
 }
 
-// VirtualSettings The `virtual` section of a virtual repository (R-REPO-017). The members, the deploy target and
+// VirtualSettings The `virtual` section of a virtual repository (R-REPO-017). The members, the deployment target and
 // the pin rules are stored as rows, so that a repository which is a member or a target cannot be
 // deleted (`409 repository_referenced`, or `detach=true`); the document is rendered from them.
 type VirtualSettings struct {
@@ -5280,7 +5280,7 @@ type ClientInterface interface {
 	// present, must equal it (`422`). The key is unique within the project, not in the installation (Q-REPO-212): a
 	// key that is taken in the project answers `409 already_exists`. A caller who holds
 	// `repositories:write-config`, or is an Owner of the project, creates it. A virtual repository's members and
-	// deploy target are repositories of the same project, named by their bare keys (`422
+	// deployment target are repositories of the same project, named by their bare keys (`422
 	// repository_outside_project`, Q-AUTHZ-178). A project the caller cannot see answers `404`.
 	// An Owner's create whose member `vulnerabilities` is weaker than the defaults (`enabled: false`,
 	// `matchPublicAdvisories: never`, `blockMalicious: false`) answers `403 vulnerability_weakening_refused` unless the
@@ -5312,7 +5312,7 @@ type ClientInterface interface {
 	// present, must equal it (`422`). The key is unique within the project, not in the installation (Q-REPO-212): a
 	// key that is taken in the project answers `409 already_exists`. A caller who holds
 	// `repositories:write-config`, or is an Owner of the project, creates it. A virtual repository's members and
-	// deploy target are repositories of the same project, named by their bare keys (`422
+	// deployment target are repositories of the same project, named by their bare keys (`422
 	// repository_outside_project`, Q-AUTHZ-178). A project the caller cannot see answers `404`.
 	// An Owner's create whose member `vulnerabilities` is weaker than the defaults (`enabled: false`,
 	// `matchPublicAdvisories: never`, `blockMalicious: false`) answers `403 vulnerability_weakening_refused` unless the
@@ -5337,7 +5337,7 @@ type ClientInterface interface {
 	// while it runs. A virtual repository holds no items and is gone at once: `204`. From the first transaction on the repository is not
 	// resolvable and not addressable, and it is listed only to holders of
 	// `repositories:read-config`; its key stays taken until the job removed the row. `If-Match` is
-	// honoured when sent. A repository that a virtual repository of the project lists as a member, a deploy target
+	// honoured when sent. A repository that a virtual repository of the project lists as a member, a deployment target
 	// or a pin-rule member answers `409 repository_referenced` naming those repositories; with
 	// `detach=true` the references are removed in the same transaction (R-REPO-013). The key is free in the
 	// project again once the job has removed the row.
@@ -6259,7 +6259,7 @@ func (c *Client) PatchProjectPermissionPolicyWithApplicationMergePatchPlusJSONBo
 // present, must equal it (`422`). The key is unique within the project, not in the installation (Q-REPO-212): a
 // key that is taken in the project answers `409 already_exists`. A caller who holds
 // `repositories:write-config`, or is an Owner of the project, creates it. A virtual repository's members and
-// deploy target are repositories of the same project, named by their bare keys (`422
+// deployment target are repositories of the same project, named by their bare keys (`422
 // repository_outside_project`, Q-AUTHZ-178). A project the caller cannot see answers `404`.
 // An Owner's create whose member `vulnerabilities` is weaker than the defaults (`enabled: false`,
 // `matchPublicAdvisories: never`, `blockMalicious: false`) answers `403 vulnerability_weakening_refused` unless the
@@ -6301,7 +6301,7 @@ func (c *Client) CreateProjectRepositoryWithBody(ctx context.Context, projectKey
 // present, must equal it (`422`). The key is unique within the project, not in the installation (Q-REPO-212): a
 // key that is taken in the project answers `409 already_exists`. A caller who holds
 // `repositories:write-config`, or is an Owner of the project, creates it. A virtual repository's members and
-// deploy target are repositories of the same project, named by their bare keys (`422
+// deployment target are repositories of the same project, named by their bare keys (`422
 // repository_outside_project`, Q-AUTHZ-178). A project the caller cannot see answers `404`.
 // An Owner's create whose member `vulnerabilities` is weaker than the defaults (`enabled: false`,
 // `matchPublicAdvisories: never`, `blockMalicious: false`) answers `403 vulnerability_weakening_refused` unless the
@@ -6336,7 +6336,7 @@ func (c *Client) CreateProjectRepository(ctx context.Context, projectKey Project
 // while it runs. A virtual repository holds no items and is gone at once: `204`. From the first transaction on the repository is not
 // resolvable and not addressable, and it is listed only to holders of
 // `repositories:read-config`; its key stays taken until the job removed the row. `If-Match` is
-// honoured when sent. A repository that a virtual repository of the project lists as a member, a deploy target
+// honoured when sent. A repository that a virtual repository of the project lists as a member, a deployment target
 // or a pin-rule member answers `409 repository_referenced` naming those repositories; with
 // `detach=true` the references are removed in the same transaction (R-REPO-013). The key is free in the
 // project again once the job has removed the row.
@@ -9023,7 +9023,7 @@ type ClientWithResponsesInterface interface {
 	// present, must equal it (`422`). The key is unique within the project, not in the installation (Q-REPO-212): a
 	// key that is taken in the project answers `409 already_exists`. A caller who holds
 	// `repositories:write-config`, or is an Owner of the project, creates it. A virtual repository's members and
-	// deploy target are repositories of the same project, named by their bare keys (`422
+	// deployment target are repositories of the same project, named by their bare keys (`422
 	// repository_outside_project`, Q-AUTHZ-178). A project the caller cannot see answers `404`.
 	// An Owner's create whose member `vulnerabilities` is weaker than the defaults (`enabled: false`,
 	// `matchPublicAdvisories: never`, `blockMalicious: false`) answers `403 vulnerability_weakening_refused` unless the
@@ -9055,7 +9055,7 @@ type ClientWithResponsesInterface interface {
 	// present, must equal it (`422`). The key is unique within the project, not in the installation (Q-REPO-212): a
 	// key that is taken in the project answers `409 already_exists`. A caller who holds
 	// `repositories:write-config`, or is an Owner of the project, creates it. A virtual repository's members and
-	// deploy target are repositories of the same project, named by their bare keys (`422
+	// deployment target are repositories of the same project, named by their bare keys (`422
 	// repository_outside_project`, Q-AUTHZ-178). A project the caller cannot see answers `404`.
 	// An Owner's create whose member `vulnerabilities` is weaker than the defaults (`enabled: false`,
 	// `matchPublicAdvisories: never`, `blockMalicious: false`) answers `403 vulnerability_weakening_refused` unless the
@@ -9080,7 +9080,7 @@ type ClientWithResponsesInterface interface {
 	// while it runs. A virtual repository holds no items and is gone at once: `204`. From the first transaction on the repository is not
 	// resolvable and not addressable, and it is listed only to holders of
 	// `repositories:read-config`; its key stays taken until the job removed the row. `If-Match` is
-	// honoured when sent. A repository that a virtual repository of the project lists as a member, a deploy target
+	// honoured when sent. A repository that a virtual repository of the project lists as a member, a deployment target
 	// or a pin-rule member answers `409 repository_referenced` naming those repositories; with
 	// `detach=true` the references are removed in the same transaction (R-REPO-013). The key is free in the
 	// project again once the job has removed the row.
@@ -14317,7 +14317,7 @@ func (c *ClientWithResponses) PatchProjectPermissionPolicyWithApplicationMergePa
 // present, must equal it (`422`). The key is unique within the project, not in the installation (Q-REPO-212): a
 // key that is taken in the project answers `409 already_exists`. A caller who holds
 // `repositories:write-config`, or is an Owner of the project, creates it. A virtual repository's members and
-// deploy target are repositories of the same project, named by their bare keys (`422
+// deployment target are repositories of the same project, named by their bare keys (`422
 // repository_outside_project`, Q-AUTHZ-178). A project the caller cannot see answers `404`.
 // An Owner's create whose member `vulnerabilities` is weaker than the defaults (`enabled: false`,
 // `matchPublicAdvisories: never`, `blockMalicious: false`) answers `403 vulnerability_weakening_refused` unless the
@@ -14355,7 +14355,7 @@ func (c *ClientWithResponses) CreateProjectRepositoryWithBodyWithResponse(ctx co
 // present, must equal it (`422`). The key is unique within the project, not in the installation (Q-REPO-212): a
 // key that is taken in the project answers `409 already_exists`. A caller who holds
 // `repositories:write-config`, or is an Owner of the project, creates it. A virtual repository's members and
-// deploy target are repositories of the same project, named by their bare keys (`422
+// deployment target are repositories of the same project, named by their bare keys (`422
 // repository_outside_project`, Q-AUTHZ-178). A project the caller cannot see answers `404`.
 // An Owner's create whose member `vulnerabilities` is weaker than the defaults (`enabled: false`,
 // `matchPublicAdvisories: never`, `blockMalicious: false`) answers `403 vulnerability_weakening_refused` unless the
@@ -14386,7 +14386,7 @@ func (c *ClientWithResponses) CreateProjectRepositoryWithResponse(ctx context.Co
 // while it runs. A virtual repository holds no items and is gone at once: `204`. From the first transaction on the repository is not
 // resolvable and not addressable, and it is listed only to holders of
 // `repositories:read-config`; its key stays taken until the job removed the row. `If-Match` is
-// honoured when sent. A repository that a virtual repository of the project lists as a member, a deploy target
+// honoured when sent. A repository that a virtual repository of the project lists as a member, a deployment target
 // or a pin-rule member answers `409 repository_referenced` naming those repositories; with
 // `detach=true` the references are removed in the same transaction (R-REPO-013). The key is free in the
 // project again once the job has removed the row.

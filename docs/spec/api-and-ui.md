@@ -46761,7 +46761,8 @@ Status: **Decided by the development agent on 2026-12-22** in building package P
 until the owner objects. Built: the error `no_deploy_target` of [codes.go](../../internal/errs/codes.go) ("No deployment target"), the
 explanations of [explain.go](../../internal/authz/explain.go), the refusals of the cran, ollama, pub, rubygems and vsx formats, the field
 details of [members.go](../../internal/repository/members.go) and [validate_virtual.go](../../internal/repository/validate_virtual.go), the
-guides of `internal/formats/*/guide/`, the manual's format pages and the web's words.
+guides of `internal/formats/*/guide/`, the manual's format pages and the web's words; in WORDS-3 the descriptions of
+[openapi.yaml](../../api/openapi.yaml) and what is generated from them (the Terraform provider's attributes and pages, the web's types).
 
 Context: [Q-HEX-127](formats/hex.md#q-hex-127--a-virtuals-target-is-the-deployment-target-everywhere) chose **Deployment target** for
 the form, the tab Members and the manual; this block carries the same word into every other text. One setting of a virtual repository

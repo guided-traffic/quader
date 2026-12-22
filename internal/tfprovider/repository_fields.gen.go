@@ -1333,7 +1333,7 @@ func repositoryFields() []field {
 			json:        "virtual",
 			kind:        kindObject,
 			block:       blockClass,
-			description: "The `virtual` section of a virtual repository (R-REPO-017). The members, the deploy target and the pin rules are stored as rows, so that a repository which is a member or a target cannot be deleted (`409 repository_referenced`, or `detach=true`); the document is rendered from them.",
+			description: "The `virtual` section of a virtual repository (R-REPO-017). The members, the deployment target and the pin rules are stored as rows, so that a repository which is a member or a target cannot be deleted (`409 repository_referenced`, or `detach=true`); the document is rendered from them.",
 			fields: []field{
 				{
 					name:        "deploy_target",

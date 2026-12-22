@@ -3893,7 +3893,7 @@ export interface paths {
          * @description The decision explanation of R-AUTHZ-024: the decision for each asked action on a coordinate of a repository, with the trace of
          *     the evaluator that enforces it (R-AUTHZ-015), run in trace mode. The trace names, in evaluation order, the state of the principal
          *     or the token, the endpoint's exposure rule (only when `endpoint` is named), the repository, the gate of a virtual repository and
-         *     its deploy target, and per action `content:bypass`, the visibility level, `content:metadata-read`, every source that grants it
+         *     its deployment target, and per action `content:bypass`, the visibility level, `content:metadata-read`, every source that grants it
          *     (a policy with the principal of the set it names, a project role with the member it came through, the repository's own service
          *     account, a CI mapping's inline grant), the token's scope, that a CI token never holds `manage`, and for `deploy` on a name of a local repository the
          *     package ownership with the name's owners and reservation (R-AUTHZ-018). `decision`, `reason` and `status` are those the
@@ -4272,7 +4272,7 @@ export interface paths {
          *     present, must equal it (`422`). The key is unique within the project, not in the installation (Q-REPO-212): a
          *     key that is taken in the project answers `409 already_exists`. A caller who holds
          *     `repositories:write-config`, or is an Owner of the project, creates it. A virtual repository's members and
-         *     deploy target are repositories of the same project, named by their bare keys (`422
+         *     deployment target are repositories of the same project, named by their bare keys (`422
          *     repository_outside_project`, Q-AUTHZ-178). A project the caller cannot see answers `404`.
          *     An Owner's create whose member `vulnerabilities` is weaker than the defaults (`enabled: false`,
          *     `matchPublicAdvisories: never`, `blockMalicious: false`) answers `403 vulnerability_weakening_refused` unless the
@@ -4491,7 +4491,7 @@ export interface paths {
          *     while it runs. A virtual repository holds no items and is gone at once: `204`. From the first transaction on the repository is not
          *     resolvable and not addressable, and it is listed only to holders of
          *     `repositories:read-config`; its key stays taken until the job removed the row. `If-Match` is
-         *     honoured when sent. A repository that a virtual repository of the project lists as a member, a deploy target
+         *     honoured when sent. A repository that a virtual repository of the project lists as a member, a deployment target
          *     or a pin-rule member answers `409 repository_referenced` naming those repositories; with
          *     `detach=true` the references are removed in the same transaction (R-REPO-013). The key is free in the
          *     project again once the job has removed the row.
@@ -8211,7 +8211,7 @@ export interface paths {
         /**
          * Copy a version with its closure to another repository
          * @description Promotes a version: copies it with its closure, which its format names (`VersionCopier`, otherwise the items of the version),
-         *     into a local repository of the same format or a virtual repository's deploy target (R-STOR-119, Q-STOR-740), as `copyContent`
+         *     into a local repository of the same format or a virtual repository's deployment target (R-STOR-119, Q-STOR-740), as `copyContent`
          *     copies: metadata only, `read` on each source item, `deploy` on each target path, `overwrite` where asked and needed, the
          *     target's patterns and quota, the target format's copier in the transaction, `dryRun`, the per-item codes, and above
          *     `storage.delete.max_sync_items` items the job `items-copy` (`202`). `package` and `version` default to the source's; another
@@ -19306,7 +19306,7 @@ export interface components {
             reason: string | null;
             /** @description The step in one English sentence. */
             detail: string;
-            /** @description The repository the step is decided on where it is not the coordinate's own (a virtual repository's deploy target). */
+            /** @description The repository the step is decided on where it is not the coordinate's own (a virtual repository's deployment target). */
             repository: string | null;
             /** @description The visibility level of a `level` step. */
             level: components["schemas"]["VisibilityLevel"] | null;
@@ -19622,7 +19622,7 @@ export interface components {
              * @description The document a create of only `key`, `class` and `format` in the project would store, without `key` (R-REPO-063): the
              *     members of `Repository` that apply to the class, at their defaults. `visibility` is the lower of the installation's
              *     default and the project's level; a remote's section is canonical, with the default preset's `url` and `extraHosts` and
-             *     every member of `RemoteSettings`; a virtual's has no members and no deploy target; a local's `packageOwnership` is the
+             *     every member of `RemoteSettings`; a virtual's has no members and no deployment target; a local's `packageOwnership` is the
              *     format's. The format's own member is absent: its defaults are the `default`s of the format's `settingsSchema`.
              */
             repository: {
@@ -20130,7 +20130,7 @@ export interface components {
             /**
              * @description The key of the project the repository belongs to (Q-AUTHZ-206). Read on every answer; the path names the
              *     project on a write, and a value that differs from it answers `422`. `POST …/move` moves the repository. The
-             *     members, deploy target and pin rules of a virtual repository name repositories of this project by bare key.
+             *     members, deployment target and pin rules of a virtual repository name repositories of this project by bare key.
              */
             readonly project?: string;
             bastions?: components["schemas"]["RepositoryBastions"];
@@ -23018,7 +23018,7 @@ export interface components {
          */
         UpstreamTestPath: string;
         /**
-         * @description The `virtual` section of a virtual repository (R-REPO-017). The members, the deploy target and
+         * @description The `virtual` section of a virtual repository (R-REPO-017). The members, the deployment target and
          *     the pin rules are stored as rows, so that a repository which is a member or a target cannot be
          *     deleted (`409 repository_referenced`, or `detach=true`); the document is rendered from them.
          */

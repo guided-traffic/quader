@@ -20677,7 +20677,7 @@ type ExplanationStep struct {
 	// Reason The reason code of R-AUTHZ-029 the step gives.
 	Reason *string `json:"reason"`
 
-	// Repository The repository the step is decided on where it is not the coordinate's own (a virtual repository's deploy target).
+	// Repository The repository the step is decided on where it is not the coordinate's own (a virtual repository's deployment target).
 	Repository *string `json:"repository"`
 
 	// Result `skip`: the check does not apply here (no level reads, ownership is not checked); `info`: a fact that decides nothing; `conditional`: only a CI job whose claims render to the coordinate holds the action.
@@ -27150,7 +27150,7 @@ type Repository struct {
 
 	// Project The key of the project the repository belongs to (Q-AUTHZ-206). Read on every answer; the path names the
 	// project on a write, and a value that differs from it answers `422`. `POST …/move` moves the repository. The
-	// members, deploy target and pin rules of a virtual repository name repositories of this project by bare key.
+	// members, deployment target and pin rules of a virtual repository name repositories of this project by bare key.
 	Project *string `json:"project,omitempty"`
 
 	// Remote The `remote` section of a remote repository (R-REPO-024). Every member is returned, the
@@ -27197,7 +27197,7 @@ type Repository struct {
 	Unlisted  *bool      `json:"unlisted,omitempty"`
 	UpdatedAt *time.Time `json:"updatedAt,omitempty"`
 
-	// Virtual The `virtual` section of a virtual repository (R-REPO-017). The members, the deploy target and
+	// Virtual The `virtual` section of a virtual repository (R-REPO-017). The members, the deployment target and
 	// the pin rules are stored as rows, so that a repository which is a member or a target cannot be
 	// deleted (`409 repository_referenced`, or `detach=true`); the document is rendered from them.
 	Virtual *VirtualSettings `json:"virtual,omitempty"`
@@ -27476,7 +27476,7 @@ type RepositoryDefaults struct {
 	// Repository The document a create of only `key`, `class` and `format` in the project would store, without `key` (R-REPO-063): the
 	// members of `Repository` that apply to the class, at their defaults. `visibility` is the lower of the installation's
 	// default and the project's level; a remote's section is canonical, with the default preset's `url` and `extraHosts` and
-	// every member of `RemoteSettings`; a virtual's has no members and no deploy target; a local's `packageOwnership` is the
+	// every member of `RemoteSettings`; a virtual's has no members and no deployment target; a local's `packageOwnership` is the
 	// format's. The format's own member is absent: its defaults are the `default`s of the format's `settingsSchema`.
 	Repository map[string]interface{} `json:"repository"`
 
@@ -33009,7 +33009,7 @@ type VersionCopyInput struct {
 // VirtualFormatName The formats whose classes contain `virtual`. The create form offers these for a virtual repository.
 type VirtualFormatName string
 
-// VirtualSettings The `virtual` section of a virtual repository (R-REPO-017). The members, the deploy target and
+// VirtualSettings The `virtual` section of a virtual repository (R-REPO-017). The members, the deployment target and
 // the pin rules are stored as rows, so that a repository which is a member or a target cannot be
 // deleted (`409 repository_referenced`, or `detach=true`); the document is rendered from them.
 type VirtualSettings struct {
