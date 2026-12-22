@@ -19315,7 +19315,8 @@ lifted, by a mark set while its own entry was replayed.
 ### Q-ARCH-1523 · A format may ask the platform to journal each stored file
 
 Status: **Decided by the development agent on 2026-12-22** (package ANSIBLE-JOURNAL) — selected from the options below; it stands until
-the owner objects. An addition to the format contract, `ContractVersion` stays. Built: `Descriptor.StoredJournal`
+the owner objects. An addition to the format contract, `ContractVersion` stays
+([ADR-917](../decisions.md#adr-917--a-format-may-ask-the-platform-to-journal-each-stored-file)). Built: `Descriptor.StoredJournal`
 ([formats.go](../../internal/formats/formats.go)), `storedEntry`, `ChangeEntry`, `Stored` of [journal.go](../../internal/items/journal.go);
 Ansible sets it. Unit `TestR_HA_054_AStoredFileIsJournaledForAFormatThatAsksForIt`, `TestR_ARCH_008_ValidateRefusesAStoredJournalBesideAnOwnJournal`.
 
