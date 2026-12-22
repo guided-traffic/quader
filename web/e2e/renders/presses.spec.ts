@@ -2,11 +2,12 @@ import { BrowserContext, Page } from '@playwright/test';
 import { expect, test } from './fixture-page';
 import { watchPresses } from './presses';
 
-// The check `press-moved` (presses.ts, Q-UI-2584) on a page of its own: **Fold** opens a room of 200 px over 1 s, which moves **Next**
-// down; its colour fades on hover, which moves nothing. A press is made by the mouse at a point, as Playwright makes a click's.
+// The check `press-moved` (presses.ts, Q-UI-2584) on a page of its own: **Fold** opens a room of 200 px at the end of a transition of
+// 1 s, which moves **Next** down: until then a release lands where its press did, however late a loaded machine sends it. The colour of
+// **Next** fades on hover, which moves nothing. A press is made by the mouse at a point, as Playwright makes a click's.
 const page0 = `<!doctype html><html><body style="margin:0;font:16px sans-serif">
   <button id="fold" style="display:block;block-size:32px">Fold</button>
-  <div id="room" style="block-size:0;transition:block-size 1s linear"></div>
+  <div id="room" style="block-size:0;transition:block-size 1s steps(1, end)"></div>
   <button id="next" style="display:block;block-size:32px;inline-size:120px;transition:background-color 300ms linear">Next</button>
   <script>
     document.getElementById('fold').addEventListener('click', () => { document.getElementById('room').style.blockSize = '200px'; });
