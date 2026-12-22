@@ -413,7 +413,6 @@ export class RepositorySetCreate implements HasUnsavedChanges {
       const error = asApiError(e);
       this.failure.set(error);
       if ([...error.fieldErrors.keys()].some((p) => this.reveals(this.pointerTarget(p)))) this.advancedOpen.set(true);
-      if (error.fieldErrors.size > 0) this.summaryView()?.focusSummary();
     } finally {
       this.creating.set(false);
     }

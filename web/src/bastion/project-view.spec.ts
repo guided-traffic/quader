@@ -141,8 +141,8 @@ describe("A Bastion's project view (R-UI-273, R-UI-274)", () => {
     const answers = catalogue(false);
     const { root } = await open(harness, http, '/projects/platform', answers);
     expect(TestBed.inject(Router).url).toBe('/projects/platform/repositories');
-    expect(texts(root, 'nav.project-tabs a')).toEqual(['Repositories', 'Packages']);
-    expect(root.querySelector('nav.project-tabs a[aria-current="page"]')?.textContent?.trim()).toBe('Repositories');
+    expect(texts(root, 'nav.tab-nav a')).toEqual(['Repositories', 'Packages']);
+    expect(root.querySelector('nav.tab-nav a[aria-current="page"]')?.textContent?.trim()).toBe('Repositories');
     expect(texts(root, 'h1')).toEqual(['Platform team']);
     // The project's repositories, each with its format, its class and its Set up client; another project's are not listed.
     expect(texts(root, 'tbody th a')).toEqual(['images', 'downloads', 'npm']);
@@ -224,7 +224,7 @@ describe("A Bastion's project view (R-UI-273, R-UI-274)", () => {
     const answers = { ...catalogue(true), packages: { items: [], nextCursor: null } };
     const { root } = await open(harness, http, '/projects/platform', answers);
     expect(TestBed.inject(Router).url).toBe('/projects/platform/packages');
-    expect(root.querySelector('nav.project-tabs')).toBeNull();
+    expect(root.querySelector('nav.tab-nav')).toBeNull();
     expect(TestBed.inject(REPOSITORIES_SHOWN)()).toBe(false);
 
     const list = await open(harness, http, '/projects/platform/repositories', answers);

@@ -6303,7 +6303,8 @@ Priority: **MVP** · Covers: UI-031
   section with the mode (`pullThrough` or `mirror`) and the members of `remote.mirror`
   ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-050), first among them **Mirror only these packages** (`remote.mirror.include`, R-CUR-018, one name
   pattern per line, its hint with an example in the format's names that its mirror can use
-  ([Q-UI-2589](#q-ui-2589--a-mirrors-scope-shows-an-example-the-formats-mirror-can-use)); empty means every package the repository delivers, [remote-curation.md](remote-curation.md) R-CUR-017), the warning or refusal `mirror_unbounded` at the
+  ([Q-UI-2589](#q-ui-2589--a-mirrors-scope-shows-an-example-the-formats-mirror-can-use)) and what a `*` in it does, from the
+  descriptor's `mirrorReach` ([Q-UI-2591](#q-ui-2591--the-server-says-what-a-formats-mirror-does-with-a-pattern-and-the-scopes-hint-says-that)); empty means every package the repository delivers, [remote-curation.md](remote-curation.md) R-CUR-017), the warning or refusal `mirror_unbounded` at the
   mode with the sentence of R-REPO-052, and for an Owner without `repositories:write-config` the section read-only except
   **Pause** and **Turn off** (Q-REPO-142). The section is the group **Mirror** in **Advanced settings** of the creation form
   (R-UI-083) and the closed section **Mirror** of the settings page (R-UI-087, Q-UI-117); the members show in mode `mirror` and are written only where they differ from their defaults, and a create in
@@ -8002,7 +8003,7 @@ specific criteria:
 | 2.4.11 Focus not obscured | A list's head scrolls with the page and sticks over no row (R-UI-215); a side column that sticks stands beside the page's content; an editor's save bar sticks at the panel's lower edge |
 | 2.5.7 Dragging movements | Every drag interaction has a button alternative (R-UI-022) |
 | 2.5.8 Target size | Interactive targets at least 24 × 24 CSS px |
-| 3.3.1 and 3.3.3 Errors | Field errors as text next to the field plus a summary at the top, in the page's language: the screen words a refused field from its code and figures and says what to do; the server's English `detail` stands under the technical details only ([Q-UI-2557](#q-ui-2557--a-refused-field-says-in-the-pages-language-what-to-do)). An error leaves once the person changes its field, by typing or by a click that adds or removes ([Q-UI-2578](#q-ui-2578--a-pickers-click-is-an-edit-and-a-grant-refused-as-a-whole-leaves-on-an-edit-of-either-part), [Q-UI-2588](#q-ui-2588--a-click-that-changes-a-mappings-grants-or-condition-settles-what-the-server-refused-of-them)), its line in the summary with it, and the summary with its last line; nothing comes back before the next refused save ([Q-UI-2558](#q-ui-2558--the-error-of-a-field-leaves-once-its-value-changes)); a check of the screen shows at once and as it stands, apart from the refusal, which reaches a field only with its member's pointer ([Q-UI-2562](#q-ui-2562--a-shared-field-is-given-the-answer-and-its-pointer), [Q-UI-2564](#q-ui-2564--a-shared-fields-error-is-its-check-as-it-stands-a-refusal-reaches-it-only-with-its-pointer)). A control is read with its error (`aria-invalid`, `aria-describedby`); a group's error with the group's own control, the mapping editor's **Match** ([Q-UI-2580](#q-ui-2580--the-mapping-editor-says-a-refusal-of-the-whole-condition-once)) |
+| 3.3.1 and 3.3.3 Errors | Field errors as text next to the field plus a summary at the top, in the page's language: the screen words a refused field from its code and figures and says what to do; the server's English `detail` stands under the technical details only ([Q-UI-2557](#q-ui-2557--a-refused-field-says-in-the-pages-language-what-to-do)). An error leaves once the person changes its field, by typing or by a click that adds or removes ([Q-UI-2578](#q-ui-2578--a-pickers-click-is-an-edit-and-a-grant-refused-as-a-whole-leaves-on-an-edit-of-either-part), [Q-UI-2588](#q-ui-2588--a-click-that-changes-a-mappings-grants-or-condition-settles-what-the-server-refused-of-them)), its line in the summary with it, and the summary with its last line; nothing comes back before the next refused save ([Q-UI-2558](#q-ui-2558--the-error-of-a-field-leaves-once-its-value-changes)); a check of the screen shows at once and as it stands, apart from the refusal, which reaches a field only with its member's pointer ([Q-UI-2562](#q-ui-2562--a-shared-field-is-given-the-answer-and-its-pointer), [Q-UI-2564](#q-ui-2564--a-shared-fields-error-is-its-check-as-it-stands-a-refusal-reaches-it-only-with-its-pointer)). A control is read with its error (`aria-invalid`, `aria-describedby`); a group's error with the group's own control, the mapping editor's **Match** ([Q-UI-2580](#q-ui-2580--the-mapping-editor-says-a-refusal-of-the-whole-condition-once)). A refused save brings the first refused field into view and gives its control the focus, in a form with a summary the summary ([Q-UI-2593](#q-ui-2593--a-refused-save-brings-the-first-refused-field-into-view-and-gives-it-the-focus)) |
 | 3.3.7 Redundant entry | The wizard never asks twice for what was entered in an earlier step |
 | 3.3.8 Accessible authentication | No cognitive tests; pasting allowed in every token field; login happens at the identity provider |
 | 4.1.2 Name, role, value; 4.1.3 Status messages | Custom widgets built on `@angular/aria` or the CDK accessibility patterns ([Angular Aria](https://angular.dev/guide/aria/overview)); status messages through live regions |
@@ -10758,7 +10759,9 @@ renders, 2026-11-18).
   its help sign after its last word, so the column's least width is its longest word; a sortable header may wrap in every list, inside its sort button, the arrow with its last
   word and the help sign beside the arrow; the lists of a repository's images and packages are tables at 1,440 px with the side bar in
   English and German, and stack at 1,024 px with it
-  ([Q-UI-1666](#q-ui-1666--a-repositorys-image-and-package-list-is-a-table-at-1440-px-in-both-languages-a-header-longer-than-its-values-may-wrap-and-the-name-takes-10-rem-at-least)).
+  ([Q-UI-1666](#q-ui-1666--a-repositorys-image-and-package-list-is-a-table-at-1440-px-in-both-languages-a-header-longer-than-its-values-may-wrap-and-the-name-takes-10-rem-at-least)),
+  and in a right-aligned column its lines end on one edge, the help sign beside the last
+  ([Q-UI-2595](#q-ui-2595--the-lines-of-a-wrapped-number-header-end-on-one-edge-the-help-sign-beside-the-last)).
 - Before it stacks, a list with a pair of columns joins them (`pair` of
   [data-table.ts](../../web/src/app/shared/ui/data-table.ts)): **Vulnerabilities** and **Malware scan** stand apart where the table fits
   with the two at their natural widths and every other column at its least, and as one column **Security** where it does not; only where
@@ -10801,9 +10804,10 @@ renders, 2026-11-18).
   line moves to the next line whole, and breaks between its date, its time of day and its weekday only where it is longer than its value's
   column
   ([Q-UI-2370](#q-ui-2370--a-time-in-a-stacked-card-breaks-between-its-pieces)); a cell a table keeps on one line wraps between its words
-  in a card where it is longer than its column of values. Every text and every control of a card stands inside its frame (the check
-  `card-overflow`,
-  [Q-UI-2375](#q-ui-2375--the-render-check-card-overflow-measures-a-cards-content-against-its-frame)).
+  in a card where it is longer than its column of values. Every text and every control of a card stands inside its frame, and so in
+  every card and panel of the app (the check `card-overflow`,
+  [Q-UI-2375](#q-ui-2375--the-render-check-card-overflow-measures-a-cards-content-against-its-frame),
+  [Q-UI-2594](#q-ui-2594--the-render-check-card-overflow-measures-every-framed-box)).
 - The cards of one line are as high as the highest, their lines at the top. A card is one unit: hover and the keyboard's focus in it give
   it the fill and the accent frame, and its cells stay clear; a row of a table keeps the fill of each cell. Each cell's own fill left the
   gaps between a block's lines bare, so the block stood in stripes ([Q-UI-2272](#q-ui-2272--a-stacked-row-is-one-hover-unit),
@@ -17717,10 +17721,10 @@ A token is bound to endpoints through `scope.endpoints` ([endpoints.md](endpoint
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) Record the gap as decided | The binding stays an API and CLI matter | No change | The customer-endpoint flow of Q-EP-10 needs a bound token per customer; an administrator who works in the UI has no way to issue one |
-| (b) A field in both token forms, fed by `GET /api/v1/endpoints`, shown with `endpoints:read` | One checkbox per configured endpoint (inert ones left out); none ticked leaves the token unbound; the selection joins `scope.endpoints` of either scope kind | The list exists and the scope already carries the field; the server still validates every name (`400 invalid_scope`) | A caller without `endpoints:read` cannot bind from the UI |
+| (b) A field in both token forms, fed by `GET /api/v1/endpoints`, shown with `endpoints:read` | One checkbox per configured endpoint (inert ones left out); none ticked leaves the token unbound; the selection joins `scope.endpoints` of either scope kind | The list exists and the scope already carries the field; the server still validates every name (`422 invalid_scope`) | A caller without `endpoints:read` cannot bind from the UI |
 | (c) A free-text field in the service-account form only | Names typed by hand | No dependency on the list | Typos are found only by the server; the personal form has the same need on an endpoint with other token types |
 
-**Choice:** (b), offering only the endpoints whose accepted token types (`configuration.auth.tokenTypes` of the endpoint list) include the type of the token the form creates: `pat` for a personal token, `sat` for a service account's. The server refuses any other binding with `400` `invalid_scope` (R-EP-011), so the form never offers a token that would work nowhere.
+**Choice:** (b), offering only the endpoints whose accepted token types (`configuration.auth.tokenTypes` of the endpoint list) include the type of the token the form creates: `pat` for a personal token, `sat` for a service account's. The server refuses any other binding with `422` `invalid_scope` (R-EP-011), so the form never offers a token that would work nowhere.
 
 **Rationale:** The API gives the UI what it needs, and the field changes only where a token is accepted, never what it may do. A caller without `endpoints:read` sees no field and issues an unbound token, which is the default of R-EP-011. The development agent revisits this if an endpoint can bind tokens of a user to a different set than the endpoint list shows, or if the list grows beyond what checkboxes carry.
 
@@ -41411,7 +41415,7 @@ Built: `catalogueCaps` of [upstream_catalogue_api.go](../../internal/api/v1/upst
 `TestR_CUR_009_ARemoteWithoutPackageNamesHasNoCatalogue`.
 
 Context: the tab's mode line and **Rules (n)** come from `GET …/upstream` (R-CUR-009), which every reader may ask. A format without
-package names has no catalogue (Q-REPO-545), so the engine answered `400 catalogue_not_offered`, and the tab showed an error in place of
+package names has no catalogue (Q-REPO-545), so the engine refused the call, and the tab showed an error in place of
 the mode.
 
 ```mermaid
@@ -46903,7 +46907,7 @@ every page and the registry, per operation for the API description. Four things 
 | What | Example | Why it passes |
 |---|---|---|
 | A live code named for the wrong refusal | a member of a repository's document that does not apply written `not_applicable`; it answers `validation_failed` with the reason `not_for_kind` | the code is sent elsewhere |
-| A status a spec or manual page names for a code sent at several | `invalid_version`, 400 from a format's upload and 422 from a delivery rule ([H-4702](#h-4702--nine-codes-of-one-refusal-each-have-two-statuses)) | only the description's operations are tied to a handler; the manual and `/api/v1/problems/<code>` show one status per code, the registry's |
+| A status a spec or manual page names for a code sent at several | `invalid_version`, 400 from a format's upload and 422 from a delivery rule ([H-4702](#h-4702--six-codes-of-one-refusal-each-have-two-statuses)) | only the description's operations are tied to a handler; the manual and `/api/v1/problems/<code>` show one status per code, the registry's |
 | An operation whose handler reaches the code where the walk does not follow, or that uses the code loosely | an interface with more than three implementations, a field, a function value | the operation is not judged for that code |
 | A shape no reader knows | a plain word after a status (`404`, then `pass`), a code in running text, a code handed on through a variable | it is not read |
 
@@ -46912,23 +46916,22 @@ every page and the registry, per operation for the API description. Four things 
 one it receives. What would end it: the specification's refusals tied to operations as the description's are, and the handler's reach read
 from a type-checked call graph.
 
-### H-4702 · Nine codes of one refusal each have two statuses
+### H-4702 · Six codes of one refusal each have two statuses
 
 Stage: R-API-009, [Q-ARCH-1518](architecture.md#q-arch-1518--a-refusal-has-the-status-of-its-kind). The rule covers the five codes that name a
-kind of refusal. A code that names one refusal keeps the status of its site, and nine have two (read from the sites on 2026-12-22):
+kind of refusal. A code that names one refusal keeps the status of its site, and six have two (read from the sites on 2026-12-22):
 
 | Code | Statuses | Where they differ |
 |---|---|---|
-| `invalid_ttl`, `ttl_exceeds_maximum` | 400, 422 | a token's lifetime in the management API; the confirmation of a command-line login |
-| `invalid_scope` | 400, 422 | a scope that breaks the grammar; a scope an account may not hold |
 | `username_invalid` | 400, 422 | SCIM, whose standard fixes 400; the management API |
 | `invalid_name`, `invalid_version` | 400, 422 | a package format's upload; the management API |
 | `oci_unsupported` | 400, 405, 422 | the registry's routes; a copy in the management API |
 | `invalid_grant` | 401, 403 | the Bastion's challenge; a grant refused |
 | `upload_invalid` | 400, 416 | an upload's request; its range |
 
-Live today; a client that branches on the code is not affected, one that branches on the status reads two answers for one mistake. The
-first two rows lie within the management API alone, and 422 there would end them; the other rows have a protocol on one side.
+Live today; a client that branches on the code is not affected, one that branches on the status reads two answers for one mistake. Every
+row has a protocol on one side, whose clients read the status it fixes; within the management API each code has one
+([Q-ARCH-1531](architecture.md#q-arch-1531--a-refused-lifetime-or-scope-of-a-token-is-422-in-the-management-api)).
 
 ### Q-UI-2572 · The setting is the deployment target in every text a reader meets
 
@@ -47326,19 +47329,20 @@ not by another value. **Applied in the spec:** R-UI-044.
 Status: **Decided by the development agent on 2026-12-22** (package POLISH-4) — selected from the options below; it stands until the
 owner objects. Built: `mirrorExample` of [upstream-words.ts](../../web/src/app/features/repositories/upstream/upstream-words.ts), shown by the
 hint of **Mirror only these packages** and the notice of an unbounded mirror
-([mirror-settings.ts](../../web/src/app/features/repositories/mirror-settings.ts)); `MIRRORED_FORMATS` of `format-names.fixture.ts`, which
+([mirror-settings.ts](../../web/src/app/features/repositories/mirror-settings.ts)); `MIRROR_REACH` of `format-names.fixture.ts`, which
 `TestR_UI_272_EveryFormatOfTheServerIsInTheUIFixture` writes from the server's formats. Tests: `mirror-settings.spec.ts` (web unit);
 rendered: `repository-settings-vsx-mirror`, `repository-settings-deb-mirror`, `repository-settings-oci-mirror`.
 
 Context: both texts showed `@types/*` for every format. The delivery rules have an example per format (`sectionExample`), always the start
-of names. Ten of the eighteen formats that mirror (Alpine without `apk.mirror.directories`, Cargo, Composer, Conan, CRAN, Go, Maven, pub,
-RubyGems, VS Code extensions) and an image registry without a catalog take only the names the lines spell out (the method `names`,
-R-REPO-051) and pass over a line with `*`: `serde*` mirrors nothing.
+of names. Eight of the eighteen formats that mirror (Cargo, Composer, Conan, CRAN, Go, Maven, pub, RubyGems), Alpine without
+`apk.mirror.directories` and an image registry without a catalog take only the names the lines spell out (the method `names`,
+R-REPO-051) and pass over a line with `*`: `serde*` mirrors nothing. (Corrected on 2026-12-22: the VS Code extensions were counted here;
+their mirror asks the upstream's search, [Q-UI-2591](#q-ui-2591--the-server-says-what-a-formats-mirror-does-with-a-pattern-and-the-scopes-hint-says-that).)
 
 | Option | For | Against |
 |---|---|---|
 | **(a) A table of its own: the start of names where the mirror reads a list or a change feed, a whole name where it only takes names; a format that cannot mirror has none (chosen)** | Every example works as it stands | A second table beside the delivery rules' |
-| (b) The delivery rules' examples | One table | In ten formats the example mirrors nothing |
+| (b) The delivery rules' examples | One table | In nine formats the example mirrors nothing |
 | (c) An example in each format's descriptor | The server's own | An API field for one hint |
 
 **Choice:** (a). The hint's two values ran together in English ("`@types/*`;`*` matches"); a word stands between them now. The table is typed by
@@ -47365,6 +47369,102 @@ check found, the entry whether an anchor knows the signer. Read together they co
 
 **Choice:** (a). An entry keeps the trust's badge where an anchor knows the signer or an administrator blocked it, and this installation's own
 signature keeps its words. **Applied in the spec:** R-SIG-009, R-SIG-035, [formats/vsx.md](formats/vsx.md).
+
+### Q-UI-2591 · The server says what a format's mirror does with a pattern, and the scope's hint says that
+
+Status: **Decided by the development agent on 2026-12-22** (package POLISH-5) — selected from the options below; it stands until the
+owner objects. Built: `Reach` and the method `MirrorReach` of [discover.go](../../internal/mirror/discover/discover.go), answered by every
+format's lister; `mirrorReach` of `GET /api/v1/formats`; the four hints of
+[mirror-settings.ts](../../web/src/app/features/repositories/mirror-settings.ts); the column **Names for a mirror** of
+[format-capabilities.md](../developer/format-capabilities.md#mirror-versions-and-the-stored-copy). Tests:
+`TestR_UI_021_AFormatsMirrorReachIsWhatItsListerDoes` (`internal/formats/all`), `mirror-settings.spec.ts` (web unit); rendered:
+`repository-settings-vsx-mirror`, `repository-settings-deb-mirror`, `repository-settings-oci-mirror`.
+
+Context: the hint of **Mirror only these packages** said "a `*` matches any characters" for every format. A mirror that only takes the names the
+lines spell out passes over such a line and mirrors nothing for it (R-REPO-051).
+
+| `mirrorReach` | What a line with a `*` does | Formats |
+|---|---|---|
+| `list` | Matches every name of the upstream's list | Ansible, Debian, Helm, Hex, PyPI |
+| `search` | Asks the upstream's search for the text before the first `*`; at most 1,000 hits a pass | VS Code extensions |
+| `names` | Nothing: only a whole name is mirrored | Cargo, Composer, Conan, CRAN, Go, Maven, pub, RubyGems |
+| `upstream` | What this upstream offers: a list or a feed, else nothing | Alpine (`apk.mirror.directories`), npm (the public registry's feed), NuGet (the catalog or the search), OCI (the registry's catalog) |
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The lister says its reach, the API carries it, the UI words it (chosen)** | One source beside the code that does it; a new format does not compile without its answer | A member of the format descriptor |
+| (b) A table in the UI beside the examples | No API change | A second truth: Q-UI-2589 counted the VS Code extensions among the formats of whole names, and they search |
+| (c) One sentence true for all ("a `*` where the upstream can list its packages") | One text | The reader has to know the upstream |
+
+**Choice:** (a). The method chosen under **Discovery** narrows the words: with **Names list** every format takes whole names. **Applied in the
+spec:** R-UI-021, Q-UI-2589.
+
+### Q-UI-2592 · The room under a strip of tabs is the strip's own
+
+Status: **Decided by the development agent on 2026-12-22** (package POLISH-5) — selected from the options below; it stands until the
+owner objects. Built: `.tab-nav` of [_controls.scss](../../web/src/styles/_controls.scss) and [tabs.ts](../../web/src/app/shared/ui/tabs.ts).
+Rendered: `admin-ci-issuers`, `admin-ci-issuer`, `search-results` and the other tabbed pages.
+
+Context: **New issuer** stood against the tab line. The room under the tabs was each page's own margin, and the pages of `<quader-tab-group>`
+that set none had none: the three tabs of the CI identity, an issuer's page and the search's results.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The strip carries 16 px under it, the pages' own margins go (chosen)** | A page cannot forget it, and all are alike | A strip in a panel (`compact`) says that it has none |
+| (b) A margin on the three pages | Three lines | The next page forgets it again |
+
+**Choice:** (a). **Applied in the docs:** [ui-style-guide.md](../developer/ui-style-guide.md) (Tabs).
+
+### Q-UI-2593 · A refused save brings the first refused field into view and gives it the focus
+
+Status: **Decided by the development agent on 2026-12-22** (package POLISH-5) — selected from the options below; it stands until the
+owner objects. Built: `RefusedFocus` of [refused-focus.ts](../../web/src/app/shared/refused-focus.ts), told by the shared fields
+(`standingFieldError`), by `[quaderSettles]` and by the error summary. Tests: `refused-focus.spec.ts` (web unit); rendered: the state `refused`
+of `deprecation-npm-version`, which also checks the focus and that the message is in the window.
+
+Context: in the German dialog of a deprecation at 390 px a refused message showed its red border alone; the sentence stood below the fold,
+and the focus was nowhere, since the button that had it was held while the save ran. Of the twelve forms with an error summary only the two
+that create repositories moved to it.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The shared parts report a refusal that a save brought; the form's summary takes the focus where there is one, else the first refused field in the page's order, whose label, control and message come into view (chosen)** | Every form follows, none names it; a screen reader reads the label and the message with the control | On a phone the keyboard opens for a text field |
+| (b) Only scroll | No keyboard | Nothing says to a screen reader that the save failed |
+| (c) A summary in every form | One pattern | A dialog of one field gains a summary above its field (Q-UI-2562 (c)) |
+
+**Choice:** (a). It acts once per answer and only on the answer to a save: a refusal of a live preview, or one that arrives after the person
+typed on, moves nothing. **Applied in the spec:** R-UI-044.
+
+### Q-UI-2594 · The render check card-overflow measures every framed box
+
+Status: **Decided by the development agent on 2026-12-22** (package POLISH-5) — selected from the options below; it stands until the
+owner objects. Built: `card-overflow` of [layout.ts](../../web/e2e/renders/layout.ts). Test: "R-UI-174 a control or a panel that runs past an
+ordinary card's frame is found …" of `layout-checks.spec.ts` (`make ui-layout-test`, six fixtures).
+
+Context: [Q-UI-2375](#q-ui-2375--the-render-check-card-overflow-measures-a-cards-content-against-its-frame) measured the cards of a stacked
+list alone. **Löschen** ran past a Bastion's card in German at 390 px and was released: the card stands in the page with room, so no check saw it.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Every box with a border seen on both sides that is no control, no table's part and scrolls or cuts nothing itself; texts, controls and framed boxes inside it are measured (chosen)** | A new card or panel is covered without a list of classes | A card without a border is not seen |
+| (b) A list of the classes (`.card`, `.panel`) | Names what is meant | The next class is missing |
+
+**Choice:** (a). MEASURED
+
+### Q-UI-2595 · The lines of a wrapped number header end on one edge, the help sign beside the last
+
+Status: **Decided by the development agent on 2026-12-22** (package POLISH-5) — selected from the options below; it stands until the
+owner objects. Built: `th.wrap-label` of [_list-screens.scss](../../web/src/styles/_list-screens.scss). Rendered: `cleanup-admin` in German.
+
+Context: the right-aligned header **Vorgemerkt** of the cleanup rules broke into "Vor-" and "gemerkt" with the help sign after it. The sign stood in
+the text's line and pushed "gemerkt" in, so "Vor-" ended above the sign.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The label and the sign are two boxes side by side, the sign at the last line (chosen)** | The words end on one edge in every right-aligned header with a sign | The least width is the longest part with the sign, where it was the last part with it |
+| (b) The lines start on one edge | No width | The header's edge is no edge of the numbers below it |
+
+**Choice:** (a). **Applied in the spec:** R-UI-174.
 
 ### Q-UI-2585 · A read refused for a value has the sentence of one that cannot be read
 

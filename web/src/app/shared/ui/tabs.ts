@@ -115,9 +115,15 @@ export class TabPage {
       flex-wrap: wrap;
       align-items: center;
       gap: var(--quader-space-2) var(--quader-space-3);
+      margin-block-end: var(--quader-space-4);
+    }
+    /* A strip in a panel hung from a button stands on the panel's own spacing. */
+    .tab-row:has(> .compact) {
+      margin-block-end: 0;
     }
     .tab-row > .tab-nav {
       flex: 1 1 auto;
+      margin-block-end: 0;
       min-inline-size: 0;
       max-inline-size: 100%;
     }

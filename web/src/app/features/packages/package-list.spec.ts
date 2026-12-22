@@ -404,7 +404,7 @@ describe('Packages list', () => {
   describe('recently viewed and saved views', () => {
     it('R-UI-006 offers three views of the list: all, recently viewed and saved views', async () => {
       const r = await open();
-      const links = [...r.root.querySelectorAll('.view-tabs a')];
+      const links = [...r.root.querySelectorAll('nav.tab-nav a')];
       expect(links.map((a) => text(a))).toEqual(['All packages', 'Recently opened', 'Saved views']);
       expect(links[0]?.getAttribute('aria-current')).toBe('page');
       await expectAccessible(r.root);
@@ -429,7 +429,7 @@ describe('Packages list', () => {
       const types = [...r.root.querySelectorAll('.plain-list .type-cell')];
       expect(types[0]?.querySelector('img')?.getAttribute('src')).toBe('formats/nuget/nuget.svg');
       expect(types.map((t) => spokenText(t))).toEqual(['NuGet', 'npm', 'npm']);
-      expect(r.root.querySelector('.view-tabs a[aria-current="page"]')?.textContent).toContain('Recently opened');
+      expect(r.root.querySelector('nav.tab-nav a[aria-current="page"]')?.textContent).toContain('Recently opened');
       await expectAccessible(r.root);
     });
 
@@ -498,7 +498,7 @@ describe('Packages list', () => {
       });
       try {
         const r = await renderScreen(PackageList, inProject());
-        expect(r.root.querySelector('.view-tabs')).toBeNull();
+        expect(r.root.querySelector('nav.tab-nav')).toBeNull();
         expect(rows({ root: r.root } as Opened)).toHaveLength(3);
         const forced = await renderScreen(PackageList, inProject({ inputs: { tab: 'views' } }));
         expect(forced.root.querySelector('.save-view')).toBeNull();

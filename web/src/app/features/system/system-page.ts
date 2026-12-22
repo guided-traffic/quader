@@ -29,7 +29,7 @@ import { SystemRefresh } from './system-refresh';
       <button actions class="btn btn-default" type="button" (click)="refresh.now()" i18n="@@system.refresh">Refresh now</button>
     </quader-page-header>
     @if (tabs()) {
-      <nav quaderTabStrip class="tab-nav system-tabs" aria-label="System status pages" i18n-aria-label="@@system.tabs">
+      <nav quaderTabStrip class="tab-nav" aria-label="System status pages" i18n-aria-label="@@system.tabs">
         <a class="tab-link" routerLink="/admin/system" routerLinkActive [routerLinkActiveOptions]="exact" ariaCurrentWhenActive="page" i18n="@@system.tab.status"
           >Status</a
         >
@@ -42,11 +42,6 @@ import { SystemRefresh } from './system-refresh';
       </nav>
     }
     <router-outlet />
-  `,
-  styles: `
-    .system-tabs {
-      margin-block-end: var(--quader-space-4);
-    }
   `,
 })
 export class SystemPage {

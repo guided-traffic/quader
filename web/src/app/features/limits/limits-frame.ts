@@ -26,18 +26,13 @@ import { LimitsSettingsState } from './limits-state';
       i18n-description="@@limits.description"
     />
     <quader-limit-mode [canWrite]="canWrite()" (loaded)="state.settings.set($event)" />
-    <nav quaderTabStrip class="tab-nav limits-nav" i18n-aria-label="@@limits.nav" aria-label="Download limits">
+    <nav quaderTabStrip class="tab-nav" i18n-aria-label="@@limits.nav" aria-label="Download limits">
       <a class="tab-link" routerLink="/admin/limits" routerLinkActive [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page" i18n="@@limits.tab.rules">Rules</a>
       <a class="tab-link" routerLink="/admin/limits/profiles" routerLinkActive ariaCurrentWhenActive="page" i18n="@@limits.tab.profiles">Profiles</a>
       <a class="tab-link" routerLink="/admin/limits/projects" routerLinkActive ariaCurrentWhenActive="page" i18n="@@limits.tab.projects">Projects</a>
       <a class="tab-link" routerLink="/admin/limits/blocks" routerLinkActive ariaCurrentWhenActive="page" i18n="@@limits.tab.blocks">Blocks</a>
     </nav>
     <router-outlet />
-  `,
-  styles: `
-    .limits-nav {
-      margin-block-end: var(--quader-space-4);
-    }
   `,
 })
 export class LimitsFrame {

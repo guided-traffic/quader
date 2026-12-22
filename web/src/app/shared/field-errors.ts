@@ -7,6 +7,7 @@ import {
   Signal,
   afterNextRender,
   computed,
+  effect,
   inject,
   input,
   output,
@@ -18,6 +19,7 @@ import { describeProblem } from '../core/http/problem-messages';
 import { failureReport } from './failure-report';
 import { listMemberUnchanged, onSubmitAttempt, settleEdit } from './field-edit';
 import { fieldWords } from './field-words';
+import { RefusedFocus } from './refused-focus';
 import { TechnicalDetails } from './technical-details';
 
 /** One line of the error summary: where, what, and which control to focus. */
@@ -81,7 +83,7 @@ export function fieldErrorAt(error: ApiError | null, pointer: string, words: Pro
  * the field's value: the change settles it on the answer, so the summary and every view built from the answer follow, and only the next
  * refused save brings one back. A form whose sentence of a refusal says more than its code's (`words`) gives it. The field's `check` is
  * the screen's own check of the current value, shown as it stands, never hidden for its sentence; a form whose check is made at a submit
- * clears it when the field changes.
+ * clears it when the field changes. A refusal that a save brings takes the focus to the first field refused (`RefusedFocus`).
  */
 export function standingFieldError(
   check: Signal<string | null>,
@@ -100,6 +102,15 @@ export function standingFieldError(
   inject(DestroyRef).onDestroy(() => {
     host.removeEventListener('input', onEdit);
     host.removeEventListener('change', onEdit);
+  });
+  const focus = inject(RefusedFocus);
+  effect(() => {
+    const e = refusal();
+    const p = pointer();
+    if (!e || p === null) return;
+    untracked(() => {
+      if (problemsAt(e.fieldErrors, p).length > 0) focus.fields(e, () => [host]);
+    });
   });
   return computed(() => {
     const p = pointer();
@@ -232,6 +243,11 @@ export class ErrorSummary {
       document.removeEventListener('input', onEdit);
       document.removeEventListener('change', onEdit);
     });
+    const focus = inject(RefusedFocus);
+    effect(() => {
+      const e = this.error();
+      if (e) untracked(() => focus.summary(e, this.host.nativeElement as HTMLElement));
+    });
     onSubmitAttempt(this.host.nativeElement as HTMLElement, () => this.editedTargets.set({ error: null, ids: [] }));
   }
 
@@ -258,7 +274,7 @@ export class ErrorSummary {
     }
   }
 
-  /** Moves the focus to the summary, after a submit that it reports (R-UI-086). */
+  /** Moves the focus to the summary after a submit the form's own check stopped (R-UI-086); after a refused one it moves by itself. */
   focusSummary(): void {
     afterNextRender(() => (this.host.nativeElement as HTMLElement).querySelector<HTMLElement>('.summary')?.focus(), {
       injector: this.injector,

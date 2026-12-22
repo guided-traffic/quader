@@ -24,7 +24,7 @@ export type ProjectView = 'repositories' | 'packages';
   template: `
     <quader-page-header [heading]="displayName()" [name]="true" [description]="description()" [descriptionAsWritten]="!builtIn()" />
     @if (shown()) {
-      <nav quaderTabStrip class="tab-nav project-tabs" i18n-aria-label="@@bastion.project.tabs" aria-label="Views of the project">
+      <nav quaderTabStrip class="tab-nav" i18n-aria-label="@@bastion.project.tabs" aria-label="Views of the project">
         <a
           class="tab-link"
           [routerLink]="['/projects', project(), 'repositories']"
@@ -45,9 +45,6 @@ export type ProjectView = 'repositories' | 'packages';
   styles: `
     :host {
       display: block;
-    }
-    .project-tabs {
-      margin-block-end: var(--quader-space-4);
     }
   `,
 })

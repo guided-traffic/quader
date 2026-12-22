@@ -304,6 +304,9 @@ quader-copy-button.on-line {
   // scrollbar where the scrollbars are shown (a desktop with a mouse).
   overflow-y: hidden;
   scrollbar-width: none;
+  // The room between the strip and what a tab shows is the strip's own, 16 px on every page (R-UI-044): a first line's margin collapses
+  // with it. A strip in a row with an action leaves it to the row (`.tab-row`, shared/ui/tabs.ts).
+  margin-block-end: var(--quader-space-4);
   border-block-end: 1px solid var(--quader-border);
 
   // A WebKit before `scrollbar-width`.

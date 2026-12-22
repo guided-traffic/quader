@@ -58,7 +58,7 @@ export type CiViewTab = (typeof CI_VIEW_TABS)[number];
   styleUrl: '../../shared/access/access.scss',
   styles: `
     .hint {
-      margin-block: var(--quader-space-4) var(--quader-space-3);
+      margin-block: 0 var(--quader-space-3);
     }
   `,
 })

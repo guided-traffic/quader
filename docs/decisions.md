@@ -8954,7 +8954,7 @@ A scope names exactly the resource types the grant model has: a closed set of ty
 `repositories` (MVP), `system` (P1) and `builds` (P1), validated by a fixed schema
 ([Q-AUTHZ-10](spec/authorization.md#q-authz-10--resource-types-a-token-scope-can-name), option (b)). Each element of the `repositories` part is a policy resource set:
 `repositories`, `packages` and `paths` with `include` and `exclude`, plus `actions`
-([Q-AUTHZ-9](spec/authorization.md#q-authz-9--shape-of-the-repository-part-of-a-token-scope), option (a)). A top-level `include` or `exclude` is refused with `400 invalid_scope`.
+([Q-AUTHZ-9](spec/authorization.md#q-authz-9--shape-of-the-repository-part-of-a-token-scope), option (a)). A top-level `include` or `exclude` is refused with `422 invalid_scope`.
 
 **Consequences.** What a policy grants is exactly what it lists. A scoped token loses rights when its
 owner loses them, because grants are evaluated at use time. One matcher and one validator serve
@@ -23303,10 +23303,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1255 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1260 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1255 questions</summary>
+<summary>Q-UI: 1260 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24565,6 +24565,11 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2588](spec/api-and-ui.md#q-ui-2588--a-click-that-changes-a-mappings-grants-or-condition-settles-what-the-server-refused-of-them) | A click that changes a mapping's grants or condition settles what the server refused of them | Decided by the development agent on 2026-12-22 | (a). | — |
 | [Q-UI-2589](spec/api-and-ui.md#q-ui-2589--a-mirrors-scope-shows-an-example-the-formats-mirror-can-use) | A mirror's scope shows an example the format's mirror can use | Decided by the development agent on 2026-12-22 | (a). | — |
 | [Q-UI-2590](spec/api-and-ui.md#q-ui-2590--a-registrys-signature-says-at-its-own-entry-what-its-check-found) | A registry's signature says at its own entry what its check found | Decided by the development agent on 2026-12-22 | (a). | — |
+| [Q-UI-2591](spec/api-and-ui.md#q-ui-2591--the-server-says-what-a-formats-mirror-does-with-a-pattern-and-the-scopes-hint-says-that) | The server says what a format's mirror does with a pattern, and the scope's hint says that | Decided by the development agent on 2026-12-22 | (a). | — |
+| [Q-UI-2592](spec/api-and-ui.md#q-ui-2592--the-room-under-a-strip-of-tabs-is-the-strips-own) | The room under a strip of tabs is the strip's own | Decided by the development agent on 2026-12-22 | (a). | — |
+| [Q-UI-2593](spec/api-and-ui.md#q-ui-2593--a-refused-save-brings-the-first-refused-field-into-view-and-gives-it-the-focus) | A refused save brings the first refused field into view and gives it the focus | Decided by the development agent on 2026-12-22 | (a). | — |
+| [Q-UI-2594](spec/api-and-ui.md#q-ui-2594--the-render-check-card-overflow-measures-every-framed-box) | The render check card-overflow measures every framed box | Decided by the development agent on 2026-12-22 | (a). | — |
+| [Q-UI-2595](spec/api-and-ui.md#q-ui-2595--the-lines-of-a-wrapped-number-header-end-on-one-edge-the-help-sign-beside-the-last) | The lines of a wrapped number header end on one edge, the help sign beside the last | Decided by the development agent on 2026-12-22 | (a). | — |
 
 </details>
 

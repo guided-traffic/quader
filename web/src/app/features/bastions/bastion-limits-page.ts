@@ -38,16 +38,11 @@ export class BastionPageState {
   providers: [BastionPageState],
   template: `
     <quader-page-header [heading]="heading()" [description]="description" />
-    <nav quaderTabStrip class="tab-nav limits-nav" i18n-aria-label="@@bastion.limits-page.nav" aria-label="Download limits of this Bastion">
+    <nav quaderTabStrip class="tab-nav" i18n-aria-label="@@bastion.limits-page.nav" aria-label="Download limits of this Bastion">
       <a class="tab-link" [routerLink]="base()" routerLinkActive [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page" i18n="@@limits.tab.rules">Rules</a>
       <a class="tab-link" [routerLink]="[base(), 'blocks']" routerLinkActive ariaCurrentWhenActive="page" i18n="@@limits.tab.blocks">Blocks</a>
     </nav>
     <router-outlet />
-  `,
-  styles: `
-    .limits-nav {
-      margin-block-end: var(--quader-space-4);
-    }
   `,
 })
 export class BastionLimitsPage {

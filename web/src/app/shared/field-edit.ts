@@ -1,6 +1,7 @@
-import { DestroyRef, Directive, ElementRef, afterNextRender, inject, input } from '@angular/core';
+import { DestroyRef, Directive, ElementRef, afterNextRender, effect, inject, input, untracked } from '@angular/core';
 
 import { ApiError } from '../api/problem';
+import { RefusedFocus, SUBMIT_BUTTON } from './refused-focus';
 
 /**
  * Calls `attempt` on every attempt to submit the form that holds `host` (its `submit`, or a click on its submit or confirm button, so a
@@ -17,7 +18,7 @@ export function onSubmitAttempt(host: HTMLElement, attempt: () => void, outside:
     const onSubmit = (): void => attempt();
     const onClick = (e: Event): void => {
       const target = e.target as Element | null;
-      if (target?.closest('button[type="submit"], button.btn-confirm, input[type="submit"]')) attempt();
+      if (target?.closest(SUBMIT_BUTTON)) attempt();
     };
     form.addEventListener('submit', onSubmit, true);
     form.addEventListener('click', onClick, true);
@@ -84,6 +85,24 @@ export class SettlesOnEdit {
   /** The refused answer whose field errors the form draws; null while there is none. */
   readonly quaderSettles = input<ApiError | null | undefined>(null);
   private readonly host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
+
+  constructor() {
+    const focus = inject(RefusedFocus);
+    effect(() => {
+      const error = this.quaderSettles();
+      if (error) untracked(() => focus.fields(error, () => this.refused(error)));
+    });
+  }
+
+  /** The elements of the form whose pointer the answer refuses, there or below it. */
+  private refused(error: ApiError): readonly HTMLElement[] {
+    const pointers = [...error.fieldErrors.keys()];
+    const own = this.host.hasAttribute('data-pointer') ? [this.host] : [];
+    return [...own, ...this.host.querySelectorAll<HTMLElement>('[data-pointer]')].filter((el) => {
+      const at = el.getAttribute('data-pointer') ?? '';
+      return pointers.some((p) => p === at || p.startsWith(`${at}/`));
+    });
+  }
 
   protected edited(target: EventTarget | null): void {
     const error = this.quaderSettles();

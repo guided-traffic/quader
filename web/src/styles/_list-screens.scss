@@ -652,6 +652,13 @@ td.class-cell .material-icons {
       white-space: nowrap;
     }
 
+    // A wrapped header of a right-aligned column: its lines end on one edge and the help sign stands beside the last one. In the text's
+    // own line the sign pushed the last word in, and "Vor-" of "Vor-" / "gemerkt" stood above the sign (Q-UI-2595).
+    thead th.wrap-label:is(.num, .end) .th-label {
+      display: inline-flex;
+      align-items: end;
+    }
+
     // A column at the row's end (`TableColumn.end`): its header and its values right-aligned on one line, beside a name that takes the
     // rest (the upstream registries, the owner, 2026-12-03).
     th.end,

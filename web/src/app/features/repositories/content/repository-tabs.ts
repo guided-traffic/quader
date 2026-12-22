@@ -32,7 +32,7 @@ const REQUESTS_COUNTED = 100;
   selector: 'quader-repository-tabs',
   imports: [FigureText, RouterLink, TabStrip],
   template: `
-    <nav quaderTabStrip class="tab-nav repository-tabs" aria-label="Views of the repository" i18n-aria-label="@@repo.tabs">
+    <nav quaderTabStrip class="tab-nav" aria-label="Views of the repository" i18n-aria-label="@@repo.tabs">
       <a class="tab-link" [routerLink]="base()" [attr.aria-current]="current() === 'content' ? 'page' : null">{{ contentLabel() }}</a>
       @if (remote()) {
         <a class="tab-link" [routerLink]="upstreamLink()" [attr.aria-current]="current() === 'upstream' ? 'page' : null"
@@ -59,7 +59,6 @@ const REQUESTS_COUNTED = 100;
   styles: `
     :host {
       display: block;
-      margin-block-end: var(--quader-space-4);
     }
     .tab-note {
       font-weight: 400;

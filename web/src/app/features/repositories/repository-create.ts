@@ -656,7 +656,6 @@ export class RepositoryCreate implements HasUnsavedChanges {
       const error = asApiError(e);
       this.failure.set(error);
       if ([...error.fieldErrors.keys()].some((p) => this.pointerInAdvanced(p))) this.advancedOpen.set(true);
-      if (error.fieldErrors.size > 0) this.summaryView()?.focusSummary();
     } finally {
       this.creating.set(false);
     }
