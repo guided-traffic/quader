@@ -5,7 +5,15 @@ import (
 	"fmt"
 	"sync"
 
+	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
+	ollamadata "github.com/guided-traffic/quader/internal/formatdata/ollama"
+	rpmdata "github.com/guided-traffic/quader/internal/formatdata/rpm"
+	terraformdata "github.com/guided-traffic/quader/internal/formatdata/terraform"
 	"github.com/guided-traffic/quader/internal/formats"
+	debformat "github.com/guided-traffic/quader/internal/formats/deb"
+	ollamaformat "github.com/guided-traffic/quader/internal/formats/ollama"
+	rpmformat "github.com/guided-traffic/quader/internal/formats/rpm"
+	terraformformat "github.com/guided-traffic/quader/internal/formats/terraform"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/repokeys"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -30,11 +38,30 @@ var repoKeyHooks struct {
 	done map[formats.ID]bool
 }
 
+// bindProcessHooks makes the process's hooks follow the data ports and the custody of a replica or a restore: the creation hooks of the
+// formats with signing keys, Terraform's and Ollama's, Debian's hooks of removed keys and changed claims, and RPM's of a change of the
+// folder depth. A composition of ports for one task of its own (migrationDocuments) does not call it, so it never takes them over.
+func bindProcessHooks(ports map[formats.ID]any, custody *repokeys.Custody) error {
+	deb, okDeb := ports[debformat.ID].(*debdata.Store)
+	tf, okTF := ports[terraformformat.ID].(*terraformdata.Store)
+	oll, okOll := ports[ollamaformat.ID].(*ollamadata.Store)
+	rpm, okRPM := ports[rpmformat.ID].(*rpmdata.Store)
+	if !okDeb || !okTF || !okOll || !okRPM {
+		return fmt.Errorf("formats: the hooks need the data ports of deb, terraform, ollama and rpm")
+	}
+	bindDebHooks(deb)
+	bindTerraformCreateHook(tf)
+	bindOllamaCreateHook(oll)
+	rpmHook.store.Store(rpm)
+	bindRPMClaimsHook()
+	return bindRepoKeys(ports, custody)
+}
+
 // bindRepoKeys binds every format that declares signing keys to the custody (R-REPO-080): its kind and rotation, whether its remotes
 // have keys (Q-HEX-4), its data port's hooks, and the creation hook that gives a new repository with keys its first key in the
-// transaction that creates it. A declaring
+// transaction that creates it, which then follows custody (repokeys.Follow). A declaring
 // format whose port lacks KeysChanged stops the start-up. The restore composes the ports too, so the journal's replay finds the bindings.
-func bindRepoKeys(ports map[formats.ID]any) error {
+func bindRepoKeys(ports map[formats.ID]any, custody *repokeys.Custody) error {
 	for _, d := range formats.Descriptors() {
 		sk := d.SigningKeys
 		if sk == nil {
@@ -57,6 +84,7 @@ func bindRepoKeys(ports map[formats.ID]any) error {
 		}
 		registerRepoKeyHook(d.ID)
 	}
+	repokeys.Follow(custody)
 	return nil
 }
 

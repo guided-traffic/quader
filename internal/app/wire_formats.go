@@ -111,6 +111,9 @@ func (a *App) wireFormatPorts(ctx context.Context, in infra) (formatPortsArea, e
 	if err != nil {
 		return formatPortsArea{}, err
 	}
+	if err := bindProcessHooks(ports, keys); err != nil {
+		return formatPortsArea{}, err
+	}
 	// A copy out of a PyPI remote renews the remote's project page and fetches the core metadata of a wheel it has not stored through
 	// the remote's upstream (formats/pypi.md Q-PYPI-61, Q-PYPI-62).
 	if st, ok := ports[pypiformat.ID].(*pypidata.Store); ok {
@@ -394,7 +397,8 @@ type formatConfigs struct {
 }
 
 // caches and changes are the replica's: the OCI port keeps the set of image names with a withheld mark in a registered cache, and its
-// reinstate notifies the change area oci_tombstones (R-OCI-033, Q-OCI-278); a restore passes neither.
+// reinstate notifies the change area oci_tombstones (R-OCI-033, Q-OCI-278); a restore passes neither. It binds nothing of the process: a
+// replica and a restore then make the process's hooks follow the ports (bindProcessHooks).
 func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nugetdata.Jobs, ring *secrets.KeyRing, cfg formatConfigs, sig signaturePorts, log *slog.Logger, caches *cache.Registry, changes *cluster.Changes) (map[formats.ID]any, *repokeys.Custody, error) {
 	debCfg, ociCfg := cfg.Deb, cfg.OCI
 	// The custody of the signing keys of every format that declares them (R-REPO-080); the formats' ports read the keys through it.
@@ -468,7 +472,6 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	if err != nil {
 		return nil, nil, fmt.Errorf("formats: deb data port: %w", err)
 	}
-	bindDebHooks(deb)
 	ansibleOpts := ansibledata.Options{
 		DB: db, Recorder: rec, Source: caller.SourceFrom, Blobs: ansibleBlobs(blobs),
 		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
@@ -507,7 +510,6 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	if err != nil {
 		return nil, nil, fmt.Errorf("formats: terraform data port: %w", err)
 	}
-	bindTerraformCreateHook(terraform)
 	hf, err := hfdata.New(db, caches, ansibleBlobs(blobs))
 	if err != nil {
 		return nil, nil, fmt.Errorf("formats: huggingface data port: %w", err)
@@ -532,7 +534,6 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	if err != nil {
 		return nil, nil, fmt.Errorf("formats: ollama data port: %w", err)
 	}
-	bindOllamaCreateHook(ollama)
 	// An upload is recorded as package.published in its transaction (formats/pypi.md R-PYPI-009); a version's page reads its README from
 	// the stored core metadata (R-PYPI-021).
 	pypiOpts := pypidata.Options{
@@ -603,9 +604,6 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	}
 	maps.Copy(ports, recorded)
 	maps.Copy(ports, keyed)
-	if err := bindRepoKeys(ports); err != nil {
-		return nil, nil, err
-	}
 	return ports, custody, nil
 }
 

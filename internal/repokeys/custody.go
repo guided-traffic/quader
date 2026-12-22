@@ -46,20 +46,22 @@ type Custody struct {
 	rowsOf func(tx meta.Tx) (rowStore, error)
 }
 
-// last is the custody composed last, which the creation hooks of the composition root follow (Q-REPO-273).
+// last is the custody the creation hooks of the composition root follow (Q-REPO-273): the one handed to Follow last.
 var last atomic.Pointer[Custody]
 
-// New creates the custody.
+// New creates the custody. It changes nothing of the process: the creation hooks follow it only once it is handed to Follow.
 func New(o Options) (*Custody, error) {
 	if o.DB == nil || o.Recorder == nil {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "repokeys: the custody needs a database and an audit recorder")
 	}
-	c := &Custody{o: o, rowsOf: pgRowsOf}
-	last.Store(c)
-	return c, nil
+	return &Custody{o: o, rowsOf: pgRowsOf}, nil
 }
 
-// Last returns the custody composed last in the process, nil before the first.
+// Follow makes c the custody the creation hooks of the process follow: a replica's, or a restore's, which composes the formats' bindings.
+// A custody built for one task of its own (the data ports `quader migrate` drops a remote's documents with) is never followed.
+func Follow(c *Custody) { last.Store(c) }
+
+// Last returns the custody handed to Follow last in the process, nil before the first.
 func Last() *Custody { return last.Load() }
 
 func (c *Custody) inTx(ctx context.Context, fn func(tx meta.Tx, rs rowStore) error) error {

@@ -188,7 +188,8 @@ func TestR_REPO_067_Reconcile(t *testing.T) {
 		if err := reconcile(t, f.e, nil); err != nil || lists() != 2 {
 			t.Fatalf("a run that keeps the keys: err %v, %d key lists, want 2", err, lists())
 		}
-		// The release keeps one of hex.pm's root keys.
+		// The release keeps one of hex.pm's root keys, and declares a second Hex preset after it: the drop's data ports leave the
+		// creation of a repository with signing keys in the same run as it was.
 		all := registry.HexPMRootKeysPEM()
 		end := "-----END PUBLIC KEY-----"
 		one, err := json.Marshal(map[string]string{"upstreamRootKeys": all[:strings.Index(all, end)+len(end)] + "\n"})
@@ -199,6 +200,8 @@ func TestR_REPO_067_Reconcile(t *testing.T) {
 			for i := range ps {
 				if ps[i].ID == hex.PresetHexPM {
 					ps[i].Settings = one
+					ps = append(ps, catalog.UpstreamPreset{ID: "hex-other", DisplayName: "Another Hex", URL: "https://hex.example.org/", Settings: one})
+					break
 				}
 			}
 			return ps
@@ -211,6 +214,9 @@ func TestR_REPO_067_Reconcile(t *testing.T) {
 		}
 		if n := lists(); n != 0 {
 			t.Errorf("%d key lists checked with the old keys stayed", n)
+		}
+		if n := f.e.Number(`SELECT count(*) FROM repositories r JOIN project p ON p.id = r.project_id WHERE p.key = 'upstream' AND r.key = 'hex-other'`); n != 1 {
+			t.Error("the second preset was not created")
 		}
 	})
 

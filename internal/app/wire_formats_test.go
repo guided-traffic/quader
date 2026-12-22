@@ -11,8 +11,13 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	_ "github.com/guided-traffic/quader/internal/formats/all" // the formats the replica registers
 	"github.com/guided-traffic/quader/internal/formats/catalog"
+	debformat "github.com/guided-traffic/quader/internal/formats/deb"
+	ollamaformat "github.com/guided-traffic/quader/internal/formats/ollama"
+	rpmformat "github.com/guided-traffic/quader/internal/formats/rpm"
+	terraformformat "github.com/guided-traffic/quader/internal/formats/terraform"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/repokeys"
 )
 
 // noRunner is a transaction runner that runs nothing: the data ports are built, not used.
@@ -80,4 +85,38 @@ func TestR_ARCH_009_AMissingDataPortBindingIsAStartupError(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
+}
+
+// TestR_REPO_067_PortsComposedForATaskTakeOverNoHookOfTheProcess: the data ports `quader migrate` composes to drop a remote's documents
+// (migrationDocuments, Q-REPO-720) hold no key ring; the creation hooks of the signing keys, Terraform and Ollama, Debian's and RPM's
+// hooks keep following the ports a replica or a restore bound (bindProcessHooks), so a repository with keys that the same run creates
+// after the drop is created as before. Milliseconds; ports over a runner that runs nothing.
+func TestR_REPO_067_PortsComposedForATaskTakeOverNoHookOfTheProcess(t *testing.T) {
+	compose := func() (map[formats.ID]any, *repokeys.Custody) {
+		t.Helper()
+		ports, custody, err := formatPorts(noRunner{}, audit.Nop{}, nil, jobs.NewQueue(jobs.QueueOptions{}), nil, formatConfigs{}, signaturePorts{},
+			slog.New(slog.DiscardHandler), nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ports, custody
+	}
+	followed := func() []any {
+		return []any{repokeys.Last(), debHook.store.Load(), terraformHook.store.Load(), ollamaHook.store.Load(), rpmHook.store.Load()}
+	}
+	ports, custody := compose()
+	if err := bindProcessHooks(ports, custody); err != nil {
+		t.Fatal(err)
+	}
+	bound := followed()
+	if bound[0] != custody || bound[1] != ports[debformat.ID] || bound[2] != ports[terraformformat.ID] || bound[3] != ports[ollamaformat.ID] ||
+		bound[4] != ports[rpmformat.ID] {
+		t.Fatalf("the hooks follow %v, want the bound ports and custody", bound)
+	}
+	compose() // as migrationDocuments does
+	for i, got := range followed() {
+		if got != bound[i] { // the same pointer, not an equal value
+			t.Errorf("a composition for a task took over hook %d: %p, want %p", i, got, bound[i])
+		}
+	}
 }

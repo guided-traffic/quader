@@ -19007,6 +19007,25 @@ or a reader could take either.
 **Choice:** (a). The example quotes R-NPM-012 word for word; the developer page's headings begin with the subject and name the ID in
 brackets. A fenced heading of an ID no spec page defines stays an example.
 
+### Q-ARCH-1497 · Composing the data ports binds nothing of the process
+
+Status: **Decided by the development agent on 2026-12-22** (package TIDY-1) — selected from the options below; it stands until the owner
+objects. Built: `bindProcessHooks` of [wire_repokeys.go](../../internal/app/wire_repokeys.go), `repokeys.Follow`; unit
+`TestR_REPO_067_PortsComposedForATaskTakeOverNoHookOfTheProcess`, integration `TestR_REPO_067_Reconcile` of the area `upstream`.
+
+Context: the repository hooks of Debian, Terraform, Ollama and RPM and the signing-key custody's creation hook are registered once per
+process and follow the replica composed last (Q-REPO-273). `formatPorts` set them as a side effect, so the ports `quader migrate` composes
+to drop a remote's documents (Q-REPO-720) took them over without a key ring: a run that dropped them and then created a repository with
+keys failed with "the signing keys need the stored-secret key ring".
+
+| Option | For | Against |
+|---|---|---|
+| (a) `formatPorts` composes only; a replica and the restore bind the process's hooks after it (`bindProcessHooks`), and `repokeys.New` keeps nothing (chosen) | A task's ports change nothing they do not own; `quader migrate` behaves as before the drop | Two calls where there was one |
+| (b) Hand the migration a key ring | One call | The migration holds no ring by design and would reach secrets it does not need |
+| (c) Order the reconcile so creations come before the drop | Nothing in the wiring changes | A later step can run into the same takeover |
+
+**Choice:** (a). A repository with keys that `quader migrate` creates gets its key as it did without the drop: at its first use.
+
 ## What this does not cover
 
 ### H-1 · Format code runs in-process without isolation
