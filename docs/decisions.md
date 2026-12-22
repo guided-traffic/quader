@@ -3570,8 +3570,10 @@ them back would make the first client of every package wait for the whole transf
 - `internal/formats/testdata/contract.txt` changes in the same change.
 
 **Consequences.** The first client of a refused Debian package file sees a cut transfer instead of a 502; no client ever holds a
-complete file that was refused, because the tail is withheld. The refusal of a streamed fill is held by the engine's unit tests and
-by no test with a client. Every later format with large inspected artifacts has the same choice by one method.
+complete file that was refused, because the tail is withheld. The refusal of a streamed fill is held by the engine's unit tests and,
+through a client's request to a remote, by `TestR_REPO_041_AStreamedFillACheckRefusesReachesItsClientCut`
+([cut_test.go](../test/integration/vsxremote/cut_test.go)). Every later format with large inspected artifacts has the same choice by one
+method.
 
 **Alternatives considered.** Holding Debian files as NuGet's (the wait above). Deciding a stored file by its index alone (the
 window in which its version is unknown, which the closing run of 2026-11-30 met as a 404). An inspection that refuses early from
