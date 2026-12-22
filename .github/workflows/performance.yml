@@ -2475,8 +2475,7 @@ jobs:
   # >>> VSX-10 format-vsx
   # The VS Code extension set of Test and Release in the nightly (above). Lane 2 (Q-ARCH-431; Q-ARCH-545), the lane that ended first when the
   # set came (216 minutes with format-conan, against 225 of lane 3 and 260 of lane 1): after format-conan, whatever its result. Its minutes
-  # in nightlyMinutes are derived from the set measured on a local kind cluster (docs/developer/test-cost.md), until a nightly writes its
-  # own.
+  # in nightlyMinutes are measured in the dispatch 51134052561.
   format-vsx:
     name: e2e (${{ matrix.set }})
     needs: [image, client-images, format-conan]
@@ -2502,8 +2501,7 @@ jobs:
   # >>> HEX-13 format-hex
   # The Hex set of Test and Release in the nightly (above). Lane 2 (Q-ARCH-431; Q-ARCH-545), one of the two lanes that ended first when the
   # set came (225 minutes with format-vsx, as lane 3 with format-cran, against 260 of lane 1): after format-vsx, whatever its result. Its
-  # minutes in nightlyMinutes are derived from the set measured on a local kind cluster (docs/developer/test-cost.md), until a nightly writes
-  # its own.
+  # minutes in nightlyMinutes are measured in the dispatch 51134052561.
   format-hex:
     name: e2e (${{ matrix.set }})
     needs: [image, client-images, format-vsx]

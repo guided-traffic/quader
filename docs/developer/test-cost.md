@@ -3966,7 +3966,7 @@ cluster `linux/arm64` in kind on a new cluster, the unit tests `darwin/arm64`, b
 | e2e, the leg as a whole | `make dev-up`, the step, `make dev-down` | `make dev-up` 197 s, the step 87 s, `make dev-down` 4 s [V]; in CI about 9 runner minutes [I: the three measured, the cache's restore of both images and the artifacts' upload, as `format-cran` with a client image of 995 MB] | the client image of 712 MB unpacked | a push that changes the format or its pins: about 9 runner minutes [I] |
 | Client image | `quader-e2e-vsxclients-code-server`: the release archive checked against its SHA-256 on the pinned base, the forwarder and the entrypoint | 78 s without the build cache [V]; in CI only when the key of the set `vsx` changes [I] | 712,451,303 bytes on `linux/arm64` [V], against 1.02 GB of `codercom/code-server` | the job `clients images`, row `vsx`: a lookup of about a minute on a hit [I], only on a run whose leg runs |
 | Test upstream image | `quader-e2e-vsxstub`: the stub as its own process | 3 s to build [V], built by `e2e.sh` in the leg | 9,319,666 bytes [V] | `e2e (vsx)` only |
-| Nightly, `format-vsx` | the same leg in lane 2 after `format-conan`: lane 2 ended at 216 minutes, lane 3 at 225, lane 1 at 260 (Q-ARCH-545) | 9 min [I] in `nightlyMinutes` | as above | lane 2: 216 to 225 minutes, still below lane 1's 260 |
+| Nightly, `format-vsx` | the same leg in lane 2 after `format-conan`: lane 2 ended at 216 minutes, lane 3 at 225, lane 1 at 260 (Q-ARCH-545) | 6.9 min [V] in the dispatch 51134052561 of 2026-12-22, 7 in `nightlyMinutes` (9 [I] before) | as above | lane 2: 216 to 223 minutes, still below lane 1's 260 |
 
 Measured, not a test: code-server's CLI looked up no host name but the gallery's during an install [V: a hook on Node's `dns.lookup` in
 the pod], so the pod needs no `hostAliases`; it reads the control manifest without its `Bearer` (H-4626). The plan's step of about 60 s
@@ -4327,7 +4327,7 @@ load average of 9 to 14) [V] unless marked [I].
 | e2e, the leg as a whole | `make dev-up`, the step, `make dev-down` | `make dev-up` 245 s, the step 84 s, `make dev-down` 3 s [V]; in CI about 9 runner minutes [I: the three measured, the cache's restore of both images and the artifacts' upload, as `format-vsx`] | the client image of 344 MB unpacked | a push that changes the format or its pins: about 9 runner minutes [I] |
 | Client image | `quader-e2e-hexclients-mix`: the Hex archive and the rebar3 escript checked against their digests on the pinned image, the forwarder and the entrypoint | 39.6 s the first build on `linux/arm64` [V]; in CI only when the key of the set `hex` changes [I] | 344,166,076 bytes on `linux/arm64`, 328,664,164 on `linux/amd64` [V] | the job `clients images`, row `hex`: a lookup of about a minute on a hit [I], only on a run whose leg runs |
 | Test upstream image | `quader-e2e-hexstub`: the stub as its own process | built by `e2e.sh` in the leg, a few seconds [I] | 9,843,954 bytes [V] | `e2e (hex)` only |
-| Nightly, `format-hex` | the same leg in lane 2 after `format-vsx`: lanes 2 and 3 ended at 225 minutes, lane 1 at 260 (Q-ARCH-545) | 9 min [I] in `nightlyMinutes` | as above | lane 2: 225 to 234 minutes, still below lane 1's 260 |
+| Nightly, `format-hex` | the same leg in lane 2 after `format-vsx`: lanes 2 and 3 ended at 225 minutes, lane 1 at 260 (Q-ARCH-545) | 6.8 min [V] in the dispatch 51134052561 of 2026-12-22, 7 in `nightlyMinutes` (9 [I] before) | as above | lane 2: 223 to 230 minutes, still below lane 1's 260 |
 
 Measured, not a test: Mix 1.20 installs Hex from `installs/hex.csv`, and OTP 29 refuses the modules of `hex-1.x.csv`'s build (Q-HEX-129);
 Mix's daily check reads `installs/hex-1.x.csv` of the configured repository; `mix deps.update` does not take a replaced release (H-4687).
@@ -4474,8 +4474,8 @@ Not a test: both clients' behaviour at a redirect to another origin, logged once
 (each sends the repository key to the first server and nothing to the second); Renovate's rule for OTP 29, checked with
 `renovate-config-validator --strict` and a lookup run (Renovate 44). A change of `test/e2e/cmd/driver/links.go` or
 `test/e2e/links_env_test.go` is shared code of the links' cases; this change makes it once. With 25 formats a format that declares adds one
-such case of about 12 s to its own leg and nothing to another. The nightly's `format-hex` has not run since HEX-13 (the last nightly,
-2026-12-21, came before it), so its 9 minutes in `nightlyMinutes` stay the estimate of section 146.
+such case of about 12 s to its own leg and nothing to another. The nightly's `format-hex` ran green for the first time in the
+dispatch 51134052561 of 2026-12-22, in 6.8 minutes [V].
 
 ## 155. What three test and tooling fixes add (TIDY-2, 2026-12-22)
 
