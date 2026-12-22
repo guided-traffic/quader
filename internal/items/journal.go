@@ -10,13 +10,13 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/journal"
+	"github.com/guided-traffic/quader/internal/journal/held"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -505,7 +505,8 @@ func (s *Store) match(ctx context.Context, qs *q.Queries, repo RepoRef, e FilesE
 // Withhold replays a removal's entry (artifact.deleted, Q-STOR-792): the files the restored database holds live at the entry's paths with
 // its digests go to the trash, in the operation that stands for the journaled deletion, through the removal path with the storage hooks,
 // which take the versions and rows hanging on them as the person's removal did; a refusal of a hook leaves everything and is reported
-// skipped with its reason. Files the trash already holds with the digests are already in effect. Applied when it moved a file.
+// skipped with its reason. Files the trash already holds with the digests are already in effect, and so is every entry whose act the
+// restored database holds ([held.Event]). Applied when it moved a file.
 func (s *Store) Withhold(ctx context.Context, tx meta.Tx, _ journal.Env, o journal.Object) (journal.Result, error) {
 	e, why := decodeEntry(o, false)
 	if why != "" {
@@ -520,6 +521,10 @@ func (s *Store) Withhold(ctx context.Context, tx meta.Tx, _ journal.Env, o journ
 		return o.Result(journal.SubjectUnknown, fmt.Sprintf("repository %d", e.Repository)), err
 	}
 	res := o.Result(journal.SubjectUnknown, subjectOf(*repo, e))
+	if in, err := held.Event(ctx, qs, o); err != nil || in {
+		res.Outcome = journal.AlreadyInEffect // what is live now was stored or restored after the removal (Q-ARCH-1524)
+		return res, err
+	}
 	m, err := s.match(ctx, qs, *repo, e)
 	if err != nil {
 		return journal.Result{}, err
@@ -527,13 +532,6 @@ func (s *Store) Withhold(ctx context.Context, tx meta.Tx, _ journal.Env, o journ
 	if len(m.live) == 0 {
 		if len(m.trashed) > 0 {
 			res.Outcome = journal.AlreadyInEffect
-			return res, nil
-		}
-		// Nothing at the paths with the digests: a backup from after the removal, a move's or one for good, holds the removal's own
-		// audit event (Q-STOR-806); anything else is unknown.
-		if held, err := eventHeld(ctx, qs, o); err != nil || held {
-			res.Outcome = journal.AlreadyInEffect
-			return res, err
 		}
 		return res, nil
 	}
@@ -567,14 +565,6 @@ func (s *Store) Withhold(ctx context.Context, tx meta.Tx, _ journal.Env, o journ
 	res.Outcome = journal.Applied
 	res.Detail, err = json.Marshal(map[string]any{"withheld": len(rows), "repository": repo.Name.String(), "operation": op.id})
 	return res, err
-}
-
-// eventHeld reports whether the restored database holds the audit event of the entry: the act it records is then in the database.
-func eventHeld(ctx context.Context, qs *q.Queries, o journal.Object) (bool, error) {
-	if !journal.IsUUID(o.ID) || o.At.IsZero() {
-		return false, nil // an id that is no UUID, or no time, names no event
-	}
-	return qs.JournalEventHeld(ctx, q.JournalEventHeldParams{ID: o.ID, At: o.At.UTC().Format(time.RFC3339Nano)})
 }
 
 // replayOp is the trash operation the replay withholds a journaled deletion's files in: the one an earlier entry of the deletion created,
@@ -624,7 +614,8 @@ func parentsOf(rows []subtreeRow) []string {
 // Lift replays a restore's entry (artifact.restored, Q-STOR-792): the files the trash holds at the entry's paths with its digests, in the
 // deletion the restore names, come back through the restore path, whole units with the format's restore hook, as the person's restore
 // brought them back ([liftSeeds] says which). Any other bytes stay. A unit whose path a live file holds, or whose hook refuses, stays in
-// the trash and is reported skipped with its code; live files with the digests and nothing left to lift are already in effect.
+// the trash and is reported skipped with its code; live files with the digests and nothing left to lift are already in effect, and so is
+// an entry whose act the restored database holds ([held.Event]).
 func (s *Store) Lift(ctx context.Context, tx meta.Tx, _ journal.Env, o journal.Object) (journal.Result, error) {
 	return s.bringBack(ctx, tx, o, true)
 }
@@ -696,6 +687,10 @@ func (s *Store) bringBack(ctx context.Context, tx meta.Tx, o journal.Object, res
 	if !restore && (s.stored == nil || !s.stored(repo.Format)) {
 		res.Outcome = journal.Skipped
 		res.Detail, err = json.Marshal(map[string]string{"reason": "the repository's format journals no stored file"})
+		return res, err
+	}
+	if in, err := held.Event(ctx, qs, o); err != nil || in {
+		res.Outcome = journal.AlreadyInEffect // what lies in the trash can now was removed after the act (Q-ARCH-1524)
 		return res, err
 	}
 	m, err := s.match(ctx, qs, *repo, e)

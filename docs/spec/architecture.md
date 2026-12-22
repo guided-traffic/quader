@@ -3951,8 +3951,8 @@ Normative rules:
   Q-NPM-13). The
   generic layer reaches the check through the `files.Formats` seam, implemented over the registry by
   `internal/formathost`. Through it a format refuses an item with `404` because of format state the generic item
-  row does not carry. npm refuses items of tombstoned versions, including versions withheld by a
-  restore's replay ([formats/npm.md](formats/npm.md) R-NPM-047, Q-NPM-12), and, in a remote with `serveRemovedVersions` false,
+  row does not carry. npm refuses items of tombstoned versions, also where a restore's replay
+  set the tombstone ([formats/npm.md](formats/npm.md) R-NPM-047), and, in a remote with `serveRemovedVersions` false,
   of versions removed upstream (R-NPM-026); with the default what an upstream removed is never refused
   ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-494).
   - The hook reads through `Host` like every other format access, and runs no SQL itself.
@@ -19342,7 +19342,7 @@ the owner objects. An addition to the format contract, `ContractVersion` stays
 Ansible sets it. Unit `TestR_HA_054_AStoredFileIsJournaledForAFormatThatAsksForIt`, `TestR_ARCH_008_ValidateRefusesAStoredJournalBesideAnOwnJournal`.
 
 Context: the platform journals what leaves a repository, not what enters it. A file deleted and stored again with the same bytes after the
-backup is so withheld by the replay for good (measured for Ansible and generic). Ansible's case is H-4700; every format has it (H-4704).
+backup is so withheld by the replay for good (measured for Ansible and generic). Ansible's case is H-4700; H-4704 names the formats that have it.
 
 | Option | For | Against |
 |---|---|---|
@@ -19353,6 +19353,35 @@ backup is so withheld by the replay for good (measured for Ansible and generic).
 
 **Choice:** (a). A collection has one archive per version, so a local Ansible repository writes one object per publish. The replay brings
 back only a file the restored database holds, and answers `skipped` for a repository whose format journals none.
+
+### Q-ARCH-1524 · A replay leaves an act the restored database holds
+
+Status: **Decided by the development agent on 2026-12-22** (package JOURNAL-NPM) — selected from the options below; it stands until the
+owner objects. Supersedes [Q-STOR-806](storage.md#q-stor-806--a-removal-the-restored-database-holds-replays-as-already-in-effect).
+**Built:** `held.Event` of [held.go](../../internal/journal/held/held.go) over the statement `JournalEventHeld`, asked by `Withhold`, `Lift`
+and `Stored` of [journal.go](../../internal/items/journal.go) and by the handlers of Ansible and npm. Integration
+`TestR_STOR_019_CopyAndMove` (`files`), `TestR_NPM_047_APostRestoreShowsEveryVersionAsTheSourceDid` (`npm`).
+
+Context: the replay starts a margin before the restore point (`replay_margin`, 5 minutes), so it reads entries of acts the backup holds.
+Repeated on the state that came after them, they undo it: a file deleted and stored again before the backup goes back into the trash can, and
+an npm version unpublished, restored and tagged before it loses its tags (measured with a margin of 10 minutes).
+
+```mermaid
+flowchart LR
+  E["entry"] --> H{"the database holds<br/>its audit event,<br/>by id and time?"}
+  H -- yes --> A["already in effect,<br/>nothing changes"]
+  H -- no --> R["the act is repeated"]
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) An entry whose audit event the restored database holds is left alone (chosen) | The event is written in the act's transaction and carries the entry's id, so the database holds both or neither; one indexed read per entry | An event the audit retention dropped is not found and its entry is repeated, as before |
+| (b) No margin | No entry is read twice | A transaction open at the restore point is lost: its entry is older than its commit |
+| (c) Repeat every entry in order and rely on the last | Nothing to build | An act without an entry (a stored file, a dist-tag) is undone and not repeated |
+
+**Choice:** (a), the same in both directions: a removal is not repeated, nor a restore or a stored file, else a deleted file could come back.
+A forged entry that takes a genuine event's id is left alone and holds no genuine entry back. The handlers of access removals (users,
+tokens, policies) do not ask: repeating one errs toward less access, as R-HA-054 wants.
 
 ## What this does not cover
 

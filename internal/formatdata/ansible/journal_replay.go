@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/ansible/version"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/journal"
+	"github.com/guided-traffic/quader/internal/journal/held"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
@@ -98,6 +99,10 @@ func begin(ctx context.Context, tx meta.Tx, o journal.Object) (r replaying, res 
 	}
 	sum, _ := hex.DecodeString(e.SHA256) // sha256Text admits only 64 hexadecimal digits
 	res.Subject = repos[0].Ref + " " + res.Subject
+	if in, err := held.Event(ctx, qs, o); err != nil || in {
+		res.Outcome = journal.AlreadyInEffect // the number is as the acts after this one left it (Q-ARCH-1524)
+		return r, res, true, err
+	}
 	return replaying{entry: e, qs: qs, sum: sum, ref: repos[0].Ref}, res, false, nil
 }
 

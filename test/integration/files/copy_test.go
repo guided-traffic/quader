@@ -267,15 +267,19 @@ func TestR_STOR_019_CopyAndMove(t *testing.T) {
 			if rename := m.source == "rename/r.bin"; rename != strings.Contains(entry, `"replaced":{"repository":`+staging+`,`) {
 				t.Errorf("the artifact.moved of %s carries %s: the overwrite's part only on the rename", m.source, entry)
 			}
-			// A restore to after the move holds no source and the move's own audit event: the replay finds the move done (Q-STOR-806).
+			// The source as a restore holds it: an upload of the same bytes stands for its row.
+			if res := r.put("ci", "/files/it/gen-staging/"+m.source, m.content); res.status != 201 {
+				t.Fatalf("the source as a restore holds it: %d %s", res.status, res.body)
+			}
+			// A database that holds the move's own audit event was restored to after the move: what is live at its source was stored since,
+			// and the replay leaves it (Q-ARCH-1524).
 			id, at := uuid.NewString(), time.Now().UTC()
 			c.e.exec(`INSERT INTO audit_event (id, occurred_at, action, category, outcome, actor_type) VALUES ($1, $2, 'artifact.moved', 'content', 'success', 'user')`, id, at)
 			if res := r.replayAs(t, id, at, audit.EventArtifactMoved, entry); res.Outcome != journal.AlreadyInEffect {
 				t.Errorf("the replay of the move of %s onto a database that holds it: %q %s, want already in effect", m.source, res.Outcome, res.Detail)
 			}
-			// A restore to before the move holds the source live: an upload of the same bytes stands for its row.
-			if res := r.put("ci", "/files/it/gen-staging/"+m.source, m.content); res.status != 201 {
-				t.Fatalf("the source as a restore holds it: %d %s", res.status, res.body)
+			if got := r.get("ci", "/files/it/gen-staging/"+m.source); got.status != 200 {
+				t.Errorf("the source %s stored after the move the database holds: %d, want served", m.source, got.status)
 			}
 			res := r.replay(t, audit.EventArtifactMoved, entry)
 			if res.Outcome != journal.Applied {

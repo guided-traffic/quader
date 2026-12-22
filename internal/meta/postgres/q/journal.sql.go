@@ -48,8 +48,8 @@ type JournalEventHeldParams struct {
 	At string
 }
 
-// Whether the restored database holds the audit event of a journal entry, by the entry's id and time: the act the entry records is then
-// part of what the database holds (storage.md Q-STOR-806). The time selects the partition; a second around it covers its rounding.
+// Whether the restored database holds the act a journal entry records (architecture.md Q-ARCH-1524): its audit event, by the entry's id
+// and time. The time selects the partition; a second around it covers its rounding.
 func (q *Queries) JournalEventHeld(ctx context.Context, arg JournalEventHeldParams) (bool, error) {
 	row := q.db.QueryRow(ctx, journalEventHeld, arg.ID, arg.At)
 	var held bool

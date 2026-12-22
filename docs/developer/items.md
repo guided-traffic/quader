@@ -234,9 +234,9 @@ A person's removal, a person's overwrite and a restore from the trash in a local
 (`Options.OwnJournal`). The delete job's batch takes along the rest of its versions (`ListVersionFilesInRemoval`), so a version spans
 two entries only beyond 10,000 files or 960 KiB of paths (Q-STOR-800); then `cutWithin` makes them the parts of one group, each with
 `part: {i, sums}`, and the replayer hands `Withhold` the group as one entry (`filesPart`, `decodeEntry`, Q-STOR-805). The replay
-(`Withhold`) moves the live files with the digests through `removeRows` into an operation whose `replay_of` is the deletion's; with
-nothing at the paths it answers `already in effect` when the restored database holds the entry's own audit event (`eventHeld`,
-Q-STOR-806). `Lift` restores what the deletion of the entry holds, by its own operation or by `replay_of`, and `Stored` the one file of its
+(`Withhold`) moves the live files with the digests through `removeRows` into an operation whose `replay_of` is the deletion's. An
+entry whose own audit event the restored database holds is `already in effect` before any file is looked at, in all three
+([held.Event](../../internal/journal/held/held.go), Q-ARCH-1524). `Lift` restores what the deletion of the entry holds, by its own operation or by `replay_of`, and `Stored` the one file of its
 path and digest (`liftSeeds`, Q-ARCH-1522), both with `RestoreSpec.replay` so they journal nothing again (Q-STOR-792).
 
 ## Tests

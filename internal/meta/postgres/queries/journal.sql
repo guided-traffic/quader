@@ -180,8 +180,8 @@ ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now();
 SELECT COALESCE((extract(epoch FROM max(occurred_at)) * 1000000)::bigint, 0)::bigint AS newest_us FROM audit_event;
 
 -- name: JournalEventHeld :one
--- Whether the restored database holds the audit event of a journal entry, by the entry's id and time: the act the entry records is then
--- part of what the database holds (storage.md Q-STOR-806). The time selects the partition; a second around it covers its rounding.
+-- Whether the restored database holds the act a journal entry records (architecture.md Q-ARCH-1524): its audit event, by the entry's id
+-- and time. The time selects the partition; a second around it covers its rounding.
 SELECT EXISTS (
   SELECT 1 FROM audit_event
    WHERE id = sqlc.arg(id)::text::uuid
