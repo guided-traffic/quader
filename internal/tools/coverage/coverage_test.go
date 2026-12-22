@@ -423,6 +423,14 @@ func TestRuleViolations(t *testing.T) {
 			"req-two-headings", "E0.8 a fenced example with another title fails, a fenced quote passes",
 			"requirement ID R-WID-002 stands under more than one heading: spec/README.md:4, spec/widgets.md:8\n",
 		},
+		{
+			"catalog-two-headings", "E0.8 a catalogue ID that heads another page's section fails",
+			"catalog ID WID-003 stands under more than one heading: features/widgets.md:13, developer/widgets.md:3\n",
+		},
+		{
+			"catalog-two-headings", "E0.8 a fenced catalogue example with another title fails",
+			"catalog ID WID-002 stands under more than one heading: features/README.md:4, features/widgets.md:8\n",
+		},
 		{"unclosed-fence", "E0.8 unclosed code fence fails", "code fence opened here is never closed"},
 		{"malformed-heading", "E0.8 malformed entry heading fails", "entry heading not in the form '### <ID> · <Title>'"},
 	}
@@ -435,6 +443,13 @@ func TestRuleViolations(t *testing.T) {
 			}
 		})
 	}
+	// The fenced quote of WID-001's own heading, the fenced WID-009 no entry has and the plan's finding WID-001 are not other headings.
+	t.Run("E0.8 a fenced catalogue quote, an example and the plan's own identifiers pass", func(t *testing.T) {
+		c := mustLoad(t, fixtureDocs("catalog-two-headings"))
+		if len(c.Errors) != 2 {
+			t.Fatalf("want the two errors of WID-002 and WID-003, got %d:\n%s", len(c.Errors), strings.Join(c.Errors, "\n"))
+		}
+	})
 	t.Run("E0.8 a valid fixture has no errors", func(t *testing.T) {
 		if c := mustLoad(t, fixtureDocs("ok")); len(c.Errors) > 0 {
 			t.Fatalf("unexpected errors: %v", c.Errors)

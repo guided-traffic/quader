@@ -19081,6 +19081,26 @@ keys failed with "the signing keys need the stored-secret key ring".
 
 **Choice:** (a). A repository with keys that `quader migrate` creates gets its key as it did without the drop: at its first use.
 
+### Q-ARCH-1510 · A catalogue ID stands under one heading, the plan's pages aside
+
+Status: **Decided by the development agent on 2026-12-22** (package TIDY-2) — selected from the options below; it stands until the owner
+objects. Built: `underOneHeading` of [parse.go](../../internal/tools/coverage/parse.go); unit `TestRuleViolations` over the fixture
+`catalog-two-headings`.
+
+Context: Q-ARCH-1496 held requirement IDs to one heading. The catalogue's format example in [features/README.md](../features/README.md)
+named RMT-004 with another title than the real entry, the same fault for a catalogue ID. The catalogue's prefixes (`SEC`, `OPS`, `UI`)
+are not reserved: the security review's report in `docs/projektplan/` numbers its findings `SEC-<n>`, 49 headings that share an ID with
+a catalogue entry.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The rule of Q-ARCH-1496 for every ID the catalogue defines, on every page below `docs/` but the plan's (chosen) | The product's documentation names each entry under one heading; the plan keeps its own numbering | A catalogue ID can still head a plan page |
+| (b) The same on every page, the plan's included | No exception | The report's 49 findings fail until it takes another prefix, and builders do not edit the plan |
+| (c) Count only headings in the entry's form `### <ID> · <Title>` | No page set aside | A heading of another level or form under the ID passes |
+
+**Choice:** (a). The example quotes RMT-004 word for word. A fenced heading of an ID the catalogue does not define stays an example, and
+only defined IDs are counted, since Q- and H- headings share the catalogue's shape.
+
 ## What this does not cover
 
 ### H-1 · Format code runs in-process without isolation

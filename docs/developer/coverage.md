@@ -54,6 +54,7 @@ The program exits with 1 and prints every problem (not only the first) for:
 - a duplicate catalog ID, requirement ID, `Q-` ID or `H-` number;
 - a requirement ID under a second heading of any level on any page below `docs/`, in a code fence too, unless the fenced heading is
   the requirement's own word for word ([Q-ARCH-1496](../spec/architecture.md#q-arch-1496--a-requirement-id-stands-under-one-heading-and-a-fenced-example-quotes-its-heading));
+  the same for a catalog ID, the plan's pages under `docs/projektplan/` aside ([Q-ARCH-1510](../spec/architecture.md#q-arch-1510--a-catalogue-id-stands-under-one-heading-the-plans-pages-aside));
 - an unclosed code fence;
 - a test name that carries a requirement ID no spec page defines, plainly or with the marker `-unbuilt`;
 - the marker `-unbuilt` in a test file (`_test.go`, `.spec.ts`, `.test.ts`, `.test.mjs`) on a requirement whose block marks it built

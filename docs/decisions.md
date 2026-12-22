@@ -17496,10 +17496,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-422 questions on [spec/architecture.md](spec/architecture.md).
+423 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 422 questions</summary>
+<summary>Q-ARCH: 423 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17925,6 +17925,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1507](spec/architecture.md#q-arch-1507--a-format-declares-a-pre-release-of-its-data-once-and-every-place-reads-the-stored-flag) | A format declares a pre-release of its data once, and every place reads the stored flag | Decided by the development agent on 2026-12-22 in building package PRE-MARK | (a) The format names its flag in `catalog.Facts.PrereleaseFlag` and hands it in `NewVersion.Prerelease`; the writer stores the number's answer or the data's; the view reads the stored flag of such a format; a catalogue flags only the data; the download's picker reads the flag | [ADR-914](#adr-914--a-format-declares-the-pre-release-flag-of-its-data-and-the-stored-flag-is-the-one-answer) |
 | [Q-ARCH-1508](spec/architecture.md#q-arch-1508--both-engines-and-a-passs-bounds-read-one-rule-of-a-pre-release) | Both engines and a pass's bounds read one rule of a pre-release | Decided by the development agent on 2026-12-22 in building package CAT-PRE | (a) One `discover.PrereleaseRule` (the number's answer, the data's flag where declared) built by `formats.PrereleaseRuleOf`; both engines, the bounds and the planner ask its `Of` | [ADR-913](#adr-913--both-engines-read-one-rule-of-a-pre-release-and-a-flag-counts-only-where-the-format-declares-one) |
 | [Q-ARCH-1509](spec/architecture.md#q-arch-1509--the-mirror-engine-marks-a-plans-pre-releases-from-the-formats-one-declaration) | The mirror engine marks a plan's pre-releases from the format's one declaration | Decided by the development agent on 2026-12-22 in building package MIRROR-PRE | (a) The engine marks every item: the view adapter's answer, and the plan's own flag where the format declares `PrereleaseFlag` | [ADR-916](#adr-916--the-mirror-engine-marks-a-plans-pre-releases-and-a-plan-leaves-out-by-the-bounds-answer) |
+| [Q-ARCH-1510](spec/architecture.md#q-arch-1510--a-catalogue-id-stands-under-one-heading-the-plans-pages-aside) | A catalogue ID stands under one heading, the plan's pages aside | Decided by the development agent on 2026-12-22 | (a) The rule of Q-ARCH-1496 for every ID the catalogue defines, on every page below `docs/` but the plan's | — |
 
 </details>
 

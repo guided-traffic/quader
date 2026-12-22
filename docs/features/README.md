@@ -11,7 +11,7 @@ work list in [docs/coverage/](../coverage/README.md).
 Every feature has one entry with a stable ID:
 
 ```markdown
-### RMT-004 · Negative cache period for upstream misses
+### RMT-004 · Upstream URL
 Priority: **MVP**
 
 What the feature does; its settings (descriptive name, meaning, default); the operations the
@@ -20,7 +20,8 @@ features.
 ```
 
 - The `### <ID> · <Title>` heading and the `Priority:` line directly below it are machine-read
-  (the coverage checklist is generated from them). Keep both on one line each.
+  (the coverage checklist is generated from them). Keep both on one line each. An ID stands under one heading only: a fenced example
+  quotes a real entry word for word, as the one above does ([Q-ARCH-1510](../spec/architecture.md#q-arch-1510--a-catalogue-id-stands-under-one-heading-the-plans-pages-aside)).
 - IDs are never renumbered or reused. A new feature takes the next free number in its prefix.
 - Values (defaults, limits) are stated only where known; otherwise the entry says
   *unspecified*. Setting names are descriptive, not tied to any product.
