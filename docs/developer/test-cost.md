@@ -4539,3 +4539,18 @@ administrator's clearing (formats/ansible.md Q-ANS-170, Q-ANS-171, architecture.
 The client view through `quader admin post-restore` was measured once and not kept as a test: the in-process case shows the same
 listing, document, download and copy, and the command adds only the composition Q-ARCH-1512's Debian case already holds. No e2e leg and
 no client image; only Ansible's handler changed, so nothing grows with the number of formats.
+
+## 159. What the replay that shows what the source showed adds (ANSIBLE-JOURNAL, 2026-12-22)
+
+Ansible's archives follow the platform's journal, each stored one too (formats/ansible.md Q-ANS-172, architecture.md Q-ARCH-1522,
+Q-ARCH-1523). Measured on the development machine (`darwin/arm64`, beside other sessions' runs at a load of about 45) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/items` | `TestR_HA_054_AStoredFileIsJournaledForAFormatThatAsksForIt`, `TestR_HA_054_AnEntryBringsBackWhatItsDeletionHolds` | 0.00 s each | none | none measurable |
+| Unit, `internal/formatdata/ansible` | `TestR_ANS_029_TheReplayOfAClearingFreesTheNumberTheSourceFreed`, in place of the clearing's table of ANSIBLE-TOMB | 0.00 s | none | none measurable |
+| Unit, `internal/formats` | `TestR_ARCH_008_ValidateRefusesAStoredJournalBesideAnOwnJournal`; kit check 9 replays Ansible's removals too | 0.00 s | none | none measurable |
+| Integration, `ansiblelocal` | `TestR_ANS_029_APostRestoreShowsEveryVersionAsTheSourceDid`: nine versions in one run of `quader admin post-restore` on a copy of the database (`Stack.RestorePoint`), in place of the two in-process replay tests of 1.8 and 3.3 to 4.3 s | 11.7 s | ten archives of about a kilobyte | its shard: about 6 s [I] |
+
+The 53 sequences of the measurement (127.9 s before the change, 201 s after it with five more) are no test. No e2e leg and no client image.
+With 25 formats nothing grows: a format that sets `StoredJournal` adds no test of its own.

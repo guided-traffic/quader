@@ -63,6 +63,8 @@ type envOpts struct {
 	valkey   bool
 	// seed adds principals, policies and rows before the replicas start, because their grant index is built from what exists then.
 	seed func(e *env)
+	// env is more of the replicas' environment.
+	env []string
 	// split starts a replica of the role api (e.api) and one of the role packages (e.pkg) beside the others: the roles the chart
 	// serves the management API and the package protocols by (R-ARCH-001).
 	split bool
@@ -92,7 +94,7 @@ func newEnvOpts(t *testing.T, o envOpts) *env {
 		o.seed(e)
 	}
 	for i := 1; i <= o.replicas; i++ {
-		e.rs = append(e.rs, st.Start(t, testenv.ReplicaOptions{Name: fmt.Sprintf("web-%d", i), Role: "all"}))
+		e.rs = append(e.rs, st.Start(t, testenv.ReplicaOptions{Name: fmt.Sprintf("web-%d", i), Role: "all", Env: o.env}))
 	}
 	e.r = e.rs[0]
 	if o.split {

@@ -3,16 +3,16 @@
 package ansiblelocal
 
 import (
-	"context"
+	"bytes"
 	"encoding/json"
+	"fmt"
+	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/journal"
-	"github.com/guided-traffic/quader/internal/meta"
-	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -29,52 +29,6 @@ func (e *env) deleteVersion(version string) {
 	if a.Status/100 != 2 {
 		e.t.Fatalf("delete %s: %d %s", version, a.Status, a.Body)
 	}
-}
-
-// outbox returns the oldest journal entry of an event, in the outbox or already shipped: every replica runs the role all, whose
-// shipper moves the row to the object store within the ship interval.
-func (e *env) outbox(event string) json.RawMessage {
-	e.t.Helper()
-	var entry json.RawMessage
-	waitFor(e.t, "the journal entry of "+event, 5*time.Second, func() bool {
-		if js := e.st.Journal(e.t, event); len(js) > 0 {
-			entry = js[0].Raw
-		}
-		return entry != nil
-	})
-	return entry
-}
-
-// replay applies a journal entry as the replay of a restore does.
-func (e *env) replay(db *postgres.DB, event string, entry json.RawMessage) journal.Result {
-	e.t.Helper()
-	h, ok := journal.HandlerFor(event)
-	if !ok {
-		e.t.Fatalf("no replay handler for %s", event)
-	}
-	var res journal.Result
-	err := db.InTx(context.Background(), func(tx meta.Tx) (err error) {
-		res, err = h.Apply(context.Background(), tx, journal.Env{Now: time.Now()}, journal.Object{V: journal.Version, ID: "01a1c6c0-0000-7000-8000-000000000001", Event: event, Entry: entry})
-		return err
-	})
-	if err != nil {
-		e.t.Fatalf("replay %s: %v", event, err)
-	}
-	return res
-}
-
-func (e *env) openDB() *postgres.DB {
-	e.t.Helper()
-	loaded, err := config.Load(config.Options{Environ: e.st.Environ(), Command: config.CommandAdmin})
-	if err != nil {
-		e.t.Fatal(err)
-	}
-	db, err := postgres.Open(context.Background(), loaded.Config.Database, "ansiblelocal", meta.RoleWeb, testenv.Quiet())
-	if err != nil {
-		e.t.Fatal(err)
-	}
-	e.t.Cleanup(db.Close)
-	return db
 }
 
 // TestR_ANS_012_ADeletedVersionLeavesATombstoneUntilItIsCleared: the deletion removes the version from the documents, a publish of its
@@ -131,135 +85,128 @@ func TestR_ANS_012_ADeletedVersionLeavesATombstoneUntilItIsCleared(t *testing.T)
 	}
 }
 
-// TestR_ANS_029_AReplayWithholdsADeletedVersionAgain: a restore from a backup that predates a deletion brings the version back; the
-// replay of the journaled deletion withholds its number again, drops the row, makes the archive unavailable and deletes nothing. The
-// replay of the administrator's clearing keeps the tombstone while the deleted bytes are stored live, which the clearing never served,
-// until an administrator of the restored installation clears it, and frees the number once they are not (R-ANS-029, R-HA-054,
-// Q-ANS-171).
-func TestR_ANS_029_AReplayWithholdsADeletedVersionAgain(t *testing.T) {
-	e := newEnv(t)
-	db := e.openDB()
-	archive := specBytes(spec("1.0.0"))
-	e.mustPublish("1.0.0")
-	e.deleteVersion("1.0.0")
-	deleted := e.outbox("ansible.version.deleted")
-	if a := e.st.Do(e.r, "DELETE", mgmt+"tombstones/acme.tools/1.0.0", e.tokAdmin, nil); a.Status != 204 {
-		t.Fatalf("clear: %d %s", a.Status, a.Body)
-	}
-	cleared := e.outbox("ansible.tombstone.cleared")
-	// The state of the older backup: the version is published and its number is free.
-	if a := e.publish(e.tokA, archive, true); a.Status != 202 || e.task(e.tokA, a)["state"] != "completed" {
-		t.Fatalf("publish again: %d %s", a.Status, a.Body)
-	}
-	if a := e.get(e.tokC, "v3/artifacts/collections/acme-tools-1.0.0.tar.gz"); a.Status != 200 {
-		t.Fatalf("download before the replay: %d", a.Status)
-	}
+// number is one version of the restore test: the steps before and after the restore point, and what the source shows at the end. P
+// publishes the archive, O one of other bytes, D deletes what is stored, C clears the tombstone, R restores the first deletion from the
+// trash can.
+type number struct {
+	version, before, after string
+	served, tombstone      bool
+}
 
-	if res := e.replay(db, "ansible.version.deleted", deleted); res.Outcome != journal.Applied {
-		t.Errorf("replay of the deletion = %+v", res)
+// TestR_ANS_029_APostRestoreShowsEveryVersionAsTheSourceDid: `quader admin post-restore` replays the journal into the database of a
+// restore point, and every version is listed, served and withheld there as at the source: one published or restored again after an
+// administrator cleared its tombstone, one restored from the trash where the backup held it, one deleted and restored after the backup,
+// one restored below the tombstone of a later deletion and listed by its clearing. A deleted number stays taken, also one the backup never
+// held, and a cleared one is free (R-ANS-012, R-HA-054, Q-ANS-172, Q-ARCH-1522, Q-ARCH-1523). The restore point is a copy of the
+// installation's database, the command the binary, the view a replica's on the copy. One installation, ten archives of about a
+// kilobyte; 11.7 s at a load of 45, most of it the two replica starts and the command.
+func TestR_ANS_029_APostRestoreShowsEveryVersionAsTheSourceDid(t *testing.T) {
+	e := newEnvOpts(t, envOpts{env: []string{"QUADER_BACKUP_REVOCATION_JOURNAL_SHIP_INTERVAL=1s", "QUADER_JOBS_POLL_INTERVAL=200ms"}})
+	numbers := []number{
+		{"1.0.0", "P", "D C P", true, false},
+		{"1.1.0", "P", "D C R", true, false},
+		{"1.2.0", "P D", "R", true, false},
+		{"1.3.0+b1", "P", "D R", true, false},
+		{"1.4.0", "P", "D C O D R C", true, false},
+		{"1.5.0", "P D C P", "", true, false},
+		{"1.6.0", "P", "D", false, true},
+		{"1.7.0", "", "P D", false, true},
+		{"1.8.0", "P", "D C", false, false},
 	}
-	if e.versionRows() != 0 {
-		t.Errorf("the version row stays: %d", e.versionRows())
+	for _, n := range numbers {
+		e.steps(n, n.before)
 	}
-	if a := e.get(e.tokC, "v3/artifacts/collections/acme-tools-1.0.0.tar.gz"); a.Status != 404 {
-		t.Errorf("a withheld archive is served: %d", a.Status)
+	database, at := e.st.RestorePoint(t)
+	for _, n := range numbers {
+		e.steps(n, n.after)
 	}
-	if n := e.st.Number(`SELECT count(*) FROM items WHERE repo_id = $1 AND path = $2 AND trashed_at IS NULL`, e.repoID(), archivePath("1.0.0")); n != 1 {
-		t.Errorf("the replay deleted the archive's item: %d", n)
-	}
-	if a := e.publish(e.tokA, archive, true); a.Status != 409 || code(t, a) != "version_tombstoned" {
-		t.Errorf("publish of a withheld number: %d %s", a.Status, a.Body)
-	}
-	if res := e.replay(db, "ansible.version.deleted", deleted); res.Outcome != journal.AlreadyInEffect {
-		t.Errorf("second replay = %+v", res)
-	}
-	forged := json.RawMessage(`{"repository": 999999, "name": "acme.tools", "version": "1.0.0", "sha256": "` + sum(archive) + `"}`)
-	if res := e.replay(db, "ansible.version.deleted", forged); res.Outcome != journal.SubjectUnknown {
+	forged := `{"repository": 999999, "name": "acme.tools", "version": "1.0.0", "sha256": "` + strings.Repeat("0f", 32) + `"}`
+	if res := e.st.Replay("ansible.version.deleted", forged); res.Outcome != journal.SubjectUnknown {
 		t.Errorf("an entry about another repository = %+v", res)
 	}
-	if res := e.replay(db, "ansible.version.deleted", json.RawMessage(`{"name": "x"}`)); res.Outcome != journal.Skipped {
-		t.Errorf("an incomplete entry = %+v", res)
+	want := make([]string, len(numbers))
+	for i, n := range numbers {
+		want[i] = fmt.Sprintf("%s listed=%t document=%t archive=%t tombstone=%t", n.version, n.served, n.served, n.served, n.tombstone)
 	}
-	if res := e.replay(db, "ansible.tombstone.cleared", cleared); res.Outcome != journal.Skipped {
-		t.Errorf("replay of the clearing while the deleted bytes are live = %+v", res)
+	e.waitView(numbers, want, "the source")
+	waitFor(t, "the shipping of the journal", 30*time.Second, func() bool { return e.st.Number(`SELECT count(*) FROM revocation_outbox`) == 0 })
+	if err := e.r.Stop(); err != nil {
+		t.Fatal(err)
 	}
-	if a := e.get(e.tokC, "v3/artifacts/collections/acme-tools-1.0.0.tar.gz"); a.Status != 404 {
-		t.Errorf("the replay of the clearing serves the deleted archive: %d", a.Status)
+
+	cmd := exec.Command(testenv.QuaderBinary(t), "admin", "post-restore", "--restored-to", at.Format(time.RFC3339)) //nolint:gosec // G204: the binary of this tree
+	cmd.Env = testenv.ChildEnv(append(e.st.Environ(), "QUADER_DATABASE_NAME="+database, "QUADER_POD_NAME=post-restore")...)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("quader admin post-restore: %v\n%s", err, out)
 	}
-	// The administrator's clearing in the restored installation brings the version back: served, and listed by the narrowed reindex.
-	if a := e.st.Do(e.r, "DELETE", mgmt+"tombstones/acme.tools/1.0.0", e.tokAdmin, nil); a.Status != 204 {
-		t.Fatalf("clear after the restore: %d %s", a.Status, a.Body)
-	}
-	waitFor(t, "the clearing's reindex to list the version", 30*time.Second, func() bool { return e.versionRows() == 1 })
-	if a := e.get(e.tokC, "v3/artifacts/collections/acme-tools-1.0.0.tar.gz"); a.Status != 200 {
-		t.Errorf("the download after the clearing: %d", a.Status)
-	}
-	// Once the deleted bytes are in the trash can, as at the source when the administrator cleared, the replay frees the number.
-	if res := e.replay(db, "ansible.version.deleted", deleted); res.Outcome != journal.Applied {
-		t.Errorf("replay of the deletion again = %+v", res)
-	}
-	e.st.Exec(`UPDATE items SET trashed_at = now() WHERE repo_id = $1 AND path = $2`, e.repoID(), archivePath("1.0.0"))
-	if res := e.replay(db, "ansible.tombstone.cleared", cleared); res.Outcome != journal.Applied {
-		t.Errorf("replay of the clearing = %+v", res)
-	}
-	if a := e.st.Do(e.r, "GET", mgmt+"tombstones", e.tokAdmin, nil); len(a.JSON(t)["items"].([]any)) != 0 {
-		t.Errorf("tombstones after the clearing: %s", a.Body)
+	e.r = e.st.Start(t, testenv.ReplicaOptions{Name: "web-restored", Role: "all", Env: []string{"QUADER_DATABASE_NAME=" + database, "QUADER_JOBS_POLL_INTERVAL=200ms"}})
+	e.waitView(numbers, want, "the restored installation")
+}
+
+// steps runs the steps of one version against the replica.
+func (e *env) steps(n number, steps string) {
+	e.t.Helper()
+	for _, s := range strings.Fields(steps) {
+		var a testenv.Answer
+		switch s {
+		case "P", "O":
+			sp := spec(n.version)
+			if s == "O" {
+				sp.Files["README.md"] = "other bytes"
+			}
+			a = e.publish(e.tokA, specBytes(sp), true)
+			if a.Status == 202 && e.task(e.tokA, a)["state"] != "completed" {
+				e.t.Fatalf("%s: %s: %v", n.version, s, e.task(e.tokA, a))
+			}
+		case "D":
+			e.deleteVersion(n.version)
+			continue
+		case "C":
+			a = e.st.Do(e.r, "DELETE", mgmt+"tombstones/acme.tools/"+n.version, e.tokAdmin, nil)
+		case "R":
+			op := e.st.Text(`SELECT trash_operation::text FROM items WHERE repo_id = $1 AND path = $2 AND trashed_at IS NOT NULL ORDER BY trashed_at, id LIMIT 1`,
+				e.repoID(), archivePath(n.version))
+			a = e.st.Do(e.r, "POST", "/api/v1/trash-can/restorations", e.tokAdmin, map[string]any{"operationId": op})
+		}
+		if a.Status/100 != 2 {
+			e.t.Fatalf("%s: %s of %q: %d %s", n.version, s, steps, a.Status, a.Body)
+		}
 	}
 }
 
-// TestR_ANS_029_TheReplayOfARestoresClearingListsTheVersionAgain: a version deleted into the trash can and restored from it is listed and
-// served at the source; a restore from a backup that predates the deletion holds it live, the replay of the deletion withholds it, and the
-// replay of the restore's clearing lifts that again: the tombstone of the restored bytes goes and the narrowed reindex is queued in the
-// entry's transaction, which a replica's worker runs, so the version is in the list and its document, its download answers, and a copy of
-// the same bytes onto it is unchanged (Q-ANS-170, Q-ARCH-1515). The version carries build metadata, so the replay finds its archive by
-// the number. In process, one replica, one archive of about a kilobyte; 3.3 to 4.3 s.
-func TestR_ANS_029_TheReplayOfARestoresClearingListsTheVersionAgain(t *testing.T) {
-	e := newEnvOpts(t, envOpts{seed: func(e *env) {
-		e.st.Repository(release, "local", "ansible", "{}")
-		e.st.Policy("galaxy-release-writers", []string{"read", "deploy", "delete"}, []string{release}, e.alice)
-	}})
-	db := e.openDB()
-	const v = "1.0.0+b1"
-	e.mustPublish(v)
-	body, ct := form(specBytes(spec(v)), true, "")
-	if a := e.st.Do(e.r, "POST", "/api/ansible/"+project+"/"+release+"/v3/artifacts/collections/", e.tokA, body, "Content-Type", ct); a.Status != 202 {
-		t.Fatalf("publish to %s: %d %s", release, a.Status, a.Body)
+// waitView waits until a client of the replica sees each version as want says: in the list, its document, its archive with the bytes P
+// published, and its tombstone in the management API. A reindex a clearing or a restore queued may still run.
+func (e *env) waitView(numbers []number, want []string, where string) {
+	e.t.Helper()
+	view := func() []string {
+		var list struct{ Data []struct{ Version string } }
+		var tombs struct{ Items []struct{ Version string } }
+		if err := json.Unmarshal(e.get(e.tokC, "v3/collections/acme/tools/versions/?limit=100").Body, &list); err != nil {
+			e.t.Fatal(err)
+		}
+		if err := json.Unmarshal(e.st.Do(e.r, "GET", mgmt+"tombstones", e.tokAdmin, nil).Body, &tombs); err != nil {
+			e.t.Fatal(err)
+		}
+		out := make([]string, len(numbers))
+		for i, n := range numbers {
+			archive := e.get(e.tokC, "v3/artifacts/collections/acme-tools-"+n.version+".tar.gz")
+			out[i] = fmt.Sprintf("%s listed=%t document=%t archive=%t tombstone=%t", n.version,
+				slices.ContainsFunc(list.Data, func(d struct{ Version string }) bool { return d.Version == n.version }),
+				e.get(e.tokC, "v3/collections/acme/tools/versions/"+n.version+"/").Status == 200,
+				archive.Status == 200 && bytes.Equal(archive.Body, specBytes(spec(n.version))),
+				slices.ContainsFunc(tombs.Items, func(d struct{ Version string }) bool { return d.Version == n.version }))
+		}
+		return out
 	}
-	e.deleteVersion(v)
-	op := e.st.Text(`SELECT trash_operation::text FROM items WHERE repo_id = $1 AND path = $2 AND trashed_at IS NOT NULL`, e.repoID(), archivePath(v))
-	if a := e.st.Do(e.r, "POST", "/api/v1/trash-can/restorations", e.tokAdmin, map[string]any{"operationId": op}); a.Status != 200 {
-		t.Fatalf("the restore: %d %s", a.Status, a.Body)
+	var got []string
+	for deadline := time.Now().Add(30 * time.Second); time.Now().Before(deadline); time.Sleep(100 * time.Millisecond) {
+		if got = view(); slices.Equal(got, want) {
+			return
+		}
 	}
-	// The restore's request wrote the row; its queued reindex finds the number withheld or meets the replay's.
-	deleted, cleared := e.outbox("ansible.version.deleted"), e.outbox("ansible.tombstone.cleared")
-
-	if res := e.replay(db, "ansible.version.deleted", deleted); res.Outcome != journal.Applied {
-		t.Fatalf("replay of the deletion = %+v", res)
-	}
-	if a := e.get(e.tokC, "v3/collections/acme/tools/versions/"+v+"/"); a.Status != 404 {
-		t.Fatalf("the withheld version's document: %d", a.Status)
-	}
-	if res := e.replay(db, "ansible.tombstone.cleared", cleared); res.Outcome != journal.Applied || !strings.Contains(string(res.Detail), `"reindex":"queued"`) {
-		t.Fatalf("replay of the restore's clearing = %+v %s", res, res.Detail)
-	}
-	if res := e.replay(db, "ansible.tombstone.cleared", cleared); res.Outcome != journal.AlreadyInEffect {
-		t.Errorf("second replay of the clearing = %+v", res)
-	}
-	waitFor(t, "the replay's reindex to write the row", 30*time.Second, func() bool { return e.versionRows() == 1 })
-
-	list := e.get(e.tokC, "v3/collections/acme/tools/versions/")
-	var doc struct{ Data []struct{ Version string } }
-	if err := json.Unmarshal(list.Body, &doc); err != nil || len(doc.Data) != 1 || doc.Data[0].Version != v {
-		t.Errorf("the list after the replay: %s", list.Body)
-	}
-	if a := e.get(e.tokC, "v3/collections/acme/tools/versions/"+v+"/"); a.Status != 200 {
-		t.Errorf("the version's document after the replay: %d", a.Status)
-	}
-	if a := e.get(e.tokC, "v3/artifacts/collections/acme-tools-"+v+".tar.gz"); a.Status != 200 {
-		t.Errorf("the version's download after the replay: %d", a.Status)
-	}
-	route := "/api/v1/projects/" + project + "/repositories/" + release + "/packages/acme.tools/versions/" + v + "/copy"
-	if a := e.st.Do(e.r, "POST", route, e.tokA, map[string]any{"target": project + "/" + repo}); a.Status != 200 || !strings.Contains(string(a.Body), `"outcome":"unchanged"`) {
-		t.Errorf("a copy of the same bytes onto it: %d %s", a.Status, a.Body)
+	for i := range want {
+		if got[i] != want[i] {
+			e.t.Errorf("%s shows %s, want %s (steps %q, then %q)", where, got[i], want[i], numbers[i].before, numbers[i].after)
+		}
 	}
 }
