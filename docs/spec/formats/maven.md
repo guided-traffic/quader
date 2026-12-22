@@ -539,8 +539,9 @@ The screens of a removal and a restore are the platform's, for Maven as for ever
 - A file, a build, a version or a folder is removed through the management API, the screens and `/files/`, with `delete` (R-AUTHZ-006).
   The removal's hook, in the removing transaction, makes each removed file's row a tombstone and drops a version row with its last live
   file (into the trash with a trash, else deleted). A removal takes a file's `.asc` along whatever its reason, into the trash with a trash
-  (`ItemsEvent.Cascade`, [Q-STOR-744](../storage.md#q-stor-744--a-cascade-follows-the-reason-of-its-removal)); a permanent removal also takes a build's row with its last file, which a trash keeps until the
-  restore or the purge. A purge leaves a path that holds a live file again alone ([Q-STOR-757](../storage.md#q-stor-757--a-purge-leaves-a-path-that-holds-a-live-item-again)).
+  (`ItemsEvent.Cascade`, [Q-STOR-744](../storage.md#q-stor-744--a-cascade-follows-the-reason-of-its-removal)); a permanent removal also takes a build's row with its last file, one in the trash can counted, so a restored build keeps its number and
+  the next one gets the number above it. A version's row stays while a file of it lies in the trash can
+  ([Q-STOR-857](../storage.md#q-stor-857--the-item-store-tells-a-hook-what-another-file-still-holds)). A purge leaves a path that holds a live file again alone ([Q-STOR-757](../storage.md#q-stor-757--a-purge-leaves-a-path-that-holds-a-live-item-again)).
 - A removed file leaves a tombstone of its SHA-256 that stays (storage.md R-STOR-022: a format's tombstone survives the purge): a deploy
   of other bytes at its path answers `409 maven_file_exists`, the same bytes are taken again, so a client's cached copy never meets
   another file of the same name.
@@ -555,10 +556,10 @@ sequenceDiagram
   S->>H: removed items and the reason
   H->>R: tombstone each file (removed_at)
   alt permanent
-    H->>R: delete the build row without live files
+    H->>R: delete the build row without files, live or trashed
     H-->>S: Cascade of the file's .asc
   end
-  H->>S: a version without live files: trash or delete
+  H->>S: a version without live files: trash, or delete when none lies in the trash can
   H->>S: BumpRevision
 ```
 

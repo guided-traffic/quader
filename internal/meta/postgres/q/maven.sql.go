@@ -45,6 +45,14 @@ WHERE b.repo_id = $1::bigint AND b.group_id = $2::text AND b.artifact_id = $3::t
     SELECT 1 FROM maven_files f
     WHERE f.repo_id = b.repo_id AND f.group_id = b.group_id AND f.artifact_id = b.artifact_id AND f.version = b.version
       AND f.build_number = b.number AND f.build_time = b.built_at AND f.removed_at IS NULL)
+  AND NOT EXISTS (
+    SELECT 1
+      FROM packages p
+      JOIN package_versions pv ON pv.package_id = p.id AND pv.version = b.version
+      JOIN items i ON i.version_id = pv.id AND i.trashed_at IS NOT NULL
+      JOIN maven_files f ON f.repo_id = b.repo_id AND f.path = i.path
+     WHERE p.repo_id = b.repo_id AND p.name = b.group_id || ':' || b.artifact_id
+       AND f.build_number = b.number AND f.build_time = b.built_at)
 `
 
 type MavenDeleteEmptyBuildParams struct {
@@ -56,7 +64,8 @@ type MavenDeleteEmptyBuildParams struct {
 	BuiltAt    time.Time
 }
 
-// Removes the row of a snapshot build that holds no live file any more (R-MVN-013).
+// Removes the row of a snapshot build that holds no file any more (R-MVN-013): neither a live one nor one in the trash can, whose restore
+// needs the build's number, uploader and mark. trash: reads the trashed files of the build's version on purpose.
 func (q *Queries) MavenDeleteEmptyBuild(ctx context.Context, arg MavenDeleteEmptyBuildParams) error {
 	_, err := q.db.Exec(ctx, mavenDeleteEmptyBuild,
 		arg.RepoID,

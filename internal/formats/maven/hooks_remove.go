@@ -43,7 +43,7 @@ func filesOf(items []formats.RemovedItem) (map[string][]removedFile, []string) {
 // OnItemsRemoved runs in the transaction that removed files of a local repository (R-MVN-013): the delete of a file, a build's files, a
 // version's or an artifact's folder through the items API, the screens or /files/, a move out of the repository, a cleanup rule. Each
 // removed file's row becomes the tombstone of its bytes (Q-MVN-6), so the path takes the same bytes again and no others; a version goes
-// with its last file and, on a permanent removal, a build's row with its build's last file. A removed file takes its `.asc` into the
+// with its last file and, on a permanent removal, a build's row with its build's last file, one in the trash can counted. A removed file takes its `.asc` into the
 // same removal, whatever its reason (ItemsEvent.Cascade, storage.md Q-STOR-744): a trashed file's signature is trashed and restored
 // with it. A purge meets the tombstones the trash left and deletes the build rows; a path that holds a live file again (the same bytes
 // deployed while the old item lay in the trash) is that file's, and the purge of the old item takes nothing of it. The documents read
@@ -63,6 +63,7 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 	}
 	permanent := e.Reason != "trash"
 	var signatures []string
+	builds := map[rows.Build]bool{} // each build of the event is looked at once
 	for _, name := range pkgs {
 		pkg, _, err := e.Packages.EnsureLocked(ctx, e.Repo, name, name)
 		if err != nil {
@@ -84,15 +85,19 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 				b := rows.Build{
 					RepoID: e.Repo.ID, GroupID: row.GroupID, ArtifactID: row.ArtifactID, Version: row.Version, Number: row.BuildNumber, Time: row.BuildTime,
 				}
-				if err := st.DeleteEmptyBuild(ctx, tx, b); err != nil {
-					return err
-				}
+				builds[b] = true
 			}
 			if !r.lp.Signature {
 				signatures = append(signatures, r.lp.String()+".asc")
 			}
 		}
-		if err := dropEmptyVersions(ctx, tx, st, e, groups[name][0].lp.File.Coordinates, versions, permanent); err != nil {
+		for b := range builds {
+			if err := st.DeleteEmptyBuild(ctx, tx, b); err != nil {
+				return err
+			}
+		}
+		clear(builds)
+		if err := dropEmptyVersions(ctx, tx, st, e, groups[name][0].lp.File.Coordinates, versions); err != nil {
 			return err
 		}
 		if _, _, err := e.Packages.BumpRevision(ctx, pkg); err != nil {
@@ -118,8 +123,8 @@ func removedRow(ctx context.Context, tx formats.Tx, st Store, e formats.ItemsEve
 }
 
 // dropEmptyVersions takes the versions of a package that lost their last live file in this removal (R-MVN-013): a trash keeps the row
-// in the trash, any other removal deletes it.
-func dropEmptyVersions(ctx context.Context, tx formats.Tx, st Store, e formats.ItemsEvent, c layout.Coordinates, versions map[string]formats.VersionID, permanent bool) error {
+// in the trash, any other removal deletes it, unless another file of the version still lies in the trash can (ItemsEvent.ForGood).
+func dropEmptyVersions(ctx context.Context, tx formats.Tx, st Store, e formats.ItemsEvent, c layout.Coordinates, versions map[string]formats.VersionID) error {
 	names := make([]string, 0, len(versions))
 	for v := range versions {
 		names = append(names, v)
@@ -133,7 +138,11 @@ func dropEmptyVersions(ctx context.Context, tx formats.Tx, st Store, e formats.I
 		if len(live) > 0 {
 			continue
 		}
-		if err := e.Packages.TrashOrDeleteVersion(ctx, versions[v], permanent); err != nil {
+		forGood, err := e.ForGood(ctx, versions[v])
+		if err != nil {
+			return err
+		}
+		if err := e.Packages.TrashOrDeleteVersion(ctx, versions[v], forGood); err != nil {
 			return err
 		}
 	}

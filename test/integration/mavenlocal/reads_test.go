@@ -11,6 +11,7 @@ import (
 	"maps"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -179,8 +180,10 @@ func documentsOfTwoBuilds(t *testing.T, e *env) {
 
 // aRemoval: the delete of a release's JAR through /files/ takes its .asc and leaves the version, which its POM holds; the delete of the
 // POM takes the version, and the artifact's document drops it; the path then takes its own bytes again and no others; the delete of the
-// newest build's files makes the snapshot document name the build before it, and the build's row goes. About fifteen requests.
+// newest build's files makes the snapshot document name the build before it, and the build's row goes. About fifteen requests, and
+// fourteen of filesDeletedApart before them.
 func aRemoval(t *testing.T, e *env) {
+	filesDeletedApart(t, e)
 	// A tombstone and a build row that goes are what a permanent removal leaves; the trash keeps them (storage.md R-STOR-022).
 	e.st.Exec(`UPDATE storage_settings SET trash_enabled = false WHERE id = 1`)
 	defer e.st.Exec(`UPDATE storage_settings SET trash_enabled = true WHERE id = 1`)
@@ -226,5 +229,34 @@ func aRemoval(t *testing.T, e *env) {
 		WHERE r.key = $1 AND b.artifact_id = 'app' AND b.number = 2`, repo)
 	if builds != 0 {
 		t.Fatalf("build 2 keeps %d rows after its last file", builds)
+	}
+}
+
+// filesDeletedApart: the POM and the JAR of a version go to the trash can one after the other, the POM is purged and the JAR restored. The
+// release has its version row again, and the snapshot build its row, which gives the next build its number. The POM is deployed again.
+func filesDeletedApart(t *testing.T, e *env) {
+	for _, c := range []struct{ file, row string }{
+		{release, `SELECT count(*) FROM package_versions pv JOIN packages p ON p.id = pv.package_id JOIN repositories r ON r.id = p.repo_id
+			WHERE r.key = $1 AND p.name = 'org.acme:app' AND pv.version = '1.0' AND pv.trashed_at IS NULL`},
+		{snapDir + build2, `SELECT count(*) FROM maven_builds b JOIN repositories r ON r.id = b.repo_id
+			WHERE r.key = $1 AND b.artifact_id = 'app' AND b.number = 2`},
+	} {
+		pom := e.get(e.tokC, c.file+".pom")
+		status(t, pom, http.StatusOK, "")
+		for _, ext := range []string{".pom", ".jar"} {
+			status(t, e.send(http.MethodDelete, files+c.file+ext, e.tokA, nil), http.StatusNoContent, "")
+		}
+		if a := e.st.Do(e.r, http.MethodDelete, "/api/v1/trash-can/items?repository="+project+"/"+repo+"&path="+c.file+".pom", e.tokA, nil); a.Status != http.StatusNoContent {
+			t.Fatalf("the purge of the POM: %d %s", a.Status, a.Body)
+		}
+		if a := e.st.Do(e.r, http.MethodPost, "/api/v1/trash-can/restorations", e.tokA, map[string]any{
+			"source": map[string]string{"repository": project + "/" + repo, "path": c.file + ".jar"},
+		}); a.Status != http.StatusOK || !strings.Contains(string(a.Body), `"restored":1`) && !strings.Contains(string(a.Body), `"restored":2`) {
+			t.Fatalf("the restore of the JAR: %d %s", a.Status, a.Body)
+		}
+		if n := e.st.Number(c.row, repo); n != 1 {
+			t.Errorf("%s has %d rows after its POM was purged and its JAR restored, want 1", c.file, n)
+		}
+		status(t, e.put(e.tokA, c.file+".pom", pom.Body), http.StatusCreated, "")
 	}
 }

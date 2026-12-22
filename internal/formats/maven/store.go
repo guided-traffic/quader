@@ -44,7 +44,8 @@ type Store interface {
 	MarkRemoved(ctx context.Context, tx formats.Tx, repoID int64, path string) (f rows.File, found bool, err error)
 	// MarkRestored makes the tombstone of a restored file live again in tx (R-MVN-013).
 	MarkRestored(ctx context.Context, tx formats.Tx, repoID int64, path string) error
-	// DeleteEmptyBuild removes the row of a snapshot build in tx when no live file holds its stamp any more (R-MVN-013).
+	// DeleteEmptyBuild removes the row of a snapshot build in tx when no file holds its stamp any more, live or in the trash can
+	// (R-MVN-013).
 	DeleteEmptyBuild(ctx context.Context, tx formats.Tx, b rows.Build) error
 	// Facts are the statements of the screens and of what a version declares (view.go).
 	Facts

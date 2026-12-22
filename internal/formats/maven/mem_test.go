@@ -200,7 +200,7 @@ func (t *twin) DeleteEmptyBuild(_ context.Context, _ formats.Tx, b rows.Build) e
 	defer t.mu.Unlock()
 	for k, f := range t.files {
 		if k.repo == b.RepoID && f.GroupID == b.GroupID && f.ArtifactID == b.ArtifactID && f.Version == b.Version && f.BuildNumber == b.Number &&
-			f.BuildTime.Equal(b.Time) && !f.Removed {
+			f.BuildTime.Equal(b.Time) && (!f.Removed || t.host != nil && t.host.Trashed(k.path)) {
 			return nil
 		}
 	}
