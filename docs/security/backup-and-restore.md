@@ -220,7 +220,7 @@ a missing member, an oversized value or a digest that is not the expected shape 
   [Q-STOR-792](../spec/storage.md#q-stor-792--the-platform-journals-every-formats-removal-and-restore-and-its-replay-goes-through-the-trash-can)).
   An `artifact.deleted` entry, an overwrite's and each part of a move's `artifact.moved`
   ([Q-STOR-801](../spec/storage.md#q-stor-801--a-move-journals-its-sources-removal-on-its-own-artifactmoved)) acts only on a local
-  repository of a format without a journal of its own, and only on live files at the paths it names that hold exactly the digests it names;
+  repository, and only on live files at the paths it names that hold exactly the digests it names;
   an entry of more than 10,000 files, a path beyond 1,024 bytes, an id that is no UUID or a digest that is no SHA-256 is skipped before a
   statement runs. The parts of a version too large for one entry are withheld together, and a part joins its group only when its files
   hold the SHA-256 that every part names for its place

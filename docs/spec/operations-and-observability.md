@@ -2326,7 +2326,7 @@ code.
   them journal: `package.published` and `package.deleted` carry `journal: revocation` with
   `journal_entry: optional`, because npm journals neither (it journals `npm.unpublish` instead,
   Q-NPM-134) and NuGet supplies the entry of R-NUGET-033 for its local repositories, but none for a deletion its replay repeats; `artifact.deleted` and `artifact.restored` carry the
-  item store's entry of a person's removal and restore and none for a cascade, a system removal or a format with a journal of its own
+  item store's entry of a person's removal and restore and none for a cascade or a system removal
   ([storage.md](storage.md) Q-STOR-792); `artifact.deployed`, `artifact.copied` and `artifact.moved` carry it for a person's overwrite,
   naming the content it replaced (Q-STOR-800), and for each stored file of a format that asks for it ([Q-ARCH-1523](architecture.md#q-arch-1523--a-format-may-ask-the-platform-to-journal-each-stored-file)), and none for any other write;
   `artifact.moved` carries beside it the move's removal of its source (Q-STOR-801).

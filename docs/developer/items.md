@@ -231,8 +231,7 @@ A person's removal, a person's overwrite and a restore from the trash in a local
 1,000 files, cut only between versions; an overwrite writes the replaced digest on its own `artifact.deployed`, `artifact.copied` or
 `artifact.moved`; a move's removal of its source (`moveSources`, `who.moved`) rides on the moved files' `artifact.moved` beside it, which
 `linkUnit` records after the removal (Q-STOR-801); a restore the same on `artifact.restored`; the stored file itself rides on the same events for a format with
-`Descriptor.StoredJournal` (`Options.StoredJournal`, Q-ARCH-1523), narrowed by a format's `ItemLinker` to what the write was about; a format that states `Descriptor.RemovalJournal` gets none
-(`Options.OwnJournal`). The delete job's batch takes along the rest of its versions (`ListVersionFilesInRemoval`), so a version spans
+`Descriptor.StoredJournal` (`Options.StoredJournal`, Q-ARCH-1523), narrowed by a format's `ItemLinker` to what the write was about. The delete job's batch takes along the rest of its versions (`ListVersionFilesInRemoval`), so a version spans
 two entries only beyond 10,000 files or 960 KiB of paths (Q-STOR-800); then `cutWithin` makes them the parts of one group, each with
 `part: {i, sums}`, and the replayer hands `Withhold` the group as one entry (`filesPart`, `decodeEntry`, Q-STOR-805). The replay
 (`Withhold`) moves the live files with the digests through `removeRows` into an operation whose `replay_of` is the deletion's. An

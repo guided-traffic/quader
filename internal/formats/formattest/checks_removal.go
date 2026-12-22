@@ -25,13 +25,11 @@ import (
 //     on a removed file (a
 //     provenance file, a .mod, a signature, the tags of a manifest) follows it into the same removal whatever its reason (storage.md
 //     Q-STOR-744); and the restore of the trash brings every file and version back (R-STOR-023);
-//   - of a format whose removals the platform journals (Descriptor.RemovalJournal empty, storage.md Q-STOR-792), the journal's replay:
+//   - the replay of the platform's journal, which records the removals of every format (storage.md Q-STOR-792):
 //     each removal's entry names the files its first event took with their digests, and on a fresh Host after the seed, which stands
 //     for a backup from before the change, the replay takes without a request into the trash the files it holds live with those digests
 //     and takes the same versions away as the change's removals took; the replay of the restore's entry brings every file and version
-//     back. A format that journals with events of its own states why in RemovalJournal, and its kit replays nothing here;
-//   - of a format that journals with events of its own, its journal (Fixture.Journaled): a removal for the reason "move" journals what
-//     the same removal journals for "delete", so the source of a move comes back with no restore (storage.md Q-STOR-807).
+//     back.
 
 // localRevision is the first rule for the package after a change.
 func (r *run) localRevision(what string, h *Host, name string) {
@@ -131,10 +129,10 @@ func (r *run) replayRemovals(c ChangeCase, done *Host, seeded []string) {
 func removalReasons() []string { return []string{"delete", "trash", "move", "purge"} }
 
 // removalOutcome is what a removal replayed for one reason took: the files and the package's versions, sorted, or the error that refused
-// it, and what the format's own journal holds of it.
+// it.
 type removalOutcome struct {
-	files, versions, journaled []string
-	err                        error
+	files, versions []string
+	err             error
 }
 
 // changeRemovals returns the paths of every removal of items the change began on h, a route's and one without a request, in order.
@@ -166,15 +164,11 @@ func (r *run) replayReasons(c ChangeCase, done *Host) {
 				return // the first run reported a failing seed
 			}
 		}
-		paths, versions, journaled := h.livePaths(), h.liveVersions(c.Package), r.journaled(h)
+		paths, versions := h.livePaths(), h.liveVersions(c.Package)
 		got := removalOutcome{err: replay(h, reason, removals)}
 		got.files, got.versions = goneFiles(paths, h.livePaths()), gone(versions, h.liveVersions(c.Package))
-		if after := r.journaled(h); len(after) >= len(journaled) {
-			got.journaled = after[len(journaled):]
-		}
 		if reason == "delete" {
 			want = got
-			r.journaledDelete = r.journaledDelete || got.err == nil && len(got.journaled) > 0
 			continue
 		}
 		switch {
@@ -190,33 +184,10 @@ func (r *run) replayReasons(c ChangeCase, done *Host) {
 		case !slices.Equal(got.versions, want.versions):
 			r.failf("%s: the removal of %v takes the versions %v of %q with the reason %q and %v with \"delete\" (storage.md Q-STOR-744)",
 				what, removals, got.versions, c.Package, reason, want.versions)
-		case reason == "move" && !slices.Equal(got.journaled, want.journaled):
-			r.failf("%s: the removal of %v journals %q with the reason \"move\" and %q with \"delete\": a move journals the removal of its sources, or a restore brings them back (storage.md Q-STOR-807)",
-				what, removals, got.journaled, want.journaled)
 		}
 		if reason == "trash" {
 			r.restoreTrash(what, h, c.Package, removals, paths, versions)
 		}
-	}
-}
-
-// journaled is what the format's own journal holds on h (Fixture.Journaled), nil for a format without one.
-func (r *run) journaled(h *Host) []string {
-	if r.d.RemovalJournal == "" || r.fx.Journaled == nil {
-		return nil
-	}
-	return r.fx.Journaled(h)
-}
-
-// ownJournal is the end of check 9 for a format with a journal of its own: the fixture shows the kit that journal, and a removal of a
-// change case journaled something in it, so the comparison of the reasons compared something (storage.md Q-STOR-807).
-func (r *run) ownJournal() {
-	switch {
-	case r.d.RemovalJournal == "":
-	case r.fx.Journaled == nil:
-		r.failf("the format journals its removals with events of its own (%s) and Fixture.Journaled does not show the kit that journal", r.d.RemovalJournal)
-	case !r.journaledDelete:
-		r.failf("no change case's removal journaled anything in the format's own journal (Fixture.Journaled): a removal of a version is journaled (storage.md Q-STOR-807)")
 	}
 }
 
@@ -313,9 +284,6 @@ func withDigest(h *Host, j journaled) []string {
 
 // replayJournal is the fourth rule for a change case that ran on done; seeded holds the package's live versions after the seed.
 func (r *run) replayJournal(c ChangeCase, done *Host, seeded []string) {
-	if r.d.RemovalJournal != "" {
-		return
-	}
 	entries := journalOf(done)
 	if len(entries) == 0 {
 		return

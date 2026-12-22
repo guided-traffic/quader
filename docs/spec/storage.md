@@ -3191,10 +3191,8 @@ flowchart LR
   A format may have each stored file journaled too (`StoredJournal`, [Q-ARCH-1523](architecture.md#q-arch-1523--a-format-may-ask-the-platform-to-journal-each-stored-file)), so that bytes stored again after their deletion come back (Ansible
   Galaxy, Debian, OCI, Ollama); the others leave them in the trash can (H-4704).
   An entry whose act the restored database already holds replays as `already in effect` and changes nothing
-  ([Q-ARCH-1524](architecture.md#q-arch-1524--a-replay-leaves-an-act-the-restored-database-holds)). A format that journals its removals with
-  events of its own says so (`RemovalJournal` of the format's descriptor), journals a move's removal as a deletion's
-  ([Q-STOR-807](#q-stor-807--the-format-kit-holds-that-a-move-journals-its-removal-in-a-formats-own-journal)), and the item store writes
-  nothing for it.
+  ([Q-ARCH-1524](architecture.md#q-arch-1524--a-replay-leaves-an-act-the-restored-database-holds)). This holds for every format
+  ([Q-ARCH-1546](architecture.md#q-arch-1546--every-formats-removals-follow-the-platforms-journal-and-the-descriptor-states-nothing)).
 - Trashed items are invisible to every protocol endpoint, `/files`, listings and package
   metadata; they remain blob references, count toward physical storage, and do not count
   toward the storage quotas (R-STOR-029). Every statement over `items` names `trashed_at` or says why not, held by a rule of the
@@ -14849,7 +14847,7 @@ of the format's descriptor ([architecture.md](architecture.md) R-ARCH-008,
 [ADR-569](../decisions.md#adr-569--a-format-states-in-its-descriptor-that-it-journals-its-removals-itself)), the replay's item store
 (`ReplayContent` of [wire_restore_items.go](../../internal/app/wire_restore_items.go)) and check 9 of the format contract's kit.
 
-Amended on 2026-12-22 by [Q-ARCH-1522](architecture.md#q-arch-1522--a-restores-entry-lifts-what-its-deletion-holds-in-the-trash-can-as-the-backup-had-it-too), [Q-ARCH-1523](architecture.md#q-arch-1523--a-format-may-ask-the-platform-to-journal-each-stored-file) and [Q-ANS-172](formats/ansible.md#q-ans-172--the-archives-of-a-deletion-follow-the-platforms-journal-and-ansibles-events-mirror-the-numbers): Ansible's archives follow this journal; so do npm's ([Q-NPM-134](formats/npm.md#q-npm-134--npms-files-follow-the-platforms-journal-and-its-own-events-mirror-the-numbers-and-the-tags)) Debian's ([Q-DEB-302](formats/debian.md#q-deb-302--debians-files-follow-the-platforms-journal-and-its-own-event-carries-only-where-a-file-is-listed)), OCI's ([Q-OCI-358](formats/oci.md#q-oci-358--an-images-files-follow-the-platforms-journal-and-a-push-is-journaled-by-the-file-it-was-about)) and Ollama's ([Q-OLL-77](formats/ollama.md#q-oll-77--a-models-files-follow-the-platforms-journal-and-a-push-is-journaled-by-its-tag)) since, and NuGet alone keeps one of its own. A cascade is journaled with the removal it follows, and a format's sweep when it asks ([Q-ARCH-1532](architecture.md#q-arch-1532--the-entry-of-a-removal-names-its-cascade-and-a-sweep-asks-for-one)).
+Amended on 2026-12-22 by [Q-ARCH-1522](architecture.md#q-arch-1522--a-restores-entry-lifts-what-its-deletion-holds-in-the-trash-can-as-the-backup-had-it-too), [Q-ARCH-1523](architecture.md#q-arch-1523--a-format-may-ask-the-platform-to-journal-each-stored-file) and [Q-ANS-172](formats/ansible.md#q-ans-172--the-archives-of-a-deletion-follow-the-platforms-journal-and-ansibles-events-mirror-the-numbers): Ansible's archives follow this journal; so do npm's ([Q-NPM-134](formats/npm.md#q-npm-134--npms-files-follow-the-platforms-journal-and-its-own-events-mirror-the-numbers-and-the-tags)) Debian's ([Q-DEB-302](formats/debian.md#q-deb-302--debians-files-follow-the-platforms-journal-and-its-own-event-carries-only-where-a-file-is-listed)), OCI's ([Q-OCI-358](formats/oci.md#q-oci-358--an-images-files-follow-the-platforms-journal-and-a-push-is-journaled-by-the-file-it-was-about)), Ollama's ([Q-OLL-77](formats/ollama.md#q-oll-77--a-models-files-follow-the-platforms-journal-and-a-push-is-journaled-by-its-tag)) and NuGet's ([Q-NUGET-259](formats/nuget.md#q-nuget-259--nugets-files-follow-the-platforms-journal-and-its-own-events-decide-only-numbers-without-a-file)) since, and `RemovalJournal` is gone ([Q-ARCH-1546](architecture.md#q-arch-1546--every-formats-removals-follow-the-platforms-journal-and-the-descriptor-states-nothing)). A cascade is journaled with the removal it follows, and a format's sweep when it asks ([Q-ARCH-1532](architecture.md#q-arch-1532--the-entry-of-a-removal-names-its-cascade-and-a-sweep-asks-for-one)).
 
 Context: OCI, Ollama, npm, Debian, Ansible and NuGet journal a removal with events of their own; Hugging Face, Helm, PyPI, Maven, Go,
 Terraform and generic journaled none, so a restore from before a removal served the removed content again. A format's removal leaves rows of
@@ -14991,7 +14989,7 @@ that fell; the replay of a part of a Hugging Face commit is refused by the hook 
 
 Journaled is what Q-STOR-746 sends to the trash: a person's overwrite through `/files/`, a copy's or a move's of a target, and the
 occupant a restore with `overwrite` displaces (as a removal, on its `artifact.deleted`); with the trash can on or off, in a local
-repository of a format without a journal of its own. A remote's fill, a format's own write and the system's are not. The events carry it as
+repository. A remote's fill, a format's own write and the system's are not. The events carry it as
 `{replaced}` beside a move's `{removed}` (since Q-ARCH-1523). Of the formats
 that had a journal of their own, npm, NuGet and Debian refuse an overwrite (a version is immutable, a copy over other bytes answers
 `409`); OCI and Ollama move a tag. OCI journals the push that moved it since [Q-OCI-358](formats/oci.md#q-oci-358--an-images-files-follow-the-platforms-journal-and-a-push-is-journaled-by-the-file-it-was-about), and Ollama
@@ -15040,10 +15038,9 @@ sequenceDiagram
 | (b) An `artifact.deleted` per moved source | The removal's own event | A webhook and the audit log read a deletion where a move happened |
 | (c) An event type of its own for the journal | `artifact.moved` unchanged | A public event name and an audit row more for the same act |
 
-**Choice:** (a). Journaled is a move out of a local repository of a format without a journal of its own, between repositories or inside
+**Choice:** (a). Journaled is a move out of a local repository, between repositories or inside
 one (a rename), with the trash can on or off: the `removed` part names no operation, as a removal for good, and the replay withholds the
-source into the trash can (Q-STOR-792). A file the source keeps (Q-STOR-778) is in no entry. A format with a journal of its own gets none,
-as for a deletion; its removal hook runs for the reason `move`. The replay withholds `removed`, then `replaced`, the second's line as the
+source into the trash can (Q-STOR-792). A file the source keeps (Q-STOR-778) is in no entry. The replay withholds `removed`, then `replaced`, the second's line as the
 first's `Also`; after a backup from after the move it finds the move done (`already in effect`, Q-STOR-806). A move of a generic folder is one unit per file
 (Q-STOR-742), so it writes one entry per file. **Applied in the spec:** R-STOR-019, R-STOR-022, [ha-and-helm.md](ha-and-helm.md)
 R-HA-054, [operations-and-observability.md](operations-and-observability.md) R-OPS-014, [bastion.md](bastion.md) R-BAS-015,
@@ -15183,6 +15180,7 @@ objects. **Built**: `Fixture.Journaled`, `journaled` and `ownJournal` of [checks
 (check 9, R-ARCH-010), the accessor in the fixtures of NuGet, OCI, Debian and Ollama (npm and
 Ansible follow the platform's journal since); unit
 `TestR_STOR_022_Check9HoldsThatAMoveJournalsItsRemovalInAFormatsOwnJournal`.
+**Ended on 2026-12-22**: no format has a journal of its own, so the accessor, the comparison and its test are gone ([Q-ARCH-1546](architecture.md#q-arch-1546--every-formats-removals-follow-the-platforms-journal-and-the-descriptor-states-nothing)).
 
 Context: a format with a journal of its own writes it from its removal hook, which a move reaches with the reason `move` (Q-STOR-801).
 npm, NuGet and Ansible did so when read; no test held it.

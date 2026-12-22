@@ -1622,7 +1622,7 @@ integration `TestR_HF_036_AModelRemovedOnTheScreenGoesToTheTrashWhole`.
   `OnItemsRestored` (R-STOR-023). A restore of a model or a dataset whose ID was created again since restores nothing and names
   `package_exists` for each of its files, the trash can's answer for a refused unit
   ([Q-HF-80](#q-hf-80--a-model-is-removed-to-the-trash-as-one-operation-a-commit-a-ref-names-is-not-removed-alone)).
-- A removal and a restore are journaled by the item store, as for every format without a journal of its own
+- A removal and a restore are journaled by the item store, as for every format
   ([storage.md](../storage.md#q-stor-792--the-platform-journals-every-formats-removal-and-restore-and-its-replay-goes-through-the-trash-can)
   Q-STOR-792): a backup's replay moves a removed commit's or model's files into the trash again through the format's hooks, which take
   its version rows and refs with them, and brings back what a restore from the trash brought back. A commit's files stand in one entry

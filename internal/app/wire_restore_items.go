@@ -67,7 +67,7 @@ func restoreItemStore(cfg *config.Config, db meta.Runner, rec audit.Recorder, qu
 	})
 	store, err = items.New(items.Options{
 		Runner: run, Blobs: refusedBlobs{}, Recorder: rec, Hooks: hooks, Storage: cfg.Storage, Log: log.With("component", "restore-items"),
-		Units: changeUnits, OwnJournal: ownRemovalJournal, StoredJournal: storedJournal,
+		Units: changeUnits, StoredJournal: storedJournal,
 	})
 	return store, err
 }

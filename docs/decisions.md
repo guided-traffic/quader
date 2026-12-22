@@ -13601,6 +13601,9 @@ OCI states none either and has no event of its own in the journal
 carry the version numbers alone ([Q-NUGET-259](spec/formats/nuget.md#q-nuget-259--nugets-files-follow-the-platforms-journal-and-its-own-events-decide-only-numbers-without-a-file)).
 No format states one since 2026-12-22.
 
+**Ended on 2026-12-22** (package SYMBOL-PUSH, [Q-ARCH-1546](spec/architecture.md#q-arch-1546--every-formats-removals-follow-the-platforms-journal-and-the-descriptor-states-nothing)): the field, its
+consumers and the kit's branches are gone, and check 9 replays the platform's entries for every format. `ContractVersion` is 35.
+
 **Alternatives considered.** A boolean: it would not say why, and the reason is what a reviewer checks. Both journals for the six formats:
 two replays of one removal, a trash operation beside a tombstone. An optional interface on the format: a descriptor field is declarative
 and read without an instance.
@@ -16958,7 +16961,7 @@ after the backup is withheld by the replay of its deletion, for good (H-4704).
 - `Descriptor.StoredJournal`: the item store writes each file a person publishes, copies or moves in as `stored` into the one entry of
   `artifact.deployed`, `artifact.copied` or `artifact.moved`, beside `removed` and `replaced`.
 - The replay brings such a file back from the trash can by its path and digest, and never one the restored database does not hold.
-- `Validate` refuses it beside a journal of the format's own. Ansible, Debian, OCI and Ollama set it.
+- `Validate` refuses it beside a journal of the format's own (gone since Q-ARCH-1546). Ansible, Debian, OCI and Ollama set it.
 - **Extended on 2026-12-22** (package JOURNAL-OCI, [Q-ARCH-1533](spec/architecture.md#q-arch-1533--the-journal-names-what-a-push-was-about-and-the-replay-asks-the-format-for-the-rest)): the optional
   interface `ItemLinker` (with `NamedFile`) lets a format whose files name each other by digest journal one file per push; the replay links a
   pointer again and brings back what a file names. `CommitEvent.Replay` and `ItemsEvent.Replay` tell the hooks that a replay acts
@@ -17552,10 +17555,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-452 questions on [spec/architecture.md](spec/architecture.md).
+453 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 452 questions</summary>
+<summary>Q-ARCH: 453 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18011,6 +18014,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1543](spec/architecture.md#q-arch-1543--post-restore-runs-every-fix-up-that-does-not-repair-the-export-the-full-index-builds-included) | post-restore runs every fix-up that does not repair the export, the full index builds included | Decided by the development agent on 2026-12-22 | (a) The full build of every index, in the first transaction, once per restore point | — |
 | [Q-ARCH-1544](spec/architecture.md#q-arch-1544--the-point-in-time-drill-ends-with-a-backup-that-adopts-its-target) | The point-in-time drill ends with a backup that adopts its target | Decided by the development agent on 2026-12-22 | (a). | — |
 | [Q-ARCH-1545](spec/architecture.md#q-arch-1545--two-registries-sweeps-share-one-frame-and-the-audit-log-says-why-a-file-went) | Two registries' sweeps share one frame, and the audit log says why a file went | Decided by the development agent on 2026-12-22 | (a) A frame `internal/formatdata/layersweep`; a format gives two statements and its repositories; the removal carries a reason, `unreferenced`, which its cascade inherits | — |
+| [Q-ARCH-1546](spec/architecture.md#q-arch-1546--every-formats-removals-follow-the-platforms-journal-and-the-descriptor-states-nothing) | Every format's removals follow the platform's journal, and the descriptor states nothing | Decided by the development agent on 2026-12-22 | (a) The field and what only it needs go | [ADR-569](#adr-569--a-format-states-in-its-descriptor-that-it-journals-its-removals-itself), [ADR-917](#adr-917--a-format-may-ask-the-platform-to-journal-each-stored-file) |
 
 </details>
 

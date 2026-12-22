@@ -110,10 +110,6 @@ type Options struct {
 	// Cursors seal the hidden position of a listing's cursor (R-STOR-017): the key ring's keys under CursorKeyInfo, the same on every
 	// replica. Nil seals with a random key of this process (the restore's store and the unit tests list nothing across replicas).
 	Cursors CursorKeys
-	// OwnJournal reports that a format journals its removals and restores with events and a replay of its own
-	// (formats.Descriptor.RemovalJournal), so the item store writes no entry of the revocation journal for its files (Q-STOR-792). Nil:
-	// the item store journals every format's.
-	OwnJournal func(format string) bool
 	// StoredJournal reports that the item store journals the file stored at the path of a local repository of the format
 	// (formats.Descriptor.StoredJournal, Q-ARCH-1523; formats.ItemLinker.JournalsStored, Q-ARCH-1533); lead is false for the companion
 	// of a commit. Nil: no format's.
@@ -136,7 +132,6 @@ type Store struct {
 	units    func(format, path string) DownloadUnit
 	noDl     func(ctx context.Context) bool
 	cursors  CursorKeys
-	ownJrnl  func(format string) bool
 	stored   func(format, path string, lead bool) bool
 }
 
@@ -163,7 +158,7 @@ func New(o Options) (*Store, error) {
 	return &Store{
 		run: o.Runner, blobs: o.Blobs, rec: o.Recorder, jobs: o.Jobs, hooks: o.Hooks, cfg: o.Storage,
 		download: o.RecordDownloads, activity: o.Activity, stats: o.Stats, log: o.Log, units: o.Units, noDl: o.NoDownload,
-		cursors: o.Cursors, ownJrnl: o.OwnJournal, stored: o.StoredJournal,
+		cursors: o.Cursors, stored: o.StoredJournal,
 	}, nil
 }
 

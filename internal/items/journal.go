@@ -28,8 +28,7 @@ import (
 // takes ride as the entry of artifact.deleted, and the files a restore from the trash brings back as the entry of artifact.restored. The
 // events that store a file (artifact.deployed, artifact.copied, artifact.moved) carry a [ChangeEntry]: the content a person's overwrite
 // replaced (Q-STOR-800), a move's removal of its sources (Q-STOR-801), and, for a format that asks for it
-// (formats.Descriptor.StoredJournal, Q-ARCH-1523), the file the event stored. All are shared event types whose entry is optional. A
-// format that journals with events of its own states it (formats.Descriptor.RemovalJournal) and the item store writes nothing for it.
+// (formats.Descriptor.StoredJournal, Q-ARCH-1523), the file the event stored. All are shared event types whose entry is optional.
 //
 // The replay after a restore of a backup or a database runs the entries through the removal path of the running system: a removal's entry
 // moves the files the restored database holds live with the entry's digests into the trash, in an operation that stands for the journaled
@@ -84,13 +83,10 @@ type EntryFile struct {
 }
 
 // journals decides whether a removal or an overwrite that asked for the trash, or did not, writes the journal's entries: a person's or a
-// person's rule's (the ones that ask for the trash, Q-STOR-745, Q-STOR-746) in a local repository of a format that keeps no journal of
-// its own. It is decided whether the trash can is enabled or not: a removal for good is withheld by the replay as one into the trash.
-func (s *Store) journals(repo RepoRef, asked bool) bool {
-	if !asked || repo.Class != string(repository.Local) {
-		return false
-	}
-	return s.ownJrnl == nil || !s.ownJrnl(repo.Format)
+// person's rule's (the ones that ask for the trash, Q-STOR-745, Q-STOR-746) in a local repository. It is decided whether the trash can is
+// enabled or not: a removal for good is withheld by the replay as one into the trash.
+func (*Store) journals(repo RepoRef, asked bool) bool {
+	return asked && repo.Class == string(repository.Local)
 }
 
 // removalEntries returns, for each file a removal's batch took, its cascades included (Q-ARCH-1532), the journal entry its

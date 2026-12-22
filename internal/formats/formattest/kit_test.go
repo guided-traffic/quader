@@ -5,7 +5,6 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -667,26 +666,16 @@ func TestR_ARCH_010_EveryStorageHookIsDrivenByAChange(t *testing.T) {
 	}
 }
 
-// refusingRestore is the test format whose restore hook refuses every restore; journal is its Descriptor.RemovalJournal.
-type refusingRestore struct {
-	testformat.Format
-	journal string
-}
-
-func (f refusingRestore) Descriptor() formats.Descriptor {
-	d := f.Format.Descriptor()
-	d.RemovalJournal = f.journal
-	return d
-}
+// refusingRestore is the test format whose restore hook refuses every restore.
+type refusingRestore struct{ testformat.Format }
 
 func (refusingRestore) OnItemsRestored(context.Context, formats.Tx, formats.ItemsEvent) error {
 	return errs.E(errs.Conflict, errs.CodeConflict, "refused")
 }
 
-// TestR_STOR_022_Check9ReplaysThePlatformsJournalOfARemoval: a format that states no journal of its own has its removals replayed from
-// the platform's journal on a Host that stands for a backup from before the change, and their restore after (storage.md Q-STOR-792); a
-// restore hook that refuses fails that rule beside the restore of the trash, and a format that states its own journal is not replayed
-// there. Unit, the test format's change cases, milliseconds.
+// TestR_STOR_022_Check9ReplaysThePlatformsJournalOfARemoval: a format's removals are replayed from the platform's
+// journal on a Host that stands for a backup from before the change, and their restore after (storage.md Q-STOR-792); a restore hook that
+// refuses fails that rule beside the restore of the trash. Unit, the test format's change cases, milliseconds.
 func TestR_STOR_022_Check9ReplaysThePlatformsJournalOfARemoval(t *testing.T) {
 	fx := sharedFixture()
 	const rule = "replayed from the journal after a restore of a backup from before it, its restore replayed"
@@ -696,66 +685,6 @@ func TestR_STOR_022_Check9ReplaysThePlatformsJournalOfARemoval(t *testing.T) {
 	got := checkMessages(refusingRestore{Format: testformat.New()}, fx, formattest.CheckRevision)
 	if !strings.Contains(got, rule) || !strings.Contains(got, "replayed for each reason") {
 		t.Fatalf("a refused restore passes the journal's replay: %q", got)
-	}
-	own := checkMessages(refusingRestore{Format: testformat.New(), journal: "events of its own"}, fx, formattest.CheckRevision)
-	if strings.Contains(own, rule) || !strings.Contains(own, "replayed for each reason") {
-		t.Fatalf("a format with a journal of its own is replayed from the platform's: %q", own)
-	}
-}
-
-// ownJournal is the test format with a journal of its own: its removal hook journals each removed file in the log of the host's data
-// port, and for the reason "move" only when moves is set.
-type ownJournal struct {
-	testformat.Format
-	moves bool
-	mu    *sync.Mutex
-	logs  map[any][]string
-}
-
-func (f ownJournal) Descriptor() formats.Descriptor {
-	d := f.Format.Descriptor()
-	d.RemovalJournal = "events of its own"
-	return d
-}
-
-func (f ownJournal) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
-	if err := f.Format.OnItemsRemoved(ctx, tx, e); err != nil {
-		return err
-	}
-	if e.Reason == "purge" || e.Reason == "move" && !f.moves {
-		return nil
-	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	for _, it := range e.Items {
-		f.logs[e.Data] = append(f.logs[e.Data], it.Item.Path)
-	}
-	return nil
-}
-
-// TestR_STOR_022_Check9HoldsThatAMoveJournalsItsRemovalInAFormatsOwnJournal: a format that journals its removals with events of its own
-// shows the kit that journal (Fixture.Journaled), and a removal for the reason "move" journals what it journals for "delete" (storage.md
-// Q-STOR-807): a fixture without the accessor fails, a format whose move journals nothing fails, one whose move journals passes. Unit,
-// the test format's change cases, milliseconds.
-func TestR_STOR_022_Check9HoldsThatAMoveJournalsItsRemovalInAFormatsOwnJournal(t *testing.T) {
-	format := func(moves bool) ownJournal {
-		return ownJournal{Format: testformat.New(), moves: moves, mu: &sync.Mutex{}, logs: map[any][]string{}}
-	}
-	fx := sharedFixture()
-	if got := checkMessages(format(true), fx, formattest.CheckRevision); !strings.Contains(got, "Fixture.Journaled does not show the kit") {
-		t.Fatalf("a format with a journal of its own and no Fixture.Journaled passes: %q", got)
-	}
-	for _, moves := range []bool{true, false} {
-		f := format(moves)
-		fx.Journaled = func(h *formattest.Host) []string {
-			f.mu.Lock()
-			defer f.mu.Unlock()
-			return slices.Clone(f.logs[h.FormatData(testformat.ID)])
-		}
-		got := checkMessages(f, fx, formattest.CheckRevision)
-		if failed := strings.Contains(got, `with the reason "move"`); failed == moves {
-			t.Errorf("a format whose move journals (%v): %q", moves, got)
-		}
 	}
 }
 

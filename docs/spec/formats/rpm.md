@@ -581,8 +581,7 @@ rebuild, `TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_TheMetadataOfALocalRoot`.
 
 - `DELETE <repo>/<path>` of a package, by a holder of `delete`, moves it to the trash can (R-STOR-015) and rebuilds its root; a raw
   delete (`/files/`) and a delete of the items API do the same. The delete is journaled, so a restore of a backup withholds it again
-  (Q-DEB-22's rule): the format declares no journal of its own, so the platform's removal journal records it and replays it through
-  the same hooks.
+  (Q-DEB-22's rule): the platform's removal journal records it and replays it through the same hooks.
 - **What a delete changes** (Q-RPM-43): the row of `rpm_packages` turns `trashed` and its root's `change_seq` rises; the version goes
   to the trash can with its last live file. A purge deletes the item, and its row goes with it by the item's foreign key; the root is
   marked again.

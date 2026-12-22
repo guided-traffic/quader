@@ -1,4 +1,4 @@
-contract version 34
+contract version 35
 formats.AWSKey: field ID string
 formats.AWSKey: field Secret string
 formats.AWSKey: field Token string
@@ -238,7 +238,6 @@ formats.Descriptor: field NotifyAreas []string
 formats.Descriptor: field Probes []ProbeRoute
 formats.Descriptor: field PropertyPrefix string
 formats.Descriptor: field QueryCredential string
-formats.Descriptor: field RemovalJournal string
 formats.Descriptor: field SigningKeys *SigningKeys
 formats.Descriptor: field StoredJournal bool
 formats.Descriptor: field VerifyAnnouncedDigests bool
@@ -1142,7 +1141,7 @@ formats.AuthSchemeNone: value AuthScheme = ""
 formats.AuthSchemeToken: value AuthScheme = "token"
 formats.Computed: value = (repeated, place 2 of its group)
 formats.Content: value PathKind = iota + 1 (place 0 of its group)
-formats.ContractVersion: value = 34
+formats.ContractVersion: value = 35
 formats.Current: value Currency = iota + 1 (place 0 of its group)
 formats.Delete: value = (repeated, place 4 of its group)
 formats.DeprecatePackage: value DeprecationSubject = "package"

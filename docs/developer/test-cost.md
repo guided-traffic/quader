@@ -4549,7 +4549,7 @@ Q-ARCH-1523). Measured on the development machine (`darwin/arm64`, beside other 
 |---|---|---|---|---|
 | Unit, `internal/items` | `TestR_HA_054_AStoredFileIsJournaledForAFormatThatAsksForIt`, `TestR_HA_054_AnEntryBringsBackWhatItsDeletionHolds` | 0.00 s each | none | none measurable |
 | Unit, `internal/formatdata/ansible` | `TestR_ANS_029_TheReplayOfAClearingFreesTheNumberTheSourceFreed`, in place of the clearing's table of ANSIBLE-TOMB | 0.00 s | none | none measurable |
-| Unit, `internal/formats` | `TestR_ARCH_008_ValidateRefusesAStoredJournalBesideAnOwnJournal`; kit check 9 replays Ansible's removals too | 0.00 s | none | none measurable |
+| Unit, `internal/formats` | `TestR_ARCH_008_ValidateRefusesAStoredJournalBesideAnOwnJournal` (gone since Q-ARCH-1546); kit check 9 replays Ansible's removals too | 0.00 s | none | none measurable |
 | Integration, `ansiblelocal` | `TestR_ANS_029_APostRestoreShowsEveryVersionAsTheSourceDid`: nine versions in one run of `quader admin post-restore` on a copy of the database (`Stack.RestorePoint`), in place of the two in-process replay tests of 1.8 and 3.3 to 4.3 s | 11.7 s | ten archives of about a kilobyte | its shard: about 6 s [I] |
 
 The 53 sequences of the measurement (127.9 s before the change, 201 s after it with five more) are no test. No e2e leg and no client image.

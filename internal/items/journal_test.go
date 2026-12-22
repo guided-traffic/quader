@@ -276,13 +276,13 @@ func TestR_HF_036_ACommitsFilesAreJournaledInOneEntryAndOneBatch(t *testing.T) {
 
 // A person's overwrite is journaled on its own event with the content it replaced (storage.md R-STOR-022, Q-STOR-800): the entry names the
 // path, the replaced digest and the trash operation that keeps it, decodes as a removal's entry, and the replay hands artifact.deployed,
-// artifact.copied and artifact.moved to Withhold as the replaced part of their entry, artifact.deleted to Withhold and artifact.restored to Lift. A remote's write, a write that
-// did not ask for the trash can and a format with a journal of its own get none. Unit, milliseconds, no database.
+// artifact.copied and artifact.moved to Withhold as the replaced part of their entry, artifact.deleted to Withhold and artifact.restored to Lift. A remote's write and a write that
+// did not ask for the trash can get none. Unit, milliseconds, no database.
 func TestR_STOR_022_AnOverwriteIsJournaledWithTheContentItReplaced(t *testing.T) {
 	op, actor := "0192f0c4-0000-7000-8000-000000000002", audit.Actor{Kind: "user", ID: "0192f0c4-0000-7000-8000-0000000000bb", Name: "bob"}
 	replaced := []byte(strings.Repeat("\x5a", 32))
 	local := RepoRef{ID: 11, Class: "local", Format: "generic"}
-	s := &Store{ownJrnl: func(format string) bool { return format == "nuget" }}
+	s := &Store{}
 	raw, err := s.overwriteEntry(local, true, op, "docs/a.txt", replaced, actor)
 	if err != nil {
 		t.Fatal(err)
@@ -296,9 +296,8 @@ func TestR_STOR_022_AnOverwriteIsJournaledWithTheContentItReplaced(t *testing.T)
 		repo  RepoRef
 		asked bool
 	}{
-		"a remote's fill":               {RepoRef{ID: 11, Class: "remote", Format: "generic"}, true},
-		"a write that asked no trash":   {local, false},
-		"a format with its own journal": {RepoRef{ID: 12, Class: "local", Format: "nuget"}, true},
+		"a remote's fill":             {RepoRef{ID: 11, Class: "remote", Format: "generic"}, true},
+		"a write that asked no trash": {local, false},
 	} {
 		if raw, err := s.overwriteEntry(c.repo, c.asked, op, "a", replaced, actor); raw != nil || err != nil {
 			t.Errorf("%s: entry %s, %v", name, raw, err)
@@ -343,13 +342,13 @@ func TestR_STOR_022_AnOverwriteIsJournaledWithTheContentItReplaced(t *testing.T)
 // A move journals the removal of its source as a person's removal for good (storage.md R-STOR-022, Q-STOR-801): the source's
 // artifact.moved carries a ChangeEntry whose removed part names the source's repository, each path and digest, a version's files in one
 // entry on its last file, beside the replaced part of an overwrite of the target; the replay withholds both parts, the source's first, and
-// reports the second as the first's Also. A remote source and a format with a journal of its own journal no removal, and an entry with
+// reports the second as the first's Also. A remote source journals no removal, and an entry with
 // neither part is malformed. Unit, milliseconds, no database.
 func TestR_STOR_022_AMoveJournalsTheRemovalOfItsSource(t *testing.T) {
 	actor := audit.Actor{Kind: "user", ID: "0192f0c4-0000-7000-8000-0000000000cc", Name: "carol"}
 	op := "0192f0c4-0000-7000-8000-000000000003"
 	from, to := RepoRef{ID: 21, Class: "local", Format: "huggingface"}, RepoRef{ID: 22, Class: "local", Format: "huggingface"}
-	s := &Store{ownJrnl: func(format string) bool { return format == "nuget" }}
+	s := &Store{}
 	digest := func(b byte) []byte { return []byte(strings.Repeat(string(rune(b)), 32)) }
 	removed := []takenFile{
 		{row: q.DeleteItemsByIDRow{Path: "models/acme/tiny/c1/config.json", BlobSha256: digest('a'), VersionID: 4}},
@@ -407,22 +406,21 @@ func TestR_STOR_022_AMoveJournalsTheRemovalOfItsSource(t *testing.T) {
 		}
 	}
 
-	for _, repo := range []RepoRef{{ID: 23, Class: "remote", Format: "huggingface"}, {ID: 24, Class: "local", Format: "nuget"}} {
-		out, err := s.removalEntries(who{actor: actor, reason: reasonMove, journal: s.journals(repo, true)}, repo, removed)
-		if err != nil || out[0] != nil || out[1] != nil {
-			t.Errorf("a move out of %s %s journaled its removal: %q, %v", repo.Class, repo.Format, out, err)
-		}
+	remote := RepoRef{ID: 23, Class: "remote", Format: "huggingface"}
+	out, err := s.removalEntries(who{actor: actor, reason: reasonMove, journal: s.journals(remote, true)}, remote, removed)
+	if err != nil || out[0] != nil || out[1] != nil {
+		t.Errorf("a move out of a remote journaled its removal: %q, %v", out, err)
 	}
 }
 
 // A file that is stored in a local repository of a format that asks for it is journaled on its own event with its path and digest
 // (architecture.md Q-ARCH-1523), beside what a move removed and an overwrite replaced; the replay withholds these two first and brings
-// the stored file back last. A format that does not ask, a remote's cache and a format with a journal of its own journal no stored file.
+// the stored file back last. A format that does not ask and a remote's cache journal no stored file.
 // Unit, milliseconds, no database.
 func TestR_HA_054_AStoredFileIsJournaledForAFormatThatAsksForIt(t *testing.T) {
 	actor := audit.Actor{Kind: "user", ID: "0192f0c4-0000-7000-8000-0000000000dd", Name: "dora"}
 	digest := []byte(strings.Repeat("\x5a", 32))
-	s := &Store{ownJrnl: func(f string) bool { return f == "nuget" }, stored: func(f, path string, lead bool) bool { return f == "ansible" || f == "nuget" || f == "oci" && lead }}
+	s := &Store{stored: func(f, path string, lead bool) bool { return f == "ansible" || f == "oci" && lead }}
 	raw, err := s.storedEntry(RepoRef{ID: 31, Class: "local", Format: "ansible"}, "collections/acme/tools/a.tar.gz", true, digest, actor)
 	if err != nil {
 		t.Fatal(err)
@@ -438,7 +436,6 @@ func TestR_HA_054_AStoredFileIsJournaledForAFormatThatAsksForIt(t *testing.T) {
 	}{
 		"a format that does not ask":                 {RepoRef{ID: 32, Class: "local", Format: "generic"}, true},
 		"a remote's cache":                           {RepoRef{ID: 33, Class: "remote", Format: "ansible"}, true},
-		"a format with its own journal":              {RepoRef{ID: 34, Class: "local", Format: "nuget"}, true},
 		"a file its commit's lead names (R-OCI-033)": {RepoRef{ID: 35, Class: "local", Format: "oci"}, false},
 	} {
 		if raw, err := s.storedEntry(c.repo, "a", c.lead, digest, actor); raw != nil || err != nil {

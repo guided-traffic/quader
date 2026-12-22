@@ -107,7 +107,7 @@ func (a *App) wireFiles(ctx context.Context, in infra, repo repositoryArea, id i
 	store, err := items.New(items.Options{
 		Runner: in.db, Blobs: in.blobs, Recorder: in.rec, Jobs: in.queue,
 		Storage: a.cfg.Storage, RecordDownloads: a.cfg.Audit.RecordDownloads, Activity: activity, Stats: stats, Hooks: fm.hooks, Log: log,
-		Units: changeUnits, NoDownload: bastionmain.NoDownload, Cursors: cursors, OwnJournal: ownRemovalJournal, StoredJournal: storedJournal,
+		Units: changeUnits, NoDownload: bastionmain.NoDownload, Cursors: cursors, StoredJournal: storedJournal,
 	})
 	if err != nil {
 		return filesArea{}, err
@@ -222,13 +222,6 @@ func changeUnits(format, path string) items.DownloadUnit {
 		return items.DownloadUnit{}
 	}
 	return formathost.UnitOf(f, path, "")
-}
-
-// ownRemovalJournal reports a format that journals its removals and restores with events of its own (formats.Descriptor.RemovalJournal),
-// for which the item store writes no entry (storage.md Q-STOR-792).
-func ownRemovalJournal(format string) bool {
-	f, ok := formats.Lookup(format)
-	return ok && f.Descriptor().RemovalJournal != ""
 }
 
 // storedJournal reports that the item store journals the file stored at path in a repository of the format (formats.Descriptor.StoredJournal,

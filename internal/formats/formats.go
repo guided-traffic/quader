@@ -97,8 +97,10 @@ import (
 // goes. [ItemLinker], [CommitEvent.Replay] and [ItemsEvent.Replay] are additions.
 // Version 34 is the model whose files follow the journal (architecture.md Q-ARCH-1539): [ItemLinker.PointsAt] answers a [PointedFile], which
 // can name a second path that holds the target's bytes. [WalkNamed] is an addition.
+// Version 35 is one journal of removals (architecture.md Q-ARCH-1546): Descriptor.RemovalJournal goes, since every format's files follow
+// the platform's journal.
 // A format declares the literal it was written against in [Descriptor.ContractVersion], and Register panics on a mismatch.
-const ContractVersion = 34
+const ContractVersion = 35
 
 // The types of other packages under the names a format spells them: one type
 // each, no mirrors (Q-ARCH-188, Q-ARCH-189). A format imports this package and
@@ -320,18 +322,10 @@ type Descriptor struct {
 	// entry (storage.md R-STOR-045, Q-STOR-787). Kit check 34 holds a format that states it to a [DocumentRowsDropper] on its remote
 	// adapter, and a format with the hook to the statement.
 	DocumentRows bool
-	// RemovalJournal is the reason a format journals the removals and restores of its local repositories with events and a replay of
-	// its own (ha-and-helm.md R-HA-054), in place of the platform's. Empty, the default, also of a format whose own event carries what
-	// the platform does not know beside the files, the version number a removal takes (npm, NuGet, Ansible Galaxy): the platform
-	// journals a person's removal and a restore from the trash (artifact.deleted, artifact.restored), and a backup's replay withholds
-	// the files through the removal path, the format's storage hook taking its versions and rows with them (storage.md Q-STOR-792). Kit
-	// check 9 replays the journal's removal and restore of a format that states none, and holds the journal of one that states it to
-	// journal a move's removal as a deletion's (Q-STOR-807).
-	RemovalJournal string
 	// StoredJournal states that the platform journals each file a person stores in a local repository of the format, by a publish, a copy or
 	// a move (architecture.md Q-ARCH-1523): one object of the revocation journal per file. A backup's replay then brings bytes back from
 	// the trash that were stored again after their deletion. It is for a format whose files are few, or whose files name each other, so
-	// that one names the rest ([ItemLinker]); Validate refuses it beside a RemovalJournal, whose format journals nothing here.
+	// that one names the rest ([ItemLinker]). A removal and a restore from the trash are journaled for every format (Q-STOR-792).
 	StoredJournal bool
 	// SigningKeys declares that the format's local and virtual repositories sign an index they build with keys of the platform's
 	// custody (repositories-and-proxy.md R-REPO-080, ADR-692): the kind of the keys and the rotation model. nil for a format that
@@ -929,9 +923,6 @@ func Validate(f Format) error {
 	}
 	if d.VerifyAnnouncedDigests != d.ChecksumAlwaysVerified {
 		return fmt.Errorf("%q: VerifyAnnouncedDigests (%t) and Facts.ChecksumAlwaysVerified (%t) must agree", id, d.VerifyAnnouncedDigests, d.ChecksumAlwaysVerified)
-	}
-	if d.StoredJournal && d.RemovalJournal != "" {
-		return fmt.Errorf("%q journals with events of its own (RemovalJournal), so the platform journals no stored file for it (StoredJournal)", id)
 	}
 	if !d.StoredJournal && CapabilitiesOf(f).ItemLinker != nil {
 		return fmt.Errorf("%q has an ItemLinker and no StoredJournal whose entries it would answer for (Q-ARCH-1533)", id)
