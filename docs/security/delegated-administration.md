@@ -129,7 +129,7 @@ caller there reads nothing it could not list before.
 
 - **Selectors.** A project policy names repositories by bare key, key pattern or class, read in the project's context
   ([selector.go](../../internal/authz/selector.go), `qname.ParseSelector`); a key is looked up in the project only, so a repository of
-  another project cannot be named at all (422 `unknown_repository`), and a selector with a `/` is 422 `invalid_pattern`. The build
+  another project cannot be named at all (422 with the reason `unknown`), and a selector with a `/` is 422 with the reason `pattern`. The build
   covers the project's repositories only, whatever a stored selector says, and the memoized match of a selector is keyed by the
   project (`builder.covered`). A global policy, a token scope and an exposure rule name the project in every selector; a bare key there
   is refused, never read as a selector that matches nothing ([Q-AUTHZ-216](../spec/authorization.md#q-authz-216--repository-selectors-name-the-project-in-instance-contexts-and-a-bare-key-inside-a-project)).

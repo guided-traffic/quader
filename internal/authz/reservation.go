@@ -135,7 +135,7 @@ func recordReservedOwner(ctx context.Context, qs *q.Queries, k ownKey, ow Owner)
 
 // ResolveReservationOwner resolves an owner reference of a reservation in the transaction of the claims write (R-REPO-023,
 // R-AUTHZ-019's rules for an owner): a principal of R-AUTHZ-018's table, or the repository of a CI issuer. An unknown
-// reference is 422 unknown_principal, anonymous and authenticated 422 principal_not_allowed, a service account of another
+// reference is 422 with the reason unknown, anonymous and authenticated 422 principal_not_allowed, a service account of another
 // project 422 principal_outside_project and one of another repository 422 principal_outside_repository; each problem names
 // the pointer /owner, which the claims service places at the owner's index. target is the repository the claim belongs to.
 func ResolveReservationOwner(ctx context.Context, tx meta.Tx, target repository.ReservationTarget, ref string) (repository.ClaimOwner, error) {

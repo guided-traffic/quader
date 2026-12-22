@@ -13,7 +13,7 @@ import (
 // TestR_EP_012_ARuleExposesAClassTheFormatExposesWholeWithoutNarrowing: a format that names a class an endpoint exposes whole
 // (catalog.Exposure.Whole, Q-EP-115), as RPM names its remotes (formats/rpm.md Q-RPM-92), takes a rule without packages, versions or
 // path patterns that restrict on a repository of that class, and refuses every dimension that would narrow with 422
-// dimension_not_supported and the format's reason; the other classes narrow as before. The journal's replay applies the same check.
+// not_for_kind and the format's words; the other classes narrow as before. The journal's replay applies the same check.
 // In process, microseconds.
 func TestR_EP_012_ARuleExposesAClassTheFormatExposesWholeWithoutNarrowing(t *testing.T) {
 	reg := catalog.NewRegistry()

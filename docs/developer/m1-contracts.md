@@ -192,8 +192,8 @@ constant. The list is the starting set from the spec pages; an owner adds more i
 | `audit` | `invalid_audit_range` (R-OPS-017) |
 | `identity` | `invalid_token`, `credentials_required`, `invalid_credentials`, `principal_disabled`, `invalid_scope`, `invalid_ttl`, `ttl_exceeds_maximum`, `default_above_maximum`, `exceeds_ceiling`, `non_expiring_not_allowed`, `pat_not_allowed`, `ci_token_restricted`, `token_already_issued`, `managed_by_scim`, `anonymous_not_allowed`, `auto_join_admin_conflict` |
 | `login` | `session_expired`, `reauthentication_required`, `csrf_failed`, `browser_mismatch`, `flow_expired`, `provider_unavailable`, `break_glass_restricted`, `break_glass_immutable`, `break_glass_rotating` |
-| `authz` | `authz_stale`, `authz_epoch_unknown`, `role_not_allowed`, `authenticated_write_action`, `action_not_allowed`, `invalid_action`, `invalid_pattern`, `unknown_principal`, `virtual_action_not_applicable`, `virtual_patterns_not_applicable` |
-| `repository` | `repository_disabled`, `repository_referenced`, `invalid_key`, `invalid_member`, `invalid_document`, `not_applicable`, `unknown_format`, `unsupported_class`, `batch_too_large`, `not_a_package`, `no_deploy_target` |
+| `authz` | `authz_stale`, `authz_epoch_unknown`, `role_not_allowed`, `action_not_allowed`, `invalid_pattern` (a CI mapping); a refused policy is `validation_failed` with its reasons |
+| `repository` | `repository_disabled`, `repository_referenced`, `not_applicable`, `unsupported_class`, `batch_too_large`, `not_a_package`, `no_deploy_target` |
 | `files` | `invalid_path`, and the codes of R-STOR-007, R-STOR-012, R-STOR-013, R-STOR-016, R-STOR-018 |
 | `endpoints` | `endpoint_read_only`, and the codes of R-EP-012 to R-EP-017 (exposure rule validation) |
 
@@ -325,7 +325,7 @@ Changes to the contracts above; the page of the area is [endpoints.md](endpoints
 | rate-limit fields | `setRateLimitFields` adds `RateLimit-Policy` and `RateLimit` instead of setting them, so the endpoint class and the API class both appear |
 | `app.App` | `Authorizer()` returns the decision point, for the integration tests that ask whether a grant has reached the replica |
 | wiring | `exposureArea` (ceiling and rule service) and `endpointsArea` (the classes' stages); `wireAuthz` takes the ceiling as an input |
-| error codes | `endpoint_read_only`, `invalid_version_range`, `dimension_not_supported`, `format_not_exposable`, `endpoint_not_configured`, `exposure_rule_limit_reached` |
+| error codes | `endpoint_read_only`, `endpoint_not_configured`, `exposure_rule_limit_reached`; a refused rule is `validation_failed` with the reasons `unknown`, `pattern`, `version_range` and `not_for_kind` |
 
 ## As built by the repository and files areas (WP1.4 HTTP, WP1.5)
 

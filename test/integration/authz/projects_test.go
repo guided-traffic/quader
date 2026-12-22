@@ -121,7 +121,7 @@ func TestR_AUTHZ_026_AnOwnerWritesThePoliciesOfItsProject(t *testing.T) {
 			t.Fatalf("%d audit events naming the project", n)
 		}
 	})
-	t.Run("R-AUTHZ-004 a key of no repository of the project is unknown_repository, a selector with a slash invalid_pattern", func(t *testing.T) {
+	t.Run("R-AUTHZ-004 a key of no repository of the project is unknown, a selector with a slash a pattern refused", func(t *testing.T) {
 		f := f.at(t)
 		wantStatus(t, f.cl.Do(alice, "POST", web, projectPolicyBody("x", []string{"npm-internal"})), 422, "unknown")
 		wantStatus(t, f.cl.Do(alice, "POST", web, projectPolicyBody("x", []string{"mobile/npm-internal"})), 422, "pattern")
@@ -136,7 +136,7 @@ func TestR_AUTHZ_026_AnOwnerWritesThePoliciesOfItsProject(t *testing.T) {
 			t.Fatalf("%d policies", n)
 		}
 	})
-	t.Run("R-API-033 a bare key in a global policy is invalid_pattern", func(t *testing.T) {
+	t.Run("R-API-033 a bare key in a global policy is a pattern refused", func(t *testing.T) {
 		f := f.at(t)
 		bare := policyBody("bare")
 		bare["resources"] = map[string]any{"repositories": []string{"npm-internal"}}

@@ -2201,7 +2201,7 @@ type DebSettings struct {
 
 	// UpstreamKeys Remote. ASCII-armored OpenPGP public keys of the upstream, one block of 1 to 32 certificates and at most 256 KiB: the
 	// remote verifies the signatures of its upstream's release documents against them (R-DEB-020). `null` leaves the remote
-	// unverified; a mirror and a member of a virtual repository need them (`422 deb_upstream_keys_required`).
+	// unverified; a mirror needs them (`422 required`), and a member of a virtual repository too (the reason `needs_other` at the member).
 	UpstreamKeys *string `json:"upstreamKeys,omitempty"`
 }
 

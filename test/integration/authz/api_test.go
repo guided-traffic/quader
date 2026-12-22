@@ -442,7 +442,7 @@ func TestR_AUTHZ_022_RolesAndBindingsOverHTTP(t *testing.T) {
 		f := f.at(t)
 		wantProblem(t, f.cl.Do(me, "PUT", bindings+"/admin/authenticated", nil), 422, "principal_not_allowed")
 		wantProblem(t, f.cl.Do(me, "PUT", bindings+"/admin/anonymous", nil), 422, "principal_not_allowed")
-		wantStatus(t, f.cl.Do(me, "PUT", bindings+"/god/user:bob", nil), 422, "unknown")
+		wantStatus(t, f.cl.Do(me, "PUT", bindings+"/god/user:bob", nil), 422, "not_one_of")
 		wantStatus(t, f.cl.Do(me, "PUT", bindings+"/auditor/user:ghost", nil), 422, "unknown")
 		auto := f.e.Group("everyone")
 		f.e.Exec("UPDATE user_group SET auto_join = true WHERE principal_id = $1::uuid", auto.ID)
@@ -483,7 +483,7 @@ func TestR_AUTHZ_022_RolesAndBindingsOverHTTP(t *testing.T) {
 		if one := f.cl.Do(me, "GET", bindings+"?role=auditor&principal=user:bob", nil).Items(t); len(one) != 1 {
 			t.Fatalf("%v", one)
 		}
-		wantStatus(t, f.cl.Do(me, "GET", bindings+"?role=nope", nil), 422, "unknown")
+		wantStatus(t, f.cl.Do(me, "GET", bindings+"?role=nope", nil), 422, "not_one_of")
 	})
 	t.Run("R-AUTHZ-022 R-API-033 the last admin binding is removed while the local administrator is disabled", func(t *testing.T) {
 		f := f.at(t)

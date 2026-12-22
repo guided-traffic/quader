@@ -239,7 +239,7 @@ func (s *MappingService) delegationFields(in DelegationInput) []errs.FieldError 
 }
 
 // delegateOf resolves the delegate's reference to its kind and principal ID in the write's transaction; 422
-// unknown_principal for a user or group that does not exist.
+// with the reason unknown for a user or group that does not exist.
 func delegateOf(ctx context.Context, qs *q.Queries, ref string) (kind, id string, err error) {
 	r, err := authz.ParseRef(ref)
 	if err != nil {

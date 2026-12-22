@@ -1238,7 +1238,7 @@ Acceptance criteria:
 
 - Integration `rpmlocal`: an endpoint that exposes `quader-hello < 2.0` serves metadata with `1.0` and without `2.0`, whose `repomd.xml`
   verifies with the repository's key; the `2.0` package and the root's `comps.xml` answer `404` there.
-- Integration `endpoints`: a rule that narrows an RPM remote answers `422` `dimension_not_supported` at `/packages` and `/versions`; a
+- Integration `endpoints`: a rule that narrows an RPM remote answers `422` with the reason `not_for_kind` at `/packages` and `/versions`; a
   rule that exposes it whole is taken.
 - Integration `rpmvirtual`: on an endpoint that does not fill, a virtual's metadata list the local member's package and the remote
   member's cached one, not its uncached one, whose member path answers `404`, and verify with the virtual's key; after a fill through the

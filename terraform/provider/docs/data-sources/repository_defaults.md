@@ -144,7 +144,7 @@ Read-Only:
 - `mirror` (Attributes) Remote (R-DEB-024, Q-DEB-17). What a mirror of an APT archive keeps; present in both modes and effective in mode `mirror`. A caller without `repositories:write-config` on the project cannot change it on a mirror (R-REPO-050, `422 admin_only`). (see [below for nested schema](#nestedatt--repository--deb--mirror))
 - `origin` (String) Local and virtual. The `Origin` field of every `Release`; printable ASCII without `:`, 1 to 64 characters.
 - `suites` (List of String) Virtual. Suites served besides those of the local members.
-- `upstream_keys` (String) Remote. ASCII-armored OpenPGP public keys of the upstream, one block of 1 to 32 certificates and at most 256 KiB: the remote verifies the signatures of its upstream's release documents against them (R-DEB-020). `null` leaves the remote unverified; a mirror and a member of a virtual repository need them (`422 deb_upstream_keys_required`).
+- `upstream_keys` (String) Remote. ASCII-armored OpenPGP public keys of the upstream, one block of 1 to 32 certificates and at most 256 KiB: the remote verifies the signatures of its upstream's release documents against them (R-DEB-020). `null` leaves the remote unverified; a mirror needs them (`422 required`), and a member of a virtual repository too (the reason `needs_other` at the member).
 
 <a id="nestedatt--repository--deb--mirror"></a>
 ### Nested Schema for `repository.deb.mirror`

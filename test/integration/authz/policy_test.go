@@ -309,7 +309,7 @@ func TestR_AUTHZ_022_RoleBindings(t *testing.T) {
 		}{
 			{authz.RoleAuditor, "ci:gitlab-internal/acme-publish", errs.ReasonRoleNotAllowed.String()},
 			{authz.RoleAuditor, "user:ghost", errs.ReasonUnknown.String()},
-			{authz.Role("owner"), "user:carol", errs.ReasonUnknown.String()},
+			{authz.Role("owner"), "user:carol", errs.FieldNotOneOf.String()},
 		} {
 			_, _, err := a.svc.BindRole(ctx, actor, tc.role, tc.ref)
 			problem(t, err, 422, tc.code)

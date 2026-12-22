@@ -481,7 +481,7 @@ describe('Exposure rule editor', () => {
         throw new ApiError(
           422,
           {
-            code: 'invalid_version_range',
+            code: 'validation_failed',
             errors: [{ pointer: '/versions/range', code: 'invalid_value', reason: 'version_range', detail: 'bad' }],
           },
           null,

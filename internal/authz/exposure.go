@@ -167,7 +167,7 @@ func ruleFormatIn(reg *catalog.Registry, format string) ruleFormat {
 
 // compileRule compiles the dimensions of one rule for its repository's format. A rule of a format without the versions dimension
 // never refuses on a version (endpoints.md Q-EP-117): the format cannot narrow versions (a rule that would is refused with 422
-// dimension_not_supported), so the stored default prereleases false constrains nothing there, and its rules expose what their
+// and the reason not_for_kind), so the stored default prereleases false constrains nothing there, and its rules expose what their
 // packages and paths name, every version of it.
 func compileRule(id, name string, revision int64, enabled bool, d ruleDims, f ruleFormat) (*compiledRule, error) {
 	r := &compiledRule{id: id, name: name, revision: revision, enabled: enabled, prereleases: d.Prereleases || !f.versions}

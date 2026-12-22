@@ -6501,9 +6501,9 @@ export interface paths {
          * Create an exposure rule
          * @description Stores a rule on a configured endpoint (R-EP-012). The rule takes effect on every replica
          *     within the bound of R-AUTHZ-028; a request that sends the returned `Quader-Authz-Epoch` in
-         *     `Quader-Authz-Min-Epoch` sees it at once. Validation answers `422` with the code of the first
-         *     problem (`unknown_repository`, `invalid_pattern`, `invalid_version_range`,
-         *     `dimension_not_supported`, `format_not_exposable`) and every problem as a field error. A rule
+         *     `Quader-Authz-Min-Epoch` sees it at once. Validation answers `422 validation_failed` with every
+         *     problem as a field error `invalid_value` and its reason (`unknown` repository, `pattern`,
+         *     `version_range`, `not_for_kind` for a dimension or a format the repository cannot be exposed by). A rule
          *     on an endpoint in mode `all` is saved with the warning `endpoint_not_in_rules_mode`. At most
          *     1,000 rules per endpoint (`409 exposure_rule_limit_reached`); an inert endpoint takes no new
          *     rule (`409 endpoint_not_configured`). Audited as `endpoint.exposure.created`.
@@ -7612,7 +7612,7 @@ export interface paths {
          *     key answers `422 secret_value_required` at `/apiKey`: the key was given for the old host (Q-REPO-503). `docsSearchUrl` while
          *     the configuration declares `agent.docs_search_url` answers `409 managed_by_config`. `access.allow` and `access.deny` replace a
          *     list whole with references `user:<name>` and `group:<name>` (at most 1,000 each; an unknown one answers `400` at its index with
-         *     `unknown_principal`, another kind `principal_not_allowed`). `access.anonymous: true` while the default endpoint admits no request
+         *     the reason `unknown`, another kind `principal_not_allowed`). `access.anonymous: true` while the default endpoint admits no request
          *     without a credential answers `409 agent_anonymous_unavailable`. Writes `settings.agent.changed` with the members it changed,
          *     never the key; a patch that changes nothing writes none and keeps the revision. Needs `settings:write`.
          */
@@ -8354,7 +8354,7 @@ export interface paths {
          *     deleted) takes an owner only from `manage` or `content:bypass`, and on an unclaimed name without
          *     versions this pre-assigns it. A caller who may not is refused with `403`, whether or not the
          *     repository or the name exists; a CI token always gets `403 ci_token_restricted`. An owner
-         *     reference that names no owner identity answers `422 unknown_principal`; one that owns the name
+         *     reference that names no owner identity answers `422` with the reason `unknown`; one that owns the name
          *     already answers `409 already_exists`. `Location` is the owners of the name. The change and
          *     its audit event `authz.ownership.added` commit together.
          */
@@ -8416,7 +8416,7 @@ export interface paths {
          *     Needs `policies:read`, or the identity is the caller itself or one of its groups; such a caller
          *     sees only names of repositories it may read, so a page may hold fewer items than `limit` while a
          *     `nextCursor` exists. `repository` narrows the list to one repository. An owner reference that
-         *     names no owner identity answers `422 unknown_principal`.
+         *     names no owner identity answers `422` with the reason `unknown`.
          */
         get: operations["listOwnedPackages"];
         put?: never;
@@ -28259,7 +28259,7 @@ export interface components {
             /**
              * @description Remote. ASCII-armored OpenPGP public keys of the upstream, one block of 1 to 32 certificates and at most 256 KiB: the
              *     remote verifies the signatures of its upstream's release documents against them (R-DEB-020). `null` leaves the remote
-             *     unverified; a mirror and a member of a virtual repository need them (`422 deb_upstream_keys_required`).
+             *     unverified; a mirror needs them (`422 required`), and a member of a virtual repository too (the reason `needs_other` at the member).
              * @default null
              */
             upstreamKeys: string | null;

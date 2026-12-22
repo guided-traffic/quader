@@ -453,7 +453,7 @@ func TestR_AUTHZ_026_ListFilterByProject(t *testing.T) {
 		t.Fatalf("a repository filter must keep a project policy only for its project's repositories: %v %v", got, err)
 	}
 	if _, err := s.Select(t.Context(), all, ListFilter{Repository: "web-npm"}); err == nil {
-		t.Fatal("a repository filter names the project (422 unknown_repository)")
+		t.Fatal("a repository filter names the project (422, reason unknown)")
 	}
 	got, err = s.Select(t.Context(), all, ListFilter{Repository: "it/npm-internal"})
 	if err != nil || len(got) != 0 {

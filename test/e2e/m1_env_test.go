@@ -395,6 +395,20 @@ func (r reply) FieldCode() string {
 	return p.Errors[0].Code
 }
 
+// FieldReason is the reason of the first field error, the rule an invalid_value breaks.
+func (r reply) FieldReason() string {
+	var p struct {
+		Errors []struct {
+			Reason string `json:"reason"`
+		} `json:"errors"`
+	}
+	_ = json.Unmarshal(r.Body, &p)
+	if len(p.Errors) == 0 {
+		return ""
+	}
+	return p.Errors[0].Reason
+}
+
 func (r reply) JSON(t testing.TB, v any) {
 	t.Helper()
 	if err := json.Unmarshal(r.Body, v); err != nil {

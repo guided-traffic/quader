@@ -132,7 +132,7 @@ deb:
   upstreamKeys: null                    # default: the releases are stored unverified; an ASCII-armored block of 1 to 32 public certificates, at most 256 KiB
   upstreamKeyList: []                   # read-only: each key of upstreamKeys with fingerprint, userId and created, derived on save
   mirror:                               # present in both modes, read in mode mirror
-    suites: []                          # default; 1 to 32, required in mode mirror (422 deb_mirror_suites_required); example: [trixie, trixie-updates]
+    suites: []                          # default; 1 to 32, required in mode mirror (422 required); example: [trixie, trixie-updates]
     components: [main]                  # default; 1 to 32
     architectures: [amd64]              # default; 1 to 16, not all (always kept)
     translations: [en]                  # default; at most 16 languages of i18n/Translation-<language>
@@ -143,7 +143,7 @@ key: apt                                # example
 class: virtual
 format: deb
 virtual:
-  members: [deb-local, debian]          # example; local and remote Debian repositories of the same project, in merge order; a remote member needs deb.upstreamKeys (422 deb_member_unverified)
+  members: [deb-local, debian]          # example; local and remote Debian repositories of the same project, in merge order; a remote member needs deb.upstreamKeys (422, reason needs_other)
   deployTarget: deb-local               # example; the local member that receives uploads and deletions; null: none (403)
 deb:
   suites: []                            # default; suites served besides those of the local members, at most 32; example: [trixie]

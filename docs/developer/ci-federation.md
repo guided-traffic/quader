@@ -1130,7 +1130,7 @@ flowchart LR
 |---|---|
 | [claims/roles.go](../../internal/ci/claims/roles.go) | `Roles.Fork` (claims that must agree), `Roles.ForkEvents` (events that run a fork's code), `ForkPipeline` |
 | [profile/table.go](../../internal/ci/profile/table.go) | GitLab requires `job_project_id` (Q-CI-109); GitHub and Forgejo list `pull_request_target` (Q-CI-110) |
-| [issuers_validate.go](../../internal/ci/issuers_validate.go) | an issuer's `required_claims` keep every claim of the profile's `Fork` that the profile requires (`invalid_claims`) |
+| [issuers_validate.go](../../internal/ci/issuers_validate.go) | an issuer's `required_claims` keep every claim of the profile's `Fork` that the profile requires (the reason `must_include`) |
 | [select.go](../../internal/ci/select.go) | the guard in `selectOn`; no caps, no `Selection.CrossProject` |
 | migration `00222_ci_no_fork_pipelines.sql` | drops `ci_token_issuances.cross_project` and the option from stored mappings |
 

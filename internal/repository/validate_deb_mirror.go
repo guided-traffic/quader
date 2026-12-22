@@ -13,7 +13,7 @@ import (
 
 const debSuitesPointer = "/deb/mirror/suites"
 
-// validateDebMirror refuses a remote Debian repository in mode mirror that names no suite with 422 deb_mirror_suites_required.
+// validateDebMirror refuses a remote Debian repository in mode mirror that names no suite with 422 required at deb.mirror.suites.
 func validateDebMirror(v *validation, d *Document) {
 	if remoteMode(d) != ModeMirror {
 		return

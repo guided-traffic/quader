@@ -7,7 +7,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 400 Bad Request
 
 <details>
-<summary>136 codes</summary>
+<summary>131 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -54,7 +54,6 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `description_required` | **Description required.** A token needs a description of 1 to 1024 characters. |
 | `digest_mismatch` | **Digest mismatch.** A digest the upload announced (sha256\_digest or md5\_digest) is not the digest of the bytes received. Nothing was stored; upload the file again. |
 | `digest_required` | **Digest required.** The upload announces neither sha256\_digest nor md5\_digest, so the bytes cannot be checked against what the client built. Send sha256\_digest, the hexadecimal SHA-256 of the file, with it. |
-| `dimension_not_supported` | **Dimension not supported.** The repository's format has no package names, versions or tags for this exposure rule dimension; generic repositories are exposed through paths. |
 | `discovery_unreachable` | **Discovery unreachable.** The discovery document or the key set of the issuer could not be fetched; the detail names the failure class, never a response body. |
 | `empty_grant` | **Empty grant.** A mapping needs at least one policy, group, inline grant, service account or claim group. |
 | `every_job_on_public_issuer` | **Every job on a public issuer.** On a public issuer "every job" would be every job of every account at the CI service: an every-job mapping exists only on an issuer with public\_issuer false. On a public issuer the broadest mapping pins one group, organisation or workspace by its ID. |
@@ -62,7 +61,6 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `every_job_tier_only` | **Every job only in its own mapping.** The condition {"everyJob": true} is the whole condition of an issuer's every-job mapping and stands nowhere else; that mapping has no other condition. |
 | `exceeds_ceiling` | **Exceeds the configured ceiling.** A runtime value must not exceed the ceiling set in the Helm configuration. |
 | `flow_expired` | **Login expired.** The login flow is unknown, used or older than ten minutes. Start the login again. |
-| `format_not_exposable` | **Format not exposable.** The repository's format cannot be served on an endpoint with exposure rules yet. |
 | `groups_not_allowed_in_project` | **Groups not allowed in a project mapping.** A project Owner's mapping grants through the project's own policies and inline grants over its repositories; groups are global grants. |
 | `hex_upstream_key_required` | **Hex upstream key required.** A Hex remote reads only what a key of its upstream signed. Set hex.upstreamPublicKey to the upstream's public key as PEM, the file it serves at public\_key, or hex.upstreamRootKeys for an upstream that signs with key lists. A create from the preset's URL has hex.pm's root keys. |
 | `invalid_audit_range` | **Invalid audit range.** The time range of the audit query or export is missing, ends before it starts, or exceeds the 400 days an export may cover. Send from and to as RFC 3339 times, with to after from. |
@@ -79,7 +77,6 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `invalid_schedule` | **Invalid schedule.** The schedule is not an expression of five fields in UTC (minute, hour, day of month, month, day of week 0-6 or SUN-SAT); seconds, `?` and `7` are not accepted. |
 | `invalid_scope` | **Invalid scope.** The token scope has an unknown field or action, an unknown endpoint, or exceeds the size limits. |
 | `invalid_ttl` | **Invalid lifetime.** Give ttlSeconds (at least 60, or 0 for a non-expiring service-account token) or expiresAt, not both, and at least 60 seconds ahead. |
-| `invalid_version_range` | **Invalid version range.** The format refuses the version range of an exposure rule, or the range is longer than 256 characters. |
 | `issuer_mismatch` | **Issuer mismatch.** The issuer value of the discovery document is not exactly the configured issuer, or the ci\_issuer of an exchange names another issuer than the token's iss. |
 | `issuer_not_available` | **Issuer not available to projects.** A project's mapping can be created or changed only on a CI issuer that an administrator made available to projects. |
 | `kind_not_available` | **Issuer kind not available.** The kinds github and generic are not available in this release. |
@@ -132,8 +129,6 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `unknown_group` | **Unknown group.** A mapping names a group that does not exist. |
 | `unknown_login_provider` | **Unknown login provider.** The triggering user of a mapping names a login provider that auth.oidc.providers does not configure. |
 | `unknown_policy` | **Unknown policy.** A mapping names a permission policy that does not exist. |
-| `unknown_principal` | **Unknown principal.** No principal of this reference exists. |
-| `unknown_repository` | **Unknown repository.** A key selector names a repository that does not exist. |
 | `unknown_service_account` | **Unknown service account.** A mapping names a service account that does not exist. |
 | `unpinned_write` | **Unpinned write.** A write granted through a policy or a group needs a pin on an immutable ID claim; an inline grant with ownership bind\_project is the exception on a private issuer. |
 | `unprotected_write` | **Unprotected write.** A mapping that grants deploy, overwrite or delete needs the issuer's protection claim (ref\_protected for GitLab and GitHub) equals true in its top-level all, or options.allowUnprotectedRefs. |
@@ -505,7 +500,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `deb_invalid_archive` | **Invalid Debian package archive.** The upload is not an ar archive in the layout of deb(5), or a bound of the archive is crossed. |
 | `deb_invalid_control` | **Invalid Debian control file.** The control file breaks the strict syntax Quader copies into its indexes, or a required field is missing or outside its grammar. The detail names the field. |
 | `deb_unsupported_compression` | **Unsupported control archive compression.** The control archive is compressed with a method other than none, gzip, xz or zstd. |
-| `deb_upstream_keys_required` | **Upstream keys required.** A mirror, and a remote that is a member of a virtual repository, needs deb.upstreamKeys. |
+| `deb_upstream_keys_required` | **Upstream keys required.** A mirror needs deb.upstreamKeys to verify the releases it keeps. |
 | `encrypted_key_unsupported` | **Encrypted key not supported.** The private key of the client certificate is protected by a password; upload it unencrypted (PKCS #8, PKCS #1 or SEC 1). Quader seals it at once. |
 | `export_too_large` | **Export too large.** The export would exceed vulnerabilities.export.max\_rows; narrow the filter. |
 | `hex_invalid_package` | **Invalid Hex package.** The tarball is not a Hex package Quader reads: no tar of VERSION 3, CHECKSUM, metadata.config and contents.tar.gz, a CHECKSUM that is not the members' checksum, a metadata.config whose terms do not read, a contents.tar.gz the client would not unpack, a new name outside hex.pm's rule or reserved, a version with build metadata, or a requirement Hex does not read; or a documentation that is no gzipped tar the client unpacks. The detail names what is wrong. Nothing was stored. |

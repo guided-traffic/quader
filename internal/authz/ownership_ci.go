@@ -28,7 +28,7 @@ func parseCIRepositoryRef(ref string) (CIRepository, bool) {
 	return CIRepository{Issuer: m[1], RepositoryID: m[2]}, true
 }
 
-// ciIssuerID resolves the issuer of a CI repository reference by name; an unknown issuer is 422 unknown_principal,
+// ciIssuerID resolves the issuer of a CI repository reference by name; an unknown issuer is 422 with the reason unknown,
 // as an unknown principal is (Q-AUTHZ-157).
 func ciIssuerID(ctx context.Context, qs *q.Queries, p CIRepository) (string, error) {
 	ids, err := qs.CiIssuerIDByName(ctx, p.Issuer)

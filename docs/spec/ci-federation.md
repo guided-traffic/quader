@@ -175,7 +175,7 @@ Several GitLab instances are several CI issuers (R-CI-005). Quader MUST NOT acce
 `pin_claims` (the profile's ID claims, R-CI-031). Any other claim answers 422
 `pin_claim_not_immutable`. A path or name claim in `pin_claims` would satisfy the pinning rule of
 R-CI-005 with exactly the claims that rule exists to exclude. A `recipe` or a role claim on a named kind answers 422
-(`invalid_recipe`, `role_claim_fixed`). For an issuer URL that is public by construction, a public host of a profile
+(the reasons `not_for_kind` and `fixed_value`). For an issuer URL that is public by construction, a public host of a profile
 (`https://gitlab.com`, `https://token.actions.githubusercontent.com`, `https://codeberg.org/api/actions`,
 `https://agent.buildkite.com`), `public_issuer: false` answers 422 `public_issuer_required`.
 
@@ -2574,7 +2574,7 @@ its mappings themselves, a delegation serves a user or group that holds no Maint
 covers:
 
 - A system administrator creates a *delegation* on a CI issuer for a user or group (`delegate`: `user:<name>` or `group:<name>`;
-  `422 unknown_principal` for one that does not exist). It lists:
+  `422` with the reason `unknown` for one that does not exist). It lists:
   - the repository IDs and/or tenant IDs the delegate may write mappings for, in the normalised identity of the issuer's
     profile (R-CI-031): a GitLab `project_id` or `namespace_id`, a GitHub `repository_id` or `repository_owner_id`, a
     Bitbucket `repositoryUuid` or `workspaceUuid`;
@@ -2868,7 +2868,7 @@ publishes OIDC discovery or a configured `jwks_uri` and signs with an allowed as
 R-CI-034 prefill it per CI system.
 
 - The administrator sets `required_claims` (at least `iss`, `aud`, `exp`, `sub`), `pin_claims` and the role claims of R-CI-031;
-  a recipe fills each that is left out. With `public_issuer: true`, `pin_claims` must not be empty (422 `invalid_claims`).
+  a recipe fills each that is left out. With `public_issuer: true`, `pin_claims` must not be empty (422 `required`).
 - **Correction (2026-12-04): Azure DevOps.** The issuer `https://vstoken.dev.azure.com/<organization id>` that catalog
   CIOIDC-004 records is deprecated since 2026-07-01 and reaches its end of life on 2027-07-01; its tokens carry the shared
   audience `api://AzureADTokenExchange`, and new service connections use Entra, whose federated tokens can only be
@@ -3213,7 +3213,7 @@ holds):
   used in the request" ([access token claims reference](https://learn.microsoft.com/en-us/entra/identity-platform/access-token-claims-reference),
   read 2026-12-04). The recipe was checked against a fixture whose `aud` was this server's URL, which no such token carries. The
   recipe now has no default audience (`audienceRequired` of the profile): an Entra issuer without `allowed_audiences` is refused
-  (422 `audience_required` at `/allowedAudiences`), and the administrator enters the client ID of Quader's app registration, whose manifest
+  (422 `required` at `/allowedAudiences`), and the administrator enters the client ID of Quader's app registration, whose manifest
   sets `requestedAccessTokenVersion: 2` so that the issuer ends in `/v2.0`. The fixture's `aud` is that client ID; the profile's
   check at start refuses a URL there.
 - Where the token names no repository (Entra, Kubernetes), the owner identity of R-CI-015 is the identity's immutable ID (the service

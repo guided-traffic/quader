@@ -66,7 +66,7 @@ func (e *env) exposure(t *testing.T) {
 		return e.st.Do(e.r, http.MethodPost, "/api/v1/endpoints/customers/exposure-rules", e.admin, []byte(`{"name":"acme","repository":"`+
 			project+`/`+repo+`","packages":{"include":["acme-*"]},"versions":{"range":"`+rng+`"},"prereleases":false}`))
 	}
-	if a := rule(">= 1.0,"); a.Status != http.StatusUnprocessableEntity || !strings.Contains(string(a.Body), "invalid_version_range") {
+	if a := rule(">= 1.0,"); a.Status != http.StatusUnprocessableEntity || !strings.Contains(string(a.Body), `"reason":"version_range"`) {
 		t.Fatalf("a range RubyGems does not read: %d %s", a.Status, a.Body)
 	}
 	a := rule("~> 1.0")

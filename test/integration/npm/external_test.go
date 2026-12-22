@@ -132,7 +132,7 @@ func TestR_NPM_034_AVirtualRepositoryServesAnExternalTarballThroughANamedGeneric
 }
 
 // createRefusesUnknownExternalKeys: the management API on the role api refuses a virtual npm repository whose npm.externalDependencies
-// names a key of no repository or a repository that is no generic remote, with unknown_reference at each key's pointer, and creates
+// names a key of no repository (reason unknown) or a repository that is no generic remote (reason other_format) at each key's pointer, and creates
 // it once every key names a generic remote (Q-NPM-112). npm-all above was written around the service, so its stale key stays for the
 // serve path.
 func createRefusesUnknownExternalKeys(t *testing.T, st *testenv.Stack, admin string) {
@@ -152,7 +152,7 @@ func createRefusesUnknownExternalKeys(t *testing.T, st *testenv.Stack, admin str
 		t.Fatalf("a create with unknown keys: %d %.300s", a.Status, a.Body)
 	}
 	if len(problem.Errors) != 2 || problem.Errors[0]["pointer"] != "/npm/externalDependencies/1" || problem.Errors[1]["pointer"] != "/npm/externalDependencies/2" ||
-		testenv.FieldRule(problem.Errors[0]) != "unknown" || testenv.FieldRule(problem.Errors[1]) != "unknown" {
+		testenv.FieldRule(problem.Errors[0]) != "unknown" || testenv.FieldRule(problem.Errors[1]) != "other_format" {
 		t.Errorf("the refusal: %s", a.Body)
 	}
 	if a := create("ext-tarballs"); a.Status != http.StatusCreated {

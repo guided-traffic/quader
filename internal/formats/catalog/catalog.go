@@ -205,7 +205,7 @@ type Facts struct {
 	// pre-releases would expose a flagged version (Q-VSX-116).
 	PrereleaseFlag string
 	// SystemOnly is true for a format whose only repository is one the product declares in the project upstream (ClamAV's
-	// definitions, formats/clamav.md R-CLAMAV-001, ADR-225): no caller creates a repository of it (422 format_system_only at
+	// definitions, formats/clamav.md R-CLAMAV-001, ADR-225): no caller creates a repository of it (422 with the reason system_only at
 	// /format), GET /api/v1/formats lists it with systemOnly true so that no creation form offers it, and the per-class enums of
 	// the create schemas leave it out. Register refuses it with the class remote or virtual; formats.Validate refuses it with a
 	// route of the kind Upload.
@@ -463,7 +463,7 @@ type Exposure struct {
 	Exposable bool
 	// Packages, Versions and Tags say whether the format has package names,
 	// versions and tags; a rule that narrows a dimension the format lacks is
-	// refused with 422 dimension_not_supported.
+	// refused with 422 and the reason not_for_kind.
 	Packages, Versions, Tags bool
 	// Versioning parses versions and ranges; required when Versions is true.
 	Versioning Versioning

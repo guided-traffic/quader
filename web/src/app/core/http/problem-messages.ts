@@ -134,12 +134,6 @@ export function describeProblem(error: ApiError): ProblemText {
       return known($localize`:@@problem.endpoint_not_configured:This endpoint is no longer configured, so its rules cannot be created or replaced.`);
     case 'exposure_rule_limit_reached':
       return known($localize`:@@problem.exposure_rule_limit_reached:This endpoint has reached the maximum number of exposure rules.`);
-    case 'format_not_exposable':
-      return known($localize`:@@problem.format_not_exposable:Repositories of this format cannot be exposed through rules yet.`);
-    case 'invalid_version_range':
-      return known($localize`:@@problem.invalid_version_range:The version range is not valid in the syntax of this format.`);
-    case 'dimension_not_supported':
-      return known($localize`:@@problem.dimension_not_supported:This format has no such filter.`);
     case 'invalid_audit_range':
       return known($localize`:@@problem.invalid_audit_range:The export needs a start and an end, at most 400\u00a0days apart.`);
     case 'key_ring_incompatible':

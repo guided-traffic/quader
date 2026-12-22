@@ -17,17 +17,19 @@ func TestR_AUTHZ_026_OwnerFiltersTellNothingAboutOtherObjects(t *testing.T) {
 		Entries: []Entry{{Principal: "user:alice", Actions: []string{"read"}}},
 	}}}
 	for _, tc := range []struct {
-		name string
-		f    ListFilter
-		code string
+		name    string
+		f       ListFilter
+		pointer string
 	}{
-		{"an unknown principal", ListFilter{Principal: "user:nobody", Project: "web"}, errs.CodeUnknownPrincipal},
-		{"an unknown repository", ListFilter{Repository: "web/no-such-repo", Project: "web"}, errs.CodeUnknownRepository},
-		{"a repository without its project", ListFilter{Repository: "web-npm", Project: "web"}, errs.CodeUnknownRepository},
+		{"an unknown principal", ListFilter{Principal: "user:nobody", Project: "web"}, "/principal"},
+		{"an unknown repository", ListFilter{Repository: "web/no-such-repo", Project: "web"}, "/repository"},
+		{"a repository without its project", ListFilter{Repository: "web-npm", Project: "web"}, "/repository"},
 	} {
 		t.Run(tc.name+" is 422 for the holder of the capability", func(t *testing.T) {
-			if _, err := s.Select(t.Context(), all, tc.f); err == nil {
-				t.Fatal("no error")
+			_, err := s.Select(t.Context(), all, tc.f)
+			ee, ok := errs.As(err)
+			if !ok || ee.Status() != 422 || len(ee.Fields) != 1 || ee.Fields[0].Pointer != tc.pointer || ee.Fields[0].Rule() != errs.ReasonUnknown.String() {
+				t.Fatalf("%v", err)
 			}
 		})
 		t.Run(tc.name+" answers an empty list for an Owner", func(t *testing.T) {

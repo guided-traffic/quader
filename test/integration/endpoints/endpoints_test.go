@@ -449,16 +449,16 @@ func TestR_EP_016_EndpointAndExposureAPI(t *testing.T) {
 		}
 	})
 
-	t.Run("R-EP-012 validation answers 422 with the code of the first problem and every field", func(t *testing.T) {
+	t.Run("R-EP-012 validation answers 422 with the rule of the first problem and every field", func(t *testing.T) {
 		e := e.at(t)
 		for _, c := range []struct {
 			body, code, pointer string
 		}{
-			{`{"name":"v1","repository":"it/generic-local","packages":{"include":["x"]}}`, errs.CodeDimensionNotSupported, "/packages"},
-			{`{"name":"v2","repository":"it/generic-local","versions":{"range":">=1.0.0"}}`, errs.CodeDimensionNotSupported, "/versions"},
-			{`{"name":"v3","repository":"it/ghost"}`, errs.CodeUnknownRepository, "/repository"},
-			{`{"name":"v4","repository":"it/generic-local","paths":{"include":["a//b"]}}`, errs.CodeInvalidPattern, "/paths/include/0"},
-			{`{"name":"Bad Name","repository":"it/generic-local"}`, "pattern", "/name"},
+			{`{"name":"v1","repository":"it/generic-local","packages":{"include":["x"]}}`, errs.ReasonNotForKind.String(), "/packages"},
+			{`{"name":"v2","repository":"it/generic-local","versions":{"range":">=1.0.0"}}`, errs.ReasonNotForKind.String(), "/versions"},
+			{`{"name":"v3","repository":"it/ghost"}`, errs.ReasonUnknown.String(), "/repository"},
+			{`{"name":"v4","repository":"it/generic-local","paths":{"include":["a//b"]}}`, errs.ReasonPattern.String(), "/paths/include/0"},
+			{`{"name":"Bad Name","repository":"it/generic-local"}`, errs.ReasonName.String(), "/name"},
 		} {
 			a := e.api("POST", "/api/v1/endpoints/customers/exposure-rules", []byte(c.body))
 			m := a.JSON(t)
@@ -512,7 +512,7 @@ func TestR_EP_016_EndpointAndExposureAPI(t *testing.T) {
 		if off := check(`{"repository":"it/generic-other","paths":["a"]}`); !strings.Contains(string(off.Body), `"reason":"rule_disabled"`) {
 			t.Fatalf("a disabled rule: %s", off.Body)
 		}
-		if bad := check(`{"repository":"it/generic-local","versions":["1.0.0"]}`); bad.Status != 422 || bad.JSON(t)["code"] != errs.CodeValidation || !strings.Contains(string(bad.Body), `"code":"`+errs.CodeDimensionNotSupported+`"`) {
+		if bad := check(`{"repository":"it/generic-local","versions":["1.0.0"]}`); bad.Status != 422 || bad.JSON(t)["code"] != errs.CodeValidation || !strings.Contains(string(bad.Body), `"reason":"`+errs.ReasonNotForKind.String()+`"`) {
 			t.Fatalf("versions on generic: %d %s", bad.Status, bad.Body)
 		}
 		if missing := check(`{"repository":"it/ghost"}`); missing.Status != 404 {

@@ -987,7 +987,7 @@ flowchart LR
 
 - **Exposure** (R-EP-018): packages on an endpoint with rules by name, version and a range of apk's order, as Go's (go.md R-GO-021),
   for a local and a virtual repository (Q-APK-76). A remote is exposed whole: a rule that narrows it is refused with `422`
-  `dimension_not_supported` and the reason (Q-APK-75); a subset of a distribution is a virtual over the remote.
+  `not_for_kind` and the format's words (Q-APK-75); a subset of a distribution is a virtual over the remote.
 - **The indexes** of a local or virtual repository on an endpoint with rules list what the endpoint exposes, both files of a directory
   alike, signed with the repository's keys as on the default endpoint (Q-APK-74): a local's published pair is cut at the request, entry
   by entry, and signed again; a virtual's merge lets in of each member only what the view exposes, so its one signature covers the cut.

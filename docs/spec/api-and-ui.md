@@ -5796,7 +5796,7 @@ and [search-model.ts](../../web/src/app/features/search/search-model.ts); nothin
   **Name** sorts by the name and, chosen again, returns to the best match; **Last change** sorts newest first, then oldest first
   (Q-API-503). 25 rows at a time with **Load more**.
 - **States.** A load shows the spinner with "Searching." (R-UI-217); without a name of two characters, a checksum or a path the tab says
-  "Type a name, a checksum or a path." and asks nothing, and the server's `filter_required` says the same, not an error. An empty answer
+  "Type a name, a checksum or a path." and asks nothing, and the server's `400` with the reason `at_least_one` says the same, not an error. An empty answer
   says what was searched ("Nothing you may read matches "<text>".", "No file you may read has the checksum "<text>".", "No file you
   may read lies at "<path>".", "No file you may read has the property "<key=value>".") and offers the next step: **Clear all filters** while a filter is set, else what finds a file. The tab
   reads itself again every 30 s while it is seen (R-UI-213).
@@ -16984,7 +16984,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Question | Options | Choice |
 |---|---|---|
-| Dimensions of the rule editor | One form for all formats; by the format's pattern subject | By `patternSubject` of the repository's format: `path` shows path patterns, `name` shows package names, versions (range, include, exclude, pre-releases) and tags. The descriptor has no "has tags" flag, so tags appear for every name format and the server answers `dimension_not_supported` at the pointer where a format has none |
+| Dimensions of the rule editor | One form for all formats; by the format's pattern subject | By `patternSubject` of the repository's format: `path` shows path patterns, `name` shows package names, versions (range, include, exclude, pre-releases) and tags. The descriptor has no "has tags" flag, so tags appear for every name format and the server answers the reason `not_for_kind` at the pointer where a format has none |
 | The save of an existing rule | Save at once; diff first | A diff dialog (stored against draft, field by field) precedes `PUT` with `If-Match` (R-EP-017); a create sends the `Idempotency-Key` generated when the page opened |
 | Preview | On every change; debounced | `check-exposure` 500 ms after the last change with the draft as `rule` (`draft` as the name when none is typed yet), the test paths or the package and versions as input. A stale answer is dropped |
 | Client address of a rule | Always shown; only when served | `baseUrl` plus the format's `protocolBasePath`; flagged "This endpoint does not serve this address" when the endpoint's surface lacks the family of the address (`files` or `packages`) |
@@ -18644,8 +18644,8 @@ code of its first or only violation; the contract tests carried overrides for th
 | (b) The convention's codes (chosen) | Duplicate create: 409 `already_exists`. A 422 with fields: `validation_failed`. A body that cannot be read or names an unknown member: 400 `malformed_request` with the pointer. Resource-specific codes live in `errors[].code` | One rule | The specific code is one level down |
 
 **Choice:** (b), with `reserved_name` (R-API-004) as the one top-level 422 code besides `validation_failed`, and `idempotency_key_reused`
-(R-API-014). The query filters of the policy list that name nothing (`unknown_principal`, `unknown_repository`) answer 422
-`validation_failed` with the parameter name as the pointer.
+(R-API-014). The query filters of the policy list that name nothing (a principal or a repository) answer 422
+`validation_failed` with the reason `unknown` and the parameter name as the pointer.
 
 **Rationale:** codes are a stable contract (R-ARCH-025); a client matching on the top-level code needs no knowledge of the
 resource. The development agent would revisit this if a client needs the specific code at the top.
@@ -39876,7 +39876,7 @@ default, details on demand"; it stands until the owner objects. R-UI-087.
 | Package ownership off | A sentence, and **Reserved for** only on rows that hold a reservation: a new one is refused there |
 | The automatic claims | One line with their number; they are not edited here (`removeAuto` stays an API matter) |
 | A 412 | The claims are read again; where the manual claims are those the person began with, a publish's automatic claim moved the tag and the write goes again; otherwise the conflict dialog lists both sets |
-| A refused owner | The screen's sentence per code (`outside_project`, `unknown_principal`, `not_applicable` …) at its row, and in the summary |
+| A refused owner | The screen's sentence per rule (`outside_project`, `unknown`, `not_applicable` …) at its row, and in the summary |
 
 ### Q-UI-1731 · The person field searches the members a Maintainer reads, and names a project's CI mapping
 

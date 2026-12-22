@@ -818,7 +818,7 @@ func (o *Ownership) Owners(ctx context.Context, idx *Index, sub Subject, repoKey
 // identities are the principals of R-AUTHZ-018's table; anonymous and
 // authenticated own nothing. A CI repository identity has no principal row: the
 // owner operations resolve it with ciIssuerID, and ownerRef answers it as
-// unknown. Each is 422 unknown_principal.
+// unknown. Each is 422 with the reason unknown.
 func ownerRef(ctx context.Context, qs *q.Queries, ref string) (Ref, string, error) {
 	unknown := func(detail string) (Ref, string, error) {
 		return Ref{}, "", problemError([]ProblemField{field("/owner", errs.ReasonUnknown, detail)})
@@ -944,7 +944,7 @@ func (o *Ownership) AddOwner(ctx context.Context, idx *Index, sub Subject, repoK
 // unclaimed and holds no version it pre-assigns the name: the claim is recorded
 // for the given owner before anything is published. The permission is decided
 // before the owner reference is looked up, so a refused caller learns nothing
-// about principals; an unknown owner is 422 unknown_principal, and a principal
+// about principals; an unknown owner is 422 with the reason unknown, and a principal
 // that owns the name already is 409 already_exists.
 func (o *Ownership) AddOwnerTx(ctx context.Context, tx meta.Tx, idx *Index, sub Subject, repoKey qname.Repo, name, ref string) (Owner, error) {
 	k, err := o.changeTarget(ctx, idx, sub, repoKey, name)

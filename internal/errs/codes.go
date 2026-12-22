@@ -193,8 +193,6 @@ const (
 	CodeRoleNotAllowed    = "role_not_allowed"
 	CodeActionNotAllowed  = "action_not_allowed"
 	CodeInvalidPattern    = "invalid_pattern"
-	CodeUnknownPrincipal  = "unknown_principal"
-	CodeUnknownRepository = "unknown_repository"
 )
 
 // CodeRoleBindingManagedByConfiguration refuses to remove a role binding that
@@ -710,9 +708,6 @@ const (
 // names them as strings (internal/authz/exposure_service.go, errors.go).
 const (
 	CodeEndpointReadOnly      = "endpoint_read_only"
-	CodeInvalidVersionRange   = "invalid_version_range"
-	CodeDimensionNotSupported = "dimension_not_supported"
-	CodeFormatNotExposable    = "format_not_exposable"
 	CodeEndpointNotConfigured = "endpoint_not_configured"
 	CodeExposureRuleLimit     = "exposure_rule_limit_reached"
 )
@@ -1572,8 +1567,6 @@ var registry = []CodeInfo{
 	{CodeRoleNotAllowed, Invalid, "Role not allowed", "System roles are bound to users, groups and service accounts only; never to anonymous, authenticated or CI identity mappings."},
 	{CodeActionNotAllowed, Invalid, "Action not allowed for this principal", "The principal kind cannot hold the action, for example manage for a CI identity mapping."},
 	{CodeInvalidPattern, Invalid, "Invalid pattern or selector", "A package-name pattern, path pattern or repository selector has invalid syntax or exceeds the limits of R-AUTHZ-005."},
-	{CodeUnknownPrincipal, Invalid, "Unknown principal", "No principal of this reference exists."},
-	{CodeUnknownRepository, Invalid, "Unknown repository", "A key selector names a repository that does not exist."},
 	{CodeRoleBindingManagedByConfiguration, Conflict, "Role binding managed by the Helm configuration", "The binding is declared in config.authz.role_bindings of the Helm configuration and is applied by quader migrate; remove it there."},
 	{CodeExternalCannotIssue, Forbidden, "External users issue no credentials", "An external user issues no technical token, no new secret of one and no CI mapping: what it issued could read every internal repository, which the user does not read. An Owner or an administrator who is not external issues it."},
 	// <<< M1 authz
@@ -1787,9 +1780,6 @@ var registry = []CodeInfo{
 	//
 	// >>> M1 endpoints
 	{CodeEndpointReadOnly, Forbidden, "Endpoint is read-only", "This endpoint serves content under exposure rules and takes no writes; deploy through the default endpoint."},
-	{CodeInvalidVersionRange, Invalid, "Invalid version range", "The format refuses the version range of an exposure rule, or the range is longer than 256 characters."},
-	{CodeDimensionNotSupported, Invalid, "Dimension not supported", "The repository's format has no package names, versions or tags for this exposure rule dimension; generic repositories are exposed through paths."},
-	{CodeFormatNotExposable, Invalid, "Format not exposable", "The repository's format cannot be served on an endpoint with exposure rules yet."},
 	{CodeEndpointNotConfigured, Conflict, "Endpoint not configured", "The endpoint is not in endpoints of the Helm configuration; its exposure rules can be read and deleted, not created or replaced."},
 	{CodeExposureRuleLimit, Conflict, "Exposure rule limit reached", "The endpoint holds 1,000 exposure rules, the most it may hold; delete a rule first."},
 	// <<< M1 endpoints
@@ -1876,7 +1866,7 @@ var registry = []CodeInfo{
 	{CodeDebInvalidArchive, Unprocessable, "Invalid Debian package archive", "The upload is not an ar archive in the layout of deb(5), or a bound of the archive is crossed."},
 	{CodeDebInvalidControl, Unprocessable, "Invalid Debian control file", "The control file breaks the strict syntax Quader copies into its indexes, or a required field is missing or outside its grammar. The detail names the field."},
 	{CodeDebUnsupportedCompression, Unprocessable, "Unsupported control archive compression", "The control archive is compressed with a method other than none, gzip, xz or zstd."},
-	{CodeDebUpstreamKeysRequired, Unprocessable, "Upstream keys required", "A mirror, and a remote that is a member of a virtual repository, needs deb.upstreamKeys."},
+	{CodeDebUpstreamKeysRequired, Unprocessable, "Upstream keys required", "A mirror needs deb.upstreamKeys to verify the releases it keeps."},
 	{CodeDebNotImplemented, NotImplemented, "Debian operation not implemented", "The operation is part of the Debian repository protocol and is not served by this build of Quader yet."},
 	{CodeAPKPackageInvalid, Unprocessable, "Invalid apk package", "The file is not an apk package Quader reads: a v2 package of gzip members (at most eight signatures, then the control part with a .PKGINFO naming pkgname, pkgver, arch and datahash, then the data part whose SHA-256 is datahash) or a v3 package (an ADB file of the schema pckg). The detail names what failed."},
 	{CodeAPKNotFound, NotFound, "Not an apk path", "The path is not one of an apk repository: <path>/<arch>/<name>-<version>.apk with zero to six directories above the architecture directory, an index of an architecture directory (APKINDEX.tar.gz, Packages.adb), or -/keys/."},

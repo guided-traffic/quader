@@ -133,7 +133,7 @@ const ownersOf = "/api/v1/projects/it/repositories/npm-internal/packages/"
 // R-AUTHZ-019 through the management API: the package name as one encoded path
 // segment, pre-assignment with its Location, 409 already_exists and an
 // Idempotency-Key replay, 403 for refused writes whatever exists, 403
-// ci_token_restricted, 422 unknown_principal, 409 last_owner and release, the
+// ci_token_restricted, 422 with the reason unknown, 409 last_owner and release, the
 // list by owner with its cursor, and the owners read on the other replica at
 // once (they are read from PostgreSQL, no index carries them).
 func TestR_AUTHZ_019_OwnershipOperationsOverHTTP(t *testing.T) {
@@ -189,7 +189,7 @@ func TestR_AUTHZ_019_OwnershipOperationsOverHTTP(t *testing.T) {
 		want(t, api.do(t, api.a, "ci", "POST", notYet, `{"owner":"group:team-mobile"}`), 403, errs.CodeCITokenRestricted)
 		want(t, api.do(t, api.a, "ci", "DELETE", notYet+"/group:team-web", ""), 403, errs.CodeCITokenRestricted)
 	})
-	t.Run("R-AUTHZ-019 an owner reference that names no owner identity is 422 unknown_principal", func(t *testing.T) {
+	t.Run("R-AUTHZ-019 an owner reference that names no owner identity is 422 unknown", func(t *testing.T) {
 		for _, owner := range []string{"user:nobody", "ci:gitlab-internal:repo:4712"} {
 			want(t, api.do(t, api.a, "lead", "POST", notYet, `{"owner":"`+owner+`"}`), 422, errs.CodeValidation)
 		}

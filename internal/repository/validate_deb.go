@@ -47,7 +47,7 @@ func stripDebReadOnly(info catalog.Entry, d *Document) {
 
 // validateDeb checks deb.upstreamKeys of a remote repository and derives deb.upstreamKeyList (R-DEB-020). A block that does
 // not parse, holds secret key material, or holds a revoked, expired or non-signing key or an RSA key below 2048 bits answers
-// invalid_value at /deb/upstreamKeys with the reason; the keys of a mirror are required (deb_upstream_keys_required).
+// invalid_value at /deb/upstreamKeys with the reason; the keys of a mirror are required (required at the same pointer).
 func validateDeb(v *validation, info catalog.Entry, d *Document) {
 	if string(info.ID) != debFormat || d.Class != Remote {
 		return

@@ -133,10 +133,10 @@ func TestR_EP_018_FormatsOnAnEndpointWithRules(t *testing.T) {
 		}
 	})
 	var epoch string
-	t.Run("R-EP-018 R-EP-012 a rule for a repository of a format without the adapter is 422 format_not_exposable", func(t *testing.T) {
+	t.Run("R-EP-018 R-EP-012 a rule for a repository of a format without the adapter is 422 not_for_kind", func(t *testing.T) {
 		e := e.at(t)
 		a := e.api("POST", "/api/v1/endpoints/customers/exposure-rules", []byte(`{"name":"opaque","repository":"it/opaque-local"}`))
-		if a.Status != http.StatusUnprocessableEntity || fieldCode(t, a, "/repository") != errs.CodeFormatNotExposable {
+		if a.Status != http.StatusUnprocessableEntity || fieldCode(t, a, "/repository") != errs.ReasonNotForKind.String() {
 			t.Fatalf("%d %s", a.Status, a.Body)
 		}
 		// A rule for another repository moves the epoch, so the requests below are decided on
@@ -167,7 +167,7 @@ func TestR_EP_018_FormatsOnAnEndpointWithRules(t *testing.T) {
 	t.Run("R-EP-012 R-NPM-048 npm is exposable: its rules are accepted and its ranges checked strictly", func(t *testing.T) {
 		e := e.at(t)
 		bad := e.api("POST", "/api/v1/endpoints/customers/exposure-rules", []byte(`{"name":"bad","repository":"it/npm-customers","versions":{"range":">=2.0.0 <"}}`))
-		if bad.Status != http.StatusUnprocessableEntity || fieldCode(t, bad, "/versions/range") != errs.CodeInvalidVersionRange {
+		if bad.Status != http.StatusUnprocessableEntity || fieldCode(t, bad, "/versions/range") != errs.ReasonVersionRange.String() {
 			t.Fatalf("%d %s", bad.Status, bad.Body)
 		}
 		rule := `{"name":"acme-sdk","repository":"it/npm-customers","packages":{"include":["@acme/sdk","@acme/sdk-*"],"exclude":["@acme/sdk-internal"]},` +
@@ -180,8 +180,8 @@ func TestR_EP_018_FormatsOnAnEndpointWithRules(t *testing.T) {
 		e := e.at(t)
 		narrow := e.api("POST", "/api/v1/endpoints/customers/exposure-rules",
 			[]byte(`{"name":"rpm-narrow","repository":"it/rpm-remote","packages":{"include":["quader-*"]},"versions":{"range":"<2.0"}}`))
-		if narrow.Status != http.StatusUnprocessableEntity || fieldCode(t, narrow, "/packages") != errs.CodeDimensionNotSupported ||
-			fieldCode(t, narrow, "/versions") != errs.CodeDimensionNotSupported || !strings.Contains(string(narrow.Body), "upstream's key") {
+		if narrow.Status != http.StatusUnprocessableEntity || fieldCode(t, narrow, "/packages") != errs.ReasonNotForKind.String() ||
+			fieldCode(t, narrow, "/versions") != errs.ReasonNotForKind.String() || !strings.Contains(string(narrow.Body), "upstream's key") {
 			t.Fatalf("%d %s", narrow.Status, narrow.Body)
 		}
 		if a := e.api("POST", "/api/v1/endpoints/customers/exposure-rules", []byte(`{"name":"rpm-whole","repository":"it/rpm-remote"}`)); a.Status != http.StatusCreated {

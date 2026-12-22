@@ -793,12 +793,12 @@ of CI mappings (R-CI-013), the members and the deployment target of a virtual re
   repository of another project.
 - Pattern and class selectors are dynamic: a repository created later is covered as soon as the
   replicas have picked up the change (R-AUTHZ-028), without touching the policy.
-- Key selectors MUST name an existing repository when the policy is written (422
-  `unknown_repository` otherwise; in a project context a key of another project cannot be written at all) and are
+- Key selectors MUST name an existing repository when the policy is written (422 with the reason
+  `unknown` otherwise; in a project context a key of another project cannot be written at all) and are
   stored by repository ID. The write binds the key to the repository the database holds in its own transaction, under a
   share lock of the policy's project and of the repository row, never through a replica's cached view of another
   moment, so a policy write and a move of the repository run one after the other: a key the project no longer holds
-  is `unknown_repository`, and a selector written first refuses the move (R-REPO-060). The database refuses a project
+  is refused with the reason `unknown`, and a selector written first refuses the move (R-REPO-060). The database refuses a project
   policy's key selector on a repository of another project (SQLSTATE `AI007`); the guard locks the repository `FOR SHARE` before it reads its project, so a selector write that skipped the locks above and a move meet in either order and one is refused (Q-REPO-234). A key selector of an instance context keeps naming its repository when the repository
   moves to another project ([repositories-and-proxy.md](repositories-and-proxy.md#r-repo-060--move-a-repository-to-another-project)
   R-REPO-060) and reads back with the new project. Deleting a repository removes its key selectors (audited). A
@@ -2307,7 +2307,7 @@ an encoded `/` in that segment.
 | Method and path | Purpose | Status | Required |
 |---|---|---|---|
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/owners` | Read state and owners | 200; 404 per R-AUTHZ-016 | `read` on the coordinate |
-| `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/owners` | Add an owner. On a name that is unclaimed and has no version, this pre-assigns it: the name is claimed for the given owner before anything is published. | 201; 403; 409 `already_exists` (already an owner); 422 `unknown_principal` | an owner that may publish the name (`deploy` on the coordinate, decided at the change), `manage` on the coordinate, or `content:bypass`; pre-assigning needs `manage` or `content:bypass` |
+| `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/owners` | Add an owner. On a name that is unclaimed and has no version, this pre-assigns it: the name is claimed for the given owner before anything is published. | 201; 403; 409 `already_exists` (already an owner); 422 with the reason `unknown` | an owner that may publish the name (`deploy` on the coordinate, decided at the change), `manage` on the coordinate, or `content:bypass`; pre-assigning needs `manage` or `content:bypass` |
 | `DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/owners/{owner}` | Remove an owner | 204; 403; 404; 409 `last_owner` unless `?release=true` | as for adding; `release=true` needs `manage` or `content:bypass` |
 | `GET /api/v1/package-owners?owner={owner}&repository={projectKey}/{repoKey}` | Names owned by an identity, for offboarding and transfers: the entries that name the identity itself, not those of its groups | 200, cursor paging per [api-and-ui.md](api-and-ui.md) | `policies:read`, or the caller is that owner (directly or as group member); such a caller sees only names of repositories it may read (R-AUTHZ-016) |
 
@@ -2353,7 +2353,7 @@ an encoded `/` in that segment.
   `sa:` (with or without a project), `ci:<issuer>/<mapping>` and `ci:<issuer>/<projectKey>/<mapping>`, and from M4
   `ci:<issuer>:repo:<id>` (R-CI-015); a service account of another project than the repository's is 422
   `outside_project` (R-AUTHZ-026); every other
-  reference is 422 `unknown_principal` (Q-AUTHZ-157), and `anonymous` or `authenticated` is 422 `principal_not_allowed`
+  reference is 422 with the reason `unknown` (Q-AUTHZ-157), and `anonymous` or `authenticated` is 422 `principal_not_allowed`
   (Q-AUTHZ-279).
   The permission is decided before the reference is looked up.
 - Adding and removing are writes: a caller who may not change the owners gets 403 whether or not the
@@ -2912,12 +2912,12 @@ outside projects is R-CI-023's, an administrator's grant on a CI issuer; a proje
   project is fixed at creation ([Q-AUTHZ-186](#q-authz-186--the-project-of-a-policy-is-fixed-at-creation)) and reads
   back as `"project": "<projectKey>"`.
 - Its selectors are of a project context (R-AUTHZ-004): bare keys, key patterns and classes evaluated against the
-  project's repositories only. A key that names no repository of the project answers 422 `unknown_repository`, a selector
-  with a `/` 422 `invalid_pattern`. Global policies keep applying to the project's repositories; the effect is the union
+  project's repositories only. A key that names no repository of the project answers 422 with the reason `unknown`, a selector
+  with a `/` 422 with the reason `pattern`. Global policies keep applying to the project's repositories; the effect is the union
   of global policies, project policies and roles.
 - Entries of a project policy may name users, groups, service accounts of no project, CI mappings and the service accounts
   of the same project. A service account of another project is refused (422 `outside_project`; to an Owner
-  without `policies:read` it answers `unknown_principal` as a name that does not exist,
+  without `policies:read` it answers the reason `unknown` as a name that does not exist,
   [Q-AUTHZ-197](#q-authz-197--what-a-project-administrators-policy-list-and-validation-tell-about-other-objects)).
   An auto-join group is refused (422 `auto_join`): every user is a member, so it would stand in for
   the level `internal` ([Q-AUTHZ-200](#q-authz-200--a-global-policy-never-takes-a-projects-prefix-and-a-project-policy-names-no-auto-join-group)).
@@ -3066,8 +3066,8 @@ Acceptance criteria:
   `https://quader.example.com/api/npm/web/npm/` with a personal access token, gets `E403` for `npm unpublish` (`delete`),
   and `E404` through `https://quader.example.com/api/npm/mobile/npm-internal/`.
 - A member of `web-leads` creates policy `npm-read` with `POST /api/v1/projects/web/policies` on the selector `npm` (201);
-  the selector `npm-internal`, which names no repository of `web`, answers 422 `unknown_repository`, and the selector
-  `mobile/npm-internal` 422 `invalid_pattern`. Policy `npm-read` of project `mobile` and a global policy `npm-read` exist
+  the selector `npm-internal`, which names no repository of `web`, answers 422 with the reason `unknown`, and the selector
+  `mobile/npm-internal` 422 with the reason `pattern`. Policy `npm-read` of project `mobile` and a global policy `npm-read` exist
   beside it.
 - The same Owner creates repository `extra` with `POST /api/v1/projects/web/repositories` (201) while project `mobile` has
   an `extra` too; a virtual repository `all` of `web` with member `extra` succeeds. A member of `web-devs` creating a
@@ -8301,7 +8301,7 @@ For generic repositories the owner chose (a) of #32-D2: they stay out (H-21).
 | Several reservations over a name | The most specific reserved claim; an unreserved claim does not take part |
 | Last owner deleted | `reserved` is a column, so the reservation stays closed; it may be written back with `[]` |
 | `packageOwnership: off` | A new reservation is refused there (422 `not_applicable`); switching ownership off warns `reservations_inert`, the reservations stay and may be written with the other claims |
-| The owners | Those of R-AUTHZ-018's table, resolved as R-AUTHZ-019 resolves an owner (`unknown_principal`, `principal_not_allowed`, `outside_project`, `outside_repository`); at most 100 per reservation, a team being a group |
+| The owners | Those of R-AUTHZ-018's table, resolved as R-AUTHZ-019 resolves an owner (`unknown`, `principal_not_allowed`, `outside_project`, `outside_repository`); at most 100 per reservation, a team being a group |
 | A restore | A reservation created and an owner removed are journaled with `repository.claims_changed` and re-applied (R-AUTHZ-031); a replay adds owners only to a claim that is no reservation in the restored database, and only owners whose principal or CI issuer it holds |
 | NuGet | A search result's `verified` is `true` for an ID claimed under a reservation that still covers it, the protocol's meaning ([formats/nuget.md](formats/nuget.md) R-NUGET-010) |
 | `GET …/owners` | Names the reservation that covers the name now |
@@ -9134,7 +9134,7 @@ An Owner of a project looks up users, groups and the project's service accounts 
 characters or more, 20 results per call (Q-AUTHZ-182), to name its members and the principals of its policies. Since 2026-11-18
 (W-12, R-API-077) a user's result carries its display name, its ID and the path of its uploaded avatar besides its username, so the
 field can show the person's row (R-UI-150). Repeated calls list every active user's username and display name and every active
-group's name of the installation, which is in part also what an `unknown_principal` answer on a policy write reveals. The general rate
+group's name of the installation, which is in part also what the reason `unknown` on a policy write reveals. The general rate
 limit (R-API-016) bounds the speed, the 2-character minimum and the limit of 20 the width of one call. No e-mail address, status,
 origin, sign-in time or membership is returned; disabled users, the local administrator and auto-join groups are not offered. Names
 and faces of people stay visible to every Owner of the installation; a deployment where that is unacceptable names few Owners when it

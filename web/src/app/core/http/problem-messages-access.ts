@@ -72,10 +72,6 @@ export function describeAccessProblem(code: string | null): string | null {
       return $localize`:@@problem.ci_token_restricted:A token issued to a pipeline cannot do this.`;
     case 'not_a_token':
       return $localize`:@@problem.not_a_token:The current credential is not a token.`;
-    case 'unknown_principal':
-      return $localize`:@@problem.unknown_principal:A principal does not exist.`;
-    case 'unknown_repository':
-      return $localize`:@@problem.unknown_repository:A repository selector names a repository that does not exist.`;
     case 'action_not_allowed':
       return $localize`:@@problem.action_not_allowed:This principal cannot hold this action.`;
     case 'repository_outside_project':

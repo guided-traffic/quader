@@ -610,8 +610,8 @@ func (s *Service) principalID(ctx context.Context, ref Ref) (string, error) {
 // resolveSelectors parses the repository selectors in the context of the policy (R-AUTHZ-004,
 // Q-AUTHZ-216) and resolves key selectors by repository ID. A global policy names repositories as
 // <project>/<key> or by a pattern or class across projects, a project policy by bare keys of its
-// own project; a selector of the other context is 422 invalid_pattern, never a selector that matches
-// nothing. A key that names no repository is 422 unknown_repository; in a project context the key
+// own project; a selector of the other context is 422 with the reason pattern, never a selector that matches
+// nothing. A key that names no repository is 422 with the reason unknown; in a project context the key
 // is looked up in the project only, so a repository of another project cannot be named at all. The
 // lookup reads the repository snapshot, which answers the validation; a write binds the key selectors
 // again in its own transaction under row locks ([bindKeySelectors]), since the snapshot may be of

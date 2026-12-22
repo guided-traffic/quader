@@ -1146,13 +1146,13 @@ CREATE INDEX endpoint_exposure_rule_repo ON endpoint_exposure_rule (repo_id);
     startup (H-58).
 - **Limits.** At most 1,000 rules per endpoint; pattern lists as R-AUTHZ-005 (each pattern 1 to
   1,024 characters, at most 256 per list); a range of at most 256 characters.
-- **Validation** (`422`): `unknown_repository`; `invalid_pattern` (also a repository named without
-  its project); `invalid_version_range` (the
-  format refuses the range); `dimension_not_supported` (a non-empty `versions` or `distTags` for a
+- **Validation** (`422 validation_failed`, each problem `invalid_value` with its reason): `unknown` (no such repository);
+  `pattern` (also a repository named without its project); `version_range` (the
+  format refuses the range); `not_for_kind` (a non-empty `versions` or `distTags` for a
   format without versions or tags, or a non-empty `packages` for a format without package names; on a
   repository of a class its format exposes whole, as RPM's and apk's remotes (`ExposureDimensions.Whole`, Q-EP-115), each of
   `packages`, `versions` and `distTags` that narrows and a path pattern that restricts, with the format's reason);
-  `format_not_exposable` (a format without exposure support, R-EP-018); `invalid_pattern` also for a path pattern with
+  `not_for_kind` at `/repository` (a format without exposure support, R-EP-018); `pattern` also for a path pattern with
   an upper-case letter on a repository of a format with lower-case paths (NuGet, [authorization.md](authorization.md)
   Q-AUTHZ-253; the paths of such a repository are compared in lower case, Q-AUTHZ-254). Saved with a warning:
   `path_patterns_on_package_format`, as for policies (R-AUTHZ-005), and `endpoint_not_in_rules_mode`
@@ -1164,10 +1164,10 @@ Acceptance criteria:
   2.1.0-rc.1 and 2.1.0, `@acme/sdk-internal` 1.0.0 and `@acme/billing` 3.0.0, with the example rule
   on `customers`. Exposed: `@acme/sdk` 2.0.0 and 2.1.0. Hidden: 1.9.0 (range), 2.0.1 (exclude),
   2.1.0-rc.1 (pre-release), `@acme/sdk-internal` (package exclude) and `@acme/billing` (no rule).
-- A rule with `"range": ">=2.0.0 <"` answers `422` `invalid_version_range`; a rule with
-  `distTags.include` on a NuGet repository answers `422` `dimension_not_supported`.
+- A rule with `"range": ">=2.0.0 <"` answers `422` with the reason `version_range`; a rule with
+  `distTags.include` on a NuGet repository answers `422` with the reason `not_for_kind`.
 - Deleting `web/npm-customers` removes its rules; a re-created `web/npm-customers` exposes nothing. A rule
-  whose `repository` is `npm-customers` (no project) answers `422` `invalid_pattern`.
+  whose `repository` is `npm-customers` (no project) answers `422` with the reason `pattern`.
 - A rule written through replica A takes effect on replica B within the bound of R-AUTHZ-028, also
   with Valkey stopped, and at once for a request that sends the returned epoch in
   `Quader-Authz-Min-Epoch`.
@@ -1270,7 +1270,7 @@ Priority: **MVP** · Covers: quader-only
   ([Q-EP-59](#q-ep-59--raw-paths-of-a-format-with-package-names-on-an-endpoint-with-rules)). The
   items operations of the management API decide their paths the same way.
 - **Generic repositories** are exposed through `paths`; a rule with a non-empty `packages`,
-  `versions` or `distTags` for one answers `422` `dimension_not_supported`.
+  `versions` or `distTags` for one answers `422` with the reason `not_for_kind`.
 - **Management API.** On an endpoint with `api`, every listing, search result, count and item read
   that R-AUTHZ-016 filters per item is filtered by exposure as well: the repository list shows only
   repositories with an enabled rule, and the packages, items and search operations (R-API-022,
@@ -1289,7 +1289,7 @@ Acceptance criteria:
 - With `api` added to `customers`, `GET /api/v1/repositories` lists only `web/npm-customers` and
   `web/generic-local`, and `GET /api/v1/packages?repository=web/npm-customers` lists `@acme/sdk` with the
   versions 2.0.0 and 2.1.0 only.
-- A rule with `packages.include` on `web/generic-local` answers `422` `dimension_not_supported`.
+- A rule with `packages.include` on `web/generic-local` answers `422` with the reason `not_for_kind`.
 - With `files` on `customers` and the rule `acme-sdk` of R-EP-012, `GET
   /files/web/npm-customers/@acme/sdk/-/sdk-1.9.0.tgz` answers a `404` byte-identical to a missing file
   (apart from the request's instance and ID), `…/sdk-2.1.0.tgz` answers `200`, and the listing of
@@ -1498,7 +1498,7 @@ type ExposureView interface {
   route answers the `404` of a missing resource and every write the `403` `endpoint_read_only` of
   R-EP-013, the order of Q-EP-21
   ([Q-EP-57](#q-ep-57--a-write-to-a-format-that-cannot-be-exposed)), and rules for its repositories
-  are refused with `422` `format_not_exposable` (fail closed). npm, NuGet, OCI, Go, Maven, Cargo, RPM, apk, RubyGems, Composer, pub, Conan, CRAN and Hex implement it
+  are refused with `422` and the reason `not_for_kind` at `/repository` (fail closed). npm, NuGet, OCI, Go, Maven, Cargo, RPM, apk, RubyGems, Composer, pub, Conan, CRAN and Hex implement it
   ([formats/npm.md](formats/npm.md) R-NPM-048, [formats/nuget.md](formats/nuget.md) R-NUGET-034,
   [formats/oci.md](formats/oci.md) R-OCI-057: tags by a range over the tag order, digests by what an exposed tag reaches;
   [formats/go.md](formats/go.md) R-GO-021: module paths, versions and a range of Go's comparisons;
@@ -1582,8 +1582,8 @@ Acceptance criteria (fixture of R-EP-012):
   update that hides 2.0.0, a conditional request with the earlier `ETag` answers `200` with a
   document without 2.0.0, on every replica.
 - A test format without the adapter answers `404` on every read route on `customers` (and `403`
-  `endpoint_read_only` on a write, Q-EP-57), and a rule for its repository answers `422`
-  `format_not_exposable`.
+  `endpoint_read_only` on a write, Q-EP-57), and a rule for its repository answers `422` with the
+  reason `not_for_kind`.
 - No response body or header captured on `customers` during the e2e run contains `quader.example.com`
   or the key of a member of `web/npm-customers`.
 

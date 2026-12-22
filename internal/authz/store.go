@@ -567,7 +567,7 @@ func (s *Service) snapshotState(ctx context.Context, qs *q.Queries, p Policy) (*
 // (AuthzProjectByKey, FOR SHARE): the lock order of a move, which takes the projects and then the repository. The
 // validation resolved them on the repository snapshot, which may be of another moment on this replica, so a selector
 // could otherwise hold a repository that has left the policy's project, or a global key the repository that held the
-// name before (R-AUTHZ-004, R-REPO-060). A key the project does not hold is 422 unknown_repository, as in the
+// name before (R-AUTHZ-004, R-REPO-060). A key the project does not hold is 422 with the reason unknown, as in the
 // validation. It runs only on a write without problems, where rp.selectors are the selectors of the input in order.
 func bindKeySelectors(ctx context.Context, qs *q.Queries, rp *resolvedPolicy) ([]ProblemField, error) {
 	var ps []ProblemField

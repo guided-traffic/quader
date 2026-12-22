@@ -37,7 +37,7 @@ func NewExplainResolver(principals principal.Store, groups GroupReader, tokens T
 	return &ExplainResolver{principals: principals, groups: groups, tokens: tokens}
 }
 
-// Principal implements [authz.WhoResolver]: a reference that names no principal is 422 unknown_principal at /principal.
+// Principal implements [authz.WhoResolver]: a reference that names no principal is 422 with the reason unknown at /principal.
 func (r *ExplainResolver) Principal(ctx context.Context, ref authz.Ref) (authz.Who, error) {
 	p, err := r.principals.ByName(ctx, ref.Kind, ref.Name)
 	switch {

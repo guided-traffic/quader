@@ -26,7 +26,7 @@ Every one of these searches matches a folded name ([textfold](../../internal/tex
 ```text
 GET /api/v1/search/items?name=setup
   │
-  ├─ parseFileSearch           parameters, filter_required, glob → bounds + anchored regex + LIKE of the last segment
+  ├─ parseFileSearch           parameters, at_least_one, glob → bounds + anchored regex + LIKE of the last segment
   ├─ fileSearchScope           snapshot of the repositories; the request's index; per addressed repository ReadScopeOn:
   │                            ReadAll → whole, ReadRows → decided per row, ReadNone → left out
   ├─ files.Service.Search      the rows of repositories read in part: PathsAllowed(KindMetadata, Listing: true), as a folder's entry
@@ -67,7 +67,7 @@ The top bar's field and the results page are the web UI's ([R-UI-095 to R-UI-099
 | File | Responsibility |
 |---|---|
 | [search-model.ts](../../web/src/app/features/search/search-model.ts) | The kinds of a filter (`kindsOf`: under **All** `file` after `package`), the group **Files** and its entries, `gate` |
-| [search-files.ts](../../web/src/app/features/search/search-files.ts) | The tab Files: its list head and drawer, the rows (the size under the name, one act for every format, Q-UI-1764), the empty and `filter_required` states, the sort, `live()` every 30 s |
+| [search-files.ts](../../web/src/app/features/search/search-files.ts) | The tab Files: its list head and drawer, the rows (the size under the name, one act for every format, Q-UI-1764), the empty and `at_least_one` states, the sort, `live()` every 30 s |
 | [file-search.ts](../../web/src/app/features/search/file-search.ts) | The address's filters to the API's parameters: `isChecksum` (the server's `parseChecksum` forms), days to RFC 3339 (`To` included, `[from, to)`), `fileSortOf` |
 | [search-results.ts](../../web/src/app/features/search/search-results.ts) | The tabs; the filters of the tab Files as inputs of the address; `live()` of the other tabs' shown list |
 | [folder-view.ts](../../web/src/app/views/files/folder-view.ts) | `searchFiles`: the filter's note links to the tab Files for this repository and folder (the main application only) |

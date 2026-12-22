@@ -124,8 +124,8 @@ func TestR_DEB_020_ARemoteThatIsAMirrorNeedsKeys(t *testing.T) {
 		"remote": map[string]any{"url": e.srv.URL + "/debian/", "mode": "mirror"},
 	})
 	// A mirror hands its upstream's content on and needs keys to verify it; it names its suites as well.
-	if st != http.StatusUnprocessableEntity || !strings.Contains(string(raw), "deb_upstream_keys_required") {
-		t.Fatalf("a mirror without keys: %d %s, want 422 deb_upstream_keys_required", st, raw)
+	if st != http.StatusUnprocessableEntity || !strings.Contains(string(raw), `{"pointer":"/deb/upstreamKeys","code":"required"`) {
+		t.Fatalf("a mirror without keys: %d %s, want 422 required at /deb/upstreamKeys", st, raw)
 	}
 }
 

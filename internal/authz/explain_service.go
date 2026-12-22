@@ -57,7 +57,7 @@ type WhoToken struct {
 
 // WhoResolver resolves who an explanation is about. auth.ExplainResolver implements it over the principal cache and the token rows.
 type WhoResolver interface {
-	// Principal resolves a reference: 422 unknown_principal for one that names no principal.
+	// Principal resolves a reference: 422 with the reason unknown for one that names no principal.
 	Principal(ctx context.Context, ref Ref) (Who, error)
 	// Token resolves a token ID: 404 for one that does not exist; a revoked token resolves with Token.Revoked.
 	Token(ctx context.Context, id string) (Who, error)

@@ -232,7 +232,7 @@ func TestR_EP_012_RuleMatching(t *testing.T) {
 				t.Errorf("%s@%s: %v %q, want %q", c.pkg, c.version, ok, reason, c.reason)
 			}
 		}
-		// A version list such a format cannot take (422 dimension_not_supported) still refuses every version (fail closed).
+		// A version list such a format cannot take (422 not_for_kind) still refuses every version (fail closed).
 		r, err = compileRule("id", "r", 1, true, ruleDims{Versions: VersionLists{Include: []string{"1.*"}}}, ruleFormat{})
 		if err != nil {
 			t.Fatal(err)

@@ -3,7 +3,6 @@ package authz
 import (
 	"fmt"
 
-	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 )
@@ -102,7 +101,7 @@ func ValidateSelector(s string) error { return ValidateSelectorIn(s, "") }
 // pattern in an instance context, which a token scope answers 400 invalid_scope (R-AUTH-024) and the CI
 // exchange scope_malformed (R-CI-007); errors.Is(err, qname.ErrQualifiedInProject) for a selector with a
 // "/" in a project context; qname.ErrInvalidSelector for every other syntax error. A policy, a CI mapping
-// and an exposure rule answer all three with 422 invalid_pattern ([SelectorProblemCode]). Whether a key
+// and an exposure rule answer all three with 422 and the reason pattern at the selector. Whether a key
 // names an existing repository and a format filter a known format is the caller's question.
 func ValidateSelectorIn(s, project string) error {
 	if err := checkLength(s); err != nil {
@@ -115,10 +114,6 @@ func ValidateSelectorIn(s, project string) error {
 	_, err := parseSelector(s, in)
 	return err
 }
-
-// SelectorProblemCode is the field code of a selector that [ValidateSelectorIn] refused, where selectors
-// are validated as patterns: a permission policy, a CI mapping, an exposure rule (R-AUTHZ-004).
-const SelectorProblemCode = errs.CodeInvalidPattern
 
 // dynamic reports whether the selector covers repositories created later.
 func (s selector) dynamic() bool { return s.kind != selKey }
