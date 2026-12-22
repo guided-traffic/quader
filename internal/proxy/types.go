@@ -243,9 +243,11 @@ type Request struct {
 	// stored item like every waiter of the flight. The host sets it where the malware gate is strict for the addressed or the
 	// storing repository, so that no byte of content without a verdict reaches a client (malware-scanning.md R-MAL-015, Q-MAL-30).
 	HoldFill bool
-	// Unstored decides a verified body the engine would pass to its client unstored, because the object store cannot take it
-	// (R-STOR-036): nil passes it; an error is the answer instead of the body (the malware gate's, R-MAL-013). nil decides nothing.
-	Unstored func(ctx context.Context, digest [32]byte) error
+	// BodyGate decides, on the row of its digest, a verified body the engine gives its client itself rather than through Serve: the
+	// first answer of a miss before its withheld tail leaves (Q-REPO-726), and a body it passes on unstored, because the object store
+	// cannot take it (R-STOR-036) or the remote passes artifacts through (R-REPO-044). nil passes it; an error is the answer instead of
+	// the body, and cuts one that streamed (the malware gate's, R-MAL-013). nil decides nothing.
+	BodyGate func(ctx context.Context, digest [32]byte) error
 	// Undelivered is the refusal of the remote's delivery rules for the request's descriptor (remote-curation.md R-CUR-003 point 1,
 	// R-REPO-025 step 5a): nil when the rules deliver it or do not apply (a repository without rules, a background request, a system
 	// read). The host decides it from the replica's snapshot. A document is answered with it whether or not it is stored; an artifact

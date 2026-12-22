@@ -21745,10 +21745,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-360 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+361 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 360 questions</summary>
+<summary>Q-REPO: 361 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22112,6 +22112,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-723](spec/repositories-and-proxy.md#q-repo-723--a-constant-answer-reads-no-credential) | A constant answer reads no credential | Decided by the development agent on 2026-12-21 in building package ANON-ROUTE | (a) The stage reads no `Authorization`, cookie or certificate of the request, as of a status badge ([api-and-ui.md](spec/api-and-ui.md) R-API-087) | [ADR-907](#adr-907--a-format-route-may-declare-a-constant-answer-given-before-the-repository-is-looked-up) |
 | [Q-REPO-724](spec/repositories-and-proxy.md#q-repo-724--an-endpoint-that-admits-no-anonymous-request-refuses-the-constant-answer-too) | An endpoint that admits no anonymous request refuses the constant answer too | Decided by the development agent on 2026-12-21 in building package ANON-ROUTE | (a) The endpoint's switch holds: `401 credentials_required` | [ADR-907](#adr-907--a-format-route-may-declare-a-constant-answer-given-before-the-repository-is-looked-up) |
 | [Q-REPO-725](spec/repositories-and-proxy.md#q-repo-725--hex-alone-declares-a-constant-answer) | Hex alone declares a constant answer | Decided by the development agent on 2026-12-21 in building package ANON-ROUTE | (a) Hex alone | [ADR-550](#adr-550--the-format-contract-gains-a-route-an-anonymous-caller-may-reach-and-the-hosts-authorization-code-login), [ADR-907](#adr-907--a-format-route-may-declare-a-constant-answer-given-before-the-repository-is-looked-up), [ADR-912](#adr-912--ovsx-sends-its-token-in-the-header-alone-and-a-token-in-the-query-of-a-vs-code-extension-request-is-refused) |
+| [Q-REPO-726](spec/repositories-and-proxy.md#q-repo-726--the-streamed-first-answer-of-a-miss-passes-the-gate-of-its-digest-before-its-tail) | The streamed first answer of a miss passes the gate of its digest before its tail | Decided by the development agent on 2026-12-22 in building package FILL-TRUTH | (a) Every streamed body passes the gate of its digest's row before its tail; a refusal cuts it and the stored item meets the gate of the stored item | — |
 
 </details>
 

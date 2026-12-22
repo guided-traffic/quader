@@ -4891,8 +4891,9 @@ Priority: **MVP** · Covers: RMT-022
 - A format page MAY make its rule stricter than the policy and say so (npm always verifies and
   refuses `ignore` and `pass-through`, R-NPM-025, Q-NPM-79). Digests that are part of a protocol's addressing are always verified.
 - **Withheld tail.** The leader MAY stream the body to its own client while fetching, but MUST withhold
-  the final 64 KiB until verification has passed and, when the artifact is stored, until its entry
-  has committed: a duplicate flight on another replica may have committed different bytes first,
+  the final 64 KiB until verification has passed, the format's fill check and the gate of the body's digest
+  have let it pass ([Q-REPO-726](#q-repo-726--the-streamed-first-answer-of-a-miss-passes-the-gate-of-its-digest-before-its-tail)), and, when
+  the artifact is stored, until its entry has committed: a duplicate flight on another replica may have committed different bytes first,
   and the upsert then refuses this one (R-REPO-026). On a mismatch it MUST abort the client connection
   without completing the message (HTTP/1.1: close before the announced length or the final chunk;
   HTTP/2: reset the stream), so no client receives a complete response with unverified content
@@ -15126,6 +15127,28 @@ evidence is the client's source as the format's page records it.
 **Choice:** (a). **Applied in the spec:** R-REPO-003. **Changed in part** on 2026-12-22 by
 [formats/vsx.md](formats/vsx.md#q-vsx-110--apiversion-is-one-constant-answer-for-every-repository-and-every-caller) Q-VSX-110: ovsx's
 `api/version` is declared too, since ovsx puts its token into the URL of a registry whose version it cannot read.
+
+### Q-REPO-726 · The streamed first answer of a miss passes the gate of its digest before its tail
+
+Status: **Decided by the development agent** on 2026-12-22 in building package FILL-TRUTH — selected from the options below; it stands
+until the owner objects. Built: `tailAtVerification` of [artifact.go](../../internal/proxy/artifact.go) asks `Request.BodyGate` (named
+`Unstored` before, for its outage road only) of every streamed body; `bodyGate` of [formathost/malware.go](../../internal/formathost/malware.go)
+asks the malware gate for a route of the kind `Download`, as the serve point does. Tests: `TestR_MAL_013_AStreamedFillPassesTheGateOfItsDigestBeforeItsTail`
+(unit, `internal/proxy`), `TestR_REPO_041_AStreamedFillACheckRefusesReachesItsClientCut` (integration, `vsxremote`).
+
+Context: where the malware gate is not strict a fill streams to the client that leads it (R-MAL-015), and its withheld tail waited for the
+commit alone. The gate decides a stored download on its blob's verdict, which other repositories' copies of the same bytes give it, but the
+streamed answer passes no serve point: a fill of bytes already known `infected` completed at its leader while every later request was
+refused `malware_found` (measured: 99,516 of 99,516 bytes reached the client). Only a fill whose address fixes its digest, and a body passed on
+unstored, asked the gate of its digest's row.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Every streamed body passes the gate of its digest's row before its tail; a refusal cuts it and the stored item meets the gate of the stored item (chosen) | One rule for every answer the engine writes itself; one read of the verdict per streamed fill where the scanning is on; the gate asks nothing where it is strict, since such a fill is held | A refused leader sees a cut transfer, not the gate's `403` |
+| (b) Hold every fill while the scanning is on | The leader gets the gate's own answer | The first byte of every artifact waits for the whole transfer, which R-MAL-015 keeps for a strict gate |
+| (c) Leave it | No read | A known-infected file completes at its first client |
+
+**Choice:** (a). **Applied in the spec:** R-REPO-041 (the withheld tail), [malware-scanning.md](malware-scanning.md) R-MAL-015.
 
 ## What this does not cover
 

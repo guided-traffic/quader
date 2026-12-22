@@ -586,42 +586,51 @@ func inspectedHeld(rq Request) bool {
 	return !ok || !s.StreamsFill(rq.Path)
 }
 
-// earlyTail is what became of the withheld tail at verification (R-REPO-078 rule 2).
+// earlyTail is what became of the withheld tail at verification (R-REPO-078 rule 2, Q-REPO-726).
 type earlyTail struct {
 	// sent: the tail left before the commit; complete: the leader's client received the whole body.
 	sent, complete bool
-	// refused is the gate's refusal of the body before the store holds it (Request.Unstored): the leader's client never completes.
+	// asked: the gate of the body (Request.BodyGate) decided at verification; refused is its refusal, after which the leader's client
+	// never completes.
+	asked   bool
 	refused error
 }
 
-// tailAtVerification releases the withheld tail to the leader's client before the commit (R-REPO-078 rule 2, Q-REPO-511) when the
-// request's address fixes a digest of SHA-256 or stronger that binds and that the body was verified against: two flights of one address
-// verify one digest, so no client completes with other bytes than the store keeps, and a commit that fails or loses costs the store its
-// entry and the client nothing. Everything else keeps the tail until the commit (R-REPO-041). The body is not stored yet, so it first
-// passes the gate of a body the store does not hold (Request.Unstored, R-MAL-013), whose refusal is the leader's answer.
+// tailAtVerification is the streamed body at verification. It first passes the gate of its digest's row (Request.BodyGate, R-MAL-013):
+// the body has no verdict of its own yet and reaches its client through no serve point, so without the gate a digest already known
+// infected would complete at the leader while every later request is refused (Q-REPO-726); a refusal is the leader's answer and cuts
+// the stream. The withheld tail then leaves before the commit (R-REPO-078 rule 2, Q-REPO-511) when the request's address fixes a digest
+// of SHA-256 or stronger that binds and that the body was verified against: two flights of one address verify one digest, so no client
+// completes with other bytes than the store keeps, and a commit that fails or loses costs the store its entry and the client nothing.
+// Everything else keeps the tail until the commit (R-REPO-041).
 func (f *fetcher) tailAtVerification(ctx context.Context, tee *stream, sp *items.Spooled) earlyTail {
 	rq := f.rq
-	if tee == nil || !rq.DigestFixed || !rq.Expected.Strong() || !binding(rq.Remote.Settings.Integrity.ChecksumPolicy, rq.AlwaysVerify) {
+	if tee == nil {
 		return earlyTail{}
 	}
-	if rq.Unstored != nil {
-		if refused := rq.Unstored(ctx, sp.SHA256); refused != nil {
-			return earlyTail{refused: refused}
+	var t earlyTail
+	if rq.BodyGate != nil {
+		if t.asked, t.refused = true, rq.BodyGate(ctx, sp.SHA256); t.refused != nil {
+			return t
 		}
 	}
-	return earlyTail{sent: true, complete: tee.finish()}
+	if !rq.DigestFixed || !rq.Expected.Strong() || !binding(rq.Remote.Settings.Integrity.ChecksumPolicy, rq.AlwaysVerify) {
+		return t
+	}
+	t.sent, t.complete = true, tee.finish()
+	return t
 }
 
-// unstoredRefusal is the gate of a body the object store could not take (R-MAL-013): asked once, at verification when the tail left
-// then (R-REPO-078 rule 2), else here.
+// unstoredRefusal is the gate of a body the object store could not take (R-MAL-013): asked once, at verification when the body
+// streamed, else here.
 func (f *fetcher) unstoredRefusal(ctx context.Context, sp *items.Spooled, early earlyTail) error {
 	switch {
 	case early.refused != nil:
 		return early.refused
-	case early.sent || f.rq.Unstored == nil:
+	case early.asked || f.rq.BodyGate == nil:
 		return nil
 	}
-	return f.rq.Unstored(ctx, sp.SHA256)
+	return f.rq.BodyGate(ctx, sp.SHA256)
 }
 
 // finishTail releases the withheld tail after the commit, unless it left at verification or the gate refused the body there, and

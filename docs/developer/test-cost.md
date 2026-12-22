@@ -4393,3 +4393,15 @@ The stage Registry of a remote's connection test asks the registry's search with
 | Unit, `internal/formats/vsx` | `TestR_VSX_017_TheRegistryStageAsksTheRegistryItself`, in place of the version's case: open-vsx.org's page, eight refusals | under 0.01 s [V] | answers of a few hundred bytes | none measurable |
 | Unit, `internal/proxy/upstream` | `TestR_REPO_024_AFormatsOwnStagesFollowTheProbe` asks its file with a query | unchanged, 0.04 s [V] | none more | none |
 | Integration in process, `vsxremote` | one subtest of `TestR_VSX_010_…`: five unsaved connection tests against repositories of the installation; the stub's test names the extensions listed | 0.07 s the subtest [V]; the area 24 s | none more: the repositories and the stub's registry are the area's | about 0.1 s on the `vsxremote` leg |
+
+## 150. What the cut of a streamed fill a check refuses adds (FILL-TRUTH, 2026-12-22)
+
+What a remote's first client receives before the checks end (R-REPO-041), and the gate of a streamed body's digest before its tail
+(R-MAL-013, Q-REPO-726). Measured on the development machine (`darwin/arm64`, beside other sessions' runs) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/proxy` | `TestR_MAL_013_AStreamedFillPassesTheGateOfItsDigestBeforeItsTail`, two cases on the engine of the large-file tests | 0.01 s | bodies of 80 KiB | none measurable |
+| Integration, `vsxremote` | `TestR_REPO_041_AStreamedFillACheckRefusesReachesItsClientCut`, two subtests in a stack of its own with the malware gate on | 0.4 s each; the test 4 s to 9 s with its stack's start | two `.vsix` of 97 KiB of incompressible bytes, the least that streams past the 64 KiB tail; one verdict row written | the shard that runs `vsxremote`: about 5 s [I] |
+
+No e2e case and no client image: the cut is the engine's, shown once with one format's client of the stack. With 25 formats nothing grows.

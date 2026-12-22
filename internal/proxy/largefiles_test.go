@@ -344,7 +344,7 @@ func TestR_REPO_078_TheWithheldTailLeavesAtVerificationWhenTheAddressFixesTheDig
 		t.Run("R-REPO-078 "+c.name, func(t *testing.T) {
 			w.items.gate, w.items.committing = make(chan struct{}), make(chan string, 1)
 			rq := w.artifact("file/" + strconv.Itoa(i))
-			rq.Expected, rq.AlwaysVerify, rq.DigestFixed, rq.Unstored = c.expected, true, c.fixed, c.unstored
+			rq.Expected, rq.AlwaysVerify, rq.DigestFixed, rq.BodyGate = c.expected, true, c.fixed, c.unstored
 			cw, results := w.client(rq)
 			within(t, "the commit", 2*time.Second, w.items.committing)
 			if c.early {

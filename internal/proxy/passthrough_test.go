@@ -108,7 +108,7 @@ func TestR_REPO_044_AnArtifactPassedThroughStreamsToItsClientAndIsStoredNowhere(
 	t.Run("R-REPO-044 the gate of an unstored body refuses it before its withheld tail leaves", func(t *testing.T) {
 		rq := w.artifact("pkg/d.tgz")
 		var judged [32]byte
-		rq.Unstored = func(_ context.Context, d [32]byte) error {
+		rq.BodyGate = func(_ context.Context, d [32]byte) error {
 			judged = d
 			return errs.E(errs.Forbidden, errs.CodeForbidden, "The gate refuses the body.")
 		}

@@ -55,7 +55,7 @@ func TestR_OPS_015_EveryBodyARemoteGivesItsClientWholeIsADownload(t *testing.T) 
 				w.e.o.Items = downItems{w.items}
 			}
 			rq := w.artifact(c.path)
-			rq.Remote, rq.Unstored = w.rem, c.gate
+			rq.Remote, rq.BodyGate = w.rem, c.gate
 			rq.Serve = func(context.Context, http.ResponseWriter, items.Item) error { return nil }
 			var got []Delivered
 			rq.Streamed = func(_ context.Context, d Delivered) { got = append(got, d) }

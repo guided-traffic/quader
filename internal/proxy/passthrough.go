@@ -14,7 +14,7 @@ import (
 // Pass-through (repositories-and-proxy.md R-REPO-044): a remote whose cache.storeArtifacts is false streams an artifact to the client
 // that asked for it and stores nothing. Each request is its own upstream request, outside every flight, since nothing is left for
 // another request to read; the body is verified as a fill is (R-REPO-041) and judged by the gate of a body the store does not hold
-// (Request.Unstored, R-MAL-013) before its withheld tail leaves. A body its client received whole is a download of the audit trail
+// (Request.BodyGate, R-MAL-013) before its withheld tail leaves. A body its client received whole is a download of the audit trail
 // (Request.Streamed, Q-REPO-605). Metadata is cached as usual.
 
 // detailPassThrough is the Cache-Status detail of an artifact passed through: forwarded, and not stored.
@@ -135,10 +135,10 @@ func (f *fetcher) uncounted(ctx context.Context) {
 // passRefusal is the gate of a body the store does not hold (R-MAL-013): the malware gate decides on its digest's row, a signature gate
 // answers it pending; nil passes it.
 func (f *fetcher) passRefusal(ctx context.Context, digest [32]byte) error {
-	if f.rq.Unstored == nil {
+	if f.rq.BodyGate == nil {
 		return nil
 	}
-	return f.rq.Unstored(ctx, digest)
+	return f.rq.BodyGate(ctx, digest)
 }
 
 // errPassThrough is Fill's answer on a remote that passes artifacts through: a background request exists to store, and such a remote
