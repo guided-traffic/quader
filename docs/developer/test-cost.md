@@ -4632,3 +4632,16 @@ the development machine (`darwin/arm64`, load 60 to 90 beside other sessions' ru
 What it takes from the pipeline: 21 of the 31 commits that changed an input of a client image between 2026-11-29 and 2026-12-22 rebuilt
 every set; one would have [V, replayed over `main`]. No e2e leg gains time on a hit; a loss costs the leg that set's build, 26 to 231 s
 with its save in two runs of 2026-12-22 [V]. With 25 formats the key test costs the same.
+
+## 162. What the replay that serves every image as before adds (JOURNAL-OCI, 2026-12-22)
+
+OCI's files follow the platform's journal (formats/oci.md Q-OCI-358, Q-OCI-359, architecture.md Q-ARCH-1532, Q-ARCH-1533). Measured on the
+development machine (`darwin/arm64`, load about 40 beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/oci`, `internal/formats`, `internal/items` | `TestR_OCI_033_ATagNamesEveryFileOfItsImage`, `TestR_OCI_033_AReplayedRemovalTakesWhatNamesTheFileAndTheLayersItLeavesUnnamed`, `TestR_OCI_033_AReplayedTagGetsItsVersionAndPublishesNothing`, `TestR_ARCH_008_ValidateRefusesAnItemLinkerWithoutAStoredJournal`, a case of the journal's entries; kit check 9 replays OCI's removals too | 0.00 s each | the twin | none measurable |
+| Integration, `ocilocal` | `TestR_OCI_033_APostRestoreServesEveryImageAsTheSourceDid`: 13 image names in one run of `quader admin post-restore` on a copy of the database, in place of the replay tests in process here and in `oci` | 15.7 s; the replaced were not measured | files of a few hundred bytes | its shard: under 15 s [I] |
+
+The 87 sequences of the measurement (four runs of 5 to 7 min after the change, as many before it) are no test. No e2e leg and no client image. With
+25 formats nothing grows: the case is OCI's own, and Ollama's would replace the one it has.
