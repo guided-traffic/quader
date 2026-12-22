@@ -4,7 +4,13 @@ import { describe, expect, it } from 'vitest';
 import { ApiError, FieldProblem } from '../api/problem';
 import { TextField } from './access/fields';
 import { SettlesOnEdit } from './field-edit';
-import { ErrorSummary, SummaryItem, fieldErrorAt, fieldMessage } from './field-errors';
+import { PROJECT_FIELDS } from '../features/projects/project-dialog';
+import { PROJECT_QUOTA_FIELDS } from '../features/projects/project-storage-quota';
+import { INVALIDATE_FIELDS } from '../features/repositories/remote-cache';
+import { REPOSITORY_QUOTA_FIELDS } from '../features/repositories/repository-storage-quota';
+import { BANNER_FIELDS, MODE_FIELDS } from '../features/settings/general-settings';
+import { TRASH_FIELDS } from '../features/settings/storage/trash-section';
+import { ErrorSummary, ProblemWords, SummaryItem, fieldErrorAt, fieldMessage, noticeBeside } from './field-errors';
 
 /** A refusal of a save as the interceptor builds it: the problems and the lists of text the request sent. */
 function refusal(errors: readonly FieldProblem[], lists: Record<string, readonly string[]> = {}): ApiError {
@@ -120,6 +126,22 @@ class RefusalHost {
   readonly check = computed(() => (/^[a-z]*$/.test(this.name()) ? null : 'Lower case only.'));
 }
 
+/** A shared field given a form's own words for the answer's problem (Q-UI-2563). */
+@Component({
+  imports: [TextField],
+  template: `
+    <form (submit)="$event.preventDefault()">
+      <quader-text-field label="Owner" width="name" [(value)]="owner" [refusal]="error()" pointer="/owner" [words]="words" />
+      <button type="submit">Add</button>
+    </form>
+  `,
+})
+class WordsHost {
+  readonly error = signal<ApiError | null>(null);
+  readonly owner = signal('ci');
+  readonly words: ProblemWords = (p) => (p.code === 'invalid_value' ? 'No user or group has this name.' : fieldMessage(p));
+}
+
 async function mount<T>(type: Type<T>) {
   TestBed.resetTestingModule();
   await TestBed.configureTestingModule({ imports: [type] }).compileComponents();
@@ -201,7 +223,7 @@ describe('A refused field after its correction (R-UI-044)', () => {
     expect(lines()).toEqual([]);
   });
 
-  it('R-UI-044 a live check of the new value shows at once, and an error the field never showed is not edited away', async () => {
+  it('R-UI-044 a live check of the screen shows the sentence of each value as it stands, and leaves once the value passes', async () => {
     TestBed.resetTestingModule();
     await TestBed.configureTestingModule({ imports: [LiveHost] }).compileComponents();
     const fixture = TestBed.createComponent(LiveHost);
@@ -222,14 +244,11 @@ describe('A refused field after its correction (R-UI-044)', () => {
     expect(error()).toBe('Lower case only.');
     type('web team');
     expect(error()).toBe('No spaces.');
-    // The same sentence for the next value stays edited away; once the value passed, the sentence of a new wrong value shows again.
+    // A check is the screen's own: the same sentence for the next wrong value stands (Q-UI-2564).
     type('web teams');
-    expect(error()).toBeNull();
+    expect(error()).toBe('No spaces.');
     type('web');
     expect(error()).toBeNull();
-    type('web x');
-    await fixture.whenStable();
-    expect(error()).toBe('No spaces.');
     fixture.nativeElement.remove();
   });
 
@@ -316,5 +335,46 @@ describe('A shared field given the answer and its pointer (R-UI-044)', () => {
     typeInto(fixture, input, 'Webs');
     expect(errorOf(name)).toBe('Lower case only.');
     fixture.nativeElement.remove();
+  });
+});
+
+describe('A shared field says the problem in the form\'s own words (R-UI-044)', () => {
+  it('R-UI-044 the form\'s words say the refused problem at the field, and leave with it on an edit', async () => {
+    const fixture = await mount(WordsHost);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button')!.click();
+    fixture.componentInstance.error.set(refusal([{ pointer: '/owner', code: 'invalid_value', reason: 'refused' }]));
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const error = (): string | null => root.querySelector('.field-error')?.textContent?.trim() ?? null;
+    expect(error()).toBe('No user or group has this name.');
+    typeInto(fixture, root.querySelector('input')!, 'ci-team');
+    expect(error()).toBeNull();
+    fixture.nativeElement.remove();
+  });
+});
+
+describe('A form\'s notice beside its fields (R-UI-044)', () => {
+  const conflict = new ApiError(409, { code: 'conflict' }, 'req-2', null, { call: { method: 'PATCH', path: '/api/v1/x' } });
+  // Per form whose notice now follows the refused members: one member at a field of the form, and one that is not.
+  const forms: readonly [string, readonly string[], string, string][] = [
+    ['banner', BANNER_FIELDS, '/title', '/endsAt'],
+    ['maintenance mode', MODE_FIELDS, '/retryAfterSeconds', '/enabled'],
+    ['trash', TRASH_FIELDS, '/trash/retentionDays', '/trash/enabled'],
+    ['project quota', PROJECT_QUOTA_FIELDS, '/quotaBytes', '/quotaWarnPercent'],
+    ['project', PROJECT_FIELDS, '/key', '/visibility'],
+    ['cache invalidation', INVALIDATE_FIELDS, '/path', '/repository'],
+    ['repository quota', REPOSITORY_QUOTA_FIELDS, '/storage/quota', '/storage/blobStore'],
+  ];
+  it.each(forms)('R-UI-044 the %s form shows no notice for a refusal its fields say, also once corrected, and one for any other', (_, fields, atField, elsewhere) => {
+    const atFields = refusal([{ pointer: atField, code: 'required' }]);
+    expect(noticeBeside(atFields, fields)).toBeNull();
+    atFields.settle(atField);
+    expect(noticeBeside(atFields, fields)).toBeNull();
+    const beside = refusal([{ pointer: atField, code: 'required' }, { pointer: elsewhere, code: 'required' }]);
+    expect(noticeBeside(beside, fields)).toBe(beside);
+    expect(noticeBeside(conflict, fields)).toBe(conflict);
+    expect(noticeBeside(null, fields)).toBeNull();
   });
 });

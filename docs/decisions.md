@@ -16427,7 +16427,8 @@ R-REPO-011, Q-REPO-720 to Q-REPO-722; [formats/hex.md](spec/formats/hex.md) Q-HE
   `invalid_value` with the reason `refused` and the member `problem`, worded by that code's sentence; a second census holds every such
   code to a sentence of the screens. The English detail stands under the technical details.
 - The answer forgets a problem once its control changes (`ApiError.settle`), and a shared field hides its error after an edit until the
-  next submit.
+  next submit. Replaced by [Q-UI-2564](spec/api-and-ui.md#q-ui-2564--a-shared-fields-error-is-its-check-as-it-stands-a-refusal-reaches-it-only-with-its-pointer):
+  a shared field is given the answer and its member's pointer and settles it on its edit; its own error is the screen's check, as it stands.
 
 **Consequences.** A new refusal needs a reason of the list or a code the web words. The field codes of their own (about 60 before,
 `invalid_key`, `immutable`, `not_applicable`, `invalid_member` …) became these five; the problem codes that only they used left the
@@ -16437,9 +16438,7 @@ entries), an addition under [ADR-141](#adr-141--the-format-contract-is-frozen-at
 form with a summary needs no wiring for the clearing; one without a summary that draws an answer's error itself marks the field's pointer
 for `[quaderSettles]`. Open:
 a refusal that reaches a batch's entry from another package with a code without a sentence
-([H-4671](spec/api-and-ui.md#h-4671--a-refusal-handed-on-from-outside-the-batchs-package-is-worded-only-if-its-code-has-a-sentence)),
-and an error a shared field given no pointer hides by its sentence
-([H-4672](spec/api-and-ui.md#h-4672--a-shared-field-given-no-pointer-hides-an-error-by-its-sentence)).
+([H-4671](spec/api-and-ui.md#h-4671--a-refusal-handed-on-from-outside-the-batchs-package-is-worded-only-if-its-code-has-a-sentence)).
 
 **Alternatives considered.** A localised detail (the server does not know the page's language). One code per setting (hundreds of
 codes). Clearing per form against its draft (every form wired).
@@ -23245,10 +23244,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1236 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1238 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1236 questions</summary>
+<summary>Q-UI: 1238 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24479,6 +24478,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2559](spec/api-and-ui.md#q-ui-2559--a-dialog-that-can-show-a-failure-takes-at-least-the-shared-width) | A dialog that can show a failure takes at least the shared width | Decided by the development agent on 2026-12-22 in building package POLISH-2 | (a) **Every dialog that can show a failure opens at the shared width (40 rem) or wider; `npm run lint` refuses a narrower one, in its screen and its dialog state, and the states fail an ID broken at 1,440 px** | — |
 | [Q-UI-2560](spec/api-and-ui.md#q-ui-2560--a-columns-help-stands-once-above-the-cards-where-a-list-stacks) | A column's help stands once above the cards where a list stacks | Decided by the development agent on 2026-12-22 in building package POLISH-2 | (a) **The head row above the cards shows each column that has help, its name and its sign, beside the sort buttons** | — |
 | [Q-UI-2562](spec/api-and-ui.md#q-ui-2562--a-shared-field-is-given-the-answer-and-its-pointer) | A shared field is given the answer and its pointer | Decided by the development agent on 2026-12-22 | (a). | — |
+| [Q-UI-2563](spec/api-and-ui.md#q-ui-2563--a-forms-own-words-for-a-refused-problem-go-to-the-shared-field) | A form's own words for a refused problem go to the shared field | Decided by the development agent on 2026-12-22 | (a). | — |
+| [Q-UI-2564](spec/api-and-ui.md#q-ui-2564--a-shared-fields-error-is-its-check-as-it-stands-a-refusal-reaches-it-only-with-its-pointer) | A shared field's error is its check as it stands; a refusal reaches it only with its pointer | Decided by the development agent on 2026-12-22 | (a). | [ADR-906](#adr-906--a-refused-field-names-its-kind-and-its-figures-and-the-screen-words-it) |
 | [Q-UI-2566](spec/api-and-ui.md#q-ui-2566--field-apart-holds-the-forms-rhythm-of-12-px) | field-apart holds the form's rhythm of 12 px | Decided by the development agent on 2026-12-22 | (a). | — |
 | [Q-UI-2567](spec/api-and-ui.md#q-ui-2567--hash-primary-reads-a-hash-as-a-step-of-a-path-in-a-links-or-a-buttons-text) | hash-primary reads a hash as a step of a path in a link's or a button's text | Decided by the development agent on 2026-12-22 | (a). | — |
 | [Q-UI-2568](spec/api-and-ui.md#q-ui-2568--the-project-switchers-field-takes-the-focus-once-its-panel-is-drawn) | The project switcher's field takes the focus once its panel is drawn | Decided by the development agent on 2026-12-22 | (a). | — |

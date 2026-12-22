@@ -80,7 +80,7 @@ import { FillField, agentFill, guarded } from '../../shared/agent-fill-map';
                 [required]="true"
                 [value]="d.name"
                 (valueChange)="set({ name: $event })"
-                [error]="problemText('name')"
+                [error]="ownProblem('name')" [refusal]="saveFailure()" pointer="/name"
               />
               <quader-agent-mark [on]="marks.has('name')" />
             </div>
@@ -94,7 +94,7 @@ import { FillField, agentFill, guarded } from '../../shared/agent-fill-map';
               [required]="true"
               [value]="d.url"
               (valueChange)="set({ url: $event })"
-              [error]="problemText('url')"
+              [error]="ownProblem('url')" [refusal]="saveFailure()" pointer="/proxyUrl"
             />
             <quader-agent-mark [on]="marks.has('proxyUrl')" />
           </div>
@@ -106,7 +106,7 @@ import { FillField, agentFill, guarded } from '../../shared/agent-fill-map';
               name="username"
               [value]="d.username"
               (valueChange)="set({ username: $event })"
-              [error]="problemText('username')"
+              [error]="ownProblem('username')" [refusal]="saveFailure()" pointer="/username"
             />
             <quader-agent-mark [on]="marks.has('username')" />
           </div>
@@ -121,7 +121,7 @@ import { FillField, agentFill, guarded } from '../../shared/agent-fill-map';
               [hint]="passwordHint()"
               [value]="d.password"
               (valueChange)="set({ password: $event })"
-              [error]="problemText('password')"
+              [error]="ownProblem('password')" [refusal]="saveFailure()" pointer="/password"
             />
             @if (askedAgain()) {
               <p class="hint warn-line" data-testid="proxy-password-again">
@@ -167,7 +167,7 @@ import { FillField, agentFill, guarded } from '../../shared/agent-fill-map';
                 name="bypassHosts"
                 [value]="d.bypass"
                 (valueChange)="set({ bypass: $event })"
-                [error]="problemText('bypass')"
+                [error]="ownProblem('bypass')" [refusal]="saveFailure()" pointer="/bypassHosts"
               />
               <quader-agent-mark [on]="marks.has('bypassHosts')" />
             </div>
@@ -374,16 +374,17 @@ export class OutboundProxyEditor implements HasUnsavedChanges {
   protected readonly problems = computed<readonly DraftProblem[]>(() => (this.tried() ? draftProblems(this.draft(), this.creating()) : []));
   /** The server's field problems by the form's field, the first of each. */
   private readonly serverProblems = computed(() => {
-    const out = new Map<Field, string>();
+    const out = new Map<Field, { readonly message: string; readonly pointer: string }>();
     for (const [pointer, problem] of this.saveFailure()?.fieldErrors ?? []) {
       const field = FIELD_OF[pointer.split('/')[1] ?? ''] ?? 'url';
-      if (!out.has(field)) out.set(field, fieldMessage(problem));
+      if (!out.has(field)) out.set(field, { message: fieldMessage(problem), pointer });
     }
     return out;
   });
+  /** The answer's lines carry their pointer: a change at the field settles the refusal, and the line leaves (Q-UI-2558). */
   protected readonly summary = computed<readonly SummaryItem[]>(() => [
     ...this.problems().map((p) => ({ label: this.fieldLabel(p.field), message: problemWords(p), targetId: `proxy-${p.field}` })),
-    ...[...this.serverProblems()].map(([field, message]) => ({ label: this.fieldLabel(field), message, targetId: `proxy-${field}` })),
+    ...[...this.serverProblems()].map(([field, p]) => ({ label: this.fieldLabel(field), message: p.message, targetId: `proxy-${field}`, pointer: p.pointer })),
   ]);
 
   protected readonly nameLabel = $localize`:@@proxy.name:Name`;
@@ -420,9 +421,14 @@ export class OutboundProxyEditor implements HasUnsavedChanges {
       : $localize`:@@proxy.scope.system-hint:What else Quader fetches from the internet: vulnerability data, sign-in keys of identity providers and CI systems.`;
   }
 
-  protected problemText(field: Field): string | null {
+  /** The form's own problem of a field, once a save was tried; its shared field shows the answer's at its pointer before it (Q-UI-2562). */
+  protected ownProblem(field: Field): string | null {
     const p = this.problems().find((x) => x.field === field);
-    return p ? problemWords(p) : (this.serverProblems().get(field) ?? null);
+    return p ? problemWords(p) : null;
+  }
+
+  protected problemText(field: Field): string | null {
+    return this.ownProblem(field) ?? this.serverProblems().get(field)?.message ?? null;
   }
 
   private fieldLabel(field: Field): string {

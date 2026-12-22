@@ -43,7 +43,8 @@
         [options]="targetOptions()"
         [value]="deployTarget() ?? ''"
         (valueChange)="setTarget($event)"
-        [error]="targetError()"
+        [refusal]="failure()"
+        pointer="/virtual/deployTarget"
       />
       <p class="hint" i18n="@@virtual.target-hint">
         Publishing to the virtual repository stores the package in this local member. Without one the repository is read-only.

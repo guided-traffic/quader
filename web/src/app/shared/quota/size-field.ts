@@ -1,5 +1,5 @@
 import { Component, computed, input, model } from '@angular/core';
-import { standingFieldError } from '../field-errors';
+import { ProblemWords, standingFieldError } from '../field-errors';
 import type { ApiError } from '../../api/problem';
 import { Help } from '../ui/help';
 import { SIZE_UNITS, SizeUnit } from './quota-model';
@@ -86,10 +86,12 @@ export class SizeField {
   readonly error = input<string | null>(null);
   /** The refused answer whose problem at `pointer` the field shows until its value changes (Q-UI-2562); null while there is none. */
   readonly refusal = input<ApiError | null | undefined>(null);
-  /** The member of the request the field edits; without it `error` is the whole error, the answer's as a sentence included. */
+  /** The member of the request the field edits: the answer's problem there or below it is the field's. */
   readonly pointer = input<string | null>(null);
-  /** The answer's refusal until the person changes the value, else the error given (`standingFieldError`, Q-UI-2558). */
-  protected readonly standingError = standingFieldError(this.error, this.refusal, this.pointer);
+  /** The form's own sentence of the answer's problem at `pointer`; null says it in its code's words (`fieldMessage`). */
+  readonly words = input<ProblemWords | null>(null);
+  /** The answer's refusal until the person changes the value, else the screen's check as it stands (`standingFieldError`, Q-UI-2564). */
+  protected readonly standingError = standingFieldError(this.error, this.refusal, this.pointer, this.words);
   /** What an empty field means. */
   readonly emptyText = input('');
 

@@ -5,7 +5,6 @@ import { SelectField, TextField } from '../../shared/access/fields';
 import { DraftStore } from '../../shared/drafts';
 import { ErrorNotice } from '../../shared/error-notice';
 import { SettlesOnEdit } from '../../shared/field-edit';
-import { fieldErrorAt } from '../../shared/field-errors';
 import { asApiError } from '../../shared/paged-resource';
 import { SIGNING_REQUEST_KEY_TYPES, signingFieldError, signingKeyTypeText } from '../../shared/signatures/signing-words';
 import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle } from '../../shared/ui/dialog';
@@ -75,12 +74,12 @@ export const DEFAULT_SIGNING_CN = 'Quader signing';
         @if (otherError(); as e) {
           <quader-error-notice [error]="e" />
         }
-        <quader-text-field width="name" i18n-label="@@signing.key.cn" label="Common name" name="cn" [(value)]="cn" [error]="err('/subject/CN')" />
+        <quader-text-field width="name" i18n-label="@@signing.key.cn" label="Common name" name="cn" [(value)]="cn" [refusal]="error()" pointer="/subject/CN" />
         <quader-agent-mark [on]="marks.has('subject.CN')" />
         <!-- A field and its mark share a cell of the grid, so the mark's line stands right under its field (R-AGENT-014). -->
         <div class="row">
           <div>
-            <quader-text-field width="name" i18n-label="@@signing.key.o" label="Organization" name="o" [(value)]="o" [error]="err('/subject/O')" />
+            <quader-text-field width="name" i18n-label="@@signing.key.o" label="Organization" name="o" [(value)]="o" [refusal]="error()" pointer="/subject/O" />
             <quader-agent-mark [on]="marks.has('subject.O')" />
           </div>
           <div>
@@ -90,7 +89,7 @@ export const DEFAULT_SIGNING_CN = 'Quader signing';
               label="Country"
               name="c"
               [(value)]="c"
-              [error]="err('/subject/C')"
+              [refusal]="error()" pointer="/subject/C"
               i18n-hint="@@signing.key.c-hint"
               hint="Two letters, such as DE."
             />
@@ -103,7 +102,7 @@ export const DEFAULT_SIGNING_CN = 'Quader signing';
           label="URI"
           name="uri"
           [(value)]="uri"
-          [error]="err('/uris/0') ?? err('/uris')"
+          [refusal]="error()" pointer="/uris"
           i18n-hint="@@signing.key.uri-hint"
           hint="The identity a verifier names, such as cosign's --certificate-identity."
         />
@@ -111,19 +110,19 @@ export const DEFAULT_SIGNING_CN = 'Quader signing';
         <quader-disclosure [inline]="true" i18n-heading="@@signing.key.more" heading="More options" [(expanded)]="moreOpen">
           <div class="row">
             <div>
-              <quader-text-field width="name" i18n-label="@@signing.key.ou" label="Organizational unit" name="ou" [(value)]="ou" [error]="err('/subject/OU')" />
+              <quader-text-field width="name" i18n-label="@@signing.key.ou" label="Organizational unit" name="ou" [(value)]="ou" [refusal]="error()" pointer="/subject/OU" />
               <quader-agent-mark [on]="marks.has('subject.OU')" />
             </div>
             <div>
-              <quader-text-field width="name" i18n-label="@@signing.key.l" label="Locality" name="l" [(value)]="l" [error]="err('/subject/L')" />
+              <quader-text-field width="name" i18n-label="@@signing.key.l" label="Locality" name="l" [(value)]="l" [refusal]="error()" pointer="/subject/L" />
               <quader-agent-mark [on]="marks.has('subject.L')" />
             </div>
             <div>
-              <quader-text-field width="name" i18n-label="@@signing.key.st" label="State or province" name="st" [(value)]="st" [error]="err('/subject/ST')" />
+              <quader-text-field width="name" i18n-label="@@signing.key.st" label="State or province" name="st" [(value)]="st" [refusal]="error()" pointer="/subject/ST" />
               <quader-agent-mark [on]="marks.has('subject.ST')" />
             </div>
             <div>
-              <quader-text-field width="name" type="email" i18n-label="@@signing.key.email" label="E-mail address" name="email" [(value)]="email" [error]="err('/emails/0') ?? err('/emails')" />
+              <quader-text-field width="name" type="email" i18n-label="@@signing.key.email" label="E-mail address" name="email" [(value)]="email" [refusal]="error()" pointer="/emails" />
               <quader-agent-mark [on]="marks.has('emails')" />
             </div>
           </div>
@@ -134,7 +133,7 @@ export const DEFAULT_SIGNING_CN = 'Quader signing';
             name="keyType"
             [options]="keyTypes"
             [(value)]="keyType"
-            [error]="err('/keyType')"
+            [refusal]="error()" pointer="/keyType"
             i18n-hint="@@signing.key.type-hint"
             hint="npm's client takes an ECDSA P-256 key alone: with another type, packages of local npm repositories carry no registry signature."
           />
@@ -222,10 +221,6 @@ export class SigningKeyDialog {
     return e && e.refusedFields.size === 0 ? e : null;
   });
 
-  protected err(pointer: string): string | null {
-    return fieldErrorAt(this.error(), pointer);
-  }
-
   /** The request the form describes: only the members that hold a value, so that the server fills the rest (Q-SIG-147). */
   protected request(): SigningKeyRequest {
     const subject = Object.fromEntries(
@@ -303,7 +298,7 @@ export interface SigningCertificateDialogData {
         @if (otherError(); as e) {
           <quader-error-notice [error]="e" />
         }
-        <quader-text-field width="full" type="textarea" i18n-label="@@signing.cert.chain" label="Certificate and chain (PEM)" name="chain" [(value)]="chain" [required]="true" [error]="err('/chain')" />
+        <quader-text-field width="full" type="textarea" i18n-label="@@signing.cert.chain" label="Certificate and chain (PEM)" name="chain" [(value)]="chain" [required]="true" [refusal]="error()" pointer="/chain" />
         <quader-agent-mark [on]="marks.has('chain')" />
         <quader-disclosure [inline]="true" i18n-heading="@@signing.key.more" heading="More options" [(expanded)]="moreOpen">
           <quader-text-field
@@ -313,7 +308,7 @@ export interface SigningCertificateDialogData {
             label="Root certificate (PEM)"
             name="ca"
             [(value)]="ca"
-            [error]="err('/ca')"
+            [refusal]="error()" pointer="/ca"
             i18n-hint="@@signing.cert.ca-hint"
             hint="Only if the chain does not end in the root."
           />
@@ -350,10 +345,6 @@ export class SigningCertificateDialog {
     const e = this.error();
     return e && e.refusedFields.size === 0 ? e : null;
   });
-
-  protected err(pointer: string): string | null {
-    return signingFieldError(this.error(), pointer);
-  }
 
   protected async submit(event: Event): Promise<void> {
     event.preventDefault();
@@ -426,7 +417,7 @@ export class SigningCertificateDialog {
           i18n-hint="@@signing.import.passphrase-hint"
           hint="Only if the key is encrypted. It is used once and never stored."
         />
-        <quader-text-field width="full" type="textarea" i18n-label="@@signing.cert.chain" label="Certificate and chain (PEM)" name="chain" [(value)]="chain" [required]="true" [error]="err('/chain')" />
+        <quader-text-field width="full" type="textarea" i18n-label="@@signing.cert.chain" label="Certificate and chain (PEM)" name="chain" [(value)]="chain" [required]="true" [refusal]="error()" pointer="/chain" />
         <quader-agent-mark [on]="marks.has('chain')" />
         <quader-disclosure [inline]="true" i18n-heading="@@signing.key.more" heading="More options" [(expanded)]="moreOpen">
           <quader-text-field
@@ -436,7 +427,7 @@ export class SigningCertificateDialog {
             label="Root certificate (PEM)"
             name="ca"
             [(value)]="ca"
-            [error]="err('/ca')"
+            [refusal]="error()" pointer="/ca"
             i18n-hint="@@signing.cert.ca-hint"
             hint="Only if the chain does not end in the root."
           />

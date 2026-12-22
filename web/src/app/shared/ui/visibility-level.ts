@@ -1,5 +1,5 @@
 import { Component, computed, input, model } from '@angular/core';
-import { standingFieldError } from '../field-errors';
+import { ProblemWords, standingFieldError } from '../field-errors';
 import type { ApiError } from '../../api/problem';
 import { Schema } from '../../api/types';
 import { VISIBILITY_ICONS, VisibilityLevel, levelName } from './visibility-icon';
@@ -262,14 +262,19 @@ export class VisibilityLevelControl {
   readonly label = input.required<string>();
   /** The group is named by what stands above it (the toggle of the fold that holds it): the legend is for assistive technology only. */
   readonly labelHidden = input(false);
-  /** What the server answered for this level when it refused the save (a field problem at the level's member), under the options. */
+  /**
+   * The form's own sentence under the options, shown as it stands: its check, or a refusal it words and lets leave on a change (a line
+   * of its summary, a refusal that names no field). The answer's refusal at the level's member is `refusal` with its `pointer`.
+   */
   readonly error = input<string | null>(null);
   /** The refused answer whose problem at `pointer` the field shows until its value changes (Q-UI-2562); null while there is none. */
   readonly refusal = input<ApiError | null | undefined>(null);
-  /** The member of the request the field edits; without it `error` is the whole error, the answer's as a sentence included. */
+  /** The member of the request the field edits: the answer's problem there or below it is the field's. */
   readonly pointer = input<string | null>(null);
-  /** The answer's refusal until the person changes the value, else the error given (`standingFieldError`, Q-UI-2558). */
-  protected readonly standingError = standingFieldError(this.error, this.refusal, this.pointer);
+  /** The form's own sentence of the answer's problem at `pointer`; null says it in its code's words (`fieldMessage`). */
+  readonly words = input<ProblemWords | null>(null);
+  /** The answer's refusal until the person changes the value, else the screen's check as it stands (`standingFieldError`, Q-UI-2564). */
+  protected readonly standingError = standingFieldError(this.error, this.refusal, this.pointer, this.words);
   readonly subject = input<VisibilitySubject>('project');
   readonly value = model.required<VisibilityLevel>();
   /** While set, nothing is chosen yet: no option is checked and the note says what is applied instead (the server's default). */

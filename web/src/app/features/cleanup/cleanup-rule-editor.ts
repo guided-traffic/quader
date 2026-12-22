@@ -161,34 +161,42 @@ export class CleanupRuleEditor implements HasUnsavedChanges, OnInit {
   private previewInput = '';
 
   private readonly localProblems = computed(() => draftProblems(this.draft(), this.scope(), this.caps(), this.isNew()));
+  /** The answer's problems that still stand, the first of each field, with its pointer: a change at the field settles it (Q-UI-2558). */
   private readonly serverProblems = computed(() => {
-    const out = new Map<DraftField, string>();
+    const out = new Map<DraftField, { readonly message: string; readonly pointer: string }>();
     for (const [pointer, problem] of this.saveFailure()?.fieldErrors ?? new Map()) {
       const field = fieldOfPointer(pointer);
-      if (field && !out.has(field)) out.set(field, fieldMessage(problem));
+      if (field && !out.has(field)) out.set(field, { message: fieldMessage(problem), pointer });
     }
     return out;
   });
+  /** The draft's own problem of a field, once a save was tried; a shared field shows the answer's at its pointer before it (Q-UI-2562). */
+  protected ownProblem(field: DraftField): string | null {
+    return (this.attempted() ? this.localProblems().get(field) : undefined) ?? null;
+  }
   /** The problem shown at a field: the draft's own once a save was tried, else the server's. */
   protected problem(field: DraftField): string | null {
-    return (this.attempted() ? this.localProblems().get(field) : undefined) ?? this.serverProblems().get(field) ?? null;
+    return this.ownProblem(field) ?? this.serverProblems().get(field)?.message ?? null;
   }
   protected readonly summary = computed<SummaryItem[]>(() => {
     const items: SummaryItem[] = [];
     const seen = new Set<DraftField>();
-    const add = (field: DraftField, message: string): void => {
+    const add = (field: DraftField, message: string, pointer?: string): void => {
       if (seen.has(field)) return;
       seen.add(field);
-      items.push({ label: this.fieldLabel(field), message, targetId: `cleanup-${field}` });
+      items.push({ label: this.fieldLabel(field), message, targetId: `cleanup-${field}`, ...(pointer ? { pointer } : {}) });
     };
     if (this.attempted()) for (const [f, m] of this.localProblems()) add(f, m);
-    for (const [f, m] of this.serverProblems()) add(f, m);
+    for (const [f, p] of this.serverProblems()) add(f, p.message, p.pointer);
     return items;
   });
-  /** A failure the fields do not hold: the error notice with everything the answer carried (R-UI-216). */
+  /**
+   * A failure the fields do not hold: the error notice with everything the answer carried (R-UI-216). A refusal of the fields stands at
+   * them and in the summary, and is no notice, also once they are corrected (`refusedFields`).
+   */
   protected readonly notice = computed(() => {
     const f = this.saveFailure();
-    return f && this.serverProblems().size === 0 ? f : null;
+    return f && ![...f.refusedFields.keys()].some((p) => fieldOfPointer(p) !== null) ? f : null;
   });
 
   protected readonly dirty = computed(() => JSON.stringify(this.draft()) !== this.initial);

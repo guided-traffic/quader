@@ -48,7 +48,7 @@ interface HostRow {
           name="presetFormat"
           [options]="data.formats"
           [value]="format()"
-          [error]="error('format')"
+          [refusal]="failure()" [pointer]="prefix + '/format'"
           (valueChange)="format.set($event)"
         />
         <quader-agent-mark [on]="marks.has('format')" />
@@ -59,7 +59,7 @@ interface HostRow {
           name="presetName"
           i18n-hint="@@presets.field.name.hint"
           hint="The label of the button in the form of a new remote repository."
-          [error]="error('displayName')"
+          [refusal]="failure()" [pointer]="prefix + '/displayName'"
           [(value)]="name"
         />
         <quader-agent-mark [on]="marks.has('displayName')" />
@@ -68,7 +68,7 @@ interface HostRow {
           i18n-label="@@upstream.url"
           label="Upstream URL"
           name="presetUrl"
-          [error]="error('url')"
+          [refusal]="failure()" [pointer]="prefix + '/url'"
           [(value)]="url"
         />
         <quader-agent-mark [on]="marks.has('url')" />
@@ -167,7 +167,7 @@ export class RegistryPresetDialog {
   protected readonly hosts = signal<readonly HostRow[]>((this.data.preset?.extraHosts ?? []).map((h) => ({ ...h })));
   protected readonly saving = signal(false);
   private readonly failure = signal<ApiError | null>(null);
-  private readonly prefix = `/presets/${this.data.index}`;
+  protected readonly prefix = `/presets/${this.data.index}`;
 
   /** The fields the assistant filled (R-AGENT-014). */
   protected readonly marks = new AgentMarks();

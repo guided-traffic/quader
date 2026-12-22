@@ -186,7 +186,7 @@ export function audiencesOf(base: string): readonly string[] {
               [value]="recipe()"
               (valueChange)="chooseRecipe($event)"
               [loading]="profilesLoading() ? loadingProfiles : null"
-              [error]="fieldError('/recipe')"
+              [refusal]="error()" pointer="/recipe"
             />
             <quader-agent-mark [on]="marks.has('recipe')" />
           }
@@ -219,7 +219,7 @@ export function audiencesOf(base: string): readonly string[] {
             name="name"
             [(value)]="name"
             [required]="true"
-            [error]="fieldError('/name') ?? nameProblem()"
+            [error]="nameProblem()" [refusal]="error()" pointer="/name"
             i18n-hint="@@ci.form.name-hint"
             hint="Lower-case letters, digits, dot, underscore and hyphen. It cannot be changed later."
           />
@@ -234,7 +234,7 @@ export function audiencesOf(base: string): readonly string[] {
           [(value)]="url"
           [required]="true"
           [readonly]="!isNew()"
-          [error]="fieldError('/issuer') ?? urlProblem()"
+          [error]="urlProblem()" [refusal]="error()" pointer="/issuer"
           i18n-hint="@@ci.form.issuer-hint-any"
           hint="The iss of the CI system's ID tokens, https only, compared exactly."
         />
@@ -250,7 +250,7 @@ export function audiencesOf(base: string): readonly string[] {
             <quader-connection-test class="test-result" data-testid="ci-test-result" [run]="testRun()" [running]="testing()" [at]="testedAt()" />
           }
         }
-        <quader-text-field width="name" i18n-label="@@ci.form.description" label="Description" name="description" [(value)]="description" [error]="fieldError('/description')" />
+        <quader-text-field width="name" i18n-label="@@ci.form.description" label="Description" name="description" [(value)]="description" [refusal]="error()" pointer="/description" />
         <quader-agent-mark [on]="marks.has('description')" />
         <quader-checkbox [checked]="enabled()" (checkedChange)="enabled.set($event)" i18n="@@ci.form.enabled-check">Enabled (disabling revokes the tokens issued through this issuer)</quader-checkbox>
         <quader-agent-mark [on]="marks.has('enabled')" />
@@ -267,7 +267,7 @@ export function audiencesOf(base: string): readonly string[] {
           type="textarea" [grow]="true"
           [(value)]="audiences"
           [required]="audienceRequired()"
-          [error]="fieldError('/allowedAudiences')"
+          [refusal]="error()" pointer="/allowedAudiences"
           [hint]="audienceRequired() ? audiencesRequiredHint : audiencesHint()"
         />
         <quader-agent-mark [on]="marks.has('allowedAudiences')" />
@@ -285,7 +285,7 @@ export function audiencesOf(base: string): readonly string[] {
           name="pinClaims"
           type="textarea" [grow]="true"
           [(value)]="pinClaims"
-          [error]="fieldError('/pinClaims')"
+          [refusal]="error()" pointer="/pinClaims"
           i18n-hint="@@ci.form.pin-hint-any"
           hint="One per line. Immutable ID claims only."
         />
@@ -299,8 +299,8 @@ export function audiencesOf(base: string): readonly string[] {
           [(expanded)]="moreOpen"
         >
           <quader-agent-mark [on]="marks.any(...advancedMembers)" [fields]="advancedMarked()" />
-          <quader-text-field width="full" i18n-label="@@ci.form.discovery" label="Discovery document" name="discoveryUrl" [(value)]="discoveryUrl" [error]="fieldError('/discoveryUrl')" i18n-hint="@@ci.form.discovery-hint" hint="Empty: the issuer URL followed by /.well-known/openid-configuration" />
-          <quader-text-field width="full" i18n-label="@@ci.form.jwks" label="Key set URL" name="jwksUri" [(value)]="jwksUri" [error]="fieldError('/jwksUri')" i18n-hint="@@ci.form.jwks-hint" hint="Empty: the jwks_uri of the discovery document" />
+          <quader-text-field width="full" i18n-label="@@ci.form.discovery" label="Discovery document" name="discoveryUrl" [(value)]="discoveryUrl" [refusal]="error()" pointer="/discoveryUrl" i18n-hint="@@ci.form.discovery-hint" hint="Empty: the issuer URL followed by /.well-known/openid-configuration" />
+          <quader-text-field width="full" i18n-label="@@ci.form.jwks" label="Key set URL" name="jwksUri" [(value)]="jwksUri" [refusal]="error()" pointer="/jwksUri" i18n-hint="@@ci.form.jwks-hint" hint="Empty: the jwks_uri of the discovery document" />
           <fieldset class="algorithms" data-pointer="/allowedAlgorithms">
             <legend class="field-label" i18n="@@ci.form.algorithms">Signing algorithms</legend>
             @for (a of algorithms; track a) {
@@ -311,19 +311,19 @@ export function audiencesOf(base: string): readonly string[] {
             }
           </fieldset>
           <quader-checkbox [checked]="exclusiveAudience()" (checkedChange)="exclusiveAudience.set($event)" i18n="@@ci.form.exclusive-check">Accept only tokens whose audience is in the list above</quader-checkbox>
-          <quader-text-field width="full" i18n-label="@@ci.form.tolerated-lines" label="Audiences beside this server's" name="toleratedAudiences" type="textarea" [grow]="true" [(value)]="tolerated" [error]="fieldError('/toleratedAudiences')" i18n-hint="@@ci.form.tolerated-hint" hint="One pattern per line. A token may name them beside this server's audience, never alone." />
-          <quader-text-field width="full" i18n-label="@@ci.form.required-lines" label="Required claims" name="requiredClaims" type="textarea" [grow]="true" [(value)]="requiredClaims" [error]="fieldError('/requiredClaims')" i18n-hint="@@ci.form.required-hint-lines" hint="One per line." />
+          <quader-text-field width="full" i18n-label="@@ci.form.tolerated-lines" label="Audiences beside this server's" name="toleratedAudiences" type="textarea" [grow]="true" [(value)]="tolerated" [refusal]="error()" pointer="/toleratedAudiences" i18n-hint="@@ci.form.tolerated-hint" hint="One pattern per line. A token may name them beside this server's audience, never alone." />
+          <quader-text-field width="full" i18n-label="@@ci.form.required-lines" label="Required claims" name="requiredClaims" type="textarea" [grow]="true" [(value)]="requiredClaims" [refusal]="error()" pointer="/requiredClaims" i18n-hint="@@ci.form.required-hint-lines" hint="One per line." />
           @if (kind() === 'generic') {
-            <quader-text-field width="name" i18n-label="@@ci.form.protection-claim" label="Claim of a protected branch" name="protectionClaim" type="textarea" [grow]="true" [minRows]="1" [(value)]="protectionClaim" [error]="fieldError('/protectionClaim')" [hint]="pathHint" />
-            <quader-text-field width="name" i18n-label="@@ci.form.repository-claim" label="Claim of the repository ID" name="repositoryClaim" type="textarea" [grow]="true" [minRows]="1" [(value)]="repositoryClaim" [error]="fieldError('/repositoryClaim')" [hint]="pathHint" />
-            <quader-text-field width="name" i18n-label="@@ci.form.ref-claim" label="Claim of the branch" name="refClaim" type="textarea" [grow]="true" [minRows]="1" [(value)]="refClaim" [error]="fieldError('/refClaim')" [hint]="pathHint" />
-            <quader-text-field width="name" i18n-label="@@ci.form.environment-claim" label="Claim of the environment" name="environmentClaim" type="textarea" [grow]="true" [minRows]="1" [(value)]="environmentClaim" [error]="fieldError('/environmentClaim')" [hint]="pathHint" />
+            <quader-text-field width="name" i18n-label="@@ci.form.protection-claim" label="Claim of a protected branch" name="protectionClaim" type="textarea" [grow]="true" [minRows]="1" [(value)]="protectionClaim" [refusal]="error()" pointer="/protectionClaim" [hint]="pathHint" />
+            <quader-text-field width="name" i18n-label="@@ci.form.repository-claim" label="Claim of the repository ID" name="repositoryClaim" type="textarea" [grow]="true" [minRows]="1" [(value)]="repositoryClaim" [refusal]="error()" pointer="/repositoryClaim" [hint]="pathHint" />
+            <quader-text-field width="name" i18n-label="@@ci.form.ref-claim" label="Claim of the branch" name="refClaim" type="textarea" [grow]="true" [minRows]="1" [(value)]="refClaim" [refusal]="error()" pointer="/refClaim" [hint]="pathHint" />
+            <quader-text-field width="name" i18n-label="@@ci.form.environment-claim" label="Claim of the environment" name="environmentClaim" type="textarea" [grow]="true" [minRows]="1" [(value)]="environmentClaim" [refusal]="error()" pointer="/environmentClaim" [hint]="pathHint" />
           }
-          <quader-text-field width="duration" i18n-label="@@ci.form.skew" label="Clock skew (seconds)" name="clockSkewSeconds" type="number" [(value)]="clockSkew" [error]="fieldError('/clockSkewSeconds')" i18n-hint="@@ci.form.skew-hint" hint="0 to 300" />
-          <quader-text-field width="duration" i18n-label="@@ci.form.max-ttl" label="Maximum token lifetime (seconds)" name="maxTtlSeconds" type="number" [(value)]="maxTtl" [error]="fieldError('/maxTtlSeconds')" i18n-hint="@@ci.form.max-ttl-hint" hint="Empty: only the global maximum applies" />
+          <quader-text-field width="duration" i18n-label="@@ci.form.skew" label="Clock skew (seconds)" name="clockSkewSeconds" type="number" [(value)]="clockSkew" [refusal]="error()" pointer="/clockSkewSeconds" i18n-hint="@@ci.form.skew-hint" hint="0 to 300" />
+          <quader-text-field width="duration" i18n-label="@@ci.form.max-ttl" label="Maximum token lifetime (seconds)" name="maxTtlSeconds" type="number" [(value)]="maxTtl" [refusal]="error()" pointer="/maxTtlSeconds" i18n-hint="@@ci.form.max-ttl-hint" hint="Empty: only the global maximum applies" />
           <quader-checkbox [checked]="singleUse()" (checkedChange)="singleUse.set($event)" i18n="@@ci.form.single-use">Reject a second exchange of the same ID token</quader-checkbox>
           <quader-checkbox [checked]="useOutboundProxy()" (checkedChange)="useOutboundProxy.set($event)" i18n="@@ci.form.proxy-check">Fetch discovery and keys through the outbound proxy</quader-checkbox>
-          <quader-text-field width="name" i18n-label="@@ci.form.ca" label="CA bundle" name="caBundleRef" [(value)]="caBundleRef" [error]="fieldError('/caBundleRef')" i18n-hint="@@ci.form.ca-hint" hint="A reference such as file:/path or env:NAME, for an instance behind a private CA" />
+          <quader-text-field width="name" i18n-label="@@ci.form.ca" label="CA bundle" name="caBundleRef" [(value)]="caBundleRef" [refusal]="error()" pointer="/caBundleRef" i18n-hint="@@ci.form.ca-hint" hint="A reference such as file:/path or env:NAME, for an instance behind a private CA" />
           @if (browseKind()) {
             <quader-select-field
               i18n-label="@@ci.form.browse"
@@ -332,7 +332,7 @@ export function audiencesOf(base: string): readonly string[] {
               [options]="browseOptions()"
               [value]="browseProvider()"
               (valueChange)="chooseBrowse($event)"
-              [error]="fieldError('/browseProvider')"
+              [refusal]="error()" pointer="/browseProvider"
               [help]="browseHelp"
             />
           }

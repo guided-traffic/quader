@@ -16,7 +16,7 @@ import { SelectField, SelectOption, TextField } from '../../shared/access/fields
 import { parseBannerText } from '../../shared/banner-text';
 import { Confirm } from '../../shared/confirm-dialog';
 import { ErrorNotice } from '../../shared/error-notice';
-import { fieldErrorAt } from '../../shared/field-errors';
+import { noticeBeside } from '../../shared/field-errors';
 import { asApiError } from '../../shared/paged-resource';
 import { RouterLink } from '@angular/router';
 import { LoadedVisibilitySettings, VisibilityApi } from '../../api/visibility-api';
@@ -48,6 +48,12 @@ type Severity = 'info' | 'warning' | 'critical';
 /** The longest messages the API accepts (R-OPS-025, R-OPS-024); the fields show them as hints. */
 const MESSAGE_MAX = 2000;
 const MAINTENANCE_MESSAGE_MAX = 500;
+
+/** The members of a banner's save that stand at a field of the form: a refusal of only these needs no notice beside them. */
+export const BANNER_FIELDS: readonly string[] = ['/severity', '/title', '/message'];
+
+/** The members of a maintenance mode's save that stand at a field of the form. */
+export const MODE_FIELDS: readonly string[] = ['/message', '/retryAfterSeconds'];
 
 /**
  * General settings (R-UI-033): the public base URL and where it comes from (read only, `GET /api/v1/system/info`), the installation's
@@ -148,6 +154,10 @@ export class GeneralSettings {
   protected readonly loadError = signal<ApiError | null>(null);
   protected readonly bannerError = signal<ApiError | null>(null);
   protected readonly modeError = signal<ApiError | null>(null);
+  /** A refusal of the banner's fields stands under them (by their pointers, until each changes), so no notice beside them. */
+  protected readonly bannerNotice = computed(() => noticeBeside(this.bannerError(), BANNER_FIELDS));
+  /** As the banner's: a refusal of the maintenance message or its retry time stands at its field. */
+  protected readonly modeNotice = computed(() => noticeBeside(this.modeError(), MODE_FIELDS));
   protected readonly savingBanner = signal(false);
   protected readonly savingMode = signal(false);
 
@@ -517,13 +527,6 @@ export class GeneralSettings {
     this.retryAfter.set(String(m.retryAfterSeconds ?? 300));
   }
 
-  protected bannerFieldError(pointer: string): string | null {
-    return fieldErrorAt(this.bannerError(), pointer);
-  }
-
-  protected modeFieldError(pointer: string): string | null {
-    return fieldErrorAt(this.modeError(), pointer);
-  }
 
   protected setSeverity(value: string): void {
     this.severity.set(value as Severity);

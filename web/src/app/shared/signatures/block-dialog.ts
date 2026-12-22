@@ -10,7 +10,6 @@ import { Checkbox } from '../ui/checkbox';
 import { TimeAgo } from '../ui/time-ago';
 import { SelectField, SelectOption, TextField } from '../access/fields';
 import { ErrorNotice } from '../error-notice';
-import { fieldErrorAt } from '../field-errors';
 import { asApiError } from '../paged-resource';
 import { DialogClose, DialogRef, DialogTitle } from '../ui/dialog';
 import { blockKindWords } from '../../views/signatures/signature-words';
@@ -41,12 +40,12 @@ export const BLOCK_RELEASES_SHOWN = 5;
         <quader-select-field i18n-label="@@sig.block.kind" label="Kind" name="kind" [options]="kindOptions" [value]="kind()" (valueChange)="kind.set($any($event))" />
         <quader-agent-mark [on]="marks.has('kind')" />
         @if (kind() === 'identity') {
-          <quader-text-field width="full" i18n-label="@@sig.block.issuer" label="OIDC issuer" name="issuer" [(value)]="issuer" [required]="true" [error]="err('/issuer')" />
+          <quader-text-field width="full" i18n-label="@@sig.block.issuer" label="OIDC issuer" name="issuer" [(value)]="issuer" [required]="true" [refusal]="error()" pointer="/issuer" />
           <quader-agent-mark [on]="marks.has('issuer')" />
         }
-        <quader-text-field width="full" i18n-label="@@sig.block.value" label="Value" name="value" [(value)]="value" [required]="true" [error]="err('/value')" [hint]="valueHint()" />
+        <quader-text-field width="full" i18n-label="@@sig.block.value" label="Value" name="value" [(value)]="value" [required]="true" [refusal]="error()" pointer="/value" [hint]="valueHint()" />
         <quader-agent-mark [on]="marks.has('value')" />
-        <quader-text-field width="full" type="textarea" i18n-label="@@sig.block.reason" label="Reason" name="reason" [(value)]="reason" [required]="true" [error]="err('/reason')"
+        <quader-text-field width="full" type="textarea" i18n-label="@@sig.block.reason" label="Reason" name="reason" [(value)]="reason" [required]="true" [refusal]="error()" pointer="/reason"
           i18n-hint="@@sig.block.reason-hint" hint="Shown at every signature of this signer." />
         <quader-agent-mark [on]="marks.has('reason')" />
         <p class="hint" i18n="@@sig.block.effect">The block acts at once on every signature of this signer, in every project.</p>
@@ -262,10 +261,6 @@ export class BlockDialog {
 
   protected shownReleases(i: SignatureImpact): readonly SignatureRelease[] {
     return i.released.slice(0, BLOCK_RELEASES_SHOWN);
-  }
-
-  protected err(pointer: string): string | null {
-    return fieldErrorAt(this.error(), pointer);
   }
 
   protected async submit(event: Event): Promise<void> {

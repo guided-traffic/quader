@@ -1,7 +1,7 @@
 import { Component, ElementRef, Signal, computed, inject, input, model, signal } from '@angular/core';
 import type { ApiError } from '../../api/problem';
 import { onSubmitAttempt } from '../field-edit';
-import { standingFieldError } from '../field-errors';
+import { ProblemWords, standingFieldError } from '../field-errors';
 import { GrowArea } from '../ui/grow-area';
 import { Help } from '../ui/help';
 import { Spinner } from '../ui/spinner';
@@ -141,14 +141,16 @@ export class TextField {
   /** What the setting does, behind the help sign after the label (R-UI-267); empty shows no sign. */
   readonly help = input('');
   /**
-   * The screen's own check of the value, or, where the form names no `pointer`, also the answer's refusal as a sentence (which then
-   * leaves after an edit until the next submit, `editedAway`).
+   * The screen's own check of the value, shown as it stands once the field may show an error (`revealRule`). A refusal of the answer is
+   * never a sentence here: it is `refusal` with its `pointer` (Q-UI-2564).
    */
   readonly error = input<string | null>(null);
   /** The refused answer whose problem at `pointer` the field shows until its value changes (Q-UI-2562); null while there is none. */
   readonly refusal = input<ApiError | null | undefined>(null);
   /** The member of the request the field edits, `/description`: the answer's problem there or below it is the field's. */
   readonly pointer = input<string | null>(null);
+  /** The form's own sentence of the answer's problem at `pointer`; null says it in its code's words (`fieldMessage`). */
+  readonly words = input<ProblemWords | null>(null);
   readonly required = input(false);
   readonly readonly = input(false);
   /**
@@ -171,7 +173,7 @@ export class TextField {
   protected readonly id = `quader-field-${nextFieldId++}`;
   protected readonly rule = revealRule();
   /** The error once the field was touched or its form submitted (`revealRule`); the answer's until the value changes (`standingFieldError`). */
-  private readonly standing = standingFieldError(this.error, this.refusal, this.pointer, this.rule.reveal);
+  private readonly standing = standingFieldError(this.error, this.refusal, this.pointer, this.words);
   protected readonly shownError = computed(() => (this.rule.reveal() ? this.standing() : null));
   protected readonly describedBy = computed(() => {
     const ids: string[] = [];
@@ -275,12 +277,14 @@ export class SelectField {
   readonly options = input.required<readonly SelectOption[]>();
   readonly value = model('');
   readonly name = input('');
-  /** The screen's own check, or the answer's refusal as a sentence where no `pointer` is named (as the text field's). */
+  /** The screen's own check, as the text field's; the answer's refusal is `refusal` with its `pointer`. */
   readonly error = input<string | null>(null);
   /** The refused answer whose problem at `pointer` the select shows until its value changes (Q-UI-2562). */
   readonly refusal = input<ApiError | null | undefined>(null);
   /** The member of the request the select edits. */
   readonly pointer = input<string | null>(null);
+  /** The form's own sentence of the answer's problem at `pointer`, as the text field's. */
+  readonly words = input<ProblemWords | null>(null);
   /**
    * The field width (Q-UI-334): a choice is `name`; `full` where the select fills its line; `fit` as wide as its longest option and the
    * arrow, for a short choice that stands alone (a lifetime of "30 days", Q-UI-1793), never wider than its column.
@@ -296,7 +300,7 @@ export class SelectField {
   protected readonly id = `quader-select-${nextFieldId++}`;
   protected readonly rule = revealRule();
   /** The error once the field was touched or its form submitted (`revealRule`); the answer's until the value changes (`standingFieldError`). */
-  private readonly standing = standingFieldError(this.error, this.refusal, this.pointer, this.rule.reveal);
+  private readonly standing = standingFieldError(this.error, this.refusal, this.pointer, this.words);
   protected readonly shownError = computed(() => (this.rule.reveal() ? this.standing() : null));
   protected readonly describedBy = computed(
     () => [this.hint() ? this.id + '-hint' : '', this.shownError() ? this.id + '-error' : ''].filter((s) => s !== '').join(' ') || null,

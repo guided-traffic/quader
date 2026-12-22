@@ -11,6 +11,7 @@ import { Confirm } from '../../shared/confirm-dialog';
 import { ConflictResolver } from '../../shared/conflict-dialog';
 import { TextField } from '../../shared/access/fields';
 import { fieldErrorAt } from '../../shared/field-errors';
+import { SettlesOnEdit } from '../../shared/field-edit';
 import { asApiError } from '../../shared/paged-resource';
 import { Needs } from '../../shared/access/needs';
 import { PrincipalRoles } from '../../shared/access/principal-roles';
@@ -33,7 +34,7 @@ import { Loading } from '../../shared/ui/loading';
  */
 @Component({
   selector: 'quader-service-account-detail',
-  imports: [AgentMark, Loading, Busy, Unavailable, AccountRights, PageHeader, TimePipe, ErrorNotice, Needs, PrincipalRoles, Disclosure, RouterLink, TextField, TechnicalTokens],
+  imports: [AgentMark, Loading, Busy, Unavailable, AccountRights, PageHeader, TimePipe, ErrorNotice, Needs, PrincipalRoles, Disclosure, RouterLink, SettlesOnEdit, TextField, TechnicalTokens],
   template: `
     <quader-page-header [heading]="name()" [name]="true">
       <span meta class="badge" i18n="@@sa.heading">Service account</span>
@@ -66,16 +67,16 @@ import { Loading } from '../../shared/ui/loading';
 
     @if (account(); as a) {
       <div class="settings">
-        <form data-agent-form="updateServiceAccount updateProjectServiceAccount updateRepositoryServiceAccount" (submit)="save($event)" novalidate>
+        <form data-agent-form="updateServiceAccount updateProjectServiceAccount updateRepositoryServiceAccount" (submit)="save($event)" novalidate [quaderSettles]="actionError()">
           <div class="row">
             <div>
-              <quader-text-field width="name" i18n-label="@@sa.description" label="Description" name="description" [(value)]="description" [readonly]="!canWrite()" [error]="fieldError('/description')" />
+              <quader-text-field width="name" i18n-label="@@sa.description" label="Description" name="description" [(value)]="description" [readonly]="!canWrite()" [refusal]="actionError()" pointer="/description" />
               <quader-agent-mark [on]="marks.has('description')" />
             </div>
             <quader-text-field width="name" i18n-label="@@sa.id" label="ID" name="id" [value]="a.id" [readonly]="true" />
           </div>
           @if (a.repository) {
-            <quader-account-rights [(actions)]="actions" [readonly]="!canWrite()" [error]="fieldError('/actions')" />
+            <quader-account-rights data-pointer="/actions" [(actions)]="actions" [readonly]="!canWrite()" [error]="fieldError('/actions')" />
             <quader-agent-mark [on]="marks.has('actions')" />
           }
           @if (canWrite()) {

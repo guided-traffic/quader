@@ -16,7 +16,7 @@ import { SessionStore } from '../../core/session-store';
 import { fromDays, formatDuration, toDays } from '../../shared/access/duration';
 import { DraftStore } from '../../shared/drafts';
 import { TextField } from '../../shared/access/fields';
-import { fieldErrorAt } from '../../shared/field-errors';
+import { ProblemWords, fieldMessage } from '../../shared/field-errors';
 import { Needs } from '../../shared/access/needs';
 import { asApiError } from '../../shared/paged-resource';
 import { ConflictFields, ConflictResolver } from '../../shared/conflict-dialog';
@@ -308,13 +308,10 @@ export class AuthSettings {
   }
 
   /** A lifetime's bounds in days and hours, as the field takes it, not in the seconds the API counts (R-UI-044). */
-  protected fieldError(pointer: string): string | null {
-    const p = this.saveError()?.fieldErrors.get(pointer);
-    if (p?.code === 'out_of_range' && p.unit === 'seconds' && p.min !== undefined && p.max !== undefined) {
-      return $localize`:@@auth-settings.lifetime-bounds:Enter a lifetime from ${this.duration(p.min)}:min: to ${this.duration(p.max)}:max:.`;
-    }
-    return fieldErrorAt(this.saveError(), pointer);
-  }
+  protected readonly lifetimeWords: ProblemWords = (p) =>
+    p.code === 'out_of_range' && p.unit === 'seconds' && p.min !== undefined && p.max !== undefined
+      ? $localize`:@@auth-settings.lifetime-bounds:Enter a lifetime from ${this.duration(p.min)}:min: to ${this.duration(p.max)}:max:.`
+      : fieldMessage(p);
 
   protected async save(event: Event): Promise<void> {
     event.preventDefault();

@@ -14,6 +14,7 @@ import {
   fill,
   openDialog,
   serverFailure,
+  stable,
   submit,
 } from '../../testing/states';
 import { GroupCreateDialog } from '../groups/group-create-dialog';
@@ -28,25 +29,52 @@ const newGroup = () => openDialog(GroupCreateDialog);
 const newRepositoryAccount = () =>
   openDialog(ServiceAccountCreateDialog, { data: { project: 'platform-engineering', repository: 'release-candidates-npm' } });
 
+/** New user, its name and its address refused by the server under their fields. */
+async function refusedUser() {
+  const state = await newUser();
+  failNext(
+    state.get(IdentityApi),
+    'createUser',
+    fieldRefusal({
+      '/username': { code: 'duplicate', detail: 'The user name priya.ramanathan-subramaniam is taken by another user.' },
+      '/email': { code: 'invalid_value', reason: 'email', detail: 'The address is not a valid email address: priya.ramanathan-subramaniam@platform-engineering' },
+    }),
+  );
+  await fill(state.panel, 'User name', 'priya.ramanathan-subramaniam');
+  await fill(state.panel, 'Email', 'priya.ramanathan-subramaniam@platform-engineering');
+  await submit(state.panel);
+  return state;
+}
+
+/** New service account of a repository, its name and its rights refused by the server under them. */
+async function refusedRepositoryAccount() {
+  const state = await newRepositoryAccount();
+  failNext(
+    state.get(IdentityApi),
+    'createServiceAccount',
+    fieldRefusal({
+      '/name': { code: 'out_of_range', min: 1, max: 63, unit: 'characters', detail: 'The name ci-deploy-platform-engineering-release-candidates is longer than 63 characters.' },
+      '/actions': { code: 'required', detail: 'A service account of a repository needs at least one right.' },
+    }),
+  );
+  await fill(state.panel, 'Name', 'ci-deploy-platform-engineering-release-candidates');
+  await submit(state.panel);
+  return state;
+}
+
 describe('dialogs of users, groups and service accounts in a browser (R-UI-025, R-UI-041, R-UI-042, R-UI-173, R-UI-175)', () => {
   it('New user, as it opens', async () => {
     await expectState('user-new', newUser);
   });
 
   it('New user, its fields refused by the server: each sentence under its field', async () => {
-    await expectState('user-new-invalid', async () => {
-      const { panel, get } = await newUser();
-      failNext(
-        get(IdentityApi),
-        'createUser',
-        fieldRefusal({
-          '/username': { code: 'duplicate', detail: 'The user name priya.ramanathan-subramaniam is taken by another user.' },
-          '/email': { code: 'invalid_value', reason: 'email', detail: 'The address is not a valid email address: priya.ramanathan-subramaniam@platform-engineering' },
-        }),
-      );
-      await fill(panel, 'User name', 'priya.ramanathan-subramaniam');
-      await fill(panel, 'Email', 'priya.ramanathan-subramaniam@platform-engineering');
-      await submit(panel);
+    await expectState('user-new-invalid', refusedUser);
+  });
+
+  it('New user, its refused user name corrected: the sentence under the name leaves, the one under the email stands', async () => {
+    await expectState('user-new-invalid-corrected', async () => {
+      const { panel } = await refusedUser();
+      await fill(panel, 'User name', 'priya.ramanathan');
     });
   });
 
@@ -112,18 +140,16 @@ describe('dialogs of users, groups and service accounts in a browser (R-UI-025, 
   });
 
   it("New service account of a repository, its fields refused: the sentences under the name and the rights", async () => {
-    await expectState('service-account-new-invalid', async () => {
-      const { panel, get } = await newRepositoryAccount();
-      failNext(
-        get(IdentityApi),
-        'createServiceAccount',
-        fieldRefusal({
-          '/name': { code: 'out_of_range', min: 1, max: 63, unit: 'characters', detail: 'The name ci-deploy-platform-engineering-release-candidates is longer than 63 characters.' },
-          '/actions': { code: 'required', detail: 'A service account of a repository needs at least one right.' },
-        }),
-      );
-      await fill(panel, 'Name', 'ci-deploy-platform-engineering-release-candidates');
-      await submit(panel);
+    await expectState('service-account-new-invalid', refusedRepositoryAccount);
+  });
+
+  it('New service account of a repository, its name and its rights corrected: both sentences under them leave', async () => {
+    await expectState('service-account-new-invalid-corrected', async () => {
+      const { panel } = await refusedRepositoryAccount();
+      await fill(panel, 'Name', 'ci-deploy');
+      // Read is ticked from the start; Deploy, the third right, is ticked besides it.
+      panel.querySelectorAll<HTMLInputElement>('quader-account-rights input[type="checkbox"]')[2]!.click();
+      await stable();
     });
   });
 

@@ -29,11 +29,11 @@
     <div class="row">
       <!-- A field and its mark share a cell of the grid, so the mark's line stands right under its field (R-AGENT-014). -->
       <div>
-        <quader-text-field width="name" i18n-label="@@user.display-name" label="Display name" name="displayName" [(value)]="displayName" [readonly]="!canEdit()" [error]="fieldError('/displayName')" />
+        <quader-text-field width="name" i18n-label="@@user.display-name" label="Display name" name="displayName" [(value)]="displayName" [readonly]="!canEdit()" [refusal]="editError()" pointer="/displayName" />
         <quader-agent-mark [on]="marks.has('displayName')" />
       </div>
       <div>
-        <quader-text-field width="name" i18n-label="@@user.email" label="Email" name="email" type="email" [(value)]="email" [readonly]="!canEdit()" [error]="fieldError('/email')" />
+        <quader-text-field width="name" i18n-label="@@user.email" label="Email" name="email" type="email" [(value)]="email" [readonly]="!canEdit()" [refusal]="editError()" pointer="/email" />
         @if (u.email && !u.emailVerified) {
           <!-- Under its field; the stored address, not the one being typed: the identity provider's verdict is about it (R-AUTH-007). -->
           <p class="email-state"><quader-email-unverified-mark /></p>

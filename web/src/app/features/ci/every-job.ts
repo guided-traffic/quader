@@ -12,6 +12,7 @@ import { agentFill } from '../../shared/agent-fill-map';
 import { Confirm } from '../../shared/confirm-dialog';
 import { ErrorNotice } from '../../shared/error-notice';
 import { fieldErrorAt } from '../../shared/field-errors';
+import { SettlesOnEdit } from '../../shared/field-edit';
 import { asApiError } from '../../shared/paged-resource';
 import { Busy } from '../../shared/ui/busy';
 import { Loading } from '../../shared/ui/loading';
@@ -110,7 +111,7 @@ function lines(text: string): string[] {
  */
 @Component({
   selector: 'quader-ci-every-job',
-  imports: [AgentMark, Busy, Loading, ErrorNotice, Needs, NamePicker, TextField],
+  imports: [AgentMark, Busy, Loading, ErrorNotice, Needs, NamePicker, SettlesOnEdit, TextField],
   template: `
     <section class="every-job" aria-labelledby="ci-every-job">
       <h2 id="ci-every-job" i18n="@@ci.every-job.heading">Every job of this issuer</h2>
@@ -124,7 +125,7 @@ function lines(text: string): string[] {
       } @else if (!loaded()) {
         <quader-loading i18n="@@ci.every-job.loading">Loading what every job reads.</quader-loading>
       } @else if (editing()) {
-        <form data-agent-form="putCiEveryJob" class="editor" (submit)="$event.preventDefault(); save()" novalidate>
+        <form data-agent-form="putCiEveryJob" class="editor" (submit)="$event.preventDefault(); save()" novalidate [quaderSettles]="saveError()">
           <p class="muted" i18n="@@ci.every-job.editor-lead">Every valid job of this issuer receives a token that reads these repositories and what these policies grant.</p>
           <quader-text-field
             width="full"
@@ -136,9 +137,11 @@ function lines(text: string): string[] {
             (valueChange)="repositories.set($event)"
             i18n-hint="@@ci.every-job.repositories-hint"
             hint="One repository or pattern per line, for example upstream/*."
-            [error]="fieldError('/grants/inline/0/repositories') ?? fieldError('/grants/inline')"
+            [refusal]="saveError()"
+            pointer="/grants/inline"
           />
           <quader-ci-name-picker
+            data-pointer="/grants/policies"
             i18n-label="@@ci.every-job.policies"
             label="Policies"
             i18n-addLabel="@@ci.every-job.policies-add"

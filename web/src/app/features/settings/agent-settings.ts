@@ -119,7 +119,7 @@ function whole(text: string): number | null {
               name="endpointUrl"
               [value]="d.endpoint"
               (valueChange)="set({ endpoint: $event })"
-              [error]="problemText('endpoint')"
+              [error]="ownProblem('endpoint')" [refusal]="saveFailure()" [pointer]="pointerOf.endpoint"
             />
             <quader-agent-mark [on]="marks.has('endpointUrl')" />
           </div>
@@ -131,7 +131,7 @@ function whole(text: string): number | null {
               name="model"
               [value]="d.model"
               (valueChange)="set({ model: $event })"
-              [error]="problemText('model')"
+              [error]="ownProblem('model')" [refusal]="saveFailure()" [pointer]="pointerOf.model"
             />
             <quader-agent-mark [on]="marks.has('model')" />
           </div>
@@ -147,7 +147,7 @@ function whole(text: string): number | null {
               [hint]="keyHint()"
               [value]="d.key"
               (valueChange)="set({ key: $event })"
-              [error]="problemText('key')"
+              [error]="ownProblem('key')" [refusal]="saveFailure()" [pointer]="pointerOf.key"
             />
             @if (askedAgain()) {
               <p class="hint warn-line" data-testid="agent-key-again">
@@ -260,7 +260,7 @@ function whole(text: string): number | null {
                 [unavailable]="docsDeclared() ? docsDeclaredReason : ''"
                 [value]="d.docs"
                 (valueChange)="set({ docs: $event })"
-                [error]="problemText('docs')"
+                [error]="ownProblem('docs')" [refusal]="saveFailure()" [pointer]="pointerOf.docs"
               />
               <quader-agent-mark [on]="marks.has('docsSearchUrl')" />
             </div>
@@ -273,7 +273,7 @@ function whole(text: string): number | null {
                 name="turnsPerDay"
                 [value]="d.turns"
                 (valueChange)="set({ turns: $event })"
-                [error]="problemText('turns')"
+                [error]="ownProblem('turns')" [refusal]="saveFailure()" [pointer]="pointerOf.turns"
               />
               <quader-agent-mark [on]="marks.has('limits.turnsPerDay')" />
             </div>
@@ -287,7 +287,7 @@ function whole(text: string): number | null {
                 name="tokensPerDay"
                 [value]="d.tokens"
                 (valueChange)="set({ tokens: $event })"
-                [error]="problemText('tokens')"
+                [error]="ownProblem('tokens')" [refusal]="saveFailure()" [pointer]="pointerOf.tokens"
               />
               <quader-agent-mark [on]="marks.has('limits.tokensPerDay')" />
             </div>
@@ -301,7 +301,7 @@ function whole(text: string): number | null {
                 name="usageRetentionDays"
                 [value]="d.retention"
                 (valueChange)="set({ retention: $event })"
-                [error]="problemText('retention')"
+                [error]="ownProblem('retention')" [refusal]="saveFailure()" [pointer]="pointerOf.retention"
               />
               <quader-agent-mark [on]="marks.has('limits.usageRetentionDays')" />
             </div>
@@ -316,7 +316,7 @@ function whole(text: string): number | null {
                 name="turnsPerHour"
                 [value]="d.anonTurns"
                 (valueChange)="set({ anonTurns: $event })"
-                [error]="problemText('anonTurns')"
+                [error]="ownProblem('anonTurns')" [refusal]="saveFailure()" [pointer]="pointerOf.anonTurns"
               />
               <quader-agent-mark [on]="marks.has('limits.anonymous.turnsPerHour')" />
             </div>
@@ -330,7 +330,7 @@ function whole(text: string): number | null {
                 name="anonymousTokensPerDay"
                 [value]="d.anonTokens"
                 (valueChange)="set({ anonTokens: $event })"
-                [error]="problemText('anonTokens')"
+                [error]="ownProblem('anonTokens')" [refusal]="saveFailure()" [pointer]="pointerOf.anonTokens"
               />
               <quader-agent-mark [on]="marks.has('limits.anonymous.tokensPerDay')" />
             </div>
@@ -344,7 +344,7 @@ function whole(text: string): number | null {
                 name="turnsAtOnce"
                 [value]="d.anonAtOnce"
                 (valueChange)="set({ anonAtOnce: $event })"
-                [error]="problemText('anonAtOnce')"
+                [error]="ownProblem('anonAtOnce')" [refusal]="saveFailure()" [pointer]="pointerOf.anonAtOnce"
               />
               <quader-agent-mark [on]="marks.has('limits.anonymous.turnsAtOnce')" />
             </div>
@@ -598,17 +598,20 @@ export class AgentSettingsPage implements HasUnsavedChanges {
   protected readonly problems = computed<readonly DraftProblem[]>(() => (this.tried() ? draftProblems(this.draft(), this.docsDeclared()) : []));
   /** The server's field problems by the form's field, the first of each. */
   private readonly serverProblems = computed(() => {
-    const out = new Map<Field, string>();
+    const out = new Map<Field, { readonly message: string; readonly pointer: string }>();
     for (const [pointer, problem] of this.saveFailure()?.fieldErrors ?? []) {
-      const field = FIELD_OF[pointer.split('/').at(-1) ?? ''] ?? 'endpoint';
-      if (!out.has(field)) out.set(field, fieldMessage(problem));
+      const field = FIELDS.find((f) => pointer === POINTER_OF[f] || pointer.startsWith(`${POINTER_OF[f]}/`)) ?? 'endpoint';
+      if (!out.has(field)) out.set(field, { message: fieldMessage(problem), pointer });
     }
     return out;
   });
+  /** The answer's lines carry their pointer: a change at the field settles the refusal, and the line leaves (Q-UI-2558). */
   protected readonly summary = computed<readonly SummaryItem[]>(() => [
     ...this.problems().map((p) => ({ label: this.fieldLabel(p.field), message: problemWords(p), targetId: `agent-${p.field}` })),
-    ...[...this.serverProblems()].map(([field, message]) => ({ label: this.fieldLabel(field), message, targetId: `agent-${field}` })),
+    ...[...this.serverProblems()].map(([field, p]) => ({ label: this.fieldLabel(field), message: p.message, targetId: `agent-${field}`, pointer: p.pointer })),
   ]);
+  /** The member of the settings each field edits: its shared field shows the answer's refusal there (Q-UI-2562). */
+  protected readonly pointerOf = POINTER_OF;
 
   protected readonly endpointLabel = $localize`:@@agent.settings.endpoint:Endpoint`;
   protected readonly endpointHint = $localize`:@@agent.settings.endpoint-hint:The base address of an OpenAI-compatible API, such as https://models.example.com/v1.`;
@@ -676,10 +679,12 @@ export class AgentSettingsPage implements HasUnsavedChanges {
     }
   });
 
-  protected problemText(field: Field): string | null {
+  /** The form's own problem of a field, once a save was tried; its shared field shows the answer's before it. */
+  protected ownProblem(field: Field): string | null {
     const p = this.problems().find((x) => x.field === field);
-    return p ? problemWords(p) : (this.serverProblems().get(field) ?? null);
+    return p ? problemWords(p) : null;
   }
+
 
   private fieldLabel(field: Field): string {
     switch (field) {
@@ -791,21 +796,21 @@ export class AgentSettingsPage implements HasUnsavedChanges {
 }
 
 /** The form's field of a member the server names in a pointer. */
-const FIELD_OF: Readonly<Record<string, Field>> = {
-  endpointUrl: 'endpoint',
-  model: 'model',
-  apiKey: 'key',
-  docsSearchUrl: 'docs',
-  turnsPerDay: 'turns',
-  tokensPerDay: 'tokens',
-  usageRetentionDays: 'retention',
-  turnsPerHour: 'anonTurns',
-  turnsAtOnce: 'anonAtOnce',
-  signedIn: 'access',
-  anonymous: 'access',
-  allow: 'access',
-  deny: 'access',
+/** The member of the settings each field edits; an answer's problem of another member is the endpoint's. */
+const POINTER_OF: Readonly<Record<Field, string>> = {
+  endpoint: '/endpointUrl',
+  model: '/model',
+  key: '/apiKey',
+  docs: '/docsSearchUrl',
+  turns: '/limits/turnsPerDay',
+  tokens: '/limits/tokensPerDay',
+  retention: '/limits/usageRetentionDays',
+  anonTurns: '/limits/anonymous/turnsPerHour',
+  anonTokens: '/limits/anonymous/tokensPerDay',
+  anonAtOnce: '/limits/anonymous/turnsAtOnce',
+  access: '/access',
 };
+const FIELDS = Object.keys(POINTER_OF) as readonly Field[];
 
 function problemWords(p: DraftProblem): string {
   switch (p.kind) {

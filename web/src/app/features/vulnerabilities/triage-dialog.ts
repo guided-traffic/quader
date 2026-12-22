@@ -14,7 +14,7 @@ import {
 } from '../../api/vulnerabilities-api';
 import { describeProblem } from '../../core/http/problem-messages';
 import { TextField, SelectField } from '../../shared/access/fields';
-import { fieldErrorAt } from '../../shared/field-errors';
+import { ProblemWords, fieldMessage } from '../../shared/field-errors';
 import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError } from '../../shared/paged-resource';
 import { dismissalLabel, statusLabel } from './vuln-labels';
@@ -179,7 +179,9 @@ export function dismissalEnd(term: DismissalTerm, day: string, now: number = Dat
               name="dismissedFor"
               [options]="termOptions"
               [value]="term()"
-              [error]="term() === 'date' ? null : untilError()"
+              [refusal]="term() === 'date' ? null : error()"
+              pointer="/dismissedUntil"
+              [words]="untilWords"
               [help]="termHelp"
               (valueChange)="termChoice.set($any($event))"
             />
@@ -192,7 +194,10 @@ export function dismissalEnd(term: DismissalTerm, day: string, now: number = Dat
                 type="date"
                 [(value)]="day"
                 [required]="true"
-                [error]="untilError()"
+                [error]="untilCheck()"
+                [refusal]="error()"
+                pointer="/dismissedUntil"
+                [words]="untilWords"
                 i18n-hint="@@vuln.triage.until-hint"
                 hint="Until the end of this day."
               />
@@ -307,7 +312,8 @@ export class TriageDialog {
     { value: 'date', label: $localize`:@@vuln.triage.term-date:Until a date` },
   ];
   /** The end's problem: a day that is missing, past or too far, checked before sending, else the server's at `/dismissedUntil`. */
-  protected readonly untilError = computed(() => {
+  /** The form's own check of the end, from the first submit on, live (Q-UI-2562). */
+  protected readonly untilCheck = computed(() => {
     if (this.term() === 'date' && this.sent()) {
       const day = this.day();
       if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return $localize`:@@vuln.triage.until-required:Choose the day the dismissal ends.`;
@@ -316,11 +322,14 @@ export class TriageDialog {
         return $localize`:@@vuln.triage.until-far:The end of a dismissal lies at most 365\u00a0days ahead.`;
       }
     }
-    const problem = this.error()?.fieldErrors.get('/dismissedUntil');
-    if (problem?.reason === 'future') return $localize`:@@vuln.triage.until-past:The end of a dismissal lies in the future.`;
-    if (problem?.reason === 'too_far') return $localize`:@@vuln.triage.until-far:The end of a dismissal lies at most 365\u00a0days ahead.`;
-    return fieldErrorAt(this.error(), '/dismissedUntil');
+    return null;
   });
+  /** The answer's refusal of the end in the words of the form's own check of it (Q-UI-2563). */
+  protected readonly untilWords: ProblemWords = (problem) => {
+    if (problem.reason === 'future') return $localize`:@@vuln.triage.until-past:The end of a dismissal lies in the future.`;
+    if (problem.reason === 'too_far') return $localize`:@@vuln.triage.until-far:The end of a dismissal lies at most 365\u00a0days ahead.`;
+    return fieldMessage(problem);
+  };
 
   protected readonly commentHint = $localize`:@@vuln.triage.comment-hint:Optional, at most 4,000\u00a0characters. The comment is kept in the history of the finding.`;
 
@@ -410,7 +419,7 @@ export class TriageDialog {
     }
     this.sent.set(true);
     this.error.set(null);
-    if (dismissing && this.untilError()) return;
+    if (dismissing && this.untilCheck()) return;
     this.busy.set(true);
     const comment = this.comment().trim();
     const reason = dismissing && this.reason() !== '' ? (this.reason() as VulnerabilityDismissalReason) : undefined;

@@ -333,10 +333,6 @@ export class VirtualMembers {
     if (this.deployTarget() === key) this.deployTarget.set(null);
   }
 
-  protected targetError(): string | null {
-    return fieldErrorAt(this.failure(), '/virtual/deployTarget');
-  }
-
   protected setTarget(value: string): void {
     this.deployTarget.set(value === '' ? null : value);
   }

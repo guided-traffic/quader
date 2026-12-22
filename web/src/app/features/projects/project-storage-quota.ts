@@ -3,6 +3,7 @@ import { ApiError } from '../../api/problem';
 import { LoadedProjectStorageQuota, StorageQuotaApi } from '../../api/storage-quota-api';
 import { Notifier } from '../../core/notifier';
 import { ErrorNotice } from '../../shared/error-notice';
+import { noticeBeside } from '../../shared/field-errors';
 import { asApiError } from '../../shared/paged-resource';
 import { quotaFigure, quotaFill, readSizeField, sizeFieldOf, SizeUnit } from '../../shared/quota/quota-model';
 import { AgentMark } from '../../shared/agent-fill';
@@ -10,6 +11,9 @@ import { agentFill } from '../../shared/agent-fill-map';
 import { SizeField } from '../../shared/quota/size-field';
 import { Busy } from '../../shared/ui/busy';
 import { Disclosure } from '../../shared/ui/disclosure';
+
+/** The members of a project quota's save that stand at a field of the form. */
+export const PROJECT_QUOTA_FIELDS: readonly string[] = ['/quotaBytes'];
 
 /**
  * The project settings' section **Storage quota** (storage.md R-STOR-029), for a holder of `limits:write`: closed, its title line the
@@ -30,7 +34,7 @@ import { Disclosure } from '../../shared/ui/disclosure';
       [(expanded)]="open"
     >
       <form data-agent-form="setProjectStorageQuota" (submit)="save($event)" novalidate>
-        @if (failure(); as e) {
+        @if (notice(); as e) {
           <quader-error-notice [error]="e" />
         }
         <quader-size-field
@@ -43,6 +47,8 @@ import { Disclosure } from '../../shared/ui/disclosure';
           [(text)]="text"
           [(unit)]="unit"
           [error]="attempted() ? fieldError() : null"
+          [refusal]="failure()"
+          pointer="/quotaBytes"
         />
         <quader-agent-mark [on]="marks.has('quotaBytes')" />
         <div class="actions">
@@ -81,6 +87,8 @@ export class ProjectStorageQuotaSection {
   protected readonly busy = signal(false);
   protected readonly attempted = signal(false);
   protected readonly failure = signal<ApiError | null>(null);
+  /** A refusal of the quota stands at its field (by its pointer, until the quota changes), so no notice beside it. */
+  protected readonly notice = computed(() => noticeBeside(this.failure(), PROJECT_QUOTA_FIELDS));
   protected readonly open = signal(false);
   /** The assistant's fill of the quota (R-AGENT-011); the person saves it. */
   protected readonly marks = agentFill('setProjectStorageQuota', {

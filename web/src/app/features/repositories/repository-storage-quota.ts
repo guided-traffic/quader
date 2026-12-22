@@ -2,11 +2,15 @@ import { Component, LOCALE_ID, computed, effect, inject, input, output, signal, 
 import { ApiError } from '../../api/problem';
 import { RepositoryStorageQuota, StorageQuotaApi } from '../../api/storage-quota-api';
 import { ErrorNotice } from '../../shared/error-notice';
+import { noticeBeside } from '../../shared/field-errors';
 import { formatSize } from '../packages/format-size';
 import { quotaFigure, readSizeField, sizeFieldOf, SizeUnit } from '../../shared/quota/quota-model';
 import { SizeField } from '../../shared/quota/size-field';
 import { Busy } from '../../shared/ui/busy';
 import { Disclosure } from '../../shared/ui/disclosure';
+
+/** The members of a repository quota's save that stand at a field of the form. */
+export const REPOSITORY_QUOTA_FIELDS: readonly string[] = ['/storage/quota'];
 
 /**
  * A local repository's own storage quota (storage.md R-STOR-029): the closed section **Storage quota** after **Download links** of the
@@ -26,7 +30,7 @@ import { Disclosure } from '../../shared/ui/disclosure';
       [note]="note()"
     >
       <form data-agent-form="updateRepository" (submit)="submit($event)" novalidate>
-        @if (failure(); as e) {
+        @if (notice(); as e) {
           <quader-error-notice [error]="e" />
         }
         <quader-size-field
@@ -40,6 +44,8 @@ import { Disclosure } from '../../shared/ui/disclosure';
           [(text)]="text"
           [(unit)]="unit"
           [error]="attempted() ? fieldError() : null"
+          [refusal]="failure()"
+          pointer="/storage/quota"
         />
         @if (canChange()) {
           <div class="actions">
@@ -75,6 +81,8 @@ export class RepositoryStorageQuotaSection {
   readonly canChange = input(false);
   readonly saving = input(false);
   readonly failure = input<ApiError | null>(null);
+  /** A refusal of the quota stands at its field (by its pointer, until the quota changes), so no notice beside it. */
+  protected readonly notice = computed(() => noticeBeside(this.failure(), REPOSITORY_QUOTA_FIELDS));
   /** The quota to store, null to remove it. */
   readonly save = output<number | null>();
 

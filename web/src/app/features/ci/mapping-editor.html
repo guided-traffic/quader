@@ -56,7 +56,7 @@
               [loading]="issuersLoading() ? loadingIssuers : null"
               [value]="issuerChoice()"
               (valueChange)="chooseIssuer($event)"
-              [error]="fieldError('/issuer')"
+              [refusal]="saveError()" [words]="problemWords" pointer="/issuer"
             />
             <quader-agent-mark [on]="marks.has('issuer')" />
           }
@@ -69,7 +69,7 @@
             (valueChange)="patch({ name: $event })"
             [readonly]="!isNew() || !writable()"
             [required]="true"
-            [error]="nameError()"
+            [error]="nameTaken()" [refusal]="saveError()" [words]="problemWords" pointer="/name"
             [hint]="nameHint()"
           />
           <quader-agent-mark [on]="marks.has('name')" />
@@ -80,7 +80,7 @@
             name="description"
             [value]="form().description"
             (valueChange)="patch({ description: $event })"
-            [error]="fieldError('/description')"
+            [refusal]="saveError()" [words]="problemWords" pointer="/description"
           />
           <quader-agent-mark [on]="marks.has('description')" />
           <quader-text-field
@@ -92,7 +92,7 @@
             [value]="form().priority"
             (valueChange)="patch({ priority: $event })"
             [required]="true"
-            [error]="priorityError()"
+            [error]="priorityTaken()" [refusal]="saveError()" [words]="problemWords" pointer="/priority"
             i18n-hint="@@ci.editor.priority-hint"
             hint="A lower number is evaluated first. Priorities are unique within a tier."
           />
@@ -238,7 +238,7 @@
               [value]="groupRefs()"
               (valueChange)="patch({ groups: groupNames($event) })"
               [readonly]="!writable()"
-              [error]="underError('/grants/groups')"
+              [refusal]="saveError()" [words]="problemWords" pointer="/grants/groups"
               i18n-hint="@@ci.editor.groups-hint"
               hint="Type the name of a group."
             />
@@ -273,7 +273,7 @@
               [value]="row.repositories"
               (valueChange)="setRow(row.id, { repositories: $event })"
               [hint]="repositoriesHint()"
-              [error]="underError('/grants/inline/' + i + '/repositories')"
+              [refusal]="saveError()" [words]="problemWords" [pointer]="'/grants/inline/' + i + '/repositories'"
             />
             @if (bounds(); as b) {
               @if (writable() && b.allowedRepositories.length > 0) {
@@ -304,9 +304,9 @@
               [value]="row.include"
               (valueChange)="setRow(row.id, { include: $event })"
               [hint]="includeHint"
-              [error]="listError(i, 'include')"
+              [refusal]="saveError()" [words]="problemWords" [pointer]="'/grants/inline/' + i + '/' + row.kind + '/include'"
             />
-            <quader-text-field width="full" i18n-label="@@ci.editor.exclude" label="Exclude" [name]="'exclude-' + i" type="textarea" [value]="row.exclude" (valueChange)="setRow(row.id, { exclude: $event })" [error]="listError(i, 'exclude')" />
+            <quader-text-field width="full" i18n-label="@@ci.editor.exclude" label="Exclude" [name]="'exclude-' + i" type="textarea" [value]="row.exclude" (valueChange)="setRow(row.id, { exclude: $event })" [refusal]="saveError()" [words]="problemWords" [pointer]="'/grants/inline/' + i + '/' + row.kind + '/exclude'" />
             <fieldset class="actions-set">
               <legend class="field-label" i18n="@@ci.editor.actions">Actions</legend>
               @for (a of actionChoices(); track a) {
@@ -365,7 +365,7 @@
                   [loading]="providersLoading() ? loadingProviders : null"
                   [value]="form().triggeringUser.loginProvider"
                   (valueChange)="setTriggeringUser({ loginProvider: $event })"
-                  [error]="fieldError('/grants/triggeringUser/loginProvider')"
+                  [refusal]="saveError()" [words]="problemWords" pointer="/grants/triggeringUser/loginProvider"
                 />
                 <quader-select-field
                   i18n-label="@@ci.editor.if-unknown"
@@ -374,7 +374,7 @@
                   [options]="ifUnknownOptions"
                   [value]="form().triggeringUser.ifUnknown"
                   (valueChange)="setTriggeringUser({ ifUnknown: $any($event) })"
-                  [error]="fieldError('/grants/triggeringUser/ifUnknown')"
+                  [refusal]="saveError()" [words]="problemWords" pointer="/grants/triggeringUser/ifUnknown"
                 />
               </div>
               @if (form().triggeringUser.ifUnknown === 'mapping_only') {
@@ -396,7 +396,7 @@
                 [value]="accountRefs()"
                 (valueChange)="patch({ serviceAccounts: accountNames($event) })"
                 [readonly]="!writable()"
-                [error]="underError('/grants/serviceAccounts')"
+                [refusal]="saveError()" [words]="problemWords" pointer="/grants/serviceAccounts"
                 i18n-hint="@@ci.editor.service-accounts-hint"
                 hint="The job also gets what these service accounts may do when the token is used."
               />
@@ -420,7 +420,7 @@
                       name="claimGroupsClaim"
                       [value]="form().claimGroups.claim"
                       (valueChange)="setClaimGroups({ claim: $event })"
-                      [error]="fieldError('/grants/groupsFromClaim/claim')"
+                      [refusal]="saveError()" [words]="problemWords" pointer="/grants/groupsFromClaim/claim"
                       i18n-hint="@@ci.editor.claim-groups-claim-hint"
                       hint="A list of names in the job's ID token, such as GitLab's groups_direct."
                     />
@@ -431,7 +431,7 @@
                       name="claimGroupsTemplate"
                       [value]="form().claimGroups.template"
                       (valueChange)="setClaimGroups({ template: $event })"
-                      [error]="underError('/grants/groupsFromClaim/template')"
+                      [refusal]="saveError()" [words]="problemWords" pointer="/grants/groupsFromClaim/template"
                       [hint]="claimTemplateHint"
                     />
                   </div>
@@ -443,7 +443,7 @@
                     type="textarea"
                     [value]="form().claimGroups.allowed"
                     (valueChange)="setClaimGroups({ allowed: $event })"
-                    [error]="underError('/grants/groupsFromClaim/allowed')"
+                    [refusal]="saveError()" [words]="problemWords" pointer="/grants/groupsFromClaim/allowed"
                     i18n-hint="@@ci.editor.claim-groups-allowed-hint"
                     hint="One pattern per line. A name counts only when a group of that name exists and a pattern matches it."
                   />
@@ -470,7 +470,7 @@
             type="number"
             [value]="form().maxTtlSeconds"
             (valueChange)="patch({ maxTtlSeconds: $event })"
-            [error]="fieldError('/maxTtlSeconds')"
+            [refusal]="saveError()" [words]="problemWords" pointer="/maxTtlSeconds"
             [hint]="ttlHint()"
           />
           <quader-agent-mark [on]="marks.has('maxTtlSeconds')" />

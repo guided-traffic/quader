@@ -34,7 +34,7 @@
             type="number"
             [(value)]="patDefault"
             [readonly]="!canWrite()"
-            [error]="fieldError('/tokens/pat/defaultTTLSeconds')"
+            [refusal]="saveError()" pointer="/tokens/pat/defaultTTLSeconds" [words]="lifetimeWords"
             [hint]="ceilingHint(s.ceilings.tokens.pat.defaultTTLSeconds)"
           />
           <quader-agent-mark [on]="marks.has('tokens.pat.defaultTTLSeconds')" />
@@ -46,7 +46,7 @@
             type="number"
             [(value)]="patMax"
             [readonly]="!canWrite()"
-            [error]="fieldError('/tokens/pat/maxTTLSeconds')"
+            [refusal]="saveError()" pointer="/tokens/pat/maxTTLSeconds" [words]="lifetimeWords"
             [hint]="ceilingHint(s.ceilings.tokens.pat.maxTTLSeconds)"
           />
           <quader-agent-mark [on]="marks.has('tokens.pat.maxTTLSeconds')" />
@@ -59,7 +59,7 @@
             type="number"
             [(value)]="satDefault"
             [readonly]="!canWrite()"
-            [error]="fieldError('/tokens/sat/defaultTTLSeconds')"
+            [refusal]="saveError()" pointer="/tokens/sat/defaultTTLSeconds" [words]="lifetimeWords"
             [hint]="ceilingHint(s.ceilings.tokens.sat.defaultTTLSeconds)"
           />
           <quader-agent-mark [on]="marks.has('tokens.sat.defaultTTLSeconds')" />
@@ -71,7 +71,7 @@
             type="number"
             [(value)]="satMax"
             [readonly]="!canWrite()"
-            [error]="fieldError('/tokens/sat/maxTTLSeconds')"
+            [refusal]="saveError()" pointer="/tokens/sat/maxTTLSeconds" [words]="lifetimeWords"
             [hint]="ceilingHint(s.ceilings.tokens.sat.maxTTLSeconds)"
           />
           <quader-agent-mark [on]="marks.has('tokens.sat.maxTTLSeconds')" />
@@ -84,7 +84,7 @@
             type="number"
             [(value)]="expiryNotice"
             [readonly]="!canWrite()"
-            [error]="fieldError('/tokens/expiryNoticeSeconds')"
+            [refusal]="saveError()" pointer="/tokens/expiryNoticeSeconds" [words]="lifetimeWords"
             [hint]="ceilingHint(s.ceilings.tokens.expiryNoticeSeconds)"
           />
           <quader-agent-mark [on]="marks.has('tokens.expiryNoticeSeconds')" />

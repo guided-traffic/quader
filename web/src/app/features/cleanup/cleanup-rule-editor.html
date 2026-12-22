@@ -26,7 +26,7 @@
           [required]="true"
           [value]="d.key"
           (valueChange)="set('key', $event)"
-          [error]="problem('key')"
+          [error]="ownProblem('key')" [refusal]="saveFailure()" pointer="/key"
         />
         <quader-agent-mark [on]="marks.has('key')" />
       </div>
@@ -58,7 +58,7 @@
             name="repositories"
             [value]="d.repositoriesInclude"
             (valueChange)="set('repositoriesInclude', $event)"
-            [error]="problem('repositories')"
+            [error]="ownProblem('repositories')" [refusal]="saveFailure()" pointer="/spec/repositories"
           />
         </div>
         <quader-agent-mark [on]="under('spec.formats', 'spec.repositories.include')" />
@@ -327,24 +327,24 @@
           name="description"
           [value]="d.description"
           (valueChange)="set('description', $event)"
-          [error]="problem('description')"
+          [error]="ownProblem('description')" [refusal]="saveFailure()" pointer="/description"
         />
         <quader-agent-mark [on]="marks.has('description')" />
       </div>
       @if (caps().versioned) {
         <div id="cleanup-packages" class="pattern-pair">
-          <quader-text-field [label]="packagesIncludeLabel" [hint]="patternHint" type="textarea" width="full" [grow]="true" [minRows]="1" name="packages-include" [value]="d.packagesInclude" (valueChange)="set('packagesInclude', $event)" [error]="problem('packages')" />
+          <quader-text-field [label]="packagesIncludeLabel" [hint]="patternHint" type="textarea" width="full" [grow]="true" [minRows]="1" name="packages-include" [value]="d.packagesInclude" (valueChange)="set('packagesInclude', $event)" [error]="ownProblem('packages')" [refusal]="saveFailure()" pointer="/spec/packages" />
           <quader-text-field [label]="packagesExcludeLabel" [hint]="patternHint" type="textarea" width="full" [grow]="true" [minRows]="1" name="packages-exclude" [value]="d.packagesExclude" (valueChange)="set('packagesExclude', $event)" />
           <quader-agent-mark [on]="under('spec.packages')" />
         </div>
         <div id="cleanup-versions" class="pattern-pair">
-          <quader-text-field [label]="versionsIncludeLabel" [hint]="patternHint" type="textarea" width="full" [grow]="true" [minRows]="1" name="versions-include" [value]="d.versionsInclude" (valueChange)="set('versionsInclude', $event)" [error]="problem('versions')" />
+          <quader-text-field [label]="versionsIncludeLabel" [hint]="patternHint" type="textarea" width="full" [grow]="true" [minRows]="1" name="versions-include" [value]="d.versionsInclude" (valueChange)="set('versionsInclude', $event)" [error]="ownProblem('versions')" [refusal]="saveFailure()" pointer="/spec/versions" />
           <quader-text-field [label]="versionsExcludeLabel" [hint]="patternHint" type="textarea" width="full" [grow]="true" [minRows]="1" name="versions-exclude" [value]="d.versionsExclude" (valueChange)="set('versionsExclude', $event)" />
           <quader-agent-mark [on]="under('spec.versions')" />
         </div>
       } @else {
         <div id="cleanup-paths" class="pattern-pair">
-          <quader-text-field [label]="pathsIncludeLabel" [hint]="patternHint" type="textarea" width="full" [grow]="true" [minRows]="1" name="paths-include" [value]="d.pathsInclude" (valueChange)="set('pathsInclude', $event)" [error]="problem('paths')" />
+          <quader-text-field [label]="pathsIncludeLabel" [hint]="patternHint" type="textarea" width="full" [grow]="true" [minRows]="1" name="paths-include" [value]="d.pathsInclude" (valueChange)="set('pathsInclude', $event)" [error]="ownProblem('paths')" [refusal]="saveFailure()" pointer="/spec/paths" />
           <quader-text-field [label]="pathsExcludeLabel" [hint]="patternHint" type="textarea" width="full" [grow]="true" [minRows]="1" name="paths-exclude" [value]="d.pathsExclude" (valueChange)="set('pathsExclude', $event)" />
           <quader-agent-mark [on]="under('spec.paths')" />
         </div>

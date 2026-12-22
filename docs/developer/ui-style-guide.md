@@ -351,8 +351,9 @@ The button has `aria-expanded` and `aria-controls`. A closed region is `visibili
   its own; a field outside a form shows its error at once. An error says in words what to type, never the pattern (UI-A-42). Once
   the person changes the value, the answer's error leaves for good and the form's own check shows at once (`[refusal]` and `pointer`,
   [Q-UI-2558](../spec/api-and-ui.md#q-ui-2558--the-error-of-a-field-leaves-once-its-value-changes),
-  [Q-UI-2562](../spec/api-and-ui.md#q-ui-2562--a-shared-field-is-given-the-answer-and-its-pointer)); a field given no pointer hides its
-  error until the next submit (`editedAway`). An error a form draws in its own
+  [Q-UI-2562](../spec/api-and-ui.md#q-ui-2562--a-shared-field-is-given-the-answer-and-its-pointer),
+  [Q-UI-2564](../spec/api-and-ui.md#q-ui-2564--a-shared-fields-error-is-its-check-as-it-stands-a-refusal-reaches-it-only-with-its-pointer));
+  the check is never hidden by a sentence the person saw before. An error a form draws in its own
   markup leaves the same way: the summary settles it, or `[quaderSettles]` with the field's `data-pointer` where the form shows none.
 - A field is as wide as its kind of input, by one of six widths, so the fields of one column line up whatever their content says
   ([Q-UI-334](../spec/api-and-ui.md#q-ui-334--a-picker-is-one-control-from-the-start-held-while-its-list-loads-and-a-field-is-as-wide-as-its-kind-of-input)).

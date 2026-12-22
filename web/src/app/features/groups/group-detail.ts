@@ -12,7 +12,6 @@ import { SessionStore } from '../../core/session-store';
 import { Confirm } from '../../shared/confirm-dialog';
 import { ConflictResolver } from '../../shared/conflict-dialog';
 import { SelectField, SelectOption, TextField } from '../../shared/access/fields';
-import { fieldErrorAt } from '../../shared/field-errors';
 import { Needs } from '../../shared/access/needs';
 import { PagedResource, asApiError } from '../../shared/paged-resource';
 import { ErrorNotice } from '../../shared/error-notice';
@@ -283,10 +282,6 @@ export class GroupDetail {
     }
     // The failure stays until the answer, so its notice stays in place while it reads again (R-UI-216).
     this.policiesError.set(null);
-  }
-
-  protected fieldError(pointer: string): string | null {
-    return fieldErrorAt(this.editError(), pointer);
   }
 
   protected async save(event: Event): Promise<void> {

@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { EXPLAIN_ACTIONS, ExplainAction, ExplainApi, PermissionExplanation } from '../../api/explain-api';
 import { ApiError } from '../../api/problem';
 import { SelectField, SelectOption, TextField } from '../../shared/access/fields';
@@ -77,19 +77,18 @@ export class TokenCheckDialog {
   protected readonly repository = signal('');
   protected readonly action = signal<string>('read');
   protected readonly packageName = signal('');
-  protected readonly missing = signal(false);
+  /** A check was asked: from then on the field says, as it changes, that it names no repository as project/key. */
+  private readonly asked = signal(false);
+  protected readonly missing = computed(() => this.asked() && !this.repository().trim().includes('/'));
   protected readonly busy = signal(false);
   protected readonly answer = signal<PermissionExplanation | null>(null);
   protected readonly failure = signal<ApiError | null>(null);
 
   protected async ask(event: Event): Promise<void> {
     event.preventDefault();
+    this.asked.set(true);
+    if (this.missing()) return;
     const repository = this.repository().trim();
-    if (!repository.includes('/')) {
-      this.missing.set(true);
-      return;
-    }
-    this.missing.set(false);
     this.busy.set(true);
     try {
       const pkg = this.packageName().trim();

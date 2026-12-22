@@ -14,12 +14,16 @@ import { PROJECT_KEY_PATTERN, Project, ProjectsApi } from '../../api/projects-ap
 import { Versioned } from '../../api/repositories-api';
 import { ProjectContext } from '../../core/project-context';
 import { ErrorNotice } from '../../shared/error-notice';
+import { noticeBeside } from '../../shared/field-errors';
 import { asApiError } from '../../shared/paged-resource';
 import { TextField } from '../../shared/access/fields';
 import { PrincipalField } from '../../shared/ui/principal-field';
 import { Busy } from '../../shared/ui/busy';
 import { AgentMark } from '../../shared/agent-fill';
 import { agentFill, oneOf, texts } from '../../shared/agent-fill-map';
+
+/** The members of a project's save that stand at a field of the dialog. */
+export const PROJECT_FIELDS: readonly string[] = ['/key', '/displayName', '/description'];
 
 /**
  * Create a project (R-UI-041, R-AUTHZ-026), from **New project** of the start page. The key is fixed at creation. A new project takes
@@ -137,11 +141,7 @@ export class ProjectDialog {
   protected readonly busy = signal(false);
   protected readonly error = signal<ApiError | null>(null);
   /** A refusal of the key, the display name or the description alone stands under those fields and is no notice besides them. */
-  protected readonly notice = computed(() => {
-    const e = this.error();
-    const pointers = e ? [...e.refusedFields.keys()] : [];
-    return pointers.length > 0 && pointers.every((p) => ['/key', '/displayName', '/description'].includes(p)) ? null : e;
-  });
+  protected readonly notice = computed(() => noticeBeside(this.error(), PROJECT_FIELDS));
   private readonly attempted = signal(false);
 
   /** The failed read of the levels the installation offers, shown in the dialog and read again by its notice (R-UI-216). */

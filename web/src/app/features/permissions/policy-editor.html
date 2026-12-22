@@ -58,7 +58,7 @@
             name="name"
             [(value)]="policyName"
             [required]="true"
-            [error]="problems('/name')[0] ?? null"
+            [error]="checkAt('/name')" [refusal]="saveError()" pointer="/name" [words]="policyWords"
             [hint]="nameHint()"
           />
           <quader-agent-mark [on]="marks.has('name')" />
@@ -72,7 +72,7 @@
           name="description"
           [(value)]="description"
           [readonly]="!canWrite()"
-          [error]="problems('/description')[0] ?? null"
+          [error]="checkAt('/description')" [refusal]="saveError()" pointer="/description" [words]="policyWords"
         />
         <quader-agent-mark [on]="marks.has('description')" />
       </section>
@@ -108,7 +108,7 @@
               [value]="e.principal ? [e.principal] : []"
               (valueChange)="setPrincipal(e.id, $event[0] ?? '')"
               [readonly]="principalLocked(e)"
-              [error]="problems('/entries/' + i)[0] ?? null"
+              [error]="checkAt('/entries/' + i)" [refusal]="saveError()" [pointer]="'/entries/' + i" [words]="policyWords"
               i18n-hint="@@policy.entry-principal-hint"
               hint="A user, a group or a service account: type its name."
             />
@@ -163,7 +163,7 @@
           type="textarea"
           [(value)]="repositories"
           [readonly]="!canWrite()"
-          [error]="problems('/resources/repositories')[0] ?? null"
+          [error]="checkAt('/resources/repositories')" [refusal]="saveError()" pointer="/resources/repositories" [words]="policyWords"
           [hint]="selectorHint()"
         />
         <quader-agent-mark [on]="marks.has('resources')" />
@@ -213,13 +213,13 @@
             One pattern per line. * is any run of characters except /, ** includes /, ? is one character, \ makes the next character literal. An empty include list is unrestricted; exclude always wins within this policy.
           </p>
           <div class="two">
-            <quader-text-field width="full" i18n-label="@@policy.packages-include" label="Include" name="packagesInclude" type="textarea" [(value)]="packagesInclude" [readonly]="!canWrite()" [error]="problems('/resources/packages/include')[0] ?? null" />
-            <quader-text-field width="full" i18n-label="@@policy.packages-exclude" label="Exclude" name="packagesExclude" type="textarea" [(value)]="packagesExclude" [readonly]="!canWrite()" [error]="problems('/resources/packages/exclude')[0] ?? null" />
+            <quader-text-field width="full" i18n-label="@@policy.packages-include" label="Include" name="packagesInclude" type="textarea" [(value)]="packagesInclude" [readonly]="!canWrite()" [error]="checkAt('/resources/packages/include')" [refusal]="saveError()" pointer="/resources/packages/include" [words]="policyWords" />
+            <quader-text-field width="full" i18n-label="@@policy.packages-exclude" label="Exclude" name="packagesExclude" type="textarea" [(value)]="packagesExclude" [readonly]="!canWrite()" [error]="checkAt('/resources/packages/exclude')" [refusal]="saveError()" pointer="/resources/packages/exclude" [words]="policyWords" />
           </div>
           <h3><span class="help-anchor" i18n="@@policy.paths">Paths</span><quader-help [text]="pathsHelp" [about]="pathsName" /></h3>
           <div class="two">
-            <quader-text-field width="full" i18n-label="@@policy.paths-include" label="Include" name="pathsInclude" type="textarea" [(value)]="pathsInclude" [readonly]="!canWrite()" [error]="problems('/resources/paths/include')[0] ?? null" />
-            <quader-text-field width="full" i18n-label="@@policy.paths-exclude" label="Exclude" name="pathsExclude" type="textarea" [(value)]="pathsExclude" [readonly]="!canWrite()" [error]="problems('/resources/paths/exclude')[0] ?? null" />
+            <quader-text-field width="full" i18n-label="@@policy.paths-include" label="Include" name="pathsInclude" type="textarea" [(value)]="pathsInclude" [readonly]="!canWrite()" [error]="checkAt('/resources/paths/include')" [refusal]="saveError()" pointer="/resources/paths/include" [words]="policyWords" />
+            <quader-text-field width="full" i18n-label="@@policy.paths-exclude" label="Exclude" name="pathsExclude" type="textarea" [(value)]="pathsExclude" [readonly]="!canWrite()" [error]="checkAt('/resources/paths/exclude')" [refusal]="saveError()" pointer="/resources/paths/exclude" [words]="policyWords" />
           </div>
 
           <h3 i18n="@@policy.tester">Pattern tester</h3>

@@ -6,7 +6,7 @@ import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { newIdempotencyKey } from '../../api/client';
 import { LoadedPolicy, PermissionPolicyInput, PolicyApi, PolicyProblem, PolicyValidation } from '../../api/authz-api';
-import { ApiError } from '../../api/problem';
+import { ApiError, FieldProblem } from '../../api/problem';
 import { ExplainDraft, Explanation, PolicyExplainer } from '../../api/policy-explainer';
 import { RepositoriesApi } from '../../api/repositories-api';
 import { Notifier } from '../../core/notifier';
@@ -20,7 +20,7 @@ import { Needs } from '../../shared/access/needs';
 import { asApiError } from '../../shared/paged-resource';
 import { ConflictResolver } from '../../shared/conflict-dialog';
 import { ErrorNotice } from '../../shared/error-notice';
-import { fieldMessage } from '../../shared/field-errors';
+import { ProblemWords, fieldMessage } from '../../shared/field-errors';
 import { ProjectNeeds, createState } from '../projects/project-access';
 import { PrincipalField } from '../../shared/ui/principal-field';
 import { SetVerdict, verdict } from './glob';
@@ -214,18 +214,6 @@ export class PolicyEditor {
   protected readonly validating = signal(false);
   protected readonly previewOpen = signal(false);
   private validationGeneration = 0;
-  protected readonly serverProblems = computed<readonly PolicyProblem[]>(() => {
-    const live = this.validation()?.errors ?? [];
-    const fromSave = [...(this.saveError()?.fieldErrors.values() ?? [])].map((f) => ({
-      pointer: f.pointer,
-      code: f.code,
-      detail: f.detail ?? '',
-      ...(f.repository ? { repository: f.repository } : {}),
-    }));
-    const seen = new Set(live.map((p) => `${p.pointer}|${p.code}`));
-    return [...live, ...fromSave.filter((p) => !seen.has(`${p.pointer}|${p.code}`))];
-  });
-
   /**
    * Whether the form offers package and path patterns (Q-AUTHZ-452): not while the selectors name only virtual repositories, whose
    * content is decided on their members, so a pattern would narrow nothing and the server refuses it. A pattern already in the form
@@ -566,12 +554,15 @@ export class PolicyEditor {
     }
   }
 
-  /** Problems whose JSON pointer starts with `prefix`, as sentences (R-UI-044: text next to the field). */
-  protected problems(prefix: string): readonly string[] {
-    return this.serverProblems()
-      .filter((p) => p.pointer === prefix || p.pointer.startsWith(prefix + '/'))
-      .map((p) => this.problemText(p));
+  /**
+   * The live check's first problem at `prefix` or below it, as a sentence (R-UI-044: text next to the field); the refusal of a save stands
+   * before it at the field by its pointer until the field changes (Q-UI-2562), in the same words (`policyWords`).
+   */
+  protected checkAt(prefix: string): string | null {
+    const p = (this.validation()?.errors ?? []).find((x) => x.pointer === prefix || x.pointer.startsWith(prefix + '/'));
+    return p ? this.problemText(p) : null;
   }
+  protected readonly policyWords: ProblemWords = (p) => this.problemText(p);
 
   /**
    * A problem in words: never the server's pattern (UI-A-42). The name's rule is said in plain words; another problem is the
@@ -613,7 +604,7 @@ export class PolicyEditor {
     return $localize`:@@policy.general:General`;
   }
 
-  protected problemText(p: PolicyProblem): string {
+  protected problemText(p: FieldProblem): string {
     if (p.pointer === '/name' && p.code === 'invalid_value' && p.reason === 'name') {
       return $localize`:@@policy.name-invalid:Use lower-case letters, digits, dots, hyphens and underscores, starting with a letter or digit, at most 128\u00a0characters.`;
     }

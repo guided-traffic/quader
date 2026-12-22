@@ -9,6 +9,7 @@ import { Notifier } from '../../core/notifier';
 import { SessionStore } from '../../core/session-store';
 import { TextField } from '../../shared/access/fields';
 import { fieldErrorAt } from '../../shared/field-errors';
+import { SettlesOnEdit } from '../../shared/field-edit';
 import { Needs } from '../../shared/access/needs';
 import { PagedResource, asApiError } from '../../shared/paged-resource';
 import { ErrorNotice } from '../../shared/error-notice';
@@ -41,10 +42,10 @@ export interface ServiceAccountCreateData {
  */
 @Component({
   selector: 'quader-service-account-create-dialog',
-  imports: [AgentMark, Busy, AccountRights, DialogTitle, DialogClose, ErrorNotice, TextField],
+  imports: [AgentMark, Busy, AccountRights, DialogTitle, DialogClose, ErrorNotice, SettlesOnEdit, TextField],
   template: `
     <h2 quaderDialogTitle data-agent-form="createServiceAccount createProjectServiceAccount createRepositoryServiceAccount" i18n="@@sa-create.title">New service account</h2>
-    <form data-agent-form="createServiceAccount createProjectServiceAccount createRepositoryServiceAccount" (submit)="submit($event)" novalidate>
+    <form data-agent-form="createServiceAccount createProjectServiceAccount createRepositoryServiceAccount" (submit)="submit($event)" novalidate [quaderSettles]="error()">
       <div class="dialog-body">
         @if (error(); as e) {
           <quader-error-notice [error]="e" />
@@ -56,7 +57,7 @@ export interface ServiceAccountCreateData {
           name="name"
           [(value)]="name"
           [required]="true"
-          [error]="fieldError('/name')"
+          [refusal]="error()" pointer="/name"
           [hint]="nameHint"
         />
         <quader-agent-mark [on]="marks.has('name')" />
@@ -67,13 +68,13 @@ export interface ServiceAccountCreateData {
             label="Description (optional)"
             name="description"
             [(value)]="description"
-            [error]="fieldError('/description')"
+            [refusal]="error()" pointer="/description"
           />
           <quader-agent-mark [on]="marks.has('description')" />
-          <quader-account-rights [(actions)]="actions" [error]="fieldError('/actions')" />
+          <quader-account-rights data-pointer="/actions" [(actions)]="actions" [error]="fieldError('/actions')" />
           <quader-agent-mark [on]="marks.has('actions')" />
         } @else {
-          <quader-text-field width="name" i18n-label="@@sa-create.description" label="Description" name="description" [(value)]="description" [error]="fieldError('/description')" />
+          <quader-text-field width="name" i18n-label="@@sa-create.description" label="Description" name="description" [(value)]="description" [refusal]="error()" pointer="/description" />
           <quader-agent-mark [on]="marks.has('description')" />
         }
       </div>

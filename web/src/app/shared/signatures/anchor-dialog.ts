@@ -4,7 +4,6 @@ import { NewSignatureAnchor, SIGNATURE_ANCHOR_KINDS, SignatureAnchor, SignatureA
 import { Notifier } from '../../core/notifier';
 import { SelectField, SelectOption, TextField } from '../access/fields';
 import { ErrorNotice } from '../error-notice';
-import { fieldErrorAt } from '../field-errors';
 import { asApiError } from '../paged-resource';
 import { Checkbox } from '../ui/checkbox';
 import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle } from '../ui/dialog';
@@ -49,62 +48,63 @@ export function keyOf(title: string): string {
         }
         <quader-select-field i18n-label="@@sig.form.kind" label="Kind" name="kind" [options]="kindOptions" [value]="kind()" (valueChange)="setKind($event)" />
         <quader-agent-mark [on]="marks.has('kind')" />
-        <quader-text-field width="name" i18n-label="@@sig.form.title" label="Title" name="title" [value]="title()" (valueChange)="setTitle($event)" [required]="true" [error]="err('/title')"
+        <quader-text-field width="name" i18n-label="@@sig.form.title" label="Title" name="title" [value]="title()" (valueChange)="setTitle($event)" [required]="true" [refusal]="error()" pointer="/title"
           i18n-hint="@@sig.form.title-hint" hint="The name shown at the signatures this anchor knows." />
         <quader-agent-mark [on]="marks.has('title')" />
-        <quader-text-field width="name" i18n-label="@@sig.form.key" label="Key" name="key" [value]="key()" (valueChange)="setKey($event)" [required]="true" [error]="err('/key')"
+        <quader-text-field width="name" i18n-label="@@sig.form.key" label="Key" name="key" [value]="key()" (valueChange)="setKey($event)" [required]="true" [refusal]="error()" pointer="/key"
           i18n-hint="@@sig.form.key-hint" hint="Lower-case letters, digits and hyphens; unique among the anchors." />
         <quader-agent-mark [on]="marks.has('key')" />
 
         @switch (kind()) {
           @case ('ca') {
             <quader-text-field width="full" type="textarea" i18n-label="@@sig.form.certificates" label="Certificates (PEM)" name="certificates" [(value)]="certificates" [required]="true"
-              [error]="err('/ca/certificates')" i18n-hint="@@sig.form.certificates-hint" hint="1 to 16&nbsp;CA certificates, or the signer's own certificate to pin it." />
+              [refusal]="error()" pointer="/ca/certificates" i18n-hint="@@sig.form.certificates-hint" hint="1 to 16&nbsp;CA certificates, or the signer's own certificate to pin it." />
             <quader-disclosure [inline]="true" i18n-heading="@@sig.form.more" heading="More options" [(expanded)]="moreOpen">
               <quader-select-field i18n-label="@@sig.form.use" label="Use" name="use" [options]="useOptions" [(value)]="use" />
               <p class="hint" i18n="@@sig.form.subject-hint">Only signers whose certificate subject has these values (all optional):</p>
               <div class="row">
-                <quader-text-field width="name" label="O" name="subjectO" [(value)]="subjectO" [error]="err('/ca/subject/O')" />
-                <quader-text-field width="name" label="OU" name="subjectOU" [(value)]="subjectOU" [error]="err('/ca/subject/OU')" />
-                <quader-text-field width="name" label="CN" name="subjectCN" [(value)]="subjectCN" [error]="err('/ca/subject/CN')" />
-                <quader-text-field width="name" label="C" name="subjectC" [(value)]="subjectC" [error]="err('/ca/subject/C')" />
+                <quader-text-field width="name" label="O" name="subjectO" [(value)]="subjectO" [refusal]="error()" pointer="/ca/subject/O" />
+                <quader-text-field width="name" label="OU" name="subjectOU" [(value)]="subjectOU" [refusal]="error()" pointer="/ca/subject/OU" />
+                <quader-text-field width="name" label="CN" name="subjectCN" [(value)]="subjectCN" [refusal]="error()" pointer="/ca/subject/CN" />
+                <quader-text-field width="name" label="C" name="subjectC" [(value)]="subjectC" [refusal]="error()" pointer="/ca/subject/C" />
               </div>
               <quader-text-field width="full" type="textarea" i18n-label="@@sig.form.sans" label="Alternative names (patterns, one per line)" name="sans" [(value)]="sans"
-                [error]="err('/ca/subjectAltNames')" />
+                [refusal]="error()" pointer="/ca/subjectAltNames" />
             </quader-disclosure>
             <quader-agent-mark [on]="marks.has('ca')" />
           }
           @case ('openpgp') {
             <quader-text-field width="full" type="textarea" i18n-label="@@sig.form.openpgp" label="Public keys (armored)" name="keys" [(value)]="openpgpKeys" [required]="true"
-              [error]="err('/openpgp/keys')" i18n-hint="@@sig.form.openpgp-hint" hint="1 to 32&nbsp;public keys, as gpg --armor --export writes them." />
+              [refusal]="error()" pointer="/openpgp/keys" i18n-hint="@@sig.form.openpgp-hint" hint="1 to 32&nbsp;public keys, as gpg --armor --export writes them." />
             <quader-agent-mark [on]="marks.has('openpgp')" />
           }
           @case ('public-key') {
             <quader-text-field width="full" type="textarea" i18n-label="@@sig.form.pem" label="Public key (PEM)" name="pem" [(value)]="pem" [required]="true"
-              [error]="err('/publicKey/keys/0/pem')" />
-            <quader-text-field width="full" i18n-label="@@sig.form.keyid" label="Key ID (optional)" name="keyid" [(value)]="keyid" [error]="err('/publicKey/keys/0/keyid')"
+              [refusal]="error()" pointer="/publicKey/keys/0/pem" />
+            <quader-text-field width="full" i18n-label="@@sig.form.keyid" label="Key ID (optional)" name="keyid" [(value)]="keyid" [refusal]="error()" pointer="/publicKey/keys/0/keyid"
               i18n-hint="@@sig.form.keyid-hint" hint="npm's key ID, SHA256: and the key's digest in base64." />
             <quader-text-field width="bytes" type="date" i18n-label="@@sig.form.expires" label="Expires (optional)" name="expires" [(value)]="expires"
-              [error]="err('/publicKey/keys/0/expires')" />
+              [refusal]="error()" pointer="/publicKey/keys/0/expires" />
             <quader-agent-mark [on]="marks.has('publicKey')" />
           }
           @case ('sigstore') {
-            <quader-text-field width="full" i18n-label="@@sig.form.issuer" label="OIDC issuer" name="issuer" [(value)]="issuer" [required]="true" [error]="err('/sigstore/issuer')"
+            <quader-text-field width="full" i18n-label="@@sig.form.issuer" label="OIDC issuer" name="issuer" [(value)]="issuer" [required]="true" [refusal]="error()" pointer="/sigstore/issuer"
               i18n-hint="@@sig.form.issuer-hint" hint="The issuer of the CI's identity tokens, such as your GitLab's address." />
             <quader-text-field width="full" i18n-label="@@sig.form.identity" label="Identity" name="identity" [(value)]="identity" [required]="true"
-              [error]="err(identityPattern() ? '/sigstore/identityPattern' : '/sigstore/identity')" />
+              [refusal]="error()" [pointer]="identityPattern() ? '/sigstore/identityPattern' : '/sigstore/identity'" />
             <quader-checkbox [checked]="identityPattern()" (checkedChange)="identityPattern.set($event)">
               <ng-container i18n="@@sig.form.pattern">The identity is a pattern (a regular expression of the whole identity)</ng-container>
             </quader-checkbox>
             <quader-select-field i18n-label="@@sig.form.root" label="Trust root" name="trustRoot" [options]="rootOptions" [(value)]="trustRoot" />
             @if (trustRoot() === 'own') {
-              <quader-text-field width="full" type="textarea" i18n-label="@@sig.form.trusted-root" label="Trusted root (trusted_root.json)" name="trustedRoot" [(value)]="trustedRoot"
-                [required]="true" [error]="trustedRootError() ?? err('/sigstore/trustedRoot')" />
+              <quader-text-field width="full" type="textarea" i18n-label="@@sig.form.trusted-root" label="Trusted root (trusted_root.json)" name="trustedRoot" [value]="trustedRoot()"
+                (valueChange)="trustedRoot.set($event); trustedRootError.set(null)"
+                [required]="true" [error]="trustedRootError()" [refusal]="error()" pointer="/sigstore/trustedRoot" />
             }
             <quader-agent-mark [on]="marks.has('sigstore')" />
           }
         }
-        <quader-text-field width="full" type="textarea" i18n-label="@@sig.form.note" label="Note (optional)" name="note" [(value)]="note" [error]="err('/note')" />
+        <quader-text-field width="full" type="textarea" i18n-label="@@sig.form.note" label="Note (optional)" name="note" [(value)]="note" [refusal]="error()" pointer="/note" />
         <quader-agent-mark [on]="marks.has('note')" />
       </div>
       <div class="dialog-actions">
@@ -172,6 +172,7 @@ export class AnchorDialog {
   protected readonly note = signal('');
   protected readonly busy = signal(false);
   protected readonly error = signal<ApiError | null>(null);
+  /** The check of the trusted root at the last submit; an edit of the root clears it, and the next submit checks again. */
   protected readonly trustedRootError = signal<string | null>(null);
   /** **More options** of a CA certificate, opened where the assistant set one of its fields (R-AGENT-014). */
   protected readonly moreOpen = signal(false);
@@ -215,10 +216,6 @@ export class AnchorDialog {
     const e = this.error();
     return e && e.refusedFields.size === 0 ? e : null;
   });
-
-  protected err(pointer: string): string | null {
-    return fieldErrorAt(this.error(), pointer);
-  }
 
   /** A text the form sets through its own act (the key follows the title). */
   private textField(read: () => string, write: (v: string) => void, max: number): FillField {

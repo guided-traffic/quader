@@ -75,7 +75,8 @@
             [exclude]="holderRefs(r.name)"
             [value]="draft(r.name)"
             (valueChange)="setDraft(r.name, $event)"
-            [error]="draftRole() === r.name ? fieldError() : null"
+            [refusal]="draftRole() === r.name ? writeError() : null"
+            pointer="/principal"
             i18n-hint="@@roles.bind-hint"
             hint="A user, a group or a service account: type its name."
           />

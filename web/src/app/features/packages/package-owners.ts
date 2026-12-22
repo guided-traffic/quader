@@ -12,7 +12,6 @@ import { FormatCatalog } from '../../core/format-names';
 import { LIVE_IDLE_MS, live, refreshResource } from '../../core/live-refresh';
 import { Notifier } from '../../core/notifier';
 import { SessionStore } from '../../core/session-store';
-import { describeProblem } from '../../core/http/problem-messages';
 import { Confirm } from '../../shared/confirm-dialog';
 import { ErrorNotice } from '../../shared/error-notice';
 import { noneOnRefusal } from '../../shared/none-on-refusal';
@@ -117,7 +116,10 @@ export interface HeldOwners {
             [exclude]="ownerRefs()"
             [value]="chosen()"
             (valueChange)="chosen.set($event)"
-            [error]="addError()"
+            [error]="ownerTaken()"
+            [refusal]="addFailure()"
+            pointer="/owner"
+            [words]="ownerWords"
           />
           <button class="btn btn-default" type="submit" [disabled]="chosen().length === 0 || !!busy()" [quaderBusy]="busy() === 'add'" i18n="@@owners.add">
             Add owner
@@ -290,7 +292,7 @@ export class PackageOwnersOf {
   /** `add`, the identity being removed, or null. */
   protected readonly busy = signal<string | null>(null);
   protected readonly failure = signal<ApiError | null>(null);
-  private readonly addFailure = signal<ApiError | null>(null);
+  protected readonly addFailure = signal<ApiError | null>(null);
   /** The assistant's fill of the owner to add, by its reference (R-AGENT-011); the person adds it. */
   protected readonly marks = agentFill(
     'addPackageOwner',
@@ -302,13 +304,15 @@ export class PackageOwnersOf {
     // Removing an owner is asked from the owner's row (R-AGENT-011).
     inject(AgentForms).registerOpener('removePackageOwner', () => rowConfirmation('owner'), inject(DestroyRef));
   }
-  protected readonly addError = computed(() => {
+  /**
+   * A conflict of the owner chosen: the answer names no field, so the sentence stands at the field until the choice changes (the field
+   * settles `/owner` on its edit). A refused owner stands there by its pointer, in the owner's words (`ownerProblemText`).
+   */
+  protected readonly ownerTaken = computed(() => {
     const e = this.addFailure();
-    if (!e) return null;
-    if (e.code === 'already_exists') return $localize`:@@owners.problem.already:Already an owner.`;
-    const field = e.fieldErrors.get('/owner');
-    return field ? ownerProblemText(field) : describeProblem(e).text;
+    return e?.code === 'already_exists' && !e.settled('/owner') ? $localize`:@@owners.problem.already:Already an owner.` : null;
   });
+  protected readonly ownerWords = ownerProblemText;
 
   protected listLabel(): string {
     return $localize`:@@owners.list:Owners in ${this.repository()}:repository:`;

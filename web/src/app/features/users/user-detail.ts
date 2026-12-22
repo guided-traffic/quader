@@ -12,7 +12,6 @@ import { Confirm } from '../../shared/confirm-dialog';
 import { ConflictResolver } from '../../shared/conflict-dialog';
 import { TextField } from '../../shared/access/fields';
 import { Checkbox } from '../../shared/ui/checkbox';
-import { fieldErrorAt } from '../../shared/field-errors';
 import { asApiError } from '../../shared/paged-resource';
 import { Needs } from '../../shared/access/needs';
 import { PrincipalRoles } from '../../shared/access/principal-roles';
@@ -278,10 +277,6 @@ export class UserDetail {
       this.sessions.set(null);
       this.sessionError.set(asApiError(e));
     }
-  }
-
-  protected fieldError(pointer: string): string | null {
-    return fieldErrorAt(this.editError(), pointer);
   }
 
   protected async saveAttributes(event: Event): Promise<void> {

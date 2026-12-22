@@ -178,7 +178,16 @@ export class AgentUsagePage {
   protected readonly to = signal(utcDay(new Date()));
   /** The range the table shows, once Show was pressed. */
   private readonly range = signal<{ from: string; to: string } | null>(null);
-  protected readonly rangeError = signal<string | null>(null);
+  /** Show was pressed: from then on the range says, as its days change, when it is not two days in order. */
+  private readonly rangeTried = signal(false);
+  protected readonly rangeError = computed(() => {
+    if (!this.rangeTried()) return null;
+    const from = this.from().trim();
+    const to = this.to().trim();
+    return !/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || to < from
+      ? $localize`:@@agent.usage.range.problem:Choose two days, the second not before the first.`
+      : null;
+  });
   protected readonly sort = signal<TableSort>({ column: 'promptTokens', direction: 'desc' });
 
   protected readonly list = signal<AgentUsageList | null>(null);
@@ -232,11 +241,8 @@ export class AgentUsagePage {
     event.preventDefault();
     const from = this.from().trim();
     const to = this.to().trim();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || to < from) {
-      this.rangeError.set($localize`:@@agent.usage.range.problem:Choose two days, the second not before the first.`);
-      return;
-    }
-    this.rangeError.set(null);
+    this.rangeTried.set(true);
+    if (this.rangeError()) return;
     this.range.set({ from, to });
     void this.reload();
   }

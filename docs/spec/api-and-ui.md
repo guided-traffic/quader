@@ -7988,7 +7988,7 @@ specific criteria:
 | 2.4.11 Focus not obscured | A list's head scrolls with the page and sticks over no row (R-UI-215); a side column that sticks stands beside the page's content; an editor's save bar sticks at the panel's lower edge |
 | 2.5.7 Dragging movements | Every drag interaction has a button alternative (R-UI-022) |
 | 2.5.8 Target size | Interactive targets at least 24 × 24 CSS px |
-| 3.3.1 and 3.3.3 Errors | Field errors as text next to the field plus a summary at the top, in the page's language: the screen words a refused field from its code and figures and says what to do; the server's English `detail` stands under the technical details only ([Q-UI-2557](#q-ui-2557--a-refused-field-says-in-the-pages-language-what-to-do)). An error leaves once the person changes its field, its line in the summary with it, and the summary with its last line; nothing comes back before the next refused save ([Q-UI-2558](#q-ui-2558--the-error-of-a-field-leaves-once-its-value-changes)); a check of the screen shows at once, apart from the refusal ([Q-UI-2562](#q-ui-2562--a-shared-field-is-given-the-answer-and-its-pointer)) |
+| 3.3.1 and 3.3.3 Errors | Field errors as text next to the field plus a summary at the top, in the page's language: the screen words a refused field from its code and figures and says what to do; the server's English `detail` stands under the technical details only ([Q-UI-2557](#q-ui-2557--a-refused-field-says-in-the-pages-language-what-to-do)). An error leaves once the person changes its field, its line in the summary with it, and the summary with its last line; nothing comes back before the next refused save ([Q-UI-2558](#q-ui-2558--the-error-of-a-field-leaves-once-its-value-changes)); a check of the screen shows at once and as it stands, apart from the refusal, which reaches a field only with its member's pointer ([Q-UI-2562](#q-ui-2562--a-shared-field-is-given-the-answer-and-its-pointer), [Q-UI-2564](#q-ui-2564--a-shared-fields-error-is-its-check-as-it-stands-a-refusal-reaches-it-only-with-its-pointer)) |
 | 3.3.7 Redundant entry | The wizard never asks twice for what was entered in an earlier step |
 | 3.3.8 Accessible authentication | No cognitive tests; pasting allowed in every token field; login happens at the identity provider |
 | 4.1.2 Name, role, value; 4.1.3 Status messages | Custom widgets built on `@angular/aria` or the CDK accessibility patterns ([Angular Aria](https://angular.dev/guide/aria/overview)); status messages through live regions |
@@ -46583,7 +46583,8 @@ in the singular for one; the checks of a signing identity keep their words of R-
 ### Q-UI-2558 · The error of a field leaves once its value changes
 
 Status: **Decided by the development agent on 2026-12-21** (package SETTING-WORDS) — selected from the options below; it stands until the
-owner objects. Built: `settle` and `refusedFields` of [problem.ts](../../web/src/app/api/problem.ts), `editedAway` and
+owner objects. **Superseded in part by [Q-UI-2564](#q-ui-2564--a-shared-fields-error-is-its-check-as-it-stands-a-refusal-reaches-it-only-with-its-pointer)**:
+no shared field hides an error by its sentence any more. Built: `settle` and `refusedFields` of [problem.ts](../../web/src/app/api/problem.ts),
 `SettlesOnEdit` of [field-edit.ts](../../web/src/app/shared/field-edit.ts), the listener of `ErrorSummary` in
 [field-errors.ts](../../web/src/app/shared/field-errors.ts); unit `field-errors.spec.ts`, and the forms' own specs (the networks of a
 Bastion, **Download links**, the description of a repository).
@@ -46614,8 +46615,7 @@ a vulnerability's triage, the project's settings, the storage's sections offline
 the worker slots and the rescans of malware). Unit `field-errors.spec.ts`; the dialog states `project-new-refused` and
 `project-new-refused-corrected`.
 
-Context: a shared field was given one sentence, the answer's refusal or its form's check, and hid it after an edit by that sentence
-([H-4672](#h-4672--a-shared-field-given-no-pointer-hides-an-error-by-its-sentence)).
+Context: a shared field was given one sentence, the answer's refusal or its form's check, and hid it after an edit by that sentence.
 
 | Option | For | Against |
 |---|---|---|
@@ -46623,9 +46623,52 @@ Context: a shared field was given one sentence, the answer's refusal or its form
 | (b) Each form wraps its fields in `[quaderSettles]` and keeps one sentence | No new input | The check stays hidden by its sentence |
 | (c) A summary in every form | One listener settles everything | A one-field dialog gains a summary above its field |
 
-**Choice:** (a). A field without a pointer keeps the rule of Q-UI-2558. A form that guarded its notice by the error at a field reads
+**Choice:** (a). Every other form followed in WORDS-3 (Q-UI-2564). A form that guarded its notice by the error at a field reads
 the answer's refused pointers (`refusedFields`), which a settle does not shrink: the notice stays away once the fields are corrected.
 The dialog **New project** shows no notice for a refusal of its key, display name or description alone. **Applied in the spec:** R-UI-044.
+
+### Q-UI-2563 · A form's own words for a refused problem go to the shared field
+
+Status: **Decided by the development agent on 2026-12-22** (package WORDS-3) — selected from the options below; it stands until the
+owner objects. Built: `ProblemWords` of [field-errors.ts](../../web/src/app/shared/field-errors.ts) and the input `words` of the shared
+fields; given by the forms whose sentence says more than the code's (a token lifetime's bound, an owner's kind, a delegation's or a
+policy's bounds, the dismissal of a finding, a CI mapping's patterns). Unit `field-errors.spec.ts`.
+
+Context: some forms word a refused member in their own sentence: "Enter a lifetime from 1 hour to 90 days." says more than the
+code's bounds in seconds. A field given the answer and its pointer said only the code's words.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The form gives the field a function from the problem to its sentence (`words`); the field calls it for the problem at its pointer, else the code's words (chosen)** | The form's sentence leaves on an edit as every refusal does | One more input |
+| (b) The form passes its sentence as the check, guarded by `settled` | No new input | Each such field guards by hand, and the check and the refusal mix again |
+| (c) The code's words only | Nothing to wire | A German page loses the bound in days, the owner's kind and the pattern's reason |
+
+**Choice:** (a). **Applied in the spec:** R-UI-044.
+
+### Q-UI-2564 · A shared field's error is its check as it stands; a refusal reaches it only with its pointer
+
+Status: **Decided by the development agent on 2026-12-22** (package WORDS-3) — selected from the options below; it stands until the
+owner objects. Built: `standingFieldError` and `noticeBeside` of [field-errors.ts](../../web/src/app/shared/field-errors.ts); `editedAway`
+removed from [field-edit.ts](../../web/src/app/shared/field-edit.ts); about 35 forms given `refusal` and `pointer`. Unit
+`field-errors.spec.ts` (the forms' notices as one table); the dialog states `user-new-invalid-corrected` and
+`service-account-new-invalid-corrected`.
+
+Context: a shared field given one sentence hid it after an edit by that sentence (`editedAway`): a check whose sentence stayed the same
+through the next values was hidden until the value passed it, and a refusal was hidden, not settled, so a submit a check stopped
+brought it back. About 25 forms still gave their fields one sentence.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Every form gives the answer as `refusal` with the member's `pointer` (and `words` where its sentence says more); the field's `error` is the screen's check, shown as it stands; `editedAway` is removed (chosen)** | One rule for every field; a check is never hidden, a refusal leaves for good | Each form names its pointers; a check made only at submit must become live or clear on edit |
+| (b) Keep `editedAway` for the fields given one sentence | No form changes | The two faults stand wherever a form is not moved |
+| (c) Settle by the field's label instead of a pointer | No pointers | Labels are not the request's members; a list's member cannot be named |
+
+**Choice:** (a). A sentence of the answer that names no field (a taken name or priority, a public key the server refused) stands as the
+form's check while `settled` of its member is false. A check made at submit time (a missing repository, a date range) is live once
+the person submitted, or is cleared on the field's change. A form whose notice stood beside its fields uses `noticeBeside`: no notice
+when every refused member stands at one of the form's fields, also once corrected. Left without a pointer: fields with a live check
+only, and the fields whose refusal a summary settles (the keys of a Debian upstream, the visibility of a new set). **Applied in the
+spec:** R-UI-044.
 
 ### H-4671 · A refusal handed on from outside the batch's package is worded only if its code has a sentence
 
@@ -46637,19 +46680,6 @@ a member that the package `repository` makes (23 on 2026-12-22). Not held: a ref
 another package, the reading of the entry's body by the API or a check another package runs inside the entry's write. Live only if
 such a refusal carries a code without a sentence: the screen then says the status's general sentence under the entry and the English
 detail under **Technical details**. What would end it: the test of the list run over the packages an entry's write calls.
-
-### H-4672 · A shared field given no pointer hides an error by its sentence
-
-Stage: R-UI-044, [Q-UI-2558](#q-ui-2558--the-error-of-a-field-leaves-once-its-value-changes),
-[Q-UI-2562](#q-ui-2562--a-shared-field-is-given-the-answer-and-its-pointer). A shared field given the answer and its pointer settles
-the refusal and shows its check apart. A field given one sentence still hides it after an edit by that sentence (`editedAway`): a check
-whose sentence stays the same through the next values is hidden until the value passes it or the next submit; in a form with no
-summary and no `[quaderSettles]`, the answer's refusal there is hidden, not settled, and a submit that a check of the screen stops
-shows it again. Such fields stand in about 25 forms, among them the dialogs of a signing identity's anchor and block, a service
-account, a user and a group, a CI job's grants, the settings General, Authentication, Trash and Download links, a remote's cache,
-upstream and mirror settings, a virtual's members, a role's bindings, a Bastion's egress, a registry preset and the delivery and
-exposure rules. Live where such a form also stops a submit by a check of its own; those were not counted. What would end it: each of
-those forms given its fields' pointers.
 
 ### H-4681 · A docs shot's picture can change while its snapshot stays the same
 

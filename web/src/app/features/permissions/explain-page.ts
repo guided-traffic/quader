@@ -268,7 +268,17 @@ export class ExplainPage {
   protected readonly path = signal('');
   protected readonly endpoint = signal('');
   protected readonly advanced = signal(false);
-  protected readonly missing = signal<'who' | 'repository' | null>(null);
+  /** A question was asked since the subject was chosen: the fields say from then on, as they change, what the question lacks. */
+  private readonly attempted = signal(false);
+  /** What the question lacks (a subject, or a repository to list who has access to), checked live once a question was asked. */
+  protected readonly missing = computed<'who' | 'repository' | null>(() => {
+    if (!this.attempted()) return null;
+    const p = this.paramsOfFields();
+    const repository = !!p.repository && /^[^/]+\/[^/]+$/.test(p.repository);
+    // A repository without anyone to explain lists who has access to it (Q-UI-1815); without a repository nothing is asked.
+    if (!this.complete(p) && !repository) return 'who';
+    return repository ? null : 'repository';
+  });
   /** Who has access is open while the address names no one to explain, and folded below an answer (Q-UI-1815). */
   protected readonly holdersOpen = signal(false);
   /** The coordinate of the address whose holders the page lists: a repository named as project/key, and its package or path. */
@@ -367,7 +377,7 @@ export class ExplainPage {
   protected setWho(value: string): void {
     this.who.set(value as ExplainWho);
     this.principal.set('');
-    this.missing.set(null);
+    this.attempted.set(false);
   }
 
   /** A question names its subject: a principal, a token, or the visitor; the explainer of the admin area never asks for the caller. */
@@ -391,18 +401,9 @@ export class ExplainPage {
 
   protected submit(event: Event): void {
     event.preventDefault();
+    this.attempted.set(true);
+    if (this.missing()) return;
     const p = this.paramsOfFields();
-    const repository = !!p.repository && /^[^/]+\/[^/]+$/.test(p.repository);
-    // A repository without anyone to explain lists who has access to it (Q-UI-1815); without a repository nothing is asked.
-    if (!this.complete(p) && !repository) {
-      this.missing.set('who');
-      return;
-    }
-    if (!repository) {
-      this.missing.set('repository');
-      return;
-    }
-    this.missing.set(null);
     const queryParams: Record<string, string | null> = {};
     for (const k of ['principal', 'token', 'action', 'repository', 'package', 'path', 'endpoint'] as const) queryParams[k] = p[k] ?? null;
     const same = this.complete(p) && JSON.stringify(requestOf(p)) === JSON.stringify(this.asked);

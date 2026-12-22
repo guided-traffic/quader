@@ -149,7 +149,9 @@ export function ownerProblemText(problem: FieldProblem): string {
                         [value]="r.pattern"
                         (valueChange)="setPattern(r.id, $event)"
                         [readonly]="!editable()"
-                        [error]="errorOf(i, 'pattern')"
+                        [error]="emptyPattern(r)"
+                        [refusal]="failure()"
+                        [pointer]="'/claims/' + i + '/pattern'"
                       />
                       @if (scopeShown(r)) {
                         @if (editable()) {
@@ -160,7 +162,8 @@ export function ownerProblemText(problem: FieldProblem): string {
                             [options]="scopeOptions"
                             [value]="r.scope"
                             (valueChange)="setScope(r.id, $event)"
-                            [error]="errorOf(i, 'scope')"
+                            [refusal]="failure()"
+                            [pointer]="'/claims/' + i + '/scope'"
                           />
                         } @else {
                           <quader-text-field width="name" i18n-label="@@repo.names.scope" label="Applies" [value]="scopeText(r)" [readonly]="true" />
@@ -180,7 +183,9 @@ export function ownerProblemText(problem: FieldProblem): string {
                         [value]="r.owners"
                         (valueChange)="setOwners(r.id, $event)"
                         [readonly]="!editable()"
-                        [error]="errorOf(i, 'reservation')"
+                        [refusal]="failure()"
+                        [pointer]="'/claims/' + i + '/reservation'"
+                        [words]="ownerWords"
                         [help]="reservedHelp"
                       />
                     }
@@ -367,10 +372,24 @@ export class RepositoryNamesSection {
   protected readonly summary = computed<readonly SummaryItem[]>(() => {
     const rows = this.rows();
     const items: SummaryItem[] = [];
+    const failure = this.failure();
     rows.forEach((r, i) => {
       for (const field of ['pattern', 'scope', 'reservation'] as const) {
-        const message = this.errorOf(i, field);
-        if (message) items.push({ label: `${this.rowLegend(r, i)}, ${this.fieldLabel(field)}`, message, targetId: this.rowId(r) });
+        const label = `${this.rowLegend(r, i)}, ${this.fieldLabel(field)}`;
+        const own = field === 'pattern' ? this.emptyPattern(r) : null;
+        if (own) {
+          items.push({ label, message: own, targetId: this.rowId(r) });
+          continue;
+        }
+        // The answer's problem carries its pointer: a change in the row settles it, and the line leaves (Q-UI-2558).
+        const found = [...(failure?.fieldErrors ?? [])].find(([p]) => {
+          const at = rowFieldOf(p);
+          return at?.index === i && at.field === field;
+        });
+        if (found) {
+          const message = field === 'reservation' ? ownerProblemText(found[1]) : fieldMessage(found[1]);
+          items.push({ label, message, targetId: this.rowId(r), pointer: found[0] });
+        }
       }
     });
     return items;
@@ -532,18 +551,11 @@ export class RepositoryNamesSection {
     return this.editable() && this.ownership() !== 'off' && !r.closed;
   }
 
-  protected errorOf(index: number, field: RowField): string | null {
-    if (field === 'pattern' && this.emptyPatterns().has(this.rows()[index]?.id ?? -1)) {
-      return $localize`:@@repo.names.problem.empty:Enter a name or a prefix.`;
-    }
-    const failure = this.failure();
-    if (!failure) return null;
-    for (const [pointer, problem] of failure.fieldErrors) {
-      const at = rowFieldOf(pointer);
-      if (at && at.index === index && at.field === field) return field === 'reservation' ? ownerProblemText(problem) : fieldMessage(problem);
-    }
-    return null;
+  /** The form's own check of a row's pattern, after a save found it empty; a refused pattern stands at the field by its pointer. */
+  protected emptyPattern(r: NameRow): string | null {
+    return this.emptyPatterns().has(r.id) ? $localize`:@@repo.names.problem.empty:Enter a name or a prefix.` : null;
   }
+  protected readonly ownerWords = ownerProblemText;
 
   private update(id: number, change: (r: NameRow) => NameRow): void {
     this.rows.update((rows) => rows.map((r) => (r.id === id ? change(r) : r)));

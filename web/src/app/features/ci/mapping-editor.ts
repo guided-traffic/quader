@@ -22,7 +22,7 @@ import { ConflictFields, ConflictResolver } from '../../shared/conflict-dialog';
 import { DraftStore } from '../../shared/drafts';
 import { CopyButton } from '../../shared/copy-button';
 import { ErrorNotice } from '../../shared/error-notice';
-import { ErrorSummary, SummaryItem, fieldMessage, problemsAt } from '../../shared/field-errors';
+import { ErrorSummary, ProblemWords, SummaryItem, fieldMessage, problemsAt } from '../../shared/field-errors';
 import { asApiError } from '../../shared/paged-resource';
 import { HasUnsavedChanges } from '../../shared/unsaved-guard';
 import { ProjectNeeds, ciWriteState } from '../projects/project-access';
@@ -584,14 +584,20 @@ export class MappingEditor implements HasUnsavedChanges {
     return first ? this.problemText(first) : null;
   }
   protected readonly errorAt = (pointer: string): string | null => this.fieldError(pointer);
+  /** The form's words of a refused problem, which its shared fields say it in (Q-UI-2563). */
+  protected readonly problemWords: ProblemWords = (problem) => this.problemText(problem);
 
-  protected nameError(): string | null {
+  /** The name another mapping holds (a 409 that names no field): it stands at the field until the name changes (the field settles `/name`). */
+  protected nameTaken(): string | null {
     const e = this.saveError();
-    return this.fieldError('/name') ?? (e?.status === 409 && e.code === 'already_exists' ? this.alreadyExists : null);
+    return e?.status === 409 && e.code === 'already_exists' && !e.settled('/name') ? this.alreadyExists : null;
   }
-  protected priorityError(): string | null {
+  /** The priority another mapping holds: as the name's, at its field until the priority changes. */
+  protected priorityTaken(): string | null {
     const e = this.saveError();
-    return this.fieldError('/priority') ?? (e?.code === 'priority_taken' ? fieldMessage({ pointer: '/priority', code: 'invalid_value', reason: 'refused', problem: 'priority_taken' }) : null);
+    return e?.code === 'priority_taken' && !e.settled('/priority')
+      ? fieldMessage({ pointer: '/priority', code: 'invalid_value', reason: 'refused', problem: 'priority_taken' })
+      : null;
   }
   /** The row's problems that belong to none of its fields, which show theirs at the field (R-UI-044). */
   protected rowProblems(i: number): readonly string[] {
@@ -604,10 +610,6 @@ export class MappingEditor implements HasUnsavedChanges {
           (p === row || p.startsWith(`${row}/`)) && !/^\/((paths|packages)\/(include|exclude)|repositories|actions)(\/|$)/.test(p.slice(row.length)),
       )
       .map(([, problem]) => this.problemText(problem));
-  }
-  /** The first problem of an inline grant's include or exclude list, at its field: a refused pattern says why there (Q-AUTHZ-343). */
-  protected listError(i: number, list: 'include' | 'exclude'): string | null {
-    return this.underError(`/grants/inline/${i}/paths/${list}`) ?? this.underError(`/grants/inline/${i}/packages/${list}`);
   }
   private readonly alreadyExists = $localize`:@@ci.editor.name-taken:A mapping of this issuer has this name.`;
 

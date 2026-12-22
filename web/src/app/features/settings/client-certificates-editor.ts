@@ -83,7 +83,7 @@ export function hostsOf(text: string): string[] {
               [required]="true"
               [value]="name_()"
               (valueChange)="name_.set($event)"
-              [error]="problem('name')"
+              [error]="ownProblem('name')" [refusal]="saveFailure()" pointer="/name"
             />
             <quader-agent-mark [on]="marks.has('name')" />
           </div>
@@ -100,7 +100,7 @@ export function hostsOf(text: string): string[] {
               [required]="true"
               [value]="hosts()"
               (valueChange)="hosts.set($event)"
-              [error]="problem('hosts')"
+              [error]="ownProblem('hosts')" [refusal]="saveFailure()" pointer="/hosts"
             />
             <quader-agent-mark [on]="marks.has('hosts')" />
           </div>
@@ -117,7 +117,7 @@ export function hostsOf(text: string): string[] {
               [required]="true"
               [value]="pem()"
               (valueChange)="pem.set($event)"
-              [error]="problem('pem')"
+              [error]="ownProblem('pem')" [refusal]="saveFailure()" pointer="/pem"
             />
             <label class="btn btn-default file-pick">
               <input class="visually-hidden" type="file" accept=".pem,.crt,.cer,.key,text/plain" data-testid="clientcert-file" (change)="readFile($event)" />
@@ -350,23 +350,27 @@ export class ClientCertificatesEditor implements HasUnsavedChanges {
   });
   /** The server's field problems by field, the first of each. */
   private readonly serverProblems = computed(() => {
-    const out = new Map<Field, string>();
+    const out = new Map<Field, { readonly message: string; readonly pointer: string }>();
     for (const [pointer, problem] of this.saveFailure()?.fieldErrors ?? []) {
       const field: Field = pointer.startsWith('/name') ? 'name' : pointer.startsWith('/hosts') ? 'hosts' : 'pem';
-      if (!out.has(field)) out.set(field, fieldMessage(problem));
+      if (!out.has(field)) out.set(field, { message: fieldMessage(problem), pointer });
     }
     return out;
   });
   private readonly labels: Record<Field, string> = { name: this.nameLabel, hosts: this.hostsLabel, pem: this.pemLabel };
+  /** A line of the answer carries its pointer: a change at the field settles the refusal, and the line leaves (Q-UI-2558). */
   protected readonly summary = computed<readonly SummaryItem[]>(() =>
     FIELDS.flatMap((f) => {
-      const message = this.problem(f);
-      return message ? [{ label: this.labels[f], message, targetId: `clientcert-${f}` }] : [];
+      const own = this.ownProblems().get(f);
+      const server = this.serverProblems().get(f);
+      if (own) return [{ label: this.labels[f], message: own, targetId: `clientcert-${f}` }];
+      return server ? [{ label: this.labels[f], message: server.message, targetId: `clientcert-${f}`, pointer: server.pointer }] : [];
     }),
   );
 
-  protected problem(field: Field): string | null {
-    return this.ownProblems().get(field) ?? this.serverProblems().get(field) ?? null;
+  /** The form's own problem of a field, once a save was tried; its shared field shows the answer's at its pointer before it (Q-UI-2562). */
+  protected ownProblem(field: Field): string | null {
+    return this.ownProblems().get(field) ?? null;
   }
 
   protected validity(c: ClientCertificate): 'expired' | 'soon' | 'ok' {

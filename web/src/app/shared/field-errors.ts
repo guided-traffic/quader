@@ -16,7 +16,7 @@ import {
 import { ApiError, FieldProblem } from '../api/problem';
 import { describeProblem } from '../core/http/problem-messages';
 import { failureReport } from './failure-report';
-import { editedAway, listMemberUnchanged, onSubmitAttempt, settleEdit } from './field-edit';
+import { listMemberUnchanged, onSubmitAttempt, settleEdit } from './field-edit';
 import { fieldWords } from './field-words';
 import { TechnicalDetails } from './technical-details';
 
@@ -63,6 +63,12 @@ export function fieldMessage(problem: FieldProblem): string {
   return text.known ? text.text : $localize`:@@field.not-accepted:This value is not accepted. Check it and try again.`;
 }
 
+/**
+ * A form's own sentence of a refused problem, where it says more than the words of its code (Q-UI-2563): the bounds of a delegation, the
+ * kind of an owner, a pattern a virtual repository ignores. A shared field given the answer and its pointer says the problem in it.
+ */
+export type ProblemWords = (problem: FieldProblem) => string;
+
 /** The text for the field problem at `pointer` of a failed write, or null. */
 export function fieldErrorAt(error: ApiError | null, pointer: string): string | null {
   const problem = error?.fieldErrors.get(pointer);
@@ -70,21 +76,20 @@ export function fieldErrorAt(error: ApiError | null, pointer: string): string | 
 }
 
 /**
- * The error a shared field shows (R-UI-044, Q-UI-2558, Q-UI-2562), read in the field's injection context. A field that names the refused
- * answer and its member (`refusal`, `pointer`) shows the answer's problem at the pointer or below it until the person changes the
- * field's value: the change settles it on the answer, so the summary and every view built from the answer follow, and only the next
- * refused save brings one back. The field's `check` is then the screen's own check of the current value, shown as it stands, never
- * hidden for its sentence. A field that names no pointer takes its error as one sentence and keeps the rule of `editedAway`: the
- * sentence leaves after an edit until the next attempt to submit.
+ * The error a shared field shows (R-UI-044, Q-UI-2558, Q-UI-2562, Q-UI-2564), read in the field's injection context. A field that names
+ * the refused answer and its member (`refusal`, `pointer`) shows the answer's problem at the pointer or below it until the person changes
+ * the field's value: the change settles it on the answer, so the summary and every view built from the answer follow, and only the next
+ * refused save brings one back. A form whose sentence of a refusal says more than its code's (`words`) gives it. The field's `check` is
+ * the screen's own check of the current value, shown as it stands, never hidden for its sentence; a form whose check is made at a submit
+ * clears it when the field changes.
  */
 export function standingFieldError(
   check: Signal<string | null>,
   refusal: Signal<ApiError | null | undefined>,
   pointer: Signal<string | null>,
-  shown: Signal<boolean> = signal(true),
+  words: Signal<ProblemWords | null> = signal(null),
 ): Signal<string | null> {
   const host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
-  const away = editedAway(check, shown);
   const onEdit = (event: Event): void => {
     const e = untracked(refusal);
     const p = untracked(pointer);
@@ -98,11 +103,21 @@ export function standingFieldError(
   });
   return computed(() => {
     const p = pointer();
-    if (p === null) return away();
     const e = refusal();
-    const problem = e ? problemsAt(e.fieldErrors, p)[0] : undefined;
-    return problem ? fieldMessage(problem) : check();
+    const problem = e && p !== null ? problemsAt(e.fieldErrors, p)[0] : undefined;
+    return problem ? (words() ?? fieldMessage)(problem) : check();
   });
+}
+
+/**
+ * The failure a form without a summary shows as a notice beside its fields (Q-UI-2558, Q-UI-2562): none where the answer refused fields
+ * alone and each stands at one of the form's `pointers` or below it, also once the person corrected them (`refusedFields`, which a settle
+ * does not shrink); else the failure itself.
+ */
+export function noticeBeside(error: ApiError | null | undefined, pointers: readonly string[]): ApiError | null {
+  if (!error) return null;
+  const refused = [...error.refusedFields.keys()];
+  return refused.length > 0 && refused.every((p) => pointers.some((f) => p === f || p.startsWith(`${f}/`))) ? null : error;
 }
 
 /** The problems at a pointer or below it (`/includePatterns` also matches `/includePatterns/3`). */

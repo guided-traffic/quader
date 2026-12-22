@@ -121,7 +121,7 @@ export function ollamaKeyComment(line: string): string {
           name="name"
           [(value)]="name"
           [required]="true"
-          [error]="fieldError('/name', 'name')"
+          [error]="check('name')" [refusal]="failure()" pointer="/name"
           i18n-hint="@@token-form.name-hint"
           hint="The system that uses this token, for example nightly-mirror. It cannot be changed."
         />
@@ -132,7 +132,7 @@ export function ollamaKeyComment(line: string): string {
           label="Description (optional)"
           name="description"
           [(value)]="description"
-          [error]="fieldError('/description', 'description')"
+          [error]="check('description')" [refusal]="failure()" pointer="/description"
         />
         <quader-agent-mark [on]="marks.has('description')" />
       } @else if (mode() === 'ollama') {
@@ -145,7 +145,7 @@ export function ollamaKeyComment(line: string): string {
           [value]="publicKey()"
           (valueChange)="setPublicKey($event)"
           [required]="true"
-          [error]="fieldError('/publicKey', 'publicKey')"
+          [error]="check('publicKey')" [refusal]="failure()" pointer="/publicKey"
           [hint]="ollamaKeyHint"
         />
         <quader-text-field
@@ -155,7 +155,7 @@ export function ollamaKeyComment(line: string): string {
           name="description"
           [(value)]="description"
           [required]="true"
-          [error]="fieldError('/description', 'description')"
+          [error]="check('description')" [refusal]="failure()" pointer="/description"
           i18n-hint="@@ollama-key.field.description-hint"
           hint="The server the key belongs to, for example gpu-01. The key's comment fills it."
         />
@@ -167,7 +167,7 @@ export function ollamaKeyComment(line: string): string {
           name="description"
           [(value)]="description"
           [required]="true"
-          [error]="fieldError('/description', 'description')"
+          [error]="check('description')" [refusal]="failure()" pointer="/description"
           i18n-hint="@@token-form.description-hint"
           hint="What the token is for, for example the machine or the job."
         />
@@ -179,7 +179,7 @@ export function ollamaKeyComment(line: string): string {
         name="lifetime"
         [options]="lifetimeOptions()"
         [(value)]="lifetime"
-        [error]="fieldError('/ttlSeconds', 'lifetime')"
+        [error]="check('lifetime')" [refusal]="failure()" pointer="/ttlSeconds"
       />
       <quader-agent-mark [on]="marks.has('ttlSeconds')" />
       @if (lifetimeCapped()) {
@@ -196,7 +196,7 @@ export function ollamaKeyComment(line: string): string {
           type="date"
           [(value)]="customDate"
           [required]="true"
-          [error]="fieldError('/expiresAt', 'customDate')"
+          [error]="check('customDate')" [refusal]="failure()" pointer="/expiresAt"
         />
         <quader-agent-mark [on]="marks.any('expiresAt', 'ttlSeconds')" />
       }
@@ -227,7 +227,7 @@ export function ollamaKeyComment(line: string): string {
             type="textarea"
             [(value)]="repositories"
             [required]="true"
-            [error]="fieldError('/scope/repositories', 'repositories')"
+            [error]="check('repositories')" [refusal]="failure()" pointer="/scope/repositories"
             i18n-hint="@@token-form.repositories-hint"
             hint="One project/key or pattern per line, for example web/npm-internal or web/npm-team-*; or a class such as @any-local."
           />
@@ -425,7 +425,36 @@ export class TokenForm {
       (e: unknown) => this.endpointsFailure.set(asApiError(e)),
     );
   }
-  private readonly localErrors = signal<Readonly<Record<string, string>>>({});
+  /** The form's own checks of the values, by field; shown from the first attempt to submit on, live, as the values change. */
+  private readonly checks = computed<Readonly<Record<string, string>>>(() => {
+    const errors: Record<string, string> = {};
+    const description = this.description().trim();
+    const name = this.name().trim();
+    if ((this.mode() === 'token' || this.mode() === 'ollama') && !description) {
+      errors['description'] = $localize`:@@token-form.err.description:Enter a description.`;
+    }
+    const keyProblem = this.mode() === 'ollama' ? ollamaKeyProblem(this.publicKey()) : null;
+    if (keyProblem !== null) errors['publicKey'] = keyProblem;
+    if (this.mode() === 'technical' && !/^[a-z0-9][a-z0-9-]{0,62}$/.test(name)) {
+      errors['name'] = $localize`:@@token-form.err.name:Enter the name of the system: lower-case letters, digits and -, for example nightly-mirror.`;
+    }
+    const lifetime = this.lifetime();
+    if (lifetime === 'custom' && !/^\d{4}-\d{2}-\d{2}$/.test(this.customDate())) {
+      errors['customDate'] = $localize`:@@token-form.err.date:Pick the expiry date.`;
+    }
+    const repositories = lines(this.repositories());
+    if (this.restricted()) {
+      if (repositories.length === 0) {
+        errors['repositories'] = $localize`:@@token-form.err.repositories:Name at least one repository.`;
+      }
+      if (this.actions().length === 0) {
+        errors['actions'] = $localize`:@@token-form.err.actions:Choose at least one action.`;
+      }
+    }
+    return errors;
+  });
+  private readonly attempted = signal(false);
+  private readonly localErrors = computed<Readonly<Record<string, string>>>(() => (this.attempted() ? this.checks() : {}));
 
   /** The warnings the server answers for the scope as it is filled in; a create answers the same (Q-AUTHZ-459). */
   protected readonly scopeWarnings = signal<readonly TokenWarning[]>([]);
@@ -605,16 +634,24 @@ export class TokenForm {
   }
 
   /** The text for a server field error at `pointer` or a local one under `key`. */
-  protected fieldError(pointer: string, key: string): string | null {
+  /**
+   * The form's own check of a field, which its shared field shows beside the answer's refusal at its pointer (Q-UI-2562). A key that is
+   * active for a user already is refused at its field (R-UI-284): the answer names nobody, so the sentence stands until the key changes.
+   */
+  protected check(key: string): string | null {
     const local = this.localErrors()[key];
     if (local) return local;
-    // A key that is active for a user already is refused at its field (R-UI-284); the answer names nobody.
-    if (key === 'publicKey' && this.failure()?.status === 409) {
+    const f = this.failure();
+    if (key === 'publicKey' && f?.status === 409 && !f.settled('/publicKey')) {
       return $localize`:@@ollama-key.err.taken:This key is registered already. A server's key belongs to one user; remove it there first.`;
     }
+    return null;
+  }
+
+  /** The check or the answer's refusal of the actions, under their boxes (`[quaderSettles]` clears the refusal on a change). */
+  protected fieldError(pointer: string, key: string): string | null {
     const server = this.failure()?.fieldErrors.get(pointer);
-    if (!server) return null;
-    return fieldMessage(server);
+    return this.check(key) ?? (server ? fieldMessage(server) : null);
   }
 
   /** Takes the pasted key; its comment fills the description while the user has written none of their own (R-UI-284). */
@@ -653,32 +690,12 @@ export class TokenForm {
   protected submit(event: Event): void {
     event.preventDefault();
     this.draft.emit(this.currentDraft());
-    const errors: Record<string, string> = {};
+    this.attempted.set(true);
+    if (Object.keys(this.checks()).length > 0) return;
     const description = this.description().trim();
     const name = this.name().trim();
-    if ((this.mode() === 'token' || this.mode() === 'ollama') && !description) {
-      errors['description'] = $localize`:@@token-form.err.description:Enter a description.`;
-    }
-    const keyProblem = this.mode() === 'ollama' ? ollamaKeyProblem(this.publicKey()) : null;
-    if (keyProblem !== null) errors['publicKey'] = keyProblem;
-    if (this.mode() === 'technical' && !/^[a-z0-9][a-z0-9-]{0,62}$/.test(name)) {
-      errors['name'] = $localize`:@@token-form.err.name:Enter the name of the system: lower-case letters, digits and -, for example nightly-mirror.`;
-    }
     const lifetime = this.lifetime();
-    if (lifetime === 'custom' && !/^\d{4}-\d{2}-\d{2}$/.test(this.customDate())) {
-      errors['customDate'] = $localize`:@@token-form.err.date:Pick the expiry date.`;
-    }
     const repositories = lines(this.repositories());
-    if (this.restricted()) {
-      if (repositories.length === 0) {
-        errors['repositories'] = $localize`:@@token-form.err.repositories:Name at least one repository.`;
-      }
-      if (this.actions().length === 0) {
-        errors['actions'] = $localize`:@@token-form.err.actions:Choose at least one action.`;
-      }
-    }
-    this.localErrors.set(errors);
-    if (Object.keys(errors).length > 0) return;
 
     const request: {
       name?: string;

@@ -42,6 +42,8 @@ import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle } from '../../shared/u
           [secret]="true"
           [(value)]="token"
           [error]="tokenError()"
+          [refusal]="error()"
+          pointer="/token"
         />
       </div>
       <div class="dialog-actions">
@@ -78,9 +80,12 @@ export class ConnectTokenDialog {
       inject(DestroyRef),
     );
   }
-  /** A token the provider refused is the field's error; any other failure stands above the form with all it carried (R-UI-216). */
+  /**
+   * A token the provider refused is the field's error until the token changes (the field settles `/token`, a name the answer does not
+   * give); any other failure stands above the form with all it carried (R-UI-216).
+   */
   protected readonly tokenError = computed(() =>
-    this.error()?.code === 'ci_provider_token_rejected'
+    this.error()?.code === 'ci_provider_token_rejected' && !this.error()?.settled('/token')
       ? $localize`:@@ci-accounts.paste.rejected:The provider did not accept this token. Check that it is valid and may read your account.`
       : null,
   );

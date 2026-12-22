@@ -168,7 +168,7 @@ function idWords(kind: string): { readonly repository: string; readonly tenant: 
                 [value]="delegateRefs()"
                 (valueChange)="patch({ delegate: $event[0] ?? '' })"
                 [readonly]="!writable()"
-                [error]="fieldError('/delegate')"
+                [refusal]="saveError()" pointer="/delegate"
                 i18n-help="@@ci.delegation.delegate-help"
                 help="It writes the mappings of the delegation, from the main area's CI mappings. A group's members do so each."
               />
@@ -180,7 +180,7 @@ function idWords(kind: string): { readonly repository: string; readonly tenant: 
                 name="description"
                 [value]="form().description"
                 (valueChange)="patch({ description: $event })"
-                [error]="fieldError('/description')"
+                [refusal]="saveError()" pointer="/description"
               />
               <quader-agent-mark [on]="marks.has('description')" />
             </div>
@@ -206,7 +206,7 @@ function idWords(kind: string): { readonly repository: string; readonly tenant: 
                 [value]="form().repositoryIds"
                 (valueChange)="patch({ repositoryIds: $event })"
                 [hint]="idHint(repositoryClaim())"
-                [error]="underError('/allowedRepositoryIds')"
+                [refusal]="saveError()" pointer="/allowedRepositoryIds"
               />
               <quader-agent-mark [on]="marks.has('allowedRepositoryIds')" />
               <quader-text-field
@@ -217,7 +217,7 @@ function idWords(kind: string): { readonly repository: string; readonly tenant: 
                 [value]="form().tenantIds"
                 (valueChange)="patch({ tenantIds: $event })"
                 [hint]="tenantHint()"
-                [error]="underError('/allowedTenantIds')"
+                [refusal]="saveError()" pointer="/allowedTenantIds"
               />
               <quader-agent-mark [on]="marks.has('allowedTenantIds')" />
             </div>
@@ -244,7 +244,7 @@ function idWords(kind: string): { readonly repository: string; readonly tenant: 
                 [required]="true"
                 i18n-hint="@@ci.delegation.repositories-hint"
                 hint="One project/key or pattern per line, such as web/npm-team-*. No template."
-                [error]="underError('/allowedRepositories')"
+                [refusal]="saveError()" pointer="/allowedRepositories"
               />
               <quader-agent-mark [on]="marks.has('allowedRepositories')" />
               <fieldset class="actions-set">
@@ -268,7 +268,7 @@ function idWords(kind: string): { readonly repository: string; readonly tenant: 
                 [value]="form().maxTtlSeconds"
                 (valueChange)="patch({ maxTtlSeconds: $event })"
                 [hint]="ttlHint()"
-                [error]="fieldError('/maxTtlSeconds')"
+                [refusal]="saveError()" pointer="/maxTtlSeconds"
               />
               <quader-agent-mark [on]="marks.has('maxTtlSeconds')" />
             </div>
@@ -507,10 +507,6 @@ export class DelegationForm implements HasUnsavedChanges {
     if (pointer.startsWith('/allowedActions')) return $localize`:@@ci.delegation.actions:Actions`;
     if (pointer === '/maxTtlSeconds') return $localize`:@@ci.delegation.max-ttl:Maximum token lifetime (seconds)`;
     return $localize`:@@ci.delegation.general:Delegate`;
-  }
-  protected fieldError(pointer: string): string | null {
-    const p = this.saveError()?.fieldErrors.get(pointer);
-    return p ? fieldMessage(p) : null;
   }
   protected underError(pointer: string): string | null {
     const e = this.saveError();

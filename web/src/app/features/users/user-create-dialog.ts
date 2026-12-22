@@ -7,7 +7,6 @@ import { ApiError } from '../../api/problem';
 import { Notifier } from '../../core/notifier';
 import { SelectField, SelectOption, TextField } from '../../shared/access/fields';
 import { Checkbox } from '../../shared/ui/checkbox';
-import { fieldErrorAt } from '../../shared/field-errors';
 import { asApiError } from '../../shared/paged-resource';
 import { ErrorNotice } from '../../shared/error-notice';
 import { Busy } from '../../shared/ui/busy';
@@ -39,14 +38,14 @@ import { agentFill } from '../../shared/agent-fill-map';
           name="username"
           [(value)]="username"
           [required]="true"
-          [error]="fieldError('/username')"
+          [refusal]="error()" pointer="/username"
           i18n-hint="@@user-create.username-hint"
           hint="Lower-case letters, digits and . _ @ + -"
         />
         <quader-agent-mark [on]="marks.has('username')" />
-        <quader-text-field width="name" i18n-label="@@user-create.display-name" label="Display name" name="displayName" [(value)]="displayName" [error]="fieldError('/displayName')" />
+        <quader-text-field width="name" i18n-label="@@user-create.display-name" label="Display name" name="displayName" [(value)]="displayName" [refusal]="error()" pointer="/displayName" />
         <quader-agent-mark [on]="marks.has('displayName')" />
-        <quader-text-field width="name" i18n-label="@@user-create.email" label="Email" name="email" type="email" [(value)]="email" [error]="fieldError('/email')" />
+        <quader-text-field width="name" i18n-label="@@user-create.email" label="Email" name="email" type="email" [(value)]="email" [refusal]="error()" pointer="/email" />
         <quader-agent-mark [on]="marks.has('email')" />
         <quader-checkbox [checked]="external()" [help]="externalHelp" [about]="externalName" (checkedChange)="external.set($event)">
           <ng-container i18n="@@user-create.external">External user</ng-container>
@@ -59,7 +58,8 @@ import { agentFill } from '../../shared/agent-fill-map';
             name="provider"
             [options]="providers()"
             [(value)]="provider"
-            [error]="fieldError('/identities') ?? fieldError('/identities/0/provider')"
+            [refusal]="error()"
+            pointer="/identities/0/provider"
           />
           @if (provider()) {
             <quader-disclosure [inline]="true" [(expanded)]="more" i18n-heading="@@user-create.more" heading="More options">
@@ -69,7 +69,7 @@ import { agentFill } from '../../shared/agent-fill-map';
                 label="Subject at the identity provider"
                 name="subject"
                 [(value)]="subject"
-                [error]="fieldError('/identities/0/subject')"
+                [refusal]="error()" pointer="/identities/0/subject"
                 i18n-hint="@@user-create.subject-hint"
                 hint="The identity's sub claim links it at once. Empty: the user's first sign-in links it."
               />
@@ -164,10 +164,6 @@ export class UserCreateDialog {
     }
   }
 
-  protected fieldError(pointer: string): string | null {
-    return fieldErrorAt(this.error(), pointer);
-  }
-
   protected async submit(event: Event): Promise<void> {
     event.preventDefault();
     this.busy.set(true);
@@ -179,7 +175,7 @@ export class UserCreateDialog {
       this.ref.close(created);
     } catch (e) {
       this.error.set(asApiError(e));
-      if (this.fieldError('/identities/0/subject')) this.more.set(true);
+      if (this.error()?.fieldErrors.has('/identities/0/subject')) this.more.set(true);
     } finally {
       this.busy.set(false);
     }

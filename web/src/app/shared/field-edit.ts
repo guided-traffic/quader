@@ -1,4 +1,4 @@
-import { DestroyRef, Directive, ElementRef, Signal, afterNextRender, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { DestroyRef, Directive, ElementRef, afterNextRender, inject, input } from '@angular/core';
 
 import { ApiError } from '../api/problem';
 
@@ -27,42 +27,6 @@ export function onSubmitAttempt(host: HTMLElement, attempt: () => void, outside:
     };
   });
   inject(DestroyRef).onDestroy(() => release());
-}
-
-/**
- * The error of a shared field as it stands after the person's edits (R-UI-044, Q-UI-2558): once the value of a control inside the
- * field changes (an `input` or a `change` that bubbles to the host), the error that stood then leaves, and it does not come back until
- * the next attempt to submit the field's form, which shows what the next answer or check says. An error of another text (a live check
- * of the new value) shows at once, and once the error has changed after the edit (gone, or another text), the same text coming back
- * shows too; a field outside any form has no submit, so only such a new text shows. An error the field did not
- * show at the edit (`shown`, the field's rule of when it reveals one) is not edited away: the person never saw it. Every shared field
- * with an `error` input reads its error through it, so no form wires it.
- */
-export function editedAway(error: Signal<string | null>, shown: Signal<boolean> = signal(true)): Signal<string | null> {
-  const host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
-  /** The error the person edited away: undefined while there was no edit since the last submit. */
-  const away = signal<string | null | undefined>(undefined);
-  const onEdit = (): void => {
-    // A second edit keeps the error the first one edited away: the field's error has not been asked again since.
-    if (untracked(away) === undefined) away.set(untracked(shown) ? untracked(error) : null);
-  };
-  host.addEventListener('input', onEdit);
-  host.addEventListener('change', onEdit);
-  inject(DestroyRef).onDestroy(() => {
-    host.removeEventListener('input', onEdit);
-    host.removeEventListener('change', onEdit);
-  });
-  onSubmitAttempt(host, () => away.set(undefined));
-  // Once the field's error is another (none, or a check's other sentence), the edited-away error is over: the same sentence coming
-  // back later is a check of the new value and shows.
-  effect(() => {
-    const e = error();
-    if (untracked(away) !== undefined && e !== untracked(away)) away.set(undefined);
-  });
-  return computed(() => {
-    const e = error();
-    return e !== null && e === away() ? null : e;
-  });
 }
 
 /**

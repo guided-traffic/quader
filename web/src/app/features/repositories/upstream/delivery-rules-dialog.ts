@@ -7,7 +7,6 @@ import { ApiError } from '../../../api/problem';
 import { Notifier } from '../../../core/notifier';
 import { TextField } from '../../../shared/access/fields';
 import { ErrorNotice } from '../../../shared/error-notice';
-import { fieldErrorAt } from '../../../shared/field-errors';
 import { asApiError } from '../../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../../shared/ui/data-table';
 import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle } from '../../../shared/ui/dialog';
@@ -63,7 +62,8 @@ export function effectText(effect: DeliveryEffect): string {
             [label]="patternLabel"
             name="pattern"
             [(value)]="pattern"
-            [error]="addError('/pattern')"
+            [refusal]="addFailure()"
+            pointer="/pattern"
             [hint]="patternHint()"
           />
           <quader-agent-mark [on]="marks.has('pattern')" />
@@ -245,10 +245,6 @@ export class DeliveryRulesDialog {
       this.q();
       untracked(() => void this.load(true));
     });
-  }
-
-  protected addError(pointer: string): string | null {
-    return fieldErrorAt(this.addFailure(), pointer);
   }
 
   protected setQ(value: string): void {

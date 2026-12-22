@@ -290,6 +290,8 @@ describe('The mapping editor (R-UI-035, R-CI-009 to R-CI-013)', () => {
     );
     buttonByText(root, 'Add inline grant').click();
     await settle(fixture);
+    type(root.querySelector('select[name="kind-0"]') as HTMLSelectElement, 'paths');
+    await settle(fixture);
     await answerOf(fixture, () => buttonByText(root, 'Create mapping').click());
     const grant = root.querySelector('.inline-grant')!;
     const exclude = [...grant.querySelectorAll('quader-text-field')].find((f) => text(f).startsWith('Exclude'))!;

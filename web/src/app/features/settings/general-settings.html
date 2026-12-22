@@ -179,10 +179,8 @@
       hint="Shown at the top of every screen for every user, including the sign-in page, within a minute after you save."
     >
       <form data-agent-form="putSystemBanner" (submit)="saveBanner($event)" novalidate>
-        @if (bannerError(); as e) {
-          @if (bannerFieldError('/message') === null && bannerFieldError('/title') === null && bannerFieldError('/severity') === null) {
-            <quader-error-notice [error]="e" />
-          }
+        @if (bannerNotice(); as e) {
+          <quader-error-notice [error]="e" />
         }
         <fieldset class="form-grid" [disabled]="!canWrite()">
           <legend class="visually-hidden" i18n="@@general.banner.legend">Banner settings</legend>
@@ -196,7 +194,7 @@
             [options]="severityOptions"
             [value]="severity()"
             (valueChange)="setSeverity($event)"
-            [error]="bannerFieldError('/severity')"
+            [refusal]="bannerError()" pointer="/severity"
           />
           <quader-text-field
             width="name"
@@ -204,7 +202,7 @@
             label="Title (optional)"
             name="title"
             [(value)]="title"
-            [error]="bannerFieldError('/title')"
+            [refusal]="bannerError()" pointer="/title"
           />
           <quader-text-field
             width="full"
@@ -214,7 +212,7 @@
             type="textarea"
             [(value)]="message"
             [hint]="messageHint"
-            [error]="bannerFieldError('/message')"
+            [refusal]="bannerError()" pointer="/message"
           />
           <quader-agent-mark [on]="bannerMarks.any('enabled', 'severity', 'title', 'message')" />
         </fieldset>
@@ -275,10 +273,8 @@
         }
       </p>
       <form data-agent-form="putSystemMaintenance" (submit)="saveMode($event)" novalidate>
-        @if (modeError(); as e) {
-          @if (modeFieldError('/message') === null && modeFieldError('/retryAfterSeconds') === null) {
-            <quader-error-notice [error]="e" />
-          }
+        @if (modeNotice(); as e) {
+          <quader-error-notice [error]="e" />
         }
         <fieldset class="form-grid" [disabled]="!canWrite()">
           <legend class="visually-hidden" i18n="@@general.mode.legend">Maintenance mode settings</legend>
@@ -294,7 +290,7 @@
               type="textarea"
               [(value)]="modeMessage"
               [hint]="modeMessageHint"
-              [error]="modeFieldError('/message')"
+              [refusal]="modeError()" pointer="/message"
             />
             <quader-checkbox [checked]="cacheFill()" (checkedChange)="cacheFill.set($event)">
               <ng-container i18n="@@general.mode.cache-fill">Remote repositories keep filling their cache</ng-container>
@@ -306,7 +302,7 @@
               name="retryAfterSeconds"
               type="number"
               [(value)]="retryAfter"
-              [error]="modeFieldError('/retryAfterSeconds')"
+              [refusal]="modeError()" pointer="/retryAfterSeconds"
             />
           }
           <quader-agent-mark [on]="modeMarks.any('mode', 'message', 'cacheFill', 'retryAfterSeconds')" />

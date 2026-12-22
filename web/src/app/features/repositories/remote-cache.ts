@@ -14,7 +14,7 @@ import { SessionStore } from '../../core/session-store';
 import { SelectField, SelectOption, TextField } from '../../shared/access/fields';
 import { Confirm } from '../../shared/confirm-dialog';
 import { ErrorNotice } from '../../shared/error-notice';
-import { fieldErrorAt } from '../../shared/field-errors';
+import { noticeBeside } from '../../shared/field-errors';
 import { formatCount } from '../../shared/format-count';
 import { JobProgress } from '../../shared/job-progress';
 import { asApiError, valueOf } from '../../shared/paged-resource';
@@ -24,6 +24,9 @@ import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle, QuaderDialog } from '
 import { Disclosure } from '../../shared/ui/disclosure';
 import { formatSize } from '../packages/format-size';
 import { MemberState } from '../upstream/upstream-words';
+
+/** The members of an invalidation that stand at a field of the dialog. */
+export const INVALIDATE_FIELDS: readonly string[] = ['/path'];
 
 /**
  * **Delete cache** of a project's disabled remote repository (repositories-and-proxy.md Q-REPO-505), in the section **Advanced** of its
@@ -239,10 +242,8 @@ export interface CacheInvalidateData {
     <form data-agent-form="invalidateRepositoryCache" (submit)="submit($event)" novalidate>
       <div class="dialog-body">
         <p>{{ line }}</p>
-        @if (failure(); as f) {
-          @if (!prefixError()) {
-            <quader-error-notice [error]="f" />
-          }
+        @if (notice(); as f) {
+          <quader-error-notice [error]="f" />
         }
         <quader-disclosure [inline]="true" i18n-heading="@@repo.detail.advanced" heading="Advanced" [(expanded)]="advanced">
           <quader-text-field
@@ -253,7 +254,8 @@ export interface CacheInvalidateData {
             i18n-hint="@@repo.cache.invalidate.prefix-hint"
             hint="Empty for the whole repository. A path or package name as whole segments: @acme covers @acme/util, not @acmecorp/util."
             [(value)]="prefix"
-            [error]="prefixError()"
+            [refusal]="failure()"
+            pointer="/path"
           />
           <quader-agent-mark [on]="marks.has('path')" />
           @if (!data.virtual) {
@@ -305,7 +307,8 @@ export class CacheInvalidateDialog {
   protected readonly advanced = signal(false);
   protected readonly busy = signal(false);
   protected readonly failure = signal<ApiError | null>(null);
-  protected readonly prefixError = computed(() => fieldErrorAt(this.failure(), '/path'));
+  /** A refusal of the prefix stands at its field (by its pointer, until the prefix changes), so no notice beside it. */
+  protected readonly notice = computed(() => noticeBeside(this.failure(), INVALIDATE_FIELDS));
   /** The prefix and the scope take a fill, under Advanced, which the fill opens (R-AGENT-011). */
   protected readonly marks = agentFill(
     'invalidateRepositoryCache',
@@ -331,7 +334,7 @@ export class CacheInvalidateDialog {
     } catch (e) {
       const error = asApiError(e);
       this.failure.set(error);
-      if (fieldErrorAt(error, '/path')) this.advanced.set(true);
+      if (error.fieldErrors.has('/path')) this.advanced.set(true);
     } finally {
       this.busy.set(false);
     }

@@ -38,13 +38,13 @@
       <div class="row">
         <!-- A field and its mark share a cell of the grid, so the mark's line stands right under its field (R-AGENT-014). -->
         <div>
-          <quader-text-field width="name" i18n-label="@@group.name" label="Name" name="name" [(value)]="newName" [readonly]="readOnly() || !canWrite()" [unavailable]="nameReason()" [error]="fieldError('/name')" />
+          <quader-text-field width="name" i18n-label="@@group.name" label="Name" name="name" [(value)]="newName" [readonly]="readOnly() || !canWrite()" [unavailable]="nameReason()" [refusal]="editError()" pointer="/name" />
           <quader-agent-mark [on]="marks.has('name')" />
         </div>
         <quader-text-field width="name" i18n-label="@@group.origin" label="Origin" name="origin" [value]="originLabel(g.origin)" [readonly]="true" />
       </div>
       <quader-text-field width="name" i18n-label="@@group.created" label="Created" name="created" [value]="(g.createdAt | time) ?? ''" [readonly]="true" />
-      <quader-text-field width="name" i18n-label="@@group.description" label="Description" name="description" [(value)]="description" [readonly]="readOnly() || !canWrite()" [error]="fieldError('/description')" />
+      <quader-text-field width="name" i18n-label="@@group.description" label="Description" name="description" [(value)]="description" [readonly]="readOnly() || !canWrite()" [refusal]="editError()" pointer="/description" />
       <quader-agent-mark [on]="marks.has('description')" />
       <quader-checkbox [checked]="autoJoin()" [disabled]="readOnly() || !canWrite()" (checkedChange)="autoJoin.set($event)">
         <ng-container i18n="@@group.auto-join">Every user joins this group automatically</ng-container>

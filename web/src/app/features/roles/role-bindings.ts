@@ -8,7 +8,6 @@ import { Notifier } from '../../core/notifier';
 import { SessionStore } from '../../core/session-store';
 import { Confirm } from '../../shared/confirm-dialog';
 import { PrincipalField } from '../../shared/ui/principal-field';
-import { fieldErrorAt } from '../../shared/field-errors';
 import { Needs } from '../../shared/access/needs';
 import { asApiError } from '../../shared/paged-resource';
 import { ErrorNotice } from '../../shared/error-notice';
@@ -148,10 +147,6 @@ export class RoleBindings {
   /** The holders of a role are not offered again. */
   protected holderRefs(role: RoleName): readonly string[] {
     return this.holders(role).map((b) => b.principal);
-  }
-
-  protected fieldError(): string | null {
-    return fieldErrorAt(this.writeError(), '/principal');
   }
 
   protected async bind(event: Event, role: RoleName): Promise<void> {

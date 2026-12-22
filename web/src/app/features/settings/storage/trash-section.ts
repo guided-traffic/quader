@@ -5,7 +5,7 @@ import { Notifier } from '../../../core/notifier';
 import { SessionStore } from '../../../core/session-store';
 import { TextField } from '../../../shared/access/fields';
 import { ErrorNotice } from '../../../shared/error-notice';
-import { fieldErrorAt } from '../../../shared/field-errors';
+import { noticeBeside } from '../../../shared/field-errors';
 import { Busy } from '../../../shared/ui/busy';
 import { Checkbox } from '../../../shared/ui/checkbox';
 import { Help } from '../../../shared/ui/help';
@@ -15,6 +15,9 @@ import { fillFields, flag, whole } from '../../../shared/agent-fill-map';
 
 /** The longest retention the server takes (storage.md Q-STOR-749). */
 export const MAX_RETENTION_DAYS = 365;
+
+/** The members of the trash's save that stand at a field of the form. */
+export const TRASH_FIELDS: readonly string[] = ['/trash/retentionDays'];
 
 /**
  * The section **Trash** of the storage settings (storage.md R-STOR-022, Q-STOR-749; api-and-ui.md R-UI-014): whether a deletion, an
@@ -36,10 +39,8 @@ export const MAX_RETENTION_DAYS = 365;
           <quader-error-notice [error]="f" (retry)="retry.emit()" />
         } @else if (settings()) {
           <form data-agent-form="putStorageSettings" (submit)="save($event)" novalidate>
-            @if (saveFailure(); as e) {
-              @if (!daysError()) {
-                <quader-error-notice [error]="e" />
-              }
+            @if (notice(); as e) {
+              <quader-error-notice [error]="e" />
             }
             <quader-checkbox [checked]="enabled()" [disabled]="!canWrite()" (checkedChange)="enabled.set($event)" data-testid="trash-enabled">
               <ng-container i18n="@@storage.trash.enabled">Keep deletions in the trash can</ng-container>
@@ -54,7 +55,9 @@ export const MAX_RETENTION_DAYS = 365;
               [value]="days()"
               (valueChange)="days.set($event)"
               [readonly]="!canWrite()"
-              [error]="daysError() ?? localDays()"
+              [error]="localDays()"
+              [refusal]="saveFailure()"
+              pointer="/trash/retentionDays"
             />
             <quader-agent-mark [on]="marks.has('trash.retentionDays')" />
             @if (canWrite()) {
@@ -108,7 +111,8 @@ export class TrashSection {
     const t = this.settings()?.trash;
     return !!t && (this.enabled() !== t.enabled || this.days().trim() !== String(t.retentionDays));
   });
-  protected readonly daysError = computed(() => fieldErrorAt(this.saveFailure(), '/trash/retentionDays'));
+  /** A refusal of the days stands at their field (by its pointer, until the days change), so no notice beside it. */
+  protected readonly notice = computed(() => noticeBeside(this.saveFailure(), TRASH_FIELDS));
   protected readonly localDays = computed(() => (retention(this.days()) === null ? range() : null));
 
   /** The fields the assistant filled (R-AGENT-014); they go with the save. */

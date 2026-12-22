@@ -155,6 +155,7 @@ export class UpstreamRegistry {
   protected readonly addressError = signal<ApiError | null>(null);
   protected readonly accountError = signal<ApiError | null>(null);
   protected readonly busy = signal<'state' | 'level' | 'address' | 'reset' | 'account' | 'remove' | 'clients' | 'cache' | null>(null);
+  /** A refusal of the level the answer names no field for: it stands at the level until the level changes or is set again. */
   protected readonly levelError = signal<string | null>(null);
 
   protected readonly canWrite = computed(() => this.session.has('repositories:write-config'));
