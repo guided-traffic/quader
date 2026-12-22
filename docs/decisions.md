@@ -22818,10 +22818,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-377 questions on [spec/storage.md](spec/storage.md).
+379 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 377 questions</summary>
+<summary>Q-STOR: 379 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23202,6 +23202,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-854](spec/storage.md#q-stor-854--a-stage-is-continued-only-where-the-parts-are-provably-of-one-file) | A stage is continued only where the parts are provably of one file | Decided by the development agent on 2026-12-21 | (a) An announced length, no content coding, no `Accept-Ranges: none`, and a strong `ETag`, else a strong `Last-Modified` (RFC 9110 section 8.8.2.2), else the file's own SHA-256 or SHA-512 that the remote's policy holds the bytes to | — |
 | [Q-STOR-855](spec/storage.md#q-stor-855--a-drain-ends-a-staged-fill-at-its-current-part-and-a-pre-emption-at-once) | A drain ends a staged fill at its current part, and a pre-emption at once | Decided by the development agent on 2026-12-21 | (a) At the drain's start a background fill nobody waits for ends at its next part; any other runs on and is told to when the remote engine is quiesced, with at most 3 s to end its part before the cancel | — |
 | [Q-STOR-856](spec/storage.md#q-stor-856--the-client-that-leads-a-continued-fill-is-served-from-the-store) | The client that leads a continued fill is served from the store | Decided by the development agent on 2026-12-21 | (a) Hold the client and serve the committed file, as every request that waits for a fill | [ADR-894](#adr-894--a-cut-staged-fill-keeps-its-stage-and-the-next-fill-continues-it) |
+| [Q-STOR-857](spec/storage.md#q-stor-857--the-item-store-tells-a-hook-what-another-file-still-holds) | The item store tells a hook what another file still holds | Decided by the development agent on 2026-12-22 | (a) The item store answers two questions in the event: which of these paths does another file hold, live or trashed, and does a trashed file belong to this version | — |
+| [Q-STOR-858](spec/storage.md#q-stor-858--a-versions-row-goes-with-its-last-file) | A version's row goes with its last file | Decided by the development agent on 2026-12-22 | (a) To trash a trashed version changes nothing, and after a purge's hook the item store deletes the trashed versions of the purged files that no file belongs to | — |
 
 </details>
 

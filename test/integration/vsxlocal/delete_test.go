@@ -12,7 +12,8 @@ import (
 
 // TestR_VSX_029_UnpublishRestoreCopyAndMove: ovsx unpublish of one platform, of a version and of an extension, whose .vsix files go to the
 // trash and leave every answer, and of what is not there; the restore; a publish of a trashed version and of one purged; a copy of a
-// version with its platforms, repeated, refused by other bytes in the target, and a move. One installation, about thirty requests.
+// version with its platforms, repeated, refused by other bytes in the target, and a move. The purge of two
+// platforms deleted apart. One installation, about thirty-five requests.
 func TestR_VSX_029_UnpublishRestoreCopyAndMove(t *testing.T) {
 	e := newEnv(t)
 	e.publish(repo, hello("1.0.0", ""), hello("1.0.0", "linux-x64"), hello("1.1.0", ""))
@@ -81,6 +82,26 @@ func TestR_VSX_029_UnpublishRestoreCopyAndMove(t *testing.T) {
 		if a := e.chunked(at(repo, "api/-/publish"), e.alice, vsxtest.VSIXWith(hello("1.1.0", ""), []byte("other"))); a.Status != http.StatusCreated {
 			t.Errorf("other bytes of a version deleted for good: %d %s", a.Status, a.Body)
 		}
+	})
+
+	t.Run("R-STOR-022 the purge takes two platforms of a version that were deleted apart", func(t *testing.T) {
+		e := e.at(t)
+		days := e.st.Number(`SELECT trash_retention_days FROM storage_settings WHERE id = 1`)
+		for _, platform := range []string{"linux-x64", "universal"} {
+			if code, body := unpublish(e, e.alice, "", `[{"version":"1.0.0","targetPlatform":"`+platform+`"}]`); code != http.StatusOK {
+				t.Fatalf("the unpublish of %s: %d %s", platform, code, body)
+			}
+		}
+		e.st.Exec(`UPDATE storage_settings SET trash_retention_days = 0 WHERE id = 1`)
+		defer e.st.Exec(`UPDATE storage_settings SET trash_retention_days = $1 WHERE id = 1`, days)
+		if _, err := e.r.App.Items().PurgeExpiredTrash(t.Context(), false); err != nil {
+			t.Fatalf("the purge: %v", err)
+		}
+		if n := e.st.Number(`SELECT count(*) FROM items WHERE trashed_at IS NOT NULL`) + e.st.Number(`SELECT count(*) FROM package_versions WHERE trashed_at IS NOT NULL`); n != 0 {
+			t.Errorf("%d files and versions left in the trash can", n)
+		}
+		e.publish(repo, hello("1.0.0", ""), hello("1.0.0", "linux-x64"))
+		wants(e, repo, "1.1.0@universal 1.0.0@universal 1.0.0@linux-x64")
 	})
 
 	t.Run("a copy and a move", func(t *testing.T) {

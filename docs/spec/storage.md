@@ -15553,7 +15553,55 @@ which S3 cannot read.
 **Choice:** (a). **Rationale:** the wait is the time of the rest, and a client that resumes with a `Range` is held today already.
 **Applied in the spec:** R-STOR-118; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-078 rule 1.
 
+### Q-STOR-857 · The item store tells a hook what another file still holds
+
+Status: **Decided by the development agent on 2026-12-22** (package TRASH-TWICE) — selected from the options below; it stands until the
+owner objects. **Built:** `heldPaths` and `versionInTrash` of [trash.go](../../internal/items/trash.go), `ItemsEvent.Held`, `InTrash` and
+`ForGood` of [hooks.go](../../internal/formats/hooks.go).
+
+Context: a file is deleted, stored again and deleted again. Both files lie in the trash can, and a format that keeps one row per path or
+per version has one row for the two. OCI and Ollama asked for the trashed file themselves; PyPI, Maven, RubyGems and Debian did not, and
+the purge of one deletion took the row the other needed.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The item store answers two questions in the event: which of these paths does another file hold, live or trashed, and does a trashed file belong to this version (chosen) | Asked in one place, with the operation of the removal left out and in the order that is right beside a parallel removal | Two fields more in the contract; a format still has to ask |
+| (b) Every format's data port asks, as OCI's and Ollama's `TrashedOnly` do | No change of the contract | The same query and the same race in each of them |
+| (c) The item store leaves such paths out of the event | No format can forget it | It cannot know which formats keep one row per path: a format that keeps a row per item would keep it for ever |
+| (d) The item store keeps a version's row while a trashed file belongs to it, whatever the hook says | No format asks for the version | It overrules npm, Helm and Hex, whose version goes with its one artifact although a signature or a documentation still lies in the trash can |
+
+**Choice:** (a). `Held` reads the live files first, `FOR SHARE`, then the trashed ones: a removal that trashes such a live file meanwhile is
+waited for by the first statement and seen by the second. OCI and Ollama purge with it. Their own `TrashedOnly` stays where they ask
+another question, whether a manifest that names a layer is gone for clients. A format that forgets to ask fails kit check 36. **Applied in
+the spec:** R-STOR-022; [architecture.md](architecture.md) R-ARCH-009.
+
+### Q-STOR-858 · A version's row goes with its last file
+
+Status: **Decided by the development agent on 2026-12-22** (package TRASH-TWICE) — selected from the options below; it stands until the
+owner objects. **Built:** `DeleteEmptiedVersions` of [packages.sql](../../internal/meta/postgres/queries/packages.sql), `TrashOrDeleteVersion`
+of [writer.go](../../internal/packages/writer.go).
+
+Context: two platforms of one VSX version are deleted on two days. The purge of the first asked the writer to trash a version that lay in
+the trash can already, which answered `not_found`. The purge goes through the deletions oldest first and stops at an error, so from then on
+the trash can of the whole installation was not emptied. On the other side a version that was stored again left its old trashed row behind.
+
+| Option | For | Against |
+|---|---|---|
+| (a) To trash a trashed version changes nothing, and after a purge's hook the item store deletes the trashed versions of the purged files that no file belongs to (chosen) | One rule for every format; the row cannot leak | One statement more per purged batch |
+| (b) Each format asks for the version's state first and deletes the old row itself | The writer stays strict | The same lines in every format whose versions have several files |
+| (c) The purge skips a deletion that fails and goes on | One format's fault stops no other | The files of that deletion stay for ever, and the fault with them |
+
+**Choice:** (a). **Applied in the spec:** R-STOR-022.
+
 ## What this does not cover
+
+### H-4736 · A signature restored without its package brings back an empty version
+
+Component: npm's removal and restore hooks ([hooks_remove.go](../../internal/formats/npm/hooks_remove.go)). Subject: a version published with
+provenance whose `.sigstore` file was deleted alone, then its tarball, whose deletion was purged; the restore of the `.sigstore` makes the
+version live again without a tarball. **Live, rare.** The npm client is told nothing wrong: the document, the tarball and the bundle
+answer `404`. The package page lists a version that cannot be installed. What makes it real: a bundle deleted by hand through the files
+view. A deletion of the version removes it. It closes when the hook leaves a version without its tarball in the trash can.
 
 ### H-11 · Object-store principals bypass Quader's authorization and integrity checks
 

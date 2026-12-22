@@ -32,6 +32,19 @@ func (q *Queries) BumpPackageRevision(ctx context.Context, id int64) (BumpPackag
 	return i, err
 }
 
+const deleteEmptiedVersions = `-- name: DeleteEmptiedVersions :exec
+DELETE FROM package_versions v
+ WHERE v.id = ANY($1::bigint[]) AND v.trashed_at IS NOT NULL
+   AND NOT EXISTS (SELECT 1 FROM items i WHERE i.version_id = v.id)
+`
+
+// The trashed versions among the given ones that no item belongs to any more: a purge took their last file (storage.md Q-STOR-858).
+// trash: reads the trashed versions.
+func (q *Queries) DeleteEmptiedVersions(ctx context.Context, ids []int64) error {
+	_, err := q.db.Exec(ctx, deleteEmptiedVersions, ids)
+	return err
+}
+
 const deleteItemProperties = `-- name: DeleteItemProperties :exec
 DELETE FROM item_properties
  WHERE item_id = $1::bigint AND starts_with(key, $2::text)
@@ -783,12 +796,12 @@ func (q *Queries) SetPackageVersionAttributes(ctx context.Context, arg SetPackag
 }
 
 const trashPackageVersion = `-- name: TrashPackageVersion :many
-UPDATE package_versions SET trashed_at = now()
- WHERE id = $1::bigint AND trashed_at IS NULL
+UPDATE package_versions SET trashed_at = COALESCE(trashed_at, now())
+ WHERE id = $1::bigint
 RETURNING package_id
 `
 
-// The package id of the version that was live and is trashed now.
+// The package id of the version that lies in the trash now; one that lay there already keeps its time.
 func (q *Queries) TrashPackageVersion(ctx context.Context, id int64) ([]int64, error) {
 	rows, err := q.db.Query(ctx, trashPackageVersion, id)
 	if err != nil {

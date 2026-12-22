@@ -334,6 +334,7 @@ func (s *Store) removeRows(ctx context.Context, tx meta.Tx, qs *q.Queries, w who
 			return err
 		}
 		ev.InScope = withOperation(scope, qs, w.trash, repo.ID)
+		ev.Held, ev.InTrash = heldPaths(qs, repo.ID, ev.Operation), versionInTrash(qs, ev.Operation)
 		ev.Items = make([]Removed, len(removed))
 		for j, r := range removed {
 			ev.Items[j] = Removed{Item: Ref{ID: r.ID, Repo: repo, Path: r.Path}, Size: r.Size.Int64, Version: r.VersionID}

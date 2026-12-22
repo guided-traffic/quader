@@ -253,7 +253,8 @@ func (h *Hooks) OnItemsRemoved(ctx context.Context, tx meta.Tx, e items.RemovedE
 	}
 	ev := formats.ItemsEvent{Repo: refOf(e.Repo), Reason: e.Reason, Replay: e.Replay, Actor: e.Actor, Packages: w, Data: h.d.Bindings.Get(f.Descriptor().ID)}
 	ev.Cascade = h.cascade(tx, e)
-	ev.InScope = e.InScope
+	ev.InScope, ev.Held = e.InScope, e.Held
+	ev.InTrash = func(ctx context.Context, v formats.VersionID) (bool, error) { return e.InTrash(ctx, int64(v)) }
 	ev.Items = make([]formats.RemovedItem, len(e.Items))
 	for i, r := range e.Items {
 		ev.Items[i] = formats.RemovedItem{Item: itemRef(r.Item), Version: formats.VersionID(r.Version), SHA256: slices.Clone(r.Digest[:])}

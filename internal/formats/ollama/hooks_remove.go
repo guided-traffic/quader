@@ -542,7 +542,7 @@ func onPurged(ctx context.Context, tx formats.Tx, st Store, e formats.ItemsEvent
 			}
 		}
 	}
-	held, err := storedManifests(ctx, tx, st, e.Repo.ID, name, recorded)
+	held, err := stillStored(ctx, e, name, recorded)
 	if err != nil {
 		return err
 	}
@@ -558,14 +558,22 @@ func onPurged(ctx context.Context, tx formats.Tx, st Store, e formats.ItemsEvent
 	return err
 }
 
-// storedManifests are the manifests among ds that a file holds, live or in the trash can: the manifest's own item or the blob a list's child is.
-func storedManifests(ctx context.Context, tx formats.Tx, st Store, repoID int64, name string, ds [][32]byte) (map[[32]byte]bool, error) {
-	live, trashed, err := manifestFiles(ctx, tx, st, repoID, name, ds)
+// stillStored are the manifests among ds that a file holds after the removal of the event, live or in the trash can (ItemsEvent.Held): the
+// manifest's own item or the blob a list's child is.
+func stillStored(ctx context.Context, e formats.ItemsEvent, name string, ds [][32]byte) (map[[32]byte]bool, error) {
+	paths := make([]string, 0, 2*len(ds))
+	for _, d := range ds {
+		paths = append(paths, ManifestPath(name, DigestText(d)), BlobPath(name, DigestText(d)))
+	}
+	held, err := e.Held(ctx, paths...)
 	if err != nil {
 		return nil, err
 	}
-	maps.Copy(live, trashed)
-	return live, nil
+	out := make(map[[32]byte]bool, len(ds))
+	for _, d := range ds {
+		out[d] = held[ManifestPath(name, DigestText(d))] || held[BlobPath(name, DigestText(d))]
+	}
+	return out, nil
 }
 
 // manifestFiles tells of the manifests ds which a live file holds and which one in the trash can does, whose path holds no live one. A

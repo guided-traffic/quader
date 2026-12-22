@@ -245,6 +245,77 @@ func (q *Queries) InsertTrashedCopy(ctx context.Context, arg InsertTrashedCopyPa
 	return items, nil
 }
 
+const lockLivePaths = `-- name: LockLivePaths :many
+SELECT path::text AS path
+  FROM items
+ WHERE repo_id = $1::bigint AND path = ANY($2::text[]) AND kind = 'file' AND trashed_at IS NULL
+ ORDER BY path
+   FOR SHARE
+`
+
+type LockLivePathsParams struct {
+	RepoID int64
+	Paths  []string
+}
+
+// The paths among the given ones that hold a live file, held FOR SHARE until the transaction ends: a removal of that file waits, and then
+// sees what this one left (storage.md Q-STOR-857).
+func (q *Queries) LockLivePaths(ctx context.Context, arg LockLivePathsParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, lockLivePaths, arg.RepoID, arg.Paths)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var path string
+		if err := rows.Scan(&path); err != nil {
+			return nil, err
+		}
+		items = append(items, path)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const pathsInTrash = `-- name: PathsInTrash :many
+SELECT DISTINCT path::text AS path
+  FROM items
+ WHERE repo_id = $1::bigint AND path = ANY($2::text[]) AND kind = 'file' AND trashed_at IS NOT NULL
+   AND trash_operation IS DISTINCT FROM NULLIF($3::text, '')::uuid
+ ORDER BY 1
+`
+
+type PathsInTrashParams struct {
+	RepoID    int64
+	Paths     []string
+	Operation string
+}
+
+// The paths among the given ones that hold a file in the trash can outside the operation, ” for none (storage.md Q-STOR-857). trash: reads
+// the trashed rows.
+func (q *Queries) PathsInTrash(ctx context.Context, arg PathsInTrashParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, pathsInTrash, arg.RepoID, arg.Paths, arg.Operation)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var path string
+		if err := rows.Scan(&path); err != nil {
+			return nil, err
+		}
+		items = append(items, path)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const pathsOnlyInTrash = `-- name: PathsOnlyInTrash :many
 SELECT DISTINCT t.path::text AS path
 FROM items t
@@ -710,6 +781,26 @@ type TrashedPathOfOperationParams struct {
 // outside the batch it is given. trash: reads the trashed rows.
 func (q *Queries) TrashedPathOfOperation(ctx context.Context, arg TrashedPathOfOperationParams) (bool, error) {
 	row := q.db.QueryRow(ctx, trashedPathOfOperation, arg.Operation, arg.RepoID, arg.Path)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const versionInTrash = `-- name: VersionInTrash :one
+SELECT EXISTS (SELECT 1 FROM items
+                WHERE version_id = $1::bigint AND kind = 'file' AND trashed_at IS NOT NULL
+                  AND trash_operation IS DISTINCT FROM NULLIF($2::text, '')::uuid)::boolean
+`
+
+type VersionInTrashParams struct {
+	VersionID int64
+	Operation string
+}
+
+// Whether a file in the trash can outside the operation, ” for none, belongs to a version: its restore needs the version's row
+// (storage.md Q-STOR-857). trash: reads the trashed rows.
+func (q *Queries) VersionInTrash(ctx context.Context, arg VersionInTrashParams) (bool, error) {
+	row := q.db.QueryRow(ctx, versionInTrash, arg.VersionID, arg.Operation)
 	var column_1 bool
 	err := row.Scan(&column_1)
 	return column_1, err

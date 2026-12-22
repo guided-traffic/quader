@@ -420,12 +420,15 @@ formats.ItemsCopier: method OnItemsCopied(context.Context, Tx, CopyEvent) error
 formats.ItemsEvent: field Actor string
 formats.ItemsEvent: field Cascade func(context.Context, ...string) error
 formats.ItemsEvent: field Data any
+formats.ItemsEvent: field Held func(context.Context, ...string) (map[string]bool, error)
 formats.ItemsEvent: field InScope func(context.Context, string) (bool, error)
+formats.ItemsEvent: field InTrash func(context.Context, VersionID) (bool, error)
 formats.ItemsEvent: field Items []RemovedItem
 formats.ItemsEvent: field Packages PackageWriter
 formats.ItemsEvent: field Reason string
 formats.ItemsEvent: field Replay bool
 formats.ItemsEvent: field Repo RepoRef
+formats.ItemsEvent: method ForGood(context.Context, VersionID) (bool, error)
 formats.ItemsRestorer: method OnItemsRestored(context.Context, Tx, ItemsEvent) error
 formats.KeyKind: type string
 formats.KeyRotation: type string

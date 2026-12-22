@@ -21,6 +21,7 @@ func runScoped(t *testing.T, st *memStore, scope func(string) bool, paths ...str
 			Repo: h.Ref(), Items: items, Reason: "delete", Packages: w, Data: st,
 			Cascade: func(_ context.Context, p ...string) error { cascaded = append(cascaded, p...); return nil },
 			InScope: func(_ context.Context, p string) (bool, error) { return scope(p), nil },
+			Held:    noneHeld,
 		})
 	})
 	return cascaded, err

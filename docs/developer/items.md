@@ -223,6 +223,10 @@ overwrite through `/files/` copies the live row as a trashed entry of the cause 
 start of every collection run: the expired operations oldest first, each in transactions of at most 1,000 items whose hooks see the whole
 operation as their scope (`TrashedPathOfOperation`); a purge's cascade (`RemoveIn` with `Reason: "purge"`) purges what the operation holds at
 the paths and never a live item (Q-STOR-760). Every
+event of a removal answers what a format with one row per path or per version has to ask before it drops the row: `Held` (`heldPaths`:
+live files `FOR SHARE`, then trashed ones, this operation left out) and `InTrash` (`versionInTrash`). After a purge's hook
+`DeleteEmptiedVersions` deletes the trashed versions no item belongs to
+([Q-STOR-857](../spec/storage.md#q-stor-857--the-item-store-tells-a-hook-what-another-file-still-holds), Q-STOR-858). Every
 statement over `items` names `trashed_at` or says with `-- trash:` why it reads trashed rows, held by the rule R-STOR-022 of
 [sqlrules.go](../../internal/archtest/sqlrules.go).
 

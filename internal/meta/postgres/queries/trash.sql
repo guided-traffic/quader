@@ -136,6 +136,31 @@ WHERE t.repo_id = sqlc.arg(repo_id)::bigint AND t.path = ANY(sqlc.arg(paths)::te
   AND NOT EXISTS (SELECT 1 FROM items l WHERE l.repo_id = t.repo_id AND l.path = t.path AND l.kind = 'file' AND l.trashed_at IS NULL)
 ORDER BY 1;
 
+-- name: LockLivePaths :many
+-- The paths among the given ones that hold a live file, held FOR SHARE until the transaction ends: a removal of that file waits, and then
+-- sees what this one left (storage.md Q-STOR-857).
+SELECT path::text AS path
+  FROM items
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND path = ANY(sqlc.arg(paths)::text[]) AND kind = 'file' AND trashed_at IS NULL
+ ORDER BY path
+   FOR SHARE;
+
+-- name: PathsInTrash :many
+-- The paths among the given ones that hold a file in the trash can outside the operation, '' for none (storage.md Q-STOR-857). trash: reads
+-- the trashed rows.
+SELECT DISTINCT path::text AS path
+  FROM items
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND path = ANY(sqlc.arg(paths)::text[]) AND kind = 'file' AND trashed_at IS NOT NULL
+   AND trash_operation IS DISTINCT FROM NULLIF(sqlc.arg(operation)::text, '')::uuid
+ ORDER BY 1;
+
+-- name: VersionInTrash :one
+-- Whether a file in the trash can outside the operation, '' for none, belongs to a version: its restore needs the version's row
+-- (storage.md Q-STOR-857). trash: reads the trashed rows.
+SELECT EXISTS (SELECT 1 FROM items
+                WHERE version_id = sqlc.arg(version_id)::bigint AND kind = 'file' AND trashed_at IS NOT NULL
+                  AND trash_operation IS DISTINCT FROM NULLIF(sqlc.arg(operation)::text, '')::uuid)::boolean;
+
 -- name: PurgeTrashedItems :many
 -- Removes trashed items of one repository for good (the purge, a permanent removal); the statement trigger of 00002 queues their blobs
 -- for collection. Returns what was removed, with the operations they belonged to.

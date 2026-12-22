@@ -26,11 +26,15 @@ func runHook(t *testing.T, h *formattest.Host, st *memStore, reason string, path
 		return New().OnItemsRemoved(context.Background(), tx, formats.ItemsEvent{
 			Repo: h.Ref(), Items: items, Reason: reason, Actor: "5b2a0c0e-0000-4000-8000-000000000001", Packages: w, Data: st,
 			Cascade: func(_ context.Context, p ...string) error { cascaded = append(cascaded, p...); return nil },
+			Held:    noneHeld,
 		})
 	})
 	sort.Strings(cascaded)
 	return cascaded, err
 }
+
+// noneHeld is [formats.ItemsEvent.Held] of a removal whose paths no other file holds.
+func noneHeld(context.Context, ...string) (map[string]bool, error) { return nil, nil }
 
 func mpath(n byte) string { return ManifestPath("app", digestText(digestN(n))) }
 

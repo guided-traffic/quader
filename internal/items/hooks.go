@@ -107,6 +107,12 @@ type RemovedEvent struct {
 	// one: a delete of a subtree tells the hook in events of at most 5,000 files, or in the batches of a job, and a hook that refuses a
 	// removal for what still references an item must not count what the same removal takes next. Nil: only the items of this event.
 	InScope func(ctx context.Context, path string) (bool, error)
+	// Held returns those of the paths that another file holds, live or in the trash can, once this removal is done: the same path was
+	// stored again after a deletion, or a deletion of it can still be restored (Q-STOR-857). What the hook keeps by a path is that file's.
+	Held func(ctx context.Context, paths ...string) (map[string]bool, error)
+	// InTrash reports whether a file in the trash can that this removal does not take belongs to the package version: its restore needs the
+	// version's row (Q-STOR-857).
+	InTrash func(ctx context.Context, version int64) (bool, error)
 	// Replay is true for a removal the replay of the journal repeats (Q-ARCH-1532): the source made it, so nothing live there named the
 	// files, and the entries name whatever else it took. A hook refuses nothing then: it takes what still names the files, and no more.
 	Replay bool

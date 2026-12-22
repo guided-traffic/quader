@@ -223,7 +223,8 @@ func (w *Writer) InsertVersion(ctx context.Context, pkg Ref, v NewVersion) (int6
 	return ids[0], w.touch(ctx, pkg.ID)
 }
 
-// TrashOrDeleteVersion trashes a version, or deletes its row when purge is set.
+// TrashOrDeleteVersion trashes a version, or deletes its row when purge is set. One that lies in the trash already stays there as it is: a
+// purge asks for that when another trashed file of the version is left (storage.md Q-STOR-858).
 func (w *Writer) TrashOrDeleteVersion(ctx context.Context, version int64, purge bool) error {
 	var (
 		pkgs []int64

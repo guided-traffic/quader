@@ -148,7 +148,7 @@ of [hooks_remove.go](../../internal/formats/ollama/hooks_remove.go)).
 |---|---|
 | counts for a cascade: a layer it names stays live | `holders` |
 | refuses no deletion into the trash can, and every permanent one ([Q-OLL-81](../spec/formats/ollama.md#q-oll-81--a-model-in-the-trash-can-refuses-no-deletion-into-it-and-keeps-its-rows-to-the-last-purge)) | `refuse` |
-| keeps its row until the last file that holds it is purged: its own item or a list's child, live or of any deletion | `onPurged`, `dropRow`, `manifestFiles` |
+| keeps its row until the last file that holds it is purged: its own item or a list's child, live or of any deletion | `onPurged` with `stillStored` (`ItemsEvent.Held`), `dropRow` with `manifestFiles` |
 
 **What nobody names any more** goes with the task `ollama-sweep` ([sweep.go](../../internal/formatdata/ollama/sweep.go), Q-OLL-80): the
 statements `OllamaSweepRepositories`, `OllamaUnnamedBlobs`, `OllamaUnrecordedManifests` and `OllamaBlobStillUnnamed` of

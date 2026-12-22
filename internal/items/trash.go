@@ -434,8 +434,13 @@ func (s *Store) purgeRows(ctx context.Context, tx meta.Tx, qs *q.Queries, repo R
 			}
 			return qs.TrashedPathOfOperation(ctx, q.TrashedPathOfOperationParams{Operation: op, RepoID: repo.ID, Path: p})
 		},
+		Held: heldPaths(qs, repo.ID, op), InTrash: versionInTrash(qs, op),
 	}
+	var versions []int64
 	for _, r := range removed {
+		if r.VersionID != 0 {
+			versions = append(versions, r.VersionID)
+		}
 		if r.Kind != KindFile {
 			continue
 		}
@@ -448,5 +453,41 @@ func (s *Store) purgeRows(ctx context.Context, tx meta.Tx, qs *q.Queries, repo R
 			return 0, err
 		}
 	}
+	if len(versions) > 0 {
+		// The version was stored again meanwhile, so no hook looks at the old row: it goes with its last file (Q-STOR-858).
+		if err := qs.DeleteEmptiedVersions(ctx, versions); err != nil {
+			return 0, err
+		}
+	}
 	return len(removed), nil
+}
+
+// versionInTrash is [RemovedEvent.InTrash] of a removal in the trash operation op, "" for none.
+func versionInTrash(qs *q.Queries, op string) func(context.Context, int64) (bool, error) {
+	return func(ctx context.Context, version int64) (bool, error) {
+		return qs.VersionInTrash(ctx, q.VersionInTrashParams{VersionID: version, Operation: op})
+	}
+}
+
+// heldPaths is [RemovedEvent.Held] of a removal: the live files at the paths, locked, then the trashed ones of any other operation. The
+// order matters: a removal that trashes such a live file meanwhile is waited for by the first statement and seen by the second.
+func heldPaths(qs *q.Queries, repoID int64, op string) func(context.Context, ...string) (map[string]bool, error) {
+	return func(ctx context.Context, paths ...string) (map[string]bool, error) {
+		if len(paths) == 0 {
+			return nil, nil
+		}
+		live, err := qs.LockLivePaths(ctx, q.LockLivePathsParams{RepoID: repoID, Paths: paths})
+		if err != nil {
+			return nil, err
+		}
+		trashed, err := qs.PathsInTrash(ctx, q.PathsInTrashParams{RepoID: repoID, Paths: paths, Operation: op})
+		if err != nil {
+			return nil, err
+		}
+		held := make(map[string]bool, len(live)+len(trashed))
+		for _, p := range append(live, trashed...) {
+			held[p] = true
+		}
+		return held, nil
+	}
 }

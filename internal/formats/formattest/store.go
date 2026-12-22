@@ -334,17 +334,99 @@ func (w *writer) link(item int64, ver formats.VersionID) {
 	}
 }
 
+// filesOf are the paths of the live and of the trashed items of a version, sorted. The caller holds the lock.
+func (h *Host) filesOf(v formats.VersionID) (live, trashed []string) {
+	for _, it := range h.byID {
+		switch {
+		case it.version != v:
+		case !it.removed:
+			live = append(live, it.ref.Path)
+		case it.op != 0:
+			trashed = append(trashed, it.ref.Path)
+		}
+	}
+	slices.Sort(live)
+	slices.Sort(trashed)
+	return live, trashed
+}
+
+// LiveVersionFiles are the paths of the live items of a version row, sorted, for a format's twin whose statement reads them by the row and
+// not by the version's name: the same version stored again has a row of its own.
+func (h *Host) LiveVersionFiles(v formats.VersionID) []string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	live, _ := h.filesOf(v)
+	return live
+}
+
+// HoldsVersion reports whether a version row exists, live or in the trash, for a format's twin whose rows hang on it.
+func (h *Host) HoldsVersion(v formats.VersionID) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	rec, ok := h.vers[v]
+	return ok && !rec.deleted
+}
+
+// ItemState reports whether an item is live and whether it lies in the trash, for a format's twin whose statement joins the item: neither
+// for one that was removed for good.
+func (h *Host) ItemState(id int64) (live, trashed bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	rec, ok := h.byID[id]
+	return ok && !rec.removed, ok && rec.removed && rec.op != 0
+}
+
+// held is [formats.ItemsEvent.Held] of a removal of the trash operation op, 0 for none: the paths another item holds, live or in the trash.
+func (h *Host) held(op int64) func(context.Context, ...string) (map[string]bool, error) {
+	return func(_ context.Context, paths ...string) (map[string]bool, error) {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		out := map[string]bool{}
+		for _, it := range h.byID {
+			if (!it.removed || it.op != 0 && it.op != op) && slices.Contains(paths, it.ref.Path) {
+				out[it.ref.Path] = true
+			}
+		}
+		return out, nil
+	}
+}
+
+// inTrash is [formats.ItemsEvent.InTrash] of a removal of the trash operation op, 0 for none.
+func (h *Host) inTrash(op int64) func(context.Context, formats.VersionID) (bool, error) {
+	return func(_ context.Context, v formats.VersionID) (bool, error) {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		for _, it := range h.byID {
+			if it.version == v && it.removed && it.op != 0 && it.op != op {
+				return true, nil
+			}
+		}
+		return false, nil
+	}
+}
+
+// unlink takes the link to a deleted version off its items, as the item row's foreign key does (ON DELETE SET NULL): an item of the
+// version in the trash comes back without one. The caller holds the lock.
+func (w *writer) unlink(v formats.VersionID) {
+	for _, it := range w.h.byID {
+		if it.version == v {
+			it.version = 0
+			w.tx.undo = append(w.tx.undo, func() { it.version = v })
+		}
+	}
+}
+
 func (w *writer) TrashOrDeleteVersion(_ context.Context, v formats.VersionID, purge bool) error {
 	w.h.mu.Lock()
 	defer w.h.mu.Unlock()
 	rec, ok := w.h.vers[v]
-	// A trashed version is deleted by its purge, as the production writer deletes the row whatever its trash mark.
-	if !ok || rec.deleted || (rec.trashed && !purge) {
+	if !ok || rec.deleted {
 		return errs.E(errs.NotFound, errs.CodeNotFound, "The version does not exist.")
 	}
 	oldT, oldD := rec.trashed, rec.deleted
 	if purge {
 		rec.deleted = true
+		w.unlink(v)
 	} else {
 		rec.trashed = true
 	}
@@ -518,7 +600,7 @@ func (w *writer) DeleteItems(ctx context.Context, repo formats.RepoRef, paths ..
 // paths of a cascade are decided for `delete` first, as the production host's guard does, and the first refusal refuses the whole removal.
 // A trash puts every file it removes, a cascade's included, into the trash operation op.
 func (w *writer) removeCovered(ctx context.Context, paths []string, reason, actor string, guarded bool, op int64) error {
-	ev := formats.ItemsEvent{Repo: w.h.ref, Reason: reason, Actor: actor, Data: w.h.opts.Data}
+	ev := formats.ItemsEvent{Repo: w.h.ref, Reason: reason, Actor: actor, Data: w.h.opts.Data, Held: w.h.held(op), InTrash: w.h.inTrash(op)}
 	w.h.mu.Lock()
 	for _, rec := range w.h.sortedItems() {
 		if rec.removed || !coveredBy(rec.ref.Path, paths) {
@@ -1106,6 +1188,7 @@ func (h *Host) Remove(ctx context.Context, rq *formats.Request, reason string, p
 		}
 		h.removals = append(h.removals, removal{paths: files, reason: reason, request: rq != nil})
 		h.mu.Unlock()
+		ev.Held, ev.InTrash = h.held(op), h.inTrash(op)
 		ev.Cascade = func(ctx context.Context, cascaded ...string) error {
 			return wr.removeCovered(ctx, cascaded, reason, "", false, op)
 		}
@@ -1119,18 +1202,29 @@ func (h *Host) Remove(ctx context.Context, rq *formats.Request, reason string, p
 // brings back its whole trash operation, the files its removal's cascade took
 // included, as the platform's restore does (storage.md R-STOR-023, Q-STOR-748).
 func (h *Host) Restore(ctx context.Context, rq *formats.Request, paths ...string) error {
+	return h.restore(ctx, rq, func() []*itemRec { return h.restorable(paths) })
+}
+
+// restore is a restore of the items pick names under the Host's lock. A path a live item holds, or a version published again, is refused, as
+// the platform skips it (storage.md R-STOR-023).
+func (h *Host) restore(ctx context.Context, rq *formats.Request, pick func() []*itemRec) error {
 	return h.Write(ctx, rq, func(tx formats.Tx, w formats.PackageWriter) error {
+		mt := tx.(*memTx)
 		ev := formats.ItemsEvent{Repo: h.ref, Reason: "restore", Packages: w, Data: h.opts.Data}
 		h.mu.Lock()
-		for _, rec := range h.restorable(paths) {
-			op := rec.op
-			rec.removed, rec.op = false, 0
-			tx.(*memTx).undo = append(tx.(*memTx).undo, func() { rec.removed, rec.op = true, op })
-			// The restore re-links the version row the trash took with the item (storage.md R-STOR-023).
-			if v, ok := h.vers[rec.version]; ok && v.trashed {
-				v.trashed = false
-				tx.(*memTx).undo = append(tx.(*memTx).undo, func() { v.trashed = true })
+		for _, rec := range pick() {
+			at := h.items[rec.ref.Path]
+			if at != nil && !at.removed {
+				h.mu.Unlock()
+				return errs.E(errs.Conflict, errs.CodeConflict, "formattest: a live item holds "+rec.ref.Path)
 			}
+			if !h.untrashVersion(mt, rec.version) {
+				h.mu.Unlock()
+				return errs.E(errs.Conflict, errs.CodeConflict, "formattest: the version of "+rec.ref.Path+" was published again")
+			}
+			op := rec.op
+			rec.removed, rec.op, h.items[rec.ref.Path] = false, 0, rec
+			mt.undo = append(mt.undo, func() { rec.removed, rec.op, h.items[rec.ref.Path] = true, op, at })
 			ev.Items = append(ev.Items, formats.RemovedItem{Item: rec.ref, Version: rec.version, SHA256: rec.digests.SHA256})
 		}
 		h.mu.Unlock()
@@ -1143,39 +1237,47 @@ func (h *Host) Restore(ctx context.Context, rq *formats.Request, paths ...string
 	})
 }
 
+// untrashVersion re-links the version row the trash took with an item, and answers false when a live row holds its version already
+// (storage.md R-STOR-023, Q-STOR-748). The caller holds the lock.
+func (h *Host) untrashVersion(tx *memTx, id formats.VersionID) bool {
+	v, ok := h.vers[id]
+	if !ok || !v.trashed || v.deleted {
+		return true
+	}
+	for _, o := range h.vers {
+		if o.pkg == v.pkg && o.version == v.version && !o.trashed && !o.deleted {
+			return false
+		}
+	}
+	v.trashed = false
+	tx.undo = append(tx.undo, func() { v.trashed = true })
+	return true
+}
+
 // Purge removes for good what the trash took at the paths: the whole trash operation each path's trashed item belongs to, in one event
 // with the reason "purge", as the platform's purge of an expired entry does (storage.md R-STOR-022). A path that holds a live item again
 // keeps it: only the trashed items are purged. The event's Cascade takes nothing more, since what the trash's cascade took is in the
-// operation, and it fails for a path that holds a live item: a purge never reaches one.
+// operation: a purge never reaches a live item (Q-STOR-760).
 func (h *Host) Purge(ctx context.Context, rq *formats.Request, paths ...string) error {
+	h.mu.Lock()
+	ops := map[int64]bool{}
+	for _, rec := range h.byID {
+		if rec.removed && rec.op != 0 && slices.Contains(paths, rec.ref.Path) {
+			ops[rec.op] = true
+		}
+	}
+	h.mu.Unlock()
+	return h.purge(ctx, rq, ops)
+}
+
+// purge is the purge of whole trash operations, in one event.
+func (h *Host) purge(ctx context.Context, rq *formats.Request, ops map[int64]bool) error {
 	return h.Write(ctx, rq, func(tx formats.Tx, w formats.PackageWriter) error {
 		mt := tx.(*memTx)
-		ev := formats.ItemsEvent{Repo: h.ref, Reason: "purge", Packages: w, Data: h.opts.Data}
-		ev.Cascade = func(_ context.Context, more ...string) error {
-			h.mu.Lock()
-			defer h.mu.Unlock()
-			for _, p := range more {
-				if rec, ok := h.items[p]; ok && !rec.removed {
-					return errs.E(errs.Internal, errs.CodeInternal, "formattest: the purge's cascade reached the live item at "+p+": a purge takes only what the trash holds")
-				}
-			}
-			return nil
-		}
+		ev := formats.ItemsEvent{Repo: h.ref, Reason: "purge", Packages: w, Data: h.opts.Data, Held: h.held(0), InTrash: h.inTrash(0)}
+		ev.Cascade = func(context.Context, ...string) error { return nil }
 		h.mu.Lock()
-		ops := map[int64]bool{}
-		for _, rec := range h.byID {
-			if rec.removed && rec.op != 0 && slices.Contains(paths, rec.ref.Path) {
-				ops[rec.op] = true
-			}
-		}
-		var recs []*itemRec
-		for _, rec := range h.byID {
-			if rec.removed && ops[rec.op] {
-				recs = append(recs, rec)
-			}
-		}
-		slices.SortFunc(recs, func(a, b *itemRec) int { return strings.Compare(a.ref.Path, b.ref.Path) })
-		for _, rec := range recs {
+		for _, rec := range h.trashed(ops) {
 			op := rec.op
 			rec.op = 0
 			mt.undo = append(mt.undo, func() { rec.op = op })
@@ -1186,8 +1288,41 @@ func (h *Host) Purge(ctx context.Context, rq *formats.Request, paths ...string) 
 			return nil
 		}
 		h.noteHook("OnItemsRemoved")
-		return h.f.OnItemsRemoved(ctx, tx, ev)
+		if err := h.f.OnItemsRemoved(ctx, tx, ev); err != nil {
+			return err
+		}
+		h.dropEmptied(mt, ev.Items)
+		return nil
 	})
+}
+
+// dropEmptied deletes the trashed versions of purged items that no item belongs to any more, as the item store does after the hook
+// (storage.md Q-STOR-858).
+func (h *Host) dropEmptied(tx *memTx, purged []formats.RemovedItem) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, it := range purged {
+		v, ok := h.vers[it.Version]
+		if !ok || !v.trashed || v.deleted {
+			continue
+		}
+		if live, trashed := h.filesOf(v.id); len(live)+len(trashed) == 0 {
+			v.deleted = true
+			tx.undo = append(tx.undo, func() { v.deleted = false })
+		}
+	}
+}
+
+// trashed returns the items of the trash operations, by path. The caller holds the Host's lock.
+func (h *Host) trashed(ops map[int64]bool) []*itemRec {
+	var recs []*itemRec
+	for _, rec := range h.byID {
+		if rec.removed && rec.op != 0 && ops[rec.op] {
+			recs = append(recs, rec)
+		}
+	}
+	slices.SortFunc(recs, func(a, b *itemRec) int { return strings.Compare(a.ref.Path, b.ref.Path) })
+	return recs
 }
 
 // restorable returns the removed items a restore of the paths brings back, by path: each removed path, and every item of the trash

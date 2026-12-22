@@ -187,7 +187,9 @@ func TestR_RPM_013_DeleteTrashesAndARestoreKeepsTheNEVRAOnce(t *testing.T) {
 	if row := onlyRow(t, tw); row.State != rows.StateLive || tw.changes[rootKey(1, "")] != 5 {
 		t.Errorf("after the restore: state %s, changes %v", row.State, tw.changes)
 	}
-	// The same <NEVRA> at another path of the root while the first is in the trash.
+	// The same <NEVRA> at another path of the root while the first is in the trash. Another architecture keeps the version live: of a version
+	// that went to the trash and was published again the restore skips the files before it asks the format (storage.md R-STOR-023).
+	mustServe(t, h, http.MethodPut, "a/hello-1.0-1.x86_64.rpm", pkg("hello", "1.0", "1", "x86_64"), http.StatusCreated, "")
 	if err := h.Remove(context.Background(), nil, "trash", p); err != nil {
 		t.Fatal(err)
 	}

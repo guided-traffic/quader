@@ -4111,7 +4111,11 @@ func (m *MemberRules) Refusal(rq *Request, name string) error
 // names from there. ItemsEvent.Replay is set for the removal a backup's replay repeats, and CommitEvent.Replay for the pointer it links again
 // (Q-ARCH-1532, Q-ARCH-1533): the hook claims, publishes and refuses nothing. ItemsEvent.InScope(ctx, path) (bool, error) says whether the live file at a path belongs to the same removal as the event (the delete of a subtree reaches a hook
 // in events of at most 5,000 files, or in the batches of a job): a hook that refuses a removal because something still references an item must not count what
-// the same removal takes in another event (Q-OCI-73). Route.PackageParam names the placeholder that holds the package of the route, so the core knows the image name
+// the same removal takes in another event (Q-OCI-73). ItemsEvent.Held(ctx, paths ...string) (map[string]bool, error) names those of the
+// paths that another file holds once the removal is done, live or in the trash can: a format that keeps one row per path leaves that row.
+// ItemsEvent.InTrash(ctx, VersionID) (bool, error) says whether a trashed file that the removal does not take belongs to a version, and
+// ItemsEvent.ForGood(ctx, VersionID) (bool, error) whether a version that lost its last live file is deleted and not trashed (storage.md
+// Q-STOR-857). Both are nil for a restore. Route.PackageParam names the placeholder that holds the package of the route, so the core knows the image name
 // format-neutrally. EndpointFacts.Bound is true on a host whose root is bound to the repository, and EndpointFacts.BoundRepo is that repository as the match read it (for a host bound to a virtual repository the virtual one, while Request.Repo of a write is its deployment target; the zero value when Bound is false), EndpointFacts.HostRoot(host) is the repository the endpoint binds another host to (ADR-355), and LinkBuilder.ClientName gives the
 // name as that host's client spells it. Prepared.Aliases are further paths the fetched document is entered under as artifacts in the
 // fill transaction (R-OCI-022).

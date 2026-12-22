@@ -129,9 +129,9 @@ ON CONFLICT (package_id, version) WHERE trashed_at IS NULL DO NOTHING
 RETURNING id;
 
 -- name: TrashPackageVersion :many
--- The package id of the version that was live and is trashed now.
-UPDATE package_versions SET trashed_at = now()
- WHERE id = sqlc.arg(id)::bigint AND trashed_at IS NULL
+-- The package id of the version that lies in the trash now; one that lay there already keeps its time.
+UPDATE package_versions SET trashed_at = COALESCE(trashed_at, now())
+ WHERE id = sqlc.arg(id)::bigint
 RETURNING package_id;
 
 -- name: DeletePackageVersion :many
@@ -140,6 +140,13 @@ RETURNING package_id;
 DELETE FROM package_versions
  WHERE id = sqlc.arg(id)::bigint
 RETURNING package_id;
+
+-- name: DeleteEmptiedVersions :exec
+-- The trashed versions among the given ones that no item belongs to any more: a purge took their last file (storage.md Q-STOR-858).
+-- trash: reads the trashed versions.
+DELETE FROM package_versions v
+ WHERE v.id = ANY(sqlc.arg(ids)::bigint[]) AND v.trashed_at IS NOT NULL
+   AND NOT EXISTS (SELECT 1 FROM items i WHERE i.version_id = v.id);
 
 -- name: SetPackageVersionAttributes :many
 UPDATE package_versions SET attributes = sqlc.arg(attributes)::text::jsonb

@@ -390,7 +390,7 @@ runs in the same transaction. A raw delete through `/files/`, the items API, a r
 
 An event with the reason `trash` cascades as a delete does and refuses the same, but keeps the rows; it records `oci.manifest.deleted`, which the purge does not repeat (storage.md Q-STOR-760);
 a manifest an earlier step of the same chain of cascades took counts as removed (`withRemoved`), since its references stay. A purge leaves
-the rows of a path that holds another item, live or of another deletion (`stillHeld`), and a permanent removal those of a manifest whose
+the rows of a path that holds another item, live or of another deletion (`stillHeld` with `ItemsEvent.Held`), and a permanent removal those of a manifest whose
 earlier deletion lies in the trash can (`removeRow`) ([Q-STOR-744](../spec/storage.md#q-stor-744--a-cascade-follows-the-reason-of-its-removal)). A blob removal changes no row of the format and raises no revision;
 everything else raises the package's `rev_seq`.
 

@@ -230,6 +230,25 @@ type ItemsEvent struct {
 	// still references an item (an OCI blob that a manifest names) must not count what the same removal takes in another event. Nil: only
 	// the items of this event.
 	InScope func(ctx context.Context, path string) (bool, error)
+	// Held returns those of the canonical paths of Repo that another file holds once this removal is done, live or in the trash can: the
+	// same path was stored again after a deletion, or an earlier deletion of it can still be restored (storage.md Q-STOR-857). A row a
+	// format keeps by a path or by the coordinates in it is that file's then, and a "purge", "delete" or "move" leaves it. A format whose
+	// rows carry the item's id needs no such question. Nil for a restore.
+	Held func(ctx context.Context, paths ...string) (map[string]bool, error)
+	// InTrash reports whether a file in the trash can that this removal does not take belongs to the version: two files of one version were
+	// deleted apart, and the restore of the other needs the version's row (storage.md Q-STOR-857). A format whose versions are open for
+	// files keeps the row in the trash then, whatever the Reason. Nil for a restore.
+	InTrash func(ctx context.Context, version VersionID) (bool, error)
+}
+
+// ForGood reports whether a version whose last live file this removal took goes for good (PackageWriter.TrashOrDeleteVersion's purge): not
+// with a deletion into the trash can, and not while a file of the version deleted before lies there (InTrash).
+func (e ItemsEvent) ForGood(ctx context.Context, version VersionID) (bool, error) {
+	if e.Reason == "trash" {
+		return false, nil
+	}
+	in, err := e.InTrash(ctx, version)
+	return !in, err
 }
 
 // PackageRef names a package row.
@@ -315,7 +334,9 @@ type PackageWriter interface {
 	Versions(ctx context.Context, pkg PackageRef) ([]VersionRow, error)
 	// InsertVersion adds a version and links its lead item.
 	InsertVersion(ctx context.Context, pkg PackageRef, v NewVersion) (VersionID, error)
-	// TrashOrDeleteVersion trashes a version, or deletes its row when purge is set.
+	// TrashOrDeleteVersion trashes a version, or deletes its row when purge is set. A version that lies in the trash already stays there.
+	// After the hook of a purge the host deletes the trashed versions of the purged items that no item belongs to any more (storage.md
+	// Q-STOR-858).
 	TrashOrDeleteVersion(ctx context.Context, v VersionID, purge bool) error
 	SetPackageAttributes(ctx context.Context, pkg PackageRef, attrs json.RawMessage) error
 	SetVersionAttributes(ctx context.Context, v VersionID, attrs json.RawMessage) error
