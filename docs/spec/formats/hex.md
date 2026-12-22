@@ -112,7 +112,8 @@ Status: **Built in part** (2026-12-21, package HEX-6): the format `hex` with the
 before a remote exists, [format.go](../../../internal/formats/hex/format.go), and `Yanker`, `ItemsCopier` and `ItemsRestorer` (package HEX-7);
 package HEX-8: the class remote and its facts, [remote.go](../../../internal/formats/hex/remote.go); package HEX-11: the OSV ecosystem,
 `VersionLiner`, `DependencyRanges` and `Exposure`; package HEX-10: the class virtual, [virtual.go](../../../internal/formats/hex/virtual.go);
-kit `TestR_HEX_001_Conformance` of the three classes. The preset's connection test comes with HEX-9, the setup with HEX-12.
+kit `TestR_HEX_001_Conformance` of the three classes. The preset's connection test comes with HEX-9; package HEX-12: the clients Mix and
+rebar3, the setup and the README as wiki content (`Facts.Wiki`, Q-HEX-121).
 
 - **The format** `hex` (Q-HEX-1): repositories of the classes `local`, `remote` and `virtual`, served at `/api/hex/<p>/<r>/`, for Mix
   with the Hex client and for rebar3 (Q-HEX-30). Every class is a Hex repository a client configures as its `hexpm` (Q-HEX-6).
@@ -283,7 +284,9 @@ listed and rotated as a local's ([remote_test.go](../../../internal/repokeys/rem
 declaration of the kind `rsa` and the rotation `announce`, the local's resources signed with the primary key and `public_key`
 ([render.go](../../../internal/formats/hex/render.go), the data port's `PublicKey` and `Signer`), integration `hexlocal`: a resource verifies with its
 repository's key and not with another's. Package HEX-8: `SigningKeys.Remotes`, a remote's resources signed with its own key,
-integration `hexremote`.
+integration `hexremote`. Package HEX-12: the fingerprint Mix prints, the API's `sshFingerprint` of a key of the kind `rsa`
+([rsa.go](../../../internal/repokeys/rsa.go) `RSASSHFingerprintOf`, Q-HEX-124), unit `TestR_HEX_006_TheFingerprintIsTheOneMixPrints`, and
+the keys panel's one file `public_key`, the primary key's.
 
 - **Every Hex repository of every class has its own RSA key** in the platform's custody (R-REPO-080; the kind `rsa`: generated with
   4,096 bits in the transaction that creates the repository, importable as a PEM key of 2,048 to 8,192 bits, the private part a sealed
@@ -408,8 +411,10 @@ Acceptance criteria:
 ### R-HEX-011 · Deploying a tarball by its path or on the screen
 Priority: **P2** · Covers: PKG-HEX-014
 
-Status: **Built in part** (2026-12-21, package HEX-6): the `RawDeployer` and the `ScreenPublisher`'s declaration, [deploy.go](../../../internal/formats/hex/deploy.go),
-integration `hexlocal`; through a virtual (HEX-10), integration `hexvirtual`. The screen's upload dialog comes with HEX-12.
+Status: **Built** (2026-12-21, package HEX-6): the `RawDeployer` and the `ScreenPublisher`'s declaration, [deploy.go](../../../internal/formats/hex/deploy.go),
+integration `hexlocal`; through a virtual (HEX-10), integration `hexvirtual`. 2026-12-22, package HEX-12: **Upload package**
+([hex-upload-dialog.ts](../../../web/src/app/features/repositories/content/hex-upload-dialog.ts), [hex-api.ts](../../../web/src/app/api/hex-api.ts),
+Q-HEX-126), web unit tests, render `repository-hex-upload`.
 
 - **`PUT /files/<p>/<r>/tarballs/<name>-<version>.tar`** (the format's `RawDeployer`) is the publish of R-HEX-010 with the files API's
   answer; any other path, `installs/` and `docs/` included, answers `422` with the path the tarball belongs at.
@@ -468,7 +473,7 @@ Priority: **P2** · Covers: quader-only
 Status: **Built** (2026-12-21, package HEX-7) for the class local: [docs.go](../../../internal/formats/hex/docs.go), the reader
 [tarball/docs.go](../../../internal/formats/hex/tarball/docs.go); unit `TestR_HEX_013_*`, kit, integration
 `TestR_HEX_013_ADocumentationIsPublishedServedReplacedAndDeleted` ([docs_test.go](../../../test/integration/hexlocal/docs_test.go)); a remote's documentation
-is R-HEX-017's (HEX-8). The page's download comes with HEX-12.
+is R-HEX-017's (HEX-8). Package HEX-12: **Documentation** on the release's page with its download.
 
 - **`POST <api>/packages/<name>/releases/<version>/docs`** (Q-HEX-17) by a holder of `deploy` on the release: a gzipped tar, stored at
   `docs/<name>-<version>.tar.gz` as an item of the release's version. `201` with `{"url"}`, the tarball's address, and in `Location` the
@@ -771,7 +776,7 @@ integration `hexvirtual`; the creation form's class **Virtual** with **Members**
 
 Every `POST`, `DELETE` and deploy of R-HEX-010, R-HEX-011, R-HEX-013 and R-HEX-014 to a virtual goes to its deploy target (R-REPO-021,
 Q-HEX-29) and is decided there as a write to it is, the shadowing check of a name's first publish (R-REPO-048) included. Without one it
-answers `405` `no_deploy_target` with a sentence that names the setting, **Default deployment target** (`virtual.deployTarget`). The answer's `html_url`
+answers `405` `no_deploy_target` with a sentence that names the setting, **Deployment target** (`virtual.deployTarget`). The answer's `html_url`
 names the target's version page, its `url` the address below the virtual the client asked at. A release a remote member alone has is `404`
 to a retirement, a revert and a documentation: they act on the target.
 
@@ -804,7 +809,10 @@ Acceptance criteria:
 ### R-HEX-022 · Setup snippets and guide
 Priority: **P2** · Covers: PKG-HEX-010, PKG-HEX-011, PKG-HEX-013
 
-Status: **Not built** (package HEX-12).
+Status: **Built** (2026-12-22, package HEX-12): [setup.go](../../../internal/formats/hex/setup.go), the guide
+[guide.go](../../../internal/formats/hex/guide.go) and [guide/](../../../internal/formats/hex/guide/), the key's text from the API
+([setup_public_key.go](../../../internal/api/v1/setup_public_key.go), Q-HEX-122); unit `TestR_HEX_022_*`; renders `setup-hex-*`. The e2e
+cases are HEX-13's.
 
 The setup of a repository (R-UI-049) shows, for every class (Q-HEX-31, Q-HEX-32):
 
@@ -828,12 +836,15 @@ mix deps.get
 ```
 
 ```shell
-# publishing from a local repository or a virtual with a deploy target
-HEX_API_URL=https://quader.example.com/api/hex/acme/hex-all/api HEX_API_KEY="$HEX_REPOS_KEY" mix hex.publish
+# publishing from a local repository or a virtual with a deploy target; the token on a line of its own (Q-HEX-125)
+export HEX_API_KEY="<token>"
+HEX_API_URL=https://quader.example.com/api/hex/acme/hex-all/api mix hex.publish
 ```
 
-- The key's text is the repository's primary key, written into the rebar3 snippet by the page; the fingerprint `mix hex.repo show hexpm`
-  prints stands beside it as a detail to compare (R-HEX-006).
+- The key's text is the repository's primary key, written into the rebar3 snippet by the server (Q-HEX-122); without a primary key the
+  snippet holds the placeholder. The fingerprint `mix hex.repo show hexpm` prints stands on the keys panel as a detail to compare (R-HEX-006).
+- The install lines name the version: `{:<name>, "~> <version>"}` for Mix and `{<name>, "<version>"}` for rebar3, a remote's with a public
+  package's name.
 - `mix.exs` needs no change: `{:jason, "~> 1.4"}` resolves through Quader; a dependency with `repo:` or `organization:` names a repository
   the setup does not configure (Q-HEX-27).
 - **`--no-oauth-exchange` is never left out** (Q-HEX-9): without it Mix sends the token to hex.pm's API [V-run]. The guide says so in one
@@ -849,16 +860,21 @@ Acceptance criteria:
 ### R-HEX-023 · The screens of a Hex repository
 Priority: **P2** · Covers: quader-only
 
-Status: **Built in part**: the creation form of each class (HEX-6, HEX-8, HEX-10), renders `new-hex-*`; the rest is package HEX-12's.
+Status: **Built** (2026-12-22): the creation form of each class (HEX-6, HEX-8, HEX-10), renders `new-hex-*`; package HEX-12: the
+release's blocks ([hex-facts.ts](../../../web/src/app/views/packages/hex-facts.ts)), the README as wiki content
+([view.go](../../../internal/formats/hex/view.go), Q-HEX-121), **Upload package** (R-HEX-011), the key file `public_key`; web unit tests,
+`TestR_HEX_023_AReleasesPageShowsItsReadme`; renders `hex-*`, `package-hex`, `package-version-hex-*`, `repository-settings-hex`.
 
 - **New Hex repository** offers local, remote and virtual (R-UI-067). The remote's plain path is the key, **Upstream URL**
   (`https://repo.hex.pm/` in the field; **hex.pm** as the one-click choice), **Authentication** at None and **Test connection** with its
-  stages (R-HEX-018). The upstream's public key (`hex.upstreamPublicKey`) is asked only when the URL is not hex.pm's, under the URL; the
-  repository name the upstream signs (`hex.upstreamRepositoryName`) stays behind the advanced settings.
+  stages (R-HEX-018). The upstream's keys (`hex.upstreamRootKeys`, `hex.upstreamPublicKey`) and the repository name the upstream signs
+  (`hex.upstreamRepositoryName`) stand behind the advanced settings, where the other formats keep an upstream's key; a test whose stage
+  Keys failed for want of a key opens them at the public key (Q-HEX-123).
+- A virtual's **Deployment target**, so named in the form, on its tab Members and in the manual (Q-HEX-127).
 - **The signing key** of every class stands in the repository's settings (R-UI-290) with its fingerprint in both forms as a detail and
   the rotation's warning (R-HEX-006).
-- **A package's page** lists its releases newest first, a retired one marked with its reason and message, a held one marked; **a
-  release's page** shows the README of `contents.tar.gz` when it has one, the description, **Licenses**, **Links**, **Build tools**,
+- **A package's page** lists its releases newest first, a retired one marked with its reason and message, one retired upstream so
+  marked; **a release's page** shows the README of `contents.tar.gz` when it has one (wiki content, Q-HEX-121), the description, **Licenses**, **Links**, **Build tools**,
   **Requirements** (with `optional` marked), **Elixir** when declared, **Documentation** with its download, **Download**, and the lines
   `{:<name>, "~> <version>"}` and `{<name>, "<version>"}`; the outer and inner checksums stand in the details with a copy action (R-UI-283).
 - A local repository offers the upload of a `.tar` beside its `mix hex.publish` lines.
@@ -878,7 +894,8 @@ Status: **Built** (2026-12-21, packages HEX-11 and HEX-10) for every class: [adv
 [view.go](../../../internal/formats/hex/view.go), [facts.go](../../../internal/formatdata/hex/facts.go) and the source `EEF-` of
 [source.go](../../../internal/vuln/advisory/source.go); unit `TestR_HEX_024_*`, kit, integration
 `TestR_HEX_024_R_HEX_025_AdvisoriesFactsDependentsAndAnEndpoint` ([scan_test.go](../../../test/integration/hexlocal/scan_test.go)) and, over a remote,
-`hexremote` ([remote_test.go](../../../test/integration/hexremote/remote_test.go)). The blocks of the release's page are HEX-12's.
+`hexremote` ([remote_test.go](../../../test/integration/hexremote/remote_test.go)). Package HEX-12: the blocks of the release's page
+([hex-facts.ts](../../../web/src/app/views/packages/hex-facts.ts)).
 
 ```mermaid
 flowchart LR
@@ -1932,7 +1949,7 @@ is a `Metadata` or `Computed` read; the documentation tarball is a stored file, 
 | (a) The tarball is a file of the release: read with the artifacts, `Wiki` stays unset (chosen) | One rule on every way to the file: `docs/`, `/files/`, the page's files, a copy, the Bastion | A Hex repository offers no wiki level of its own (H-4640) |
 | (b) The tarball is wiki content | A repository can keep documentation from those who may install | Every way to a stored file would ask a second right; the format has no README on a page yet, the other half of the level |
 
-**Choice:** (a). Package HEX-12 puts the README on the page and decides the level with it, as VSX-11 does for its format. **Applied in the spec:** R-HEX-013, R-AUTHZ-034's row.
+**Choice:** (a). Package HEX-12 put the README on the page and gave the format its wiki level with it (Q-HEX-121). **Applied in the spec:** R-HEX-013, R-AUTHZ-034's row.
 
 ### Q-HEX-67 · Documentation follows its release and is never served without it
 
@@ -2425,6 +2442,116 @@ served is read from Valkey.
 **Choice:** (a). The signing key is opened for one signature, as before (R-HEX-006); the cache holds the file. **Applied in the spec:**
 R-HEX-012, H-4675.
 
+### Q-HEX-121 · A release's README is wiki content; its documentation tarball stays a file
+
+Status: **Decided by the development agent** on 2026-12-22 in building package HEX-12 — selected from the options below; it stands until
+the owner objects. Built: [format.go](../../../internal/formats/hex/format.go) (`Wiki`), [view.go](../../../internal/formats/hex/view.go).
+
+Context: R-AUTHZ-034 lets a format declare wiki content, which a repository may show at a lower level than its artifacts. Hex has two
+candidates: the README the publish read from `contents.tar.gz` (Q-HEX-55), and the documentation tarball, a stored file (Q-HEX-66).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The README is wiki content, the documentation tarball a file (chosen) | The format gets a wiki level as Cargo, npm and VS Code extensions have it; the core drops the README and `hasReadme` for a caller without the wiki's right; every way to a stored file keeps one rule | The documentation is read with the artifacts (H-4640) |
+| (b) Both are wiki content | One level for every text of a release | Every way to a stored file (`docs/`, `/files/`, a copy, the Bastion) would ask a second right (Q-HEX-66) |
+| (c) No wiki content: the README is a fact | Nothing to decide per caller | A repository has no wiki level at all, H-4640 stays whole |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-001, R-HEX-023, R-AUTHZ-034's row, H-4640.
+
+### Q-HEX-122 · rebar3's snippet holds the primary key, written by the server
+
+Status: **Decided by the development agent** on 2026-12-22 in building package HEX-12 — selected from the options below; it stands until
+the owner objects. Built: [setup_public_key.go](../../../internal/api/v1/setup_public_key.go), `formats.SetupData.PublicKey`
+([architecture.md](../architecture.md) Q-ARCH-1504).
+
+Context: rebar3 reads the repository's key as the text of `repo_public_key` in `rebar.config`; it fetches no key file. The setup's
+templates see `SetupData` and no custody.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The API reads the primary key from the custody and hands it to the template, for a format whose templates name `.PublicKey` (chosen) | The snippet is complete as copied; the guide gets the same; one read where a template asks for it | A field of the format contract (ADR-911) |
+| (b) The web fills a placeholder from the keys API | No contract change | Every client of the setup answer (the CLI, the Bastion's page) would need the same code; a reader without the keys' right gets no key |
+| (c) A shell line appends the fetched key to the file | No key in the snippet | A second run appends a second `{hex, …}`, and rebar3 takes the first, the old key |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-022.
+
+### Q-HEX-123 · The upstream's keys stand behind the advanced settings
+
+Status: **Decided by the development agent** on 2026-12-22 in building package HEX-12 — selected from the options below; it stands until
+the owner objects. Built: `SETTING_OF_REASON` of [upstream-settings.ts](../../../web/src/app/features/repositories/upstream-settings.ts).
+
+Context: R-HEX-023 asked for the public key under the URL when the URL is not hex.pm's. RPM, apk and Debian keep an upstream's key in the
+advanced settings and open them when a test's stage asks for the key. The preset fills hex.pm's root keys on its own.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Behind the advanced settings, opened at the field by a test whose stage Keys failed for want of a key (chosen) | The plain path stays the URL and the test; the same place as every other format's upstream key | One more click for an upstream other than hex.pm |
+| (b) Under the URL when it is not hex.pm's | Asked where it is needed | A field that comes and goes with the URL; a second place for a key among the formats |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-023.
+
+### Q-HEX-124 · The API names the fingerprint Mix prints
+
+Status: **Decided by the development agent** on 2026-12-22 in building package HEX-12 — selected from the options below; it stands until
+the owner objects. Built: `SigningKey.sshFingerprint` ([signing_keys.go](../../../internal/api/v1/signing_keys.go)),
+[rsa.go](../../../internal/repokeys/rsa.go).
+
+Context: `mix hex.repo show hexpm` prints OpenSSH's fingerprint of the key (`SHA256:` and the unpadded Base64 of the SHA-256 of its SSH
+encoding); the custody's fingerprint is the SHA-256 of the DER encoding in hex digits.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A field `sshFingerprint` of every key of the kind `rsa`, shown for Hex as a detail (chosen) | Computed once where the key is read; the panel compares it with Mix's output | apk's keys carry it unused |
+| (b) Computed in the browser | No API field | An SSH encoder and a hash of the key in the web, for one format |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-006.
+
+### Q-HEX-125 · The publish exports `HEX_API_KEY` on a line of its own
+
+Status: **Decided by the development agent** on 2026-12-22 in building package HEX-12 — selected from the options below; it stands until
+the owner objects. Built: [setup.go](../../../internal/formats/hex/setup.go).
+
+Context: the API drops a snippet's line that holds the token for a reader who asked for no credential, as a repository's page does
+beside **Upload package**.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `export HEX_API_KEY=…` on its own line, then `HEX_API_URL=… mix hex.publish` (chosen) | The command stays where the token's line goes; the token is no argument a process list shows | Two lines |
+| (b) One line with both variables | One line | Without a credential nothing is left of it |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-022.
+
+### Q-HEX-126 · The screen's upload reads the release from `metadata.config`
+
+Status: **Decided by the development agent** on 2026-12-22 in building package HEX-12 — selected from the options below; it stands until
+the owner objects. Built: [hex-api.ts](../../../web/src/app/api/hex-api.ts).
+
+Context: a deploy by path names the release and is checked before its body (Q-HEX-60); the server does not name a tarball's path after a
+wrong one.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The screen reads `name` and `version` of the tarball's `metadata.config` and puts it at `tarballs/<name>-<version>.tar`; the file's own name where it cannot (chosen) | One request; the server still reads and checks everything | A tar walk in the browser |
+| (b) The file's name alone | No reading | A renamed tarball is refused |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-011.
+
+### Q-HEX-127 · A virtual's target is the **Deployment target** everywhere
+
+Status: **Decided by the development agent** on 2026-12-22 in building package HEX-12 — selected from the options below; it stands until
+the owner objects. Built: [virtual-members.html](../../../web/src/app/features/repositories/virtual-members.html),
+[errors.go](../../../internal/formats/hex/errors.go).
+
+Context: the creation form said **Deployment target**, the tab Members **Default deployment target**; the manuals of Cargo, VS Code
+extensions, RubyGems and eleven other formats say **Deployment target**, and the glossary's German word is *Veröffentlichungsziel*.
+
+| Option | For | Against |
+|---|---|---|
+| (a) **Deployment target** in the form, on the tab Members, in the refusal and in the manual (chosen) | One word for one setting, as most manuals have it | The tab Members changes for every format |
+| (b) **Default deployment target** everywhere | Says that a publish may name another | Fourteen manuals and the form change |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-020, R-HEX-023, api-and-ui.md R-UI-022.
+
 ## What this does not cover
 
 ### H-4450 · A Mix setup without `--no-oauth-exchange` sends the token to hex.pm
@@ -2532,11 +2659,12 @@ format) or after its hour. A reader who reads every package of a repository thro
 replica; one who may publish or retire makes one per change and replica. A `304` never signs. The limits of R-LIM-036 bound the reads.
 What would end it: signing at the write and keeping the file with the rows, when a measurement shows the cost.
 
-### H-4640 · A Hex repository offers no wiki level of its own
+### H-4640 · A release's documentation follows the artifacts' level, not the wiki's
 
-Component: the facts' `Wiki` (R-HEX-013, Q-HEX-66). Subject: a release's documentation tarball. **Live** for every repository: whoever may
-install a package may read its documentation; a repository cannot keep the one from a caller who has the other. HEX-12 decides it with the
-README on the release's page.
+Component: the facts' `Wiki` (R-HEX-013, Q-HEX-66, Q-HEX-121). Subject: a release's documentation tarball. **Live** for every repository:
+the wiki level keeps a release's README from a caller who may install, the documentation tarball not; whoever may install a package may
+read its documentation. The README inside the tarball is read with the tarball too (H-880). What would end it: a documentation route that
+asks the wiki's right, when an owner asks for documentation kept from who may install.
 
 ### H-4645 · A package served stale during an outage is not checked against a key the upstream revoked since
 

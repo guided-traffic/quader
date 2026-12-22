@@ -83,6 +83,7 @@ func (s *Server) repositoryGuide(ctx context.Context, ps PackageServices, repoKe
 	if readsPrivacy(nil, f.Guide()) {
 		in.Data.BoundHostPrivate = boundHostPrivate(ctx, resolveBoundHost, in.Data.BoundHost)
 	}
+	in.Data.PublicKey = s.setupPublicKey(ctx, nil, f.Guide(), repo.NumericID())
 	in.Data.UpstreamOn = setupUpstreamOn(ctx, ps.Reader, acc, repo.Format, false, requiresAuth, acc.Subject.Anonymous,
 		formats.SetupTemplatesOf(f, repo.Class), f.Guide())
 	if target != nil {

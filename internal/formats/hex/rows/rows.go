@@ -136,6 +136,8 @@ type ViewVersion struct {
 	ID            int64
 	Name          string
 	InnerChecksum [32]byte
+	// Readme is the release's README: its name always, its text when the read asked for it (R-HEX-023).
+	Readme Readme
 	Detail
 }
 

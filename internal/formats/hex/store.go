@@ -32,8 +32,9 @@ type Store interface {
 	SetDocs(ctx context.Context, tx formats.Tx, repoID int64, name, version string, itemID int64) (found bool, err error)
 	// SetRetirement retires, changes the retirement of or unretires a release in tx and records package.metadata_changed (R-HEX-014).
 	SetRetirement(ctx context.Context, tx formats.Tx, c rows.RetireChange) error
-	// ViewVersions reads the rows of versions by their generic ids for the package screens; a version without a row is absent.
-	ViewVersions(ctx context.Context, versionIDs []int64) ([]rows.ViewVersion, error)
+	// ViewVersions reads the rows of versions by their generic ids for the package screens, with the README's text when readme is set; a
+	// version without a row is absent.
+	ViewVersions(ctx context.Context, versionIDs []int64, readme bool) ([]rows.ViewVersion, error)
 	// ViewFind returns at most limit ids of versions of the repositories (qualified names) whose description contains text in any case.
 	ViewFind(ctx context.Context, repos []string, text string, limit int) ([]int64, error)
 	// PutDependencies writes in tx the dependencies of the generic version from its release's row, written before (R-API-086).

@@ -326,7 +326,7 @@ export class VirtualMembers {
   /** What a removal adds to its announcement: the deployment target it clears. */
   protected readonly removalNote = (key: string): string =>
     this.deployTarget() === key
-      ? $localize`:@@virtual.announce.target-cleared:The default deployment target is now none.`
+      ? $localize`:@@virtual.announce.target-cleared:The deployment target is now none.`
       : '';
 
   protected onRemoved(key: string): void {

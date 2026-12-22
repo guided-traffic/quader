@@ -379,13 +379,17 @@ func (t *twin) SetRetirement(_ context.Context, _ formats.Tx, c rows.RetireChang
 }
 
 // ViewVersions reads the versions' rows by the ids PutDependencies was told of, which name the release written last before it.
-func (t *twin) ViewVersions(_ context.Context, ids []int64) ([]rows.ViewVersion, error) {
+func (t *twin) ViewVersions(_ context.Context, ids []int64, readme bool) ([]rows.ViewVersion, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	var out []rows.ViewVersion
 	for _, r := range t.releases {
 		if slices.Contains(ids, r.versionID) {
-			out = append(out, rows.ViewVersion{ID: r.versionID, Name: r.Name, InnerChecksum: r.InnerChecksum, Detail: r.detail()})
+			v := rows.ViewVersion{ID: r.versionID, Name: r.Name, InnerChecksum: r.InnerChecksum, Readme: r.Readme, Detail: r.detail()}
+			if !readme {
+				v.Readme.Text = nil
+			}
+			out = append(out, v)
 		}
 	}
 	return out, nil

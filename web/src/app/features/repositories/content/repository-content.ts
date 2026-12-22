@@ -76,6 +76,7 @@ import { MavenUploadData, MavenUploadDialog } from './maven-upload-dialog';
 import { RpmUploadData, RpmUploadDialog } from './rpm-upload-dialog';
 import { PubUploadData, PubUploadDialog } from './pub-upload-dialog';
 import { RubygemsUploadData, RubygemsUploadDialog } from './rubygems-upload-dialog';
+import { HexUploadData, HexUploadDialog } from './hex-upload-dialog';
 import { ApkUploadData, ApkUploadDialog } from './apk-upload-dialog';
 import { CondaUploadData, CondaUploadDialog } from './conda-upload-dialog';
 import { CranUploadData, CranUploadDialog } from './cran-upload-dialog';
@@ -92,7 +93,7 @@ const SORTS: readonly ItemSort[] = ['name', '-name', 'updatedAt', '-updatedAt', 
 /**
  * The formats whose page has the screen's upload of a package (R-ANS-061, R-NUGET-006, R-NPM-036, R-DEB-006, R-GO-006, R-MVN-006, R-RPM-026,
  * formats/composer.md R-COMPOSER-025, formats/rubygems.md R-GEMS-011, formats/pub.md R-PUB-025, formats/alpine.md R-APK-022,
- * formats/conda.md R-CONDA-022, formats/cran.md R-CRAN-013, formats/vsx.md R-VSX-029). Every format here declares `formats.ScreenPublisher`, which issues the upload's token; refdocs reads this
+ * formats/conda.md R-CONDA-022, formats/cran.md R-CRAN-013, formats/vsx.md R-VSX-029, formats/hex.md R-HEX-011). Every format here declares `formats.ScreenPublisher`, which issues the upload's token; refdocs reads this
  * set for the generated pages (format-capabilities.md, the manual's formats.md).
  */
 const UPLOAD_FORMATS: ReadonlySet<string> = new Set([
@@ -113,6 +114,7 @@ const UPLOAD_FORMATS: ReadonlySet<string> = new Set([
   'conda',
   'cran',
   'vsx',
+  'hex',
 ]);
 
 /** A delete of a folder with more items than this asks for the folder name (R-UI-011). */
@@ -634,6 +636,11 @@ export class RepositoryContent {
    * `dart pub publish`, the server's snippets without a credential, for the readers the upload has.
    */
   protected readonly pubPublish = computed(() => (this.repository()?.format === 'pub' && this.collectionUpload() ? this.ref() : null));
+  /**
+   * A Hex repository's `mix hex.publish` beside its **Upload package** (formats/hex.md R-HEX-023): the server's publish snippet, whose
+   * token line a page without a credential does not get, for the readers the upload has.
+   */
+  protected readonly hexPublish = computed(() => (this.repository()?.format === 'hex' && this.collectionUpload() ? this.ref() : null));
   protected readonly pubPublishToLabel = $localize`:@@repo.content.pub-publish-to:Line for pubspec.yaml`;
   protected readonly pubPublishToCopy = $localize`:@@repo.content.pub-publish-to-copy:Copy the line for pubspec.yaml`;
   protected readonly cargoPublishLabel = $localize`:@@repo.content.cargo-publish:Publish command`;
@@ -644,7 +651,7 @@ export class RepositoryContent {
    * npm's (R-NPM-036, Q-UI-1879), Debian's (R-DEB-006, Q-DEB-152), PyPI's (R-PYPI-011) or Maven's (R-MVN-006), Upload chart (R-HELM-011)
    * Upload module (R-GO-006), a Hugging Face repository's Upload files (R-HF-037), a Composer repository's Upload package (R-COMPOSER-025)
    * a Dart and Flutter repository's (formats/pub.md R-PUB-025), an apk one's (R-APK-022), a Conda one's (R-CONDA-022) or a CRAN one's
-   * (R-CRAN-013), Upload gem (formats/rubygems.md R-GEMS-011) or Upload extension (formats/vsx.md R-VSX-029); a package published there reads the list again (R-UI-213).
+   * (R-CRAN-013), Upload gem (formats/rubygems.md R-GEMS-011), Upload extension (formats/vsx.md R-VSX-029) or a Hex repository's Upload package (formats/hex.md R-HEX-011); a package published there reads the list again (R-UI-213).
    */
   protected async uploadCollection(): Promise<void> {
     const size = { width: '40rem', maxWidth: '95vw' };
@@ -683,6 +690,8 @@ export class RepositoryContent {
                           ? this.dialog.open<VsxUploadDialog, VsxUploadData, boolean>(VsxUploadDialog, { data: { repository: this.ref() }, ...size }).closed
                         : format === 'rubygems'
                           ? this.dialog.open<RubygemsUploadDialog, RubygemsUploadData, boolean>(RubygemsUploadDialog, { data: { repository: this.ref() }, ...size }).closed
+                        : format === 'hex'
+                          ? this.dialog.open<HexUploadDialog, HexUploadData, boolean>(HexUploadDialog, { data: { repository: this.ref() }, ...size }).closed
                           : this.dialog.open<AnsibleUploadDialog, AnsibleUploadData, boolean>(AnsibleUploadDialog, { data: { repositories: [this.ref()] }, ...size }).closed;
     if (await firstValueFrom(closed)) this.revision.update((n) => n + 1);
   }

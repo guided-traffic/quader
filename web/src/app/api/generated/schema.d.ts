@@ -28305,6 +28305,11 @@ export interface components {
              */
             keyId: string | null;
             /**
+             * @description The key's fingerprint as `mix hex.repo show` prints it, for `rsa`: `SHA256:` and the unpadded Base64 of the SHA-256 of the key's
+             *     SSH encoding, OpenSSH's form (formats/hex.md R-HEX-006). Null for `openpgp`.
+             */
+            sshFingerprint: string | null;
+            /**
              * @description The kind's algorithm number; for `openpgp` the public-key algorithm, RSA (1) or EdDSALegacy (22) over Ed25519; for `rsa`
              *     always 1.
              */

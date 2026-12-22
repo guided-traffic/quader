@@ -20,6 +20,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"golang.org/x/crypto/ssh"
 )
 
 // KindRSA is the name of the RSA kind: abuild's raw RSA keys, which apk reads (formats/alpine.md R-APK-010).
@@ -280,6 +282,28 @@ func RSAKeyIDOf(public string) string {
 	}
 	id := RSAKeyID(pub)
 	return hex.EncodeToString(id[:])
+}
+
+// RSASSHFingerprintOf is the fingerprint of a PEM SubjectPublicKeyInfo as OpenSSH and `mix hex.repo show` print it (formats/hex.md
+// R-HEX-006): "SHA256:" and the unpadded Base64 of the SHA-256 of the key's SSH encoding; "" for a text that is no RSA public key.
+func RSASSHFingerprintOf(public string) string {
+	block, _ := pem.Decode([]byte(public))
+	if block == nil || block.Type != "PUBLIC KEY" {
+		return ""
+	}
+	parsed, err := x509.ParsePKIXPublicKey(block.Bytes)
+	if err != nil {
+		return ""
+	}
+	pub, ok := parsed.(*rsa.PublicKey)
+	if !ok {
+		return ""
+	}
+	key, err := ssh.NewPublicKey(pub)
+	if err != nil {
+		return ""
+	}
+	return ssh.FingerprintSHA256(key)
 }
 
 // ParseRSASecret reads the secret of an RSA key as the custody gives it to a build (SigningKey.Secret).

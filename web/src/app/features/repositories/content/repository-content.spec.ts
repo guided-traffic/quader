@@ -695,6 +695,28 @@ describe('Repository content page', () => {
     expect((await cargo('remote')).root.querySelector('[data-testid="cargo-publish"]')).toBeNull();
   });
 
+  it('R-HEX-023 a Hex repository offers Upload package and its mix hex.publish to who may deploy, and a remote and a reader neither', async () => {
+    const hex = (cls: RepoDoc['class'], deploy = true) =>
+      open({ key: `hex-${cls}`, project: 'web', class: cls, format: 'hex' }, ({ catalog, session }) => {
+        catalog.formatsResult = [GENERIC_FORMAT, PACKAGE_FORMAT, { ...PACKAGE_FORMAT, name: 'hex', displayName: 'Hex' }];
+        session.allow = (c) => deploy || c.action !== 'deploy';
+      });
+    const act = (root: HTMLElement) => [...root.querySelectorAll<HTMLButtonElement>('quader-repository-items .files-actions > button')];
+    const line = (root: HTMLElement) => [...root.querySelectorAll<HTMLInputElement>('quader-repository-items [data-testid="hex-publish"] quader-address-field input')];
+    const r = await hex('local');
+    await waitUntil(r.fixture, () => line(r.root).length === 1, 'the publish line');
+    // The line holds no key: the page reads it without a credential, and the export of the token is not there.
+    expect(line(r.root).map((i) => i.value)).toEqual(['HEX_API_URL=https://quader.example.net/api/hex/web/hex-local/api mix hex.publish']);
+    expect(act(r.root).map((b) => text(b))).toEqual(['upload Upload package']);
+    act(r.root)[0]!.click();
+    await settle(r.fixture);
+    expect(text(document.querySelector('quader-hex-upload-dialog .target')!)).toBe('web/hex-local');
+    const reader = await hex('local', false);
+    expect(reader.root.querySelector('[data-testid="hex-publish"]')).toBeNull();
+    expect(act(reader.root)).toEqual([]);
+    expect((await hex('remote')).root.querySelector('[data-testid="hex-publish"]')).toBeNull();
+  });
+
   it('R-GEMS-024 a RubyGems repository offers Upload gem and its push line to who may deploy, and a remote and a reader neither', async () => {
     const gems = (cls: RepoDoc['class'], deploy = true) =>
       open({ key: `gems-${cls}`, project: 'web', class: cls, format: 'rubygems' }, ({ catalog, session }) => {

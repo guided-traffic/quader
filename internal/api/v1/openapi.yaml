@@ -55714,7 +55714,7 @@ components:
     SigningKey:
       type: object
       description: A signing key of a repository whose format signs its index (R-REPO-080). The private key is never part of an answer.
-      required: [kind, fingerprint, keyName, keyId, algorithm, bits, keyCreatedAt, boundSince, state, origin, publicKey, createdAt, createdBy, promotedAt, promotedBy, withheldAt, retiredAt, retiredBy]
+      required: [kind, fingerprint, keyName, keyId, sshFingerprint, algorithm, bits, keyCreatedAt, boundSince, state, origin, publicKey, createdAt, createdBy, promotedAt, promotedBy, withheldAt, retiredAt, retiredBy]
       properties:
         kind:
           type: string
@@ -55737,6 +55737,12 @@ components:
           description: |
             The key id an apk index's signature names, for `rsa`: the first 16 bytes of SHA-512 over the DER of the RSAPublicKey structure, lower-case
             hexadecimal (R-APK-010, Q-API-610); its first eight digits stand in `keyName`. Null for `openpgp`, whose fingerprint is its id.
+        sshFingerprint:
+          type: [string, "null"]
+          pattern: "^SHA256:[A-Za-z0-9+/]{43}$"
+          description: |
+            The key's fingerprint as `mix hex.repo show` prints it, for `rsa`: `SHA256:` and the unpadded Base64 of the SHA-256 of the key's
+            SSH encoding, OpenSSH's form (formats/hex.md R-HEX-006). Null for `openpgp`.
         algorithm:
           type: integer
           description: |

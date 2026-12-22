@@ -68,7 +68,7 @@ func TestR_HEX_017_AHeldReleaseHasItsDocumentationAndDependencies(t *testing.T) 
 			if r, _, _ := tw.Release(ctx, nil, h.Ref().ID, kitPackage, kitKept); !r.Stored || r.DocsItem == 0 {
 				t.Errorf("the release's row: %+v, want both files held", r)
 			}
-			if vs, _ := tw.ViewVersions(ctx, []int64{int64(ver.ID)}); len(vs) != 1 {
+			if vs, _ := tw.ViewVersions(ctx, []int64{int64(ver.ID)}, false); len(vs) != 1 {
 				t.Errorf("the dependencies of version %d were not written", ver.ID)
 			}
 			rq, err := h.NewRequest(ctx, http.MethodGet, tb, nil)

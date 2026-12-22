@@ -64,16 +64,16 @@ func (s *Store) PutDependencies(ctx context.Context, tx meta.Tx, versionID int64
 }
 
 // ViewVersions implements the port.
-func (s *Store) ViewVersions(ctx context.Context, versionIDs []int64) ([]rows.ViewVersion, error) {
+func (s *Store) ViewVersions(ctx context.Context, versionIDs []int64, readme bool) ([]rows.ViewVersion, error) {
 	var out []rows.ViewVersion
 	err := s.run(ctx, nil, func(qs *q.Queries) error {
-		rs, err := qs.HexViewVersions(ctx, versionIDs)
+		rs, err := qs.HexViewVersions(ctx, q.HexViewVersionsParams{Ids: versionIDs, Readme: readme})
 		if err != nil {
 			return err
 		}
 		out = make([]rows.ViewVersion, len(rs))
 		for i, r := range rs {
-			v := rows.ViewVersion{ID: r.ID, Name: r.Name, InnerChecksum: sum32(r.InnerChecksum), Detail: rows.Detail{
+			v := rows.ViewVersion{ID: r.ID, Name: r.Name, InnerChecksum: sum32(r.InnerChecksum), Readme: rows.Readme{Name: r.ReadmeName, Text: r.Readme, Cut: r.ReadmeCut}, Detail: rows.Detail{
 				Version: r.Version, OuterChecksum: sum32(r.OuterChecksum), Retired: retirement(r.RetiredReason.Valid, r.RetiredReason.Int16, r.RetiredMsg),
 				HasDocs: r.HasDocs, PublishedAt: r.PublishedAt.Time, ChangedAt: r.ChangedAt.Time,
 			}}

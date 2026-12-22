@@ -1258,6 +1258,7 @@ func (s *Server) clientSetup(r *http.Request, ps PackageServices, repoKey qname.
 			RequiresAuth: requiresAuth, AsksCredential: requiresAuth, Bastion: bastion, BoundHost: boundHost,
 			BoundHostPrivate: readsPrivacy(templates, nil) && boundHostPrivate(ctx, resolveBoundHost, boundHost),
 			LocalPrefixes:    s.setupLocalPrefixes(r, ps, f, repo, templates), Facts: facts.Facts,
+			PublicKey:  s.setupPublicKey(ctx, templates, nil, repo.NumericID()),
 			UpstreamOn: setupUpstreamOn(ctx, ps.Reader, acc, repo.Format, bastion, requiresAuth, creds == credNone, templates, nil),
 		},
 		Package: values["package"], Version: values["version"], DisplayName: values["displayName"], Kind: setupKind(templates, values["kind"]),

@@ -49,3 +49,36 @@ func TestR_HEX_024_AVersionsFactsAreItsRow(t *testing.T) {
 		t.Errorf("a release without a requirement: %s", b)
 	}
 }
+
+// TestR_HEX_023_AReleasesPageShowsItsReadme: a release that keeps a README says so with the details and gives its text with the README,
+// Markdown by its name and any other as text, never with a list's summary (Q-HEX-55, Q-HEX-121). Rows only, microseconds.
+func TestR_HEX_023_AReleasesPageShowsItsReadme(t *testing.T) {
+	r := rows.ViewVersion{Name: "acme_tiny", Readme: rows.Readme{Name: "README.md", Text: []byte("# acme_tiny\n")}, Detail: rows.Detail{Version: "1.0.0"}}
+	if d := describe(r, formats.ViewSummary); d.HasReadme || d.Readme != "" {
+		t.Errorf("a list's row reads the README: %+v", d)
+	}
+	if d := describe(r, formats.ViewDetails); !d.HasReadme || d.Readme != "" {
+		t.Errorf("the details: has %v, text %q", d.HasReadme, d.Readme)
+	}
+	d := describe(r, formats.ViewDetails|formats.ViewReadme)
+	if d.Readme != "# acme_tiny\n" || d.ReadmeFile != "README.md" || d.ReadmeText {
+		t.Errorf("the README: %q of %q, text %v", d.Readme, d.ReadmeFile, d.ReadmeText)
+	}
+	r.Readme = rows.Readme{Name: "README", Text: []byte("plain *words*\xff")}
+	if d := describe(r, formats.ViewDetails|formats.ViewReadme); !d.ReadmeText || d.Readme != "plain *words*" {
+		t.Errorf("a README without .md: %q, text %v", d.Readme, d.ReadmeText)
+	}
+	if d.Metadata[memberReadmeCut] != nil {
+		t.Errorf("a whole README is marked cut: %v", d.Metadata)
+	}
+	r.Readme.Cut = true
+	if d := describe(r, formats.ViewDetails); d.Metadata[memberReadmeCut] != nil {
+		t.Errorf("the details without the README say it is cut: %v", d.Metadata)
+	}
+	if d := describe(r, formats.ViewDetails|formats.ViewReadme); d.Metadata[memberReadmeCut] != true {
+		t.Errorf("a README kept in part is not marked cut: %v", d.Metadata)
+	}
+	if d := describe(rows.ViewVersion{Name: "acme_tiny"}, formats.ViewDetails|formats.ViewReadme); d.HasReadme {
+		t.Errorf("a release without a README has one: %+v", d)
+	}
+}

@@ -8,8 +8,7 @@ Keep the Elixir and Erlang packages you build in a repository Mix and rebar3 res
 | Remote | hex.pm's packages, or another Hex repository's; what a client fetched stays | Mix's and rebar3's repository `hexpm` |
 | Virtual | several of these behind one address; publishes go to its deployment target | Mix's and rebar3's repository `hexpm` |
 
-A package is the `name` of its `mix.exs`, such as `acme_billing`: lower-case letters, digits and `_`. Its version is a SemVer version,
-such as `1.2.0` or `1.0.0-rc.1`.
+A package is the `name` of its `mix.exs` (`acme_billing`), its version a SemVer version (`1.0.0-rc.1`).
 
 ## What works today
 
@@ -18,25 +17,27 @@ such as `1.2.0` or `1.0.0-rc.1`.
 | publish, deploy by path, the signed registry, `mix hex.retire`, `mix hex.info`, revert, delete, restore, copy, move | works |
 | `mix deps.get` with Hex 2.8.0, `rebar3 compile` with rebar3 3.28.1 | set up as documented; not tested against Quader yet |
 | a reader who may read some packages only: the others are not in the registry | works |
-| `mix hex.publish docs` and `mix hex.docs fetch` | works; Quader does not show the pages |
+| `mix hex.publish docs` and `mix hex.docs fetch` | works; Quader offers the tarball, not the pages |
 | a remote of hex.pm or another Hex repository, its **Test connection**, search and mirror | works |
 | a virtual repository over local and remote ones, publishes through it | works |
 | advisories, dependencies, cleanup rules by release line, customer endpoints | works |
-| **Set up client**, the package's and the release's pages | not yet |
+| **Set up client**, **Upload package**, the package's and the release's pages | works |
 
 ## Create a repository
 
-**New Hex repository** asks the key. Quader gives the repository its own RSA key; it signs every registry file the repository serves.
+**New Hex repository** asks the key. Quader gives it an RSA key of its own, which signs every registry file it serves.
 
 ![New Hex repository with the classes Local, Remote and Virtual, and the key](../shots/new-hex.light.webp)
 
-The key's fingerprint stands in the repository's settings. Clients trust this key alone: a new key means setting every client up
-again.
+The key stands in the repository's settings with its file `public_key` and, as a detail, the fingerprint `mix hex.repo show hexpm`
+prints. Clients trust this key alone: a new key means setting every client up again.
 
 ## Point Mix at the repository
 
-The repository's URL is `<base URL>/api/hex/<project>/<repository>`. Mix takes it as its repository `hexpm`, with the repository's
-public key, so `mix.exs` needs no change. Mix sends the token as it is, without `Bearer`.
+**Set up client** on the repository's page writes these lines with its address and key. Mix takes the repository as its `hexpm`, so
+`mix.exs` needs no change; it sends the token without `Bearer`.
+
+![Set up client of a virtual Hex repository: the token in HEX_REPOS_KEY, then Mix's repository hexpm set to it](../shots/setup-hex.light.webp)
 
 ```sh
 # example: the repository platform/hex; the token from a secret store
@@ -48,10 +49,10 @@ mix deps.get
 ```
 
 - Never leave out `--no-oauth-exchange`: without it Mix sends the token to hex.pm.
-- `mix hex.repo set hexpm --auth-key` would keep the token in `~/.hex/hex.config` in plain text. `HEX_REPOS_KEY` keeps it nowhere.
+- Never use `--auth-key`: it keeps the token in `~/.hex/hex.config` in plain text.
 - A read needs **read** on the repository. Without a token, Quader asks for one, also for a name it does not hold.
 
-rebar3 takes the same URL and key in `~/.config/rebar3/rebar.config`:
+rebar3 takes the URL and the key's text in `~/.config/rebar3/rebar.config`; **Set up client** fills in the key:
 
 ```erlang
 %% example: the repository platform/hex; the token in HEX_REPOS_KEY as above
@@ -81,26 +82,25 @@ URL and the remote's own `public_key`.
 
 A `mix.lock` written against a replaced file no longer matches; `mix deps.update <name>` takes the new one.
 
-Quader stores nothing it could not check. A failed check answers `502`; the reason, which Mix does not print, stands in the answer.
+Quader stores nothing it could not check: a failed check answers `502` with the reason, which Mix does not print.
 
 Another Hex repository is entered by its URL, its public key (the file at `public_key`) in **Upstream public key** under
-**Advanced settings**. The repositories of a hex.pm organization are not offered.
+**Advanced settings**, which a failed stage **Keys** opens. hex.pm organizations are not offered.
 
 ### Test the connection
 
-**Test connection** checks the upstream with the keys in the form. After the stages of every remote come two of Hex:
+**Test connection** checks the upstream with the form's keys, in two stages of Hex after the common ones:
 
 | Stage | Shows | Fails when |
 |---|---|---|
 | **Keys** | the key that verified the upstream's key lists, valid until when | no key in the form, no such lists, a list expired or not verified by your root keys |
 | **Package list** | the packages, the repository named, the key, current until when | another key signed it, it is out of date or another repository's |
 
-The stage **Format** says when the address is a website, such as `https://hex.pm/`, or no Hex repository.
+**Format** fails on a website, such as `https://hex.pm/`, or no Hex repository.
 
 ### Search and mirror
 
-The tab **Upstream** searches the upstream's signed package list, the exact name first; nothing you type is sent upstream. A new package
-is found after five minutes, the default.
+The tab **Upstream** searches the upstream's signed package list, the exact name first, without sending what you type.
 
 A [mirror](../administer/remote-repositories.md#mirror) stores the tarballs of every release of the packages it is told to:
 
@@ -109,7 +109,7 @@ A [mirror](../administer/remote-repositories.md#mirror) stores the tarballs of e
 | `phoenix`, `phoenix_*` | that package and those whose name begins so |
 | empty | every package of the upstream; for hex.pm only with a storage limit: about 24,000 packages with 190,000 releases (December 2026) |
 
-Documentation is not mirrored, only fetched on request.
+Documentation is fetched on request only.
 
 ## One address for everything
 
@@ -134,10 +134,11 @@ A publish needs **deploy** on the repository.
 
 ```sh
 # example: the repository platform/hex
-HEX_API_URL=https://quader.example.com/api/hex/platform/hex/api HEX_API_KEY="$HEX_REPOS_KEY" mix hex.publish package
+export HEX_API_KEY="$HEX_REPOS_KEY"
+HEX_API_URL=https://quader.example.com/api/hex/platform/hex/api mix hex.publish package
 ```
 
-Or deploy the tarball `mix hex.build` wrote at its path:
+Or take the tarball `mix hex.build` wrote to **Upload package** on the repository's page, or deploy it at its path:
 
 ```sh
 # example: the repository platform/hex
@@ -169,7 +170,7 @@ mix hex.publish docs --revert 1.2.0     # deletes it, the release stays
 
 - Publishing documentation again replaces it, never the release.
 - `413`: larger than 16 MiB, 128 MiB unpacked or 10,000 files. `404`: the release is not in the repository.
-- Whoever may read a package may read its documentation.
+- Whoever may read a package may read its documentation. The README stands on the release's page for who may read the repository's wiki.
 
 ## Retire a release
 
@@ -183,13 +184,13 @@ mix hex.retire acme_billing 1.2.0 --unretire
 
 The reason is `other`, `invalid`, `security`, `deprecated` or `renamed`, the message 3 to 140 characters.
 
-On the version's page it is **Retire version** in the menu. A reason there that starts with `security: ` or another of the words gives
-Hex's reason, any other counts as `other`.
+On the version's page it is **Retire version** in the menu. A reason starting with `security: ` or another of the words gives Hex's
+reason, any other `other`.
 
 ## Look at a package
 
-`mix hex.info acme_billing` prints its description, releases and the line for `mix.exs`; `mix hex.info acme_billing 1.2.0` one release
-with its requirements. Both show what your token may read.
+The release's page shows its README, requirements, links, documentation and the lines for `mix.exs` and `rebar.config`; the checksums
+stand in its files' details. `mix hex.info acme_billing [1.2.0]` prints the same for your token.
 
 ## Advisories
 
@@ -206,8 +207,7 @@ the version's three numbers; `2.0.0-rc.1` counts as `2.0.0`.
 ## On a customer endpoint
 
 An [exposure rule](../operate/endpoints.md#exposure-rules) narrows by names, versions and a range as `mix.exs` writes it: `~> 1.2` or
-`>= 1.0.0 and < 2.0.0`. Everything Mix reads shows only what the rules expose. If a package has only
-pre-releases in the range, Mix takes one: let the rule expose pre-releases, or `mix deps.get` fails.
+`>= 1.0.0 and < 2.0.0`. Mix reads only what the rules expose; where a range holds only pre-releases, expose them or `mix deps.get` fails.
 
 ## Delete, restore, copy and move
 

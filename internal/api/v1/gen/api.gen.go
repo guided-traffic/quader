@@ -28998,8 +28998,12 @@ type SigningKey struct {
 	RetiredAt *time.Time `json:"retiredAt"`
 
 	// RetiredBy `<kind>:<name>` of who retired the key; null for none.
-	RetiredBy *string         `json:"retiredBy"`
-	State     SigningKeyState `json:"state"`
+	RetiredBy *string `json:"retiredBy"`
+
+	// SshFingerprint The key's fingerprint as `mix hex.repo show` prints it, for `rsa`: `SHA256:` and the unpadded Base64 of the SHA-256 of the key's
+	// SSH encoding, OpenSSH's form (formats/hex.md R-HEX-006). Null for `openpgp`.
+	SshFingerprint *string         `json:"sshFingerprint"`
+	State          SigningKeyState `json:"state"`
 
 	// WithheldAt When a restore's journal replay withheld the key; null in every other state.
 	WithheldAt *time.Time `json:"withheldAt"`

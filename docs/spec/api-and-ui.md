@@ -6360,7 +6360,7 @@ Priority: **MVP** · Covers: UI-032
   (`400 not_applicable`) is said in a sentence of the screen's own, "This path names no file or document that a member stores: the
   virtual repository answers it without its members, …", without Retry
   ([Q-UI-2409](#q-ui-2409--a-refusal-of-the-request-as-it-was-asked-offers-no-retry)).
-- Default deployment target: picker over the selected local repositories, or none.
+- **Deployment target**, the word of the creation form (formats/hex.md Q-HEX-127): picker over the selected local repositories, or none.
 - A live region announces each change ("npm-remote moved to position 2 of 3").
 - A cycle reported by the server (422 with pointer) is shown on the offending member.
 

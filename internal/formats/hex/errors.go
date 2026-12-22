@@ -67,7 +67,7 @@ func (f *Format) WriteError(w http.ResponseWriter, r *http.Request, err error) {
 		h.Set("Allow", strings.Join(e.Allow, ", "))
 		// A publish to a virtual repository without a deploy target (R-HEX-020, R-REPO-021).
 		if rf, ok := formats.RefusalFrom(r); ok && e.Code == errs.CodeNoDeployTarget {
-			text = rf.Name.Key + " has no deployment target: set Default deployment target (virtual.deployTarget) on its tab Members, or publish to a local repository."
+			text = rf.Name.Key + " has no deployment target: set Deployment target (virtual.deployTarget) on its tab Members, or publish to a local repository."
 		}
 	}
 	if e.RetryAfter > 0 || e.Kind == errs.RateLimited || e.Kind == errs.Unavailable {

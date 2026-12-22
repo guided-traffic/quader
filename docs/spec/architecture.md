@@ -3204,6 +3204,8 @@ type SetupTemplate struct {
 // and AsksCredential (the same, kept in every mode, ADR-749).
 // TokenVariable is the name of the environment variable a snippet reads the token from, set in the credential mode env alone, for a client
 // that stores the name and not the value (dart pub token add --env-var, formats/pub.md Q-PUB-55). It holds no credential.
+// PublicKey is the PEM of the repository's primary signing key, filled only for a format whose templates or guide name .PublicKey and
+// "" without a primary key (rebar3's repo_public_key, formats/hex.md R-HEX-022, Q-ARCH-1504).
 // A template that needs the registry URL without its scheme, the key of a keyed credential line, derives it with the
 // template function schemeless (Q-ARCH-257).
 // A template of a format whose items are paths (the generic format) spells a file's path as SetupPathRef ("<path>"), the name a
@@ -18655,6 +18657,27 @@ flowchart LR
 disagree with the body. Only a format's route opens such a path ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-725). An
 addition: `ContractVersion` stays 29. **Applied in the spec:** R-ARCH-008's contract block; [repositories-and-proxy.md](repositories-and-proxy.md)
 R-REPO-003, Q-REPO-723 to Q-REPO-725; [formats/hex.md](formats/hex.md) R-HEX-009, Q-HEX-113.
+
+### Q-ARCH-1504 · A setup template reads the repository's primary public key from the setup data
+
+Status: **Decided by the development agent** on 2026-12-22 in building package HEX-12 — selected from the options below; it stands until
+the owner objects. Built: `SetupData.PublicKey` of [setup.go](../../internal/formats/setup.go), `setupPublicKey` of
+[setup_public_key.go](../../internal/api/v1/setup_public_key.go)
+([ADR-911](../decisions.md#adr-911--a-setup-template-may-name-the-repositorys-primary-public-key)). Tests:
+`TestR_HEX_022_TheSetupWritesThePrimaryKey`, `TestR_HEX_022_Snippets`.
+
+Context: a client that holds a repository's key as text in its configuration (rebar3's `repo_public_key`) needs the key in the snippet.
+The templates see `SetupData`, which the API fills; the custody holds the keys ([repositories-and-proxy.md](repositories-and-proxy.md)
+R-REPO-080).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A field `PublicKey` of `SetupData`, filled from the custody where a template or the guide names it (chosen) | The snippet and the guide are complete as copied; no other format reads a key | A field of the contract |
+| (b) The web fills a placeholder | No contract change | Each client of the setup answer repeats it |
+| (c) A key read by the format through its data ports | The format decides | Templates are text and run without ports |
+
+**Choice:** (a). An addition: `ContractVersion` stays 29. **Applied in the spec:** R-ARCH-008's contract block;
+[formats/hex.md](formats/hex.md) R-HEX-022, Q-HEX-122.
 
 ## What this does not cover
 

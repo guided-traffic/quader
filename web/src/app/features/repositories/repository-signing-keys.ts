@@ -388,7 +388,8 @@ export class RepositorySigningKeys {
   /**
    * The addresses of the key files clients fetch, built from the configured base URL; none without one (Q-UI-75). An OpenPGP format serves
    * one file with every served certificate at `signing-key.asc` of the repository (R-DEB-018, R-RPM-006); apk serves one PEM file per
-   * served key at `-/keys/<keyName>`, the primary's and, during a rotation, the next key's (R-APK-011, Q-UI-2365).
+   * served key at `-/keys/<keyName>`, the primary's and, during a rotation, the next key's (R-APK-011, Q-UI-2365); Hex serves the
+   * primary key alone at `public_key`, which a client holds as its one key (formats/hex.md R-HEX-006, Q-HEX-10).
    */
   protected readonly keyFiles = computed<readonly { label: string; url: string; copy: string }[]>(() => {
     const base = this.baseUrl();
@@ -397,6 +398,11 @@ export class RepositorySigningKeys {
     const root = `${base}${protocolPath(format, this.key())}`;
     if (this.kind() !== 'rsa') {
       return [{ label: $localize`:@@signing-keys.key-file:Key file`, url: `${root}signing-key.asc`, copy: $localize`:@@signing-keys.copy-key-file:Copy the key file's address` }];
+    }
+    if (format.name === 'hex') {
+      return this.primary()
+        ? [{ label: $localize`:@@signing-keys.key-file.public-key:Public key file`, url: `${root}public_key`, copy: $localize`:@@signing-keys.copy-key-file.public-key:Copy the public key file's address` }]
+        : [];
     }
     return (this.keys() ?? [])
       .filter((k) => (k.state === 'primary' || k.state === 'next') && k.keyName)
@@ -492,9 +498,15 @@ export class RepositorySigningKeys {
 
   /**
    * The key's fingerprint, whole, to compare with what a client installed (R-DEB-018); for apk's kind `rsa` also the key id a v3 index's
-   * signature names, which `apk adbdump` prints (R-APK-010, Q-API-610).
+   * signature names, which `apk adbdump` prints (R-APK-010, Q-API-610), for Hex the fingerprint Mix prints (formats/hex.md R-HEX-006).
    */
   protected hashes(k: SigningKey): readonly HashFact[] {
+    // Hex's client names a key by OpenSSH's fingerprint, which `mix hex.repo show hexpm` prints (formats/hex.md R-HEX-006).
+    if (this.format()?.name === 'hex') {
+      return k.sshFingerprint
+        ? [fingerprintFact(k.fingerprint), fingerprintFact(k.sshFingerprint, $localize`:@@hash.mix-fingerprint:Fingerprint in Mix`)]
+        : [fingerprintFact(k.fingerprint)];
+    }
     return k.keyId ? [fingerprintFact(k.fingerprint), keyIdFact(k.keyId)] : [fingerprintFact(k.fingerprint)];
   }
 

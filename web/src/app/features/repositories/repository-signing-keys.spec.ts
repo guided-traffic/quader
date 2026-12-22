@@ -347,4 +347,30 @@ describe('Signing keys panel', () => {
     expect(text(alone.root.querySelector('label[for="signing-import-key"]')!)).toBe('PEM private key');
     expect(keyErrorText(new ApiError(422, { code: 'signing_key_unsupported', detail: '' }, null), 'rsa')).toContain('2048 to 8192');
   });
+
+  it('R-UI-290 R-HEX-006 a Hex repository names its one public_key file and, as a detail, the fingerprint Mix prints', async () => {
+    const mix = 'SHA256:O1LOYhHFW4kcrblKAxROaDEzLD8bn1seWbe5tq8TRsk';
+    const primary = signingKey('ab'.repeat(32), 'primary', { kind: 'rsa', algorithm: 1, bits: 2048, sshFingerprint: mix, boundSince: null });
+    const next = signingKey('cd'.repeat(32), 'next', { kind: 'rsa', algorithm: 1, bits: 2048, sshFingerprint: null, boundSince: null });
+    const hex = (keys: SigningKey[]) =>
+      renderScreen(RepositorySigningKeys, {
+        inputs: { key: 'web/hex-local', canManage: true, format: { ...DEB_FORMAT, name: 'hex', protocolBasePath: DEB_FORMAT.protocolBasePath.replace('deb', 'hex'), signingKeys: { kind: 'rsa', rotation: 'announce', remotes: true } } },
+        setup: (get) => {
+          const fake = get(SigningKeysApi) as FakeSigningKeysApi;
+          fake.keys = keys;
+          fake.kind = 'rsa';
+        },
+      });
+    const r = await hex([primary, next]);
+    const files = [...r.root.querySelectorAll('[data-testid="signing-key-file"]')];
+    // The client holds one key: the file is the primary's alone, also while a next key waits.
+    expect(files.map((f) => f.querySelector('code')?.textContent)).toEqual(['https://quader.example.net/api/hex/web/hex-local/public_key']);
+    expect(text(files[0]!)).toContain('Public key file');
+    // The fingerprint stands in the key's details, never in its row's text (R-UI-283).
+    expect(text(rows(r.root)[0]!)).not.toContain(mix);
+    rows(r.root)[0]!.querySelector<HTMLButtonElement>('th quader-hash-details button')!.focus();
+    await settle(r.fixture);
+    expect(text(document.querySelector('quader-detail-popover-panel')!)).toContain('Fingerprint in Mix' + mix);
+    await expectAccessible(r.root);
+  });
 });

@@ -64,7 +64,7 @@ Formats with settings of their own, under **Advanced settings**: [npm](../format
 
 A virtual repository asks its members, repositories of its project and format, in order; the first answer wins. A virtual
 member's members stand in its place, under its rules.
-**Default deployment target** names the local member that takes a publish; **None** makes it read-only. **Explain a path** shows each member's answer to a path and the document it reads.
+**Deployment target** names the local member that takes a publish; **None** makes it read-only. **Explain a path** shows each member's answer to a path and the document it reads.
 
 A member may also be a registry of the project Upstream that is switched on, written `upstream/<key>`.
 One switched off later stays in the list as a placeholder and is skipped:

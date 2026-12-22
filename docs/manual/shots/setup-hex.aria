@@ -1,0 +1,73 @@
+- heading "Set up client" [level=1]
+- img "Private": lock
+- link "platform/hex-all":
+  - /url: /ui/projects/platform/repositories/hex-all
+- text: Hex Virtual
+- textbox "Client address": https://localhost:<port>/api/hex/platform/hex-all/
+- button "Copy client address"
+- text: Client
+- combobox "Client":
+  - option "Mix" [selected]
+  - option "rebar3"
+- paragraph:
+  - strong: Token
+  - text: The snippets read it from
+  - code: QUADER_TOKEN
+  - text: .
+- button "Create a token"
+- checkbox "It may also publish"
+- text: It may also publish
+- button "More options"
+- region "Configure":
+  - heading "Configure" [level=2]
+  - paragraph: "Mix and rebar3 send this variable's token with every request and store it nowhere: set it per shell or job."
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: "$ export HEX_REPOS_KEY=\"${QUADER_TOKEN}\""
+  - paragraph:
+    - text: Makes the repository Mix's
+    - code: hexpm
+    - text: for every project. Keep
+    - code: "--no-oauth-exchange"
+    - text: ": without it Mix sends the token to hex.pm."
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: "$ curl -fsS -H \"Authorization: $HEX_REPOS_KEY\" -o quader-hex-all.pem https://localhost:<port>/api/hex/platform/hex-all/public_key $ mix hex.repo set hexpm --url https://localhost:<port>/api/hex/platform/hex-all \\ --public-key quader-hex-all.pem --no-oauth-exchange"
+- region "Install":
+  - heading "Install" [level=2]
+  - paragraph:
+    - text: Add to the deps of
+    - code: mix.exs
+    - text: ", then run"
+    - code: mix deps.get
+    - text: .
+  - figure "File mix.exs":
+    - text: mix.exs
+    - button "Download mix.exs": Download
+    - button "Copy snippet"
+    - text: "{:acme_hello, \"~> <version>\"}"
+- region "Publish":
+  - heading "Publish" [level=2]
+  - paragraph: Builds the package and its documentation and publishes both to this repository's API.
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: "$ export HEX_API_KEY=\"${QUADER_TOKEN}\" $ HEX_API_URL=https://localhost:<port>/api/hex/platform/hex-all/api mix hex.publish"
+- region "Guide":
+  - heading "Guide" [level=2]
+  - heading "What a virtual repository is" [level=3]:
+    - button "What a virtual repository is"
+  - heading "Set the repository as hexpm" [level=3]:
+    - button "Set the repository as hexpm"
+  - heading "The token in HEX_REPOS_KEY, and in CI" [level=3]:
+    - button "The token in HEX_REPOS_KEY, and in CI"
+  - heading "Add dependencies" [level=3]:
+    - button "Add dependencies"
+  - heading "Publish packages and documentation" [level=3]:
+    - button "Publish packages and documentation"
+  - heading "mix.lock and rebar.lock" [level=3]:
+    - button "mix.lock and rebar.lock"
+  - heading "Troubleshooting" [level=3]:
+    - button "Troubleshooting"

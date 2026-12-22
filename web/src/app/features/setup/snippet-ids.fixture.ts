@@ -148,6 +148,19 @@ export const RENDERED_SNIPPET_IDS: Readonly<Record<string, readonly string[]>> =
     'helm-push.install',
     'helm-push.publish',
   ],
+  'hex:mix': [
+    'mix.configure.env',
+    'mix.configure.repo',
+    'mix.install',
+    'mix.install.remote',
+    'mix.publish',
+  ],
+  'hex:rebar3': [
+    'rebar3.configure.config',
+    'rebar3.configure.env',
+    'rebar3.install',
+    'rebar3.install.remote',
+  ],
   'huggingface:datasets': [
     'datasets.configure.env',
     'datasets.install',

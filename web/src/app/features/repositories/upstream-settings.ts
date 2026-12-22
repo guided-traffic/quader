@@ -63,9 +63,13 @@ import { SourceAccess, SourceHostChoice, SourceHosts, withSourceHosts } from './
 
 /**
  * The setting a failed stage asks for, by its reason (R-UI-288): an RPM upstream that signs its metadata while the form holds no
- * upstream keys (formats/rpm.md Q-RPM-94).
+ * upstream keys (formats/rpm.md Q-RPM-94); a Hex upstream other than hex.pm while the form holds no key, whose public key the advanced
+ * settings keep (formats/hex.md R-HEX-023, Q-HEX-123).
  */
-const SETTING_OF_REASON: Readonly<Record<string, string>> = { rpm_upstream_keys_missing: '/rpm/upstreamKeys' };
+const SETTING_OF_REASON: Readonly<Record<string, string>> = {
+  rpm_upstream_keys_missing: '/rpm/upstreamKeys',
+  hex_key_missing: '/hex/upstreamPublicKey',
+};
 
 /** The id of the section; a server error at a pointer of the upstream settings that has no control lands here. */
 export const UPSTREAM_SECTION_ID = 'f-remote-upstream';

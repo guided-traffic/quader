@@ -204,7 +204,7 @@ describe('Virtual repository member editor (R-UI-022)', () => {
     expect(keys(root, 'vm-members')).toEqual(['npm-team']);
     expect(keys(root, 'vm-available')).toContain('npm-local');
     expect(live(root)).toContain('npm-local removed');
-    expect(live(root)).toContain('default deployment target is now none');
+    expect(live(root)).toContain('deployment target is now none');
     expect(root.querySelector<HTMLSelectElement>('select[name="deployTarget"]')!.value).toBe('');
   });
 
@@ -279,7 +279,7 @@ describe('Virtual repository member editor (R-UI-022)', () => {
       ],
     });
     const order = [...root.querySelectorAll('[data-testid="vm-effective"] li')].map((li) => text(li));
-    expect(order).toEqual(['npm-local Local Default deployment target', 'npm-team Local through npm-other-virtual', 'npm-remote Remote']);
+    expect(order).toEqual(['npm-local Local Deployment target', 'npm-team Local through npm-other-virtual', 'npm-remote Remote']);
     expect(text(option(root, 'vm-members', 'npm-other-virtual'))).toContain('Virtual');
     await expectAccessible(root);
   });
@@ -293,7 +293,7 @@ describe('Virtual repository member editor (R-UI-022)', () => {
   it('R-UI-022 the effective resolution order is the saved list with the deployment target marked, and a path is explained member by member', async () => {
     const { fixture, root, api } = await render({ members: ['npm-local', 'npm-remote'], target: 'npm-local' });
     const order = [...root.querySelectorAll('[data-testid="vm-effective"] li')].map((li) => text(li));
-    expect(order).toEqual(['npm-local Local Default deployment target', 'npm-remote Remote']);
+    expect(order).toEqual(['npm-local Local Deployment target', 'npm-remote Remote']);
 
     api.resolutionFor = (ref, path) => ({
       repository: ref,

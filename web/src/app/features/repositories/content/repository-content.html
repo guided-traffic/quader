@@ -249,6 +249,21 @@
           />
         </div>
       }
+      @if (hexPublish(); as repo) {
+        <!-- A Hex repository's mix hex.publish under its Upload package (formats/hex.md R-HEX-023). -->
+        <div listActs class="pub-publish" data-testid="hex-publish">
+          <quader-client-command
+            format="hex"
+            client="mix"
+            version=""
+            tab="publish"
+            snippetId="mix.publish"
+            [repository]="repo"
+            [commandLabel]="cargoPublishLabel"
+            [copyLabel]="cargoPublishCopy"
+          />
+        </div>
+      }
       @if (pubPublish(); as repo) {
         <!-- A Dart and Flutter repository's publish under its Upload package (formats/pub.md R-PUB-025): the pubspec's line, then the command. -->
         <div listActs class="pub-publish" data-testid="pub-publish">

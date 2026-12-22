@@ -3,6 +3,8 @@ package hex
 import (
 	"context"
 	"encoding/hex"
+	"path"
+	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/hex/hexver"
@@ -16,9 +18,12 @@ import (
 //	summary  the description, the licenses; the retirement as the version's yank (R-API-085, R-HEX-014)
 //	details  + kind "hex-package"; package (name, version, description, app, elixir, buildTools, links, whose addresses the
 //	         publisher wrote and nobody checked); dependencies (the requirements in the tarball's order: name, requirement, optional,
-//	         app where it is not the name); documentation, whether it is stored; outerChecksum and innerChecksum (details, R-UI-283); the content key, the outer checksum
+//	         app where it is not the name); documentation, whether it is stored; outerChecksum and innerChecksum (details, R-UI-283); the content key, the outer checksum;
+//	         whether the release keeps a README; readmeCut, with the README only, where the publish kept its start alone
+//	readme   the README of contents.tar.gz (Q-HEX-55): Markdown by its name, else text Quader shows as it is
 //
-// The README a release keeps is not described: it is wiki content, whose level the format does not have yet (Q-HEX-66, H-4640).
+// The README is wiki content (Q-HEX-121, R-AUTHZ-034): the core drops it and HasReadme for a caller who may not read the wiki. The
+// documentation tarball is a file of the release, read with the artifacts (Q-HEX-66).
 
 // View is the format's part of the package screens.
 func (f *Format) View() formats.ViewAdapter { return viewAdapter{} }
@@ -125,7 +130,7 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 	if err != nil {
 		return nil, err
 	}
-	rs, err := st.ViewVersions(ctx, ids)
+	rs, err := st.ViewVersions(ctx, ids, want.Has(formats.ViewDetails|formats.ViewReadme))
 	if err != nil {
 		return nil, err
 	}
@@ -143,6 +148,7 @@ const (
 	memberDocumentation = "documentation"
 	memberOuterChecksum = "outerChecksum"
 	memberInnerChecksum = "innerChecksum"
+	memberReadmeCut     = "readmeCut"
 	viewPackage         = "hex-package"
 )
 
@@ -166,6 +172,10 @@ func describe(r rows.ViewVersion, want formats.ViewFields) formats.ViewData {
 	if !want.Has(formats.ViewDetails) {
 		return d
 	}
+	d.HasReadme = r.Readme.Name != ""
+	if d.HasReadme && want.Has(formats.ViewReadme) {
+		d.Readme, d.ReadmeFile, d.ReadmeText = strings.ToValidUTF8(string(r.Readme.Text), ""), r.Readme.Name, !markdownName(r.Readme.Name)
+	}
 	outer := hex.EncodeToString(r.OuterChecksum[:])
 	d.ContentKey = "sha256 " + outer
 	deps := make([]rows.Requirement, len(r.Requirements))
@@ -184,5 +194,14 @@ func describe(r rows.ViewVersion, want formats.ViewFields) formats.ViewData {
 		memberOuterChecksum: outer,
 		memberInnerChecksum: hex.EncodeToString(r.InnerChecksum[:]),
 	}
+	if d.Readme != "" && r.Readme.Cut {
+		d.Metadata[memberReadmeCut] = true
+	}
 	return d
+}
+
+// markdownName reports a README Quader renders as Markdown: README.md and README.markdown in any case (Q-HEX-55); any other is text.
+func markdownName(name string) bool {
+	ext := strings.ToLower(path.Ext(name))
+	return ext == ".md" || ext == ".markdown"
 }

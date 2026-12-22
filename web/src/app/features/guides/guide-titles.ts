@@ -288,6 +288,17 @@ function guideTitles(): Readonly<Record<string, string>> {
     'vsx.publish': $localize`:@@guide.title.vsx.publish:Publish extensions`,
     'vsx.maintain': $localize`:@@guide.title.vsx.maintain:Delete and restore versions`,
     'vsx.troubleshooting': $localize`:@@guide.title.vsx.troubleshooting:Troubleshooting`,
+    // Hex (formats/hex.md R-HEX-022)
+    'hex.local.what': $localize`:@@guide.title.hex.local.what:What a local repository is`,
+    'hex.remote.what': $localize`:@@guide.title.hex.remote.what:What a remote repository is`,
+    'hex.virtual.what': $localize`:@@guide.title.hex.virtual.what:What a virtual repository is`,
+    'hex.configure': $localize`:@@guide.title.hex.configure:Set the repository as hexpm`,
+    'hex.authenticate': $localize`:@@guide.title.hex.authenticate:The token in HEX_REPOS_KEY, and in CI`,
+    'hex.install': $localize`:@@guide.title.hex.install:Add dependencies`,
+    'hex.publish': $localize`:@@guide.title.hex.publish:Publish packages and documentation`,
+    'hex.maintain': $localize`:@@guide.title.hex.maintain:Retire and revert releases`,
+    'hex.lockfiles': $localize`:@@guide.title.hex.lockfiles:mix.lock and rebar.lock`,
+    'hex.troubleshooting': $localize`:@@guide.title.hex.troubleshooting:Troubleshooting`,
   };
 }
 

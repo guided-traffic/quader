@@ -79,7 +79,7 @@ test('R-UI-022 with the keyboard only an administrator adds two members, reorder
   });
 
   await test.step('the default deployment target is one of the local members', async () => {
-    await page.getByLabel('Default deployment target').selectOption(localKey);
+    await page.getByLabel('Deployment target').selectOption(localKey);
   });
 
   await test.step('Save changes stores the order', async () => {
@@ -94,7 +94,7 @@ test('R-UI-022 with the keyboard only an administrator adds two members, reorder
 
   await test.step('the effective resolution order is the saved list and a path is explained member by member', async () => {
     const order = page.getByRole('list').filter({ has: page.locator('li', { hasText: teamKey }) }).last();
-    await expect(order.getByRole('listitem')).toHaveText([new RegExp(teamKey), new RegExp(`${localKey}.*Default deployment target`)]);
+    await expect(order.getByRole('listitem')).toHaveText([new RegExp(teamKey), new RegExp(`${localKey}.*Deployment target`)]);
     await page.getByLabel('Explain a path').fill('left-pad');
     await page.getByRole('button', { name: 'Explain', exact: true }).click();
     const table = page.getByRole('table', { name: 'How each member is asked for the path' });

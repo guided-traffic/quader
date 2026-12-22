@@ -1,0 +1,1 @@
+Add the dependency to `mix.exs` as `{:<package>, "~> <version>"}` or to `rebar.config` as `{deps, [{<package>, "<version>"}]}`, then run `mix deps.get` or `rebar3 compile`. A release's page names both lines with its version. `mix hex.outdated` and `rebar3 upgrade` read the newest versions from this repository.

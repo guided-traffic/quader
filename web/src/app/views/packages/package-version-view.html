@@ -1279,6 +1279,29 @@
                     }
                   </dl>
                 }
+                <!-- What a Hex release needs beside its requirements (formats/hex.md R-HEX-023): the Elixir requirement it declares. -->
+                @if (hexRequires().length > 0) {
+                  <h2 i18n="@@pkg.pub.requires">Requires</h2>
+                  <dl class="facts" data-testid="hex-requires">
+                    @for (r of hexRequires(); track r[0]) {
+                      <dt>{{ r[0] }}</dt>
+                      <dd><code translate="no">{{ r[1] }}</code></dd>
+                    }
+                  </dl>
+                }
+                <!-- A Hex release's documentation, the tarball mix hex.publish sent beside it (formats/hex.md R-HEX-013, R-HEX-023). -->
+                @if (hexDocs(); as docs) {
+                  <h2 i18n="@@pkg.hex.documentation">Documentation</h2>
+                  <p class="hex-docs" data-testid="hex-docs">
+                    @if (docs.file; as f) {
+                      <a [href]="f.contentUrl" download quaderDownload translate="no">{{ docs.path }}</a>
+                      <span class="secondary">&ngsp;· <span [attr.title]="f.sizeBytes + ' B'">{{ size(f.sizeBytes) }}</span></span>
+                    } @else {
+                      <span translate="no">{{ docs.path }}</span>
+                    }
+                    <span class="secondary block" i18n="@@pkg.hex.documentation-hint">The HTML documentation as a tarball; mix hex.docs fetch reads it too.</span>
+                  </p>
+                }
                 <!-- What an R package needs beside its dependencies (formats/cran.md R-CRAN-024): the R version of Depends, the system's
                      requirements as written, whether it compiles. -->
                 @if (cranRequires().length > 0) {

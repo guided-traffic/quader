@@ -2,10 +2,12 @@
 -- R-HEX-024, R-API-086): a generic version meets its release by the repository, the package's name and the version, all as Hex writes them.
 
 -- name: HexViewVersions :many
--- What the screens show of the given versions: the release's checksums, requirements, metadata and retirement, and whether its
--- documentation is stored, which it is not while it lies in the trash. A version without a release's row is absent.
+-- What the screens show of the given versions: the release's checksums, requirements, metadata and retirement, whether its
+-- documentation is stored, which it is not while it lies in the trash, and its README's file name; the README's text (up to 64 KiB) only
+-- with readme, for a version's own page. A version without a release's row is absent.
 SELECT pv.id, r.name, r.version, r.inner_checksum, r.outer_checksum, r.requirements, r.meta, r.retired_reason, r.retired_msg,
-       r.published_at, r.changed_at, (d.id IS NOT NULL)::boolean AS has_docs
+       r.published_at, r.changed_at, (d.id IS NOT NULL)::boolean AS has_docs, r.readme_name, r.readme_cut,
+       (CASE WHEN sqlc.arg(readme)::boolean THEN r.readme ELSE ''::bytea END)::bytea AS readme
   FROM package_versions pv
   JOIN packages p ON p.id = pv.package_id
   JOIN hex_releases r ON r.repo_id = p.repo_id AND r.name = p.name AND r.version = pv.version

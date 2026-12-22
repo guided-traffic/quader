@@ -46,8 +46,8 @@ func TestR_API_053_EveryFormatNamesItsClients(t *testing.T) {
 		"cran": {"r", "renv", "pak"},
 		// the editors and tools whose gallery or registry URL the setup can name; VS Code is none of them (formats/vsx.md R-VSX-004, R-VSX-005)
 		"vsx": {"vscodium", "code-server", "kiro", "devin-desktop", "theia", "ovsx"},
-		// Mix and rebar3 come with their snippets (formats/hex.md R-HEX-022, package HEX-12)
-		"hex": nil,
+		// Mix reads and publishes; rebar3 reads, and its plugin's publish is Mix's request (formats/hex.md R-HEX-021, R-HEX-022)
+		"hex": {"mix", "rebar3"},
 	}
 	seen := map[formats.ID]bool{}
 	for _, d := range formats.Descriptors() {

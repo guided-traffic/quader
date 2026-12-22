@@ -781,6 +781,7 @@ formats.SetupData: field ImagePrefix string
 formats.SetupData: field Key string
 formats.SetupData: field LocalPrefixes []string
 formats.SetupData: field Project string
+formats.SetupData: field PublicKey string
 formats.SetupData: field RegistryURL string
 formats.SetupData: field Repository string
 formats.SetupData: field RequiresAuth bool

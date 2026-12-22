@@ -55,7 +55,7 @@ func New() *Format {
 }
 
 // Descriptor returns the catalog entry of R-HEX-001: the class local here, remote in remoteFacts (remote.go), virtual in virtualFacts
-// (virtual.go). The clients come with package HEX-12.
+// (virtual.go).
 func (f *Format) Descriptor() formats.Descriptor {
 	d := formats.Descriptor{
 		Facts: catalog.Facts{
@@ -66,7 +66,9 @@ func (f *Format) Descriptor() formats.Descriptor {
 			Layout:           Layout,
 			ProtocolBasePath: "/api/hex/{project}/{key}/",
 			// Patterns, claims and rules act on the package name, compared as written (R-HEX-003, R-HEX-025).
-			PatternSubject:  formats.SubjectName,
+			PatternSubject: formats.SubjectName,
+			// A release's README on its page is wiki content; its documentation tarball is a file of the release (Q-HEX-66, Q-HEX-121).
+			Wiki:            true,
 			PackageNames:    true,
 			PriorityMembers: true,
 			PinsAndClaims:   true,
@@ -74,6 +76,7 @@ func (f *Format) Descriptor() formats.Descriptor {
 			OwnershipDefault: catalog.OwnershipEnforce,
 		},
 		ContractVersion: formats.ContractVersion,
+		Clients:         clients(), // Mix and rebar3 (setup.go, R-HEX-021, R-HEX-022)
 		Names:           names{},
 		PropertyPrefix:  "hex.",
 		// The tarball is the version; a resolution reads packages/<name>, and such a read is no fetch (R-API-079).

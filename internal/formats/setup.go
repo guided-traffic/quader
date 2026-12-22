@@ -246,6 +246,10 @@ type SetupData struct {
 	// guide name this field; empty for a Bastion, whose project upstream is the installation's, and in a guide that names no
 	// repository.
 	UpstreamOn map[string]bool
+	// PublicKey is the PEM of the repository's primary signing key (R-REPO-080), for a format whose client takes the key's text in its
+	// configuration (formats/hex.md R-HEX-022: rebar3's repo_public_key). The API reads it only for a format whose templates or guide
+	// name this field; "" in a guide that names no repository, for a repository without a primary key and for a format without keys.
+	PublicKey string
 	// Facts are what the format's [SetupFacter] read of the repository the snippets are for, by the format's own names (formats/rpm.md
 	// R-RPM-025): the folder a client reads the repository at, and what the repository's settings make its clients do. A template reads
 	// one with `index .Facts "<name>"`, which is "" for a fact not set: for every fact of a format without the capability and in the

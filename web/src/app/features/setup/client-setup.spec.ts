@@ -676,7 +676,7 @@ describe('Set up client', () => {
     it('R-UI-123 a virtual repository without a deployment target tells who can change it why there is nothing to publish, and links its settings', async () => {
       const r = await open({ project: 'web', key: 'npm-readonly' }, { capabilities: ['repositories:read-config'] });
       expect(stepHeadings(r)).toContain('3Publish');
-      expect(text(r.root)).toContain('has no default deployment target');
+      expect(text(r.root)).toContain('has no deployment target');
       const link = [...r.root.querySelectorAll('a')].find((a) => text(a).includes("Open the repository's settings"));
       expect(link?.getAttribute('href')).toBe('/projects/web/repositories/npm-readonly/settings');
 

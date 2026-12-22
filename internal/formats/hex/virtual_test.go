@@ -372,7 +372,7 @@ func TestR_HEX_020_WithoutADeployTargetEveryWriteNamesTheSetting(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if r.Code != http.StatusMethodNotAllowed || !strings.Contains(r.Body.String(), "Default deployment target (virtual.deployTarget)") {
+		if r.Code != http.StatusMethodNotAllowed || !strings.Contains(r.Body.String(), "Deployment target (virtual.deployTarget)") {
 			t.Errorf("%s %s: %d %q", c[0], c[1], r.Code, r.Body.String())
 		}
 	}

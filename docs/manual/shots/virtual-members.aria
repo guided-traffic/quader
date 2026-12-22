@@ -17,8 +17,8 @@
   - option "2. npmjs Remote"
 - paragraph: Alt with the arrow up or down key moves the selected member, Alt with Home moves it to the top.
 - status
-- text: Default deployment target
-- combobox "Default deployment target":
+- text: Deployment target
+- combobox "Deployment target":
   - 'option "None: the repository is read-only"'
   - option "npm-internal" [selected]
 - paragraph: Publishing to the virtual repository stores the package in this local member. Without one the repository is read-only.
@@ -27,7 +27,7 @@
 - heading "Effective resolution order" [level=3]
 - paragraph: The stored members in the order in which they are asked, a virtual member's own members in its place. A repository that is reached twice is asked the first time only.
 - list:
-  - listitem: npm-internal Local Default deployment target
+  - listitem: npm-internal Local Deployment target
   - listitem: npmjs Remote
 - text: Explain a path
 - textbox "Explain a path"

@@ -126,6 +126,7 @@ import { apkDependencies, apkFacts, apkFileHashes } from './apk-facts';
 import { condaDependencies, condaFacts, condaFileHashes, condaFileRows, condaFilesCut, condaLinks } from './conda-facts';
 import { rubygemsDependencies, rubygemsDescription, rubygemsFacts, rubygemsLinks } from './rubygems-facts';
 import { KeptText, pubDependencies, pubFacts, pubLinks, pubRequires, pubText } from './pub-facts';
+import { hexDependencies, hexDocsPath, hexFacts, hexFileHashes, hexLinks, hexRequires } from './hex-facts';
 import { KeptTextBlock } from './kept-text';
 import { CondaUnverifiedMark } from './conda-unverified-mark';
 import { cranDependencies, cranDescription, cranFacts, cranFileHashes, cranFileRows, cranLinks, cranPlatformName, cranRequires } from './cran-facts';
@@ -264,8 +265,8 @@ const LINKED_DEPENDENCIES: Readonly<Record<FormatName, boolean>> = {
   // An extension's dependencies and pack stand in the extension's block of its page (formats/vsx.md R-VSX-025); nothing reads the other
   // direction yet, so **Used by** would say that nothing uses it.
   vsx: false,
-  // A release's requirements come with the format's screens (formats/hex.md R-HEX-023, package HEX-12).
-  hex: false,
+  // A requirement names a package, which a Hex repository holds by its name as written (formats/hex.md R-HEX-003, R-HEX-023).
+  hex: true,
 };
 /** The formats whose versions may be Helm charts, which show the same chart blocks (Q-UI-2030). */
 const CHART_FORMATS: ReadonlySet<string> = new Set(['oci', 'helm']);
@@ -810,8 +811,7 @@ export class PackageVersionView {
       case 'vsx':
         return vsxDependencies(m, this.vsxDecisions());
       case 'hex':
-        // A release's requirements come with the format's screens (formats/hex.md R-HEX-023, package HEX-12).
-        return [];
+        return hexDependencies(m);
       case 'apk':
         return apkDependencies(m);
       case 'go':
@@ -873,10 +873,10 @@ export class PackageVersionView {
         return conanFacts(d.metadata);
       case 'cran':
         return cranFacts(d.metadata);
-      // An extension's facts stand in its own block, with the verified mark and the platforms (vsx-extension.ts, formats/vsx.md R-VSX-025);
-      // a Hex release's come with the format's screens (formats/hex.md R-HEX-023, package HEX-12).
-      case 'vsx':
       case 'hex':
+        return hexFacts(d.metadata);
+      // An extension's facts stand in its own block, with the verified mark and the platforms (vsx-extension.ts, formats/vsx.md R-VSX-025).
+      case 'vsx':
       case 'generic':
       case 'clamav':
       case 'huggingface':
@@ -1204,6 +1204,19 @@ export class PackageVersionView {
   protected readonly vsxDecisions = computed<ReadonlyMap<string, PackageDeliveryDecision>>(() => valueOf(this.vsxDecisionsRead) ?? new Map());
   protected readonly pub = computed(() => this.format() === 'pub');
   protected readonly pubRequires = computed(() => (this.pub() ? pubRequires(this.metadata()) : []));
+  /** **Requires** of a Hex release (formats/hex.md R-HEX-023): the Elixir requirement it declares. */
+  protected readonly hexRequires = computed(() => (this.format() === 'hex' ? hexRequires(this.metadata()) : []));
+  /**
+   * A Hex release's documentation (formats/hex.md R-HEX-013, R-HEX-023): the stored tarball `mix hex.publish` sent beside the release,
+   * the download where the page offers one; null for a release without documentation or another format.
+   */
+  protected readonly hexDocs = computed(() => {
+    const d = this.detail();
+    const path = d && this.format() === 'hex' ? hexDocsPath(d.metadata) : null;
+    if (!d || path === null) return null;
+    const file = d.files.find((f) => f.path === path) ?? null;
+    return { path, file: file && this.offersDownload(file) ? file : null };
+  });
   protected readonly pubChangelog = computed<KeptText | null>(() => (this.pub() && this.documentation() ? pubText(this.metadata(), 'changelog') : null));
   protected readonly pubLicense = computed<KeptText | null>(() => (this.pub() && this.documentation() ? pubText(this.metadata(), 'license') : null));
   /** The README as it is shown; one the format kept only the start of (`readmeCut`, Q-PUB-34) says that it is shortened. */
@@ -1293,6 +1306,7 @@ export class PackageVersionView {
     if (d.format === 'pub') return pubLinks(d.metadata);
     if (d.format === 'conan') return conanLinks(d.metadata);
     if (d.format === 'cran') return cranLinks(d.metadata);
+    if (d.format === 'hex') return hexLinks(d.metadata);
     if (d.format === 'vsx') return vsxLinks(d.metadata);
     // NuGet's repository branch and commit after its source (R-NUGET-038, Q-UI-1362): links where the page knows the host's addresses;
     // a Chocolatey package's five addresses after them (R-NUGET-049).
@@ -1482,7 +1496,8 @@ export class PackageVersionView {
   protected fileHashes(f: { readonly path: string; readonly sha256: string; readonly sha1: string }, manifest = false): HashFact[] {
     if (manifest) return [sha256Fact(f.sha256)];
     // An apk file's identity and datahash beside them, the checksums its index and its client check (R-APK-022).
-    // A conda file's MD5 beside them, the checksum its index names (R-CONDA-022), and an R package file's (R-CRAN-024).
+    // A conda file's MD5 beside them, the checksum its index names (R-CONDA-022), and an R package file's (R-CRAN-024); a Hex tarball's
+    // inner checksum, its SHA-256 being the outer one (R-HEX-023).
     const own =
       this.format() === 'apk'
         ? apkFileHashes(this.metadata(), f.path)
@@ -1490,7 +1505,9 @@ export class PackageVersionView {
           ? condaFileHashes(this.metadata(), f.path)
           : this.format() === 'cran'
             ? cranFileHashes(this.metadata(), f.path)
-            : [];
+            : this.format() === 'hex'
+              ? hexFileHashes(this.metadata(), f.path)
+              : [];
     return [sha256Fact(f.sha256), sha1Fact(f.sha1), ...own];
   }
   protected readonly digest = digestFact;

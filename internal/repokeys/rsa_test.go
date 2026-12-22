@@ -228,3 +228,19 @@ func oidOf(dotted string) asn1.ObjectIdentifier {
 	}
 	return id
 }
+
+// TestR_HEX_006_TheFingerprintIsTheOneMixPrints: the fingerprint of hex.pm's public key (internal/formats/hex/registry/testdata) in the
+// form `mix hex.repo show` prints, which is OpenSSH's: the value `ssh-keygen -lf` printed of the same key on 2026-12-22, OpenSSH 10.
+// A text that is no RSA public key has none. Microseconds.
+func TestR_HEX_006_TheFingerprintIsTheOneMixPrints(t *testing.T) {
+	raw, err := os.ReadFile("../formats/hex/registry/testdata/public_key.pem")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := RSASSHFingerprintOf(string(raw)), "SHA256:O1LOYhHFW4kcrblKAxROaDEzLD8bn1seWbe5tq8TRsk"; got != want {
+		t.Errorf("RSASSHFingerprintOf = %q, want %q", got, want)
+	}
+	if got := RSASSHFingerprintOf("not a key"); got != "" {
+		t.Errorf("RSASSHFingerprintOf of no key = %q", got)
+	}
+}

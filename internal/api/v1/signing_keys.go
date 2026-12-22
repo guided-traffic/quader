@@ -46,7 +46,8 @@ func (s *Server) signingKeyTarget(w http.ResponseWriter, r *http.Request, projec
 func signingKeyRep(k repokeys.Key) gen.SigningKey {
 	return gen.SigningKey{
 		Kind: gen.SigningKeyKind(k.Kind), Fingerprint: k.Fingerprint, KeyName: optString(k.KeyName), KeyId: optString(keyID(k)),
-		Algorithm: k.Algorithm, Bits: k.Bits,
+		SshFingerprint: optString(sshFingerprint(k)),
+		Algorithm:      k.Algorithm, Bits: k.Bits,
 		KeyCreatedAt: k.KeyCreated, BoundSince: optTime(k.BoundSince), State: gen.SigningKeyState(k.State),
 		Origin: gen.SigningKeyOrigin(k.Origin), PublicKey: k.PublicKey, CreatedAt: k.CreatedAt, CreatedBy: optString(k.CreatedBy),
 		PromotedAt: k.PromotedAt, PromotedBy: optString(k.PromotedBy), WithheldAt: k.WithheldAt, RetiredAt: k.RetiredAt,
@@ -60,6 +61,14 @@ func keyID(k repokeys.Key) string {
 		return ""
 	}
 	return repokeys.RSAKeyIDOf(k.PublicKey)
+}
+
+// sshFingerprint is the fingerprint Mix prints of a key of the kind rsa (formats/hex.md R-HEX-006); "" for every other kind.
+func sshFingerprint(k repokeys.Key) string {
+	if k.Kind != repokeys.KindRSA {
+		return ""
+	}
+	return repokeys.RSASSHFingerprintOf(k.PublicKey)
 }
 
 func signingKeyListRep(l repokeys.Listing) gen.SigningKeyList {

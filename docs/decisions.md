@@ -16603,6 +16603,33 @@ fails a path that needs none).
 **Spec:** [architecture.md](spec/architecture.md) R-ARCH-008, Q-ARCH-1500; [repositories-and-proxy.md](spec/repositories-and-proxy.md)
 R-REPO-003, Q-REPO-723, Q-REPO-724, Q-REPO-725; [formats/hex.md](spec/formats/hex.md) R-HEX-009, Q-HEX-113.
 
+### ADR-911 · A setup template may name the repository's primary public key
+
+**Status:** Decided by the development agent on 2026-12-22, building package HEX-12
+([Q-ARCH-1504](spec/architecture.md#q-arch-1504--a-setup-template-reads-the-repositorys-primary-public-key-from-the-setup-data)); it
+stands until the owner objects. An addition: `ContractVersion` stays 29.
+
+**Context.** rebar3 holds a Hex repository's key as text in `~/.config/rebar3/rebar.config` and fetches no key file. A setup template sees
+`formats.SetupData`, which carried no key, so the snippet could only show a placeholder for the reader to replace.
+
+**Decision.**
+
+- `formats.SetupData.PublicKey string`: the PEM of the repository's primary signing key, "" where it has none or the format's templates and
+  guide do not name `.PublicKey`.
+- The API fills it (`setupPublicKey` of `internal/api/v1/setup_public_key.go`) from the custody's list of the repository's keys, only when a
+  template of the answer or the guide names the field, so every other format's setup reads no key.
+- The signing key API's `SigningKey.sshFingerprint` names OpenSSH's fingerprint of a key of the kind `rsa`, which Mix prints (Q-HEX-124).
+
+**Consequences.** Hex's rebar3 snippet is complete as copied, in the setup and in the guide. A public key is no secret: the setup answers
+it to who may read the repository, as `<repo>/public_key` does. `internal/formats/testdata/contract.txt` records the field.
+
+**Alternatives considered.** The web filling a placeholder from the keys API (every client of the setup answer would need the same code,
+and a reader without the keys' right gets none). A shell line that appends the fetched key (a second run appends a second entry, and
+rebar3 takes the first).
+
+**Spec:** [architecture.md](spec/architecture.md) Q-ARCH-1504; [formats/hex.md](spec/formats/hex.md) R-HEX-006, R-HEX-022, Q-HEX-122,
+Q-HEX-124.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -17172,10 +17199,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-410 questions on [spec/architecture.md](spec/architecture.md).
+411 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 410 questions</summary>
+<summary>Q-ARCH: 411 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17589,6 +17616,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1492](spec/architecture.md#q-arch-1492--a-formats-own-stage-of-the-upstream-test-is-handed-the-settings-and-the-search-hint-hexnames-is-added) | A format's own stage of the upstream test is handed the settings, and the search hint `hexNames` is added | Decided by the development agent on 2026-12-21 in building package HEX-9 | (a) A field `Settings` of `ProbeRun`: the format's settings as the test's body carries them; the hint `hexNames` before `noSearch` | [ADR-902](#adr-902--a-formats-own-stage-of-the-upstream-test-is-handed-the-settings-and-hexs-search-hint) |
 | [Q-ARCH-1498](spec/architecture.md#q-arch-1498--the-contract-carries-the-settings-a-remotes-documents-are-checked-with-and-the-removal-of-replaced-files) | The contract carries the settings a remote's documents are checked with, and the removal of replaced files | Decided by the development agent on 2026-12-21 in building package HEX-REPLACE | (a) A list in the facts, a flag on the removed documents, a removal function on the fill's event | [ADR-905](#adr-905--a-format-declares-the-settings-its-remotes-documents-are-checked-with-and-a-fill-may-remove-files-the-upstream-replaced) |
 | [Q-ARCH-1500](spec/architecture.md#q-arch-1500--a-format-declares-a-constant-answer-on-its-route) | A format declares a constant answer on its route | Decided by the development agent on 2026-12-21 in building package ANON-ROUTE | (a) A field `Constant` of the route, a content type and a body the core answers after the match, before the decision and any lookup | [ADR-550](#adr-550--the-format-contract-gains-a-route-an-anonymous-caller-may-reach-and-the-hosts-authorization-code-login), [ADR-907](#adr-907--a-format-route-may-declare-a-constant-answer-given-before-the-repository-is-looked-up) |
+| [Q-ARCH-1504](spec/architecture.md#q-arch-1504--a-setup-template-reads-the-repositorys-primary-public-key-from-the-setup-data) | A setup template reads the repository's primary public key from the setup data | Decided by the development agent on 2026-12-22 in building package HEX-12 | (a) A field `PublicKey` of `SetupData`, filled from the custody where a template or the guide names it | [ADR-911](#adr-911--a-setup-template-may-name-the-repositorys-primary-public-key) |
 
 </details>
 
@@ -20115,10 +20143,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HEX
 
-92 questions on [spec/formats/hex.md](spec/formats/hex.md).
+99 questions on [spec/formats/hex.md](spec/formats/hex.md).
 
 <details>
-<summary>Q-HEX: 92 questions</summary>
+<summary>Q-HEX: 99 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20214,6 +20242,13 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HEX-117](spec/formats/hex.md#q-hex-117--a-signed-resources-input-is-its-payload-its-key-and-its-build) | A signed resource's input is its payload, its key and its build | Decided by the development agent on 2026-12-21 in building package HEX-CACHE | (a) The SHA-256 of the rendered payload, the key's PEM, the render version and the toolchain | — |
 | [Q-HEX-118](spec/formats/hex.md#q-hex-118--the-etag-of-a-registry-resource-is-its-inputs-digest) | The `ETag` of a registry resource is its input's digest | Decided by the development agent on 2026-12-21 in building package HEX-CACHE | (a) The input's digest | — |
 | [Q-HEX-119](spec/formats/hex.md#q-hex-119--the-signed-files-are-kept-in-each-replicas-rendition-cache) | The signed files are kept in each replica's rendition cache | Decided by the development agent on 2026-12-21 in building package HEX-CACHE | (a) The replica's rendition cache, the input as the key | — |
+| [Q-HEX-121](spec/formats/hex.md#q-hex-121--a-releases-readme-is-wiki-content-its-documentation-tarball-stays-a-file) | A release's README is wiki content; its documentation tarball stays a file | Decided by the development agent on 2026-12-22 in building package HEX-12 | (a) The README is wiki content, the documentation tarball a file | — |
+| [Q-HEX-122](spec/formats/hex.md#q-hex-122--rebar3s-snippet-holds-the-primary-key-written-by-the-server) | rebar3's snippet holds the primary key, written by the server | Decided by the development agent on 2026-12-22 in building package HEX-12 | (a) The API reads the primary key from the custody and hands it to the template, for a format whose templates name `.PublicKey` | [ADR-911](#adr-911--a-setup-template-may-name-the-repositorys-primary-public-key) |
+| [Q-HEX-123](spec/formats/hex.md#q-hex-123--the-upstreams-keys-stand-behind-the-advanced-settings) | The upstream's keys stand behind the advanced settings | Decided by the development agent on 2026-12-22 in building package HEX-12 | (a) Behind the advanced settings, opened at the field by a test whose stage Keys failed for want of a key | — |
+| [Q-HEX-124](spec/formats/hex.md#q-hex-124--the-api-names-the-fingerprint-mix-prints) | The API names the fingerprint Mix prints | Decided by the development agent on 2026-12-22 in building package HEX-12 | (a) A field `sshFingerprint` of every key of the kind `rsa`, shown for Hex as a detail | [ADR-911](#adr-911--a-setup-template-may-name-the-repositorys-primary-public-key) |
+| [Q-HEX-125](spec/formats/hex.md#q-hex-125--the-publish-exports-hex_api_key-on-a-line-of-its-own) | The publish exports `HEX_API_KEY` on a line of its own | Decided by the development agent on 2026-12-22 in building package HEX-12 | (a) `export HEX_API_KEY=…` on its own line, then `HEX_API_URL=… mix hex.publish` | — |
+| [Q-HEX-126](spec/formats/hex.md#q-hex-126--the-screens-upload-reads-the-release-from-metadataconfig) | The screen's upload reads the release from `metadata.config` | Decided by the development agent on 2026-12-22 in building package HEX-12 | (a) The screen reads `name` and `version` of the tarball's `metadata.config` and puts it at `tarballs/<name>-<version>.tar`; the file's own name where it cannot | — |
+| [Q-HEX-127](spec/formats/hex.md#q-hex-127--a-virtuals-target-is-the-deployment-target-everywhere) | A virtual's target is the **Deployment target** everywhere | Decided by the development agent on 2026-12-22 in building package HEX-12 | (a) **Deployment target** in the form, on the tab Members, in the refusal and in the manual | — |
 
 </details>
 

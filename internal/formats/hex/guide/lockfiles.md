@@ -1,0 +1,1 @@
+`mix.lock` and `rebar.lock` hold each release's checksums, which Quader keeps as they were published{{if eq .Class "remote"}} or as hex.pm lists them{{end}}: a lockfile written against hex.pm resolves through Quader unchanged, and the client refuses a tarball whose checksum differs. No token is written into a lockfile.

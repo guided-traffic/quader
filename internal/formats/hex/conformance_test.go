@@ -46,7 +46,11 @@ func conformance() formattest.Fixture {
 	const release = "api/packages/acme_tiny/releases/0.1.0"
 	documented := seed(held, seedDocs("acme_tiny", "0.1.0", "<h1>one</h1>"))
 	fx := formattest.Fixture{
-		Host: hostOptions,
+		Host:        hostOptions,
+		OptionNames: optionNames(),
+		// The heading of the README hextest packs at the root of contents.tar.gz: the page's README (Q-HEX-121); the tarball holds it
+		// compressed, and no other answer names it.
+		WikiSamples: []string{"# acme_tiny\n"},
 		Rejects: []string{
 			"tarballs/jason-1.4.4.tgz", "tarballs/jason.tar", "tarballs/Jason-1.4.4.tar", "tarballs/a-1.0.0.tar", "tarballs/x/y-1.0.0.tar",
 			"packages/a", "packages/jason/x", "keys/intermediate", "keys/signing", "repos/acme/packages/x", "api/oauth/token",
@@ -171,8 +175,6 @@ func conformance() formattest.Fixture {
 		NoLocalDocument: "the virtual handlers take each release from one member's rows at each request and never ask Resolver.Metadata (R-HEX-019)",
 		Skip: map[formattest.Check]string{
 			formattest.CheckMerge: "the core merges no path of the format: its own handlers take each release from one member (R-HEX-019, virtual_test.go)",
-			formattest.CheckWiki:  "no wiki content: a package's documentation is a tarball, stored and not rendered (R-HEX-013, H-4458)",
-			formattest.CheckSetup: "no clients yet: the setup snippets and the guide of Mix and rebar3 are R-HEX-022's (package HEX-12)",
 		},
 	}
 	remoteConformance(&fx)

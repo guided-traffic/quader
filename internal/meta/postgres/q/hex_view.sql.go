@@ -93,13 +93,19 @@ func (q *Queries) HexViewFind(ctx context.Context, arg HexViewFindParams) ([]int
 const hexViewVersions = `-- name: HexViewVersions :many
 
 SELECT pv.id, r.name, r.version, r.inner_checksum, r.outer_checksum, r.requirements, r.meta, r.retired_reason, r.retired_msg,
-       r.published_at, r.changed_at, (d.id IS NOT NULL)::boolean AS has_docs
+       r.published_at, r.changed_at, (d.id IS NOT NULL)::boolean AS has_docs, r.readme_name, r.readme_cut,
+       (CASE WHEN $1::boolean THEN r.readme ELSE ''::bytea END)::bytea AS readme
   FROM package_versions pv
   JOIN packages p ON p.id = pv.package_id
   JOIN hex_releases r ON r.repo_id = p.repo_id AND r.name = p.name AND r.version = pv.version
   LEFT JOIN items d ON d.id = r.docs_item_id AND d.repo_id = r.repo_id AND d.trashed_at IS NULL
- WHERE pv.id = ANY($1::bigint[])
+ WHERE pv.id = ANY($2::bigint[])
 `
+
+type HexViewVersionsParams struct {
+	Readme bool
+	Ids    []int64
+}
 
 type HexViewVersionsRow struct {
 	ID            int64
@@ -114,14 +120,18 @@ type HexViewVersionsRow struct {
 	PublishedAt   pgtype.Timestamptz
 	ChangedAt     pgtype.Timestamptz
 	HasDocs       bool
+	ReadmeName    string
+	ReadmeCut     bool
+	Readme        []byte
 }
 
 // What the screens, the search and the dependencies read of Hex versions (internal/formatdata/hex/facts.go; formats/hex.md R-HEX-023,
 // R-HEX-024, R-API-086): a generic version meets its release by the repository, the package's name and the version, all as Hex writes them.
-// What the screens show of the given versions: the release's checksums, requirements, metadata and retirement, and whether its
-// documentation is stored, which it is not while it lies in the trash. A version without a release's row is absent.
-func (q *Queries) HexViewVersions(ctx context.Context, ids []int64) ([]HexViewVersionsRow, error) {
-	rows, err := q.db.Query(ctx, hexViewVersions, ids)
+// What the screens show of the given versions: the release's checksums, requirements, metadata and retirement, whether its
+// documentation is stored, which it is not while it lies in the trash, and its README's file name; the README's text (up to 64 KiB) only
+// with readme, for a version's own page. A version without a release's row is absent.
+func (q *Queries) HexViewVersions(ctx context.Context, arg HexViewVersionsParams) ([]HexViewVersionsRow, error) {
+	rows, err := q.db.Query(ctx, hexViewVersions, arg.Readme, arg.Ids)
 	if err != nil {
 		return nil, err
 	}
@@ -142,6 +152,9 @@ func (q *Queries) HexViewVersions(ctx context.Context, ids []int64) ([]HexViewVe
 			&i.PublishedAt,
 			&i.ChangedAt,
 			&i.HasDocs,
+			&i.ReadmeName,
+			&i.ReadmeCut,
+			&i.Readme,
 		); err != nil {
 			return nil, err
 		}

@@ -4,8 +4,8 @@ Status: the leaves of the term formats, the registry, the names, versions and re
 HEX-5 of [hex-plan.md](../projektplan/plans/hex-plan.md)), the format with the classes local (HEX-6, HEX-7), remote (HEX-8; its
 connection test, search and mirror HEX-9) and virtual (HEX-10) are built: every route, the publish and the deploy by path, the registry
 rendered from rows and signed with the repository's key once per input (HEX-CACHE), `public_key`, the installs file, documentation, retirement, revert, the package's
-information, copies; advisories, dependents, release lines and exposure (HEX-11) for every class. The screens and the setup (HEX-12) and
-the clients' cases (HEX-13) come later. The requirements are in [spec/formats/hex.md](../spec/formats/hex.md).
+information, copies; advisories, dependents, release lines and exposure (HEX-11) for every class; the setup, the guide and the screens
+(HEX-12). The clients' cases (HEX-13) come later. The requirements are in [spec/formats/hex.md](../spec/formats/hex.md).
 
 Two facts to have in your head first:
 
@@ -193,7 +193,7 @@ A trashed release keeps its row: the queries join live items, so it leaves the r
 | When do I raise `renderVersion`? | When the bytes of one payload change: the `Signed` message, its gzip, the signature's form |
 | Why may the key not change between the `ETag` and the signature? | The file would carry another key's signature under the input's `ETag`; `signFile` compares the opened key with the PEM read first and answers `503` with `Retry-After` |
 | Why does a token without a scheme fail on a path that is no route? | The dispatcher asks the matched route for its scheme; no route, no scheme (R-HEX-007) |
-| Why `ScreenPublisher` with no screen? | The contract asks a `RawDeployer` to declare it; the screen's dialog is HEX-12's |
+| Why does `ScreenPublisher` name no route? | The screen's **Upload package** deploys by path: it reads `name` and `version` of `metadata.config` in the browser and puts the tarball at `tarballs/<name>-<version>.tar` (Q-HEX-126) |
 
 ## The class remote
 
@@ -291,6 +291,21 @@ flowchart LR
 | Why does a new advisory change the `ETag`? | It is part of the payload, so of the input whose digest the `ETag` is; Mix asks again with `If-None-Match` and gets the new file |
 | Why does a local repository answer none by default? | A package published to it counts as internal; `matchPublicAdvisories: always` matches it (R-VULN-010) |
 
+## Setup, guide and pages
+
+| Piece | Where | Rule |
+|---|---|---|
+| Clients | `clients` of [setup.go](../../internal/formats/hex/setup.go) | two tabs: Mix and rebar3, each configuring the repository as `hexpm` (R-HEX-022) |
+| Token | `<client>.env.configure` | `export HEX_REPOS_KEY=…`, only for a private repository with a credential; Mix and rebar3 send it without a scheme |
+| Mix | `mix.repo.configure` | `curl` of `public_key`, then `mix hex.repo set hexpm … --no-oauth-exchange`; never `--auth-key` or `HEX_MIRROR` (Q-HEX-9, Q-HEX-33) |
+| rebar3 | `rebar3.config.configure` | the global `rebar.config` with the primary key's text from `SetupData.PublicKey`, which the API reads from the custody only for a template that names it (`setup_public_key.go`, Q-HEX-122) |
+| Install, publish | `<client>.install`, `<client>.remote.install`, `mix.publish` | the deps line with `<package>` and `<version>`; the publish exports `HEX_API_KEY` on its own line (Q-HEX-125) |
+| Guide | [guide.go](../../internal/formats/hex/guide.go), [guide/](../../internal/formats/hex/guide) | ten sections; the CI job's lines use `${{.TokenEnvVar}}` |
+| The page's facts | [hex-facts.ts](../../web/src/app/views/packages/hex-facts.ts) | Requires (Elixir), Package details, links checked for their scheme, the requirements in order with `optional`, the documentation's path; the inner checksum a detail of the tarball (R-UI-283) |
+| README | `describe` of [view.go](../../internal/formats/hex/view.go) | wiki content (`Facts.Wiki`, Q-HEX-121): the text only with `ViewReadme`, `readmeCut` with it |
+| Upload | [hex-upload-dialog.ts](../../web/src/app/features/repositories/content/hex-upload-dialog.ts), [hex-api.ts](../../web/src/app/api/hex-api.ts) | an upload token, then `PUT /files/…/tarballs/<name>-<version>.tar` |
+| Key file, fingerprint | `keyFiles`, `hashes` of [repository-signing-keys.ts](../../web/src/app/features/repositories/repository-signing-keys.ts) | the primary's `public_key` alone; `sshFingerprint`, the form Mix prints, as a detail (Q-HEX-124) |
+
 ## Tests
 
 | Tier | Where | Data |
@@ -316,6 +331,10 @@ flowchart LR
 | Integration | `TestR_HEX_006_To_R_HEX_012_ALocalRepository` in [hexlocal](../../test/integration/hexlocal/repository_test.go): Mix's request, every refusal, the deploy, the credentials, the key of each repository, the trash, a reader of one name, a resource signed once per input (the rendition cache's misses in `/metrics`) | the same; about 6 s |
 | Integration | [docs_test.go](../../test/integration/hexlocal/docs_test.go) (`TestR_HEX_013_*`): documentation published, served, replaced, deleted and gone with its release; [retire_test.go](../../test/integration/hexlocal/retire_test.go) (`TestR_HEX_014_R_HEX_015_*`): a retirement in the next `Package`, the platform's yank, revert and restore, the information, copy and move with documentation | the same tarballs and a documentation of two pages under 2 KB; about 0.4 s and 0.9 s beside the repositories they create |
 | Integration | [scan_test.go](../../test/integration/hexlocal/scan_test.go) (`TestR_HEX_024_R_HEX_025_*`): a finding and the registry's advisories on a replica with Quader's data and none on one without, the version's facts, the search, dependents, an endpoint's requirement with and without pre-releases | eight tarballs of about 5 KB, two advisories; the subtests 0.4 s, a second replica |
+
+| Unit, setup | `TestR_HEX_022_Snippets` and `TestR_HEX_022_TheGuideGivesACIJobItsLines` in [setup_test.go](../../internal/formats/hex/setup_test.go): every class in four modes (private, public, credential mode none, no primary key), each snippet's exact text, no forbidden flag or variable; `TestR_HEX_022_TheSetupWritesThePrimaryKey` in [setup_public_key_test.go](../../internal/api/v1/setup_public_key_test.go); `TestR_HEX_006_TheFingerprintIsTheOneMixPrints` in [rsa_test.go](../../internal/repokeys/rsa_test.go) | strings and hex.pm's 451-byte key; under 0.1 s |
+| Web unit | [hex-facts.spec.ts](../../web/src/app/views/packages/hex-facts.spec.ts), [hex-api.spec.ts](../../web/src/app/api/hex-api.spec.ts), [hex-upload-dialog.spec.ts](../../web/src/app/features/repositories/content/hex-upload-dialog.spec.ts), one case each in `repository-content.spec.ts` and `repository-signing-keys.spec.ts` | metadata literals and tars of a few hundred bytes |
+| Renders | `hex-*`, `setup-hex-*`, `package-hex`, `package-version-hex-*`, `repository-settings-hex` of [screens.ts](../../web/e2e/renders/screens.ts) over the seed of [hex.ts](../../web/e2e/renders/hex.ts) | seven releases of about 5 KB; the remote `hex-cache` fetches one of a source the seed deletes after |
 
 No test runs Erlang or Elixir: the scripts in each `testdata` wrote the answers once in the pinned image. The clients' e2e cases come with
 HEX-13.

@@ -21,7 +21,7 @@ The source of a column is the format's `Descriptor`, its `Facts`, the optional i
 | `generic` | Generic | local, remote, virtual | `/files/{project}/{key}/` | – | curl; wget; PowerShell (Invoke-WebRequest) | yes | – | – | – |
 | `go` | Go | local, remote, virtual | `/api/go/{project}/{key}/` | `go.` | Go (go command) 1 | yes | `enforce` | – | – |
 | `helm` | Helm | local, remote, virtual | `/api/helm/{project}/{key}/` | `helm.` | Helm 4; Helm push plugin (helm cm-push) 0.11 | – | `enforce` | – | – |
-| `hex` | Hex | local, remote, virtual | `/api/hex/{project}/{key}/` | `hex.` | – | yes | `enforce` | – | – |
+| `hex` | Hex | local, remote, virtual | `/api/hex/{project}/{key}/` | `hex.` | Mix 1; rebar3 3 | yes | `enforce` | – | – |
 | `huggingface` | Hugging Face | local, remote, virtual | `/api/huggingface/{project}/{key}/` | `huggingface.` | hf and huggingface\_hub; datasets; llama.cpp | yes | – | – | – |
 | `maven` | Maven | local, remote, virtual | `/api/maven/{project}/{key}/` | `maven.` | Maven (mvn) 3; Gradle 9; sbt 1 | yes | `enforce` | – | – |
 | `npm` | npm | local, remote, virtual | `/api/npm/{project}/{key}/` | `npm.` | npm; pnpm; Yarn Berry (2 and later); Yarn Classic (1.x) | yes | `enforce` | scope | – |
@@ -205,7 +205,7 @@ Version line: major and minor for the cleanup conditions over them. Dependency r
 | `generic` | yes | – | its own protocol | yes | – |
 | `go` | yes | yes | yes | – | – |
 | `helm` | yes | yes | yes | – | – |
-| `hex` | – | yes | yes | – | – |
+| `hex` | yes | yes | yes | – | – |
 | `huggingface` | yes | yes | – | – | – |
 | `maven` | yes | yes | yes | yes | yes |
 | `npm` | yes | yes | yes | – | – |
@@ -237,7 +237,7 @@ Upload on its page: the set `UPLOAD_FORMATS` of the UI, and the generic format's
 | `generic` | the repository or paths | – | – | yes | – | yes | – | – | – | – |
 | `go` | packages, versions, paths of the whole repository | – | yes | yes | – | – | – | yes | yes | – |
 | `helm` | – | – | yes | – | – | – | – | yes | yes | – |
-| `hex` | packages, versions, documents cut to the view | – | – | yes | – | – | – | yes | yes | – |
+| `hex` | packages, versions, documents cut to the view | – | yes | yes | – | – | – | yes | yes | – |
 | `huggingface` | – | – | yes | yes | – | – | – | – | yes | – |
 | `maven` | packages, versions | – | – | yes | – | – | – | yes | yes | – |
 | `npm` | packages, versions, tags | – | yes | yes | – | – | – | yes | yes | – |

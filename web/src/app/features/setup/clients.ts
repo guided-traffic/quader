@@ -36,6 +36,7 @@ export interface ClientChoice {
  * yanks (formats/rubygems.md R-GEMS-022, R-GEMS-023). Dart and Flutter offers dart pub and flutter pub, which differ in the command alone
  * (formats/pub.md R-PUB-025). Conan offers conan, which reads, uploads and removes through one remote (formats/conan.md R-CONAN-025).
  * CRAN offers R, renv and pak, each of which uploads with curl (formats/cran.md R-CRAN-023).
+ * Hex offers Mix, which reads and publishes, and rebar3, which reads (formats/hex.md R-HEX-022).
  * VS Code extensions offer the editors and the tool whose gallery or registry the setup can name: VSCodium, code-server, Kiro, Devin
  * Desktop (marked as not tested), Theia and ovsx; VS Code itself is none of them (formats/vsx.md R-VSX-004, R-VSX-005).
  */
@@ -150,8 +151,11 @@ export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]
     { id: 'theia', label: 'Theia', tab: 'Theia' },
     { id: 'ovsx', label: 'ovsx', tab: 'ovsx' },
   ],
-  // Mix and rebar3 come with their snippets (formats/hex.md R-HEX-022, package HEX-12).
-  hex: [],
+  // Mix reads and publishes; rebar3 reads, its plugin's publish is Mix's request and not offered apart (formats/hex.md R-HEX-021, R-HEX-022).
+  hex: [
+    { id: 'mix', label: 'Mix', tab: 'Mix' },
+    { id: 'rebar3', label: 'rebar3', tab: 'rebar3' },
+  ],
 };
 
 export function clientsOf(format: string): readonly ClientChoice[] {
@@ -624,6 +628,24 @@ export function snippetText(id: string, reader: SnippetReader = { anonymous: fal
     case 'renv.publish.curl':
     case 'pak.publish.curl':
       return text($localize`:@@setup.caption.cran-curl:Uploads the source package \`R CMD build\` wrote to \`src/contrib/\`, with the token from \`~/.netrc\`.`, null, true);
+    // Mix and rebar3 (formats/hex.md R-HEX-022, Q-HEX-31, Q-HEX-32): the token in HEX_REPOS_KEY, Mix's hexpm set to the repository with
+    // its key file and without the OAuth exchange, rebar3's global configuration with the key's text, the line of mix.exs and of
+    // rebar.config, Mix's publish.
+    case 'mix.configure.env':
+    case 'rebar3.configure.env':
+      return text($localize`:@@setup.caption.hex-env:Mix and rebar3 send this variable's token with every request and store it nowhere: set it per shell or job.`, null, true);
+    case 'mix.configure.repo':
+      return text($localize`:@@setup.caption.hex-mix-repo:Makes the repository Mix's \`hexpm\` for every project. Keep \`--no-oauth-exchange\`: without it Mix sends the token to hex.pm.`);
+    case 'rebar3.configure.config':
+      return text($localize`:@@setup.caption.hex-rebar3-config:Add to rebar3's global configuration: every project reads from this repository and checks its key.`);
+    case 'mix.install':
+    case 'mix.install.remote':
+      return text($localize`:@@setup.caption.hex-mix-dep:Add to the deps of \`mix.exs\`, then run \`mix deps.get\`.`);
+    case 'rebar3.install':
+    case 'rebar3.install.remote':
+      return text($localize`:@@setup.caption.hex-rebar3-dep:Add to the deps of \`rebar.config\`, then run \`rebar3 compile\`.`);
+    case 'mix.publish':
+      return text($localize`:@@setup.caption.hex-publish:Builds the package and its documentation and publishes both to this repository's API.`, null, true);
     // PyPI (formats/pypi.md R-PYPI-020, Q-PYPI-20): the index in each client's file, the token in its store, never in the file.
     case 'pip.configure.pipconf':
       return text($localize`:@@setup.caption.pip-conf:Save as \`pip.conf\` in pip's configuration folder; the guide below names it for each system.`);

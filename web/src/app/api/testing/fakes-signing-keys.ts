@@ -14,6 +14,7 @@ export function signingKey(fingerprint: string, state: SigningKey['state'], over
     fingerprint,
     keyName: null,
     keyId: null,
+    sshFingerprint: null,
     algorithm: 22,
     bits: 256,
     keyCreatedAt: '2026-11-01T08:00:00Z',

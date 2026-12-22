@@ -1774,6 +1774,7 @@ export class FakeClientSetupReads extends ClientSetupReads {
     if (query.client === 'cargo') return cargoSetup(repository, query, this.ttl, this.baseOf(query));
     if (query.client === 'dart') return dartSetup(repository, query, this.ttl, this.baseOf(query));
     if (query.client === 'gem') return gemSetup(repository, query, this.ttl, this.baseOf(query));
+    if (query.client === 'mix') return mixSetup(repository, query, this.ttl, this.baseOf(query));
     if (query.client === 'vscodium' || query.client === 'ovsx') return vsxSetup(repository, query, this.ttl, this.baseOf(query), this.noTarget.has(repository));
     const repo = NPM_REPOSITORIES.find((r) => refOf(r) === repository);
     if (!repo) throw notFound();
@@ -1933,6 +1934,29 @@ function gemSetup(repository: string, query: ClientSetupQuery, ttl: number, base
     snippets: [
       { id: 'gem.publish', tab: 'publish', fileName: null, language: 'shell', content: `${key}gem push acme-billing-2.4.0.gem --host ${registryUrl.replace(/\/$/, '')}\n` },
     ],
+  };
+}
+
+/**
+ * Mix's publish as the server renders it (internal/formats/hex/setup.go, formats/hex.md R-HEX-022): the key exported on a line of its own,
+ * which the page's mode without a credential drops, and `mix hex.publish` with the repository's API; the rest of Mix's snippets no test of
+ * the web reads.
+ */
+function mixSetup(repository: string, query: ClientSetupQuery, ttl: number, base: string): RawSetup {
+  const registryUrl = `${base}/api/hex/${repository}/`;
+  const credentials = query.credentials ?? 'placeholder';
+  const key = credentials === 'none' ? '' : `export HEX_API_KEY="${credentials === 'env' ? '${QUADER_TOKEN}' : '{{token}}'}"\n`;
+  return {
+    repository,
+    format: 'hex',
+    client: 'mix',
+    credentials,
+    registryUrl,
+    endpointPath: registryUrl.replace(/^https?:/, ''),
+    username: null,
+    publishTarget: repository,
+    tokenTtlSeconds: ttl,
+    snippets: [{ id: 'mix.publish', tab: 'publish', fileName: null, language: 'shell', content: `${key}HEX_API_URL=${registryUrl}api mix hex.publish\n` }],
   };
 }
 

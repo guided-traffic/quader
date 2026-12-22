@@ -38,7 +38,7 @@
     <div class="target">
       <quader-select-field
         i18n-label="@@virtual.target"
-        label="Default deployment target"
+        label="Deployment target"
         name="deployTarget"
         [options]="targetOptions()"
         [value]="deployTarget() ?? ''"
@@ -82,7 +82,7 @@
             <span class="class-tag" data-testid="vm-chain"><ng-container i18n="@@virtual.effective-through">through</ng-container>&ngsp;<span translate="no">{{ m.chain }}</span></span>
           }
           @if (m.target) {
-            <span class="class-tag" i18n="@@virtual.effective-target">Default deployment target</span>
+            <span class="class-tag" i18n="@@virtual.effective-target">Deployment target</span>
           }
           @if (m.skipped) {
             <span class="class-tag" i18n="@@wellknown.effective-skipped">Skipped</span>
