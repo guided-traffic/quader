@@ -49,12 +49,24 @@ export function getsOf(page: Page): number {
  */
 export const DOCUMENT_HEADER = 'x-quader-renders-document';
 
+/** A call of a watched document that is open. */
+export interface OpenCall {
+  /** The path it asks. */
+  readonly path: string;
+  /** Asked for once the answer's headers are in and before the app has them: the app gets the answer when it resolves (presses.ts). */
+  hold?: () => Promise<void>;
+  /** Resolves once the app has the answer whole, or the call failed. */
+  readonly ended: Promise<void>;
+}
+
 /** What a document of a watched page keeps of its calls and its timers (`watchCalls`, run in the page), which settle.ts reads. */
 export interface Watched {
   /** The calls the document began: `fetch` and `XMLHttpRequest`, any address. */
   begun: number;
   /** Of them, those not answered whole: a fetch until its body has arrived, an XHR until its `loadend`. */
   open: number;
+  /** Of the open ones, those the app has no answer of yet: a press asks which they are (presses.ts). An XHR (an upload) is none of them. */
+  readonly unanswered: Set<OpenCall>;
   /** The document's timers that are set, each with when it is due (`performance.now()`); an interval with its next time. */
   readonly timers: Map<number, number>;
   /** The idle callbacks that are asked for and not yet run. */
@@ -93,6 +105,7 @@ export async function watchCalls(page: Page): Promise<void> {
     const watched = {
       begun: 0,
       open: 0,
+      unanswered: new Set<OpenCall>(),
       timers,
       idle,
       wait: (ms: number) => new Promise<void>((done) => setT.call(window, done, ms)),
@@ -110,9 +123,12 @@ export async function watchCalls(page: Page): Promise<void> {
       watched.begun++;
       watched.open++;
       let answer: Promise<Response>;
+      let end = (): void => undefined;
+      const call: OpenCall = { path: '', ended: new Promise<void>((ended) => (end = ended)) };
       try {
         // The window's Request: this file's `Request` is Playwright's, which the test's compiler names in the page's code too.
         const request = new window.Request(input, init);
+        (call as { path: string }).path = new URL(request.url).pathname;
         if (own(request.url)) request.headers.set(header, doc);
         answer = fetch.call(window, request);
       } catch (e) {
@@ -120,9 +136,17 @@ export async function watchCalls(page: Page): Promise<void> {
         return Promise.reject(e);
       }
       // Open until its body has arrived: the app reads the body after the answer's headers (Angular's fetch backend).
-      const done = (): void => void watched.open--;
-      answer.then((r) => r.clone().arrayBuffer()).then(done, done);
-      return answer;
+      const done = (): void => {
+        watched.open--;
+        end();
+      };
+      watched.unanswered.add(call);
+      const given = answer.finally(async () => {
+        await call.hold?.();
+        watched.unanswered.delete(call);
+      });
+      given.then((r) => r.clone().arrayBuffer()).then(done, done);
+      return given;
     };
     const urls = new WeakMap<XMLHttpRequest, string>();
     const xhrOpen = XMLHttpRequest.prototype.open as (

@@ -3,6 +3,7 @@ import { ui } from '../texts';
 import { Schema, answer } from './answer';
 import { locale } from './paths';
 import { otherProject } from './seed';
+import { settleAct } from './settle';
 
 /** The build the walk requests, as `POST …/reindex` and `GET …/reindex` answer it in the browser. */
 const JOB_ID = '01933b2a-7c41-7d1e-9a52-3f0e4b8c2d50';
@@ -49,6 +50,9 @@ export function indexRebuild(repoKey: string, kind: string): (page: Page) => Asy
     });
     await page.reload();
     const toggle = page.locator('main quader-disclosure button.toggle').filter({ hasText: ui('repo.settings.index-state', locale) });
+    // The sections above load as the page opens and move this one (Q-UI-2612).
+    await expect(toggle).toBeVisible();
+    await settleAct(page);
     await toggle.click();
     const section = toggle.locator('xpath=ancestor::quader-disclosure[1]');
     await expect(section.locator('[data-testid="index-rebuild-state"]')).toBeVisible();

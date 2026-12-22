@@ -3,6 +3,7 @@ import { amend, answer, read, problem, Schema } from './answer';
 import { bitbucketIssuer, bitbucketMapping, cachedSources, ciIssuer, delegatedPolicy, exposureRule, instancePolicy, kinds, mainProject, otherProject, projectMapping, projectPolicy, systemMapping } from './seed';
 import { locale } from './paths';
 import { stage, testStream } from './assistant';
+import { settleAct } from './settle';
 import { ui } from '../texts';
 
 /**
@@ -263,6 +264,9 @@ export async function* mirrorRunMenu(page: Page): AsyncGenerator<string> {
 
 /** Opens the drawer of the list whose head is `head` and waits until it stands. */
 async function drawerOf(page: Page, head: Locator): Promise<Locator> {
+  // The page above the list's head loads and moves it (Q-UI-2612).
+  await expect(head.locator('.filter-toggle')).toBeVisible();
+  await settleAct(page);
   await head.locator('.filter-toggle').click();
   const drawer = page.locator('.cdk-overlay-container [role="dialog"]').filter({ has: page.locator('form.filter-form') });
   await expect(drawer).toBeVisible();

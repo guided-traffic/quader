@@ -4753,3 +4753,19 @@ Q-OCI-362), and a bundle without its tarball brings back no npm version (formats
 | Render, `trash-admin` | the state `purge-failed`: two widths, two schemes, answered in the browser | a few seconds [I] | none | the part that holds the screen: a few seconds [I] |
 
 No e2e leg and no client image. A new format adds nothing: the walks are shared, and the case per sweep belongs to the sweep.
+
+## 168. What the order of the users, the sorts' comparison and the press check's calls add (POLISH-9, 2026-12-22)
+
+The users are listed by the name shown (api-and-ui.md Q-UI-2610), a list's sorts are compared with the API description (architecture.md
+Q-ARCH-1549), and a press can be judged by the answers of open calls (Q-UI-2612). Measured on the development machine (`darwin/arm64`,
+load 20 to 75 beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/v1` | `TestR_API_011_EveryListsSortsAreTheDescriptions`, `TestR_LIM_034_TheUsageListsNameEveryKindOfCaller` | 3.5 s and 0.00 s | the package's source | about 3 s [I] |
+| Web unit, lint rules | one case of `data-table.spec.ts`, one of `user-list-table.spec.ts`, one of `lint-rules.test.mjs` | under 0.1 s each | a few lines | none measurable |
+| Fixtures (`make ui-layout-test`) | three cases of `presses.spec.ts`, each in three engines | 0.2 to 0.4 s each | a page of a few elements | the job `ui-layout-fixtures`: about 1 s [I] |
+| Integration, `identity` | `TestR_UI_024_UsersAreInTheOrderOfTheNamesTheyShow`: pages of one, both directions, names changed between pages | 4.6 s | seven users | its shard: about 4 s [I] |
+| Walks | `settleAct` before each section of a repository's settings, before the connection test of eleven forms and before five other acts | of the first 19 screens named, 29 renders: 516 s before and 496 s after, one run each, the second at a lower load | none | not measurable |
+
+The calls' half of the press check runs only when asked for. With 25 formats nothing grows: a format's lists are read by the one unit test.

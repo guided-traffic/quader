@@ -1,6 +1,7 @@
 import { Page, Route, expect } from '@playwright/test';
 import { amend, answer, Schema } from './answer';
 import { mainProject } from './seed';
+import { settleAct } from './settle';
 
 /** The deletion the walk requests, as `DELETE …/cache` and the job's read answer it in the browser. */
 const JOB_ID = '01933b2a-7c41-7d1e-9a52-3f0e4b8c2d50';
@@ -46,6 +47,9 @@ async function answerCache(page: Page, base: string, repository = `${mainProject
 /** Opens Advanced and waits for the line of Delete cache, scrolled into view. */
 async function openAdvanced(page: Page) {
   const advanced = page.locator('main quader-disclosure.advanced');
+  // The settings above load as the page opens and move this section (Q-UI-2612).
+  await expect(advanced.locator('.toggle').first()).toBeVisible();
+  await settleAct(page);
   await advanced.locator('.toggle').first().click();
   const line = page.locator('main #cache');
   await expect(line.locator('.btn-danger')).toBeVisible();

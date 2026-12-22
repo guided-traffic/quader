@@ -107,8 +107,9 @@ for (const screen of (locale === 'de' ? screens.filter((s) => s.de) : screens).f
       const compared = new Set<string>();
       // A walk or a tab that throws stops the screen: what it took so far is recorded with the reason, so failures.txt names it.
       let width = 0;
-      // A walk's click whose target moved between its press and its release (presses.ts, Q-UI-2584).
-      const presses = await watchPresses(page, () => width);
+      // A walk's click whose target moved between its press and its release (presses.ts, Q-UI-2584); by a call's answer
+      // too with UI_RENDERS_PRESS_CALLS=1 (Q-UI-2612, H-4701).
+      const presses = await watchPresses(page, () => width, process.env['UI_RENDERS_PRESS_CALLS'] === '1');
       try {
         for (width of [...widths.filter((w) => !screen.only || screen.only.includes(w)), ...(screen.widths ?? [])]) {
           await page.setViewportSize({ width, height: heightOf(width) });

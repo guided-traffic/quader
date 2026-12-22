@@ -2224,6 +2224,8 @@ async function* frequentPlaces(page: Page): AsyncGenerator<string> {
   yield 'search-frequent';
   await page.goto(`/ui/projects/${mainProject}/repositories`);
   if (narrow) await page.getByRole('button', { name: ui('shell.menu', locale) }).click();
+  // The drawer slides in with the switcher on it (Q-UI-2519).
+  await settleAct(page);
   await page.locator('.switcher-button').click();
   await expect(page.locator('#project-switcher-panel')).toBeVisible();
   yield 'switcher';
@@ -2277,9 +2279,9 @@ async function* allSections(page: Page): AsyncGenerator<string> {
     const toggle = page.locator(`main quader-disclosure .toggle[aria-controls="${region}"]`);
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    // A section that opens moves the toggles under it while it grows: the next click waits until it stands still, or it hits
-    // the toggle that moved into its place and closes a section again.
-    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+    // A section that opens moves the toggles under it while it grows, and again when what it loads has come: the next click waits
+    // until it stands still, or it hits the toggle that moved into its place and closes a section again (Q-UI-2612).
+    await settleAct(page);
   }
   // The sections; a fold inside one (`inline`, the pattern syntax) stays as the page has it.
   await expect(page.locator('main quader-disclosure:not(.inline) > .disclosure > .collapse-region:not(.open)')).toHaveCount(0);
@@ -2289,7 +2291,7 @@ async function* allSections(page: Page): AsyncGenerator<string> {
   if ((await wiki.count()) > 0 && (await wiki.getAttribute('aria-expanded')) !== 'true') {
     await wiki.click();
     await expect(wiki).toHaveAttribute('aria-expanded', 'true');
-    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+    await settleAct(page);
   }
   yield 'sections';
 }
@@ -3682,6 +3684,8 @@ async function* terraformSourcesForm(page: Page): AsyncGenerator<string> {
   await chooseProject(page);
   await page.locator('main #class-remote').check();
   await expect(page.locator('main #f-remote-url')).toHaveValue('https://registry.terraform.io/');
+  // The project's defaults come above the details and move them (Q-UI-2612).
+  await settleAct(page);
   await page.locator('main quader-upstream-settings quader-disclosure.upstream-details button.inline-toggle').click();
   const sources = page.locator('main quader-source-access');
   await expect(sources).toBeVisible();
@@ -3904,6 +3908,12 @@ function hintTest(asked: string, status: string, contentType: string, code: stri
   return failedTest(passed, 'format', code, detail, { exchange: exchange(asked, code3, { 'Content-Type': contentType }, '<!DOCTYPE html>\n<html lang="en">') });
 }
 
+/** Presses **Test connection** once the form stands: the project's defaults come above it and move it (Q-UI-2612). */
+const pressTest = async (page: Page, upstream: Locator): Promise<void> => {
+  await settleAct(page);
+  await upstream.locator('.test > button').click();
+};
+
 /** The format's hint in the failed stage Format, waited for before the picture. */
 const hintShown = (upstream: Locator): Promise<void> =>
   expect(upstream.locator('[data-stage="format"] [data-testid="connection-test-reason"]')).toBeVisible();
@@ -3926,7 +3936,7 @@ async function* upstreamHint(page: Page): AsyncGenerator<string> {
     'https://galaxy.ansible.com/ answered, but not with the API root of a Galaxy server (a JSON object with available_versions); the API root of a Galaxy server usually ends in /api/.',
   );
   await page.route('**/upstream-tests', (route) => testStream(route, body));
-  await upstream.locator('.test > button').click();
+  await pressTest(page, upstream);
   await hintShown(upstream);
   yield 'test-hint';
   await page.unroute('**/upstream-tests');
@@ -3951,7 +3961,7 @@ async function* pypiRemoteForm(page: Page): AsyncGenerator<string> {
     'https://pypi.org/ answered, but not with a simple index; index URLs usually end in /simple/ (try https://pypi.org/simple/).',
   );
   await page.route('**/upstream-tests', (route) => testStream(route, body));
-  await upstream.locator('.test > button').click();
+  await pressTest(page, upstream);
   await hintShown(upstream);
   yield 'test-hint';
   await page.unroute('**/upstream-tests');
@@ -4045,7 +4055,7 @@ async function* helmRemoteForm(page: Page): AsyncGenerator<string> {
     'index.yaml',
   );
   await page.route('**/upstream-tests', (route) => testStream(route, body));
-  await upstream.locator('.test > button').click();
+  await pressTest(page, upstream);
   await hintShown(upstream);
   yield 'test-hint';
   await page.unroute('**/upstream-tests');
@@ -4103,7 +4113,7 @@ async function* condaRemoteForm(page: Page): AsyncGenerator<string> {
     'noarch/repodata.json',
   );
   await page.route('**/upstream-tests', (route) => testStream(route, body));
-  await upstream.locator('.test > button').click();
+  await pressTest(page, upstream);
   await hintShown(upstream);
   yield 'test-hint';
   await page.unroute('**/upstream-tests');
@@ -4148,7 +4158,7 @@ async function* composerRemoteForm(page: Page): AsyncGenerator<string> {
     'packages.json',
   );
   await page.route('**/upstream-tests', (route) => testStream(route, body));
-  await upstream.locator('.test > button').click();
+  await pressTest(page, upstream);
   await hintShown(upstream);
   yield 'test-hint';
   await page.unroute('**/upstream-tests');
@@ -4192,7 +4202,7 @@ async function* rubygemsRemoteForm(page: Page): AsyncGenerator<string> {
     'versions',
   );
   await page.route('**/upstream-tests', (route) => testStream(route, body));
-  await upstream.locator('.test > button').click();
+  await pressTest(page, upstream);
   await hintShown(upstream);
   yield 'test-hint';
   await page.unroute('**/upstream-tests');
@@ -4231,7 +4241,7 @@ async function* conanRemoteForm(page: Page): AsyncGenerator<string> {
     'v1/ping',
   );
   await page.route('**/upstream-tests', (route) => testStream(route, body));
-  await upstream.locator('.test > button').click();
+  await pressTest(page, upstream);
   await hintShown(upstream);
   yield 'test-hint';
   await page.unroute('**/upstream-tests');
@@ -4519,7 +4529,7 @@ async function* cranRemoteForm(page: Page): AsyncGenerator<string> {
   await page.unroute('**/upstream-tests');
   await page.locator('#f-remote-url').fill('https://cran.r-project.org/web/packages/');
   await page.route('**/upstream-tests', (route) => testStream(route, cranWebPage));
-  await upstream.locator('.test > button').click();
+  await pressTest(page, upstream);
   await hintShown(upstream);
   yield 'test-hint';
   await page.unroute('**/upstream-tests');
@@ -4558,7 +4568,7 @@ async function* pubRemoteForm(page: Page): AsyncGenerator<string> {
     { exchange: exchange(asked, 200, { 'Content-Type': 'application/json' }, listing) },
   );
   await page.route('**/upstream-tests', (route) => testStream(route, body));
-  await upstream.locator('.test > button').click();
+  await pressTest(page, upstream);
   await hintShown(upstream);
   yield 'test-hint';
   await page.unroute('**/upstream-tests');
@@ -4591,7 +4601,7 @@ async function* cargoRemoteForm(page: Page): AsyncGenerator<string> {
     'config.json',
   );
   await page.route('**/upstream-tests', (route) => testStream(route, body));
-  await upstream.locator('.test > button').click();
+  await pressTest(page, upstream);
   await hintShown(upstream);
   yield 'test-hint';
   await page.unroute('**/upstream-tests');
@@ -4640,7 +4650,7 @@ async function* goRemoteForm(page: Page): AsyncGenerator<string> {
     'golang.org/x/mod/@v/list',
   );
   await page.route('**/upstream-tests', (route) => testStream(route, body));
-  await upstream.locator('.test > button').click();
+  await pressTest(page, upstream);
   await hintShown(upstream);
   yield 'test-hint';
   await page.unroute('**/upstream-tests');

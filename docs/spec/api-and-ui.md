@@ -46799,16 +46799,23 @@ shows. A comparison of the pictures was measured and not built: the noise of an 
 the smallest real change (0.21). What would end it: a picture comparison that leaves out what the snapshot masks, built and measured
 over several days of runs without a false failure.
 
-### H-4701 · A load that moves a walk's target without an animation is found only when it lands between a press and its release
+### H-4701 · A load that moves a walk's target without an animation is judged only when the pass asks for it
 
-Stage: [Q-UI-2584](#q-ui-2584--a-walks-click-whose-target-moves-between-its-press-and-its-release-fails-its-screen). The check
-`press-moved` takes at a press the animations that run. A load whose answer inserts a row or a section above the target moves it with
-none, and is found only by a release outside the control, which on an idle machine comes within a millisecond of the press. Dormant: of
-1,976 presses of 194 screens in English (a sixth of the pass and the screens this package changed), 19 on 9 screens came while a call was
-open, and no answer moved the target. A walk makes it real that presses below a list, a notice or a section whose call it did not wait
-for; it then fails now and then on a loaded runner. Not measured: the other screens, and German. What would end it: the check waits for
-the calls open at the press as it does for the animations (`watchCalls` counts them in the page), measured over a pass of every screen
-first.
+Stage: [Q-UI-2612](#q-ui-2612--a-press-can-also-be-judged-by-the-answers-of-the-calls-that-were-open-at-it). `press-moved` waits for the
+calls open at a press only with `UI_RENDERS_PRESS_CALLS=1`; without it a load that moves the target is found only by a release outside the
+control, which on an idle machine comes within a millisecond of the press. Off because its passes named 21 screens, more than a check may
+bring at once, and because one pass does not name them all. Dormant: every walk it named is fixed. A walk makes it real that presses below a
+section whose call it did not wait for; it then fails now and then on a loaded runner. What would end it: two or three passes with the
+variable that name none, then `watchPresses` asks for it without the variable, one word in
+[render.spec.ts](../../web/e2e/renders/render.spec.ts).
+
+### H-4740 · A press under an open call whose click takes its control away is not judged
+
+Stage: [Q-UI-2612](#q-ui-2612--a-press-can-also-be-judged-by-the-answers-of-the-calls-that-were-open-at-it), and since
+[Q-UI-2584](#q-ui-2584--a-walks-click-whose-target-moves-between-its-press-and-its-release-fails-its-screen) the same for an animation. A
+link that leads to another page, or a button that closes its dialog, is gone when the answer is looked at, so nothing says whether the
+answer would have moved it first. The same holds for an answer that draws the control anew. Dormant: no failure of a walk is known to come
+of it. What would end it: the check holds the click back until the answer is there, which changes what the walk does.
 
 ### Q-UI-2566 · field-apart holds the form's rhythm of 12 px
 
@@ -47326,7 +47333,7 @@ The control was pressed while a section folded (79 of the 93), while a row opene
 
 | Option | For | Against |
 |---|---|---|
-| **(a) In the page, at each press, the animations that move something (not colour, opacity, shadow) are taken; once they end, a point pressed outside its control is a finding; a release outside the pressed control is one too (chosen)** | Finds the pattern on an idle machine, where press and release come within a millisecond; names the control, the animation and the width; 0.13 ms a press, about 1 s a leg of CI | A load that moves the target without an animation is found only when it lands between the press and the release ([H-4701](#h-4701--a-load-that-moves-a-walks-target-without-an-animation-is-found-only-when-it-lands-between-a-press-and-its-release)) |
+| **(a) In the page, at each press, the animations that move something (not colour, opacity, shadow) are taken; once they end, a point pressed outside its control is a finding; a release outside the pressed control is one too (chosen)** | Finds the pattern on an idle machine, where press and release come within a millisecond; names the control, the animation and the width; 0.13 ms a press, about 1 s a leg of CI | A load that moves the target without an animation is found only when it lands between the press and the release ([H-4701](#h-4701--a-load-that-moves-a-walks-target-without-an-animation-is-judged-only-when-the-pass-asks-for-it)) |
 | (b) Every walk's click waits for Playwright's own stability first (a rule of the walks) | No new code in the page | Playwright already waits so, and still pressed a moving button; a rule nothing checks |
 | (c) Settle after every act | Every walk safe | About 700 acts a part of CI, a settle each (Q-UI-2519 option b) |
 
@@ -47881,3 +47888,38 @@ order without a word.
 
 **Choice:** (a). No list was wrong when the types came. A list sorted in the browser (endpoints, members, versions) names its own keys.
 **Applied in the spec:** none; [web-ui.md](../developer/web-ui.md#the-data-table).
+
+### Q-UI-2612 · A press can also be judged by the answers of the calls that were open at it
+
+Status: **Decided by the development agent on 2026-12-22** (package POLISH-9) — selected from the options below; it stands until the
+owner objects. Built: `judgeCalls` of [presses.ts](../../web/e2e/renders/presses.ts) and `unanswered` of
+[requests.ts](../../web/e2e/renders/requests.ts), asked for with `UI_RENDERS_PRESS_CALLS=1` and not in the pipeline
+([H-4701](#h-4701--a-load-that-moves-a-walks-target-without-an-animation-is-judged-only-when-the-pass-asks-for-it)). Tests: three cases of
+`presses.spec.ts` (`make ui-layout-test`).
+
+Context: `press-moved` ([Q-UI-2584](#q-ui-2584--a-walks-click-whose-target-moves-between-its-press-and-its-release-fails-its-screen)) judges
+what an animation moves. A load that puts a row or a section above the target moves it without one, and was found only where the answer
+came between the press and its release: within a millisecond on an idle machine, now and then on a loaded one.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The answer of a call open at the press is given to the app once the click's own effect stands; the target is looked at right before and right after it (chosen)** | A move between the two looks is the answer's, on every machine; the finding names the call | A walk that presses under an open call gets that answer a few frames later |
+| (b) Wait for the calls, then look once where the target lies | A few lines less | A click that moves its own control (**Load more**) is a false alarm |
+| (c) Settle before every press | Every walk safe | A settle for each act (Q-UI-2519 option b) |
+
+**Choice:** (a). Measured over one pass in each language, the English one before any walk was changed [V]:
+
+| Pass | Presses | While a call was open | The answer moved the target |
+|---|---|---|---|
+| English, 1,531 screens and kinds of user | 8,941 on 876 | 171 on 72 | 27 widths and controls on 19, moved by 11 to 2,241 px |
+| German, 1,071, once those walks waited | 6,616 on 665 | 64 on 36 | 2 on 2 other screens, by 227 and 592 px |
+
+None of the 29 was a false alarm. Six walks made them: every section of a repository's settings opened one after the other while the one
+before still loaded (15 of the 21 screens), a section of the settings opened at once after a reload (3, two walks), the filter of a list
+under a page still loading, and the upstream details and the connection test of a new repository under the project's defaults. They wait
+with `settleAct` since, and so do the ten walks that press the connection test the same way. Whether a call is open at a press depends on
+how fast the page and the server are, so one pass does not name every such walk: the two of the German pass stood in the English one too,
+which did not name them.
+
+**Applied in the spec:** none; [web-ui.md](../developer/web-ui.md#renders-of-every-screen).
+
