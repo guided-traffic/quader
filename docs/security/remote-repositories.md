@@ -130,7 +130,7 @@ Nothing of an answer is stored or completed to a client before these checks ([fe
 | An announced length above the effective limit (`limits.maxArtifactBytes`, else `proxy.max_artifact_bytes`, 10 GiB by default; for a document `limits.maxMetadataBytes`, else `proxy.max_metadata_bytes`, 256 MiB by default, and a format's bound below both), or a body that crosses it | `502 upstream_item_too_large`; no negative entry, so a raised limit applies at once |
 | The announced digests (SHA-256, SHA-512, SHA-1, and MD5 where an index names no other, as CRAN's: compared alike, never counted as strong for `require`, [Q-ARCH-1458](../spec/architecture.md#q-arch-1458--a-remotes-file-is-held-to-an-announced-md5-and-the-search-hint-cranindex-is-added)) against those computed while spooling, under `verify-if-available` (the default) and `require`; under `ignore` and `pass-through` only for a format whose descriptor sets `VerifyAnnouncedDigests` (**always verified** in [format-capabilities.md](../developer/format-capabilities.md#mirror-versions-and-the-stored-copy); such a format therefore refuses those two policies) and for a path named by its digest (Debian's by-hash files, `DigestAddressed`); a NuGet remote, or a Debian remote's other files, with `ignore` stores what came whatever its upstream announced | `502 upstream_integrity_mismatch`, the event `proxy.integrity_mismatch`, `quader_remote_integrity_failures_total`; nothing stored, no negative entry |
 | A metadata document: the format's validation outside any transaction (`PrepareFill`); a Hex remote checks there the signature of the upstream's package and key lists, the freshness, the name and the repository ([formats/hex.md](../spec/formats/hex.md) R-HEX-016) | the previous entry stays |
-| An artifact the format inspects and refuses (`InspectFill`): the identity of an Ansible collection, a NuGet package, an apk package (against its signed index), a pub archive and a `.gem` against its path; a Conan revision's manifest against the revision in its path and every other file of it against that manifest ([formats/conan.md](../spec/formats/conan.md) R-CONAN-018; an archive past the check's bounds is stored with a mark, H-4391); a `.vsix` against the extension, version and platform of its path and against Open VSX's signature where the version lists one, its bytes held to the `.sha256` before ([formats/vsx.md](../spec/formats/vsx.md) R-VSX-014, R-VSX-015; the bytes stream to the client and a refusal cuts the answer); Go's `h1:` against the checksum database where one is set; a Hugging Face file in git against its git blob SHA-1; a Conda shard against the name its index gives it; a Terraform provider zip checked as an upload; an R package's DESCRIPTION name and version against its path, after the engine held its bytes to its index entry's `SHA256`, else its `MD5sum` ([formats/cran.md](../spec/formats/cran.md) R-CRAN-017; an archived file has no entry and is stored unchecked, H-4559); a Hex tarball's inner checksum, name and version against its release, after the engine held its bytes to the outer checksum of the signed package ([formats/hex.md](../spec/formats/hex.md) R-HEX-017). Debian, Maven, OCI, Ollama and PyPI inspect to describe and refuse nothing | `502` to every request of the fetch; nothing stored; no byte reached a client before the hook ran |
+| An artifact the format inspects and refuses (`InspectFill`): the identity of an Ansible collection, a NuGet package, an apk package (against its signed index), a pub archive and a `.gem` against its path; a Conan revision's manifest against the revision in its path and every other file of it against that manifest ([formats/conan.md](../spec/formats/conan.md) R-CONAN-018; an archive past the check's bounds is stored with a mark, H-4391); a `.vsix` against the extension, version and platform of its path and against Open VSX's signature where the version lists one, its bytes held to the `.sha256` before ([formats/vsx.md](../spec/formats/vsx.md) R-VSX-014, R-VSX-015; the bytes stream to the client and a refusal cuts the answer); Go's `h1:` against the checksum database where one is set; a Hugging Face file in git against its git blob SHA-1; a Conda shard against the name its index gives it; a Terraform provider zip checked as an upload; an R package's DESCRIPTION name and version against its path, after the engine held its bytes to its index entry's `SHA256`, else its `MD5sum` ([formats/cran.md](../spec/formats/cran.md) R-CRAN-017; an archived file has no entry and is stored unchecked, H-4559); a Hex tarball's inner checksum, name and version against its release, after the engine held its bytes to the outer checksum of the signed package ([formats/hex.md](../spec/formats/hex.md) R-HEX-017); an OCI or Ollama manifest by digest, and an Ollama blob a list names as its child, that does not read. Maven and PyPI inspect to describe and refuse nothing; Debian reads a package file's control data, and its commit refuses a file whose index row of the same digest names another package or version (R-DEB-036) | `502` to every request of the fetch; nothing stored; a held fill reaches no client before the hook ran, a streamed one reaches its leader cut ([below](#what-the-first-client-receives-before-the-checks-end)) |
 | The cache entry already holds another digest for the path (a duplicate fetch on another replica committed first) | the committed artifact is served to everyone; the leader's own client is aborted; the event `proxy.upstream_digest_changed` |
 
 **Other bytes under a file's name.** Kit check 28 serves each format's planned files with one byte changed and wants every fill refused by
@@ -139,13 +139,6 @@ which names the check per format). Two documented gaps store them, and the kit f
 ([H-35](../spec/formats/nuget.md#h-35--cached-nuget-packages-are-not-checked-against-an-upstream-digest)) and a Go module without
 `checksumDatabase` ([H-3386](../spec/formats/go.md#h-3386--a-remote-of-another-upstream-checks-nothing-until-its-database-is-set), shown on
 its `.mod`: a changed byte of its zip breaks the zip's own CRC).
-
-**The leader's own client.** The request that fetches may receive the body while it arrives, but only when the upstream announced its length,
-the body is longer than 64 KiB and the format inspects nothing; the last 64 KiB are withheld until the digest check has passed and the entry has
-committed, and a failure after the status line aborts the connection, so no client completes an unverified download
-([integrity.go](../../internal/proxy/integrity.go) `stream`, `TestStreamWithholdsTheTail`). A write to a client that stalls is bounded by one
-minute, after which that client is dropped and the fetch goes on. Every other request, and the leader in the other cases, is served from the
-stored entry.
 
 **Immutable stays immutable.** When refreshed metadata announces another digest for an artifact that is cached, the cached artifact is served
 unchanged and the event `proxy.upstream_digest_changed` names both digests, at most once an hour per item and pair of digests on a replica
@@ -177,6 +170,66 @@ flowchart LR
   V -- yes --> R[tail released]
   V -- no --> X[connection cut]
 ```
+
+## What the first client receives before the checks end
+
+The request that fetches (the leader) may get the body while it arrives; every other request of the flight is served from the stored
+item, through the format's serve check and the gates ([artifact.go](../../internal/proxy/artifact.go) `artifactBody`, `fillHeld`,
+`tailAtVerification`; [integrity.go](../../internal/proxy/integrity.go) `stream`). A fill takes one of three roads:
+
+| Road | When | What the leader receives when a check refuses |
+|---|---|---|
+| Held whole | the malware gate is strict or a signature gate applies (`HoldFill`); the format's hook reads the path and does not stream it; the body fits in 64 KiB or announces no length; a `Range` request; a resumed staged fill | no byte; the answer every request of the flight gets (`502`, the gate's refusal) |
+| Streamed | every other `GET` | the status line, the announced length and at most all but the last 64 KiB, then the connection is closed (HTTP/2: the stream reset), so the client's own length check fails |
+| Streamed, tail at verification | the address fixes a SHA-256 the body is verified against (R-REPO-078 rule 2: OCI and Ollama by digest, Debian's by-hash files, a Hugging Face LFS file, a Conda shard, an RPM repodata file) | as streamed; the last 64 KiB leave after the hook and the gate below, before the commit |
+
+On both streamed roads these run before the last 64 KiB leave, and a refusal cuts the answer: the announced digests, the format's hook
+(`InspectFill`), the gate of the body's digest (`BodyGate`: a digest already known `infected` is refused,
+[Q-REPO-726](../spec/repositories-and-proxy.md#q-repo-726--the-streamed-first-answer-of-a-miss-passes-the-gate-of-its-digest-before-its-tail)),
+and, unless the tail left at verification, the commit (another digest committed first, a format's commit hook such as Debian's). Measured
+with a client: a `.vsix` of 97 KiB whose identity or known-infected digest is refused reaches it as `200` with its length and its first
+32 KiB (`TestR_REPO_041_AStreamedFillACheckRefusesReachesItsClientCut`, area `vsxremote`). A cut answer is never a complete file. What runs
+only after a client has the whole file:
+
+| Check | Who gets the file before it | What the next client gets |
+|---|---|---|
+| The malware scan where the gate is not strict | every client until the scan's verdict | `403 malware_found` once it is `infected` ([H-1110](malware-scanning.md#h-1110--with-the-switch-off-new-content-is-served-before-it-is-scanned)) |
+| The vulnerability scan of an image | the first pulls, unless `onMissingData: block` | the block of its findings ([H-814](image-scanning.md#h-814--the-first-pull-of-a-remote-image-is-served-before-it-is-scanned)) |
+| An RPM package against its root's rows, when it was fetched before the parse | every client until the parse | a fresh fetch held to the rows, the stored file removed when it differs ([H-4120](../spec/formats/rpm.md#h-4120--a-package-is-held-to-its-row-only-once-a-parse-names-it)) |
+
+A write to a client that stalls is bounded by one minute, after which that client is dropped and the fetch goes on.
+
+<details>
+<summary>Per format: what is held, what streams, and what checks a file before its last bytes leave</summary>
+
+An artifact the table does not name as held takes a streamed road. Each is held to its announced digest before its tail as the column
+**Announced digest** of [format-capabilities.md](../developer/format-capabilities.md#mirror-versions-and-the-stored-copy) says; the hook
+is the format's `InspectFill`, its paths `InspectsFill` and `StreamsFill` in `internal/formats/<format>/`.
+
+| Format | Held whole, its hook before the first byte | Streamed, its hook before the last 64 KiB | Never checked (its gap) |
+|---|---|---|---|
+| `ansible` | a collection's or a role's archive: identity | – | – |
+| `apk` | – | a package: identity against its signed index | – |
+| `cargo`, `composer`, `generic`, `helm`, `npm` | – | – (no hook; the digest alone) | – |
+| `conan` | a revision's manifest: against its revision; its other files: against the manifest | an archive: against the manifest | an archive past the check's bounds ([H-4391](../spec/formats/conan.md#h-4391--a-remotes-archive-past-the-bounds-of-the-check-is-not-compared-with-its-manifest)) |
+| `conda` | a shard: the name its index gives it | a package file: against its record | a file no record lists ([H-4042](../spec/formats/conda.md#h-4042--a-remote-stores-a-file-its-upstreams-index-does-not-list-without-checking-it)) |
+| `cran` | – | a package file: its DESCRIPTION against its path | an archived file ([H-4559](../spec/formats/cran.md#h-4559--a-remotes-file-without-an-entry-is-stored-unchecked)) |
+| `deb` | – | `.deb`, `.udeb`, `.ddeb`: read; the commit refuses one its index row contradicts | – |
+| `go` | a `.mod`: against the checksum database | a `.zip`: its rules and `h1:` against the checksum database | without `checksumDatabase` ([H-3386](../spec/formats/go.md#h-3386--a-remote-of-another-upstream-checks-nothing-until-its-database-is-set)) |
+| `hex` | a tarball: inner checksum, name, version | – | – |
+| `huggingface` | – | every file: its size, a file in git its blob SHA-1 | – |
+| `maven` | a POM and a main JAR: read, nothing refused | – | – |
+| `nuget` | a `.nupkg`, a symbol file with checksums: identity | – | its bytes, no digest announced ([H-35](../spec/formats/nuget.md#h-35--cached-nuget-packages-are-not-checked-against-an-upstream-digest)) |
+| `oci` | a manifest by digest: it reads | – (blobs: the digest alone) | – |
+| `ollama` | a manifest by digest: it reads | a blob: a list's child reads | – |
+| `pub` | an archive: identity | – | – |
+| `pypi` | – | a wheel or an sdist: read, nothing refused | – |
+| `rpm` | – | – (no hook; the rows' checksum) | until the parse ([H-4120](../spec/formats/rpm.md#h-4120--a-package-is-held-to-its-row-only-once-a-parse-names-it)) |
+| `rubygems` | – | a `.gem`: its specification against its path | – |
+| `terraform` | a provider zip, a module archive: checked as an upload | – | – |
+| `vsx` | – | a `.vsix`: identity and Open VSX's signature | – |
+
+</details>
 
 ## The negative cache
 
@@ -462,6 +515,12 @@ freshness without a body or makes the engine fetch ([Q-OCI-81](../spec/formats/o
 - [H-569](backup-and-restore.md#h-569--upstream-storage-and-format-settings-of-a-repository-come-back-with-a-restore): a restore brings back the upstream URL, the credential's hosts, the integrity settings and the offline mode of the restore point.
 - [H-3574](#h-3574--the-offline-switch-stops-the-remotes-not-the-installations-other-outbound-clients): the global offline switch stops the remotes, not the installation's other outbound clients.
 - [H-3610](malware-scanning.md#h-3610--an-artifact-passed-through-is-never-scanned): an artifact passed through is never scanned.
+- [H-1110](malware-scanning.md#h-1110--with-the-switch-off-new-content-is-served-before-it-is-scanned): where the malware gate is not
+  strict, a fill's first clients get the whole file before it is scanned.
+- [H-814](image-scanning.md#h-814--the-first-pull-of-a-remote-image-is-served-before-it-is-scanned): the first pull of a remote image is
+  served before it is scanned.
+- [H-4120](../spec/formats/rpm.md#h-4120--a-package-is-held-to-its-row-only-once-a-parse-names-it): an RPM package fetched before its
+  root's parse is checked against its row only by that parse.
 - [H-3611](#h-3611--a-remote-that-passes-through-sends-the-upstream-one-request-per-download): a remote that passes through sends the upstream one request per download.
 - [H-4645](../spec/formats/hex.md#h-4645--a-package-served-stale-during-an-outage-is-not-checked-against-a-key-the-upstream-revoked-since): a Hex package served stale while the upstream is down is not checked against a key the upstream revoked since; a change of the settings' keys ends it.
 - [H-3920](#h-3920--a-version-the-upstream-deleted-shows-no-mark-until-something-else-fetches-its-document): a version the upstream deleted shows no mark until something else fetches its document.
