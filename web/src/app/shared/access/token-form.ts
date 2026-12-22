@@ -404,7 +404,7 @@ export class TokenForm {
   /**
    * The configured endpoints the token can be bound to: those whose accepted token types include
    * the type of this form. A token bound to any other would work nowhere (R-EP-011); the server
-   * refuses it with 400 invalid_scope. Empty when the caller cannot read the endpoints.
+   * refuses it with 422 invalid_scope. Empty when the caller cannot read the endpoints.
    */
   protected readonly endpointNames = computed(() =>
     this.endpointList()

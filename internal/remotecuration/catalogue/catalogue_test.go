@@ -523,6 +523,34 @@ func TestR_CUR_008_APartOfAListIsNeverCachedAndStandsForNoWholeList(t *testing.T
 	}
 }
 
+// TestR_CUR_007_AFormatWithoutACatalogueIsNotApplicable: every call on a repository whose format has no catalogue is 422 not_applicable, and
+// no upstream is lent for it (Q-ARCH-1530); catalogue_not_offered stays for what an upstream does not answer.
+func TestR_CUR_007_AFormatWithoutACatalogueIsNotApplicable(t *testing.T) {
+	l := &fakeLender{}
+	e, err := New(Options{
+		Catalogues: func(string) (discover.Catalogue, bool) { return nil, false },
+		Lender:     l, Settings: defaults, Now: time.Now,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, tgt := context.Background(), Target{RepoID: 7, Repo: "it/files", Format: "generic", Upstream: "https://files.example/"}
+	calls := map[string]func() error{
+		"search":  func() error { _, err := e.Search(ctx, tgt, discover.SearchQuery{Text: "x"}); return err },
+		"level":   func() error { _, err := e.Children(ctx, tgt, discover.LevelRequest{}); return err },
+		"package": func() error { _, err := e.Package(ctx, tgt, "x", discover.VersionsRequest{}); return err },
+		"readme":  func() error { _, err := e.Readme(ctx, tgt, "x", ""); return err },
+	}
+	for name, call := range calls {
+		if ee, ok := errs.As(call()); !ok || ee.Code != errs.CodeNotApplicable || ee.Status() != 422 {
+			t.Errorf("%s: %v, want 422 not_applicable", name, call())
+		}
+	}
+	if len(l.lent) != 0 {
+		t.Errorf("%d upstreams were lent, want none", len(l.lent))
+	}
+}
+
 // preCatalogue answers a package of five versions: a pre-release the catalogue flags as its number says, one it does not, a release it
 // flags by the upstream's data (Open VSX's preRelease), the same with another flag, and a release.
 type preCatalogue struct{ fakeCatalogue }

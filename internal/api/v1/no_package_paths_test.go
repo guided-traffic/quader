@@ -61,7 +61,7 @@ type identityNames struct{}
 func (identityNames) Normalize(n string) (string, bool) { return n, n != "" }
 
 // TestR_AUTHZ_005_ATokenScopeAndACIInlineGrantRefuseAPathPatternWherePackagesHaveNoPath: the token API refuses a scope whose
-// element restricts the paths of a repository whose packages have no path with 400 invalid_scope and the sentence (R-AUTH-027,
+// element restricts the paths of a repository whose packages have no path with 422 invalid_scope and the sentence (R-AUTH-027,
 // Q-AUTHZ-343); the CI mapping API refuses such an inline grant with 422 invalid_pattern at each pattern that restricts, the
 // repository named on the entry. An include of everything and a repository whose packages have a path pass.
 func TestR_AUTHZ_005_ATokenScopeAndACIInlineGrantRefuseAPathPatternWherePackagesHaveNoPath(t *testing.T) {
@@ -84,8 +84,8 @@ func TestR_AUTHZ_005_ATokenScopeAndACIInlineGrantRefuseAPathPatternWherePackages
 				return
 			}
 			e, ok := errs.As(err)
-			if !ok || e.Code != errs.CodeInvalidScope || e.Status() != 400 || !strings.Contains(e.Detail, "an APT archive has no document per package") {
-				t.Fatalf("got %v, want 400 %s with the reason", err, errs.CodeInvalidScope)
+			if !ok || e.Code != errs.CodeInvalidScope || e.Status() != 422 || !strings.Contains(e.Detail, "an APT archive has no document per package") {
+				t.Fatalf("got %v, want 422 %s with the reason", err, errs.CodeInvalidScope)
 			}
 		})
 	}

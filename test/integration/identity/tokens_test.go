@@ -267,13 +267,14 @@ func TestR_AUTH_027_CreationRules(t *testing.T) {
 	})
 	t.Run("R-AUTH-026 lifetime errors", func(t *testing.T) {
 		for _, tc := range []struct {
-			name string
-			secs int64
-			code string
-		}{{"above the maximum", 40000000, "ttl_exceeds_maximum"}, {"zero for a PAT", 0, "non_expiring_not_allowed"}, {"negative", -5, "invalid_ttl"}, {"30 seconds", 30, "invalid_ttl"}} {
+			name   string
+			secs   int64
+			status int
+			code   string
+		}{{"above the maximum", 40000000, 422, "ttl_exceeds_maximum"}, {"zero for a PAT", 0, 400, "non_expiring_not_allowed"}, {"negative", -5, 422, "invalid_ttl"}, {"30 seconds", 30, 422, "invalid_ttl"}} {
 			secs := tc.secs
 			_, err := a.tokens.Create(context.Background(), token.CreateRequest{Caller: admin, Type: token.TypePAT, OwnerID: alice.ID, Description: "x", TTL: token.TTLRequest{Seconds: &secs}, Via: "api"})
-			wantCode(t, err, 400, tc.code)
+			wantCode(t, err, tc.status, tc.code)
 		}
 	})
 	t.Run("R-AUTH-027 a description is required", func(t *testing.T) {
@@ -285,7 +286,7 @@ func TestR_AUTH_027_CreationRules(t *testing.T) {
 			Caller: admin, Type: token.TypePAT, OwnerID: alice.ID, Description: "x",
 			Scope: []byte(`{"repositories":[{"repositories":["a"],"include":["@acme/*"],"actions":["read"]}]}`), Via: "api",
 		})
-		wantCode(t, err, 400, "invalid_scope")
+		wantCode(t, err, 422, "invalid_scope")
 	})
 	t.Run("R-AUTH-026 a non-expiring SAT by an administrator, not by anyone else", func(t *testing.T) {
 		a := a.at(t)

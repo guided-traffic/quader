@@ -186,10 +186,10 @@ func TestR_AUTH_020_ProjectServiceAccountsOfTheDomain(t *testing.T) {
 			t.Error("a non-expiring token was issued although the installation allows them for administrators")
 		}
 		_, err = issue(`{"inherit":true}`, &big)
-		wantCode(t, err, 400, errs.CodeTTLExceedsMaximum)
+		wantCode(t, err, 422, errs.CodeTTLExceedsMaximum)
 		// R-AUTH-024: a scope names its repositories as an instance context does; a bare key is invalid_scope.
 		_, err = issue(`{"repositories":[{"repositories":["npm-local"],"actions":["read"]}]}`, nil)
-		wantCode(t, err, 400, errs.CodeInvalidScope)
+		wantCode(t, err, 422, errs.CodeInvalidScope)
 
 		c, err := issue(`{"repositories":[{"repositories":["web/*"],"actions":["read"]}],"endpoints":["customers"]}`, nil)
 		if err != nil {
@@ -480,11 +480,11 @@ func TestR_AUTHZ_026_OwnerServiceAccountsAndTokens(t *testing.T) {
 		}
 		want(t, s.call(post, path, wandaTok, map[string]any{"name": "ci", "ttlSeconds": 3600}), 409, "already_exists")
 		want(t, s.call(post, path, wandaTok, map[string]any{"name": "ci-forever", "ttlSeconds": 0}), 403, "")
-		want(t, s.call(post, path, wandaTok, map[string]any{"name": "ci-long", "ttlSeconds": 8760*3600 + 1}), 400, "ttl_exceeds_maximum")
+		want(t, s.call(post, path, wandaTok, map[string]any{"name": "ci-long", "ttlSeconds": 8760*3600 + 1}), 422, "ttl_exceeds_maximum")
 		want(t, s.call(post, path, wandaTok, map[string]any{"name": "ci-system", "scope": map[string]any{"inherit": true, "system": []string{"identities:read"}}}), 422, "invalid_scope")
 		want(t, s.call(post, path, wandaTok, map[string]any{"name": "ci-admin", "scope": map[string]any{"inherit": true, "admin": true}}), 422, "invalid_scope")
-		// R-AUTH-024: the selectors of a scope are instance selectors; a bare key is 400 invalid_scope.
-		want(t, s.call(post, path, wandaTok, map[string]any{"name": "ci-bare", "scope": map[string]any{"repositories": []any{map[string]any{"repositories": []string{"npm-local"}, "actions": []string{"read"}}}}}), 400, "invalid_scope")
+		// R-AUTH-024: the selectors of a scope are instance selectors; a bare key is 422 invalid_scope.
+		want(t, s.call(post, path, wandaTok, map[string]any{"name": "ci-bare", "scope": map[string]any{"repositories": []any{map[string]any{"repositories": []string{"npm-local"}, "actions": []string{"read"}}}}}), 422, "invalid_scope")
 		want(t, s.call(post, path, wandaTok, map[string]any{"name": "ci-web", "scope": map[string]any{"repositories": []any{map[string]any{"repositories": []string{"web/*"}, "actions": []string{"read"}}}}}), 201, "")
 		// A name is the system that uses the token: it follows ^[a-z0-9][a-z0-9-]{0,62}$.
 		want(t, s.call(post, path, wandaTok, map[string]any{"name": "Nightly Mirror"}), 422, "validation_failed")

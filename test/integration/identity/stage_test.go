@@ -160,7 +160,7 @@ func TestR_AUTH_040_RuntimeSettings(t *testing.T) {
 		}
 		s := int64(60 * 24 * 3600)
 		_, err := a.tokens.Create(ctx, token.CreateRequest{Caller: admin, Type: token.TypePAT, OwnerID: u.ID, Description: "x", TTL: token.TTLRequest{Seconds: &s}, Via: "api"})
-		wantCode(t, err, 400, errs.CodeTTLExceedsMaximum)
+		wantCode(t, err, 422, errs.CodeTTLExceedsMaximum)
 		fresh := a.pat(u)
 		if d := time.Until(*fresh.Record.ExpiresAt); d > 8*24*time.Hour {
 			t.Fatalf("the runtime default applies: %s", d)

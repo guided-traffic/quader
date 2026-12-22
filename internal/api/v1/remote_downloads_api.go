@@ -133,12 +133,12 @@ func indexPopulate(ctx context.Context, acc *edge.Access, key qname.Repo) bool {
 	return acc.MayPopulateAct(ctx, c).Allowed()
 }
 
-// indexSubject is the subject of a read of the index of a level: the format's name of the level, or 400 where the format holds no
-// index of its upstream (catalogue_not_offered) or reads none of that level.
+// indexSubject is the subject of a read of the index of a level: the format's name of the level, or 422 where the format holds no
+// index of its upstream (not_applicable, Q-ARCH-1530) or reads none of that level.
 func indexSubject(format, section string) (string, error) {
 	ir := formats.RemoteCapabilities(formats.ID(format)).Index
 	if ir == nil {
-		return "", errs.E(errs.Invalid, errs.CodeCatalogueNotOffered,
+		return "", errs.E(errs.Unprocessable, errs.CodeNotApplicable,
 			"Quader holds no index of this upstream to read: its catalogue asks the upstream itself.")
 	}
 	l, err := parseLevelParam(section, "/section")

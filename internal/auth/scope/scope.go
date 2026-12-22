@@ -106,12 +106,12 @@ type wireScope struct {
 func Default() Scope { return Scope{Inherit: true} }
 
 func invalidScope(format string, args ...any) error {
-	return errs.E(errs.Invalid, errs.CodeInvalidScope, fmt.Sprintf("The scope is invalid: "+format, args...))
+	return errs.E(errs.Unprocessable, errs.CodeInvalidScope, fmt.Sprintf("The scope is invalid: "+format, args...))
 }
 
 // Parse parses and validates the scope of a create request (R-AUTH-024):
 // unknown fields and actions, an inherit scope with grants, more than 50 grants
-// or 16 KiB, unknown endpoints and system items answer 400 invalid_scope. An
+// or 16 KiB, unknown endpoints and system items answer 422 invalid_scope. An
 // empty document is the default scope.
 func Parse(raw []byte, o Options) (Scope, error) {
 	if len(bytes.TrimSpace(raw)) == 0 || string(bytes.TrimSpace(raw)) == "null" {
@@ -192,7 +192,7 @@ func validate(s Scope, o Options) error {
 }
 
 // RequireEndpointTypes refuses a binding to a configured endpoint that does not
-// accept tokens of tokenType with 400 invalid_scope naming the endpoint
+// accept tokens of tokenType with 422 invalid_scope naming the endpoint
 // (R-EP-011): such a token is refused on that endpoint by its type and on every
 // other by its binding. Names that no endpoint carries are left to Parse, which
 // reports them.

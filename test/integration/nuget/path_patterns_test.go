@@ -184,8 +184,8 @@ func TestR_AUTHZ_005_PathPatternsDecideTheNuGetProtocolOnCanonicalPaths(t *testi
 				}}},
 			})
 		}
-		if a := create("Acme.Secret/**"); a.Status != http.StatusBadRequest || !strings.Contains(string(a.Body), "invalid_scope") {
-			t.Errorf("upper-case exclude: %d %s, want 400 invalid_scope", a.Status, a.Body)
+		if a := create("Acme.Secret/**"); a.Status != http.StatusUnprocessableEntity || !strings.Contains(string(a.Body), "invalid_scope") {
+			t.Errorf("upper-case exclude: %d %s, want 422 invalid_scope", a.Status, a.Body)
 		}
 		if a := create("acme.secret/**"); a.Status != http.StatusCreated {
 			t.Errorf("lower-case exclude: %d %s, want 201", a.Status, a.Body)

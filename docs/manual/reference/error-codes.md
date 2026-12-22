@@ -7,7 +7,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 400 Bad Request
 
 <details>
-<summary>119 codes</summary>
+<summary>116 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -69,8 +69,6 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `invalid_path` | **Invalid path.** The path has an empty, "." or ".." segment, a NUL, a backslash, a control character or a bidirectional control, is not valid UTF-8, or exceeds the length limits. |
 | `invalid_pom` | **Invalid POM.** The POM is not one Quader reads: not the XML of a project, an element of its coordinates or its parent given twice, a coordinate missing, or a property reference the POM alone does not resolve. Nothing was stored. |
 | `invalid_provenance` | **Invalid provenance file.** The provenance file is not one Helm verifies: not an OpenPGP cleartext-signed message within 64 KiB, no chart name and version in its signed text, or a files entry that does not name the stored archive's SHA-256. Nothing was stored. |
-| `invalid_scope` | **Invalid scope.** The token scope has an unknown field or action, an unknown endpoint, or exceeds the size limits. |
-| `invalid_ttl` | **Invalid lifetime.** Give ttlSeconds (at least 60, or 0 for a non-expiring service-account token) or expiresAt, not both, and at least 60 seconds ahead. |
 | `issuer_mismatch` | **Issuer mismatch.** The issuer value of the discovery document is not exactly the configured issuer, or the ci\_issuer of an exchange names another issuer than the token's iss. |
 | `issuer_not_available` | **Issuer not available to projects.** A project's mapping can be created or changed only on a CI issuer that an administrator made available to projects. |
 | `login_provider_issuer_mismatch` | **Login provider of another issuer.** The login provider of the triggering user has another issuer than the CI issuer: the user IDs of two instances are unrelated numbers and would bind the job to a stranger's account. |
@@ -113,7 +111,6 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `secret_value_required` | **Secret value required.** A project Owner gives an upstream secret as a value: a secret reference is the installation's, and a stored credential does not follow a change of url, of an extra host that receives credentials or of forwardAuthOnRedirect. |
 | `template_invalid` | **Template invalid.** The template has a syntax error, an unknown filter or source, or a bad argument. |
 | `template_unanchored` | **Template unanchored.** A template in repositories needs literal text next to every substitution, so a claim value alone cannot select a repository. |
-| `ttl_exceeds_maximum` | **Lifetime exceeds the maximum.** The requested lifetime is above the maximum for the token type; Quader does not clamp it. |
 | `unconfirmed_write_unpinned` | **Unconfirmed write unpinned.** The CI system confirms no branch protection: a write mapping pins the repository and the exact branch (and the environment where the system has one), or, where the token names no repository or branch, its identity, each with equals. |
 | `unknown_group` | **Unknown group.** A mapping names a group that does not exist. |
 | `unknown_login_provider` | **Unknown login provider.** The triggering user of a mapping names a login provider that auth.oidc.providers does not configure. |
@@ -471,7 +468,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 422 Unprocessable Entity
 
 <details>
-<summary>81 codes</summary>
+<summary>84 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -508,6 +505,8 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `invalid_name` | **Invalid name.** The name is not a package name of the repository's format. Write it as the format's clients name it; a pattern belongs in a section rule. |
 | `invalid_pattern` | **Invalid pattern or selector.** A package-name pattern, path pattern or repository selector has invalid syntax or exceeds the limits of R-AUTHZ-005. |
 | `invalid_query` | **Invalid search text.** The search text is shorter than two characters or longer than 512 characters. |
+| `invalid_scope` | **Invalid scope.** The token scope has an unknown field or action, an unknown endpoint, or exceeds the size limits. |
+| `invalid_ttl` | **Invalid lifetime.** Give ttlSeconds (at least 60, or 0 for a non-expiring service-account token) or expiresAt, not both, and at least 60 seconds ahead. |
 | `invalid_version` | **Invalid version.** The version is not one the repository's format can read. Write it as the format's clients name it; a range is not a version. |
 | `invalid_who` | **Invalid caller of a rule.** The rule names a caller that a rule of this place cannot name. |
 | `key_mismatch` | **Key does not match.** The private key of the upload is not the key of its leaf certificate, the first certificate of the bundle. |
@@ -552,6 +551,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `terraform_key_unsupported` | **Unsupported Terraform signing key.** The key is not an unprotected or passphrase-protected RSA key of at least 3072 bits that can sign, has no expiry, was not created in the future and has no signing subkeys: the keys Terraform from 1.5 and OpenTofu verify. |
 | `too_many_rules` | **Too many rules.** The repository holds the most delivery rules it may (proxy.delivery.max\_rules), or 100 section rules. Remove rules, or allow a section instead of many packages. |
 | `too_many_syncs` | **Too many syncs.** The repository keeps as many downloads in sync as it may (proxy.downloads.max\_syncs\_per\_repository). Remove a sync first, or keep a sub-section in sync instead of many packages. |
+| `ttl_exceeds_maximum` | **Lifetime exceeds the maximum.** The requested lifetime is above the maximum for the token type; Quader does not clamp it. |
 | `upstream_terms_required` | **Upstream terms not confirmed.** The upstream's provider attaches terms to its use, and the write would let the remote use it: a switch-on, a create, or a change of the URL onto the provider's host. The member terms names their url, note and version, preset the preset they come from. Nothing was stored. Read the terms, and send the same write again with termsAccepted set to their version to confirm them; the confirmation is audited. |
 | `validation_failed` | **Validation failed.** The request was read and one or more of its values are refused: errors names each field, query parameter or header with the rule it breaks. |
 | `virtual_cycle` | **Virtual repository cycle.** The virtual repository at the pointer contains, directly or through its own virtual members, the virtual repository being saved; a virtual repository never contains itself. |

@@ -98,7 +98,7 @@ func ValidateSelector(s string) error { return ValidateSelectorIn(s, "") }
 //
 // The error says which rule the text broke, so that each surface answers with its own code
 // (R-AUTHZ-004, Q-AUTHZ-216): errors.Is(err, qname.ErrBareKeyInInstanceContext) for a bare key or key
-// pattern in an instance context, which a token scope answers 400 invalid_scope (R-AUTH-024) and the CI
+// pattern in an instance context, which a token scope answers 422 invalid_scope (R-AUTH-024) and the CI
 // exchange scope_malformed (R-CI-007); errors.Is(err, qname.ErrQualifiedInProject) for a selector with a
 // "/" in a project context; qname.ErrInvalidSelector for every other syntax error. A policy, a CI mapping
 // and an exposure rule answer all three with 422 and the reason pattern at the selector. Whether a key

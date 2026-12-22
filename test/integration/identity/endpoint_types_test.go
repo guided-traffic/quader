@@ -38,12 +38,12 @@ func TestR_EP_011_TheServiceRefusesABindingTheTypeCannotUse(t *testing.T) {
 
 	t.Run("R-EP-011 a create refuses it, naming the endpoint, and accepts the types the endpoint takes", func(t *testing.T) {
 		_, err := a.tokens.Create(ctx, token.CreateRequest{Caller: admin, Type: token.TypePAT, OwnerID: alice.ID, Description: "x", Scope: []byte(boundToCustomers), Via: "api"})
-		wantCode(t, err, 400, "invalid_scope")
+		wantCode(t, err, 422, "invalid_scope")
 		if !strings.Contains(err.Error(), "customers") {
 			t.Fatalf("the refusal does not name the endpoint: %v", err)
 		}
 		_, err = issueSAT(ctx, a.tokens, sa, token.CreateRequest{Caller: admin, Scope: []byte(boundToInternal), Via: "admin-cli", Admin: true})
-		wantCode(t, err, 400, "invalid_scope")
+		wantCode(t, err, 422, "invalid_scope")
 		if _, err = issueSAT(ctx, a.tokens, sa, token.CreateRequest{Caller: admin, Scope: []byte(boundToCustomers), Via: "admin-cli", Admin: true}); err != nil {
 			t.Fatalf("a service-account token on customers: %v", err)
 		}
@@ -56,7 +56,7 @@ func TestR_EP_011_TheServiceRefusesABindingTheTypeCannotUse(t *testing.T) {
 		old := a.pat(alice)
 		e.exec(`UPDATE api_token SET scope = $2::text::jsonb WHERE id = $1::uuid`, old.Record.ID, boundToCustomers)
 		_, err := a.tokens.Rotate(ctx, token.RotateRequest{Caller: admin, ID: old.Record.ID, OverlapSeconds: 0})
-		wantCode(t, err, 400, "invalid_scope")
+		wantCode(t, err, 422, "invalid_scope")
 		if !strings.Contains(err.Error(), "customers") {
 			t.Fatalf("the refusal does not name the endpoint: %v", err)
 		}

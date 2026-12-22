@@ -12,7 +12,7 @@ import (
 
 // TestR_AUTH_024_ASelectorOfAScopeNamesTheProject: the selectors of a token scope are written as in every
 // instance context (R-AUTHZ-004, Q-AUTHZ-216): project and key, a pattern of both, or a class. A bare key is
-// 400 invalid_scope, never a selector that silently matches nothing.
+// 422 invalid_scope, never a selector that silently matches nothing.
 func TestR_AUTH_024_ASelectorOfAScopeNamesTheProject(t *testing.T) {
 	e := newEnv(t)
 	a := e.newReplica("a", replicaOpts{valkey: vkDead})
@@ -32,8 +32,8 @@ func TestR_AUTH_024_ASelectorOfAScopeNamesTheProject(t *testing.T) {
 	}
 	for _, bad := range []string{"npm-local", "npm-*", "*", "web/", "/npm-local", "web/npm/local", "WEB/npm-local", "web/npm-local:npm", "@any-thing"} {
 		err := create(bad)
-		if e, ok := errs.As(err); !ok || e.Status() != 400 || e.Code != errs.CodeInvalidScope {
-			t.Errorf("R-AUTH-024 %q: %v, want 400 invalid_scope", bad, err)
+		if e, ok := errs.As(err); !ok || e.Status() != 422 || e.Code != errs.CodeInvalidScope {
+			t.Errorf("R-AUTH-024 %q: %v, want 422 invalid_scope", bad, err)
 		}
 	}
 }

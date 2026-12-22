@@ -895,7 +895,7 @@ Priority: **MVP** · Covers: TOK-007
 - `endpoints` is a binding, not a resource type: it grants nothing and changes nothing but where
   the token is accepted. The closed list of resource types of R-AUTHZ-013 is unchanged.
 - **Creation.** Every name must be a configured endpoint that accepts the token's type
-  (`auth.token_types`, R-EP-010); otherwise `400` `invalid_scope` names it. A personal token bound
+  (`auth.token_types`, R-EP-010); otherwise `422` `invalid_scope` names it. A personal token bound
   to a further endpoint, which accepts service-account tokens only by default (Q-EP-10), is refused
   because it would work nowhere: its type is refused on that endpoint and its binding on every
   other. The rule is the token service's, in `prepareCreate`, so it holds for the API, for
@@ -903,7 +903,7 @@ Priority: **MVP** · Covers: TOK-007
   authorization of the operation: a caller who may not create the token gets the `403`, never
   the `400` that would name an endpoint or its token types (Q-AUTH-182). Scopes stay immutable,
   and rotation keeps the binding (R-AUTH-030) if the endpoint still accepts the token's type;
-  otherwise the rotation is refused with `400` `invalid_scope` naming the endpoint, and the old
+  otherwise the rotation is refused with `422` `invalid_scope` naming the endpoint, and the old
   token is untouched (Q-AUTH-182).
 - **Derivation rule** (R-AUTH-027). A token created under the derivation rule from a bound token
   must be bound to a non-empty subset of its endpoints; otherwise `403`
@@ -928,7 +928,7 @@ Priority: **MVP** · Covers: TOK-007
 Acceptance criteria:
 
 - The request above answers `201` and the token reads back with `"endpoints": ["customers"]`; the
-  same request with `"endpoints": ["nope"]` answers `400` `invalid_scope`.
+  same request with `"endpoints": ["nope"]` answers `422` `invalid_scope`.
 - A token created under the derivation rule from that token without `endpoints` answers `403`
   `derivation_exceeds_parent`.
 - The bound token reads `@acme/sdk` through `customers` and gets `401` on `default`.

@@ -36,9 +36,9 @@ func TestR_AUTH_024_ScopePatternsUseTheAuthorizationValidators(t *testing.T) {
 		"a capability that does not exist":     `{"system":["everything:write"]}`,
 	}
 	for name, doc := range bad {
-		t.Run("R-AUTH-024 refuses "+name+" with 400 invalid_scope", func(t *testing.T) {
+		t.Run("R-AUTH-024 refuses "+name+" with 422 invalid_scope", func(t *testing.T) {
 			_, err := token.ParseScope([]byte(doc), opts)
-			if e, isErr := errs.As(err); !isErr || e.Code != errs.CodeInvalidScope || e.Status() != 400 {
+			if e, isErr := errs.As(err); !isErr || e.Code != errs.CodeInvalidScope || e.Status() != 422 {
 				t.Fatalf("err = %v", err)
 			}
 		})

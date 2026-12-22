@@ -2658,10 +2658,10 @@ structure, its validation and who may request what.
 |---|---|
 | `inherit` | `true` means all repository grants of the owner and, from P1, all build grants, evaluated at use time. This is the catalog's user-permissions scope (TOK-008) and gives identity tokens (TOK-005). `repositories` and `builds` must then be empty. |
 | `admin` | `true` lets the token exercise system administration if, and only if, the owner holds the administrator role at use time (TOK-009). An administrator's token without `admin: true` acts as a non-administrator, so administrator power is always an explicit choice. |
-| `repositories` | Restricted grants with the same resource selector as a policy grant, written as in every instance context ([authorization.md](authorization.md) R-AUTHZ-004, [Q-AUTHZ-216](authorization.md#q-authz-216--repository-selectors-name-the-project-in-instance-contexts-and-a-bare-key-inside-a-project)): `<projectKey>/<repoKey>`, a pattern of project and key such as `web/npm-*` or `*/npm-remote`, or a class such as `@any-local:npm`; a bare key is 400 `invalid_scope`. A token of a project's service account names that project literally in every selector, and one of a repository's account that repository: a class, another project, a glob in the project part or another repository is 422 `invalid_scope`, whoever issues it, since the account's rights never reach outside (`checkAccountScope` of [service.go](../../internal/auth/token/service.go)); package-name and path include/exclude patterns (`packages`, `paths`; [authorization.md](authorization.md) R-AUTHZ-005), actions from `read`, `annotate`, `deploy`, `overwrite`, `delete`, `manage` (INV-9). Each element is `{"repositories": [...], "packages": {"include": [...], "exclude": [...]}, "paths": {"include": [...], "exclude": [...]}, "actions": [...]}`; `packages` and `paths` are optional. Pattern syntax and matching are defined by [authorization.md](authorization.md). |
+| `repositories` | Restricted grants with the same resource selector as a policy grant, written as in every instance context ([authorization.md](authorization.md) R-AUTHZ-004, [Q-AUTHZ-216](authorization.md#q-authz-216--repository-selectors-name-the-project-in-instance-contexts-and-a-bare-key-inside-a-project)): `<projectKey>/<repoKey>`, a pattern of project and key such as `web/npm-*` or `*/npm-remote`, or a class such as `@any-local:npm`; a bare key is 422 `invalid_scope`. A token of a project's service account names that project literally in every selector, and one of a repository's account that repository: a class, another project, a glob in the project part or another repository is 422 `invalid_scope`, whoever issues it, since the account's rights never reach outside (`checkAccountScope` of [service.go](../../internal/auth/token/service.go)); package-name and path include/exclude patterns (`packages`, `paths`; [authorization.md](authorization.md) R-AUTHZ-005), actions from `read`, `annotate`, `deploy`, `overwrite`, `delete`, `manage` (INV-9). Each element is `{"repositories": [...], "packages": {"include": [...], "exclude": [...]}, "paths": {"include": [...], "exclude": [...]}, "actions": [...]}`; `packages` and `paths` are optional. Pattern syntax and matching are defined by [authorization.md](authorization.md). |
 | `system` | Items from the closed list of R-AUTH-025 (P1). |
-| `endpoints` | The endpoints the token is valid on ([endpoints.md](endpoints.md) R-EP-011): at most 16 configured endpoint names; absent or empty means unbound. A binding, not a resource type: it grants nothing and only limits where the token is accepted (R-EP-010). An unknown name answers 400 `invalid_scope`. |
-| `builds` | P1. Restricted build grants: each element is `{"builds": {"include": [...], "exclude": [...]}, "actions": [...]}`, with build-name globs (syntax of the `packages` dimension) and actions from `read`, `annotate`, `deploy`, `delete`, `manage` ([authorization.md](authorization.md) R-AUTHZ-027). `overwrite` does not apply to build records and answers 400 `invalid_scope`. `inherit: true` also admits build rights from P1; a restricted scope without a `builds` element admits no build action. |
+| `endpoints` | The endpoints the token is valid on ([endpoints.md](endpoints.md) R-EP-011): at most 16 configured endpoint names; absent or empty means unbound. A binding, not a resource type: it grants nothing and only limits where the token is accepted (R-EP-010). An unknown name answers 422 `invalid_scope`. |
+| `builds` | P1. Restricted build grants: each element is `{"builds": {"include": [...], "exclude": [...]}, "actions": [...]}`, with build-name globs (syntax of the `packages` dimension) and actions from `read`, `annotate`, `deploy`, `delete`, `manage` ([authorization.md](authorization.md) R-AUTHZ-027). `overwrite` does not apply to build records and answers 422 `invalid_scope`. `inherit: true` also admits build rights from P1; a restricted scope without a `builds` element admits no build action. |
 
 **Resource types.** A scope can name only this closed list of resource types: `repositories`
 (repository content, MVP), `system` (system capabilities, P1) and `builds` (build records, P1),
@@ -2689,7 +2689,7 @@ from it (Q-AUTH-199). The package owner changes and the cancellation of a job ha
 **Validation and defaults:**
 
 - At most 50 grants (elements of `repositories` and `builds` together), and at most 16 KiB of
-  serialized JSON. Unknown actions or fields answer 400 `invalid_scope`. This includes `include`
+  serialized JSON. Unknown actions or fields answer 422 `invalid_scope`. This includes `include`
   or `exclude` at the top level of a `repositories` element: name and path patterns belong in
   `packages` and `paths` ([authorization.md](authorization.md) Q-AUTHZ-9).
 - Scopes are immutable after creation. Rotation keeps the scope; changing it means a new token.
@@ -2717,13 +2717,13 @@ Acceptance criteria:
 - `alice` may read and deploy `npm-local` of project `web`. Her token with scope
   `{"repositories": [{"repositories": ["web/npm-local"], "actions": ["read"]}]}` can install from
   `web/npm-local`, and `npm publish` with it gets 403. A scope naming the bare key `npm-local` answers
-  400 `invalid_scope`.
+  422 `invalid_scope`.
 - An administrator's PAT created with the default scope gets 403 on
   `POST /api/v1/projects/web/repositories`. One created with `{"inherit": true, "admin": true}` succeeds.
 - `alice`'s group loses deploy on `web/npm-local`. Within the bound of
   [authorization.md](authorization.md) R-AUTHZ-028 her `inherit` token can no longer publish.
 - Creating a token whose scope element carries `"include": ["@acme/*"]` at the top level answers
-  400 `invalid_scope`. The same pattern as `"packages": {"include": ["@acme/*"]}` is accepted.
+  422 `invalid_scope`. The same pattern as `"packages": {"include": ["@acme/*"]}` is accepted.
 - (P1) `alice` may deploy build records named `acme/**`. Her token with scope
   `{"repositories": [{"repositories": ["web/npm-local"], "actions": ["read"]}]}` gets 403 on
   uploading build record `acme/web/frontend`; her `inherit` token succeeds.
@@ -2785,12 +2785,12 @@ Priority: **MVP** · Covers: TOK-017, TOK-018, TOK-019, IAM-038, ADMAPI-042
 **Requests (TOK-017):**
 
 - A request gives `ttlSeconds` or `expiresAt` (RFC 3339), or neither, which applies the default
-  of its creation path (table below). Giving both answers 400 `invalid_ttl`.
+  of its creation path (table below). Giving both answers 422 `invalid_ttl`.
 - `ttlSeconds` is an integer. `0` requests a non-expiring token (next paragraph); zero is a valid
   value, not an invalid one. Every other value must be at least 60. A negative value, a value
-  from 1 to 59, a non-integer, and an `expiresAt` less than 60 s in the future answer 400
-  `invalid_ttl`.
-- A lifetime above the maximum answers 400 `ttl_exceeds_maximum`. Quader does not silently
+  from 1 to 59 and an `expiresAt` less than 60 s in the future answer 422 `invalid_ttl`; a
+  non-integer cannot be read (`400 malformed_request`, R-API-009).
+- A lifetime above the maximum answers 422 `ttl_exceeds_maximum`. Quader does not silently
   clamp it.
 
 **Non-expiring tokens (TOK-017).** Only a SAT can be non-expiring, and all three conditions must
@@ -2858,9 +2858,9 @@ auth:
 Acceptance criteria:
 
 - `POST /api/v1/tokens` without a lifetime returns `expiresAt` 90 days ahead.
-- `{"ttlSeconds": 40000000}` gets 400 `ttl_exceeds_maximum`, also for an administrator.
+- `{"ttlSeconds": 40000000}` gets 422 `ttl_exceeds_maximum`, also for an administrator.
 - `POST /api/v1/tokens` with `{"ttlSeconds": 0}` gets 400 `non_expiring_not_allowed`;
-  `{"ttlSeconds": -5}` and `{"ttlSeconds": 30}` get 400 `invalid_ttl`.
+  `{"ttlSeconds": -5}` and `{"ttlSeconds": 30}` get 422 `invalid_ttl`.
 - With `sat.allow_non_expiring: true`, an administrator creates a SAT with `ttlSeconds: 0`; its
   `expiresAt` is null. A token derived from that SAT without a lifetime expires after the SAT
   default.
@@ -2956,10 +2956,11 @@ token is revoked.
 
 | Status | Code or cause |
 |---|---|
-| 400 | `invalid_scope`, `invalid_ttl`, `ttl_exceeds_maximum`, `non_expiring_not_allowed` (R-AUTH-026), `description_required` |
+| 400 | `non_expiring_not_allowed` (R-AUTH-026), `description_required` |
 | 401 | Not authenticated, or `reauthentication_required` |
 | 403 | The codes above, `derivation_exceeds_parent` (derivation rule violated), `non_expiring_restricted` (R-AUTH-026), and `pat_not_allowed` (R-AUTH-017) |
 | 409 | `token_limit_reached` (R-AUTH-026) |
+| 422 | `invalid_scope`, `invalid_ttl`, `ttl_exceeds_maximum` ([Q-ARCH-1531](architecture.md#q-arch-1531--a-refused-lifetime-or-scope-of-a-token-is-422-in-the-management-api)) |
 
 The creating transaction locks the owner's `principal` row (`SELECT … FOR UPDATE`) before it
 counts the owner's active tokens against `max_active_per_principal` (R-AUTH-026), so concurrent
@@ -6263,7 +6264,7 @@ service-account token after an endpoint's `token_types` changed, rotated into a 
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The check is in `prepareCreate`, after the scope parse; a rotation applies it to the scope it copies, refusing with `400 invalid_scope` (chosen) | One place; the handlers authorize first and the service refuses last; the old token stays valid and can be revoked | Every caller has the rule; no oracle; a rotation never hands out a token that works nowhere | A configuration change can make a rotation fail until the binding is dealt with |
+| (a) The check is in `prepareCreate`, after the scope parse; a rotation applies it to the scope it copies, refusing with `422 invalid_scope` (chosen) | One place; the handlers authorize first and the service refuses last; the old token stays valid and can be revoked | Every caller has the rule; no oracle; a rotation never hands out a token that works nowhere | A configuration change can make a rotation fail until the binding is dealt with |
 | (b) The check stays in the callers | Three call sites and a second scope parse in the command | None | Order of checks per handler; the command and any new caller must remember it |
 | (c) A rotation copies the scope unchecked | A configuration change never blocks a rotation | The architecture review's wish | The new token is as useless as the old one, with a new value to distribute; nothing is gained |
 
@@ -6454,7 +6455,7 @@ condition is a Keycloak change of the form markup, or the first UI journey that 
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-R-AUTH-024 says a malformed scope answers 400 `invalid_scope`. The scope validation checked only length and control characters, so a
+R-AUTH-024 says a malformed scope answers 422 `invalid_scope`. The scope validation checked only length and control characters, so a
 malformed repository selector, package pattern or path pattern was stored and admitted nothing, silently.
 
 | Option | What it means | For | Against |

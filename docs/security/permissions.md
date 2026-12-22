@@ -115,7 +115,7 @@ of a hidden version through `/files/` stayed open. The owner reversed it on 2026
   view decide a version on the package document's path; only an exposure rule's versions dimension tells one version from another.
   Nothing hides a version from a caller who may read its package, so no document, merge or side file can leak one, and every caller
   on one endpoint shares a document's rendition.
-- **A pattern inside a package is refused at the save**, with 422 and the reason `pattern` at the pattern (400 `invalid_scope` for a token
+- **A pattern inside a package is refused at the save**, with 422 and the reason `pattern` at the pattern (422 `invalid_scope` for a token
   scope) and a sentence that names the package's path. The test is derived from the format's own `Classify` and
   `PackageDocumentPath` (`catalog.Entry.InPackage`); a pattern a format cannot place in a package is taken and decides on the
   paths it matches:

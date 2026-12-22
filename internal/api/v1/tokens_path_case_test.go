@@ -42,7 +42,7 @@ func (noChanges) AreaState(string) (int64, time.Time)    { return 0, time.Time{}
 func (noChanges) FreshWithin(time.Duration) bool         { return true }
 func (noChanges) Notify(meta.Tx, string, int, any) error { return nil }
 
-// TestR_AUTHZ_005_ATokenScopesUpperCasePathPatternOverALowerCaseFormatIsRefused: the token API refuses a scope with 400
+// TestR_AUTHZ_005_ATokenScopesUpperCasePathPatternOverALowerCaseFormatIsRefused: the token API refuses a scope with 422
 // invalid_scope when a path pattern of an element, include or exclude, has an upper-case letter and the element's selectors cover a
 // repository of a format that stores lower-case paths (R-AUTH-027); a lower-case pattern, a format that keeps its case and a scope
 // without path patterns pass. It runs the API's step over a real decision point whose index holds two repositories, so the wiring
@@ -98,8 +98,8 @@ func TestR_AUTHZ_005_ATokenScopesUpperCasePathPatternOverALowerCaseFormatIsRefus
 				}
 				return
 			}
-			if e, ok := errs.As(err); !ok || e.Code != errs.CodeInvalidScope || e.Status() != 400 {
-				t.Fatalf("got %v, want 400 %s", err, errs.CodeInvalidScope)
+			if e, ok := errs.As(err); !ok || e.Code != errs.CodeInvalidScope || e.Status() != 422 {
+				t.Fatalf("got %v, want 422 %s", err, errs.CodeInvalidScope)
 			}
 		})
 	}

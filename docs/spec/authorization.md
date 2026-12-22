@@ -786,7 +786,7 @@ of CI mappings (R-CI-013), the members and the deployment target of a virtual re
 (`@any-local:npm`, `npm-*:npm`), and it is evaluated against the repositories of the project and of no other.
 
 - A bare key or key pattern in an instance context is refused, never read as a selector that matches nothing:
-  422 `invalid_pattern` in a policy, a CI mapping and an exposure rule, 400 `invalid_scope` in a token scope
+  422 `invalid_pattern` in a policy, a CI mapping and an exposure rule, 422 `invalid_scope` in a token scope
   ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-024), `scope_malformed` in the
   exchange's `scope` (R-CI-007). A selector with a `/` in a project context is refused with 422
   `invalid_pattern` (a virtual repository's member with 422 `key`): a project's objects name no
@@ -903,7 +903,7 @@ NuGet or OCI repository has to cover its package document and its files: `@acme/
 and folders, never a version or a file of one (Q-AUTHZ-255): a version is decided as its package, on the package document's
 path, wherever it is shown, and a policy, an exposure rule, a token scope and a CI inline grant refuse a path pattern that
 covers a repository whose format places it inside a package (`<name>/-/**`, `acme.core/1.0.0/**`, `team/app/_tags/v2`, a
-single file of a package) with 422 `invalid_pattern` (400 `invalid_scope` for a token scope) at the pattern; a pattern the
+single file of a package) with 422 `invalid_pattern` (422 `invalid_scope` for a token scope) at the pattern; a pattern the
 format cannot place in a package decides on the paths it matches. A format whose packages have no document, and so no path (Debian,
 the ClamAV definitions: `catalog.Facts.NoPackageDocument`), takes no path pattern that restricts: the same writers refuse every exclude
 pattern and every include pattern of a list without `**` that covers such a repository, and the sentence says why and that package names
@@ -913,7 +913,7 @@ Q-AUTHZ-253). NuGet stores lower-case paths (R-NUGET-005), and the path dimensio
 lower case, pattern and path alike, whenever the pattern was written and whatever selector brings it to the repository
 (Q-AUTHZ-254): `Acme.Secret/**` excludes `acme.secret`. A policy, an exposure rule, a token scope and a CI inline grant
 whose resource set covers a NuGet repository when it is written refuse a path pattern with an upper-case letter, 422
-`invalid_pattern` (400 `invalid_scope` for a token scope) at the pattern, so its writer sees the pattern as it is applied
+`invalid_pattern` (422 `invalid_scope` for a token scope) at the pattern, so its writer sees the pattern as it is applied
 (Q-AUTHZ-253).
 
 Preconditions on coordinates:
@@ -968,7 +968,7 @@ Acceptance criteria:
 - A policy whose `paths.exclude` holds `hidden/-/hidden-2.0.0.tgz` and whose selectors cover an npm repository is refused at the
   save with 422 `invalid_pattern` at that pattern and a sentence that names the package's path `hidden`; `hidden` itself is taken,
   and hides the package with every version. The same holds for `acme.secret/2.0.0/**` on NuGet, `team/app/_tags/v2` on OCI, an
-  exposure rule, a token scope (400 `invalid_scope`) and a CI inline grant
+  exposure rule, a token scope (422 `invalid_scope`) and a CI inline grant
   (`TestR_AUTHZ_005_APathPatternInsideAPackageIsRefusedAtTheSave`, `TestR_AUTHZ_005_EveryFormatTellsAPatternInsideAPackage`).
 - A write is decided on every file it writes or removes: a grant whose decision refuses one of them refuses the whole write and
   stores or removes nothing, and so does a removal whose version folder holds a file the route does not name that the caller
@@ -1615,7 +1615,7 @@ requirement fixes how the evaluator applies a scope:
 
   `packages` and `paths` are optional and follow the matching rules of R-AUTHZ-005, so one matcher
   and one validator serve policies, token scopes and CI inline grants. A scope element with
-  top-level `include` or `exclude` fields is rejected with 400 `invalid_scope` (unknown field,
+  top-level `include` or `exclude` fields is rejected with 422 `invalid_scope` (unknown field,
   R-AUTH-024).
 - **Roles.** `admin: true` lets the token exercise every capability of `admin`, `content:bypass`
   included, if and only if the subject holds `admin` at use time. Otherwise the token's
@@ -1658,7 +1658,7 @@ Acceptance criteria:
   {"include": ["@web/*"]}, "actions": ["read"]}]}` gets `@web/button` through `npm view` against
   `npm-internal` and `E404` for `@pay/core`, which her grants would let her read. Creating a token
   whose scope element carries `"include": ["@web/*"]` at top level, or the bare key `npm-internal`,
-  answers 400 `invalid_scope`.
+  answers 422 `invalid_scope`.
 - Dave is a `developer` of `web` and holds no grant. His personal access token with the default scope publishes to
   `web/npm-internal`; his token whose scope admits only `read` on `["web/npm-all"]` installs through `npm-all` and
   gets `E403` on `npm publish`; a service-account token never reaches the role.
@@ -4504,7 +4504,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Rationale:** (a) is the only option in which a pattern means the same thing wherever it appears. That matters most for scopes, which are often written by users and pasted into automation. It needs no code beyond what policies need. (b) is ambiguous by construction, and (c) brings back a trap the name patterns were introduced to close. Nothing is implemented yet, so there is no older shape to stay compatible with. The development agent would revisit this only if a client-facing scope string (for example a CLI flag) needs a compact form; that would be a serialization of (a), not a second model.
 
-**Applied in the spec:** R-AUTHZ-013: the repository part is specified with a JSON example. Top-level `include` and `exclude` in a scope element are rejected with 400 `invalid_scope`. A new acceptance criterion covers both. [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-024 still shows the single pair and needs the matching edit on that page.
+**Applied in the spec:** R-AUTHZ-013: the repository part is specified with a JSON example. Top-level `include` and `exclude` in a scope element are rejected with 422 `invalid_scope`. A new acceptance criterion covers both. [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-024 still shows the single pair and needs the matching edit on that page.
 
 ### Q-AUTHZ-10 · Resource types a token scope can name
 
@@ -6564,7 +6564,7 @@ key no longer names one repository.
 
 **Choice:** (a). A key selector, both parts literal, must name an existing repository and is stored by its ID; it keeps
 naming the repository when it moves. The refusal is 422 `invalid_pattern` where selectors are validated as patterns
-(policies, CI mappings, exposure rules), 400 `invalid_scope` in a token scope and `scope_malformed` in the CI exchange,
+(policies, CI mappings, exposure rules), 422 `invalid_scope` in a token scope and `scope_malformed` in the CI exchange,
 which keep the error each surface already answers for a malformed selector.
 
 **Rationale:** a selector that silently matches nothing is the failure a grammar change must not produce: an
@@ -6946,7 +6946,7 @@ contents in the documents (H-647, closed by Q-AUTHZ-255, which refuses such a pa
 | (c) Warn only | A warning on upper case | No refusal | An exclude that does nothing is saved |
 
 **Choice:** (a). The refusal is 422 `invalid_pattern` at the pattern for a policy, an exposure rule and a CI inline grant,
-400 `invalid_scope` for a token scope; letters inside a template (`{{…}}`) are judged when it is rendered. The warning is
+422 `invalid_scope` for a token scope; letters inside a template (`{{…}}`) are judged when it is rendered. The warning is
 given whatever the pattern's shape: telling a folder pattern from a finer one needs the format's layout of files, which
 the catalog does not carry. The third penetration test of F-82 reproduced what the refusal cannot see (a policy with the
 selector `it/later-*` saved before the NuGet repository existed, a token with that scope, then the repository: the
@@ -7025,7 +7025,7 @@ documents; remote and virtual documents and the other files of a hidden version 
   serves or writes on that file's path (Q-AUTHZ-250), and a write decides every file it writes or removes (Q-AUTHZ-256).
 - **A pattern inside a package is refused at the save.** The writers of a policy, an exposure rule, a token scope and a CI inline
   grant refuse a path pattern that covers a repository of a format that can tell it lies inside a package, with 422
-  `invalid_pattern` at the pattern (400 `invalid_scope` for a token scope, as every scope refusal) and a sentence that names the
+  `invalid_pattern` at the pattern (422 `invalid_scope` for a token scope, as every scope refusal) and a sentence that names the
   package's path. The test (`catalog.Entry.InPackage`) is derived from each format's own `Classify` and `PackageDocumentPath`: the
   pattern becomes probe paths (every wildcard `x`, a whole-segment `**` one segment, a trailing `/**` also the folder above it); a
   probe is inside when the format places it in a package and it is neither the package's document nor a folder above it (for a
@@ -8236,7 +8236,7 @@ path set whose include holds it admits a package without a path too.
 |---|---|---|
 | Policy (global, project), `validate-policy` | 422 `invalid_pattern` at `/resources/paths/{include,exclude}/<i>`, each restricting pattern, `repository` on the problem | names the repository, the format's reason, and package names as the way to narrow |
 | Exposure rule (endpoint, a Bastion's endpoint) | 422 `invalid_pattern` at `/paths/…/<i>`, `repository` on the entry | the rule exposes the repository whole where the format narrows no package on an endpoint (ClamAV) |
-| Token scope (personal, technical) | 400 `invalid_scope` | as for a policy |
+| Token scope (personal, technical) | 422 `invalid_scope` | as for a policy |
 | CI inline grant (system, project) | 422 `invalid_pattern` at `/grants/inline/<n>/paths/…/<i>`, `repository` on the entry; a template restricts whatever it renders to | as for a policy |
 
 The screens say the sentence in their language from the `repository` member. Declared configuration carries no path pattern
@@ -9060,7 +9060,7 @@ policy's rule?
 |---|---|---|
 | **(a) `warnings` on the answer of a create and a rotation (`TokenCreated`, `TechnicalTokenCreated`), each `{code, pointer, detail}`; the rule asked of the decision point's index by the token and CI handlers, beside the path pattern checks of Q-AUTHZ-343 (chosen)** | One answer for a script and every token-making route; the handlers already read the index for the scope's path patterns | Alone, the token exists when the warning is read: one that is wrong is revoked and made again |
 | **(b) A check of a scope (`POST /api/v1/authz/validate-token-scope`) the form asks while it is filled, as the policy editor asks `validate-policy` (chosen as well)** | The warning before **Create**, in the personal and the service-account token form and on a command-line login's page for the scope a device asks for | An endpoint and a debounced request for a rule the create runs anyway |
-| (c) Refuse the scope (`400 invalid_scope`) | No such token | A grant of some packages' files is still one someone may want (a download by its address); a warning never blocks (R-AUTHZ-021) |
+| (c) Refuse the scope (`422 invalid_scope`) | No such token | A grant of some packages' files is still one someone may want (a download by its address); a warning never blocks (R-AUTHZ-021) |
 | (d) A copy of the rule in the token service and the CI save rules | No dependency on the decision point | Two rules to keep equal; neither knows the repositories a selector covers |
 | (e) A `dryRun` of the create | No path of its own | A create runs behind the Idempotency-Key and a recent sign-in; a dry run would need both or an exception from both |
 

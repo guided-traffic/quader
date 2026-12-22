@@ -104,7 +104,7 @@ Each endpoint decides which credentials it accepts, under `server.endpoints.<nam
 
 A token with `endpoints` works only there; list `default` to keep the main address. The form shows **Endpoints** to whoever may read
 them, offering those that accept the token's type; the binding is fixed and kept on rotation. A binding to an endpoint that refuses the
-type answers `400 invalid_scope`. A refused credential answers `401 invalid_token`
+type answers `422 invalid_scope`. A refused credential answers `401 invalid_token`
 ([Endpoints](../operate/endpoints.md)).
 
 ## Revocation and its propagation

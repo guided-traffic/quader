@@ -272,7 +272,7 @@ func (s *SettingsStore) validate(after Settings, p SettingsPatch) error {
 		switch {
 		case c.v == nil:
 		case *c.v < time.Minute:
-			return errs.E(errs.Invalid, errs.CodeInvalidTTL, "A lifetime must be at least 60 seconds.", bounds)
+			return errs.E(errs.Unprocessable, errs.CodeInvalidTTL, "A lifetime must be at least 60 seconds.", bounds)
 		case *c.v > config.MaxTokenLifetime:
 			return errs.E(errs.Invalid, errs.CodeExceedsCeiling, "A lifetime is at most "+config.MaxTokenLifetime.String()+" (100 years).", bounds)
 		case *c.v > c.ceiling:

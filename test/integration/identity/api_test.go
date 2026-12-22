@@ -499,16 +499,16 @@ func TestAPIOperations(t *testing.T) {
 			want(t, next(t).call(post, "/api/v1/tokens", alicePAT, map[string]any{"description": "x", "owner": "bob"}), 403, "forbidden")
 			want(t, next(t).call(post, "/api/v1/tokens", admin, map[string]any{"description": "x", "owner": "alice"}), 403, "forbidden")
 			want(t, next(t).call(post, "/api/v1/tokens", alicePAT, map[string]any{"description": "", "ttlSeconds": 3600}), 400, "description_required")
-			want(t, next(t).call(post, "/api/v1/tokens", alicePAT, map[string]any{"description": "x", "ttlSeconds": 5}), 400, "invalid_ttl")
-			want(t, next(t).call(post, "/api/v1/tokens", alicePAT, map[string]any{"description": "x", "scope": map[string]any{"inherit": true, "repositories": []any{map[string]any{"repositories": []string{"a"}, "actions": []string{"read"}}}}}), 400, "invalid_scope")
+			want(t, next(t).call(post, "/api/v1/tokens", alicePAT, map[string]any{"description": "x", "ttlSeconds": 5}), 422, "invalid_ttl")
+			want(t, next(t).call(post, "/api/v1/tokens", alicePAT, map[string]any{"description": "x", "scope": map[string]any{"inherit": true, "repositories": []any{map[string]any{"repositories": []string{"a"}, "actions": []string{"read"}}}}}), 422, "invalid_scope")
 			want(t, next(t).call(post, "/api/v1/tokens", "", map[string]any{"description": "x"}), 401, "")
 			want(t, next(t).call(post, "/api/v1/tokens", alicePAT, `{"description": "x", "bogus": 1}`), 400, "malformed_request")
 		})
-		t.Run("R-EP-011 a binding to an endpoint that does not accept the token's type is 400 invalid_scope", func(t *testing.T) {
+		t.Run("R-EP-011 a binding to an endpoint that does not accept the token's type is 422 invalid_scope", func(t *testing.T) {
 			// "customers" accepts service-account tokens only (the default of R-EP-010): a personal token
 			// bound to it would be refused there by its type and on every other endpoint by its binding.
 			rp := next(t).call(post, "/api/v1/tokens", alicePAT, map[string]any{"description": "x", "scope": map[string]any{"inherit": true, "endpoints": []string{"customers"}}})
-			want(t, rp, 400, "invalid_scope")
+			want(t, rp, 422, "invalid_scope")
 			if !strings.Contains(string(rp.Body), "customers") {
 				t.Fatalf("the problem does not name the endpoint: %s", rp.Body)
 			}
@@ -522,7 +522,7 @@ func TestAPIOperations(t *testing.T) {
 			want(t, next(t).call(post, "/api/v1/service-accounts/ci-bot/technical-tokens", alicePAT, bad), 403, "forbidden")
 			want(t, next(t).call(post, "/api/v1/service-accounts/ci-bot/technical-tokens", alicePAT, good), 403, "forbidden")
 			rp := next(t).call(post, "/api/v1/service-accounts/ci-bot/technical-tokens", admin, bad)
-			want(t, rp, 400, "invalid_scope")
+			want(t, rp, 422, "invalid_scope")
 			if !strings.Contains(string(rp.Body), "internal") {
 				t.Fatalf("the problem does not name the endpoint: %s", rp.Body)
 			}

@@ -183,8 +183,8 @@ func TestR_AUTH_034_TheApproverChoosesAShorterLifetimeOnly(t *testing.T) {
 	for _, bad := range []int64{59, 0, -1, int64(offered/time.Second) + 1} {
 		if _, err := chosenTTL(offered, v(bad)); err == nil {
 			t.Errorf("ttlSeconds %d was accepted", bad)
-		} else if e, ok := errs.As(err); !ok || e.Kind != errs.Invalid {
-			t.Errorf("ttlSeconds %d: %v, want a 400", bad, err)
+		} else if e, ok := errs.As(err); !ok || e.Kind != errs.Unprocessable {
+			t.Errorf("ttlSeconds %d: %v, want a 422", bad, err)
 		}
 	}
 }

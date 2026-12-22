@@ -297,7 +297,7 @@ describe('Personal tokens (R-UI-029)', () => {
 
   it('R-EP-011 the personal token form offers only the endpoints that accept personal tokens', async () => {
     // The fake "customers" endpoint accepts service-account tokens only (Q-EP-10): a personal token bound
-    // to it would work nowhere, and the server refuses it with 400 invalid_scope.
+    // to it would work nowhere, and the server refuses it with 422 invalid_scope.
     const { fixture, root, get } = await renderScreen(ProfileTokens);
     buttonByText(root, 'Create token').click();
     await settle(fixture);

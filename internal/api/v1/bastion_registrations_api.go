@@ -504,7 +504,7 @@ func (s *Server) CreateBastionToken(w http.ResponseWriter, r *http.Request, name
 	var ttl time.Duration
 	if err == nil && in.TtlSeconds != nil {
 		if *in.TtlSeconds < 1 || *in.TtlSeconds > maxBastionTTLSeconds {
-			err = errs.E(errs.Invalid, errs.CodeInvalidTTL, "ttlSeconds must be at least 60 and at most the maximum of auth.tokens.bst.max_ttl.")
+			err = errs.E(errs.Unprocessable, errs.CodeInvalidTTL, "ttlSeconds must be at least 60 and at most the maximum of auth.tokens.bst.max_ttl.")
 		} else {
 			ttl = time.Duration(*in.TtlSeconds) * time.Second
 		}

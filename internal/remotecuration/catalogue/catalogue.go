@@ -669,7 +669,7 @@ type readmeArgs struct {
 const MaxReadmeVersionBytes = 256
 
 // Readme answers the README of a package's version, read through and not stored (R-CUR-028): one request at most beyond the lookup,
-// within the budget, the timeout and the bounds of every call, kept in the cache for its period like a page. 400 catalogue_not_offered
+// within the budget, the timeout and the bounds of every call, kept in the cache for its period like a page. 422 not_applicable
 // for a format whose upstream serves no README (OCI, Debian); a version without one is a Readme with Found false, and a README on a
 // host the repository does not reach one with Unreachable set. A name the search guard withholds is answered from what the repository
 // holds (Q-CUR-280).
@@ -690,7 +690,7 @@ func (e *Engine) Readme(ctx context.Context, t Target, name, version string) (di
 	doc, ok := cat.(discover.Documented)
 	if !ok {
 		e.o.Metrics.count(t.Repo, CallReadme, OutcomeNotOffered)
-		return discover.Readme{}, notOffered("The format "+t.Format+" has no README its upstream serves.", "")
+		return discover.Readme{}, errs.E(errs.Unprocessable, errs.CodeNotApplicable, "The format "+t.Format+" has no README its upstream serves.")
 	}
 	run := func(ctx context.Context, u discover.Upstream) (discover.Readme, error) {
 		got, err := doc.Readme(ctx, u, name, version)
@@ -730,11 +730,12 @@ func (e *Engine) keepReadme(t Target, name string, r discover.Readme) {
 	}
 }
 
-// catalogue finds the format's browsing calls.
+// catalogue finds the format's browsing calls. A format without a catalogue is no upstream that offers a call less: the operation does not
+// apply to its repositories, 422 not_applicable (R-CUR-007, Q-ARCH-1530).
 func (e *Engine) catalogue(t Target) (discover.Catalogue, error) {
 	c, ok := e.o.Catalogues(t.Format)
 	if !ok || c == nil {
-		return nil, errs.E(errs.Invalid, errs.CodeCatalogueNotOffered, "The format "+t.Format+" has no upstream catalogue.")
+		return nil, errs.E(errs.Unprocessable, errs.CodeNotApplicable, "The format "+t.Format+" has no upstream catalogue.")
 	}
 	return c, nil
 }

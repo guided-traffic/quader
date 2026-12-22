@@ -27,14 +27,15 @@ type lifetime struct {
 	nonExpiring bool
 }
 
+// ttlErr is a lifetime that was read and is refused (R-AUTH-026, Q-ARCH-1531).
 func ttlErr(code, detail string) error {
-	return errs.E(errs.Invalid, code, detail)
+	return errs.E(errs.Unprocessable, code, detail)
 }
 
 // resolveLifetime applies R-AUTH-026 to a request:
 //   - ttlSeconds and expiresAt together, a negative value, 1 to 59 seconds and an
-//     expiresAt less than 60 s ahead answer 400 invalid_ttl;
-//   - a lifetime above the maximum answers 400 ttl_exceeds_maximum (no clamping);
+//     expiresAt less than 60 s ahead answer 422 invalid_ttl;
+//   - a lifetime above the maximum answers 422 ttl_exceeds_maximum (no clamping);
 //   - 0 asks for a non-expiring token: only a service-account token, only while
 //     allow_non_expiring is set (400 non_expiring_not_allowed), only by an
 //     administrator (403 non_expiring_restricted), never under the derivation
@@ -56,7 +57,7 @@ func resolveLifetime(t Type, req TTLRequest, now time.Time, def, maxTTL time.Dur
 		s := *req.Seconds
 		if s == 0 {
 			if t != TypeSAT || !allowNonExpiring || derived {
-				return lifetime{}, ttlErr(errs.CodeNonExpiringNotAllowed, "A non-expiring token is not allowed here.")
+				return lifetime{}, errs.E(errs.Invalid, errs.CodeNonExpiringNotAllowed, "A non-expiring token is not allowed here.")
 			}
 			if !admin {
 				return lifetime{}, errs.E(errs.Forbidden, errs.CodeNonExpiringRestricted, "Only an administrator may create a non-expiring service-account token.")

@@ -26,7 +26,7 @@ func tokensOf(t *testing.T, rp reply) []any {
 
 // TestR_BAS_004_RegisterIssueAndLimit is the first acceptance criterion of R-BAS-004: a registration, then a
 // token of one year that is 57 characters long with the prefix qdr_bst_ and passes the checksum of R-AUTH-022;
-// ttlSeconds above max_ttl answers 400 invalid_ttl, and a fourth unrevoked token 409 token_limit_reached.
+// ttlSeconds above max_ttl answers 422 invalid_ttl, and a fourth unrevoked token 409 token_limit_reached.
 func TestR_BAS_004_RegisterIssueAndLimit(t *testing.T) {
 	e := newEnv(t)
 	r, c := e.newCast("web-1", replicaOpts{})
@@ -81,11 +81,11 @@ func TestR_BAS_004_RegisterIssueAndLimit(t *testing.T) {
 		}
 	})
 
-	t.Run("ttlSeconds above max_ttl is 400 invalid_ttl, as are 0, a negative value and 59 seconds", func(t *testing.T) {
+	t.Run("ttlSeconds above max_ttl is 422 invalid_ttl, as are 0, a negative value and 59 seconds", func(t *testing.T) {
 		r := r.at(t)
 		maxSecs := int64(9480 * 3600)
 		for _, secs := range []int64{maxSecs + 1, 0, -5, 59} {
-			want(t, r.call("POST", bastions+"/partners/tokens", c.admin, map[string]any{"ttlSeconds": secs}), http.StatusBadRequest, errs.CodeInvalidTTL)
+			want(t, r.call("POST", bastions+"/partners/tokens", c.admin, map[string]any{"ttlSeconds": secs}), http.StatusUnprocessableEntity, errs.CodeInvalidTTL)
 		}
 		// The ceiling itself is allowed.
 		want(t, r.call("POST", bastions+"/partners/tokens", c.admin, map[string]any{"ttlSeconds": maxSecs}), http.StatusCreated, "")

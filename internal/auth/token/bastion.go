@@ -28,7 +28,7 @@ type BastionRequest struct {
 	BastionName string
 	Description string
 	// TTL is the lifetime; zero applies auth.tokens.bst.default_ttl. A value outside 60 seconds to
-	// auth.tokens.bst.max_ttl is 400 invalid_ttl.
+	// auth.tokens.bst.max_ttl is 422 invalid_ttl.
 	TTL time.Duration
 	// Via is created_via: ui, api, admin-cli.
 	Via string
@@ -82,7 +82,7 @@ func (s *Service) CreateBastionTx(ctx context.Context, tx meta.Tx, r BastionRequ
 }
 
 // bastionTTL applies the lifetime rule of R-BAS-004: a Bastion token always expires, and a lifetime outside 60
-// seconds to max_ttl is 400 invalid_ttl (not the 400 ttl_exceeds_maximum of the other types: the page names the
+// seconds to max_ttl is 422 invalid_ttl (not the 422 ttl_exceeds_maximum of the other types: the page names the
 // one code).
 func (s *Service) bastionTTL(ttl time.Duration) (time.Duration, error) {
 	cfg := s.o.Tokens.BST

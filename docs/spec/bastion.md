@@ -342,8 +342,8 @@ Priority: **MVP** · Covers: DIST-025
   validation, caching and revocation bound of R-AUTH-022 and R-AUTH-023 and the revocation of R-AUTH-029; its owner principal
   is the registration. It has no scope: what it may do is fixed by its type (R-BAS-005). It always expires: `ttlSeconds` is at
   most `auth.tokens.bst.max_ttl`, defaulting to `auth.tokens.bst.default_ttl`; 0, a negative value, under 60 seconds and above the
-  maximum are `400 invalid_ttl`, and a missing description becomes `Bastion <name>`
-  ([Q-BAS-63](#q-bas-63--a-bastion-tokens-lifetime-is-ttlseconds-alone-every-violation-is-400-invalid_ttl-the-description-is-optional)).
+  maximum are `422 invalid_ttl`, and a missing description becomes `Bastion <name>`
+  ([Q-BAS-63](#q-bas-63--a-bastion-tokens-lifetime-is-ttlseconds-alone-every-violation-is-422-invalid_ttl-the-description-is-optional)).
   *Amended on 2026-11-26 (R-BAS-127, [Q-BAS-466](#q-bas-466--the-declared-token-does-not-expire-its-lifetime-is-its-declarations)):* the
   token a registration's configuration declares does not expire and counts against no limit; every issued token still expires.
   At most `auth.tokens.max_active_per_principal.bst` unrevoked tokens exist per registration, so an overlap (R-BAS-006) fits and a
@@ -390,7 +390,7 @@ bastions:                              # the main installation's section (the Ba
 Acceptance criteria:
 
 - `POST /api/v1/bastions {"name": "partners"}` then `POST /api/v1/bastions/partners/tokens {"ttlSeconds": 31536000}` returns a
-  57-character `qdr_bst_` token that passes R-AUTH-022's checksum; `ttlSeconds` above `max_ttl` answers `400 invalid_ttl`, and a
+  57-character `qdr_bst_` token that passes R-AUTH-022's checksum; `ttlSeconds` above `max_ttl` answers `422 invalid_ttl`, and a
   fourth unrevoked token answers `409 token_limit_reached` (the registry's code for the limit, [Q-BAS-53](#q-bas-53--unbuilt-operations-answer-501-bastion_not_implemented-three-codes-follow-the-existing-registry)).
 - A policy entry for `bastion:partners` and a role binding of `admin` to it answer `422 principal_not_allowed`.
 - A caller with `endpoints:read` only gets `403` on the token creation; `tokens:revoke` alone may revoke a Bastion token.
@@ -10486,13 +10486,13 @@ own revocation channel.
 
 **Applied in the spec:** R-BAS-004, R-BAS-005; code: `internal/auth/token/bastion.go`, `internal/bastionmain/authenticator.go`.
 
-### Q-BAS-63 · A Bastion token's lifetime is `ttlSeconds` alone, every violation is `400 invalid_ttl`, the description is optional
+### Q-BAS-63 · A Bastion token's lifetime is `ttlSeconds` alone, every violation is `422 invalid_ttl`, the description is optional
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `ttlSeconds` from 60 to `auth.tokens.bst.max_ttl`, default `default_ttl`; 0, a negative value, under 60 and above the maximum are `400 invalid_ttl`; no `expiresAt`; a missing description becomes `Bastion <name>` (chosen) | The page's acceptance holds for every violation; the document has `ttlSeconds` only | One code | An absolute expiry cannot be requested; the maximum has its own text in the detail |
+| (a) `ttlSeconds` from 60 to `auth.tokens.bst.max_ttl`, default `default_ttl`; 0, a negative value, under 60 and above the maximum are `422 invalid_ttl`; no `expiresAt`; a missing description becomes `Bastion <name>` (chosen) | The page's acceptance holds for every violation; the document has `ttlSeconds` only | One code | An absolute expiry cannot be requested; the maximum has its own text in the detail |
 | (b) The lifetime rules of the other types (`ttl_exceeds_maximum` above the maximum, `0` for non-expiring where allowed) | One rule set | Reuse | The page names `invalid_ttl`; a non-expiring Bastion token must not exist |
 
 **Choice:** (a). The command takes `--ttl <duration>`, which becomes the same value.

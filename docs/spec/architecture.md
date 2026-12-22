@@ -19558,6 +19558,46 @@ without a word (its runner lost, its step's limit) looks the same to a leg, whic
 the tar with the real Docker on the set `apk` (11 s on the development machine). Not verified: a loss on GitHub, and the disk given back
 there.
 
+### Q-ARCH-1530 · What a format does not have is not_applicable, what its upstream does not answer catalogue_not_offered
+
+Status: **Decided by the development agent on 2026-12-22** in building package POLISH-5 — selected from the options below; it stands
+until the owner objects. Built: `catalogue` and `Readme` of [catalogue.go](../../internal/remotecuration/catalogue/catalogue.go),
+`indexSubject` of [remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go). Tests:
+`TestR_CUR_007_AFormatWithoutACatalogueIsNotApplicable`, `TestR_CUR_028_TheReadmeCall`, `TestR_CUR_010_AReadOfAnIndexNobodyHoldsIsNotApplicable` (unit).
+
+Context: `400 catalogue_not_offered` said three things of the format ("the format has no upstream catalogue", "no README its upstream
+serves", "Quader holds no index of this upstream") beside what it names, an upstream that does not answer a call. By
+[Q-ARCH-1519](#q-arch-1519--an-operation-that-does-not-apply-to-a-repository-is-422-not_applicable) an operation the format does not have is
+`422 not_applicable`, and the web said "The upstream of this repository does not answer this." of an upstream nobody had asked.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The format's three cases are `422 not_applicable`; the code stays for the upstream's own (chosen) | The code names one thing; the web's sentence for each is true in both languages as it is | — |
+| (b) Only the missing catalogue | The smallest change | The README of an image and an index nobody holds are the same case |
+| (c) `catalogue_not_offered` at 422 for all | One code | A search the upstream lacks today may come with its next version; the format's lack does not change |
+
+**Choice:** (a). A search or a level the upstream has none of stays `400 catalogue_not_offered`. **Applied in the spec:** R-CUR-007,
+R-CUR-028, [Q-CUR-270](remote-curation.md#q-cur-270--read-the-index-is-a-row-of-the-download-queue-charged-to-who-starts-it-parsed-in-its-run).
+
+### Q-ARCH-1531 · A refused lifetime or scope of a token is 422 in the management API
+
+Status: **Decided by the development agent on 2026-12-22** in building package POLISH-5 — selected from the options below; it stands
+until the owner objects. Built: `ttlErr` of [lifetime.go](../../internal/auth/token/lifetime.go), `invalidScope` of
+[scope.go](../../internal/auth/scope/scope.go), `chosenTTL` of [decide.go](../../internal/auth/clilogin/decide.go), `refusePathPatterns` of
+[tokens_api.go](../../internal/api/v1/tokens_api.go). Tests: `TestR_API_009_ACodeIsNamedWithAStatusItIsSentWith` (unit), the areas
+`identity`, `bastionreg` and `nuget`.
+
+Context: `invalid_ttl`, `ttl_exceeds_maximum` and `invalid_scope` answered 400 where a token is created and 422 where the settings or an
+account refuse the same value (H-4702).
+
+| Option | For | Against |
+|---|---|---|
+| (a) 422 at every site of the management API (chosen) | The value was read and is refused, the kind of [Q-ARCH-1518](#q-arch-1518--a-refusal-has-the-status-of-its-kind) | A client that branches on 400 changes |
+| (b) 400 at every site | — | The settings' refusals leave the rule |
+
+**Choice:** (a). The OAuth answers of a device login and of the CI exchange keep RFC 6749's 400 and their own `invalid_scope`.
+**Applied in the spec:** R-AUTH-024, R-AUTH-026, R-AUTH-027, R-EP-011, R-BAS-004, R-AUTHZ-005.
+
 ## What this does not cover
 
 ### H-4710 · The index of an RPM or Alpine repository names withheld files after a restore until its build

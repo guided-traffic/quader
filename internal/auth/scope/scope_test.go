@@ -46,8 +46,8 @@ func TestR_AUTH_024_ParseScope(t *testing.T) {
 	for name, doc := range bad {
 		t.Run(name, func(t *testing.T) {
 			_, err := Parse([]byte(doc), opts)
-			if e, isErr := errs.As(err); !isErr || e.Code != errs.CodeInvalidScope || e.Status() != 400 {
-				t.Fatalf("err = %v, want 400 invalid_scope", err)
+			if e, isErr := errs.As(err); !isErr || e.Code != errs.CodeInvalidScope || e.Status() != 422 {
+				t.Fatalf("err = %v, want 422 invalid_scope", err)
 			}
 		})
 	}
@@ -122,10 +122,10 @@ func TestR_EP_011_RequireEndpointTypes(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
-	t.Run("R-EP-011 a personal token bound to a service-account-only endpoint is 400 invalid_scope naming it", func(t *testing.T) {
+	t.Run("R-EP-011 a personal token bound to a service-account-only endpoint is 422 invalid_scope naming it", func(t *testing.T) {
 		err := RequireEndpointTypes([]string{"default", "customers"}, "pat", opts)
 		e, ok := errs.As(err)
-		if !ok || e.Code != errs.CodeInvalidScope || e.Status() != 400 || !strings.Contains(e.Error(), `"customers"`) {
+		if !ok || e.Code != errs.CodeInvalidScope || e.Status() != 422 || !strings.Contains(e.Error(), `"customers"`) {
 			t.Fatalf("err = %v", err)
 		}
 	})

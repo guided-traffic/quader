@@ -90,7 +90,7 @@ func TestR_CUR_028_TheReadmeCall(t *testing.T) {
 			}
 		}
 		plain := newEngine(t, &fakeCatalogue{}, &fakeLender{}, defaults(), time.Now)
-		if _, err := plain.Readme(ctx, tg, "a", ""); code(err) != errs.CodeCatalogueNotOffered || plain.ServesReadme("npm") {
+		if _, err := plain.Readme(ctx, tg, "a", ""); code(err) != errs.CodeNotApplicable || plain.ServesReadme("npm") {
 			t.Fatalf("a format without READMEs: %v", err)
 		}
 		if !e.ServesReadme("npm") {
