@@ -3,11 +3,14 @@
 package upstream
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats/catalog"
+	"github.com/guided-traffic/quader/internal/formats/hex"
+	"github.com/guided-traffic/quader/internal/formats/hex/registry"
 	"github.com/guided-traffic/quader/internal/wellknown"
 )
 
@@ -173,6 +176,41 @@ func TestR_REPO_067_Reconcile(t *testing.T) {
 		}
 		if f.e.Number("SELECT count(*) FROM upstream_repository WHERE repository_id = $1 AND NOT address_overridden", f.id("quay")) != 1 {
 			t.Fatal("quay still reads overridden")
+		}
+	})
+
+	t.Run("R-HEX-016 a release that changes the preset's keys drops the key lists checked with the old ones", func(t *testing.T) {
+		f := f.at(t)
+		// The two key lists a remote of hex.pm read through the root keys, as its fill stores them (formats/hex.md Q-HEX-110).
+		id := f.id(hex.PresetHexPM)
+		f.e.Exec(`INSERT INTO hex_key_lists (repo_id, list, body) VALUES ($1, 'intermediate', '\x01'), ($1, 'signing', '\x02')`, id)
+		lists := func() int64 { return f.e.Number("SELECT count(*) FROM hex_key_lists WHERE repo_id = $1", id) }
+		if err := reconcile(t, f.e, nil); err != nil || lists() != 2 {
+			t.Fatalf("a run that keeps the keys: err %v, %d key lists, want 2", err, lists())
+		}
+		// The release keeps one of hex.pm's root keys.
+		all := registry.HexPMRootKeysPEM()
+		end := "-----END PUBLIC KEY-----"
+		one, err := json.Marshal(map[string]string{"upstreamRootKeys": all[:strings.Index(all, end)+len(end)] + "\n"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		cat := catalogWith(t, func(_ catalog.ID, ps []catalog.UpstreamPreset) []catalog.UpstreamPreset {
+			for i := range ps {
+				if ps[i].ID == hex.PresetHexPM {
+					ps[i].Settings = one
+				}
+			}
+			return ps
+		})
+		if err := reconcile(t, f.e, cat); err != nil {
+			t.Fatal(err)
+		}
+		if f.config(hex.PresetHexPM, "{hex,upstreamRootKeys}") == all {
+			t.Fatal("the preset kept the release's old keys")
+		}
+		if n := lists(); n != 0 {
+			t.Errorf("%d key lists checked with the old keys stayed", n)
 		}
 	})
 

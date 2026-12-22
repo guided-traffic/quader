@@ -2324,7 +2324,8 @@ Context: hex.pm replaces a release's documentation on its own at any time (Q-HEX
 Status: **Decided by the owner on 2026-12-21**: "Neuer Schlüssel verwirft die alten Listen sofort", of: leave it; the new key drops the
 lists at once; also bound a stale list by its signed freshness. How it is built was decided by the development agent in building package
 HEX-REPLACE. Built: the descriptor's `UpstreamEvidence` and `sameKeys` of [remote.go](../../../internal/formats/hex/remote.go),
-[upstream_evidence.go](../../../internal/app/upstream_evidence.go).
+[upstream_evidence.go](../../../internal/app/upstream_evidence.go). A release that changes the preset's keys drops the lists in
+`quader migrate` alike (integration `upstream`, `TestR_REPO_067_Reconcile`).
 
 Context: a package and the key lists are kept 600 s and served stale while the upstream fails (H-4645 before). A new key in the settings
 left them served.
