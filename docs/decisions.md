@@ -16816,7 +16816,7 @@ Q-ARCH-1505; [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-
 
 **Status:** Decided by the development agent on 2026-12-22, building package PRE-MARK
 ([Q-ARCH-1507](spec/architecture.md#q-arch-1507--a-format-declares-a-pre-release-of-its-data-once-and-every-place-reads-the-stored-flag));
-it stands until the owner objects. An addition: `ContractVersion` stays 29.
+it stands until the owner objects. An addition: `ContractVersion` stays 30.
 
 **Context.** Open VSX flags a pre-release by its data (`preRelease`), not by its number. The lists, the latest version and a download's
 `includePrereleases` read the number alone, so `1.5.1` with the flag was a pre-release on its page only. Eight catalogues kept a copy of

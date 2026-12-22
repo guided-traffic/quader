@@ -18883,7 +18883,7 @@ flowchart LR
 ([formats/vsx.md](formats/vsx.md) Q-VSX-116), and without a view. No exposure rule let a flagged version through: VSX has no exposure
 adapter, so a rule on it is refused and an endpoint with rules shows none of it. A download or sync with `includePrereleases: false` did
 take it: `Picker.Take` read the number alone. Rows written before this change keep the stored `false`: pre-alpha, no migration. The mirror
-plans kept their own copy of the number's rule (H-4688, closed by Q-ARCH-1509). An addition: `ContractVersion` stays 29. **Applied in the spec:** R-ARCH-008's
+plans kept their own copy of the number's rule (H-4688, closed by Q-ARCH-1509). An addition: `ContractVersion` stays 30. **Applied in the spec:** R-ARCH-008's
 contract block and checks 11, 22 and 28; [api-and-ui.md](api-and-ui.md) Q-API-433; [remote-curation.md](remote-curation.md) R-CUR-007,
 R-CUR-010; [formats/vsx.md](formats/vsx.md) R-VSX-003, R-VSX-025, Q-VSX-114 to Q-VSX-116.
 
