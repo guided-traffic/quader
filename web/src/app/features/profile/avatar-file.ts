@@ -6,13 +6,16 @@ export const AVATAR_MAX_BYTES = 1_048_576;
 export const AVATAR_MIN_SIDE = 32;
 export const AVATAR_MAX_PIXELS = 4_194_304;
 
-/** The codes of the server's refusals; the UI's own checks use the same ones, so one text per case serves both. */
+/**
+ * The server's refusals: a problem code, or the reason of a refused image (R-API-009). The UI's own checks use the same ones, so one
+ * text per case serves both.
+ */
 export type AvatarRefusal =
   | 'malformed_request'
   | 'unsupported_media_type'
   | 'payload_too_large'
-  | 'invalid_dimensions'
-  | 'undecodable_image';
+  | 'image_dimensions'
+  | 'image_damaged';
 
 /** The pixel size of an image file, or null when the browser cannot decode it. */
 export type ImageSizer = (file: Blob) => Promise<{ width: number; height: number } | null>;
@@ -41,13 +44,13 @@ export async function refuseAvatar(file: File, sizer: ImageSizer): Promise<Avata
   if (!AVATAR_TYPES.includes(file.type)) return 'unsupported_media_type';
   if (file.size > AVATAR_MAX_BYTES) return 'payload_too_large';
   const size = await sizer(file);
-  if (size === null) return 'undecodable_image';
+  if (size === null) return 'image_damaged';
   if (
     size.width < AVATAR_MIN_SIDE ||
     size.height < AVATAR_MIN_SIDE ||
     size.width * size.height > AVATAR_MAX_PIXELS
   ) {
-    return 'invalid_dimensions';
+    return 'image_dimensions';
   }
   return null;
 }

@@ -65,16 +65,16 @@ describe('Profile avatar (R-UI-051)', () => {
     [{ status: 413, code: 'payload_too_large', field: '' }, 'The image is larger than 1\u00a0MiB.'],
     [{ status: 400, code: 'malformed_request', field: '' }, 'The file is empty.'],
     [{ status: 422, code: 'validation_failed', field: 'animated_image' }, 'Animated images are not accepted.'],
-    [{ status: 422, code: 'validation_failed', field: 'invalid_dimensions' }, 'at least 32 by 32\u00a0pixels'],
-    [{ status: 422, code: 'validation_failed', field: 'undecodable_image' }, 'could not be read as an image'],
-    [{ status: 422, code: 'validation_failed', field: 'too_complex' }, 'takes too long to process'],
+    [{ status: 422, code: 'validation_failed', field: 'image_dimensions' }, 'at least 32 by 32\u00a0pixels'],
+    [{ status: 422, code: 'validation_failed', field: 'image_damaged' }, 'could not be read as an image'],
+    [{ status: 422, code: 'validation_failed', field: 'image_complex' }, 'takes too long to process'],
     [{ status: 503, code: 'server_busy', field: '' }, 'The server is busy processing other images.'],
   ])('R-UI-051 the answer %j is shown in words and the avatar stays', async (answer, expected) => {
     const { api, store, section, choose } = await render();
     api.failure = problem(
       answer.status,
       answer.code,
-      answer.field ? { errors: [{ pointer: '', code: answer.field }] } : {},
+      answer.field ? { errors: [{ pointer: '', code: 'invalid_value', reason: answer.field }] } : {},
     );
     await choose(png());
     expect(section.querySelector('[role="alert"]')?.textContent).toContain(expected);

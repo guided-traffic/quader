@@ -9,7 +9,7 @@ import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError } from '../../shared/paged-resource';
 import { QuaderAvatar } from '../../shared/ui/avatar';
 import { AVATAR_TYPES, IMAGE_SIZER, refuseAvatar } from './avatar-file';
-import { avatarErrorText, avatarRefusalText } from './avatar-messages';
+import { avatarErrorText, avatarRefusalText, imageReason } from './avatar-messages';
 import { Busy } from '../../shared/ui/busy';
 
 /**
@@ -107,7 +107,6 @@ export class ProfileAvatar {
   }
 
   private coveredBy(error: ApiError): boolean {
-    const field = error.status === 422 ? (error.problem?.errors?.[0]?.code ?? null) : null;
-    return avatarRefusalText(field) !== null || avatarRefusalText(error.code) !== null;
+    return avatarRefusalText(imageReason(error)) !== null || avatarRefusalText(error.code) !== null;
   }
 }
