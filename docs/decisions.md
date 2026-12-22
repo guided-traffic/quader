@@ -9449,8 +9449,7 @@ delete, raw delete, cleanup or move out, for a raw upload, for a copy or move in
   retry by the same principal with the same bytes and dist-tag within the retry window is
   acknowledged the same way ([ADR-117](#adr-117--an-identical-npm-publish-retried-after-a-lost-answer-is-acknowledged)).
 - **What removes one.** Only restoring the original bytes from the trash can, which is not a reuse,
-  deleting the whole repository, and on npm an administrator's reinstate of a version a restore
-  withheld, which brings back the bytes the tombstone names ([ADR-118](#adr-118--a-restore-withholds-npm-versions-unpublished-after-the-snapshot)).
+  and deleting the whole repository.
 
 On NuGet a repeated push of other bytes answers 409 `nuget_version_exists`, a push of a tombstoned
 version 409 `nuget_version_deleted`, and a push of other bytes to a number a restore reserved
@@ -9459,9 +9458,8 @@ results only from a hard delete ([ADR-090](#adr-090--a-nuget-protocol-delete-unl
 
 Restores, revisited on 2026-10-28 ([Q-NPM-8](spec/formats/npm.md#q-npm-8--purging-tombstones), choice unchanged): a restore returns `npm_tombstones` to
 the backup's snapshot and would remove every tombstone written since, which is the purge this entry
-rules out. Tombstones survive a restore through [Q-NPM-12](spec/formats/npm.md#q-npm-12--unpublishes-made-after-a-restored-backups-snapshot)'s withholding: the journal replays each
-unpublish as a tombstone and deletes nothing. A reinstate is not a purge, because it admits only the
-bytes the tombstone names. What a restore still reverts on npm is the npm page's [H-51](spec/formats/npm.md#h-51--a-restore-reverts-npm-metadata-changes-made-after-the-backups-snapshot); [H-50](spec/formats/nuget.md#h-50--a-restore-revives-nuget-versions-deleted-after-the-backups-snapshot-and-can-free-lost-version-numbers)
+rules out. The journal's replay sets each of them again, also for a number the backup never held
+([Q-NPM-134](spec/formats/npm.md#q-npm-134--npms-files-follow-the-platforms-journal-and-its-own-events-mirror-the-numbers-and-the-tags)). What a restore still reverts on npm is the npm page's [H-51](spec/formats/npm.md#h-51--a-restore-reverts-npm-metadata-changes-made-after-the-backups-snapshot); [H-50](spec/formats/nuget.md#h-50--a-restore-revives-nuget-versions-deleted-after-the-backups-snapshot-and-can-free-lost-version-numbers)
 is NuGet's residual.
 
 **Consequences.** `overwrite` has no effect on npm or NuGet repositories (R-AUTHZ-006 lets formats
@@ -9718,6 +9716,10 @@ an unpublish made between the snapshot and the loss of the old database is undon
 live again and its tombstone is gone. Unpublish is how a version that leaked a secret or carried
 malicious code is withdrawn, and with a daily backup the window is up to a day. The trash can is
 P1, so in the MVP every deletion is permanent.
+
+**Revised on 2026-12-22** ([Q-NPM-134](spec/formats/npm.md#q-npm-134--npms-files-follow-the-platforms-journal-and-its-own-events-mirror-the-numbers-and-the-tags)): the version's files go to the trash
+can by the platform's journal, a number the backup never held stays taken, and the trash can is the way back; the command
+`quader admin npm reinstate` is gone. What follows is the decision before.
 
 **Decision.** `npm.unpublish` is journaled in the revocation journal ([ADR-078](#adr-078--restores-keep-metadata-and-blobs-consistent-by-ordering-not-by-coordination)). Replay withholds a
 restored version that is live with the journaled integrity: it tombstones the version and deletes
@@ -13584,8 +13586,10 @@ format that states none, on the fixture's change cases, and checks that the remo
 replay withhold and lift. A format that keeps its own journal names it, so the choice is read in the descriptor and in
 `internal/formats/testdata/contract.txt`.
 
-Since 2026-12-22 Ansible states none: its archives follow the platform's journal and its own events mirror the version numbers alone
-([Q-ANS-172](spec/formats/ansible.md#q-ans-172--the-archives-of-a-deletion-follow-the-platforms-journal-and-ansibles-events-mirror-the-numbers)).
+Since 2026-12-22 Ansible and npm state none: their files follow the platform's journal and their own events mirror the version numbers,
+npm's the dist-tags too
+([Q-ANS-172](spec/formats/ansible.md#q-ans-172--the-archives-of-a-deletion-follow-the-platforms-journal-and-ansibles-events-mirror-the-numbers),
+[Q-NPM-134](spec/formats/npm.md#q-npm-134--npms-files-follow-the-platforms-journal-and-its-own-events-mirror-the-numbers-and-the-tags)). OCI, Ollama, Debian and NuGet state one.
 
 **Alternatives considered.** A boolean: it would not say why, and the reason is what a reviewer checks. Both journals for the six formats:
 two replays of one removal, a trash operation beside a tombstone. An optional interface on the format: a descriptor field is declarative
@@ -17527,10 +17531,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-432 questions on [spec/architecture.md](spec/architecture.md).
+433 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 432 questions</summary>
+<summary>Q-ARCH: 433 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17966,6 +17970,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1517](spec/architecture.md#q-arch-1517--a-status-a-page-names-beside-a-code-is-one-the-code-is-sent-with-per-code-and-per-operation) | A status a page names beside a code is one the code is sent with, per code and per operation | Decided by the development agent on 2026-12-22 in building package STATUS-422 | (a) Two unit checks over the sites the walk reads: every status a page or the registry names for a code is one some site sends it with; every status an operation of the API description names for a code is one a site its handler reaches sends it with | — |
 | [Q-ARCH-1522](spec/architecture.md#q-arch-1522--a-restores-entry-lifts-what-its-deletion-holds-in-the-trash-can-as-the-backup-had-it-too) | A restore's entry lifts what its deletion holds in the trash can as the backup had it too | Decided by the development agent on 2026-12-22 | (a) The entry lifts what the deletion it names holds, as the backup had it or as the replay withheld it | [ADR-917](#adr-917--a-format-may-ask-the-platform-to-journal-each-stored-file) |
 | [Q-ARCH-1523](spec/architecture.md#q-arch-1523--a-format-may-ask-the-platform-to-journal-each-stored-file) | A format may ask the platform to journal each stored file | Decided by the development agent on 2026-12-22 | (a) A flag of the descriptor: the item store writes `stored` beside `removed` and `replaced` into the one entry of `artifact.deployed`, `.copied`, `.moved`; its replay brings the file back from the trash can by path and digest | [ADR-917](#adr-917--a-format-may-ask-the-platform-to-journal-each-stored-file) |
+| [Q-ARCH-1524](spec/architecture.md#q-arch-1524--a-replay-leaves-an-act-the-restored-database-holds) | A replay leaves an act the restored database holds | Decided by the development agent on 2026-12-22 | (a), the same in both directions: a removal is not repeated, nor a restore or a stored file, else a deleted file could come back. | — |
 
 </details>
 
@@ -21072,10 +21077,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NPM
 
-117 questions on [spec/formats/npm.md](spec/formats/npm.md).
+119 questions on [spec/formats/npm.md](spec/formats/npm.md).
 
 <details>
-<summary>Q-NPM: 117 questions</summary>
+<summary>Q-NPM: 119 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21196,6 +21201,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NPM-131](spec/formats/npm.md#q-npm-131--a-cached-versions-readme-is-stored-so-that-a-copy-of-it-is-a-publish-of-the-same-tarball) | A cached version's README is stored, so that a copy of it is a publish of the same tarball | Decided by the development agent on 2026-12-19 (package NPM-COPY) | (a) The description job stores the README's text, as a publish does; the copy repeats the row; a version without its row is refused, saying the remote reads the tarball first | — |
 | [Q-NPM-132](spec/formats/npm.md#q-npm-132--a-copy-refused-for-a-version-without-its-row-queues-its-description-again) | A copy refused for a version without its row queues its description again | Decided by the development agent on 2026-12-19 (package COPY-WORDS) | (a) The refusal queues the job in a transaction of its own, for npm and for Debian, whose remote describes a cached file the same way (debian.md R-DEB-037). | — |
 | [Q-NPM-133](spec/formats/npm.md#q-npm-133--a-copy-refused-until-the-remote-has-described-the-version-answers-a-code-of-its-own) | A copy refused until the remote has described the version answers a code of its own | Decided by the development agent on 2026-12-19 (package COPY-CODE) | (a) `not_described_yet`, kind `Conflict` (409), for both formats | — |
+| [Q-NPM-134](spec/formats/npm.md#q-npm-134--npms-files-follow-the-platforms-journal-and-its-own-events-mirror-the-numbers-and-the-tags) | npm's files follow the platform's journal, and its own events mirror the numbers and the tags | Decided by the development agent on 2026-12-22 | (a) The platform's journal moves the files; npm's two events set and remove the tombstone and apply the tags, also for a number the backup never held | [ADR-067](#adr-067--npm-and-nuget-versions-are-immutable-guarded-by-tombstones), [ADR-118](#adr-118--a-restore-withholds-npm-versions-unpublished-after-the-snapshot), [ADR-569](#adr-569--a-format-states-in-its-descriptor-that-it-journals-its-removals-itself) |
+| [Q-NPM-135](spec/formats/npm.md#q-npm-135--npm-journals-no-stored-tarball) | npm journals no stored tarball | Decided by the development agent on 2026-12-22 | (a) Not set | — |
 
 </details>
 
@@ -23117,7 +23124,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-803](spec/storage.md#q-stor-803--a-file-carries-the-mark-of-its-version-and-every-mark-names-its-repository) | A file carries the mark of its version, and every mark names its repository | Decided by the development agent on 2026-12-15 (SW-31) | (a) The read of files joins `items.version_id` to the marks of versions: a file's own mark or its version's, with `version` (format, package, version); every mark carries `repository` | — |
 | [Q-STOR-804](spec/storage.md#q-stor-804--the-button-and-the-texts-of-a-scheduled-deletion-name-the-rules-unit) | The button and the texts of a scheduled deletion name the rule's unit | Decided by the development agent on 2026-12-15 (SW-40) | (a) Every text of the scheduled deletion follows the unit, as the columns do | — |
 | [Q-STOR-805](spec/storage.md#q-stor-805--a-version-too-large-for-one-entry-is-journaled-in-parts-that-the-replay-withholds-together) | A version too large for one entry is journaled in parts that the replay withholds together | Decided by the development agent on 2026-12-15 (package LO-40) | (a) The entries a version spans are the parts of one group: each carries `part: {i, sums}`, the SHA-256 of every part's files in order; the replayer holds the parts until it holds every place and hands the item store the group as one entry | — |
-| [Q-STOR-806](spec/storage.md#q-stor-806--a-removal-the-restored-database-holds-replays-as-already-in-effect) | A removal the restored database holds replays as already in effect | Decided by the development agent on 2026-12-15 (package LO-40) | (a), for every entry the item store withholds (a removal's, an overwrite's, each part of a move's). | — |
+| [Q-STOR-806](spec/storage.md#q-stor-806--a-removal-the-restored-database-holds-replays-as-already-in-effect) | A removal the restored database holds replays as already in effect | Superseded on 2026-12-22 by [Q-ARCH-1524](spec/architecture.md#q-arch-1524--a-replay-leaves-an-act-the-restored-database-holds) | (a), for every entry the item store withholds (a removal's, an overwrite's, each part of a move's). | — |
 | [Q-STOR-807](spec/storage.md#q-stor-807--the-format-kit-holds-that-a-move-journals-its-removal-in-a-formats-own-journal) | The format kit holds that a move journals its removal in a format's own journal | Decided by the development agent on 2026-12-15 (package LO-40) | (a) Check 9 compares what the format's own journal holds after each change case's removal for the reasons `delete` and `move`; the fixture shows the kit that journal | — |
 | [Q-STOR-808](spec/storage.md#q-stor-808--a-copy-out-of-a-remote-fetches-what-its-format-names-through-the-remote-as-the-callers-read-before-the-transaction) | A copy out of a remote fetches what its format names through the remote, as the caller's read, before the transaction | Decided by the owner on 2026-12-15 ("(b) .prov vorher holen") as to the fetch before the transaction | (a), in `fetchUnits` of [files/copy.go](../internal/files/copy.go) and `FilesSeam.CopyFetch` of [formathost/copy.go](../internal/formathost/copy.go): | [ADR-496](#adr-496--a-copy-writes-what-the-targets-publish-writes-at-once-from-the-sources-rows-and-leaves-the-rest-to-the-targets-jobs), [ADR-628](#adr-628--a-copy-out-of-a-remote-fetches-what-its-format-names-through-the-remote-before-the-transaction) |
 | [Q-STOR-810](spec/storage.md#q-stor-810--a-copy-a-promotion-and-a-move-store-the-arrival-copy-a-restore-keeps-the-one-the-row-had) | A copy, a promotion and a move store the arrival copy; a restore keeps the one the row had | Decided by the development agent on 2026-12-15 (package LO-47) | (a) for the move; the rest of the table follows from what happened at the row's date. | — |

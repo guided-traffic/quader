@@ -110,9 +110,8 @@ A name and version once published to a local repository is never accepted again 
   publish, identical bytes included (409 `npm_version_unpublished`), and the serve check refuses the file of a tombstoned version on
   every route, the npm tarball route, `/files/` and a virtual repository's tiers alike ([servecheck.go](../../internal/formats/npm/servecheck.go)).
 - **Nothing removes a tombstone** except the restore of the same bytes from the trash can (P1, `OnItemsRestored`, which clears the
-  tombstone only when it holds the integrity of the restored version), `quader admin npm reinstate` for a version a restore's replay
-  withheld ([reinstate.go](../../internal/formatdata/npm/reinstate.go), only a tombstone of source `journal` and only while the version is
-  stored with the integrity the tombstone holds), and the deletion of the repository.
+  tombstone only when it holds the integrity of the restored version), the replay of that restore's journal entry, under the same condition,
+  and the deletion of the repository.
 - **The acknowledged retry** (Q-NPM-11): a publish whose answer was lost and that the client repeats is answered 201 and changes nothing,
   when the same principal sends the same SHA-512, the same dist-tag and a provenance bundle exactly when the version has one, with the same
   SHA-256, within `npm.publish.retry_window` (default 10 minutes, `0s` turns it off) on PostgreSQL's clock (`isRetry`). It writes an
@@ -404,17 +403,22 @@ The state changes are written in the transaction of the change ([R-NPM-044](../s
 | `npm.publish` (with `tag`, `latest_guard`, the claim of a first version; the reason `retry_acknowledged` for an acknowledged retry) | the publish commit | no |
 | `repository.remote_package_shadowed` | a first version published on the strength of `manage` over a name a remote member serves | no |
 | `npm.publish.manifest_mismatch` (asynchronous; outcome `failure` in `reject` mode) | step 7 of a publish | no |
-| `npm.unpublish` | the removal of a version by any road | yes: `{"repositoryId", "package", "version", "integrity", "actorId"}`, identifiers and a digest, no secret |
+| `npm.unpublish` | the removal of a version by any road | yes: `{"repositoryId", "package", "version", "integrity", "source", "actorId"}`, identifiers and a digest, no secret |
+| `npm.version.restored` | a restore from the trash can | yes: the same without `source` |
 | `npm.dist_tag.set`, `npm.dist_tag.delete` (with the previous version) | a tag write | no |
-| `npm.reinstate` | `quader admin npm reinstate` | no |
 | `npm.remote.version_removed` | a fill that unlists a version | no |
 
-A restore's replay of an `npm.unpublish` entry ([journal_replay.go](../../internal/formatdata/npm/journal_replay.go),
-[R-NPM-047](../spec/formats/npm.md#r-npm-047--npm-data-in-backups-and-restores), Q-NPM-12) treats the entry as a claim to be checked: it
-acts only on a local npm repository that stores the version with exactly the integrity the entry names, and then withholds the version
-(a tombstone of source `journal`, the tag rule, the revision) and deletes nothing. A forged or mistaken entry costs availability until an
-administrator reinstates the version, never data. Dist-tag moves are not journaled; what a restore reverts is H-51. The replay as a whole
-is on [backup-and-restore.md](backup-and-restore.md#the-revocation-journal).
+A restore's replay treats both entries as claims to be checked ([journal_replay.go](../../internal/formatdata/npm/journal_replay.go),
+[R-NPM-047](../spec/formats/npm.md#r-npm-047--npm-data-in-backups-and-restores),
+[Q-NPM-134](../spec/formats/npm.md#q-npm-134--npms-files-follow-the-platforms-journal-and-its-own-events-mirror-the-numbers-and-the-tags)):
+
+| Entry | Acts on | A forged one costs |
+|---|---|---|
+| `npm.unpublish` | a local npm repository; takes the number, unless it is stored with other bytes than the entry names | the number, for good where no version holds it ([H-4708](../spec/formats/npm.md#h-4708--a-forged-npm-journal-entry-takes-a-version-number-out-of-use-for-good)); a stored version until an administrator deletes its tarball and restores it from the trash can |
+| `npm.version.restored` | the tombstone of exactly the integrity it names | a number that is free, or the bytes stored below it served again; never other bytes |
+
+The files follow the platform's entries ([backup-and-restore.md](backup-and-restore.md#what-the-format-handlers-of-the-journal-do-with-an-entry)).
+Dist-tag moves are not journaled; what a restore reverts is H-51.
 
 ## What this does not cover
 
@@ -423,6 +427,7 @@ is on [backup-and-restore.md](backup-and-restore.md#the-revocation-journal).
 - [H-33](../spec/formats/npm.md#h-33--takedown-delay-and-earlier-downloads): with the default, an upstream's takedown never reaches the cache and a malicious version none of the gates knows stays served; with `serveRemovedVersions` false a takedown takes effect after the metadata period; earlier downloads stay.
 - [H-34](../spec/formats/npm.md#h-34--audit-forwarding-discloses-the-dependency-set): audit forwarding discloses the dependency set.
 - [H-51](../spec/formats/npm.md#h-51--a-restore-reverts-npm-metadata-changes-made-after-the-backups-snapshot): a restore reverts npm metadata changes made after the backup's snapshot.
+- [H-4708](../spec/formats/npm.md#h-4708--a-forged-npm-journal-entry-takes-a-version-number-out-of-use-for-good): a forged npm journal entry takes a version number out of use for good.
 - [H-3531](../spec/formats/npm.md#h-3531--a-search-whose-hits-are-decided-name-by-name-reads-at-most-50000-matches): a search whose hits are decided name by name reads at most 50,000 matches.
 - [H-3571](../spec/formats/npm.md#h-3571--a-tarball-whose-bytes-lack-their-integrity-is-reported-only-in-the-reindexs-result): a tarball whose bytes lack their integrity is reported only in the reindex's result.
 - [H-3603](../spec/formats/npm.md#h-3603--yarn-4-fetches-a-rewritten-external-dependency-without-a-credential): Yarn 4 fetches a rewritten external dependency without a credential.

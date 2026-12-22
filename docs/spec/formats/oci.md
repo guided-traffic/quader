@@ -1395,7 +1395,7 @@ Priority: **P1** · Covers: quader-only
   manifest through the management item API (R-STOR-018; the mark stays, so the digest stays refused), or reverses it with
   `quader admin oci reinstate <projectKey>/<repoKey> <name>@<digest>`, which removes the mark only while the manifest row and its items
   are stored with that digest (so it brings back the same bytes and never admits new ones), increments `rev_seq` and writes
-  `oci.reinstate` (not journaled, as `npm.reinstate`). There is no other way to push a digest back: reinstating is the explicit
+  `oci.reinstate` (not journaled). There is no other way to push a digest back: reinstating is the explicit
   allowance.
 - The event, the table, the journal registration, the serve-facts kinds, the set of names with a mark, the replay handler and the command
   are built; the entry of the event is `{"repository": <id>, "name", "digest", "actorId"}`, a claim that the replay checks against the

@@ -185,14 +185,14 @@ The npm and NuGet handlers ([npm](../../internal/formatdata/npm/journal_replay.g
 treat an entry as a claim about the restored database and act only on a local repository of their format, with a complete entry:
 a missing member, an oversized value or a digest that is not the expected shape is skipped before any statement runs.
 
-- **npm withholds, it does not delete** ([R-NPM-047](../spec/formats/npm.md#r-npm-047--npm-data-in-backups-and-restores)). A forged or mistaken
-  `npm.unpublish` entry can only write a `journal` tombstone, and only for a version the repository stores with exactly the integrity the
-  entry names; the version row, its items and its bytes stay. The cost is availability until an administrator runs `quader admin npm
-  reinstate`, which removes only a `journal` tombstone and only while the version is still stored with the tombstone's integrity, so it
-  brings back the same bytes and never admits new ones (Q-NPM-8). A tombstone of a client's unpublish is not reinstated. The version is
-  refused on every road that serves it: the version and package documents, the tarball route, `/files`, and the virtual repositories
-  that list the member ([servecheck.go](../../internal/formats/npm/servecheck.go), `TestR_NPM_047_ReplayWithholdsALiveVersionAndNoRouteServesIt`).
-  The actor the entry names is stored only when it is a UUID; the tombstone records the entry's ID, which the reinstate event repeats.
+- **npm takes and frees numbers** ([R-NPM-047](../spec/formats/npm.md#r-npm-047--npm-data-in-backups-and-restores),
+  [Q-NPM-134](../spec/formats/npm.md#q-npm-134--npms-files-follow-the-platforms-journal-and-its-own-events-mirror-the-numbers-and-the-tags)). A forged
+  `npm.unpublish` can take any number of a local npm repository, for good where no version holds it
+  ([H-4708](../spec/formats/npm.md#h-4708--a-forged-npm-journal-entry-takes-a-version-number-out-of-use-for-good)); a stored version then stays
+  stored below its tombstone, refused on every road that would serve it ([servecheck.go](../../internal/formats/npm/servecheck.go),
+  `TestR_NPM_047_AnUnpublishWithoutItsFilesIsServedOnNoRoute`), until an administrator deletes its tarball and restores it from the trash
+  can. A forged `npm.version.restored` removes a tombstone only of exactly the integrity it names, so it admits no other bytes to a taken
+  number that is still stored; it frees the number of a version that is gone. The actor an entry names is stored only when it is a UUID.
 - **NuGet reserves and keeps removed numbers removed** ([R-NUGET-033](../spec/formats/nuget.md#r-nuget-033--nuget-data-in-backups-and-restores)).
   A forged `package.published` entry can burn a version number that no version holds (a `reserved` tombstone), and a forged `package.deleted`
   can turn a reservation into a removal or write a `removed` tombstone; both cost the number, never data, and the replay never deletes a
@@ -379,7 +379,9 @@ the event name and the subject quoted, because both come from the object. Every 
 | `vulnerability.finding.*` with `block: set` | Blocks any version of a repository of the restored database, creating the finding when it is missing: the version is refused until the finding is triaged. An entry is found by its ID only when repository, package version and advisory match; a finding that a replay created takes the stronger kind and severity of every later copy (each raise has a history row), a finding restored from the backup is never raised | Triage the finding; the first complete import after a restore also reconciles it |
 | `package.published`, `package.deleted` of a local NuGet repository | Takes a version number that the restored database does not hold out of use: reserves it for the bytes the entry names, or refuses it for every package (a removal, or an addition that names other bytes than another entry of the version, Q-NUGET-112); the genuine package cannot come back under that number, not even byte-identically | None: no operation removes a tombstone, the package takes a new version number ([H-585](nuget-publish.md#h-585--a-forged-nuget-journal-entry-takes-a-version-number-out-of-use-for-good)) |
 | `proxy.global_offline_changed` | Switches the global offline switch on with any reason of up to 500 characters: every remote repository answers from its cache and `404 not_cached_offline` for the rest (R-REPO-031) | `PUT /api/v1/system/proxy-offline` with `enabled: false`, or **Offline** in Settings › Storage |
-| `token.*`, `user.*`, `serviceaccount.*`, `bastion.*`, `ci.*`, `authz.*`, `endpoint.exposure.*`, `repository.disabled`, `repository.deleted`, `npm.unpublish` | Revokes, disables, deletes or narrows the object the entry names, if the restored database holds it | Create the token again, enable the object, restore the grant; an unpublished version is reinstated with `quader admin npm reinstate` |
+| `token.*`, `user.*`, `serviceaccount.*`, `bastion.*`, `ci.*`, `authz.*`, `endpoint.exposure.*`, `repository.disabled`, `repository.deleted` | Revokes, disables, deletes or narrows the object the entry names, if the restored database holds it | Create the token again, enable the object, restore the grant |
+| `npm.unpublish` | Takes a version number of a local npm repository, whether the restored database holds it or not | A stored version: delete its tarball and restore it from the trash can. A number no version holds: none ([H-4708](../spec/formats/npm.md#h-4708--a-forged-npm-journal-entry-takes-a-version-number-out-of-use-for-good)) |
+| `npm.version.restored` | Frees a taken version number of a local npm repository when it names the integrity of its tombstone: who may publish the package can store other bytes under it | Publish the number once and unpublish it, which takes it again |
 
 ## What a restore trusts
 

@@ -10,14 +10,38 @@ import (
 	"github.com/guided-traffic/quader/internal/journal"
 )
 
-func TestR_NPM_047_TheUnpublishHandlerIsRegistered(t *testing.T) {
-	h, ok := journal.HandlerFor(audit.EventNPMUnpublish)
-	if !ok || h.Domain != "npm" {
-		t.Fatalf("handler = %+v, %v", h, ok)
+// The two events that take and free a number are replayed by npm's handlers; the files follow the platform's (Q-NPM-134).
+func TestR_NPM_047_TheHandlersAreRegistered(t *testing.T) {
+	for _, ev := range []string{audit.EventNPMUnpublish, audit.EventNPMVersionRestored} {
+		if h, ok := journal.HandlerFor(ev); !ok || h.Domain != "npm" {
+			t.Errorf("%s: handler = %+v, %v", ev, h, ok)
+		}
 	}
-	// npm.reinstate restores access and is not journaled (R-NPM-044).
-	if _, ok := journal.HandlerFor(audit.EventNPMReinstate); ok {
-		t.Error("npm.reinstate has a replay handler")
+}
+
+// What the replay does with a number, by what the restored database holds of it: the unpublish takes every number but one that is taken
+// already or whose stored bytes are others, and the restore frees only the number whose tombstone holds the bytes that came back. A
+// number the database never held is taken too: the source keeps it taken.
+func TestR_NPM_047_TheReplayTakesAndFreesANumberByWhatIsStored(t *testing.T) {
+	const a, b = "sha512-AAAA", "sha512-BBBB"
+	for _, c := range []struct {
+		name                string
+		has                 holding
+		unpublish, restored journal.Outcome
+	}{
+		{"nothing of the number", holding{}, journal.Applied, journal.AlreadyInEffect},
+		{"stored with the entry's bytes", holding{stored: a}, journal.Applied, journal.AlreadyInEffect},
+		{"stored with other bytes", holding{stored: b}, journal.SubjectUnknown, journal.AlreadyInEffect},
+		{"taken by the entry's bytes", holding{tombstone: a}, journal.AlreadyInEffect, journal.Applied},
+		{"taken by other bytes", holding{tombstone: b}, journal.AlreadyInEffect, journal.SubjectUnknown},
+		{"stored and taken", holding{stored: a, tombstone: a}, journal.AlreadyInEffect, journal.Applied},
+	} {
+		if got := c.has.unpublished(a); got != c.unpublish {
+			t.Errorf("%s: npm.unpublish is %v, want %v", c.name, got, c.unpublish)
+		}
+		if got := c.has.restored(a); got != c.restored {
+			t.Errorf("%s: npm.version.restored is %v, want %v", c.name, got, c.restored)
+		}
 	}
 }
 
@@ -25,7 +49,7 @@ func TestR_NPM_047_TheUnpublishHandlerIsRegistered(t *testing.T) {
 // forged object cannot reach a statement with an empty or oversized value.
 func TestR_NPM_047_AnIncompleteEntryIsSkipped(t *testing.T) {
 	long := string(make([]byte, maxEntryText+1))
-	good := map[string]any{"repositoryId": 7, "package": "@acme/ui", "version": "1.4.0", "integrity": "sha512-AAAA", "actorId": noActor}
+	good := map[string]any{"repositoryId": 7, "package": "@acme/ui", "version": "1.4.0", "integrity": "sha512-AAAA", "source": "unpublish", "actorId": noActor}
 	with := func(k string, v any) map[string]any {
 		m := map[string]any{}
 		for kk, vv := range good {
@@ -47,6 +71,8 @@ func TestR_NPM_047_AnIncompleteEntryIsSkipped(t *testing.T) {
 		"long integrity":   with("integrity", "sha512-"+long),
 		"empty":            map[string]any{},
 		"integrity as int": with("integrity", 5),
+		"no source":        with("source", ""),
+		"unknown source":   with("source", "delete"),
 	} {
 		t.Run(name, func(t *testing.T) {
 			raw, err := json.Marshal(entry)
@@ -62,7 +88,7 @@ func TestR_NPM_047_AnIncompleteEntryIsSkipped(t *testing.T) {
 	}
 }
 
-// TestR_STOR_023_TheRestoreHandlerIsRegisteredAndChecksItsEntry: npm.version.restored is replayed (Q-STOR-777), and an entry that names
+// TestR_STOR_023_TheRestoreHandlerIsRegisteredAndChecksItsEntry: npm.version.restored is replayed, and an entry that names
 // no repository or an integrity of another kind is skipped before a statement reads it.
 func TestR_STOR_023_TheRestoreHandlerIsRegisteredAndChecksItsEntry(t *testing.T) {
 	if h, ok := journal.HandlerFor(audit.EventNPMVersionRestored); !ok || h.Domain != "npm" {

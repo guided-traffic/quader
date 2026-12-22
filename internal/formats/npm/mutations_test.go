@@ -75,11 +75,11 @@ func TestR_NPM_015_TarballDownload(t *testing.T) {
 
 func bytesEqual(a, b []byte) bool { return string(a) == string(b) }
 
-// TestR_NPM_047_ServeCheckRefusesTombstonedAndWithheldVersions: a version with a
+// TestR_NPM_047_ServeCheckRefusesTombstonedVersions: a version with a
 // tombstone is not served by the tarball route nor by /files (ServeCheck), though its
-// item and its bytes are stored, which is the state of a version a restore's replay
-// withheld.
-func TestR_NPM_047_ServeCheckRefusesTombstonedAndWithheldVersions(t *testing.T) {
+// item and its bytes are stored, which is what a restore's replay leaves of an
+// unpublish whose files its journal does not name.
+func TestR_NPM_047_ServeCheckRefusesTombstonedVersions(t *testing.T) {
 	rf := newRepo(t)
 	rf.publish("lodash", "4.17.20")
 	rf.publish("lodash", "4.17.21")
@@ -94,7 +94,7 @@ func TestR_NPM_047_ServeCheckRefusesTombstonedAndWithheldVersions(t *testing.T) 
 	if err := rf.f.ServeCheck(ctx, rf.h, rf.h.Ref(), itemOf("4.17.20"), formats.ServeStored); err != nil {
 		t.Fatalf("a live version is refused: %v", err)
 	}
-	// the replay's state: stored, and tombstoned with source 'journal'
+	// stored and tombstoned at once
 	rf.st.MarkTombstoned(rf.h.Ref().ID, "lodash", "4.17.20")
 	for _, mode := range []formats.ServeMode{formats.ServeStored, formats.ServeMayRevalidate} {
 		err := rf.f.ServeCheck(ctx, rf.h, rf.h.Ref(), itemOf("4.17.20"), mode)
@@ -130,7 +130,7 @@ func TestR_NPM_047_ServeCheckRefusesTombstonedAndWithheldVersions(t *testing.T) 
 			}
 		}
 	})
-	t.Run("a bundle of a withheld version is refused as well", func(t *testing.T) {
+	t.Run("a bundle of a tombstoned version is refused as well", func(t *testing.T) {
 		err := rf.f.ServeCheck(ctx, rf.h, rf.h.Ref(), formats.ItemRef{Path: "lodash/-/lodash-4.17.20.sigstore"}, formats.ServeStored)
 		if e, ok := errs.As(err); !ok || e.Kind != errs.NotFound {
 			t.Fatalf("%v", err)
@@ -505,7 +505,7 @@ func TestR_NPM_017_RawDeleteOfATarballUnpublishesTheVersion(t *testing.T) {
 
 // TestR_NPM_008_RestoreBringsBackTheOriginalBytes: a restore removes the tombstone of a
 // version that is stored again with the integrity the tombstone holds, naming the version
-// its journal entry carries (storage.md Q-STOR-777), and a package that came
+// its journal entry carries (R-NPM-047), and a package that came
 // back from nothing gets its latest tag (the hook is driven through the host the way the
 // item store would).
 func TestR_NPM_008_RestoreBringsBackTheOriginalBytes(t *testing.T) {
@@ -543,6 +543,27 @@ func TestR_NPM_008_RestoreBringsBackTheOriginalBytes(t *testing.T) {
 			t.Fatal("a tombstone was cleared twice")
 		}
 	})
+}
+
+// TestR_NPM_047_AReplayedRestoreGivesThePackageItsLatestTag: a restore's replay removes the tombstone before the files come back, so the
+// hook finds none; the package that came back from nothing gets its latest tag all the same, and no second npm.version.restored is
+// recorded. Unit over the conformance kit's host, milliseconds, one tarball of a few hundred bytes.
+func TestR_NPM_047_AReplayedRestoreGivesThePackageItsLatestTag(t *testing.T) {
+	rf := newRepo(t)
+	rf.publish("lodash", "4.17.21")
+	ctx := context.Background()
+	rq, _ := rf.h.NewRequest(ctx, http.MethodGet, "lodash", nil)
+	rq.Subject = alice()
+	if err := rf.h.Remove(ctx, rq, "trash", "lodash/-/lodash-4.17.21.tgz"); err != nil {
+		t.Fatal(err)
+	}
+	rf.st.Free(rf.h.Ref().ID, "lodash", "4.17.21")
+	if err := rf.h.Restore(ctx, rq, "lodash/-/lodash-4.17.21.tgz"); err != nil {
+		t.Fatal(err)
+	}
+	if tags, _ := jsonOf(t, rf.get("lodash"))["dist-tags"].(map[string]any); tags["latest"] != "4.17.21" || len(rf.st.Cleared) != 0 {
+		t.Fatalf("tags %v, cleared %v", tags, rf.st.Cleared)
+	}
 }
 
 // TestR_SIG_050_ARestoredTarballWritesTheWorkOfItsSignature: the restore of a version's tarball from the trash hands the tarball to

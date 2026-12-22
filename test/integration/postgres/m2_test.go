@@ -472,7 +472,7 @@ func TestM2Migrations(t *testing.T) {
 		const tomb = `INSERT INTO quader.npm_tombstones (repo_id, name, version, integrity, source, unpublished_at, unpublished_by)
 			VALUES ($1, 'gone', '1.0.0', 'sha512-AAAA', $2, now(), $3)`
 		mustExec(t, admin, tomb, repo, "unpublish", m2Alice)
-		wantState(t, admin, "23505", tomb, repo, "journal", m2Alice)
+		wantState(t, admin, "23505", tomb, repo, "move", m2Alice)
 		wantState(t, admin, "23514", `INSERT INTO quader.npm_tombstones (repo_id, name, version, integrity, source, unpublished_at, unpublished_by)
 			VALUES ($1, 'gone', '1.0.1', 'sha512-AAAA', 'purge', now(), $2)`, repo, m2Alice)
 		// The actor is a uuid without a foreign key: it survives the deletion of the principal.

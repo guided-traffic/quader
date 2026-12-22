@@ -220,7 +220,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 ## `content`
 
 <details>
-<summary>62 events</summary>
+<summary>61 events</summary>
 
 | Event | Recorded | Details |
 |---|---|---|
@@ -263,7 +263,6 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `npm.dist_tag.set` | with the change | `package`, `previous`, `tag`, `version` |
 | `npm.publish` | with the change | `claim`, `integrity`, `latest_guard`, `package`, `shadowCheck`, `source`, `tag`, `unit`, `version` |
 | `npm.publish.manifest_mismatch` | after the request | `fields`, `mode`, `package`, `version` |
-| `npm.reinstate` | with the change | `integrity`, `journal_entry`, `package`, `version` |
 | `npm.unpublish` | with the change | `integrity`, `job`, `package`, `unit`, `version` |
 | `npm.version.restored` | with the change | `integrity`, `package`, `unit`, `version` |
 | `oci.manifest.deleted` | with the change | `deleted`, `digest`, `job`, `name`, `unit` |

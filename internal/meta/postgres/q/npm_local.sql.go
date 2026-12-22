@@ -252,7 +252,7 @@ type NPMInsertTombstoneParams struct {
 
 // The tombstone of a live version, with the integrity its row holds (R-NPM-008). It
 // outlives the version row, the item and its permanent removal. A version that is
-// tombstoned already (withheld by a restore's replay, R-NPM-047) keeps its first
+// tombstoned already (by a restore's replay, R-NPM-047) keeps its first
 // tombstone, and its integrity comes back all the same.
 func (q *Queries) NPMInsertTombstone(ctx context.Context, arg NPMInsertTombstoneParams) (string, error) {
 	row := q.db.QueryRow(ctx, nPMInsertTombstone,
@@ -402,8 +402,7 @@ type NPMLocalDocumentRow struct {
 // R-NPM-015, R-NPM-016, R-NPM-017, R-NPM-047).
 // The rows of a package document in one statement, so the revision, the tags and the
 // versions belong to one snapshot (R-NPM-010, R-ARCH-012). A version is in the document
-// when it is neither trashed nor tombstoned: a version a restore's replay withheld is
-// stored and tombstoned (R-NPM-047). The README is read only of the version the latest
+// when it is neither trashed nor tombstoned (R-NPM-047). The README is read only of the version the latest
 // tag points to. A package whose versions are all gone yields one row with an empty
 // version; a package without an npm row yields none. signatures is the JSON array of
 // Quader's registry signatures of the version's tarball whose identity is listed: current

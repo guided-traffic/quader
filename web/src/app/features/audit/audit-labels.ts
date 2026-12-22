@@ -311,8 +311,6 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.npm.publish:npm package published`;
     case 'npm.publish.manifest_mismatch':
       return $localize`:@@audit.action.npm.publish.manifest_mismatch:npm publish refused: the manifest does not match`;
-    case 'npm.reinstate':
-      return $localize`:@@audit.action.npm.reinstate:Withheld npm version reinstated`;
     case 'npm.remote.version_removed':
       return $localize`:@@audit.action.npm.remote.version_removed:npm version removed upstream`;
     case 'npm.trusted_publishing.exchange':

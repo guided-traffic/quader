@@ -33,7 +33,6 @@ cmd/quader/
   backup_delete.go        delete, prune               -> newDeleter, newPruner
   backup_restore.go       restore                     -> newRestorer
   admin_postrestore.go    admin post-restore          -> newPostRestorer
-  admin_npm.go            admin npm reinstate         -> npmReinstate (built)
 internal/backup/
   listing/                the scan of a target (complete or incomplete), the blob-list reader that checks itself, `backup.Lister`; fixture/ writes test backups
   retention/              policy, the pruning stage, the pool sweep, delete and prune runs, the marker check
@@ -149,6 +148,7 @@ the same-bucket check of R-BAK-002 what it compares against the source.
    R-HA-054's table) and pass the entry with the audit event in the transaction of the change.
 2. In a file `journal_replay.go` of the package that owns the object, call `journal.Register(journal.Handler{Domain, Events, Apply})`
    from `init`. `Apply` runs in its own transaction as the owner, must be idempotent and must never grant or delete.
+   Where repeating an act the backup holds would undo what came after it, ask `held.Event` first ([held.go](../../internal/journal/held/held.go), Q-ARCH-1524).
 3. For an update event implement `journal.Narrower[T]` for the object's access-bearing state and call `journal.ApplyUpdate`.
 4. An act whose entry can pass the audit writer's 1 MiB is cut into parts: set `Handler.PartOf`, which verifies a part and names its
    group, and let `Apply` act on `Object.Parts` together (Q-BAK-138; the item store's `filesPart` is the example).
@@ -403,16 +403,13 @@ link them (`internal/backup/fixup` imports both, `internal/app` binds them).
 
 | File | Responsibility |
 |---|---|
-| [formatdata/npm/journal_replay.go](../../internal/formatdata/npm/journal_replay.go) | the handler of `npm.unpublish` (R-NPM-047, Q-NPM-12): writes the `journal` tombstone with the entry's ID, applies the dist-tag rule (`semver.TagsAfterRemoval`), raises `rev_seq`; deletes nothing |
-| [formatdata/npm/journal_restored.go](../../internal/formatdata/npm/journal_restored.go) | the handler of `npm.version.restored` (storage.md Q-STOR-777): lifts a `journal` tombstone of the entry's integrity on a version stored with it, as the reinstate does; Debian's `replayPackageRestored` ([formatdata/deb/journal_replay.go](../../internal/formatdata/deb/journal_replay.go)) lifts a mark the same way |
-| [formatdata/npm/reinstate.go](../../internal/formatdata/npm/reinstate.go) | `Store.Reinstate`: removes a `journal` tombstone only while the version is stored with the tombstone's integrity, gives a package without `latest` one, raises `rev_seq`, writes `npm.reinstate` |
+| [formatdata/npm/journal_replay.go](../../internal/formatdata/npm/journal_replay.go) | the handlers of `npm.unpublish` and `npm.version.restored` (R-NPM-047, Q-NPM-134): set and remove the tombstone of a number (`holding` is the decision by what the database holds), apply the dist-tag rule (`semver.TagsAfterRemoval`), raise `rev_seq`; the files follow the platform's entries ([items.md](items.md)). Debian's `replayPackageRestored` ([formatdata/deb/journal_replay.go](../../internal/formatdata/deb/journal_replay.go)) lifts a mark of its own |
 | [formatdata/npm/restore_purge.go](../../internal/formatdata/npm/restore_purge.go) | `PurgeRemoteCaches`: per npm remote repository the storage delete path, then `remote_cache_entries` and `npm_remote_packages` (R-BAK-008) |
 | [formatdata/nuget/journal_replay.go](../../internal/formatdata/nuget/journal_replay.go) | the handler of `package.published` / `package.deleted` (R-NUGET-033): the table of reserved / removed tombstones and `revived`, row by row in `published()` and `deleted()`; `absentStep` is the decision for an absent number as a function of its state alone, so that the end state of a number does not depend on the order of its entries, and an addition or a removal that names other bytes than a reservation turns it into `removed` with a warning (Q-NUGET-112) |
 | [formatdata/nuget/restore_purge.go](../../internal/formatdata/nuget/restore_purge.go) | `PurgeRemoteCaches` for NuGet: no tombstone, no index rows beyond the cache entries |
 | [formatdata/oci/restore_purge.go](../../internal/formatdata/oci/restore_purge.go) | `PurgeRemoteCaches` for OCI: the storage delete path, whose hook drops the manifest rows and references, then `remote_cache_entries` |
 | [backup/fixup/npm.go](../../internal/backup/fixup/npm.go), [nuget.go](../../internal/backup/fixup/nuget.go), [oci.go](../../internal/backup/fixup/oci.go), [deb.go](../../internal/backup/fixup/deb.go), [ansible_remote.go](../../internal/backup/fixup/ansible_remote.go) | the `fixup.RegisterPurger` registrations; `TestR_BAK_008_TheFormatsRegisterTheirPurgers` fails for a format with the class `remote` that has none |
 | [meta/postgres/queries/backup_formats.sql](../../internal/meta/postgres/queries/backup_formats.sql) | the statements of all of the above |
-| [cmd/quader/admin_npm.go](../../cmd/quader/admin_npm.go) | `quader admin npm reinstate <projectKey>/<repoKey> <name>@<version>` |
 | [backup/tables/classes_test.go](../../internal/backup/tables/classes_test.go) | reads the export-class table of R-STOR-047 from the spec page and compares it with the registrations; the format tables are all `data` |
 
 - **The storage delete path of a purger.** A purger gets `fixup.Env.Items`, a `fixup.CacheEraser`; the restore sets it to the item store
@@ -425,8 +422,7 @@ link them (`internal/backup/fixup` imports both, `internal/app` binds them).
   branch of `BeforeArtifactWith`), which hides the restore from npm's tarball gate.
 - **Tests.** Unit: the entry validation of both handlers, the registrations, the table classes. Integration
   ([test/integration/backup/formats_*_test.go](../../test/integration/backup)): every outcome of both replay tables against the shared
-  PostgreSQL with a replica serving the protocol routes on top, the producer's entry read by the handler, `quader admin npm reinstate` run
-  as a built binary, the purgers against the npm and NuGet test upstreams, and the restore bound of R-NPM-025. The restore-level client
+  PostgreSQL with a replica serving the protocol routes on top, the purgers against the npm and NuGet test upstreams, and the restore bound of R-NPM-025. The restore-level client
   runs (`npm`, `dotnet`) are the end-to-end suite's.
 
 ## The revocation journal (package D)

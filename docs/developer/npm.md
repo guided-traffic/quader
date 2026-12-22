@@ -195,7 +195,7 @@ flowchart TD
 `Cache-Control: private, max-age=31536000, immutable` on the status line of a 200, 206 or 304 (Q-NPM-28).
 
 `ServeCheck` ([servecheck.go](../../internal/formats/npm/servecheck.go)) runs for every stored item the core serves, `/files/` included. For a local repository it classifies the path and, for a tarball or a
-bundle of a version, decides on the tombstone: a tombstoned or withheld version is the 404 of a missing resource. The item lookup of the download reads the tombstone in its own statement
+bundle of a version, decides on the tombstone: a tombstoned version is the 404 of a missing resource. The item lookup of the download reads the tombstone in its own statement
 (`ServeFactsKey` names it, `ItemRef.Facts` carries it, [download-statements.md](download-statements.md)); `Store.Tombstoned` is the fallback of a route that passed no key. For a remote repository the same holds for the facts of
 the version (`Store.TarballFacts`), and `BeforeArtifactWith` ([remote.go](../../internal/formats/npm/remote.go)) is the gate on the facts of the lookup. It keeps no state; a tombstone written on any replica refuses the next request on every other.
 
@@ -232,8 +232,8 @@ and the items API. Its writer is bound to no request and asks no ownership quest
 `FilesSeam.CheckRemoval` (every package of the removed files, in name order under `EnsureLocked`, `delete`, Q-AUTHZ-161; `TestR_AUTHZ_018_RawRemovalsAskOwnership`). A raw path
 of an npm repository is decided on the package and the version `Classify` gives it, and the repository's name patterns are matched against that package (Q-AUTHZ-160).
 `removeVersions` takes versions out of a locked package: tags first (the format holds the SemVer order), then `Store.Tombstone` for the versions the document holds, then `TrashOrDeleteVersion`. A version
-that is stored and tombstoned (withheld, R-NPM-047) loses its row and keeps its tombstone. The route calls `removeVersions` itself for a version whose files were not there. `OnItemsRestored` clears the
-tombstone of a version that is stored again with the integrity the tombstone holds, and gives a package without `latest` the highest version (the trash can is P1; the kit drives it).
+that is stored and tombstoned (a restore's replay sets the tombstone before the files go, R-NPM-047) loses its row and keeps its tombstone. The route calls `removeVersions` itself for a version whose files were not there. `OnItemsRestored` clears the
+tombstone of a version that is stored again with the integrity the tombstone holds, and gives a package without `latest` the highest version, also when the replay removed the tombstone before it (the trash can is P1; the kit drives it).
 
 ## Exposure
 

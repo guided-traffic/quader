@@ -12,36 +12,34 @@ SELECT r.id, (p.key || '/' || r.key)::text AS ref
  WHERE r.id = sqlc.arg(repo_id)::bigint AND r.format = 'npm' AND r.class = 'local';
 
 -- name: BackupNPMStoredVersion :many
--- The stored (not trashed) version of a package with the integrity its npm row holds. A replay withholds a version only
--- while it is stored with the integrity the entry names; reinstate brings back only a version stored with the
--- integrity of the tombstone.
-SELECT pv.id AS version_id, nv.integrity
+-- The integrity of the stored (not trashed) version of a package: the replay of an unpublish acts on a stored version only when the
+-- entry names its bytes (R-NPM-047).
+SELECT nv.integrity
   FROM package_versions pv
   JOIN npm_versions nv ON nv.version_id = pv.id
  WHERE pv.package_id = sqlc.arg(package_id)::bigint
    AND pv.version = sqlc.arg(version)::text
    AND pv.trashed_at IS NULL;
 
--- name: BackupNPMInsertJournalTombstone :execrows
--- The tombstone of a version a replay withholds (R-NPM-047): source journal, the time and the actor of the unpublish the
--- entry records, and the entry's ID. A tombstone that exists is kept as it is.
-INSERT INTO npm_tombstones (repo_id, name, version, integrity, source, unpublished_at, unpublished_by, journal_entry)
-VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(name)::text, sqlc.arg(version)::text, sqlc.arg(integrity)::text, 'journal',
-        sqlc.arg(at)::text::timestamptz, sqlc.arg(by)::text::uuid, sqlc.arg(journal_entry)::text::uuid)
+-- name: BackupNPMInsertTombstone :execrows
+-- The tombstone of an unpublish or a move as its journal entry records it (R-NPM-047), whether the restored database holds the version
+-- or not. A tombstone that exists is kept as it is.
+INSERT INTO npm_tombstones (repo_id, name, version, integrity, source, unpublished_at, unpublished_by)
+VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(name)::text, sqlc.arg(version)::text, sqlc.arg(integrity)::text, sqlc.arg(source)::text,
+        sqlc.arg(at)::text::timestamptz, sqlc.arg(by)::text::uuid)
 ON CONFLICT (repo_id, name, version) DO NOTHING;
 
 -- name: BackupNPMTombstone :many
--- The tombstone of a version with its source and, for a journal tombstone, the entry that withheld it.
-SELECT integrity, source, COALESCE(journal_entry::text, '')::text AS journal_entry
+-- The integrity the tombstone of a number holds.
+SELECT integrity
   FROM npm_tombstones
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND version = sqlc.arg(version)::text;
 
--- name: BackupNPMDeleteJournalTombstone :execrows
--- Removes the tombstone of a withheld version (R-NPM-047, Q-NPM-8). Only a journal tombstone goes, and only with the
--- integrity the caller saw on the stored version: the version's own bytes come back, never new ones.
+-- name: BackupNPMDeleteTombstone :exec
+-- Removes the tombstone of a number a restore from the trash can brought back, only with the integrity its journal entry names.
 DELETE FROM npm_tombstones
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND version = sqlc.arg(version)::text
-   AND source = 'journal' AND integrity = sqlc.arg(integrity)::text;
+   AND integrity = sqlc.arg(integrity)::text;
 
 -- name: BackupRepositoryByRef :many
 -- A repository by its project key and its key, for the commands that name one (`quader admin npm reinstate`).

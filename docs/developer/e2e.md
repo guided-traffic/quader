@@ -4491,7 +4491,7 @@ created is counted from its `SuccessfulCreate` events, because an evicted or kil
 
 **E5.12** (`TestBackupJournal`). After a backup: a service-account token is revoked, a user (alice, signed in through the test IdP) is disabled, an npm version is unpublished with the real npm client, a NuGet
 package is pushed and deleted. The journal ships to the blob bucket (5 s interval); the backup is restored. The restore Job's output lists `token.revoked … applied`; the revoked token answers 401 on the restored
-installation, the administrator's token of the snapshot still works; alice is disabled; `npm view` does not list the unpublished version until `quader admin npm reinstate` (R-NPM-047); another build of the NuGet version
+installation, the administrator's token of the snapshot still works; alice is disabled; `npm view` does not list the unpublished version until its restore from the trash can (R-NPM-047); another build of the NuGet version
 number is refused and the journaled bytes are accepted (R-NUGET-033); the first overview (`/api/v1/system/overview`) equals the `blobs` table (R-STOR-047); the backup summary of the restored installation names the restore
 origin and the runs (R-API-050, R-UI-048; the browser journey `16-backups.spec.ts` runs against the source installation).
 

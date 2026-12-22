@@ -1715,8 +1715,8 @@ be weaker than a PITR restore.
   format pages flag, and the replay applies them by each format's rules: NuGet's publishes and
   deletions on local repositories reserve lost version numbers for their journaled bytes or
   report a version as `revived` ([formats/nuget.md](formats/nuget.md) R-NUGET-033), and npm's
-  unpublishes withhold the restored version ([formats/npm.md](formats/npm.md) R-NPM-047). Replay of
-  version entries only restricts; it deletes nothing.
+  unpublishes take their numbers again ([formats/npm.md](formats/npm.md) R-NPM-047). Replay of
+  version entries only restricts, save where the source restored a version from the trash can; it deletes nothing.
 - **Removals and restores of every format.** A person's removal in a local repository made after the snapshot is withheld whatever
   the format: the item store journals the files it took, and the replay moves the files the backup brought back with those digests
   into the trash can through the format's storage hooks, so they are not served, not listed and not counted; a restore from the trash

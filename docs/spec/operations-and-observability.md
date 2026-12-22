@@ -2289,8 +2289,7 @@ minor release, and the release notes MUST list it. Other spec pages add their ev
 registry under these rules; [storage.md](storage.md), for example, adds `retention_policy.*`,
 [repositories-and-proxy.md](repositories-and-proxy.md) adds the security event
 `repository.remote_package_shadowed` (R-REPO-048), and [formats/npm.md](formats/npm.md) R-NPM-044
-adds the npm events, among them `npm.unpublish` with the journal flag and the transactional
-`npm.reinstate` without it. The MVP ones among these are listed in R-OPS-016.
+adds the npm events, among them `npm.unpublish` with the journal flag. The MVP ones among these are listed in R-OPS-016.
 
 **Bounded arrays.** Every array in a data schema declares `maxItems` of at most 1,000, and the
 producer of an event keeps to it. Templated webhooks rely on that bound (R-OPS-041).
@@ -2303,7 +2302,7 @@ R-NUGET-033). An entry declares `journal: revocation` when its event does one of
 
 - removes access or updates an access-bearing object (R-HA-054);
 - withdraws published content that a restore would otherwise bring back (npm: `npm.unpublish`,
-  [formats/npm.md](formats/npm.md) Q-NPM-12);
+  [formats/npm.md](formats/npm.md) Q-NPM-134);
 - reserves or withdraws version numbers (NuGet: `package.published` and `package.deleted` of local
   repositories, [formats/nuget.md](formats/nuget.md) Q-NUGET-10, R-NUGET-033);
 - withdraws an OCI manifest that a restore would otherwise serve again (`oci.manifest.deleted`,
@@ -2328,7 +2327,7 @@ code.
   silently. `optional` is reserved for event types that several producers share and not all of
   them journal: `package.published` and `package.deleted` carry `journal: revocation` with
   `journal_entry: optional`, because npm journals neither (it journals `npm.unpublish` instead,
-  Q-NPM-12) and NuGet supplies the entry of R-NUGET-033 for its local repositories; `artifact.deleted` and `artifact.restored` carry the
+  Q-NPM-134) and NuGet supplies the entry of R-NUGET-033 for its local repositories; `artifact.deleted` and `artifact.restored` carry the
   item store's entry of a person's removal and restore and none for a cascade, a system removal or a format with a journal of its own
   ([storage.md](storage.md) Q-STOR-792); `artifact.deployed`, `artifact.copied` and `artifact.moved` carry it for a person's overwrite,
   naming the content it replaced (Q-STOR-800), and for each stored file of a format that asks for it ([Q-ARCH-1523](architecture.md#q-arch-1523--a-format-may-ask-the-platform-to-journal-each-stored-file)), and none for any other write;
@@ -2675,7 +2674,6 @@ asynchronous. "Hook" marks events that webhooks may select (R-OPS-037).
 | `oci.reinstate` | T | — | `quader admin oci reinstate` put back a manifest that a journal replay had withheld ([formats/oci.md](formats/oci.md) R-OCI-033); not journaled, because it restores access rather than removing it | `name`, `digest` |
 | `ollama.manifest.deleted` | T | yes | A manifest of an Ollama model or model list was deleted, with the cascade of [formats/ollama.md](formats/ollama.md) R-OLL-005: written for every manifest whose row a removal drops, a list's child included, by the system actor `removal` when no principal asked for it. Journal flag with a required entry `{"repository", "name", "digest", "actorId"}`, so a restore withholds the model (R-OLL-020, Q-OLL-36) | `name`, `digest`, `deleted`, `unit` |
 | `ollama.reinstate` | T | — | `quader admin ollama reinstate` put back a manifest that a journal replay had withheld ([formats/ollama.md](formats/ollama.md) R-OLL-020); not journaled, because it restores access rather than removing it | `name`, `digest` |
-| `npm.reinstate` | T | — | `quader admin npm reinstate` put back a version that a journal replay had withheld ([formats/npm.md](formats/npm.md) R-NPM-044, R-NPM-047); not journaled, because it restores access rather than removing it | `package`, `version`, `integrity`, `journal_entry` (the entry that withheld it) |
 | `package.metadata_changed` | T | yes | Deprecate, undeprecate, unlist, relist, yank, unyank, dist-tag set or removed | `package`, `version` (absent for a whole package: an Ansible collection), `change`; a deprecation's `reasons`, `message` (at most 1,024 characters) and `alternatePackage`, a yank's `reason` (at most 512 characters) (R-API-085) |
 | `artifact.deployed` | T | yes | A file was stored in a local repository by any upload path. Journal flag with `journal_entry: optional`: the item store journals a person's overwrite with the content it replaced ([storage.md](storage.md) Q-STOR-800) | `path`, `sha256`, `size`, `overwritten`; from 2026-11-26 `package`, `version` and `unit` where the format names them (R-OPS-056) ; `properties` where the deploy carried any ([storage.md](storage.md) R-STOR-009), `propertiesTruncated` past the bound of Q-STOR-623 |
 | `artifact.deleted` | T | yes | A file was removed or went to the trash can. Journal flag with `journal_entry: optional`: the item store journals a person's removal in a local repository on the last file of each slice ([storage.md](storage.md) Q-STOR-792); `artifact.restored` likewise for a restore from the trash can | `path`, `sha256`, `size`; from 2026-11-26 `package`, `version` and `unit` where the format names them (R-OPS-056); from 2026-12-04 `job` for a removal of a run of the system (R-OPS-056); from 2026-12-13 `trashed: true` and `operation` (the trash operation's id) for a file that went to the trash can ([storage.md](storage.md) R-STOR-022, Q-STOR-748) |

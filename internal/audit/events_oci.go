@@ -16,7 +16,7 @@ const EventOCIManifestDeleted = "oci.manifest.deleted"
 const EventOCIManifestRestored = "oci.manifest.restored"
 
 // EventOCIReinstate names the event of `quader admin oci reinstate`, which puts back a manifest the replay withheld (R-OCI-033). It is
-// not journaled, as npm.reinstate is not: it restores access rather than removing it.
+// not journaled: it restores access rather than removing it.
 const EventOCIReinstate = "oci.reinstate"
 
 // EventOCISettingsChanged names the event of a change of the installation's retention of untagged manifests (R-OCI-018), the

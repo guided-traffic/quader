@@ -160,7 +160,7 @@ type DeleteTagInput struct {
 // TombstoneInput writes the tombstone of a live version, reading its integrity
 // from the version row, stores the dist-tags the package holds without it and
 // records npm.unpublish with its journal entry (R-NPM-008, R-NPM-016, R-NPM-017,
-// Q-NPM-12). Source is "unpublish", "move" or "journal".
+// R-NPM-047). Source is "unpublish" or "move".
 type TombstoneInput struct {
 	RepoID    int64
 	PackageID int64

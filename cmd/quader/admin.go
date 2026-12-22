@@ -24,7 +24,6 @@ commands:
   maintenance pause-deletions --reason <text> | resume-deletions   set or clear the deletion pause (R-HA-025)
   secrets status [--json]                      the key ring of the stored secrets: key IDs, sealed values, canaries, the replicas' rings (R-ARCH-021)
   backup check [--json]                        verify the declared platform protection: archive_mode, bucket versioning (R-HA-023)
-  npm reinstate <projectKey>/<repoKey> <name>@<version>   put back a version a journal replay withheld (R-NPM-047)
   oci reinstate <projectKey>/<repoKey> <name>@<digest>   put back a manifest a journal replay withheld (R-OCI-033)
   deb reinstate <projectKey>/<repoKey> <path>   put back a package file a journal replay withheld (R-DEB-032)
   ollama reinstate <projectKey>/<repoKey> <namespace>/<model>@<digest>   put back a model a journal replay withheld (R-OLL-020)
@@ -74,8 +73,6 @@ func adminCmd(args []string, s streams) error {
 		return secretsCmd(args[1:], s)
 	case "post-restore":
 		return postRestoreCmd(args[1:], s)
-	case "npm":
-		return npmAdminCmd(args[1:], s)
 	case "oci":
 		return ociAdminCmd(args[1:], s)
 	case "deb":

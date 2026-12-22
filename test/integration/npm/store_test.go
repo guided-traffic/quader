@@ -107,7 +107,7 @@ func TestR_ARCH_009_TheDataPortWritesTagsAndTombstones(t *testing.T) {
 			}
 			// a second tombstone of the same number keeps the first and returns the same integrity
 			again, err := st.Tombstone(context.Background(), tx, rows.TombstoneInput{
-				RepoID: repoID, PackageID: pkgID, VersionID: v110, Name: "ported", Version: "1.1.0", Source: "journal", By: e.alice.ID,
+				RepoID: repoID, PackageID: pkgID, VersionID: v110, Name: "ported", Version: "1.1.0", Source: "move", By: e.alice.ID,
 				Tags: map[string]string{"latest": "1.0.0"}, At: time.Now(), Audit: au,
 			})
 			if err != nil || again != want {

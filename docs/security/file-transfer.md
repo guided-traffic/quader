@@ -326,7 +326,7 @@ trashed entries (storage.md R-STOR-022, Q-STOR-745). The same checks decide them
 (with `trashed: true`), and the file's links are revoked in the same transaction (R-STOR-112). From then on nothing serves a trashed item:
 every statement over `items` either excludes it or says why it reads it (the SQL rule R-STOR-022), and the cleanup's marks on it end. Its
 blob stays referenced, so its bytes stay in the object store and in every backup until the purge. The trash is the deletion for the
-restore journal: every format with a removal journal of its own (`Descriptor.RemovalJournal`: npm, NuGet, OCI, Ollama, Debian) or on the
+restore journal: every format with a removal journal of its own (`Descriptor.RemovalJournal`: NuGet, OCI, Ollama, Debian) or on the
 platform's (all others) journals it when the item is trashed, so a backup restored from before the trash withholds
 what was deleted, possibly because it was malicious, and the purge journals nothing more (storage.md Q-STOR-760).
 

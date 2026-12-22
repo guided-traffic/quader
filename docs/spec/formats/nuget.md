@@ -4426,9 +4426,9 @@ PostgreSQL and replays them after every restore (R-BAK-024).
   before the trash can exists.
 - The cost of a forged entry under (b) is a reserved number, which availability alone pays. The
   runtime object-store credential needed to forge one can already delete blobs.
-- npm answers the removal half differently. [formats/npm.md](npm.md) Q-NPM-12 replays an
-  unpublish by withholding the restored version: replay tombstones it and deletes nothing, and
-  `quader admin npm reinstate` reverses it. It reserves no lost numbers (npm's H-51). Both decisions
+- npm answers the removal half differently. [formats/npm.md](npm.md) Q-NPM-134 moves the restored
+  version into the trash can and keeps its number taken, also one the backup never held. It
+  reserves no number that was only published (npm's H-51). Both decisions
   wait for the trash can (P1, R-STOR-022, R-STOR-023), where one rule for both formats is
   preferable. Until then the difference is a cross-page item for the owner's walkthrough.
 - The development agent would revisit this when the trash can (P1) exists. Replay could then move

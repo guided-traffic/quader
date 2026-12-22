@@ -128,6 +128,14 @@ func (s *Store) MarkTombstoned(repo int64, name, version string) {
 	s.tombstones[key(repo, name, version)] = s.versions[key(repo, name, version)].Integrity
 }
 
+// Free removes the tombstone of a number and nothing else, as a restore's replay of npm.version.restored does before the version's files
+// come back.
+func (s *Store) Free(repo int64, name, version string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.tombstones, key(repo, name, version))
+}
+
 // VersionFacts implements the read of the immutability rules.
 func (s *Store) VersionFacts(_ context.Context, repo int64, name, version string) (rows.VersionFacts, error) {
 	s.mu.Lock()
@@ -402,13 +410,13 @@ func (s *Store) Tombstoned(_ context.Context, repo int64, name, version string) 
 
 // ClearTombstone removes the tombstone of a version that is stored again; Cleared names it as the hook named it for the journal entry of
 // npm.version.restored.
-func (s *Store) ClearTombstone(_ context.Context, _ formats.Tx, in rows.ClearTombstoneInput) (bool, error) {
+func (s *Store) ClearTombstone(_ context.Context, _ formats.Tx, in rows.ClearTombstoneInput) error {
 	repo, name, versionID := in.RepoID, in.Name, in.VersionID
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	p := s.pkgs[pkgKey(repo, name)]
 	if p == nil {
-		return false, nil
+		return nil
 	}
 	for _, v := range p.versions {
 		k := key(repo, name, v.version)
@@ -416,10 +424,10 @@ func (s *Store) ClearTombstone(_ context.Context, _ formats.Tx, in rows.ClearTom
 			delete(s.tombstones, k)
 			s.versions[k] = v.facts
 			s.Cleared = append(s.Cleared, name+"@"+in.Version)
-			return true, nil
+			return nil
 		}
 	}
-	return false, nil
+	return nil
 }
 
 // SignRestored logs the restored tarballs whose signing work the format wrote (signatures.md Q-SIG-507).

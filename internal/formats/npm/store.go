@@ -99,14 +99,14 @@ type Store interface {
 	// LiveVersions lists the versions of a package under its row lock that its
 	// document holds, in publish order. Unpublish and the tag writes decide on them.
 	LiveVersions(ctx context.Context, tx formats.Tx, packageID int64) ([]rows.LiveVersion, error)
-	// Tombstoned reports whether a version number was unpublished, moved out or
-	// withheld by a restore's replay: the serve-time check (R-NPM-015, R-NPM-047).
+	// Tombstoned reports whether a version number was unpublished or moved out, also
+	// by a restore's replay: the serve-time check (R-NPM-015, R-NPM-047).
 	Tombstoned(ctx context.Context, repoID int64, name, version string) (bool, error)
 	// ClearTombstone removes the tombstone of a version row that is stored again with
 	// the integrity the tombstone holds (a restore from the trash can, R-NPM-008), and
-	// records npm.version.restored with the journal entry whose replay lifts the
-	// tombstone a backup's replay of the deletion wrote (storage.md Q-STOR-777).
-	ClearTombstone(ctx context.Context, tx formats.Tx, in rows.ClearTombstoneInput) (bool, error)
+	// records npm.version.restored with its journal entry (R-NPM-047). It does nothing
+	// where no such tombstone is.
+	ClearTombstone(ctx context.Context, tx formats.Tx, in rows.ClearTombstoneInput) error
 	// SignRestored writes, in the restore's transaction, the work of Quader's registry signature of the restored tarballs that carry no
 	// served signature (signatures.md R-SIG-050, Q-SIG-507), at a publish's priority: a retirement or the first identity passed them by
 	// while they lay in the trash.

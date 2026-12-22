@@ -82,7 +82,7 @@ SELECT nv.version_id
 
 -- name: NPMViewWithheld :many
 -- Stored versions the format does not serve: tombstoned and not trashed, which a
--- restore's replay leaves behind (R-NPM-047).
+-- restore's replay leaves where the journal holds an unpublish without its files (R-NPM-047).
 SELECT pv.id
   FROM package_versions pv
   JOIN packages p ON p.id = pv.package_id

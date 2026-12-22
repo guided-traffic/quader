@@ -388,15 +388,10 @@ CREATE TABLE npm_tombstones (                     -- outlives trash and permanen
   name           text        NOT NULL,
   version        text        NOT NULL,
   integrity      text        NOT NULL,
-  source         text        NOT NULL CHECK (source IN ('unpublish', 'move', 'journal')),
-                                                  -- 'journal': written by a restore's replay; the version
-                                                  -- may still be stored, withheld (R-NPM-047)
+  source         text        NOT NULL CHECK (source IN ('unpublish', 'move')),
   unpublished_at timestamptz NOT NULL,             -- time of the unpublish or the move out
   unpublished_by uuid        NOT NULL,             -- its actor
-  journal_entry  uuid,                             -- 'journal' only: the journal entry that withheld the version
-                                                  -- (R-NPM-047, Q-AUTHZ-234); npm.reinstate repeats it
-  PRIMARY KEY (repo_id, name, version),
-  CHECK (journal_entry IS NULL OR source = 'journal')
+  PRIMARY KEY (repo_id, name, version)
 );
 ```
 
@@ -685,19 +680,16 @@ Priority: **MVP** · Covers: PKG-NPM-016
   the version back is refused like a republish. A copy writes none, because the version stays.
   The row survives the trash can and permanent removal (R-STOR-022, R-STOR-023). No API, UI or
   `quader admin` operation removes a tombstone of a version whose bytes are gone, and a republish of
-  identical bytes is refused like any other (Q-NPM-8). Only three operations remove a tombstone,
-  each of them by bringing back the version's own stored bytes, never new ones: the trash-can
-  restore below, `quader admin npm reinstate` for a version a restore's replay withheld (R-NPM-047),
-  and the deletion of the whole repository.
+  identical bytes is refused like any other (Q-NPM-8). Only the trash-can restore below, which
+  brings back the version's own bytes, and the deletion of the whole repository remove one.
 - From P1, restoring a version from the trash can (R-STOR-023) brings back its original bytes;
   that is not a reuse. The restore removes the tombstone and the version reappears in documents.
   The trash can is P1 (R-STOR-022): in the MVP an unpublish deletes the version permanently, and
   only its tombstone remains.
 - A restore of a backup (INV-19) returns the tombstones, like every other table, to the backup's
-  snapshot. Unpublishes made after the snapshot are re-applied by the journal replay, which
-  tombstones those versions again and withholds them (R-NPM-047, Q-NPM-12). The replay deletes
-  nothing: in the MVP, where the trash can does not exist, a replayed deletion could not be undone.
-  H-51 names what a restore still reverts.
+  snapshot. The journal replay repeats the unpublishes and the trash-can restores made
+  after the snapshot: a number the source kept taken stays taken, also one the backup never held
+  (R-NPM-047, [Q-NPM-134](#q-npm-134--npms-files-follow-the-platforms-journal-and-its-own-events-mirror-the-numbers-and-the-tags)). H-51 names what a restore still reverts.
 - Remote and virtual repositories serve upstream versions as they are; changed upstream digests
   for a cached version are handled by R-REPO-041.
 - **A copy is a publish of the same tarball.** Built (package M8-2): `OnItemsCopied` of
@@ -1038,8 +1030,7 @@ Priority: **MVP** · Covers: PKG-NPM-062
 - `{file}` MUST be `<basename>-<version>` with `<basename>` the name without scope; the version is
   what remains after removing `<basename>-` and `.tgz` and MUST be canonical. Otherwise 404.
 - Local: the item at the canonical path, streamed per R-STOR-012 (`HEAD`, single ranges,
-  conditional requests); trashed or tombstoned versions answer 404, a version that a restore's
-  replay withheld (stored, tombstoned, R-NPM-047) included, and so does `/files` for their items
+  conditional requests); trashed or tombstoned versions answer 404, and so does `/files` for their items
   (R-NPM-003); both by `ServeCheck`, which reads the tombstone (Q-NPM-28). Deprecated versions are
   served normally.
 - Remote: R-NPM-025. Virtual: resolved by R-REPO-019; the member that serves the tarball is the
@@ -1078,8 +1069,8 @@ Priority: **MVP** · Covers: PKG-NPM-021, PKG-NPM-031
   ([npm source](https://github.com/npm/cli/blob/latest/lib/commands/publish.js)); pnpm and Yarn
   do not, and a maintenance release from an old branch would otherwise silently become `latest`.
 - A package with live versions MUST always have `latest`: a first publish under another tag also
-  sets `latest`; when the version `latest` points to is unpublished, trashed or withheld
-  (R-NPM-047), `latest` moves to the highest remaining non-pre-release version, or the highest
+  sets `latest`; when the version `latest` points to is unpublished or trashed, also by a
+  restore's replay (R-NPM-047), `latest` moves to the highest remaining non-pre-release version, or the highest
   version if all are pre-releases, whoever removed it and whatever that caller may read
   ([Q-NPM-86](#q-npm-86--when-a-removal-moves-latest-the-rule-picks-the-highest-remaining-version-regardless-of-who-removed-it));
   other tags pointing to it are removed.
@@ -2602,7 +2593,7 @@ string), `authors` (the `author` and the `contributors` as `Name <email> (url)`)
 version's `deprecation` with the summary, not a member of the metadata (api-and-ui.md R-API-085). `licenses` is the `license` member (an SPDX expression, or the `type` of a legacy object) and
 the `type`s of the legacy `licenses` list; `description` and `keywords` are the manifest's, the keywords
 without blanks and non-string entries. `q` matches a description case-insensitively as a substring and `keyword` a
-keyword exactly. A version tombstoned and not removed (a restore's replay, R-NPM-047) is withheld and appears
+keyword exactly. A version stored below a tombstone (a restore's replay of an unpublish without its files, R-NPM-047) is withheld and appears
 nowhere. The README is the stored README text of the version; the setup snippets of this page are rendered by the
 API with the client ids `npm`, `pnpm`, `yarn` and `yarn-classic` (Q-UI-77).
 
@@ -2698,9 +2689,8 @@ source address:
 | Event | When |
 |---|---|
 | `npm.publish` | R-NPM-007, R-NPM-036; with integrity, the dist-tag and whether the latest guard applied; outcome `success` with the reason `retry_acknowledged` for an acknowledged retry (R-NPM-007 step 4, Q-NPM-25) |
-| `npm.unpublish` | R-NPM-017, per version, with its integrity. The registry entry declares `journal: revocation` (R-OPS-014), so a restore re-applies it (R-NPM-047, Q-NPM-12) |
-| `npm.version.restored` | R-NPM-047: a version came back from the trash can, with its integrity; journaled with `npm.unpublish`'s entry, whose replay lifts the version's `journal` tombstone of that integrity ([storage.md](../storage.md) Q-STOR-777) |
-| `npm.reinstate` | R-NPM-047: `quader admin npm reinstate` put a withheld version back, with its integrity and the journal entry that withheld it |
+| `npm.unpublish` | R-NPM-017, per version, with its integrity. The registry entry declares `journal: revocation` (R-OPS-014), so a restore re-applies it (R-NPM-047) |
+| `npm.version.restored` | R-NPM-047: a version came back from the trash can, with its integrity; journaled, and its replay removes the tombstone of that integrity |
 | `npm.dist_tag.set`, `npm.dist_tag.delete` | R-NPM-016 |
 | `npm.deprecate` | R-NPM-018, per version and message change |
 | `npm.publish.manifest_mismatch` | R-NPM-007, in both modes |
@@ -2946,34 +2936,32 @@ A backup holds a transactionally consistent snapshot of PostgreSQL and every blo
   - versions published after it are gone, and their numbers can be published again. A client
     whose lockfile pinned such a version fails with `EINTEGRITY` if other bytes are published
     under that number; it never installs them silently;
-  - unpublishes made after it are re-applied by the journal replay of
-    [ha-and-helm.md](../ha-and-helm.md) R-HA-054, which every restore runs
-    ([backup-and-restore.md](../backup-and-restore.md) R-BAK-024; Q-NPM-12). The `npm.unpublish`
-    entry carries the repository ID, the package name, the version, its integrity and the actor's
-    ID, and no secret. Replay **withholds** the version: when the restored repository holds it live
-    with that integrity, replay writes its tombstone (`source = 'journal'`), applies the dist-tag
-    rule of R-NPM-016 and increments `packages.rev_seq`, in one transaction (`applied`). The items
-    and their bytes stay stored, but no route serves them: documents omit the version, the
-    tarball route and `/files` answer 404 for it, and no virtual repository takes the version from
-    this member (R-NPM-003, R-NPM-015).
-    A tombstoned version is `already in effect`; a version the restored repository does not hold,
-    or holds with another integrity, is `subject unknown`, and nothing changes. Replay deletes
-    nothing, neither permanently nor to the trash can, so a forged or mistaken entry costs
-    availability until an administrator acts, never integrity, access or data. A replayed deletion
-    would be irreversible in the MVP, because the trash can is P1 ([storage.md](../storage.md)
-    R-STOR-022, R-STOR-023);
-  - the replay output lists every withheld version. An administrator confirms a withdrawal by
-    deleting the version's items through the management item API (R-STOR-018; permanently in the
-    MVP, to the trash can from P1; the tombstone stays), or reverses it with `quader admin npm reinstate <projectKey>/<repoKey> <name>@<version>`. The
-    reinstate removes a `journal` tombstone only while the version is stored with the tombstone's
-    integrity, so it brings back the same bytes and never admits new ones (Q-NPM-8); it increments
-    `rev_seq` and writes `npm.reinstate` (R-NPM-044). A withheld version counts toward the
-    repository's storage like a live one;
-  - a deletion into the trash can is journaled as `npm.unpublish`, and its restore from the trash as
-    `npm.version.restored` with the same entry. Replay of the restore lifts what the deletion's replay
-    wrote as the reinstate does: only a `journal` tombstone with the entry's integrity, of a version
-    stored with it (`applied`); none is `already in effect`, any other `subject unknown`
-    ([storage.md](../storage.md) Q-STOR-777);
+  - unpublishes and trash-can restores made after it are repeated by the journal replay
+    ([ha-and-helm.md](../ha-and-helm.md) R-HA-054), which every restore runs
+    ([backup-and-restore.md](../backup-and-restore.md) R-BAK-024). Two journals share the work, in the transaction of each
+    change ([Q-NPM-134](#q-npm-134--npms-files-follow-the-platforms-journal-and-its-own-events-mirror-the-numbers-and-the-tags)); npm's entry comes first:
+
+    | At the source | npm's entry: the number and the tags | The platform's entry: the files |
+    |---|---|---|
+    | an unpublish, a deletion of the tarball, a move out | `npm.unpublish`: the tombstone again, the dist-tag rule of R-NPM-016 | `artifact.deleted`, `artifact.moved`: into the trash can again, with the version row |
+    | a restore from the trash can | `npm.version.restored`: the tombstone goes | `artifact.restored`: back from the trash can, with the version row and `latest` where the package has none |
+    | a deletion or a restore of a provenance bundle alone | — | `artifact.deleted`, `artifact.restored` |
+
+    Both of npm's entries are `{repositoryId, package, version, integrity, actorId}`, the first with the tombstone's `source`,
+    and carry no secret. An entry whose act the backup holds is `already in effect` and not repeated
+    ([Q-ARCH-1524](../architecture.md#q-arch-1524--a-replay-leaves-an-act-the-restored-database-holds)). Otherwise:
+
+    | The restored database holds | `npm.unpublish` | `npm.version.restored` |
+    |---|---|---|
+    | no tombstone, and no version or one with the entry's integrity | tombstone, tags (`applied`) | `already in effect` |
+    | no tombstone, and the version with other bytes | nothing (`subject unknown`) | `already in effect` |
+    | a tombstone of the entry's integrity | `already in effect` | the tombstone goes (`applied`) |
+    | a tombstone of other bytes | `already in effect` | nothing (`subject unknown`) |
+
+    An entry about anything but a local npm repository is `subject unknown`, an incomplete one `skipped`;
+  - an unpublish whose files no entry names (a hand-written entry, a lost journal object) leaves the version stored below its
+    tombstone, and no route serves it (R-NPM-003, R-NPM-015). To bring a withdrawn version back, an administrator restores
+    it from the trash can, after deleting its tarball where it is still stored;
   - dist-tag moves and deprecations made after it are undone (H-51).
 - **A restore returns npm remote repositories to the snapshot as well**, removal marks included. A
   version the upstream withdrew after the snapshot is `listed` again in the restored rows until the
@@ -2996,12 +2984,14 @@ Acceptance criteria:
   journal replay, `npm view @acme/ui versions` does not list `1.4.0`, its tarball answers 404 on
   the npm route, through `npm-all` and on `/files/web/npm-local/@acme/ui/-/ui-1.4.0.tgz`, publishing
   `1.4.0` again answers 409 `npm_version_unpublished`, and the replay output lists the entry as
-  `applied`. `quader admin npm reinstate web/npm-local @acme/ui@1.4.0` brings the version back with its
-  original integrity.
+  `applied`. Its restore from the trash can brings the version back with its original integrity.
+- After `quader admin post-restore` every package shows the versions, tarballs, dist-tags and bundles it shows at the source: deleted
+  after the backup, restored after it, also where the backup held the version in the trash can, never in the backup, and deleted and
+  restored inside the replay margin (`TestR_NPM_047_APostRestoreShowsEveryVersionAsTheSourceDid`, area `npm`; the table of the numbers:
+  unit `TestR_NPM_047_TheReplayTakesAndFreesANumberByWhatIsStored`).
 - A hand-written `npm.unpublish` journal object for a live version with its correct integrity is
-  replayed: the version is withheld, nothing is deleted, and a reinstate restores it.
-- A version deleted into the trash can and restored from it is served after the replay of both journal entries, in their order
-  (`TestR_STOR_023_ARestoredNpmVersionStaysServedAfterABackupsReplay`, area `npm`).
+  replayed: no route serves the version and nothing is deleted
+  (`TestR_NPM_047_AnUnpublishWithoutItsFilesIsServedOnNoRoute`, area `backup`).
 - `evil@1.0.1` is cached in `npm-remote`, a backup is created, and the test upstream then drops the
   version. After the restore, `npm ci` with a lockfile pinning `evil@1.0.1` fails with 404, and the
   test upstream records one document request.
@@ -3199,8 +3189,9 @@ item store, which unpublishes it as a person's delete does (R-NPM-017: the tombs
   every package whose files it removes, in the removing transaction, before the removal hook unpublishes the versions (Q-NPM-27, [authorization.md](../authorization.md) Q-AUTHZ-161).
   `/files/` takes no file and no folder into an npm repository ([architecture.md](../architecture.md) Q-ARCH-223), so no raw path can block a version's tarball path.
 - **Takedowns and restores.** Unpublishes made after a backup's snapshot are re-applied from the
-  journal after a restore by withholding the version, which deletes nothing, so a forged journal
-  entry cannot destroy restored content (R-NPM-047, Q-NPM-12). With `serveRemovedVersions: false`, upstream withdrawals made
+  journal after a restore: the number is taken and the files go to the trash can, so a forged journal
+  entry destroys no restored content while the trash can keeps it; it can take a number for good
+  (R-NPM-047, H-4708). With `serveRemovedVersions: false`, upstream withdrawals made
   after the snapshot are re-checked against the upstream before a cached tarball is served (Q-NPM-13). What a restore still
   reverts is H-51.
 
@@ -3452,7 +3443,7 @@ rewriting.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, backup and storage-class constraints: the choice is unchanged. A restore of a backup (INV-19) returns `npm_tombstones` to the backup's snapshot and would so remove every tombstone written after it, which is exactly the purge this decision rules out. Q-NPM-12 re-applies those unpublishes through the journal after a restore; H-51 names what a restore still reverts.
+Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, backup and storage-class constraints: the choice is unchanged. A restore of a backup (INV-19) returns `npm_tombstones` to the backup's snapshot and would so remove every tombstone written after it, which is exactly the purge this decision rules out. The journal re-applies those unpublishes after a restore (R-NPM-047); H-51 names what a restore still reverts.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3473,9 +3464,7 @@ to bring tombstoned versions back.
 tombstone and that a republish of identical bytes is refused. Since 2026-10-28, R-NPM-008 also
 states how a backup restore treats tombstones and points to R-NPM-047. The acknowledged retry of
 Q-NPM-11 is not a republish: it applies only to a live version, never to a tombstone, and changes
-nothing. `quader admin npm reinstate` (R-NPM-047) is not a purge either: it removes only a tombstone
-that a restore's replay wrote for a version that is still stored with that integrity, and so
-brings back the same bytes, as a trash-can restore does. R-NPM-008 marks the trash-can restore as
+nothing. R-NPM-008 marks the trash-can restore as
 P1, because the trash can is (R-STOR-022).
 
 ### Q-NPM-9 · `annotate` or `deploy` for dist-tags and deprecation
@@ -3607,7 +3596,9 @@ Security notes. Cross-page: [architecture.md](../architecture.md) R-ARCH-024 ste
 
 ### Q-NPM-12 · Unpublishes made after a restored backup's snapshot
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent**; that `npm.unpublish` is journaled stands. What its replay does is superseded on 2026-12-22 by
+[Q-NPM-134](#q-npm-134--npms-files-follow-the-platforms-journal-and-its-own-events-mirror-the-numbers-and-the-tags): the files go to the
+trash can, a number the backup never held stays taken, and `quader admin npm reinstate` is gone.
 
 INV-19 makes backup and restore a core function. A restore returns every table to the backup's
 `snapshotAt`, `npm_tombstones` included, so an unpublish made between the snapshot and the loss of
@@ -3666,14 +3657,8 @@ confirms or reverses each withdrawal.
   reverses; NuGet's Q-NUGET-10 waits for the same point. It would revisit both points above if the
   walkthrough settles one rule for both formats.
 
-**Applied in the spec:** R-NPM-047 (entry content, the withholding replay, `quader admin npm
-reinstate`, acceptance criteria); R-NPM-006 (`npm_tombstones.source`); R-NPM-003 and R-NPM-015
-(no route serves a tombstoned version, `/files` included); R-NPM-044 (the flag on `npm.unpublish`,
-the event `npm.reinstate`); R-NPM-008 (the replay deletes nothing); the revisit of Q-NPM-8; H-51;
-the Security notes. Cross-page: [formats/nuget.md](nuget.md) Q-NUGET-10 (the same question for
-NuGet, one rule for both formats at the walkthrough), R-OPS-014 (the flag's definition covers content withdrawals), R-HA-054 (a row for
-`npm.unpublish`), and [architecture.md](../architecture.md) R-ARCH-008 (a serve-time check that
-lets a format refuse an item on `/files`).
+**Applied in the spec:** R-NPM-044 (the flag on `npm.unpublish`), R-NPM-047, R-NPM-003 and R-NPM-015 (no route serves a tombstoned
+version, `/files` included), R-OPS-014, R-HA-054, [architecture.md](../architecture.md) R-ARCH-008 (the serve-time check).
 
 ### Q-NPM-13 · Removal marks after a restore and for cached tarballs
 
@@ -4156,8 +4141,8 @@ through `/files/` must unpublish "the same way" (`OnItemsRemoved`). The format c
 **Choice:** (a). `PackageWriter.DeleteItems(repo, paths...)` removes the files permanently (folders go with their subtree, empty implicit folders above them are cleaned) as the actor of the
 request, and `OnItemsRemoved` runs for them in the same transaction with a writer bound to no request. For npm, the removal of a tarball is the unpublish of its version: tags are recomputed
 without it (R-NPM-016), the tombstone is written with the integrity of the version row, the version row is deleted (trashed when the reason is `trash`, P1) and `rev_seq` is raised once, with
-the audit event and the journal entry of Q-NPM-12. The removal of a bundle alone raises the revision and removes no version. A version that is stored and not in the document (withheld by a
-replay) loses its row and keeps its tombstone: this is the administrator's confirmation of R-NPM-047. A removal that no principal asked for records the nil UUID as the actor of the tombstone,
+the audit event and the journal entry of R-NPM-047. The removal of a bundle alone raises the revision and removes no version. A version that is stored and not in the document (its
+tombstone set by a replay) loses its row and keeps its tombstone (R-NPM-047). A removal that no principal asked for records the nil UUID as the actor of the tombstone,
 because the column is a non-null UUID; the journal entry then carries it as `actorId`. A route that removed all files of a version but found the version still live, because the files were not
 there, removes the version all the same.
 
@@ -6284,6 +6269,65 @@ or the target holds", and the true one only under **Technical details**. Nothing
 **Choice:** (a). A local source's version without its row keeps `conflict`: nothing writes its row later. **Applied in the spec:**
 R-NPM-008; debian.md R-DEB-037; [storage.md](../storage.md) R-STOR-019.
 
+### Q-NPM-134 · npm's files follow the platform's journal, and its own events mirror the numbers and the tags
+
+Status: **Decided by the development agent on 2026-12-22** (package JOURNAL-NPM) — selected from the options below; it stands until the
+owner objects. Supersedes the replay of [Q-NPM-12](#q-npm-12--unpublishes-made-after-a-restored-backups-snapshot) and npm's part of
+[Q-STOR-777](../storage.md#q-stor-777--npm-and-debian-journal-a-restore-from-the-trash-and-its-replay-lifts-the-mark-for-the-same-bytes).
+**Built:** no `RemovalJournal` in the descriptor ([format.go](../../../internal/formats/npm/format.go)); `replayUnpublish`,
+`replayRestored` of [journal_replay.go](../../../internal/formatdata/npm/journal_replay.go); `OnItemsRestored` of
+[hooks_remove.go](../../../internal/formats/npm/hooks_remove.go);
+[00341_npm_tombstone_source.sql](../../../internal/meta/postgres/migrations/00341_npm_tombstone_source.sql). R-NPM-008, R-NPM-044, R-NPM-047.
+
+Context: npm's replay tombstoned a version and left its files live, moved no file back from the trash can, and passed over a number the
+backup did not hold. Measured through `quader admin post-restore` on a copy of the database (sequences whose restored state differs from
+the source, whatever the tombstone's `source`; replay margin 1 s / 10 min):
+
+| | Sequences | Before | After |
+|---|---|---|---|
+| trash can on | 43 | 15 / 16 | 2 / 2 |
+| trash can off | 18 | 5 / 5 | 1 / 1 |
+
+| What differed | Before | After |
+|---|---|---|
+| in the trash can at the backup, restored after it | 404 (8 sequences) | served |
+| published, or copied in, and unpublished after the backup | the number is free (3) | taken |
+| the provenance bundle deleted after the backup | served again | 404 |
+| every version unpublished after the backup, one restored | `latest` on another version | as at the source |
+| unpublished, restored and tagged before the backup, inside the margin | the tags are lost | kept |
+| published, unpublished and restored after the backup; the target of a move after it | missing: the backup does not hold the file there (2) | the same (H-51) |
+
+| Option | For | Against |
+|---|---|---|
+| (a) The platform's journal moves the files; npm's two events set and remove the tombstone and apply the tags, also for a number the backup never held (chosen) | Each entry repeats one act of the source; the hooks write and drop the rows as they always do; a withdrawn version leaves the store with the trash can's retention | A forged entry takes a number for good ([H-4708](#h-4708--a-forged-npm-journal-entry-takes-a-version-number-out-of-use-for-good)); two entries per unpublish |
+| (b) The platform's journal alone | No handler of npm's | A number unpublished after the backup is free where the backup never held it; the platform knows no dist-tag |
+| (c) npm's own journal, which moves the files itself | The item store unchanged | A second removal path beside the platform's |
+| (d) (a), but a number the backup never held stays free | No number can be forged away | A number the source kept taken is accepted with other bytes: the reuse R-NPM-008 rules out |
+
+**Choice:** (a). `npm.unpublish` is recorded before the file's event in the same transaction, so its replay runs first and the removal hook
+finds the tombstone and writes no entry of its own. The serve check stays for an unpublish whose files no entry names. The command
+`quader admin npm reinstate`, the event `npm.reinstate`, the source `journal` and the column `journal_entry` are gone: the way back is the
+trash can's.
+
+### Q-NPM-135 · npm journals no stored tarball
+
+Status: **Decided by the development agent on 2026-12-22** (package JOURNAL-NPM) — selected from the options below; it stands until the
+owner objects.
+
+Context: `StoredJournal` ([Q-ARCH-1523](../architecture.md#q-arch-1523--a-format-may-ask-the-platform-to-journal-each-stored-file)) brings
+back a file that was stored again after its deletion. At an npm source that cannot happen: a number once unpublished refuses every publish,
+copy and move into the repository, identical bytes included (409, measured), and only a restore from the trash can brings it back, which is
+journaled. Measured on the integration stack: a journal object of 357 bytes per tarball; the publish at p50 67 ms without and 66 ms with
+it, p90 97 and 91 ms (400 publishes each, alternating in one replica, load 38). Derived: 10,000 versions are 10,000 objects and 3.6 MB, one
+`PUT` each, and one `GET` each for a replay whose window holds them.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Not set (chosen) | No object per publish; no sequence of npm needs it | The rule holds as long as R-NPM-008 lets no number be stored twice |
+| (b) `StoredJournal` | Holds also if a number could be stored again | Doubles nothing a client sees; 10,000 objects of an import that no replay ever acts on |
+
+**Choice:** (a). It would be revisited with an operation that frees an unpublished number (Q-NPM-8 (b)).
+
 ## What this does not cover
 
 ### H-31 · Trusted publishing widens the set of credentials that can publish
@@ -6339,22 +6383,21 @@ Component: the restore of a backup ([backup-and-restore.md](../backup-and-restor
 together with the journal replay ([ha-and-helm.md](../ha-and-helm.md) R-HA-054) and the
 revalidation of remote documents (R-NPM-025). Subject: the consumers of npm local and remote
 repositories after a restore. Live in the MVP whenever a backup is restored (INV-19). The replay
-re-applies unpublishes by withholding the versions (R-NPM-047, Q-NPM-12) and nothing else of npm.
+repeats unpublishes and trash-can restores (R-NPM-047, Q-NPM-134) and nothing else of npm.
 What a restore still reverts or leaves behind:
 
 - a dist-tag moved after the snapshot points back to its old version, for example `latest` moved
   off a broken or malicious release that was not unpublished;
 - from P1 (R-NPM-018), a deprecation set after the snapshot is gone;
-- a version published after the snapshot is lost, and its number can be published again with other
-  bytes, because the replay reserves no lost number (Q-NPM-12); clients that pinned the lost
+- a version published after the snapshot, or moved into a repository after it, is lost there, and its number can be
+  published again with other bytes unless the source had unpublished it; clients that pinned the lost
   version detect that as `EINTEGRITY`;
 - an unpublish that had not been shipped to the journal when the old database stopped (normally
   less than `backup.revocation_journal.ship_interval`), that was made while the journal was
   disabled, or that a restore with `--skip-revocation-journal` did not replay (R-BAK-024), is
   undone;
-- from P1, a tombstone written by a move out of the repository (R-NPM-008), which is not journaled;
-- a withheld version's bytes stay in the blob store until an administrator deletes its items, so a
-  version unpublished because it leaked a secret is unreachable for clients but still readable to
+- a withdrawn version's bytes stay in the blob store until the trash can's retention has passed or an administrator removes
+  them there, so a version unpublished because it leaked a secret is unreachable for clients but still readable to
   object-store principals ([storage.md](../storage.md) H-11) until then;
 - with `serveRemovedVersions` false, a version an upstream withdrew after the snapshot is served from the cache again while that
   upstream cannot be reached after the restore, because the restored marks decide until the package document is revalidated
@@ -6364,8 +6407,18 @@ What makes it real: a harmful version withdrawn by a tag move or a deprecation i
 unpublish, followed by a restore to a snapshot older than the withdrawal; or a restore while the
 upstream is unreachable. Mitigation: withdraw a harmful version by unpublishing it; after a
 restore, repeat the `npm.dist_tag.set`, `npm.dist_tag.delete` and `npm.deprecate` events of the
-audit log stream between the snapshot and the restore, and delete or reinstate every version the
-replay output lists as withheld.
+audit log stream between the snapshot and the restore.
+
+### H-4708 · A forged npm journal entry takes a version number out of use for good
+
+Component: the replay of `npm.unpublish` (R-NPM-047, Q-NPM-134). Subject: any number of a local npm repository, published or not. **Live**
+whenever a restore replays a journal that somebody else could write: the runtime S3 credential writes journal objects
+([ha-and-helm.md](../ha-and-helm.md) R-HA-054). A stored version comes back through the trash can; a number that was never published has no
+way back, because nothing removes a tombstone (Q-NPM-8), and the package takes the next number. What makes it real: a leaked object-store
+credential, which can delete every blob as well. NuGet has the same gap
+([H-585](../../security/nuget-publish.md#h-585--a-forged-nuget-journal-entry-takes-a-version-number-out-of-use-for-good)). The replay's
+output lists every number it takes or frees. The other direction is open too: a forged `npm.version.restored` that names a tombstone's
+integrity frees its number, and whoever may publish the package can then store other bytes under it.
 
 ### H-2091 · The row of a cached version is written seconds after its fill
 

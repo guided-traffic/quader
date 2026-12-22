@@ -155,7 +155,6 @@ export const REGISTERED_AUDIT_ACTIONS: readonly string[] = [
   'npm.dist_tag.set',
   'npm.publish',
   'npm.publish.manifest_mismatch',
-  'npm.reinstate',
   'npm.remote.version_removed',
   'npm.trusted_publishing.exchange',
   'npm.unpublish',

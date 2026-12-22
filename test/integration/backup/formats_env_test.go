@@ -25,7 +25,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/journal"
@@ -218,16 +217,6 @@ func (e *fenv) tryReplay(event string, entry any, at time.Time) (journal.Result,
 	return res, err
 }
 
-// recorder is an audit writer on the installation's database, for the commands that write events.
-func (e *fenv) recorder() audit.Recorder {
-	e.t.Helper()
-	w, err := audit.New(audit.Options{DB: e.db, Replica: "bakfmt-restore", Config: config.Audit{}, Log: testenv.Quiet(), AppLog: testenv.Quiet()})
-	if err != nil {
-		e.t.Fatal(err)
-	}
-	return w
-}
-
 // ---- npm ----
 
 type npmPkg struct{ Name, Version, Tag string }
@@ -339,19 +328,19 @@ func (e *fenv) npmDoc(r *testenv.Replica, repo, name string) (versions []string,
 // unpublishEntry is the journal entry of npm.unpublish as the producer writes it (R-NPM-047).
 func (e *fenv) unpublishEntry(repo, name, version, integrity string) map[string]any {
 	return map[string]any{
-		"repositoryId": e.repoID(repo), "package": name, "version": version, "integrity": integrity,
+		"repositoryId": e.repoID(repo), "package": name, "version": version, "integrity": integrity, "source": "unpublish",
 		"actorId": e.st.Text(`SELECT id::text FROM principal WHERE name = 'dev'`),
 	}
 }
 
-// tombstone reads a tombstone: its source, integrity and journal entry, "" for each when there is none.
-func (e *fenv) tombstone(repo, name, version string) (source, integrity, entry string) {
+// tombstone reads a tombstone: its source and integrity, "" for each when there is none.
+func (e *fenv) tombstone(repo, name, version string) (source, integrity string) {
 	e.t.Helper()
 	q := func(col string) string {
 		return e.st.Text(`SELECT COALESCE((SELECT t.`+col+`::text FROM npm_tombstones t JOIN repositories r ON r.id = t.repo_id
 			WHERE r.key = $1 AND t.name = $2 AND t.version = $3), '')`, repo, name, version)
 	}
-	return q("source"), q("integrity"), q("journal_entry")
+	return q("source"), q("integrity")
 }
 
 func (e *fenv) revSeq(repo, name string) int64 {

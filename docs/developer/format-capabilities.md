@@ -163,7 +163,7 @@ Names for a mirror: `discover.Lister`; which of the methods feed, listing and na
 | `hex` | yes | – | – | yes | yes | – | yes | – | – | – |
 | `huggingface` | – | – | – | – | – | yes | – | – | – | – |
 | `maven` | yes | – | – | – | yes | – | yes | – | – | – |
-| `npm` | yes | version | yes | – | yes | yes | yes | yes | – | – |
+| `npm` | yes | version | yes | – | yes | yes | yes | – | – | – |
 | `nuget` | yes | version | yes | – | yes | – | yes | yes | – | – |
 | `oci` | yes, under another name too | – | yes | – | yes | – | – | yes | – | – |
 | `ollama` | yes, under another name too | – | – | – | – | – | – | yes | – | – |

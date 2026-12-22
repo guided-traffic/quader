@@ -3190,8 +3190,8 @@ flowchart LR
   a move's removal of its source on its `artifact.moved` ([Q-STOR-801](#q-stor-801--a-move-journals-its-sources-removal-on-its-own-artifactmoved)).
   A format may have each stored file journaled too (`StoredJournal`, [Q-ARCH-1523](architecture.md#q-arch-1523--a-format-may-ask-the-platform-to-journal-each-stored-file)), so that bytes stored again after their deletion come back; the
   others leave them in the trash can (H-4704).
-  A removal the restored database already holds replays as `already in effect`
-  ([Q-STOR-806](#q-stor-806--a-removal-the-restored-database-holds-replays-as-already-in-effect)). A format that journals its removals with
+  An entry whose act the restored database already holds replays as `already in effect` and changes nothing
+  ([Q-ARCH-1524](architecture.md#q-arch-1524--a-replay-leaves-an-act-the-restored-database-holds)). A format that journals its removals with
   events of its own says so (`RemovalJournal` of the format's descriptor), journals a move's removal as a deletion's
   ([Q-STOR-807](#q-stor-807--the-format-kit-holds-that-a-move-journals-its-removal-in-a-formats-own-journal)), and the item store writes
   nothing for it.
@@ -3212,9 +3212,7 @@ flowchart LR
   - The purge, permanent removal and the manual purge of R-STOR-023 leave them in place, so a
     version number stays reserved after its content is gone.
   - Only a restore of the version (R-STOR-023) and the deletion of the whole repository remove
-    one, and `quader admin npm reinstate` for a tombstone that a restore's journal replay wrote for
-    a version that is still stored with its integrity ([formats/npm.md](formats/npm.md)
-    R-NPM-047). None of them admits other bytes under the version number (R-NPM-008).
+    one. Neither admits other bytes under the version number (R-NPM-008).
   - Tombstones do not appear in the trash-can listing.
 - Without the trash can, every deletion, including policy deletions, is permanent.
 - Visibility: a principal sees trashed items of an original path where it holds `deploy` or
@@ -3247,7 +3245,7 @@ Status: **Built** (package M8-P2; the screens of [api-and-ui.md](api-and-ui.md) 
 routes ([trash_api.go](../../internal/api/v1/trash_api.go)) and the job `trash-purge`. `OnItemsRestored` runs in npm, NuGet, Debian, Terraform,
 PyPI, Helm, Go, Maven, Ansible, OCI and Ollama; every format whose deletion is journaled journals the restore, so a backup's replay
 lifts the deletion's mark for the same bytes: OCI and Ollama ([formats/oci.md](formats/oci.md) Q-OCI-339,
-[formats/ollama.md](formats/ollama.md) Q-OLL-60), npm and Debian
+[formats/ollama.md](formats/ollama.md) Q-OLL-60) and Debian
 ([Q-STOR-777](#q-stor-777--npm-and-debian-journal-a-restore-from-the-trash-and-its-replay-lifts-the-mark-for-the-same-bytes)), for files the
 backup held live ([H-4705](#h-4705--a-version-the-backup-held-in-the-trash-can-stays-there-in-a-format-with-a-journal-of-its-own)); NuGet's replay leaves a version that is back ([formats/nuget.md](formats/nuget.md) R-NUGET-033); every other
 format's removal and restore the item store journals, and their replay withholds and lifts through the trash can ([Q-STOR-792](#q-stor-792--the-platform-journals-every-formats-removal-and-restore-and-its-replay-goes-through-the-trash-can),
@@ -3255,7 +3253,7 @@ format's removal and restore the item store journals, and their replay withholds
 `TestR_STOR_023_ARestoreTakesWholeUnits`, `TestR_STOR_023_ARemovalsFilesAreCutIntoEntriesOnTheLastFileOfEachSlice`; the format contract's
 kit, check 9, replays a removal's entry and its restore for every format (milliseconds a format, no client); integration `TestR_STOR_023_RestoreAndPermanentRemoval` (`files`, about 2.3 s, nine files of at most
 five bytes), `TestR_STOR_023_ARestoredNpmVersionIsListedAgain` (`npm`, about 3.5 s with the replica's start, two publishes),
-`TestR_STOR_023_ARestoredNpmVersionStaysServedAfterABackupsReplay` (`npm`, about 1 s, one publish) and
+`TestR_NPM_047_APostRestoreShowsEveryVersionAsTheSourceDid` (`npm`, about 10 s, 14 tarballs of a few hundred bytes) and
 `TestR_STOR_023_ARestoredPackageFileStaysServedAfterABackupsReplay` (`deblocal`, about 2.5 s, one package).
 
 ```mermaid
@@ -14509,8 +14507,8 @@ package that took a revision the database no longer held and raised none.
 ### Q-STOR-777 · npm and Debian journal a restore from the trash, and its replay lifts the mark for the same bytes
 
 Status: **Decided by the development agent** on 2026-12-14 (package M8-P6) — selected from the options below; it stands until the owner
-objects. **Built**: `npm.version.restored` (`ClearTombstone` of [formatdata/npm/read.go](../../internal/formatdata/npm/read.go), its replay
-in [journal_restored.go](../../internal/formatdata/npm/journal_restored.go)) and `deb.package.restored` (`OnItemsRestored` of
+objects. For npm superseded on 2026-12-22 by [Q-NPM-134](formats/npm.md#q-npm-134--npms-files-follow-the-platforms-journal-and-its-own-events-mirror-the-numbers-and-the-tags):
+the platform's journal brings the files back, and `npm.version.restored` frees the number. **Built** for Debian: `deb.package.restored` (`OnItemsRestored` of
 [formats/deb/hooks.go](../../internal/formats/deb/hooks.go), its replay `replayPackageRestored` of
 [journal_replay.go](../../internal/formatdata/deb/journal_replay.go)).
 
@@ -15160,10 +15158,8 @@ flowchart LR
 
 ### Q-STOR-806 · A removal the restored database holds replays as already in effect
 
-Status: **Decided by the development agent** on 2026-12-15 (package LO-40) — selected from the options below; it stands until the owner
-objects. **Built**: `Withhold` and `eventHeld` of [journal.go](../../internal/items/journal.go), the statement `JournalEventHeld` of
-[journal.sql](../../internal/meta/postgres/queries/journal.sql); integration `TestR_STOR_019_CopyAndMove` (`files`: a move's entry replayed
-onto a database that holds its audit event).
+Status: **Superseded** on 2026-12-22 by [Q-ARCH-1524](architecture.md#q-arch-1524--a-replay-leaves-an-act-the-restored-database-holds): the
+audit event is asked for before the files are, for every entry. Decided by the development agent on 2026-12-15 (package LO-40).
 
 Context: the replay window starts before the restore point (`replay_margin`), so it replays entries the restored database already holds.
 A removal into the trash finds its files there (`already in effect`); a move's, and a removal for good, leave nothing at the source, and
@@ -15182,7 +15178,8 @@ withheld as before: a forged entry that reuses a genuine event's id changes only
 
 Status: **Decided by the development agent** on 2026-12-15 (package LO-40) — selected from the options below; it stands until the owner
 objects. **Built**: `Fixture.Journaled`, `journaled` and `ownJournal` of [checks_removal.go](../../internal/formats/formattest/checks_removal.go)
-(check 9, R-ARCH-010), the accessor in the fixtures of npm, NuGet, Ansible, OCI, Debian and Ollama; unit
+(check 9, R-ARCH-010), the accessor in the fixtures of NuGet, OCI, Debian and Ollama (npm and
+Ansible follow the platform's journal since); unit
 `TestR_STOR_022_Check9HoldsThatAMoveJournalsItsRemovalInAFormatsOwnJournal`.
 
 Context: a format with a journal of its own writes it from its removal hook, which a move reaches with the reason `move` (Q-STOR-801).
@@ -15703,22 +15700,23 @@ remote's `notFoundTtlSeconds`).
 
 ### H-4704 · A file stored again after its deletion stays in the trash can after a restore
 
-Component: the platform's journal of a format that journals no stored file ([Q-ARCH-1523](architecture.md#q-arch-1523--a-format-may-ask-the-platform-to-journal-each-stored-file)). Subject: a file deleted, and stored again with the same
-bytes at the same path, where the backup holds the first copy: the replay of the deletion moves it into the trash can, and no entry says
-that it was stored again. **Live** for every format on the platform's journal except Ansible; measured on 2026-12-22 for generic, with both
-acts after the backup, and with both before it but inside the replay margin (5 minutes by default). What makes it real: a file deleted by
-mistake and uploaded again, then a restore from before the deletion. The cost is the availability of one file: an administrator restores it
-from the trash can within its retention. The replay's output lists it. It closes for a format that sets `StoredJournal`, at one journal
-object per stored file.
+Component: the platform's journal of a format that journals no stored file ([Q-ARCH-1523](architecture.md#q-arch-1523--a-format-may-ask-the-platform-to-journal-each-stored-file)). Subject: a file deleted and stored again with the same
+bytes at the same path, both after a backup that holds the first copy: the replay of the deletion moves it into the trash can, and no entry
+says that it was stored again. **Live** for every format on the platform's journal except Ansible, which journals each stored file, and npm,
+which never accepts an unpublished number again ([Q-NPM-135](formats/npm.md#q-npm-135--npm-journals-no-stored-tarball)); measured on
+2026-12-22 for generic. What makes it real: a file deleted by mistake and uploaded again, then a restore from before the deletion. The cost
+is the availability of one file: an administrator restores it from the trash can within its retention. The replay's output lists it. It
+closes for a format that sets `StoredJournal`, at one journal object of some 360 bytes per stored file.
 
 ### H-4705 · A version the backup held in the trash can stays there in a format with a journal of its own
 
-Component: the replay of `npm.version.restored`, `deb.package.restored`, `oci.manifest.restored` and `ollama.manifest.restored`; NuGet
-journals no restore. Subject: a version that lay in the trash can when the backup was taken and was restored from it afterwards. These
-replays lift a mark of their own and move no file, so the version stays in the trash can. **Live**: measured on 2026-12-22 for npm (served
-at the source, `404` after `quader admin post-restore`), read from the handlers for the other four. What makes it real: a backup between a
-deletion and its restore. An administrator restores the version again within the retention. It closes when the format's files follow the
-platform's journal, as Ansible's do ([Q-ANS-172](formats/ansible.md#q-ans-172--the-archives-of-a-deletion-follow-the-platforms-journal-and-ansibles-events-mirror-the-numbers)).
+Component: the replay of `deb.package.restored`, `oci.manifest.restored` and `ollama.manifest.restored`; NuGet journals no restore. Subject:
+a version that lay in the trash can when the backup was taken and was restored from it afterwards. These replays lift a mark of their own and
+move no file, so the version stays in the trash can. **Live** for Debian, OCI, Ollama and NuGet, read from their handlers on 2026-12-22, not
+measured. What makes it real: a backup between a deletion and its restore. An administrator restores the version again within the
+retention. It closes when the format's files follow the platform's journal, as Ansible's
+([Q-ANS-172](formats/ansible.md#q-ans-172--the-archives-of-a-deletion-follow-the-platforms-journal-and-ansibles-events-mirror-the-numbers)) and
+npm's ([Q-NPM-134](formats/npm.md#q-npm-134--npms-files-follow-the-platforms-journal-and-its-own-events-mirror-the-numbers-and-the-tags)) do.
 
 ### H-4632 · A client waits without a byte while its request continues a stage
 

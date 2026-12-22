@@ -6663,7 +6663,9 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-AUTHZ-234 · A format's replay names the entry it applied on what it writes, and takes no actor it cannot verify
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The entry's ID on npm's
+tombstone went on 2026-12-22 with the reinstate it served ([Q-NPM-134](formats/npm.md#q-npm-134--npms-files-follow-the-platforms-journal-and-its-own-events-mirror-the-numbers-and-the-tags));
+that a replay takes no actor it cannot verify stands.
 
 A replay handler of a format (npm withholds a version, NuGet reserves a number) changes durable state on the strength of a journal object that anyone with the runtime S3 credential can write (R-HA-054). `quader admin npm reinstate` reverses a withdrawal and writes `npm.reinstate`, which R-NPM-044 says names the journal entry that withheld the version. The question is what the replay leaves behind that ties the two together, and whose name the written rows carry.
 
@@ -6677,7 +6679,7 @@ A replay handler of a format (npm withholds a version, NuGet reserves a number) 
 
 **Rationale:** The entry is untrusted input, so a handler stores from it only what it can verify: an identifier of the shape the column takes, a digest of the expected length, and a subject the restored database holds. The entry's own ID is not a claim about the world, only a pointer to the object, so it can be stored. (c) would feed the journal from the journal. The development agent would revisit this if the replay output is kept as an audit record of its own (then the ID is redundant with it).
 
-**Applied:** R-NPM-006 (`npm_tombstones.journal_entry`), R-NPM-047, R-NPM-044 (`npm.reinstate` carries `journal_entry`), R-NUGET-033; `internal/meta/postgres/migrations/00048_npm_tombstone_journal_entry.sql`, `internal/formatdata/npm/journal_replay.go`, `reinstate.go`, `internal/formatdata/nuget/journal_replay.go`.
+**Applied:** R-NPM-047, R-NUGET-033; `internal/formatdata/npm/journal_replay.go`, `internal/formatdata/nuget/journal_replay.go`.
 
 ### Q-AUTHZ-232 · What a replay writes besides the object it changes, and how the comparators compare
 

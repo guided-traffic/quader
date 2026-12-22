@@ -104,14 +104,6 @@ func conformance(t *testing.T) formattest.Fixture {
 	otherDoc := publishDoc(t, "underscore", "1.13.6", "latest")
 	const deferredRead = "an endpoint npm defines and quader does not implement answers every reader 404 or 501 (R-NPM-043)"
 	return formattest.Fixture{
-		// The journal of a removal is npm.unpublish, one per tombstoned version (R-NPM-047).
-		Journaled: func(h *formattest.Host) []string {
-			var out []string
-			for _, in := range h.FormatData(ID).(*npmtest.Store).Tombstones {
-				out = append(out, in.Name+"@"+in.Version)
-			}
-			return out
-		},
 		WikiSamples: []string{"readme of lodash 4.17.20", "readme of lodash 4.17.21"},
 		Signatures:  signatureCases(t, bind),
 		GateCases:   gateCases(),

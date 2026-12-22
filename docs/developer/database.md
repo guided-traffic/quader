@@ -2045,3 +2045,8 @@ load and the runs per repository. Tested by [mirror/slots_test.go](../../test/in
 does and on every local revision ([formats/conan.md](../spec/formats/conan.md) Q-CONAN-79). `ConanUpstreamMark` and `ConanUpstreamClear` of
 [conan_remote.sql](../../internal/meta/postgres/queries/conan_remote.sql) set and clear it; `ConanTakeRevision` clears it with a fetched
 file. Expand phase only.
+
+## The source of an npm tombstone (00341)
+
+[00341_npm_tombstone_source](../../internal/meta/postgres/migrations/00341_npm_tombstone_source.sql) drops `npm_tombstones.journal_entry` and
+the source `journal`: a restore's replay sets a tombstone as the unpublish or the move it repeats did (Q-NPM-134).

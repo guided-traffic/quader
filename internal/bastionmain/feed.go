@@ -87,7 +87,7 @@ func noFeedEntry() map[string]string {
 		// does, and a Bastion's negative entry for the name ends after negative_period (R-BAS-024, H-384).
 		audit.EventOCIManifestRestored:    "lifts the withholding of a deleted manifest whose same bytes are stored, which widens what is served and narrows nothing a Bastion keeps (R-STOR-023)",
 		audit.EventOllamaManifestRestored: "lifts the withholding of a deleted model manifest whose same bytes are stored, which widens what is served and narrows nothing a Bastion keeps (R-STOR-023)",
-		audit.EventNPMVersionRestored:     "lifts the tombstone of a deleted npm version whose same integrity is stored, which widens what is served and narrows nothing a Bastion keeps (R-STOR-023)",
+		audit.EventNPMVersionRestored:     "frees the number of a deleted npm version whose same integrity came back, which widens what is served and narrows nothing a Bastion keeps (R-STOR-023)",
 		audit.EventDebPackageRestored:     "lifts the withholding of a deleted Debian package file whose same bytes are stored, which widens what is served and narrows nothing a Bastion keeps (R-STOR-023)",
 		// The item store's journal of a person's removal and restore (storage.md Q-STOR-792) exists for the replay after a restore: the flag
 		// changes what a restore replays, not what a Bastion is told of a removal, which reaches it as it did before the flag.

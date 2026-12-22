@@ -12,10 +12,11 @@ import (
 // route, /files/, the cache view and the tiers of a virtual repository alike
 // (R-NPM-003, R-NPM-015, R-NPM-026, R-NPM-047).
 //
-// For a local repository, an item of a version that was unpublished, moved out or
-// withheld by a restore's replay is refused with the 404 of a missing resource: the
-// item row says nothing of it, the tombstone does. A withheld version is stored and
-// tombstoned, so this is the check that keeps its bytes from being served.
+// For a local repository, an item of a version whose number has a tombstone is refused
+// with the 404 of a missing resource: the item row says nothing of it, the tombstone
+// does. A version is stored and tombstoned at once only where a restore's replay found
+// the entry of its unpublish and none of its files, and this check keeps its bytes from
+// being served then.
 //
 // For a remote repository, the stored marks decide and no upstream is asked (the route
 // that may ask revalidated the document before, [remoteAdapter.BeforeArtifact]): a

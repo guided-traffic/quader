@@ -373,10 +373,8 @@ func (s *Store) Tombstone(ctx context.Context, tx meta.Tx, in rows.TombstoneInpu
 	if err := setTags(ctx, qs, in.PackageID, in.Tags, in.At); err != nil {
 		return "", err
 	}
-	// The entry a restore's replay applies (Q-NPM-12, R-HA-054): the repository, the
-	// package, the version, its integrity and the actor, and no secret.
-	journal, err := json.Marshal(map[string]any{
-		"repositoryId": in.RepoID, "package": in.Name, "version": in.Version, "integrity": integrity, "actorId": in.By,
+	journal, err := json.Marshal(numberEntry{
+		RepositoryID: in.RepoID, Package: in.Name, Version: in.Version, Integrity: integrity, Source: in.Source, ActorID: in.By,
 	})
 	if err != nil {
 		return "", err

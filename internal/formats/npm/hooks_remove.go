@@ -28,7 +28,7 @@ type removed struct {
 // writer, and a raw delete of a tarball through /files/ ("unpublishes that version the
 // same way"). The removal of the tarball of a version is the unpublish of the version:
 // its tombstone (R-NPM-008), the dist-tags without it (R-NPM-016), its version row,
-// the revision and the audit event with the journal entry of Q-NPM-12. The removal of
+// the revision and the audit event with the journal entry of R-NPM-047. The removal of
 // a bundle alone changes the package without removing a version.
 //
 // The ownership of the name was decided before, in the same transaction: by the
@@ -160,8 +160,8 @@ type removal struct {
 // removeVersions takes versions out of a locked package: it computes the tags without
 // them, tombstones those the document holds, removes the version rows and raises the
 // revision once. A version that is not stored any more is skipped; one that is stored
-// and not in the document (withheld by a restore's replay, R-NPM-047) loses its row and
-// keeps the tombstone it has. It returns the versions it removed.
+// and not in the document loses its row and keeps the tombstone it has: a restore's
+// replay sets the tombstone of an unpublish before its files go (R-NPM-047). It returns the versions it removed.
 func (f *Format) removeVersions(ctx context.Context, tx formats.Tx, st Store, pw formats.PackageWriter, repo formats.RepoRef,
 	pkg formats.PackageRef, versions []string, rm removal,
 ) ([]string, error) {
@@ -231,9 +231,9 @@ func (f *Format) removeVersions(ctx context.Context, tx formats.Tx, st Store, pw
 // can, P1; R-STOR-023). The restore of the tarball of a version brings back its own
 // bytes, which is no reuse of the number (R-NPM-008): the tombstone goes, if it holds
 // the integrity of the restored version, and the version reappears in documents. The
-// trash journaled the deletion, so the restore journals npm.version.restored, whose
-// replay after a backup restore lifts the tombstone the deletion's replay wrote
-// (storage.md Q-STOR-777). A package that has no latest tag gets one (R-NPM-016).
+// unpublish was journaled, so the restore journals npm.version.restored, whose replay
+// after a backup restore removes the tombstone before this hook runs (R-NPM-047).
+// A package that has no latest tag gets one (R-NPM-016), whoever removed the tombstone.
 // A restored tarball without a served signature gets the work of a publish, so that
 // npm audit signatures finds it signed as soon as after a publish (signatures.md
 // R-SIG-050, Q-SIG-507).
@@ -272,25 +272,25 @@ func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.I
 		if err != nil {
 			return err
 		}
-		cleared := false
+		back := false
 		for _, v := range groups[p].versions {
 			vid, ok := ids[p+"@"+v]
 			if !ok {
 				continue
 			}
-			ok, err := st.ClearTombstone(ctx, tx, rows.ClearTombstoneInput{
+			back = true
+			err := st.ClearTombstone(ctx, tx, rows.ClearTombstoneInput{
 				RepoID: e.Repo.ID, VersionID: int64(vid), Name: p, Version: v, By: by, Audit: audit,
 			})
 			if err != nil {
 				return err
 			}
-			cleared = cleared || ok
 		}
 		_, at, err := e.Packages.BumpRevision(ctx, pkg)
 		if err != nil {
 			return err
 		}
-		if cleared {
+		if back {
 			if err := f.restoreLatest(ctx, tx, st, e, pkg, at, audit); err != nil {
 				return err
 			}

@@ -3,7 +3,6 @@
 package backup
 
 import (
-	"context"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -11,14 +10,16 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
-	"github.com/guided-traffic/quader/internal/errs"
-	"github.com/guided-traffic/quader/internal/formatdata/npm"
 	"github.com/guided-traffic/quader/internal/journal"
 )
 
 const acmeUI = "@acme/ui"
 
-func TestR_NPM_047_ReplayWithholdsALiveVersionAndNoRouteServesIt(t *testing.T) {
+// TestR_NPM_047_AnUnpublishWithoutItsFilesIsServedOnNoRoute: an entry of npm.unpublish whose files no entry of the platform names (a
+// hand-written one, a journal that lost an object) takes the number and the tags, deletes nothing, and no route serves the version. An
+// administrator who wants it back deletes its tarball and restores it from the trash can. One replica, two tarballs of a few hundred
+// bytes.
+func TestR_NPM_047_AnUnpublishWithoutItsFilesIsServedOnNoRoute(t *testing.T) {
 	e := newFormatsEnv(t)
 	r := e.replica("web-1")
 	e.publish(r, repoNPMLocal, npmPkg{Name: acmeUI, Version: "1.3.0"})
@@ -47,14 +48,13 @@ func TestR_NPM_047_ReplayWithholdsALiveVersionAndNoRouteServesIt(t *testing.T) {
 		t.Fatalf("outcome %q, want applied: %+v", res.Outcome, res)
 	}
 	if !strings.Contains(string(res.Detail), "1.4.0") || !strings.Contains(res.Line(), "applied") {
-		t.Errorf("the replay output does not name the withheld version: %s / %s", res.Detail, res.Line())
+		t.Errorf("the replay output does not name the version: %s / %s", res.Detail, res.Line())
 	}
 
-	t.Run("R-NPM-047 the tombstone has the source journal and names the entry", func(t *testing.T) {
+	t.Run("R-NPM-047 the tombstone is the unpublish's, with its source and its integrity", func(t *testing.T) {
 		e := e.at(t)
-		source, got, entry := e.tombstone(repoNPMLocal, acmeUI, "1.4.0")
-		if source != "journal" || got != integrity || entry != res.ID {
-			t.Errorf("tombstone = %q %q %q, want journal %q %q", source, got, entry, integrity, res.ID)
+		if source, got := e.tombstone(repoNPMLocal, acmeUI, "1.4.0"); source != "unpublish" || got != integrity {
+			t.Errorf("tombstone = %q %q, want unpublish %q", source, got, integrity)
 		}
 	})
 	t.Run("R-NPM-047 nothing is deleted: the version row and its items stay stored", func(t *testing.T) {
@@ -69,7 +69,7 @@ func TestR_NPM_047_ReplayWithholdsALiveVersionAndNoRouteServesIt(t *testing.T) {
 			t.Errorf("the replay wrote %d npm.unpublish events", n)
 		}
 		if usage := e.st.Number(`SELECT COALESCE(sum(logical_bytes), 0) FROM repository_usage`); usage != usageBefore {
-			t.Errorf("storage usage %d -> %d: a withheld version counts toward the repository like a live one", usageBefore, usage)
+			t.Errorf("storage usage %d -> %d: the version counts toward the repository like a live one", usageBefore, usage)
 		}
 	})
 	t.Run("R-NPM-047 the document omits the version, latest moved and rev_seq grew", func(t *testing.T) {
@@ -126,50 +126,20 @@ func TestR_NPM_047_ReplayWithholdsALiveVersionAndNoRouteServesIt(t *testing.T) {
 			t.Errorf("second replay = %q, rev_seq %d -> %d", again.Outcome, rev, e.revSeq(repoNPMLocal, acmeUI))
 		}
 	})
-
-	t.Run("R-NPM-047 reinstate brings back the same bytes and writes npm.reinstate", func(t *testing.T) {
+	t.Run("R-NPM-047 R-NPM-008 deleting the tarball and restoring it from the trash can brings the version back", func(t *testing.T) {
 		e := e.at(t)
-		store, err := npm.New(npm.Options{DB: e.db, Recorder: e.recorder()})
-		if err != nil {
-			t.Fatal(err)
+		if a := e.st.Do(r, "DELETE", filesPath, e.tokAdmin, nil); a.Status != 204 {
+			t.Fatalf("delete: %d %s", a.Status, a.Body)
 		}
-		rev := e.revSeq(repoNPMLocal, acmeUI)
-		got, err := store.Reinstate(context.Background(), npm.ReinstateInput{
-			Project: project, Repository: repoNPMLocal, Name: acmeUI, Version: "1.4.0", Actor: audit.Actor{Kind: "admin-cli", Name: "root@restore"},
-		})
-		if err != nil {
-			t.Fatal(err)
+		op := e.st.Text(`SELECT trash_operation::text FROM items WHERE path = $1 AND trashed_at IS NOT NULL`, tarball)
+		if a := e.st.Do(r, "POST", "/api/v1/trash-can/restorations", e.tokAdmin, map[string]any{"operationId": op}); a.Status != 200 {
+			t.Fatalf("restore: %d %s", a.Status, a.Body)
 		}
-		if got.Integrity != integrity || got.JournalEntry != res.ID {
-			t.Errorf("reinstated %+v, want integrity %s entry %s", got, integrity, res.ID)
-		}
-		if source, _, _ := e.tombstone(repoNPMLocal, acmeUI, "1.4.0"); source != "" {
-			t.Errorf("the tombstone is still there (source %q)", source)
-		}
-		if n := e.revSeq(repoNPMLocal, acmeUI); n != rev+1 {
-			t.Errorf("rev_seq %d -> %d, want +1", rev, n)
-		}
-		vs, _ := e.npmDoc(r, repoNPMLocal, acmeUI)
-		if len(vs) != 2 {
+		if vs, _ := e.npmDoc(r, repoNPMLocal, acmeUI); len(vs) != 2 {
 			t.Errorf("versions %v", vs)
 		}
-		a := e.npmGet(r, repoNPMLocal, tarball)
-		if a.Status != 200 || integrityOf(a.Body) != integrity {
-			t.Errorf("tarball %d, integrity %s, want 200 and %s", a.Status, integrityOf(a.Body), integrity)
-		}
-		if a := e.npmGet(r, repoNPMAll, tarball); a.Status != 200 {
-			t.Errorf("through npm-all = %d", a.Status)
-		}
-		details := e.st.Text(`SELECT details::text FROM audit_event WHERE action = 'npm.reinstate'`)
-		for _, want := range []string{integrity, res.ID, "1.4.0"} {
-			if !strings.Contains(details, want) {
-				t.Errorf("npm.reinstate details %s lack %s", details, want)
-			}
-		}
-		// The tombstone is gone: reinstating again finds nothing to reinstate.
-		_, err = store.Reinstate(context.Background(), npm.ReinstateInput{Project: project, Repository: repoNPMLocal, Name: acmeUI, Version: "1.4.0"})
-		if errs.KindOf(err) != errs.NotFound {
-			t.Errorf("a second reinstate = %v, want not found", err)
+		if a := e.npmGet(r, repoNPMAll, tarball); a.Status != 200 || integrityOf(a.Body) != integrity {
+			t.Errorf("tarball through npm-all %d, integrity %s, want 200 and %s", a.Status, integrityOf(a.Body), integrity)
 		}
 	})
 }

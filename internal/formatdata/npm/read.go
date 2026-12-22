@@ -181,7 +181,7 @@ func (s *Store) LiveVersions(ctx context.Context, tx meta.Tx, packageID int64) (
 	return out, nil
 }
 
-// Tombstoned reports whether the number was unpublished, moved out, or withheld by a
+// Tombstoned reports whether the number was unpublished or moved out, also by a
 // restore's replay (R-NPM-047): the serve-time check of a tarball.
 func (s *Store) Tombstoned(ctx context.Context, repoID int64, name, version string) (bool, error) {
 	var out bool
@@ -198,23 +198,22 @@ func (s *Store) Tombstoned(ctx context.Context, repoID int64, name, version stri
 
 // ClearTombstone removes the tombstone of a version that is stored again with the
 // integrity the tombstone holds and records npm.version.restored with its journal
-// entry (storage.md Q-STOR-777); it reports whether one was removed.
-func (s *Store) ClearTombstone(ctx context.Context, tx meta.Tx, in rows.ClearTombstoneInput) (bool, error) {
+// entry (R-NPM-047). It does nothing where no such tombstone is.
+func (s *Store) ClearTombstone(ctx context.Context, tx meta.Tx, in rows.ClearTombstoneInput) error {
 	qs, err := queries(tx)
 	if err != nil {
-		return false, err
+		return err
 	}
 	gone, err := qs.NPMDeleteTombstone(ctx, q.NPMDeleteTombstoneParams{VersionID: in.VersionID, RepoID: in.RepoID, Name: in.Name})
 	if err != nil || len(gone) == 0 {
-		return false, err
+		return err
 	}
-	// The entry of npm.unpublish (Q-NPM-12): its replay lifts a journal tombstone of the same integrity (replayRestored).
-	journal, err := json.Marshal(map[string]any{
-		"repositoryId": in.RepoID, "package": in.Name, "version": in.Version, "integrity": gone[0], "actorId": in.By,
+	journal, err := json.Marshal(numberEntry{
+		RepositoryID: in.RepoID, Package: in.Name, Version: in.Version, Integrity: gone[0], ActorID: in.By,
 	})
 	if err != nil {
-		return false, err
+		return err
 	}
-	return true, s.record(ctx, tx, audit.EventNPMVersionRestored, in.Audit, in.Name,
+	return s.record(ctx, tx, audit.EventNPMVersionRestored, in.Audit, in.Name,
 		map[string]any{"package": in.Name, "version": in.Version, "integrity": gone[0], "unit": in.Name}, "", journal)
 }

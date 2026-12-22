@@ -105,34 +105,6 @@ func (q *Queries) BackupHexDeleteRemoteReleases(ctx context.Context, repoID int6
 	return result.RowsAffected(), nil
 }
 
-const backupNPMDeleteJournalTombstone = `-- name: BackupNPMDeleteJournalTombstone :execrows
-DELETE FROM npm_tombstones
- WHERE repo_id = $1::bigint AND name = $2::text AND version = $3::text
-   AND source = 'journal' AND integrity = $4::text
-`
-
-type BackupNPMDeleteJournalTombstoneParams struct {
-	RepoID    int64
-	Name      string
-	Version   string
-	Integrity string
-}
-
-// Removes the tombstone of a withheld version (R-NPM-047, Q-NPM-8). Only a journal tombstone goes, and only with the
-// integrity the caller saw on the stored version: the version's own bytes come back, never new ones.
-func (q *Queries) BackupNPMDeleteJournalTombstone(ctx context.Context, arg BackupNPMDeleteJournalTombstoneParams) (int64, error) {
-	result, err := q.db.Exec(ctx, backupNPMDeleteJournalTombstone,
-		arg.RepoID,
-		arg.Name,
-		arg.Version,
-		arg.Integrity,
-	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const backupNPMDeleteRemotePackages = `-- name: BackupNPMDeleteRemotePackages :execrows
 DELETE FROM npm_remote_packages WHERE repo_id = $1::bigint
 `
@@ -146,34 +118,58 @@ func (q *Queries) BackupNPMDeleteRemotePackages(ctx context.Context, repoID int6
 	return result.RowsAffected(), nil
 }
 
-const backupNPMInsertJournalTombstone = `-- name: BackupNPMInsertJournalTombstone :execrows
-INSERT INTO npm_tombstones (repo_id, name, version, integrity, source, unpublished_at, unpublished_by, journal_entry)
-VALUES ($1::bigint, $2::text, $3::text, $4::text, 'journal',
-        $5::text::timestamptz, $6::text::uuid, $7::text::uuid)
-ON CONFLICT (repo_id, name, version) DO NOTHING
+const backupNPMDeleteTombstone = `-- name: BackupNPMDeleteTombstone :exec
+DELETE FROM npm_tombstones
+ WHERE repo_id = $1::bigint AND name = $2::text AND version = $3::text
+   AND integrity = $4::text
 `
 
-type BackupNPMInsertJournalTombstoneParams struct {
-	RepoID       int64
-	Name         string
-	Version      string
-	Integrity    string
-	At           string
-	By           string
-	JournalEntry string
+type BackupNPMDeleteTombstoneParams struct {
+	RepoID    int64
+	Name      string
+	Version   string
+	Integrity string
 }
 
-// The tombstone of a version a replay withholds (R-NPM-047): source journal, the time and the actor of the unpublish the
-// entry records, and the entry's ID. A tombstone that exists is kept as it is.
-func (q *Queries) BackupNPMInsertJournalTombstone(ctx context.Context, arg BackupNPMInsertJournalTombstoneParams) (int64, error) {
-	result, err := q.db.Exec(ctx, backupNPMInsertJournalTombstone,
+// Removes the tombstone of a number a restore from the trash can brought back, only with the integrity its journal entry names.
+func (q *Queries) BackupNPMDeleteTombstone(ctx context.Context, arg BackupNPMDeleteTombstoneParams) error {
+	_, err := q.db.Exec(ctx, backupNPMDeleteTombstone,
 		arg.RepoID,
 		arg.Name,
 		arg.Version,
 		arg.Integrity,
+	)
+	return err
+}
+
+const backupNPMInsertTombstone = `-- name: BackupNPMInsertTombstone :execrows
+INSERT INTO npm_tombstones (repo_id, name, version, integrity, source, unpublished_at, unpublished_by)
+VALUES ($1::bigint, $2::text, $3::text, $4::text, $5::text,
+        $6::text::timestamptz, $7::text::uuid)
+ON CONFLICT (repo_id, name, version) DO NOTHING
+`
+
+type BackupNPMInsertTombstoneParams struct {
+	RepoID    int64
+	Name      string
+	Version   string
+	Integrity string
+	Source    string
+	At        string
+	By        string
+}
+
+// The tombstone of an unpublish or a move as its journal entry records it (R-NPM-047), whether the restored database holds the version
+// or not. A tombstone that exists is kept as it is.
+func (q *Queries) BackupNPMInsertTombstone(ctx context.Context, arg BackupNPMInsertTombstoneParams) (int64, error) {
+	result, err := q.db.Exec(ctx, backupNPMInsertTombstone,
+		arg.RepoID,
+		arg.Name,
+		arg.Version,
+		arg.Integrity,
+		arg.Source,
 		arg.At,
 		arg.By,
-		arg.JournalEntry,
 	)
 	if err != nil {
 		return 0, err
@@ -221,7 +217,7 @@ func (q *Queries) BackupNPMReplayRepository(ctx context.Context, repoID int64) (
 }
 
 const backupNPMStoredVersion = `-- name: BackupNPMStoredVersion :many
-SELECT pv.id AS version_id, nv.integrity
+SELECT nv.integrity
   FROM package_versions pv
   JOIN npm_versions nv ON nv.version_id = pv.id
  WHERE pv.package_id = $1::bigint
@@ -234,27 +230,21 @@ type BackupNPMStoredVersionParams struct {
 	Version   string
 }
 
-type BackupNPMStoredVersionRow struct {
-	VersionID int64
-	Integrity string
-}
-
-// The stored (not trashed) version of a package with the integrity its npm row holds. A replay withholds a version only
-// while it is stored with the integrity the entry names; reinstate brings back only a version stored with the
-// integrity of the tombstone.
-func (q *Queries) BackupNPMStoredVersion(ctx context.Context, arg BackupNPMStoredVersionParams) ([]BackupNPMStoredVersionRow, error) {
+// The integrity of the stored (not trashed) version of a package: the replay of an unpublish acts on a stored version only when the
+// entry names its bytes (R-NPM-047).
+func (q *Queries) BackupNPMStoredVersion(ctx context.Context, arg BackupNPMStoredVersionParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, backupNPMStoredVersion, arg.PackageID, arg.Version)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []BackupNPMStoredVersionRow{}
+	items := []string{}
 	for rows.Next() {
-		var i BackupNPMStoredVersionRow
-		if err := rows.Scan(&i.VersionID, &i.Integrity); err != nil {
+		var integrity string
+		if err := rows.Scan(&integrity); err != nil {
 			return nil, err
 		}
-		items = append(items, i)
+		items = append(items, integrity)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -263,7 +253,7 @@ func (q *Queries) BackupNPMStoredVersion(ctx context.Context, arg BackupNPMStore
 }
 
 const backupNPMTombstone = `-- name: BackupNPMTombstone :many
-SELECT integrity, source, COALESCE(journal_entry::text, '')::text AS journal_entry
+SELECT integrity
   FROM npm_tombstones
  WHERE repo_id = $1::bigint AND name = $2::text AND version = $3::text
 `
@@ -274,26 +264,20 @@ type BackupNPMTombstoneParams struct {
 	Version string
 }
 
-type BackupNPMTombstoneRow struct {
-	Integrity    string
-	Source       string
-	JournalEntry string
-}
-
-// The tombstone of a version with its source and, for a journal tombstone, the entry that withheld it.
-func (q *Queries) BackupNPMTombstone(ctx context.Context, arg BackupNPMTombstoneParams) ([]BackupNPMTombstoneRow, error) {
+// The integrity the tombstone of a number holds.
+func (q *Queries) BackupNPMTombstone(ctx context.Context, arg BackupNPMTombstoneParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, backupNPMTombstone, arg.RepoID, arg.Name, arg.Version)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []BackupNPMTombstoneRow{}
+	items := []string{}
 	for rows.Next() {
-		var i BackupNPMTombstoneRow
-		if err := rows.Scan(&i.Integrity, &i.Source, &i.JournalEntry); err != nil {
+		var integrity string
+		if err := rows.Scan(&integrity); err != nil {
 			return nil, err
 		}
-		items = append(items, i)
+		items = append(items, integrity)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

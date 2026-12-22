@@ -3,20 +3,19 @@ package audit
 // The events of the npm format (R-NPM-044). Every type the page lists is
 // registered here, whichever work package produces it, so that no later package
 // edits this file: publish, unpublish, dist-tag changes and deprecation are
-// produced by the local repository, the version removal by the remote fill, the
-// trusted publishing exchange by the identity exchange of R-NPM-022, and the
-// reinstate by `quader admin npm reinstate`.
+// produced by the local repository, the version removal by the remote fill, and
+// the trusted publishing exchange by the identity exchange of R-NPM-022.
 //
 // The state changes are transactional: the producer records them in the
-// transaction of the change. npm.unpublish carries the journal flag (R-OPS-014,
-// Q-NPM-12): a restore re-applies it, so its journal entry names the repository
-// ID, the package, the version, its integrity and the actor's ID and no secret.
-// npm.version.restored, a restore from the trash can (storage.md R-STOR-023), is
-// journaled too, with the same entry: the trash journaled the deletion, so the
-// replay of the restore lifts the tombstone the deletion's replay wrote, for the
-// same integrity only (Q-STOR-777).
-// npm.reinstate restores access and is not journaled. A publish that a client
-// repeats after its answer was lost (R-NPM-007 step 4) is an npm.publish event
+// transaction of the change. npm.unpublish and npm.version.restored, a restore from
+// the trash can (storage.md R-STOR-023), carry the journal flag (R-OPS-014,
+// R-NPM-047): the replay after a restore takes the number again and frees it again,
+// with the dist-tags. Their entries name the repository ID, the package, the version,
+// its integrity, the actor's ID and, for an unpublish, the source of the tombstone,
+// and no secret. The files follow the entries of artifact.deleted and
+// artifact.restored (Q-NPM-134).
+//
+// A publish that a client repeats after its answer was lost (R-NPM-007 step 4) is an npm.publish event
 // with outcome success and the reason retry_acknowledged: the retry changes
 // nothing else.
 
@@ -25,7 +24,6 @@ const (
 	EventNPMPublish          = "npm.publish"
 	EventNPMUnpublish        = "npm.unpublish"
 	EventNPMVersionRestored  = "npm.version.restored"
-	EventNPMReinstate        = "npm.reinstate"
 	EventNPMDistTagSet       = "npm.dist_tag.set"
 	EventNPMDistTagDelete    = "npm.dist_tag.delete"
 	EventNPMDeprecate        = "npm.deprecate"
@@ -67,19 +65,11 @@ func init() {
 			`"package":{"type":"string"},"version":{"type":"string"},"integrity":{"type":"string"},"unit":{"type":"string","maxLength":512},"job":{"type":"string","maxLength":64}},` +
 			`"required":["package","version","integrity"],"additionalProperties":false}`,
 	})
-	// A version came back from the trash can; the journal entry is npm.unpublish's, whose tombstone its replay lifts.
+	// A version came back from the trash can; the replay of its journal entry frees the number the replay of npm.unpublish took.
 	Register(EventType{
 		Name: EventNPMVersionRestored, Category: CategoryContent, Mode: Transactional, Journal: JournalRevocation,
 		Schema: `{"type":"object","properties":{` +
 			`"package":{"type":"string"},"version":{"type":"string"},"integrity":{"type":"string"},"unit":{"type":"string","maxLength":512}},` +
-			`"required":["package","version","integrity"],"additionalProperties":false}`,
-	})
-	// journal_entry is the ID of the journal entry that withheld the version.
-	Register(EventType{
-		Name: EventNPMReinstate, Category: CategoryContent, Mode: Transactional,
-		Schema: `{"type":"object","properties":{` +
-			`"package":{"type":"string"},"version":{"type":"string"},"integrity":{"type":"string"},` +
-			`"journal_entry":{"type":"string"}},` +
 			`"required":["package","version","integrity"],"additionalProperties":false}`,
 	})
 	// A dist-tag change: the tag, the version it points to after the change and

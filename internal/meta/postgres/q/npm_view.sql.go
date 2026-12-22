@@ -339,7 +339,7 @@ SELECT pv.id
 `
 
 // Stored versions the format does not serve: tombstoned and not trashed, which a
-// restore's replay leaves behind (R-NPM-047).
+// restore's replay leaves where the journal holds an unpublish without its files (R-NPM-047).
 func (q *Queries) NPMViewWithheld(ctx context.Context, repos []string) ([]int64, error) {
 	rows, err := q.db.Query(ctx, nPMViewWithheld, repos)
 	if err != nil {

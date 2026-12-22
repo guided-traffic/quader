@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os/exec"
 	"strings"
 	"testing"
@@ -151,17 +152,22 @@ func TestBackupJournal(t *testing.T) {
 		}
 	})
 
-	t.Run("R-NPM-047 an npm version unpublished after the snapshot is withheld until quader admin npm reinstate", func(t *testing.T) {
+	t.Run("R-NPM-047 an npm version unpublished after the snapshot lies in the trash can, and a restore from it lists it again", func(t *testing.T) {
 		got := restoredNPMVersions(t, token, unp)
 		if strings.Join(got, ",") != "1.0.0" {
 			t.Fatalf("npm view lists %v, want only 1.0.0: 1.1.0 was unpublished after the snapshot", got)
 		}
-		out, err := kubectl("-n", restoreNS, "exec", "deploy/quader-worker", "--", "quader", "admin", "npm", "reinstate", e2eProject+"/"+bakNPM, unp+"@1.1.0")
-		if err != nil {
-			t.Fatalf("reinstate: %v", err)
+		var page struct {
+			Items []struct {
+				OperationID string `json:"operationId"`
+			} `json:"items"`
 		}
-		t.Logf("quader admin npm reinstate: %s", strings.TrimSpace(out))
-		waitFor(t, "npm view to list the reinstated version", 2*time.Minute, 3*time.Second, func() bool {
+		rst.api.get("/api/v1/trash-can/items?repository="+url.QueryEscape(repoRef(bakNPM))+"&path="+url.QueryEscape(unp)).want(t, "the trash can", 200).JSON(t, &page)
+		if len(page.Items) == 0 {
+			t.Fatal("the unpublished version is not in the trash can")
+		}
+		rst.api.do(http.MethodPost, "/api/v1/trash-can/restorations", map[string]any{"operationId": page.Items[0].OperationID}).want(t, "restore the version", 200)
+		waitFor(t, "npm view to list the restored version", 2*time.Minute, 3*time.Second, func() bool {
 			return strings.Join(restoredNPMVersions(t, token, unp), ",") == "1.0.0,1.1.0"
 		})
 	})

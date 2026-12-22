@@ -1238,7 +1238,7 @@ production. Its result is the beta candidate.
 |---|---|
 | Failure modes and upgrades | R-HA-007…010, R-HA-012, R-HA-020…022, R-HA-024, R-STOR-036 |
 | Valkey, drains and connections | R-HA-057…059 |
-| Backup and restore | R-BAK-001…003, R-BAK-005…024, R-BAK-026, R-BAK-028, R-BAK-029, R-HA-023, R-HA-025, R-HA-060, R-STOR-047, R-NPM-047 (with `quader admin npm reinstate`), R-NUGET-033, R-API-050, R-UI-048 |
+| Backup and restore | R-BAK-001…003, R-BAK-005…024, R-BAK-026, R-BAK-028, R-BAK-029, R-HA-023, R-HA-025, R-HA-060, R-STOR-047, R-NPM-047, R-NUGET-033, R-API-050, R-UI-048 |
 | Revocation journal (Q-HA-9) | R-HA-054, R-AUTHZ-031, R-EP-020 |
 | Chart GA | R-HA-031, R-HA-032, R-HA-038, R-HA-039, R-HA-042, R-HA-045, R-HA-048…050 |
 | Proof and signals | R-HA-052, R-ARCH-027, R-OPS-008, R-OPS-045, R-OPS-046 |
@@ -1359,8 +1359,8 @@ so the journal ships with the backup, not after it (Q-ROAD-2).
     (R-CI-020, Q-CI-11);
   - a single-use CI subject token issued before the restore finished answers
     `subject_token_predates_restore` (R-CI-018, R-CI-029);
-  - an npm version unpublished after the snapshot is withheld until an administrator confirms or
-    reverses it with `quader admin npm reinstate` (R-NPM-047, Q-NPM-12);
+  - an npm version unpublished after the snapshot lies in the trash can and its number stays taken; its restore
+    from there lists it again (R-NPM-047, Q-NPM-134);
   - a NuGet version number deleted after the snapshot stays reserved for its journaled bytes
     (R-NUGET-033, Q-NUGET-10);
   - an exposure rule narrowed or deleted after the snapshot stays narrowed or deleted, and a
@@ -1369,7 +1369,7 @@ so the journal ships with the backup, not after it (Q-ROAD-2).
   - the backups screen shows the run, the stored backups and the restore origin from R-API-050
     (R-UI-048).
 
-  Tests: `TestBackupJournal` of the set `backup` (the revoked token, the disabled user, the npm withholding and `quader admin npm reinstate`, the NuGet reservation, the narrowed
+  Tests: `TestBackupJournal` of the set `backup` (the revoked token, the disabled user, the npm unpublish and its restore from the trash can, the NuGet reservation, the narrowed
   and the deleted exposure rule, the usage counters, the summary of the backups screen); `TestR_BAK_029_RevocationsSurviveTheRestore` (the restore command with the real
   journal, killed during the replay). The CI bullets run in the same cycle on kind (`backup_ci_test.go`, Q-BAK-60): a mapping disabled after the snapshot is
   replayed `applied` and the later mappings of its tier `suspended`, a fresh token matches no mapping, and a single-use subject token issued before the restore finished
