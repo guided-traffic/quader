@@ -38,11 +38,11 @@ const (
 	rootOffline  = "offline"  // the upstream of the offline remote member, never asked
 )
 
-// catalogueRepos writes the repositories of these cases: a mirror of acmehello alone, whose first pass the test starts; a local beside a
-// remote of the stub in a virtual repository, whose rows are written as data because CRAN's virtual class is not built yet (the shadowing
-// check reads the stored members alone, R-REPO-048); a remote of the root whose files come from the second host, with no extra host; and
-// a second local beside an offline remote of the stub in a virtual repository of their own. It returns the token of a user who may
-// upload to the two locals and holds no manage.
+// catalogueRepos writes the repositories of these cases as rows, since the replica starts after them: a mirror of acmehello alone, whose
+// first pass the test starts; a local beside a remote of the stub in a virtual repository, its members written into virtual_members (the
+// shadowing check reads the stored members alone, R-REPO-048); a remote of the root whose files come from the second host, with no extra
+// host; and a second local beside an offline remote of the stub in a virtual repository of their own. It returns the token of a user who
+// may upload to the two locals and holds no manage.
 func catalogueRepos(e *tenv) (uploader string) {
 	e.t.Helper()
 	e.stub.SetRoot(rootMirrored, cranstub.Options{}, cranstub.Root{Current: []crantest.Spec{hello11, tool}})
