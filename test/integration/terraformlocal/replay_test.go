@@ -13,8 +13,9 @@ import (
 
 // TestR_TF_011_ABackupsReplayBringsARestoredProviderVersionBack: a provider version with a zip deleted into the trash can and restored
 // from it journals both (storage.md Q-STOR-792). A backup from before the deletion holds the version as it is live now: the replay of
-// the deletion withholds it, and the replay of the restore, through the restore's item store, which holds no key ring and queues no
-// job, brings it back with the signatures the backup holds, served under its key (Q-TF-111).
+// the deletion withholds it, and the replay of the restore, through the restore's item store, which holds no key ring, brings it back
+// with the signatures the backup holds, served under its key, and queues the reindex that signs it with the keys that sign then
+// (Q-HA-587; TestR_TF_021_APostRestoreQueuesTheReindexThatSignsWithTheNewKey runs it through the command).
 //
 // Integration, area terraformlocal: the two fixture zips of a few hundred bytes and the RSA-3072 key generated at the creation; about
 // 2 s past the stack.
@@ -69,7 +70,7 @@ func TestR_TF_011_ABackupsReplayBringsARestoredProviderVersionBack(t *testing.T)
 	if id := e.download(t, providerBase, key); id != key {
 		t.Errorf("after the replay of the restore the answer names %s, want the repository's key %s", id, key)
 	}
-	if n := e.st.Number(`SELECT count(*) FROM job WHERE kind = 'terraform-reindex'`); n != 0 {
-		t.Errorf("%d reindexes, want none", n)
+	if n := e.st.Number(`SELECT count(*) FROM job WHERE kind = 'terraform-reindex'`); n != 1 {
+		t.Errorf("%d reindexes, want the one the replay of the restore queued", n)
 	}
 }

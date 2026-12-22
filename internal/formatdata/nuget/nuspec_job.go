@@ -70,8 +70,12 @@ func RegisterNuspecJob(r *jobs.Registry, run jobs.Handler) {
 			return jobs.Permanent(errors.New("nuget-nuspec-extract: this replica does not store extracted .nuspec files"))
 		}
 	}
-	r.RegisterKind(NuspecJobKind, jobs.KindSpec{Queue: "index", DedupMode: jobs.Exclusive, Handler: run})
+	r.Register(nuspecKind, run)
 }
+
+// nuspecKind declares NuspecJobKind: a format's data port enqueues it, also over the queue of a restore's replay, which writes only
+// declared kinds (jobs.DeclaredQueue, Q-ARCH-1513).
+var nuspecKind = jobs.DeclareKind(NuspecJobKind, jobs.KindSpec{Queue: "index", DedupMode: jobs.Exclusive})
 
 // queueNuspec enqueues the job of a copied version in the copy's transaction, so that it exists exactly if the copy commits. With an
 // extractor bound, the version is noted for the request's own extraction and the job queued the request's budget later, so that it

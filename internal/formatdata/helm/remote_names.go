@@ -60,10 +60,12 @@ func RegisterIndexFillJob(r *jobs.Registry, fill jobs.Handler) {
 			return jobs.Permanent(errors.New("helm-remote-index: this replica has no Helm data port"))
 		}
 	}
-	r.RegisterKind(IndexFillJobKind, jobs.KindSpec{
-		Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: indexFillAttempts, Timeout: indexFillTimeout, Handler: fill,
-	})
+	r.Register(indexFillKind, fill)
 }
+
+// indexFillKind declares IndexFillJobKind: a format's data port enqueues it, also over the queue of a restore's replay, which writes only
+// declared kinds (jobs.DeclaredQueue, Q-ARCH-1513).
+var indexFillKind = jobs.DeclareKind(IndexFillJobKind, jobs.KindSpec{Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: indexFillAttempts, Timeout: indexFillTimeout})
 
 // IndexFillHandler is the handler of helm-remote-index: the upstream of the job's repository, and the fill of its index through it
 // (helm.FillIndex). A remote that holds its index by the time the job runs has nothing to fill: a retry of the check queued the job again

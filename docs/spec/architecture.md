@@ -5438,7 +5438,9 @@ Normative rules:
   a function, which a registration made before the call would escape, fails the architecture test. `jobs.EnqueueTx`,
   which writes a job in a transaction of a caller that holds no queue (a store's wake-up, a replay of the restore commands), takes only a
   declared kind; a registry takes it with `Register(kind, handler)` and refuses its name with any other spec at start-up. Every row of the
-  kind carries the declared spec, whoever writes it.
+  kind carries the declared spec, whoever writes it. Every kind a format's code enqueues is declared, since the restore's replay queues a
+  format's work through `jobs.DeclaredQueue`
+  ([Q-ARCH-1513](#q-arch-1513--every-job-kind-a-formats-code-enqueues-is-declared)).
 
 | Kind | Owner | Registration |
 |---|---|---|
@@ -19127,7 +19129,8 @@ hooks: the formats' signing-key bindings (R-REPO-080's replay of a promotion or 
 ### Q-ARCH-1512 · The replay of a restore queues its follow-up work as declared jobs
 
 Status: **Decided by the development agent on 2026-12-22** (package RESTORE-KEYS) — selected from the options below; it stands until the
-owner objects. Built: `jobs.DeclaredQueue` of [queue.go](../../internal/jobs/queue.go), the queue of `BindReplayHooks`
+owner objects. Extended by [Q-ARCH-1513](#q-arch-1513--every-job-kind-a-formats-code-enqueues-is-declared): every kind a format's code
+enqueues is declared. Built: `jobs.DeclaredQueue` of [queue.go](../../internal/jobs/queue.go), the queue of `BindReplayHooks`
 ([wire_repokeys.go](../../internal/app/wire_repokeys.go)) and of `ReplayContent` ([wire_restore_items.go](../../internal/app/wire_restore_items.go));
 unit `TestR_ARCH_016_ADeclaredQueueEnqueuesOnlyADeclaredKind`, `TestR_HA_054_TheReplaysQueueTakesTheIndexBuildOfEveryFormatWithKeys`;
 integration `TestR_DEB_032_APostRestoreReplaysAKeyPromotionWithTheCommand` (the binary) of `deblocal`, the subtest "the replay of the delete
@@ -19154,6 +19157,40 @@ operator skipped the journal and with it every later revocation.
 
 **Choice:** (a). A kind only a replica's registry knows is refused as before, so no other work leaves the restore's process. The fix-up of
 `quader backup restore` queues full builds before the replay; the replay's build coalesces into them.
+
+### Q-ARCH-1513 · Every job kind a format's code enqueues is declared
+
+Status: **Decided by the development agent on 2026-12-22** (package REPLAY-KINDS) — selected from the options below; it stands until the
+owner objects. Built: a package variable of `jobs.DeclareKind` (or `indexjob.DeclareKind`) per kind below `internal/formatdata/`, registered
+with `Registry.Register`; `CheckEnqueuedKindsDeclared` of [enqueuedkinds.go](../../internal/archtest/enqueuedkinds.go); architecture test
+`TestR_HA_054_AFormatEnqueuesOnlyDeclaredKinds`, integration `TestR_TF_021_APostRestoreQueuesTheReindexThatSignsWithTheNewKey` (the
+binary) of `terraformlocal`.
+
+Context: after Q-ARCH-1512 a kind only a replica's registry knows still fails the entry that queues it, and the replay stops there; a
+resumed run stops again. Read from the code on 2026-12-22, the replayed entries queue these kinds:
+
+| Path of the replay | Kinds | Declared before |
+|---|---|---|
+| `artifact.deleted`, `.restored`, `.moved`, an overwrite: the item store's storage hooks of a format without a journal of its own (`app.ReplayContent`) | `apk-index`, `rpm-index` through the raise of a removed or restored package; `terraform-reindex` for a provider version the restore cannot sign | the index builds; `terraform-reindex` not, and Q-TF-111 queued nothing instead |
+| `repository.signing_key.promoted`, `.retired`: `KeysChanged` (`app.BindReplayHooks`) | `deb-index`, `rpm-index`, `apk-index` | yes |
+| `repository.narrowed` with removed Debian upstream keys | `deb-index`; `vuln-rescan` with `jobs.EnqueueTx` | yes |
+| `remote-curation` discards; signing, signatures, malware entries | the examination cleanup with `jobs.EnqueueTx`; none | yes |
+| the own journals of npm, NuGet, OCI, Ollama, Ansible and Debian | none: their handlers write rows only | — |
+
+Only `terraform-reindex` was missing; the npm and Ansible reindexes are queued by no replayed entry. 22 kinds that a format's data port
+enqueues on other paths (a describe, a remote's parse, a virtual's build) were not declared either, and a hook that a later change lets a
+replayed entry reach would stop the replay again.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Every kind a format's code (`internal/formats`, `internal/formatdata`) enqueues is declared, and an architecture test holds it (chosen) | The rule needs no knowledge of which hook a replayed entry reaches, so a new format or a new hook cannot bring the stop back; one spec per kind | 22 declarations beyond the one the replay reaches today |
+| (b) Declare only the kinds the replay reaches today, held by a hand-kept list | Least change | The list is a reading of the code, not a check of it; the next hook that queues escapes it |
+| (c) The replay's queue writes nothing for an undeclared kind and notes it | No declaration | Work the entry needs (a signature, an index) is lost silently |
+
+**Choice:** (a). The check reads the member `Kind` of every `jobs.EnqueueSpec` literal of a format's code, follows a kind passed as a
+parameter to its callers (`indexjob.Spec`, a format's own builder), and names a kind no declarer call declares, or one it cannot read.
+Code outside a format's packages that a replay reaches stays outside the check
+([H-4698](../security/backup-and-restore.md#h-4698--a-replayed-entry-that-queues-an-undeclared-kind-outside-a-formats-code-stops-the-replay)).
 
 ## What this does not cover
 

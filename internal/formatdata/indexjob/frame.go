@@ -34,14 +34,12 @@ func (a Args) Normalized() Args {
 	return a
 }
 
-// KindSpec is the registration of a format's index job: the queue index, coalesced on its key, five attempts of at most [Timeout].
-func KindSpec(handler jobs.Handler) jobs.KindSpec {
-	return jobs.KindSpec{Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: 5, Timeout: Timeout, Handler: handler}
+// DeclareKind declares a format's index job: the queue index, coalesced on its key, five attempts of at most [Timeout]. Every format
+// declares its index job, because a restore's replay and fix-ups queue only declared kinds (Q-ARCH-1513); the composition root registers
+// it with its handler through jobs.Registry.Register (Q-ARCH-1392).
+func DeclareKind(name string) jobs.Kind {
+	return jobs.DeclareKind(name, jobs.KindSpec{Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: 5, Timeout: Timeout})
 }
-
-// DeclareKind declares a format's index job with the spec of [KindSpec], for a format that also writes a build outside the registry
-// (jobs.EnqueueTx: the fix-up of a restore); the format registers it with jobs.Registry.Register (Q-ARCH-1392).
-func DeclareKind(name string) jobs.Kind { return jobs.DeclareKind(name, KindSpec(nil)) }
 
 // Spec is the enqueue of a build of kind for a repository: after delay, with args, merged into a waiting job by merge (nil keeps the
 // waiting job's arguments), created by the principal by ("" for none).

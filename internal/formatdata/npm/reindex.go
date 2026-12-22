@@ -77,10 +77,12 @@ func RegisterReindexJob(r *jobs.Registry, run jobs.Handler) {
 			return jobs.Permanent(errors.New("npm-reindex: this replica does not reindex"))
 		}
 	}
-	r.RegisterKind(ReindexJobKind, jobs.KindSpec{
-		Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: reindexAttempts, Timeout: reindexTimeout, Handler: run,
-	})
+	r.Register(reindexKind, run)
 }
+
+// reindexKind declares ReindexJobKind: a format's data port enqueues it, also over the queue of a restore's replay, which writes only
+// declared kinds (jobs.DeclaredQueue, Q-ARCH-1513).
+var reindexKind = jobs.DeclareKind(ReindexJobKind, jobs.KindSpec{Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: reindexAttempts, Timeout: reindexTimeout})
 
 // ReindexKind is the kind of the job of the npm reindex (R-REPO-016). It implements api/v1.Reindexer.
 func (s *Store) ReindexKind() string { return ReindexJobKind }

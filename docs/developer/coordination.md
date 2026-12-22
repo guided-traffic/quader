@@ -82,7 +82,10 @@ but `worker` and `all`, so a `web` replica's instance ID never reaches `job.lock
    A kind that is also written outside the replica's registry, with `jobs.EnqueueTx` (a store's wake-up, a replay, `quader migrate`)
    or through a registry of its own (the end-to-end driver), is declared once, in a package-level `var`, and registered with its handler
    only (Q-ARCH-1392). A declaration inside a function would be recorded only when the function runs, after a registration it should
-   check: `CheckKindDeclarations` of [internal/archtest](../../internal/archtest/kinddecl.go) refuses it.
+   check: `CheckKindDeclarations` of [internal/archtest](../../internal/archtest/kinddecl.go) refuses it. Every kind a format's code
+   (`internal/formats`, `internal/formatdata`) enqueues is declared, because a restore's replay reaches its ports through
+   `jobs.DeclaredQueue`: `CheckEnqueuedKindsDeclared` ([enqueuedkinds.go](../../internal/archtest/enqueuedkinds.go)) refuses an
+   `EnqueueSpec` whose `Kind` is no declared name (Q-ARCH-1513).
 
    ```go
    var ScanKind = jobs.DeclareKind("malware-scan", jobs.KindSpec{Queue: "malware", DedupMode: jobs.Coalesce, MaxAttempts: 3})

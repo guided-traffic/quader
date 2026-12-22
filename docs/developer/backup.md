@@ -154,6 +154,8 @@ the same-bucket check of R-BAK-002 what it compares against the source.
    group, and let `Apply` act on `Object.Parts` together (Q-BAK-138; the item store's `filesPart` is the example).
 5. Test with the cases of the owning page's acceptance criteria: `applied`, `already in effect`, `subject unknown`, `skipped`,
    `suspended`.
+6. Work the handler queues goes through `jobs.EnqueueTx` with a declared kind, or through a format's port, whose kinds are declared
+   (Q-ARCH-1513). A kind only a registry knows stops the replay at the entry, also when it runs again.
 
 **A restore fix-up.** Add a file to `internal/backup/fixup/` that calls `fixup.Register(fixup.Fixup{Name, Order, Apply})` from
 `init`; the transaction is the one of step 6. A remote-cache purge of a format uses `fixup.RegisterPurger`.
@@ -233,8 +235,11 @@ signing-key bindings, Debian's hook of removed keys); the item store binds none,
 ([Q-ARCH-1511](../spec/architecture.md#q-arch-1511--the-restores-item-store-binds-nothing-of-the-process-and-its-commands-bind-what-the-replay-reaches)).
 Their ports and `app.ReplayContent`'s item store queue through `jobs.DeclaredQueue`: an index build of Debian, RPM or Alpine is a job row
 of the entry's transaction, which the first replica's worker finds by polling; a kind no package declares is refused
-([Q-ARCH-1512](../spec/architecture.md#q-arch-1512--the-replay-of-a-restore-queues-its-follow-up-work-as-declared-jobs)). Test through the
-binary: `TestR_DEB_032_APostRestoreReplaysAKeyPromotionWithTheCommand` of `deblocal`.
+([Q-ARCH-1512](../spec/architecture.md#q-arch-1512--the-replay-of-a-restore-queues-its-follow-up-work-as-declared-jobs)). So every kind a
+format's code enqueues is declared, and `CheckEnqueuedKindsDeclared` of [internal/archtest](../../internal/archtest/enqueuedkinds.go) holds
+it ([Q-ARCH-1513](../spec/architecture.md#q-arch-1513--every-job-kind-a-formats-code-enqueues-is-declared)). Test through the binary:
+`TestR_DEB_032_APostRestoreReplaysAKeyPromotionWithTheCommand` of `deblocal`, `TestR_TF_021_APostRestoreQueuesTheReindexThatSignsWithTheNewKey`
+of `terraformlocal`.
 
 **The remote-cache purge (step 7).** The purgers need `fixup.Env.Items`, the storage delete path. `Deps.Items` builds it on the restore's
 session; `app.RestoreItems` ([wire_restore_items.go](../../internal/app/wire_restore_items.go)) composes the item store with the format hooks

@@ -17496,10 +17496,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-425 questions on [spec/architecture.md](spec/architecture.md).
+426 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 425 questions</summary>
+<summary>Q-ARCH: 426 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17928,6 +17928,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1510](spec/architecture.md#q-arch-1510--a-catalogue-id-stands-under-one-heading-the-plans-pages-aside) | A catalogue ID stands under one heading, the plan's pages aside | Decided by the development agent on 2026-12-22 | (a) The rule of Q-ARCH-1496 for every ID the catalogue defines, on every page below `docs/` but the plan's | — |
 | [Q-ARCH-1511](spec/architecture.md#q-arch-1511--the-restores-item-store-binds-nothing-of-the-process-and-its-commands-bind-what-the-replay-reaches) | The restore's item store binds nothing of the process, and its commands bind what the replay reaches | Decided by the development agent on 2026-12-22 | (a) The item store binds nothing; the two commands bind the signing-key bindings and Debian's hook (`BindReplayHooks`) | — |
 | [Q-ARCH-1512](spec/architecture.md#q-arch-1512--the-replay-of-a-restore-queues-its-follow-up-work-as-declared-jobs) | The replay of a restore queues its follow-up work as declared jobs | Decided by the development agent on 2026-12-22 | (a) The replay's ports and the replay's item store get a queue that writes declared kinds with `jobs.EnqueueTx` in the entry's transaction (`jobs.DeclaredQueue`); the removal of cached files keeps the refusing queue | — |
+| [Q-ARCH-1513](spec/architecture.md#q-arch-1513--every-job-kind-a-formats-code-enqueues-is-declared) | Every job kind a format's code enqueues is declared | Decided by the development agent on 2026-12-22 | (a) Every kind a format's code (`internal/formats`, `internal/formatdata`) enqueues is declared, and an architecture test holds it | — |
 
 </details>
 
@@ -20085,10 +20086,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HA
 
-307 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
+308 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
 
 <details>
-<summary>Q-HA: 307 questions</summary>
+<summary>Q-HA: 308 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20399,6 +20400,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HA-584](spec/ha-and-helm.md#q-ha-584--the-chart-refuses-more-slots-than-a-workers-memory-holds) | The chart refuses more slots than a worker's memory holds | Decided by the development agent on 2026-12-21 | (a), `quader.validateWorkerMemory`. | — |
 | [Q-HA-585](spec/ha-and-helm.md#q-ha-585--the-workers-divide-a-remotes-background-share-by-the-jobs-they-run-of-it) | The workers divide a remote's background share by the jobs they run of it | Decided by the development agent on 2026-12-21 | (a), `jobs.BackgroundRuns` ([background.go](../internal/jobs/background.go)), asked by the slots of the remote engine ([slots.go](../internal/proxy/slots.go)). | — |
 | [Q-HA-586](spec/ha-and-helm.md#q-ha-586--no-more-rows-of-a-repository-run-than-its-upstream-may-be-asked-at-once) | No more rows of a repository run than its upstream may be asked at once | Decided by the development agent on 2026-12-21 | (a), `queue.Options.Share` ([service.go](../internal/remotecuration/queue/service.go)). | — |
+| [Q-HA-587](spec/ha-and-helm.md#q-ha-587--a-backups-replay-queues-the-terraform-reindex-for-a-provider-version-it-restores) | A backup's replay queues the Terraform reindex for a provider version it restores | Decided by the development agent on 2026-12-22 | (a) The replay queues `terraform-reindex` in the entry's transaction for every provider version it restores; the first replica's worker runs it | — |
 
 </details>
 

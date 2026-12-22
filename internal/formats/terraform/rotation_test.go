@@ -119,8 +119,8 @@ func relative(t *testing.T, u string) string {
 // names that key at once and its signature verifies under it, with no reindex queued; restored during the overlap, it holds the next
 // key's signature at once, so the promotion need not wait for a job. A restored version whose live SHA256SUMS is not what its zips'
 // digests render is signed with nothing and queues the reindex, whose run signs it (R-TF-021, Q-TF-59, R-TF-011). A backup's replay, whose
-// port holds no key ring and queues no job, brings the version back with the signatures it held and signs and queues nothing
-// (Q-TF-111). Milliseconds; the two fixture zips and the two fixture keys.
+// port holds no key ring, brings the version back with the signatures it held and queues the reindex, whose run signs it with the
+// primary key (Q-HA-587). Milliseconds; the two fixture zips and the two fixture keys.
 func TestR_TF_021_ARestoredVersionIsSignedWithTheKeysThatSignNow(t *testing.T) {
 	zip := ProviderFilePath(providerPkg, "0.3.0", "terraform-provider-inventory_0.3.0_linux_amd64.zip")
 	sums := ProviderFilePath(providerPkg, "0.3.0", "terraform-provider-inventory_0.3.0_SHA256SUMS")
@@ -190,26 +190,22 @@ func TestR_TF_021_ARestoredVersionIsSignedWithTheKeysThatSignNow(t *testing.T) {
 			}
 			queued := len(m.queued) > 0
 			switch {
-			case c.replay:
-				if id := served(); id != memKeyFingerprint[24:] || queued {
-					t.Errorf("after a backup's replay the version is served under %s, reindex queued %v; want its publish's key %s and no reindex",
-						id, queued, memKeyFingerprint[24:])
-				}
 			case !c.promote:
 				if !m.signedByNext() || queued {
 					t.Errorf("restored during the overlap: the next key's signature %v, reindex queued %v; want the signature and no reindex",
 						m.signedByNext(), queued)
 				}
-			case !c.damaged:
+			case !c.damaged && !c.replay:
 				if id := served(); id != memNextFingerprint[24:] || queued {
 					t.Errorf("restored after the promotion the version is served under %s, reindex queued %v; want the primary key %s and no reindex",
 						id, queued, memNextFingerprint[24:])
 				}
 			default:
 				if id := served(); id != memKeyFingerprint[24:] || !queued {
-					t.Fatalf("an unproven version is served under %s, reindex queued %v; want its publish's key %s and the reindex",
+					t.Fatalf("a version restored unsigned is served under %s, reindex queued %v; want its publish's key %s and the reindex",
 						id, queued, memKeyFingerprint[24:])
 				}
+				m.noRing = false // the reindex runs on a replica, which holds the key ring
 				if err := m.reindex(); err != nil {
 					t.Fatal(err)
 				}

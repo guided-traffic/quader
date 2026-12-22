@@ -44,7 +44,7 @@ type memStore struct {
 	remoteDocs func(path string) ([]byte, bool)
 	// itemProps reads the properties a storage hook set on an item (ModuleSubdirectory); nil reads none.
 	itemProps func(id int64) map[string]string
-	// noRing is the port of a backup's replay, which holds no key ring: Sign is not called and QueueReindex refuses (Q-TF-111).
+	// noRing is the port of a backup's replay, which holds no key ring: Sign is not called, and the restore queues the reindex (Q-HA-587).
 	noRing bool
 	// liveItems reads the host's live files below a path prefix with their SHA-256 (LiveDigests, formattest.Host.LiveItems); nil reads
 	// none.
@@ -515,9 +515,6 @@ func (m *memStore) signedByNext() bool {
 func (m *memStore) RecordPublished(context.Context, formats.Tx, rows.Published) error { return nil }
 
 func (m *memStore) QueueReindex(_ context.Context, _ formats.Tx, repoID int64) error {
-	if m.noRing {
-		return fmt.Errorf("the replay's item store queues no job")
-	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.queued[repoID] = true

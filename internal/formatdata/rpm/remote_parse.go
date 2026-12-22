@@ -337,22 +337,23 @@ func (p *RemoteParse) removeMismatches(ctx context.Context, ref items.RepoRef, r
 	})
 }
 
-// remoteJobSpec is the kind rpm-remote-parse, whose runtime is the indexer's (Indexer.Remote).
-func remoteJobSpec(indexer func() *Indexer) jobs.KindSpec {
-	return jobs.KindSpec{
-		Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: 5, Timeout: remoteParseTimeout,
-		Handler: func(ctx context.Context, run *jobs.Run) error {
-			var x *RemoteParse
-			if indexer != nil {
-				if ix := indexer(); ix != nil {
-					x = ix.Remote
-				}
+// remoteParseKind declares rpm-remote-parse: a format's data port enqueues it, also over the queue of a restore's replay, which writes only declared kinds
+// (jobs.DeclaredQueue, Q-ARCH-1513).
+var remoteParseKind = jobs.DeclareKind(RemoteParseJobKind, jobs.KindSpec{Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: 5, Timeout: remoteParseTimeout})
+
+// remoteParseHandler is the handler of rpm-remote-parse, whose runtime is the indexer's (Indexer.Remote).
+func remoteParseHandler(indexer func() *Indexer) jobs.Handler {
+	return func(ctx context.Context, run *jobs.Run) error {
+		var x *RemoteParse
+		if indexer != nil {
+			if ix := indexer(); ix != nil {
+				x = ix.Remote
 			}
-			if x == nil {
-				return jobs.Permanent(errNoParser)
-			}
-			return x.Run(ctx, run)
-		},
+		}
+		if x == nil {
+			return jobs.Permanent(errNoParser)
+		}
+		return x.Run(ctx, run)
 	}
 }
 

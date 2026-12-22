@@ -1263,7 +1263,7 @@ stateDiagram-v2
 | Publish during the overlap | the upload of R-TF-006 | The version is signed by the primary and the next key (Q-TF-56). `signing-key.asc` serves both public keys. |
 | Promote | `POST …/signing-keys/promote` | Refused with `409` `terraform_resign_incomplete` while a live version lacks the next key's signature (Q-TF-59). Otherwise, in one transaction: the old primary becomes `retired` and its private key is erased, the next key becomes `primary`, and the stored signatures of every other key are deleted but a copied version's signature by its signer (Q-TF-84). |
 | Remove the next key | `DELETE …/signing-keys/{fingerprint}` (`204`) | Only the next key; its private key and its stored signatures are erased, the key is `retired`. The primary key leaves only by a promotion. |
-| Restore a version from the trash | `POST /api/v1/trash-can/restorations` (R-STOR-023) | The job and the promotion pass over a version in the trash, which keeps its publish's signature. The restore signs it with the keys that sign now in its transaction, so the answer names the primary key at once and a restore during the overlap holds no promotion back; a version whose live `SHA256SUMS` is not what its zips' digests render is signed with nothing and queues `terraform-reindex` (Q-TF-59). A backup's replay of the restore signs and queues nothing (Q-TF-111). |
+| Restore a version from the trash | `POST /api/v1/trash-can/restorations` (R-STOR-023) | The job and the promotion pass over a version in the trash, which keeps its publish's signature. The restore signs it with the keys that sign now in its transaction, so the answer names the primary key at once and a restore during the overlap holds no promotion back; a version whose live `SHA256SUMS` is not what its zips' digests render is signed with nothing and queues `terraform-reindex` (Q-TF-59). A backup's replay of the restore signs nothing and queues `terraform-reindex`, which the first replica's worker runs ([Q-HA-587](../ha-and-helm.md#q-ha-587--a-backups-replay-queues-the-terraform-reindex-for-a-provider-version-it-restores)). |
 
 - The download answer names the primary key when `tf_signatures` holds its signature of the version, with `shasums_signature_url` at the
   keyed name `<SHA256SUMS name>.<KEY ID>.sig`; otherwise the key of the publish with the canonical `.sig`. During the overlap that is
@@ -1306,9 +1306,10 @@ Acceptance criteria:
   since the signing, queues `terraform-reindex`. Unit: `TestR_TF_021_ARestoredVersionIsSignedWithTheKeysThatSignNow` (after the
   promotion, during the overlap, a `SHA256SUMS` that proves nothing); integration: the restores of
   `TestR_TF_021_TheSigningKeyRotatesAndTheReindexRebuildsAProvider` (a version restored during the overlap and one after the
-  promotion, on the replica of role `api`, no reindex queued); the replay of a backup (Q-TF-111): the subtest of a backup's replay,
-  and `TestR_TF_011_ABackupsReplayBringsARestoredProviderVersionBack` of `terraformlocal` (the journal's deletion and restore replayed
-  through the restore's item store).
+  promotion, on the replica of role `api`, no reindex queued); the replay of a backup (Q-HA-587): the subtest of a backup's replay,
+  `TestR_TF_011_ABackupsReplayBringsARestoredProviderVersionBack` of `terraformlocal` (the journal's deletion and restore replayed
+  through the restore's item store) and `TestR_TF_021_APostRestoreQueuesTheReindexThatSignsWithTheNewKey` (`quader admin post-restore`,
+  then a replica's reindex signs with the new primary key).
 
 ### R-TF-022 · What a module documents: its README, its inputs and outputs, its submodules and examples
 Priority: **P2** · Covers: quader-only
@@ -3099,7 +3100,8 @@ archives. `checksum=` is checked over the fetched bytes, before transcoding; the
 ### Q-TF-111 · A backup's replay brings a restored provider version back with the signatures the backup holds
 
 Status: **Decided by the development agent** on 2026-12-15 (LO-133) — selected from the options below; it stands until the owner
-objects.
+objects. Superseded in part by [Q-HA-587](../ha-and-helm.md#q-ha-587--a-backups-replay-queues-the-terraform-reindex-for-a-provider-version-it-restores):
+the replay queues `terraform-reindex` for every provider version it restores, since the kind is declared and the replay's queue writes it.
 
 Context: the replay of the revocation journal lifts a restore from the trash through the restore's item store (storage.md Q-STOR-792),
 whose Terraform port holds no key ring and whose job queue refuses (`restoreItemStore` of

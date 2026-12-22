@@ -493,6 +493,8 @@ The mechanisms of this page add:
 - [H-568](../spec/backup-and-restore.md#h-568--the-restore-across-releases-and-across-postgresql-major-versions-is-not-run-by-the-drill): the restore across releases and across PostgreSQL major versions is not run by the drill.
 - [H-2883](#h-2883--a-copy-restored-from-a-backup-accepts-the-originals-quader-tokens): a copy restored from a backup accepts the
   original's Quader tokens.
+- [H-4698](#h-4698--a-replayed-entry-that-queues-an-undeclared-kind-outside-a-formats-code-stops-the-replay): a replayed entry that queues
+  an undeclared kind outside a format's code stops the replay.
 
 ### H-569 · Upstream, storage and format settings of a repository come back with a restore
 
@@ -564,3 +566,16 @@ restored in its own place. What makes it real: a token that leaked at the source
 revoked at the source after the restore. The copy's operator ends them there: **Revoke selected** on the Tokens screen for personal,
 service-account and CI tokens, **Invalidate** on each Bastion card for a Bastion token, and a declared Bastion token by leaving it out of
 the copy's `bastions.declared`, whose migration then revokes it ([declared.go](../../internal/bastionmain/declared.go)).
+
+### H-4698 · A replayed entry that queues an undeclared kind outside a format's code stops the replay
+
+Stage: the replay of `quader backup restore` and `quader admin post-restore`, whose handlers and the hooks they run queue follow-up work
+through `jobs.DeclaredQueue` ([queue.go](../../internal/jobs/queue.go)). Subject: a job kind that no package declares. Dormant: on
+2026-12-22 no replayed entry reaches one. The architecture test holds a format's code (`internal/formats`, `internal/formatdata`) to
+declared kinds ([Q-ARCH-1513](../spec/architecture.md#q-arch-1513--every-job-kind-a-formats-code-enqueues-is-declared)); the item store's
+own kinds (`items-delete`, `items-copy`, `items-move`, `trash-restore`, `trash-purge`), the signature fetch and the repository service's
+hooks are outside it. What makes it real: a change that lets a replayed entry queue one of them. The entry then fails with
+`ErrUnknownKind` and the replay stops there, also when it runs again; the operator gets past it only by skipping the journal, which leaves
+every later revocation undone
+([H-37](../spec/ha-and-helm.md#h-37--a-database-restore-revives-revoked-credentials-and-removed-grants)). A handler that writes its
+job with `jobs.EnqueueTx` cannot cause it: that call takes only a declared kind.

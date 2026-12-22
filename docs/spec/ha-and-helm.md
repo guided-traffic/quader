@@ -4256,7 +4256,11 @@ restore does not revive it and it is not journaled.
   restore run it ([Q-HA-180](#q-ha-180--a-replay-handler-starts-follow-up-work-by-writing-a-job-row-in-its-own-transaction)). The same
   holds for the work a format's hook queues in the entry's transaction, an index build after a key change or a removed file: the restore
   commands' ports write the declared kind and refuse any other
-  ([Q-ARCH-1512](architecture.md#q-arch-1512--the-replay-of-a-restore-queues-its-follow-up-work-as-declared-jobs)).
+  ([Q-ARCH-1512](architecture.md#q-arch-1512--the-replay-of-a-restore-queues-its-follow-up-work-as-declared-jobs)), and every kind a
+  format's code enqueues is declared, so no entry stops the replay at its follow-up
+  ([Q-ARCH-1513](architecture.md#q-arch-1513--every-job-kind-a-formats-code-enqueues-is-declared)). A Terraform provider version the
+  replay restores from the trash queues the reindex that signs it with the keys that sign then
+  ([Q-HA-587](#q-ha-587--a-backups-replay-queues-the-terraform-reindex-for-a-provider-version-it-restores)).
 
 **Outbox and shipping.**
 
@@ -15150,6 +15154,34 @@ every other remote.
 **Choice:** (a), `queue.Options.Share` ([service.go](../../internal/remotecuration/queue/service.go)). A remote with the default share of 4 can still
 fill the four download slots of one worker; a second worker or a higher `worker.slots.downloads` serves the others meanwhile. **Applied in the
 spec:** [remote-curation.md](remote-curation.md) R-CUR-011.
+
+### Q-HA-587 · A backup's replay queues the Terraform reindex for a provider version it restores
+
+Status: **Decided by the development agent on 2026-12-22** (package REPLAY-KINDS) — selected from the options below; it stands until the
+owner objects. Supersedes in part [Q-TF-111](formats/terraform.md#q-tf-111--a-backups-replay-brings-a-restored-provider-version-back-with-the-signatures-the-backup-holds):
+the replay still signs nothing, and now queues the reindex. Built: `OnItemsRestored` of
+[hooks.go](../../internal/formats/terraform/hooks.go), the declared `terraform-reindex`
+([Q-ARCH-1513](architecture.md#q-arch-1513--every-job-kind-a-formats-code-enqueues-is-declared)); unit
+`TestR_TF_021_ARestoredVersionIsSignedWithTheKeysThatSignNow` (the subtest of a backup's replay); integration
+`TestR_TF_021_APostRestoreQueuesTheReindexThatSignsWithTheNewKey` (the binary) and `TestR_TF_011_ABackupsReplayBringsARestoredProviderVersionBack`
+of `terraformlocal`.
+
+Context: the replay lifts a restore from the trash through the restore's item store, which holds no key ring
+([Q-TF-111](formats/terraform.md#q-tf-111--a-backups-replay-brings-a-restored-provider-version-back-with-the-signatures-the-backup-holds)).
+A version that lay in the trash at the snapshot across a promotion came back with its publish's signature alone and was served under the
+retired key until someone asked for a reindex (H-3800). Q-TF-111 rejected queuing the reindex because the replay's queue refused every
+kind; with `terraform-reindex` declared, the replay's queue writes it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The replay queues `terraform-reindex` in the entry's transaction for every provider version it restores; the first replica's worker runs it (chosen) | The answer names the key that signs at the first reindex after the start, with no act of the operator; the restore's process still opens no private key | One reindex of the repository per restore, coalesced, which reads the stored provider versions |
+| (b) Keep Q-TF-111: sign and queue nothing | No job | The retired key is served until an operator asks for a reindex or the next rotation |
+| (c) Give the replay's item store the key ring | Signed in the entry's transaction | The restore's process opens private keys it never needs otherwise |
+
+**Choice:** (a). The reindex signs a proven version that lacks a signature of a key that signs now (R-TF-021) and leaves the others as
+they are, so queuing it for a version that holds every signature costs a read and changes nothing. **Applied in the spec:**
+[formats/terraform.md](formats/terraform.md) R-TF-021; [H-3800](../security/terraform.md#h-3800--after-a-backup-restore-a-version-that-lay-in-the-trash-across-a-promotion-names-the-retired-key)
+narrowed to the time until that reindex.
 
 ### H-37 · A database restore revives revoked credentials and removed grants
 

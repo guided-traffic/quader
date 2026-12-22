@@ -46,7 +46,7 @@ type Store interface {
 	// the data port.
 	Sign(ctx context.Context, repoID int64, data []byte) ([]rows.Signature, error)
 	// CanSign reports whether the port holds the key ring that opens the signing keys: the item store of a backup's restore and of
-	// its journal replay binds none (Q-TF-111).
+	// its journal replay binds none, and a restore through it queues the reindex instead (Q-HA-587).
 	CanSign() bool
 	// PutSignatures stores the signatures of a version in tx (Q-TF-56) but the one by the key fileKey, whose signature the version holds
 	// as its publish's file: a publish names its primary key, a copy, which has no such file, "" (Q-TF-84), a restore the version's

@@ -59,10 +59,12 @@ func RegisterDescribeJob(r *jobs.Registry, describe jobs.Handler) {
 			return jobs.Permanent(errors.New("nuget-remote-describe: this replica has no NuGet data port"))
 		}
 	}
-	r.RegisterKind(DescribeJobKind, jobs.KindSpec{
-		Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: describeAttempts, Timeout: describeTimeout, Handler: describe,
-	})
+	r.Register(describeKind, describe)
 }
+
+// describeKind declares DescribeJobKind: a format's data port enqueues it, also over the queue of a restore's replay, which writes only
+// declared kinds (jobs.DeclaredQueue, Q-ARCH-1513).
+var describeKind = jobs.DeclareKind(DescribeJobKind, jobs.KindSpec{Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: describeAttempts, Timeout: describeTimeout})
 
 // DescribeHandler is the handler of nuget-remote-describe: the upstream of the job's repository, and the format's work over it. A
 // repository that is gone ends the job; an upstream that fails is an error, and the job tries again.

@@ -72,8 +72,12 @@ func RegisterIndexJob(r *jobs.Registry, run jobs.Handler) {
 			return jobs.Permanent(errors.New("nuget-symbol-index: this replica does not index symbol packages"))
 		}
 	}
-	r.RegisterKind(IndexJobKind, jobs.KindSpec{Queue: "index", DedupMode: jobs.Exclusive, Handler: run})
+	r.Register(indexKind, run)
 }
+
+// indexKind declares IndexJobKind: a format's data port enqueues it, also over the queue of a restore's replay, which writes only
+// declared kinds (jobs.DeclaredQueue, Q-ARCH-1513).
+var indexKind = jobs.DeclareKind(IndexJobKind, jobs.KindSpec{Queue: "index", DedupMode: jobs.Exclusive})
 
 // Jobs is the part of the job queue the store uses: an enqueue in the caller's transaction, so the job exists exactly if the
 // symbol package commits (R-ARCH-016), and the job that runs under a dedup key, which the reindex endpoint reports as its

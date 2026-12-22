@@ -70,10 +70,12 @@ func RegisterJobs(r *jobs.Registry, describe jobs.Handler) {
 			return jobs.Permanent(errors.New("npm-remote-describe: this replica has no npm data port"))
 		}
 	}
-	r.RegisterKind(DescribeJobKind, jobs.KindSpec{
-		Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: describeAttempts, Timeout: describeTimeout, Handler: describe,
-	})
+	r.Register(describeKind, describe)
 }
+
+// describeKind declares DescribeJobKind: a format's data port enqueues it, also over the queue of a restore's replay, which writes only
+// declared kinds (jobs.DeclaredQueue, Q-ARCH-1513).
+var describeKind = jobs.DeclareKind(DescribeJobKind, jobs.KindSpec{Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: describeAttempts, Timeout: describeTimeout})
 
 // DescribeHandler is the handler of npm-remote-describe over the data port.
 func DescribeHandler(s *Store) jobs.Handler {

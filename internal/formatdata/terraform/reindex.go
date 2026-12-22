@@ -288,6 +288,16 @@ func ReindexHandler(st *Store) jobs.Handler {
 // reindexTimeout bounds one attempt: it only stops a run that hangs.
 const reindexTimeout = 30 * time.Minute
 
+// The kinds of the format's jobs, declared because a format's data port enqueues them, also over the queue of a restore's replay, which
+// writes only declared kinds (jobs.DeclaredQueue, Q-ARCH-1513); RegisterJobs adds their handlers.
+var (
+	reindexKind = jobs.DeclareKind(ReindexJobKind, jobs.KindSpec{Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: 5, Timeout: reindexTimeout})
+	resignKind  = jobs.DeclareKind(ResignJobKind, jobs.KindSpec{Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: 5, Timeout: resignTimeout})
+	docsKind    = jobs.DeclareKind(ProviderDocsJobKind, jobs.KindSpec{
+		Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: docsAttempts, Timeout: docsTimeout,
+	})
+)
+
 // RegisterJobs registers the kinds in the registry the composition root freezes. reindex is the handler of terraform-reindex
 // ([ReindexHandler]), resign the one of terraform-resign ([ResignHandler]), docs the one of terraform-provider-docs
 // ([ProviderDocsHandler]); nil answers the permanent not_implemented of a job nothing can run.
@@ -301,13 +311,7 @@ func RegisterJobs(r *jobs.Registry, reindex, resign, docs jobs.Handler) {
 	if docs == nil {
 		docs = func(context.Context, *jobs.Run) error { return jobs.Permanent(errNotBuilt("the documentation fetch")) }
 	}
-	r.RegisterKind(ReindexJobKind, jobs.KindSpec{
-		Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: 5, Timeout: reindexTimeout, Handler: reindex,
-	})
-	r.RegisterKind(ResignJobKind, jobs.KindSpec{
-		Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: 5, Timeout: resignTimeout, Handler: resign,
-	})
-	r.RegisterKind(ProviderDocsJobKind, jobs.KindSpec{
-		Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: docsAttempts, Timeout: docsTimeout, Handler: docs,
-	})
+	r.Register(reindexKind, reindex)
+	r.Register(resignKind, resign)
+	r.Register(docsKind, docs)
 }

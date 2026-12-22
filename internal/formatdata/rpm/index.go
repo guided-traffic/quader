@@ -178,7 +178,7 @@ const refreshTimeout = 2 * time.Minute
 // freezes. indexer gives the builder of the replica, which holds the remote's parse, asked when a job runs; nil, or a nil result, fails
 // the job permanently.
 func RegisterJobs(r *jobs.Registry, indexer func() *Indexer) {
-	r.RegisterKind(RemoteParseJobKind, remoteJobSpec(indexer))
+	r.Register(remoteParseKind, remoteParseHandler(indexer))
 	r.RegisterKind(RefreshTaskName, jobs.KindSpec{
 		Queue: "dispatch", DedupMode: jobs.Exclusive, MaxAttempts: 3, Timeout: refreshTimeout,
 		Handler: func(ctx context.Context, _ *jobs.Run) error {

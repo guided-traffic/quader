@@ -37,8 +37,10 @@ func init() {
 // build whole. Its arguments are indexjob.Args: Full (implied by Reindex) asks for the whole rewrite.
 const IndexJobKind = "rubygems-index"
 
-// IndexJobSpec is the kind's registration on the shared frame (indexjob.KindSpec); handler is the composition root's.
-func IndexJobSpec(handler jobs.Handler) jobs.KindSpec { return indexjob.KindSpec(handler) }
+// IndexKind declares rubygems-index on the shared frame (indexjob.DeclareKind), which the composition root registers with its handler: a
+// format's data port enqueues it, also over the queue of a restore's replay, which writes only declared kinds (jobs.DeclaredQueue,
+// Q-ARCH-1513).
+var IndexKind = indexjob.DeclareKind(IndexJobKind)
 
 // Jobs enqueues a job in the caller's transaction and finds the one that runs under a key; *jobs.Queue implements it.
 type Jobs interface{ indexjob.Queue }

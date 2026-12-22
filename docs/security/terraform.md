@@ -507,11 +507,13 @@ restore of the backup repairs. Accepted by the owner on 2026-12-15 ("(a) Restore
 
 ### H-3800 · After a backup restore, a version that lay in the trash across a promotion names the retired key
 
-Live with Q-TF-111 (LO-133). The replay of a backup restores a provider version from the trash without signing it: its item store holds
-no key ring. A version that was in the trash at the snapshot, after a promotion, comes back with its publish's signature alone, and its
-download answer names that retired key until `POST …/reindex` or the next rotation's re-signing signs it. The signature verifies, since
-the retired key's public half is restored with it; a policy that pins the new key ID refuses the version. One that lacks the next key's
-signature holds the promotion at `409` `terraform_resign_incomplete` until the re-signing job signs it.
+Live from the restore until the first replica's worker has run the reindex the replay queued
+([Q-HA-587](../spec/ha-and-helm.md#q-ha-587--a-backups-replay-queues-the-terraform-reindex-for-a-provider-version-it-restores)). The
+replay restores a provider version from the trash without signing it, since its item store holds no key ring. A version that was in the
+trash at the snapshot, after a promotion, comes back with its publish's signature alone, and its download answer names that retired key
+until `terraform-reindex` signs it with the primary key. The signature verifies, since the retired key's public half is restored with
+it; a policy that pins the new key ID refuses the version in that window. One that lacks the next key's signature holds the promotion at
+`409` `terraform_resign_incomplete` until the reindex or the re-signing job signs it.
 
 ### H-3024 · A token the setup writes into the CLI configuration stays there
 

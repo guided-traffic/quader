@@ -56,10 +56,12 @@ func RegisterContentsJob(r *jobs.Registry, read jobs.Handler) {
 			return jobs.Permanent(errNotBuilt("the reading of a data archive"))
 		}
 	}
-	r.RegisterKind(ContentsJobKind, jobs.KindSpec{
-		Queue: "contents", DedupMode: jobs.Coalesce, MaxAttempts: contentsAttempts, Timeout: contentsTimeout, Handler: read,
-	})
+	r.Register(contentsKind, read)
 }
+
+// contentsKind declares ContentsJobKind: a format's data port enqueues it, also over the queue of a restore's replay, which writes only
+// declared kinds (jobs.DeclaredQueue, Q-ARCH-1513).
+var contentsKind = jobs.DeclareKind(ContentsJobKind, jobs.KindSpec{Queue: "contents", DedupMode: jobs.Coalesce, MaxAttempts: contentsAttempts, Timeout: contentsTimeout})
 
 // ContentsHandler is the handler of deb-contents over the data port.
 func ContentsHandler(s *Store) jobs.Handler {

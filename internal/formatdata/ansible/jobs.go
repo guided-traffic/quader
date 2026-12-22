@@ -54,6 +54,18 @@ type Handlers struct {
 // DefaultImportTaskKeep is ansible.import_task_keep while nothing sets it (R-ANS-009).
 const DefaultImportTaskKeep = 720 * time.Hour
 
+// The kinds of the format's jobs, declared because a format's data port enqueues them, also over the queue of a restore's replay, which
+// writes only declared kinds (jobs.DeclaredQueue, Q-ARCH-1513); RegisterJobs adds their handlers.
+var (
+	reindexKind  = jobs.DeclareKind(ReindexJobKind, jobs.KindSpec{Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: 5, Timeout: reindexTimeout})
+	docsFillKind = jobs.DeclareKind(DocsFillJobKind, jobs.KindSpec{
+		Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: docsFillAttempts, Timeout: docsFillTimeout,
+	})
+	describeKind = jobs.DeclareKind(DescribeJobKind, jobs.KindSpec{
+		Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: describeAttempts, Timeout: describeTimeout,
+	})
+)
+
 // RegisterJobs registers the kinds and the task in the registry the composition root freezes.
 func RegisterJobs(r *jobs.Registry, h Handlers) {
 	reindex := h.Reindex
@@ -74,15 +86,9 @@ func RegisterJobs(r *jobs.Registry, h Handlers) {
 	if keep <= 0 {
 		keep = DefaultImportTaskKeep
 	}
-	r.RegisterKind(ReindexJobKind, jobs.KindSpec{
-		Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: 5, Timeout: reindexTimeout, Handler: reindex,
-	})
-	r.RegisterKind(DocsFillJobKind, jobs.KindSpec{
-		Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: docsFillAttempts, Timeout: docsFillTimeout, Handler: docs,
-	})
-	r.RegisterKind(DescribeJobKind, jobs.KindSpec{
-		Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: describeAttempts, Timeout: describeTimeout, Handler: describe,
-	})
+	r.Register(reindexKind, reindex)
+	r.Register(docsFillKind, docs)
+	r.Register(describeKind, describe)
 	r.RegisterKind(SweepTaskName, jobs.KindSpec{
 		Queue: "maintenance", DedupMode: jobs.Exclusive, MaxAttempts: 3, Timeout: sweepTimeout, Handler: SweepHandler(keep),
 	})

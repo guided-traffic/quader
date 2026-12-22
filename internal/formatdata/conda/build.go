@@ -41,10 +41,9 @@ func IndexDedupKey(repoID int64) string { return "index:" + strconv.FormatInt(re
 // stops a run that hangs.
 const indexTimeout = 30 * time.Minute
 
-// IndexJobSpec is the kind's registration; handler is the composition root's.
-func IndexJobSpec(handler jobs.Handler) jobs.KindSpec {
-	return jobs.KindSpec{Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: 5, Timeout: indexTimeout, Handler: handler}
-}
+// IndexKind declares conda-index, which the composition root registers with its handler: a format's data port enqueues it, also over
+// the queue of a restore's replay, which writes only declared kinds (jobs.DeclaredQueue, Q-ARCH-1513).
+var IndexKind = jobs.DeclareKind(IndexJobKind, jobs.KindSpec{Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: 5, Timeout: indexTimeout})
 
 // IndexJobArgs are the arguments of a job of kind [IndexJobKind]. Subdirs are the subdirs a request found stale or without a build; a
 // reindex names none and builds every subdir the repository has a build of.

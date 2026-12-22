@@ -250,7 +250,8 @@ private key (`NULL` only when retired). A repository has one primary key and at 
   restore's signer, none for a copy) and answers `409 conflict` when the keys that sign now are no longer the ones `Sign` used
   (Q-TF-56). A restore signs the same way, the `SHA256SUMS` rendered from the version's attributes and checked against the live files'
   digests (`provenSums`, `LiveDigests`); on that `409` or an unproven version it queues `terraform-reindex` (Q-TF-59). A backup's
-  replay restores through an item store without the key ring (`CanSign` false) and signs and queues nothing (Q-TF-111).
+  replay restores through an item store without the key ring (`CanSign` false): it signs nothing and queues `terraform-reindex`, a kind
+  `reindexKind` declares for the replay's queue (Q-HA-587, Q-ARCH-1513).
 - **Read** by `ServedKey(ctx, repoID, name, version, signedBy)` (the download answer: the primary key when it has a stored signature,
   else the publish's key), `StoredSignature` (the route `…_SHA256SUMS.<KEY ID>.sig`), `signing-key.asc` (every key not retired) and
   `Keys` (the management read, with `unsignedVersions` for the next key).

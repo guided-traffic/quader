@@ -36,7 +36,7 @@ rendering and the signing.
 | [retention.go](../../internal/formats/indexbuild/retention.go) | `Generation`, `Retain`: the current generation, the superseded ones younger than the keep period and the `KeptSuperseded` (3) newest stay |
 | [outcome.go](../../internal/formats/indexbuild/outcome.go) | `OutcomePublished`, `OutcomeUnchanged`, `OutcomeFailed`: the values of the label `outcome` |
 | [waitfor.go](../../internal/formats/indexbuild/waitfor.go) | `ParseWaitFor`: `<unit>:<changeSeq>[,…]`, cut at the last `:` (a unit may hold `/` or be empty), at most `MaxWaitFor` (64) |
-| [indexjob/frame.go](../../internal/formatdata/indexjob/frame.go) | `DedupKey` (`index:<repository id>`), `Args` (`full`, `reindex`), `KindSpec` (queue `index`, coalesced, 5 attempts, 30 min), `DeclareKind` (the same spec, for a format that writes a build outside the registry: apk, Debian, RPM), `Spec`, `Enqueue`, `Reindex` (upgrades a waiting build, meets a waiting or running reindex as a conflict), `Target` (a run's repository and arguments) |
+| [indexjob/frame.go](../../internal/formatdata/indexjob/frame.go) | `DedupKey` (`index:<repository id>`), `Args` (`full`, `reindex`), `DeclareKind` (queue `index`, coalesced, 5 attempts, 30 min; every format's index job, Q-ARCH-1513), `Spec`, `Enqueue`, `Reindex` (upgrades a waiting build, meets a waiting or running reindex as a conflict), `Target` (a run's repository and arguments) |
 | [indexjob/raise.go](../../internal/formatdata/indexjob/raise.go) | `Raiser`: a change adds its units in its transaction; the pre-commit step (`meta.StageRepositoryRows`) raises them per repository in id order, enqueues the build and runs the readers of the numbers; rewound with a savepoint |
 | [indexjob/units.go](../../internal/formatdata/indexjob/units.go) | `StateOf` (pending, current, failed), `Wait` (the `waitFor` poll, every 250 ms), `Snapshot` (the build's `REPEATABLE READ`), `MicrosTime`, `ReasonNoSigningKey` |
 | [indexjob/publish.go](../../internal/formatdata/indexjob/publish.go) | `Observer`, `Built`, `Generated`, `Publish` (one transaction per unit; a newer build's commit is `unchanged`), `Sleep`, `Reason` |
@@ -52,8 +52,8 @@ rendering and the signing.
 
 ## How to give a format an index state
 
-1. Register the format's job with `indexjob.KindSpec` (with `indexjob.DeclareKind` and `Registry.Register` where a restore's fix-up or another
-   transaction writes a build with `jobs.EnqueueTx`), raise its units through an `indexjob.Raiser` in every change, build each unit in
+1. Declare the format's job with `indexjob.DeclareKind` in a package-level `var` and register it with `Registry.Register` (a restore's
+   replay queues a build only of a declared kind, Q-ARCH-1513), raise its units through an `indexjob.Raiser` in every change, build each unit in
    the job (`indexjob.Target`, `Snapshot`, `Publish`; `PickDate` and `Retain` where its index is dated or keeps generations), and report
    each build to an `Observer` made by `app.indexObserver(<format ID>)`.
 2. Implement `v1.IndexStateService` over the format's unit rows (`State`, `Wait` without a transaction, `MaxWait` from the format's

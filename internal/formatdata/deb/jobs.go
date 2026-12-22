@@ -70,14 +70,16 @@ func RegisterJobs(r *jobs.Registry, remote Handlers) {
 		refresh = func(context.Context, *jobs.Run) error { return nil } // a replica without the runtime claims no job; the task runs where jobs run
 	}
 	r.Register(indexKind, classHandler(index, remote.Indexer))
-	r.RegisterKind(RemoteParseJobKind, jobs.KindSpec{
-		Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: 5, Timeout: remoteParseTimeout, Handler: parse,
-	})
+	r.Register(remoteParseKind, parse)
 	r.RegisterKind(RefreshTaskName, jobs.KindSpec{
 		Queue: "dispatch", DedupMode: jobs.Exclusive, MaxAttempts: 3, Timeout: refreshTimeout, Handler: runRefresh(refresh, remote.Indexer),
 	})
 	r.RegisterTask(RefreshTaskName, jobs.TaskSpec{Schedule: RefreshSchedule})
 }
+
+// remoteParseKind declares deb-remote-parse: a format's data port enqueues it, also over the queue of a restore's replay, which writes only declared kinds
+// (jobs.DeclaredQueue, Q-ARCH-1513).
+var remoteParseKind = jobs.DeclareKind(RemoteParseJobKind, jobs.KindSpec{Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: 5, Timeout: remoteParseTimeout})
 
 // classHandler is the handler of deb-index: a remote repository's job is the remote's, any other the build's.
 func classHandler(remote jobs.Handler, indexer func() *Indexer) jobs.Handler {
