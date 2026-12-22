@@ -19545,7 +19545,9 @@ copy of the database, a replay that deletes one package, brings one back and mov
 
 No other format has the window, read from the code: every other index is rendered from rows on the request (Helm, CRAN, Hex, Maven,
 Composer, Cargo, pub, PyPI, NuGet, npm, Terraform, Ansible, Go, VS Code, Conan), written in the transaction of the change (a local Conda
-repository's shards), or built into a table a restore leaves empty (`conda_builds`, `rubygems_builds`), which the next request fills.
+repository's shards), or built into a table (`conda_builds`, `rubygems_builds`) that `backup restore` leaves empty and the next request fills. After a
+point-in-time restore the build of that moment is served until the next one is stored, as after any deletion in a member, and the first
+request asks for the next ([backup-and-restore.md](backup-and-restore.md) R-BAK-022).
 
 | Option | For | Against |
 |---|---|---|

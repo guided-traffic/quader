@@ -4700,3 +4700,20 @@ development machine (`darwin/arm64`, load 25 to 40 beside other sessions' runs) 
 | Integration, `ocilocal`, `mavenlocal` | a layer a trashed image names, and a run while deletions are paused, in `TestR_OCI_018_WhatTheTrashHoldsIsReachable`; the pause in the snapshot sweep's subtest | one or two runs of a sweep each | bytes | none measurable |
 
 No e2e leg and no client image. With 25 formats nothing grows: a format that shares files gives the frame two statements and tests those.
+
+## 167. What a symbol package's own rows and the check of stored builds add (SYMBOL-PUSH, 2026-12-22)
+
+A symbol package's rows belong to its file (formats/nuget.md Q-NUGET-262), the own deletion journal of a format is gone (architecture.md
+Q-ARCH-1546), and a stored build is checked again after a point-in-time restore (backup-and-restore.md R-BAK-022). Measured on the
+development machine (`darwin/arm64`, load 28 to 45 beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/nuget`; web unit | `TestR_NUGET_020_ASymbolPackageInTheTrashCanLeavesItsPlaceFree`; the refusal's sentence, a row of the table in `trash-model.spec.ts` | under 0.01 s each | the twin | none measurable |
+| Unit, `internal/formats` | gone: the rule and the kit's comparison of an own journal, with their tests | | | none measurable |
+| Integration, `nuget` | `TestR_NUGET_020_ASymbolPackageInTheTrashCanDoesNotBlockTheNextPush`: two repositories, one replica | 2.8 s | symbol packages of 8 KB | its shard: about 3 s [I] |
+| Integration, `nuget` | `TestR_NUGET_033_APostRestoreShowsEveryVersionAsTheSourceDid`: four package names with symbols, the PDB asked for beside them, the restored replica indexing | 30.4 s, 22.9 s before | symbol packages of 8 KB | its shard: about 7 s [I] |
+| Integration, `backup` | `TestR_BAK_022_AStoredBuildIsCheckedAgainAfterARestore`: one installation, two starts of its replica, one run of `quader admin post-restore` | 7.3 s; a format's case about 0.1 s of it after the restore | one package under a kilobyte per format | its shard: about 7 s [I] |
+
+No e2e leg and no client image. With 25 formats only one whose requests ask for a stored build adds a case to the last test: two repositories,
+one package and about 0.1 s, in the one installation.
