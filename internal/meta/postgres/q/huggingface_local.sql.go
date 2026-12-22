@@ -319,7 +319,7 @@ func (q *Queries) HuggingFaceLocalFilesBySHA256(ctx context.Context, arg Hugging
 }
 
 const huggingFaceLocalNames = `-- name: HuggingFaceLocalNames :many
-SELECT version_id, name::text AS name, kind
+SELECT version_id, name::text AS name, kind, message
   FROM huggingface_refs
  WHERE version_id = ANY($1::bigint[])
  ORDER BY version_id, name
@@ -329,10 +329,11 @@ type HuggingFaceLocalNamesRow struct {
 	VersionID int64
 	Name      string
 	Kind      string
+	Message   string
 }
 
-// The branches and tags that name the given commits (their version rows), by commit and name: what a removal of a commit refuses and what
-// a cleanup rule keeps (R-HF-036, R-HF-004).
+// The branches and tags that name the given commits (their version rows), by commit and name: what a removal of a commit refuses, what a
+// commit keeps in the trash and what a cleanup rule keeps (R-HF-036, R-HF-004).
 func (q *Queries) HuggingFaceLocalNames(ctx context.Context, versionIds []int64) ([]HuggingFaceLocalNamesRow, error) {
 	rows, err := q.db.Query(ctx, huggingFaceLocalNames, versionIds)
 	if err != nil {
@@ -342,7 +343,12 @@ func (q *Queries) HuggingFaceLocalNames(ctx context.Context, versionIds []int64)
 	items := []HuggingFaceLocalNamesRow{}
 	for rows.Next() {
 		var i HuggingFaceLocalNamesRow
-		if err := rows.Scan(&i.VersionID, &i.Name, &i.Kind); err != nil {
+		if err := rows.Scan(
+			&i.VersionID,
+			&i.Name,
+			&i.Kind,
+			&i.Message,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

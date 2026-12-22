@@ -2,6 +2,7 @@ package huggingface
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"slices"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/huggingface/rows"
 )
 
 // create_repo and delete_repo of a local repository (R-HF-022, R-HF-045). The body's type names the package: a model, or a dataset,
@@ -194,7 +196,7 @@ func (f Format) repoDelete(ctx context.Context, rq *formats.Request, w http.Resp
 		if err != nil {
 			return err
 		}
-		if err := removeEmptyCommits(ctx, tx, pw, st, rq.RepoRef().ID, id, empty); err != nil {
+		if err := removeEmptyCommits(ctx, tx, pw, st, rq.RepoRef().ID, pkg, id, empty); err != nil {
 			return err
 		}
 		_, _, err = pw.BumpRevision(ctx, pkg)
@@ -209,7 +211,9 @@ func (f Format) repoDelete(ctx context.Context, rq *formats.Request, w http.Resp
 // removeEmptyCommits removes the commits a model's removal of its files left, empty, those that hold no file (Q-HF-126): to the trash,
 // with the names on them, where the trash now holds a file of a commit of their history, which their restore and their purge follow; for
 // good otherwise (the trash can off, a model that never held a file).
-func removeEmptyCommits(ctx context.Context, tx formats.Tx, pw formats.PackageWriter, st Store, repoID int64, id string, empty []formats.VersionRow) error {
+func removeEmptyCommits(ctx context.Context, tx formats.Tx, pw formats.PackageWriter, st Store, repoID int64, pkg formats.PackageRef, id string,
+	empty []formats.VersionRow,
+) error {
 	if len(empty) == 0 {
 		return nil
 	}
@@ -218,21 +222,109 @@ func removeEmptyCommits(ctx context.Context, tx formats.Tx, pw formats.PackageWr
 		return err
 	}
 	for _, v := range empty {
-		if err := pw.TrashOrDeleteVersion(ctx, v.ID, !slices.Contains(kept, attributesOf(v.Attributes).Root)); err != nil {
+		permanent := !slices.Contains(kept, attributesOf(v.Attributes).Root)
+		if !permanent {
+			if err := keepNames(ctx, tx, pw, st, pkg, []formats.VersionID{v.ID}); err != nil {
+				return err
+			}
+		}
+		if err := pw.TrashOrDeleteVersion(ctx, v.ID, permanent); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
+// keepNames writes the branches and tags of live commits that go to the trash into their versions' attributes (R-HF-036): a name is one
+// row of the package, so a model created again under the ID takes the row of main with its first commit, and removing that model for
+// good deletes it. The restore puts them back (giveNamesBack).
+func keepNames(ctx context.Context, tx formats.Tx, pw formats.PackageWriter, st Store, pkg formats.PackageRef, going []formats.VersionID) error {
+	ids := make([]int64, len(going))
+	for i, v := range going {
+		ids[i] = int64(v)
+	}
+	names, err := st.LocalNames(ctx, tx, ids)
+	if err != nil || len(names) == 0 {
+		return err
+	}
+	live, err := pw.Versions(ctx, pkg)
+	if err != nil {
+		return err
+	}
+	for _, v := range live {
+		held := names[int64(v.ID)]
+		if len(held) == 0 || !slices.Contains(going, v.ID) {
+			continue
+		}
+		a := attributesOf(v.Attributes)
+		a.Names = make([]trashedName, len(held))
+		for i, r := range held {
+			a.Names[i] = trashedName{Name: r.Name, Kind: r.Kind, Message: r.Message}
+		}
+		if err := setAttributes(ctx, pw, v.ID, a); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// giveNamesBack points the branches and tags the package's restored commits kept in the trash at them again, but for a name a live
+// commit holds, and takes them out of the attributes.
+func giveNamesBack(ctx context.Context, tx formats.Tx, e formats.ItemsEvent, st Store, pkg formats.PackageRef, id string) error {
+	live, err := e.Packages.Versions(ctx, pkg)
+	if err != nil {
+		return err
+	}
+	for _, v := range live {
+		a := attributesOf(v.Attributes)
+		if len(a.Names) == 0 {
+			continue
+		}
+		for _, n := range a.Names {
+			if _, held, err := st.LocalRefIn(ctx, tx, e.Repo.ID, id, n.Name); err != nil {
+				return err
+			} else if held {
+				continue
+			}
+			// The row of a name another deleted model of the ID took goes, whatever its kind, as createName replaces it.
+			if _, err := st.DeleteLocalRef(ctx, tx, e.Repo.ID, id, n.Name); err != nil {
+				return err
+			}
+			r := rows.LocalRef{Name: n.Name, Kind: n.Kind, VersionID: int64(v.ID), Message: n.Message}
+			if err := st.SetLocalRef(ctx, tx, e.Repo.ID, id, r); err != nil {
+				return err
+			}
+		}
+		a.Names = nil
+		if err := setAttributes(ctx, e.Packages, v.ID, a); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// setAttributes replaces a commit's attributes.
+func setAttributes(ctx context.Context, pw formats.PackageWriter, v formats.VersionID, a versionAttributes) error {
+	raw, err := json.Marshal(a)
+	if err != nil {
+		return err
+	}
+	return pw.SetVersionAttributes(ctx, v, raw)
+}
+
 // OnItemsRestored runs in the transaction that restored files of a local repository from the trash (R-HF-036, R-STOR-023): the item
 // store made their commits' versions live again, and with them the commits, listings and names that hang on those rows; the commits of
-// their history that hold no file, which a model's delete trashed with them, come back here with their names (Q-HF-126). A commit of a
+// their history that hold no file, which a model's delete trashed with them, come back here (Q-HF-126), and every restored
+// commit gets the names it had, which a model created again in between had taken (giveNamesBack). A commit of a
 // model whose ID was created again since descends from another first commit than a live commit of the model: the restore of its unit is
 // refused with 409 package_exists, so two histories never mix (Q-HF-80). The package's revision rises.
 func (Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
 	if e.Repo.Class != formats.Local {
 		return nil
+	}
+	st, ok := e.Data.(Store)
+	if !ok || st == nil {
+		return errs.E(errs.Internal, errs.CodeInternal, "huggingface: no data port is bound")
 	}
 	restored := map[string][]formats.VersionID{}
 	for _, it := range e.Items {
@@ -252,7 +344,10 @@ func (Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.Item
 		if err := sameHistory(id, live, restored[id]); err != nil {
 			return err
 		}
-		if err := restoreEmptyCommits(ctx, tx, e, id, live, restored[id]); err != nil {
+		if err := restoreEmptyCommits(ctx, tx, e, st, id, live, restored[id]); err != nil {
+			return err
+		}
+		if err := giveNamesBack(ctx, tx, e, st, pkg, id); err != nil {
 			return err
 		}
 		if _, _, err := e.Packages.BumpRevision(ctx, pkg); err != nil {
@@ -264,7 +359,9 @@ func (Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.Item
 
 // restoreEmptyCommits brings back the trashed commits of the model that hold no file and descend from the first commit of a restored one
 // (Q-HF-126).
-func restoreEmptyCommits(ctx context.Context, tx formats.Tx, e formats.ItemsEvent, id string, live []formats.VersionRow, restored []formats.VersionID) error {
+func restoreEmptyCommits(ctx context.Context, tx formats.Tx, e formats.ItemsEvent, st Store, id string, live []formats.VersionRow,
+	restored []formats.VersionID,
+) error {
 	var roots []string
 	for _, v := range live {
 		if root := attributesOf(v.Attributes).Root; root != "" && slices.Contains(restored, v.ID) && !slices.Contains(roots, root) {
@@ -273,10 +370,6 @@ func restoreEmptyCommits(ctx context.Context, tx formats.Tx, e formats.ItemsEven
 	}
 	if len(roots) == 0 {
 		return nil
-	}
-	st, ok := e.Data.(Store)
-	if !ok || st == nil {
-		return errs.E(errs.Internal, errs.CodeInternal, "huggingface: no data port is bound")
 	}
 	_, err := st.RestoreEmptyCommits(ctx, tx, e.Repo.ID, id, roots)
 	return err

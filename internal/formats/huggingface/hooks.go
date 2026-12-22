@@ -67,6 +67,16 @@ type versionAttributes struct {
 	CommittedAt string `json:"committedAt,omitempty"`
 	// Root is the first commit of a local model the commit descends from (Q-HF-80): a model created again has another.
 	Root string `json:"root,omitempty"`
+	// Names are the branches and tags that named a local commit when it went to the trash, written there and taken back with its restore
+	// (R-HF-036, keepNames): a model created again under the ID takes a name of the same spelling meanwhile, and the row with it.
+	Names []trashedName `json:"names,omitempty"`
+}
+
+// trashedName is a branch or a tag of a commit in the trash.
+type trashedName struct {
+	Name    string `json:"name"`
+	Kind    string `json:"kind"`
+	Message string `json:"message,omitempty"`
 }
 
 // OnItemsRemoved removes the commits of a local repository whose files a removal took (R-HF-036, onLocalItemsRemoved). A remote's file

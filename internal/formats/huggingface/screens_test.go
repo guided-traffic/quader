@@ -162,7 +162,7 @@ func TestR_HF_014_AStoredCommitRecordsTheRefItWasStoredThroughAndItsDate(t *test
 		// A client named the commit by its hash: its own model info dates it, no ref named it.
 		{screenTag, versionAttributes{Kind: "commit", CommittedAt: "2026-11-03T08:30:00Z"}},
 	} {
-		if got := origin(docs, tc.commit); got != tc.want {
+		if got := origin(docs, tc.commit); !reflect.DeepEqual(got, tc.want) {
 			t.Errorf("origin of %.12s: %+v, want %+v", tc.commit, got, tc.want)
 		}
 	}

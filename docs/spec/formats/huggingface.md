@@ -1619,7 +1619,9 @@ integration `TestR_HF_036_AModelRemovedOnTheScreenGoesToTheTrashWhole`.
 | a file | `deletedFile`, `deletedFolder` in a commit | none: the new commit leaves it out, earlier commits keep it |
 
 - A trashed commit, its listing and its refs are invisible to every route; a restore brings them back with their items through
-  `OnItemsRestored` (R-STOR-023). A restore of a model or a dataset whose ID was created again since restores nothing and names
+  `OnItemsRestored` (R-STOR-023). A name is one row of the model, which a model created again under the ID takes with its first commit. So a
+  commit writes its names into its version's attributes when it goes to the trash can (`keepNames`), and its restore puts back those no
+  live commit holds (`giveNamesBack`). A restore of a model or a dataset whose ID was created again since restores nothing and names
   `package_exists` for each of its files, the trash can's answer for a refused unit
   ([Q-HF-80](#q-hf-80--a-model-is-removed-to-the-trash-as-one-operation-a-commit-a-ref-names-is-not-removed-alone)).
 - A removal and a restore are journaled by the item store, as for every format

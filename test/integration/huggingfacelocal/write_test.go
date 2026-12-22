@@ -213,8 +213,9 @@ func TestR_HF_025_AModelIsWrittenThroughTheWriteRoutes(t *testing.T) {
 
 // TestR_HF_036_AnEmptiedModelComesBackFromTheTrashWithItsNames: a model whose main and a tag name a commit that holds no file (a commit
 // deleted its one file) is deleted with delete_repo and restored from the trash can: its model info answers main at that commit and its
-// refs name main and the tag again; deleted once more and purged from the trash can, it leaves no commit row behind (formats/huggingface.md
-// R-HF-036, Q-HF-126; storage.md R-STOR-023). Integration; one file of 5 bytes, about 1 s beside the stack's start.
+// refs name main and the tag again, also after a model created again under its ID had taken both names and was purged; deleted once more and
+// purged from the trash can, it leaves no commit row behind (formats/huggingface.md
+// R-HF-036, Q-HF-126; storage.md R-STOR-023). Integration; two files of 5 bytes, about 1 s beside the stack's start.
 func TestR_HF_036_AnEmptiedModelComesBackFromTheTrashWithItsNames(t *testing.T) {
 	e := newEnv(t)
 	do := func(method, path, token string, body any) (int, string) {
@@ -257,10 +258,36 @@ func TestR_HF_036_AnEmptiedModelComesBackFromTheTrashWithItsNames(t *testing.T) 
 	if status, body := do(http.MethodGet, api+"/refs", e.token, nil); status != http.StatusOK || body != refs {
 		t.Errorf("refs after the restore: %d %s, want %s", status, body, refs)
 	}
-	purge := e.st.Do(e.r, http.MethodDelete, "/api/v1/trash-can/items?operationId="+operation(), e.admin, nil)
-	if purge.Status != http.StatusNoContent {
-		t.Fatalf("the purge of the model: %d %s", purge.Status, purge.Body)
+	purge := func(op string) {
+		t.Helper()
+		if a := e.st.Do(e.r, http.MethodDelete, "/api/v1/trash-can/items?operationId="+op, e.admin, nil); a.Status != http.StatusNoContent {
+			t.Fatalf("the purge of the model: %d %s", a.Status, a.Body)
+		}
 	}
+
+	// A model created again under the ID takes the names, v0 as a branch; once it is gone the first one's restore has them again.
+	first := operation()
+	if status, body := do(http.MethodPost, "api/repos/create", e.writer, create); status != http.StatusOK {
+		t.Fatalf("create_repo again: %d %s", status, body)
+	}
+	if status, body := do(http.MethodPost, api+"/commit/main", e.writer, ndjson(`{"key":"header","value":{"summary":"Another"}}`, fileLine("b.txt", "other"))); status != http.StatusOK {
+		t.Fatalf("a commit of the model created again: %d %s", status, body)
+	}
+	if status, body := do(http.MethodPost, api+"/branch/v0", e.writer, map[string]string{}); status != http.StatusOK {
+		t.Fatalf("the branch v0: %d %s", status, body)
+	}
+	if status, body := do(http.MethodGet, api+"/refs", e.token, nil); status != http.StatusOK || !strings.Contains(body, `"ref":"refs/heads/v0"`) {
+		t.Errorf("refs of the model created again: %d %s, want the branch v0", status, body)
+	}
+	purge(operation())
+	a = e.st.Do(e.r, http.MethodPost, "/api/v1/trash-can/restorations", e.admin, map[string]any{"operationId": first})
+	if a.Status != http.StatusOK || !strings.Contains(string(a.Body), `"restored":1`) {
+		t.Fatalf("restore of the first model: %d %s", a.Status, a.Body)
+	}
+	if status, body := do(http.MethodGet, api+"/refs", e.token, nil); status != http.StatusOK || body != refs {
+		t.Errorf("refs after the restore of the first model: %d %s, want %s", status, body, refs)
+	}
+	purge(operation())
 	if n := e.st.Number(`SELECT count(*) FROM huggingface_commits WHERE package = $1`, model); n != 0 {
 		t.Errorf("%d commit rows of the purged model, want none", n)
 	}

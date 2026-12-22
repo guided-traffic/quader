@@ -283,6 +283,11 @@ func onLocalItemsRemoved(ctx context.Context, tx formats.Tx, e formats.ItemsEven
 				return err
 			}
 		}
+		if !permanent {
+			if err := keepNames(ctx, tx, e.Packages, st, pkg, gone); err != nil {
+				return err
+			}
+		}
 		for _, v := range gone {
 			if err := e.Packages.TrashOrDeleteVersion(ctx, v, permanent); err != nil {
 				return err
@@ -315,7 +320,7 @@ func emptyCommitsFollow(ctx context.Context, tx formats.Tx, st Store, e formats.
 			return nil
 		}
 	}
-	return removeEmptyCommits(ctx, tx, e.Packages, st, e.Repo.ID, id, live)
+	return removeEmptyCommits(ctx, tx, e.Packages, st, e.Repo.ID, pkg, id, live)
 }
 
 // purgeEmptyCommits deletes the trashed commits of a model that hold no file once the purge took the last trashed commit of their history
@@ -374,7 +379,9 @@ func refuseNamedCommits(ctx context.Context, tx formats.Tx, st Store, e formats.
 	}
 	var taken []string
 	for _, v := range ids {
-		taken = append(taken, names[v]...)
+		for _, r := range names[v] {
+			taken = append(taken, r.Name)
+		}
 	}
 	if len(taken) == 0 {
 		return nil

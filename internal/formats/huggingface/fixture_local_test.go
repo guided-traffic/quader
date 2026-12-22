@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/huggingface/rows"
@@ -60,6 +61,12 @@ func (m *memStore) liveCommit(v int64) (*memCommit, bool) {
 func (m *memStore) PutLocalCommit(_ context.Context, _ formats.Tx, c rows.NewLocalCommit) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	for v, old := range m.local().commits {
+		// The table's unique (repo_id, package, commit_id): a commit in the trash can holds its ID.
+		if old.model == c.Package && old.c.Commit == c.Commit && m.h != nil && m.h.HoldsVersion(formats.VersionID(v)) && v != c.VersionID {
+			return errs.E(errs.Conflict, errs.CodeConflict, "The commit exists.")
+		}
+	}
 	m.local().commits[c.VersionID] = &memCommit{model: c.Package, c: c, at: time.Now()}
 	return nil
 }
@@ -204,13 +211,13 @@ func (m *memStore) LocalPackageExists(_ context.Context, _ int64, model string) 
 	return false, nil
 }
 
-func (m *memStore) LocalNames(_ context.Context, _ formats.Tx, versionIDs []int64) (map[int64][]string, error) {
+func (m *memStore) LocalNames(_ context.Context, _ formats.Tx, versionIDs []int64) (map[int64][]rows.LocalRef, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	out := map[int64][]string{}
+	out := map[int64][]rows.LocalRef{}
 	for _, r := range m.local().refs {
 		if slices.Contains(versionIDs, r.VersionID) {
-			out[r.VersionID] = append(out[r.VersionID], r.Name)
+			out[r.VersionID] = append(out[r.VersionID], r)
 		}
 	}
 	return out, nil
@@ -253,17 +260,10 @@ func (m *memStore) LocalPackageNames(ctx context.Context, repoID int64, models [
 }
 
 func (m *memStore) LiveVersionFiles(_ context.Context, _ formats.Tx, versionID int64, max int) ([]string, error) {
-	m.mu.Lock()
-	c, ok := m.local().commits[versionID]
-	m.mu.Unlock()
-	if !ok || m.h == nil {
+	if m.h == nil {
 		return nil, nil
 	}
-	var out []string
-	for p := range m.h.LiveItems(FilePath(c.model, c.c.Commit, "")) {
-		out = append(out, p)
-	}
-	slices.Sort(out)
+	out := m.h.LiveVersionFiles(formats.VersionID(versionID))
 	return out[:min(len(out), max)], nil
 }
 
@@ -349,8 +349,8 @@ func tagLocal(h *formattest.Host, id, name, commit string) {
 	m := h.FormatData(ID).(*memStore)
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	for v, c := range m.local().commits {
-		if c.model == id && c.c.Commit == commit {
+	for v := range m.local().commits {
+		if c, live := m.liveCommit(v); live && c.model == id && c.c.Commit == commit {
 			m.local().refs[refKey(h.Ref().ID, id, name)] = rows.LocalRef{Name: name, Kind: rows.KindTag, VersionID: v, CreatedAt: time.Now()}
 		}
 	}

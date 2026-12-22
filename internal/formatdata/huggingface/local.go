@@ -207,7 +207,7 @@ func (s *Store) LocalPackageExists(ctx context.Context, repoID int64, pkg string
 }
 
 // LocalNames implements the port.
-func (s *Store) LocalNames(ctx context.Context, tx meta.Tx, versionIDs []int64) (map[int64][]string, error) {
+func (s *Store) LocalNames(ctx context.Context, tx meta.Tx, versionIDs []int64) (map[int64][]rows.LocalRef, error) {
 	qs, err := txQueries(tx)
 	if err != nil {
 		return nil, err
@@ -216,9 +216,9 @@ func (s *Store) LocalNames(ctx context.Context, tx meta.Tx, versionIDs []int64) 
 	if err != nil {
 		return nil, wrap(err, "the names of commits")
 	}
-	out := map[int64][]string{}
+	out := map[int64][]rows.LocalRef{}
 	for _, r := range found {
-		out[r.VersionID] = append(out[r.VersionID], r.Name)
+		out[r.VersionID] = append(out[r.VersionID], rows.LocalRef{Name: r.Name, Kind: r.Kind, VersionID: r.VersionID, Message: r.Message})
 	}
 	return out, nil
 }

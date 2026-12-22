@@ -74,8 +74,9 @@ type LocalStore interface {
 	LocalRefs(ctx context.Context, repoID int64, pkg string) ([]rows.LocalRef, error)
 	// LocalPackageExists reports whether a package holds a live commit.
 	LocalPackageExists(ctx context.Context, repoID int64, pkg string) (bool, error)
-	// LocalNames reads, in tx, the names of the commits of the given version rows, by version row: what a removal refuses (R-HF-036).
-	LocalNames(ctx context.Context, tx formats.Tx, versionIDs []int64) (map[int64][]string, error)
+	// LocalNames reads, in tx, the branches and tags of the commits of the given version rows, by version row, each with its name, kind
+	// and message: what a removal refuses and what a trashed commit keeps (R-HF-036).
+	LocalNames(ctx context.Context, tx formats.Tx, versionIDs []int64) (map[int64][]rows.LocalRef, error)
 	// LocalCommitViews reads what the screens name the commits of the given version rows by (R-HF-037): each local commit's summary and
 	// the branches and tags that name it; a version row that holds no local commit is absent, so a remote's commits read none.
 	LocalCommitViews(ctx context.Context, versionIDs []int64) (map[int64]rows.LocalView, error)

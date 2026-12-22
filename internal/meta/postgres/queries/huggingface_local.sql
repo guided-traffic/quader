@@ -98,9 +98,9 @@ DELETE FROM huggingface_refs
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND package = sqlc.arg(package)::text AND name = sqlc.arg(name)::text;
 
 -- name: HuggingFaceLocalNames :many
--- The branches and tags that name the given commits (their version rows), by commit and name: what a removal of a commit refuses and what
--- a cleanup rule keeps (R-HF-036, R-HF-004).
-SELECT version_id, name::text AS name, kind
+-- The branches and tags that name the given commits (their version rows), by commit and name: what a removal of a commit refuses, what a
+-- commit keeps in the trash and what a cleanup rule keeps (R-HF-036, R-HF-004).
+SELECT version_id, name::text AS name, kind, message
   FROM huggingface_refs
  WHERE version_id = ANY(sqlc.arg(version_ids)::bigint[])
  ORDER BY version_id, name;
