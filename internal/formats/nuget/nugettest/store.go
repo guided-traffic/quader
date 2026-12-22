@@ -57,7 +57,7 @@ type Store struct {
 	byID        map[int64]*verRec
 	tombs       map[vkey]tombRec
 	blobs       map[string][]byte // hex SHA-256 -> SHA-512
-	symbols     map[int64]int64
+	symbols     map[int64]int64   // the version of each symbol package, by its item
 	revs        map[string]int64
 	view        viewState
 	// packages are the bytes of the packages a test put, by hex SHA-256, and packageReads the reads of one (embedded.go).
@@ -474,22 +474,27 @@ func (s *Store) ServeState(_ context.Context, repo int64, lowerID, lowerVersion 
 	return rows.ServeState{Stored: stored, Listed: stored && rec.listed, Tombstoned: tomb}, nil
 }
 
-// InsertSymbolPackage records the symbol package of a version.
-func (s *Store) InsertSymbolPackage(_ context.Context, tx formats.Tx, in rows.SymbolPackageInput) (bool, error) {
+// InsertSymbolPackage records the symbol package of a version; an older one of it is in the trash can (Q-NUGET-262).
+func (s *Store) InsertSymbolPackage(_ context.Context, tx formats.Tx, in rows.SymbolPackageInput) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if _, dup := s.symbols[in.VersionID]; dup {
-		return false, nil
-	}
-	s.symbols[in.VersionID] = in.ItemID
+	s.symbols[in.ItemID] = in.VersionID
 	s.SymbolJobs = append(s.SymbolJobs, in)
 	undo(tx, func() {
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		delete(s.symbols, in.VersionID)
+		delete(s.symbols, in.ItemID)
 		s.SymbolJobs = s.SymbolJobs[:len(s.SymbolJobs)-1]
 	})
-	return true, nil
+	return nil
+}
+
+// RestoreSymbolPackage reports whether the version of a restored symbol package is stored.
+func (s *Store) RestoreSymbolPackage(_ context.Context, _ formats.Tx, itemID int64) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, stored := s.byID[s.symbols[itemID]]
+	return stored, nil
 }
 
 // CopySource reads what a copy decides on of a source's version.
@@ -548,15 +553,19 @@ func (s *Store) CopySymbols(_ context.Context, tx formats.Tx, in rows.CopyInput)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	src, ok := s.byID[in.SourceVersionID]
-	item, has := s.symbols[in.SourceVersionID]
-	if !ok || !has {
+	if !ok {
 		return nil
 	}
-	target, linked := in.Items[item]
-	if _, dup := s.symbols[in.VersionID]; !linked || dup {
+	var target int64
+	for from, to := range in.Items {
+		if s.symbols[from] == in.SourceVersionID {
+			target = to
+		}
+	}
+	if target == 0 {
 		return nil
 	}
-	s.symbols[in.VersionID] = target
+	s.symbols[target] = in.VersionID
 	var added []symbolKey
 	for k, files := range s.symbolFiles {
 		if k.repo != src.in.RepoID {
@@ -574,7 +583,7 @@ func (s *Store) CopySymbols(_ context.Context, tx formats.Tx, in rows.CopyInput)
 	undo(tx, func() {
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		delete(s.symbols, in.VersionID)
+		delete(s.symbols, target)
 		for _, tk := range added {
 			s.symbolFiles[tk] = s.symbolFiles[tk][:len(s.symbolFiles[tk])-1]
 		}

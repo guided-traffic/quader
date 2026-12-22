@@ -31,12 +31,12 @@ func TestR_NUGET_025_AReindexAndTheTaskDescribeBringSymbolPackagesToTheirIndexin
 			t.Fatalf("%s: %d %s", repo, ans.Status, ans.Body)
 		}
 	}
-	const ofRepo = `(SELECT sp.version_id FROM nuget_symbol_package sp JOIN package_versions pv ON pv.id = sp.version_id
+	const ofRepo = `(SELECT sp.item_id FROM nuget_symbol_package sp JOIN package_versions pv ON pv.id = sp.version_id
 		JOIN packages p ON p.id = pv.package_id JOIN repositories r ON r.id = p.repo_id WHERE r.key = $1)`
 	e.st.Exec(`DELETE FROM job WHERE kind = 'nuget-symbol-index'`)
 	e.st.Exec(`UPDATE nuget_symbol_package SET indexed_at = now() - interval '1 day', index_error = 'unparseable',
-		pending_since = now() - interval '2 days' WHERE version_id IN `+ofRepo, "nuget-local")
-	e.st.Exec(`UPDATE nuget_symbol_package SET pending_since = now() - interval '1 hour' WHERE version_id IN `+ofRepo, "nuget-hard")
+		pending_since = now() - interval '2 days' WHERE item_id IN `+ofRepo, "nuget-local")
+	e.st.Exec(`UPDATE nuget_symbol_package SET pending_since = now() - interval '1 hour' WHERE item_id IN `+ofRepo, "nuget-hard")
 
 	db, err := postgres.Open(context.Background(), e.st.DatabaseConfig(), "nuget-symbol-reindex", "web", testenv.Quiet())
 	if err != nil {
@@ -75,7 +75,7 @@ func TestR_NUGET_025_AReindexAndTheTaskDescribeBringSymbolPackagesToTheirIndexin
 	if next, queued, done, err := port.QueueUndescribed(ctx, 0, 100, 200); err != nil || queued != 1 || !done || next == 0 {
 		t.Fatalf("queue: next %d, queued %d, done %v, %v", next, queued, done, err)
 	}
-	if got := e.st.Text(`SELECT j.priority::text || '|' || ((j.args->>'version_id')::bigint IN `+ofRepo+`)::text
+	if got := e.st.Text(`SELECT j.priority::text || '|' || ((j.args->>'item_id')::bigint IN `+ofRepo+`)::text
 		FROM job j WHERE j.kind = 'nuget-symbol-index'`, "nuget-hard"); got != "200|true" {
 		t.Errorf("the queued job = %q, want nuget-hard's package at priority 200", got)
 	}

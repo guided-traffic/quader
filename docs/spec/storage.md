@@ -3276,7 +3276,9 @@ flowchart LR
   (R-STOR-019).
 - Restore clears the trash fields, clears the version row's `trashed_at` and runs the format plug-in's
   optional `OnItemsRestored` hook (`formats.ItemsRestorer`, found when the format registers). When an untrashed item already occupies the original
-  path, that entry is skipped with a message unless `overwrite` is true (the occupant then goes to the trash can). When the version was
+  path, that entry is skipped with a message unless `overwrite` is true (the occupant then goes to the trash can). What Quader generated
+  comes back after the files it was generated from, so an occupant's own generated files are gone by then
+  ([formats/nuget.md](formats/nuget.md) Q-NUGET-262). When the version was
   re-published meanwhile, or the format's restore hook refuses it with a code, the version's entries are skipped with that code. A
   version is restored whole or skipped whole. What a request names is widened to units, the files of one deletion that belong to one
   package or one file of no package (a format of the class local alone declares no unit of a download, and its files are its versions'), and a

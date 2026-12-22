@@ -208,9 +208,7 @@ SELECT p.rev_seq, p.display_name,
    AND pv.trashed_at IS NULL
  ORDER BY nv.sort_key;
 
--- name: NuGetInsertSymbolPackage :execrows
--- The symbol package of a version (R-NUGET-020). A repeated push of the same version
--- conflicts on the primary key, inserts nothing and leaves the stored item alone.
+-- name: NuGetInsertSymbolPackage :exec
+-- The symbol package of a version (R-NUGET-020), the row of its .snupkg item. One in the trash keeps its own row (Q-NUGET-262).
 INSERT INTO nuget_symbol_package (version_id, item_id)
-VALUES (sqlc.arg(version_id)::bigint, sqlc.arg(item_id)::bigint)
-ON CONFLICT (version_id) DO NOTHING;
+VALUES (sqlc.arg(version_id)::bigint, sqlc.arg(item_id)::bigint);

@@ -85,7 +85,9 @@ A remote's tab **Upstream** searches nuget.org with its field syntax (`id:`, `ta
 
 ## Debug with symbols
 
-Push the `.snupkg` beside the package, as `dotnet pack -p:IncludeSymbols=true -p:SymbolPackageFormat=snupkg` builds it. Within seconds the repository's symbol server serves its PDBs: add `<base URL>/api/nuget/<project>/<repository>/v3/symbols/` as a symbol location: `dotnet-symbol --authenticated-server-path <token> <address>` for a private repository, `--server-path <address>` for one anyone may read. Visual Studio (**Tools › Options › Debugging › Symbols**) and WinDbg take the address too, but have not been tried with Quader, and how they send a token is not known. The version's page names the address. A symbol package whose PDB Quader cannot read is logged and its symbols answer 404. Once the cause is gone (a newer Quader, a larger worker spool), **Read all packages again** tries it again (below; `POST …/reindex` in the [API](../reference/api.md#repositories)).
+Push the `.snupkg` beside the package, as `dotnet pack -p:IncludeSymbols=true -p:SymbolPackageFormat=snupkg` builds it. Within seconds the repository's symbol server serves its PDBs at `<base URL>/api/nuget/<project>/<repository>/v3/symbols/`: `dotnet-symbol --authenticated-server-path <token> <address>` for a private repository, `--server-path <address>` for one anyone may read. Visual Studio (**Tools › Options › Debugging › Symbols**) and WinDbg take the address too; neither was tried with Quader, nor how they send a token. The version's page names the address. A PDB Quader cannot read answers 404. Once the cause is gone (a newer Quader, a larger worker spool), **Read all packages again** tries again (below; `POST …/reindex` in the [API](../reference/api.md#repositories)).
+
+**Wrong symbols pushed?** Delete the `.snupkg` in **Files** and push the right one.
 
 | Class | Symbols from |
 |---|---|

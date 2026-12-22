@@ -1080,6 +1080,9 @@ const (
 // version holds a symbol package with other bytes.
 const CodeNuGetSymbolsExist = "nuget_symbol_package_exists"
 
+// CodeNuGetPackageMissing is the code of a symbol package restored without its package (Q-NUGET-262).
+const CodeNuGetPackageMissing = "nuget_package_missing"
+
 // <<< M3 nuget
 
 // Codes of the Terraform format (formats/terraform.md R-TF-003, R-TF-004, R-TF-010, R-TF-021).
@@ -1948,6 +1951,7 @@ var registry = []CodeInfo{
 	{CodeNuGetVersionDeleted, Conflict, "NuGet version deleted", "The version was removed from the repository and its number is never accepted again, whatever the bytes. Push the package under a new version."},
 	{CodeNuGetVersionReserved, Conflict, "NuGet version reserved", "A restore of a backup reserved the number of this version for the package that was published after the backup's snapshot. Only that package, byte for byte, is accepted; any other build needs a new version."},
 	{CodeNuGetSymbolsExist, Conflict, "NuGet symbol package exists", "The version holds a symbol package with other bytes. Symbols must match the binaries of the immutable package, so a symbol package is never replaced: push the package and its symbols under a new version."},
+	{CodeNuGetPackageMissing, Conflict, "NuGet package missing", "A symbol package is of use only with the package of its version, which the repository does not hold: restore the package from the trash can first. The symbol package stays where it was."},
 	{CodeNuGetNotImplemented, NotImplemented, "NuGet operation not implemented", "The operation is part of the NuGet v3 protocol and is not served by this build of Quader yet."},
 	{CodeNuGetInvalidUpstreamDocument, UpstreamFailed, "Invalid NuGet upstream document", "The upstream answered a NuGet metadata request (version list, registration index or page) with a document that is not what the request promises. The previous copy, if any, is kept and served."},
 	{CodeUpstreamPackageMismatch, UpstreamFailed, "Upstream served another package", "The upstream answered a package request with a package file or a package's metadata that declares another package or version: a NuGet .nupkg whose ID or version is not the one asked for (or whose archive Quader's reader refuses, so that they cannot be checked), a Debian package file whose control data names another package or version than the signed index that lists it, a Conda shard that lists a record of another package than the name its shard index gives it, or a VS Code extension's .vsix whose package.json or extension.vsixmanifest names another extension, version or target platform (or that Quader's reader refuses). Nothing is stored."},

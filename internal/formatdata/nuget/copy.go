@@ -88,14 +88,14 @@ func (s *Store) copySymbols(ctx context.Context, tx meta.Tx, qs *q.Queries, in r
 	for i, id := range src {
 		dst[i] = in.Items[id]
 	}
-	indexed, err := qs.NuGetCopySymbolPackage(ctx, q.NuGetCopySymbolPackageParams{
+	copied, err := qs.NuGetCopySymbolPackage(ctx, q.NuGetCopySymbolPackageParams{
 		VersionID: in.VersionID, SourceItems: src, TargetItems: dst, SourceVersionID: in.SourceVersionID,
 	})
 	if err != nil {
 		return err
 	}
-	if len(indexed) == 1 && !indexed[0] {
-		if _, err := s.enqueueIndex(ctx, tx, in.VersionID, in.RepoID, 0); err != nil {
+	if len(copied) == 1 && !copied[0].Indexed {
+		if _, err := s.enqueueIndex(ctx, tx, copied[0].ItemID, in.RepoID, 0); err != nil {
 			return err
 		}
 	}

@@ -2,6 +2,7 @@ package nuget
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -23,6 +24,8 @@ type removedFiles struct {
 	// derived holds the versions that lost a generated file only.
 	nupkg   map[string]removedNupkg
 	derived map[string]bool
+	// symbols holds the item of the symbol package of each version whose .snupkg went or came back.
+	symbols map[string]int64
 }
 
 type removedNupkg struct {
@@ -37,6 +40,9 @@ type removedNupkg struct {
 // (R-NUGET-006), its version row with the NuGet row, the revision and package.deleted with
 // the journal entry of R-NUGET-033. The removal of a generated file of a version that
 // stays is refused, which rolls the removal back (Q-NUGET-13).
+//
+// A symbol package takes the PDBs extracted from it into the same removal, whatever its reason (ItemsEvent.Cascade, Q-NUGET-262), so the
+// symbol server serves none of them any longer and the next symbol package finds their paths free.
 //
 // The ownership of the ID was decided before, in the same transaction: by the delete route
 // under the package row lock, and for a delete through /files/ or the items API by the
@@ -67,8 +73,12 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 		by = noActor
 	}
 	audit := rows.Audit{RepoKey: e.Repo.Name.String(), Actor: rows.Actor{ID: e.Actor}}
+	var pdbs []string
 	for _, lowerID := range ids {
 		g := groups[lowerID]
+		for v := range g.symbols {
+			pdbs = append(pdbs, SymbolFolder(lowerID, v))
+		}
 		pkg, _, err := e.Packages.EnsureLocked(ctx, e.Repo, lowerID, lowerID)
 		if err != nil {
 			return err
@@ -119,7 +129,12 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 			}
 		}
 	}
-	return nil
+	if len(pdbs) == 0 {
+		return nil
+	}
+	// In a backup's replay too: its journal names no generated file, so nothing else takes them.
+	slices.Sort(pdbs)
+	return e.Cascade(ctx, pdbs...)
 }
 
 // removedFiles sorts the removed items of the event by package: a .nupkg names the
@@ -134,12 +149,14 @@ func (f *Format) removedFiles(items []formats.RemovedItem) map[string]*removedFi
 		}
 		g := out[info.Package]
 		if g == nil {
-			g = &removedFiles{nupkg: map[string]removedNupkg{}, derived: map[string]bool{}}
+			g = &removedFiles{nupkg: map[string]removedNupkg{}, derived: map[string]bool{}, symbols: map[string]int64{}}
 			out[info.Package] = g
 		}
 		switch {
 		case it.Item.Path == NupkgPath(info.Package, info.Version):
 			g.nupkg[info.Version] = removedNupkg{version: it.Version, sha256: it.SHA256}
+		case it.Item.Path == SnupkgPath(info.Package, info.Version):
+			g.symbols[info.Version] = it.Item.ID
 		case it.Item.Path == NuspecPath(info.Package, info.Version), strings.Contains(it.Item.Path, "/"+canonEmbedded+"/"):
 			g.derived[info.Version] = true
 		}
@@ -150,7 +167,8 @@ func (f *Format) removedFiles(items []formats.RemovedItem) map[string]*removedFi
 // OnItemsRestored runs in the transaction that brought removed files back (the trash
 // can, P1; R-STOR-023). The restore of the package of a version brings back its own bytes,
 // which is no reuse of the number (R-NUGET-006): the tombstone goes, if it holds the
-// SHA-512 of the restored package, and the version reappears in the documents.
+// SHA-512 of the restored package, and the version reappears in the documents. A symbol package comes back beside its package only
+// (Q-NUGET-262): alone it would bring the version's row back without the .nupkg.
 func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
 	if e.Repo.Class != formats.Local {
 		return nil
@@ -181,8 +199,26 @@ func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.I
 				return err
 			}
 		}
+		if err := restoreSymbols(ctx, tx, st, lowerID, groups[lowerID].symbols); err != nil {
+			return err
+		}
 		if _, _, err := e.Packages.BumpRevision(ctx, pkg); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// restoreSymbols takes the restored symbol packages of one ID back, by version.
+func restoreSymbols(ctx context.Context, tx formats.Tx, st Store, lowerID string, symbols map[string]int64) error {
+	for _, v := range slices.Sorted(maps.Keys(symbols)) {
+		found, err := st.RestoreSymbolPackage(ctx, tx, symbols[v])
+		if err != nil {
+			return err
+		}
+		if !found {
+			return errs.E(errs.Conflict, errs.CodeNuGetPackageMissing,
+				"The repository does not hold "+lowerID+" "+v+", the package of these symbols; restore the package first.")
 		}
 	}
 	return nil

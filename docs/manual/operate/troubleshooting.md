@@ -161,7 +161,7 @@ Quader never asks a client for a one-time password; npm's token and profile comm
 | `400` | `nuget_invalid_package`, `nuget_invalid_id`, `nuget_invalid_version` | Build the package again; push `.snupkg` after its package |
 | `403` | `forbidden`, `package_owned_by_other_owner`, `shadows_remote_package` | Ask for deploy or ownership; push to a local repository or a virtual one with a target |
 | `404` on a symbol push | `not_found` | Push the `.nupkg` first |
-| `409` | `nuget_version_exists`, `nuget_symbol_package_exists`, `nuget_version_deleted`, `nuget_version_reserved` | A version never changes and a deleted number never returns: push a new version (`--skip-duplicate` accepts an equal one) |
+| `409` | `nuget_version_exists`, `nuget_symbol_package_exists`, `nuget_version_deleted`, `nuget_version_reserved` | A version never changes and a deleted number never returns: push a new version (`--skip-duplicate` accepts an equal one). Wrong symbols alone: delete the `.snupkg`, then push the right one |
 | `502` | `upstream_error` naming `PackageBaseAddress/3.0.0` | `remote.url` must be the `index.json` of a v3 feed |
 | `502` | `foreign_host_denied` | Add the host to the remote's extra hosts; for nuget.org `*.nuget.org` |
 | `502` | `upstream_package_mismatch`, `nuget_invalid_upstream_document` | The upstream serves something wrong; tell its owner |

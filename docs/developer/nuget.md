@@ -411,6 +411,20 @@ How a symbol push goes, in the order of the code:
 3. `symbolsStored` compares the SHA-256 of the item at the `.snupkg` path with the body: equal is 201 without a write, different is 409 `nuget_symbol_package_exists`. The row and the item are one fact (the row cascades from the item), so the item alone decides.
 4. `Ingest().Commit` stores the item; `commitSymbols` links it to the version, so the hard delete of the version removes it, and `InsertSymbolPackage` writes the row and enqueues the job in the same transaction. Linking raises the package revision (the generic rule).
 
+A version can have several symbol packages, one live and older ones in the trash can (Q-NUGET-262). Everything of one hangs on its item:
+
+```
+package_versions ──< nuget_symbol_package (item_id = the .snupkg) ──< nuget_symbol_file (package_item_id, item_id = a PDB)
+```
+
+| Act | Where | What |
+|---|---|---|
+| removed, to the trash can or for good | `OnItemsRemoved` | cascades `SymbolFolder`, the PDBs, into the same removal; also in a backup's replay, whose journal names no generated file |
+| restored | `OnItemsRestored`, `Store.RestoreSymbolPackage` | refuses without a live `.nupkg` (`nuget_package_missing`); queues the job of one that was never indexed |
+| purged | the foreign keys | its rows go with its items |
+
+A statement that asks for the version's symbol package joins the live item (`trashed_at IS NULL`).
+
 The twin (`nugettest.Store`) logs the rows in `SymbolJobs`, and answers `SymbolFiles` from `AddSymbolFile`.
 
 How an indexing run goes (`Indexer.Run`): it reads the symbol package's row (gone, or indexed already, ends it); opens the stored
@@ -424,7 +438,7 @@ a spool that is full for now fails the attempt. A key is served only once `index
 What else queues an indexing job (Q-NUGET-181):
 
 - **The reindex** of a local repository (`POST …/reindex`, R-REPO-016, R-NUGET-025): `nuget-reindex` first re-parses the stored
-  packages (below), then walks the repository's symbol packages in version order, 100 per transaction (`ReindexSymbols`); a package
+  packages (below), then walks the repository's symbol packages in the order of their items, 100 per transaction (`ReindexSymbols`); a package
   with `index_error` loses it and `indexed_at` and gets `pending_since = now()`, and every package of the step that waits gets its job.
   The checkpoint holds both cursors and the counts, the result is `{"read", "rewritten", "refused", "cleared", "queued"}`. A remote is
   refused with `422 not_applicable` by the endpoint; a virtual repository's job does nothing.
@@ -449,7 +463,7 @@ while none does and the section is open, so a reindex started elsewhere shows by
 section's heading (Q-NUGET-184); `<quader-job-progress [snapshot]>` shows the job as read, because `GET /api/v1/system/jobs/{id}` answers
 404 to a manager who did not start it (Q-NUGET-183).
 - **The task `describe`** ([remotedescribe.go](../../internal/packages/remotedescribe/remotedescribe.go)): `SymbolIndexPort` selects the
-  packages without `indexed_at` whose key `nuget-symbol-index:<version id>` has no queued or running job, and queues them at priority
+  packages without `indexed_at` whose key `nuget-symbol-index:<item id>` has no queued or running job, and queues them at priority
   200. A package that ended with `index_error` has `indexed_at` and is never selected.
 
 The column `pending_since` (migration
@@ -466,7 +480,8 @@ members. Every answer names `SymbolChecksum` in `Vary`.
 
 Tests: `go test ./internal/formats/nuget/ ./internal/formats/nuget/symbols/ ./internal/formats/nuget/nupkg/` (`TestR_NUGET_020_*`,
 `TestR_NUGET_021_*`, `TestR_NUGET_022_*`), [test/integration/nuget/symbols_test.go](../../test/integration/nuget/symbols_test.go) (the rows,
-the job on a `worker`, two replicas, the delete), [symbol_server_test.go](../../test/integration/nuget/symbol_server_test.go) (the
+the job on a `worker`, two replicas, the delete),
+[symbol_trash_test.go](../../test/integration/nuget/symbol_trash_test.go) (one deleted, pushed again, restored, purged), [symbol_server_test.go](../../test/integration/nuget/symbol_server_test.go) (the
 real symbol package indexed and served, a remote of a symbol server that answers as nuget.org's does, the virtual walk) and
 [symbol_reindex_test.go](../../test/integration/nuget/symbol_reindex_test.go) (the gauge's rows, the task's selection, the reindex of a
 failed package through the API and a worker); the reindex's steps and the gauge's folding under the label cap are unit tests of

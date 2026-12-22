@@ -2084,3 +2084,10 @@ A restore's replay writes it (`Raiser.Left`), and its fix-up for the builds that
 [00345_ollama_replay_trash](../../internal/meta/postgres/migrations/00345_ollama_replay_trash.sql) drops `ollama_tombstones` and its row of
 `cluster_epoch`, as 00344 did for OCI: a restore's replay moves the files of a local Ollama repository through the trash can (Q-OLL-77).
 `upstream_repository_purge` is replaced without the dropped table; `live_item` never read it and stays.
+
+## Symbol packages by their item (00347)
+
+[00347_nuget_symbol_items](../../internal/meta/postgres/migrations/00347_nuget_symbol_items.sql) keys `nuget_symbol_package` by its `.snupkg`
+item instead of its version, and `nuget_symbol_file` by the symbol package it came from (`package_item_id`, in place of `version_id`), so
+one symbol package in the trash can and one pushed after it stand side by side
+([Q-NUGET-262](../spec/formats/nuget.md#q-nuget-262--a-symbol-package-owns-its-rows-so-one-in-the-trash-can-blocks-no-push)).

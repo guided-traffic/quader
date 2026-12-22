@@ -1875,7 +1875,7 @@ an API-key endpoint (R-NUGET-012):
 
 | Request | Responses | Permission |
 |---|---|---|
-| `PUT <feed>/symbolpackage`, body as package push, carrying a `.snupkg` | 201 stored; 400 invalid symbol package; 401; 403; 404 no package with that ID and version in the repository; 409 a different symbol package for that version exists; 413; 507 Insufficient Storage `quota_exceeded` when the repository's or its project's storage quota is reached or would be crossed ([storage.md](../storage.md) R-STOR-029) | `deploy` on the ID, ownership |
+| `PUT <feed>/symbolpackage`, body as package push, carrying a `.snupkg` | 201 stored; 400 invalid symbol package; 401; 403; 404 no package with that ID and version in the repository; 409 the version holds a different symbol package; 413; 507 Insufficient Storage `quota_exceeded` when the repository's or its project's storage quota is reached or would be crossed ([storage.md](../storage.md) R-STOR-029) | `deploy` on the ID, ownership |
 
 - Validation, beyond the archive and `.nuspec` rules of R-NUGET-005: the package types MUST include
   `SymbolsPackage`; the matching `.nupkg` (same URL form) MUST exist in the target repository;
@@ -1891,6 +1891,16 @@ an API-key endpoint (R-NUGET-012):
 - NuGet clients push a `.snupkg` lying next to the pushed `.nupkg` automatically, the package first;
   each push hits its own resource.
 - Symbol packages are removed with their package version (R-NUGET-005, R-NUGET-007).
+- One deleted alone goes to the trash can with its extracted PDBs, their keys answer 404 at once, and the next push is accepted, of the
+  same bytes or of others. Each symbol package has its own rows, so several of one version lie side by side
+  ([Q-NUGET-262](#q-nuget-262--a-symbol-package-owns-its-rows-so-one-in-the-trash-can-blocks-no-push)):
+
+  | Act on the older one in the trash can | The version holds | Answer |
+  |---|---|---|
+  | restore | no symbol package | it comes back with its PDBs and keys |
+  | restore | a newer one | refused, `exists`; with `overwrite` they change places |
+  | restore | nothing, its `.nupkg` is gone too | refused, `nuget_package_missing`: restore the package first |
+  | purge | any | its rows, keys and PDBs go, the newer one's stay |
 - The symbol push is one request. The client sends it only after the package push has succeeded
   (R-NUGET-032), and the matching `.nupkg` is looked up in PostgreSQL, so the two pushes may reach
   different replicas (R-NUGET-030). The push extracts nothing: it validates, stores the
@@ -1900,10 +1910,10 @@ an API-key endpoint (R-NUGET-012):
   rows (Q-ARCH-212).
 - The symbol push's commit transaction enqueues the indexing job of that one symbol package
   (Q-NUGET-11): kind `nuget-symbol-index` on queue `index`, dedup key
-  `nuget-symbol-index:<version id>` in mode `exclusive`, arguments `version_id` and
+  `nuget-symbol-index:<item id>` (the `.snupkg`'s) in mode `exclusive`, arguments `item_id` and
   `repository_id`. The job extracts and keys the PDBs (R-NUGET-021) and records its result: `indexed_now` with the
   number of files, `failed` with the reason of `index_error`, `indexed` for a package an earlier run indexed, `gone` for one
-  whose version went. A symbol package that waits for its indexing without a job, because it was stored before the job indexed
+  that was removed or lies in the trash can. A symbol package that waits for its indexing without a job, because it was stored before the job indexed
   (when it only recorded the package, Q-NUGET-60) or its job failed after its attempts, is queued by the task `describe`
   ([npm.md](npm.md) R-NPM-050; a worker queues it at its start while such a package exists, the scheduler runs it once a day and
   an operator through [operations-and-observability.md](../operations-and-observability.md) R-OPS-019), at the task's low
@@ -1915,8 +1925,8 @@ Data model:
 
 ```sql
 CREATE TABLE nuget_symbol_package (
-    version_id    bigint PRIMARY KEY REFERENCES package_versions (id) ON DELETE CASCADE,
-    item_id       bigint NOT NULL REFERENCES items (id) ON DELETE CASCADE,   -- the .snupkg
+    item_id       bigint PRIMARY KEY REFERENCES items (id) ON DELETE CASCADE, -- the .snupkg, live or in the trash can
+    version_id    bigint NOT NULL REFERENCES package_versions (id) ON DELETE CASCADE,
     indexed_at    timestamptz,                                               -- set by R-NUGET-021
     index_error   text,                                                      -- R-NUGET-021: why a package could not be indexed
     pending_since timestamptz NOT NULL DEFAULT now()                         -- since when it waits: the push, or a reindex that cleared index_error
@@ -1933,7 +1943,8 @@ Acceptance criteria:
 - A `.snupkg` containing a `.dll` answers 400; a `.symbols.nupkg` answers 400.
 - A `.snupkg` with a `.pdb` that is neither a Portable PDB (`BSJB`) nor a Windows PDB
   (`Microsoft C/C++ MSF 7.00`) answers 400; a different `.snupkg` for a version that holds one
-  answers 409 `nuget_symbol_package_exists`.
+  answers 409 `nuget_symbol_package_exists`; of two different ones pushed at once one answers 201, the other 409.
+- With the trash can on, a `.snupkg` deleted alone blocks no push, whatever its bytes, and its restore answers as the table above says.
 - The push enqueues exactly one `nuget-symbol-index` job, also when it is repeated; with the
   `worker` Deployment running, the job succeeds on the `index` queue and its result names the
   state of the package (`indexed_now`, `failed`, `indexed` or `gone`).
@@ -1958,7 +1969,7 @@ eight bytes. Verified against the assembly and the symbol package a .NET 10 SDK 
 
 - Indexing runs as a job on the `worker` role, never in the push request (Q-NUGET-11).
   - One job per symbol package. The symbol push's commit transaction enqueues kind
-    `nuget-symbol-index` on queue `index`, with dedup key `nuget-symbol-index:<version id>` in mode
+    `nuget-symbol-index` on queue `index`, with dedup key `nuget-symbol-index:<item id>` in mode
     `exclusive` ([architecture.md](../architecture.md) R-ARCH-016). The jobs of one repository
     therefore spread over every `worker` replica; no repository's indexing waits for one replica.
   - The job reads the `.snupkg` from object storage with ranged reads: the central directory
@@ -1967,7 +1978,7 @@ eight bytes. Verified against the assembly and the symbol package a .NET 10 SDK 
     package larger than the worker's spool ([ha-and-helm.md](../ha-and-helm.md) R-HA-035) can
     still be indexed. Each `.pdb` becomes a generated item linked to its version (storage layout of R-NUGET-005), published with its
     key in one transaction of the publication port ([storage.md](../storage.md) Q-STOR-182), so it goes to the trash, comes back and
-    is removed with the version's other files. Its key is computed and stored lowercased. For a Portable PDB the job also computes
+    is removed with the version's other files, or with its symbol package alone (R-NUGET-020). Its key is computed and stored lowercased. For a Portable PDB the job also computes
     the checksum: SHA-256 over the file with the 20-byte PDB ID zeroed
     ([PE/COFF PDB checksum entry](https://github.com/dotnet/runtime/blob/main/docs/design/specs/PE-COFF.md)).
   - The last transaction locks the `nuget_symbol_package` row and sets `indexed_at`, unless it is set already; a key is served
@@ -2021,11 +2032,11 @@ Data model:
 CREATE TABLE nuget_symbol_file (
     repository_id bigint NOT NULL REFERENCES repositories (id) ON DELETE CASCADE,
     symbol_key    text   NOT NULL,   -- lowercased "<file>/<index>/<file>"
-    version_id    bigint NOT NULL REFERENCES nuget_symbol_package (version_id) ON DELETE CASCADE,
+    package_item_id bigint NOT NULL REFERENCES nuget_symbol_package (item_id) ON DELETE CASCADE,
     item_id       bigint NOT NULL REFERENCES items (id) ON DELETE CASCADE,  -- extracted PDB
     pdb_kind      text   NOT NULL CHECK (pdb_kind IN ('portable', 'windows')),
     checksum      bytea,             -- SHA-256 per the PE/COFF rule; portable only
-    PRIMARY KEY (repository_id, symbol_key, version_id)
+    PRIMARY KEY (repository_id, symbol_key, package_item_id)
 );
 ```
 
@@ -2268,7 +2279,7 @@ on a local repository, two parts in this order:
    the rewrites of a step and the raise of `packages.rev_seq` (R-ARCH-009) of every package it changed are one transaction, so no
    rendition cached under the old value is served again (R-ARCH-012); the step also attaches the early-eviction signal of a raised
    package (Q-ARCH-259). It never changes stored bytes.
-2. **The symbol packages.** In steps of 100 symbol packages in version order, one transaction each, it clears `index_error` and
+2. **The symbol packages.** In steps of 100 symbol packages in the order of their items, one transaction each, it clears `index_error` and
    `indexed_at` of every package that ended with an error, sets its `pending_since` to now, and enqueues the `nuget-symbol-index` job
    (R-NUGET-021) of it and of every package that waits. It does not index symbols itself, so a reindex and symbol indexing never
    wait for each other.
@@ -8598,6 +8609,37 @@ alone and for good (purged, or with the trash can off) and pushed again with the
 The sizes are derived from the encoding of an ID of 17 characters. **Choice:** (a). Revisited with an operation that frees a deleted
 number, or when a symbol package is found missing after a restore; then (c).
 
+### Q-NUGET-262 · A symbol package owns its rows, so one in the trash can blocks no push
+
+Status: **Decided by the development agent on 2026-12-22** (package SYMBOL-PUSH) — selected from the options below; it stands until the
+owner objects. Closes H-4726.
+**Built:** migration `00347_nuget_symbol_items` ([database.md](../../developer/database.md#symbol-packages-by-their-item-00347)); the hooks of
+[hooks_remove.go](../../../internal/formats/nuget/hooks_remove.go); the statements of
+[nuget_symbols.sql](../../../internal/meta/postgres/queries/nuget_symbols.sql). Tests: unit
+`TestR_NUGET_020_ASymbolPackageInTheTrashCanLeavesItsPlaceFree`; integration
+`TestR_NUGET_020_ASymbolPackageInTheTrashCanDoesNotBlockTheNextPush` and four cases of
+`TestR_NUGET_033_APostRestoreShowsEveryVersionAsTheSourceDid`. R-NUGET-020, R-NUGET-021, R-STOR-023.
+
+Context: `nuget_symbol_package` had one row per version, which the trash can kept. A wrong symbol package deleted to push the right one
+answered every push 409 until its purge. Its PDBs had stayed live beside it, so the symbol server went on serving a deleted symbol
+package.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The rows belong to the `.snupkg` item (chosen) | A deletion, a restore and a purge each move one symbol package with its rows by the foreign keys; nothing is indexed twice | A migration |
+| (b) One row per version; a push takes over the trashed one's | No migration | The restore of the older one has to index again, and between the two its keys answer 404; the purge of the older one has to know that the row is no longer its own |
+| (c) The restore of an older symbol package is refused for good once a newer one was stored | The least code | A deletion that cannot be undone while its row says it can |
+
+**Choice:** (a). What follows from it:
+
+- **The place is taken:** the restore answers the trash can's own `exists`, as for every file, and `overwrite` exchanges the two; no
+  code of NuGet's. A restore brings back what Quader generated after the files it was generated from, so the exchange clears the
+  `.snupkg` first, which takes its PDBs along ([storage.md](../storage.md) R-STOR-023).
+- **The package is missing:** the older one restored after the version went to the trash can would bring the version back without its `.nupkg`.
+  It is refused with `nuget_package_missing`, as Conan refuses a binary without its recipe (`conan_recipe_missing`).
+- **A backup's restore** replays the deletion and the restore of a symbol package, its PDBs included. One pushed after the backup is
+  lost with it, whether or not it replaced another (H-4725), and is pushed again.
+
 ## What this does not cover
 
 ### H-2891 · A reader fix does not reach a remote's cached NuGet packages
@@ -8707,15 +8749,6 @@ Stage: a restore with its replay (R-NUGET-033). Subject: every local NuGet repos
 What makes it real: a version unlisted because it was broken is resolved again by a client without an exact version. npm has the same for
 its tags and deprecations ([H-51](npm.md#h-51--a-restore-reverts-npm-metadata-changes-made-after-the-backups-snapshot)). The first row
 closes with an entry on `package.metadata_changed` and a rule for its replay, for both formats together.
-
-### H-4726 · A symbol package in the trash can blocks its own push
-
-Stage: the symbol push (R-NUGET-020). Subject: a `.snupkg` deleted alone through `/files/` with the trash can on, its `.nupkg` staying.
-**Live**, measured on 2026-12-22: the version keeps its row in `nuget_symbol_package`, so a push of the same or of other symbols answers
-409 `nuget_symbol_package_exists` until the retention or a purge ends the trash can's copy; with the trash can off the push is accepted.
-What makes it real: a wrong symbol package deleted to push the right one. A restore from the trash can or a purge
-of the deletion ends it. It closes when the push asks for a live symbol package, and the restore of the older one is refused while a newer
-one is stored.
 
 ### H-4195 · A Chocolatey package's installer comes from its vendor, not through Quader
 

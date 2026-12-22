@@ -21,7 +21,8 @@ import (
 )
 
 // past is one package of the restore test. before and after are its steps around the restore point: P<n> pushes 1.<n>.0, Y<n> its
-// symbol package, L<n> unlists it, D<n> deletes its .nupkg, R restores its last deletion. forged are entries somebody else wrote into the
+// symbol package, Z<n> that of another build, S<n> deletes the symbol package alone, L<n> unlists the version, D<n> deletes its .nupkg,
+// R restores the package's last deletion, O also where that replaces what is there now. forged are entries somebody else wrote into the
 // journal, with the time of the restore point, so before every genuine one of the same number: a letter, the number and the bytes named,
 // a the package's own, b another build: A package.published, X package.deleted, D artifact.deleted, S artifact.deployed with a stored
 // file, R artifact.restored of the last deletion. source is what a client sees at the end, restored what it sees after the restore, ""
@@ -33,7 +34,7 @@ type past struct{ name, before, after, forged, source, restored string }
 // gone with its number refused; also a version the backup held in the trash can and the source restored. A version pushed after the
 // backup is lost with it, its number reserved for its bytes. No forged entry gives a number to bytes the source did not serve under it,
 // whichever comes first (Q-NUGET-112, Q-NUGET-259). The restore point is a copy of the installation's database, the command the binary,
-// the view a replica's on the copy. One installation, 23 packages of a few hundred bytes.
+// the view a replica's on the copy. One installation, 27 versions of a few hundred bytes, with symbols of 8 KB.
 func TestR_NUGET_033_APostRestoreShowsEveryVersionAsTheSourceDid(t *testing.T) {
 	e := &pastEnv{wenv: newWriteEnv(t), builds: map[string][]byte{}, deletions: map[string]*string{}}
 	e.r = e.st.Start(t, testenv.ReplicaOptions{Name: "web-a", Role: "all", Env: []string{
@@ -50,6 +51,11 @@ func TestR_NUGET_033_APostRestoreShowsEveryVersionAsTheSourceDid(t *testing.T) {
 		{"lost", "P1", "P2", "", "1.1.0 1.2.0", "1.1.0 1.2.0=reserved"},
 		{"lost-after-the-trash", "", "P1 D1 R", "", "1.1.0", "1.1.0=refused"}, // Q-NUGET-260, H-4725
 
+		{"symbols-back", "P1 Y1", "S1 R", "", "1.1.0+symbols", ""},
+		{"symbols-replaced", "P1 Y1", "S1 Z1", "", "1.1.0+symbols(other)", "1.1.0"}, // H-4725
+		{"symbols-exchanged", "P1 Y1 S1 Z1", "O", "", "1.1.0+symbols", ""},
+		{"symbols-replaced-and-back", "P1 Y1", "S1 Z1 O", "", "1.1.0+symbols", ""},
+
 		{"forged-addition", "P1", "P2", "A2b", "1.1.0 1.2.0", "1.1.0 1.2.0=refused"},
 		{"forged-unused", "P1", "", "X2b", "1.1.0", "1.1.0 1.2.0=refused"},
 		{"forged-on-live", "P1", "", "A1b X1b X1a D1b S1b", "1.1.0", ""},
@@ -61,10 +67,12 @@ func TestR_NUGET_033_APostRestoreShowsEveryVersionAsTheSourceDid(t *testing.T) {
 	for _, p := range packages {
 		e.steps(p.name, p.before)
 	}
+	e.indexed()
 	database, at := e.st.RestorePoint(t)
 	for _, p := range packages {
 		e.steps(p.name, p.after)
 	}
+	e.indexed()
 	for _, p := range packages {
 		if got := e.shown(p.name, p.before+" "+p.after); got != p.source {
 			t.Fatalf("%s: the source shows %q, want %q", p.name, got, p.source)
@@ -94,7 +102,20 @@ func TestR_NUGET_033_APostRestoreShowsEveryVersionAsTheSourceDid(t *testing.T) {
 	defer conn.Close(context.Background()) //nolint:errcheck // the test is over
 	e.reported(string(out), conn)
 
-	e.r = e.replica("web-restored", "QUADER_DATABASE_NAME="+database)
+	e.r = e.st.Start(t, testenv.ReplicaOptions{Name: "web-restored", Role: "all", Env: []string{
+		"QUADER_DATABASE_NAME=" + database, "QUADER_JOBS_POLL_INTERVAL=200ms",
+	}})
+	indexed := func() {
+		t.Helper()
+		testenv.WaitFor(t, "the restored installation's indexing jobs", 60*time.Second, func() bool {
+			var left int
+			if err := conn.QueryRow(context.Background(), `SELECT count(*) FROM quader.job WHERE kind = 'nuget-symbol-index' AND state <> 'succeeded'`).Scan(&left); err != nil {
+				t.Fatal(err)
+			}
+			return left == 0
+		})
+	}
+	indexed()
 	for _, p := range packages {
 		want := p.restored
 		if want == "" {
@@ -104,13 +125,15 @@ func TestR_NUGET_033_APostRestoreShowsEveryVersionAsTheSourceDid(t *testing.T) {
 			t.Errorf("%s: the restored installation shows %q, want %q", p.name, got, want)
 		}
 	}
-	// The lost version comes back by a push of its own bytes, and the one a forged entry withheld from the trash can.
+	// The lost version comes back by a push of its own bytes, the lost symbols too, and the one a forged entry withheld from the trash can.
 	e.steps("lost", "P2")
+	e.steps("symbols-replaced", "Z1")
 	if err := conn.QueryRow(context.Background(), lastDeletion, "forged-removal/%").Scan(e.last("forged-removal")); err != nil {
 		t.Fatal(err)
 	}
 	e.steps("forged-removal", "R")
-	for _, back := range []past{{name: "lost", before: "P1 P2", source: "1.1.0 1.2.0"}, {name: "forged-removal", before: "P1", source: "1.1.0"}} {
+	indexed()
+	for _, back := range []past{{name: "lost", before: "P1 P2", source: "1.1.0 1.2.0"}, {name: "symbols-replaced", before: "P1", source: "1.1.0+symbols(other)"}, {name: "forged-removal", before: "P1", source: "1.1.0"}} {
 		if got := e.shown(back.name, back.before); got != back.source {
 			t.Errorf("%s, brought back: %q, want %q", back.name, got, back.source)
 		}
@@ -136,14 +159,16 @@ func (e *pastEnv) last(name string) *string {
 	return e.deletions[name]
 }
 
-// build is a package archive, built once: a is the one a step pushes, any other name another build of the same version, and sym the
-// symbol package.
+// build is a package archive, built once: a is the one a step pushes, any other name another build of the same version, sym the symbol
+// package and sym2 that of another build.
 func (e *pastEnv) build(name, version, which string) []byte {
 	key := name + version + which
 	switch {
 	case e.builds[key] != nil:
 	case which == "sym":
-		e.builds[key] = snupkg(e.t, name, version, which, nil)
+		e.builds[key] = snupkg(e.t, name, version, "", map[string]string{"lib/" + name + ".pdb": string(pdbIn(e.t, symbolTestdata(e.t, "Acme.Symbols.1.0.0.snupkg")))})
+	case which == "sym2":
+		e.builds[key] = snupkg(e.t, name, version, "", map[string]string{"lib/" + name + ".pdb": string(rebuiltPDB(e.t))})
 	default:
 		e.builds[key] = nupkg(e.t, pkgSpec{id: name, version: version, description: "build " + which})
 	}
@@ -160,13 +185,18 @@ func (e *pastEnv) steps(name, steps string) {
 			a = e.push(e.r, "nuget-local", e.tokDev, e.build(name, version, "a"))
 		case 'Y':
 			a = e.pushSymbols(e.r, "nuget-local", e.tokDev, e.build(name, version, "sym"))
+		case 'Z':
+			a = e.pushSymbols(e.r, "nuget-local", e.tokDev, e.build(name, version, "sym2"))
+		case 'S':
+			a = e.st.Do(e.r, "DELETE", "/files/it/nuget-local/"+storedSymbols(name, version), e.tokDev, nil)
+			*e.last(name) = e.st.Text(lastDeletion, name+"/%")
 		case 'L':
 			a = e.send(e.r, "DELETE", "nuget-local", name+"/"+version, e.tokDev)
 		case 'D':
 			a = e.st.Do(e.r, "DELETE", "/files/it/nuget-local/"+storedPath(name, version), e.tokDev, nil)
 			*e.last(name) = e.st.Text(lastDeletion, name+"/%")
-		case 'R':
-			a = e.st.Do(e.r, "POST", "/api/v1/trash-can/restorations", e.tokDev, map[string]any{"operationId": *e.last(name)})
+		case 'R', 'O':
+			a = e.st.Do(e.r, "POST", "/api/v1/trash-can/restorations", e.tokDev, map[string]any{"operationId": *e.last(name), "overwrite": s == "O"})
 		}
 		if a.Status/100 != 2 {
 			e.t.Fatalf("%s: %s of %q: %d %s", name, s, steps, a.Status, a.Body)
@@ -176,6 +206,10 @@ func (e *pastEnv) steps(name, steps string) {
 
 func storedPath(name, version string) string {
 	return name + "/" + version + "/" + name + "." + version + ".nupkg"
+}
+
+func storedSymbols(name, version string) string {
+	return strings.TrimSuffix(storedPath(name, version), "nupkg") + "snupkg"
 }
 
 // forge writes the forged entries of a package into the outbox, which ships them as it ships the genuine ones.
@@ -239,7 +273,7 @@ func (e *pastEnv) reported(out string, db *pgx.Conn) {
 }
 
 // shown is what a client sees of the versions the steps name: each version the package's version list names and the feed serves with its
-// own bytes, unlisted where the registration says so, with its symbol package; and of any other number what a push of a third build
+// own bytes, unlisted where the registration says so, with its symbol package, its PDB beside it or not; and of any other number what a push of a third build
 // answers.
 func (e *pastEnv) shown(name, steps string) string {
 	e.t.Helper()
@@ -295,8 +329,18 @@ func (e *pastEnv) shown(name, steps string) string {
 		case unlisted[version]:
 			what += "(unlisted)"
 		}
-		if a := e.st.Do(e.r, "GET", "/files/it/nuget-local/"+strings.TrimSuffix(storedPath(name, version), "nupkg")+"snupkg", e.tokReader, nil); a.Status == 200 {
+		file := func(path string) testenv.Answer {
+			return e.st.Do(e.r, "GET", "/files/it/nuget-local/"+path, e.tokReader, nil)
+		}
+		symbols, pdb := file(storedSymbols(name, version)), file(name+"/"+version+"/.symbols/lib/"+name+".pdb")
+		if symbols.Status == 200 {
 			what += "+symbols"
+			if !bytes.Equal(symbols.Body, e.build(name, version, "sym")) {
+				what += "(other)"
+			}
+		}
+		if (pdb.Status == 200) != (symbols.Status == 200) || pdb.Status == 200 && !bytes.Equal(pdb.Body, pdbIn(e.t, symbols.Body)) {
+			what += fmt.Sprintf("(symbols=%d pdb=%d)", symbols.Status, pdb.Status)
 		}
 		out = append(out, what)
 	}

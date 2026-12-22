@@ -52,33 +52,34 @@ func (q *Queries) NuGetCopySource(ctx context.Context, versionID int64) ([]NuGet
 }
 
 const nuGetCopySymbolFiles = `-- name: NuGetCopySymbolFiles :execrows
-INSERT INTO nuget_symbol_file (repository_id, symbol_key, version_id, item_id, pdb_kind, checksum)
-SELECT $1::bigint, sf.symbol_key, tp.version_id, m.target_item, sf.pdb_kind, sf.checksum
+INSERT INTO nuget_symbol_file (repository_id, symbol_key, package_item_id, item_id, pdb_kind, checksum)
+SELECT $1::bigint, sf.symbol_key, tp.item_id, m.target_item, sf.pdb_kind, sf.checksum
   FROM nuget_symbol_file sf
-  JOIN (SELECT unnest($2::bigint[]) AS source_item, unnest($3::bigint[]) AS target_item) m
+  JOIN nuget_symbol_package sp ON sp.item_id = sf.package_item_id AND sp.version_id = $2::bigint
+  JOIN (SELECT unnest($3::bigint[]) AS source_item, unnest($4::bigint[]) AS target_item) m
     ON m.source_item = sf.item_id
-  JOIN nuget_symbol_package tp ON tp.version_id = $4::bigint
- WHERE sf.version_id = $5::bigint
-ON CONFLICT (repository_id, symbol_key, version_id) DO NOTHING
+  JOIN nuget_symbol_package tp ON tp.version_id = $5::bigint
+  JOIN items ti ON ti.id = tp.item_id AND ti.trashed_at IS NULL
+ON CONFLICT (repository_id, symbol_key, package_item_id) DO NOTHING
 `
 
 type NuGetCopySymbolFilesParams struct {
 	RepositoryID    int64
+	SourceVersionID int64
 	SourceItems     []int64
 	TargetItems     []int64
 	VersionID       int64
-	SourceVersionID int64
 }
 
-// The keys of the copied PDBs, on their copies in the target, for a target version that holds a symbol package (R-NUGET-021): the
+// The keys of the copied PDBs, on their copies in the target, for the symbol package the target's version holds (R-NUGET-021): the
 // symbol server finds them by the key at once.
 func (q *Queries) NuGetCopySymbolFiles(ctx context.Context, arg NuGetCopySymbolFilesParams) (int64, error) {
 	result, err := q.db.Exec(ctx, nuGetCopySymbolFiles,
 		arg.RepositoryID,
+		arg.SourceVersionID,
 		arg.SourceItems,
 		arg.TargetItems,
 		arg.VersionID,
-		arg.SourceVersionID,
 	)
 	if err != nil {
 		return 0, err
@@ -93,8 +94,7 @@ SELECT $1::bigint, m.target_item, s.indexed_at, s.index_error
   JOIN (SELECT unnest($2::bigint[]) AS source_item, unnest($3::bigint[]) AS target_item) m
     ON m.source_item = s.item_id
  WHERE s.version_id = $4::bigint
-ON CONFLICT (version_id) DO NOTHING
-RETURNING (indexed_at IS NOT NULL)::boolean AS indexed
+RETURNING item_id, (indexed_at IS NOT NULL)::boolean AS indexed
 `
 
 type NuGetCopySymbolPackageParams struct {
@@ -104,10 +104,15 @@ type NuGetCopySymbolPackageParams struct {
 	SourceVersionID int64
 }
 
+type NuGetCopySymbolPackageRow struct {
+	ItemID  int64
+	Indexed bool
+}
+
 // The symbol package of a copied version, when the copy linked the source's .snupkg anew: its copy, with the source's indexing state.
-// A package that waits for its indexing waits from now on in the target, whose store queues its job. Returns whether it is indexed;
-// no row: the source has no symbol package among the items, or the target's version holds one already.
-func (q *Queries) NuGetCopySymbolPackage(ctx context.Context, arg NuGetCopySymbolPackageParams) ([]bool, error) {
+// A package that waits for its indexing waits from now on in the target, whose store queues its job. Returns the copy's item and whether it is indexed;
+// no row: the source has no symbol package among the items.
+func (q *Queries) NuGetCopySymbolPackage(ctx context.Context, arg NuGetCopySymbolPackageParams) ([]NuGetCopySymbolPackageRow, error) {
 	rows, err := q.db.Query(ctx, nuGetCopySymbolPackage,
 		arg.VersionID,
 		arg.SourceItems,
@@ -118,13 +123,13 @@ func (q *Queries) NuGetCopySymbolPackage(ctx context.Context, arg NuGetCopySymbo
 		return nil, err
 	}
 	defer rows.Close()
-	items := []bool{}
+	items := []NuGetCopySymbolPackageRow{}
 	for rows.Next() {
-		var indexed bool
-		if err := rows.Scan(&indexed); err != nil {
+		var i NuGetCopySymbolPackageRow
+		if err := rows.Scan(&i.ItemID, &i.Indexed); err != nil {
 			return nil, err
 		}
-		items = append(items, indexed)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

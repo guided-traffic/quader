@@ -41,6 +41,7 @@ describe('The trash model', () => {
     expect(timed(`hello/1.0.0/_/_/${recipe}/package/${binary}/${recipe}`)).toBe(`Binary of ${shown}`);
     expect(timed(`hello/1.0.0/_/_/${recipe}`)).not.toContain(recipe);
     expect(restoreRefusalText('conan_recipe_missing')).toBe('The recipe revision of this binary is not in the repository: restore that first.');
+    expect(restoreRefusalText('nuget_package_missing')).toBe('The package of these symbols is not in the repository: restore that first.');
   });
 
   it('R-CONAN-015 the question before a deletion says what else of a Conan revision goes', () => {

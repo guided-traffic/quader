@@ -96,7 +96,7 @@ func TestR_NUGET_020_ASymbolPushIsStoredLinkedAndQueuedForIndexing(t *testing.T)
 	if e.rev("nuget-local", "acme.widgets") <= rev {
 		t.Error("the symbol push did not raise the package revision (generic writer rule, Q-ARCH-212)")
 	}
-	if got := e.st.Text(`SELECT j.queue || '|' || j.dedup_mode || '|' || j.state::text || '|' || (j.dedup_key = 'nuget-symbol-index:' || sp.version_id)::text || '|' || (j.args->>'version_id' = sp.version_id::text)::text
+	if got := e.st.Text(`SELECT j.queue || '|' || j.dedup_mode || '|' || j.state::text || '|' || (j.dedup_key = 'nuget-symbol-index:' || sp.item_id)::text || '|' || (j.args->>'item_id' = sp.item_id::text)::text
 		FROM job j, nuget_symbol_package sp WHERE j.kind = 'nuget-symbol-index'`); got != "index|exclusive|queued|true|true" {
 		t.Errorf("job = %q", got)
 	}

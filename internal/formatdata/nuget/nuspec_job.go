@@ -109,6 +109,8 @@ type NuspecExtractor struct {
 	Log    *slog.Logger
 }
 
+var errNoVersion = errors.New("the arguments name no version")
+
 // Run stores the .nuspec of one copied version (Q-NUGET-193): it reads the stored .nupkg with ranged reads (the central directory, then
 // the .nuspec entry) and commits the entry's bytes, as the archive holds them, as the ordinary item a push writes at
 // {id}/{version}/{id}.nuspec, linked to the version by the format's hook in the commit's transaction. A version that left, one whose

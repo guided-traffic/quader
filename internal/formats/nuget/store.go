@@ -83,9 +83,12 @@ type Store interface {
 	// of a version decides on: stored or not, listed or not, tombstoned or not
 	// (R-NUGET-007).
 	ServeState(ctx context.Context, repoID int64, lowerID, lowerVersion string) (rows.ServeState, error)
-	// InsertSymbolPackage records the symbol package of a version (R-NUGET-020); it
-	// reports false when the version holds one already.
-	InsertSymbolPackage(ctx context.Context, tx formats.Tx, in rows.SymbolPackageInput) (bool, error)
+	// InsertSymbolPackage records the symbol package of a version (R-NUGET-020) and enqueues its
+	// indexing job; an older one in the trash can keeps its own row (Q-NUGET-262).
+	InsertSymbolPackage(ctx context.Context, tx formats.Tx, in rows.SymbolPackageInput) error
+	// RestoreSymbolPackage queues the indexing of a symbol package a restore brought back that still
+	// waits for it (R-STOR-023); it reports false when the package of its version is not stored.
+	RestoreSymbolPackage(ctx context.Context, tx formats.Tx, itemID int64) (bool, error)
 	// CopySource reads, in the transaction of a copy, what the copy decides on of a source's live version (storage.md R-STOR-019);
 	// found is false when the source keeps no NuGet row of it (a remote's package that could not be read).
 	CopySource(ctx context.Context, tx formats.Tx, versionID int64) (src rows.CopySource, found bool, err error)

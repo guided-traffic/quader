@@ -25,13 +25,13 @@ import (
 )
 
 // IndexJobKind is the job kind that indexes one symbol package (Q-NUGET-11, R-NUGET-021): queue index, so the packages of one
-// repository spread over every worker replica, and exclusive per symbol package (dedup key IndexJobKind + ":" + version id,
+// repository spread over every worker replica, and exclusive per symbol package (dedup key IndexJobKind + ":" + item id,
 // R-ARCH-016).
 const IndexJobKind = "nuget-symbol-index"
 
 // Job states the indexing job records as its result.
 const (
-	// IndexGone: the version or its symbol package was removed before the job ended.
+	// IndexGone: the symbol package was removed, alone or with its version, before the job ended.
 	IndexGone = "gone"
 	// IndexDone: the symbol package carried indexed_at already, set by an earlier run.
 	IndexDone = "indexed"
@@ -51,7 +51,8 @@ const (
 
 // IndexArgs are the arguments of an indexing job.
 type IndexArgs struct {
-	VersionID    int64 `json:"version_id"`
+	// ItemID is the .snupkg item.
+	ItemID       int64 `json:"item_id"`
 	RepositoryID int64 `json:"repository_id"`
 }
 
@@ -87,18 +88,19 @@ type Jobs interface {
 	Running(ctx context.Context, tx meta.Tx, key string) (jobs.Job, bool, error)
 }
 
-// IndexDedupKey is the dedup key of the indexing job of one symbol package: "nuget-symbol-index:<version id>".
-func IndexDedupKey(versionID int64) string {
-	return IndexJobKind + ":" + strconv.FormatInt(versionID, 10)
+// IndexDedupKey is the dedup key of the indexing job of one symbol package: "nuget-symbol-index:<item id>", so that the job of one in the
+// trash can never stands for the one pushed after it (Q-NUGET-262).
+func IndexDedupKey(itemID int64) string {
+	return IndexJobKind + ":" + strconv.FormatInt(itemID, 10)
 }
 
 // enqueueIndex enqueues the indexing job of one symbol package in the caller's transaction (the push's, a reindex step's or a
 // batch of the task describe) at the priority given, 0 for the queue's default. An enqueue that meets a queued or running job
 // of the package returns that job and reports false.
-func (s *Store) enqueueIndex(ctx context.Context, tx meta.Tx, versionID, repoID int64, priority int) (bool, error) {
+func (s *Store) enqueueIndex(ctx context.Context, tx meta.Tx, itemID, repoID int64, priority int) (bool, error) {
 	r, err := s.o.Jobs.Enqueue(ctx, tx, jobs.EnqueueSpec{
-		Kind: IndexJobKind, DedupKey: IndexDedupKey(versionID), Priority: priority,
-		Args: IndexArgs{VersionID: versionID, RepositoryID: repoID},
+		Kind: IndexJobKind, DedupKey: IndexDedupKey(itemID), Priority: priority,
+		Args: IndexArgs{ItemID: itemID, RepositoryID: repoID},
 	})
 	return r.Created, err
 }
@@ -126,8 +128,8 @@ type Indexer struct {
 
 // indexTarget is the symbol package a run indexes.
 type indexTarget struct {
-	versionID int64
-	row       q.NuGetSymbolPackageForIndexRow
+	itemID int64
+	row    q.NuGetSymbolPackageForIndexRow
 }
 
 func (t indexTarget) repo() items.RepoRef {
@@ -157,20 +159,20 @@ func failed(reason string, err error) error { return &errIndexFailed{reason: rea
 // object store or a spool that fails for now fails the attempt, and the queue retries it.
 func (x *Indexer) Run(ctx context.Context, run *jobs.Run) error {
 	var args IndexArgs
-	if err := json.Unmarshal(run.Args, &args); err != nil || args.VersionID <= 0 {
-		return jobs.Permanent(fmt.Errorf("nuget-symbol-index: the arguments do not read: %w", errors.Join(err, errNoVersion)))
+	if err := json.Unmarshal(run.Args, &args); err != nil || args.ItemID <= 0 {
+		return jobs.Permanent(fmt.Errorf("nuget-symbol-index: the arguments do not read: %w", errors.Join(err, errNoItem)))
 	}
-	res, err := x.index(ctx, args.VersionID)
+	res, err := x.index(ctx, args.ItemID)
 	if err != nil {
 		return err
 	}
 	return run.SetResult(res)
 }
 
-var errNoVersion = errors.New("the arguments name no version")
+var errNoItem = errors.New("the arguments name no symbol package")
 
-func (x *Indexer) index(ctx context.Context, versionID int64) (IndexResult, error) {
-	t, found, err := x.target(ctx, versionID)
+func (x *Indexer) index(ctx context.Context, itemID int64) (IndexResult, error) {
+	t, found, err := x.target(ctx, itemID)
 	switch {
 	case err != nil:
 		return IndexResult{}, err
@@ -196,21 +198,21 @@ func (x *Indexer) index(ctx context.Context, versionID int64) (IndexResult, erro
 	return x.finish(ctx, st, t, published, nil)
 }
 
-// target reads the symbol package of a version.
-func (x *Indexer) target(ctx context.Context, versionID int64) (indexTarget, bool, error) {
+// target reads the symbol package of an item.
+func (x *Indexer) target(ctx context.Context, itemID int64) (indexTarget, bool, error) {
 	var rows []q.NuGetSymbolPackageForIndexRow
 	err := x.Store.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		qs, err := queries(tx)
 		if err != nil {
 			return err
 		}
-		rows, err = qs.NuGetSymbolPackageForIndex(ctx, versionID)
+		rows, err = qs.NuGetSymbolPackageForIndex(ctx, itemID)
 		return err
 	})
 	if err != nil || len(rows) == 0 || !rows[0].Size.Valid {
 		return indexTarget{}, false, err
 	}
-	return indexTarget{versionID: versionID, row: rows[0]}, true, nil
+	return indexTarget{itemID: itemID, row: rows[0]}, true, nil
 }
 
 // extract publishes every .pdb of the symbol package and returns the paths it published, also those of a run that ends with a
@@ -283,13 +285,13 @@ func (x *Indexer) publish(ctx context.Context, st ItemStore, t indexTarget, a *n
 				return err
 			}
 			linked, err := qs.NuGetLinkSymbolFile(ctx, q.NuGetLinkSymbolFileParams{
-				RepositoryID: t.row.RepositoryID, SymbolKey: key, VersionID: t.versionID, PdbKind: string(id.Kind), Checksum: id.Checksum, Path: p.Path,
+				RepositoryID: t.row.RepositoryID, SymbolKey: key, PackageItemID: t.itemID, PdbKind: string(id.Kind), Checksum: id.Checksum, Path: p.Path,
 			})
 			if err != nil {
 				return err
 			}
 			if len(linked) == 0 {
-				return items.ErrSuperseded // the version and its symbol package went while the job ran
+				return items.ErrSuperseded // the symbol package went while the job ran
 			}
 			return nil
 		})
@@ -327,7 +329,7 @@ func (x *Indexer) finish(ctx context.Context, st ItemStore, t indexTarget, publi
 		if err != nil {
 			return err
 		}
-		set, err := qs.NuGetFinishSymbolIndex(ctx, q.NuGetFinishSymbolIndexParams{VersionID: t.versionID, IndexError: reason})
+		set, err := qs.NuGetFinishSymbolIndex(ctx, q.NuGetFinishSymbolIndexParams{ItemID: t.itemID, IndexError: reason})
 		if err != nil {
 			return err
 		}

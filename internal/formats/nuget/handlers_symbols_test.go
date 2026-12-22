@@ -267,6 +267,45 @@ func TestR_NUGET_020_ASymbolPackageGoesWithItsVersion(t *testing.T) {
 	}
 }
 
+// TestR_NUGET_020_ASymbolPackageInTheTrashCanLeavesItsPlaceFree: a symbol package trashed alone takes its PDBs along, and a push of other
+// bytes is accepted as the first one was. Trashed with nothing beside it, it comes back; without its version's package it does not.
+func TestR_NUGET_020_ASymbolPackageInTheTrashCanLeavesItsPlaceFree(t *testing.T) {
+	ctx := context.Background()
+	h := newWriteHost(t, formattest.HostOptions{})
+	h.mustPush(t, "Acme.Widgets", "1.2.3")
+	if r := h.pushSymbols(t, defaultSnupkg(t, "1.2.3")); r.Code != http.StatusCreated {
+		t.Fatalf("status %d: %s", r.Code, r.Body.String())
+	}
+	pdb := SymbolFolder("acme.widgets", "1.2.3") + "/lib/net8.0/Acme.Widgets.pdb"
+	if _, err := h.Fill(ctx, formats.Path{Path: pdb}, "application/octet-stream", []byte(portablePDB), nil); err != nil {
+		t.Fatal(err)
+	}
+	trash := func(path string) {
+		t.Helper()
+		if err := h.Remove(ctx, nil, "trash", path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	trash(acmeSnupkg)
+	if h.hasItem(t, pdb) {
+		t.Error("the PDB stayed without its symbol package")
+	}
+	if err := h.Restore(ctx, nil, acmeSnupkg); err != nil || !h.hasItem(t, acmeSnupkg) {
+		t.Fatalf("the restore into the free place: %v", err)
+	}
+	trash(acmeSnupkg)
+	other := makeSnupkg(t, "Acme.Widgets", "1.2.3", snupkgSpec{entries: map[string]string{"lib/net8.0/Acme.Widgets.pdb": portablePDB + "other"}})
+	if r := h.pushSymbols(t, other); r.Code != http.StatusCreated || len(h.st.SymbolJobs) != 2 {
+		t.Fatalf("the push beside the trashed one: %d with %d jobs: %s", r.Code, len(h.st.SymbolJobs), r.Body.String())
+	}
+	trash(acmeSnupkg)
+	trash(acmePath)
+	err := h.Restore(ctx, nil, acmeSnupkg)
+	if e, ok := errs.As(err); !ok || e.Code != errs.CodeNuGetPackageMissing || h.hasItem(t, acmeSnupkg) {
+		t.Errorf("the restore without the package: %v", err)
+	}
+}
+
 // TestR_NUGET_013_ADeleteThatWouldRemoveAFileTheCallerMayNotDeleteIsRefusedWhole: in delete mode the removal of a version is decided on
 // every file it takes, the package, the .nuspec and the symbol package, whether or not the file is there; the first the caller may not
 // delete refuses the whole delete with 403 and the version keeps every file (Q-NUGET-121, R-AUTHZ-005).

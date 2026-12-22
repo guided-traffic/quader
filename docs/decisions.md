@@ -21250,10 +21250,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NUGET
 
-198 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
+199 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
 
 <details>
-<summary>Q-NUGET: 198 questions</summary>
+<summary>Q-NUGET: 199 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21455,6 +21455,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NUGET-259](spec/formats/nuget.md#q-nuget-259--nugets-files-follow-the-platforms-journal-and-its-own-events-decide-only-numbers-without-a-file) | NuGet's files follow the platform's journal, and its own events decide only numbers without a file | Decided by the development agent on 2026-12-22 | (a) The platform's journal moves the files of a version the database holds; NuGet's entries decide a number it does not hold, as a set | [ADR-122](#adr-122--a-restore-replays-nuget-publishes-and-deletes-into-tombstones), [ADR-569](#adr-569--a-format-states-in-its-descriptor-that-it-journals-its-removals-itself) |
 | [Q-NUGET-260](spec/formats/nuget.md#q-nuget-260--a-number-pushed-deleted-and-restored-after-the-backup-stays-refused) | A number pushed, deleted and restored after the backup stays refused | Decided by the development agent on 2026-12-22 | (a) The number stays refused | — |
 | [Q-NUGET-261](spec/formats/nuget.md#q-nuget-261--nuget-journals-no-stored-file) | NuGet journals no stored file | Decided by the development agent on 2026-12-22 | (a) Not set | — |
+| [Q-NUGET-262](spec/formats/nuget.md#q-nuget-262--a-symbol-package-owns-its-rows-so-one-in-the-trash-can-blocks-no-push) | A symbol package owns its rows, so one in the trash can blocks no push | Decided by the development agent on 2026-12-22 | (a) The rows belong to the `.snupkg` item | — |
 
 </details>
 

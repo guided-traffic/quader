@@ -420,17 +420,33 @@ func (s *Store) ServeState(ctx context.Context, repoID int64, lowerID, lowerVers
 
 // InsertSymbolPackage records the symbol package of a version and enqueues its indexing job
 // in the same transaction.
-func (s *Store) InsertSymbolPackage(ctx context.Context, tx meta.Tx, in rows.SymbolPackageInput) (bool, error) {
+func (s *Store) InsertSymbolPackage(ctx context.Context, tx meta.Tx, in rows.SymbolPackageInput) error {
+	qs, err := queries(tx)
+	if err != nil {
+		return err
+	}
+	if err := qs.NuGetInsertSymbolPackage(ctx, q.NuGetInsertSymbolPackageParams{VersionID: in.VersionID, ItemID: in.ItemID}); err != nil {
+		return err
+	}
+	// The job exists exactly if the symbol package commits (Q-NUGET-11).
+	_, err = s.enqueueIndex(ctx, tx, in.ItemID, in.RepositoryID, 0)
+	return err
+}
+
+// RestoreSymbolPackage takes back a symbol package a restore brought from the trash can (Q-NUGET-262): its row and those of its PDBs
+// stayed with it, so only one that never got its indexing is queued again. It reports false when the package of its version is not stored.
+func (s *Store) RestoreSymbolPackage(ctx context.Context, tx meta.Tx, itemID int64) (bool, error) {
 	qs, err := queries(tx)
 	if err != nil {
 		return false, err
 	}
-	n, err := qs.NuGetInsertSymbolPackage(ctx, q.NuGetInsertSymbolPackageParams{VersionID: in.VersionID, ItemID: in.ItemID})
-	if err != nil || n == 0 {
+	found, err := qs.NuGetRestoredSymbolPackage(ctx, itemID)
+	if err != nil || len(found) == 0 {
 		return false, err
 	}
-	// The job exists exactly if the symbol package commits (Q-NUGET-11).
-	_, err = s.enqueueIndex(ctx, tx, in.VersionID, in.RepositoryID, 0)
+	if found[0].Waits {
+		_, err = s.enqueueIndex(ctx, tx, itemID, found[0].RepositoryID, 0)
+	}
 	return true, err
 }
 

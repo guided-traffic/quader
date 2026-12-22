@@ -78,7 +78,7 @@ type ReindexResult struct {
 	Queued  int `json:"queued"`
 }
 
-// reindexCheckpoint is where a reindex is: the last version id of each part it handled and what it did so far, so that a run released
+// reindexCheckpoint is where a reindex is: the last id of each part it handled and what it did so far, so that a run released
 // at a drain resumes after it on another worker (R-HA-011) and records the whole count. After and ReindexResult are the symbol part's;
 // Packages is the re-parse's, which runs first (reparse.go).
 type reindexCheckpoint struct {
@@ -244,7 +244,7 @@ func (s *Store) ReindexSymbols(ctx context.Context, repoID, after int64, limit i
 		}
 		out.Done = len(list) < limit
 		for _, r := range list {
-			created, err := s.enqueueIndex(ctx, tx, r.VersionID, repoID, 0)
+			created, err := s.enqueueIndex(ctx, tx, r.ItemID, repoID, 0)
 			if err != nil {
 				return err
 			}
@@ -254,7 +254,7 @@ func (s *Store) ReindexSymbols(ctx context.Context, repoID, after int64, limit i
 			if created {
 				out.Queued++
 			}
-			out.Next = r.VersionID
+			out.Next = r.ItemID
 		}
 		return nil
 	})
@@ -267,7 +267,7 @@ func (s *Store) ReindexSymbols(ctx context.Context, repoID, after int64, limit i
 // index_error is not selected: only a reindex tries it again.
 type SymbolIndexPort struct{ S *Store }
 
-// QueueUndescribed implements remotedescribe.Port: the packages after the cursor (by version id), at most limit, at the priority given.
+// QueueUndescribed implements remotedescribe.Port: the packages after the cursor (by item id), at most limit, at the priority given.
 func (p SymbolIndexPort) QueueUndescribed(ctx context.Context, after int64, limit, priority int) (next int64, queued int, done bool, err error) {
 	err = p.S.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		next, queued, done = after, 0, false
@@ -283,14 +283,14 @@ func (p SymbolIndexPort) QueueUndescribed(ctx context.Context, after int64, limi
 		}
 		done = len(list) < limit
 		for _, r := range list {
-			created, err := p.S.enqueueIndex(ctx, tx, r.VersionID, r.RepositoryID, priority)
+			created, err := p.S.enqueueIndex(ctx, tx, r.ItemID, r.RepositoryID, priority)
 			if err != nil {
 				return err
 			}
 			if created {
 				queued++
 			}
-			next = r.VersionID
+			next = r.ItemID
 		}
 		return nil
 	})

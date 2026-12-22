@@ -26,28 +26,28 @@ RETURNING metadata::text AS metadata;
 
 -- name: NuGetCopySymbolPackage :many
 -- The symbol package of a copied version, when the copy linked the source's .snupkg anew: its copy, with the source's indexing state.
--- A package that waits for its indexing waits from now on in the target, whose store queues its job. Returns whether it is indexed;
--- no row: the source has no symbol package among the items, or the target's version holds one already.
+-- A package that waits for its indexing waits from now on in the target, whose store queues its job. Returns the copy's item and whether it is indexed;
+-- no row: the source has no symbol package among the items.
 INSERT INTO nuget_symbol_package (version_id, item_id, indexed_at, index_error)
 SELECT sqlc.arg(version_id)::bigint, m.target_item, s.indexed_at, s.index_error
   FROM nuget_symbol_package s
   JOIN (SELECT unnest(sqlc.arg(source_items)::bigint[]) AS source_item, unnest(sqlc.arg(target_items)::bigint[]) AS target_item) m
     ON m.source_item = s.item_id
  WHERE s.version_id = sqlc.arg(source_version_id)::bigint
-ON CONFLICT (version_id) DO NOTHING
-RETURNING (indexed_at IS NOT NULL)::boolean AS indexed;
+RETURNING item_id, (indexed_at IS NOT NULL)::boolean AS indexed;
 
 -- name: NuGetCopySymbolFiles :execrows
--- The keys of the copied PDBs, on their copies in the target, for a target version that holds a symbol package (R-NUGET-021): the
+-- The keys of the copied PDBs, on their copies in the target, for the symbol package the target's version holds (R-NUGET-021): the
 -- symbol server finds them by the key at once.
-INSERT INTO nuget_symbol_file (repository_id, symbol_key, version_id, item_id, pdb_kind, checksum)
-SELECT sqlc.arg(repository_id)::bigint, sf.symbol_key, tp.version_id, m.target_item, sf.pdb_kind, sf.checksum
+INSERT INTO nuget_symbol_file (repository_id, symbol_key, package_item_id, item_id, pdb_kind, checksum)
+SELECT sqlc.arg(repository_id)::bigint, sf.symbol_key, tp.item_id, m.target_item, sf.pdb_kind, sf.checksum
   FROM nuget_symbol_file sf
+  JOIN nuget_symbol_package sp ON sp.item_id = sf.package_item_id AND sp.version_id = sqlc.arg(source_version_id)::bigint
   JOIN (SELECT unnest(sqlc.arg(source_items)::bigint[]) AS source_item, unnest(sqlc.arg(target_items)::bigint[]) AS target_item) m
     ON m.source_item = sf.item_id
   JOIN nuget_symbol_package tp ON tp.version_id = sqlc.arg(version_id)::bigint
- WHERE sf.version_id = sqlc.arg(source_version_id)::bigint
-ON CONFLICT (repository_id, symbol_key, version_id) DO NOTHING;
+  JOIN items ti ON ti.id = tp.item_id AND ti.trashed_at IS NULL
+ON CONFLICT (repository_id, symbol_key, package_item_id) DO NOTHING;
 
 -- name: NuGetNuspecTarget :many
 -- What the job nuget-nuspec-extract reads of a copied version (Q-NUGET-193): its .nupkg (the lead item's blob and size), the repository,

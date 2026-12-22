@@ -95,6 +95,12 @@ func SnupkgPath(lowerID, lowerVersion string) string {
 	return lowerID + "/" + lowerVersion + "/" + SnupkgFile(lowerID, lowerVersion)
 }
 
+// SymbolFolder is the folder of the PDBs Quader extracted from the symbol package of a version (R-NUGET-021):
+// "{lower_id}/{lower_version}/.symbols".
+func SymbolFolder(lowerID, lowerVersion string) string {
+	return lowerID + "/" + lowerVersion + "/" + canonSymbols
+}
+
 // lowerID normalizes an ID for lookup (R-NUGET-003): the upstream rule decides whether it
 // can be an ID at all, the lower-case form is the package name. Looking up accepts every ID
 // a remote repository may serve, so a legacy ID outside ASCII is a valid lookup in the form a

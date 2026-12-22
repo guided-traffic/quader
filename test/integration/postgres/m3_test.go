@@ -263,26 +263,26 @@ func TestM3Migrations(t *testing.T) {
 		}
 		sym := f.item(repo, "acme.widgets/2.0.0/acme.widgets.2.0.0.snupkg", f.blob())
 		arg := q.NuGetInsertSymbolPackageParams{VersionID: v, ItemID: sym}
-		if n, err := qs.NuGetInsertSymbolPackage(ctx, arg); err != nil || n != 1 {
-			t.Fatalf("insert: %d, %v", n, err)
+		if err := qs.NuGetInsertSymbolPackage(ctx, arg); err != nil {
+			t.Fatal(err)
 		}
-		if n, err := qs.NuGetInsertSymbolPackage(ctx, arg); err != nil || n != 0 {
-			t.Fatalf("a repeated push inserted %d rows, %v", n, err)
+		if err := qs.NuGetInsertSymbolPackage(ctx, arg); err == nil {
+			t.Fatal("a symbol package has two rows")
 		}
-		const file = `INSERT INTO nuget_symbol_file (repository_id, symbol_key, version_id, item_id, pdb_kind, checksum) VALUES ($1, $2, $3, $4, $5, $6)`
+		const file = `INSERT INTO nuget_symbol_file (repository_id, symbol_key, package_item_id, item_id, pdb_kind, checksum) VALUES ($1, $2, $3, $4, $5, $6)`
 		pdb := f.item(repo, "acme.widgets/2.0.0/.symbols/acme.widgets.pdb", f.blob())
-		mustExec(t, admin, file, repo, "acme.widgets.pdb/abc/acme.widgets.pdb", v, pdb, "portable", make([]byte, 32))
-		wantState(t, admin, "23505", file, repo, "acme.widgets.pdb/abc/acme.widgets.pdb", v, pdb, "portable", nil)
-		wantState(t, admin, "23514", file, repo, "k2", v, pdb, "managed", nil)
-		wantState(t, admin, "23514", file, repo, "k3", v, pdb, "portable", []byte{1})
-		wantState(t, admin, "23503", file, repo, "k4", v+1000, pdb, "portable", nil)
+		mustExec(t, admin, file, repo, "acme.widgets.pdb/abc/acme.widgets.pdb", sym, pdb, "portable", make([]byte, 32))
+		wantState(t, admin, "23505", file, repo, "acme.widgets.pdb/abc/acme.widgets.pdb", sym, pdb, "portable", nil)
+		wantState(t, admin, "23514", file, repo, "k2", sym, pdb, "managed", nil)
+		wantState(t, admin, "23514", file, repo, "k3", sym, pdb, "portable", []byte{1})
+		wantState(t, admin, "23503", file, repo, "k4", sym+1000, pdb, "portable", nil)
 		// The pending index covers the unindexed packages only.
 		if n := scalar[int](t, admin, "SELECT count(*) FROM nuget_symbol_package WHERE indexed_at IS NULL"); n != 1 {
 			t.Errorf("%d pending symbol packages, want 1", n)
 		}
 		// The symbol rows follow the version when it is removed permanently.
 		mustExec(t, admin, "DELETE FROM package_versions WHERE id = $1", v)
-		if f.count("nuget_symbol_package", "version_id = $1", v) != 0 || f.count("nuget_symbol_file", "version_id = $1", v) != 0 {
+		if f.count("nuget_symbol_package", "version_id = $1", v) != 0 || f.count("nuget_symbol_file", "package_item_id = $1", sym) != 0 {
 			t.Error("symbol rows outlived their version")
 		}
 	})

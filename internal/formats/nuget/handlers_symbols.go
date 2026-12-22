@@ -179,16 +179,9 @@ func (f *Format) commitSymbols(ctx context.Context, tx formats.Tx, c formats.Com
 		if err := c.Packages.SetProperties(ctx, c.Item, map[string]string{"nuget.id": in.lowerID, "nuget.version": in.lowerVersion}); err != nil {
 			return err
 		}
-		fresh, err := st.InsertSymbolPackage(ctx, tx, rows.SymbolPackageInput{
+		return st.InsertSymbolPackage(ctx, tx, rows.SymbolPackageInput{
 			VersionID: int64(v.ID), ItemID: c.Item.ID, RepositoryID: c.Repo.ID,
 		})
-		if err != nil {
-			return err
-		}
-		if !fresh {
-			return symbolsExist(in)
-		}
-		return nil
 	}
 	return noPackageForSymbols(in)
 }

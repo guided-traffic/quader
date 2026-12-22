@@ -77,10 +77,9 @@ func (q *Queries) NuGetFindVersion(ctx context.Context, arg NuGetFindVersionPara
 	return items, nil
 }
 
-const nuGetInsertSymbolPackage = `-- name: NuGetInsertSymbolPackage :execrows
+const nuGetInsertSymbolPackage = `-- name: NuGetInsertSymbolPackage :exec
 INSERT INTO nuget_symbol_package (version_id, item_id)
 VALUES ($1::bigint, $2::bigint)
-ON CONFLICT (version_id) DO NOTHING
 `
 
 type NuGetInsertSymbolPackageParams struct {
@@ -88,14 +87,10 @@ type NuGetInsertSymbolPackageParams struct {
 	ItemID    int64
 }
 
-// The symbol package of a version (R-NUGET-020). A repeated push of the same version
-// conflicts on the primary key, inserts nothing and leaves the stored item alone.
-func (q *Queries) NuGetInsertSymbolPackage(ctx context.Context, arg NuGetInsertSymbolPackageParams) (int64, error) {
-	result, err := q.db.Exec(ctx, nuGetInsertSymbolPackage, arg.VersionID, arg.ItemID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+// The symbol package of a version (R-NUGET-020), the row of its .snupkg item. One in the trash keeps its own row (Q-NUGET-262).
+func (q *Queries) NuGetInsertSymbolPackage(ctx context.Context, arg NuGetInsertSymbolPackageParams) error {
+	_, err := q.db.Exec(ctx, nuGetInsertSymbolPackage, arg.VersionID, arg.ItemID)
+	return err
 }
 
 const nuGetInsertTombstone = `-- name: NuGetInsertTombstone :one

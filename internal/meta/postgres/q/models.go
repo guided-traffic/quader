@@ -1893,12 +1893,12 @@ type NpmVersion struct {
 }
 
 type NugetSymbolFile struct {
-	RepositoryID int64
-	SymbolKey    string
-	VersionID    int64
-	ItemID       int64
-	PdbKind      string
-	Checksum     []byte
+	RepositoryID  int64
+	SymbolKey     string
+	ItemID        int64
+	PdbKind       string
+	Checksum      []byte
+	PackageItemID int64
 }
 
 type NugetSymbolPackage struct {

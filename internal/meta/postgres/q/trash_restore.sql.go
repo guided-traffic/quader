@@ -389,7 +389,7 @@ SELECT i.id, i.repo_id, i.trash_operation::text AS operation, (i.path COLLATE "C
        COALESCE(i.size, 0)::bigint AS size, COALESCE(i.version_id, 0)::bigint AS version_id, i.generated
   FROM items i
  WHERE i.trash_operation = ANY($1::text[]::uuid[]) AND i.trashed_at IS NOT NULL AND i.kind = 'file'
- ORDER BY i.trash_operation, i.path COLLATE "C", i.id
+ ORDER BY i.trash_operation, i.generated, i.path COLLATE "C", i.id
 `
 
 type TrashedFilesOfOperationsRow struct {
@@ -403,8 +403,9 @@ type TrashedFilesOfOperationsRow struct {
 	Generated  bool
 }
 
-// Every trashed file of the operations, in path order: what a restore or a permanent removal cuts into units. trash: reads the trashed
-// rows.
+// Every trashed file of the operations: what a restore or a permanent removal cuts into units. In path order, what Quader generated
+// after what it was generated from: a restore that replaces a file clears that file's path first, whose removal takes the generated files
+// beside it along (NuGet's PDBs, Q-NUGET-262). trash: reads the trashed rows.
 func (q *Queries) TrashedFilesOfOperations(ctx context.Context, ids []string) ([]TrashedFilesOfOperationsRow, error) {
 	rows, err := q.db.Query(ctx, trashedFilesOfOperations, ids)
 	if err != nil {

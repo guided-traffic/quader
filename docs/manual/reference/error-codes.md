@@ -246,7 +246,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>149 codes</summary>
+<summary>150 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -331,6 +331,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `npm_stale_rev` | **npm revision is stale.** Another write changed the package after the document was read; read it again with ?write=true. |
 | `npm_version_exists` | **npm version exists.** The version was published before. A name and version are never accepted again with other bytes. |
 | `npm_version_unpublished` | **npm version unpublished.** The version was unpublished and is never accepted again; publish a new version. |
+| `nuget_package_missing` | **NuGet package missing.** A symbol package is of use only with the package of its version, which the repository does not hold: restore the package from the trash can first. The symbol package stays where it was. |
 | `nuget_symbol_package_exists` | **NuGet symbol package exists.** The version holds a symbol package with other bytes. Symbols must match the binaries of the immutable package, so a symbol package is never replaced: push the package and its symbols under a new version. |
 | `nuget_version_deleted` | **NuGet version deleted.** The version was removed from the repository and its number is never accepted again, whatever the bytes. Push the package under a new version. |
 | `nuget_version_exists` | **NuGet version exists.** The version is stored in the repository with other bytes. A version is immutable: push the changed package under a new version. |
