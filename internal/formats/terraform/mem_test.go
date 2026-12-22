@@ -290,14 +290,26 @@ func memPublicOf(fingerprint string) (string, error) {
 	return string(b), err
 }
 
+// memSigned are the signatures memSign made: one content has one signature for a fixture key, though its salt is drawn at random, so that
+// two hosts of one fixture hold the same bytes (check 36).
+var memSigned sync.Map
+
 // memSign signs data with one of the fixture keys at a fixed time after their creation.
 func memSign(fingerprint string, data []byte) (rows.Signature, error) {
+	of := fingerprint + "\x00" + string(data)
+	if sig, ok := memSigned.Load(of); ok {
+		return sig.(rows.Signature), nil
+	}
 	k, err := memKeyOf(fingerprint)
 	if err != nil {
 		return rows.Signature{}, err
 	}
 	sig, err := openpgp.DetachSignBinary(data, []*openpgp.Key{k}, openpgptest.RSACreated.Add(2*time.Hour))
-	return rows.Signature{Signature: sig, Fingerprint: fingerprint}, err
+	if err != nil {
+		return rows.Signature{}, err
+	}
+	first, _ := memSigned.LoadOrStore(of, rows.Signature{Signature: sig, Fingerprint: fingerprint})
+	return first.(rows.Signature), nil
 }
 
 func (m *memStore) signers() []string {

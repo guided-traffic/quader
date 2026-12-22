@@ -86,6 +86,8 @@ func conformance() formattest.Fixture {
 			{Spellings: []string{"7zip"}},
 			{Spellings: []string{"acme.core+x"}},
 		},
+		// Check 36: a reference with its binary, uploaded again as another recipe revision (R-CONAN-015).
+		Again:        &formattest.AgainFixture{First: held, Second: uploaded(newer)},
 		OtherPackage: &formattest.OtherPackage{Name: "acme-other", Seed: uploaded(conantest.Recipe("acme-other/0.1.0", "one"))},
 		Inspect:      inspectCases(recipe, binary),
 		Content: []formattest.ContentCase{

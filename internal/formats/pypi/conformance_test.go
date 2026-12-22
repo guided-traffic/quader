@@ -77,6 +77,16 @@ func conformance() formattest.Fixture {
 			{Spellings: []string{"zope-interface", "zope.interface"}},
 			{Spellings: []string{"six"}},
 		},
+		// Check 36: a version's wheel with its core metadata and provenance and its sdist; a file name takes no other bytes (R-PYPI-012).
+		Again: &formattest.AgainFixture{
+			First: func(h *formattest.Host) error {
+				if err := attestedSix(h); err != nil {
+					return err
+				}
+				return sdist("six", "1.17.0")(h)
+			},
+			Second: uploadFile("six", "1.17.0", sixWheel, wheelOf("six", "1.17.0", "other bytes")),
+		},
 		OtherPackage: &formattest.OtherPackage{Name: "seven", Seed: wheel("seven", "1.0")},
 		Inspect: append(
 			formattest.InspectZip(FilePath("six", sixWheel), "six-1.17.0.dist-info/METADATA"),

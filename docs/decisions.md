@@ -17555,10 +17555,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-453 questions on [spec/architecture.md](spec/architecture.md).
+454 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 453 questions</summary>
+<summary>Q-ARCH: 454 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18015,6 +18015,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1544](spec/architecture.md#q-arch-1544--the-point-in-time-drill-ends-with-a-backup-that-adopts-its-target) | The point-in-time drill ends with a backup that adopts its target | Decided by the development agent on 2026-12-22 | (a). | — |
 | [Q-ARCH-1545](spec/architecture.md#q-arch-1545--two-registries-sweeps-share-one-frame-and-the-audit-log-says-why-a-file-went) | Two registries' sweeps share one frame, and the audit log says why a file went | Decided by the development agent on 2026-12-22 | (a) A frame `internal/formatdata/layersweep`; a format gives its statements and its repositories; the removal carries a reason, `unreferenced`, which its cascade inherits | — |
 | [Q-ARCH-1546](spec/architecture.md#q-arch-1546--every-formats-removals-follow-the-platforms-journal-and-the-descriptor-states-nothing) | Every format's removals follow the platform's journal, and the descriptor states nothing | Decided by the development agent on 2026-12-22 | (a) The field and what only it needs go | [ADR-569](#adr-569--a-format-states-in-its-descriptor-that-it-journals-its-removals-itself), [ADR-917](#adr-917--a-format-may-ask-the-platform-to-journal-each-stored-file) |
+| [Q-ARCH-1548](spec/architecture.md#q-arch-1548--the-kit-holds-every-format-to-a-file-deleted-twice) | The kit holds every format to a file deleted twice | Decided by the development agent on 2026-12-22 | (a) A check of the format contract's kit, with the platform's facts for the hook to ask | — |
 
 </details>
 

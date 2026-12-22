@@ -3204,6 +3204,24 @@ flowchart LR
   batches with the whole operation as the hooks' scope, which queues their blobs for collection. An operation expires by its own
   `trashed_at`. It removes what the trash holds and nothing else, and journals nothing: the trash is the deletion
   ([Q-STOR-760](#q-stor-760--the-trash-is-the-deletion-a-purge-frees-what-an-operation-holds)).
+- Two deletions of the same file do not touch each other. Whatever is purged, restored or removed for good in between, the file that is
+  left, live or in the trash can, is whole: its version, its place in the format's documents, its signatures, its page. The item store
+  tells a format's hook what another file still holds ([Q-STOR-857](#q-stor-857--the-item-store-tells-a-hook-what-another-file-still-holds)),
+  and a version's row goes with its last file ([Q-STOR-858](#q-stor-858--a-versions-row-goes-with-its-last-file)). Kit check 36 holds every
+  format to it ([Q-ARCH-1548](architecture.md#q-arch-1548--the-kit-holds-every-format-to-a-file-deleted-twice)).
+
+  | Format | Its rows, by which key | A purge | A permanent removal | The same coordinates while they lie in the trash can |
+  |---|---|---|---|---|
+  | Alpine, Conda, CRAN, Debian, Hex, RPM, VSX | the file's row, by the item's id | deletes it | deletes it | refused |
+  | Cargo, Composer, Go, Helm, Pub | the version, by name and version | makes it the tombstone | makes it the tombstone | refused |
+  | RubyGems | the file, by gem, version and platform | makes it the tombstone | makes it the tombstone | refused |
+  | Ansible, npm, NuGet, Terraform | the version, by name and version; the tombstone stands since the deletion | deletes what is left of the version | deletes the version, leaves the tombstone | refused |
+  | PyPI | the file, by project and file name | makes it the tombstone, unless another file holds the name | makes it the tombstone; trashed while an earlier deletion holds the name | taken, the same bytes alone |
+  | Maven | the file, by path; a snapshot build, by its stamp | deletes a build no file is left of | makes the file the tombstone, deletes a build no file is left of | taken, the same bytes alone |
+  | Conan | a revision's files, by the item's id; the revision, by its name | deletes a revision without a file | deletes a revision without a file | taken |
+  | OCI, Ollama | the manifest, by name and digest | deletes it, unless another file holds it | deletes it, unless an earlier deletion holds it | taken |
+  | Hugging Face | the commit, by its version row; a branch or a tag, by the model and its name | deletes the commits | deletes the commits | taken as another commit |
+  | Generic | none | nothing | nothing | taken |
 - Format tombstones ([formats/npm.md](formats/npm.md) R-NPM-008,
   [formats/nuget.md](formats/nuget.md) R-NUGET-006) are not trash entries. A format writes them in its removal hook, in the transaction that trashes or
   removes the version.

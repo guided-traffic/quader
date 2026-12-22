@@ -110,10 +110,10 @@ func TestR_ARCH_010_Defects(t *testing.T) {
 		{"R-ARCH-009 a tag-changing Admin route that raises no revision fails check 9", testformat.TagWithoutRevision, formattest.CheckRevision, "must raise it", nil},
 		{"R-ARCH-015 a LocalDocument that answers a revision its document was not rendered at fails check 9", testformat.StaleLocalRevision, formattest.CheckRevision, `LocalDocument of "left-pad" answers the revision 0 and rev_seq is 1`, nil},
 		{
-			// Check 13 fails with it: the seed of the restore case trashes the tarball without a request.
+			// Checks 13 and 36 fail with it: the seed of the restore case and the histories of check 36 trash the tarball without a request.
 			"R-STOR-018 a removal hook that needs the request fails check 9", testformat.RemovalNeedsARequest, formattest.CheckRevision,
 			`change "delete of a tarball (OnItemsRemoved)" replayed as a removal without a request: the removal of [left-pad/-/left-pad-1.0.0.tgz] fails`,
-			[]formattest.Check{formattest.CheckAuthzPaths},
+			[]formattest.Check{formattest.CheckAuthzPaths, formattest.CheckTrashTwice},
 		},
 		{
 			"R-ARCH-010 a name rule that keeps the case of a spelling fails check 10", testformat.NamesCaseSensitive, formattest.CheckNames, "normalize to",

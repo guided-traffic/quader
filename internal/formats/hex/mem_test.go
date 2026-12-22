@@ -62,10 +62,11 @@ type packageKey struct {
 }
 
 // twin is the in-memory twin of the data port: the releases by repository, name and version in the order of their publishes, and the
-// published and retirement events. It knows nothing of the items' state: a row is served until its tarball is removed for good, and
-// has the documentation it was given.
+// published and retirement events. Of the items' state it knows what the admission of a publish asks, whether a tarball lies in the
+// trash; a row is served until its tarball is removed for good, and has the documentation it was given.
 type twin struct {
 	mu        sync.Mutex
+	host      *formattest.Host // told by a request below api/ (call, post); nil in a test without one
 	releases  []twinRow
 	published []rows.Published
 	retired   []rows.RetireChange
@@ -164,8 +165,12 @@ func (t *twin) Release(_ context.Context, _ formats.Tx, repoID int64, name, vers
 		return rows.Held{}, false, nil
 	}
 	r := t.releases[i]
+	trashed := false
+	if t.host != nil {
+		_, trashed = t.host.ItemState(r.ItemID)
+	}
 	return rows.Held{
-		Version: r.Version, InnerChecksum: r.InnerChecksum, OuterChecksum: r.OuterChecksum, Stored: r.ItemID != 0, Retired: r.retired,
+		Version: r.Version, InnerChecksum: r.InnerChecksum, OuterChecksum: r.OuterChecksum, Stored: r.ItemID != 0, Trashed: trashed, Retired: r.retired,
 		DocsItem: r.docs,
 	}, true, nil
 }
@@ -489,6 +494,7 @@ func hostOptions() formattest.HostOptions {
 
 // post sends the publish of a tarball under the path's name.
 func post(h *formattest.Host, name string, body []byte) (*formattest.Response, error) {
+	bind(h)
 	return h.Serve(context.Background(), http.MethodPost, "api/packages/"+name+"/releases", bytes.NewReader(body), false,
 		func(r *http.Request) {
 			r.ContentLength = int64(len(body))
@@ -496,8 +502,18 @@ func post(h *formattest.Host, name string, body []byte) (*formattest.Response, e
 		})
 }
 
+// bind gives the twin of a host's data port the host it reads the items' state from.
+func bind(h *formattest.Host) {
+	if t, ok := h.FormatData(ID).(*twin); ok {
+		t.mu.Lock()
+		defer t.mu.Unlock()
+		t.host = h
+	}
+}
+
 // call sends a request below api/ with a body, nil for none.
 func call(h *formattest.Host, method, p string, body []byte) (*formattest.Response, error) {
+	bind(h)
 	return h.Serve(context.Background(), method, p, bytes.NewReader(body), false,
 		func(r *http.Request) { r.ContentLength = int64(len(body)) })
 }

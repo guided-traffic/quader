@@ -114,6 +114,14 @@ func checkMessages(f formats.Format, fx formattest.Fixture, c formattest.Check) 
 // write through them: its crafted inputs cost a second to build under the race detector.
 var sharedFixture = sync.OnceValue(testformat.Fixture)
 
+// putFile stores text at a/b.bin, as a client of /files/ does.
+func putFile(text string) func(*formattest.Host) error {
+	return func(h *formattest.Host) error {
+		h.PutItem("a/b.bin", "application/octet-stream", []byte(text))
+		return nil
+	}
+}
+
 func TestR_ARCH_010_KitSkips(t *testing.T) {
 	allSkipped := map[formattest.Check]string{
 		formattest.CheckAmbiguity: "no routes: the protocol is /files/", formattest.CheckRewrite: "no remote class",
@@ -128,6 +136,7 @@ func TestR_ARCH_010_KitSkips(t *testing.T) {
 	fx := formattest.Fixture{
 		Paths: []formattest.PathCase{{Path: "a/b.bin", Want: formats.PathInfo{Kind: formats.Content}}},
 		Skip:  allSkipped,
+		Again: &formattest.AgainFixture{First: putFile("one"), Second: putFile("two")}, // no format with local repositories skips check 36
 	}
 	t.Run("R-ARCH-010 a format without routes passes with reasoned skips, checks 2 and 3 still run", func(t *testing.T) {
 		rep := formattest.Evaluate(bare{}, fx)
@@ -147,7 +156,7 @@ func TestR_ARCH_010_KitSkips(t *testing.T) {
 			skips[c] = r
 		}
 		skips[formattest.CheckSetup] = ""
-		rep := formattest.Evaluate(bare{}, formattest.Fixture{Paths: fx.Paths, Skip: skips})
+		rep := formattest.Evaluate(bare{}, formattest.Fixture{Paths: fx.Paths, Skip: skips, Again: fx.Again})
 		if got := rep.Failed(); len(got) != 1 || got[0] != formattest.CheckSetup || !strings.Contains(messages(rep, formattest.CheckSetup), "without a reason") {
 			t.Fatalf("failed = %v: %v", got, rep)
 		}
@@ -159,7 +168,7 @@ func TestR_ARCH_010_KitSkips(t *testing.T) {
 			formattest.CheckHeaders, formattest.CheckSetup, formattest.CheckRevision, formattest.CheckNames, formattest.CheckView,
 			formattest.CheckShared, formattest.CheckAuthzPaths, formattest.CheckBastion, formattest.CheckPackageShape, formattest.CheckCatalogue,
 			formattest.CheckDelivery, formattest.CheckUpstreamDeleted, formattest.CheckAbsent, formattest.CheckWriteRefusals, formattest.CheckVersionPlan,
-			formattest.CheckHidden,
+			formattest.CheckHidden, formattest.CheckTrashTwice,
 		}
 		got := rep.Failed()
 		if len(got) != len(want) {

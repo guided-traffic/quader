@@ -4739,6 +4739,26 @@ Check 35 is specified with the documents of an endpoint with exposure rules ([en
     narrows no versions passes with no documents and fails with them or with a merge case's hidden version. Never skipped. In process,
     bytes, milliseconds.
 
+Check 36 is specified with the trash can ([storage.md](storage.md) R-STOR-022, R-STOR-023, built in `checks_twice.go`,
+[Q-ARCH-1548](#q-arch-1548--the-kit-holds-every-format-to-a-file-deleted-twice)):
+
+36. Deleted twice, for a format with local repositories: what a content case stores is stored, trashed and stored again in a fresh host;
+    then the deletions are purged and restored. The repository ends as the same history without the detour ends: the same items, versions,
+    attributes and properties, the same answers of the routes, the same facts of the package page.
+
+    | After store, trash, store again | Ends as |
+    |---|---|
+    | trash, purge the first, restore the second | the second stored, trashed, restored |
+    | trash, purge the second, restore the first | the first stored, trashed, restored |
+    | purge the first | the second stored |
+    | remove for good, restore the first | the first stored, trashed, restored |
+    | trash, purge both | the second stored, trashed, purged |
+
+    A format that refuses the second store answers so; the refusal then changes nothing of the deletion. One that takes it gives
+    `Fixture.Again`, which stores the same coordinates with the same bytes and with other ones. The files of a version that each hold it
+    alone are deleted apart as well, and the order of a purge and a restore makes no difference. Skipped by a format without local
+    repositories a user deletes from (the system format ClamAV). In process, bytes, below a second.
+
 A check that cannot apply to a format is skipped in the format's test with a stated reason (generic
 has no routes, no clients and no package names); a skip without a reason fails the check, so a
 later class cannot pass a check vacuously. The kit also refuses a skip that the format contradicts:
@@ -19986,6 +20006,24 @@ platform does not know, such as a version's number, and move no file.
 | (b) It stays for a format to come | No version of the contract | A second removal path beside the platform's, which each of the six had and each left deleted files served after a restore (Q-ANS-172, Q-NPM-134, Q-DEB-302, Q-OCI-358, Q-OLL-77, Q-NUGET-259) |
 
 **Choice:** (a).
+
+### Q-ARCH-1548 · The kit holds every format to a file deleted twice
+
+Status: **Decided by the development agent on 2026-12-22** (package TRASH-TWICE) — selected from the options below; it stands until the
+owner objects. **Built:** check 36, [checks_twice.go](../../internal/formats/formattest/checks_twice.go); `ItemsEvent.Held`, `InTrash` and
+`ForGood` join the contract. R-STOR-022.
+
+Context: an image deleted twice came back without its layers after one of its deletions was purged. PyPI, Maven, RubyGems, Debian and
+Hugging Face had faults of the same kind, and nothing would have told the next format.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A check of the format contract's kit, with the platform's facts for the hook to ask (chosen) | A format gets it with its registration and cannot be released without passing it; it reads what the format itself answers | A format that takes the coordinates again writes a fixture of some ten lines |
+| (b) The platform keeps it alone, and no format asks anything | Nothing to forget | The platform does not know what a format's row stands for: a path, a version, an item (Q-STOR-857 (c), (d)) |
+| (c) A test per format | Written where the fault was | 25 copies, and the next format has none |
+
+**Choice:** (a). The check compares with the same history without the detour, so it needs no list of tables and no expected documents. It
+found five formats' faults on its first run. The PostgreSQL side of each is one case in the format's own integration area.
 
 ## What this does not cover
 

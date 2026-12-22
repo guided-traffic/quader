@@ -1265,6 +1265,11 @@ func (f Format) OnItemsRemoved(ctx context.Context, _ formats.Tx, e formats.Item
 				return err
 			}
 		}
+		if e.Reason == "purge" && f.has(string(PurgeByCoordinates)) {
+			if err := f.purgeCoordinates(ctx, e, it.Item.Path); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
 }
@@ -1329,11 +1334,15 @@ func (f Format) Virtual() formats.VirtualAdapter { return virtualAdapter{f} }
 
 // Tarball builds an upload: a tar.gz whose package/package.json names the package
 // and its version.
-func Tarball(name, version string) []byte {
+func Tarball(name, version string) []byte { return tarball(name, version, "") }
+
+// tarball is [Tarball] with more at the end of its package.json: other bytes that declare the same version.
+func tarball(name, version, more string) []byte {
 	var buf bytes.Buffer
 	gz := gzip.NewWriter(&buf)
 	tw := tar.NewWriter(gz)
 	body, _ := json.Marshal(manifest{Name: name, Version: version})
+	body = append(body, more...)
 	_ = tw.WriteHeader(&tar.Header{Name: "package/package.json", Mode: 0o644, Size: int64(len(body)), Typeflag: tar.TypeReg})
 	_, _ = tw.Write(body)
 	_ = tw.Close()

@@ -68,6 +68,13 @@ func conformance(t testing.TB) formattest.Fixture {
 			{Spellings: []string{"com.example.tools:http-client"}},
 			{Spellings: []string{"org.apache.maven:Maven_Core"}},
 		},
+		// Check 36: a snapshot's build and a release's signed JAR with its POM; a path takes no other bytes again (Q-MVN-6).
+		Again: &formattest.AgainFixture{First: func(h *formattest.Host) error {
+			if err := snapshot(h); err != nil {
+				return err
+			}
+			return signed(h)
+		}, Second: deployed(jar, jarOf("other bytes"))},
 		OtherPackage: &formattest.OtherPackage{Name: "org.acme:tool", Seed: release("org.acme", "tool", "1.0")},
 		Inspect:      formattest.InspectXML(pom),
 		Content: []formattest.ContentCase{

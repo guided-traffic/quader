@@ -48,6 +48,14 @@ func stored(paths ...string) func(h *formattest.Host) error {
 	}
 }
 
+// put stores the kit's file in a local repository, as a PUT below /files/ does.
+func put(body string) func(h *formattest.Host) error {
+	return func(h *formattest.Host) error {
+		h.PutItem(kitFile, "application/octet-stream", []byte(body))
+		return nil
+	}
+}
+
 // conformance is the fixture of the generic format: the one route of its remote and virtual class (R-GENERIC-020), and no package
 // names, so the checks that hold a package and its versions do not apply. A local repository has no route; /files/ serves it and its own
 // tests hold it (Q-GENERIC-7, R-GENERIC-002). A virtual repository's walk over members of every format is the platform's, held by the
@@ -66,6 +74,8 @@ func conformance(t testing.TB) formattest.Fixture {
 			Docs:     []formattest.RemoteDoc{{Name: "the name of a moving path", Path: kitMoving, Variant: nameVariant, Body: []byte(kitFile)}},
 			Identity: "a file is passed through byte for byte, and the one document, a name, holds a path below the remote's URL and no address",
 		},
+		// Check 36: a file below /files/, which every local repository of the format serves without a route of its own.
+		Again: &formattest.AgainFixture{First: put("one"), Second: put("two")},
 		Content: []formattest.ContentCase{
 			{Name: "file", Path: kitFile, Remote: onRemote(), Seed: stored(kitFile)},
 			{Name: "HEAD of a file", Method: http.MethodHead, Path: kitFile, Remote: onRemote(), Seed: stored(kitFile)},

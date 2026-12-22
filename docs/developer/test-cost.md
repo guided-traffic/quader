@@ -4723,3 +4723,16 @@ development machine (`darwin/arm64`, load 28 to 45 beside other sessions' runs) 
 
 No e2e leg and no client image. With 25 formats only one whose requests ask for a stored build adds a case to the last test: two repositories,
 one package and about 0.1 s, in the one installation.
+
+## 168. What holding every format to a file deleted twice adds (TRASH-TWICE, 2026-12-22)
+
+Kit check 36 and one case per repaired format on PostgreSQL (storage.md Q-STOR-857, Q-STOR-858, architecture.md Q-ARCH-1548). Measured on
+the development machine (`darwin/arm64`, load about 26 beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Kit, every format's `TestR_ARCH_010_Conformance` | check 36: five histories, two cases for a format that takes the coordinates again; a format's own two files deleted apart | 0.00 to 1.15 s a format, 6.7 s over all 24 | what the fixtures store already, files of bytes | the unit job: about 7 s of processor time, spread over its packages [I] |
+| Unit, `formattest/testformat` | `TestR_STOR_022_KitCheck36`: passes, a refusing publish, the defect `purge-by-coordinates`, the missing fixture | below 1 s | files of 200 bytes | none measurable |
+| Integration, `pypilocal`, `mavenlocal`, `vsxlocal`, `huggingfacelocal` | a case each inside the area's existing test: no installation of its own | 0.1 to 0.5 s each | files of bytes | its shard: below 1 s [I] |
+
+No e2e leg and no client image. A new format adds its own run of the check, on average 0.3 s, and nothing to another format's.

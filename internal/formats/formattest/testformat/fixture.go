@@ -239,6 +239,12 @@ func Fixture() formattest.Fixture {
 		Copy: &formattest.CopyFixture{Package: "left-pad", Version: "1.0.0", Seed: func(h *formattest.Host) error {
 			return Publish(context.Background(), h, "left-pad", "1.0.0")
 		}},
+		Again: &formattest.AgainFixture{
+			First: publish("left-pad", "1.0.0"),
+			Second: func(h *formattest.Host) error {
+				return put(context.Background(), h, "left-pad/-/left-pad-1.0.0.tgz", tarball("left-pad", "1.0.0", "\n"), http.StatusCreated)
+			},
+		},
 		Skip: map[formattest.Check]string{
 			formattest.CheckView: "the test format has no package screens; the kit's own tests give it a view adapter (kit_view_test.go)",
 		},

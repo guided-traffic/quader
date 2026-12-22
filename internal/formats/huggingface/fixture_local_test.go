@@ -344,6 +344,17 @@ func seedLocal(id string, commits ...string) func(h *formattest.Host) error {
 	}
 }
 
+// tagged seeds testModel with the commits and names the first one v1.0.
+func tagged(commits ...string) func(h *formattest.Host) error {
+	return func(h *formattest.Host) error {
+		if err := seedLocal(testModel, commits...)(h); err != nil {
+			return err
+		}
+		tagLocal(h, testModel, "v1.0", commits[0])
+		return nil
+	}
+}
+
 // tagLocal points the tag name at a commit of the twin's rows, as the tag route will (R-HF-026).
 func tagLocal(h *formattest.Host, id, name, commit string) {
 	m := h.FormatData(ID).(*memStore)

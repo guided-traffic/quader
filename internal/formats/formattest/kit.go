@@ -53,7 +53,7 @@ var kitChecks = [...]Check{
 	CheckRevision, CheckNames, CheckView, CheckShared, CheckAuthzPaths, CheckWiki, CheckAdmission, CheckMalware, CheckSignatures,
 	CheckBastion, CheckLinks, CheckPackageShape, CheckCatalogue, CheckDelivery, CheckUpstreamDeleted, CheckAbsent, CheckSidecars,
 	CheckWriteRefusals, CheckVersionPlan, CheckExposure, CheckHidden, CheckCopy, CheckPassThrough, CheckFileProperties, CheckDocumentRows,
-	CheckExposedDocuments,
+	CheckExposedDocuments, CheckTrashTwice,
 }
 
 // checkNames are the short names of the checks, by number.
@@ -92,6 +92,7 @@ var checkNames = [...]string{
 	CheckFileProperties:   "file properties",
 	CheckDocumentRows:     "document rows",
 	CheckExposedDocuments: "exposed documents",
+	CheckTrashTwice:       "deleted twice",
 }
 
 // name is the short name of the check.
@@ -251,6 +252,9 @@ type Fixture struct {
 	// Copy is the fixture of check 31 for a format with a copier and without a View fixture: the version it copies into a second
 	// repository (storage.md R-STOR-019).
 	Copy *CopyFixture
+	// Again is the fixture of check 36 with other bytes at the same coordinates (storage.md R-STOR-023), required of a format that stores
+	// the coordinates of a deleted file again.
+	Again *AgainFixture
 	// Skip lists the checks that do not apply to the format, each with the reason.
 	// A skip without a reason fails the check, and so does a skip the format
 	// contradicts (a skipped check 1 on a format that has routes).
@@ -635,6 +639,7 @@ func checkRun(c Check) func(*run) {
 		CheckFileProperties:   (*run).fileProperties,
 		CheckDocumentRows:     (*run).documentRows,
 		CheckExposedDocuments: (*run).exposedDocuments,
+		CheckTrashTwice:       (*run).trashTwice,
 	}[c]
 }
 
@@ -781,6 +786,8 @@ func (r *run) declarationContradicts(c Check, reason string) string {
 		return fmt.Sprintf("%s is skipped (%s) and route %q declares ClientDigest.Checks", c, reason, r.declaresClientDigest())
 	case c == CheckSidecars && r.d.ChecksumSidecars:
 		return fmt.Sprintf("%s is skipped (%s) and the format declares ChecksumSidecars", c, reason)
+	case c == CheckTrashTwice && slices.Contains(r.d.Classes, formats.Local) && !r.d.SystemOnly:
+		return fmt.Sprintf("%s is skipped (%s) and the format has local repositories, whose files are deleted and restored", c, reason)
 	case c == CheckDocumentRows && r.d.DocumentRows:
 		return fmt.Sprintf("%s is skipped (%s) and the format states Descriptor.DocumentRows", c, reason)
 	}

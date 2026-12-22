@@ -235,6 +235,10 @@ func conformance(f *Format) formattest.Fixture {
 		Changes: nugetChanges(f),
 		// Check 31 (R-STOR-019): a version with its .nuspec and its symbol package; the View fixture's versions hold no files.
 		Copy: &formattest.CopyFixture{Package: "acme.widgets", Version: "1.0.0", Seed: seedCopy},
+		// Check 36: a package pushed through its route, which the content cases' seeds are not; a deleted number is taken (R-NUGET-006).
+		Again: &formattest.AgainFixture{
+			First: pushSigned("Acme.Widgets", "1.0.0", signedCMS(false, 1)), Second: pushSigned("Acme.Widgets", "1.0.0", signedCMS(true, 0)),
+		},
 		// The package beside every content case's own, for check 21 (R-BAS-086): no case reads it.
 		OtherPackage: &formattest.OtherPackage{Name: "newtonsoft.json", Seed: seedOtherPackage},
 		Names: []formattest.NameCase{

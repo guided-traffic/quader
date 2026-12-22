@@ -320,6 +320,9 @@ func conformance() formattest.Fixture {
 			Identity: "the handlers render every answer from the stored documents, and no stored document names an address of the upstream (R-HF-008)",
 		},
 		Inspect: formattest.InspectJSON(FilePath(testModel, refusedCommit, "config.json")),
+		// Check 36: a model of two commits with a tag, uploaded again after its deletion: a commit's ID is drawn anew, so the upload makes
+		// another one, whose branch and tag take the names of the first (Q-HF-76, Q-HF-80).
+		Again: &formattest.AgainFixture{First: tagged(keptCommit, refusedCommit), Second: tagged(otherCommit)},
 		Content: append([]formattest.ContentCase{
 			{Name: "model info", Path: "api/models/" + testModel, Remote: onRemote()},
 			{Name: "model info of an unknown model", Path: "api/models/acme/nope", Remote: onRemote(), Status: http.StatusNotFound},

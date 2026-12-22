@@ -147,6 +147,14 @@ func conformance() formattest.Fixture {
 				Uploads: &memSessions{sessions: map[uuid.UUID]*memSession{}, partSize: 5 << 20},
 			}
 		},
+		// Check 36: the tag 1 of app, pushed again on another layer (Q-OCI-340).
+		Again: &formattest.AgainFixture{First: seed, Second: func(h *formattest.Host) error {
+			bind(h)
+			layer := []byte("another layer")
+			h.PutItem(BlobPath("app", sha(seedConfig)), "application/octet-stream", seedConfig)
+			h.PutItem(BlobPath("app", sha(layer)), "application/octet-stream", layer)
+			return pushManifest(h, "app/manifests/1", imageManifestBytes(sha(seedConfig), sha(layer)))
+		}},
 		Signatures: signatureCases(),
 		GateCases:  gateCases(),
 		Protocol:   protocol,

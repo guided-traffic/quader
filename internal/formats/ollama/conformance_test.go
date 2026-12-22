@@ -64,7 +64,9 @@ func conformance() formattest.Fixture {
 		// Check 31 copies a list's tag with its child, the child's config and layers (R-STOR-119, Q-OLL-61).
 		Copy:         &formattest.CopyFixture{Package: name, Version: "latest", Seed: pushList(name, "latest", "child")},
 		OtherPackage: &formattest.OtherPackage{Name: "team/other", Seed: pushModel("team/other", "1b", "other")},
-		Inspect:      formattest.InspectJSON(ManifestPath(name, digestZero)),
+		// Check 36: the tag latest of a model, pushed again as another model (Q-OLL-81).
+		Again:   &formattest.AgainFixture{First: pushModel(name, "latest", "one"), Second: pushModel(name, "latest", "two")},
+		Inspect: formattest.InspectJSON(ManifestPath(name, digestZero)),
 		Content: []formattest.ContentCase{
 			{Name: "manifest by tag", Path: "v2/team/llama/manifests/latest", Seed: seed("latest")},
 			{Name: "manifest by tag, HEAD", Method: http.MethodHead, Path: "v2/team/llama/manifests/latest", Seed: seed("latest")},
