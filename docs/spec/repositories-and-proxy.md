@@ -8259,7 +8259,7 @@ Context: R-AUTHZ-026 assigns a repository to a project in the transaction that c
 
 ### Q-REPO-126 · A project administrator's create names its project, and the refusals answer with their own code
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded in part by [Q-REPO-212](#q-repo-212--a-repository-is-addressed-inside-its-project-and-no-repository-is-shared) and [Q-AUTHZ-209](authorization.md#q-authz-209--a-projects-policies-and-service-accounts-are-named-within-the-project-administrators-keep-instance-wide-ones)**: no key carries a prefix, so `project_prefix_required` and `unknown_project` go; the members and the deploy target are bare keys of the project and an unknown one is `invalid_member` (`invalid_deploy_target`).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded in part by [Q-REPO-212](#q-repo-212--a-repository-is-addressed-inside-its-project-and-no-repository-is-shared) and [Q-AUTHZ-209](authorization.md#q-authz-209--a-projects-policies-and-service-accounts-are-named-within-the-project-administrators-keep-instance-wide-ones)**: no key carries a prefix, so `project_prefix_required` and `unknown_project` go; the members and the deploy target are bare keys of the project and an unknown one is `invalid_value` at the member with the reason `unknown` (the deployment target the reason `deploy_target`).
 
 Context: Q-AUTHZ-176 and Q-AUTHZ-178 fix the prefix and the virtual rule. Open: how the violations are reported, what a caller that only administers a project must send, and whether the prefix applies to a holder of `repositories:write-config`.
 
@@ -8610,7 +8610,7 @@ project (R-AUTHZ-026); Q-REPO-127 and Q-REPO-128 keep installation-level paths f
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) Whoever may update the remote | The update right | No rule | A delegate decides how much of a public registry the installation downloads and stores |
-| (b) `repositories:write-config` sets the mode and the mirror members; a project administrator keeps what is stored, changes `paused` and turns the mode back to `pullThrough` (chosen) | 422 `mirror_restricted` for any other change by a project administrator | Volume and egress stay an installation decision; a delegate can still stop or pause what costs | A team that wants a mirror asks an administrator |
+| (b) `repositories:write-config` sets the mode and the mirror members; a project administrator keeps what is stored, changes `paused` and turns the mode back to `pullThrough` (chosen) | 422 `invalid_value` with the reason `admin_only` at the changed member for any other change by a project administrator | Volume and egress stay an installation decision; a delegate can still stop or pause what costs | A team that wants a mirror asks an administrator |
 | (c) A per-project allowance with a byte budget | Delegated mirrors within a budget | Self-service | A budget model for one feature; quotas per project do not exist |
 
 **Choice:** (b). The comparison is with the canonical stored section under the row lock, as in Q-REPO-127: a document read and
@@ -9537,7 +9537,7 @@ chose.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The stored include list, exclude list, url and extra hosts are frozen while the stored mode is mirror and the write keeps it (chosen) | 422 `mirror_restricted` at the pointer of the changed member; a write that also sets `pullThrough` may change them | Closes the widening and the redirect with the rule that already freezes the settings; the lists are compared as sets, so a document sent back in another order saves | A project administrator cannot narrow a mirror's patterns; it turns the mode back to `pullThrough` first |
+| (a) The stored include list, exclude list, url and extra hosts are frozen while the stored mode is mirror and the write keeps it (chosen) | 422 `invalid_value` with the reason `admin_only` at the pointer of the changed member; a write that also sets `pullThrough` may change them | Closes the widening and the redirect with the rule that already freezes the settings; the lists are compared as sets, so a document sent back in another order saves | A project administrator cannot narrow a mirror's patterns; it turns the mode back to `pullThrough` first |
 | (b) A bound on the number or shape of patterns | At most n patterns, none a single character | No freeze | Any number is a choice; two-letter prefixes still cover a registry |
 | (c) A byte bound a delegate cannot change | `maxBytes` becomes mandatory | Bounds the volume | The scope and the upstream stay a delegate's; volume is only one of the harms |
 
@@ -11906,7 +11906,7 @@ repositories (R-REPO-071), a team that keeps its own remote `npmjs` and lists `u
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Refuse the second with 422 `invalid_member` (chosen) | A document rule of `validateVirtual` | Every format's paths stay unambiguous; no format changes; the rule is one line of the member list | A team that wants both renames its own repository |
+| (a) Refuse the second with 422 `duplicate` at the member (chosen) | A document rule of `validateVirtual` | Every format's paths stay unambiguous; no format changes; the rule is one line of the member list | A team that wants both renames its own repository |
 | (b) Qualify the key in every format's paths (`members/upstream/npmjs/…`) | A change of the paths of three formats | Both members possible | Path grammars of Debian and Ansible change; a qualified key in a path segment needs escaping or a new route |
 | (c) Allow it, the first member wins | Nothing | — | A client's path names the wrong member, silently |
 
