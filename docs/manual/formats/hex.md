@@ -80,7 +80,7 @@ URL and the remote's own `public_key`.
 | the upstream replaced a release | the new file replaces the stored one; the audit log names both checksums (`proxy.upstream_replaced`) |
 | you change the upstream's keys | everything the old keys checked is read again; while the upstream is down, requests fail |
 
-A `mix.lock` written against a replaced file no longer matches; `mix deps.update <name>` takes the new one.
+A `mix.lock` written against a replaced file no longer matches; `mix deps.unlock <name>` and `mix deps.get` take the new one.
 
 Quader stores nothing it could not check: a failed check answers `502` with the reason, which Mix does not print.
 

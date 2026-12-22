@@ -101,3 +101,67 @@ func TestTheStubAnswersAsHexPm(t *testing.T) {
 		t.Errorf("the counts %+v", c.Entries)
 	}
 }
+
+// TestR_HEX_027_TheE2EStubServesItsPackageAndItsControl: NewE2E serves its package on any host name without a publication time, verified
+// through the root keys its control API hands out; the control API refuses a call without the token, replaces the release's Package and
+// tarball under the same version and puts the first back; the stub of the integration tests has no control API. In process, tarballs of a
+// few hundred bytes.
+func TestR_HEX_027_TheE2EStubServesItsPackageAndItsControl(t *testing.T) {
+	const token = "control-token"
+	s, now, lim := NewE2E(token), time.Now(), registry.DefaultLimits()
+	do := func(method, path, auth string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		r := httptest.NewRequest(method, "https://hexstub.ns.svc"+path, nil)
+		if auth != "" {
+			r.Header.Set("Authorization", "Bearer "+auth)
+		}
+		s.ServeHTTP(w, r)
+		return w
+	}
+	if w := do(http.MethodGet, "/-/stub/root-keys", ""); w.Code != http.StatusUnauthorized {
+		t.Fatalf("the control API without the token: %d", w.Code)
+	}
+	root, err := registry.RootKeysOf(do(http.MethodGet, "/-/stub/root-keys", token).Body.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	get := func(p string) []byte { return do(http.MethodGet, "/"+E2ERepo+"/"+p, "").Body.Bytes() }
+	lists, err := registry.LoadKeyLists(registry.KeyListFiles{Intermediate: get("keys/intermediate"), Signing: get("keys/signing")}, root, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// served is the release the package lists, verified, and whether the tarball is the bytes of the spec.
+	served := func(spec hextest.Spec) {
+		t.Helper()
+		payload, err := lists.Open(get("packages/"+E2EPackage), registry.ResourcePackage, lim, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		pkg, err := registry.DecodePackage(payload, lim)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := hextest.ReleaseOf(hextest.Build(spec), Published())
+		if len(pkg.Releases) != 1 || pkg.Releases[0].Version != E2EVersion || pkg.Releases[0].PublishedAt != nil ||
+			!bytes.Equal(pkg.Releases[0].OuterChecksum, want.OuterChecksum) {
+			t.Errorf("the package lists %+v, want %s %s with the spec's checksum and no publication time", pkg.Releases, E2EPackage, E2EVersion)
+		}
+		if !bytes.Equal(get("tarballs/"+E2EPackage+"-"+E2EVersion+".tar"), hextest.Build(spec)) {
+			t.Errorf("the tarball is not the spec's (%s)", spec.Note)
+		}
+	}
+	served(E2ESpec())
+	if w := do(http.MethodPost, "/-/stub/replace", token); w.Code != http.StatusNoContent {
+		t.Fatalf("replace: %d", w.Code)
+	}
+	served(E2EReplaced())
+	if w := do(http.MethodPost, "/-/stub/reset", token); w.Code != http.StatusNoContent {
+		t.Fatalf("reset: %d", w.Code)
+	}
+	served(E2ESpec())
+	w := httptest.NewRecorder()
+	New().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "https://"+Host+"/-/stub/root-keys", nil))
+	if w.Code != http.StatusNotFound {
+		t.Errorf("the control API of New: %d, want 404", w.Code)
+	}
+}

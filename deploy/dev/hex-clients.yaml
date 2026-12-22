@@ -1,0 +1,97 @@
+# The client pod of the Hex e2e set (formats/hex.md R-HEX-021, R-HEX-027, Q-HEX-38, docs/developer/e2e.md#the-hex-tests): one Pod of the
+# official Elixir image with the Hex client and rebar3, trusting the dev CA through HEX_CACERTS_PATH (which Hex reads; each case names the
+# same file in ssl_cacerts_path of rebar3's global configuration), and a forwarder that carries 127.0.0.1:<edge port> of the pod to the
+# in-cluster edge, so that `https://localhost:<edge port>/api/hex/...`, the repository URL of the setup, works unchanged and the edge's
+# certificate is verified for `localhost`.
+#
+# Mix and rebar3 need no root: each case keeps its HOME (~/.hex with Hex's configuration and cache, ~/.mix, rebar3's configuration and
+# cache) and its projects below /tmp. So the pod runs as a user without privileges under the Pod Security level `restricted`, in a namespace
+# of its own beside the other formats' client namespaces. Nothing else runs there, no ServiceAccount token is mounted, and the pod carries
+# no credential: the tests hand each script the token it needs on its standard input.
+#
+# The NetworkPolicy lets the pod reach the cluster's DNS and the edge and nothing else (R-HEX-021: the stub is the upstream, no request
+# leaves the stack): a request to hex.pm, repo.hex.pm or builds.hex.pm, the clients' defaults, would fail instead of reaching it.
+#
+# deploy/dev/e2e.sh (marker HEX-13 hex) applies this file after replacing the variables below with sed; render() does not know them.
+# Nothing applies it but the e2e sets that use the clients.
+#
+#   ${POD}         pod name: quader-e2e-hex-mix
+#   ${IMAGE}       the image built by test/e2e/hexclients/build.sh (quader-e2e-hexclients-mix:<DEV_TAG>)
+#   ${EDGE_PORT}   the port of the edge (QUADER_DEV_HTTP_PORT), the forwarder's listener and the port of the repository URL
+#   ${TARGET}      host:port the forwarder relays to (the in-cluster HAProxy Ingress)
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: quader-e2e-hex
+  labels:
+    app.kubernetes.io/part-of: quader-dev
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: quader-e2e-hex-egress
+  namespace: quader-e2e-hex
+  labels:
+    app.kubernetes.io/part-of: quader-dev
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+          podSelector: { matchLabels: { k8s-app: kube-dns } }
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: ingress-controller } }
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ${POD}
+  namespace: quader-e2e-hex
+  labels:
+    app.kubernetes.io/name: quader-e2e
+    app.kubernetes.io/component: e2e-hex-client
+    app.kubernetes.io/part-of: quader-dev
+spec:
+  terminationGracePeriodSeconds: 5
+  # The client runs on the control-plane node like the other client pods: a drain of a worker node never evicts it, and one copy of the
+  # image is loaded into the cluster.
+  nodeSelector: { node-role.kubernetes.io/control-plane: "" }
+  tolerations: [{ key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }]
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: client
+      image: ${IMAGE}
+      imagePullPolicy: IfNotPresent
+      args: ["-listen", "127.0.0.1:${EDGE_PORT}", "-to", "${TARGET}", "-target-file", "/tmp/target"]
+      env:
+        - { name: HOME, value: /tmp }
+        - { name: HEX_CACERTS_PATH, value: /etc/quader-ca/ca.crt }
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities: { drop: [ALL] }
+      # the entrypoint has checked the CA file (the last file it writes before it starts the forwarder)
+      readinessProbe:
+        exec: { command: ["test", "-e", "/tmp/ready"] }
+        periodSeconds: 2
+        failureThreshold: 60
+      resources:
+        requests: { cpu: 100m, memory: 256Mi }
+      volumeMounts:
+        # the dev CA, which HEX_CACERTS_PATH names
+        - { name: ca, mountPath: /etc/quader-ca, readOnly: true }
+  volumes:
+    - { name: ca, configMap: { name: quader-e2e-hex-ca } }

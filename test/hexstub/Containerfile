@@ -1,0 +1,10 @@
+# The image of the counting Hex repository test upstream (test/hexstub/cmd/hexstub): a static binary on the release image's base, with the
+# package of the e2e set made in memory at start (hexstub.NewE2E) and its keys made at start. It is not the release image and is never
+# pushed; `make hex-stub-image` builds it. It serves TLS only: a certificate (or -self-signed) must be given at start.
+ARG RUNTIME_BASE_IMAGE
+FROM ${RUNTIME_BASE_IMAGE}
+ARG TARGETARCH
+COPY hexstub-linux-${TARGETARCH} /hexstub
+USER 65532:65532
+EXPOSE 8443
+ENTRYPOINT ["/hexstub"]

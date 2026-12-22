@@ -4309,3 +4309,29 @@ unless marked [I].
 
 No e2e case and no new set: Mix's and rebar3's own runs stay in Hex's e2e leg, which this package does not change. With 25 formats nothing
 grows: each format's screens are bounded by its budget of twelve, and its setup is tested by its own unit tests.
+
+## 146. What the Hex format's e2e leg adds (HEX-13, 2026-12-22)
+
+The format's leg with one client image (Mix of `elixir:1.20.5-otp-29-slim` with the Hex client 2.8.0 and rebar3 3.28.1), the Hex test
+upstream in the cluster and the nightly's `format-hex` (formats/hex.md R-HEX-021, R-HEX-027; Q-HEX-129 to Q-HEX-132). Measured on the
+development machine (the cluster `linux/arm64` in kind on a new cluster, the unit tests `darwin/arm64`, beside other sessions' runs at a
+load average of 9 to 14) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `test/hexstub` | `TestR_HEX_027_TheE2EStubServesItsPackageAndItsControl`: the e2e stub's package without a publication time, its control API behind its token | the package 0.76 s [V] | one package of a few hundred bytes in two builds | none measurable |
+| Unit, `internal/tools/ciworkflows` | the format in `e2eFormats`, the formats without a leg down to generic and clamav; push cases (the stub, the e2e test, the client and the manifests, and Hex's files of shared packages start `hex`; `untrusted` and names that only hold `hex`, `hexdump` and `tohex`, start npm's leg alone), a pin case (rebar3's pin starts `hex`) and one screens case; its job and its minutes in the lanes | the package 25.4 s [V], the cases under a second of it [I] | none | the job `unit tests`: under a second [I] |
+| Integration, unchanged | the areas `hexlocal`, `hexremote`, `hexvirtual` | as the sections of HEX-6 to HEX-CACHE | as there | nothing: no case is added |
+| e2e, set `hex` | `TestR_HEX_021_HexClients` (the pins' releases, the edge with its certificate, the `401`, no host outside), `TestR_HEX_021_HexCases` (case 1 Mix: publish, information, lock, installs file, `304`, retirement and audit, a replaced release; case 2 rebar3: fetch and lock) | go test 38.7 s and 37.8 s: 7.9 s (2 s of it a timeout) and 30 s (case 1 23 s, case 2 3.5 s, the rest the installation) [V] | `acme_hello` and the stub's `tiny` in two builds, a few hundred bytes each | no other leg: `e2e (hex)` starts only on a change of Hex's own files or of its pins (`e2e-legs.sh`) |
+| e2e, the step | `make e2e SET=hex`: the driver, the stub's image and pod, the client image loaded into kind, the go test, the evidence | 84 s the first time, 68 s the second [V] | as above | as above |
+| e2e, the leg as a whole | `make dev-up`, the step, `make dev-down` | `make dev-up` 245 s, the step 84 s, `make dev-down` 3 s [V]; in CI about 9 runner minutes [I: the three measured, the cache's restore of both images and the artifacts' upload, as `format-vsx`] | the client image of 344 MB unpacked | a push that changes the format or its pins: about 9 runner minutes [I] |
+| Client image | `quader-e2e-hexclients-mix`: the Hex archive and the rebar3 escript checked against their digests on the pinned image, the forwarder and the entrypoint | 39.6 s the first build on `linux/arm64` [V]; in CI only when the key of the set `hex` changes [I] | 344,166,076 bytes on `linux/arm64`, 328,664,164 on `linux/amd64` [V] | the job `clients images`, row `hex`: a lookup of about a minute on a hit [I], only on a run whose leg runs |
+| Test upstream image | `quader-e2e-hexstub`: the stub as its own process | built by `e2e.sh` in the leg, a few seconds [I] | 9,843,954 bytes [V] | `e2e (hex)` only |
+| Nightly, `format-hex` | the same leg in lane 2 after `format-vsx`: lanes 2 and 3 ended at 225 minutes, lane 1 at 260 (Q-ARCH-545) | 9 min [I] in `nightlyMinutes` | as above | lane 2: 225 to 234 minutes, still below lane 1's 260 |
+
+Measured, not a test: Mix 1.20 installs Hex from `installs/hex.csv`, and OTP 29 refuses the modules of `hex-1.x.csv`'s build (Q-HEX-129);
+Mix's daily check reads `installs/hex-1.x.csv` of the configured repository; `mix deps.update` does not take a replaced release (H-4687).
+The plan's step of about 60 s was an estimate; the measured 68 to 84 s are the driver's, the stub's and the image's start, of which the go
+test is 38 s. No render and no web unit is added. With 25 formats the cost stays a constant of the format's own: one leg started by its
+own files and its pins alone, one image that no other leg loads, and one job in the nightly's lane that ended first. Not measured: the leg
+on an amd64 runner and its minutes in CI; they come with its first runs.

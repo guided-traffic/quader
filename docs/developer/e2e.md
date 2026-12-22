@@ -5965,6 +5965,68 @@ make e2e SET=vsx                # the stub, the pod and every TestR_VSX_026_...
 CI runs `vsx` as the job `e2e (vsx)` of Test and Release on every change of the format's own files or its pins, and as `format-vsx` in
 lane 2 of the nightly; it does not hold Semantic Release back.
 
+## The Hex tests
+
+The Hex format ([R-HEX-021](../spec/formats/hex.md#r-hex-021--the-clients), [R-HEX-027](../spec/formats/hex.md#r-hex-027--test-suites-and-their-cost))
+has a set of its own, `hex`, with one client pod: Mix of Elixir 1.20.5 with the Hex client 2.8.0, and rebar3 3.28.1. One installation holds
+`hex-all`, a virtual over `hex-local` (its deploy target) and `hex-remote`, a remote of the Hex test upstream [test/hexstub](../../test/hexstub)
+in the cluster; a service account reads and deploys on `hex-*`. Each case runs in a `HOME` of its own below `/tmp/quader-hex/` and writes
+the setup's lines of R-HEX-022 itself, until the snippets exist ([Q-HEX-132](../spec/formats/hex.md#q-hex-132--the-set-writes-the-setups-lines-itself-until-the-snippets-exist)):
+the virtual's key file and `mix hex.repo set hexpm --url … --public-key … --no-oauth-exchange` for Mix, the global `rebar.config` for
+rebar3. The token goes in `HEX_REPOS_KEY` and `HEX_API_KEY` from standard input; every output the test keeps has `<token>` in its place.
+What the clients asked is read from Quader's request records of the `packages` replicas, each client known by its user agent.
+
+```mermaid
+flowchart LR
+  M["Mix + Hex 2.8.0<br/>rebar3 3.28.1<br/>HOME per case"] -- "https://localhost:&lt;edge port&gt;<br/>forwarder, token without scheme" --> E["edge"]
+  E --> V["hex-all"]
+  V --> L["hex-local<br/>acme_hello 1.0.0"]
+  V --> R["hex-remote<br/>root keys of the stub"]
+  R -- "names, packages/tiny, tarball" --> S["hexstub<br/>tiny 0.1.0, two builds"]
+```
+
+| Part | What it is |
+|---|---|
+| pins | `E2E_HEXCLIENTS_IMAGE` (`elixir:1.20.5-otp-29-slim` by digest), the Hex archive's release, Elixir, OTP and SHA-512, rebar3's release and SHA-256 (`E2E_HEXCLIENTS_*` of [tools/versions.env](../../tools/versions.env)). Renovate moves the image; Hex and rebar3 are moved by hand |
+| image | `make hex-clients-image` runs [build.sh](../../test/e2e/hexclients/build.sh): the [Dockerfile](../../test/e2e/hexclients/Dockerfile) fetches `installs/1.20.0/hex-2.8.0-otp-29.ez` of `builds.hex.pm` and the rebar3 escript of GitHub's release, checks each with `sha*sum --check`, installs the archive in `MIX_ARCHIVES` outside every `HOME`, replaces the image's rebar3 3.27.0 and refuses a client of another version or a Hex whose modules OTP 29 does not load ([Q-HEX-129](../spec/formats/hex.md#q-hex-129--the-client-image-takes-the-hex-archive-built-for-its-otp-from-installshexcsv)). The build's own BEAM runs map the JIT once (`+JMsingle`), so the image also builds across architectures. `quader-e2e-hexclients-mix:<tag>`, 344 MB on `linux/arm64`; a test image, never pushed |
+| reach and trust | the pod mounts the ConfigMap `quader-e2e-hex-ca` at `/etc/quader-ca` and names it in `HEX_CACERTS_PATH`, which Mix reads; rebar3 reads it from `ssl_cacerts_path` of its global configuration. The [entrypoint](../../test/e2e/hexclients/entrypoint.sh) refuses to start without it and starts the forwarder on `127.0.0.1:<edge port>` |
+| pod | [deploy/dev/hex-clients.yaml](../../deploy/dev/hex-clients.yaml), rendered by `e2e.sh` (`named_clients_up hex`): `quader-e2e-hex-mix` in the namespace `quader-e2e-hex` under Pod Security `restricted`, user 1000, no capability, `HOME=/tmp`; a NetworkPolicy that admits DNS and the edge alone. No `hostAliases`: no client step took longer than 5 s [V], so none waits on a host it cannot reach |
+| stub | [deploy/dev/hexstub.yaml](../../deploy/dev/hexstub.yaml), marker `HEX-13 hex` of `e2e.sh`, switch `QUADER_E2E_HEXSTUB=1`: one pod behind the Service `hexstub` on 443; `NewE2E` of [e2e.go](../../test/hexstub/e2e.go) serves the repository `e2e` with `tiny` 0.1.0 without a publication time. Its control API ([control.go](../../test/hexstub/control.go)) behind the token of the Secret `quader-hexstub` gives out the root keys made at start and replaces or resets the release ([Q-HEX-130](../spec/formats/hex.md#q-hex-130--the-e2e-stub-gives-out-its-root-keys-and-replaces-its-release-through-a-control-api)) |
+| tests | [hex_test.go](../../test/e2e/hex_test.go): `hexTry` and `hexMust` (a script through `kubectl exec`), `hexCase` and `hexIn` (a case's directory and `HOME`), `newHexEnv` (the account, the stub's keys, the three repositories, the virtual's key; the remote reads again after a second), `mix`, `api` and `rebar3` (the setup's lines), `hexEverywhere` (a grant seen by every `packages` replica), `hexRequests` (the records of the virtual's paths since a time), `mixLock` and `rebarLock` |
+
+| Test | What it proves |
+|---|---|
+| `TestR_HEX_021_HexClients` | Elixir, Hex and rebar3 are the releases the pins name; OTP's `httpc` reaches the edge with the certificate verified against `HEX_CACERTS_PATH` and reads Quader's `401`; `repo.hex.pm` is out of reach |
+| `TestR_HEX_021_HexCases`, case 1 | Mix: `mix deps.get` and `mix hex.publish package` of `acme_hello` (needs `tiny`) through the virtual, answered `201` with the token without a scheme; `mix hex.info` prints a date for `acme_hello` and none for `tiny`; a consumer's `mix deps.get` writes both releases' versions, inner and outer checksums into `mix.lock` and the daily check reads `installs/hex-1.x.csv` without a credential (`200`); again with Hex's cache, both registry documents answered `304`; `mix hex.retire` and then `mix hex.audit` fails naming the release; the stub replaces `tiny`, `mix deps.get` stops at "Registry checksum mismatch against lock (tiny 0.1.0)", `mix deps.unlock tiny` and `mix deps.get` take the new checksums |
+| case 2 | rebar3: `rebar3 get-deps` of a consumer of `acme_hello` writes `pkg_hash` and `pkg_hash_ext` of both into `rebar.lock`; again from the lock with an empty cache, both fetched and checked; every registry and tarball request with the token without a scheme ([Q-HEX-131](../spec/formats/hex.md#q-hex-131--rebar3s-case-fetches-with-rebar3-get-deps-the-package-mix-published)) |
+
+`mix deps.update tiny` does not take a replaced release: Hex 2.8.0 checks the release it resolves against the lock file it replaces
+([H-4687](../spec/formats/hex.md#h-4687--mix-depsupdate-does-not-take-a-replaced-release)).
+
+Measured locally on `linux/arm64` on 2026-12-22 (`make e2e SET=hex` twice on the worktree's own new cluster, beside other sessions'
+runs at a load average of 9 to 14) [V]: the go test of the set 38.7 s and 37.8 s: `TestR_HEX_021_HexClients` 7.9 s (2 s of it the
+timeout towards `repo.hex.pm`), `TestR_HEX_021_HexCases` 30 s (case 1 23 s, about 1.5 s per Mix command, of which the replacement about
+6 s; case 2 3.5 s; the rest the installation). The whole step 84 s the first time, with the stub's image built and the client image loaded
+into the cluster, and 68 s the second; `make dev-up` before it 245 s. The client image 344,166,076 bytes on `linux/arm64` and 328,664,164
+on `linux/amd64` (built across, [V]); the stub's 9,843,954 bytes. Data: `acme_hello` and the stub's `tiny` in two builds, a few hundred
+bytes each.
+
+What the registry, its signatures, the merge, the checks and the refusals do is tested once, in process, at the integration tier
+([hexlocal](../../test/integration/hexlocal), [hexremote](../../test/integration/hexremote), [hexvirtual](../../test/integration/hexvirtual));
+the set shows only what Mix and rebar3 do with Quader's answers. Not a case: `mix hex.publish docs`, `mix hex.docs fetch`,
+`mix hex.outdated`, `mix hex.publish --revert` and `rebar3 upgrade` (their requests are the integration tier's), a download redirected to
+the object store (the default profile serves tarballs itself).
+
+```shell
+make image-e2e && make dev-up
+make e2e SET=hex-clients        # build the client image, start the pod, run TestR_HEX_021_HexClients (the pod stays up)
+make e2e SET=hex-clients-down   # remove the pod and its namespace
+make e2e SET=hex                # the stub, the pod and every TestR_HEX_021_...
+```
+
+CI runs `hex` as the job `e2e (hex)` of Test and Release on every change of Hex's own files or its pins, and as `format-hex` in lane 2 of
+the nightly; it does not hold Semantic Release back.
+
 ## The signed links' cases
 
 One case in the leg of each format whose route declares that its clients check a digest ([storage.md](../spec/storage.md) R-STOR-071,

@@ -12,6 +12,7 @@
 //	GET https://hex.localhost/<repo>/docs/<name>-<v>.tar.gz        ─▶ the documentation of a release that has one
 //	what the repository does not hold                              ─▶ 404 text/plain, as hex.pm answers it
 //	Fault, Fail                                                    ─▶ names and a package with one check broken; a status for every request
+//	/-/stub/ of NewE2E                                             ─▶ the control API of the e2e set (control.go)
 package hexstub
 
 import (
@@ -71,6 +72,8 @@ type Release struct {
 	Docs []byte
 	// Retired is the release's retirement; nil for none.
 	Retired *registry.RetirementStatus
+	// Undated leaves the release's publication time out of the Package, which the field allows.
+	Undated bool
 }
 
 // repository is what one upstream holds.
@@ -83,11 +86,13 @@ type repository struct {
 // Server is the stub. Its zero value is not usable; call [New].
 type Server struct {
 	// Keys sign every repository; other signs what FaultSignature and FaultKeyList serve.
-	Keys   *hextest.Signer
-	other  *hextest.Signer
-	mu     sync.Mutex
-	repos  map[string]*repository
-	counts stubkit.Counter
+	Keys  *hextest.Signer
+	other *hextest.Signer
+	// control is the bearer token of the control API below /-/stub/ (NewE2E, control.go); empty turns it off.
+	control string
+	mu      sync.Mutex
+	repos   map[string]*repository
+	counts  stubkit.Counter
 }
 
 // New creates a stub without repositories.
@@ -174,6 +179,10 @@ func (r *Running) Close() error { return r.srv.Close() }
 func Published() time.Time { return time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC) }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if strings.HasPrefix(r.URL.Path, controlPrefix) {
+		s.serveControl(w, r)
+		return
+	}
 	repo, path, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/"), "/")
 	kind := KindRegistry
 	dir, file, _ := strings.Cut(path, "/")
@@ -268,6 +277,9 @@ func (s *Server) pkg(w http.ResponseWriter, g *repository, name string) {
 		if r.Name == name {
 			rel := hextest.ReleaseOf(hextest.Build(r.Spec), Published())
 			rel.Retired = r.Retired
+			if r.Undated {
+				rel.PublishedAt = nil
+			}
 			msg.Releases = append(msg.Releases, rel)
 		}
 	}

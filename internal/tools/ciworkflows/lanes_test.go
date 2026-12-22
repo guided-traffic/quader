@@ -20,7 +20,7 @@ import (
 // format-rubygems' 8 and format-conan's 8 are format-composer's and format-pub's 9 are format-cargo's, each a client image of about the
 // same size, until a nightly writes their own. format-cran's 10 are derived from its set measured on a local kind cluster
 // (docs/developer/test-cost.md section 122) until a nightly writes its own, and format-vsx's 9 from its set measured the same way
-// (section 127). format-maven's 15
+// (section 127), and format-hex's 9 the same way (section 146). format-maven's 15
 // are the 14 measured and a minute for sbt's case (SBT-5, docs/developer/test-cost.md section 58) until a nightly writes its own.
 var nightlyMinutes = map[string]int{
 	"docs-search-index": 12,
@@ -31,6 +31,7 @@ var nightlyMinutes = map[string]int{
 	"format-helm": 9, "format-go": 6, "format-maven": 15, "format-rpm": 11, "format-apk": 10,
 	"format-conda": 10, "format-rubygems": 8, "format-conan": 8,
 	"format-cargo": 9, "format-composer": 8, "format-pub": 9, "format-cran": 10, "format-vsx": 9,
+	"format-hex": 9,
 }
 
 // perfJobs run after the lanes, alone on the large class (Q-ARCH-325).

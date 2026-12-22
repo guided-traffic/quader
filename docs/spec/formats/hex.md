@@ -791,12 +791,12 @@ Acceptance criteria:
 ### R-HEX-021 · The clients
 Priority: **P2** · Covers: PKG-HEX-012
 
-Status: **Not built** (package HEX-13 proves them).
+Status: **Built** (package HEX-13): the set `hex` runs Mix and rebar3 against Quader ([hex_test.go](../../../test/e2e/hex_test.go)).
 
 - **Mix with the Hex client 2.8.0** on Elixir 1.20.5 and Erlang/OTP 29.2 (Q-HEX-30): `mix deps.get`, `mix deps.update`, `mix hex.outdated`,
   `mix hex.audit`, `mix hex.publish` (package and docs), `mix hex.retire`, `mix hex.publish --revert`, `mix hex.info`, `mix hex.docs fetch`.
   A Hex client older than 2.8.0 is not tested.
-- **rebar3 3.28.1** for consuming (`rebar3 compile`, `rebar3 upgrade`); `rebar3 hex publish` of rebar3_hex 7.5.1 sends Mix's publish
+- **rebar3 3.28.1** for consuming (`rebar3 get-deps`, `rebar3 compile`, `rebar3 upgrade`); `rebar3 hex publish` of rebar3_hex 7.5.1 sends Mix's publish
   request [V-doc] and is not tested apart. rebar3 3.27.0 is not tested.
 - **Gleam is not supported** (H-4453): it reads hex.pm's addresses and key from constants [V-doc].
 - Not served (Q-HEX-20): `mix hex.owner`, `mix hex.package search`, `mix hex.user` and `mix hex.organization`, which manage hex.pm's
@@ -989,7 +989,7 @@ Acceptance criteria:
 ### R-HEX-027 · Test suites and their cost
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (each package lands its own cases).
+Status: **Built** (HEX-13 the e2e set `hex`; each package landed its own cases).
 
 By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
 
@@ -999,17 +999,21 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 | Integration `hexlocal` | R-HEX-002 to R-HEX-015, R-HEX-024, R-HEX-025 | tarballs of one module, under 6 KB, built in the test; four advisories of the scanning's test source | about 10 |
 | Integration `hexremote` | R-HEX-016 to R-HEX-018 | the stub `test/hexstub`: three packages of one release each, signed with test root keys of its own and an RSA key | about 6 |
 | Integration `hexvirtual` | R-HEX-019, R-HEX-020 | the stub with four releases, five tarballs beside them, about 5 KB each | about 10, most of it the installation's start |
-| e2e `e2e (hex)` | two cases, one per client (R-HEX-021) | the client image; two packages of one module; the stub as upstream | the step about 60 s; the leg about 9 runner-minutes |
+| e2e `e2e (hex)` | two cases, one per client (R-HEX-021) | the client image; two packages of one module, a few hundred bytes each; the stub as upstream | the go test 38 s, the step 68 to 84 s [V]; the leg about 9 runner-minutes [I] |
 
 - **The e2e cases** (Q-HEX-38), in the client pod with the stack's CA in `HEX_CACERTS_PATH`, over the virtual repository (a local as
-  deploy target and a remote of the stub): (1) Mix: the setup's commands of R-HEX-022, `mix hex.publish package --yes` of `acme_hello`
-  (depending on the stub's `tiny`) through the virtual, a consumer's `mix deps.get` that brings both and writes both checksums into
-  `mix.lock`, `mix hex.retire` of the release and `mix hex.audit` failing on it; (2) rebar3 3.28.1 with the snippet's global
-  configuration: `rebar3 compile` of a consumer of an Erlang package published in case 1's set-up, the `rebar.lock` hashes.
+  deploy target and a remote of the stub, whose root keys the test reads from the stub, Q-HEX-130): (1) Mix: the setup's commands of
+  R-HEX-022 (written by the test, Q-HEX-132), `mix hex.publish package --yes` of `acme_hello` (depending on the stub's `tiny`) through
+  the virtual; `mix hex.info` of both, the stub's release without a date (Q-HEX-111); a consumer's `mix deps.get` that brings both,
+  writes both checksums into `mix.lock` and reads the installs file without a credential (Q-HEX-113); the same again with Hex's cache,
+  answered `304` (Q-HEX-118); `mix hex.retire` of the release and `mix hex.audit` failing on it; the stub replaces `tiny`'s release,
+  `mix deps.get` refuses the lock, and `mix deps.unlock tiny` with `mix deps.get` takes the new checksum (Q-HEX-108, H-4687);
+  (2) rebar3 3.28.1 with the global configuration of R-HEX-022: `rebar3 get-deps` of a consumer of `acme_hello` writes both packages'
+  hashes into `rebar.lock`, and a fetch from that lock with an empty cache checks them (Q-HEX-131).
 - The set is `hex`; it runs on a push only when Hex's own files change (the word rule of `.github/scripts/e2e-legs.sh`, which matches no
   tracked file below `internal/` and `cmd/` today [V]), and in the nightly as `format-hex`. Its client image is `elixir:1.20.5-otp-29-slim`
-  by digest with the Hex 2.8.0 archive (`builds.hex.pm`, held to its SHA-512 of `hex-1.x.csv`) and the rebar3 3.28.1 escript (held to
-  its SHA-256) added (`test/e2e/hexclients`, the set `hex` of `.github/scripts/client-images.sh`, the pin `E2E_HEXCLIENTS_IMAGE`).
+  by digest with the Hex 2.8.0 archive built for Elixir 1.20 on OTP 29 (`builds.hex.pm`, held to its SHA-512 of `hex.csv`, Q-HEX-129) and
+  the rebar3 3.28.1 escript (held to its SHA-256) added (`test/e2e/hexclients`, the set `hex` of `.github/scripts/client-images.sh`, the pin `E2E_HEXCLIENTS_IMAGE`).
 - **Not a test**: the client's oauth exchange without `--no-oauth-exchange`, `HEX_MIRROR` with Mix and rebar3, the update check's
   `404`, rebar3's refusal without an `ETag` and the anonymous package check before a publish were logged on 2026-12-20 [V-run]; the
   integration tier holds Quader's side of each with the requests as the clients send them.
@@ -2552,7 +2556,90 @@ extensions, RubyGems and eleven other formats say **Deployment target**, and the
 
 **Choice:** (a). **Applied in the spec:** R-HEX-020, R-HEX-023, api-and-ui.md R-UI-022.
 
+### Q-HEX-129 · The client image takes the Hex archive built for its OTP from `installs/hex.csv`
+
+Status: **Decided by the development agent** on 2026-12-22 in building package HEX-13 — selected from the options below; it stands until
+the owner objects. Built: `E2E_HEXCLIENTS_HEX_*` of [versions.env](../../../tools/versions.env),
+[Dockerfile](../../../test/e2e/hexclients/Dockerfile).
+
+Context: `builds.hex.pm` lists the Hex archives twice: `installs/hex-1.x.csv` by Elixir version alone (2.8.0's newest row is built for
+Elixir 1.16.0) and `installs/hex.csv` by Elixir version and OTP (2.8.0 for Elixir 1.20.0 on OTP 27, 28 and 29) [V-live, 2026-12-22]. Mix
+1.20 installs from the second, `installs/<elixir>/hex-<v>-otp-<otp>.ez` [V-run: the strings of `Mix.Tasks.Local.Hex`]. OTP 29 refuses
+to load the modules of the 1.16.0 build ("please re-compile this module with an Erlang/OTP 29 compiler"), and `mix hex.repo` is then
+unknown [V-run].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The OTP 29 build of `hex.csv`, its SHA-512 pinned (chosen) | The archive `mix local.hex` of this Elixir takes; loads on OTP 29 | A third pin (`E2E_HEXCLIENTS_HEX_OTP`) |
+| (b) The newest row of `hex-1.x.csv` | One pin fewer | Does not load on OTP 29 [V-run] |
+| (c) `mix local.hex --force` in the build | No archive pin | What it installs moves with `builds.hex.pm`; not held to a digest |
+
+**Choice:** (a). The build runs `mix help hex.repo` and fails if a module does not load. **Applied in the spec:** R-HEX-027.
+
+### Q-HEX-130 · The e2e stub gives out its root keys and replaces its release through a control API
+
+Status: **Decided by the development agent** on 2026-12-22 in building package HEX-13 — selected from the options below; it stands until
+the owner objects. Built: [control.go](../../../test/hexstub/control.go), [e2e.go](../../../test/hexstub/e2e.go).
+
+Context: the stub [test/hexstub](../../../test/hexstub) makes its root keys at start; a remote checks the upstream's key list with root
+keys it is given (`hex.upstreamRootKeys`, R-HEX-016). A replaced release (Q-HEX-108) reaches a client only after the remote reads the
+package again (its metadata period, 600 s by default). The RPM stub has a control API under `/-/stub/` behind a token of a Secret
+([rpmstub](../../../test/rpmstub)).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A control API of the stub: `GET /-/stub/root-keys`, `POST /-/stub/replace`, `POST /-/stub/reset`, behind the token of the Secret `quader-hexstub`; the set's remote reads again after a second (chosen) | Keys stay made at start, never in the tree; the replacement in a second; a rerun starts from the first build | The test reaches the stub through a port-forward |
+| (b) Fixed test root keys in the tree | No control route | A private key in the repository; a replacement still needs a switch |
+| (c) No replacement in the set | Fewer steps | What Mix does with a replaced release stays a claim, though it costs about 6 s [V] |
+
+**Choice:** (a). The stub's release `tiny` 0.1.0 names no publication time, so `mix hex.info` shows how Quader serves one (Q-HEX-111).
+**Applied in the spec:** R-HEX-027.
+
+### Q-HEX-131 · rebar3's case fetches with `rebar3 get-deps` the package Mix published
+
+Status: **Decided by the development agent** on 2026-12-22 in building package HEX-13 — selected from the options below; it stands until
+the owner objects. Built: the second case of [hex_test.go](../../../test/e2e/hex_test.go).
+
+Context: what rebar3 does with Quader's answers is reading the registry, checking its signature, fetching the tarballs and checking both
+checksums against `rebar.lock`; compiling is its own work. `acme_hello` and the stub's `tiny` are Mix projects; rebar3 compiles them only
+with a Mix plugin.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `rebar3 get-deps` of a consumer of `acme_hello`, then again from the lock with an empty cache (chosen) | Every request and check of rebar3; no plugin; both packages of case 1 | No compile |
+| (b) `rebar3 compile` of an Erlang package published in case 1's set-up | The plan's text | A second publish only for rebar3; compiling shows nothing of Quader |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-021, R-HEX-027.
+
+### Q-HEX-132 · The set writes the setup's lines itself until the snippets exist
+
+Status: **Decided by the development agent** on 2026-12-22 in building package HEX-13 — selected from the options below; it stands until
+the owner objects. Built: `mix` and `rebar3` of `hexEnv` ([hex_test.go](../../../test/e2e/hex_test.go)).
+
+Context: R-HEX-022's snippets (HEX-12) are built beside HEX-13. The sets of other formats run the lines that `client-setup` renders.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The test writes R-HEX-022's lines: the key file, `mix hex.repo set hexpm --url … --public-key … --no-oauth-exchange`, `HEX_API_URL`, rebar3's global configuration (chosen) | The set does not wait for HEX-12 | A wrong snippet is not found by the set (H-4686) |
+| (b) Wait for HEX-12 | The set runs the snippets | HEX-13 lands later |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-027, H-4686.
+
 ## What this does not cover
+
+### H-4686 · The e2e set does not run the setup's snippets
+
+Component: R-HEX-022, R-HEX-027 (Q-HEX-132). Subject: a user who copies a snippet. **Live** while the set writes the setup's lines itself:
+a snippet that differs from them is not run by a client in CI; its unit tests hold its text. What would end it: the set reads the snippets
+of `client-setup`, as the other formats' sets do.
+
+### H-4687 · `mix deps.update` does not take a replaced release
+
+Component: R-HEX-016, R-HEX-017 (Q-HEX-74, Q-HEX-108). Subject: a user whose `mix.lock` names a release a remote's upstream replaced.
+**Live** at every replacement: `mix deps.get` and `mix deps.update <name>` both stop with "Registry checksum mismatch against lock", as
+Hex 2.8.0 checks the release it resolves against the lock file before it writes the new one [V-run, `verify_resolved` of
+`remote_converger.ex`]. `mix deps.unlock <name>` and then `mix deps.get` take the new release [V-run]. Quader cannot change it; the manual
+says so.
 
 ### H-4450 · A Mix setup without `--no-oauth-exchange` sends the token to hex.pm
 

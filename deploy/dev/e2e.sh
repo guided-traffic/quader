@@ -237,6 +237,14 @@
 #   e2e.sh vsx-clients  the smoke test of the VS Code extension client pod (code-server is the release the pin names, the CA is trusted,
 #                       the edge answers, nothing else is reached); builds the image and starts the pod, which stays up
 #   e2e.sh vsx-clients-down  removes the VS Code extension client pod and its namespace
+#   e2e.sh hex          the Hex acceptance tests (every TestR_HEX_021_...): the counting Hex repository test upstream and one client pod (Mix
+#                       with the Hex client and rebar3 in the namespace quader-e2e-hex, which only reaches the edge); the default profile; a
+#                       virtual repository over a local one and a remote of the stub: mix hex.publish to the deploy target, mix hex.info,
+#                       mix deps.get with mix.lock checked, mix hex.retire and mix hex.audit, a release the stub replaced taken after
+#                       mix deps.unlock; rebar3 get-deps with rebar.lock checked; CI: job e2e-hex
+#   e2e.sh hex-clients  the smoke test of the Hex client pod (Elixir, Hex and rebar3 are the releases the pins name, the CA is trusted, the
+#                       edge answers, nothing else is reached); builds the image and starts the pod, which stays up
+#   e2e.sh hex-clients-down  removes the Hex client pod and its namespace
 #   e2e.sh backup    the backup and restore suite (R-BAK-029, E5.11, E5.12): a backup during a publishing, deleting and collecting load restored into
 #                       the namespace quader-restore, the drain and kill -9 of a backup and of a restore, the journal across a restore with E5.12's CI
 #                       bullets (the issuer double, QUADER_E2E_OIDCSTUB=1) (nightly, dispatch, locally)
@@ -261,10 +269,10 @@
 # QUADER_E2E_CLIENTS_IMAGE_BUILD=0: the clients images the set loads are in the local Docker already (the pipeline's legs, a rerun);
 # without it the set builds them. QUADER_E2E_REUSE_CLIENTS=1 keeps client pods that already run in the right number (a test under
 # development). The client pods of a format: QUADER_E2E_<KIND>_CLIENTS_TARGET (host:port the forwarder in each pod relays to, default the
-# in-cluster HAProxy Ingress HTTPS port) for KIND NPM, NUGET, OCI, APT, ANSIBLE, TERRAFORM, HUGGINGFACE, PYPI, MAVEN, RPM, APK, CONDA, CARGO, COMPOSER, RUBYGEMS, PUB, CONAN, CRAN and VSX, and for OLLAMA the CONNECT
+# in-cluster HAProxy Ingress HTTPS port) for KIND NPM, NUGET, OCI, APT, ANSIBLE, TERRAFORM, HUGGINGFACE, PYPI, MAVEN, RPM, APK, CONDA, CARGO, COMPOSER, RUBYGEMS, PUB, CONAN, CRAN, VSX and HEX, and for OLLAMA the CONNECT
 # proxy its server's HTTPS_PROXY names (default the Ollama test upstream's); QUADER_E2E_<KIND>_CLIENTS_PODS (how many)
 # for NPM, NUGET and OCI (default the set's, 1 without one). The counting test upstream of a format: QUADER_E2E_<NAME>STUB=1 for NPM, NUGET, OCI,
-# DEB, ANSIBLE, TERRAFORM, HF, OLLAMA, PYPI, HELM, GO, MAVEN, RPM, APK, CONDA, CARGO, COMPOSER, RUBYGEMS, PUB, CONAN, CRAN and VSX.
+# DEB, ANSIBLE, TERRAFORM, HF, OLLAMA, PYPI, HELM, GO, MAVEN, RPM, APK, CONDA, CARGO, COMPOSER, RUBYGEMS, PUB, CONAN, CRAN, VSX and HEX.
 set -euo pipefail
 # shellcheck source=deploy/dev/lib.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
@@ -540,6 +548,14 @@ case "$set_name" in
   vsx-clients-down) VSX_CLIENTS=down ;;
   vsx) run='^TestR_VSX_026_'; VSX_CLIENTS=1; export QUADER_E2E_VSXSTUB=1 ;;
   # <<< VSX-10 vsx
+  # >>> HEX-13 hex
+  # The Hex acceptance tests (formats/hex.md R-HEX-021, R-HEX-027, docs/developer/e2e.md#the-hex-tests): the counting Hex repository test
+  # upstream, one client pod (Mix with the Hex client and rebar3 in the namespace quader-e2e-hex), the default profile. CI runs `hex` as the
+  # job e2e-hex.
+  hex-clients) run='^TestR_HEX_021_HexClients$'; HEX_CLIENTS=1 ;;
+  hex-clients-down) HEX_CLIENTS=down ;;
+  hex) run='^TestR_HEX_021_'; HEX_CLIENTS=1; export QUADER_E2E_HEXSTUB=1 ;;
+  # <<< HEX-13 hex
   # >>> M6a upgrade
   # The upgrade tests (R-HA-020, docs/developer/e2e.md#the-upgrade-tests): the release is removed, the database, Valkey and the
   # installation's object-store locations are emptied, a release is installed, upgraded to the chart of the working tree and the image under test under npm ci, npm publish
@@ -1130,7 +1146,7 @@ fi
 # ── the client pods of a format with one image per release ──────────────────
 # named_clients_up <client> <title> <name...> starts one client pod per name for the set of a format whose clients are one image per release
 # (deb's apt, ansible's, terraform's, huggingface's, ollama's, pypi's, apk's, conda's, cargo's, composer's, rubygems', pub's, conan's, cran's,
-# vsx's): the namespace quader-e2e-<client> of deploy/dev/<client>-clients.yaml (it creates the namespace with the first pod, which
+# vsx's, hex's): the namespace quader-e2e-<client> of deploy/dev/<client>-clients.yaml (it creates the namespace with the first pod, which
 # waits for the ConfigMap quader-e2e-<client>-ca of the dev CA), the pods quader-e2e-<client>-<name> of the images quader-e2e-<client>clients-<name>
 # built by test/e2e/<client>clients/build.sh, forwarding to QUADER_E2E_<CLIENT>_CLIENTS_TARGET; QUADER_E2E_REUSE_CLIENTS=1 keeps pods that run.
 # The tests read QUADER_E2E_<CLIENT>_CLIENTS_POD_PREFIX and QUADER_E2E_<CLIENT>_CLIENTS_NAMESPACE. named_clients_down <client> deletes the namespace.
@@ -1637,6 +1653,31 @@ if [ "${VSX_CLIENTS:-}" = 1 ]; then
   export QUADER_E2E_VSX_CLIENTS_POD_PREFIX="quader-e2e-vsx-" QUADER_E2E_VSX_CLIENTS_NAMESPACE="quader-e2e-vsx"
 fi
 # <<< VSX-10 vsx
+
+# >>> HEX-13 hex
+# ── the counting Hex repository test upstream ────────────────────────────────
+# QUADER_E2E_HEXSTUB=1 builds the image of test/hexstub (make hex-stub-image), loads it into kind and (re)starts the stub of
+# deploy/dev/hexstub.yaml: the Service hexstub.<ns>.svc on 443, TLS from the dev CA, control token in Secret quader-hexstub. The tests read
+# QUADER_E2E_HEXSTUB_HOST (the upstream URL of a remote repository is https://$QUADER_E2E_HEXSTUB_HOST/e2e/). Nothing here runs without the
+# switch.
+if [ "${QUADER_E2E_HEXSTUB:-0}" = "1" ]; then
+  stub_up hexstub "Hex repository test upstream"
+  export QUADER_E2E_HEXSTUB_HOST="hexstub.$NS.svc"
+fi
+
+# ── the Hex client pod ───────────────────────────────────────────────────────
+# The client pod of the Hex acceptance tests (formats/hex.md R-HEX-021, docs/developer/e2e.md#the-hex-tests): Mix of the pinned Elixir image
+# with the Hex client and rebar3 of their pins and the forwarder, in the namespace quader-e2e-hex (Pod Security level restricted, a
+# NetworkPolicy that admits DNS and the edge alone, deploy/dev/hex-clients.yaml). Its forwarder listens on 127.0.0.1:<edge port> and relays to
+# the in-cluster edge, so `https://localhost:<edge port>/api/hex/...` is the repository URL and the certificate is verified for `localhost`;
+# the dev CA is mounted from a ConfigMap, never baked into the image. The tests run the clients through
+# `kubectl -n quader-e2e-hex exec <pod> -- ...`.
+if [ "${HEX_CLIENTS:-}" = down ]; then named_clients_down hex; log "Hex client pod removed"; exit 0; fi
+if [ "${HEX_CLIENTS:-}" = 1 ]; then
+  named_clients_up hex Hex mix
+  export QUADER_E2E_HEX_CLIENTS_POD_PREFIX="quader-e2e-hex-" QUADER_E2E_HEX_CLIENTS_NAMESPACE="quader-e2e-hex"
+fi
+# <<< HEX-13 hex
 
 REPORT_REL="${QUADER_E2E_REPORT:-.out/test-e2e.json}"
 log "go test -tags e2e -run '$run' (report: $REPORT_REL, artifacts: $OUT)"

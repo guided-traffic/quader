@@ -19,7 +19,7 @@ import (
 
 // e2eFormats are the formats with a leg of their own; e2eLegs are the legs the script decides, in the order of its outputs.
 var (
-	e2eFormats = []string{"npm", "nuget", "oci", "deb", "ansible", "terraform", "huggingface", "ollama", "pypi", "helm", "go", "maven", "rpm", "apk", "conda", "cargo", "composer", "rubygems", "pub", "conan", "cran", "vsx"}
+	e2eFormats = []string{"npm", "nuget", "oci", "deb", "ansible", "terraform", "huggingface", "ollama", "pypi", "helm", "go", "maven", "rpm", "apk", "conda", "cargo", "composer", "rubygems", "pub", "conan", "cran", "vsx", "hex"}
 	e2eLegs    = append(slices.Clone(e2eFormats), "bastion", "vuln")
 )
 
@@ -364,6 +364,19 @@ func TestE2ELegsOfAPush(t *testing.T) {
 			"internal/signatures/scheme/openvsx/openvsx.go": "package openvsx\n", "internal/formats/untrusted/x.go": "package untrusted\n",
 			"internal/vsxlike/x.go": "package vsxlike\n",
 		}, []string{"npm"}},
+		{"Hex's test upstream, its e2e test, its client and their manifests", map[string]string{
+			"test/hexstub/cmd/hexstub/main.go": "package main\n", "test/e2e/hex_test.go": "package e2e\n",
+			"test/e2e/hexclients/entrypoint.sh": "#!/bin/sh\n", "deploy/dev/hexstub.yaml": "x: 1\n", "deploy/dev/hex-clients.yaml": "x: 1\n",
+		}, []string{"hex"}},
+		{"Hex's files of the shared packages", map[string]string{
+			"internal/backup/fixup/hex.go": "package fixup\n", "internal/repository/validate_hex.go": "package repository\n",
+			"internal/meta/postgres/migrations/00999_hex.sql": "-- x\n", "internal/meta/postgres/queries/hex_remote.sql": "-- x\n",
+		}, []string{"hex"}},
+		// A push that changes no Hex code starts no hex leg: the shared code Hex's package calls, and words that only hold hex.
+		{"shared code Hex's package calls, and words that hold hex", map[string]string{
+			"internal/formats/untrusted/x.go": "package untrusted\n", "internal/hexdump/x.go": "package hexdump\n",
+			"internal/encoding/tohex.go": "package encoding\n",
+		}, []string{"npm"}},
 		{"a public key of OpenPGP's tests, which ends in .pub", map[string]string{"internal/openpgp/openpgptest/testdata/rsa-4096.pub.asc": "x\n"}, []string{"npm"}},
 		{"only the HTTP server, shared code", map[string]string{"internal/httpserver/server.go": "package httpserver\n"}, []string{"npm"}},
 		{"a new directory under internal/ on no list", map[string]string{"internal/brandnew/thing.go": "package brandnew\n"}, []string{"npm"}},
@@ -458,6 +471,9 @@ func TestE2ELegsOfAPush(t *testing.T) {
 		{"versions.env: the release of code-server of the VS Code extension client", map[string]string{
 			"tools/versions.env": regexp.MustCompile(`(?m)^E2E_VSXCLIENTS_CODESERVER_VERSION=.*$`).ReplaceAllString(pins, "E2E_VSXCLIENTS_CODESERVER_VERSION=0.0.0"),
 		}, []string{"vsx"}},
+		{"versions.env: the rebar3 escript of the Hex clients", map[string]string{
+			"tools/versions.env": regexp.MustCompile(`(?m)^E2E_HEXCLIENTS_REBAR3_SHA256=.*$`).ReplaceAllString(pins, "E2E_HEXCLIENTS_REBAR3_SHA256=0"),
+		}, []string{"hex"}},
 		{"release.yml: a line of the Maven job", map[string]string{
 			".github/workflows/release.yml": replaceAfter(t, workflow, "  e2e-maven:", `port: "8127"`, `port: "8128"`),
 		}, []string{"maven"}},
@@ -609,6 +625,7 @@ func TestE2ELegsDecideWhichFormatsScreensRenderWhole(t *testing.T) {
 		{"Conan's package", map[string]string{"internal/formats/conan/upload.go": "package conan\n"}, "conan"},
 		{"CRAN's package", map[string]string{"internal/formats/cran/upload.go": "package cran\n"}, "cran"},
 		{"the VS Code extension format's package", map[string]string{"internal/formats/vsx/gallery.go": "package vsx\n"}, "vsx"},
+		{"Hex's package", map[string]string{"internal/formats/hex/publish.go": "package hex\n"}, "hex"},
 		{"two formats and a screen", map[string]string{
 			"internal/formats/oci/x.go":                    "package oci\n",
 			"web/src/app/views/packages/ansible-docs.html": "<p></p>\n",
@@ -932,10 +949,10 @@ func TestEveryFormatHasItsSetInE2ESh(t *testing.T) {
 
 // Every registered format has an e2e leg of its own, so a new format that has none fails here instead of running nowhere. generic
 // has none: its /files/ protocol is curl's, which the sets push (e03, e16) and edge drive; clamav is the scanner's signature
-// database, which no client fetches; hex has none until Mix's and rebar3's cases (formats/hex.md R-HEX-027, package HEX-13).
+// database, which no client fetches.
 func TestEveryRegisteredFormatHasAnE2ELeg(t *testing.T) {
 	t.Parallel()
-	without := map[string]bool{"generic": true, "clamav": true, "hex": true}
+	without := map[string]bool{"generic": true, "clamav": true}
 	for _, id := range registeredFormats(t) {
 		if !without[id] && !slices.Contains(e2eFormats, id) {
 			t.Errorf("the format %s has no e2e leg: add it to FORMATS of .github/scripts/e2e-legs.sh and e2eFormats here (docs/developer/e2e.md, \"What a new format adds to the tests\")", id)
