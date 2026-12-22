@@ -146,7 +146,7 @@ func (p *PostRestorer) PostRestore(ctx context.Context, opts backup.PostRestoreO
 		step("resuming after the database clean-up of an earlier run; it is not repeated")
 		err = p.inTx(ctx, func(qs *q.Queries) error { return p.setMarker(ctx, qs, t) })
 	} else {
-		err = p.cleanUp(ctx, fx, t, step)
+		err = p.cleanUp(ctx, fx, opts.RestoredTo, step)
 	}
 	if err != nil {
 		return nil, backup.Fail(backup.ExitFailed, backup.CodeInternal, err)
@@ -208,6 +208,7 @@ func (p *PostRestorer) PostRestore(ctx context.Context, opts backup.PostRestoreO
 		return rep, backup.Fail(backup.ExitFailed, backup.CodeInternal, err)
 	}
 	step("system.restored written; the marker is gone and the replicas may become ready")
+	step("reminder: a backup of Quader into the target it used before exits 4 until the target is adopted once: backup.adoptTarget: true (`quader backup create --adopt-target`)")
 	step("reminder: access granted after the restore point is gone, and revocations newer than the last shipped journal entry are undone (H-37)")
 	return rep, nil
 }
@@ -251,8 +252,9 @@ func (p *PostRestorer) setMarker(ctx context.Context, qs *q.Queries, t string) e
 }
 
 // cleanUp is the first transaction: the marker first, then the clean-up of R-HA-025 step 4.
-func (p *PostRestorer) cleanUp(ctx context.Context, fx []fixup.Fixup, t string, step func(string)) error {
-	env := fixup.Env{Now: p.o.Now(), NewKeyspaceID: newUUID(), NewIncarnation: newUUID()}
+func (p *PostRestorer) cleanUp(ctx context.Context, fx []fixup.Fixup, restoredTo time.Time, step func(string)) error {
+	env := fixup.Env{Now: p.o.Now(), RestoredTo: restoredTo, NewKeyspaceID: newUUID(), NewIncarnation: newUUID()}
+	t := restoredTo.UTC().Format(time.RFC3339)
 	return p.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		ptx, ok := postgres.Unwrap(tx)
 		if !ok {

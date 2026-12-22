@@ -32,8 +32,10 @@ import (
 
 // Env is what a fix-up may depend on.
 type Env struct {
-	// Manifest is the backup being restored.
+	// Manifest is the backup being restored; nil in a platform restore (quader admin post-restore).
 	Manifest *format.Manifest
+	// RestoredTo is the time a platform restore went to; zero in the restore of a backup.
+	RestoredTo time.Time
 	// Now is the restore's clock; fix-ups use it instead of the database's now() where they must agree with each other.
 	Now time.Time
 	// NewKeyspaceID and NewIncarnation are the fresh identifiers the restore generated once, so a resumed restore's step 6

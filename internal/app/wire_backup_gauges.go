@@ -85,8 +85,8 @@ func (a *App) backupAPI() v1.BackupServices {
 	return out
 }
 
-// restoredFrom reads system_state restored_from, the origin a restore recorded (R-BAK-022); nil for an installation that was
-// never restored.
+// restoredFrom reads system_state restored_from, the backup a restore recorded (R-BAK-022); nil for an installation that was
+// never restored, and after a platform restore, which came from no backup.
 func restoredFrom(db *postgres.DB) func(context.Context) (*gen.BackupRestoredFrom, error) {
 	return func(ctx context.Context) (*gen.BackupRestoredFrom, error) {
 		var out *gen.BackupRestoredFrom

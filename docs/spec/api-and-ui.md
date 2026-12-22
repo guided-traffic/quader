@@ -4484,7 +4484,7 @@ Summary:
   `backupLoginSeparate` is true when `database.backup_role` is set: only then can the backup not write the record (H-555).
 - `leaseExpired`, `overdue` and the verification's `overdue` are judged on the database's clock (Q-API-206).
 - `restoredFrom` is `system_state.restored_from` (`installationId`, `incarnation`, `backupId`,
-  `snapshotAt`) after a restore (R-BAK-022), otherwise `null`.
+  `snapshotAt`) after the restore of a backup (R-BAK-022), otherwise `null`, also after a platform restore.
 - `manualRun` holds the namespace and the CronJob name that the chart renders into the
   configuration (`backup.manual_run`, cross-page), so the UI can show the exact command; each is
   `null` when unset.
