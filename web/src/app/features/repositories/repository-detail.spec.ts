@@ -193,7 +193,7 @@ describe('Repository edit form', () => {
           422,
           {
             code: 'invalid_pattern',
-            errors: [{ pointer: '/description', code: 'invalid_value', detail: 'too long' }],
+            errors: [{ pointer: '/description', code: 'out_of_range', max: 2000, unit: 'characters', detail: 'too long' }],
           },
           null,
         );
@@ -206,8 +206,16 @@ describe('Repository edit form', () => {
     expect(r.root.querySelector('[role="alert"]')?.textContent).toContain(
       'Some entries are not valid',
     );
-    expect(r.root.querySelector('#f-description')?.getAttribute('aria-invalid')).toBe('true');
+    const area = r.root.querySelector('#f-description')!;
+    expect(area.getAttribute('aria-invalid')).toBe('true');
+    // The text stands under the field too, named by the field's description (R-UI-044).
+    const error = r.root.querySelector(`#${area.getAttribute('aria-describedby')}`);
+    expect(error?.textContent).toContain('Enter at most 2,000');
     await expectAccessible(r.root);
+    type(r.root.querySelector<HTMLTextAreaElement>('#f-description')!, 'shorter');
+    await settle(r.fixture);
+    expect(r.root.querySelector('#f-description-error')).toBeNull();
+    expect(area.getAttribute('aria-invalid')).toBeNull();
   });
 
   it('R-UI-021 R-ARCH-004 the npm settings tab is rendered from the schema for the class; turning the guard off patches the npm member only', async () => {

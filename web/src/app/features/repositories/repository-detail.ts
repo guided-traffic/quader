@@ -818,6 +818,11 @@ export class RepositoryDetail implements HasUnsavedChanges {
     const f = this.failure();
     return f && f.section === section ? f.error.fieldErrors : new Map();
   }
+  /** The words of a field's refusal in a section, for a control the page draws itself (R-UI-044). */
+  protected errorTextOf(section: SettingsSection, pointer: string): string | null {
+    const problem = this.errorsOf(section).get(pointer);
+    return problem ? fieldMessage(problem) : null;
+  }
   protected noticeOf(section: SettingsSection): ApiError | null {
     const f = this.failure();
     return f && f.section === section && f.error.refusedFields.size === 0 ? f.error : null;

@@ -244,8 +244,12 @@
             [readonly]="!canSave('general')"
             [value]="descriptionOf(current.description)"
             [attr.aria-invalid]="errorsOf('general').has('/description') ? 'true' : null"
+            [attr.aria-describedby]="errorsOf('general').has('/description') ? 'f-description-error' : null"
             (input)="setDescription($any($event.target).value)"
           ></textarea>
+          @if (errorTextOf('general', '/description'); as text) {
+            <p id="f-description-error" class="field-error">{{ text }}</p>
+          }
           <quader-agent-mark [on]="marks.has('description')" />
         </div>
         <ng-container *ngTemplateOutlet="save; context: { $implicit: 'general', suffix: '' }" />
