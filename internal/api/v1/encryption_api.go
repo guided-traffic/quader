@@ -3,17 +3,17 @@ package v1
 import (
 	"context"
 	"net/http"
-	"time"
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/meta/postgres/listq"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/secrets"
 )
 
 // The status of the stored-secret key ring (R-API-049, R-ARCH-021). The report itself is internal/secrets (KeyRing.BuildReport, shared
-// with `quader admin secrets status`); this file reads its inputs (the canaries, the replicas' rings, the last re-encryption) and
+// with `quader admin secrets status`); this file reads its inputs (the stored keys, the replicas' rings, the last re-encryption) and
 // renders it.
 
 // KindSecretsReencrypt is the job kind and task name of the re-encryption
@@ -39,12 +39,9 @@ func (s *Server) keyRingReport(ctx context.Context) (secrets.Report, error) {
 	if s.o.API.KeyRing == nil || s.o.API.Sealed == nil || s.o.API.Rings == nil || s.o.API.Store == nil {
 		return secrets.Report{}, unavailable("The key-ring status")
 	}
-	canaries := map[string]string{}
-	err := s.o.API.Store.Read(ctx, func(db q.DBTX) error {
-		rows, err := q.New(db).ListSecretKeyCanaries(ctx)
-		for _, row := range rows {
-			canaries[row.KeyID] = row.Ciphertext
-		}
+	var stored map[string]secrets.StoredKey
+	err := s.o.API.Store.Read(ctx, func(db q.DBTX) (err error) {
+		stored, err = listq.StoredKeys(ctx, db)
 		return err
 	})
 	if err != nil {
@@ -54,7 +51,7 @@ func (s *Server) keyRingReport(ctx context.Context) (secrets.Report, error) {
 	if err != nil {
 		return secrets.Report{}, err
 	}
-	return s.o.API.KeyRing.BuildReport(ctx, s.o.API.Sealed, canaries, rings)
+	return s.o.API.KeyRing.BuildReport(ctx, s.o.API.Sealed, stored, rings)
 }
 
 // GetEncryptionStatus implements GET /api/v1/system/encryption (R-API-049).
@@ -66,15 +63,7 @@ func (s *Server) GetEncryptionStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var last *gen.LastReencryption
-	activated := map[string]time.Time{}
 	err = s.o.API.Store.Read(ctx, func(db q.DBTX) error {
-		acts, err := q.New(db).ListSecretKeyActivations(ctx)
-		if err != nil {
-			return err
-		}
-		for _, a := range acts {
-			activated[a.KeyID] = a.ActivatedAt.Time.UTC()
-		}
 		runs, err := q.New(db).LastJobPerKind(ctx, []string{KindSecretsReencrypt})
 		if err != nil || len(runs) == 0 {
 			return err
@@ -96,11 +85,10 @@ func (s *Server) GetEncryptionStatus(w http.ResponseWriter, r *http.Request) {
 		Replicas: make([]gen.EncryptionReplica, 0, len(rep.Replicas)), RingsCompatible: rep.RingsCompatible, LastReencryption: last,
 	}
 	for _, k := range rep.Keys {
-		key := gen.EncryptionKey{Id: k.ID, Active: k.Active, SealedValues: k.SealedValues, Canary: gen.EncryptionKeyCanary(k.Canary)}
-		if at, ok := activated[k.ID]; ok {
-			key.ActivatedAt = &at
-		}
-		out.Keys = append(out.Keys, key)
+		out.Keys = append(out.Keys, gen.EncryptionKey{
+			Id: k.ID, Active: k.Active, SealedValues: k.SealedValues, Canary: gen.EncryptionKeyCanary(k.Canary),
+			ActivatedAt: k.ActivatedAt, JournalEntriesUntil: k.JournalEntriesUntil,
+		})
 	}
 	for _, rr := range rep.Replicas {
 		out.Replicas = append(out.Replicas, gen.EncryptionReplica{

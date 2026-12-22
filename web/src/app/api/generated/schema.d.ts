@@ -16063,6 +16063,11 @@ export interface components {
              * @description When the key became the active one: the first start of a replica that held it as its active key. Absent for a key that was never active on a replica of this installation; a restore carries the backup's time.
              */
             activatedAt?: string;
+            /**
+             * Format: date-time
+             * @description The time of the newest entry of the revocation journal the key signed. A restore to a point in time before it needs the key, also when no sealed value is left under it. Absent for a key that signed no entry.
+             */
+            journalEntriesUntil?: string;
         };
         EncryptionReplica: {
             name: string;

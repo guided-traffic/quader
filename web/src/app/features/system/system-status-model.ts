@@ -349,11 +349,13 @@ export type RotationStep =
   | { readonly kind: 'incompatible' }
   | { readonly kind: 'reencrypt'; readonly keyIds: readonly string[] }
   | { readonly kind: 'remove'; readonly keyIds: readonly string[] }
+  | { readonly kind: 'keep'; readonly keyIds: readonly string[] }
   | { readonly kind: 'none' };
 
 /**
  * The next step of the rotation (R-HA-027) that the state allows: make the rings equal first;
- * then re-encrypt values still sealed under an old key; then remove a key file that seals nothing.
+ * then re-encrypt values still sealed under an old key; then remove a key file that seals nothing,
+ * unless a restore still needs it for the revocation journal's entries it signed (Q-HA-590).
  */
 export function rotationStep(status: EncryptionStatus): RotationStep {
   if (!status.ringsCompatible) return { kind: 'incompatible' };
@@ -361,7 +363,9 @@ export function rotationStep(status: EncryptionStatus): RotationStep {
     .filter((k) => keyStatus(k) === 're-encryption-pending')
     .map((k) => k.id);
   if (pending.length > 0) return { kind: 'reencrypt', keyIds: pending };
-  const unused = status.keys.filter((k) => keyStatus(k) === 'unused').map((k) => k.id);
-  return unused.length > 0 ? { kind: 'remove', keyIds: unused } : { kind: 'none' };
+  const unused = status.keys.filter((k) => keyStatus(k) === 'unused');
+  const free = unused.filter((k) => !k.journalEntriesUntil).map((k) => k.id);
+  if (free.length > 0) return { kind: 'remove', keyIds: free };
+  return unused.length > 0 ? { kind: 'keep', keyIds: unused.map((k) => k.id) } : { kind: 'none' };
 }
 // <<< M1 ui-a

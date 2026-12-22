@@ -45,6 +45,8 @@ const RING: EncryptionStatus = {
   lastReencryption: { jobId: 'j1', state: 'succeeded', finishedAt: '2026-09-01T10:00:00Z' },
 };
 
+const UNTIL = '2026-10-02T08:13:59Z';
+
 describe('Stored-secret keys card (E1.9)', () => {
   it('R-UI-038 the card shows the same ring state the API reports, including the replica whose ring lacks a key', async () => {
     const { root } = await renderScreen(SystemStatus, {
@@ -86,6 +88,24 @@ describe('Stored-secret keys card (E1.9)', () => {
     };
     expect(rotationStep(drained)).toEqual({ kind: 'remove', keyIds: ['2026-04'] });
     expect(rotationStep({ ...drained, keys: [drained.keys[0]!] }).kind).toBe('none');
+    const signed = { ...drained, keys: drained.keys.map((k) => ({ ...k, journalEntriesUntil: UNTIL })) };
+    expect(rotationStep(signed)).toEqual({ kind: 'keep', keyIds: ['2026-04'] });
+  });
+
+  it('R-UI-038 a retired key that signed journal entries is not offered for removal: the card says until when a restore needs it', async () => {
+    const { root } = await renderScreen(SystemStatus, {
+      setup: (get) =>
+        ((get(EncryptionApi) as FakeEncryptionApi).statusResult = {
+          ...RING,
+          ringsCompatible: true,
+          keys: RING.keys.map((k) => ({ ...k, sealedValues: k.active ? 14 : 0, journalEntriesUntil: UNTIL })),
+        }),
+    });
+    const card = root.querySelector('section[aria-labelledby="card-keys"]')!;
+    expect(card.querySelector(`td time[datetime="${UNTIL}"]`)).toBeTruthy();
+    expect(text(card)).toContain('Needed for a restore to a point in time before');
+    expect(text(card)).not.toContain('its key file can be removed.');
+    await expectAccessible(root);
   });
 
   it('R-UI-038 after "Re-encrypt now" the card follows the job', async () => {

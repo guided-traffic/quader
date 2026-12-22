@@ -3,8 +3,10 @@ package secrets
 import (
 	"context"
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/config"
 )
@@ -71,7 +73,10 @@ func TestR_ARCH_021_TheKeyRingReport(t *testing.T) {
 		{Name: "quader-api-a", Role: "api", ActiveKeyID: "new", KeyIDs: []string{"new"}},
 		{Name: "quader-api-lost", Role: "api", Lost: true, ActiveKeyID: "old", KeyIDs: []string{"old"}},
 	}
-	rep, err := r.BuildReport(context.Background(), counter, map[string]string{"new": okCanary, "old": wrongCanary}, rings)
+	at := time.Date(2026, 10, 2, 8, 14, 0, 0, time.UTC)
+	rep, err := r.BuildReport(context.Background(), counter, map[string]StoredKey{
+		"new": {Canary: okCanary, ActivatedAt: at}, "old": {Canary: wrongCanary, JournalEntriesUntil: at},
+	}, rings)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,11 +87,11 @@ func TestR_ARCH_021_TheKeyRingReport(t *testing.T) {
 	switch {
 	case rep.ActiveKeyID != "new" || len(rep.Keys) != 3:
 		t.Fatalf("%+v", rep)
-	case got["new"] != KeyReport{ID: "new", Active: true, Loaded: true, SealedValues: 3, Canary: CanaryOK}:
+	case !reflect.DeepEqual(got["new"], KeyReport{ID: "new", Active: true, Loaded: true, SealedValues: 3, Canary: CanaryOK, ActivatedAt: &at}):
 		t.Errorf("new: %+v", got["new"])
-	case got["old"] != KeyReport{ID: "old", Loaded: true, SealedValues: 1, Canary: CanaryFailed}:
+	case !reflect.DeepEqual(got["old"], KeyReport{ID: "old", Loaded: true, SealedValues: 1, Canary: CanaryFailed, JournalEntriesUntil: &at}):
 		t.Errorf("old: %+v", got["old"])
-	case got["gone"] != KeyReport{ID: "gone", SealedValues: 2, Canary: CanaryAbsent}:
+	case !reflect.DeepEqual(got["gone"], KeyReport{ID: "gone", SealedValues: 2, Canary: CanaryAbsent}):
 		t.Errorf("gone: %+v", got["gone"])
 	}
 	if len(rep.Replicas) != 2 || rep.Replicas[0].Name != "quader-api-a" || strings.Join(rep.Replicas[1].KeyIDs, ",") != "new,old" {

@@ -86485,9 +86485,18 @@
         <target>Neuverschlüsselung ausstehend</target>
       </segment>
     </unit>
+    <unit id="system.keys.status.journal">
+      <notes>
+        <note category="location">src/app/features/system/system-status.html:518,520</note>
+      </notes>
+      <segment>
+        <source>Needed for a restore to a point in time before <pc id="0" equivStart="START_TAG_TIME" equivEnd="CLOSE_TAG_TIME" type="other" dispStart="&lt;time [attr.datetime]=&quot;until&quot;&gt;" dispEnd="&lt;/time&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ until | time }}"/></pc></source>
+        <target>Nötig für eine Wiederherstellung auf einen Zeitpunkt vor dem <pc id="0" equivStart="START_TAG_TIME" equivEnd="CLOSE_TAG_TIME" type="other" dispStart="&lt;time [attr.datetime]=&quot;until&quot;&gt;" dispEnd="&lt;/time&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ until | time }}"/></pc></target>
+      </segment>
+    </unit>
     <unit id="system.keys.status.unused">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:517,519</note>
+        <note category="location">src/app/features/system/system-status.html:523,525</note>
       </notes>
       <segment>
         <source>No values left under this key: its key file can be removed.</source>
@@ -86496,7 +86505,7 @@
     </unit>
     <unit id="system.keys.replicas.heading">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:526,527</note>
+        <note category="location">src/app/features/system/system-status.html:533,534</note>
       </notes>
       <segment>
         <source>Key IDs per replica</source>
@@ -86505,7 +86514,7 @@
     </unit>
     <unit id="system.keys.replicas.missing">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:542</note>
+        <note category="location">src/app/features/system/system-status.html:549</note>
       </notes>
       <segment>
         <source>Lacks</source>
@@ -86514,7 +86523,7 @@
     </unit>
     <unit id="system.keys.replicas.complete">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:547,549</note>
+        <note category="location">src/app/features/system/system-status.html:554,556</note>
       </notes>
       <segment>
         <source>Complete</source>
@@ -86523,7 +86532,7 @@
     </unit>
     <unit id="system.keys.step.incompatible">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:560,564</note>
+        <note category="location">src/app/features/system/system-status.html:567,571</note>
       </notes>
       <segment>
         <source>Next step: give every replica the key files it lacks. Re-encryption stays disabled until all rings hold the same key IDs.</source>
@@ -86532,7 +86541,7 @@
     </unit>
     <unit id="system.keys.step.reencrypt">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:569,573</note>
+        <note category="location">src/app/features/system/system-status.html:576,580</note>
       </notes>
       <segment>
         <source>Next step: re-encrypt the values that are still sealed under an old key ID.</source>
@@ -86541,16 +86550,25 @@
     </unit>
     <unit id="system.keys.step.remove">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:577,580</note>
+        <note category="location">src/app/features/system/system-status.html:584,587</note>
       </notes>
       <segment>
         <source>Next step: no values are left under an old key ID, so its key file can be removed from every replica.</source>
         <target>Nächster Schritt: Unter einer alten Schlüssel-ID liegen keine Werte mehr, daher lässt sich ihre Schlüsseldatei von jedem Replikat entfernen.</target>
       </segment>
     </unit>
+    <unit id="system.keys.step.keep">
+      <notes>
+        <note category="location">src/app/features/system/system-status.html:593,596</note>
+      </notes>
+      <segment>
+        <source>No values are left under an old key ID. Its key file can be removed from every replica once no restore to a point in time before the one above is possible any more.</source>
+        <target>Unter einer alten Schlüssel-ID liegen keine Werte mehr. Ihre Schlüsseldatei lässt sich von jedem Replikat entfernen, sobald keine Wiederherstellung auf einen Zeitpunkt vor dem oben genannten mehr möglich ist.</target>
+      </segment>
+    </unit>
     <unit id="system.keys.last">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:586,587</note>
+        <note category="location">src/app/features/system/system-status.html:602,603</note>
       </notes>
       <segment>
         <source>Last re-encryption</source>
@@ -86559,7 +86577,7 @@
     </unit>
     <unit id="system.keys.reencrypt">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:609,611</note>
+        <note category="location">src/app/features/system/system-status.html:625,627</note>
       </notes>
       <segment>
         <source> Re-encrypt now </source>
@@ -86568,7 +86586,7 @@
     </unit>
     <unit id="system.keys.reencrypt-reason">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:614,618</note>
+        <note category="location">src/app/features/system/system-status.html:630,634</note>
       </notes>
       <segment>
         <source> Disabled while the key rings are not compatible. </source>
@@ -86577,7 +86595,7 @@
     </unit>
     <unit id="system.keys.loading">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:619,623</note>
+        <note category="location">src/app/features/system/system-status.html:635,639</note>
       </notes>
       <segment>
         <source>Loading the key rings.</source>
@@ -86586,7 +86604,7 @@
     </unit>
     <unit id="system.jobs.heading">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:626,627</note>
+        <note category="location">src/app/features/system/system-status.html:642,643</note>
       </notes>
       <segment>
         <source>Recent jobs</source>
@@ -86595,7 +86613,7 @@
     </unit>
     <unit id="jobs.empty-recent">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:631,633</note>
+        <note category="location">src/app/features/system/system-status.html:647,649</note>
       </notes>
       <segment>
         <source>No job has run yet.</source>
@@ -86604,7 +86622,7 @@
     </unit>
     <unit id="system.jobs.loading">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:640,643</note>
+        <note category="location">src/app/features/system/system-status.html:656,659</note>
       </notes>
       <segment>
         <source>Loading the recent jobs.</source>

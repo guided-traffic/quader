@@ -3,6 +3,7 @@ package secrets
 import (
 	"context"
 	"sort"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/config"
 )
@@ -21,6 +22,16 @@ const (
 	CanaryAbsent = "absent"
 )
 
+// StoredKey is what the database keeps of one key ID of the ring.
+type StoredKey struct {
+	// Canary is the stored canary's sealed value.
+	Canary string
+	// ActivatedAt is when the key became the active one, zero when it never was.
+	ActivatedAt time.Time
+	// JournalEntriesUntil is the time of the newest entry of the revocation journal the key signed, zero when it signed none.
+	JournalEntriesUntil time.Time
+}
+
 // ReplicaRing is the key ring one replica published with its heartbeat (R-OPS-003): key IDs only.
 type ReplicaRing struct {
 	Name        string   `json:"name"`
@@ -38,6 +49,11 @@ type KeyReport struct {
 	Loaded       bool   `json:"loaded"`
 	SealedValues int64  `json:"sealedValues"`
 	Canary       string `json:"canary"`
+	// ActivatedAt is when the key became the active one; nil for one that never was.
+	ActivatedAt *time.Time `json:"activatedAt,omitempty"`
+	// JournalEntriesUntil is the time of the newest entry of the revocation journal the key signed (ha-and-helm.md Q-HA-590): a restore
+	// to a point in time before it replays entries of the key, so the restore needs the key even when no sealed value does.
+	JournalEntriesUntil *time.Time `json:"journalEntriesUntil,omitempty"`
 }
 
 // Report is the key-ring status: the reading ring's active key, every key ID of the ring and every one a sealed value references, the
@@ -49,10 +65,10 @@ type Report struct {
 	RingsCompatible bool          `json:"ringsCompatible"`
 }
 
-// BuildReport reads the sealed values per key ID through counter and joins them with the canaries (key ID to the stored canary's
-// sealed value) and the replicas' rings of the registry. The replicas listed are the live ones of a role that opens sealed values,
+// BuildReport reads the sealed values per key ID through counter and joins them with what the database keeps of each key ID and the
+// replicas' rings of the registry. The replicas listed are the live ones of a role that opens sealed values,
 // sorted by name.
-func (r *KeyRing) BuildReport(ctx context.Context, counter ValueCounter, canaries map[string]string, rings []ReplicaRing) (Report, error) {
+func (r *KeyRing) BuildReport(ctx context.Context, counter ValueCounter, stored map[string]StoredKey, rings []ReplicaRing) (Report, error) {
 	st, err := r.StatusWithCounts(ctx, counter)
 	if err != nil {
 		return Report{}, err
@@ -60,7 +76,13 @@ func (r *KeyRing) BuildReport(ctx context.Context, counter ValueCounter, canarie
 	out := Report{ActiveKeyID: st.ActiveKeyID, Keys: make([]KeyReport, 0, len(st.Keys)), Replicas: []ReplicaRing{}}
 	var referenced []string
 	for _, k := range st.Keys {
-		kr := KeyReport{ID: k.KeyID, Active: k.Active, Loaded: k.Loaded, Canary: r.canaryState(k, canaries)}
+		kr := KeyReport{ID: k.KeyID, Active: k.Active, Loaded: k.Loaded, Canary: r.canaryState(k, stored)}
+		if s := stored[k.KeyID]; !s.ActivatedAt.IsZero() {
+			kr.ActivatedAt = &s.ActivatedAt
+		}
+		if s := stored[k.KeyID]; !s.JournalEntriesUntil.IsZero() {
+			kr.JournalEntriesUntil = &s.JournalEntriesUntil
+		}
 		if k.SealedValues != nil {
 			kr.SealedValues = *k.SealedValues
 		}
@@ -83,12 +105,12 @@ func (r *KeyRing) BuildReport(ctx context.Context, counter ValueCounter, canarie
 }
 
 // canaryState is the canary of one key ID as the ring sees it.
-func (r *KeyRing) canaryState(k KeyStatus, canaries map[string]string) string {
-	sealed, has := canaries[k.KeyID]
+func (r *KeyRing) canaryState(k KeyStatus, stored map[string]StoredKey) string {
+	s, has := stored[k.KeyID]
 	switch {
 	case !has:
 		return CanaryAbsent
-	case !k.Loaded || r.CheckCanary(k.KeyID, sealed) != nil:
+	case !k.Loaded || r.CheckCanary(k.KeyID, s.Canary) != nil:
 		return CanaryFailed
 	}
 	return CanaryOK

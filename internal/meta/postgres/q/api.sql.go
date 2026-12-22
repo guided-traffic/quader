@@ -551,46 +551,19 @@ func (q *Queries) ListJobsOldestFirst(ctx context.Context, arg ListJobsOldestFir
 	return items, nil
 }
 
-const listSecretKeyActivations = `-- name: ListSecretKeyActivations :many
-SELECT key_id, activated_at FROM secret_key_canary WHERE activated_at IS NOT NULL ORDER BY key_id
-`
-
-type ListSecretKeyActivationsRow struct {
-	KeyID       string
-	ActivatedAt pgtype.Timestamptz
-}
-
-// When each key of the ring became active, for the encryption status (R-API-049, R-UI-264).
-func (q *Queries) ListSecretKeyActivations(ctx context.Context) ([]ListSecretKeyActivationsRow, error) {
-	rows, err := q.db.Query(ctx, listSecretKeyActivations)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListSecretKeyActivationsRow{}
-	for rows.Next() {
-		var i ListSecretKeyActivationsRow
-		if err := rows.Scan(&i.KeyID, &i.ActivatedAt); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listSecretKeyCanaries = `-- name: ListSecretKeyCanaries :many
-SELECT key_id, ciphertext FROM secret_key_canary ORDER BY key_id
+SELECT key_id, ciphertext, activated_at, journal_signed_until FROM secret_key_canary ORDER BY key_id
 `
 
 type ListSecretKeyCanariesRow struct {
-	KeyID      string
-	Ciphertext string
+	KeyID              string
+	Ciphertext         string
+	ActivatedAt        pgtype.Timestamptz
+	JournalSignedUntil pgtype.Timestamptz
 }
 
-// The canary rows of the stored-secret key ring (R-ARCH-021, R-API-049).
+// The rows of the stored-secret key ring's key IDs (R-ARCH-021, R-API-049): the canary, when the key became active, and the time of
+// the newest entry of the revocation journal it signed.
 func (q *Queries) ListSecretKeyCanaries(ctx context.Context) ([]ListSecretKeyCanariesRow, error) {
 	rows, err := q.db.Query(ctx, listSecretKeyCanaries)
 	if err != nil {
@@ -600,7 +573,12 @@ func (q *Queries) ListSecretKeyCanaries(ctx context.Context) ([]ListSecretKeyCan
 	items := []ListSecretKeyCanariesRow{}
 	for rows.Next() {
 		var i ListSecretKeyCanariesRow
-		if err := rows.Scan(&i.KeyID, &i.Ciphertext); err != nil {
+		if err := rows.Scan(
+			&i.KeyID,
+			&i.Ciphertext,
+			&i.ActivatedAt,
+			&i.JournalSignedUntil,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

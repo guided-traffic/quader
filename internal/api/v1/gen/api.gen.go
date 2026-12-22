@@ -20537,6 +20537,9 @@ type EncryptionKey struct {
 	Canary EncryptionKeyCanary `json:"canary"`
 	Id     string              `json:"id"`
 
+	// JournalEntriesUntil The time of the newest entry of the revocation journal the key signed. A restore to a point in time before it needs the key, also when no sealed value is left under it. Absent for a key that signed no entry.
+	JournalEntriesUntil *time.Time `json:"journalEntriesUntil,omitempty"`
+
 	// SealedValues Sealed values under this key ID over every registered sealed column.
 	SealedValues int64 `json:"sealedValues"`
 }

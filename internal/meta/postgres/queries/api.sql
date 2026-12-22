@@ -113,8 +113,9 @@ SELECT DISTINCT kind FROM job
  WHERE kind = ANY(sqlc.arg(kinds)::text[]) AND state IN ('running', 'cancelling');
 
 -- name: ListSecretKeyCanaries :many
--- The canary rows of the stored-secret key ring (R-ARCH-021, R-API-049).
-SELECT key_id, ciphertext FROM secret_key_canary ORDER BY key_id;
+-- The rows of the stored-secret key ring's key IDs (R-ARCH-021, R-API-049): the canary, when the key became active, and the time of
+-- the newest entry of the revocation journal it signed.
+SELECT key_id, ciphertext, activated_at, journal_signed_until FROM secret_key_canary ORDER BY key_id;
 
 -- name: InsertSecretKeyCanary :exec
 -- Seeds the canary of a key ID at start-up (R-ARCH-021). The first replica that
@@ -127,11 +128,6 @@ ON CONFLICT (key_id) DO NOTHING;
 -- The first start of a replica that holds the key as its active key records when it became active (R-API-049); a later start keeps
 -- the time.
 UPDATE secret_key_canary SET activated_at = now() WHERE key_id = sqlc.arg(key_id)::text AND activated_at IS NULL;
-
--- name: ListSecretKeyActivations :many
--- When each key of the ring became active, for the encryption status (R-API-049, R-UI-264).
-SELECT key_id, activated_at FROM secret_key_canary WHERE activated_at IS NOT NULL ORDER BY key_id;
-
 
 -- name: RecordJournalSigned :exec
 -- The shipper records the time of the newest entry of the revocation journal a key signed (R-ARCH-021, Q-HA-590).

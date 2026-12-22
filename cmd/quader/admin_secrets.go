@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"text/tabwriter"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/backup"
 	"github.com/guided-traffic/quader/internal/cluster"
@@ -19,7 +20,8 @@ import (
 const keyRingUsage = `usage: quader admin secrets status [--json] [--config <file>]
 
 status  the key ring of the stored secrets (R-ARCH-021): per key ID whether it is active, whether this pod's ring holds it, the sealed
-        values under it and its canary (ok, failed, absent); the key IDs of every live replica and whether the rings are compatible.
+        values under it, its canary (ok, failed, absent) and the time of the newest entry of the revocation journal it signed: a restore
+        to an earlier point in time needs the key; the key IDs of every live replica and whether the rings are compatible.
         It reads the configured key ring, the database and the replica registry, changes nothing, and prints key IDs and counts only,
         never key material, fingerprints, ciphertext or plaintext. The same report as GET /api/v1/system/encryption
 
@@ -56,15 +58,12 @@ func secretsStatusCmd(args []string, s streams) error {
 		return backupExit(err)
 	}
 	defer db.Close()
-	canaries := map[string]string{}
+	var stored map[string]secrets.StoredKey
 	var rings []secrets.ReplicaRing
 	err = db.Read(ctx, func(c q.DBTX) error {
-		rows, err := q.New(c).ListSecretKeyCanaries(ctx)
-		if err != nil {
+		var err error
+		if stored, err = listq.StoredKeys(ctx, c); err != nil {
 			return err
-		}
-		for _, row := range rows {
-			canaries[row.KeyID] = row.Ciphertext
 		}
 		infos, err := cluster.ListReplicas(ctx, c, env.cfg.System)
 		for _, i := range infos {
@@ -79,7 +78,7 @@ func secretsStatusCmd(args []string, s streams) error {
 	if err != nil {
 		return backupExit(err)
 	}
-	rep, err := ring.BuildReport(ctx, listq.SealedCounter{DB: db.Main()}, canaries, rings)
+	rep, err := ring.BuildReport(ctx, listq.SealedCounter{DB: db.Main()}, stored, rings)
 	if err != nil {
 		return backupExit(err)
 	}
@@ -99,9 +98,13 @@ func writeSecretsStatus(out io.Writer, rep secrets.Report) error {
 	}
 	tw := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
 	fmt.Fprintf(tw, "active key\t%s\n\n", rep.ActiveKeyID)
-	fmt.Fprintln(tw, "KEY ID\tACTIVE\tIN THIS RING\tSEALED VALUES\tCANARY")
+	fmt.Fprintln(tw, "KEY ID\tACTIVE\tIN THIS RING\tSEALED VALUES\tCANARY\tJOURNAL ENTRIES UNTIL")
 	for _, k := range rep.Keys {
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", k.ID, yes(k.Active), yes(k.Loaded), strconv.FormatInt(k.SealedValues, 10), k.Canary)
+		until := "none"
+		if k.JournalEntriesUntil != nil {
+			until = k.JournalEntriesUntil.UTC().Format(time.RFC3339)
+		}
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", k.ID, yes(k.Active), yes(k.Loaded), strconv.FormatInt(k.SealedValues, 10), k.Canary, until)
 	}
 	fmt.Fprintln(tw)
 	if len(rep.Replicas) == 0 {

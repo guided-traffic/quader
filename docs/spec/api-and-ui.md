@@ -4308,7 +4308,7 @@ share one implementation in `internal/secrets`; this page owns the payload.
 
 | Method | Path | Purpose | Permission |
 |---|---|---|---|
-| GET | `/api/v1/system/encryption` | Key IDs, sealed-value counts per key ID, canary state, the key IDs every live replica holds, last re-encryption | `system.read` |
+| GET | `/api/v1/system/encryption` | Key IDs, sealed-value counts per key ID, canary state, the time of the newest journal entry each key signed, the key IDs every live replica holds, last re-encryption | `system.read` |
 | POST | `/api/v1/system/tasks/secrets-reencrypt/run` | Start the re-encryption of R-ARCH-021 as the manual task `secrets-reencrypt` (no schedule; its job kind has the same name) through the task trigger of R-OPS-019 (Q-API-9); 202 with the job; 409 with the running job; 409 `key_ring_incompatible` while `ringsCompatible` is false | `admin` |
 
 ```json
@@ -4316,8 +4316,8 @@ share one implementation in `internal/secrets`; this page owns the payload.
   "answeredBy": "quader-api-6f9c7d8b5-x2v4q",
   "activeKeyId": "2026-10",
   "keys": [
-    {"id": "2026-10", "active": true, "sealedValues": 14, "canary": "ok", "activatedAt": "2026-10-02T08:14:00Z"},
-    {"id": "2026-04", "active": false, "sealedValues": 3, "canary": "ok", "activatedAt": "2026-04-01T09:00:00Z"}
+    {"id": "2026-10", "active": true, "sealedValues": 14, "canary": "ok", "activatedAt": "2026-10-02T08:14:00Z", "journalEntriesUntil": "2026-10-28T12:04:41.902Z"},
+    {"id": "2026-04", "active": false, "sealedValues": 3, "canary": "ok", "activatedAt": "2026-04-01T09:00:00Z", "journalEntriesUntil": "2026-10-02T08:13:59Z"}
   ],
   "replicas": [
     {"name": "quader-api-6f9c7d8b5-x2v4q", "role": "api", "activeKeyId": "2026-10", "keyIds": ["2026-04", "2026-10"]},
@@ -4333,7 +4333,9 @@ share one implementation in `internal/secrets`; this page owns the payload.
   can show different values; the UI therefore shows each replica's active key from `replicas` and
   labels the top-level values with `answeredBy`. `canary` is `ok`, `failed` or `absent` (no canary
   row for that key ID yet). `activatedAt` is when the key became active: the first start of a replica that held it as its active key
-  writes it into the key's canary row, and it stays; absent for a key never active here. `keys` lists the union of the answering
+  writes it into the key's canary row, and it stays; absent for a key never active here. `journalEntriesUntil` is the time of the newest
+  entry of the revocation journal the key signed; absent for a key that signed none. A restore to a point in time before it needs the key, also when no sealed
+  value does ([Q-HA-590](ha-and-helm.md#q-ha-590--a-retired-key-stays-until-no-restore-reaches-behind-the-newest-entry-it-signed)). `keys` lists the union of the answering
   replica's ring and every key ID that sealed values reference. `sealedValues` counts sealed values
   per key ID over every sealed column registered with `internal/secrets`, the same registry the
   re-encryption job walks.
@@ -7496,7 +7498,9 @@ INV-12 makes roles, drains and Valkey MVP and INV-19 the backup job (Q-UI-7).
   "re-encryption pending" with "Re-encrypt now" for administrators (the task trigger of
   R-API-049), disabled with its reason while the rings are incompatible. The card names the next
   rotation step of R-HA-027 that the state allows, for example "No values left under 2026-04: its
-  key file can be removed." **Re-encrypt now** and a re-encryption's progress stand a paragraph's space under the list of key IDs
+  key file can be removed." A retired key without values that signed journal entries is not offered for removal: its row says "Needed for a
+  restore to a point in time before" the time of the newest of them
+  ([Q-HA-590](ha-and-helm.md#q-ha-590--a-retired-key-stays-until-no-restore-reaches-behind-the-newest-entry-it-signed)). **Re-encrypt now** and a re-encryption's progress stand a paragraph's space under the list of key IDs
   before them, and the list of scheduled tasks as far under its head (the heading and **Refresh**) as a card's content stands under its
   heading: both stood against the box above them at every width
   ([Q-UI-2357](#q-ui-2357--an-action-or-a-list-in-a-card-stands-a-paragraphs-space-under-the-box-before-it)).
@@ -7506,7 +7510,7 @@ Acceptance criteria:
 
 - Stopping one of two replicas changes its status on the screen within 40 seconds without a reload.
 - After a rotation to a new key, the card shows the old key ID as "re-encryption pending"; after
-  "Re-encrypt now" finishes, it shows zero values under the old key ID and the removal hint.
+  "Re-encrypt now" finishes, it shows zero values under the old key ID and the removal hint, or until when a restore needs the key.
 - Blocking object storage after both replicas became ready shows both as degraded with
   `objectStore` within 40 seconds, and neither as unready (default `health.require_object_store`).
 - Cancelling a running `gc-full` job lists it under the state filter `cancelling` until it stops,

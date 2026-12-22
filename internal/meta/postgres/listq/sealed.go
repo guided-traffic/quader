@@ -48,3 +48,23 @@ func (c SealedCounter) CountSealed(ctx context.Context, col secrets.Column) (map
 	}
 	return out, rows.Err()
 }
+
+// StoredKeys reads what the database keeps of each key ID of the ring: with [SealedCounter] the inputs of KeyRing.BuildReport.
+func StoredKeys(ctx context.Context, db q.DBTX) (map[string]secrets.StoredKey, error) {
+	rows, err := q.New(db).ListSecretKeyCanaries(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]secrets.StoredKey, len(rows))
+	for _, r := range rows {
+		k := secrets.StoredKey{Canary: r.Ciphertext}
+		if r.ActivatedAt.Valid {
+			k.ActivatedAt = r.ActivatedAt.Time.UTC()
+		}
+		if r.JournalSignedUntil.Valid {
+			k.JournalEntriesUntil = r.JournalSignedUntil.Time.UTC()
+		}
+		out[r.KeyID] = k
+	}
+	return out, nil
+}

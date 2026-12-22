@@ -513,9 +513,16 @@
                 >
               }
               @case ('unused') {
-                <span i18n="@@system.keys.status.unused"
-                  >No values left under this key: its key file can be removed.</span
-                >
+                @if (k.journalEntriesUntil; as until) {
+                  <span i18n="@@system.keys.status.journal"
+                    >Needed for a restore to a point in time before
+                    <time [attr.datetime]="until">{{ until | time }}</time></span
+                  >
+                } @else {
+                  <span i18n="@@system.keys.status.unused"
+                    >No values left under this key: its key file can be removed.</span
+                  >
+                }
               }
             }
           </td>
@@ -576,6 +583,15 @@
           <span i18n="@@system.keys.step.remove"
             >Next step: no values are left under an old key ID, so its key file can be removed from
             every replica.</span
+          >
+        </p>
+      }
+      @case ('keep') {
+        <p>
+          <span class="material-icons ok" aria-hidden="true">check_circle</span>
+          <span i18n="@@system.keys.step.keep"
+            >No values are left under an old key ID. Its key file can be removed from every replica once
+            no restore to a point in time before the one above is possible any more.</span
           >
         </p>
       }
