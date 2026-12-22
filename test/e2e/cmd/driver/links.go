@@ -9,6 +9,8 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"strconv"
+	"strings"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/blob"
@@ -26,8 +28,8 @@ import (
 //
 //	driver links on|off                      the switch on with minSize 0, or off; prints the stored settings
 //	driver overwrite <sha256 hex>            other bytes of the same length over the blob's object on the first connection: the
-//	                                         header time of a gzip stream or of a zip's first local header flipped (either still
-//	                                         unpacks), any other object random
+//	                                         header time of a gzip stream, of a zip's first local header or of a ustar archive's
+//	                                         first member flipped (each still unpacks to the same files), any other object random
 
 func linksCmd(ctx context.Context, cfg *config.Config, args []string, out io.Writer) error {
 	if len(args) != 1 || (args[0] != "on" && args[0] != "off") {
@@ -103,6 +105,11 @@ func overwriteCmd(ctx context.Context, cfg *config.Config, args []string, out io
 		other[10] ^= 0xff
 		other[11] ^= 0xff
 		altered = "zip-mtime"
+	} else if tarMtime(other) {
+		// An uncompressed tar (a Hex tarball, whose inner checksum covers its members' bytes and not their headers): the first
+		// member's modification time flipped and its header's checksum written anew, so only a client that checks the digest of the
+		// whole file tells the altered bytes from the stored ones.
+		altered = "tar-mtime"
 	} else {
 		_, _ = rand.Read(other)
 	}
@@ -110,4 +117,25 @@ func overwriteCmd(ctx context.Context, cfg *config.Config, args []string, out io
 		return err
 	}
 	return printJSON(out, map[string]any{"key": key, "size": info.Size, "altered": altered})
+}
+
+// tarMtime flips the lowest bit of the modification time of a ustar archive's first header and writes the header's checksum anew; it
+// reports false, and changes nothing, for anything else.
+func tarMtime(b []byte) bool {
+	const block, mtime, chksum = 512, 136, 148
+	if len(b) < block || !bytes.Equal(b[257:262], []byte("ustar")) {
+		return false
+	}
+	v, err := strconv.ParseInt(strings.Trim(string(b[mtime:mtime+12]), " \x00"), 8, 64)
+	if err != nil {
+		return false
+	}
+	copy(b[mtime:mtime+12], fmt.Sprintf("%011o\x00", v^1))
+	copy(b[chksum:chksum+8], "        ")
+	sum := 0
+	for _, c := range b[:block] {
+		sum += int(c)
+	}
+	copy(b[chksum:chksum+8], fmt.Sprintf("%06o\x00 ", sum))
+	return true
 }

@@ -1,6 +1,6 @@
 # The client pod of the Hex e2e set (formats/hex.md R-HEX-021, R-HEX-027, Q-HEX-38, docs/developer/e2e.md#the-hex-tests): one Pod of the
-# official Elixir image with the Hex client and rebar3, trusting the dev CA through HEX_CACERTS_PATH (which Hex reads; each case names the
-# same file in ssl_cacerts_path of rebar3's global configuration), and a forwarder that carries 127.0.0.1:<edge port> of the pod to the
+# official Elixir image with the Hex client, rebar3 and curl, trusting the dev CA through HEX_CACERTS_PATH (which Hex reads) and
+# CURL_CA_BUNDLE (which curl reads; each case names the same file in ssl_cacerts_path of rebar3's global configuration), and a forwarder that carries 127.0.0.1:<edge port> of the pod to the
 # in-cluster edge, so that `https://localhost:<edge port>/api/hex/...`, the repository URL of the setup, works unchanged and the edge's
 # certificate is verified for `localhost`.
 #
@@ -9,8 +9,9 @@
 # of its own beside the other formats' client namespaces. Nothing else runs there, no ServiceAccount token is mounted, and the pod carries
 # no credential: the tests hand each script the token it needs on its standard input.
 #
-# The NetworkPolicy lets the pod reach the cluster's DNS and the edge and nothing else (R-HEX-021: the stub is the upstream, no request
-# leaves the stack): a request to hex.pm, repo.hex.pm or builds.hex.pm, the clients' defaults, would fail instead of reaching it.
+# The NetworkPolicy lets the pod reach the cluster's DNS, the edge and the profile's object store (the host of a signed link a tarball's
+# 307 names, R-STOR-070, Q-HEX-57) and nothing else (R-HEX-021: the stub is the upstream, no request leaves the stack): a request to
+# hex.pm, repo.hex.pm or builds.hex.pm, the clients' defaults, would fail instead of reaching it.
 #
 # deploy/dev/e2e.sh (marker HEX-13 hex) applies this file after replacing the variables below with sed; render() does not know them.
 # Nothing applies it but the e2e sets that use the clients.
@@ -48,6 +49,11 @@ spec:
         - { protocol: TCP, port: 53 }
     - to:
         - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: ingress-controller } }
+    - to:
+        - namespaceSelector: {}
+          podSelector: { matchLabels: { app.kubernetes.io/name: quader-s3 } }
+      ports:
+        - { protocol: TCP, port: 9000 }
 ---
 apiVersion: v1
 kind: Pod
@@ -80,6 +86,7 @@ spec:
       env:
         - { name: HOME, value: /tmp }
         - { name: HEX_CACERTS_PATH, value: /etc/quader-ca/ca.crt }
+        - { name: CURL_CA_BUNDLE, value: /etc/quader-ca/ca.crt }
       securityContext:
         allowPrivilegeEscalation: false
         capabilities: { drop: [ALL] }
@@ -91,7 +98,7 @@ spec:
       resources:
         requests: { cpu: 100m, memory: 256Mi }
       volumeMounts:
-        # the dev CA, which HEX_CACERTS_PATH names
+        # the dev CA, which HEX_CACERTS_PATH and CURL_CA_BUNDLE name
         - { name: ca, mountPath: /etc/quader-ca, readOnly: true }
   volumes:
     - { name: ca, configMap: { name: quader-e2e-hex-ca } }

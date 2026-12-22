@@ -609,7 +609,8 @@ serve point that reads them are built ([download-links.md](download-links.md)).
 
 Declaring today: `oci.blob.get` (the digest in the path), `ansible.artifact.get` (`artifact.sha256` of the collection version),
 `terraform.provider.zip` (`shasum` and the zip's line of the signed `SHA256SUMS`), `cargo.crate.get` (the `cksum` of the version's
-index line), `composer.archive.get` (the `shasum` of a local version's `dist`) and `pub.archive.get` (the listing's `archive_sha256`);
+index line), `composer.archive.get` (the `shasum` of a local version's `dist`), `pub.archive.get` (the listing's `archive_sha256`) and
+`hex.tarball.get` (the outer checksum of the signed `packages/<name>`);
 each declaration sits beside its route with the evidence, and the end-to-end case in the format's own leg shows that every client family
 refuses a link whose object was altered in the bucket. `npm.tarball.get` declared until that case
 showed Yarn 4 installing such a tarball ([Q-STOR-354](../spec/storage.md#q-stor-354--yarn-4-installs-a-tarball-whose-object-was-altered-so-npms-tarball-route-declares-nothing)).

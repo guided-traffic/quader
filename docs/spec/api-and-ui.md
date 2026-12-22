@@ -8858,8 +8858,8 @@ Built on 2026-11-23 (package 3): [repository-download-links.ts](../../web/src/ap
   advanced settings. It stands on every repository but a system repository, of every format and class.
 - **What it holds:** the checkbox **Downloads of this repository may go by signed links of the object store**, checked by default
   (`storage.downloadLinks`), with one line on why it acts or when, and its own **Save changes**, as every section of R-UI-087:
-  - the format has a route whose clients all check a digest (`formats` of `GET /api/v1/download-links/switch`, R-STOR-014; today OCI and
-    Ansible Galaxy, every class; npm no longer,
+  - the format has a route whose clients all check a digest (`formats` of `GET /api/v1/download-links/switch`, R-STOR-014; today OCI,
+    Ansible Galaxy, Terraform, Cargo, Composer, pub and Hex, every class; npm no longer,
     [Q-STOR-354](storage.md#q-stor-354--yarn-4-installs-a-tarball-whose-object-was-altered-so-npms-tarball-route-declares-nothing)): the
     checkbox is usable whatever the installation's switch says. With the switch on it says "The installation delivers large downloads by
     link."; with the switch off "The installation does not hand downloads to links at the moment; your choice takes effect when an

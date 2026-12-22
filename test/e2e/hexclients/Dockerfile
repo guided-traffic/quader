@@ -1,16 +1,17 @@
 # The client image of the e2e set hex (formats/hex.md R-HEX-021, R-HEX-027, Q-HEX-38, docs/developer/e2e.md#the-hex-tests): Mix of the
 # official Elixir image at its pinned digest with the Hex client's archive installed, and the rebar3 escript of its pin in place of the
-# older rebar3 the image brings, each file checked against its pinned digest before it is used, plus the forwarder that lets the clients
-# use the repository URL unchanged. The files are fetched and checked in a first stage, so curl is in no layer of the image. It is a test
-# image, never pushed, built by test/e2e/hexclients/build.sh and loaded into kind by deploy/dev/e2e.sh. Not baked in: the dev CA (the pod
-# mounts it; Mix reads it from HEX_CACERTS_PATH, rebar3 from ssl_cacerts_path of its global configuration), the repository URL, its key and
-# any credential (each case writes its own HOME).
+# older rebar3 the image brings, each file checked against its pinned digest before it is used; curl of its pinned apt version, which
+# Mix's setup snippet runs to fetch the repository's public key (H-4686 ended); and the forwarder that lets the clients use the
+# repository URL unchanged. It is a test image, never pushed, built by test/e2e/hexclients/build.sh and loaded into kind by
+# deploy/dev/e2e.sh. Not baked in: the dev CA (the pod mounts it; Mix reads it from HEX_CACERTS_PATH, curl from CURL_CA_BUNDLE, rebar3
+# from ssl_cacerts_path of its global configuration), the repository URL, its key and any credential (each case writes its own HOME).
 #
 #   BASE_IMAGE                    E2E_HEXCLIENTS_IMAGE of tools/versions.env
 #   HEX_VERSION, HEX_ELIXIR,      E2E_HEXCLIENTS_HEX_VERSION, _HEX_ELIXIR and _HEX_OTP: the Hex client's release and the Elixir and
 #   HEX_OTP                       the OTP it was built for
 #   HEX_SHA512                    E2E_HEXCLIENTS_HEX_SHA512: the archive's SHA-512 of builds.hex.pm's installs list
 #   REBAR3_VERSION, REBAR3_SHA256 E2E_HEXCLIENTS_REBAR3_VERSION and _REBAR3_SHA256: rebar3's release and its escript's SHA-256
+#   CURL_VERSION                  E2E_HEXCLIENTS_CURL_VERSION: curl's exact apt version in the image's Debian release
 #   --build-context fwd=<dir>     a directory with the static forwarder fwd-linux-<arch> (build.sh builds it)
 #   --build-context ci=<dir>      .github/scripts/apt-install.sh and fetch.sh (build.sh copies them): every fetch runs through one of
 #                                 them, bounded per attempt and retried (docs/developer/e2e.md#the-images-of-a-ci-leg); mounted for the RUN
@@ -37,6 +38,11 @@ FROM ${BASE_IMAGE}
 ARG TARGETARCH
 ARG HEX_VERSION
 ARG REBAR3_VERSION
+ARG CURL_VERSION
+# curl without its recommended ca-certificates: the pod reaches the edge alone and trusts the dev CA through CURL_CA_BUNDLE.
+RUN --mount=type=bind,from=ci,target=/ci set -eu; \
+    QUADER_APT_OPTIONS="-o APT::Install-Recommends=false" bash /ci/apt-install.sh "curl=${CURL_VERSION}"; \
+    rm -rf /var/lib/apt/lists/*
 # The archive goes to MIX_ARCHIVES outside every HOME, so each case's HOME (~/.mix, ~/.hex, ~/.cache/rebar3, ~/.config/rebar3) starts empty
 # and the client's user cannot change the archive. A Hex or a rebar3 that prints another version than its pin, or a Hex whose modules this
 # OTP does not load (an archive built for another OTP), fails the build.

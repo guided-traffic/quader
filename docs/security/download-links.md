@@ -5,7 +5,7 @@ Status: specified on 2026-11-22; built behind the API on 2026-11-22, reachable t
 [ADR-242](../decisions.md#adr-242--delivery-by-signed-links-of-the-object-store-one-switch-of-the-installation-where-a-link-costs-nothing),
 [ADR-243](../decisions.md#adr-243--a-route-declares-whether-its-clients-check-a-digest-and-kit-check-20-holds-it)). Built: the format's
 declaration that its clients check a digest (`formats.Route.ClientDigest`, R-STOR-071) with kit check 20, declared by `oci.blob.get`,
-`ansible.artifact.get`, `terraform.provider.zip`, `cargo.crate.get`, `composer.archive.get` and `pub.archive.get`; the serve point that reads it ([download_links.go](../../internal/formathost/download_links.go),
+`ansible.artifact.get`, `terraform.provider.zip`, `cargo.crate.get`, `composer.archive.get`, `pub.archive.get` and `hex.tarball.get`; the serve point that reads it ([download_links.go](../../internal/formathost/download_links.go),
 `edge.ServeItem`'s `307`), the row of the switch with its store, audit event and snapshot, the host rule, each connection's link check and
 state, and the signing ([internal/downloadlinks](../../internal/downloadlinks/)); the operations of the management API
 ([download_links_api.go](../../internal/api/v1/download_links_api.go): the settings for `settings:read`, their change and the test link for

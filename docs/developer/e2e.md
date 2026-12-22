@@ -5971,9 +5971,9 @@ The Hex format ([R-HEX-021](../spec/formats/hex.md#r-hex-021--the-clients), [R-H
 has a set of its own, `hex`, with one client pod: Mix of Elixir 1.20.5 with the Hex client 2.8.0, and rebar3 3.28.1. One installation holds
 `hex-all`, a virtual over `hex-local` (its deploy target) and `hex-remote`, a remote of the Hex test upstream [test/hexstub](../../test/hexstub)
 in the cluster; a service account reads and deploys on `hex-*`. Each case runs in a `HOME` of its own below `/tmp/quader-hex/` and runs
-the virtual's snippets of R-HEX-022 as `client-setup` renders them: `mix hex.repo set hexpm … --no-oauth-exchange` and `HEX_API_URL` for
-Mix, the global `rebar.config` with the stack's CA added for rebar3. The image holds no `curl`, so the test writes the key file Mix's snippet
-fetches ([H-4686](../spec/formats/hex.md#h-4686--the-e2e-set-does-not-run-mixs-fetch-of-the-key-file)). The token goes in `QUADER_TOKEN`
+the repository's snippets of R-HEX-022 as `client-setup` renders them: `curl` fetches the key file, then `mix hex.repo set hexpm …
+--no-oauth-exchange` and `HEX_API_URL` for Mix, the global `rebar.config` with the stack's CA added for rebar3. The test compares the
+fetched key file with the `public_key` it reads itself. The token goes in `QUADER_TOKEN`
 from standard input; every output the test keeps has `<token>` in its place.
 What the clients asked is read from Quader's request records of the `packages` replicas, each client known by its user agent.
 
@@ -5984,22 +5984,24 @@ flowchart LR
   V --> L["hex-local<br/>acme_hello 1.0.0"]
   V --> R["hex-remote<br/>root keys of the stub"]
   R -- "names, packages/tiny, tarball" --> S["hexstub<br/>tiny 0.1.0, two builds"]
+  M -. "case 3: 307, signed link" .-> O["quader-s3:9000<br/>hex-links' tarball"]
 ```
 
 | Part | What it is |
 |---|---|
-| pins | `E2E_HEXCLIENTS_IMAGE` (`elixir:1.20.5-otp-29-slim` by digest), the Hex archive's release, Elixir, OTP and SHA-512, rebar3's release and SHA-256 (`E2E_HEXCLIENTS_*` of [tools/versions.env](../../tools/versions.env)). Renovate moves the image; Hex and rebar3 are moved by hand |
-| image | `make hex-clients-image` runs [build.sh](../../test/e2e/hexclients/build.sh): the [Dockerfile](../../test/e2e/hexclients/Dockerfile) fetches `installs/1.20.0/hex-2.8.0-otp-29.ez` of `builds.hex.pm` and the rebar3 escript of GitHub's release, checks each with `sha*sum --check`, installs the archive in `MIX_ARCHIVES` outside every `HOME`, replaces the image's rebar3 3.27.0 and refuses a client of another version or a Hex whose modules OTP 29 does not load ([Q-HEX-129](../spec/formats/hex.md#q-hex-129--the-client-image-takes-the-hex-archive-built-for-its-otp-from-installshexcsv)). The build's own BEAM runs map the JIT once (`+JMsingle`), so the image also builds across architectures. `quader-e2e-hexclients-mix:<tag>`, 344 MB on `linux/arm64`; a test image, never pushed |
-| reach and trust | the pod mounts the ConfigMap `quader-e2e-hex-ca` at `/etc/quader-ca` and names it in `HEX_CACERTS_PATH`, which Mix reads; rebar3 reads it from `ssl_cacerts_path` of its global configuration. The [entrypoint](../../test/e2e/hexclients/entrypoint.sh) refuses to start without it and starts the forwarder on `127.0.0.1:<edge port>` |
-| pod | [deploy/dev/hex-clients.yaml](../../deploy/dev/hex-clients.yaml), rendered by `e2e.sh` (`named_clients_up hex`): `quader-e2e-hex-mix` in the namespace `quader-e2e-hex` under Pod Security `restricted`, user 1000, no capability, `HOME=/tmp`; a NetworkPolicy that admits DNS and the edge alone. No `hostAliases`: no client step took longer than 5 s [V], so none waits on a host it cannot reach |
+| pins | `E2E_HEXCLIENTS_IMAGE` (`elixir:1.20.5-otp-29-slim` by digest), the Hex archive's release, Elixir, OTP and SHA-512, rebar3's release and SHA-256, curl's apt version (`E2E_HEXCLIENTS_*` of [tools/versions.env](../../tools/versions.env)). Renovate moves the image within OTP 29 (`allowedVersions` of its rule for `docker.io/library/elixir` in [renovate.json](../../renovate.json)), as the archive is built for one OTP; Hex, rebar3 and curl are moved by hand |
+| image | `make hex-clients-image` runs [build.sh](../../test/e2e/hexclients/build.sh): the [Dockerfile](../../test/e2e/hexclients/Dockerfile) fetches `installs/1.20.0/hex-2.8.0-otp-29.ez` of `builds.hex.pm` and the rebar3 escript of GitHub's release, checks each with `sha*sum --check`, installs the archive in `MIX_ARCHIVES` outside every `HOME`, replaces the image's rebar3 3.27.0, installs Debian's `curl` of the pinned version without its recommended packages and refuses a client of another version or a Hex whose modules OTP 29 does not load ([Q-HEX-129](../spec/formats/hex.md#q-hex-129--the-client-image-takes-the-hex-archive-built-for-its-otp-from-installshexcsv)). The build's own BEAM runs map the JIT once (`+JMsingle`), so the image also builds across architectures. `quader-e2e-hexclients-mix:<tag>`, 357 MB on `linux/arm64` with `curl` (HEX-14); a test image, never pushed |
+| reach and trust | the pod mounts the ConfigMap `quader-e2e-hex-ca` at `/etc/quader-ca` and names it in `HEX_CACERTS_PATH`, which Mix reads, and in `CURL_CA_BUNDLE`, which `curl` reads; rebar3 reads it from `ssl_cacerts_path` of its global configuration. The [entrypoint](../../test/e2e/hexclients/entrypoint.sh) refuses to start without it and starts the forwarder on `127.0.0.1:<edge port>` |
+| pod | [deploy/dev/hex-clients.yaml](../../deploy/dev/hex-clients.yaml), rendered by `e2e.sh` (`named_clients_up hex`): `quader-e2e-hex-mix` in the namespace `quader-e2e-hex` under Pod Security `restricted`, user 1000, no capability, `HOME=/tmp`; a NetworkPolicy that admits DNS, the edge and the object store's port 9000 (case 3's links) alone. No `hostAliases`: no client step took longer than 5 s [V], so none waits on a host it cannot reach |
 | stub | [deploy/dev/hexstub.yaml](../../deploy/dev/hexstub.yaml), marker `HEX-13 hex` of `e2e.sh`, switch `QUADER_E2E_HEXSTUB=1`: one pod behind the Service `hexstub` on 443; `NewE2E` of [e2e.go](../../test/hexstub/e2e.go) serves the repository `e2e` with `tiny` 0.1.0 without a publication time. Its control API ([control.go](../../test/hexstub/control.go)) behind the token of the Secret `quader-hexstub` gives out the root keys made at start and replaces or resets the release ([Q-HEX-130](../spec/formats/hex.md#q-hex-130--the-e2e-stub-gives-out-its-root-keys-and-replaces-its-release-through-a-control-api)) |
-| tests | [hex_test.go](../../test/e2e/hex_test.go): `hexTry` and `hexMust` (a script through `kubectl exec`), `hexCase` and `hexIn` (a case's directory and `HOME`), `newHexEnv` (the account, the stub's keys, the three repositories, the virtual's key and snippets; the remote reads again after a second), `mix`, `api` and `rebar3` (the snippets of `client-setup`, `hexKeyFile` in place of the fetch of the key), `hexEverywhere` (a grant seen by every `packages` replica), `hexRequests` (the records of the virtual's paths since a time), `mixLock` and `rebarLock` |
+| tests | [hex_test.go](../../test/e2e/hex_test.go): `hexTry` and `hexMust` (a script through `kubectl exec`), `hexCase` and `hexIn` (a case's directory and `HOME`), `newHexEnv` (the account, the stub's keys, the three repositories; the remote reads again after a second), `setup` (a repository's key and snippets), `mix`, `api` and `rebar3` (the snippets of `client-setup` of `hexEnv.repo`, `curl`'s line included), `hexEverywhere` (a grant seen by every `packages` replica), `hexRequests` (the records of the virtual's paths since a time), `mixLock` and `rebarLock` |
 
 | Test | What it proves |
 |---|---|
 | `TestR_HEX_021_HexClients` | Elixir, Hex and rebar3 are the releases the pins name; OTP's `httpc` reaches the edge with the certificate verified against `HEX_CACERTS_PATH` and reads Quader's `401`; `repo.hex.pm` is out of reach |
 | `TestR_HEX_021_HexCases`, case 1 | Mix: `mix deps.get` and `mix hex.publish package` of `acme_hello` (needs `tiny`) through the virtual, answered `201` with the token without a scheme; `mix hex.info` prints a date for `acme_hello` and none for `tiny`; a consumer's `mix deps.get` writes both releases' versions, inner and outer checksums into `mix.lock` and the daily check reads `installs/hex-1.x.csv` without a credential (`200`); again with Hex's cache, both registry documents answered `304`; `mix hex.retire` and then `mix hex.audit` fails naming the release; the stub replaces `tiny`, `mix deps.get` stops at "Registry checksum mismatch against lock (tiny 0.1.0)", `mix deps.unlock tiny` and `mix deps.get` take the new checksums |
 | case 2 | rebar3: `rebar3 get-deps` of a consumer of `acme_hello` writes `pkg_hash` and `pkg_hash_ext` of both into `rebar.lock`; again from the lock with an empty cache, both fetched and checked; every registry and tarball request with the token without a scheme ([Q-HEX-131](../spec/formats/hex.md#q-hex-131--rebar3s-case-fetches-with-rebar3-get-deps-the-package-mix-published)) |
+| `TestR_HEX_021_R_STOR_071_MixAndRebar3CheckALink`, case 3 | [the signed links' cases](#the-signed-links-cases): a local `hex-links` with one fresh tarball; Mix and rebar3 each fetch it through a `307` to the object store, then refuse it after `driver overwrite`: Mix "Checksum mismatch against registry (outer)", rebar3 `bad_registry_checksum` ([Q-HEX-57](../spec/formats/hex.md#q-hex-57--a-tarballs-route-declares-a-client-digest-once-mix-and-rebar3-show-the-check)) |
 
 `mix deps.update tiny` does not take a replaced release: Hex 2.8.0 checks the release it resolves against the lock file it replaces
 ([H-4687](../spec/formats/hex.md#h-4687--mix-depsupdate-does-not-take-a-replaced-release)).
@@ -6010,13 +6012,15 @@ timeout towards `repo.hex.pm`), `TestR_HEX_021_HexCases` 30 s (case 1 23 s, abou
 6 s; case 2 3.5 s; the rest the installation). The whole step 84 s the first time, with the stub's image built and the client image loaded
 into the cluster, and 68 s the second; `make dev-up` before it 245 s. The client image 344,166,076 bytes on `linux/arm64` and 328,664,164
 on `linux/amd64` (built across, [V]); the stub's 9,843,954 bytes. Data: `acme_hello` and the stub's `tiny` in two builds, a few hundred
-bytes each.
+bytes each. With HEX-14's `curl` and case 3 (2026-12-22, twice on the same cluster, load average 8 to 18) [V]: the go test 79 s and 51 s,
+case 3 11.2 s and 12.2 s (each client's fetch and refusal 1.7 to 3.5 s, the rest the repository, the publish and the wait for the first
+`307`), the step 119 s and 82 s; the first run's pin check took 31 s for the pod's first command, the second's 3.6 s. A third run failed
+when the kind cluster's control plane stalled (every leader election lost at once) and the edge closed Mix's connections; case 3 passed in it.
 
 What the registry, its signatures, the merge, the checks and the refusals do is tested once, in process, at the integration tier
 ([hexlocal](../../test/integration/hexlocal), [hexremote](../../test/integration/hexremote), [hexvirtual](../../test/integration/hexvirtual));
 the set shows only what Mix and rebar3 do with Quader's answers. Not a case: `mix hex.publish docs`, `mix hex.docs fetch`,
-`mix hex.outdated`, `mix hex.publish --revert` and `rebar3 upgrade` (their requests are the integration tier's), a download redirected to
-the object store (the default profile serves tarballs itself).
+`mix hex.outdated`, `mix hex.publish --revert` and `rebar3 upgrade` (their requests are the integration tier's).
 
 ```shell
 make image-e2e && make dev-up
@@ -6034,14 +6038,15 @@ One case in the leg of each format whose route declares that its clients check a
 R-STOR-074; [download-links.md](download-links.md)): `TestOCI_R_STOR_071_ClientsCheckALink` in `oci` (Docker and Podman),
 `TestAnsible_R_STOR_071_ClientsCheckALink` in `ansible` (both ansible-core images), `TestTerraform_R_STOR_071_ClientsCheckALink` in
 `terraform` (its three clients, a provider zip), `TestR_CARGO_021_R_STOR_071_CargoChecksALink` in `cargo` (a `.crate`),
-`TestR_COMPOSER_023_R_STOR_071_ComposerChecksALink` in `composer` (a local's archive) and `TestR_PUB_024_R_STOR_071_PubChecksALink` in
-`pub` (a local's archive). npm has none: its case showed Yarn 4 installing an
+`TestR_COMPOSER_023_R_STOR_071_ComposerChecksALink` in `composer` (a local's archive), `TestR_PUB_024_R_STOR_071_PubChecksALink` in
+`pub` (a local's archive) and `TestR_HEX_021_R_STOR_071_MixAndRebar3CheckALink` in `hex` (a local's tarball). npm has none: its case showed Yarn 4 installing an
 altered tarball, and npm's tarball route declares nothing since
 ([Q-STOR-354](../spec/storage.md#q-stor-354--yarn-4-installs-a-tarball-whose-object-was-altered-so-npms-tarball-route-declares-nothing)). Each publishes a fresh one-file artifact of kilobytes, marks its blob `clean` with a statement (the
 case is about the clients' check, not the scanner), switches the delivery on with `driver links on` (off again when the test ends), waits
 for a `307` with the e2e administrator's token, installs with every client, and after `driver overwrite` installs again and requires
-every client to refuse. `driver overwrite` flips the header time of a gzip stream (an image layer, a collection) or of a zip's first local
-header (a provider), which lies outside the CRC: the altered bytes unpack to the same files, so only a check of the digest refuses them,
+every client to refuse. `driver overwrite` flips the header time of a gzip stream (an image layer, a collection), of a zip's first local
+header (a provider) or of an uncompressed tar's first header with its header checksum written anew (a Hex tarball), which lies outside the
+CRC and the members' contents: the altered bytes unpack to the same files, so only a check of the digest refuses them,
 never the unpacking. Each attempt must raise
 `quader_storage_download_links_total` of the format over the serving replicas, so a refusal is the client's and never Quader's stream,
 which would abort on the digest as well. The test clusters run no scrub on its schedule
@@ -6054,7 +6059,8 @@ Run once on 2026-11-22 on a kind cluster of their own: the OCI case 36 s (Docker
 layer), the Ansible case 54 s (both images installed through a link and refused the altered archive on its hash). The Cargo case ran on
 2026-12-18 in 2.8 s: Cargo 1.100.1 fetched a `.crate` through a link and refused the altered one ("failed to verify the checksum"). The
 Composer case ran on 2026-12-19 in 4.2 s: Composer 2.11.4 fetched an archive through a link and refused the altered one ("The checksum
-verification of the file failed"). The Terraform case was
+verification of the file failed"). The Hex case ran on 2026-12-22 in 11 to 18 s: Mix and rebar3 fetched a tarball through a link and
+refused the altered one. The Terraform case was
 written on 2026-12-14 and not run before it landed; about 6 to 10 s are estimated from the set's measured `init` of 0.2 to 0.3 s. To run one case alone,
 name it: `QUADER_E2E_RUN='^TestOCI_R_STOR_071_ClientsCheckALink$' make e2e SET=oci`.
 

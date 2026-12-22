@@ -6,9 +6,9 @@ package e2e
 // rebar3, one client pod (test/e2e/hexclients, deploy/dev/hex-clients.yaml) whose network policy admits the edge alone, against a private
 // virtual repository over a local one and a remote of the counting stub (test/hexstub, deploy/dev/hexstub.yaml) whose deploy target is the
 // local one. Each case has a HOME and projects of its own below /tmp/quader-hex, runs the virtual's snippets of R-HEX-022 as client-setup
-// renders them (Mix: the variable, the key file and `mix hex.repo set hexpm` with --no-oauth-exchange, HEX_API_URL of the publish; rebar3: the
-// variable and its global configuration with the key), and takes the token in QUADER_TOKEN from its standard input. What each case shows is what a client does with Quader's answers and no cheaper
-// tier shows:
+// renders them (Mix: the variable, curl's fetch of the key file and `mix hex.repo set hexpm` with --no-oauth-exchange, HEX_API_URL of the
+// publish; rebar3: the variable and its global configuration with the key), and takes the token in QUADER_TOKEN from its standard input.
+// What each case shows is what a client does with Quader's answers and no cheaper tier shows:
 //
 //  1. Mix: `mix deps.get` and `mix hex.publish package` of acme_hello, which depends on the stub's tiny, through the virtual to its deploy
 //     target; `mix hex.info` of both (a date for acme_hello, none for tiny, whose upstream names no publication time); a consumer's
@@ -18,6 +18,8 @@ package e2e
 //     lock file it replaces, and refuses the same).
 //  2. rebar3: `rebar3 get-deps` of a consumer of acme_hello writes both packages' hashes into rebar.lock, and a fetch from that lock with an
 //     empty cache checks them.
+//  3. Both, against a local repository of their own with the delivery by signed links on: each fetches a tarball through a 307 to the
+//     object store and refuses it once its object holds other bytes (storage.md R-STOR-071, Q-HEX-57).
 //
 // What each client asked is read from Quader's request records (R-OPS-010) of the packages replicas, not from the clients' words. The
 // classes, the merges, the checks, the bounds and the refusals are the integration tier's (test/integration/hexlocal, hexremote,
@@ -49,8 +51,8 @@ import (
 )
 
 const (
-	// The set's repositories: hexVirtual's deploy target is hexLocal.
-	hexLocal, hexRemote, hexVirtual = "hex-local", "hex-remote", "hex-all"
+	// The set's repositories: hexVirtual's deploy target is hexLocal; hexLinks is the local repository of the case of the signed links.
+	hexLocal, hexRemote, hexVirtual, hexLinks = "hex-local", "hex-remote", "hex-all", "hex-links"
 	// hexSA reads and deploys on the set's repositories; its token is the clients' credential.
 	hexSA = "e2e-hex"
 	// hexPkg is the package the set publishes with Mix; it depends on the stub's hexstub.E2EPackage.
@@ -163,23 +165,25 @@ func hexInner(t testing.TB, file []byte) string {
 	}
 }
 
-// TestR_HEX_021_HexClients is the smoke test of the client pod (`deploy/dev/e2e.sh hex-clients`): Elixir, Hex and rebar3 are the releases
-// the pins name; the pod reaches the edge's port with the edge's certificate verified against the dev CA HEX_CACERTS_PATH names; and the
+// TestR_HEX_021_HexClients is the smoke test of the client pod (`deploy/dev/e2e.sh hex-clients`): Elixir, Hex, rebar3 and curl are the
+// releases the pins name; the pod reaches the edge's port with the edge's certificate verified against the dev CA HEX_CACERTS_PATH names; and the
 // pod's network policy lets no request leave the cluster.
 //
 // e2e, set hex: three `kubectl exec`, the last waits out a connection timeout of 2 s; no data.
 func TestR_HEX_021_HexClients(t *testing.T) {
-	t.Run("R-HEX-021 Elixir, Hex and rebar3 are the releases the pins name", func(t *testing.T) {
+	t.Run("R-HEX-021 Elixir, Hex, rebar3 and curl are the releases the pins name", func(t *testing.T) {
 		pin := nugetPinned(t, "E2E_HEXCLIENTS_IMAGE")
 		m := regexp.MustCompile(`:([0-9]+\.[0-9]+\.[0-9]+)-`).FindStringSubmatch(pin)
 		if m == nil {
 			t.Fatalf("the pin E2E_HEXCLIENTS_IMAGE names no Elixir release in its tag: %s", pin)
 		}
-		out := hexMust(t, "", hexCase("versions")+`elixir -e 'IO.puts(System.version())'; mix archive; rebar3 --version`)
+		out := hexMust(t, "", hexCase("versions")+`elixir -e 'IO.puts(System.version())'; mix archive; rebar3 --version; `+
+			`echo "curl $(dpkg-query -W -f '${Version}' curl)"`)
 		wants := []string{
 			m[1] + "\n",
 			"* hex-" + nugetPinned(t, "E2E_HEXCLIENTS_HEX_VERSION") + "\n",
 			"rebar " + nugetPinned(t, "E2E_HEXCLIENTS_REBAR3_VERSION") + " ",
+			"curl " + nugetPinned(t, "E2E_HEXCLIENTS_CURL_VERSION") + "\n",
 		}
 		for _, want := range wants {
 			if !strings.Contains(out, want) {
@@ -213,14 +217,15 @@ func TestR_HEX_021_HexClients(t *testing.T) {
 
 // ── the installation of the set ──────────────────────────────────────────────
 
-// hexEnv is the set's installation: the administrator, the service account's token, the test upstream's control, the virtual
-// repository's public key and its snippets.
+// hexEnv is the set's installation: the administrator, the clients' token, the test upstream's control, and the repository the clients
+// are set up for (the virtual one, or the case of the signed links' local one) with its public key and its snippets.
 type hexEnv struct {
 	adm   *api
 	token string
 	stub  *stubControl
+	repo  string
 	key   string
-	// snippets are the virtual repository's snippets of Mix and rebar3 by ID, as client-setup renders them with the token's reference.
+	// snippets are the repository's snippets of Mix and rebar3 by ID, as client-setup renders them with the token's reference.
 	snippets map[string]hexSnippet
 }
 
@@ -235,7 +240,7 @@ func newHexEnv(t *testing.T) *hexEnv {
 	if host == "" {
 		t.Fatal("QUADER_E2E_HEXSTUB_HOST is not set; run `deploy/dev/e2e.sh hex`")
 	}
-	e := &hexEnv{adm: adminAPI(t)}
+	e := &hexEnv{adm: adminAPI(t), repo: hexVirtual}
 	e.stub = newStubControl(t, "svc/hexstub", host, "quader-hexstub", 30*time.Second)
 	// A run before this one may have left the replaced release; the remote below is new and reads the first.
 	e.stub.send(t, http.MethodPost, "/-/stub/reset", nil)
@@ -259,9 +264,16 @@ func newHexEnv(t *testing.T) *hexEnv {
 		"virtual": map[string]any{"members": []string{hexLocal, hexRemote}, "deployTarget": hexLocal},
 	})
 	hexEverywhere(t, e.token, "the grant on the virtual repository", http.StatusNotFound)
+	e.setup(t)
+	return e
+}
+
+// setup reads the repository's public key and its snippets of Mix and rebar3.
+func (e *hexEnv) setup(t *testing.T) {
+	t.Helper()
 	e.key = string(e.get(t, "public_key").Body)
 	if !strings.HasPrefix(e.key, "-----BEGIN PUBLIC KEY-----") {
-		t.Fatalf("the virtual repository's public_key is no PEM key: %q", e.key)
+		t.Fatalf("the public_key of %s is no PEM key: %q", e.repo, e.key)
 	}
 	e.snippets = map[string]hexSnippet{}
 	for _, client := range []string{"mix", "rebar3"} {
@@ -272,13 +284,12 @@ func newHexEnv(t *testing.T) *hexEnv {
 				Content  string `json:"content"`
 			} `json:"snippets"`
 		}
-		e.adm.get(repoAPI(hexVirtual)+"/client-setup?client="+client+"&credentials=env").
-			want(t, "client setup of "+hexVirtual+" for "+client, 200).JSON(t, &setup)
+		e.adm.get(repoAPI(e.repo)+"/client-setup?client="+client+"&credentials=env").
+			want(t, "client setup of "+e.repo+" for "+client, 200).JSON(t, &setup)
 		for _, s := range setup.Snippets {
 			e.snippets[s.ID] = hexSnippet{File: s.FileName, Content: s.Content}
 		}
 	}
-	return e
 }
 
 // create makes a repository of the set; one that an aborted run left was deleted before, and its deletion is a job, so a 409 is waited
@@ -295,10 +306,10 @@ func (e *hexEnv) create(t *testing.T, body map[string]any) {
 	t.Cleanup(func() { deleteRepository(t, e.adm, key) })
 }
 
-// get reads a path of the virtual repository from the test's process with the token as Hex sends it, without a scheme, and wants 200.
+// get reads a path of the repository from the test's process with the token as Hex sends it, without a scheme, and wants 200.
 func (e *hexEnv) get(t testing.TB, path string) reply {
 	t.Helper()
-	return newAPI(t).do(http.MethodGet, "/api/hex/"+repoRef(hexVirtual)+"/"+path, nil, "Authorization", e.token).want(t, "GET "+path, 200)
+	return newAPI(t).do(http.MethodGet, "/api/hex/"+repoRef(e.repo)+"/"+path, nil, "Authorization", e.token).want(t, "GET "+path, 200)
 }
 
 // snippet is a snippet of client-setup by ID; a missing one fails the test.
@@ -306,24 +317,25 @@ func (e *hexEnv) snippet(t testing.TB, id string) hexSnippet {
 	t.Helper()
 	s, ok := e.snippets[id]
 	if !ok {
-		t.Fatalf("client-setup of %s has no snippet %s: %v", hexVirtual, id, sortedKeys(e.snippets))
+		t.Fatalf("client-setup of %s has no snippet %s: %v", e.repo, id, sortedKeys(e.snippets))
 	}
 	return s
 }
 
-// mix is Mix's configure snippets for the virtual repository (R-HEX-022): the token's variable, then the key file and `mix hex.repo set
-// hexpm` with --no-oauth-exchange. The pod holds no curl, so the snippet's fetch of the key file becomes the file the test read from the
-// same public_key with the same token (hexKeyFile, H-4686); every other line runs as rendered.
+// mix is Mix's configure snippets for the repository (R-HEX-022), as rendered: the token's variable, then curl's fetch of the key file
+// and `mix hex.repo set hexpm` with --no-oauth-exchange. The script holds the key file to the key the test read from public_key, so a
+// fetch that wrote another file fails the case where it happens.
 func (e *hexEnv) mix(t testing.TB) string {
 	t.Helper()
-	repo, err := hexKeyFile(e.snippet(t, "mix.configure.repo").Content, e.key)
-	if err != nil {
-		t.Fatal(err)
+	repo := e.snippet(t, "mix.configure.repo").Content
+	if !strings.Contains(repo, "--url "+hexURL(t, e.repo)+" ") {
+		t.Fatalf("Mix's snippet names no --url %s, the address the pod's forwarder reaches:\n%s", hexURL(t, e.repo), repo)
 	}
-	if !strings.Contains(repo, "--url "+hexURL(t, hexVirtual)+" ") {
-		t.Fatalf("Mix's snippet names no --url %s, the address the pod's forwarder reaches:\n%s", hexURL(t, hexVirtual), repo)
+	m := regexp.MustCompile(`(?m)^curl .* -o (\S+) `).FindStringSubmatch(repo)
+	if m == nil {
+		t.Fatalf("Mix's snippet fetches no key file with curl -o <file>:\n%s", repo)
 	}
-	return e.snippet(t, "mix.configure.env").Content + repo
+	return e.snippet(t, "mix.configure.env").Content + repo + hexFile(m[1]+".want", e.key) + "cmp " + m[1] + " " + m[1] + ".want\n"
 }
 
 // api is the environment of a Mix command that speaks to the virtual repository's API: HEX_API_URL as the publish snippet sets it
@@ -338,36 +350,17 @@ func (e *hexEnv) api(t testing.TB) string {
 	return url + " "
 }
 
-// rebar3 is rebar3's configure snippets for the virtual repository (R-HEX-022): the token's variable and the global configuration with
+// rebar3 is rebar3's configure snippets for the repository (R-HEX-022): the token's variable and the global configuration with
 // the address, the primary key in its text, no root keys and no OAuth exchange; the stack's CA in ssl_cacerts_path follows it, as a site
 // with a private CA adds it.
 func (e *hexEnv) rebar3(t testing.TB) string {
 	t.Helper()
 	config := e.snippet(t, "rebar3.configure.config")
 	if !strings.Contains(config.Content, strings.TrimSpace(e.key)) {
-		t.Fatalf("rebar3's snippet holds not the key the virtual's public_key serves:\n%s", config.Content)
+		t.Fatalf("rebar3's snippet holds not the key the public_key of %s serves:\n%s", e.repo, config.Content)
 	}
 	return e.snippet(t, "rebar3.configure.env").Content + "mkdir -p ~/.config/rebar3\n" +
 		hexFile(config.File, config.Content+`{ssl_cacerts_path, "`+hexCA+`"}.`+"\n")
-}
-
-// hexKeyFile is Mix's configure snippet with its fetch of the key (the line that runs curl -o <file>) replaced by the key written to that
-// file: the clients' image holds no curl.
-func hexKeyFile(snippet, key string) (string, error) {
-	lines := strings.SplitAfter(snippet, "\n")
-	for i, l := range lines {
-		f := strings.Fields(l)
-		if len(f) == 0 || f[0] != "curl" {
-			continue
-		}
-		at := slices.Index(f, "-o")
-		if at < 0 || at+1 >= len(f) {
-			return "", errors.New("the snippet of Mix fetches the key without -o <file>:\n" + snippet)
-		}
-		lines[i] = hexFile(f[at+1], key)
-		return strings.Join(lines, ""), nil
-	}
-	return "", errors.New("the snippet of Mix fetches no key file with curl:\n" + snippet)
 }
 
 // hexAPIURL is the assignment HEX_API_URL=<address> of the publish snippet's command.
@@ -641,4 +634,80 @@ end
 			}
 		}
 	})
+}
+
+// TestR_HEX_021_R_STOR_071_MixAndRebar3CheckALink: with the switch on and minSize 0, Mix and rebar3 each fetch a fresh tarball of a local
+// repository through a 307 to a link of the object store, set up by the repository's snippets; after the tarball's object was overwritten
+// in the bucket with bytes whose members are the same and whose outer checksum differs (the first header's time flipped), each refuses it
+// against the outer checksum of the signed packages/<name>, with an empty cache and no lock file (R-STOR-071's rule of evidence for
+// hex.tarball.get, Q-HEX-57). The links issued count each attempt, so a refusal is the client's.
+//
+// e2e, set hex: a repository, a publish from the test, two fetches per client; the data are one tarball of 5 KB whose module carries
+// the run's time, so that its blob is the run's own.
+func TestR_HEX_021_R_STOR_071_MixAndRebar3CheckALink(t *testing.T) {
+	admin := adminToken(t)
+	e := &hexEnv{adm: adminAPI(t), token: admin, repo: hexLinks}
+	deleteRepository(t, e.adm, hexLinks)
+	e.create(t, map[string]any{"key": hexLinks, "class": "local", "format": "hex"})
+	name := "quader_e2e_links"
+	file := hextest.Build(hextest.Spec{Name: name, Version: hexVer, Note: strconv.FormatInt(time.Now().UnixNano(), 10)})
+	newAPI(t).do(http.MethodPost, "/api/hex/"+repoRef(hexLinks)+"/api/packages/"+name+"/releases", file,
+		"Authorization", admin, "Content-Type", "application/octet-stream").want(t, "publish "+name, 201)
+	e.setup(t)
+
+	sha := blobOf(t, hexLinks, name+"-"+hexVer+".tar")
+	markClean(t, sha)
+	linksOn(t)
+	link := waitForLink(t, e.adm.withToken(admin), "/api/hex/"+repoRef(hexLinks)+"/tarballs/"+name+"-"+hexVer+".tar")
+	if !strings.Contains(link, "X-Amz-Signature=") {
+		t.Fatalf("the 307 names no signed link: %q", link)
+	}
+	// What the replica sends in place of the tarball, for the spec's account of what a link saves (formats/hex.md Q-HEX-57).
+	t.Logf("the replica answers a 307 whose Location is %d bytes in place of the tarball's %d", len(link), len(file))
+
+	// Each fetch starts from an empty HOME and project: no Hex or rebar3 cache, no lock file; the registry's outer checksum is the one
+	// a client can hold the bytes to.
+	mix := func() string {
+		return hexCase("links-mix") + e.mix(t) + hexFile("mix.exs", `defmodule Consumer.MixProject do
+  use Mix.Project
+  def project, do: [app: :consumer, version: "0.1.0", deps: [{:`+name+`, "~> 1.0"}]]
+end
+`) + "mix deps.get\n"
+	}
+	rebar3 := func() string {
+		return hexCase("links-rebar3") + e.rebar3(t) + hexFile("rebar.config", `{deps, [{`+name+`, "`+hexVer+`"}]}.`+"\n") + "rebar3 get-deps\n"
+	}
+	// refusal is what each client prints when the tarball's outer checksum is not the registry's: Mix its message, rebar3 3.28.1 the error
+	// term, as its rebar_fetch:format_error has no clause for it and the escript stops with the term.
+	clients := []struct{ name, script, refusal string }{
+		{"Mix", mix(), "Checksum mismatch against registry (outer)"},
+		{"rebar3", rebar3(), "{bad_registry_checksum,"},
+	}
+	for _, c := range clients {
+		t.Run(c.name+" fetches the tarball through a link", func(t *testing.T) {
+			before := issuedLinks(t, "hex")
+			out := hexMust(t, admin, c.script)
+			if after := issuedLinks(t, "hex"); after <= before {
+				t.Fatalf("%s fetched without a link (issued %v, before %v):\n%s", c.name, after, before, tailLines(out, 30))
+			}
+		})
+	}
+	if out := driver(t, "overwrite", sha); !strings.Contains(out, `"altered": "tar-mtime"`) {
+		t.Fatalf("driver overwrite did not flip the time of the tarball's first header: %s", out)
+	}
+	for _, c := range clients {
+		t.Run(c.name+" refuses the tarball's altered bytes", func(t *testing.T) {
+			before := issuedLinks(t, "hex")
+			out, err := hexTry(t, admin, c.script)
+			if after := issuedLinks(t, "hex"); after <= before {
+				t.Fatalf("%s asked for the tarball without getting a link (issued %v, before %v):\n%s", c.name, after, before, tailLines(out, 30))
+			}
+			if err == nil {
+				t.Fatalf("%s took the altered tarball: R-STOR-071's declaration of hex.tarball.get does not hold for it\n%s", c.name, tailLines(out, 30))
+			}
+			if !strings.Contains(strings.Join(strings.Fields(out), ""), strings.Join(strings.Fields(c.refusal), "")) {
+				t.Errorf("%s failed, but not on the outer checksum (%q):\n%s", c.name, c.refusal, tailLines(out, 30))
+			}
+		})
+	}
 }

@@ -54,6 +54,17 @@ func matchKind(kind pathKind) func(string) (formats.Params, bool) {
 	}
 }
 
+// tarballClientDigest declares that Mix and rebar3 check a tarball against the outer checksum of the signed packages/<name>, so that the
+// route may hand a download to a signed link of the object store (R-HEX-005, R-HEX-026, storage.md R-STOR-071, the format's row there).
+// Documentation has no checksum in the registry and declares nothing.
+var tarballClientDigest = formats.ClientDigest{
+	Checks:  true,
+	Against: "the outer checksum of the release in the signed packages/<name>",
+	Evidence: "Mix with the Hex client 2.8.0 and rebar3 3.28.1 follow a 307 to another origin without Authorization and refuse a " +
+		"tarball whose outer checksum is not the registry's (Mix: \"Checksum mismatch against registry (outer)\", rebar3: " +
+		"bad_registry_checksum); TestR_HEX_021_R_STOR_071_MixAndRebar3CheckALink of the set hex, run on 2026-12-22 (formats/hex.md Q-HEX-57)",
+}
+
 func (f *Format) buildRoutes() []formats.Route {
 	const read, deploy, del = formats.ActionRead, formats.ActionDeploy, formats.ActionDelete
 	// A write to a virtual repository goes to its deploy target (R-HEX-020, writeTarget).
@@ -76,7 +87,7 @@ func (f *Format) buildRoutes() []formats.Route {
 		},
 		{
 			Name: routeTarball, Method: http.MethodGet, Template: "/tarballs/{file}", Action: read, Kind: formats.Download,
-			Examples: tarballs, Match: matchKind(kindTarball), PackageParam: paramName,
+			Examples: tarballs, Match: matchKind(kindTarball), PackageParam: paramName, ClientDigest: tarballClientDigest,
 			Handler: byClass(f.handleTarball, f.handleRemoteFile, f.handleVirtualFile),
 		},
 		{

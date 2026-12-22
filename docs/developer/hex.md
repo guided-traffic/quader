@@ -5,7 +5,7 @@ HEX-5 of [hex-plan.md](../projektplan/plans/hex-plan.md)), the format with the c
 connection test, search and mirror HEX-9) and virtual (HEX-10) are built: every route, the publish and the deploy by path, the registry
 rendered from rows and signed with the repository's key once per input (HEX-CACHE), `public_key`, the installs file, documentation, retirement, revert, the package's
 information, copies; advisories, dependents, release lines and exposure (HEX-11) for every class; the setup, the guide and the screens
-(HEX-12); the e2e set `hex` with Mix and rebar3 (HEX-13). The requirements are in [spec/formats/hex.md](../spec/formats/hex.md).
+(HEX-12); the e2e set `hex` with Mix and rebar3 (HEX-13); a tarball by a signed link of the object store (HEX-14). The requirements are in [spec/formats/hex.md](../spec/formats/hex.md).
 
 Two facts to have in your head first:
 
@@ -195,6 +195,7 @@ A trashed release keeps its row: the queries join live items, so it leaves the r
 | Why does the format never see the key? | It asks the port for the signature and builds the file (`registry.File`); the archtest `TestR_REPO_080_NoFormatHoldsAPrivateKey` refuses a key type or a `crypto.Signer` from a port method in the format (Q-ARCH-1503) |
 | Why does a token without a scheme fail on a path that is no route? | The dispatcher asks the matched route for its scheme; no route, no scheme (R-HEX-007) |
 | Why does `ScreenPublisher` name no route? | The screen's **Upload package** deploys by path: it reads `name` and `version` of `metadata.config` in the browser and puts the tarball at `tarballs/<name>-<version>.tar` (Q-HEX-126) |
+| Why may a signed link of the object store serve a tarball, and not documentation? | `tarballClientDigest` of [routes.go](../../internal/formats/hex/routes.go): Mix and rebar3 follow the `307` without the token and refuse bytes whose SHA-256 is not the outer checksum of `packages/<name>` (the set `hex`'s case 3, [Q-HEX-57](../spec/formats/hex.md#q-hex-57--a-tarballs-route-declares-a-client-digest-once-mix-and-rebar3-show-the-check)); documentation has no checksum in the registry. The switch of R-STOR-070 stays the administrator's |
 
 ## The class remote
 
@@ -337,6 +338,6 @@ flowchart LR
 | Unit, setup | `TestR_HEX_022_Snippets` and `TestR_HEX_022_TheGuideGivesACIJobItsLines` in [setup_test.go](../../internal/formats/hex/setup_test.go): every class in four modes (private, public, credential mode none, no primary key), each snippet's exact text, no forbidden flag or variable; `TestR_HEX_022_TheSetupWritesThePrimaryKey` in [setup_public_key_test.go](../../internal/api/v1/setup_public_key_test.go); `TestR_HEX_006_TheFingerprintIsTheOneMixPrints` in [rsa_test.go](../../internal/repokeys/rsa_test.go) | strings and hex.pm's 451-byte key; under 0.1 s |
 | Web unit | [hex-facts.spec.ts](../../web/src/app/views/packages/hex-facts.spec.ts), [hex-api.spec.ts](../../web/src/app/api/hex-api.spec.ts), [hex-upload-dialog.spec.ts](../../web/src/app/features/repositories/content/hex-upload-dialog.spec.ts), one case each in `repository-content.spec.ts` and `repository-signing-keys.spec.ts` | metadata literals and tars of a few hundred bytes |
 | Renders | `hex-*`, `setup-hex-*`, `package-hex`, `package-version-hex-*`, `repository-settings-hex` of [screens.ts](../../web/e2e/renders/screens.ts) over the seed of [hex.ts](../../web/e2e/renders/hex.ts) | seven releases of about 5 KB; the remote `hex-cache` fetches one of a source the seed deletes after |
-| e2e | [test/e2e/hex_test.go](../../test/e2e/hex_test.go): Mix and rebar3 in their pod against a virtual over a local and a remote of the stub in the cluster ([e2e.md](e2e.md#the-hex-tests)) | `acme_hello`, which Mix builds, and the stub's `tiny` in two builds, a few hundred bytes each |
+| e2e | [test/e2e/hex_test.go](../../test/e2e/hex_test.go): Mix and rebar3 in their pod against a virtual over a local and a remote of the stub in the cluster ([e2e.md](e2e.md#the-hex-tests)) | `acme_hello`, which Mix builds, and the stub's `tiny` in two builds, a few hundred bytes each; one tarball of 5 KB for the signed link |
 
 Below the e2e tier no test runs Erlang or Elixir: the scripts in each `testdata` wrote the answers once in the pinned image.

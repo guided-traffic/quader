@@ -237,7 +237,7 @@ Upload on its page: the set `UPLOAD_FORMATS` of the UI, which names the formats 
 | `generic` | the repository or paths | – | – | yes | – | yes | – | – | – | – |
 | `go` | packages, versions, paths of the whole repository | – | yes | yes | – | – | – | yes | yes | – |
 | `helm` | – | – | yes | – | – | – | – | yes | yes | – |
-| `hex` | packages, versions, documents cut to the view | – | yes | yes | – | – | – | yes | yes | – |
+| `hex` | packages, versions, documents cut to the view | – | yes | yes | – | – | – | yes | yes | the outer checksum of the release in the signed packages/\<name\> |
 | `huggingface` | – | – | yes | yes | – | – | – | – | yes | – |
 | `maven` | packages, versions | – | – | yes | – | – | – | yes | yes | – |
 | `npm` | packages, versions, tags | – | yes | yes | – | – | – | yes | yes | – |

@@ -4453,3 +4453,26 @@ Measured on the development machine (`darwin/arm64`, beside other sessions' runs
 | Integration, `mirror` | `TestR_ARCH_016_AnAdministratorChoosesTheSlotsOfRunningWorkers`, its two holds of 600 ms and 2 s replaced by the stub's gate | 5.8 s, 8.8 s before | as before | its shard: about 3 s less [I] |
 
 No e2e leg and no client image; none of these grows with the number of formats.
+
+## 154. What curl in the Hex client image and the signed link's case add (HEX-14, 2026-12-22)
+
+The set `hex` runs Mix's `curl` line of the setup, and a third case shows Mix and rebar3 fetching a tarball through a signed link of the
+object store and refusing altered bytes, on which `hex.tarball.get` declares a client digest (formats/hex.md Q-HEX-57, R-HEX-027;
+storage.md R-STOR-071). Measured on the development machine (the cluster `linux/arm64` in kind, the unit tests `darwin/arm64`, beside other
+sessions' runs at a load average of 8 to 18) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/all` | `hex.tarball.get` in the row of `TestR_STOR_071_EveryFormatDeclaresWhetherItsClientsCheck` | the package 0.6 s, as before [V] | none | none measurable |
+| Kit, `internal/formats/hex` | check 20 now judges `hex.tarball.get`'s answers against the stored blob, in `TestR_HEX_001_Conformance` | within the package's run [V], milliseconds [I] | the kit's fixture | none measurable |
+| e2e, set `hex`, case 3 | `TestR_HEX_021_R_STOR_071_MixAndRebar3CheckALink`: a local, a publish, the switch on, two fetches and two refusals | 11.2 s and 12.2 s [V] (18.1 s and 15.6 s in two earlier runs at a higher load) | one tarball of 5,120 bytes; the `307`'s `Location` 620 bytes | `e2e (hex)` only |
+| e2e, set `hex`, `curl` | the pin's check and one `curl` of `public_key` per Mix setup | within the cases' seconds [V]; under a second together [I] | one PEM key of about 800 bytes per setup | `e2e (hex)` only |
+| e2e, the step | `make e2e SET=hex` | 119 s and 82 s [V] (HEX-13: 84 s and 68 s) | as above | `e2e (hex)`: about 12 s more [I] |
+| Client image | Debian's `curl` added | the image's build a few seconds more [I] | 357,273,348 bytes on `linux/arm64`, 13 MB more [V] | the job `clients images`, row `hex`, only when its key changes |
+
+Not a test: both clients' behaviour at a redirect to another origin, logged once with a loopback probe in a container of the client image
+(each sends the repository key to the first server and nothing to the second); Renovate's rule for OTP 29, checked with
+`renovate-config-validator --strict` and a lookup run (Renovate 44). A change of `test/e2e/cmd/driver/links.go` or
+`test/e2e/links_env_test.go` is shared code of the links' cases; this change makes it once. With 25 formats a format that declares adds one
+such case of about 12 s to its own leg and nothing to another. The nightly's `format-hex` has not run since HEX-13 (the last nightly,
+2026-12-21, came before it), so its 9 minutes in `nightlyMinutes` stay the estimate of section 146.

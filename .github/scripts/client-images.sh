@@ -207,9 +207,10 @@ case "$set_name" in
   hex)
     dir=test/e2e/hexclients
     images=("quader-e2e-hexclients-mix:$tag")
-    # the Hex client's archive held to its SHA-512 and the rebar3 escript held to its SHA-256, on the pinned Elixir image
+    # the Hex client's archive held to its SHA-512, the rebar3 escript held to its SHA-256 and curl of its apt version, on the pinned
+    # Elixir image
     pins=(E2E_HEXCLIENTS_IMAGE E2E_HEXCLIENTS_HEX_VERSION E2E_HEXCLIENTS_HEX_ELIXIR E2E_HEXCLIENTS_HEX_OTP E2E_HEXCLIENTS_HEX_SHA512 E2E_HEXCLIENTS_REBAR3_VERSION
-      E2E_HEXCLIENTS_REBAR3_SHA256)
+      E2E_HEXCLIENTS_REBAR3_SHA256 E2E_HEXCLIENTS_CURL_VERSION)
     scripts=(.github/scripts/apt-install.sh .github/scripts/fetch.sh)
     build() { "$repo_root/test/e2e/hexclients/build.sh" quader-e2e-hexclients-; } ;;
   *) usage ;;

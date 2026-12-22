@@ -813,7 +813,7 @@ Priority: **P2** · Covers: PKG-HEX-010, PKG-HEX-011, PKG-HEX-013
 Status: **Built** (2026-12-22, package HEX-12): [setup.go](../../../internal/formats/hex/setup.go), the guide
 [guide.go](../../../internal/formats/hex/guide.go) and [guide/](../../../internal/formats/hex/guide/), the key's text from the API
 ([setup_public_key.go](../../../internal/api/v1/setup_public_key.go), Q-HEX-122); unit `TestR_HEX_022_*`; renders `setup-hex-*`. The e2e
-cases are HEX-13's.
+cases are HEX-13's; the set `hex` runs every line, `curl` included, since HEX-14.
 
 The setup of a repository (R-UI-049) shows, for every class (Q-HEX-31, Q-HEX-32):
 
@@ -972,7 +972,8 @@ Acceptance criteria:
 Priority: **P2** · Covers: quader-only
 
 Status: **Built** (2026-12-21, package HEX-6): the signature declaration ([signatures.go](../../../internal/formats/hex/signatures.go)) and the Bastion facts
-([bastion.go](../../../internal/formats/hex/bastion.go)), kit. A tarball's route declares no client digest (Q-HEX-57).
+([bastion.go](../../../internal/formats/hex/bastion.go)), kit. A tarball's route declares that Mix and rebar3 check it against the outer checksum, so a signed link of the object store may
+serve it (R-STOR-071, Q-HEX-57; package HEX-14, kit check 20 and the set `hex`); documentation's route declares nothing.
 
 - **Signatures** (R-SIG-022): a Hex package carries none; the registry is signed by the repository (R-HEX-006), which R-SIG-002's row
   states (made with this page). `Attests` "every tarball and documentation": Quader's receipt attestation of each (R-SIG-044's row).
@@ -1000,21 +1001,25 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 | Integration `hexlocal` | R-HEX-002 to R-HEX-015, R-HEX-024, R-HEX-025 | tarballs of one module, under 6 KB, built in the test; four advisories of the scanning's test source | about 10 |
 | Integration `hexremote` | R-HEX-016 to R-HEX-018 | the stub `test/hexstub`: three packages of one release each, signed with test root keys of its own and an RSA key | about 6 |
 | Integration `hexvirtual` | R-HEX-019, R-HEX-020 | the stub with four releases, five tarballs beside them, about 5 KB each | about 10, most of it the installation's start |
-| e2e `e2e (hex)` | two cases, one per client (R-HEX-021) | the client image; two packages of one module, a few hundred bytes each; the stub as upstream | the go test 38 s, the step 68 to 84 s [V]; the leg about 9 runner-minutes [I] |
+| e2e `e2e (hex)` | three cases: one per client (R-HEX-021) and the signed link (R-STOR-071) | the client image; two packages of one module, a few hundred bytes each; the stub as upstream; one tarball of 5 KB for the link | the go test 51 and 79 s, the step 82 and 119 s, at a load average of 8 to 18 [V]; the leg about 9 runner-minutes [I] |
 
 - **The e2e cases** (Q-HEX-38), in the client pod with the stack's CA in `HEX_CACERTS_PATH`, over the virtual repository (a local as
   deploy target and a remote of the stub, whose root keys the test reads from the stub, Q-HEX-130): (1) Mix: the setup's commands of
-  R-HEX-022 as `client-setup` renders them (the key file written by the test, H-4686), `mix hex.publish package --yes` of `acme_hello` (depending on the stub's `tiny`) through
+  R-HEX-022 as `client-setup` renders them, `curl`'s fetch of the key file included, `mix hex.publish package --yes` of `acme_hello` (depending on the stub's `tiny`) through
   the virtual; `mix hex.info` of both, the stub's release without a date (Q-HEX-111); a consumer's `mix deps.get` that brings both,
   writes both checksums into `mix.lock` and reads the installs file without a credential (Q-HEX-113); the same again with Hex's cache,
   answered `304` (Q-HEX-118); `mix hex.retire` of the release and `mix hex.audit` failing on it; the stub replaces `tiny`'s release,
   `mix deps.get` refuses the lock, and `mix deps.unlock tiny` with `mix deps.get` takes the new checksum (Q-HEX-108, H-4687);
   (2) rebar3 3.28.1 with the global configuration of R-HEX-022: `rebar3 get-deps` of a consumer of `acme_hello` writes both packages'
-  hashes into `rebar.lock`, and a fetch from that lock with an empty cache checks them (Q-HEX-131).
+  hashes into `rebar.lock`, and a fetch from that lock with an empty cache checks them (Q-HEX-131); (3) the signed link of R-STOR-071
+  (Q-HEX-57): a local's tarball through a `307` to the object store with Mix and with rebar3, then its object altered in the bucket and
+  refused by both against the outer checksum.
 - The set is `hex`; it runs on a push only when Hex's own files change (the word rule of `.github/scripts/e2e-legs.sh`, which matches no
   tracked file below `internal/` and `cmd/` today [V]), and in the nightly as `format-hex`. Its client image is `elixir:1.20.5-otp-29-slim`
   by digest with the Hex 2.8.0 archive built for Elixir 1.20 on OTP 29 (`builds.hex.pm`, held to its SHA-512 of `hex.csv`, Q-HEX-129) and
-  the rebar3 3.28.1 escript (held to its SHA-256) added (`test/e2e/hexclients`, the set `hex` of `.github/scripts/client-images.sh`, the pin `E2E_HEXCLIENTS_IMAGE`).
+  the rebar3 3.28.1 escript (held to its SHA-256) and Debian's `curl` (pinned to its apt version) added (`test/e2e/hexclients`, the set `hex` of `.github/scripts/client-images.sh`, the pin `E2E_HEXCLIENTS_IMAGE`). Renovate moves the image's tag and digest only within
+  OTP 29 (`allowedVersions` `/-otp-29-slim$/` in `renovate.json`), since the Hex archive's pins are for one OTP; another OTP is a hand
+  edit together with them.
 - **Not a test**: the client's oauth exchange without `--no-oauth-exchange`, `HEX_MIRROR` with Mix and rebar3, the update check's
   `404`, rebar3's refusal without an `ETag` and the anonymous package check before a publish were logged on 2026-12-20 [V-run]; the
   integration tier holds Quader's side of each with the requests as the clients send them.
@@ -1031,7 +1036,8 @@ list of formats without a runtime, the source `EEF-` of R-VULN-003, the public u
 of R-API-086 and R-API-087 (HEX-11). Made by HEX-9: R-REPO-065's rows of the hints and R-REPO-024's stages, R-CUR-023's row,
 Q-CUR-166's hint `hexNames`, R-OPS-049's mirror cell, R-ARCH-008's `ProbeRun` (Q-ARCH-1492). Made by HEX-REPLACE: R-REPO-011's settings a remote's documents
 are checked with (Q-REPO-720 to Q-REPO-722), R-ARCH-008's `RemovedDocuments.Evidence` (Q-ARCH-1498, ADR-905), the event
-`proxy.upstream_replaced` of R-OPS-016's table.
+`proxy.upstream_replaced` of R-OPS-016's table. Made by HEX-14: R-STOR-071's row and acceptance criteria
+([storage.md](../storage.md)).
 
 ## Deferred
 
@@ -1801,10 +1807,10 @@ callers of a private repository would tell the two apart.
 
 **Choice:** (a), until (c) is worth a contract change; Q-HEX-113 takes (c). **Applied in the spec:** R-HEX-009.
 
-### Q-HEX-57 · A tarball's route declares no client digest
+### Q-HEX-57 · A tarball's route declares a client digest once Mix and rebar3 show the check
 
 Status: **Decided by the development agent** on 2026-12-21 in building package HEX-6 — selected from the options below; it stands until
-the owner objects. Built: [routes.go](../../../internal/formats/hex/routes.go).
+the owner objects. Built: [routes.go](../../../internal/formats/hex/routes.go) `tarballClientDigest` (HEX-14).
 
 Context: a route that declares that every client checks a digest may hand a download to a signed link of the object store (R-STOR-070).
 Mix and rebar3 check a tarball against the outer checksum of the signed `packages/<name>` [V-doc]; whether both follow a redirect to
@@ -1812,10 +1818,29 @@ another origin, and keep the check there, was not read.
 
 | Option | For | Against |
 |---|---|---|
-| (a) No declaration until a client's run shows the redirect and the check (chosen) | No download handed to a link a client might not check | Each tarball passes through the replica |
+| (a) No declaration until a client's run shows the redirect and the check (chosen) | No download handed to a link a client might not check | Each tarball passes through the replica until then |
 | (b) Declare it on the docs' word | Downloads off the replica | A declaration without evidence, which R-STOR-071 forbids |
 
-**Choice:** (a); package HEX-13's clients can bring the evidence. **Applied in the spec:** R-HEX-026, R-STOR-071's row.
+**Choice:** (a). **Applied in the spec:** R-HEX-026, R-STOR-071's row. *Changed on 2026-12-22 by package HEX-14: the run shows both, so
+`hex.tarball.get` declares; `hex.docs.get` does not, as documentation has no checksum in the registry.*
+
+What the run showed [V-run, 2026-12-22]:
+
+- **The redirect.** In the set `hex` (`TestR_HEX_021_R_STOR_071_MixAndRebar3CheckALink`), with the switch on and `minSize` 0, Mix with
+  Hex 2.8.0 and rebar3 3.28.1, set up by the repository's snippets with an empty cache and no lock file, fetched a local's tarball
+  through a `307` to a link of the object store; the links issued for `hex` rose with each fetch.
+- **The check.** The tarball's object overwritten in the bucket with the same members and another outer checksum (the first header's time
+  flipped): Mix stops with "Checksum mismatch against registry (outer)", rebar3 with `bad_registry_checksum` (its escript then crashes on
+  the error's text, exit 127); the links issued rose again, so the bytes came from the link.
+- **No credential at the link's origin.** The dev profile's object store accepts a link that also carries an `Authorization` header, so
+  the set cannot show what a client sends there. A probe with both clients against two loopback servers, the first answering `307` to the
+  second, showed both sending the repository key to the first and nothing to the second, for `packages/<name>` and the tarball alike.
+
+**What it saves per tarball**: with the switch on (R-STOR-070; off by default) and a tarball of at least `minSize` (1 MiB by default), the
+replica answers a `307` whose `Location` held 620 bytes in the set's run [V-run] in place of the tarball, and the tarball's bytes no longer cross
+the replica twice (from the object store, to the edge) [I]. A tarball below `minSize` streams as before; most packages' tarballs are tens of
+kilobytes (`jason-1.4.4.tar` 26,112 bytes), so with the default `minSize` the saving is for the large ones, and an administrator who
+lowers `minSize` moves the small ones too.
 
 ### Q-HEX-58 · The API's reads are Volatile
 
@@ -2617,24 +2642,18 @@ with a Mix plugin.
 
 Status: **Decided by the development agent** on 2026-12-22 in building package HEX-13 — selected from the options below; it stands until
 the owner objects. Built until both landed with chain 74; since then `mix`, `api` and `rebar3` of `hexEnv`
-([hex_test.go](../../../test/e2e/hex_test.go)) read the snippets of `client-setup`, and only the key file is the test's (H-4686).
+([hex_test.go](../../../test/e2e/hex_test.go)) read the snippets of `client-setup`; since HEX-14 the key file too, by the snippet's `curl`.
 
 Context: R-HEX-022's snippets (HEX-12) are built beside HEX-13. The sets of other formats run the lines that `client-setup` renders.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The test writes R-HEX-022's lines: the key file, `mix hex.repo set hexpm --url … --public-key … --no-oauth-exchange`, `HEX_API_URL`, rebar3's global configuration (chosen) | The set does not wait for HEX-12 | A wrong snippet is not found by the set (H-4686) |
+| (a) The test writes R-HEX-022's lines: the key file, `mix hex.repo set hexpm --url … --public-key … --no-oauth-exchange`, `HEX_API_URL`, rebar3's global configuration (chosen) | The set does not wait for HEX-12 | A wrong snippet is not found by the set |
 | (b) Wait for HEX-12 | The set runs the snippets | HEX-13 lands later |
 
-**Choice:** (a). **Applied in the spec:** R-HEX-027, H-4686.
+**Choice:** (a). **Applied in the spec:** R-HEX-027.
 
 ## What this does not cover
-
-### H-4686 · The e2e set does not run Mix's fetch of the key file
-
-Component: R-HEX-022, R-HEX-027 (Q-HEX-132). Subject: a user who copies Mix's snippet. **Live**: the set runs every snippet of
-`client-setup` but the `curl` line that fetches `public_key` into the key file, since the client image holds no `curl`; the test writes
-the file from the same route with the same token. Its unit tests hold the line's text. What would end it: `curl` in the client image.
 
 ### H-4687 · `mix deps.update` does not take a replaced release
 

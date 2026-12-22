@@ -477,6 +477,16 @@
       "automerge": false
     },
     {
+      "description": "The Elixir image of the Hex e2e set (E2E_HEXCLIENTS_IMAGE in tools/versions.env, R-HEX-027, Q-HEX-129) stays on Erlang/OTP 29: the Hex archive the image build installs is the build for one OTP (E2E_HEXCLIENTS_HEX_OTP and its SHA-512 E2E_HEXCLIENTS_HEX_SHA512), so a new Elixir release on OTP 29 moves the tag and the digest, and another OTP line is a hand edit together with the archive's pins",
+      "matchFileNames": [
+        "tools/versions.env"
+      ],
+      "matchDepNames": [
+        "docker.io/library/elixir"
+      ],
+      "allowedVersions": "/-otp-29-slim$/"
+    },
+    {
       "description": "Maven and the two Maven plugins of the Maven e2e set's client image (MAVEN_VERSION, E2E_MAVENCLIENTS_DEPLOY_PLUGIN_VERSION and _DEPENDENCY_PLUGIN_VERSION in tools/versions.env, R-MVN-026), read in Maven's version order, move with Gradle and sbt (the rules below) in one pull request that waits for review: the post-upgrade task hack/pins/fill-checksums.mjs writes the publisher's checksum of a new Maven, Gradle or sbt (MAVEN_SHA512, GRADLE_SHA256, E2E_MAVENCLIENTS_SBT_SHA256) into the same pull request, which the image build checks the archive against (the command is allowed by RENOVATE_ALLOWED_COMMANDS of .github/workflows/renovate.yml)",
       "matchFileNames": [
         "tools/versions.env"

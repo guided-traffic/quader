@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds the client image of the e2e set hex (formats/hex.md R-HEX-021, R-HEX-027, Q-HEX-38) into the local Docker: the static forwarder
 # (test/e2e/clients/fwd, the one of the npm clients) for linux/<arch>, then the Dockerfile (the Hex archive and the rebar3 escript of their
-# pins, each checked against its digest) on the pinned Elixir image. `make hex-clients-image` and deploy/dev/e2e.sh both call it.
+# pins, each checked against its digest, and curl of its apt version) on the pinned Elixir image. `make hex-clients-image` and
+# deploy/dev/e2e.sh both call it.
 #
 #   build.sh [tag-prefix]    default quader-e2e-hexclients-: the image is <prefix>mix:<DEV_TAG> (deploy/dev/dev-tag.sh: dev in the main
 #                            checkout)
@@ -14,7 +15,7 @@ set -euo pipefail
 prefix="${1:-quader-e2e-hexclients-}"
 arch="${QUADER_E2E_CLIENTS_ARCH:-$(arch)}"
 for v in E2E_HEXCLIENTS_IMAGE E2E_HEXCLIENTS_HEX_VERSION E2E_HEXCLIENTS_HEX_ELIXIR E2E_HEXCLIENTS_HEX_OTP E2E_HEXCLIENTS_HEX_SHA512 E2E_HEXCLIENTS_REBAR3_VERSION \
-  E2E_HEXCLIENTS_REBAR3_SHA256; do
+  E2E_HEXCLIENTS_REBAR3_SHA256 E2E_HEXCLIENTS_CURL_VERSION; do
   [ -n "${!v:-}" ] || die "$v is not set in tools/versions.env"
 done
 command -v docker >/dev/null 2>&1 || die "docker is required"
@@ -31,6 +32,7 @@ docker buildx build --load --label quader.build=e2e-image --platform "linux/$arc
   --build-arg HEX_OTP="$E2E_HEXCLIENTS_HEX_OTP" \
   --build-arg HEX_SHA512="$E2E_HEXCLIENTS_HEX_SHA512" \
   --build-arg REBAR3_VERSION="$E2E_HEXCLIENTS_REBAR3_VERSION" --build-arg REBAR3_SHA256="$E2E_HEXCLIENTS_REBAR3_SHA256" \
+  --build-arg CURL_VERSION="$E2E_HEXCLIENTS_CURL_VERSION" \
   --build-context "fwd=$build" --build-context "ci=$build/ci" -f "$dir/Dockerfile" -t "${prefix}mix:$DEV_TAG" "$dir"
 # The image the tag named before is untagged now; the label (the Makefile's E2E_IMAGE_BUILD_LABEL) keeps the prune to it.
 docker image prune --force --filter dangling=true --filter label=quader.build=e2e-image >/dev/null 2>&1 || log "the prune of the untagged e2e images failed; it fails nothing"

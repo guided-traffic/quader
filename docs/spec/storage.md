@@ -1997,7 +1997,8 @@ the client on 2026-12-19. Changed on 2026-12-19 by GEMS-5: `rubygems.gem.get` de
 ([formats/rubygems.md](formats/rubygems.md#q-gems-40--the-gem-is-served-through-quader-not-by-a-signed-link) Q-GEMS-40).
 Changed on 2026-12-19 by COMPOSER-4: `composer.dist.get`, a remote's archive, stays undeclared. Changed on 2026-12-19 by PUB-4:
 `pub.archive.get` declares, from pub's source and a run of `dart pub` ([formats/pub.md](formats/pub.md) R-PUB-002); PUB-11's case
-showed the client on 2026-12-20.*
+showed the client on 2026-12-20. Changed on 2026-12-22 by HEX-14: `hex.tarball.get` declares, from a run of Mix and rebar3 in the set
+`hex` ([formats/hex.md](formats/hex.md) Q-HEX-57); `hex.docs.get` stays undeclared.*
 
 - **The contract's addition** ([ADR-243](../decisions.md#adr-243--a-route-declares-whether-its-clients-check-a-digest-and-kit-check-20-holds-it);
   [Q-STOR-286](#q-stor-286--the-declaration-is-a-field-of-the-route)). `formats.Route` gains `ClientDigest`; the Go block of
@@ -2054,7 +2055,8 @@ What each format declares (the clients' behaviour read on 2026-11-22 in their so
 | Conan | `conan.recipe.file`, `conan.package.file` | does not check | | Conan 2.35.0 compares no downloaded file with a digest: it looks only that the manifest, and for a binary `conaninfo.txt` and the archive, are among the files (`conan/internal/rest/remote_manager.py`); `conan cache check-integrity` compares the cache with the manifest when a user runs it | |
 | CRAN (R) | `cran.file.get`, `cran.archived.get`, `cran.path.get` | does not check | | R never checks an index's `MD5sum` at a download (`packages.R`, `packages2.R` of R 4.6.2); R 4.6 holds an installed package's files to its own `SHA256`, which covers the files inside, not the file served ([formats/cran.md](formats/cran.md) R-CRAN-027) | |
 | VS Code extensions | `vsx.file.get`, `vsx.file.platform.get`, `vsx.gallery.asset` | does not check | | no editor of R-VSX-004 compares a downloaded `.vsix` with a digest: VS Code's own signature check wants Microsoft's chain, and VSCodium and code-server switch it off; `ovsx get` was not read for one ([formats/vsx.md](formats/vsx.md) R-VSX-015) | |
-| Hex | `hex.tarball.get`, `hex.docs.get` | does not check | | Mix and rebar3 check a tarball against the outer checksum of the signed `packages/<name>` [V-doc]; whether both keep that check across a redirect to another origin was not read ([formats/hex.md](formats/hex.md) Q-HEX-57) | the redirect and the refusal of an altered tarball with Mix 2.8.0 and rebar3 3.28.1 (package HEX-13) |
+| Hex | `hex.tarball.get` | checks | the outer checksum of the release in the signed `packages/<name>` | Mix with Hex 2.8.0 and rebar3 3.28.1 compare every tarball with the outer checksum ("Checksum mismatch against registry (outer)", `bad_registry_checksum`) and follow a `307` to another origin without `Authorization` ([formats/hex.md](formats/hex.md) Q-HEX-57) | none: both fetched a tarball through a link and refused an altered one in the case of 2026-12-22 (`TestR_HEX_021_R_STOR_071_MixAndRebar3CheckALink`, the set `hex`) |
+| Hex | `hex.docs.get` | does not check | | documentation has no checksum in the registry | |
 | ClamAV definitions | `clamav.container.get`, `clamav.signature.get` | cannot declare: the routes are `Metadata` | | `freshclam` was not researched | |
 
 Acceptance criteria:
@@ -2063,7 +2065,7 @@ Acceptance criteria:
   evidence (`TestR_STOR_071_RegisterRefusesADeclarationItCannotHold`); each defect fails check 20 and no other check, with the exemption
   another check grants its route (Q-STOR-296); OCI, npm, NuGet, Debian, Ansible Galaxy, Terraform, the ClamAV definitions and generic pass it, in
   each format's `TestR_ARCH_010_Conformance` (`TestR_STOR_071_KitCheck20`).
-- Unit (`internal/formats/all`): the table names `oci.blob.get`, `ansible.artifact.get`, `terraform.provider.zip`, `cargo.crate.get`, `composer.archive.get` and `pub.archive.get` and no other route
+- Unit (`internal/formats/all`): the table names `oci.blob.get`, `ansible.artifact.get`, `terraform.provider.zip`, `cargo.crate.get`, `composer.archive.get`, `pub.archive.get` and `hex.tarball.get` and no other route
   (`TestR_STOR_071_EveryFormatDeclaresWhetherItsClientsCheck`).
 - End-to-end, one case in each leg of a format that declares `Checks`, constant in size (R-STOR-070's client case, below).
 
@@ -2244,10 +2246,11 @@ Acceptance criteria:
   `link_check_failed` with what the store answered) and the handover's own; the link from the first copy on a connection that can serve
   links, against its public address, with the three overrides; an encrypted connection, a copy marked damaged and an open circuit pass to
   the next copy or stream (`TestR_STOR_074_WhichConnectionsCanServeLinks`, `TestR_STOR_074_TheConnectionOfALink`).
-- End-to-end, in the leg of each format that declares `Checks` (`oci`, `ansible`, `terraform`), one case with bytes to kilobytes: with
+- End-to-end, in the leg of each format that declares `Checks` (`oci`, `ansible`, `terraform`; `cargo`, `composer`, `pub` and `hex`
+  hold theirs as their format pages say), one case with bytes to kilobytes: with
   `{"enabled": true, "minSize": 0}` the leg's clients fetch a fresh artifact through a `307` (Docker and Podman; `ansible-galaxy`;
   Terraform and OpenTofu), and after its object was overwritten in the bucket with other bytes of the same length (a gzip stream's header
-  time or a zip's local header time flipped, so the files are the same and only a digest tells the bytes apart) every one of them refuses
+  time, a zip's local header time or an uncompressed tar's first header time flipped, so the files are the same and only a digest tells the bytes apart) every one of them refuses
   it (`TestOCI_R_STOR_071_ClientsCheckALink`, `TestAnsible_R_STOR_071_ClientsCheckALink`, `TestTerraform_R_STOR_071_ClientsCheckALink`,
   named after the prefixes their legs select by, Q-STOR-353). The npm leg's case turned npm's declaration back and was removed with it
   (Q-STOR-354).

@@ -331,9 +331,9 @@ func TestR_STOR_071_EveryFormatDeclaresWhetherItsClientsCheck(t *testing.T) {
 		// No editor compares a .vsix with a digest; VSCodium and code-server switch VS Code's own signature check off (formats/vsx.md
 		// R-VSX-015).
 		"vsx": nil,
-		// Mix and rebar3 check a tarball against the outer checksum of the signed packages/<name>; whether each keeps that check across a
-		// redirect to another origin was not read, so the tarball's route declares nothing (formats/hex.md R-HEX-005, Q-HEX-57).
-		"hex": nil,
+		// A tarball: Mix and rebar3 follow a redirect to another origin and check it against the outer checksum of the signed
+		// packages/<name>; documentation has no checksum in the registry and declares nothing (formats/hex.md Q-HEX-57).
+		"hex": {"hex.tarball.get"},
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
